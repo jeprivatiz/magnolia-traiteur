@@ -624,6 +624,25 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/premiumSansHuitres', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-28, le soir) : le Cocktail Premium Magnolia comprend maintenant, par personne,
+     2 huîtres pleine mer, 30 g de crevettes grises et 30 g de bulots. Prix inchangé (64,90 € TTC). Un texte tapé à la main est gardé : la phrase est ajoutée. */
+  if (!(await store.get('_migr/premiumFruitsDeMer'))) {
+    const p = await store.get('produits/cocktail-premium-magnolia');
+    if (p) {
+      const FDM = 'Par personne : 2 huîtres pleine mer, 30 g de crevettes grises et 30 g de bulots.';
+      const deja = t => /crevettes grises/i.test(t || '');
+      const y = { ...p };
+      const ex = String(y.extrait || '').trim();
+      if (!deja(ex)) y.extrait = !ex || /^22 pièces raffinées\.?$/i.test(ex) ? '22 pièces raffinées, 2 huîtres pleine mer, 30 g de crevettes grises et 30 g de bulots par personne.' : ex + ' ' + FDM;
+      const d = Array.isArray(y.description) ? y.description.filter(Boolean) : [];
+      if (!d.some(deja)) y.description = (d.length === 1 && /^22 pièces raffinées\.?$/i.test(d[0].trim())) ? ['22 pièces raffinées : canapés, mini-pièces froides et chaudes, et 6 pièces sucrées.', FDM] : [...d, FDM];
+      if (typeof y.sousPhoto === 'string' && y.sousPhoto.trim() && !deja(y.sousPhoto)) y.sousPhoto = y.sousPhoto.replace(/\s+$/, '') + '\n\n**HUÎTRES & FRUITS DE MER**\n- 2 huîtres pleine mer par personne\n- 30 g de crevettes grises par personne\n- 30 g de bulots par personne';
+      const ORDRE_ALL = ['Gluten', 'Crustacés', 'Œufs', 'Poissons', 'Arachides', 'Soja', 'Lait', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sésame', 'Sulfites', 'Lupin', 'Mollusques'];
+      if (Array.isArray(y.allergenes)) y.allergenes = [...new Set([...y.allergenes, 'Crustacés', 'Mollusques'])].sort((a, b) => (ORDRE_ALL.indexOf(a) + 99) % 99 - (ORDRE_ALL.indexOf(b) + 99) % 99);
+      if (JSON.stringify(y) !== JSON.stringify(p)) await store.set('produits/cocktail-premium-magnolia', y);
+    }
+    await store.set('_migr/premiumFruitsDeMer', { at: new Date().toISOString() });
+  }
 
   /* ---------- titres et descriptions « dans Google » (Jean-Luc, 2026-11-24) ----------
      À chaque démarrage : les cases vides des produits, rubriques et spécialités sont remplies (jamais un texte tapé à la main).
