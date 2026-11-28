@@ -1985,6 +1985,14 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), lieuxCriteres: true });
   }
+  /* Lieux sans photo (Jean-Luc, 2026-11-28) : photos publiées par le lieu lui-même sur son site officiel, source notée
+     dans la fiche (champ sourcePhotos, Back-office > Lieux). Une fois par lieu (photosLieu1), seulement si la fiche n'a
+     encore aucune photo : rien n'est écrasé. Table PHOTOS_LIEUX plus bas. */
+  for (const [slug, { photos, source }] of Object.entries(PHOTOS_LIEUX)) {
+    const l = await store.get('lieux/' + slug);
+    if (!l || l.photosLieu1 || (l.photos || []).length) continue;
+    await store.set('lieux/' + slug, { ...l, photos, sourcePhotos: l.sourcePhotos || source, photosLieu1: true });
+  }
   /* Vraies vidéos en haut de 3 pages (Jean-Luc, 2026-11-24), sans la photo dessous (l'image d'attente est la 1re image
      de la vidéo) : Couscous party (tajine de légumes fumant, Pexels 3015488 ; aucune vidéo libre de couscous n'existe),
      Buffet indien (grande table de plats indiens, Pexels 8811071), La carte Magnolia (chef qui dresse une assiette
@@ -2457,6 +2465,16 @@ const CORBEILLES_REMPLACEES = [
 ];
 /* Boissons sans photo (Jean-Luc, 2026-11-24) : vraies photos libres, regardées une à une, sans étiquette lisible.
    Posées une fois, seulement si la fiche n'a toujours pas de photo. Sources dans data/credits-photos-univers.md */
+/* photos des lieux qui n'en avaient pas (Jean-Luc, 2026-11-28) : les noms affichés sont ceux de Magnolia, le vrai
+   bateau est indiqué dans la source (jamais affichée sur le site). Copies réduites dans public/site/c/lieux/. */
+const lieuPh = (slug, n) => Array.from({ length: n }, (_, i) => `/site/c/lieux/${slug}-${i + 1}.webp`);
+const PHOTOS_LIEUX = {
+  'le-nashville': { photos: lieuPh('le-nashville', 7), source: 'Bateau « Tennessee » de la Compagnie des Bateaux à Roue : photos de leur site officiel, www.bateaux-a-roue.fr/la-flotte/tennessee/ (accord du lieu à demander).' },
+  'le-petit-mississippi': { photos: lieuPh('le-petit-mississippi', 6), source: 'Bateau « Mississippi » de la Compagnie des Bateaux à Roue : photos de leur site officiel, www.bateaux-a-roue.fr/la-flotte/mississippi/ (accord du lieu à demander).' },
+  'le-reve-flottant': { photos: lieuPh('le-reve-flottant', 6), source: 'Bateau « Playtime » (quai d’Austerlitz) : photos de son site officiel, www.peniche-evenementiel-paris.fr (accord du lieu à demander).' },
+  'le-yacht-de-paris': { photos: lieuPh('le-yacht-de-paris', 6), source: 'Yacht « La Perle Noire » de Paris Yacht Marina (Port de Grenelle) : photos 1-2 de leur site officiel www.parisyachtmarina.com, photos 3-6 fournies par le lieu à alfredmeeting.com (fiche « La Perle Noire ») (accord du lieu à demander).' },
+};
+
 const PHOTOS_BOISSONS = [
   ['bordeaux-rouge-videau-origine', 'https://images.pexels.com/photos/2954929/pexels-photo-2954929.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Verre de vin rouge au milieu des vignes'],
   ['chateau-la-gordonne-verite-du-terroir', 'https://images.pexels.com/photos/8473211/pexels-photo-8473211.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Bouteille et verre de vin rouge, grappe de raisin'],
