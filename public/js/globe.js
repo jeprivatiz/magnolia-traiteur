@@ -233,9 +233,7 @@
     marque && marque.remove(); carteVoir && carteVoir.remove();
     const el = document.createElement('div'); el.className = 'sm-point'; el.innerHTML = '<i></i><i></i><b></b>';
     marque = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(c).addTo(map);
-    const box = document.createElement('a'); box.className = 'sm-case'; box.href = x.href;
-    box.innerHTML = `${x.vignette ? `<img src="${esc(x.vignette)}" alt="">` : ''}<span><b>${esc(x.nom)}</b><small>Voir nos propositions →</small></span>`;
-    carteVoir = new maplibregl.Marker({ element: box, anchor: mobile() ? 'top' : 'bottom-left', offset: mobile() ? [0, 18] : [14, -14] }).setLngLat(c).addTo(map);
+    /* plus de case « Voir nos propositions » : la page s'ouvre toute seule à l'arrivée du pointillé (Jean-Luc, 2026-11-28) */
     /* la Terre tourne vers le pays */
     if (voler && !plat()) map.flyTo({ center: [c[0] - (mobile() ? 0 : 6), Math.max(-35, Math.min(45, c[1] - 4))], zoom: zoomBase() + .35, duration: calme ? 0 : 2200, essential: true, curve: 1.2 });
     /* nouveau parcours (Jean-Luc, 2026-11-28) : un pointillé part tout doucement du pavé vers le pays,
@@ -243,7 +241,6 @@
     cancelAnimationFrame(arcAnim); clearTimeout(ouvrirT);
     map.getSource('arc').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [PARIS, PARIS] } });
     arcPts = null; pointe && pointe.getElement().classList.remove('on');
-    carteVoir.getElement().classList.add('attente');
     if (calme) { flecheT0 = 0; arrivee(); } else flecheT0 = performance.now() + 150;
     /* filet de sécurité : si le pavé ou le pays n'est pas à l'écran, on arrive quand même */
     ouvrirT = setTimeout(() => { if (flecheT0) { flecheT0 = 0; arrivee(); } }, DUREE_POINTILLE + 2500);
