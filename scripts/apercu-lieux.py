@@ -4,13 +4,11 @@ from io import BytesIO
 from PIL import Image, ImageOps, ImageDraw
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36'}
 PAGES = {
-  'perle': ['https://www.parisyachtmarina.com/en/perle-noire-yacht/', 'https://www.perlenoire.paris/', 'https://www.parisyachtmarina.com/evenements/lieu-reception-30-60-invites-paris/'],
-  'playtime': ['https://www.peniche-evenementiel-paris.fr/', 'https://www.peniche-evenementiel-paris.fr/nos-espaces'],
+  'alfred': ['https://www.alfredmeeting.com/en/location-lieu/la-perle-noire', 'https://www.parisyachtmarina.com/evenements/lieu-reception-30-60-invites-paris/', 'https://www.parisyachtmarina.com/en/home/'],
 }
 B = 'https://www.bateaux-a-roue.fr/wp-content/uploads/'
 DIRECT = {
-  'miss': [B + x for x in ['2019/09/mississippi-exterieur2.jpg', '2018/12/mississippi-inside-1.jpg', '2025/08/AL24_CIE_BATEAUX_ROUES_MISSISSIPPI_072_WEB.jpg', '2024/10/Bateaux_a_Roue_Mississippi_Int2-1.jpg', '2018/12/mississippi-inside2.jpg', '2025/08/AL24_CIE_BATEAUX_ROUES_MISSISSIPPI_008_WEB.jpg', '2024/10/Bateaux_a_Roue_Mississippi_Int3-1.jpg']],
-  'tenn': [B + x for x in ['2019/01/Bateaux_a_Roue_Tennessee_Ext3.jpg', '2024/10/Bateaux_a_Roue_Tennessee_Ext3.jpg', '2025/08/tenessee.jpg', '2025/08/tenessee-2.jpg', '2025/03/tennessee_photo_2.jpg', '2025/03/tennessee_photo_6.jpg', '2025/03/tennessee_slider_3.jpg', '2025/03/tennessee_photo_4.jpg']],
+  'mag': ['https://www.magnoliatraiteur.fr/wp-content/uploads/2025/11/' + x for x in ['la-perle-noire-pont-bar-superieur.jpg','la-perle-noire-7.jpg','la-perle-noire-pont-superieur.jpg','la-perle-noire-8.jpg','la-perle-noire-5.jpg','la-perle-noire-6.jpg','la-perle-noire-1.jpeg','la-perle-noire-2.jpeg','la-perle-noire-3.jpeg','la-perle-noire-4.jpeg','perle-noire-avant-de-nuit-1.jpg','la-perle-noire-5-1.jpg','la-perle-noire-5.jpeg','la-perle-noire-6.jpeg','la-perle-noire-7.jpeg']],
 }
 def get(u):
     return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30).read()
@@ -38,14 +36,15 @@ for tag, pages in PAGES.items():
         for c in cands:
             c = urllib.parse.urljoin(p, html.unescape(c))
             base = re.sub(r'-\d+x\d+(?=\.\w+$)', '', c)
-            if re.search(r'logo|icon|favicon|picto|sprite', base, re.I): continue
+            if re.search(r'logo|icon|favicon|picto|sprite|flag|avatar', base, re.I): continue
+            if 'alfredmeeting' in p and 'perle' not in base.lower() and 'partner' not in base.lower(): continue
             if base not in vus: vus.append(base)
     print(tag, len(vus), 'candidates')
     n = 0
     for u in vus[:45]:
         if save(tag, n, u): n += 1
-open('apercu-lieux/sources.tsv', 'w').write('\n'.join(sources) + '\n')
-for tag in ['miss', 'tenn', 'perle', 'playtime']:
+open('apercu-lieux/sources2.tsv', 'w').write('\n'.join(sources) + '\n')
+for tag in ['mag', 'alfred']:
     fs = sorted(f for f in os.listdir('apercu-lieux') if f.startswith(tag + '-') and f.endswith('.jpg'))
     if not fs: continue
     cols = 5; W = 320; H = 220; rows = (len(fs) + cols - 1) // cols
