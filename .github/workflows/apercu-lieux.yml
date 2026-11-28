@@ -1,0 +1,26 @@
+name: Apercu photos des lieux (temporaire)
+
+# Outil temporaire (accord de Jean-Luc, 2026-11-28) : le serveur de travail ne joint pas les sites des lieux, c'est GitHub qui télécharge.
+on:
+  push:
+    branches: [claude/project-thread-7c60j0]
+    paths:
+      - .github/workflows/apercu-lieux.yml
+      - scripts/apercu-lieux.py
+
+permissions:
+  contents: write
+
+jobs:
+  apercu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pillow && python3 scripts/apercu-lieux.py; ls -la apercu-lieux; cat apercu-lieux/sources.tsv
+      - run: |
+          git config user.name "magnolia-bot"
+          git config user.email "magnolia-bot@users.noreply.github.com"
+          git add apercu-lieux
+          git commit -m "Aperçu temporaire des photos des lieux" || exit 0
+          git pull --rebase && git push
