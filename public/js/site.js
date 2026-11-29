@@ -232,23 +232,32 @@
         <p class="compo-note">Quantités modifiables ici ou dans votre sélection. Notre équipe vérifie tout avec vous avant la commande.</p>`;
       out.hidden = false;
     };
+    /* la proposition précédente disparaît entièrement (Jean-Luc, 2026-11-29 : « que la page redevienne blanche ») */
+    let tour = 0;
+    const vider = () => { tour++; res = null; out.innerHTML = ''; out.hidden = true; };
     const lance = async () => {
+      vider(); const moi = tour;
       const d = new FormData(f);
       /* tous les champs du formulaire ; cases multiples (spécialités, options) jointes par des virgules */
       const q = new URLSearchParams({ essai });
       for (const k of new Set(d.keys())) q.set(k, d.getAll(k).join(','));
       out.hidden = false; out.innerHTML = '<p class="compo-load">Nous composons votre buffet…</p>';
       out.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      try { const [r] = await Promise.all([fetch((compo.dataset.compoApi || '/api/composer-buffet') + '?' + q).then(x => x.json()), new Promise(ok => setTimeout(ok, 450))]); res = r; dessine(); }
-      catch { out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
+      try {
+        const [r] = await Promise.all([fetch((compo.dataset.compoApi || '/api/composer-buffet') + '?' + q, { cache: 'no-store' }).then(x => x.json()), new Promise(ok => setTimeout(ok, 700))]);
+        if (moi !== tour) return; /* un critère a changé entre-temps : on n'affiche pas l'ancien calcul */
+        res = r; dessine();
+      } catch { if (moi === tour) out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
     };
     f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
+    /* un critère change (régime, spécialités, invités, budget, options) : l'ancienne proposition s'efface aussitôt */
+    ['input', 'change'].forEach(ev => f.addEventListener(ev, () => { if (!out.hidden) { essai = 0; vider(); } }));
     out.addEventListener('click', e => {
       const b = e.target.closest('[data-cq]');
       if (b) { const l = res.lignes[+b.dataset.cq]; l.qte = Math.max(l.min || 1, l.qte + (+b.dataset.d)); dessine(); return; }
       const x = e.target.closest('[data-cx]');
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
-      if (e.target.closest('[data-compo-autre]')) { essai++; res = null; out.innerHTML = ''; lance(); return; }
+      if (e.target.closest('[data-compo-autre]')) { essai++; lance(); return; }
       if (e.target.closest('[data-compo-add]')) {
         const note = res.note || `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
         res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: l.choix || {}, supCents: 0, supplements: [], resume: l.resume || '', note, personnel: null, pack: null, lieu: false }));
