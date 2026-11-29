@@ -321,6 +321,7 @@ async function createApp(opts = {}) {
     cat.invalidate?.();
     await store.set('_migr/sansMaterielTraiteur', { at: new Date().toISOString(), fiches: n });
   }
+  await require('./vegetarien').migrer(store, cat);
   if (!(await store.get('_migr/caveMagnolia'))) {
     const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     for (const { id, data: p } of await store.list('produits')) {
@@ -3989,7 +3990,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   for (const [u, t] of [['/cgv', 'Conditions générales de vente'], ['/mentions-legales', 'Mentions légales'], ['/confidentialite', 'Confidentialité'], ['/allergenes', 'Allergènes'], ['/conseils', 'Nos conseils'], ['/references', 'Nos références']]) app.get(u, page(c => views.legal(c, u, t)));
   /* pages spécialités du brouillon : gardées pour le référencement */
-  const SPECIALITES = { '/buffet-antillais': ['Buffet antillais', 'antillais'], '/buffet-chinois': ['Buffet chinois', 'chinois'], '/buffet-indien': ['Buffet indien', 'indien'], '/paella': ['Paëlla', 'paella'], '/traiteur-vegetarien-vegan': ['Traiteur végétarien et vegan', 'vegetarien vegan'], '/art-de-surprendre': ['L’art de surprendre', 'magicien'] };
+  const SPECIALITES = { '/buffet-antillais': ['Buffet antillais', 'antillais'], '/buffet-chinois': ['Buffet chinois', 'chinois'], '/buffet-indien': ['Buffet indien', 'indien'], '/paella': ['Paëlla', 'paella'], '/art-de-surprendre': ['L’art de surprendre', 'magicien'] };
   app.get(Object.keys(SPECIALITES), page((c, req, res) => {
     const VERS = { '/buffet-antillais': 'buffet-antillais', '/buffet-chinois': 'buffet-chinois', '/buffet-indien': 'buffet-indien', '/paella': 'paella-party' };
     const sm = c.rubriques.find(x => x.slug === 'saveurs-du-monde');

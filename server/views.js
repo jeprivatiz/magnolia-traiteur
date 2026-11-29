@@ -181,6 +181,11 @@ ${scripts}
 </html>`;
 }
 
+/* étiquette Végan / Végétarien (champ produit regime, server/vegetarien.js) */
+function regimeTag(p, cls = '') {
+  const t = require('./vegetarien').regimeNom(p?.regime);
+  return t ? `<span class="regime regime-${esc(p.regime)}${cls ? ' ' + cls : ''}">${p.regime === 'vegan' ? '🌱 ' : '🌿 '}${t}</span>` : '';
+}
 function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   const { prix, unite } = prixCourt(p, euros);
@@ -192,7 +197,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
   return `<a class="card" href="${prodHref(p)}" data-card data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
-    <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}</div>
+    <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}</div>
     <div class="card-b"><h3>${titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
@@ -858,7 +863,9 @@ function sectionsRub(r, liste) {
   /* un produit venu d'une autre rubrique peut avoir sa section propre à celle-ci (champ produit rangements[slug]) :
      ex. le château gonflable, « Pour les enfants » dans Musique & spectacles, « Jeux & loisirs » dans Mobilier et matériel à la location */
   const sec = p => { const k = (p.rangements || {})[r.slug]; return RANGEMENTS.some(([x]) => x === k) ? k : rangementDe(p); };
-  return R.map(([k, t]) => [k, (r.titresSections || {})[k] || t, L.filter(p => sec(p) === k)]).filter(b => b[2].length);
+  /* Produits végétariens et véganes : dans chaque spécialité, entrées, plats, accompagnements puis desserts */
+  const rang = p => { const i = RANGEMENTS.findIndex(([x]) => x === rangementDe(p)); return i < 0 ? 99 : i; };
+  return R.map(([k, t]) => { const P = L.filter(p => sec(p) === k); return [k, (r.titresSections || {})[k] || t, k.startsWith('veg-') ? P.sort((a, b) => rang(a) - rang(b)) : P]; }).filter(b => b[2].length);
 }
 /* La cave de Magnolia (Jean-Luc, 2026-11-25) : la page s'ouvre sur ses catégories, une photo chacune. On touche une catégorie :
    seule celle-ci reste affichée (public/js/site.js, « catégories »), pour ne pas faire défiler toute la cave sur téléphone. */
@@ -990,7 +997,7 @@ function produit(c, p) {
     <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}</div>
     <div class="fiche-info">
       <p class="eyebrow"><a href="/${esc(r.slug)}">${esc(r.nom)}</a></p>
-      <h1>${titreHtml(p.titre)}</h1>
+      <h1>${titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
       <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` <strong class="portion">(${esc(p.contenuPortion)})</strong>` : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(p.unite || '')}${p.min > 1 && p.unite && !/s$/.test(p.unite) ? 's' : ''}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
