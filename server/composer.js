@@ -84,12 +84,17 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budgetPers = budgetCents > 0 ? (budgetTotal ? budgetCents / invites : budgetCents) : 0;
   const tous = candidats(c, regime, specs);
-  const parCours = Object.fromEntries(COURS.map(([k]) => [k, tous.filter(p => coursDe(p) === k)]));
+  /* « Une autre proposition » : à chaque essai, la carte est mélangée autrement (tirage fixe pour un même essai), pour que les
+     choix ET les remplacements faits pour tenir le budget changent vraiment (Jean-Luc, 2026-11-29 : « ça reste bloqué ») */
+  let graine = essai * 7919 + 17;
+  const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
+  const melanger = L => { L = L.slice(); if (!essai) return L; for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
+  const parCours = Object.fromEntries(COURS.map(([k]) => [k, melanger(tous.filter(p => coursDe(p) === k))]));
   const K = sortes(invites);
   const choix = {};
   for (const [k] of COURS) {
     const n = Math.min(K[k], parCours[k].length);
-    choix[k] = depart(parCours[k], n, essai, specs.length !== 1);
+    choix[k] = depart(parCours[k], n, 0, specs.length !== 1);
   }
   const coutPers = () => COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length) * p.prixCents, 0), 0) / invites;
   /* au-dessus du budget : on remplace le produit le plus cher par le moins cher encore libre du même cours */
