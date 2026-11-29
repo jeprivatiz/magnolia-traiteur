@@ -717,6 +717,53 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/premiumVideoSaumon', { at: new Date().toISOString() });
   }
+  /* Jean-Luc (2026-11-29, 2e passage) : la « Description sous le prix » (sousPhoto) est un TABLEAU de lignes, que les reprises
+     précédentes ne lisaient pas : les huîtres y restaient. Une fois : huîtres retirées partout, stand de saumon fumé pendant 1 h,
+     cocktail en 20 pièces (14 salées + 6 sucrées), corbeille de fruits de saison de 7 kg en dessert. Prix inchangé. */
+  if (!(await store.get('_migr/premiumVingtPieces'))) {
+    const p = await store.get('produits/cocktail-premium-magnolia');
+    if (p) {
+      const MER = /hu[iî]tres?|oyster|crevettes grises|bulots?|glace pil[ée]e|fruits de mer/i;
+      const STAND = 'Animation saumon fumé pendant 1 h : le saumon est tranché devant vos invités et servi sur toasts, au fil des envies.';
+      const CORB = 'Une généreuse corbeille de fruits de saison de 7 kg, pour sublimer votre buffet sucré et régaler vos invités.';
+      const PUCE = /^[-•]\s+/;
+      const vingt = t => typeof t !== 'string' ? t : t.replace(/\b22 pièces/gi, '20 pièces').replace(/\b16 PIÈCES SALÉES/g, '14 PIÈCES SALÉES').replace(/\b16 pièces salées/gi, '14 pièces salées')
+        .replace(/pendant toute la durée du buffet/gi, 'pendant 1 h').replace(/pendant tout le buffet/gi, 'pendant 1 h');
+      const nette = t => {
+        if (typeof t !== 'string') return t;
+        t = vingt(t).replace(/,?\s*accompagnées\s+d[’']\s*hu[iî]tres/gi, ', accompagnées d’un stand de saumon fumé et d’une généreuse corbeille de fruits de saison');
+        return MER.test(t) ? t.split(/(?<=[.!?])\s+/).filter(ph => !MER.test(ph)).join(' ').trim() : t;
+      };
+      const y = { ...p };
+      y.extrait = '20 pièces raffinées, un stand de saumon fumé pendant 1 h et une généreuse corbeille de fruits de saison de 7 kg.';
+      y.description = ['20 pièces raffinées : 14 pièces salées (canapés, mini-pièces froides et chaudes) et 6 pièces sucrées.', STAND, 'En dessert : ' + CORB.charAt(0).toLowerCase() + CORB.slice(1)];
+      for (const k of ['seoDescription', 'seoTitre', 'accroche']) if (typeof y[k] === 'string') y[k] = nette(y[k]);
+      if (y.seoAuto && typeof y.seoAuto === 'object') y.seoAuto = Object.fromEntries(Object.entries(y.seoAuto).map(([k, v]) => [k, nette(v)]));
+      if (Array.isArray(y.details)) y.details = y.details.map(nette).filter(Boolean);
+      /* description sous le prix : tableau de lignes (ou ancien texte) */
+      const lignes = Array.isArray(y.sousPhoto) ? y.sousPhoto.flatMap(l => String(l ?? '').split('\n')) : typeof y.sousPhoto === 'string' ? y.sousPhoto.split('\n') : [];
+      if (lignes.some(l => l.trim())) {
+        const TITRE = /(?:notre\s+)?plateaux?\s+(?:de\s+)?fruits\s+de\s+mer|hu[iî]tres\s*&\s*fruits\s+de\s+mer|notre\s+stand\s+de\s+saumon\s+fum[ée]/i;
+        const out = []; let place = false, saute = false;
+        for (const l0 of lignes) {
+          const l = vingt(l0);
+          if (TITRE.test(l)) { if (!place) { out.push(l.replace(TITRE, 'NOTRE STAND DE SAUMON FUMÉ'), '- ' + STAND); place = true; } saute = true; continue; }
+          if (saute) { if (!l.trim()) { out.push(l); saute = false; continue; } if (PUCE.test(l)) continue; saute = false; }
+          if (/corbeille de fruits/i.test(l) && !/accompagnées/i.test(l)) continue; /* remise proprement plus bas */
+          if (/^\s*\*\*\s*CORBEILLE DE FRUITS/i.test(l)) continue;
+          if (MER.test(l)) { const n = nette(l); if (n && !/^[-•]\s*$/.test(n)) out.push(n); continue; }
+          out.push(l);
+        }
+        if (!place) { const i = out.findIndex(l => /mini[\s-]*pi[eè]ces\s+froides/i.test(l)); const bloc = ['**NOTRE STAND DE SAUMON FUMÉ**', '- ' + STAND, '']; if (i >= 0) out.splice(i, 0, ...bloc); else out.push('', ...bloc); }
+        while (out.length && !out[out.length - 1].trim()) out.pop();
+        out.push('', '**CORBEILLE DE FRUITS DE SAISON**', '- ' + CORB);
+        const net = out.filter((l, i) => l.trim() || (out[i - 1] || '').trim());
+        y.sousPhoto = Array.isArray(y.sousPhoto) ? net : net.join('\n');
+      }
+      if (JSON.stringify(y) !== JSON.stringify(p)) await store.set('produits/cocktail-premium-magnolia', y);
+    }
+    await store.set('_migr/premiumVingtPieces', { at: new Date().toISOString() });
+  }
 
   /* ---------- titres et descriptions « dans Google » (Jean-Luc, 2026-11-24) ----------
      À chaque démarrage : les cases vides des produits, rubriques et spécialités sont remplies (jamais un texte tapé à la main).
