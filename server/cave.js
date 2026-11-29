@@ -838,7 +838,7 @@ const TROPICANA = [
     extrait: 'Pur jus d’orange Tropicana Pure Premium, sans pulpe, bouteille de 1 litre.', description: ['Pur jus d’orange Tropicana Pure Premium, sans pulpe et sans sucres ajoutés, bouteille de 1 litre à partager.', FRAIS] },
   { slug: 'jus-de-pomme-tropicana-1-l', titre: 'Jus de pomme Tropicana (1 L)', ordre: 8.2, photo: ['/site/c/cave/tropicana-pomme-1-l.webp', 'Bouteille de jus de pomme Tropicana 1 L'],
     extrait: 'Pur jus de pommes pressées Tropicana, bouteille de 1 litre.', description: ['Pur jus de pommes pressées Tropicana, pommes d’origine France, sans sucres ajoutés, bouteille de 1 litre à partager.', FRAIS] },
-  { slug: 'jus-d-ananas-tropicana-1-l', titre: 'Jus d’ananas Tropicana (1 L)', ordre: 8.3, photo: ['/site/c/cave/tropicana-ananas-1-l.webp', 'Bouteille de jus Tropicana Pure Premium Ananas Plaisir 1 L'],
+  { slug: 'jus-d-ananas-tropicana-1-l', titre: 'Jus d’ananas Tropicana (1 L)', ordre: 8.3, photo: ['/site/c/cave/tropicana-ananas-plaisir-1-l.webp', 'Bouteille de Tropicana Pure Premium Ananas Plaisir 1 L'],
     extrait: 'Tropicana Pure Premium Ananas Plaisir, 100 % pur jus, bouteille de 1 litre.', description: ['Tropicana Pure Premium Ananas Plaisir, 100 % pur jus de fruits sans sucres ajoutés, bouteille de 1 litre à partager.', FRAIS] },
 ];
 async function tropicanaCave(store) {
@@ -855,9 +855,17 @@ async function tropicanaCave(store) {
   await store.set('_migr/caveTropicana1', { at: new Date().toISOString() });
 }
 
+/* Tropicana ananas : photo de la bouteille fournie par Jean-Luc (2026-11-29), à la place de la photo d'Open Food Facts */
+async function tropicanaAnanasPhoto(store) {
+  if (await store.get('_migr/caveTropicanaAnanas1')) return;
+  const x = await store.get('produits/jus-d-ananas-tropicana-1-l');
+  if (x) await store.set('produits/jus-d-ananas-tropicana-1-l', { ...x, photos: [{ src: '/site/c/cave/tropicana-ananas-plaisir-1-l.webp', alt: 'Bouteille de Tropicana Pure Premium Ananas Plaisir 1 L' }] });
+  await store.set('_migr/caveTropicanaAnanas1', { at: new Date().toISOString() });
+}
+
 async function initCave(store) {
   await prixCave(store);
-  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); return k; }
+  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); return k; }
   const now = new Date().toISOString();
   let n = 0;
   for (const d of await store.list('produits')) {
@@ -913,7 +921,7 @@ async function initCave(store) {
   await valettePrix(store);
   await minutyCave(store);
   await rosesCave2(store);
-  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); return n + k;
+  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); return n + k;
 }
 
 module.exports = { texteBarCocktails, BARMAN, OPEN_BAR_VC, CAVE_SECTIONS, CAVE_PRODUITS, AJOUTS_CAVE, CAVE_GARDEES, INTRO_CAVE, ttc, initCave };
