@@ -638,7 +638,7 @@ const LANDINGS = {
   'paella-party': {
     surtitre: 'Traiteur paëlla · par Magnolia Traiteur',
     signature: 'Le soleil de l’Espagne à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur paëlla sur Paris et l’Île-de-France', 'Paëlla mijotée devant vos invités', 'Livraison 7 j/7', 'Anniversaires · mariages · fêtes d’été · entreprises'],
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur paëlla sur Paris et l’Île-de-France', 'Matériel fourni pour la présentation', 'Livraison 7 j/7', 'Anniversaires · mariages · fêtes d’été · entreprises'],
     avis: ['mt_59319', 'mt_46691', 'mt_45477', 'mt_51410', 'mt_59295', 'mt_53738'],
     avisTitre: 'Ils se sont régalés de notre paëlla',
     equipe: {
