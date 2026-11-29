@@ -707,6 +707,16 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/premiumSaumonFume', { at: new Date().toISOString() });
   }
+  /* Jean-Luc (2026-11-29) : en tête de la galerie du Cocktail Premium, une VIDÉO de saumon fumé servi (pas une photo).
+     Vraie vidéo libre Pexels 33391486, recadrée en 4:3, muette (data/credits-videos-animations.md). Une fois ; une vidéo choisie
+     ensuite à la main dans le back-office n'est pas touchée. */
+  if (!(await store.get('_migr/premiumVideoSaumon'))) {
+    const p = await store.get('produits/cocktail-premium-magnolia');
+    if (p && (!p.video || !p.video.src || /hu[iî]tre|oyster/i.test(JSON.stringify(p.video)))) {
+      await store.set('produits/cocktail-premium-magnolia', { ...p, video: { src: '/site/v/animations/saumon-fume-service.mp4', poster: '/site/v/animations/saumon-fume-service.jpg' } });
+    }
+    await store.set('_migr/premiumVideoSaumon', { at: new Date().toISOString() });
+  }
 
   /* ---------- titres et descriptions « dans Google » (Jean-Luc, 2026-11-24) ----------
      À chaque démarrage : les cases vides des produits, rubriques et spécialités sont remplies (jamais un texte tapé à la main).
