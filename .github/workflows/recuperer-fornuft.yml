@@ -19,26 +19,13 @@ jobs:
       - name: Recherche et téléchargement
         run: |
           mkdir -p tmp-fornuft && cd tmp-fornuft
-          curl -fsSL -A "Mozilla/5.0" "https://sik.search.blue.cdtapps.com/fr/fr/search-result-page?q=fornuft&size=40&types=PRODUCT" -o recherche.json || echo "échec recherche"
-          python3 - <<'PY'
-          import json, re, subprocess
-          try: d = json.load(open('recherche.json'))
-          except Exception as e: print('json', e); d = {}
-          urls = []
-          def walk(x):
-              if isinstance(x, dict):
-                  if 'pipUrl' in x or 'mainImageUrl' in x:
-                      urls.append((x.get('name'), x.get('typeName'), x.get('itemMeasureReferenceText'), x.get('pipUrl'), x.get('mainImageUrl'), x.get('contextualImageUrl')))
-                  for v in x.values(): walk(v)
-              elif isinstance(x, list):
-                  for v in x: walk(v)
-          walk(d)
-          with open('liste.txt', 'w') as f:
-              for i, u in enumerate(urls):
-                  f.write(' | '.join(map(str, u)) + '\n')
-                  if u[4] and ('fornuft' in (u[4] or '').lower()):
-                      subprocess.run(['curl', '-fsSL', '-A', 'Mozilla/5.0', '-o', f'{i:02d}.jpg', u[4].split('?')[0] + '?f=xxl'])
-          PY
+          curl -fsSL -A "Mozilla/5.0" -o set.jpg "https://www.ikea.com/fr/fr/images/products/foernuft-menagere-24-pieces-acier-inoxydable__0557270_pe660774_s5.jpg?f=xxl" || echo échec set
+          curl -fsSL -A "Mozilla/5.0" -o ambiance.jpg "https://www.ikea.com/fr/fr/images/products/foernuft-menagere-24-pieces-acier-inoxydable__1521190_pe1013104_s5.jpg?f=xxl" || echo échec ambiance
+          curl -fsSL -A "Mozilla/5.0" -o fourchette.jpg "https://www.ikea.com/fr/fr/images/products/foernuft-fourchette-acier-inoxydable__0714592_pe730133_s5.jpg?f=xxl" || echo échec fourchette
+          curl -fsSL -A "Mozilla/5.0" -o couteau.jpg "https://www.ikea.com/fr/fr/images/products/foernuft-couteau-acier-inoxydable__0714605_pe730140_s5.jpg?f=xxl" || echo échec couteau
+          curl -fsSL -A "Mozilla/5.0" -o cuillere.jpg "https://www.ikea.com/fr/fr/images/products/foernuft-cuillere-acier-inoxydable__0714606_pe730141_s5.jpg?f=xxl" || echo échec cuillere
+          curl -fsSL -A "Mozilla/5.0" -o petite-cuillere.jpg "https://www.ikea.com/fr/fr/images/products/foernuft-petite-cuillere-acier-inoxydable__0714644_pe730142_s5.jpg?f=xxl" || echo échec petite-cuillere
+          touch liste.txt
           cat liste.txt; ls -la
       - name: Enregistrer
         run: |
