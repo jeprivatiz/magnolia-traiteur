@@ -10,6 +10,7 @@ const _euros = euros;
 const { prixCourt } = require('./catalogue');
 const { regleAcompte } = require('./devis');
 const FAC = require('./factures');
+const PROMOS = require('./promos');
 
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36); /* change à chaque mise en ligne : force le rechargement du CSS et du JS */
 const MONO = '<img class="mono" src="/brand/monogramme.svg" alt="" width="40" height="34">';
@@ -172,7 +173,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
 ${path === '/' ? '' : `<button type="button" class="retour" data-retour aria-label="Revenir à la page précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Page précédente</span></button>`}
 ${/^\/(espace-client|ma-selection)/.test(path) ? '' : `<button type="button" class="partage" data-partage aria-label="Partager cette page">${icon.share}<span>Partager</span></button>`}
 <div class="toast" data-toast role="status" aria-live="polite"></div>
-<script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs) }, origine: R.origine, evenements: R.evenements }).replace(/</g, '\\u003c')};</script>
+<script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs) }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c) }).replace(/</g, '\\u003c')};</script>
 <script src="/js/livraison-paliers.js?v=${V}" defer></script>
 <script src="/js/site.js?v=${V}" defer></script>
 ${scripts}
@@ -1090,7 +1091,7 @@ function selection(c) {
       <label>Votre message <small>(allergies, déroulé, accès…)</small><textarea name="message" rows="3"></textarea></label>
       <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).</span></label>
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
-      <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
+      <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
       <p class="small center">Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
     </form>
@@ -1412,7 +1413,7 @@ function espace(c, { client, demandes, devis, factures }) {
 
 function devisLignesHtml(d) {
   return `<table class="tab"><thead><tr><th>Désignation</th><th class="n">Qté</th><th class="n">PU TTC</th><th class="n">Total TTC</th></tr></thead><tbody>
-  ${(d.lignes || []).map(l => l.type === 'titre' ? `<tr class="t"><td colspan="4">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}${l.remisePct && l.puBaseCents > l.puCents ? `<small class="rem">Remise ${esc(String(l.remisePct).replace('.', ','))} %</small>` : ''}</td><td class="n">${esc(l.qte)} ${esc(l.unite || '')}</td><td class="n">${l.remisePct && l.puBaseCents > l.puCents ? `<s>${esc(euros(l.puBaseCents))}</s><br>` : ''}${esc(euros(l.puCents))}</td><td class="n">${esc(euros(Math.round(l.puCents * l.qte)))}</td></tr>`).join('')}
+  ${(d.lignes || []).map(l => l.type === 'titre' ? `<tr class="t"><td colspan="4">${esc(l.designation)}</td></tr>` : `<tr><td>${titreHtml(l.designation)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}${l.remisePct && l.puBaseCents > l.puCents ? `<small class="rem">${l.promo ? `🎁 Offre promo −${esc(String(l.remisePct).replace('.', ','))} %` : `Remise ${esc(String(l.remisePct).replace('.', ','))} %`}</small>` : l.promo && l.puCents < 0 ? '<small class="rem">🎁 Offre promo</small>' : ''}</td><td class="n">${esc(l.qte)} ${esc(l.unite || '')}</td><td class="n">${l.remisePct && l.puBaseCents > l.puCents ? `<s>${esc(euros(l.puBaseCents))}</s><br>` : ''}${esc(euros(l.puCents))}</td><td class="n">${esc(euros(Math.round(l.puCents * l.qte)))}</td></tr>`).join('')}
   </tbody></table>`;
 }
 function totauxHtml(t) {

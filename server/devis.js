@@ -29,7 +29,7 @@ const RUB_PERSONNEL = 'personnel';
 const produitPersonnel = p => !!(p && (p.rubrique === RUB_PERSONNEL || (p.autresRubriques || []).includes(RUB_PERSONNEL)));
 const estPersonnel = (l, bySlug) => !!(l && l.type !== 'titre' && (l.personnel === true || (bySlug && produitPersonnel(bySlug.get(l.produit)))));
 /* lignes protégées : hors remise globale */
-const horsRemise = l => estLivraison(l) || l?.personnel === true;
+const horsRemise = l => estLivraison(l) || l?.personnel === true || !!(l?.promo && (l.puCents || 0) < 0); /* ligne « Offre promo » en euros : déjà une remise */
 /* part de chaque ligne après la remise sur le total : la remise ne porte que sur les lignes hors livraison et hors personnel */
 function ratioRemise(lignes, remiseCents) {
   const hors = lignes.filter(l => !horsRemise(l)).reduce((s, l) => s + Math.round((l.puCents || 0) * (Number(l.qte) || 0)), 0);
@@ -155,15 +155,18 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
   const out = [];
   for (const l of demande.lignes || []) {
     const p = catalogue.bySlug.get(l.slug);
+    /* offre promo en pourcentage (server/promos.js), figée au moment de la demande : prix barré + remise sur la ligne */
+    const pr = l.promo?.pct > 0 ? l.promo : null;
+    const promoPu = pu => pr ? { puCents: Math.round(pu * (1 - pr.pct / 100)), puBaseCents: pu, remisePct: pr.pct, promo: { id: pr.id, nom: pr.nom } } : { puCents: pu };
     out.push({
       designation: avecPortion(l.titre) + (l.variante ? ' · ' + l.variante : ''),
       detail: [l.resume, l.note ? 'Note : ' + l.note : ''].filter(Boolean).join(' — '),
       qte: Number(l.qte) || 1, unite: l.unite || p?.unite || '',
-      puCents: (l.prixCents ?? p?.prixCents ?? 0) + (l.supCents || 0), coutCents: coutLigne(l, p),
+      ...promoPu((l.prixCents ?? p?.prixCents ?? 0) + (l.supCents || 0)), coutCents: coutLigne(l, p),
       tva: p?.tva ?? 10, produit: l.slug, ...(produitPersonnel(p) ? { personnel: true } : {}),
     });
     for (const x of supplementsParPart(l, p)) {
-      out.push({ designation: 'Supplément ' + x.label.toLowerCase(), detail: `${titreTexte(l.titre)} · ${x.n} part${x.n > 1 ? 's' : ''} × ${(x.puCents / 100).toLocaleString('fr-FR')} € TTC`, qte: x.n, unite: 'part', puCents: x.puCents, coutCents: x.coutCents, tva: p?.tva ?? 10, supplement: x.id });
+      out.push({ designation: 'Supplément ' + x.label.toLowerCase(), detail: `${titreTexte(l.titre)} · ${x.n} part${x.n > 1 ? 's' : ''} × ${(x.puCents / 100).toLocaleString('fr-FR')} € TTC`, qte: x.n, unite: 'part', ...promoPu(x.puCents), coutCents: x.coutCents, tva: p?.tva ?? 10, supplement: x.id });
     }
     if (l.personnel?.nb) {
       out.push({ designation: tarifs.personnel?.label || 'Personnel de service', detail: `${l.personnel.nb} pers. × ${l.personnel.heures} h`, qte: l.personnel.nb * l.personnel.heures, unite: 'heure', personnel: true, puCents: tarifs.personnel?.heureCents || 4188, coutCents: null, tva: 20 });
@@ -172,6 +175,10 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
       const pk = (tarifs.packs || []).find(x => x.id === l.pack.id);
       if (pk) out.push({ designation: pk.label, detail: pk.detail, qte: l.pack.nb || l.qte, unite: 'personne', puCents: pk.prixCents, coutCents: null, tva: 20 });
     }
+  }
+  /* offre promo en euros (« 20 € offerts dès 300 € ») : une ligne en négatif, hors remise globale */
+  for (const m of demande.promoMontants || []) {
+    if (m.cents > 0) out.push({ designation: 'Offre promo : ' + m.nom, detail: 'Remise appliquée automatiquement à la commande sur le site', qte: 1, unite: 'forfait', puCents: -m.cents, coutCents: 0, tva: m.tva ?? 10, promo: { id: m.id, nom: m.nom } });
   }
   if (demande.livraison?.km) {
     /* prix du km du palier de la commande (Jean-Luc, 2026-11-25) : celui enregistré avec la demande, sinon recalculé */

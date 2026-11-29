@@ -17,6 +17,7 @@ const BROCHURE = require('./brochure');
 const { preparerAlerte } = require('./relances');
 const STATS = require('./statistiques');
 const ANC = require('./anciens');
+const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
@@ -1059,8 +1060,12 @@ async function createApp(opts = {}) {
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
     });
+    /* offres promo en cours (Back-office > CRM > Offre promo) : remise calculée ici comme dans « Ma sélection », puis figée sur la demande */
+    const promo = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
+    lignes.forEach((l, i) => { const x = promo.lignes[i]; if (x) { l.promo = { id: x.promo.id, nom: x.promo.nom, pct: x.pct, remiseCents: x.remiseCents }; l.totalCents -= x.remiseCents; } });
+    const promoMontants = promo.montants;
     const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
-    const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0);
+    const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const hz = LIVR.horsZone(b.cp), kmC = hz ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
     const { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
@@ -1070,7 +1075,7 @@ async function createApp(opts = {}) {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
       evenement: { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
-      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC,
+      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents ? { promoMontants, promoRemiseCents: promo.totalCents } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : ''), statut: 'demande',
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
       createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : 'Site', /* source de la demande : venue du site */
@@ -1086,7 +1091,7 @@ async function createApp(opts = {}) {
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
     }
     if (auto?.envoye) return res.json({ ok: true, ref, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
-    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}</li>`).join('');
+    const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
     brevo.sendEmail({ to: contact.email, name: contact.nom, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
       html: `<p>Bonjour ${esc(contact.nom.split(' ')[0])},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
@@ -1739,6 +1744,52 @@ async function createApp(opts = {}) {
     const r = await SOURCES.ajouter(req.body?.nom);
     audit(req.ctx, 'source ajoutée', '_sources/liste', r.nom);
     res.json({ ok: true, nom: r.nom, sources: r.liste });
+  }));
+
+  /* ---------- Offre promo (Jean-Luc, 2026-11-29) : CRM > Offre promo, server/promos.js ---------- */
+  const infosPromo = (p, c) => {
+    const L = PROMOS.produitsConcernes(p, c);
+    const sousCout = p.type === 'pct' ? L.filter(x => x.prixCents != null && x.coutCents > 0 && Math.round(x.prixCents * (1 - p.valeur / 100)) < x.coutCents).map(x => titreTexte(x.titre)) : [];
+    return { ...PROMOS.textes(p, c), lien: PROMOS.lien(p, c), nbProduits: L.length, exemples: L.slice(0, 6).map(x => ({ titre: titreTexte(x.titre), photo: x.photos?.[0]?.src || '', prixCents: x.prixCents, promoCents: x.prixCents == null || p.type !== 'pct' ? null : Math.round(x.prixCents * (1 - p.valeur / 100)) })), sousCout, dateFin: PROMOS.dateLongue(p.fin), dateDebut: PROMOS.dateLongue(p.debut) };
+  };
+  A.get('/promos', wrap(async (req, res) => {
+    const c = await cat.get();
+    const usage = {};
+    for (const { data: d } of await store.list('demandes')) {
+      const vus = new Set();
+      for (const l of d?.lignes || []) if (l.promo?.id) { const u = usage[l.promo.id] = usage[l.promo.id] || { demandes: 0, remiseCents: 0 }; u.remiseCents += l.promo.remiseCents || 0; vus.add(l.promo.id); }
+      for (const m of d?.promoMontants || []) { const u = usage[m.id] = usage[m.id] || { demandes: 0, remiseCents: 0 }; u.remiseCents += m.cents || 0; vus.add(m.id); }
+      for (const id of vus) usage[id].demandes++;
+    }
+    const promos = (await store.list('promos')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.creeLe || '').localeCompare(String(a.creeLe || '')))
+      .map(p => ({ ...p, etat: PROMOS.etat(p), infos: infosPromo(p, c), usage: usage[p.id] || { demandes: 0, remiseCents: 0 } }));
+    const rubriques = c.rubriques.filter(r => r.slug !== 'lieux').map(r => ({ slug: r.slug, nom: r.nom, nb: (c.byRub.get(r.slug) || []).length, masque: r.statut === 'masque' }));
+    const specialites = PROMOS.specialites(c).map(x => ({ ...x, nb: c.produits.filter(p => p.statut !== 'masque' && (p.sous === x.slug || (p.autresSous || []).includes(x.slug))).length }));
+    const produits = c.produits.filter(p => p.statut !== 'masque').map(p => ({ slug: p.slug, titre: titreTexte(p.titre), rubrique: c.rubriques.find(r => r.slug === p.rubrique)?.nom || '', prixCents: p.prixCents ?? null, photo: p.photos?.[0]?.src || '' }));
+    res.set('Cache-Control', 'no-store').json({ promos, rubriques, specialites, produits, aujourdhui: PROMOS.jourParis() });
+  }));
+  /* aperçu d'une offre pas encore enregistrée (textes du pop-up, nombre de prestations, prix sous le coût) */
+  A.post('/promos/apercu', sameSite, json, wrap(async (req, res) => {
+    const c = await cat.get(), p = { id: 'apercu', ...PROMOS.normaliser(req.body || {}) };
+    res.json({ ...infosPromo(p, c), erreurs: PROMOS.erreurs(p) });
+  }));
+  A.post('/promos', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    const b = req.body || {};
+    const id = /^pr_[\w-]{4,20}$/.test(String(b.id || '')) ? b.id : 'pr_' + rid(8);
+    const avant = (await store.get('promos/' + id)) || { id, creeLe: new Date().toISOString(), creePar: req.ctx.name };
+    const p = { ...PROMOS.normaliser(b, avant), id, majLe: new Date().toISOString(), majPar: req.ctx.name };
+    if (!p.nom) p.nom = PROMOS.textes(p, await cat.get()).titre;
+    if (p.statut === 'active') { const e = PROMOS.erreurs(p); if (e.length) return res.status(400).json({ error: e.join(' ') }); }
+    await store.set('promos/' + id, p);
+    cat.invalidate(); audit(req.ctx, avant.majLe ? 'offre promo modifiée' : 'offre promo créée', 'promos/' + id, p.nom);
+    res.json({ ok: true, id });
+  }));
+  A.post('/promos/:id/supprimer', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    const p = await store.get('promos/' + req.params.id);
+    if (!p) return res.status(404).json({ error: 'Offre introuvable.' });
+    await store.delete('promos/' + req.params.id);
+    cat.invalidate(); audit(req.ctx, 'offre promo supprimée', 'promos/' + req.params.id, p.nom);
+    res.json({ ok: true });
   }));
 
   /* ---------- blog « Nos événements en reportage » (Jean-Luc, 2026-11-27) : l'IA rédige, l'équipe relit puis publie ---------- */
@@ -3947,6 +3998,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const r = c.rubriques.find(x => x.slug === req.path.slice(1));
     const liste = r ? c.byRub.get(r.slug) : q.split(" ").flatMap(w => cat.search(c, w, 200)).filter((p, i, a) => a.indexOf(p) === i);
     return views.boutique(c, { titre, liste, path: req.path, photo: liste[0]?.photos?.[0]?.src, chapo: r?.chapo || '' });
+  }));
+  /* page d'une offre promo qui touche plusieurs rubriques, spécialités ou prestations : le bouton du pop-up y mène */
+  app.get('/offre/:id', page((c, req, res, next) => {
+    const p = PROMOS.enCours(c.promos).find(x => x.id === req.params.id);
+    if (!p) { res.redirect(302, '/boutique'); return; }
+    const t = PROMOS.textes(p, c), liste = PROMOS.produitsConcernes(p, c);
+    res.set('X-Robots-Tag', 'noindex');
+    return views.boutique(c, { titre: t.titre, chapo: t.texte, liste, path: '/offre/' + p.id, photo: p.photo || liste[0]?.photos?.[0]?.src, seo: { title: t.titre + ' · Magnolia Traiteur', description: t.texte } });
   }));
   app.get('/:rub', page((c, req, res, next) => {
     const r = c.rubriques.find(x => x.slug === req.params.rub && (x.statut !== 'masque' || apercu(req)));

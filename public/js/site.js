@@ -16,6 +16,30 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navigation privée */ } },
   };
+  /* ---------- offres promo (Back-office > CRM > Offre promo) : même calcul que server/promos.js « calculer » ---------- */
+  const PROMOS = (MG.promos || []);
+  const promoVise = (p, l) => !l.lieu && l.prixCents != null && (p.tout ? !(p.sauf || []).includes(l.slug) : (p.slugs || []).includes(l.slug));
+  const promoBase = l => l.prixCents == null ? 0 : (l.prixCents + (l.supCents || 0)) * (+l.qte || 0) + (l.supplements || []).reduce((s, x) => s + x.n * x.puCents, 0);
+  const promoApres = (l, pct) => Math.round((l.prixCents + (l.supCents || 0)) * (1 - pct / 100)) * (+l.qte || 0) + (l.supplements || []).reduce((s, x) => s + x.n * Math.round(x.puCents * (1 - pct / 100)), 0);
+  function promoCalc(lignes) {
+    const assiette = p => lignes.reduce((s, l) => s + (promoVise(p, l) ? promoBase(l) : 0), 0);
+    const ok = p => !p.minCents || assiette(p) >= p.minCents;
+    const pcts = PROMOS.filter(p => p.type === 'pct' && ok(p));
+    const parLigne = lignes.map(l => {
+      let best = null;
+      for (const p of pcts) if (promoVise(p, l) && (!best || p.valeur > best.valeur)) best = p;
+      if (!best) return null;
+      const r = promoBase(l) - promoApres(l, best.valeur);
+      return r > 0 ? { p: best, pct: best.valeur, remiseCents: r } : null;
+    });
+    const montants = PROMOS.filter(p => p.type === 'eur' && ok(p)).map(p => {
+      const reste = lignes.reduce((s, l, i) => s + (promoVise(p, l) ? promoBase(l) - (parLigne[i]?.remiseCents || 0) : 0), 0);
+      return { p, cents: Math.min(p.valeur, reste) };
+    }).filter(x => x.cents > 0);
+    /* offres pas encore atteintes (minimum de commande) : pour dire au client combien il manque */
+    const manque = PROMOS.filter(p => p.minCents && !ok(p) && lignes.some(l => promoVise(p, l))).map(p => ({ p, cents: p.minCents - assiette(p) }));
+    return { lignes: parLigne, montants, manque, totalCents: parLigne.reduce((s, x) => s + (x?.remiseCents || 0), 0) + montants.reduce((s, x) => s + x.cents, 0) };
+  }
   const toast = (msg, lien) => {
     const t = $('[data-toast]'); if (!t) return;
     t.innerHTML = esc(msg) + (lien ? ` <a href="${lien[1]}">${esc(lien[0])}</a>` : '');
@@ -629,8 +653,9 @@
       if (!items.length) {
         list.innerHTML = `<div class="empty"><h2>Votre sélection est vide</h2><p>Un cocktail, un buffet du monde, un DJ ? Tout commence dans la boutique.</p><a class="btn btn-vert" href="/boutique">Voir la boutique</a></div>`;
       } else {
-        list.innerHTML = items.map(l => {
-          const t = lineTotal(l);
+        const pc = promoCalc(items);
+        list.innerHTML = items.map((l, i) => {
+          const t = lineTotal(l), pr = pc.lignes[i];
           const pk = (T.packs || []).find(x => x.id === l.pack?.id);
           return `<article class="sel-i" data-k="${l.key}">
             ${l.photo ? `<img src="${esc(l.photo)}" alt="">` : '<span class="noimg"></span>'}
@@ -639,14 +664,18 @@
             ${l.personnel ? `<p class="small">+ Personnel : ${l.personnel.nb} pers. × ${l.personnel.heures} h</p>` : ''}${pk ? `<p class="small">+ ${esc(pk.label)}</p>` : ''}${l.note ? `<p class="small">Note : ${esc(l.note)}</p>` : ''}
             <div class="sel-a">${l.lieu ? '' : `<div class="qty sm"><button type="button" data-d="-1" aria-label="Moins">−</button><input type="number" value="${l.qte}" min="${l.min || 1}" data-qte aria-label="Quantité"><button type="button" data-d="1" aria-label="Plus">+</button></div><span class="small">${esc(l.unite || '')}</span>`}
             <button type="button" class="lnk" data-del>Retirer</button></div></div>
-            <b class="sel-p">${t == null ? 'Sur devis' : euros(t)}</b></article>`;
+            <b class="sel-p">${t == null ? 'Sur devis' : pr ? `<s>${euros(t)}</s>${euros(t - pr.remiseCents)}<small class="sel-pr">🎁 −${String(pr.pct).replace('.', ',')} %</small>` : euros(t)}</b></article>`;
         }).join('') + '<p class="row"><a class="lnk" href="/boutique">+ Ajouter une autre prestation</a></p>';
       }
-      const sub = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
+      const pcal = promoCalc(items), brut = items.reduce((s, l) => s + (lineTotal(l) || 0), 0), sub = brut - pcal.totalCents;
+      const bp = $('[data-sel-promo]');
+      if (bp) { bp.hidden = !pcal.totalCents; $('[data-sel-promo-v]').textContent = '− ' + euros(pcal.totalCents); }
+      const mq = pcal.manque[0], hint = $('[data-sel-promo-hint]') || (() => { const x = document.createElement('p'); x.className = 'small sel-promo-hint'; x.dataset.selPromoHint = ''; $('.sel-tot')?.after(x); return x; })();
+      hint.hidden = !mq; if (mq) hint.innerHTML = `🎁 Plus que <b>${euros(mq.cents)}</b> pour profiter de l’offre « ${esc(mq.p.titre)} ».`;
       /* paliers de livraison (Jean-Luc, 2026-11-25) : prix du km selon le total, et message à chaque palier suivant */
       const L = window.MGLivr, pu = hors ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && pu === 0;
       const fl = km * pu;
-      $('[data-sel-sub]').textContent = euros(sub);
+      $('[data-sel-sub]').textContent = euros(brut);
       $('[data-sel-livr]').textContent = hors ? 'Nous consulter' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
       const rest = $('[data-sel-offerte]');
       if (rest) {
@@ -992,4 +1021,102 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     const esc = ev => { if (ev.key === 'Escape') fermer(); };
     lay.addEventListener('click', fermer); addEventListener('keydown', esc);
   });
+})();
+
+/* ---------- pop-up des offres promo (Jean-Luc, 2026-11-29) ----------
+   Réglable pour chaque offre dans Back-office > CRM > Offre promo (valeurs par défaut = recommandations de Claude) :
+   - délai avant l'apparition (10 s par défaut, cumulées d'une page à l'autre pendant la visite) ;
+   - nombre d'affichages par visite (1 par défaut ; 2 = la 2e au moins 3 minutes après la 1re) ;
+   - nombre d'affichages au total par visiteur (3 par défaut) ;
+   - repos après fermeture (3 jours par défaut) : à la place, une petite étiquette dorée « 🎁 −10 % » reste sur le bord de l'écran ;
+   - pages : partout, l'accueil, les pages des prestations en promo, ou l'accueil + ces pages.
+   Jamais sur Ma sélection, l'espace client et les devis, ni sur la page de l'offre elle-même, ni par-dessus le bandeau des cookies. */
+(() => {
+  'use strict';
+  const L = (window.MG && window.MG.promos) || [];
+  if (!L.length || /^\/(admin|ma-selection|espace-client|devis|facture|brochure|envoyer-la-brochure)/.test(location.pathname)) return;
+  const chemin = location.pathname.replace(/\/+$/, '') || '/';
+  const R0 = { parVisite: 1, max: 3, repos: 3, delai: 10, accueil: true, pages: null };
+  const reg = x => ({ ...R0, ...(x.reglage || {}) });
+  const pageOk = x => { const r = reg(x); return r.pages == null || (r.accueil && chemin === '/') || r.pages.includes(chemin); };
+  /* l'offre du pop-up : la première qui a le droit de s'ouvrir sur cette page ; sinon la première, pour l'étiquette seulement */
+  const p = L.find(x => x.popup && pageOk(x)) || L.find(x => x.popup);
+  if (!p) return;
+  const R = reg(p), permisIci = pageOk(p);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navigation privée */ } } };
+  const ss = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* */ } } };
+  const K = 'mg_promo_' + p.id;
+  const etat = ls.get(K);
+  const surLaPage = chemin === p.lien;
+  /* combien de jours restent : « plus que 3 jours », « dernier jour » */
+  const reste = (() => { if (!p.fin) return ''; const auj = new Date(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) + 'T12:00:00'), fin = new Date(p.fin + 'T12:00:00'); const n = Math.round((fin - auj) / 864e5); return n <= 0 ? 'Dernier jour !' : n === 1 ? 'Plus que 2 jours' : n < 7 ? `Plus que ${n + 1} jours` : ''; })();
+
+  let pop = null, pill = null;
+  function fermer(quoi) {
+    if (!pop) return;
+    pop.classList.remove('on');
+    const x = pop; pop = null; setTimeout(() => x.remove(), 320);
+    document.removeEventListener('keydown', echap);
+    ls.set(K, { ...ls.get(K), ferme: Date.now(), quoi });
+    montrerPill();
+  }
+  const echap = e => { if (e.key === 'Escape') fermer('echap'); };
+  function ouvrir(compter = true) {
+    if (pop) return;
+    pill?.classList.add('cache');
+    if (compter) {
+      ss.set(K, String((+ss.get(K) || 0) + 1)); ss.set(K + '_at', String(Date.now()));
+      const e = ls.get(K); ls.set(K, { ...e, n: (e.n || 0) + 1, vu: Date.now() });
+    }
+    pop = document.createElement('div');
+    pop.className = 'promo-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'promo-t');
+    pop.innerHTML = `<div class="promo-fond" data-pf></div><div class="promo-carte">
+      <button type="button" class="promo-x" data-pf aria-label="Fermer">×</button>
+      ${p.photo ? `<div class="promo-img"><img src="${esc(p.photo)}" alt=""></div>` : ''}
+      <span class="promo-badge" aria-hidden="true"><b>${esc(p.badge)}</b></span>
+      <div class="promo-in">
+        <p class="promo-sur">Offre du moment</p>
+        <h2 id="promo-t">${esc(p.titre)}</h2>
+        <p class="promo-txt">${esc(p.texte)}</p>
+        ${reste ? `<p class="promo-reste">${esc(reste)}</p>` : ''}
+        <a class="promo-go" href="${esc(p.lien)}" data-pgo>${esc(p.bouton)} <span aria-hidden="true">→</span></a>
+        <button type="button" class="promo-tard" data-pf>Plus tard</button>
+      </div></div>`;
+    document.body.appendChild(pop);
+    pop.addEventListener('click', e => { if (e.target.closest('[data-pf]')) fermer('ferme'); else if (e.target.closest('[data-pgo]')) ls.set(K, { ...ls.get(K), ferme: Date.now(), quoi: 'clic' }); });
+    document.addEventListener('keydown', echap);
+    requestAnimationFrame(() => requestAnimationFrame(() => pop && pop.classList.add('on')));
+    setTimeout(() => pop?.querySelector('.promo-go')?.focus({ preventScroll: true }), 350);
+  }
+  /* petite étiquette sur le bord gauche de l'écran : rouvre l'offre (sans compter comme un affichage) */
+  function montrerPill() {
+    if (ss.get(K + '_pill') === 'non') return;
+    if (pill) { pill.classList.remove('cache'); return; }
+    pill = document.createElement('div');
+    pill.className = 'promo-pill';
+    pill.innerHTML = `<button type="button" class="promo-pill-b" aria-label="Voir l’offre : ${esc(p.titre)}"><span aria-hidden="true">🎁</span><b>${esc(p.badge)}</b><em>${esc(p.titre.replace(/^[−-]\s?\S+\s(%\s)?/, '').replace(/^offerts\s/, ''))}</em></button><button type="button" class="promo-pill-x" aria-label="Masquer l’étiquette">×</button>`;
+    document.body.appendChild(pill);
+    pill.querySelector('.promo-pill-b').addEventListener('click', () => ouvrir(false));
+    pill.querySelector('.promo-pill-x').addEventListener('click', () => { ss.set(K + '_pill', 'non'); pill.remove(); pill = null; });
+    requestAnimationFrame(() => pill.classList.add('on'));
+  }
+
+  const vusVisite = +ss.get(K) || 0;
+  const repos = !vusVisite && R.repos > 0 && etat.ferme && Date.now() - etat.ferme < R.repos * 864e5;
+  const epuise = R.max > 0 && (etat.n || 0) >= R.max;
+  const peutOuvrir = permisIci && !surLaPage && !repos && !epuise && vusVisite < R.parVisite;
+  if (vusVisite || etat.n) montrerPill();
+  if (!peutOuvrir) return;
+  /* délai cumulé sur la visite ; la 2e fois dans une même visite : au moins 3 minutes après la 1re */
+  const t0 = +(ss.get('mg_promo_t0') || 0) || Date.now();
+  ss.set('mg_promo_t0', String(t0));
+  const apres1 = vusVisite ? (+ss.get(K + '_at') || 0) + 180e3 : 0;
+  const attendre = Math.max(vusVisite ? 2000 : 1500, R.delai * 1000 - (Date.now() - t0), apres1 - Date.now());
+  const essai = () => {
+    if (pop) return;
+    if (document.hidden || document.querySelector('.consent, .promo-pop')) { setTimeout(essai, 3000); return; }
+    ouvrir();
+  };
+  setTimeout(essai, attendre);
 })();

@@ -9,8 +9,8 @@ function createCatalogue(store) {
   let cache = null, loading = null;
 
   async function load() {
-    const [rub, prod, lieux, avis, reglages, pages, blog, medias] = await Promise.all([
-      store.list('rubriques'), store.list('produits'), store.list('lieux'), store.list('avis'), store.get('site/reglages'), store.list('pages'), store.list('blog'), store.get('site/medias'),
+    const [rub, prod, lieux, avis, reglages, pages, blog, medias, promos] = await Promise.all([
+      store.list('rubriques'), store.list('produits'), store.list('lieux'), store.list('avis'), store.get('site/reglages'), store.list('pages'), store.list('blog'), store.get('site/medias'), store.list('promos'),
     ]);
     const rubriques = rub.map(d => finie(d.data)).sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
     const produits = prod.map(d => finie(d.data)).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
@@ -32,6 +32,8 @@ function createCatalogue(store) {
       pages: Object.fromEntries(pages.map(d => [d.data.url, d.data])),
       /* médiathèque : nom donné à chaque image (texte alternatif pour Google) et images retirées (Jean-Luc, 2026-11-27) */
       medias: { noms: medias?.noms || {}, caches: medias?.caches || [] },
+      /* offres promo (Back-office > CRM > Offre promo, server/promos.js) */
+      promos: promos.map(d => d.data).filter(Boolean),
       loadedAt: Date.now(),
       /* moment où une offre de saison se termine : le catalogue est relu à cet instant */
       finA: prochaineFin([...rub.map(d => d.data), ...prod.map(d => d.data)]),
