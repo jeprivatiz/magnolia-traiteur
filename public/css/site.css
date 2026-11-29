@@ -2087,8 +2087,8 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 }
 
 /* cocktail dînatoire ou apéritif (2026-11-29) : seulement quand « Cocktail » est choisi */
-.compo-moment { grid-column: 1 / -1; flex-wrap: wrap; }
-.compo-f:has(input[name=type][value=buffet]:checked) .compo-moment { display: none; }
-.compo-fr .compo-moment { grid-column: 2 / -1; align-self: center; }
-@media (max-width: 860px) { .compo-fr .compo-moment { grid-column: 1 / -1; } }
 @media (min-width: 861px) { .compo-fr .compo-f { grid-template-columns: auto minmax(0, 220px) minmax(0, 440px) 1fr; } }
+/* « Votre sélection » : un seul choix, apéritif / dînatoire / buffet (2026-11-29) */
+.compo-sel label small { font-weight: 400; color: #6b6a62; font-size: .8rem; margin-left: 2px; }
+.compo-sel label { white-space: nowrap; }
+@media (max-width: 860px) { .compo-fr .compo-sel { flex-direction: column; gap: 8px; } }
