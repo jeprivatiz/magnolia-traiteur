@@ -1260,6 +1260,14 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), chinois6Entrees: true });
   }
+  /* prix d'achat de l'Assortiment chinois : 6 € HT par personne (Jean-Luc, 2026-11-29). Une fois ; modifiable ensuite dans la fiche. */
+  const RCh6a = await store.get('site/reglages');
+  if (RCh6a && !RCh6a.chinois6Achat) {
+    const p = await store.get('produits/buffet-chinois-assortiment-13-pieces-salees');
+    /* le back-office saisit et affiche le prix d'achat HT ; la fiche le garde en TTC (6,00 € HT → TTC selon la TVA de la fiche) */
+    if (p) await store.set('produits/buffet-chinois-assortiment-13-pieces-salees', { ...p, coutCents: Math.round(600 * (1 + (+p.tva || 10) / 100)) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinois6Achat: true });
+  }
 
   /* Blinis par 25 (Jean-Luc, 2026-11-28) : sur la page Plateaux de fruits de mer, les blinis sont vendus par lot de 25 pièces
      (au lieu de 4 ou 5). Textes, unité et minimum mis à jour ; prix gardé au même prix à la pièce (6,00 € les 4 → 37,50 € les 25)
