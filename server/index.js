@@ -467,20 +467,20 @@ async function createApp(opts = {}) {
   /* une seule fois (Jean-Luc, 2026-11-29) : la gamme de verres réutilisables éco-responsables devient TROIS fiches, 0,70 € TTC le verre,
      achat 0,10 € HT (coutCents en TTC, TVA 20 %) : le verre 33 cl (fiche existante, même adresse), le verre à vin à pied 25 cl
      et le tumbler 50 cl pour la bière et les cocktails. Les nouvelles fiches reprennent la rubrique, les rubriques « aussi dans »
-     et la section (Vaisselle & verres) de l'ancienne. Photo du verre à vin : Pexels 5550939 (verre à pied translucide, fond blanc éclairci) ;
+     et la section (Vaisselle & verres) de l'ancienne. Photo du verre à vin : photo fournie par Jean-Luc (verre à pied givré en plastique) ;
      tumbler : photo de Jean-Luc de son verre 50 cl. */
   if (!(await store.get('_migr/verresReutilisables3'))) {
     const SLUG = 'verres-reutilisables-eco-responsables';
     const base = await store.get('produits/' + SLUG);
     if (base) {
       const caution = (base.details || []).filter(d => /caution/i.test(d));
-      const min = base.min > 1 ? base.min : 100;
+      const min = 10;
       const VERRES = [
         { slug: SLUG, titre: 'Verre réutilisable éco-responsable 33 cl', cl: 33, photo: base.photos?.length ? base.photos : [{ src: '/site/c/materiel/verres-reutilisables-blancs.webp', alt: 'Verre réutilisable en polypropylène blanc translucide' }],
           modele: 'Verre droit en plastique réutilisable blanc translucide', pour: 'pour l’eau, les jus et les softs, au buffet comme au bar' },
         { slug: 'verre-a-vin-reutilisable-eco-responsable', titre: 'Verre à vin réutilisable éco-responsable 25 cl', cl: 25,
-          photo: [{ src: '/site/c/materiel/verre-a-vin-reutilisable.webp', alt: 'Verre à vin à pied translucide, sur fond blanc' }],
-          modele: 'Verre à pied en plastique réutilisable translucide', pour: 'pour servir le vin et le champagne sans verre cassé, en intérieur comme en extérieur' },
+          photo: [{ src: '/site/c/materiel/verre-a-vin-reutilisable-givre.webp', alt: 'Verre à vin à pied en plastique réutilisable givré, sur fond blanc' }],
+          modele: 'Verre à pied en plastique réutilisable givré', pour: 'pour servir le vin et le champagne sans verre cassé, en intérieur comme en extérieur' },
         { slug: 'tumbler-reutilisable-eco-responsable', titre: 'Tumbler réutilisable éco-responsable 50 cl (bière et cocktail)', cl: 50,
           photo: [{ src: '/site/c/materiel/gobelet-biere-50cl.webp', alt: 'Grand verre tumbler 50 cl en plastique réutilisable givré, sur fond blanc' }],
           modele: 'Grand verre droit en plastique réutilisable givré', pour: 'pour la bière pression, les cocktails et les grands softs' },
@@ -505,6 +505,24 @@ async function createApp(opts = {}) {
       }
     }
     await store.set('_migr/verresReutilisables3', { at: new Date().toISOString() });
+  }
+  /* une seule fois (Jean-Luc, 2026-11-29) : verres réutilisables éco-responsables = minimum 10 verres (et non 100) ;
+     verre à vin = sa photo du verre à pied givré en plastique (la première montrait un vrai verre en verre) */
+  if (!(await store.get('_migr/verresReutilisablesMin10'))) {
+    for (const slug of ['verres-reutilisables-eco-responsables', 'verre-a-vin-reutilisable-eco-responsable', 'tumbler-reutilisable-eco-responsable']) {
+      const p = await store.get('produits/' + slug);
+      if (!p) continue;
+      const dix = t => String(t).replace(/\b100 verres\b/g, '10 verres');
+      const q = { ...p, min: 10, details: (p.details || []).map(dix),
+        sections: (p.sections || []).map(x => ({ ...x, items: (x.items || []).map(dix) })) };
+      if (slug === 'verre-a-vin-reutilisable-eco-responsable') {
+        const givre = t => String(t).replace('réutilisable translucide', 'réutilisable givré');
+        Object.assign(q, { extrait: givre(q.extrait || ''), description: (q.description || []).map(givre), sections: q.sections.map(x => ({ ...x, items: x.items.map(givre) })) });
+      }
+      if (slug === 'verre-a-vin-reutilisable-eco-responsable') q.photos = [{ src: '/site/c/materiel/verre-a-vin-reutilisable-givre.webp', alt: 'Verre à vin à pied en plastique réutilisable givré, sur fond blanc' }];
+      await store.set('produits/' + slug, q);
+    }
+    await store.set('_migr/verresReutilisablesMin10', { at: new Date().toISOString() });
   }
   /* une seule fois (Jean-Luc, 2026-11-29) : assiettes et bol en porcelaine blanche (gamme Oftast) à la location, rubrique
      Mobilier et matériel à la location, section Vaisselle & verres (PAS Les indispensables). 0,59 € TTC la pièce, achat 0,10 € HT
