@@ -2040,3 +2040,5 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 @media (max-width: 860px) { .compo-fr .compo-f { grid-template-columns: 1fr 1fr; } .compo-on legend { min-width: 118px; } }
 /* cases masquées gardées dans leur bulle (sinon elles élargissent la page sur téléphone) */
 .compo-opt, .compo-on label, .compo-spe label { position: relative; }
+/* personnel recommandé selon le nombre d'invités (compositeur français, 2026-11-29) */
+.compo-cons { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 8px; background: #eef4ee; color: #1f3d2a; font-size: .85rem; font-weight: 600; }

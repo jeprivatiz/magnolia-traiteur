@@ -27,6 +27,8 @@ test('softs : 1 bouteille par personne, à parts égales ; vin 1 pour 3 ; 1 serv
   assert.strictEqual(q('coca') + q('evian') + q('sp') + q('jus'), 50);
   assert.strictEqual(q('rouge') + q('blanc'), 17);
   assert.strictEqual(q('personnel-de-service-polyvalent'), 8);
+  assert.match(r.lignes.find(l => l.slug === 'personnel-de-service-polyvalent').conseil, /Pour 50 invités, nombre de personnes de service recommandé : 2/);
+  assert.match(composerFrancais(c, { invites: 80, personnel: true }).lignes.at(-1).conseil, /recommandé : 4$/);
   assert.strictEqual(r.lignes[0].qte, 50);
 });
 test('nourriture d’abord : ce que le budget ne couvre pas est nommé', () => {
@@ -41,4 +43,10 @@ test('sans budget : formule du chef, buffet avec choix par défaut, minimums res
   assert.strictEqual(b.invites, 10);
   assert.deepStrictEqual(b.lignes[0].choix, { sal: ['a', 'b'] });
   assert.strictEqual(b.lignes.find(l => l.slug === 'chaise').qte, 10);
+});
+test('boissons : toujours le produit le moins cher de chaque sorte', () => {
+  const jus2 = { slug: 'jus2', titre: 'Jus d’orange (1 L)', rubrique: 'boissons', unite: 'bouteille', prixCents: 300 };
+  c.byRub.get('boissons').push(jus2); c.bySlug.set('jus2', jus2);
+  const r = composerFrancais(c, { invites: 20, boissons: true });
+  assert.ok(r.lignes.some(l => l.slug === 'jus2') && !r.lignes.some(l => l.slug === 'jus'));
 });

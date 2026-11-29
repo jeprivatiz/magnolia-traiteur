@@ -73,7 +73,9 @@ function composerFrancais(c, { type = 'cocktail', invites = 30, budgetCents = 0,
   const extras = [];
   if (boissons) {
     const B = c.byRub.get(RUB_BOISSONS) || [];
-    const P = SOFTS.map(re => B.find(p => p.statut !== 'masque' && p.prixCents > 0 && re.test(p.titre || ''))).filter(Boolean);
+    /* toujours le moins cher de chaque sorte, pour tenir le budget du client (Jean-Luc, 2026-11-29) :
+       un jus d'orange moins cher ajouté dans La cave de Magnolia sera pris automatiquement */
+    const P = SOFTS.map(re => B.filter(p => p.statut !== 'masque' && p.prixCents > 0 && re.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0]).filter(Boolean);
     if (P.length) {
       const N = Math.ceil(invites * SOFTS_PAR_PERSONNE);
       const L = P.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / P.length) + (i < N % P.length ? 1 : 0)), 'Boissons'));
@@ -93,7 +95,9 @@ function composerFrancais(c, { type = 'cocktail', invites = 30, budgetCents = 0,
     const p = c.bySlug.get(SLUG_PERSONNEL);
     const nb = Math.max(1, Math.ceil(invites / INVITES_PAR_SERVEUR));
     if (p && p.statut !== 'masque' && p.prixCents > 0) {
-      extras.push({ nom: 'le personnel de service', lignes: [ligne(p, nb * HEURES_PERSONNEL, 'Personnel', { resume: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h`, info: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h · ${eu(p.prixCents)} / heure` })] });
+      extras.push({ nom: 'le personnel de service', lignes: [ligne(p, nb * HEURES_PERSONNEL, 'Personnel', { resume: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h`, info: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h = ${nb * HEURES_PERSONNEL} heures · ${eu(p.prixCents)} / heure`,
+        /* conseil bien visible sur la ligne (Jean-Luc, 2026-11-29) : 1 personne de service pour 25 invités, arrondi au-dessus */
+        conseil: `Pour ${invites} invités, nombre de personnes de service recommandé : ${nb}` })] });
     }
   }
   const O = options(c);
