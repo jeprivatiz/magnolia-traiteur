@@ -1157,6 +1157,7 @@ function selection(c) {
   <div class="sel-l" data-sel-list></div>
   <aside class="sel-r">
     <form class="card-form" data-demande novalidate>
+      <p class="sel-rmk" data-sel-rmk-b hidden></p>
       <h2>Votre événement</h2>
       <div class="f2"><label>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
       <label>Date<input type="date" name="date" required></label></div>
@@ -1168,10 +1169,11 @@ function selection(c) {
       <h2>Vos coordonnées</h2>
       <div class="f2"><label>Prénom et nom<input name="nom" autocomplete="name" required></label><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label></div>
       <div class="f2"><label>E-mail<input type="email" name="email" autocomplete="email" required></label><label>Téléphone<input type="tel" name="tel" autocomplete="tel" required></label></div>
+      <p class="small sel-garde">Votre sélection est gardée dès que vous écrivez votre e-mail ou votre téléphone, pour pouvoir vous la renvoyer si vous n’avez pas le temps de terminer. Vous pouvez refuser en un clic dans chaque message (<a href="/confidentialite">confidentialité</a>).</p>
       <label>Votre message <small>(allergies, déroulé, accès…)</small><textarea name="message" rows="3"></textarea></label>
       <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).</span></label>
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
-      <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
+      <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
       <p class="small center">Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
     </form>
@@ -1457,7 +1459,9 @@ function contact(c) {
 
 function legal(c, url, fallbackTitre) {
   const pg = c.pages[url] || {};
-  return texte(c, { titre: pg.titre || fallbackTitre, html: textToHtml(url === '/cgv' ? remplirCgv(pg.texte, c.reglages) : pg.texte) || '<p>Page en cours de rédaction.</p>', path: url });
+  /* remarketing (Back-office > CRM > Remarketing) : information obligatoire sur les sélections gardées et les relances */
+  const rmk = url === '/confidentialite' ? `<h2>Sélections non envoyées et rappels</h2><p>Quand vous préparez une sélection et écrivez votre e-mail ou votre téléphone, nous gardons cette sélection (prestations, date, nombre d’invités, coordonnées) pour pouvoir vous la renvoyer si vous n’avez pas eu le temps d’envoyer votre demande. Nous pouvons alors vous envoyer quelques rappels par e-mail, parfois avec une offre ; les rappels par SMS ne partent que si vous avez coché la case des offres. Chaque message contient un lien pour ne plus rien recevoir, et un SMS peut être arrêté en répondant STOP. Ces sélections sont effacées au plus tard 90 jours après, et ne sont jamais transmises à un tiers.</p>` : '';
+  return texte(c, { titre: pg.titre || fallbackTitre, html: (textToHtml(url === '/cgv' ? remplirCgv(pg.texte, c.reglages) : pg.texte) || '<p>Page en cours de rédaction.</p>') + rmk, path: url });
 }
 
 function erreur(c, code = 404) {

@@ -2107,3 +2107,8 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .compo-share-m a:hover, .compo-share-m button:hover { background: #f3ede0; }
 @media (max-width: 860px) { .compo-a .btn { white-space: normal; line-height: 1.3; } }
 @media (max-width: 860px) { .compo-sel label { display: block; white-space: normal; } .compo-sel label input { margin-right: 8px; vertical-align: -2px; } }
+
+/* remarketing : offre d'une relance + information RGPD sous les coordonnées */
+.sel-rmk { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #f6efe1; border: 1px solid #e2cfa6; color: #4d3a1a; line-height: 1.45; }
+.sel-rmk[hidden] { display: none; }
+.sel-garde { margin: -4px 0 12px; color: #6b716d; line-height: 1.45; }

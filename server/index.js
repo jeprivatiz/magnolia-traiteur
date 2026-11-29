@@ -37,6 +37,7 @@ const REM = require('./remuneration');
 const SRC = require('./sources');
 const HIST = require('./historique');
 const HSUP = require('./heures-sup');
+const { creerRemarketing } = require('./remarketing');
 const TAR = require('./tarifs');
 const BLOG = require('./blog');
 const BLOGV = require('./blog-pages');
@@ -1176,6 +1177,9 @@ async function createApp(opts = {}) {
   const peut = (...ks) => (req, res, next) => { const k = ks.find(x => !req.ctx.droits?.[x]); return k ? refus(res, k) : next(); };
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const publicWrites = limiter(+(env.PUBLIC_WRITE_LIMIT || 20), 10 * 60e3);
+  /* Remarketing (Jean-Luc, 2026-11-29) : sélections commencées mais pas envoyées, relancées toutes seules (server/remarketing.js) */
+  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne });
+  app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 
   /* ---------- fichiers statiques ---------- */
@@ -1300,9 +1304,18 @@ async function createApp(opts = {}) {
     const promo = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
     lignes.forEach((l, i) => { const x = promo.lignes[i]; if (x) { l.promo = { id: x.promo.id, nom: x.promo.nom, pct: x.pct, remiseCents: x.remiseCents }; l.totalCents -= x.remiseCents; } });
     const promoMontants = promo.montants;
+    /* offre du remarketing (lien « /r/<code> » d'une relance, Back-office > CRM > Remarketing) : montant offert ou livraison offerte */
+    const offreR = b.type === 'contact' || ent ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
+    let remiseR = 0;
+    if (offreR && offreR.type !== 'livraison') {
+      const base = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
+      remiseR = base >= (offreR.minCents || 0) ? Math.min(base, offreR.type === 'pct' ? Math.round(base * offreR.valeur / 100) : offreR.valeur) : 0;
+      if (remiseR > 0) promoMontants.push({ id: 'relance', nom: offreR.nom, cents: remiseR, relance: true });
+    }
     const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
-    const hz = LIVR.horsZone(b.cp), kmC = hz ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
+    const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
+    const hz = LIVR.horsZone(b.cp), kmC = hz || livR ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
     const { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
     const id = 'd_' + rid(8);
@@ -1310,13 +1323,15 @@ async function createApp(opts = {}) {
     const demande = {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
       evenement: { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
-      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
-      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents ? { promoMontants, promoRemiseCents: promo.totalCents } : {}),
+      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
+      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
+      ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : ''), statut: 'demande',
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
       createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : 'Site', /* source de la demande : venue du site */
     };
     await store.set('demandes/' + id, demande);
+    if (demande.type === 'devis') await RMK.converti({ cle: s(b.panier, 40), email: contact.email, tel: contact.tel, demandeId: id }).catch(e => log.error?.('[remarketing]', e));
     const lien = await lienEspace(clientId);
     const R = c.reglages;
     let auto = null;
@@ -1732,6 +1747,7 @@ async function createApp(opts = {}) {
   /* ---------- historique commercial de l'ancien CRM (Teamleader) : affaires depuis 2017 (server/historique.js) ---------- */
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
+  RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
@@ -4359,6 +4375,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
+    setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
+    setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
   }
 
   app.locals.store = store;
