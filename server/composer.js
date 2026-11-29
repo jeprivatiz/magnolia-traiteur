@@ -97,7 +97,7 @@ function depart(liste, k, essai, melange) {
 
 /* produits : liste imposée (compositeur d'une spécialité, ex. Buffet antillais « produits à l'unité ») : pas de filtre
    végétarien, les accompagnements sont servis comme accompagnements ; sansPack : le client a déjà pris un pack */
-function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false } = {}) {
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {} } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
   /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
   const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
@@ -114,6 +114,17 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
   const melanger = L => { L = L.slice(); if (!essai) return L; for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
   const parCours = Object.fromEntries(COURS.map(([k]) => [k, melanger(tous.filter(p => cours(p) === k))]));
+  /* produits à proposer en premier, dans cet ordre (ex. antillais : colombo de poulet, puis cuisse de poulet boucané) ;
+     le premier est « gardé » : jamais remplacé pour tenir ou approcher le budget (Jean-Luc, 2026-11-29 : meilleure marge) */
+  const gardes = new Set(), enTete = new Set(); /* enTete : jamais remplacés par un produit plus cher (le budget sert à autre chose) */
+  for (const [k, L] of Object.entries(priorites || {})) {
+    if (!parCours[k]) continue;
+    /* « Une autre proposition » : seul le premier reste en tête, les autres plats varient */
+    const devant = (essai ? L.slice(0, 1) : L).map(re => parCours[k].find(p => re.test(p.titre || ''))).filter(Boolean);
+    parCours[k] = [...new Set([...devant, ...parCours[k]])];
+    if (devant[0]) gardes.add(devant[0]);
+    devant.forEach(p => enTete.add(p));
+  }
   const K = sortes(invites);
   const choix = {};
   for (const [k] of COURS) {
@@ -128,6 +139,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     for (let tour = 0; tour < 60 && coutPers() > budgetPers; tour++) {
       let mieux = null;
       for (const [k] of COURS) for (const p of choix[k]) {
+        if (gardes.has(p)) continue;
         /* plusieurs spécialités : on remplace d'abord par un produit de la même spécialité, pour garder le mélange équilibré */
         const moins = parCours[k].filter(x => !choix[k].includes(x) && pu(x) < pu(p)).sort((a, b) => pu(a) - pu(b));
         const q = moins.find(x => x.sous === p.sous) || moins[0];
@@ -154,6 +166,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
       let fait = false;
       for (const [k] of COURS) {
         for (const p of choix[k].slice().sort((a, b) => pu(a) - pu(b))) {
+          if (gardes.has(p) || enTete.has(p)) continue;
           const ok = parCours[k].filter(x => !choix[k].includes(x) && pu(x) > pu(p) && (() => { const av = choix[k]; choix[k] = av.map(y => y === p ? x : y); const r = coutPers() <= budgetPers * MARGE_BUDGET; choix[k] = av; return r; })());
           const q = ok.find(x => x.sous === p.sous) || (seul ? ok[0] : null);
           if (q) { choix[k] = choix[k].map(y => y === p ? q : y); fait = true; break; }

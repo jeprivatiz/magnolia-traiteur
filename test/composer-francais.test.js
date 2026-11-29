@@ -139,3 +139,15 @@ test('complément plateau ou coffret : quantité pour tous les invités', () => 
   assert.strictEqual(r.lignes.find(l => l.slug === 'cof')?.qte, 6); /* 60 invités = 6 coffrets pour 10 */
   assert.ok(!r.messages.some(m => /repas complet/.test(m)));
 });
+
+test('antillais à l’unité : colombo de poulet toujours proposé en premier, puis cuisse de poulet boucané', () => {
+  const S = 'buffet-antillais', mk = (slug, titre, rangement, unite, prixCents, ordre) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min: 5, prixCents, ordre });
+  const L = [mk('e', 'Boudin', 'entrees', 'pièce', 150, 1), mk('porc', 'Colombo de porc', 'plats', 'portion', 1990, 2), mk('cabri', 'Colombo de cabri', 'plats', 'portion', 2190, 3),
+    mk('grill', 'Cuisse de poulet grillée', 'plats', 'portion', 1490, 4), mk('bouc', 'Cuisse de poulet boucané', 'plats', 'portion', 1590, 5), mk('colp', 'Colombo de poulet', 'plats', 'portion', 1990, 6),
+    mk('riz', 'Riz nature', 'accompagnements', 'portion', 290, 7), mk('d', 'Salade de fruits', 'desserts', 'portion', 590, 8)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  const plats = r => r.lignes.filter(l => l.groupe === 'Plats').map(l => l.slug);
+  assert.deepStrictEqual(plats(composerFrancais(C, { spe: S, type: 'unite', invites: 30 })), ['colp', 'bouc']);
+  assert.strictEqual(plats(composerFrancais(C, { spe: S, type: 'unite', invites: 30, budgetCents: 1500 }))[0], 'colp'); /* petit budget : gardé */
+  assert.ok(plats(composerFrancais(C, { spe: S, type: 'unite', invites: 30, essai: 1 })).includes('colp')); /* autre proposition : gardé */
+});
