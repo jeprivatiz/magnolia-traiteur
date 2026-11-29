@@ -322,6 +322,42 @@ async function createApp(opts = {}) {
     cat.invalidate?.();
     await store.set('_migr/sansMaterielTraiteur', { at: new Date().toISOString(), fiches: n });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : tente de réception, étuve chauffante, cuiseur à riz, tireuse à bières, chauffeur privé et four à pizza
+     sortent de la rubrique Les indispensables (donc aussi des options du compositeur cocktail/buffet). Une fiche aussi rangée
+     ailleurs (ex. Mobilier et matériel à la location) y passe en rubrique principale (son ancienne adresse y renvoie) ;
+     une fiche rangée nulle part ailleurs est rangée dans sa catégorie naturelle (rien n'est masqué ni effacé). */
+  if (!(await store.get('_migr/indispensablesAllege'))) {
+    const SLUGS = ['tente-de-reception-4-4-m', 'etuve-chauffante-ventilee-10-niveaux', 'cuiseur-a-riz-professionnel', 'notre-tireuse-a-bieres', 'chauffeur-prive-berlines-et-vans', 'four-a-pizza'];
+    const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const vise = (id, p) => SLUGS.includes(p.slug) || SLUGS.includes(id) || /^(tente de reception|etuve chauffante|cuiseur a riz|(notre )?tireuse a bieres?|chauffeur prive|four a pizza)/.test(net(p.titre));
+    const fait = [];
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || !vise(id, p)) continue;
+      const autres = (p.autresRubriques || []).filter(r => r !== 'indispensables');
+      if (p.rubrique !== 'indispensables') {
+        if (autres.length !== (p.autresRubriques || []).length) { await store.set('produits/' + id, { ...p, autresRubriques: autres, updatedAt: new Date().toISOString() }); fait.push([p.slug, 'retiree']); }
+        continue;
+      }
+      if (autres.length) {
+        const rub = autres[0], rg = p.rangements || {};
+        await store.set('produits/' + id, { ...p, rubrique: rub, autresRubriques: autres.slice(1), rangement: rg[rub] || p.rangement, updatedAt: new Date().toISOString() });
+        fait.push([p.slug, rub]);
+      } else {
+        /* rangée nulle part ailleurs : on la range dans sa catégorie naturelle (chauffeur → Personnel, le reste → location) */
+        const rub = /chauffeur/.test(net(p.titre) + ' ' + p.slug) ? 'personnel' : 'mobilier-a-la-location';
+        await store.set('produits/' + id, { ...p, rubrique: rub, autresRubriques: autres, rangement: rub === 'personnel' ? '' : 'materiel', updatedAt: new Date().toISOString() });
+        fait.push([p.slug, rub]);
+      }
+    }
+    const ri = await store.get('rubriques/indispensables');
+    if (ri) {
+      const ote = t => typeof t === 'string' ? t.replace('tente de réception, tireuse à bières, ', '').replace(', tente, tireuse à bières,', ',') : t;
+      await store.set('rubriques/indispensables', { ...ri, introTexte: ote(ri.introTexte), seoDescription: ote(ri.seoDescription), chapo: ote(ri.chapo) });
+    }
+    cat.invalidate?.();
+    console.log('[migr] indispensablesAllege', JSON.stringify(fait));
+    await store.set('_migr/indispensablesAllege', { at: new Date().toISOString(), fait });
+  }
   await require('./vegetarien').migrer(store, cat);
   await require('./vegetarien').migrerFrancais(store, cat);
   if (!(await store.get('_migr/caveMagnolia'))) {
