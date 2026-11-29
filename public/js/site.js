@@ -235,7 +235,8 @@
       const d = new FormData(f);
       const q = new URLSearchParams({ regime: d.get('regime'), specialite: d.getAll('specialite').join(','), invites: d.get('invites') || '', budget: d.get('budget') || '', budgetType: d.get('budgetType') === 'total' ? 'total' : 'pers', essai });
       out.hidden = false; out.innerHTML = '<p class="compo-load">Nous composons votre buffet…</p>';
-      try { res = await (await fetch('/api/composer-buffet?' + q)).json(); dessine(); out.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try { const [r] = await Promise.all([fetch('/api/composer-buffet?' + q).then(x => x.json()), new Promise(ok => setTimeout(ok, 450))]); res = r; dessine(); }
       catch { out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
     };
     f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
@@ -244,7 +245,7 @@
       if (b) { const l = res.lignes[+b.dataset.cq]; l.qte = Math.max(l.min || 1, l.qte + (+b.dataset.d)); dessine(); return; }
       const x = e.target.closest('[data-cx]');
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
-      if (e.target.closest('[data-compo-autre]')) { essai++; lance(); return; }
+      if (e.target.closest('[data-compo-autre]')) { essai++; res = null; out.innerHTML = ''; lance(); return; }
       if (e.target.closest('[data-compo-add]')) {
         const note = `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
         res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note, personnel: null, pack: null, lieu: false }));
