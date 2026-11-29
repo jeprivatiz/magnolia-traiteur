@@ -19,6 +19,9 @@ function produitsSpe(c, spe) {
   return [...c.bySlug.values()].filter(p => p && p.rubrique !== RUB_VEGE && (p.sous === spe || (p.autresSous || []).includes(spe)))
     .sort((a, b) => (a.sous === spe ? 0 : 1) - (b.sous === spe ? 0 : 1) || (a.ordre ?? 0) - (b.ordre ?? 0));
 }
+/* produits proposés en premier en « Produits à l'unité » (Jean-Luc, 2026-11-29) : antillais = colombo de poulet d'abord
+   (meilleure marge), puis cuisse de poulet boucané */
+const PRIORITES = { 'buffet-antillais': { plats: [/colombo de poulet/i, /cuisse de poulet boucan/i] } };
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
 const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
@@ -208,7 +211,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   let menu = null;
   if (type === 'unite') {
     const P = produitsSpe(c, spe);
-    const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack });
+    const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {} });
     if (budget) {
       for (let k = extras.length; k >= 0 && !menu; k--) {
         const fb = budget - extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);
