@@ -15,6 +15,7 @@ const P = [
   { slug: 'jus', titre: 'Jus d’orange', rubrique: 'boissons', unite: 'bouteille', prixCents: 800 },
   { slug: 'rouge', titre: 'Vin rouge', rubrique: 'boissons', unite: 'bouteille', prixCents: 1500, rangement: 'vins-rouges' },
   { slug: 'blanc', titre: 'Vin blanc', rubrique: 'boissons', unite: 'bouteille', prixCents: 1500, rangement: 'vins-blancs' },
+  { slug: 'rose', titre: 'Vin rosé', rubrique: 'boissons', unite: 'bouteille', prixCents: 1500, rangement: 'vins-roses' },
   { slug: 'personnel-de-service-polyvalent', titre: 'Personnel de service polyvalent', rubrique: 'personnel', unite: 'heure', min: 4, prixCents: 4188 },
   { slug: 'booth', titre: 'Notre Photo Booth', rubrique: 'indispensables', unite: 'forfait', min: 1, prixCents: 58800 },
   { slug: 'chaise', titre: 'Chaise', rubrique: 'indispensables', unite: 'chaise', min: 1, prixCents: 600 },
@@ -22,12 +23,12 @@ const P = [
 const c = { bySlug: new Map(P.map(p => [p.slug, p])), byRub: new Map() };
 for (const p of P) { if (!c.byRub.has(p.rubrique)) c.byRub.set(p.rubrique, []); c.byRub.get(p.rubrique).push(p); }
 
-test('softs : 1 bouteille par personne, 35 % eau, 25 % gazeuse, 15 % Coca, 15 % Coca Zéro, 10 % jus ; vin 1 pour 3 ; 1 serveur pour 25 invités, 4 h', () => {
+test('softs : 1 bouteille par personne, 35 % eau, 25 % gazeuse, 15 % Coca, 15 % Coca Zéro, 10 % jus ; vin 1 pour 3 (50 % blanc, 30 % rouge, 20 % rosé) ; 1 serveur pour 25 invités, 4 h', () => {
   const r = composerFrancais(c, { invites: 50, boissons: true, vin: true, personnel: true });
   const q = s => r.lignes.find(l => l.slug === s)?.qte;
   assert.deepStrictEqual([q('evian'), q('sp'), q('cocan'), q('coca'), q('jus')], [18, 13, 7, 7, 5]); /* 35/25/15/15/10 %, le reste à l'eau */
-  assert.strictEqual(q('rouge') + q('blanc'), 17);
-  assert.match(r.lignes.find(l => l.slug === 'rouge').conseil, /1 bouteille de vin pour 3 personnes \(17 bouteilles pour 50 invités\) : vous pouvez en ajouter/);
+  assert.deepStrictEqual([q('blanc'), q('rouge'), q('rose')], [9, 5, 3]); /* 50 % blanc, 30 % rouge, 20 % rosé ; le reste au blanc */
+  assert.match(r.lignes.find(l => l.slug === 'blanc').conseil, /1 bouteille de vin pour 3 personnes \(17 bouteilles pour 50 invités\) : vous pouvez en ajouter/);
   assert.strictEqual(q('personnel-de-service-polyvalent'), 8);
   assert.match(r.lignes.find(l => l.slug === 'personnel-de-service-polyvalent').conseil, /Pour 50 invités, nombre de personnes de service recommandé : 2/);
   assert.match(composerFrancais(c, { invites: 80, personnel: true }).lignes.at(-1).conseil, /recommandé : 4$/);

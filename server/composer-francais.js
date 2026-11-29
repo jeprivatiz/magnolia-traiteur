@@ -41,8 +41,16 @@ const SOFTS = [
   [/coca.*z[ée]ro/i, 15],
   [/jus d.orange/i, 10],
 ];
-/* Vin : 1 bouteille de 75 cl pour 3 invités (2 verres chacun), moitié rouge, moitié blanc */
+/* Vin : 1 bouteille de 75 cl pour 3 invités (2 verres chacun), en nombre de bouteilles 50 % blanc, 30 % rouge, 20 % rosé
+   (Jean-Luc, 2026-11-29) ; le moins cher de chaque couleur ; les bouteilles restantes de l'arrondi vont d'abord au blanc */
 const VIN_INVITES_PAR_BOUTEILLE = 3;
+const VINS = [['vins-blancs', 50], ['vins-rouges', 30], ['vins-roses', 20]];
+/* N bouteilles réparties selon les parts : plus grands restes d'abord, à égalité dans l'ordre de la liste */
+function repartir(N, parts) {
+  const tot = parts.reduce((t, x) => t + x, 0), Q = parts.map(x => Math.floor(N * x / tot));
+  parts.map((x, i) => [N * x / tot - Q[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, N - Q.reduce((t, q) => t + q, 0)).forEach(([, i]) => Q[i]++);
+  return Q;
+}
 /* Personnel : 1 personne de service pour 25 invités, 4 heures minimum (fiche « Personnel de service polyvalent ») */
 const INVITES_PAR_SERVEUR = 25, HEURES_PERSONNEL = 4;
 const SLUG_PERSONNEL = 'personnel-de-service-polyvalent';
@@ -126,10 +134,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
        un jus d'orange moins cher ajouté dans La cave de Magnolia sera pris automatiquement */
     const P = SOFTS.map(([re, part]) => ({ part, p: B.filter(p => p.statut !== 'masque' && p.prixCents > 0 && re.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0] })).filter(x => x.p);
     if (P.length) {
-      const N = Math.ceil(invites * SOFTS_PAR_PERSONNE), tot = P.reduce((t, x) => t + x.part, 0);
-      const Q = P.map(x => Math.floor(N * x.part / tot));
-      /* plus grands restes d'abord ; à égalité, l'ordre de la liste (eau plate, puis eau gazeuse…) */
-      P.map((x, i) => [N * x.part / tot - Q[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, N - Q.reduce((t, q) => t + q, 0)).forEach(([, i]) => Q[i]++);
+      const Q = repartir(Math.ceil(invites * SOFTS_PAR_PERSONNE), P.map(x => x.part)); /* à égalité : eau plate, puis eau gazeuse… */
       const L = P.filter((x, i) => Q[i] > 0).map(x => ligne(x.p, Math.max(x.p.min || 1, Q[P.indexOf(x)]), 'Boissons'));
       extras.push({ nom: 'les boissons', lignes: L });
     }
@@ -137,12 +142,12 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   if (vin) {
     const B = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0);
     const moinsCher = k => B.filter(p => rangementDe(p) === k || p.rangement === k).sort((a, b) => a.prixCents - b.prixCents)[0];
-    const V = [moinsCher('vins-rouges'), moinsCher('vins-blancs')].filter(Boolean);
+    const V = VINS.map(([k, part]) => ({ p: moinsCher(k), part })).filter(x => x.p);
     if (V.length) {
-      const N = Math.ceil(invites / VIN_INVITES_PAR_BOUTEILLE);
+      const N = Math.ceil(invites / VIN_INVITES_PAR_BOUTEILLE), Q = repartir(N, V.map(x => x.part));
       /* règle validée par Jean-Luc (2026-11-29), écrite sur la première ligne de vin */
       const conseil = `🍷 Nous avons prévu 1 bouteille de vin pour ${VIN_INVITES_PAR_BOUTEILLE} personnes (${N} bouteilles pour ${invites} invités) : vous pouvez en ajouter si vous le souhaitez.`;
-      extras.push({ nom: 'le vin', lignes: V.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / V.length) + (i < N % V.length ? 1 : 0)), 'Vins', i ? {} : { conseil })) });
+      extras.push({ nom: 'le vin', lignes: V.map((x, i) => [x, Q[i]]).filter(([, q]) => q > 0).map(([x, q], i) => ligne(x.p, Math.max(x.p.min || 1, q), 'Vins', i ? {} : { conseil })) });
     }
   }
   if (personnel) {
@@ -225,4 +230,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { composerFrancais, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { composerFrancais, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
