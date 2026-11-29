@@ -39,3 +39,5 @@ Non trouvé en vidéo libre correcte : meule de parmesan flambée (Pexels, Pixab
 | Buffet antillais | Accras qui dorent dans l'huile, puis grand repas de famille (montage en fondu ; aucune vraie vidéo libre de buffet antillais trouvée) | https://www.pexels.com/video/37670884/ + https://www.pexels.com/video/4298650/ |
 | Spécialités japonaises | Chef qui pose le saumon sur le maki puis le tranche (montage) | https://www.pexels.com/video/8901982/ + https://www.pexels.com/video/8901980/ |
 | Cocktails & buffets | Invités avec un verre devant le buffet, puis cocktail du soir en smoking (montage ; plan des petits fours retiré le 25/11) | https://www.pexels.com/video/6761146/ + https://www.pexels.com/video/12350362/ |
+
+Cocktail Premium Magnolia (vidéo en tête de galerie, 29/11/2026) : `saumon-fume-service` = https://www.pexels.com/video/33391486/ (Delicious smoked salmon on fresh croissant), recadrée en 4:3 sur le saumon fumé servi à la pince.
