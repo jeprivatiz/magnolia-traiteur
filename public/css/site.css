@@ -1828,3 +1828,34 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
   .noel-neige, .noel-sapin .lum circle, .noel-sapin .etoile { animation: none; }
   .noel-neige { display: none; }
 }
+
+/* ---------- Page Menu de Noël antillais : fond de Noël et neige qui tombe (Jean-Luc, 2026-11-29) ---------- */
+body.page-noel { background: #12291c radial-gradient(ellipse 90% 60% at 50% -10%, rgba(201, 164, 106, .22), transparent 70%) fixed;
+  background-image: radial-gradient(ellipse 90% 60% at 50% -10%, rgba(201, 164, 106, .22), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, rgba(122, 32, 32, .35), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, rgba(122, 32, 32, .3), transparent 70%),
+    linear-gradient(180deg, #17331f 0%, #12291c 45%, #0f2318 100%);
+  background-attachment: fixed; }
+/* trois couches de flocons (petits, moyens, gros) qui descendent à des vitesses différentes, derrière le contenu */
+body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(3px 3px at 20px 30px, rgba(255, 255, 255, .9) 50%, transparent 52%), radial-gradient(3px 3px at 120px 160px, rgba(255, 255, 255, .8) 50%, transparent 52%),
+    radial-gradient(2px 2px at 170px 60px, rgba(255, 255, 255, .7) 50%, transparent 52%), radial-gradient(2px 2px at 70px 120px, rgba(255, 255, 255, .7) 50%, transparent 52%),
+    radial-gradient(4.5px 4.5px at 60px 220px, rgba(255, 255, 255, .85) 50%, transparent 52%), radial-gradient(4.5px 4.5px at 230px 80px, rgba(255, 255, 255, .8) 50%, transparent 52%),
+    radial-gradient(3.5px 3.5px at 180px 260px, rgba(255, 255, 255, .75) 50%, transparent 52%),
+    radial-gradient(6px 6px at 120px 300px, rgba(255, 255, 255, .7) 50%, transparent 52%), radial-gradient(6.5px 6.5px at 330px 140px, rgba(255, 255, 255, .6) 50%, transparent 52%);
+  background-size: 200px 200px, 200px 200px, 200px 200px, 200px 200px, 300px 300px, 300px 300px, 300px 300px, 400px 400px, 400px 400px;
+  animation: neigePage 26s linear infinite; }
+@keyframes neigePage { to { background-position: 40px 400px, 40px 400px, 40px 400px, 40px 400px, -60px 600px, -60px 600px, -60px 600px, 80px 800px, 80px 800px; } }
+@media (prefers-reduced-motion: reduce) { body.page-noel::before { animation: none; } }
+/* textes de la page en crème et or sur le fond vert ; les fiches restent blanches et lisibles */
+.page-noel #prestations, .page-noel .shop-intro { color: #f3ecdf; }
+.page-noel #prestations h2, .page-noel .shop-intro h2 { color: #fff8ea; }
+.page-noel .shop-intro p, .page-noel #prestations .count { color: rgba(243, 236, 223, .82); }
+.page-noel .shop-intro::after { background: #e2c495; }
+.page-noel .shop-intro h2::before { content: "✦ "; color: #e2c495; }
+.page-noel .shop-bar { background: rgba(18, 41, 28, .92); border-bottom-color: rgba(201, 164, 106, .35); }
+.page-noel .shop-q, .page-noel .tri select { background: #fffdf9; color: #1b211e; border-color: rgba(201, 164, 106, .5); }
+.page-noel .card { color: var(--encre); border-color: rgba(201, 164, 106, .45); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); }
+.page-noel .rubm-retour { color: #f3ecdf; border-color: rgba(226, 196, 149, .6); }
+.page-noel .foot { margin-top: 60px; }
