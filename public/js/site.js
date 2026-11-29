@@ -472,8 +472,12 @@
           const etat = exact ? (n === max ? `✓ ${n} ${sgs} ${fem ? 'choisies' : 'choisis'} : c’est complet` : `${n} ${n > 1 ? sgs : sg} ${choisi} sur ${max} : encore ${max - n} à cocher`) : n ? `${n} ${n > 1 ? sgs : sg} ${choisi}` : `${fem ? 'Aucune' : 'Aucun'} ${sg} ${choisi} pour l’instant`;
           const detail = exact ? `Pour ${r.qte} invités : ${pp} pièces par personne (une de chaque ${sg}), soit <b>${tot} pièces au total</b>, ${r.qte} de chaque.`
             : `Pour ${r.qte} invités : ${pp} pièces par personne, soit <b>${tot} pièces au total</b>${n > 1 && tot % n === 0 ? `, ${tot / n} de chaque ${sg}` : n > 1 ? ', réparties entre vos choix' : ''}.`;
-          st.className = 'gstat' + (exact && n === max ? ' ok' : '');
-          st.innerHTML = `<b>${etat}</b><span>${detail}</span>`;
+          /* un seul style au choix (brochettes du buffet chinois, Jean-Luc 2026-11-29) : toutes les pièces de ce style */
+          const seul = g.exact && max === 1, nomSeul = seul && n ? ($('input:checked', fs).parentElement.querySelector('span').firstChild.textContent || '').trim() : '';
+          const etatS = seul ? (n ? `✓ Votre choix : ${nomSeul}` : `Choisissez 1 ${sg}`) : etat;
+          const detailS = seul ? `Pour ${r.qte} invités : ${pp} ${pp > 1 ? sgs : sg} par personne, soit <b>${tot} ${tot > 1 ? sgs : sg} au total</b>, toutes du même style.` : detail;
+          st.className = 'gstat' + ((exact || seul) && n === max ? ' ok' : '');
+          st.innerHTML = `<b>${etatS}</b><span>${detailS}</span>`;
         }
       });
     };

@@ -1268,6 +1268,22 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (p) await store.set('produits/buffet-chinois-assortiment-13-pieces-salees', { ...p, coutCents: Math.round(600 * (1 + (+p.tva || 10) / 100)) });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), chinois6Achat: true });
   }
+  /* Assortiment chinois (Jean-Luc, 2026-11-29) : un seul style de brochette au choix ; chaque invité en a 3, toutes du même style. Une fois. */
+  const RCh1b = await store.get('site/reglages');
+  if (RCh1b && !RCh1b.chinoisUneBrochette) {
+    const slug = 'buffet-chinois-assortiment-13-pieces-salees';
+    const p = await store.get('produits/' + slug);
+    if (p) {
+      const txt = v => typeof v === 'string' ? v.replace(/6 entrées différentes au choix et 3 brochettes(?! d)/g, '6 entrées différentes au choix et 3 brochettes d’un même style au choix')
+        : Array.isArray(v) ? v.map(txt) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, txt(x)])) : v;
+      const garder = new Set(['id', 'slug', 'photos', 'video', 'groupes']);
+      const q = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, garder.has(k) ? v : txt(v)]));
+      q.groupes = (p.groupes || []).map(g => g.id !== 'brochettes' ? g : { ...g, max: 1, exact: true, parPersonne: 3,
+        aide: 'Choisissez un seul style de brochette : chaque invité en aura 3, toutes du même style.' });
+      await store.set('produits/' + slug, q);
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisUneBrochette: true });
+  }
 
   /* Blinis par 25 (Jean-Luc, 2026-11-28) : sur la page Plateaux de fruits de mer, les blinis sont vendus par lot de 25 pièces
      (au lieu de 4 ou 5). Textes, unité et minimum mis à jour ; prix gardé au même prix à la pièce (6,00 € les 4 → 37,50 € les 25)
