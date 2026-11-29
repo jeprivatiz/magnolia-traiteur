@@ -224,13 +224,13 @@
       res.lignes.forEach(l => { l.coursNom = l.coursNom || l.groupe || ''; });
       const cours = [...new Set(res.lignes.map(l => l.coursNom))];
       const nouv = l => avant && !avant.has(l.slug);
-      out.innerHTML = `<p class="compo-num">Proposition n° ${numero}</p><div class="compo-h"><p><b>${res.titre ? h(res.titre) : `Votre buffet ${res.regime === 'vegan' ? '🌱 végan' : '🌿 végétarien'} pour ${res.invites} invités`}</b></p><p class="compo-tot">${eu(t)} TTC <small>soit ${eu(pp)} par personne${res.budgetPersCents ? ` · budget ${eu(res.budgetPersCents)} / pers.` : ''}</small></p></div>
+      out.innerHTML = `<div class="compo-top"><p class="compo-num">Proposition n° ${numero}</p><button type="button" class="compo-ann-h" data-compo-annuler>✕ Annuler</button></div><div class="compo-h"><p><b>${res.titre ? h(res.titre) : `Votre buffet ${res.regime === 'vegan' ? '🌱 végan' : '🌿 végétarien'} pour ${res.invites} invités`}</b></p><p class="compo-tot">${eu(t)} TTC <small>soit ${eu(pp)} par personne${res.budgetPersCents ? ` · budget ${eu(res.budgetPersCents)} / pers.` : ''}</small></p></div>
         ${res.pareil ? '<p class="compo-msg compo-pareil">Avec ces critères (spécialités, budget), c’est la seule proposition possible. Pour en voir d’autres, augmentez un peu le budget ou ajoutez une spécialité.</p>' : ''}
         ${res.messages.map(m => `<p class="compo-msg">${h(m)}</p>`).join('')}
         ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li${nouv(l) ? ' class="compo-new"' : ''}>${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}<span class="compo-n"><a href="${h(l.href)}" target="_blank" rel="noopener">${h(coupe(l.titre))}${nouv(l) ? ' <em class="compo-nv">Nouveau</em>' : ''}</a><small>${l.info ? h(l.info) : `${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}`}</small>${l.conseil ? `<strong class="compo-cons">👥 ${h(l.conseil)}</strong>` : ''}</span>
           <span class="compo-q"><button type="button" data-cq="${i}" data-d="-1" aria-label="Moins">−</button><input type="number" min="${l.min}" value="${l.qte}" data-cqi="${i}" inputmode="numeric" aria-label="Quantité"><button type="button" data-cq="${i}" data-d="1" aria-label="Plus">+</button></span>
           <b class="compo-pt">${eu(l.qte * l.prixCents)}</b><button type="button" class="compo-x" data-cx="${i}" aria-label="Retirer">×</button></li>`).join('')}</ul>`).join('')}
-        <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button></div>
+        <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button><button type="button" class="btn btn-line compo-ann" data-compo-annuler>✕ Annuler</button></div>
         <p class="compo-note">Quantités modifiables ici ou dans votre sélection. Notre équipe vérifie tout avec vous avant la commande.</p>`;
       out.hidden = false;
     };
@@ -265,6 +265,14 @@
       const x = e.target.closest('[data-cx]');
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
       if (e.target.closest('[data-compo-autre]')) { essai++; lance(true); return; }
+      /* Annuler (Jean-Luc, 2026-11-29) : l'encadré redevient comme à l'ouverture de la page, le client choisit ensuite librement */
+      if (e.target.closest('[data-compo-annuler]')) {
+        vider(); essai = 0; numero = 0; avant = null; f.reset();
+        $$('.compo-opt', compo).forEach(x => x.classList.toggle('on', !!$('input', x)?.checked));
+        compo.open = false;
+        const top = compo.getBoundingClientRect().top + scrollY - 200; scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        return;
+      }
       if (e.target.closest('[data-compo-add]')) {
         const note = res.note || `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
         res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: l.choix || {}, supCents: 0, supplements: [], resume: l.resume || '', note, personnel: null, pack: null, lieu: false }));
