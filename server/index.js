@@ -323,6 +323,7 @@ async function createApp(opts = {}) {
     await store.set('_migr/sansMaterielTraiteur', { at: new Date().toISOString(), fiches: n });
   }
   await require('./vegetarien').migrer(store, cat);
+  await require('./vegetarien').migrerFrancais(store, cat);
   if (!(await store.get('_migr/caveMagnolia'))) {
     const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     for (const { id, data: p } of await store.list('produits')) {

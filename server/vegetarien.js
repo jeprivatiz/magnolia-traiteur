@@ -20,6 +20,7 @@ const SECTIONS = [
   ['veg-chinois', 'Spécialités chinoises'],
   ['veg-antillais', 'Spécialités antillaises'],
   ['veg-italien', 'Spécialités italiennes'],
+  ['veg-francais', 'Spécialités françaises'],
   ['veg-couscous', 'Couscous'],
 ];
 const SECTION_DE = { 'buffet-indien': 'veg-indien', 'buffet-libanais': 'veg-libanais', 'buffet-africain': 'veg-africain', 'buffet-chinois': 'veg-chinois', 'buffet-antillais': 'veg-antillais', 'buffet-italien': 'veg-italien', 'couscous-party': 'veg-couscous' };
@@ -89,4 +90,31 @@ async function migrer(store, cat) {
   if (n) console.log(`[demarrage] Produits végétariens et véganes : ${n} fiches rangées par spécialité`);
 }
 
-module.exports = { SLUG, NOM, REGIMES, SECTIONS, LISTE, FORMULES, regimeNom, migrer };
+/* Spécialités françaises (Jean-Luc, 2026-11-29, 2e passage) : produits de La carte Magnolia sans viande ni poisson.
+   Les formules de cocktail et le Buffet des traditions ont des pièces à la viande ou au poisson : pas repris.
+   Laissés de côté (gélatine possible) : entremets chocolat-praliné, entremets poire-caramel, douceur vanille-passion.
+   Tartiflette : lardons, pas reprise. */
+const FRANCAIS = { vegetarien: ['carpaccio-de-tomates', 'paris-brest-praline', 'millefeuille-a-la-creme', 'opera-chocolat-cafe', 'le-trio-affine'] };
+async function migrerFrancais(store, cat) {
+  if (await store.get('_migr/produitsVegetariensFr')) return;
+  const now = new Date().toISOString();
+  const rb = await store.get('rubriques/' + SLUG);
+  if (rb) {
+    const ordre = (rb.ordreSections || SECTIONS.map(([k]) => k)).filter(k => k !== 'veg-francais');
+    const i = ordre.indexOf('veg-italien');
+    ordre.splice(i < 0 ? ordre.length : i + 1, 0, 'veg-francais');
+    await store.set('rubriques/' + SLUG, { ...rb, ordreSections: ordre, titresSections: { ...(rb.titresSections || {}), 'veg-francais': 'Spécialités françaises' } });
+  }
+  let n = 0;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || !FRANCAIS.vegetarien.includes(p.slug || id)) continue;
+    const autres = p.rubrique === SLUG ? (p.autresRubriques || []) : [...new Set([...(p.autresRubriques || []), SLUG])];
+    await store.set('produits/' + id, { ...p, autresRubriques: autres, rangements: { ...(p.rangements || {}), [SLUG]: 'veg-francais' }, regime: p.regime || 'vegetarien', updatedAt: now });
+    n++;
+  }
+  cat?.invalidate?.();
+  await store.set('_migr/produitsVegetariensFr', { at: now, fiches: n });
+  if (n) console.log(`[demarrage] Produits végétariens : ${n} fiches françaises ajoutées`);
+}
+
+module.exports = { SLUG, NOM, REGIMES, SECTIONS, LISTE, FORMULES, FRANCAIS, regimeNom, migrer, migrerFrancais };
