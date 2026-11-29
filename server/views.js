@@ -229,7 +229,7 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="2000" inputmode="numeric" value="30" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
-      <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('vin', 'Vin')}${ouiNon('personnel', 'Personnel', '(service)')}</div>
+      <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('vin', 'Vin')}${CF.AVEC_PLANTEUR.has(spe) ? ouiNon('planteur', 'Planteur maison') : ''}${ouiNon('personnel', 'Personnel', '(service)')}</div>
       ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
     </form>
