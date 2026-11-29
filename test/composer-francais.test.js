@@ -71,3 +71,13 @@ test('tables traiteur : 1 pour 20 invités, la nappe suit', () => {
   assert.strictEqual(q(20, 'tab').qte, 1); assert.strictEqual(q(40, 'tab').qte, 2); assert.strictEqual(q(50, 'tab').qte, 3); assert.strictEqual(q(50, 'nap').qte, 3);
   assert.match(q(50, 'tab').conseil, /1 table pour 20 invités, soit 3 pour 50 invités/);
 });
+test('budget visé au plus près : complété par des plateaux, jamais plus de 5 % au-dessus', () => {
+  const pl = { slug: 'plf', titre: 'Plateau de fromages', rubrique: 'coffrets-plateaux', unite: 'plateau', min: 1, prixCents: 6500 };
+  const pc = { slug: 'plc', titre: 'Plateau de charcuteries', rubrique: 'coffrets-plateaux', unite: 'plateau', min: 1, prixCents: 5800 };
+  c.byRub.set('coffrets-plateaux', [pl, pc]); c.bySlug.set('plf', pl); c.bySlug.set('plc', pc);
+  const r = composerFrancais(c, { invites: 20, budgetCents: 1600 }); /* 320 € : petit (240 €) + 1 plateau (65 €) = 305 ; + 2e = 370 > 336 */
+  assert.ok(r.totalCents <= 32000 * 1.05, r.totalCents);
+  assert.ok(r.lignes.some(l => l.slug === 'plf'));
+  const r2 = composerFrancais(c, { invites: 20, budgetCents: 1800 }); /* 360 € : petit 240 + fromages 65 + charcuteries 58 = 363 €, juste au-dessus */
+  assert.strictEqual(r2.totalCents, 36300);
+});
