@@ -74,8 +74,8 @@ test('tables traiteur : 1 pour 20 invités, la nappe suit', () => {
   assert.match(q(50, 'tab').conseil, /1 table pour 20 invités, soit 3 pour 50 invités/);
 });
 test('budget visé au plus près : complété par des plateaux, jamais plus de 5 % au-dessus', () => {
-  const pl = { slug: 'plf', titre: 'Plateau de fromages', rubrique: 'coffrets-plateaux', unite: 'plateau', min: 1, prixCents: 6500 };
-  const pc = { slug: 'plc', titre: 'Plateau de charcuteries', rubrique: 'coffrets-plateaux', unite: 'plateau', min: 1, prixCents: 5800 };
+  const pl = { slug: 'plf', titre: 'Plateau de fromages', extrait: 'Pour 20 personnes.', rubrique: 'coffrets-plateaux', unite: 'plateau', min: 1, prixCents: 6500 };
+  const pc = { slug: 'plc', titre: 'Plateau de charcuteries', extrait: 'Pour 20 personnes.', rubrique: 'coffrets-plateaux', unite: 'plateau', min: 1, prixCents: 5800 };
   c.byRub.set('coffrets-plateaux', [pl, pc]); c.bySlug.set('plf', pl); c.bySlug.set('plc', pc);
   const r = composerFrancais(c, { invites: 20, budgetCents: 1600 }); /* 320 € : petit (240 €) + 1 plateau (65 €) = 305 ; + 2e = 370 > 336 */
   assert.ok(r.totalCents <= 32000 * 1.05, r.totalCents);
@@ -115,4 +115,27 @@ test('spécialité (buffet antillais) : Buffet = ses formules ; Produits à l’
   assert.strictEqual(u.lignes.find(l => l.slug === 'flan').qte, 2); /* 20 invités = 2 gâteaux de 10 parts */
   const t = composerFrancais(C, { spe: S, type: 'unite', invites: 20, budgetCents: 1500 });
   assert.ok(t.lignes.some(l => l.groupe === 'Desserts')); /* le dessert n'est jamais retiré */
+});
+
+test('complément « par personne » : pour tous les invités ou pas du tout', () => {
+  const S = 'buffet-antillais', mk = (slug, titre, rangement, unite, prixCents, min = 5) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min, prixCents });
+  const L = [mk('b2', 'Buffet antillais — Plat seul', 'buffets', 'personne', 1490, 10), mk('assort', 'Petit assortiment d’entrées antillaises', 'entrees', 'personne', 540),
+    mk('coffret', 'Coffret antillais (pour 10 pers)', 'divers', 'coffret', 7590, 1)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  const petit = composerFrancais(C, { spe: S, type: 'buffet', invites: 60, budgetCents: 1900 });
+  assert.ok(!petit.lignes.some(l => l.slug === 'assort'), JSON.stringify(petit.lignes.map(l => [l.slug, l.qte]))); /* 60 × 5,40 € ne tient pas (même à + 5 %) : rien, et la phrase « repas complet » */
+  assert.ok(petit.messages.some(m => /trop juste pour un repas complet : ajoutez l’entrée et le dessert/.test(m)), petit.messages.join(' '));
+  const grand = composerFrancais(C, { spe: S, type: 'buffet', invites: 60, budgetCents: 2100 });
+  const a = grand.lignes.find(l => l.slug === 'assort');
+  assert.ok(!a || a.qte === 60, JSON.stringify(grand.lignes.map(l => [l.slug, l.qte])));
+});
+
+test('complément plateau ou coffret : quantité pour tous les invités', () => {
+  const S = 'buffet-antillais', L = [
+    { slug: 'b1', titre: 'Buffet antillais — Entrée + plat + dessert', rubrique: 'saveurs-du-monde', sous: S, rangement: 'buffets', unite: 'personne', min: 10, prixCents: 2990 },
+    { slug: 'cof', titre: 'Coffret antillais (pour 10 pers)', rubrique: 'saveurs-du-monde', sous: S, rangement: 'divers', unite: 'coffret', min: 1, prixCents: 7590 }];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 60, budgetCents: 3800 });
+  assert.strictEqual(r.lignes.find(l => l.slug === 'cof')?.qte, 6); /* 60 invités = 6 coffrets pour 10 */
+  assert.ok(!r.messages.some(m => /repas complet/.test(m)));
 });

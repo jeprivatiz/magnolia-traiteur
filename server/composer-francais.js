@@ -22,19 +22,31 @@ function produitsSpe(c, spe) {
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
 const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
+/* nombre d'invités servis par un plateau ou un coffret, lu dans sa fiche */
+function servis(p) {
+  const t = [p.titre, p.extrait, ...(p.description || [])].join(' ');
+  const m = t.match(/pour\s+(\d{1,2})(?:\s*(?:à|\/|-)\s*(\d{1,2}))?\s*pers/i);
+  if (m) return +(m[2] || m[1]);
+  const k = String(p.titre || '').match(/(\d{1,3})\s*(?:mini|brochettes|pi[èe]ces)/i);
+  return k ? +k[1] : 10;
+}
 function completer(c, reste, invites, depasse = 0, spe = '') {
   /* spécialité : ses propres coffrets, corbeilles et assortiments à partager */
   const P = spe ? produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /coffret|corbeille|assortiment|plateau/i.test(p.titre || '') && !/pack/i.test(p.titre || ''))
     : (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && COMPLEMENTS.test(p.titre || ''))
       .filter(p => !/antill|japon|italien|liban|chinois|bokit/i.test(p.titre || ''));
-  const n = new Map(), maxi = Math.max(1, Math.ceil(invites / 20)); /* au plus 1 plateau de chaque sorte pour 20 invités */
-  const libres = () => P.filter(p => (n.get(p) || 0) < maxi);
+  /* un complément est toujours prévu pour TOUS les invités, ou pas du tout (Jean-Luc, 2026-11-29 : « une entrée pour
+     60 personnes, ça sert à quoi ») : « par personne » = 1 par invité ; coffret « pour 8 à 10 personnes » = 1 pour 10 invités ;
+     plateau de 20 pièces ou brochettes = 1 pièce par invité ; sinon 1 pour 10 invités. Une seule fois chaque sorte. */
+  const bloc = p => /personne/i.test(p.unite || '') ? Math.max(p.min || 1, invites) : Math.max(p.min || 1, Math.ceil(invites / servis(p)));
+  const cout = p => bloc(p) * p.prixCents;
+  const n = new Map(), libres = () => P.filter(p => !n.has(p));
   for (let tour = 0; tour < 60 && reste > 0; tour++) {
     /* le plus cher qui tient dans ce qui reste ; à la fin, le moins cher s'il ne fait pas dépasser de plus de 5 % */
-    const q = libres().filter(p => p.prixCents <= reste).sort((a, b) => b.prixCents - a.prixCents)[0]
-      || libres().filter(p => p.prixCents - reste <= depasse).sort((a, b) => a.prixCents - b.prixCents)[0];
+    const q = libres().filter(p => cout(p) <= reste).sort((a, b) => cout(b) - cout(a))[0]
+      || libres().filter(p => cout(p) - reste <= depasse).sort((a, b) => cout(a) - cout(b))[0];
     if (!q) break;
-    n.set(q, (n.get(q) || 0) + 1); reste -= q.prixCents;
+    n.set(q, bloc(q)); reste -= cout(q);
   }
   return [...n.entries()].map(([p, k]) => ({ groupe: 'Pour compléter', slug: p.slug, titre: p.titre, rubrique: p.rubrique, unite: p.unite, min: p.min || 1, prixCents: p.prixCents, qte: k,
     photo: p.photos?.[0]?.src || '', href: `/${p.rubrique}/${p.slug}`, info: `${eu(p.prixCents)} / ${p.unite || 'unité'}`, conseil: '✨ Ajouté pour profiter pleinement de votre budget : retirez-le si vous préférez.' }));
@@ -223,7 +235,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
         }
         const tot = coutF(p) + cout + somme(comp), plateaux = somme(comp.filter(l => l !== lignePack));
         return { p, comp, tot, ecart: (tot >= budget ? tot - budget : (budget - tot) * 3) + plateaux * 0.15 }; /* en dessous compte triple ; la formule passe avant les plateaux ajoutés */
-      }).sort((a, b) => a.ecart - b.ecart);
+      }).sort((a, b) => spe ? b.p.prixCents - a.p.prixCents : a.ecart - b.ecart); /* spécialité : la formule la plus complète qui tient passe avant les compléments (un plat plutôt que des entrées + des fruits) */
       if (L.length) { const x = L[essai % L.length]; f = x.p; complements = x.comp; gardes = k; }
     }
     if (!f) { f = F.slice().sort((a, b) => a.prixCents - b.prixCents)[0] || null; gardes = 0; }
@@ -264,6 +276,17 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
         messages.push(`Votre budget couvre la nourriture, mais il est insuffisant pour ${liste(manque)} : il manque ${eu(total - budget)} TTC. Vous pouvez retirer un élément ci-dessous (×) ou ajuster votre budget.`);
       }
     }
+  }
+  /* spécialité, petit budget : la formule ne couvre pas entrée + plat + dessert ; on le dit en une phrase (Jean-Luc, 2026-11-29) */
+  if (spe && type === 'buffet' && budget && f) {
+    const t = String(f.titre || ''), ajout = complements.map(l => rangementDe(c.bySlug.get(l.slug) || l));
+    const a = { entree: /entr[ée]e/i.test(t) && !/plat seul/i.test(t), plat: /plat/i.test(t), dessert: /dessert/i.test(t) && !/ ou /i.test(t) };
+    if (/ ou /i.test(t)) a.entree = false; /* « entrée + plat OU plat + dessert » : deux services sur trois */
+    if (ajout.includes('entrees')) a.entree = true;
+    if (ajout.includes('desserts') || ajout.includes('corbeilles')) a.dessert = true;
+    const manque = [['entree', 'l’entrée'], ['plat', 'le plat'], ['dessert', 'le dessert']].filter(([k]) => !a[k]).map(([, x]) => x);
+    if (/ ou /i.test(t) && manque.length === 2) messages.push('Votre budget couvre deux services sur trois (entrée + plat ou plat + dessert) : ajoutez le troisième ici, ou précisez-le dans votre demande de devis.');
+    else if (manque.length) messages.push(`Votre budget est trop juste pour un repas complet : ajoutez ${liste(manque)} ici, ou précisez-le dans votre demande de devis.`);
   }
   if (!f && !menu?.lignes.length) messages.push('Aucune formule ne correspond pour le moment : appelez-nous, nous composons votre réception sur mesure.');
   const totalCents = somme(lignes);
