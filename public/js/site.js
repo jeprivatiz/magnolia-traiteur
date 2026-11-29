@@ -364,6 +364,7 @@
       const max = g.max || opts.length;
       html += `<fieldset class="conf-g" data-g="${esc(g.id)}"${(g.variantes || []).length && (P.variantes || []).length ? ` data-var="${esc(JSON.stringify(g.variantes))}"` : ''} data-max="${max}" data-exact="${g.exact ? 1 : 0}"><legend>${esc(g.titre || 'Vos choix')} <small>${g.radio ? '' : g.mode === 'quantites' ? `${g.minParVariete || 1} portions minimum par ${esc(g.singulier || 'choix')}` : g.exact ? `${max} au choix` : max < opts.length ? `jusqu’à ${max} au choix` : 'au choix'}${g.facultatif ? ' · facultatif' : ''}</small></legend>
         ${g.aide ? `<p class="small">${esc(g.aide)}</p>` : ''}
+        ${!g.radio && g.mode !== 'quantites' && g.parPersonne && /pi[eè]ce/.test(g.uniteQuantite || 'pièces') ? `<p class="gstat" data-gpp="${+g.parPersonne}" aria-live="polite"></p>` : ''}
         ${g.mode === 'quantites' ? `<p class="gstat" data-gstat aria-live="polite"></p><div class="opts-q">${opts.map(o => `<div class="optq" data-optq>${o.photos?.[0] ? `<img src="${esc(o.photos[0])}" alt="" loading="lazy">` : ''}<span>${esc(o.label)}${o.supCents ? `<small class="optq-sup" title="Supplément de ${euros(o.supCents)} TTC par part">+ ${euros(o.supCents)} / part</small>` : ''}<small class="optq-why" data-why></small></span><span class="optq-c"><button type="button" data-om="-1" aria-label="Moins : ${esc(o.label)}">−</button><input type="number" min="0" step="1" inputmode="numeric" value="0" data-oq="${esc(o.id)}" data-lab="${esc(o.label)}" data-sup="${o.supCents || 0}" aria-label="Portions : ${esc(o.label)}"><button type="button" data-om="1" aria-label="Plus : ${esc(o.label)}">+</button></span></div>`).join('')}</div>` : g.radio ? `<div class="opts-r">${opts.map((o, k) => `<label class="opt-r"><input type="radio" name="r_${esc(g.id)}" value="${esc(o.id)}" data-sup="${o.supCents || 0}"${k === 0 ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div>` : `<div class="opts">${opts.map(o => `<label class="opt"><input type="checkbox" value="${esc(o.id)}" data-sup="${o.supCents || 0}">${o.photos?.[0] ? `<img src="${esc(o.photos[0])}" alt="" loading="lazy">` : ''}<span>${esc(o.label)}${o.supCents ? `<small>+ ${euros(o.supCents)}${/personne/.test(P.unite || '') ? ' / pers.' : ''}</small>` : ''}${o.supDevis ? '<small>sur devis</small>' : ''}</span></label>`).join('')}</div>`}</fieldset>`;
     }
     if (R.personnel && T.personnel) html += `<details class="conf-x"><summary>Personnel de service <small>facultatif · ${euros(T.personnel.heureCents)} TTC / heure</small></summary><p class="conseil-pers" data-conseil-pers>Comptez 1 personne de service pour 25 invités.</p><p class="small">${T.personnel.minHeures} heures minimum par personne. Le personnel s’ajoute sur une ligne à part.</p><div class="f2"><label>Personnes<select name="pers_nb"><option value="0">Aucune</option>${[1, 2, 3, 4, 5, 6, 8, 10].map(n => `<option>${n}</option>`).join('')}</select></label><label>Heures<select name="pers_h">${[4, 5, 6, 7, 8, 9, 10, 12].map(n => `<option>${n}</option>`).join('')}</select></label></div></details>`;
@@ -462,6 +463,18 @@
         if ($('input[type=radio]', fs)) { $$('input', fs).forEach(i => i.parentElement.classList.toggle('on', i.checked)); return; }
         const max = +fs.dataset.max, n = $$('input:checked', fs).length;
         $$('input', fs).forEach(i => { i.disabled = !i.checked && n >= max; i.parentElement.classList.toggle('on', i.checked); });
+        /* pièces par personne (Buffet chinois, Jean-Luc 2026-11-29) : le total suit le nombre d'invités, en direct.
+           Ex. 6 entrées différentes pour 20 invités : 6 × 20 = 120 pièces, 20 de chaque. */
+        const st = $('[data-gpp]', fs);
+        if (st) {
+          const pp = +st.dataset.gpp, tot = pp * r.qte, { g, sg, sgs } = regleG(fs), exact = g.exact && max === pp;
+          const fem = /e$/.test(sg), choisi = (fem ? 'choisie' : 'choisi') + (n > 1 ? 's' : '');
+          const etat = exact ? (n === max ? `✓ ${n} ${sgs} ${fem ? 'choisies' : 'choisis'} : c’est complet` : `${n} ${n > 1 ? sgs : sg} ${choisi} sur ${max} : encore ${max - n} à cocher`) : n ? `${n} ${n > 1 ? sgs : sg} ${choisi}` : `${fem ? 'Aucune' : 'Aucun'} ${sg} ${choisi} pour l’instant`;
+          const detail = exact ? `Pour ${r.qte} invités : ${pp} pièces par personne (une de chaque ${sg}), soit <b>${tot} pièces au total</b>, ${r.qte} de chaque.`
+            : `Pour ${r.qte} invités : ${pp} pièces par personne, soit <b>${tot} pièces au total</b>${n > 1 && tot % n === 0 ? `, ${tot / n} de chaque ${sg}` : n > 1 ? ', réparties entre vos choix' : ''}.`;
+          st.className = 'gstat' + (exact && n === max ? ' ok' : '');
+          st.innerHTML = `<b>${etat}</b><span>${detail}</span>`;
+        }
       });
     };
     form.addEventListener('input', refresh); form.addEventListener('change', refresh);

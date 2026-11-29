@@ -1232,6 +1232,26 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), christophineSupp: true });
   }
 
+  /* Buffet chinois « Assortiment » (Jean-Luc, 2026-11-29) : le client choisit 6 entrées DIFFÉRENTES parmi celles proposées,
+     chaque invité a une pièce de chaque (6 pièces), plus les 3 brochettes : 9 pièces salées par personne (au lieu de 13).
+     Prix inchangé. Une fois ; modifiable ensuite dans la fiche. L'adresse de la page reste la même. */
+  const RCh6 = await store.get('site/reglages');
+  if (RCh6 && !RCh6.chinois6Entrees) {
+    const slug = 'buffet-chinois-assortiment-13-pieces-salees';
+    const p = await store.get('produits/' + slug);
+    if (p) {
+      const txt = v => typeof v === 'string'
+        ? v.replace(/10 entrées apéritives et 3 brochettes/g, '6 entrées différentes au choix et 3 brochettes').replace(/\b13 pièces/g, '9 pièces').replace(/\b10 entrées/g, '6 entrées')
+        : Array.isArray(v) ? v.map(txt) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, txt(x)])) : v;
+      const garder = new Set(['id', 'slug', 'photos', 'video', 'groupes']);
+      const q = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, garder.has(k) ? v : txt(v)]));
+      q.groupes = (p.groupes || []).map(g => g.id !== 'entrees' ? g : { ...g, max: 6, exact: true, parPersonne: 6,
+        aide: 'Cochez 6 entrées différentes : chaque invité en aura une de chaque, soit 6 pièces par personne.' });
+      await store.set('produits/' + slug, q);
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinois6Entrees: true });
+  }
+
   /* Blinis par 25 (Jean-Luc, 2026-11-28) : sur la page Plateaux de fruits de mer, les blinis sont vendus par lot de 25 pièces
      (au lieu de 4 ou 5). Textes, unité et minimum mis à jour ; prix gardé au même prix à la pièce (6,00 € les 4 → 37,50 € les 25)
      tant que Jean-Luc ne l'a pas confirmé. Une fois ; modifiable ensuite dans la fiche. */
