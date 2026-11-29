@@ -542,6 +542,28 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/assiettesOftast1', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : set de 4 couverts en inox (gamme Fornuft : fourchette, couteau, grande cuillère, petite cuillère)
+     à la location, à côté des assiettes Oftast (Mobilier et matériel à la location › Vaisselle & verres). 2,50 € TTC le set,
+     achat 0,50 € HT (coutCents en TTC, TVA 20 %), minimum 10 sets (le compteur part de 10). Photo produit du fabricant, fond blanc. */
+  if (!(await store.get('_migr/couvertsFornuft1'))) {
+    const SLUG = 'set-de-couverts-fornuft-4-pieces';
+    if (!(await store.get('produits/' + SLUG))) {
+      const ref = await store.get('produits/bol-oftast-15-cm') || await store.get('produits/set-de-vaisselle-dessert-par-personne');
+      const texte = 'Set de 4 couverts en inox : fourchette, couteau, grande cuillère et petite cuillère. 2,50 € TTC le set, minimum 10 sets.';
+      await store.set('produits/' + SLUG, {
+        id: SLUG, slug: SLUG, rubrique: 'mobilier-a-la-location', autresRubriques: [], rangement: 'arts-table',
+        titre: 'Set de couverts Fornuft 4 pièces', statut: 'visible', prixCents: 250, coutCents: Math.round(50 * 1.2) /* 0,50 € HT le set */, tva: 20,
+        prixTexte: null, unite: 'set', min: 10, minimumTexte: null, aCompleter: false,
+        extrait: texte, description: [texte],
+        sousPhoto: ['Un couvert complet par invité, en acier inoxydable brillant : fourchette, couteau, grande cuillère et petite cuillère. Il accompagne nos assiettes en porcelaine blanche. Nous livrons les couverts propres et les reprenons après votre réception : vous n’avez rien à laver.'],
+        sousPhotoAuto: false,
+        photos: [{ src: '/site/c/materiel/fornuft-set-couverts.webp', alt: 'Fourchette, couteau, grande cuillère et petite cuillère en inox, sur fond blanc' }],
+        sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: ['Fourchette, couteau, grande cuillère et petite cuillère', 'Acier inoxydable', 'Prix : 2,50 € TTC le set', 'Minimum de location : 10 sets'] }],
+        details: ['Minimum de location : 10 sets. Hors frais de livraison.'],
+        ordre: (ref?.ordre ?? 0) + 0.01, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
+    }
+    await store.set('_migr/couvertsFornuft1', { at: new Date().toISOString() });
+  }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
   /* une seule fois (Jean-Luc, 2026-11-25) : la fiche « Verres à vin et flûtes à champagne » devient TROIS fiches louées au rack, 36 € TTC le rack,
