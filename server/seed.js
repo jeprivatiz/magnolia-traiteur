@@ -2164,6 +2164,14 @@ async function initSousRubriques(store, { log = console } = {}) {
       await store.set('rubriques/cocktails-buffets', { ...cb, bandeauVideo: '/site/v/bandeaux/cocktails-buffets-3.mp4', bandeauPoster: '/site/v/bandeaux/cocktails-buffets-3.jpg' });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), bandeauxVideos6: true });
   }
+  /* Cocktails & buffets (Jean-Luc, 2026-11-29) : la vidéo festive passe en premier (champagne, buffet), puis la soirée. Une fois. */
+  const RBordre = await store.get('site/reglages');
+  if (RBordre && !RBordre.bandeauxVideos7) {
+    const cb = await store.get('rubriques/cocktails-buffets');
+    if (cb && (!cb.bandeauVideo || cb.bandeauVideo === '/site/v/bandeaux/cocktails-buffets-3.mp4'))
+      await store.set('rubriques/cocktails-buffets', { ...cb, bandeauVideo: '/site/v/bandeaux/cocktails-buffets-4.mp4', bandeauPoster: '/site/v/bandeaux/cocktails-buffets-4.jpg' });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), bandeauxVideos7: true });
+  }
   /* Stand à burgers (Jean-Luc, 2026-11-25) : on doit vraiment voir le burger, sur une plaque à snacker, pain posé sur
      la viande : burgers coiffés de leur pain sur la plaque (Pexels 37284846), puis le chef pose le steak au cheddar
      sur le pain (Pexels 32092904). Une fois, seulement si la fiche a encore l'ancienne vidéo. */

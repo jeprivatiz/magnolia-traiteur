@@ -50,4 +50,4 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - fete-fin-de-soiree.webp : https://www.pexels.com/photo/people-having-conversation-6519224/
 - /site/v/entreprises/soiree.mp4 (+ image soiree.jpg) : 2e scène (soirée) de /site/v/bandeaux/cocktails-buffets-2.mp4, recoupée en boucle sans coupure, page Entreprises (bandeau).
   Aussi en bandeau de la page Cocktails & buffet français depuis le 28/11/2026 (1re scène retirée).
-- /site/v/bandeaux/cocktails-buffets-3.mp4 (+ .jpg) : bandeau Cocktails & buffet français (29/11/2026) = scène de soirée (soiree.mp4) puis amies qui trinquent au champagne https://www.pexels.com/video/6396295/ et mains qui se servent au plateau de fromages https://www.pexels.com/video/6396312/ (Pavel Danilyuk), boucle en fondu.
+- /site/v/bandeaux/cocktails-buffets-4.mp4 (+ .jpg) : bandeau Cocktails & buffet français (29/11/2026, ordre demandé par Jean-Luc : la fête d'abord) = amies qui trinquent au champagne https://www.pexels.com/video/6396295/ et mains qui se servent au plateau de fromages https://www.pexels.com/video/6396312/ (Pavel Danilyuk), puis la scène de soirée (soiree.mp4), boucle en fondu.
