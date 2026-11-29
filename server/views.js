@@ -180,7 +180,7 @@ ${scripts}
 </html>`;
 }
 
-function card(p, c, { rubNom = true, vedette = false } = {}) {
+function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   const { prix, unite } = prixCourt(p, euros);
   const ph = p.photos?.[0];
@@ -191,10 +191,18 @@ function card(p, c, { rubNom = true, vedette = false } = {}) {
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
   return `<a class="card" href="${prodHref(p)}" data-card data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
-    <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}</div>
+    <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}</div>
     <div class="card-b"><h3>${titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
+}
+/* Vignettes animées (Jean-Luc, 2026-11-29, page Cocktails & buffets français) : les vraies photos de la fiche (4 au plus)
+   se succèdent en fondu, chacune avec un zoom lent (public/js/site.js « diaporama des vignettes », site.css « .diapo »).
+   Une seule photo : le zoom lent seul. Pas de vidéo générée, pas d'effet gadget. */
+function cardDiapo(p, ph) {
+  const L = (p.photos || []).filter(x => x?.src && !/photo-a-venir|\.svg/.test(x.src)).filter((x, i, a) => a.findIndex(y => y.src === x.src) === i).slice(0, 4);
+  if (L.length < 2) return img(ph?.src, ph?.alt || titreTexte(p.titre));
+  return `<span class="diapo" data-diapo>${L.map((x, i) => img(x.src, i ? '' : (x.alt || titreTexte(p.titre)), i ? '' : 'on', i ? 'aria-hidden="true"' : '')).join('')}</span>`;
 }
 const trunc = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
 
@@ -743,6 +751,7 @@ const LANDINGS = {
     surtitre: 'Traiteur français · par Magnolia Traiteur',
     signature: 'L’art de recevoir à la française',
     blocTitre: 'Nos cocktails et buffets',
+    anime: true, // toutes les photos de la page bougent doucement : vignettes en fondu + zoom lent, photos Instagram (Jean-Luc, 2026-11-29)
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur français sur Paris et l’Île-de-France', 'Canapés, verrines, mini-burgers et petits fours', 'Livraison 7 j/7', 'Anniversaires · mariages · cocktails d’entreprise'],
     avis: ['mt_44818', 'mt_45461', 'mt_55647', 'mt_45061', 'mt_46233', 'mt_41523'],
     avisTitre: 'Ils ont trinqué avec nous',
@@ -786,7 +795,7 @@ function pageLanding(c, r, x) {
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
-  const bloc = ([k, t, P], extra = '') => `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
+  const bloc = ([k, t, P], extra = '') => `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -800,7 +809,7 @@ function pageLanding(c, r, x) {
   /* photos Instagram : liste choisie, sinon les premières vraies photos des fiches de la page (une par fiche, sans image d'attente) */
   const instaL = L.insta?.length ? L.insta : liste.map(p => [p.photos?.find(ph => ph?.src && /^\/site\//.test(ph.src) && !/photo-a-venir|\.svg/.test(ph.src))?.src, p.titre]).filter(([s]) => s).filter((v, i, a) => a.findIndex(w => w[0] === v[0]) === i).slice(0, 6);
   const insta = R.instagram && instaL.length >= 3 ? `<section class="wrap lp-ig"><a class="lp-ig-h" href="${esc(R.instagram)}" target="_blank" rel="noopener">${igCouleur('iglp')}<span><b>${esc(igCompte(R.instagram))}</b><small>Nos buffets, nos équipes, vos fêtes : suivez-nous sur Instagram</small></span><span class="btn btn-line">Suivre</span></a>
-    <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
+    <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}${L.anime ? ' kb-ig' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
 <section class="wrap shop spe-sections lp-top">${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
 ${avisHtml}${equipe}${insta}
@@ -951,6 +960,8 @@ function propositionsDe(c, p) {
     }),
   })).filter(b => b.items.length);
 }
+/* fiches dont la grande photo bouge doucement (zoom lent) et passe seule à la suivante toutes les 6 s, jusqu'au premier geste (Jean-Luc, 2026-11-29) */
+const GAL_ANIMEE = ['cocktails-buffets'];
 function produit(c, p) {
   const r = c.rubriques.find(x => x.slug === p.rubrique) || { nom: '', slug: p.rubrique };
   const R = c.reglages, T = R.tarifs || {};
@@ -962,7 +973,7 @@ function produit(c, p) {
   const prixMax = gR && p.prixCents != null ? p.prixCents + Math.max(...gR.options.map(o => o.supCents || 0)) : null;
   const prixHaut = prixMax ? `${euros(p.prixCents)} – ${euros(prixMax)}` : prixTxt;
   const media = `
-  <div class="gal" data-gal>
+  <div class="gal${GAL_ANIMEE.includes(p.rubrique) ? ' gal-kb' : ''}" data-gal${GAL_ANIMEE.includes(p.rubrique) && photos.length + (p.video ? 1 : 0) > 1 ? ' data-gal-auto' : ''}>
     <div class="gal-main">${p.video ? `<video src="${esc(p.video.src)}" poster="${esc(p.video.poster || '')}" muted loop playsinline autoplay preload="metadata" data-gal-item></video>` : ''}
       ${photos.map((ph, i) => `<img src="${esc(ph.src)}" alt="${esc(ph.alt || titreTexte(p.titre))}" ${i || p.video ? 'loading="lazy" hidden' : ''} data-gal-item>`).join('')}
       ${!photos.length && !p.video ? img('', '') : ''}
