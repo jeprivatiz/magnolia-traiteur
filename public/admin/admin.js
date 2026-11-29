@@ -2428,7 +2428,7 @@
       ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" hidden></section>'}
       ${lock ? '' : `<section class="box ia-modif"><h2>✨ Demander à l’IA de modifier ce devis</h2><p class="muted sm">Écrivez ou dictez ce qu’il faut changer, par exemple : « Supprime le DJ et mets une contorsionniste à la place », « passe à 80 invités », « ajoute 2 serveurs pendant 5 h ». L’IA vous montre les changements avant de les appliquer. Vous pouvez toujours modifier les lignes vous-même.</p>
         <textarea id="iam-t" rows="2" placeholder="Ex. : supprime le DJ et mets une contorsionniste à la place"></textarea><div class="row"><button type="button" class="btn aq-btn" data-iam>✨ Proposer la modification</button><button type="button" class="btn ghost sm" data-iam-mic>🎤 Dicter</button><span id="iam-msg" class="muted sm"></span></div><div id="iam-res"></div></section>`}
-      <section class="box"><div class="bh"><h2>Lignes du devis</h2><div class="row"><div class="dv-pq"><input type="search" data-dvpq placeholder="🔍 Tapez un produit (ex. agneau)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><ul class="dv-pq-r" data-dvpqr role="listbox" hidden></ul></div><select data-addprod class="wide"><option value="">+ Ajouter une prestation du catalogue…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}">${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button></div></div>
+      <section class="box"><div class="bh"><h2>Lignes du devis</h2><div class="row"><div class="dv-pq"><input type="search" data-dvpq placeholder="🔍 Tapez un produit (ex. agneau)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><ul class="dv-pq-r" data-dvpqr role="listbox" hidden></ul></div><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide"><option value="">+ Ajouter une prestation du catalogue…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button></div></div>
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
       <section class="box"><label>Conditions particulières<textarea name="conditions" rows="2">${esc(d.conditions || '')}</textarea></label></section>
@@ -2601,17 +2601,30 @@
       draw(); dirty(); return true;
     };
     $('[data-addprod]').addEventListener('change', e => { ajouterPrestation(e.target.value); e.target.value = ''; });
+    /* 🌱 / 🌿 client végan ou végétarien (Jean-Luc, 2026-11-29) : la liste et la recherche ne montrent que les produits qui conviennent.
+       La liste est reconstruite (les options masquées s'affichent quand même sur iPhone). */
+    const selP = $('[data-addprod]'), selR = $('[data-dvregime]');
+    const toutesOpts = [...selP.children].map(o => o.cloneNode(true));
+    const regimeOk = o => { const r = selR?.value; if (!r || !o.value) return true; const g = o.dataset?.regime; return r === 'vegan' ? g === 'vegan' : g === 'vegan' || g === 'vegetarien'; };
+    selR?.addEventListener('change', () => {
+      selP.innerHTML = '';
+      toutesOpts.forEach(o => { if (o.tagName === 'OPTGROUP') { if (!selR.value) selP.appendChild(o.cloneNode(true)); } else if (regimeOk(o)) selP.appendChild(o.cloneNode(true)); });
+      selP.options[0].textContent = selR.value ? `+ Ajouter un produit ${selR.value === 'vegan' ? 'végan' : 'végétarien ou végan'} (${selP.options.length - 1})…` : '+ Ajouter une prestation du catalogue…';
+      selR.classList.toggle('on', !!selR.value);
+      if (pq?.value.trim()) pq.dispatchEvent(new Event('input'));
+    });
     /* 🔍 recherche tapée : filtre à chaque lettre, sans accents ni majuscules, n'importe où dans le nom */
     const pq = $('[data-dvpq]'), pqr = $('[data-dvpqr]');
     if (pq && pqr) {
       const sansAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ');
-      const base = [...$('[data-addprod]').options].filter(o => o.value).map(o => ({ v: o.value, t: o.textContent, k: sansAc(o.textContent.replace(/ · [^·]*$/, '')) }));
+      const base0 = [...$('[data-addprod]').options].filter(o => o.value).map(o => ({ v: o.value, t: o.textContent, g: o.dataset.regime || '', k: sansAc(o.textContent.replace(/ · [^·]*$/, '').replace(/^(🌱|🌿) /u, '')) }));
+      const baseR = () => { const r = $('[data-dvregime]')?.value; return !r ? base0 : base0.filter(o => r === 'vegan' ? o.g === 'vegan' : o.g === 'vegan' || o.g === 'vegetarien'); };
       let sel = -1, res = [];
       const fermer = () => { pqr.hidden = true; pqr.innerHTML = ''; sel = -1; res = []; };
       const montrer = () => {
         const mots = sansAc(pq.value).trim().split(/\s+/).filter(Boolean);
         if (!mots.length) return fermer();
-        res = base.filter(o => mots.every(m => o.k.includes(m)));
+        res = baseR().filter(o => mots.every(m => o.k.includes(m)));
         const q = mots[0];
         res.sort((a, b) => (a.k.startsWith(q) ? 0 : 1) - (b.k.startsWith(q) ? 0 : 1) || a.k.localeCompare(b.k));
         sel = res.length ? 0 : -1;

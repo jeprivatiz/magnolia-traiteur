@@ -63,6 +63,7 @@ function catalogueCompact(c) {
     return [p.slug, p.titre, rub.get(p.rubrique)?.nom || p.rubrique,
       p.prixCents == null ? 'prix à confirmer' : euro(p.prixCents) + ' TTC / ' + (p.unite || 'unité'),
       'min ' + (p.min || 1),
+      p.regime === 'vegan' ? 'VÉGAN' : p.regime === 'vegetarien' ? 'VÉGÉTARIEN' : '',
       choix.length ? 'au choix : ' + [...new Set([...choix.slice(0, 12), ...choix.filter(x => x.includes('supplément'))])].join(', ') + (choix.length > 12 ? '…' : '') : ''].filter(Boolean).join(' | ');
   });
   return { visibles, texte: lignes.join('\n') };
@@ -75,6 +76,7 @@ Règles :
 - Quantité : pour une prestation « par personne », mets le nombre d'invités ; pour une prestation à la pièce ou à la portion, une quantité raisonnable pour le nombre d'invités ; JAMAIS moins que le minimum indiqué.
 - Ne propose pas le personnel, la livraison ni la vaisselle (déjà gérés à part : personnel ${euro(tarifs.personnel?.heureCents || 4188)} TTC/h, livraison au km aller-retour selon le total de la commande : ${LIVR.tranches(tarifs).map(t => `${t.libelle} → ${t.prix}`).join(', ')} ; hors Île-de-France : sur consultation).
 - Si le client donne un budget, respecte-le autant que possible.
+- Si le client veut un repas végan (ou vegan), ne prends QUE des prestations marquées VÉGAN. S'il veut un repas végétarien (sans viande ni poisson), ne prends QUE des prestations marquées VÉGAN ou VÉGÉTARIEN.
 - note : les choix du client pour cette prestation (ex. « entrées : accras, boudins »), sinon "". Pour un plat « supplément … la part » (ex. coq roussi), écris le nombre de parts : « plats : colombo de poulet × 20, coq roussi × 20 » (le supplément est ajouté tout seul sur le devis).
 - pourquoi : raison courte en français (12 mots maximum).
 ${anciens.length ? `- Voici d'anciens devis de Magnolia qui ressemblent à cette demande (les signés ont plu à un client) : si l'un d'eux correspond bien, PARS DE CE DEVIS (mêmes prestations), adapte les quantités au nombre d'invités et à la demande, retire ce que le client ne veut pas, ajoute ce qu'il demande en plus. Indique son numéro dans "base" ; sinon "base" vaut "".

@@ -2837,3 +2837,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pr-reg { margin: 4px 0 14px; padding: 4px 12px 2px; border: 1px dashed color-mix(in srgb, var(--or) 55%, var(--ligne)); border-radius: 12px; background: color-mix(in srgb, var(--or) 5%, var(--carte)); }
 .pr-reg[hidden] { display: none; }
 .pr-reg [data-prresume] { margin: 0 0 10px; color: var(--texte); }
+/* filtre végan / végétarien de l'écran Devis (2026-11-29) */
+.dv-regime { flex: 0 1 260px; border: 1.5px solid #9cc3a6; background: #f1f6f1; color: #1f3d2a; font-weight: 600; }
+.dv-regime.on { background: #2d6a3e; color: #fff; border-color: #2d6a3e; }
+@media (max-width: 700px) { .dv-regime { flex-basis: 100%; } }
