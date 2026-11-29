@@ -281,6 +281,7 @@
       $('[data-apz-lien]', apz).href = href;
       /* bouton d'action facultatif : « Ajouter à ma réception » / « Retirer » (options du compositeur français) */
       $('[data-apz-action]', apz)?.remove();
+      const fermer = $('.apz-pied [data-apz-ferme]', apz); fermer.classList.toggle('btn-or', !action); fermer.classList.toggle('btn-line', !!action);
       if (action) {
         const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn ' + (action.cls || 'btn-or'); bt.dataset.apzAction = ''; bt.textContent = action.label;
         bt.onclick = () => { action.fn(); fermeApz(); };
