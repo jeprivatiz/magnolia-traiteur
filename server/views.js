@@ -214,12 +214,13 @@ function composerFrancaisHtml(c) {
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
   const chip = (p, k) => `<label class="compo-opt" data-href="${esc(prodHref(p))}"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
-    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète en quelques secondes.</small></span><span class="compo-go">Essayer</span></summary>
+    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français en quelques secondes</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
       <fieldset class="compo-reg"><legend>Votre réception</legend>
         <label><input type="radio" name="type" value="cocktail" checked> 🥂 Cocktail</label>
         <label><input type="radio" name="type" value="buffet"> 🍽️ Buffet</label>
       </fieldset>
+      <fieldset class="compo-on compo-moment"><legend>Votre cocktail</legend><label><input type="radio" name="moment" value="dinatoire" checked> Dînatoire <small>(15 pièces et plus)</small></label><label><input type="radio" name="moment" value="aperitif"> Apéritif <small>(avant un repas)</small></label></fieldset>
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="2000" inputmode="numeric" value="30" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
