@@ -16,7 +16,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           mkdir -p tmp-saumon && cd tmp-saumon
-          for id in 3296053 7592621 8908214 8901917 2882106; do
+          for id in 8908217 34642220 33391486 7592612 7592589 3296400 36335662 37141417; do
             curl -fsSL -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" -o v$id.src "https://www.pexels.com/download/video/$id/" || { echo "echec $id"; continue; }
             ffprobe -v error -show_entries format=duration -of csv=p=0 v$id.src || continue
             ffmpeg -v error -y -i v$id.src -an -vf "scale=1280:-2" -c:v libx264 -crf 26 -preset slow -movflags +faststart -t 12 v$id.mp4
