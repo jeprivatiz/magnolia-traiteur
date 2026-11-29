@@ -1301,6 +1301,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisEntreesPieces: true });
   }
+  /* … et sans limite du nombre d'entrées différentes (Jean-Luc, 2026-11-29) : seulement 5 pièces minimum chacune et le total. Une fois. */
+  const RChM = await store.get('site/reglages');
+  if (RChM && !RChM.chinoisEntreesSansMax) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^buffet-chinois-entrees/.test(p.slug || id) || !(p.groupes || []).some(g => g.parPieces)) continue;
+      await store.set('produits/' + id, { ...p, groupes: p.groupes.map(g => (g.parPieces ? { ...g, max: null } : g)) });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisEntreesSansMax: true });
+  }
 
   /* Blinis par 25 (Jean-Luc, 2026-11-28) : sur la page Plateaux de fruits de mer, les blinis sont vendus par lot de 25 pièces
      (au lieu de 4 ou 5). Textes, unité et minimum mis à jour ; prix gardé au même prix à la pièce (6,00 € les 4 → 37,50 € les 25)
