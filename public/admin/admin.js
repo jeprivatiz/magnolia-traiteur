@@ -139,7 +139,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'statistiques', 'tarifs', 'prepa'];
+  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'statistiques', 'tarifs', 'prepa', 'promos'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
@@ -151,6 +151,7 @@
     ['statistiques', 'Statistiques'],
     ['tarifs', 'Validation tarifs'],
     ['prepa', 'Prépa de commande'],
+    ['promos', 'Offre promo'],
     ['agenda', 'Agenda'],
     ['-'],
     ['catalogue', 'Catalogue'],
@@ -169,7 +170,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Clients, Statistiques, Validation tarifs, Prépa de commande">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Clients, Statistiques, Validation tarifs, Prépa de commande, Offre promo">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -201,7 +202,7 @@
     }
     if (!session) return login();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, statistiques, tarifs, prepa, demandes, suivi, devis, factures, agenda, clients, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
+    const views = { '': dashboard, statistiques, tarifs, prepa, promos, demandes, suivi, devis, factures, agenda, clients, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -264,6 +265,143 @@
       catch (err) { $('#lerr').textContent = err.message; }
     });
   }
+
+  /* ---------- Offre promo (Jean-Luc, 2026-11-29) : CRM > Offre promo ----------
+     Une offre = une remise (% ou € TTC), des dates, une portée (tout le site, rubriques, spécialités, prestations)
+     et un pop-up sur le site. La remise s'applique toute seule dans « Ma sélection » et sur le devis (server/promos.js). */
+  const ETAT_PROMO = { 'en-cours': ['En ligne', '--c:var(--vert-ok)'], 'a-venir': ['Programmée', '--c:var(--bleu)'], terminee: ['Terminée', '--c:var(--gris)'], brouillon: ['Brouillon', '--c:var(--orange)'] };
+  const PORTEE_PROMO = [['tout', '🌐 Tout le site (toute la carte)'], ['rubriques', '📂 Une ou plusieurs rubriques'], ['specialites', '🌍 Une ou plusieurs spécialités'], ['produits', '🍽 Une ou plusieurs prestations ou services']];
+  const PR = { data: null };
+  const datePromo = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '—';
+  /* aperçu du pop-up, comme sur le site (styles « pp- » dans admin.css, copie de site.css « promo- ») */
+  const apercuPopup = (t, photo, reste = '') => `<div class="pp-carte">${photo ? `<div class="pp-img"><img src="${esc(photo)}" alt=""></div>` : ''}<span class="pp-x">×</span><span class="pp-badge"><b>${esc(t.badge)}</b></span><div class="pp-in"><p class="pp-sur">Offre du moment</p><h3>${esc(t.titre)}</h3><p class="pp-txt">${esc(t.texte)}</p>${reste ? `<p class="pp-reste">${esc(reste)}</p>` : ''}<span class="pp-go">${esc(t.bouton)} →</span><span class="pp-tard">Plus tard</span></div></div>`;
+  async function promos(id) {
+    const d = PR.data = await api(A + '/promos');
+    if (id) return fichePromo(id, d);
+    const ecrit = peut('prix');
+    const ligne = p => { const [lab, st] = ETAT_PROMO[p.etat] || ETAT_PROMO.brouillon; return `<article class="pr-l">
+      <a class="pr-mini" href="#/promos/${esc(p.id)}">${p.infos.exemples[0]?.photo || p.photo ? `<img src="${esc(p.photo || p.infos.exemples[0].photo)}" alt="">` : ''}<b>${esc(p.infos.badge)}</b></a>
+      <div class="pr-c"><a href="#/promos/${esc(p.id)}" class="pr-t">${esc(p.infos.titre)}</a><small>${esc(p.nom && p.nom !== p.infos.titre ? p.nom + ' · ' : '')}${p.debut ? `du ${datePromo(p.debut)} au ${datePromo(p.fin)}` : 'dates à choisir'} · ${p.infos.nbProduits} prestation${p.infos.nbProduits > 1 ? 's' : ''}${p.minCents ? ' · dès ' + euros(p.minCents) : ''}${p.popup === false ? ' · sans pop-up' : ` · pop-up ${({ partout: 'partout', accueil: 'sur l’accueil', concernees: 'sur les pages en promo', 'accueil-concernees': 'accueil + pages en promo' })[p.pages || 'partout']}, ${p.parVisite === 2 ? '2' : '1'}×/visite`}</small>
+        <small class="pr-u">${p.usage.demandes ? `🛒 ${p.usage.demandes} demande${p.usage.demandes > 1 ? 's' : ''} avec cette offre · ${euros(p.usage.remiseCents)} de remise accordée` : 'Pas encore utilisée par un client'}</small></div>
+      <span class="pill" style="${st}">${lab}</span>
+      <span class="pr-a"><a class="btn sm ghost" href="#/promos/${esc(p.id)}">✏ Modifier</a>${ecrit ? `<button type="button" class="btn sm ${p.statut === 'active' ? 'ghost' : 'or'}" data-pract="${esc(p.id)}">${p.statut === 'active' ? '⏸ Arrêter' : '▶ Activer'}</button>` : ''}${p.etat === 'en-cours' ? `<a class="btn sm ghost" href="${esc(p.infos.lien)}" target="_blank" rel="noopener">Voir ↗</a>` : ''}</span></article>`; };
+    const enLigne = d.promos.filter(p => p.etat === 'en-cours');
+    return page('🎁 Offre promo', ecrit ? '<a class="btn or" href="#/promos/nouvelle">+ Nouvelle offre promo</a>' : '', `
+      <section class="box pr-intro"><p>Créez une promotion (ex. <b>−10 % sur le buffet antillais jusqu’au vendredi 14</b>) : elle <b>s’applique toute seule dans la sélection du client</b> et sur son devis, et un <b>pop-up élégant</b> la présente sur le site.</p>
+        <p class="muted sm">Pour ne pas gêner vos clients, je conseille (réglages par défaut, modifiables pour chaque offre) : le pop-up s’ouvre <b>une seule fois par visite, après 10 secondes</b>, <b>3 fois au plus</b> pour une même personne, et une fois fermé il ne revient pas pendant <b>3 jours</b> : une petite étiquette dorée « 🎁 −10 % » reste sur le bord de l’écran pour le rouvrir. Vous choisissez aussi les pages où il s’affiche. Il ne s’ouvre jamais sur « Ma sélection », l’espace client ni les devis. Si plusieurs offres sont en ligne, le pop-up montre la plus récente ; les remises, elles, s’appliquent toutes (une seule remise en % par prestation : la plus forte).</p>
+        ${enLigne.length ? `<p class="pr-on">🟢 En ce moment sur le site : ${enLigne.map(p => `<b>${esc(p.infos.titre)}</b>`).join(', ')}</p>` : '<p class="pr-on off">Aucune offre en ligne en ce moment.</p>'}</section>
+      <section class="box">${d.promos.length ? `<div class="pr-liste">${d.promos.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Aucune offre pour l’instant.</p>${ecrit ? '<p><a class="btn or" href="#/promos/nouvelle">+ Créer la première offre promo</a></p>' : ''}</div>`}</section>`);
+  }
+  promos.after = id => {
+    if (id) return fichePromo.after(id);
+    $$('[data-pract]').forEach(b => b.addEventListener('click', async () => {
+      const p = PR.data.promos.find(x => x.id === b.dataset.pract); if (!p) return;
+      try { await api(A + '/promos', { method: 'POST', body: { ...p, min: fromCents(p.minCents), valeur: p.type === 'eur' ? fromCents(p.valeur) : p.valeur, statut: p.statut === 'active' ? 'brouillon' : 'active' } }); toast(p.statut === 'active' ? 'Offre arrêtée : elle n’est plus sur le site.' : 'Offre activée.'); render(); }
+      catch (e) { toast(e.message, true); location.hash = '#/promos/' + p.id; }
+    }));
+  };
+  function fichePromo(id, d) {
+    const p = id === 'nouvelle' ? { type: 'pct', valeur: 10, portee: 'tout', cibles: [], popup: true, debut: d.aujourdhui, fin: '' } : d.promos.find(x => x.id === id);
+    if (!p) return page('Offre introuvable', '<a class="btn ghost" href="#/promos">← Offre promo</a>', '<section class="box"><p>Cette offre n’existe plus.</p></section>');
+    const ecrit = peut('prix'), cib = new Set(p.cibles || []);
+    const coche = (v, label, extra = '') => `<label class="pr-ck"><input type="checkbox" name="cible" value="${esc(v)}"${cib.has(v) ? ' checked' : ''}><span>${label}${extra}</span></label>`;
+    const parRub = {};
+    for (const x of d.specialites) (parRub[x.rubriqueNom] = parRub[x.rubriqueNom] || []).push(x);
+    return page(id === 'nouvelle' ? '🎁 Nouvelle offre promo' : '🎁 ' + esc(p.infos?.titre || 'Offre promo'), '<a class="btn ghost" href="#/promos">← Toutes les offres</a>', `<form id="prf" class="pr-grid">
+      <div>
+        <section class="box"><h2>1. La remise</h2>
+          <div class="g2"><label>Type de remise<select name="type"><option value="pct"${p.type !== 'eur' ? ' selected' : ''}>Pourcentage (%)</option><option value="eur"${p.type === 'eur' ? ' selected' : ''}>Montant offert (€ TTC sur la commande)</option></select></label>
+          <label><span data-prlab>${p.type === 'eur' ? 'Montant offert (€ TTC)' : 'Remise (%)'}</span><input name="valeur" value="${esc(p.type === 'eur' ? fromCents(p.valeur) : String(p.valeur ?? '').replace('.', ','))}" inputmode="decimal" required placeholder="ex. 10"></label></div>
+          <label>Minimum de commande <small class="muted">(facultatif, en € TTC sur les prestations concernées)</small><input name="min" value="${p.minCents ? esc(fromCents(p.minCents)) : ''}" inputmode="decimal" placeholder="ex. 300 · vide = sans minimum"></label></section>
+        <section class="box"><h2>2. Les dates</h2><div class="g2"><label>Du<input type="date" name="debut" value="${esc(p.debut || '')}" required></label><label>Au (inclus)<input type="date" name="fin" value="${esc(p.fin || '')}" required></label></div>
+          <p class="muted sm">L’offre se met en ligne toute seule le premier jour et s’arrête toute seule le soir du dernier jour.</p></section>
+        <section class="box"><h2>3. Sur quoi ?</h2>
+          <label>La remise s’applique à<select name="portee">${PORTEE_PROMO.map(([k, l]) => `<option value="${k}"${p.portee === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div data-prp="tout" class="muted sm">Toutes les prestations du site. Le personnel de service et la livraison ne sont jamais remisés.</div>
+          <div data-prp="rubriques" class="pr-cks">${d.rubriques.map(r => coche(r.slug, esc(r.nom), ` <small>${r.nb} prestation${r.nb > 1 ? 's' : ''}${r.masque ? ' · masquée' : ''}</small>`)).join('')}</div>
+          <div data-prp="specialites">${Object.entries(parRub).map(([rn, l]) => `<p class="pr-grp">${esc(rn)}</p><div class="pr-cks">${l.map(x => coche(x.slug, esc(x.nom), ` <small>${x.nb}</small>`)).join('')}</div>`).join('') || '<p class="muted">Aucune spécialité.</p>'}</div>
+          <div data-prp="produits"><input type="search" data-prq placeholder="🔍 Rechercher une prestation ou un service (ex. accras, DJ, serveur…)" autocomplete="off"><div class="pr-res" data-prres></div><p class="pr-grp">Prestations choisies</p><div class="pr-chosen" data-prch></div></div>
+        </section>
+        <section class="box"><h2>4. Le pop-up sur le site</h2>
+          <label class="pr-ck"><input type="checkbox" name="popup"${p.popup !== false ? ' checked' : ''}><span>Afficher un pop-up pour présenter l’offre</span></label>
+          <div class="pr-reg" data-prreg><p class="pr-grp">Quand et où l’afficher <small class="muted">(★ = conseillé)</small></p>
+          <label>Sur quelles pages ?<select name="pages">${[['partout', 'Partout sur le site ★'], ['accueil', 'Seulement sur l’accueil'], ['concernees', 'Seulement sur les pages des prestations en promo'], ['accueil-concernees', 'Accueil + pages des prestations en promo']].map(([k, l]) => `<option value="${k}"${(p.pages || 'partout') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="g2"><label>Apparition après<select name="delaiSec">${[5, 10, 20, 30].map(v => `<option value="${v}"${(p.delaiSec ?? 10) === v ? ' selected' : ''}>${v} secondes${v === 10 ? ' ★' : ''}</option>`).join('')}</select></label>
+          <label>Combien de fois par visite ?<select name="parVisite"><option value="1"${(p.parVisite ?? 1) === 1 ? ' selected' : ''}>1 fois ★</option><option value="2"${p.parVisite === 2 ? ' selected' : ''}>2 fois (la 2e au moins 3 min après)</option></select></label>
+          <label>Au total, par visiteur<select name="maxAffichages">${[[1, '1 fois'], [2, '2 fois'], [3, '3 fois ★'], [5, '5 fois'], [10, '10 fois'], [0, 'Sans limite']].map(([v, l]) => `<option value="${v}"${(p.maxAffichages ?? 3) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Une fois fermé, ne pas le remontrer pendant<select name="reposJours">${[[0, 'Pas d’attente (à la visite suivante)'], [1, '1 jour'], [3, '3 jours ★'], [7, '7 jours']].map(([v, l]) => `<option value="${v}"${(p.reposJours ?? 3) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+          <p class="muted sm" data-prresume></p></div>
+          <label>Grand titre <small class="muted">(vide = écrit tout seul)</small><input name="titre" value="${esc(p.titre || '')}" maxlength="90" data-auto="titre"></label>
+          <label>Petit texte <small class="muted">(vide = écrit tout seul)</small><textarea name="texte" rows="2" maxlength="220" data-auto="texte">${esc(p.texte || '')}</textarea></label>
+          <label>Texte du bouton<input name="bouton" value="${esc(p.bouton || '')}" maxlength="40" placeholder="J’en profite"></label>
+          ${photoField('photo', p.photo || '', 'Photo du pop-up (vide = photo d’une prestation concernée)')}
+          <label>Nom interne <small class="muted">(seulement pour l’équipe, facultatif)</small><input name="nom" value="${esc(p.nom && p.nom !== p.infos?.titre ? p.nom : '')}" maxlength="120" placeholder="ex. Promo antillais décembre"></label></section>
+      </div>
+      <div class="pr-side"><section class="box pr-prev"><div class="pr-ph"><h2>Aperçu du pop-up</h2><span class="pr-dev"><button type="button" class="on" data-prdev="ordi">💻 Ordinateur</button><button type="button" data-prdev="iphone">📱 iPhone</button></span></div>
+        <div class="pr-ecran" data-precran><div class="pr-site"></div><div class="pr-voile"></div><div data-prv></div></div>
+        <div class="pr-info" data-prinfo></div></section></div>
+      ${ecrit ? `<div class="actions sticky pr-act"><button class="btn or" name="go" value="active">▶ ${p.statut === 'active' ? 'Enregistrer (reste en ligne)' : 'Activer l’offre'}</button><button class="btn ghost" name="go" value="brouillon">${p.statut === 'active' ? '⏸ Arrêter et garder en brouillon' : 'Enregistrer en brouillon'}</button>${id !== 'nouvelle' ? '<button type="button" class="btn ghost pr-del" data-prdel>🗑 Supprimer</button>' : ''}<span class="muted" id="dirty"></span></div>` : '<p class="muted">Votre compte peut voir les offres, pas les modifier (droit « Prix »).</p>'}
+    </form>`);
+  }
+  fichePromo.after = id => {
+    const form = $('#prf'); if (!form) return;
+    const d = PR.data, p0 = d.promos.find(x => x.id === id) || {};
+    bindPhotos(form);
+    const choisis = new Set(p0.portee === 'produits' ? p0.cibles : []);
+    const prodBy = new Map(d.produits.map(x => [x.slug, x]));
+    const lire = () => { const f = new FormData(form); const portee = f.get('portee'); return { id: id === 'nouvelle' ? '' : id, nom: f.get('nom'), type: f.get('type'), valeur: f.get('valeur'), min: f.get('min'), debut: f.get('debut'), fin: f.get('fin'), portee, cibles: portee === 'produits' ? [...choisis] : $$(`[data-prp="${portee}"] input[name=cible]:checked`, form).map(i => i.value), titre: f.get('titre'), texte: f.get('texte'), bouton: f.get('bouton'), photo: f.get('photo'), popup: form.popup.checked, pages: f.get('pages'), delaiSec: f.get('delaiSec'), parVisite: f.get('parVisite'), maxAffichages: f.get('maxAffichages'), reposJours: f.get('reposJours') }; };
+    const chosen = () => { $('[data-prch]').innerHTML = [...choisis].map(sl => { const x = prodBy.get(sl); return `<span class="pr-chip">${esc(x?.titre || sl)}<button type="button" data-prrm="${esc(sl)}" aria-label="Retirer">×</button></span>`; }).join('') || '<span class="muted sm">Aucune pour l’instant : recherchez ci-dessus.</span>'; };
+    const portee = () => { const v = form.portee.value; $$('[data-prp]', form).forEach(x => { x.hidden = x.dataset.prp !== v; }); };
+    let tA = 0, n = 0;
+    const apercu = async () => {
+      const b = lire(), k = ++n;
+      $('[data-prlab]').textContent = b.type === 'eur' ? 'Montant offert (€ TTC)' : 'Remise (%)';
+      try {
+        const r = await api(A + '/promos/apercu', { method: 'POST', body: b }); if (k !== n) return;
+        $$('[data-auto]', form).forEach(x => { x.placeholder = r[x.dataset.auto] || ''; });
+        const auj = new Date(d.aujourdhui + 'T12:00'), jr = b.fin ? Math.round((new Date(b.fin + 'T12:00') - auj) / 864e5) : null;
+        const reste = jr == null ? '' : jr <= 0 ? 'Dernier jour !' : jr < 7 ? `Plus que ${jr + 1} jours` : '';
+        const photo = b.photo || r.exemples.find(x => x.photo)?.photo || '';
+        { const P = { partout: 'sur tout le site', accueil: 'sur la page d’accueil seulement', concernees: 'sur les pages des prestations en promo', 'accueil-concernees': 'sur l’accueil et les pages des prestations en promo' }, mx = +b.maxAffichages, rj = +b.reposJours;
+          $('[data-prreg]').hidden = !form.popup.checked;
+          $('[data-prresume]').innerHTML = `En clair : le pop-up s’ouvre <b>${esc(P[b.pages] || P.partout)}</b>, <b>${b.delaiSec} secondes</b> après l’arrivée du visiteur, <b>${+b.parVisite === 2 ? '2 fois' : '1 fois'} par visite</b> au maximum${mx ? `, <b>${mx} fois en tout</b> pour une même personne` : ''}. ${rj ? `Fermé, il ne revient pas avant <b>${rj} jour${rj > 1 ? 's' : ''}</b>` : 'Fermé, il peut revenir dès la visite suivante'} ; entre-temps, une petite étiquette dorée sur le bord de l’écran permet de le rouvrir.`; }
+        $('[data-prv]').innerHTML = form.popup.checked ? apercuPopup(r, photo, reste) : '<p class="pr-nopop">Pas de pop-up : la remise s’applique quand même dans la sélection du client.</p>';
+        $('[data-prinfo]').innerHTML = `${r.erreurs.length ? `<p class="pr-warn">⚠ ${r.erreurs.map(esc).join('<br>⚠ ')}</p>` : ''}
+          <p><b>${r.nbProduits}</b> prestation${r.nbProduits > 1 ? 's' : ''} concernée${r.nbProduits > 1 ? 's' : ''}${r.dateDebut && r.dateFin ? `, du <b>${esc(r.dateDebut)}</b> au <b>${esc(r.dateFin)}</b> inclus` : ''}.</p>
+          ${r.exemples.length ? `<ul class="pr-ex">${r.exemples.map(x => `<li>${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<span></span>'}<span>${esc(x.titre)}</span><b>${x.promoCents != null ? `<s>${euros(x.prixCents)}</s> ${euros(x.promoCents)}` : x.prixCents != null ? euros(x.prixCents) : 'Sur devis'}</b></li>`).join('')}</ul>${r.nbProduits > r.exemples.length ? `<p class="muted sm">… et ${r.nbProduits - r.exemples.length} autres.</p>` : ''}` : ''}
+          ${r.sousCout.length ? `<p class="pr-warn">⚠ Avec cette remise, ${r.sousCout.length} prestation${r.sousCout.length > 1 ? 's seraient vendues' : ' serait vendue'} sous le prix d’achat : ${esc(r.sousCout.slice(0, 5).join(', '))}${r.sousCout.length > 5 ? '…' : ''}. Les devis de ces commandes ne partiront pas tout seuls (marge négative) : l’équipe les vérifiera.</p>` : ''}
+          <p class="muted sm">Bouton du pop-up → <a href="${esc(r.lien)}" target="_blank" rel="noopener">${esc(r.lien)}</a></p>`;
+      } catch (e) { $('[data-prinfo]').innerHTML = `<p class="pr-warn">${esc(e.message)}</p>`; }
+    };
+    const plusTard = () => { clearTimeout(tA); tA = setTimeout(apercu, 250); };
+    form.addEventListener('input', e => { if (!e.target.matches('[data-prq]')) { $('#dirty') && ($('#dirty').textContent = 'Modifications non enregistrées'); plusTard(); } });
+    form.addEventListener('change', e => { if (e.target.name === 'portee') portee(); plusTard(); });
+    const q = $('[data-prq]'), res = $('[data-prres]');
+    const chercher = () => {
+      const m = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); if (m.length < 2) { res.innerHTML = ''; return; }
+      const mots = m.split(/\s+/);
+      const L = d.produits.filter(x => { const t = (x.titre + ' ' + x.rubrique).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); return mots.every(w => t.includes(w)); }).slice(0, 12);
+      res.innerHTML = L.map(x => `<button type="button" class="pr-r${choisis.has(x.slug) ? ' on' : ''}" data-pradd="${esc(x.slug)}">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<span></span>'}<span>${esc(x.titre)}<small>${esc(x.rubrique)} · ${x.prixCents != null ? euros(x.prixCents) : 'Sur devis'}</small></span><b>${choisis.has(x.slug) ? '✓' : '+'}</b></button>`).join('') || '<p class="muted sm">Aucune prestation ne correspond.</p>';
+    };
+    q.addEventListener('input', chercher);
+    form.addEventListener('click', e => {
+      const a = e.target.closest('[data-pradd]'); if (a) { const sl = a.dataset.pradd; choisis.has(sl) ? choisis.delete(sl) : choisis.add(sl); chosen(); chercher(); plusTard(); return; }
+      const r = e.target.closest('[data-prrm]'); if (r) { choisis.delete(r.dataset.prrm); chosen(); chercher(); plusTard(); return; }
+      const dv = e.target.closest('[data-prdev]'); if (dv) { $$('[data-prdev]').forEach(x => x.classList.toggle('on', x === dv)); $('[data-precran]').classList.toggle('iphone', dv.dataset.prdev === 'iphone'); }
+    });
+    let go = 'active';
+    $$('button[name=go]', form).forEach(b => b.addEventListener('click', () => { go = b.value; }));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { const r = await api(A + '/promos', { method: 'POST', body: { ...lire(), statut: go } }); toast(go === 'active' ? 'Offre activée : elle s’affiche sur le site aux dates choisies.' : 'Offre enregistrée en brouillon (pas sur le site).'); location.hash = '#/promos'; if (id !== 'nouvelle' && r.id === id) render(); }
+      catch (err) { toast(err.message, true); }
+    });
+    $('[data-prdel]')?.addEventListener('click', async () => {
+      if (!confirm('Supprimer cette offre promo ? Les devis déjà faits gardent leur remise.')) return;
+      try { await api(A + '/promos/' + id + '/supprimer', { method: 'POST', body: {} }); toast('Offre supprimée.'); location.hash = '#/promos'; } catch (err) { toast(err.message, true); }
+    });
+    portee(); chosen(); apercu();
+  };
 
   /* ---------- tableau de bord ---------- */
   /* refait le 2026-11-24 (Jean-Luc : « plus moderne, plus sexy ») : bandeau photo, choix du commercial en haut
