@@ -917,7 +917,7 @@ ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rub
   </div>
 ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" aria-label="Choisir les produits">
     <p class="regimes-q">Que recherchez-vous ?</p>
-    <div class="regimes-b"><button type="button" class="on" data-regime-f="" aria-pressed="true">Les deux <b class="nb">${prods.length}</b></button><button type="button" data-regime-f="vegan" aria-pressed="false">🌱 Végan uniquement <b class="nb">${prods.filter(p => p.regime === 'vegan').length}</b></button><button type="button" data-regime-f="vegetarien" aria-pressed="false">🌿 Végétarien <small>(lait, œufs, fromage)</small> <b class="nb">${prods.filter(p => p.regime === 'vegetarien').length}</b></button></div>
+    <div class="regimes-b"><button type="button" data-regime-f="vegan" aria-pressed="false">🌱 Végan uniquement <b class="nb">${prods.filter(p => p.regime === 'vegan').length}</b></button><button type="button" data-regime-f="vegetarien" aria-pressed="false">🌿 Végétarien <small>(lait, œufs, fromage)</small> <b class="nb">${prods.filter(p => p.regime === 'vegetarien').length}</b></button><button type="button" class="on" data-regime-f="" aria-pressed="true">Les deux <b class="nb">${prods.length}</b></button></div>
   </div>
   ${composerHtml()}` : ''}
   <p class="count"><span data-count>${prods.length}</span> prestations · tarifs TTC${q ? ` pour « ${esc(q)} »` : ''}</p>
