@@ -162,3 +162,13 @@ test('antillais : Planteur maison oui = 1 litre pour 3 invités (pas sur le comp
   assert.match(l.conseil, /1 litre pour 3 personnes, soit 17 litres pour 50 invités/);
   assert.ok(!composerFrancais(c, { invites: 50, planteur: true }).lignes.some(x => /planteur/i.test(x.titre)));
 });
+
+test('spécialité : budget trop petit pour les buffets, on renvoie vers les produits à l’unité', () => {
+  const S = 'buffet-antillais', L = [
+    { slug: 'b1', titre: 'Buffet antillais — Entrée + plat + dessert', rubrique: 'saveurs-du-monde', sous: S, rangement: 'buffets', unite: 'personne', min: 10, prixCents: 2990 },
+    { slug: 'b2', titre: 'Buffet antillais — Entrée + plat ou plat + dessert', rubrique: 'saveurs-du-monde', sous: S, rangement: 'buffets', unite: 'personne', min: 10, prixCents: 2650 }];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 60, budgetCents: 2000 });
+  assert.strictEqual(r.lignes[0].slug, 'b2');
+  assert.ok(r.messages.some(m => /Produits à l’unité/.test(m)), r.messages.join(' '));
+});
