@@ -196,7 +196,7 @@ function composerHtml() {
         <label><input type="radio" name="regime" value="vegan"> 🌱 Végan</label>
         <label><input type="radio" name="regime" value="vegetarien" checked> 🌿 Végétarien</label>
       </fieldset>
-      <label>Spécialité<select name="specialite">${SPECIALITES.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>
+      <fieldset class="compo-spe"><legend>Spécialités <small>(une ou plusieurs, aucune = toutes)</small></legend>${SPECIALITES.filter(([v]) => v).map(([v, t]) => `<label><input type="checkbox" name="specialite" value="${esc(v)}"><span>${esc(t)}</span></label>`).join('')}</fieldset>
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="1000" inputmode="numeric" value="20" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 25"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>

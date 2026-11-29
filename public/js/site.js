@@ -233,7 +233,7 @@
     };
     const lance = async () => {
       const d = new FormData(f);
-      const q = new URLSearchParams({ regime: d.get('regime'), specialite: d.get('specialite'), invites: d.get('invites') || '', budget: d.get('budget') || '', budgetType: d.get('budgetType') === 'total' ? 'total' : 'pers', essai });
+      const q = new URLSearchParams({ regime: d.get('regime'), specialite: d.getAll('specialite').join(','), invites: d.get('invites') || '', budget: d.get('budget') || '', budgetType: d.get('budgetType') === 'total' ? 'total' : 'pers', essai });
       out.hidden = false; out.innerHTML = '<p class="compo-load">Nous composons votre buffet…</p>';
       try { res = await (await fetch('/api/composer-buffet?' + q)).json(); dessine(); out.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       catch { out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }

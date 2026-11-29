@@ -45,10 +45,10 @@ function sortes(invites) {
   return { entrees: 5, plats: 3, feculents: 2, desserts: 3 };
 }
 
-function candidats(c, regime, specialite) {
+function candidats(c, regime, specs) {
   const L = (c.byRub.get(VEG.SLUG) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && uniteOk(p) && coursDe(p)
     && (regime === 'vegan' ? p.regime === 'vegan' : p.regime === 'vegan' || p.regime === 'vegetarien')
-    && (!specialite || p.sous === specialite || (p.autresSous || []).includes(specialite)));
+    && (!specs.length || specs.includes(p.sous) || (p.autresSous || []).some(x => specs.includes(x))));
   return L.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
 }
 
@@ -76,17 +76,18 @@ function depart(liste, k, essai, melange) {
 
 function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0 } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
-  if (!SPECIALITES.some(([s]) => s === specialite)) specialite = '';
+  /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
+  const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
   invites = Math.max(MIN_INVITES, Math.min(1000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budgetPers = budgetCents > 0 ? (budgetTotal ? budgetCents / invites : budgetCents) : 0;
-  const tous = candidats(c, regime, specialite);
+  const tous = candidats(c, regime, specs);
   const parCours = Object.fromEntries(COURS.map(([k]) => [k, tous.filter(p => coursDe(p) === k)]));
   const K = sortes(invites);
   const choix = {};
   for (const [k] of COURS) {
     const n = Math.min(K[k], parCours[k].length);
-    choix[k] = depart(parCours[k], n, essai, !specialite);
+    choix[k] = depart(parCours[k], n, essai, specs.length !== 1);
   }
   const coutPers = () => COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length) * p.prixCents, 0), 0) / invites;
   /* au-dessus du budget : on remplace le produit le plus cher par le moins cher encore libre du même cours */
@@ -95,7 +96,9 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     for (let tour = 0; tour < 60 && coutPers() > budgetPers; tour++) {
       let mieux = null;
       for (const [k] of COURS) for (const p of choix[k]) {
-        const q = parCours[k].filter(x => !choix[k].includes(x) && x.prixCents < p.prixCents).sort((a, b) => a.prixCents - b.prixCents)[0];
+        /* plusieurs spécialités : on remplace d'abord par un produit de la même spécialité, pour garder le mélange équilibré */
+        const moins = parCours[k].filter(x => !choix[k].includes(x) && x.prixCents < p.prixCents).sort((a, b) => a.prixCents - b.prixCents);
+        const q = moins.find(x => x.sous === p.sous) || moins[0];
         if (q && (!mieux || p.prixCents - q.prixCents > mieux.gain)) mieux = { k, p, q, gain: p.prixCents - q.prixCents };
       }
       if (!mieux) break;
@@ -115,7 +118,8 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
       let fait = false;
       for (const [k] of COURS) {
         for (const p of choix[k].slice().sort((a, b) => a.prixCents - b.prixCents)) {
-          const q = parCours[k].find(x => !choix[k].includes(x) && x.prixCents > p.prixCents && (() => { const av = choix[k]; choix[k] = av.map(y => y === p ? x : y); const ok = coutPers() <= budgetPers; choix[k] = av; return ok; })());
+          const ok = parCours[k].filter(x => !choix[k].includes(x) && x.prixCents > p.prixCents && (() => { const av = choix[k]; choix[k] = av.map(y => y === p ? x : y); const r = coutPers() <= budgetPers; choix[k] = av; return r; })());
+          const q = ok.find(x => x.sous === p.sous) || (specs.length !== 1 ? null : ok[0]);
           if (q) { choix[k] = choix[k].map(y => y === p ? q : y); fait = true; break; }
         }
         if (fait) break;
@@ -132,7 +136,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   const parPersonne = Math.round(totalCents / invites);
   if (budgetPers && parPersonne > budgetPers * 1.02) messages.push(`Votre budget est un peu juste pour ${invites} invités : notre proposition la plus économique revient à ${(parPersonne / 100).toFixed(2).replace('.', ',')} € TTC par personne.`);
   if (!lignes.length) messages.push('Aucun produit ne correspond à ces choix : essayez une autre spécialité.');
-  return { regime, specialite, invites, budgetPersCents: Math.round(budgetPers), lignes, totalCents, parPersonne, messages };
+  return { regime, specialites: specs, invites, budgetPersCents: Math.round(budgetPers), lignes, totalCents, parPersonne, messages };
 }
 
 module.exports = { composer, SPECIALITES, COURS, coursDe, MIN_INVITES };

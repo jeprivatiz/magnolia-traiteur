@@ -1981,3 +1981,16 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
   .compo-a .btn { flex: 1 1 100%; }
 }
 @media (max-width: 860px) { .compo-tot small { text-align: left; } }
+/* compositeur : plusieurs spécialités en bulles à cocher (2026-11-29) */
+.compo-spe { border: 0; padding: 0; margin: 0; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; order: 1; }
+.compo-spe legend { width: 100%; font-size: .85rem; font-weight: 600; color: #1f3d2a; margin-bottom: 6px; padding: 0; }
+.compo-spe legend small { font-weight: 400; color: #6b6a62; }
+.compo-spe label { flex-direction: row; }
+.compo-spe input { position: absolute; opacity: 0; pointer-events: none; }
+.compo-spe span { display: inline-block; padding: 8px 15px; border: 1.5px solid #c9a961; border-radius: 999px; background: #fff; color: #6b5226; font-weight: 500; cursor: pointer; }
+.compo-spe input:checked + span { background: #b8924a; border-color: #b8924a; color: #fff; }
+.compo-spe input:checked + span::before { content: "✓ "; }
+.compo-spe input:focus-visible + span { outline: 2px solid #1f3d2a; outline-offset: 2px; }
+.compo-f { grid-template-columns: auto minmax(0, .8fr) minmax(0, 1.6fr) auto; }
+.compo-f > :not(.compo-spe) { order: 2; }
+@media (max-width: 860px) { .compo-f { grid-template-columns: 1fr 1fr; } .compo-spe { order: 0; } }
