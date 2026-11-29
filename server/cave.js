@@ -829,9 +829,35 @@ async function rougesAchat(store) {
   await store.set('_migr/caveRougesAchat1', { at: new Date().toISOString() });
 }
 
+/* Jus Tropicana 1 L (Jean-Luc, 2026-11-29) : orange, pomme et ananas, 4,50 € TTC la bouteille, achat 2,49 € HT
+   (coutCents stocké TTC : HT × 1,10, comme les autres softs). Placés avant les Alain Milliat : le compositeur
+   cocktails/buffets français prend le jus d'orange le moins cher, donc le Tropicana.
+   Photos : Open Food Facts (licence CC BY-SA), sources dans data/credits-photos-univers.md. */
+const TROPICANA = [
+  { slug: 'jus-d-orange-tropicana-1-l', titre: 'Jus d’orange Tropicana (1 L)', ordre: 8.1, photo: ['/site/c/cave/tropicana-orange-1-l.webp', 'Bouteille de jus d’orange Tropicana Pure Premium 1 L'],
+    extrait: 'Pur jus d’orange Tropicana Pure Premium, sans pulpe, bouteille de 1 litre.', description: ['Pur jus d’orange Tropicana Pure Premium, sans pulpe et sans sucres ajoutés, bouteille de 1 litre à partager.', FRAIS] },
+  { slug: 'jus-de-pomme-tropicana-1-l', titre: 'Jus de pomme Tropicana (1 L)', ordre: 8.2, photo: ['/site/c/cave/tropicana-pomme-1-l.webp', 'Bouteille de jus de pomme Tropicana 1 L'],
+    extrait: 'Pur jus de pommes pressées Tropicana, bouteille de 1 litre.', description: ['Pur jus de pommes pressées Tropicana, pommes d’origine France, sans sucres ajoutés, bouteille de 1 litre à partager.', FRAIS] },
+  { slug: 'jus-d-ananas-tropicana-1-l', titre: 'Jus d’ananas Tropicana (1 L)', ordre: 8.3, photo: ['/site/c/cave/tropicana-ananas-1-l.webp', 'Bouteille de jus Tropicana Pure Premium Ananas Plaisir 1 L'],
+    extrait: 'Tropicana Pure Premium Ananas Plaisir, 100 % pur jus, bouteille de 1 litre.', description: ['Tropicana Pure Premium Ananas Plaisir, 100 % pur jus de fruits sans sucres ajoutés, bouteille de 1 litre à partager.', FRAIS] },
+];
+async function tropicanaCave(store) {
+  if (await store.get('_migr/caveTropicana1')) return;
+  for (const x of TROPICANA) {
+    if (await store.get('produits/' + x.slug)) continue;
+    await store.set('produits/' + x.slug, {
+      id: x.slug, slug: x.slug, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'jus', titre: x.titre,
+      prixCents: 450, coutCents: Math.round(249 * 1.1) /* 2,49 € HT */, fournisseurs: ['Metro'], prixTexte: null, unite: 'bouteille', min: 1, minimumTexte: null,
+      extrait: x.extrait, description: x.description, sections: [], details: [], photos: [{ src: x.photo[0], alt: x.photo[1] }], video: null, groupes: [], variantes: [], regles: {},
+      ordre: x.ordre, statut: 'visible', maison: false, tva: 10, allergenes: [], aCompleter: false, createdAt: new Date().toISOString(),
+    });
+  }
+  await store.set('_migr/caveTropicana1', { at: new Date().toISOString() });
+}
+
 async function initCave(store) {
   await prixCave(store);
-  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); return k; }
+  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); return k; }
   const now = new Date().toISOString();
   let n = 0;
   for (const d of await store.list('produits')) {
@@ -887,7 +913,7 @@ async function initCave(store) {
   await valettePrix(store);
   await minutyCave(store);
   await rosesCave2(store);
-  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); return n + k;
+  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); return n + k;
 }
 
 module.exports = { texteBarCocktails, BARMAN, OPEN_BAR_VC, CAVE_SECTIONS, CAVE_PRODUITS, AJOUTS_CAVE, CAVE_GARDEES, INTRO_CAVE, ttc, initCave };
