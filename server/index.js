@@ -643,6 +643,70 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/premiumFruitsDeMer', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : plus de fruits de mer dans le Cocktail Premium Magnolia (ni huîtres, ni crevettes grises, ni bulots).
+     À la place : une animation stand de saumon fumé pendant toute la durée du buffet. Photos d'huîtres retirées de la galerie,
+     photos du bar à saumon fumé (médias de Jean-Luc) en tête. Même jour : en dessert, une corbeille de fruits de saison de 7 kg
+     (photo juste après le saumon, ligne dans le détail du menu). Le reste du texte tapé dans le back-office est gardé. Prix inchangé. */
+  if (!(await store.get('_migr/premiumSaumonFume'))) {
+    const p = await store.get('produits/cocktail-premium-magnolia');
+    if (p) {
+      const MER = /hu[iî]tres?|oyster|crevettes grises|bulots?|glace pil[ée]e/i;
+      const TITRE = /(?:notre\s+)?plateaux?\s+(?:de\s+)?fruits\s+de\s+mer|hu[iî]tres\s*&\s*fruits\s+de\s+mer/i;
+      const STAND = 'Animation saumon fumé pendant toute la durée du buffet : le saumon est tranché devant vos invités et servi sur toasts, au fil des envies.';
+      const CORB = 'Une corbeille de fruits de saison de 7 kg';
+      const nette = t => {
+        if (typeof t !== 'string' || !MER.test(t)) return t;
+        t = t.replace(/\s*Par personne : 2 huîtres pleine mer, 30 g de crevettes grises et 30 g de bulots\.?/g, '')
+          .replace(/22 pièces raffinées, 2 huîtres pleine mer, 30 g de crevettes grises et 30 g de bulots par personne\.?/g, '22 pièces raffinées et une animation saumon fumé pendant tout le buffet.')
+          .replace(/,?\s*accompagnées\s+d[’']\s*hu[iî]tres/gi, ', accompagnées d’une animation saumon fumé')
+          .replace(/\s+(?:et\s+)?(?:les|des)\s+hu[iî]tres(?:\s+de\s+Marc\s+AUGUET)?/gi, ' et une animation saumon fumé');
+        return t.split(/(?<=[.!?])\s+/).filter(ph => !MER.test(ph)).join(' ').trim();
+      };
+      const y = { ...p };
+      for (const k of ['extrait', 'seoDescription', 'seoTitre', 'accroche']) if (typeof y[k] === 'string') y[k] = nette(y[k]);
+      if (typeof y.extrait === 'string' && !/saumon fumé/i.test(y.extrait)) y.extrait = (y.extrait ? y.extrait.replace(/\s*$/, ' ') : '') + 'Avec une animation saumon fumé pendant tout le buffet.';
+      if (Array.isArray(y.description)) {
+        y.description = y.description.map(nette).filter(Boolean);
+        if (!y.description.some(t => /animation saumon fumé/i.test(t))) y.description.push(STAND);
+        if (!y.description.some(t => /corbeille de fruits/i.test(t))) y.description.push('En dessert, en plus des pièces sucrées : une corbeille de fruits de saison de 7 kg.');
+      }
+      if (Array.isArray(y.details)) y.details = y.details.map(nette).filter(Boolean);
+      if (Array.isArray(y.sections)) y.sections = y.sections.filter(sc => !TITRE.test(sc.titre || '')).map(sc => ({ ...sc, items: (sc.items || []).filter(i => !MER.test(typeof i === 'string' ? i : JSON.stringify(i))) }));
+      if (typeof y.sousPhoto === 'string' && y.sousPhoto.trim()) {
+        const out = []; let place = false, saute = false;
+        for (const l of y.sousPhoto.split('\n')) {
+          if (TITRE.test(l)) {
+            if (!place) { out.push(l.replace(TITRE, 'NOTRE STAND DE SAUMON FUMÉ'), '- ' + STAND); place = true; }
+            saute = true; continue;
+          }
+          if (saute) { if (!l.trim()) { out.push(l); continue; } if (MER.test(l)) continue; if (!/^[-•]\s+/.test(l)) saute = false; }
+          if (MER.test(l)) { const n = nette(l); if (n && !/^[-•]\s*$/.test(n)) out.push(n); continue; }
+          out.push(l);
+        }
+        /* corbeille de fruits : à la fin du bloc des desserts / pièces sucrées, sinon un petit bloc à la fin */
+        if (!out.some(l => /corbeille de fruits/i.test(l))) {
+          const t = out.findIndex(l => !/^[-•]\s+/.test(l) && /sucr[ée]es|desserts?|douceurs/i.test(l) && l.trim().length < 90);
+          if (t >= 0) { let j = t + 1; while (j < out.length && (/^[-•]\s+/.test(out[j]) || (!out[j].trim() && /^[-•]\s+/.test(out[j + 1] || '')))) j++; out.splice(j, 0, '- ' + CORB); }
+          else out.push('', '**DESSERT**', '- ' + CORB);
+        }
+        if (!place) {
+          const i = out.findIndex(l => /mini[\s-]*pi[eè]ces\s+froides/i.test(l));
+          const bloc = ['**NOTRE STAND DE SAUMON FUMÉ**', '- ' + STAND, ''];
+          if (i >= 0) out.splice(i, 0, ...bloc); else out.push('', ...bloc);
+        }
+        y.sousPhoto = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+      }
+      const ORDRE_ALL = ['Gluten', 'Crustacés', 'Œufs', 'Poissons', 'Arachides', 'Soja', 'Lait', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sésame', 'Sulfites', 'Lupin', 'Mollusques'];
+      if (Array.isArray(y.allergenes)) y.allergenes = [...new Set([...y.allergenes.filter(a => a !== 'Mollusques'), 'Poissons'])].sort((a, b) => (ORDRE_ALL.indexOf(a) + 99) % 99 - (ORDRE_ALL.indexOf(b) + 99) % 99);
+      const SAUMON = [{ src: '/site/c/three-bars/saumon-hero-clean.webp.webp', alt: 'Stand de saumon fumé : le saumon tranché devant les invités' }, { src: '/site/c/three-bars/saumon-detail-clean.webp.webp', alt: 'Toasts de saumon fumé à l’aneth' }];
+      const gardees = (Array.isArray(y.photos) ? y.photos : []).filter(ph => !/hu[iî]tre|oyster|seafood30|fruits-de-mer|plateau-fruits/i.test(((ph && ph.src) || '') + ' ' + ((ph && ph.alt) || '')) && !SAUMON.some(s => s.src === (ph && ph.src)));
+      const CORBP = { src: '/site/c/corbeilles/saison-1.webp', alt: 'Corbeille de fruits de saison de 7 kg : bananes, ananas, oranges, raisin et kiwis' };
+      y.photos = [SAUMON[0], CORBP, SAUMON[1], ...gardees.filter(ph => ph.src !== CORBP.src)];
+      if (y.video && /hu[iî]tre|oyster/i.test(JSON.stringify(y.video))) y.video = null;
+      if (JSON.stringify(y) !== JSON.stringify(p)) await store.set('produits/cocktail-premium-magnolia', y);
+    }
+    await store.set('_migr/premiumSaumonFume', { at: new Date().toISOString() });
+  }
 
   /* ---------- titres et descriptions « dans Google » (Jean-Luc, 2026-11-24) ----------
      À chaque démarrage : les cases vides des produits, rubriques et spécialités sont remplies (jamais un texte tapé à la main).
