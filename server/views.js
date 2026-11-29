@@ -537,8 +537,7 @@ function pageGlobe(c, r) {
     <p class="sm-phrase" data-sm-phrase>Touchez un pays à gauche ou sur la carte pour découvrir sa cuisine.</p>
   </div>
   <ul class="sm-paves" data-sm-paves>${items.map((x, i) => `<li><a class="sm-pave" href="${esc(x.href)}" data-sm-i="${i}"><span><i>${esc(x.pays)}</i><b>${esc(x.nom)}</b><small>${x.n} prestation${x.n > 1 ? 's' : ''}</small></span></a></li>`).join('')}</ul>
-  <div class="zl-ctrl sm-ctrl" data-sm-ctrl hidden><button type="button" data-sm-act="3d" aria-pressed="false">Vue 3D</button><button type="button" data-sm-act="tour" aria-pressed="true" hidden>Rotation</button><button type="button" data-sm-act="reset">Recentrer</button></div>
-  <p class="sm-aide" aria-hidden="true" data-sm-aide>Touchez un pays sur la carte</p>
+  <div class="zl-ctrl sm-ctrl" data-sm-ctrl hidden><p class="sm-aide" aria-hidden="true" data-sm-aide>Touchez un pays sur la carte</p><button type="button" data-sm-act="3d" aria-pressed="false">Vue 3D</button><button type="button" data-sm-act="tour" aria-pressed="true" hidden>Rotation</button><button type="button" data-sm-act="reset">Recentrer</button></div>
   <script type="application/json" data-sm-data>${JSON.stringify(items).replace(/</g, '\\u003c')}</script>
 </section>`;
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, /* vignette de partage : 5 cuisiniers adultes côte à côte, européen, africain, métisse, asiatique, indien (photos Pexels, voir data/credits-videos-monde.md) avec « Dix traiteurs, une seule maison. » écrit dessus (Jean-Luc, 2026-11-25) */

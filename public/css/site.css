@@ -1014,10 +1014,15 @@ body.noscroll .partage { display: none; }
 .sm-pave small { display: block; font-size: .74rem; color: rgba(255, 255, 255, .82); }
 .sm-pave.on b { color: #1d3b2f; }
 .sm-pave.on small { color: #6b746f; }
-.sm-globe .sm-ctrl { top: auto; bottom: 22px; right: clamp(16px, 3vw, 44px); }
+/* boutons « Vue 3D » / « Recentrer » et l'aide dans une bande crème sous la carte, au milieu (Jean-Luc, 2026-11-29 ; comme sur téléphone) */
+.sm-globe { height: calc(max(640px, min(100vh, 940px)) + 84px); }
+.sm-globe .sm-map { bottom: 84px; }
+.sm-globe .sm-ctrl { position: absolute; top: auto; left: 0; right: 0; bottom: 0; height: 84px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: nowrap; padding: 0 16px; background: #fdfbf6; border-top: 1px solid #ece3d2; }
+.sm-globe .sm-ctrl[hidden] { display: none; }
+.sm-page .foot { margin-top: 0; }
 .sm-globe .sm-ctrl button { background: #fff; color: #1d3b2f; border-color: #d9c8a6; }
 .sm-globe .sm-ctrl button[aria-pressed=true] { background: #1d3b2f; color: #fff; border-color: #1d3b2f; }
-.sm-aide { position: absolute; z-index: 5; bottom: 28px; left: 50%; transform: translateX(-50%); margin: 0 0 0 170px; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: #8a918d; white-space: nowrap; pointer-events: none; }
+.sm-aide { margin: 0 14px 0 0; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: #8a918d; white-space: nowrap; pointer-events: none; }
 .sm-point { position: relative; width: 18px; height: 18px; pointer-events: none; }
 .sm-point b { position: absolute; inset: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #c9a46a, 0 0 18px 4px rgba(226, 196, 149, .9); animation: smClign 1.1s ease-in-out infinite; }
 .sm-point i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #e2c495; animation: smOnde 2s ease-out infinite; }
@@ -1081,10 +1086,9 @@ body.noscroll .partage { display: none; }
   .sm-pave img, .sm-pave .noimg { width: 40px; height: 40px; }
   .sm-pave b { max-width: 170px; }
   /* téléphone : « Vue 3D » et « Recentrer » sous la carte, dans la bande blanche avant le pied de page (Jean-Luc, 2026-11-28) */
-  .sm-globe .sm-ctrl { position: static; order: 4; display: flex; justify-content: center; gap: 10px; padding: 18px 12px; margin: 0; background: #fdfbf6; }
+  .sm-globe .sm-ctrl { position: static; order: 4; height: auto; display: flex; justify-content: center; gap: 10px; padding: 18px 12px; margin: 0; background: #fdfbf6; }
   .sm-globe .sm-ctrl[hidden] { display: none; }
   .sm-globe.sm-plat .sm-map { height: 96vw; min-height: 300px; max-height: 62vh; }
-  .sm-page .foot { margin-top: 0; }
   .sm-aide { display: none; }
   .sm-case { padding: 5px 16px 5px 5px; }
   .sm-case img { width: 36px; height: 36px; }
@@ -1134,7 +1138,6 @@ body.noscroll .partage { display: none; }
 .sm-orbite.station { stroke-dasharray: 3 4; opacity: .55; }
 .sm-engin { transition: opacity .25s; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
 /* globe en vue à plat (sans 3D) : texte d'aide en blanc sur la carte verte */
-.sm-globe.sm-plat .sm-aide { color: #fff; }
 .sm-globe.sm-plat { background: #10261c; }
 .sm-globe.sm-plat .sm-tete h2, .sm-globe.sm-plat .sm-phrase { color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
 .sm-globe .maplibregl-marker { z-index: 3; }
