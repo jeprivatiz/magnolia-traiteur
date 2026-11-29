@@ -506,6 +506,42 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/verresReutilisables3', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : assiettes et bol en porcelaine blanche (gamme Oftast) à la location, rubrique
+     Mobilier et matériel à la location, section Vaisselle & verres (PAS Les indispensables). 0,59 € TTC la pièce, achat 0,10 € HT
+     (coutCents en TTC, TVA 20 %), minimum 10 pièces par fiche (le compteur part de 10). Photos produit du fabricant, fond blanc. */
+  if (!(await store.get('_migr/assiettesOftast1'))) {
+    const ref = await store.get('produits/set-de-vaisselle-dessert-par-personne');
+    const caution = (ref?.details || []).filter(d => /caution/i.test(d));
+    const A = [
+      { slug: 'grande-assiette-oftast-25-cm', sous: 'Notre grande assiette plate en porcelaine blanche, simple et élégante, va avec tous les menus. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Grande assiette Oftast 25 cm', nom: 'grande assiette plate', photos: ['oftast-grande-assiette'],
+        alt: 'Grande assiette plate blanche de 25 cm, sur fond blanc', pour: 'pour le plat principal, au buffet comme à table' },
+      { slug: 'petite-assiette-oftast-19-cm', sous: 'Notre petite assiette en porcelaine blanche, simple et élégante, accompagne l’entrée, le fromage ou le dessert. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Petite assiette Oftast 19 cm', nom: 'petite assiette', photos: ['oftast-petite-assiette'],
+        alt: 'Petite assiette blanche de 19 cm, sur fond blanc', pour: 'pour l’entrée, le fromage ou le dessert' },
+      { slug: 'assiette-creuse-oftast-20-cm', sous: 'Notre assiette creuse en porcelaine blanche, simple et élégante, accueille les plats en sauce, les currys et les salades. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Assiette creuse Oftast 20 cm', nom: 'assiette creuse', photos: ['oftast-assiette-creuse'],
+        alt: 'Assiette creuse blanche de 20 cm, sur fond blanc', pour: 'pour les plats en sauce, les currys, les pâtes et les salades' },
+      { slug: 'bol-oftast-15-cm', sous: 'Notre bol en porcelaine blanche, simple et élégant, sert les soupes, le riz et les desserts. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Bol Oftast 15 cm', nom: 'bol', photos: ['oftast-bol'],
+        alt: 'Bol blanc de 15 cm, sur fond blanc', pour: 'pour les soupes, le riz, les salades de fruits et les desserts' },
+    ];
+    let i = 0;
+    for (const a of A) {
+      if (!(await store.get('produits/' + a.slug))) {
+        const texte = `${a.titre.replace(/ Oftast/, '')} en porcelaine blanche, ${a.pour}. 0,59 € TTC la pièce, minimum 10 pièces.`;
+        await store.set('produits/' + a.slug, {
+          id: a.slug, slug: a.slug, rubrique: 'mobilier-a-la-location', autresRubriques: [], rangement: 'arts-table',
+          titre: a.titre, statut: 'visible', prixCents: 59, coutCents: Math.round(10 * 1.2) /* 0,10 € HT la pièce */, tva: 20,
+          prixTexte: null, unite: 'pièce', min: 10, minimumTexte: null, aCompleter: false,
+          extrait: texte, description: [texte],
+          sousPhoto: [a.sous],
+          sousPhotoAuto: false,
+          photos: a.photos.map((f, k) => ({ src: `/site/c/materiel/${f}.webp`, alt: a.alt })),
+          sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: [`${a.titre.replace(/ Oftast/, '')} en porcelaine blanche`, 'Prix : 0,59 € TTC la pièce', 'Minimum de location : 10 pièces', 'Passe au micro-ondes et au lave-vaisselle'] }],
+          details: ['Minimum de location : 10 pièces. Hors frais de livraison.', ...caution],
+          ordre: (ref?.ordre ?? 0) + 0.1 + i * 0.01, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
+      }
+      i++;
+    }
+    await store.set('_migr/assiettesOftast1', { at: new Date().toISOString() });
+  }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
   /* une seule fois (Jean-Luc, 2026-11-25) : la fiche « Verres à vin et flûtes à champagne » devient TROIS fiches louées au rack, 36 € TTC le rack,
