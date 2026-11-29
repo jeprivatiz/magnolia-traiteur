@@ -1926,3 +1926,5 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .rubm-t[hidden] { display: none !important; }
 @media (max-width: 860px) { .regimes-b button { flex: 1 1 100%; } }
 .spe-bloc[hidden] { display: none !important; }
+.regimes-b .nb { display: inline-block; min-width: 1.9em; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #2d6a3e; color: #fff; font-size: .85em; font-weight: 600; text-align: center; }
+.regimes-b button.on .nb { background: #fff; color: #2d6a3e; }
