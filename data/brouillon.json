@@ -3408,7 +3408,7 @@
      "parPersonne": null,
      "minParVariete": null,
      "uniteQuantite": null,
-     "aide": "Cochez pour ajouter une portion de 250 g par personne : +4,90 € TTC par personne.",
+     "aide": "Cochez pour ajouter une portion de 350 g par personne : +4,90 € TTC par personne.",
      "facultatif": true,
      "variantes": null,
      "mode": null,
@@ -3484,7 +3484,7 @@
      "paragraphes": []
     },
     {
-     "note": "4,90 € TTC la part de 250 g.",
+     "note": "4,90 € TTC la part de 350 g.",
      "apres": null,
      "items": [
       "Lasagnes à la bolognaise au bœuf charolais et Parmigiano Reggiano : pâtes, sauce bolognaise maison (bœuf, tomates, oignons, carottes, céleri, ail, basilic et origan), béchamel et Parmigiano Reggiano, sel et poivre."

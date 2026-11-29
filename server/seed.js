@@ -1242,7 +1242,7 @@ async function initSousRubriques(store, { log = console } = {}) {
   }
 
   /* Lasagnes du Buffet italien en nombre de parts (Jean-Luc, 2026-11-29) : l'option « Lasagnes bolognaise » n'est plus
-     une case à cocher (une part par invité) : le client indique combien de parts de 250 g il veut avec − / +
+     une case à cocher (une part par invité) : le client indique combien de parts de 350 g il veut avec − / +
      (5 parts minimum, aucune s'il n'en veut pas). Supplément compté à part : « Supplément lasagnes : 12 parts × 4,90 € ».
      Groupe « en portions » (mode quantites) avec `libre` : le total ne doit PAS faire le nombre d'invités. Une fois. */
   const RLas = await store.get('site/reglages');
@@ -1254,14 +1254,30 @@ async function initSousRubriques(store, { log = console } = {}) {
         if (g.mode || g.compris || !(g.options || []).some(o => /lasagne/i.test(String(o.label || '')))) return g;
         ok = true;
         return { ...g, titre: String(g.titre || 'Lasagnes bolognaise').replace(/\s*·\s*facultatif\s*$/i, '') + ' en supplément', mode: 'quantites', libre: true, facultatif: true, minParVariete: 5, singulier: 'part', max: null, exact: false,
-          aide: 'Indiquez le nombre de parts de lasagnes (250 g la part) : 5 parts minimum, ou aucune si vous n’en voulez pas.',
+          aide: 'Indiquez le nombre de parts de lasagnes (350 g la part) : 5 parts minimum, ou aucune si vous n’en voulez pas.',
           options: g.options.map(o => /lasagne/i.test(String(o.label || '')) ? { ...o, label: 'Lasagnes à la bolognaise', supCents: o.supCents || 490 } : o) };
       });
       if (!ok) continue;
-      const regles = p.regles?.notePrix ? { ...p.regles, notePrix: p.regles.notePrix.replace(/Lasagnes en supplément si cochées\./, 'Lasagnes en supplément : 4,90 € TTC la part de 250 g, au nombre de parts choisi.') } : p.regles;
+      const regles = p.regles?.notePrix ? { ...p.regles, notePrix: p.regles.notePrix.replace(/Lasagnes en supplément si cochées\./, 'Lasagnes en supplément : 4,90 € TTC la part de 350 g, au nombre de parts choisi.') } : p.regles;
       await store.set('produits/' + id, { ...p, groupes, regles });
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), lasagnesQuantite: true });
+  }
+
+  /* Part de lasagnes = 350 g, pas 250 g (Jean-Luc, 2026-11-29). Sur les fiches buffet-italien* : textes qui parlent
+     de lasagnes (choix, aide, note de prix) et note de la section où figurent les lasagnes. Prix inchangé (4,90 €). Une fois. */
+  const RL3 = await store.get('site/reglages');
+  if (RL3 && !RL3.lasagnes350) {
+    const g350 = t => String(t).replace(/\b250\s?g\b/g, '350 g');
+    const fix = v => typeof v === 'string' ? (/lasagne/i.test(v) ? g350(v) : v) : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v;
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^buffet-italien/.test(p.slug || id)) continue;
+      const n = fix(p);
+      n.sections = (n.sections || []).map(sec => (sec.items || []).some(x => /lasagne/i.test(x)) && sec.note ? { ...sec, note: g350(sec.note) } : sec);
+      n.groupes = (n.groupes || []).map(g => (g.options || []).some(o => /lasagne/i.test(o.label || '')) && g.aide ? { ...g, aide: g350(g.aide) } : g);
+      if (JSON.stringify(n) !== JSON.stringify(p)) await store.set('produits/' + id, n);
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), lasagnes350: true });
   }
 
   /* Buffet chinois « Assortiment » (Jean-Luc, 2026-11-29) : le client choisit 6 entrées DIFFÉRENTES parmi celles proposées,
