@@ -21,7 +21,8 @@ test('parcours demande → devis → signature → facture', async () => {
   };
   try {
     const cat = app.locals.catalogue; const c = await cat.get();
-    const p = c.produits.find(x => x.prixCents > 0 && x.statut !== 'masque');
+    /* une formule à choix (envoyée sans ses choix) : la demande reste à traiter à la main, pas de devis automatique */
+    const p = c.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && (x.groupes || []).length);
     assert.ok(p, 'une prestation avec un prix');
 
     // 1. demande depuis le site
