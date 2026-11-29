@@ -281,6 +281,8 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     const food = coutF(f);
     if (food > budget * MARGE_BUDGET) {
       messages.push(`Votre budget est insuffisant pour la nourriture : notre ${nomType} le plus économique revient à ${eu(food)} TTC pour ${invites} invités (${eu(f.prixCents)} par personne).`);
+      /* spécialité : les produits à l'unité se composent selon le budget (Jean-Luc, 2026-11-29 : plus que 2 buffets antillais) */
+      if (spe) messages.push('Choisissez plutôt « Produits à l’unité » : nous composons votre buffet selon votre budget.');
       if (extras.length) messages.push(`Les autres éléments demandés (${extras.map(e => e.nom).join(', ')}) s’ajoutent à ce montant.`);
     } else {
       const manque = extras.slice(gardes).map(e => e.nom);
@@ -291,7 +293,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     }
   }
   /* spécialité, petit budget : la formule ne couvre pas entrée + plat + dessert ; on le dit en une phrase (Jean-Luc, 2026-11-29) */
-  if (spe && type === 'buffet' && budget && f) {
+  if (spe && type === 'buffet' && budget && f && coutF(f) <= budget * MARGE_BUDGET) {
     const t = String(f.titre || ''), ajout = complements.map(l => rangementDe(c.bySlug.get(l.slug) || l));
     const a = { entree: /entr[ée]e/i.test(t) && !/plat seul/i.test(t), plat: /plat/i.test(t), dessert: /dessert/i.test(t) && !/ ou /i.test(t) };
     if (/ ou /i.test(t)) a.entree = false; /* « entrée + plat OU plat + dessert » : deux services sur trois */
