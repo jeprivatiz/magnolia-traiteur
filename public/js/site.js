@@ -407,14 +407,14 @@
       const { mn, sg, sgs, k, u, us, parPers } = regleG(fs), cible = qte * k;
       const ins = $$('[data-oq]', fs), v = ins.map(i => Math.max(0, Math.round(+i.value || 0)));
       const tot = v.reduce((a, b) => a + b, 0), nb = v.filter(x => x > 0).length, reste = cible - tot;
-      const maxF = +fs.dataset.max || ins.length, maxP = Math.floor(cible / mn), maxChoix = Math.max(1, Math.min(maxF, maxP));
+      const maxF = (k > 1 ? 0 : +fs.dataset.max) || ins.length, maxP = Math.floor(cible / mn), maxChoix = Math.max(1, Math.min(maxF, maxP));
       const fem = /ée$/.test(sg), chac = fem ? 'chacune' : 'chacun', diff = n => (fem ? 'différente' : 'différent') + (n > 1 ? 's' : '');
       const pl = n => (n > 1 ? us : u);
       const st = $('[data-gstat]', fs);
       if (st) {
         st.className = 'gstat ' + (reste === 0 ? 'ok' : reste < 0 ? 'ko' : '');
         st.innerHTML = `<b>${reste === 0 ? `✓ ${tot} ${us} sur ${cible} : c’est complet` : reste > 0 ? `${reste} ${pl(reste)} restante${reste > 1 ? 's' : ''} sur ${cible}` : `${-reste} ${pl(-reste)} de trop (${tot} pour ${qte} personnes)`}</b>`
-          + `<span>${k > 1 ? `Pour ${qte} invités : ${parPers}, soit ${cible} ${us} au total` : `Le total doit faire ${cible} ${us} (une par personne)`}, avec ${mn} ${us} minimum par ${sg} choisie. ${maxF <= maxP ? `Cette formule : jusqu’à ${maxChoix}` : `Pour ${qte} personnes : jusqu’à ${maxChoix}`} ${maxChoix > 1 ? sgs : sg} ${diff(maxChoix)}.</span>`;
+          + `<span>${k > 1 ? `Pour ${qte} invités : ${parPers}, soit ${cible} ${us} au total` : `Le total doit faire ${cible} ${us} (une par personne)`}, avec ${mn} ${us} minimum par ${sg} choisie.${k > 1 ? (maxP < ins.length ? ` Pour ${qte} personnes : jusqu’à ${maxChoix} ${maxChoix > 1 ? sgs : sg} ${diff(maxChoix)}.` : ` Choisissez autant ${/^[aeiouéèh]/i.test(sgs) ? "d’" : "de "}${sgs} que vous voulez.`) : ` ${maxF <= maxP ? `Cette formule : jusqu’à ${maxChoix}` : `Pour ${qte} personnes : jusqu’à ${maxChoix}`} ${maxChoix > 1 ? sgs : sg} ${diff(maxChoix)}.`}</span>`;
         if (!fem) st.innerHTML = st.innerHTML.replace(`par ${sg} choisie`, `par ${sg} choisi`);
       }
       ins.forEach((i, j) => {
