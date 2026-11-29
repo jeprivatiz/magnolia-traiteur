@@ -216,11 +216,11 @@ function composerFrancaisHtml(c) {
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
     <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français en quelques secondes</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
-      <fieldset class="compo-reg"><legend>Votre réception</legend>
-        <label><input type="radio" name="type" value="cocktail" checked> 🥂 Cocktail</label>
-        <label><input type="radio" name="type" value="buffet"> 🍽️ Buffet</label>
+      <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>
+        <label><input type="radio" name="formule" value="aperitif"> 🥂 Cocktail apéritif <small>(avant un repas)</small></label>
+        <label><input type="radio" name="formule" value="dinatoire" checked> 🍸 Cocktail dînatoire <small>(15 pièces et plus)</small></label>
+        <label><input type="radio" name="formule" value="buffet"> 🍽️ Buffet</label>
       </fieldset>
-      <fieldset class="compo-on compo-moment"><legend>Votre cocktail</legend><label><input type="radio" name="moment" value="dinatoire" checked> Dînatoire <small>(15 pièces et plus)</small></label><label><input type="radio" name="moment" value="aperitif"> Apéritif <small>(avant un repas)</small></label></fieldset>
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="2000" inputmode="numeric" value="30" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
