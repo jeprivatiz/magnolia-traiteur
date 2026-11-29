@@ -2101,7 +2101,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .compo-share-b { border: 0; background: none; padding: 4px 0; font: 600 .92rem/1.3 var(--sans); color: #8a6d35; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .compo-a { position: relative; }
 .compo-share-m { position: absolute; z-index: 20; display: flex; flex-direction: column; min-width: 210px; margin-top: 6px; padding: 6px; border-radius: 14px; background: #fffdf8; border: 1px solid #e6d8bd; box-shadow: 0 14px 34px rgba(0, 0, 0, .18); }
-.compo-share .compo-share-m { left: 22px; top: 100%; }
+.compo-share .compo-share-m { left: 22px; bottom: 100%; margin: 0 0 6px; } /* au-dessus du lien : en dessous, le bord de l’encadré le coupait (Jean-Luc, 2026-11-29) */
 .compo-a .compo-share-m { right: 0; bottom: 100%; margin-bottom: 6px; }
 .compo-share-m a, .compo-share-m button { display: block; padding: 10px 12px; border: 0; border-radius: 10px; background: none; text-align: left; font: 500 .95rem/1.2 var(--sans); color: #1f3d2a; text-decoration: none; cursor: pointer; }
 .compo-share-m a:hover, .compo-share-m button:hover { background: #f3ede0; }
