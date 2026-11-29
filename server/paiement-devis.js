@@ -7,7 +7,8 @@ const { esc, euros, dateFr } = require('./util');
 
 const PLAFOND_ESPECES_CENTS = 100000; /* paiement en espèces à un professionnel : 1 000 € au plus (art. D112-3 du Code monétaire et financier) */
 const PHRASE_ESPECES = 'Sans règlement remis au livreur à la livraison, la marchandise ne pourra pas être livrée.';
-const phraseCaution = p => `Une caution${p.cautionCents ? ' de ' + euros(p.cautionCents) : ''} sera indispensable pour un règlement en espèces.`;
+/* caution = empreinte de carte bancaire (Jean-Luc, 2026-11-29) */
+const phraseCaution = p => `Une caution par empreinte de carte bancaire${p.cautionCents ? ' de ' + euros(p.cautionCents) : ''} sera indispensable pour un règlement en espèces.`;
 const NOMS = { carte: 'carte bancaire', virement: 'virement', especes: 'espèces à la livraison' };
 
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
@@ -77,14 +78,14 @@ function mail(cl = {}, d = {}, R = {}, p, { message = '', ttcCents = 0, lien = '
     p.virement && V ? `Virement : ${V.titulaire} · IBAN ${V.iban}${V.bic ? ' · BIC ' + V.bic : ''} · référence ${d.numero}` : '',
     p.especesCents ? `Espèces à la livraison : ${euros(p.especesCents)}. ${PHRASE_ESPECES} ${phraseCaution(p)}` : '', `Votre devis : ${lien}`].filter(Boolean).join('\n');
   const quoi = p.montantCents ? `Reglement de ${euros(p.montantCents)} par ${listeMoyens({ ...p, especes: false }).join(' ou ')}` : `Paiement de ${euros(p.especesCents)} en especes a la livraison`;
-  const sms = `Magnolia Traiteur : comme convenu, votre devis ${d.numero} (${euros(ttcCents)} TTC). ${quoi}${p.montantCents && p.especesCents ? `, solde de ${euros(p.especesCents)} en especes a la livraison` : ''}${p.especesCents ? `. Caution${p.cautionCents ? ' de ' + euros(p.cautionCents) : ''} indispensable` : ''}. Devis et paiement : ${lien}`;
+  const sms = `Magnolia Traiteur : comme convenu, votre devis ${d.numero} (${euros(ttcCents)} TTC). ${quoi}${p.montantCents && p.especesCents ? `, solde de ${euros(p.especesCents)} en especes a la livraison` : ''}${p.especesCents ? `. Caution par empreinte de carte bancaire${p.cautionCents ? ' de ' + euros(p.cautionCents) : ''} indispensable` : ''}. Devis et paiement : ${lien}`;
   return { sujet: `Votre devis Magnolia Traiteur ${d.numero} · règlement ${euros(p.montantCents || p.especesCents)}`, html, text, sms };
 }
 
 /* une ligne de résumé (historique client, écran du devis) */
 function resume(p) {
   if (!p) return '';
-  return [p.montantCents ? `${euros(p.montantCents)} par ${listeMoyens({ ...p, especes: false }).join(' ou ')}` : '', p.especesCents ? `${euros(p.especesCents)} en espèces à la livraison${p.cautionCents ? ' (caution ' + euros(p.cautionCents) + ')' : ' (avec caution)'}` : ''].filter(Boolean).join(' + ');
+  return [p.montantCents ? `${euros(p.montantCents)} par ${listeMoyens({ ...p, especes: false }).join(' ou ')}` : '', p.especesCents ? `${euros(p.especesCents)} en espèces à la livraison${p.cautionCents ? ' (caution par empreinte de carte ' + euros(p.cautionCents) + ')' : ' (caution par empreinte de carte)'}` : ''].filter(Boolean).join(' + ');
 }
 
 module.exports = { PLAFOND_ESPECES_CENTS, PHRASE_ESPECES, phraseCaution, moyensDispo, demande, blocHtml, mail, resume, listeMoyens };

@@ -2297,7 +2297,7 @@
       <label class="chk"><input type="checkbox" data-pm="virement"${info.virement ? (der.virement !== false ? ' checked' : '') : ' disabled'}> 🏦 Virement${info.virement ? ` <small class="muted">(${esc(info.virement.titulaire)} · ${esc(info.virement.iban)})</small>` : ' <small class="muted">(IBAN non rempli)</small>'}</label>
       <label class="chk"><input type="checkbox" data-pm="especes"${der.especes ? ' checked' : ''}> 💵 Espèces à la livraison</label>
       <div class="g2"><label data-mt>Montant à régler par carte / virement (€)<input data-montant inputmode="decimal" value="${fromCents(der.montantCents || ac.cents)}"></label>
-      <label data-caut>Caution pour les espèces (€) <small class="muted">(facultatif)</small><input data-caution inputmode="decimal" value="${der.cautionCents ? fromCents(der.cautionCents) : ''}" placeholder="montant de la caution"></label></div>
+      <label data-caut>Caution par empreinte de carte (€) <small class="muted">(facultatif)</small><input data-caution inputmode="decimal" value="${der.cautionCents ? fromCents(der.cautionCents) : ''}" placeholder="montant de la caution"></label></div>
       <p class="sm pay-calc" data-calc></p>
       <label>Message (facultatif)<textarea rows="3" data-pmsg placeholder="Vide = « Suite à notre échange téléphonique, voici votre devis… »"></textarea></label>
       <div class="row"><label class="chk"><input type="checkbox" data-pc="email" checked> E-mail</label><label class="chk"><input type="checkbox" data-pc="sms"> SMS</label></div>
@@ -2312,7 +2312,7 @@
       const L = [];
       if (av && b.montantCents) L.push(`Le client règle <b>${euros(b.montantCents)}</b> maintenant (${b.moyens.filter(k => k !== 'especes').map(k => k === 'carte' ? 'carte' : 'virement').join(' ou ')}).`);
       if (esp) L.push(`<b>${euros(reste)}</b> en espèces à la livraison.${reste > info.plafondEspecesCents ? ` <b class="err">⚠ Au-delà de ${euros(info.plafondEspecesCents)}, la loi interdit le paiement en espèces : augmentez l’acompte.</b>` : ''}`);
-      if (esp) L.push(`<span class="pay-w">⚠ ${esc(info.phraseEspeces)}<br>🔒 Une caution${b.cautionCents ? ' de ' + euros(b.cautionCents) : ''} sera indispensable pour un règlement en espèces.</span>`);
+      if (esp) L.push(`<span class="pay-w">⚠ ${esc(info.phraseEspeces)}<br>🔒 Une caution par empreinte de carte bancaire${b.cautionCents ? ' de ' + euros(b.cautionCents) : ''} sera indispensable pour un règlement en espèces.</span>`);
       if (esp && !av) L.push('<span class="muted">Sans carte ni virement, aucun acompte n’est encaissé avant la livraison.</span>');
       q('[data-calc]').innerHTML = L.join('<br>');
     };

@@ -38,7 +38,7 @@ test('renvoyer le devis avec lien de paiement', async () => {
     const body = { moyens: ['carte', 'virement', 'especes'], montantCents: 75000, cautionCents: 30000, canaux: ['email', 'sms'] };
     const ap = (await call('/api/admin/actions/envoyer-paiement/' + id, { method: 'POST', body: { ...body, apercu: true } })).j;
     assert.match(ap.html, /Payer 750,00/); assert.match(ap.html, /FR76 3000/); assert.match(ap.html, /BNP Paribas/); assert.match(ap.html, /Référence à indiquer : <b>D-/);
-    assert.match(ap.html, /Solde en espèces à la livraison : 750,00/); assert.match(ap.html, /ne pourra pas être livrée/); assert.match(ap.html, /caution de 300,00/i);
+    assert.match(ap.html, /Solde en espèces à la livraison : 750,00/); assert.match(ap.html, /ne pourra pas être livrée/); assert.match(ap.html, /caution par empreinte de carte bancaire de 300,00/i);
     assert.match(ap.sms, /750,00/); assert.match(ap.sms, /\/devis\//);
     assert.equal((await call('/api/admin/devis/' + id)).j.statut, 'brouillon', 'aperçu : rien envoyé');
     const r = await call('/api/admin/actions/envoyer-paiement/' + id, { method: 'POST', body });
