@@ -4092,7 +4092,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   app.get('/api/composer-francais', wrap(async (req, res) => {
     const q = req.query || {}, oui = v => v === 'oui' || v === '1' || v === 'true';
     const budget = Math.round(parseFloat(String(q.budget || '').replace(',', '.')) * 100) || 0;
-    res.set('Cache-Control', 'no-store').json(require('./composer-francais').composerFrancais(await cat.get(), { type: String(q.type || ''), invites: +q.invites || 0, budgetCents: budget > 0 ? budget : 0, budgetTotal: q.budgetType === 'total', boissons: oui(q.boissons), vin: oui(q.vin), personnel: oui(q.personnel), options: String(q.options || '').split(',').filter(Boolean).slice(0, 40), essai: +q.essai || 0 }));
+    res.set('Cache-Control', 'no-store').json(require('./composer-francais').composerFrancais(await cat.get(), { type: String(q.type || ''), moment: String(q.moment || ''), invites: +q.invites || 0, budgetCents: budget > 0 ? budget : 0, budgetTotal: q.budgetType === 'total', boissons: oui(q.boissons), vin: oui(q.vin), personnel: oui(q.personnel), options: String(q.options || '').split(',').filter(Boolean).slice(0, 40), essai: +q.essai || 0 }));
   }));
   app.get('/offre/:id', page((c, req, res, next) => {
     const p = PROMOS.enCours(c.promos).find(x => x.id === req.params.id);

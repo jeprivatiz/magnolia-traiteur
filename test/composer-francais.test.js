@@ -51,3 +51,15 @@ test('boissons : toujours le produit le moins cher de chaque sorte', () => {
   const r = composerFrancais(c, { invites: 20, boissons: true });
   assert.ok(r.lignes.some(l => l.slug === 'jus2') && !r.lignes.some(l => l.slug === 'jus'));
 });
+test('cocktail apéritif ou dînatoire : 15 pièces minimum en dînatoire, mention claire', () => {
+  const ap = { slug: 'ap', titre: 'Petit Cocktail Apéritif', extrait: 'Une formule conviviale de 7 pièces.', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 1000 };
+  const di = { slug: 'di', titre: 'Cocktail Corporate', extrait: 'Une formule de 15 pièces.', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 1800 };
+  const C = { bySlug: new Map([[ap.slug, ap], [di.slug, di]]), byRub: new Map([['cocktails-buffets', [ap, di]]]) };
+  const d = composerFrancais(C, { invites: 20, budgetCents: 1200, moment: 'dinatoire' });
+  assert.strictEqual(d.lignes[0].slug, 'di'); /* jamais l'apéritif en dînatoire, même si le budget est juste */
+  assert.ok(d.messages.some(m => /cocktail dînatoire le plus économique/.test(m)));
+  const a = composerFrancais(C, { invites: 20, moment: 'aperitif' });
+  assert.strictEqual(a.lignes[0].slug, 'ap');
+  assert.match(a.lignes[0].conseil, /ce n’est pas un cocktail dînatoire.*15 à 18 pièces/);
+  assert.match(a.titre, /cocktail apéritif/);
+});
