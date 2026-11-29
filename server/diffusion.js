@@ -201,4 +201,4 @@ function pageDesinscription({ etat, action = '', R = {} }) {
 
 const prenomDe = nom => { const p = String(nom || '').trim().split(/\s+/)[0] || ''; return p.length > 1 ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ''; };
 
-module.exports = { lienCourt, avecLien, pageDesinscription, filtrer, departement, mobile, profils, comptage, smsFinal, versGsm, STOP, STOP_AFFICHE, creneauSms, feries, jeton, jetonOk, emailHtml, emailTexte, corpsHtml, prenomDe, euros };
+module.exports = { lienCourt, avecLien, pageDesinscription, filtrer, departement, mobile, profils, comptage, smsFinal, versGsm, STOP, STOP_AFFICHE, creneauSms, heureParis, feries, jeton, jetonOk, emailHtml, emailTexte, corpsHtml, prenomDe, euros };

@@ -851,6 +851,31 @@
     form.date.min = new Date().toISOString().slice(0, 10);
     for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (contact[k]) form[k].value = contact[k];
     let km = 0, hors = false;
+    /* ---------- remarketing (Back-office > CRM > Remarketing) ----------
+       la sélection est gardée dès qu'un e-mail ou un portable est écrit, pour pouvoir la renvoyer au visiteur s'il part sans envoyer sa demande ;
+       le lien d'une relance (/r/<code> → ?reprise=<code>) remet la sélection et l'offre éventuelle (remise ou livraison offerte) */
+    const nouvelleCle = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    let pcle = store.get('mg_panier', '');
+    if (!/^[\w-]{12,40}$/.test(pcle)) { pcle = nouvelleCle(); store.set('mg_panier', pcle); }
+    let rmk = store.get('mg_reprise', null), envoye = false;
+    const offreR = () => rmk?.offre && Date.parse(rmk.offre.jusquau) > Date.now() ? rmk.offre : null;
+    let tSave = 0, dernierEnvoi = '';
+    const sauverMaintenant = () => {
+      tSave = 0;
+      const items = sel.all(); if (!items.length || envoye) return;
+      const f = Object.fromEntries(new FormData(form));
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email || '') && String(f.tel || '').replace(/\D/g, '').length < 10) return;
+      const body = JSON.stringify({ cle: pcle, nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp, ville: f.ville, evenement: f.evenement, date: f.date, invites: f.invites, offres: !!form.offres?.checked, lignes: items });
+      if (body === dernierEnvoi) return; dernierEnvoi = body;
+      fetch('/api/paniers', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body, keepalive: body.length < 60000 }).catch(() => {});
+    };
+    const sauver = () => { clearTimeout(tSave); tSave = setTimeout(sauverMaintenant, 1500); };
+    form.addEventListener('input', sauver); form.addEventListener('change', sauver);
+    addEventListener('pagehide', () => { if (tSave) { clearTimeout(tSave); sauverMaintenant(); } });
+    const bandeauOffre = () => {
+      const o = offreR(), b = $('[data-sel-rmk-b]'); if (!b) return;
+      b.hidden = !o; if (o) b.innerHTML = `🎁 <b>Votre offre : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Elle s’applique toute seule quand vous envoyez votre demande.`;
+    };
     const lineTotal = l => {
       if (l.prixCents == null) return null;
       let t = (l.prixCents + (l.supCents || 0)) * l.qte + (l.supplements || []).reduce((s, x) => s + x.n * x.puCents, 0);
@@ -877,23 +902,29 @@
             <b class="sel-p">${t == null ? 'Sur devis' : pr ? `<s>${euros(t)}</s>${euros(t - pr.remiseCents)}<small class="sel-pr">🎁 −${String(pr.pct).replace('.', ',')} %</small>` : euros(t)}</b></article>`;
         }).join('') + '<p class="row"><a class="lnk" href="/boutique">+ Ajouter une autre prestation</a></p>';
       }
-      const pcal = promoCalc(items), brut = items.reduce((s, l) => s + (lineTotal(l) || 0), 0), sub = brut - pcal.totalCents;
+      const pcal = promoCalc(items), brut = items.reduce((s, l) => s + (lineTotal(l) || 0), 0), sub0 = brut - pcal.totalCents;
+      /* offre d'une relance (remarketing) : même calcul que le serveur (POST /api/demandes) */
+      const oR = offreR(), okR = oR && sub0 >= (oR.minCents || 0);
+      const remR = okR && oR.type === 'pct' ? Math.round(sub0 * oR.valeur / 100) : okR && oR.type === 'eur' ? Math.min(sub0, oR.valeur) : 0, livR = okR && oR.type === 'livraison';
+      const sub = sub0 - remR;
+      const br = $('[data-sel-rmk]'); if (br) { br.hidden = !remR; $('[data-sel-rmk-v]').textContent = '− ' + euros(remR); }
       const bp = $('[data-sel-promo]');
       if (bp) { bp.hidden = !pcal.totalCents; $('[data-sel-promo-v]').textContent = '− ' + euros(pcal.totalCents); }
       const mq = pcal.manque[0], hint = $('[data-sel-promo-hint]') || (() => { const x = document.createElement('p'); x.className = 'small sel-promo-hint'; x.dataset.selPromoHint = ''; $('.sel-tot')?.after(x); return x; })();
       hint.hidden = !mq; if (mq) hint.innerHTML = `🎁 Plus que <b>${euros(mq.cents)}</b> pour profiter de l’offre « ${esc(mq.p.titre)} ».`;
       /* paliers de livraison (Jean-Luc, 2026-11-25) : prix du km selon le total, et message à chaque palier suivant */
-      const L = window.MGLivr, pu = hors ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && pu === 0;
+      const L = window.MGLivr, pu = hors || livR ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && pu === 0;
       const fl = km * pu;
       $('[data-sel-sub]').textContent = euros(brut);
       $('[data-sel-livr]').textContent = hors ? 'Nous consulter' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
       const rest = $('[data-sel-offerte]');
       if (rest) {
-        const msg = hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : L ? L.message(T, sub) : '';
+        const msg = hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : livR ? '🎁 Livraison offerte grâce à votre offre.' : L ? L.message(T, sub) : '';
         rest.innerHTML = msg ? `${hors || offerte || !L ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
         rest.classList.toggle('proche', !!(L && !hors && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
+      sauver();
     };
     list.addEventListener('click', e => {
       const art = e.target.closest('[data-k]'); if (!art) return;
@@ -909,6 +940,21 @@
     });
     villes(form, (k, c, h) => { km = k; hors = !!h; render(); });
     render();
+    bandeauOffre();
+    const repCode = new URLSearchParams(location.search).get('reprise');
+    if (repCode) fetch('/api/paniers/reprise/' + encodeURIComponent(repCode)).then(r => r.ok ? r.json() : null).then(j => {
+      try { history.replaceState(null, '', '/ma-selection'); } catch { /* */ }
+      if (!j) return;
+      if (j.lignes?.length && !sel.all().length) sel.save(j.lignes);
+      if (j.cle && /^[\w-]{12,40}$/.test(j.cle)) { pcle = j.cle; store.set('mg_panier', pcle); }
+      for (const k of ['nom', 'email', 'tel', 'societe']) if (j.contact?.[k] && !form[k].value) form[k].value = j.contact[k];
+      if (j.evenement?.type && [...form.evenement.options].some(o => o.value === j.evenement.type)) form.evenement.value = j.evenement.type;
+      if (j.evenement?.date && !form.date.value && j.evenement.date >= form.date.min) form.date.value = j.evenement.date;
+      if (j.evenement?.invites && !form.invites.value) form.invites.value = j.evenement.invites;
+      if (j.contact?.cp && !form.cp.value) { form.cp.value = j.contact.cp; form.cp.dispatchEvent(new Event('input')); }
+      rmk = { code: repCode, offre: j.offre }; store.set('mg_reprise', rmk);
+      render(); bandeauOffre();
+    }).catch(() => {});
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const items = sel.all();
@@ -919,7 +965,9 @@
       store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp });
       store.set('mg_evt', { evt: f.evenement, date: f.date, invites: +f.invites });
       try {
-        const r = await post('/api/demandes', { ...f, km, lignes: items });
+        const r = await post('/api/demandes', { ...f, km, lignes: items, panier: pcle, reprise: offreR() ? rmk.code : '' });
+        envoye = true; clearTimeout(tSave);
+        store.set('mg_reprise', null); store.set('mg_panier', nouvelleCle());
         sel.save([]);
         conversion('demande', r.ref, r.totalEstimeCents);
         selPage.hidden = true;

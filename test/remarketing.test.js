@@ -1,0 +1,124 @@
+'use strict';
+/* Remarketing (Jean-Luc, 2026-11-29) : sélection commencée sur le site sans être envoyée → enregistrée, relancée le lendemain,
+   puis 3 jours après avec une offre ; lien de reprise ; offre appliquée à la demande ; désinscription. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const DIF = require('../server/diffusion');
+const RMK = require('../server/remarketing');
+
+/* premier instant après `debut` où un SMS publicitaire peut partir (8 h – 21 h, pas dimanche ni férié) */
+const creneau = debut => { let t = debut; for (let k = 0; k < 400; k++, t += 15 * 6e4) { const h = DIF.heureParis(new Date(t)); if (DIF.creneauSms(new Date(t)).ok && h.heure >= 8 && h.heure < 21) return t; } throw new Error('pas de créneau'); };
+
+test('textes : offre, événement, prénom', () => {
+  assert.equal(RMK.texteOffre({ type: 'pct', valeur: 5 }), '−5 % sur votre commande');
+  assert.equal(RMK.texteOffre({ type: 'pct', valeur: 5 }, true), '-5 % sur votre commande');
+  assert.match(RMK.texteOffre({ type: 'eur', valeur: 2000, minCents: 30000 }), /20,00 € offerts sur votre commande dès 300,00 €/);
+  assert.equal(RMK.texteOffre({ type: 'livraison' }), 'la livraison offerte');
+  const R = RMK.normaliser({});
+  assert.equal(R.actif, false, 'arrêté tant que Jean-Luc ne l’active pas');
+  assert.deepEqual(R.etapes.map(e => [e.actif, e.delaiH, e.offre.type]), [[true, 24, 'aucune'], [true, 72, 'pct'], [false, 168, 'pct']]);
+  const m = RMK.message(R.etapes[1], { contact: { nom: 'Alexandra MARTIN' }, evenement: { type: 'Mariage', date: '2027-06-12' }, resume: [{ titre: 'Buffet antillais', qte: 30, unite: 'personnes' }], totalCents: 74500 }, { site: 'https://x', lien: 'https://x/r/ABC', finOffre: '2026-12-07T10:00:00Z' });
+  assert.match(m.email.objet, /^Alexandra, un petit cadeau/);
+  assert.match(m.email.corps, /pour votre mariage du samedi 12 juin/);
+  assert.match(m.email.corps, /lundi 7 décembre/);
+  assert.match(m.email.corps, /- Buffet antillais : 30 personnes/);
+  assert.match(m.sms, /vous offre -5 % sur votre commande jusqu’au lundi 7 décembre/); assert.match(m.sms, /https:\/\/x\/r\/ABC/);
+});
+
+test('parcours : sélection abandonnée, deux relances, reprise avec l’offre, demande, désinscription', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env, noTimers: true, log });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body, sansCookie } = {}) => { const r = await fetch(base + u, { method, redirect: 'manual', headers: { 'content-type': 'application/json', 'x-mg': '1', cookie: sansCookie ? '' : cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !sansCookie) cookie = sc.split(';')[0]; return { status: r.status, j: await r.clone().json().catch(() => ({})), r }; };
+  const store = app.locals.store, rmk = app.locals.remarketing;
+  const outbox = async () => (await store.list('_outbox')).map(x => x.data).filter(x => x.payload?.tag === 'remarketing' || (x.payload?.tags || []).includes('remarketing'));
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length && x.rubrique !== 'personnel' && x.rubrique !== 'lieux');
+    const qte = Math.max(20, p.min || 1);
+    const ligne = { key: p.slug, slug: p.slug, titre: p.titre, qte, min: p.min, unite: p.unite, prixCents: p.prixCents };
+    /* sans e-mail ni portable : rien n'est gardé */
+    assert.equal((await call('/api/paniers', { method: 'POST', body: { cle: 'abcdefghijkl1', nom: 'x', lignes: [ligne] }, sansCookie: true })).j.ok, false);
+    const cle = 'cle-essai-123456';
+    const r1 = await call('/api/paniers', { method: 'POST', body: { cle, nom: 'alexandra martin', email: 'alex@exemple.fr', tel: '06 12 34 56 78', evenement: 'Anniversaire', date: '2027-06-12', invites: 30, cp: '91140', offres: true, lignes: [ligne] }, sansCookie: true });
+    assert.equal(r1.j.ok, true);
+    let liste = (await call('/api/admin/remarketing')).j;
+    assert.equal(liste.paniers.length, 1);
+    const pa = liste.paniers[0];
+    assert.equal(pa.contact.nom, 'Alexandra MARTIN', 'fiche en « Prénom NOM »');
+    assert.equal(pa.statut, 'ouvert'); assert.equal(pa.totalCents, p.prixCents * qte); assert.equal(pa.consentement, true);
+    assert.equal(liste.stats.enregistres, 1);
+    /* relances arrêtées : rien ne part */
+    const t0 = Date.parse((await store.get('paniers/' + pa.id)).majLe);
+    await rmk.tour(creneau(t0 + 25 * 36e5));
+    assert.equal((await outbox()).length, 0);
+    /* activation */
+    const reg = { ...liste.reglages, actif: true };
+    assert.equal((await call('/api/admin/remarketing/reglages', { method: 'PUT', body: reg })).status, 200);
+    /* trop tôt (2 h après) : rien */
+    await rmk.tour(t0 + 2 * 36e5);
+    assert.equal((await outbox()).length, 0);
+    /* le lendemain : e-mail + SMS (case cochée) */
+    const t1 = creneau(t0 + 24 * 36e5 + 60e3);
+    await rmk.tour(t1);
+    let ob = await outbox();
+    assert.equal(ob.filter(x => x.kind === 'email').length, 1); assert.equal(ob.filter(x => x.kind === 'sms').length, 1);
+    const sms1 = ob.find(x => x.kind === 'sms').payload;
+    assert.equal(sms1.type, 'marketing'); assert.match(sms1.content, /Alexandra/); assert.match(sms1.content, /\/r\/\w+/); assert.match(sms1.content, /STOP au \[STOP_CODE\]$/);
+    const mail1 = ob.find(x => x.kind === 'email').payload;
+    assert.match(mail1.subject, /Alexandra, votre sélection Magnolia vous attend/);
+    assert.match(mail1.headers['List-Unsubscribe'], /\/relance\/stop\?p=/);
+    /* pas de doublon au passage suivant */
+    await rmk.tour(t1 + 20 * 6e4);
+    assert.equal((await outbox()).length, 2);
+    /* 3 jours après : relance 2 avec −5 % */
+    const t2 = creneau(Math.max(t0 + 72 * 36e5 + 60e3, t1 + 12 * 36e5));
+    await rmk.tour(t2);
+    ob = await outbox();
+    assert.equal(ob.length, 4);
+    assert.match(ob.filter(x => x.kind === 'email').map(x => x.payload.htmlContent).join(''), /−5 % sur votre commande/);
+    const doc = await store.get('paniers/' + pa.id);
+    assert.equal(doc.offre.type, 'pct'); assert.equal(doc.offre.valeur, 5);
+    /* lien de la relance → page Ma sélection, avec la sélection et l'offre */
+    const red = await call('/r/' + doc.code, { sansCookie: true });
+    assert.equal(red.status, 302); assert.equal(red.r.headers.get('location'), '/ma-selection?reprise=' + doc.code);
+    const rep = (await call('/api/paniers/reprise/' + doc.code, { sansCookie: true })).j;
+    assert.equal(rep.lignes[0].slug, p.slug); assert.equal(rep.offre.type, 'pct'); assert.equal(rep.cle, cle);
+    /* la demande envoyée avec le lien : −5 % appliqués et figés, sélection marquée « demande reçue après relance » */
+    const dem = await call('/api/demandes', { method: 'POST', sansCookie: true, body: { nom: 'Alexandra Martin', email: 'alex@exemple.fr', tel: '0612345678', evenement: 'Anniversaire', date: '2027-06-12', invites: 30, cp: '91140', ville: 'Villebon-sur-Yvette', rgpd: 'on', lignes: [ligne], panier: cle, reprise: doc.code } });
+    assert.equal(dem.status, 200);
+    const d = (await store.list('demandes')).map(x => x.data).find(x => x.contact?.email === 'alex@exemple.fr');
+    const m = d.promoMontants.find(x => x.id === 'relance');
+    assert.equal(m.cents, Math.round(p.prixCents * qte * 0.05)); assert.equal(d.relance.offre.type, 'pct');
+    const apres = await store.get('paniers/' + pa.id);
+    assert.equal(apres.statut, 'converti'); assert.equal(apres.apresRelance, true); assert.equal(apres.demandeId, d.id);
+    liste = (await call('/api/admin/remarketing')).j;
+    assert.equal(liste.stats.demandesApres, 1); assert.equal(liste.stats.relances, 1); assert.equal(liste.stats.taux, 100);
+    /* aperçu et essai depuis le back-office */
+    const ap = (await call('/api/admin/remarketing/apercu', { method: 'POST', body: { i: 1, etape: liste.reglages.etapes[1] } })).j;
+    assert.match(ap.html, /Alexandra/); assert.match(ap.sms.texte, /STOP au 36173$/);
+    /* deuxième visiteur sans la case des offres : e-mail oui, SMS non ; puis « ne plus recevoir » */
+    await call('/api/paniers', { method: 'POST', sansCookie: true, body: { cle: 'cle-deux-1234567', nom: 'Paul Durand', email: 'paul@exemple.fr', tel: '0700000001', lignes: [ligne] } });
+    const id2 = (await call('/api/admin/remarketing')).j.paniers.find(x => x.contact.email === 'paul@exemple.fr').id;
+    const r2 = await call('/api/admin/remarketing/' + id2 + '/action', { method: 'POST', body: { quoi: 'relancer' } });
+    assert.equal(r2.j.email, 'envoyé'); assert.equal(r2.j.sms, 'case des offres non cochée');
+    const jt = DIF.jeton(await (async () => (await store.get('_secret/desinscription')).v)(), 'panier|' + id2);
+    const pg = await fetch(base + '/relance/stop?p=' + id2 + '&t=' + jt).then(x => x.text());
+    assert.match(pg, /Ne plus recevoir de rappel/);
+    await fetch(base + '/relance/stop?p=' + id2 + '&t=' + jt, { method: 'POST' });
+    assert.equal((await store.get('paniers/' + id2)).statut, 'stop');
+    assert.equal((await call('/api/admin/remarketing/' + id2 + '/action', { method: 'POST', body: { quoi: 'relancer' } })).status, 400);
+    /* page Confidentialité : paragraphe RGPD */
+    assert.match(await fetch(base + '/confidentialite').then(x => x.text()), /Sélections non envoyées et rappels/);
+    /* effacée après 90 jours */
+    await rmk.tour(Date.now() + 91 * 864e5);
+    assert.equal((await store.list('paniers')).length, 0);
+  } finally { srv.close(); }
+});

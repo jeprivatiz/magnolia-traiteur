@@ -139,7 +139,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'statistiques', 'tarifs', 'prepa', 'promos'];
+  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'statistiques', 'tarifs', 'prepa', 'promos', 'remarketing'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
@@ -152,6 +152,7 @@
     ['tarifs', 'Validation tarifs'],
     ['prepa', 'Prépa de commande'],
     ['promos', 'Offre promo'],
+    ['remarketing', 'Remarketing'],
     ['agenda', 'Agenda'],
     ['-'],
     ['catalogue', 'Catalogue'],
@@ -170,7 +171,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Clients, Statistiques, Validation tarifs, Prépa de commande, Offre promo">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Clients, Statistiques, Validation tarifs, Prépa de commande, Offre promo, Remarketing">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -202,7 +203,7 @@
     }
     if (!session) return login();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, statistiques, tarifs, prepa, promos, demandes, suivi, devis, factures, agenda, clients, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
+    const views = { '': dashboard, statistiques, tarifs, prepa, promos, remarketing, demandes, suivi, devis, factures, agenda, clients, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -266,6 +267,178 @@
     });
   }
 
+  /* ---------- Remarketing (Jean-Luc, 2026-11-29) : CRM > Remarketing ----------
+     Sélections commencées sur le site (« Ma sélection ») avec un e-mail ou un téléphone, mais jamais envoyées :
+     liste, relances automatiques réglables (délai, e-mail / SMS, offre), aperçu iPhone, essai, statistiques (server/remarketing.js). */
+  const RK = { data: null, filtre: 'ouverts', jours: 30, vue: 'email', etape: 0, ouvert: '' };
+  const RK_STATUTS = { ouvert: ['À relancer', 'rk-s-o'], converti: ['Devenue une demande', 'rk-s-c'], stop: ['Relances arrêtées', 'rk-s-s'], expire: ['Expirée (30 jours)', 'rk-s-e'] };
+  const rkOpts = (liste, v) => liste.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  async function remarketing(onglet) {
+    const d = RK.garder && RK.data ? RK.data : (RK.data = await api(A + '/remarketing?jours=' + RK.jours)); RK.garder = false;
+    const ecrit = peut('diffusion'), R = d.reglages, st = d.stats;
+    const tab = onglet === 'reglages' ? 'reglages' : onglet === 'rgpd' ? 'rgpd' : 'liste';
+    const tabs = `<nav class="df-tabs rk-tabs"><a class="df-tab${tab === 'liste' ? ' on' : ''}" href="#/remarketing">📋 Sélections abandonnées</a><a class="df-tab${tab === 'reglages' ? ' on' : ''}" href="#/remarketing/reglages">⚙ Relances et offres</a><a class="df-tab${tab === 'rgpd' ? ' on' : ''}" href="#/remarketing/rgpd">🔒 Règles RGPD</a></nav>`;
+    const etat = `<section class="box hl rk-etat"><div><p class="rk-eye">Relances automatiques</p><h2>${R.actif ? '✅ En marche' : '⏸ Arrêtées'}</h2>
+      <p class="muted sm">${R.actif ? `Les relances partent toutes seules entre 8 h et 21 h (SMS : jamais le dimanche ni un jour férié).` : 'Les sélections abandonnées sont quand même enregistrées et listées ci-dessous : rien ne part tant que les relances sont arrêtées.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
+      ${ecrit ? `<label class="rk-onoff">Relancer automatiquement<select data-rk-actif><option value="oui"${R.actif ? ' selected' : ''}>Oui</option><option value="non"${R.actif ? '' : ' selected'}>Non</option></select></label>` : ''}</section>`;
+    const kpis = `<div class="rk-per"><label>Période<select data-rk-jours>${rkOpts([[7, '7 derniers jours'], [30, '30 derniers jours'], [90, '90 derniers jours'], [0, 'Depuis le début']], RK.jours)}</select></label></div>
+      <div class="kpis qk rk-kpis">
+        <div><b>${st.enregistres}</b><span>sélections commencées sans être envoyées</span></div>
+        <div><b>${st.relances}</b><span>relancées (${st.emails} e-mail${st.emails > 1 ? 's' : ''}, ${st.sms} SMS)</span></div>
+        <div><b>${st.clics}</b><span>ont cliqué sur le lien</span></div>
+        <div><b>${st.demandesApres}</b><span>demandes reçues après une relance (${String(st.taux).replace('.', ',')} %)</span></div>
+        <div class="rk-or"><b>${euros(st.signesCents)}</b><span>devis signés après relance (TTC) · ${st.signesNb} commande${st.signesNb > 1 ? 's' : ''}</span></div>
+        <div><b>${euros(st.demandesCents)}</b><span>montant des demandes récupérées (TTC estimé)</span></div>
+      </div>`;
+    let corps = '';
+    if (tab === 'liste') {
+      const F = { ouverts: p => p.statut === 'ouvert', relances: p => Object.values(p.envois).some(e => e.emailAt || e.smsAt), convertis: p => p.statut === 'converti', stop: p => p.statut === 'stop' || p.statut === 'expire', tous: () => true };
+      const l = d.paniers.filter(F[RK.filtre] || F.tous);
+      const env = p => [0, 1, 2].map(i => {
+        const e = p.envois[i]; if (!e) return '';
+        const ok = [e.emailAt ? '✉ e-mail' : '', e.smsAt ? '💬 SMS' : ''].filter(Boolean).join(' + ');
+        return `<span class="rk-env${ok ? ' ok' : ''}" title="${esc([e.email, e.sms].filter(x => x && x !== 'non prévu').join(' · '))}">Relance ${i + 1} : ${ok ? '✓ ' + ok + ' le ' + esc(dateH(e.emailAt || e.smsAt)) : esc(e.email === 'trop tard' ? 'non envoyée (trop tard)' : [e.email, e.sms].filter(x => x && x !== 'non prévu').join(', ') || '—')}${!e.fini ? ' · SMS en attente du créneau autorisé' : ''}</span>`;
+      }).join('');
+      const ligne = p => {
+        const S = RK_STATUTS[p.statut] || ['', ''];
+        const ev = [p.evenement?.type, p.evenement?.date ? dateFr(p.evenement.date) : '', p.evenement?.invites ? p.evenement.invites + ' invités' : ''].filter(Boolean).join(' · ');
+        const ouvert = RK.ouvert === p.id;
+        return `<article class="rk-p${ouvert ? ' open' : ''}" data-rk="${esc(p.id)}">
+          <div class="rk-p-h"><div class="rk-p-n"><b>${esc(p.contact?.nom || 'Sans nom')}</b>${p.contact?.societe ? `<small>${esc(p.contact.societe)}</small>` : ''}
+            <span class="rk-p-c">${p.contact?.email ? `<a href="mailto:${esc(p.contact.email)}">${esc(p.contact.email)}</a>` : ''}${p.contact?.tel ? ` · <a href="tel:${esc(p.contact.tel)}">${esc(p.contact.tel)}</a>` : ''}${p.consentement ? ' · <span class="rk-ok" title="A coché la case des offres">✓ accepte les offres</span>' : ''}</span></div>
+            <div class="rk-p-m"><b>${p.totalCents ? euros(p.totalCents) : '—'}</b><small>TTC estimé</small></div></div>
+          <p class="rk-p-i"><span class="rk-s ${S[1]}">${S[0]}</span> Commencée le ${esc(dateH(p.creeLe))}${ev ? ' · ' + esc(ev) : ''} · ${p.resume.length} prestation${p.resume.length > 1 ? 's' : ''}${p.clics ? ` · 👆 lien ouvert ${p.clics} fois` : ''}</p>
+          <p class="rk-p-r">${env(p)}${p.statut === 'ouvert' && p.prochaine ? `<span class="rk-env">Relance ${p.prochaine.etape} ${R.actif ? 'prévue' : 'prévue (relances arrêtées)'} le ${esc(dateH(p.prochaine.quand))}</span>` : ''}${p.offre ? `<span class="rk-env or">🎁 Offre envoyée valable jusqu’au ${esc(dateFr(p.offre.jusquau))}</span>` : ''}</p>
+          ${ouvert ? `<div class="rk-det"><ul>${p.resume.map(x => `<li>${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<span class="noimg"></span>'}<span>${esc(x.titre)}<small>${esc(String(x.qte || ''))} ${esc(x.unite || '')}</small></span><b>${x.totalCents == null ? 'Sur devis' : euros(x.totalCents)}</b></li>`).join('')}</ul><p class="muted sm">Lien envoyé au client pour retrouver sa sélection : <a href="${esc(p.lien)}" target="_blank" rel="noopener">${esc(p.lien)}</a></p></div>` : ''}
+          <div class="rk-p-a"><button type="button" class="btn sm ghost" data-rk-voir>${ouvert ? '▲ Masquer' : '👁 Voir la sélection'}</button>
+            ${p.clientId ? `<a class="btn sm ghost" href="#/clients/${esc(p.clientId)}">👤 Fiche client</a>` : ''}${p.demandeId ? `<a class="btn sm ghost" href="#/demandes/${esc(p.demandeId)}">📄 Voir la demande</a>` : ''}
+            ${ecrit && p.statut === 'ouvert' ? `<button type="button" class="btn sm or" data-rk-act="relancer">✉ Relancer maintenant</button><button type="button" class="btn sm ghost" data-rk-act="stop">⏸ Ne plus relancer</button>` : ''}
+            ${ecrit && (p.statut === 'stop' || p.statut === 'expire') ? `<button type="button" class="btn sm ghost" data-rk-act="reprendre">▶ Reprendre les relances</button>` : ''}
+            ${ecrit ? `<button type="button" class="btn sm ghost rk-del" data-rk-act="effacer">🗑 Effacer</button>` : ''}</div></article>`;
+      };
+      corps = `<section class="box"><div class="rk-bar"><label>Afficher<select data-rk-filtre>${rkOpts([['ouverts', 'À relancer'], ['relances', 'Déjà relancées'], ['convertis', 'Devenues des demandes'], ['stop', 'Arrêtées ou expirées'], ['tous', 'Toutes']], RK.filtre)}</select></label><span class="muted sm">${l.length} sélection${l.length > 1 ? 's' : ''}</span></div>
+        ${l.length ? `<div class="rk-liste">${l.map(ligne).join('')}</div>` : `<div class="db-vide"><p>Aucune sélection ici pour l’instant.</p><p class="muted sm">Dès qu’un visiteur écrit son e-mail ou son téléphone dans « Ma sélection » sans envoyer sa demande, il apparaît dans cette liste.</p></div>`}</section>`;
+    } else if (tab === 'reglages') {
+      const e = R.etapes[RK.etape];
+      const L = d.listes;
+      const offreCh = o => `<label>Offre<select data-k="offre.type">${rkOpts(L.OFFRES, o.type)}</select></label>
+        ${o.type === 'pct' ? `<label>Remise<select data-k="offre.valeur">${rkOpts(L.PCTS.map(x => [x, '−' + x + ' %']), o.valeur)}</select></label>` : ''}
+        ${o.type === 'eur' ? `<label>Montant offert<select data-k="offre.valeur">${rkOpts(L.EURS.map(x => [x * 100, x + ' € TTC']), o.valeur)}</select></label>` : ''}
+        ${o.type !== 'aucune' ? `<label>À partir de<select data-k="offre.minCents">${rkOpts(L.MINS.map(x => [x * 100, x ? x + ' € TTC de commande' : 'Sans minimum']), o.minCents)}</select></label><label>Valable<select data-k="offre.jours">${rkOpts(L.VALIDITES.map(x => [x, x + ' jours']), o.jours)}</select></label>` : ''}`;
+      corps = `<div class="rk-grid"><section class="box rk-form"><div class="rk-steps">${R.etapes.map((x, i) => `<button type="button" class="rk-step${i === RK.etape ? ' on' : ''}${x.actif ? '' : ' off'}" data-rk-etape="${i}"><b>Relance ${i + 1}</b><small>${x.actif ? esc((L.DELAIS.find(y => y[0] === x.delaiH) || [, ''])[1]) : 'désactivée'}${x.actif && x.offre.type !== 'aucune' ? ' · 🎁' : ''}</small></button>`).join('')}</div>
+        <form id="rkf" ${ecrit ? '' : 'inert'}>
+          <div class="rk-f3"><label>Relance ${RK.etape + 1}<select data-k="actif">${rkOpts([['oui', 'Activée'], ['non', 'Désactivée']], e.actif ? 'oui' : 'non')}</select></label>
+          <label>Quand<select data-k="delaiH">${rkOpts(L.DELAIS, e.delaiH)}</select></label>
+          <label>Envoyer par<select data-k="canaux">${rkOpts(L.CANAUX, e.canaux)}</select></label></div>
+          <p class="muted sm rk-aide">Le délai part du moment où le visiteur a quitté sa sélection. Au moins 12 h entre deux relances ; si la personne envoie sa demande, les relances s’arrêtent toutes seules.</p>
+          <div class="rk-f3 rk-offre">${offreCh(e.offre)}</div>
+          <fieldset class="df-fs"><legend>✉ E-mail</legend>
+            <label>Objet<input data-k="objet" value="${esc(e.objet)}" maxlength="150"></label>
+            <label>Titre<input data-k="titre" value="${esc(e.titre)}" maxlength="150"></label>
+            <label>Texte<textarea data-k="corps" rows="8" maxlength="4000">${esc(e.corps)}</textarea></label>
+            <label>Texte du bouton<input data-k="bouton" value="${esc(e.bouton)}" maxlength="40"></label>
+            <p class="muted sm">La liste des prestations choisies et le total TTC sont ajoutés tout seuls sous le texte, avec le lien « ne plus recevoir ».</p></fieldset>
+          <fieldset class="df-fs"><legend>💬 SMS</legend>
+            <label>Texte du SMS<textarea data-k="sms" rows="3" maxlength="500">${esc(e.sms)}</textarea></label>
+            <p class="muted sm" data-rk-nb></p></fieldset>
+          <p class="rk-mots">Mots remplacés tout seuls : <code>{prenom}</code> <code>{evenement}</code> <code>{offre}</code> <code>{date_fin}</code> <code>{lien}</code> <code>{montant}</code></p>
+          <fieldset class="df-fs"><legend>Pour toutes les relances</legend>
+            <label>SMS aux visiteurs qui n’ont pas coché la case des offres<select data-g="smsSansCase">${rkOpts([['non', 'Non (recommandé : un SMS publicitaire demande l’accord)'], ['oui', 'Oui, envoyer quand même']], R.smsSansCase ? 'oui' : 'non')}</select></label></fieldset>
+          ${ecrit ? `<div class="row rk-save"><button type="button" class="btn or" data-rk-save>💾 Enregistrer les réglages</button><span class="muted sm">${R.majLe ? `Enregistré le ${esc(dateH(R.majLe))}${R.majPar ? ' par ' + esc(R.majPar) : ''}` : 'Réglages conseillés par défaut, pas encore enregistrés.'}</span></div>
+          <fieldset class="df-fs rk-essai"><legend>Recevoir un essai de la relance ${RK.etape + 1}</legend><div class="rk-f2"><label>Votre e-mail<input data-essai="email" type="email" value="${esc(d.moi.email)}"></label><label>Votre portable<input data-essai="tel" value="${esc(d.moi.tel)}"></label></div><button type="button" class="btn sm ghost" data-rk-essai>📨 M’envoyer l’essai</button></fieldset>` : '<p class="muted sm">Votre compte peut voir ces réglages mais pas les changer (droit « Envois groupés »).</p>'}
+        </form></section>
+        <aside class="rk-side"><section class="box rk-prev"><div class="rk-ph"><h2>Aperçu</h2><span class="pr-dev"><button type="button" class="${RK.vue === 'email' ? 'on' : ''}" data-rk-vue="email">✉ E-mail</button><button type="button" class="${RK.vue === 'sms' ? 'on' : ''}" data-rk-vue="sms">💬 SMS</button></span></div>
+          <div class="df-tel rk-tel"><div class="df-ile"></div><div class="df-st"><b>${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b><span>▂▄▆ 5G ▭</span></div><div class="rk-ecran" data-rk-ecran><p class="muted sm" style="padding:20px">Chargement…</p></div></div>
+          <p class="muted sm center">Exemple : Alexandra, anniversaire, buffet antillais pour 30 personnes.</p></section></aside></div>`;
+    } else {
+      corps = `<section class="box rk-rgpd"><h2>🔒 Ce que dit la loi, en simple</h2><ul>
+        <li><b>On prévient le visiteur.</b> Sous ses coordonnées, « Ma sélection » explique que sa sélection est gardée pour pouvoir la lui renvoyer, avec un lien vers la page Confidentialité (paragraphe « Sélections non envoyées et rappels », ajouté automatiquement).</li>
+        <li><b>E-mails de rappel :</b> envoyés seulement à la personne qui a écrit son adresse, au sujet de sa propre sélection, avec un lien « ne plus recevoir » dans chaque e-mail (et le bouton de désinscription de Gmail / Apple Mail).</li>
+        <li><b>SMS :</b> un SMS avec une offre est un SMS publicitaire. Il ne part que si la personne a coché « J’accepte de recevoir les nouveautés et offres » (réglage conseillé), jamais le dimanche, un jour férié, ni avant 8 h ou après 22 h. Il finit par l’adresse du site et la mention « STOP au 36173 ».</li>
+        <li><b>Désinscription respectée partout :</b> une personne désinscrite des envois groupés, marquée « ne pas contacter », ou qui clique « ne plus recevoir » n’est jamais relancée.</li>
+        <li><b>Peu de messages :</b> 3 relances au maximum par sélection, 12 h minimum entre deux, et plus rien dès que la demande est envoyée.</li>
+        <li><b>Durée limitée :</b> une sélection n’est plus relancée après 30 jours et elle est effacée au bout de 90 jours. Vous pouvez aussi l’effacer à la main (bouton 🗑).</li>
+        <li><b>Jamais revendu :</b> ces données servent seulement à Magnolia.</li></ul>
+        <p class="muted sm">Ces règles suivent les recommandations de la CNIL sur la prospection par e-mail et SMS. Elles sont appliquées automatiquement : vous n’avez rien à faire.</p></section>`;
+    }
+    return page('🔁 Remarketing', '', etat + kpis + tabs + corps);
+  }
+  /* redessine l'écran sans recharger les données (réglages pas encore enregistrés gardés) */
+  const rerender = async () => { RK.garder = true; const y = scrollY; await render(); scrollTo(0, y); };
+  remarketing.after = onglet => {
+    const d = RK.data, R = d.reglages;
+    const sauverR = async (msg) => { const r = await api(A + '/remarketing/reglages', { method: 'PUT', body: R }); d.reglages = r.reglages; toast(msg || 'Réglages enregistrés.'); };
+    $('[data-rk-actif]')?.addEventListener('change', async e => {
+      R.actif = e.target.value === 'oui';
+      try { await sauverR(R.actif ? 'Relances automatiques en marche.' : 'Relances automatiques arrêtées.'); render(); } catch (err) { toast(err.message, true); }
+    });
+    $('[data-rk-jours]')?.addEventListener('change', e => { RK.jours = +e.target.value; render(); });
+    $('[data-rk-filtre]')?.addEventListener('change', e => { RK.filtre = e.target.value; render(); });
+    $('.rk-liste')?.addEventListener('click', async e => {
+      const art = e.target.closest('[data-rk]'); if (!art) return;
+      const id = art.dataset.rk;
+      if (e.target.closest('[data-rk-voir]')) { RK.ouvert = RK.ouvert === id ? '' : id; render(); return; }
+      const b = e.target.closest('[data-rk-act]'); if (!b) return;
+      const quoi = b.dataset.rkAct;
+      if (quoi === 'effacer' && !(await confirmer('<h2>Effacer cette sélection ?</h2><p>Elle disparaît de la liste et ne sera plus relancée. Cette action ne peut pas être annulée.</p>', '🗑 Effacer'))) return;
+      if (quoi === 'relancer' && !(await confirmer('<h2>Envoyer la prochaine relance maintenant ?</h2><p>Le message part tout de suite (le SMS attend le prochain créneau autorisé s’il le faut).</p>', '✉ Envoyer'))) return;
+      b.disabled = true;
+      try {
+        const r = await api(A + '/remarketing/' + encodeURIComponent(id) + '/action', { method: 'POST', body: { quoi } });
+        toast(quoi === 'relancer' ? `Relance ${r.etape} : e-mail ${r.email || '—'} · SMS ${r.sms || '—'}` : quoi === 'stop' ? 'Plus aucune relance pour cette sélection.' : quoi === 'effacer' ? 'Sélection effacée.' : 'Relances reprises.');
+        render();
+      } catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    const f = $('#rkf'); if (!f) return;
+    const e = () => R.etapes[RK.etape];
+    const lire = () => {
+      const x = e();
+      for (const el of $$('[data-k]', f)) {
+        const k = el.dataset.k, v = el.value;
+        if (k === 'actif') x.actif = v === 'oui';
+        else if (k === 'delaiH') x.delaiH = +v;
+        else if (k.startsWith('offre.')) x.offre[k.slice(6)] = k === 'offre.type' ? v : +v;
+        else x[k] = v;
+      }
+      R.smsSansCase = $('[data-g=smsSansCase]', f)?.value === 'oui';
+    };
+    let n = 0, t = 0;
+    const apercu = async () => {
+      const k = ++n;
+      try {
+        const r = await api(A + '/remarketing/apercu', { method: 'POST', body: { i: RK.etape, etape: e() } }); if (k !== n) return;
+        const nb = $('[data-rk-nb]'); if (nb) nb.textContent = `${r.sms.car} caractères · ${r.sms.sms} SMS par personne${r.sms.unicode ? ' · un caractère spécial fait passer le SMS à 70 caractères' : ''}. L’adresse du site et « STOP au 36173 » sont ajoutés tout seuls.`;
+        const ec = $('[data-rk-ecran]'); if (!ec) return;
+        if (RK.vue === 'sms') {
+          let h = esc(r.sms.texte); h = h.split(esc(r.lien)).join(`<u class="df-lien">${esc(r.lien)}</u>`);
+          ec.innerHTML = `<div class="df-hd"><span class="df-av">M</span><b>Magnolia</b><small>SMS</small></div><div class="df-fil"><p class="df-date">Aujourd’hui</p><div class="df-bulle">${h.replace(/\n/g, '<br>')}</div></div><div class="df-saisie"><span>SMS</span></div>`;
+        } else {
+          ec.innerHTML = `<div class="rk-mh"><b>Magnolia Traiteur</b><span>${esc(r.objet)}</span></div><iframe title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe>`;
+          $('iframe', ec).srcdoc = r.html;
+        }
+      } catch (err) { toast(err.message, true); }
+    };
+    f.addEventListener('input', ev => { if (ev.target.matches('[data-essai]')) return; lire(); clearTimeout(t); t = setTimeout(apercu, 400); });
+    f.addEventListener('change', ev => {
+      if (ev.target.matches('[data-essai]')) return;
+      lire();
+      if (ev.target.matches('[data-k="offre.type"], [data-k=actif], [data-k=delaiH]')) {
+        const o = e().offre; if (o.type === 'pct' && !d.listes.PCTS.includes(o.valeur)) o.valeur = 5; if (o.type === 'eur' && !d.listes.EURS.includes(o.valeur / 100)) o.valeur = 2000;
+        rerender(); return;
+      }
+      apercu();
+    });
+    $$('[data-rk-etape]').forEach(b => b.addEventListener('click', () => { lire(); RK.etape = +b.dataset.rkEtape; rerender(); }));
+    $$('[data-rk-vue]').forEach(b => b.addEventListener('click', () => { RK.vue = b.dataset.rkVue; $$('[data-rk-vue]').forEach(x => x.classList.toggle('on', x === b)); apercu(); }));
+    $('[data-rk-save]')?.addEventListener('click', async ev => { lire(); ev.target.disabled = true; try { await sauverR(); rerender(); } catch (err) { toast(err.message, true); ev.target.disabled = false; } });
+    $('[data-rk-essai]')?.addEventListener('click', async ev => {
+      lire(); ev.target.disabled = true;
+      try { const r = await api(A + '/remarketing/essai', { method: 'POST', body: { i: RK.etape, etape: e(), email: $('[data-essai=email]').value, tel: $('[data-essai=tel]').value } }); toast(`Essai : e-mail ${r.email || '—'} · SMS ${r.sms || '—'}${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}`); }
+      catch (err) { toast(err.message, true); }
+      ev.target.disabled = false;
+    });
+    apercu();
+  };
   /* ---------- Offre promo (Jean-Luc, 2026-11-29) : CRM > Offre promo ----------
      Une offre = une remise (% ou € TTC), des dates, une portée (tout le site, rubriques, spécialités, prestations)
      et un pop-up sur le site. La remise s'applique toute seule dans « Ma sélection » et sur le devis (server/promos.js). */
