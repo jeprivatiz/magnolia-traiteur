@@ -51,3 +51,4 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - /site/v/entreprises/soiree.mp4 (+ image soiree.jpg) : 2e scène (soirée) de /site/v/bandeaux/cocktails-buffets-2.mp4, recoupée en boucle sans coupure, page Entreprises (bandeau).
   Aussi en bandeau de la page Cocktails & buffet français depuis le 28/11/2026 (1re scène retirée).
 - /site/v/bandeaux/cocktails-buffets-4.mp4 (+ .jpg) : bandeau Cocktails & buffet français (29/11/2026, ordre demandé par Jean-Luc : la fête d'abord) = amies qui trinquent au champagne https://www.pexels.com/video/6396295/ et mains qui se servent au plateau de fromages https://www.pexels.com/video/6396312/ (Pavel Danilyuk), puis la scène de soirée (soiree.mp4), boucle en fondu.
+- Assiettes Oftast (grande 25, petite 19, creuse 20, bol 15) : photos produit du fabricant, fond blanc, reprises à la demande de Jean-Luc (il achète ces assiettes chez ce fabricant) — public/site/c/materiel/oftast-*.webp (2026-11-29).
