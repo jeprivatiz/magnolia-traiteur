@@ -27,7 +27,7 @@ test('page Entreprises et demande entreprise', async () => {
     assert.ok((await call('/')).j.includes('/site/v/accueil/soiree-dansante.mp4'), 'vignette Lieux de réception = soirée dansante');
     assert.equal((await call('/traiteur-entreprise')).loc, '/entreprises');
     const cb = (await call('/cocktails-buffets')).j;
-    assert.ok(cb.includes('entreprises/soiree.mp4') && !cb.includes('cocktails-buffets-2.mp4'), 'bandeau Cocktails & buffets = seulement la scène de soirée');
+    assert.ok(cb.includes('bandeaux/cocktails-buffets-3.mp4') && !cb.includes('cocktails-buffets-2.mp4'), 'bandeau Cocktails & buffets = soirée puis fête au champagne et buffet');
 
     // sans société : refusé
     assert.equal((await call('/api/demandes', { method: 'POST', body: { entreprise: true, nom: 'Paul Durand', email: 'paul@societe.test', lignes: [] } })).status, 400);
