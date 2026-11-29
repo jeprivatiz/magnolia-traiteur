@@ -29,3 +29,19 @@ test('christophines : + 3 € TTC par personne sur le prix de la formule', () =>
   assert.strictEqual(e.supCents, 300);
   assert.strictEqual(e.totalCents, (1990 + 300) * 20);
 });
+
+test('lasagnes du buffet italien : nombre de parts choisi par le client, à part du devis', () => {
+  const it = { slug: 'buffet-italien-entree-plat-dessert', titre: 'Buffet italien', prixCents: 2500, tva: 10,
+    groupes: [{ id: 'options', mode: 'quantites', libre: true, facultatif: true, minParVariete: 5, options: [{ id: 'las', label: 'Lasagnes à la bolognaise', supCents: 490 }] }] };
+  const l = { slug: it.slug, titre: it.titre, qte: 30, choix: { options: ['las:12'] } };
+  const est = D.estimerLigne(l, it);
+  assert.strictEqual(est.totalCents, 2500 * 30 + 12 * 490);
+  const lignes = D.lignesDepuisDemande({ lignes: [{ ...l, prixCents: 2500, supCents: est.supCents }] }, { bySlug: new Map([[it.slug, it]]) });
+  assert.strictEqual(lignes[1].designation, 'Supplément lasagnes à la bolognaise');
+  assert.strictEqual(lignes[1].qte, 12);
+  /* facultatif, quantité libre : jamais « incomplet » même si 12 ≠ 30 invités, ni sans lasagnes */
+  const cat = { bySlug: new Map([[it.slug, it]]) };
+  const dem = c => ({ type: 'devis', lignes: [{ ...l, prixCents: 2500, choix: c }], evenement: {}, contact: {} });
+  assert.ok(!D.raisonsDevisManuel(dem({ options: ['las:12'] }), cat).some(r => /incomplets/.test(r)));
+  assert.ok(!D.raisonsDevisManuel(dem({}), cat).some(r => /incomplets/.test(r)));
+});

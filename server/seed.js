@@ -1241,6 +1241,29 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), christophineSupp: true });
   }
 
+  /* Lasagnes du Buffet italien en nombre de parts (Jean-Luc, 2026-11-29) : l'option « Lasagnes bolognaise » n'est plus
+     une case à cocher (une part par invité) : le client indique combien de parts de 250 g il veut avec − / +
+     (5 parts minimum, aucune s'il n'en veut pas). Supplément compté à part : « Supplément lasagnes : 12 parts × 4,90 € ».
+     Groupe « en portions » (mode quantites) avec `libre` : le total ne doit PAS faire le nombre d'invités. Une fois. */
+  const RLas = await store.get('site/reglages');
+  if (RLas && !RLas.lasagnesQuantite) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^buffet-italien/.test(p.slug || id) || !(p.groupes || []).length) continue;
+      let ok = false;
+      const groupes = p.groupes.map(g => {
+        if (g.mode || g.compris || !(g.options || []).some(o => /lasagne/i.test(String(o.label || '')))) return g;
+        ok = true;
+        return { ...g, titre: String(g.titre || 'Lasagnes bolognaise').replace(/\s*·\s*facultatif\s*$/i, '') + ' en supplément', mode: 'quantites', libre: true, facultatif: true, minParVariete: 5, singulier: 'part', max: null, exact: false,
+          aide: 'Indiquez le nombre de parts de lasagnes (250 g la part) : 5 parts minimum, ou aucune si vous n’en voulez pas.',
+          options: g.options.map(o => /lasagne/i.test(String(o.label || '')) ? { ...o, label: 'Lasagnes à la bolognaise', supCents: o.supCents || 490 } : o) };
+      });
+      if (!ok) continue;
+      const regles = p.regles?.notePrix ? { ...p.regles, notePrix: p.regles.notePrix.replace(/Lasagnes en supplément si cochées\./, 'Lasagnes en supplément : 4,90 € TTC la part de 250 g, au nombre de parts choisi.') } : p.regles;
+      await store.set('produits/' + id, { ...p, groupes, regles });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), lasagnesQuantite: true });
+  }
+
   /* Buffet chinois « Assortiment » (Jean-Luc, 2026-11-29) : le client choisit 6 entrées DIFFÉRENTES parmi celles proposées,
      chaque invité a une pièce de chaque (6 pièces), plus les 3 brochettes : 9 pièces salées par personne (au lieu de 13).
      Prix inchangé. Une fois ; modifiable ensuite dans la fiche. L'adresse de la page reste la même. */
