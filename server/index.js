@@ -810,6 +810,14 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/plateauxPropres', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
+     sur un buffet nappé de blanc), les autres photos restent derrière */
+  if (!(await store.get('_migr/bokitsBuffet'))) {
+    const p = await store.get('produits/plateau-de-20-mini-bokits'), SRC = '/site/c/coffrets/plateau-mini-bokits-buffet.webp';
+    if (p) await store.set('produits/plateau-de-20-mini-bokits', { ...p, photos: [
+      { src: SRC, alt: 'Plat de mini bokits garnis sur un buffet nappé de blanc' }, ...(p.photos || []).filter(x => x?.src !== SRC)] });
+    await store.set('_migr/bokitsBuffet', { at: new Date().toISOString() });
+  }
   /* une seule fois (Jean-Luc, 2026-11-28) : la fiche Barman avait une photo qui ne s'affichait pas (lien Pexels externe) →
      même photo, gardée sur le site ; et les deux forfaits DJ ont chacun leur photo (le 7 h en prenait la même que le 4 h) */
   if (!(await store.get('_migr/barmanDjPhotos'))) {
