@@ -2282,6 +2282,57 @@
   };
 
   /* même règle que le serveur (server/devis.js) : totalité sous 800 € TTC, 50 % au-dessus, sauf pourcentage forcé */
+  /* « 💳 Renvoyer le devis au client avec lien de paiement » (Jean-Luc, 2026-11-29) */
+  const payResume = p => [p.montantCents ? `${euros(p.montantCents)} par ${[p.carte && 'carte', p.virement && 'virement'].filter(Boolean).join(' ou ')}` : '', p.especesCents ? `${euros(p.especesCents)} en espèces à la livraison` : ''].filter(Boolean).join(' + ');
+  async function payModal(id, d) {
+    let info; try { info = await api(`${A}/actions/paiement-devis/${id}`); } catch (err) { return toast(err.message, true); }
+    const der = info.dernier || {}, ac = info.acompte || {};
+    const m = document.createElement('div'); m.className = 'modal';
+    const manque = [!info.carte && 'lien de paiement par carte', !info.virement && 'IBAN'].filter(Boolean);
+    m.innerHTML = `<div class="modal-in pay-m"><div class="bh"><h2>💳 Renvoyer le devis avec lien de paiement</h2><button class="x" data-close aria-label="Fermer">×</button></div>
+      <p>Devis <b>${esc(d.numero)}</b> · total <b>${euros(info.ttcCents)} TTC</b>. Règle automatique : <b>${ac.total ? 'totalité' : 'acompte de ' + ac.pct + ' %'}</b>, soit ${euros(ac.cents)}${ac.raison === 'seuil' ? ` (commande sous ${euros(ac.seuil)})` : ac.raison === 'proche' ? ` (événement dans moins de ${ac.delai} jours)` : ''}.</p>
+      ${manque.length ? `<p class="aq-info">⚠ Pas encore rempli : ${manque.join(' et ')}. À compléter dans <a href="#/entreprise" data-close>🏢 Mon entreprise › Banque et paiement</a>${!info.carte ? ' (ou, pour ce devis seulement, dans Conditions › Lien de paiement)' : ''}.</p>` : ''}
+      <p class="pf-l">Moyens de paiement proposés au client</p>
+      <label class="chk"><input type="checkbox" data-pm="carte"${info.carte ? (der.carte !== false ? ' checked' : '') : ' disabled'}> 💳 Carte bancaire${info.carte ? ` <small class="muted">(${esc(info.carte.replace(/^https:\/\//, '').slice(0, 40))})</small>` : ' <small class="muted">(lien non rempli)</small>'}</label>
+      <label class="chk"><input type="checkbox" data-pm="virement"${info.virement ? (der.virement !== false ? ' checked' : '') : ' disabled'}> 🏦 Virement${info.virement ? ` <small class="muted">(${esc(info.virement.titulaire)} · ${esc(info.virement.iban)})</small>` : ' <small class="muted">(IBAN non rempli)</small>'}</label>
+      <label class="chk"><input type="checkbox" data-pm="especes"${der.especes ? ' checked' : ''}> 💵 Espèces à la livraison</label>
+      <div class="g2"><label data-mt>Montant à régler par carte / virement (€)<input data-montant inputmode="decimal" value="${fromCents(der.montantCents || ac.cents)}"></label>
+      <label data-caut>Caution pour les espèces (€) <small class="muted">(facultatif)</small><input data-caution inputmode="decimal" value="${der.cautionCents ? fromCents(der.cautionCents) : ''}" placeholder="montant de la caution"></label></div>
+      <p class="sm pay-calc" data-calc></p>
+      <label>Message (facultatif)<textarea rows="3" data-pmsg placeholder="Vide = « Suite à notre échange téléphonique, voici votre devis… »"></textarea></label>
+      <div class="row"><label class="chk"><input type="checkbox" data-pc="email" checked> E-mail</label><label class="chk"><input type="checkbox" data-pc="sms"> SMS</label></div>
+      <div class="row"><button class="btn pay-btn" type="button" data-go>📨 Envoyer au client</button><button class="btn ghost" type="button" data-ap>✉️ Aperçu de l’e-mail</button><button class="btn ghost" type="button" data-close>Annuler</button></div><div data-apr></div></div>`;
+    document.body.append(m);
+    const q = x => m.querySelector(x), moy = () => [...m.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm);
+    const corps = () => { const mo = moy(), av = mo.includes('carte') || mo.includes('virement'); return { moyens: mo, montantCents: av ? toCents(q('[data-montant]').value) : 0, cautionCents: toCents(q('[data-caution]').value) || 0, message: q('[data-pmsg]').value, canaux: [...m.querySelectorAll('[data-pc]')].filter(x => x.checked).map(x => x.dataset.pc) }; };
+    const calc = () => {
+      const b = corps(), av = b.moyens.includes('carte') || b.moyens.includes('virement'), esp = b.moyens.includes('especes');
+      q('[data-mt]').hidden = !av; q('[data-caut]').hidden = !esp;
+      const reste = esp ? Math.max(0, info.ttcCents - (b.montantCents || 0)) : 0;
+      const L = [];
+      if (av && b.montantCents) L.push(`Le client règle <b>${euros(b.montantCents)}</b> maintenant (${b.moyens.filter(k => k !== 'especes').map(k => k === 'carte' ? 'carte' : 'virement').join(' ou ')}).`);
+      if (esp) L.push(`<b>${euros(reste)}</b> en espèces à la livraison.${reste > info.plafondEspecesCents ? ` <b class="err">⚠ Au-delà de ${euros(info.plafondEspecesCents)}, la loi interdit le paiement en espèces : augmentez l’acompte.</b>` : ''}`);
+      if (esp) L.push(`<span class="pay-w">⚠ ${esc(info.phraseEspeces)}<br>🔒 Une caution${b.cautionCents ? ' de ' + euros(b.cautionCents) : ''} sera indispensable pour un règlement en espèces.</span>`);
+      if (esp && !av) L.push('<span class="muted">Sans carte ni virement, aucun acompte n’est encaissé avant la livraison.</span>');
+      q('[data-calc]').innerHTML = L.join('<br>');
+    };
+    m.addEventListener('input', calc); m.addEventListener('change', calc); calc();
+    m.addEventListener('click', async e => {
+      if (e.target === m || e.target.closest('[data-close]')) return m.remove();
+      if (e.target.closest('[data-ap]')) {
+        try { const r = await api(`${A}/actions/envoyer-paiement/${id}`, { method: 'POST', body: { ...corps(), apercu: true } });
+          q('[data-apr]').innerHTML = `<p class="sm"><b>À :</b> ${esc(r.a || '(pas d’e-mail)')}<br><b>Objet :</b> ${esc(r.sujet)}</p><iframe class="apm-f" sandbox title="Aperçu de l’e-mail"></iframe>${corps().canaux.includes('sms') ? `<p class="sm"><b>SMS au ${esc(r.tel || '(pas de téléphone)')} :</b> ${esc(r.sms)}</p>` : ''}<p class="muted sm">Rien n’a été envoyé.</p>`;
+          q('[data-apr] iframe').srcdoc = `<meta charset="utf-8"><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;color:#222;padding:8px 14px">${r.html}</body>`;
+        } catch (err) { toast(err.message, true); }
+      }
+      if (e.target.closest('[data-go]')) {
+        const b = corps(); if (!b.canaux.length) return toast('Choisissez e-mail et/ou SMS.', true);
+        const btn = e.target.closest('[data-go]'); btn.disabled = true;
+        try { const r = await api(`${A}/actions/envoyer-paiement/${id}`, { method: 'POST', body: b }); m.remove(); toast(r.test ? 'Devis prêt avec paiement (mode test : aucun envoi réel tant que Brevo n’est pas branché).' : 'Devis renvoyé au client avec le paiement.'); render(); }
+        catch (err) { btn.disabled = false; toast(err.message, true); }
+      }
+    });
+  }
   function regleAcompte(ttc, d, T = {}) {
     const seuil = T.seuilAcompteCents ?? 80000, delai = T.delaiDeuxFoisJours ?? 10, force = d.acomptePct != null && d.acomptePct !== '';
     const ref = d.signature?.at ? new Date(d.signature.at) : new Date(), ev = d.evenement?.date ? new Date(d.evenement.date + 'T12:00:00') : null;
@@ -2434,13 +2485,14 @@
       <section class="box"><label>Conditions particulières<textarea name="conditions" rows="2">${esc(d.conditions || '')}</textarea></label></section>
       <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button><span class="muted" id="dirty"></span></div>
       </form>
+      <section class="box pay-cta"><div><h2>💳 Renvoyer le devis au client avec lien de paiement</h2><p class="muted sm">Après avoir eu le client au téléphone : renvoyez-lui le devis avec le montant à régler, par carte, par virement et / ou en espèces à la livraison. E-mail et SMS, noté dans l’historique du client.</p>${d.paiementDemande ? `<p class="sm pay-der">Dernier envoi : <b>${esc(d.paiementDemande.par || 'l’équipe')}</b> le ${dateH(d.paiementDemande.at)} · ${esc(payResume(d.paiementDemande))}</p>` : ''}</div><button class="btn pay-btn" type="button" data-pay>💳 Renvoyer avec lien de paiement</button></section>
       <div class="cols">
         <section class="box"><h2>Envoyer au client</h2><label>Message (facultatif)<textarea rows="3" id="msg" placeholder="Bonjour, voici votre devis…"></textarea></label><div class="row"><label class="chk"><input type="checkbox" id="c-mail" checked> E-mail</label><label class="chk"><input type="checkbox" id="c-sms"> SMS</label></div>${(() => { const autres = (cache.tousDevis || []).filter(x => x.clientId && x.clientId === d.clientId && x.id !== d.id && x.statut !== 'refuse');
             if (!autres.length) return '';
             const L = [d, ...autres].sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
             return `<div class="grp"><p class="sm"><b>Devis de ce client à envoyer ensemble</b> <small class="muted">(un seul e-mail, chaque devis se signe séparément)</small></p>${L.map(x => `<label class="chk grp-l"><input type="checkbox" data-grp="${esc(x.id)}" ${x.id === d.id || x.statut === 'brouillon' ? 'checked' : ''}> <span><b>${esc(x.numero)}</b>${x.titre ? ' · ' + esc(x.titre) : ''} · ${euros(tot(x).ttc)} <span class="pill d-${x.statut}">${DSTAT[x.statut]}</span>${x.id === d.id ? ' <small class="muted">(celui-ci)</small>' : ''}</span></label>`).join('')}</div>`; })()}
           <div class="row"><button class="btn" type="button" data-sendgrp hidden></button><button class="btn" data-send>${d.statut === 'brouillon' ? 'Envoyer le devis' : 'Renvoyer le devis'}</button><button class="btn ghost" type="button" data-apmail>✉️ Aperçu de l’e-mail</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button></div>
-          ${(d.envois || []).length ? `<ul class="histo">${d.envois.map(e => `<li>${dateH(e.at)} · Devis envoyé par ${e.ia ? '<b>l’IA</b> ✨ (automatique)' : '<b>' + esc(e.par || 'l’équipe') + '</b>'} · ${e.canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}</li>`).join('')}</ul>` : ''}</section>
+          ${(d.envois || []).length ? `<ul class="histo">${d.envois.map(e => `<li>${dateH(e.at)} · Devis ${e.paiement ? 'renvoyé avec paiement 💳' : 'envoyé'} par ${e.ia ? '<b>l’IA</b> ✨ (automatique)' : '<b>' + esc(e.par || 'l’équipe') + '</b>'} · ${e.canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')}</li>`).join('')}</ul>` : ''}</section>
         <section class="box"><h2>Relancer</h2><select id="mod">${modeles.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('')}</select><button class="btn ghost" data-relance ${d.statut !== 'envoye' ? 'disabled' : ''}>Envoyer la relance</button>${(d.relances || []).length ? `<ul class="histo">${d.relances.map(r => `<li>${dateH(r.at)} · ${esc(r.modele)}</li>`).join('')}</ul>` : ''}</section>
         <section class="box"><h2>💶 Règlements du client</h2>${signe ? (() => {
             const fx = facsDv.find(x => x.type === 'totale' && !x.annuleeParAvoir);
@@ -2787,6 +2839,7 @@
       try { const r = await api(`${A}/actions/envoyer-devis/${id}`, { method: 'POST', body: { canaux, message: $('#msg').value } }); toast(r.test ? 'Devis prêt (mode test : aucun e-mail réel tant que Brevo n’est pas branché).' : 'Devis envoyé.'); render(); }
       catch (err) { toast(err.message, true); }
     });
+    $('[data-pay]')?.addEventListener('click', () => { if ($('#dirty').textContent) { toast('Enregistrez d’abord vos modifications.', true); return; } payModal(id, d); });
     $('[data-dup]')?.addEventListener('click', async () => {
       if ($('#dirty').textContent && !confirm('Des modifications ne sont pas enregistrées : elles ne seront pas dans la copie. Continuer ?')) return;
       try { const r = await api(`${A}/actions/dupliquer-devis/${id}`, { method: 'POST', body: {} }); toast(`Copie créée : devis ${r.numero}.`); location.hash = '#/devis/' + r.id; } catch (err) { toast(err.message, true); }

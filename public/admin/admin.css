@@ -2841,3 +2841,11 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .dv-regime { flex: 0 1 260px; border: 1.5px solid #9cc3a6; background: #f1f6f1; color: #1f3d2a; font-weight: 600; }
 .dv-regime.on { background: #2d6a3e; color: #fff; border-color: #2d6a3e; }
 @media (max-width: 700px) { .dv-regime { flex-basis: 100%; } }
+/* Renvoyer le devis avec lien de paiement (2026-11-29) */
+.pay-cta { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 2px solid #c9a24a; background: #fffaf0; }
+.pay-cta h2 { margin: 0 0 4px; } .pay-cta p { margin: 0; } .pay-der { margin-top: 6px !important; }
+.pay-btn { background: #b8913a; border-color: #b8913a; color: #fff; font-weight: 700; }
+.pay-m { max-width: 640px; } .pay-m .chk { display: flex; gap: 8px; margin: 6px 0; }
+.pay-calc { background: #f5f1e6; border-radius: 10px; padding: 10px 12px; } .pay-calc:empty { display: none; }
+.pay-w { color: #9a3412; font-weight: 600; }
+.pay-m [hidden] { display: none; }

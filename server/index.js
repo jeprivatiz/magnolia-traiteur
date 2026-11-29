@@ -19,6 +19,7 @@ const STATS = require('./statistiques');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
+const PAY = require('./paiement-devis');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
@@ -1163,7 +1164,8 @@ async function createApp(opts = {}) {
     if (!/^[\w-]{16,40}$/.test(req.params.token)) return next();
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml(b, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0 }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -1351,7 +1353,7 @@ async function createApp(opts = {}) {
   const voitDoc = async (req, coll, id) => { const v = OPP.includes(coll) ? await visibles(req) : null; return !v || v[coll].has(id); };
   /* droits par écran, et opportunités des autres commerciaux introuvables par leur adresse */
   const ROUTES_DOC = [
-    [/^\/actions\/(?:envoyer-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
+    [/^\/actions\/(?:envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
     [/^\/devis\/([^/]+)\/apercu/, 'devis'],
     [/^\/prepa\/([^/]+)/, 'devis'],
     [/^\/factures\/([^/]+)\/apercu/, 'factures'],
@@ -2370,6 +2372,41 @@ async function createApp(opts = {}) {
     res.json({ ok: true, lien, test: !brevo.live });
   }));
 
+  /* « 💳 Renvoyer le devis au client avec lien de paiement » (Jean-Luc, 2026-11-29) : carte, virement et / ou espèces à la livraison */
+  A.get('/actions/paiement-devis/:id', wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Devis introuvable.' });
+    const R = (await cat.get()).reglages, t = totaux(d), ac = regleAcompte(t.ttcCents, d, R.tarifs || {}), dispo = PAY.moyensDispo(d, R);
+    res.json({ ttcCents: t.ttcCents, acompte: ac, carte: dispo.carte, virement: dispo.virement, plafondEspecesCents: PAY.PLAFOND_ESPECES_CENTS, phraseEspeces: PAY.PHRASE_ESPECES, dernier: d.paiementDemande || null });
+  }));
+  A.post('/actions/envoyer-paiement/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Devis introuvable.' });
+    if (!(d.lignes || []).length) return res.status(400).json({ error: 'Le devis est vide.' });
+    const err = controleMarge(d);
+    if (err.length) return res.status(400).json({ error: 'Marge négative bloquée : ' + err.join(' ') });
+    const cl = await store.get('clients/' + d.clientId);
+    if (!cl) return res.status(400).json({ error: 'Choisissez d’abord le client du devis.' });
+    const c = await cat.get(), R = c.reglages, t = totaux(d);
+    const p = PAY.demande(req.body || {}, d, R, t.ttcCents);
+    if (p.erreur) return res.status(400).json({ error: p.erreur });
+    const lien = `${SITE}/devis/${d.token}`;
+    const m = PAY.mail(cl, d, R, p, { message: s(req.body?.message, 2000), ttcCents: t.ttcCents, lien });
+    if (req.body?.apercu) return res.json({ apercu: true, a: cl.email || '', tel: cl.tel || '', ...m });
+    const canaux = (Array.isArray(req.body?.canaux) ? req.body.canaux : ['email']).filter(k => ['email', 'sms'].includes(k));
+    if (!canaux.length) return res.status(400).json({ error: 'Choisissez e-mail et/ou SMS.' });
+    if (canaux.includes('email') && !isEmail(cl.email)) return res.status(400).json({ error: 'Ce client n’a pas d’adresse e-mail : complétez sa fiche.' });
+    if (canaux.includes('sms') && !cl.tel) return res.status(400).json({ error: 'Ce client n’a pas de téléphone : complétez sa fiche.' });
+    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
+    if (canaux.includes('sms')) await brevo.sendSms({ to: cl.tel, content: m.sms });
+    const now = new Date().toISOString();
+    const paiementDemande = { ...p, at: now, par: req.ctx.name || '' };
+    await store.set('devis/' + d.id, { ...d, statut: d.statut === 'accepte' ? 'accepte' : 'envoye', envoyeLe: d.envoyeLe || now, paiementDemande, envois: [...(d.envois || []), { at: now, canaux, par: req.ctx.name, paiement: paiementDemande }] });
+    if (d.demandeId && d.statut !== 'accepte') await changerStatut(d.demandeId, 'devis_envoye', req.ctx.name);
+    audit(req.ctx, 'devis renvoyé avec paiement', 'devis/' + d.id, `${d.numero} · ${PAY.resume(p)}`);
+    res.json({ ok: true, lien, test: !brevo.live });
+  }));
+
   /* ---------- envoi automatique (Jean-Luc, 2026-11-24) : demande du site complète (produits du catalogue avec prix, quantités
      au minimum, choix faits, date, invités, adresse, téléphone) → devis créé et envoyé tout de suite, quel que soit le montant ;
      l'équipe est prévenue pour rappeler le client. Sinon la demande reste dans « Demandes de devis », avec la raison. ---------- */
@@ -2862,7 +2899,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     for (const d of devisL) {
       const t = totaux(d), num = d.numero || '';
       add(d.createdAt, 'devis', `Devis ${num} préparé${d.auto ? ' par l’IA' : ''}`, { montantCents: t.ttcCents, par: d.auto ? '' : d.commercial?.nom || '', lien: '#/devis/' + d.id, statutDevis: d.statut });
-      for (const x of d.envois || []) { add(x.at, 'envoi', `Devis ${num} envoyé par ${x.ia ? 'l’IA' : x.par || 'l’équipe'}`, { detail: (x.ia ? 'Envoi automatique, aussitôt la demande reçue, ' : '') + 'par ' + (x.canaux || ['email']).map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' et '), montantCents: t.ttcCents, par: x.ia ? '✨ IA' : x.par, lien: d.token ? '/devis/' + d.token : '' }); lies.push([x.at, num]); }
+      for (const x of d.envois || []) { add(x.at, 'envoi', `Devis ${num} ${x.paiement ? 'renvoyé avec demande de paiement' : 'envoyé'} par ${x.ia ? 'l’IA' : x.par || 'l’équipe'}`, { detail: (x.paiement ? '💳 ' + PAY.resume(x.paiement) + ' · ' : '') + (x.ia ? 'Envoi automatique, aussitôt la demande reçue, ' : '') + 'par ' + (x.canaux || ['email']).map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' et '), montantCents: t.ttcCents, par: x.ia ? '✨ IA' : x.par, lien: d.token ? '/devis/' + d.token : '' }); lies.push([x.at, num]); }
       if (d.vuLe) add(d.vuLe, 'vu', `Le client a ouvert le devis ${num}`);
       for (const r of d.relances || []) { add(r.at, 'relance', `Relance : ${r.modele || ''}`.trim(), { detail: 'Devis ' + num, par: r.par }); lies.push([r.at, num, true]); }
       for (const m of d.commentaires || []) add(m.at, 'commentaire', `Commentaire du client sur le devis ${num}`, { detail: m.texte, lien: '#/devis/' + d.id });
@@ -3584,7 +3621,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(req.params.id);
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml(bon, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0 }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
   const ROLE_OK = r => PREP.ROLES_MSG.some(([k]) => k === r);

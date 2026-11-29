@@ -9,6 +9,7 @@ const LIVR = require('../public/js/livraison-paliers');
 const _euros = euros;
 const { prixCourt } = require('./catalogue');
 const { regleAcompte } = require('./devis');
+const PAY = require('./paiement-devis');
 const FAC = require('./factures');
 const PROMOS = require('./promos');
 
@@ -1515,6 +1516,8 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   const cgv = remplirCgv(c.pages?.['/cgv']?.texte, R).split('\n').map(l => l.trim()).filter(l => l && !/À compléter|^Les articles ci-dessous|^Conditions générales de vente$|^Voir aussi|^et la politique|^\.$/.test(l));
   const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
   const payer = https(d.lienPaiement) || https(R.paiement?.lien);
+  /* paiement demandé par le commercial (« Renvoyer le devis avec lien de paiement ») : montant et moyens choisis */
+  const PD = d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R) : '';
   const body = `${apercu ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}</p><button class="btn btn-line" type="button" onclick="window.close()">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${entrepriseInfos(R).logo}<p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>Devis ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
@@ -1528,12 +1531,12 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
   <div class="sign"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
   ${signe ? `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>
-     ${payer ? `<p>${quoi} pour réserver votre date :</p><p><a class="btn btn-or" href="${esc(payer)}" rel="noopener">${ac.total ? 'Régler par carte' : 'Régler l’acompte par carte'}</a></p>` : ''}
+     ${PD || `${payer ? `<p>${quoi} pour réserver votre date :</p><p><a class="btn btn-or" href="${esc(payer)}" rel="noopener">${ac.total ? 'Régler par carte' : 'Régler l’acompte par carte'}</a></p>` : ''}
      ${R.paiement?.iban ? `<div class="virement"><p class="eyebrow">${payer ? 'Ou par virement' : `${ac.total ? 'Règlement' : 'Acompte'} de ${euros(acompte)} par virement`}</p><p>Titulaire : <b>${esc(R.paiement.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(R.paiement.iban)}</b>${R.paiement.bic ? `<br>BIC : <b class="mono">${esc(R.paiement.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(d.numero)}</b></p></div>` : ''}
-     ${!payer && !R.paiement?.iban ? `<p>L’équipe vous envoie le lien de paiement ${ac.total ? 'de la totalité' : 'de l’acompte'} (${euros(acompte)}).</p>` : ''}`
+     ${!payer && !R.paiement?.iban ? `<p>L’équipe vous envoie le lien de paiement ${ac.total ? 'de la totalité' : 'de l’acompte'} (${euros(acompte)}).</p>` : ''}`}`
     : d.statut === 'refuse' ? '<p>Ce devis a été clôturé. Appelez-nous pour en établir un nouveau.</p>'
     : expire ? `<p>Ce devis a expiré. Appelez-nous au ${esc(R.telephone)} : nous le mettons à jour.</p>`
-    : `<h2>Bon pour accord</h2><p>${quoi} à la signature${ac.total ? (ac.raison === 'seuil' ? ' (commande inférieure à ' + euros(ac.seuil) + ' TTC)' : '') : `, solde au plus tard ${ac.delai} jours avant l’événement`}. En signant, vous acceptez les conditions générales de vente ci-dessous.</p>${ac.raison === 'proche' ? `<p class="note-paiement">Votre événement ayant lieu dans moins de ${ac.delai} jours, le paiement en deux fois n’est pas possible : la totalité est réglée à la signature.</p>` : ''}
+    : `${PD ? `<h2>Votre règlement</h2>${PD}` : ''}<h2>Bon pour accord</h2><p>${PD ? 'Signez ci-dessous pour confirmer votre commande' : `${quoi} à la signature${ac.total ? (ac.raison === 'seuil' ? ' (commande inférieure à ' + euros(ac.seuil) + ' TTC)' : '') : `, solde au plus tard ${ac.delai} jours avant l’événement`}`}. En signant, vous acceptez les conditions générales de vente ci-dessous.</p>${ac.raison === 'proche' && !PD ? `<p class="note-paiement">Votre événement ayant lieu dans moins de ${ac.delai} jours, le paiement en deux fois n’est pas possible : la totalité est réglée à la signature.</p>` : ''}
      <form class="card-form"${apercu ? ' onsubmit="return false"' : ' data-accept'} novalidate><label>Votre nom et prénom<input name="nom" required autocomplete="name"></label><label class="check"><input type="checkbox" name="ok" required><span>Je déclare accepter ce devis « bon pour accord ».</span></label><div class="row"><button class="btn btn-vert"${apercu ? ' disabled' : ''}>Signer le devis</button><button class="btn btn-line" type="button"${apercu ? ' disabled' : ' data-refuse'}>Je ne donne pas suite</button></div><p class="small" data-accept-msg>${apercu ? 'Aperçu : la signature est désactivée ici.' : ''}</p></form>`}
   </div>
   <section class="doc-com noprint" id="commentaire"${apercu ? ' data-apercu' : ` data-com="${esc(d.token)}"`}><h2>Laisser un commentaire</h2>
