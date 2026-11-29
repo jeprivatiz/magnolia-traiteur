@@ -59,10 +59,13 @@ function listeDe(slug, titre) {
 function compoDe(l, p) {
   const out = [];
   for (const g of p?.groupes || []) {
+    /* « N pièces par personne » réparties entre les choix (buffet chinois : 6 entrées = 1 de chaque, 1 brochette = 3 du même style) */
+    const nb = (l.choix?.[g.id] || []).length, tot = (Number(l.qte) || 0) * (+g.parPersonne || 0);
+    const parChoix = g.mode !== 'quantites' && /pi[eè]ce/.test(g.uniteQuantite || '') && nb && tot && tot % nb === 0 ? tot / nb : null;
     for (const id of l.choix?.[g.id] || []) {
       const [oid, n] = String(id).split(':'); const o = (g.options || []).find(x => x.id === oid);
       if (!o) continue;
-      out.push({ groupe: nomGroupe(g), nom: s(o.label, 120), n: g.mode === 'quantites' ? Math.max(0, Math.round(+n || 0)) : (Number(l.qte) || '') });
+      out.push({ groupe: nomGroupe(g), nom: s(o.label, 120), n: g.mode === 'quantites' ? Math.max(0, Math.round(+n || 0)) : parChoix ?? (Number(l.qte) || '') });
     }
   }
   return out;
