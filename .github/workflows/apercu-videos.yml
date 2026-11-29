@@ -1,0 +1,35 @@
+name: Apercu videos (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-4ax4lk]
+    paths: [.github/workflows/apercu-videos.yml]
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/project-thread-4ax4lk }
+      - name: Series de fetes (Pexels)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p apercu-fete/src && cd apercu-fete/src
+          UA="Mozilla/5.0 (magnolia-apercu)"
+          essai() { id=$1; for v in hd_1920_1080_25fps hd_1920_1080_24fps hd_1920_1080_30fps hd_1080_1920_25fps hd_1080_1920_24fps hd_1080_1920_30fps hd_2048_1080_25fps hd_1080_2048_25fps hd_2048_1080_24fps hd_1080_2048_24fps; do u="https://videos.pexels.com/video-files/$id/$id-$v.mp4"; if curl -fsI -A "$UA" "$u" >/dev/null 2>&1; then curl -fsSL -A "$UA" -o "$id.mp4" "$u" && echo "$id $u" >> ../liens.txt; return; fi; done; }
+          # Pavel Danilyuk (soiree cocktail, 6396011 / 6396312), cottonbro (champagne 6979563, 6718924), Kampus (fete sur le toit), RDNE
+          for id in $(seq 6396295 6396330) $(seq 6979550 6979570) $(seq 6718915 6718930) 5961962 5871139 6185445 6474951; do essai $id; done
+          ls | wc -l; cat ../liens.txt
+      - name: Planches
+        run: |
+          cd apercu-fete
+          for f in src/*.mp4; do n=$(basename "$f" .mp4)
+            ffmpeg -nostdin -loglevel error -y -i "$f" -vf "fps=1/2,scale=200:-2,tile=8x1" -frames:v 1 "planche-$n.jpg" || true
+            ffmpeg -nostdin -loglevel error -y -i "$f" -an -vf "scale=-2:1080,fps=25" -c:v libx264 -crf 20 -preset veryfast "red-$n.mp4" || true
+          done
+          rm -rf src; ls | head -100
+      - name: Enregistrer
+        run: |
+          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add apercu-fete; git commit -m "Apercus videos fete (temporaire)" && git push
