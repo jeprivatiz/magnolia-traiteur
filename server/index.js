@@ -531,13 +531,13 @@ async function createApp(opts = {}) {
     const ref = await store.get('produits/set-de-vaisselle-dessert-par-personne');
     const caution = (ref?.details || []).filter(d => /caution/i.test(d));
     const A = [
-      { slug: 'grande-assiette-oftast-25-cm', sous: 'Notre grande assiette plate en porcelaine blanche, simple et élégante, va avec tous les menus. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Grande assiette Oftast 25 cm', nom: 'grande assiette plate', photos: ['oftast-grande-assiette'],
+      { slug: 'grande-assiette-oftast-25-cm', sous: 'Notre grande assiette plate en porcelaine blanche, simple et élégante, va avec tous les menus. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Grande assiette Oftast 25 cm', nom: 'grande assiette plate', photos: ['grande-assiette-25cm'],
         alt: 'Grande assiette plate blanche de 25 cm, sur fond blanc', pour: 'pour le plat principal, au buffet comme à table' },
-      { slug: 'petite-assiette-oftast-19-cm', sous: 'Notre petite assiette en porcelaine blanche, simple et élégante, accompagne l’entrée, le fromage ou le dessert. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Petite assiette Oftast 19 cm', nom: 'petite assiette', photos: ['oftast-petite-assiette'],
+      { slug: 'petite-assiette-oftast-19-cm', sous: 'Notre petite assiette en porcelaine blanche, simple et élégante, accompagne l’entrée, le fromage ou le dessert. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Petite assiette Oftast 19 cm', nom: 'petite assiette', photos: ['petite-assiette-19cm'],
         alt: 'Petite assiette blanche de 19 cm, sur fond blanc', pour: 'pour l’entrée, le fromage ou le dessert' },
-      { slug: 'assiette-creuse-oftast-20-cm', sous: 'Notre assiette creuse en porcelaine blanche, simple et élégante, accueille les plats en sauce, les currys et les salades. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Assiette creuse Oftast 20 cm', nom: 'assiette creuse', photos: ['oftast-assiette-creuse'],
+      { slug: 'assiette-creuse-oftast-20-cm', sous: 'Notre assiette creuse en porcelaine blanche, simple et élégante, accueille les plats en sauce, les currys et les salades. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Assiette creuse Oftast 20 cm', nom: 'assiette creuse', photos: ['assiette-creuse-20cm'],
         alt: 'Assiette creuse blanche de 20 cm, sur fond blanc', pour: 'pour les plats en sauce, les currys, les pâtes et les salades' },
-      { slug: 'bol-oftast-15-cm', sous: 'Notre bol en porcelaine blanche, simple et élégant, sert les soupes, le riz et les desserts. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Bol Oftast 15 cm', nom: 'bol', photos: ['oftast-bol'],
+      { slug: 'bol-oftast-15-cm', sous: 'Notre bol en porcelaine blanche, simple et élégant, sert les soupes, le riz et les desserts. Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.', titre: 'Bol Oftast 15 cm', nom: 'bol', photos: ['bol-15cm'],
         alt: 'Bol blanc de 15 cm, sur fond blanc', pour: 'pour les soupes, le riz, les salades de fruits et les desserts' },
     ];
     let i = 0;
@@ -575,12 +575,75 @@ async function createApp(opts = {}) {
         extrait: texte, description: [texte],
         sousPhoto: ['Un couvert complet par invité, en acier inoxydable brillant : fourchette, couteau, grande cuillère et petite cuillère. Il accompagne nos assiettes en porcelaine blanche. Nous livrons les couverts propres et les reprenons après votre réception : vous n’avez rien à laver.'],
         sousPhotoAuto: false,
-        photos: [{ src: '/site/c/materiel/fornuft-set-couverts.webp', alt: 'Fourchette, couteau, grande cuillère et petite cuillère en inox, sur fond blanc' }],
+        photos: [{ src: '/site/c/materiel/set-couverts-4-pieces.webp', alt: 'Fourchette, couteau, grande cuillère et petite cuillère en inox, sur fond blanc' }],
         sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: ['Fourchette, couteau, grande cuillère et petite cuillère', 'Acier inoxydable', 'Prix : 2,50 € TTC le set', 'Minimum de location : 10 sets'] }],
         details: ['Minimum de location : 10 sets. Hors frais de livraison.'],
         ordre: (ref?.ordre ?? 0) + 0.01, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
     }
     await store.set('_migr/couvertsFornuft1', { at: new Date().toISOString() });
+  }
+  /* une seule fois (Jean-Luc, 2026-11-29) : aucun nom de gamme du fournisseur sur le site. Les 4 pièces de vaisselle et le set de couverts
+     prennent un nom simple et une nouvelle adresse ; l'ancienne fiche est masquée et renvoie (301) vers la nouvelle. Vaisselle :
+     verre trempé blanc, élégant, très proche de la porcelaine. Ce que Jean-Luc a pu changer au back-office (prix, minimum…) est gardé. */
+  if (!(await store.get('_migr/vaisselleSansMarque1'))) {
+    const VERRE = 'en verre trempé blanc';
+    const R = [
+      { de: 'grande-assiette-oftast-25-cm', vers: 'grande-assiette-25-cm', titre: 'Grande assiette 25 cm', photo: 'grande-assiette-25cm',
+        alt: 'Grande assiette plate blanche de 25 cm, sur fond blanc',
+        belle: `En verre trempé blanc, élégante et résistante, notre grande assiette a tout l’éclat de la porcelaine : on s’y tromperait. Parfaite pour le plat principal, au buffet comme à table.`,
+        extrait: `Grande assiette plate 25 cm ${VERRE}, élégante et très proche de la porcelaine. 0,59 € TTC la pièce, minimum 10 pièces.` },
+      { de: 'petite-assiette-oftast-19-cm', vers: 'petite-assiette-19-cm', titre: 'Petite assiette 19 cm', photo: 'petite-assiette-19cm',
+        alt: 'Petite assiette blanche de 19 cm, sur fond blanc',
+        belle: `En verre trempé blanc, élégante et résistante, notre petite assiette a tout l’éclat de la porcelaine : on s’y tromperait. Idéale pour l’entrée, le fromage ou le dessert.`,
+        extrait: `Petite assiette 19 cm ${VERRE}, élégante et très proche de la porcelaine. 0,59 € TTC la pièce, minimum 10 pièces.` },
+      { de: 'assiette-creuse-oftast-20-cm', vers: 'assiette-creuse-20-cm', titre: 'Assiette creuse 20 cm', photo: 'assiette-creuse-20cm',
+        alt: 'Assiette creuse blanche de 20 cm, sur fond blanc',
+        belle: `En verre trempé blanc, élégante et résistante, notre assiette creuse a tout l’éclat de la porcelaine : on s’y tromperait. Idéale pour les plats en sauce, les currys, les pâtes et les salades.`,
+        extrait: `Assiette creuse 20 cm ${VERRE}, élégante et très proche de la porcelaine. 0,59 € TTC la pièce, minimum 10 pièces.` },
+      { de: 'bol-oftast-15-cm', vers: 'bol-15-cm', titre: 'Bol 15 cm', photo: 'bol-15cm',
+        alt: 'Bol blanc de 15 cm, sur fond blanc',
+        belle: `En verre trempé blanc, élégant et résistant, notre bol a tout l’éclat de la porcelaine : on s’y tromperait. Parfait pour les soupes, le riz, les salades de fruits et les desserts.`,
+        extrait: `Bol 15 cm ${VERRE}, élégant et très proche de la porcelaine. 0,59 € TTC la pièce, minimum 10 pièces.` },
+    ];
+    const fin = ' Nous livrons la vaisselle propre et la reprenons après votre réception : vous n’avez rien à laver. Passe au micro-ondes et au lave-vaisselle.';
+    const nouveaux = [];
+    for (const r of R) {
+      const a = await store.get('produits/' + r.de);
+      if (!a || (await store.get('produits/' + r.vers))) continue;
+      const p = { ...a, id: r.vers, slug: r.vers, titre: r.titre, statut: 'visible', extrait: r.extrait, description: [r.extrait],
+        sousPhoto: [r.belle + fin], sousPhotoAuto: false, seoTitre: '', seoDescription: '',
+        photos: [{ src: `/site/c/materiel/${r.photo}.webp`, alt: r.alt }, ...(a.photos || []).filter(x => !/oftast/i.test(x?.src || ''))],
+        sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [],
+          items: [`${r.titre} ${VERRE}`, 'Élégante, très proche de la porcelaine', `Prix : ${((a.prixCents ?? 59) / 100).toFixed(2).replace('.', ',')} € TTC la pièce`, `Minimum de location : ${a.min || 10} pièces`, 'Passe au micro-ondes et au lave-vaisselle'] }] };
+      delete p.seoAuto; delete p.fusionneDans;
+      await store.set('produits/' + r.vers, p);
+      await store.set('produits/' + r.de, { ...a, statut: 'masque', fusionneDans: r.vers });
+      nouveaux.push([r.de, r.vers]);
+    }
+    { const de = 'set-de-couverts-fornuft-4-pieces', vers = 'set-de-couverts-4-pieces';
+      const a = await store.get('produits/' + de);
+      if (a && !(await store.get('produits/' + vers))) {
+        const t = String(a.extrait || '').replace(/\s*Fornuft/gi, '');
+        const p = { ...a, id: vers, slug: vers, titre: 'Set de couverts 4 pièces', statut: 'visible', extrait: t, description: (a.description || [t]).map(x => String(x).replace(/\s*Fornuft/gi, '')),
+          seoTitre: '', seoDescription: '',
+          photos: [{ src: '/site/c/materiel/set-couverts-4-pieces.webp', alt: 'Fourchette, couteau, grande cuillère et petite cuillère en inox, sur fond blanc' }, ...(a.photos || []).filter(x => !/fornuft/i.test(x?.src || ''))] };
+        delete p.seoAuto; delete p.fusionneDans;
+        await store.set('produits/' + vers, p);
+        await store.set('produits/' + de, { ...a, statut: 'masque', fusionneDans: vers });
+        nouveaux.push([de, vers]);
+      } }
+    /* les sélections et fiches liées qui pointaient vers les anciennes adresses */
+    if (nouveaux.length) {
+      const M = new Map(nouveaux);
+      for (const { id, data: x } of await store.list('produits')) {
+        if (!x || M.has(id)) continue;
+        let change = false; const y = { ...x };
+        if ((x.liees || []).some(l => M.has(l.slug))) { y.liees = x.liees.map(l => M.has(l.slug) ? { ...l, slug: M.get(l.slug), titre: undefined } : l); change = true; }
+        if ((x.propositions || []).some(b => (b.slugs || []).some(s => M.has(s)))) { y.propositions = x.propositions.map(b => ({ ...b, slugs: (b.slugs || []).map(s => M.get(s) || s) })); change = true; }
+        if (change) await store.set('produits/' + id, y);
+      }
+    }
+    await store.set('_migr/vaisselleSansMarque1', { at: new Date().toISOString() });
   }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
