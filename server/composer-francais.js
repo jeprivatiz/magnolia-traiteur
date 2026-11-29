@@ -1,0 +1,149 @@
+'use strict';
+/* « Nous composons votre cocktail ou buffet français » (Jean-Luc, 2026-11-29), page Cocktails & buffets français.
+   Même principe que le compositeur végétarien (server/composer.js) : calcul sans IA, réponse immédiate, proposition
+   modifiable puis ajoutée à Ma sélection pour la demande de devis.
+   Le client choisit cocktail ou buffet, son nombre d'invités, son budget TTC (par personne ou au total), puis
+   Boissons / Vin / Personnel oui ou non, et des options tirées de la rubrique Les indispensables.
+   Ordre voulu par Jean-Luc : d'abord la nourriture dans le budget, ensuite les boissons, le vin, le personnel et les
+   options. Si le budget ne suffit pas pour ces éléments, on le dit en les nommant (ils restent dans la proposition,
+   le client peut les retirer). Règles : formules 10 invités minimum (ou le minimum de la fiche), 1 personne de service
+   pour 25 invités, 4 h minimum. */
+const { rangementDe } = require('./seed');
+
+const RUB_FOOD = 'cocktails-buffets', RUB_BOISSONS = 'boissons', RUB_OPTIONS = 'indispensables';
+const MIN_INVITES = 10;
+/* Softs : 1 bouteille par personne, à parts égales entre Coca Zéro, eau plate, eau gazeuse et jus d'orange (Jean-Luc, 2026-11-29).
+   Constante facile à changer (ex. 0.5 pour une bouteille pour deux). */
+const SOFTS_PAR_PERSONNE = 1;
+const SOFTS = [/coca.*z[ée]ro/i, /evian|eau (min[ée]rale|plate)/i, /pellegrino|eau gazeuse/i, /jus d.orange/i];
+/* Vin : 1 bouteille de 75 cl pour 3 invités (2 verres chacun), moitié rouge, moitié blanc */
+const VIN_INVITES_PAR_BOUTEILLE = 3;
+/* Personnel : 1 personne de service pour 25 invités, 4 heures minimum (fiche « Personnel de service polyvalent ») */
+const INVITES_PAR_SERVEUR = 25, HEURES_PERSONNEL = 4;
+const SLUG_PERSONNEL = 'personnel-de-service-polyvalent';
+
+const eu = c => (Math.round(c) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ | /g, ' ') + ' €';
+const coupe = t => String(t || '').split(/\s+[—·]\s+/)[0];
+
+/* formules du cocktail ou du buffet : fiches « par personne » avec un prix */
+function formules(c, type) {
+  const L = (c.byRub.get(RUB_FOOD) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || ''));
+  const t = L.filter(p => (type === 'buffet' ? /buffet/i : /cocktail/i).test(p.titre || ''));
+  return (t.length ? t : L).sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+}
+/* options de la rubrique Les indispensables (avec un prix) : bandeau défilant du compositeur */
+function options(c) {
+  return (c.byRub.get(RUB_OPTIONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && !p.personnel)
+    .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+}
+/* quantité conseillée d'une option selon son unité ; toujours modifiable par le client */
+function qteOption(p, invites) {
+  const u = String(p.unite || '').toLowerCase(), m = p.min || 1;
+  let n = m;
+  if (/personne|chaise|couvert/.test(u)) n = invites;
+  else if (/table|nappe/.test(u)) n = Math.ceil(invites / 8);
+  else if (/mange/.test(u)) n = Math.ceil(invites / 10);
+  else if (/rack/.test(u)) n = Math.ceil(invites / 25);
+  return Math.max(m, n);
+}
+const ligne = (p, qte, groupe, extra = {}) => ({ groupe, slug: p.slug, titre: p.titre, rubrique: p.rubrique, unite: p.unite, min: p.min || 1, prixCents: p.prixCents, qte, photo: p.photos?.[0]?.src || '', href: `/${p.rubrique}/${p.slug}`, info: `${eu(p.prixCents)} / ${p.unite || 'unité'}`, ...extra });
+const somme = L => L.reduce((s, l) => s + l.qte * l.prixCents, 0);
+
+/* choix par défaut d'une formule à options (Buffet des traditions : 3 salades) : les premières, modifiables ensuite */
+function choixParDefaut(p) {
+  const choix = {}, labels = [];
+  for (const g of p.groupes || []) {
+    if (g.compris || g.mode === 'quantites' || g.facultatif) continue;
+    const n = g.radio ? 1 : (g.max || (g.options || []).length);
+    const o = (g.options || []).filter(x => !x.supCents && !x.supDevis).slice(0, n);
+    if (!o.length) continue;
+    choix[g.id] = o.map(x => x.id); labels.push(...o.map(x => x.label));
+  }
+  return { choix, resume: labels.join(', ') };
+}
+
+function composerFrancais(c, { type = 'cocktail', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, options: opts = [], essai = 0 } = {}) {
+  type = type === 'buffet' ? 'buffet' : 'cocktail';
+  invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
+  essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
+  const budget = budgetCents > 0 ? Math.round(budgetTotal ? budgetCents : budgetCents * invites) : 0;
+  const messages = [];
+
+  /* 1. ce qui s'ajoute à la nourriture, dans l'ordre : boissons, vin, personnel, options */
+  const extras = [];
+  if (boissons) {
+    const B = c.byRub.get(RUB_BOISSONS) || [];
+    const P = SOFTS.map(re => B.find(p => p.statut !== 'masque' && p.prixCents > 0 && re.test(p.titre || ''))).filter(Boolean);
+    if (P.length) {
+      const N = Math.ceil(invites * SOFTS_PAR_PERSONNE);
+      const L = P.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / P.length) + (i < N % P.length ? 1 : 0)), 'Boissons'));
+      extras.push({ nom: 'les boissons', lignes: L });
+    }
+  }
+  if (vin) {
+    const B = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0);
+    const moinsCher = k => B.filter(p => rangementDe(p) === k || p.rangement === k).sort((a, b) => a.prixCents - b.prixCents)[0];
+    const V = [moinsCher('vins-rouges'), moinsCher('vins-blancs')].filter(Boolean);
+    if (V.length) {
+      const N = Math.ceil(invites / VIN_INVITES_PAR_BOUTEILLE);
+      extras.push({ nom: 'le vin', lignes: V.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / V.length) + (i < N % V.length ? 1 : 0)), 'Vins')) });
+    }
+  }
+  if (personnel) {
+    const p = c.bySlug.get(SLUG_PERSONNEL);
+    const nb = Math.max(1, Math.ceil(invites / INVITES_PAR_SERVEUR));
+    if (p && p.statut !== 'masque' && p.prixCents > 0) {
+      extras.push({ nom: 'le personnel de service', lignes: [ligne(p, nb * HEURES_PERSONNEL, 'Personnel', { resume: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h`, info: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h · ${eu(p.prixCents)} / heure` })] });
+    }
+  }
+  const O = options(c);
+  for (const s of [...new Set((opts || []).map(String))]) {
+    const p = O.find(x => x.slug === s);
+    if (p) extras.push({ nom: '« ' + coupe(p.titre).replace(/^(Notre|Nos) /i, '') + ' »', lignes: [ligne(p, qteOption(p, invites), 'Options')] });
+  }
+  const coutExtras = extras.reduce((t, e) => t + somme(e.lignes), 0);
+
+  /* 2. la nourriture d'abord : la formule la plus généreuse qui laisse la place aux extras, sinon celle qui tient seule */
+  const F = formules(c, type);
+  const qteF = p => Math.max(p.min || MIN_INVITES, invites);
+  const coutF = p => qteF(p) * p.prixCents;
+  let f = null, gardes = extras.length;
+  if (budget) {
+    /* nourriture d'abord : la formule la plus généreuse qui tient avec tous les éléments demandés ; sinon on laisse de côté
+       les derniers (options, puis personnel, vin, boissons) jusqu'à ce qu'une formule tienne ; ce qui est laissé de côté est nommé */
+    for (let k = extras.length; k >= 0 && !f; k--) {
+      const cout = extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);
+      const L = F.filter(p => coutF(p) + cout <= budget).sort((a, b) => b.prixCents - a.prixCents);
+      if (L.length) { f = L[essai % L.length]; gardes = k; }
+    }
+    if (!f) { f = F.slice().sort((a, b) => a.prixCents - b.prixCents)[0] || null; gardes = 0; }
+  } else if (F.length) f = F[essai % F.length];
+  const lignes = [];
+  if (f) {
+    const { choix, resume } = choixParDefaut(f);
+    lignes.push(ligne(f, qteF(f), type === 'buffet' ? 'Votre buffet' : 'Votre cocktail', { choix, resume, info: `${eu(f.prixCents)} / personne${f.min > invites ? ` · ${f.min} personnes minimum` : ''}${resume ? ' · ' + resume : ''}` }));
+  }
+  extras.forEach(e => lignes.push(...e.lignes));
+
+  /* 3. le budget : on nomme ce qu'il ne couvre pas */
+  if (budget && f) {
+    const food = coutF(f);
+    if (food > budget) {
+      messages.push(`Votre budget est insuffisant pour la nourriture : notre ${type} le plus économique revient à ${eu(food)} TTC pour ${invites} invités (${eu(f.prixCents)} par personne).`);
+      if (extras.length) messages.push(`Les autres éléments demandés (${extras.map(e => e.nom).join(', ')}) s’ajoutent à ce montant.`);
+    } else {
+      const manque = extras.slice(gardes).map(e => e.nom);
+      if (manque.length) {
+        const total = food + coutExtras;
+        messages.push(`Votre budget couvre la nourriture, mais il est insuffisant pour ${liste(manque)} : il manque ${eu(total - budget)} TTC. Vous pouvez retirer un élément ci-dessous (×) ou ajuster votre budget.`);
+      }
+    }
+  }
+  if (!f) messages.push('Aucune formule ne correspond pour le moment : appelez-nous, nous composons votre réception sur mesure.');
+  const totalCents = somme(lignes);
+  return { type, invites, budgetCents: budget, budgetPersCents: budget ? Math.round(budget / invites) : 0, lignes, totalCents, parPersonne: Math.round(totalCents / invites), messages,
+    titre: `Votre ${type} pour ${invites} invités`, note: `${type === 'buffet' ? 'Buffet' : 'Cocktail'} français composé pour ${invites} invités` };
+}
+const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
+
+module.exports = { composerFrancais, options, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };

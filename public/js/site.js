@@ -221,10 +221,11 @@
     const total = () => res.lignes.reduce((s, l) => s + l.qte * l.prixCents, 0);
     const dessine = () => {
       const t = total(), pp = Math.round(t / res.invites);
+      res.lignes.forEach(l => { l.coursNom = l.coursNom || l.groupe || ''; });
       const cours = [...new Set(res.lignes.map(l => l.coursNom))];
-      out.innerHTML = `<div class="compo-h"><p><b>Votre buffet ${res.regime === 'vegan' ? '🌱 végan' : '🌿 végétarien'} pour ${res.invites} invités</b></p><p class="compo-tot">${eu(t)} TTC <small>soit ${eu(pp)} par personne${res.budgetPersCents ? ` · budget ${eu(res.budgetPersCents)} / pers.` : ''}</small></p></div>
+      out.innerHTML = `<div class="compo-h"><p><b>${res.titre ? h(res.titre) : `Votre buffet ${res.regime === 'vegan' ? '🌱 végan' : '🌿 végétarien'} pour ${res.invites} invités`}</b></p><p class="compo-tot">${eu(t)} TTC <small>soit ${eu(pp)} par personne${res.budgetPersCents ? ` · budget ${eu(res.budgetPersCents)} / pers.` : ''}</small></p></div>
         ${res.messages.map(m => `<p class="compo-msg">${h(m)}</p>`).join('')}
-        ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li>${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}<span class="compo-n"><a href="${h(l.href)}" target="_blank" rel="noopener">${h(coupe(l.titre))}</a><small>${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}</small></span>
+        ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li>${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}<span class="compo-n"><a href="${h(l.href)}" target="_blank" rel="noopener">${h(coupe(l.titre))}</a><small>${l.info ? h(l.info) : `${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}`}</small></span>
           <span class="compo-q"><button type="button" data-cq="${i}" data-d="-1" aria-label="Moins">−</button><input type="number" min="${l.min}" value="${l.qte}" data-cqi="${i}" inputmode="numeric" aria-label="Quantité"><button type="button" data-cq="${i}" data-d="1" aria-label="Plus">+</button></span>
           <b class="compo-pt">${eu(l.qte * l.prixCents)}</b><button type="button" class="compo-x" data-cx="${i}" aria-label="Retirer">×</button></li>`).join('')}</ul>`).join('')}
         <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button></div>
@@ -233,10 +234,12 @@
     };
     const lance = async () => {
       const d = new FormData(f);
-      const q = new URLSearchParams({ regime: d.get('regime'), specialite: d.getAll('specialite').join(','), invites: d.get('invites') || '', budget: d.get('budget') || '', budgetType: d.get('budgetType') === 'total' ? 'total' : 'pers', essai });
+      /* tous les champs du formulaire ; cases multiples (spécialités, options) jointes par des virgules */
+      const q = new URLSearchParams({ essai });
+      for (const k of new Set(d.keys())) q.set(k, d.getAll(k).join(','));
       out.hidden = false; out.innerHTML = '<p class="compo-load">Nous composons votre buffet…</p>';
       out.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      try { const [r] = await Promise.all([fetch('/api/composer-buffet?' + q).then(x => x.json()), new Promise(ok => setTimeout(ok, 450))]); res = r; dessine(); }
+      try { const [r] = await Promise.all([fetch((compo.dataset.compoApi || '/api/composer-buffet') + '?' + q).then(x => x.json()), new Promise(ok => setTimeout(ok, 450))]); res = r; dessine(); }
       catch { out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
     };
     f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
@@ -247,11 +250,39 @@
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
       if (e.target.closest('[data-compo-autre]')) { essai++; res = null; out.innerHTML = ''; lance(); return; }
       if (e.target.closest('[data-compo-add]')) {
-        const note = `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
-        res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note, personnel: null, pack: null, lieu: false }));
+        const note = res.note || `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
+        res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: l.choix || {}, supCents: 0, supplements: [], resume: l.resume || '', note, personnel: null, pack: null, lieu: false }));
+        /* nombre d'invités repris dans la demande de devis */
+        store.set('mg_evt', { ...store.get('mg_evt', {}), invites: res.invites });
         location.href = '/ma-selection';
       }
     });
+    /* options en bandeau défilant (cocktail ou buffet français) : la rangée est doublée pour boucler sans fin ;
+       une case et sa jumelle restent cochées ensemble, la rangée s'arrête quand on la touche */
+    const defile = $('[data-compo-defile]', compo);
+    if (defile) {
+      f.addEventListener('change', e => {
+        const cb = e.target.closest('.compo-opt input'); if (!cb) return;
+        $$(`.compo-opt input[value="${CSS.escape(cb.value)}"]`, defile).forEach(x => { x.checked = cb.checked; x.closest('.compo-opt').classList.toggle('on', cb.checked); });
+      });
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let pause = 0, pos = 0, t0 = 0;
+        const stop = () => { pause = performance.now() + 4000; pos = defile.scrollLeft; };
+        ['pointerdown', 'touchstart', 'wheel', 'focusin'].forEach(ev => defile.addEventListener(ev, stop, { passive: true }));
+        defile.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pause = Infinity; });
+        defile.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { pause = performance.now() + 600; pos = defile.scrollLeft; } });
+        const pas = now => {
+          const dt = t0 ? Math.min(64, now - t0) : 16; t0 = now;
+          if (compo.open && now > pause && defile.offsetParent) {
+            const moitie = defile.scrollWidth / 2;
+            pos += dt * 0.035; if (pos >= moitie) pos -= moitie;
+            defile.scrollLeft = pos;
+          } else if (now <= pause) pos = defile.scrollLeft;
+          requestAnimationFrame(pas);
+        };
+        requestAnimationFrame(pas);
+      }
+    }
     out.addEventListener('change', e => { const i = e.target.dataset.cqi; if (i == null) return; const l = res.lignes[+i]; l.qte = Math.max(l.min || 1, Math.round(+e.target.value) || l.min || 1); dessine(); });
   }
 
