@@ -1911,3 +1911,8 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 }
 @media (prefers-reduced-motion: reduce) { .promo-carte, .promo-fond, .promo-pill { transition: none; } }
 @media print { .promo-pop, .promo-pill { display: none !important; } }
+/* étiquette Végan / Végétarien (Produits végétariens et véganes, 2026-11-29) */
+.regime { position: absolute; left: 10px; bottom: 10px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 600; letter-spacing: .02em; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .95); color: #2d5a3a; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.regime-vegan { background: #2d6a3e; color: #fff; }
+.regime.regime-fiche { position: static; margin: 4px 0 10px; box-shadow: none; border: 1px solid #cfe0d3; }
+.regime-vegan.regime-fiche { border-color: #2d6a3e; }
