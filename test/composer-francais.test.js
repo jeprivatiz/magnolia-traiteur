@@ -151,3 +151,14 @@ test('antillais à l’unité : colombo de poulet toujours proposé en premier, 
   assert.strictEqual(plats(composerFrancais(C, { spe: S, type: 'unite', invites: 30, budgetCents: 1500 }))[0], 'colp'); /* petit budget : gardé */
   assert.ok(plats(composerFrancais(C, { spe: S, type: 'unite', invites: 30, essai: 1 })).includes('colp')); /* autre proposition : gardé */
 });
+
+test('antillais : Planteur maison oui = 1 litre pour 3 invités (pas sur le compositeur français)', () => {
+  const S = 'buffet-antillais', L = [
+    { slug: 'b1', titre: 'Buffet antillais — Entrée + plat + dessert', rubrique: 'saveurs-du-monde', sous: S, rangement: 'buffets', unite: 'personne', min: 10, prixCents: 2990 },
+    { slug: 'planteur-maison', titre: 'Planteur maison · 1 litre', rubrique: 'boissons', rangement: 'alcools-forts', unite: 'litre', min: 1, prixCents: 1800 }];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', [L[0]]], ['boissons', [L[1]]]]) };
+  const l = composerFrancais(C, { spe: S, type: 'buffet', invites: 50, planteur: true }).lignes.find(x => x.slug === 'planteur-maison');
+  assert.strictEqual(l.qte, 17);
+  assert.match(l.conseil, /1 litre pour 3 personnes, soit 17 litres pour 50 invités/);
+  assert.ok(!composerFrancais(c, { invites: 50, planteur: true }).lignes.some(x => /planteur/i.test(x.titre)));
+});

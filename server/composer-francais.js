@@ -21,6 +21,8 @@ function produitsSpe(c, spe) {
 }
 /* produits proposés en premier en « Produits à l'unité » (Jean-Luc, 2026-11-29) : antillais = colombo de poulet d'abord
    (meilleure marge), puis cuisse de poulet boucané */
+/* Planteur maison (Jean-Luc, 2026-11-29) : choix proposé sur le compositeur antillais, 1 litre pour 3 invités */
+const AVEC_PLANTEUR = new Set(['buffet-antillais']), PLANTEUR_INVITES_PAR_LITRE = 3;
 const PRIORITES = { 'buffet-antillais': { plats: [/colombo de poulet/i, /cuisse de poulet boucan/i] } };
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
@@ -146,7 +148,7 @@ function choixParDefaut(p) {
   return { choix, resume: labels.join(', ') };
 }
 
-function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, options: opts = [], essai = 0, spe = '' } = {}) {
+function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '' } = {}) {
   spe = spe && produitsSpe(c, spe).length ? spe : '';
   type = spe ? (type === 'unite' ? 'unite' : 'buffet') : type === 'buffet' ? 'buffet' : 'cocktail';
   moment = type !== 'cocktail' ? '' : moment === 'aperitif' ? 'aperitif' : 'dinatoire';
@@ -179,6 +181,14 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
       /* règle validée par Jean-Luc (2026-11-29), écrite sur la première ligne de vin */
       const conseil = `🍷 Nous avons prévu 1 bouteille de vin pour ${VIN_INVITES_PAR_BOUTEILLE} personnes (${N} bouteilles pour ${invites} invités) : vous pouvez en ajouter si vous le souhaitez.`;
       extras.push({ nom: 'le vin', lignes: V.map((x, i) => [x, Q[i]]).filter(([, q]) => q > 0).map(([x, q], i) => ligne(x.p, Math.max(x.p.min || 1, q), 'Vins', i ? {} : { conseil })) });
+    }
+  }
+  if (planteur && AVEC_PLANTEUR.has(spe)) {
+    const B = [...c.bySlug.values()].filter(p => p && p.statut !== 'masque' && p.prixCents > 0 && /planteur/i.test(p.titre || ''));
+    const p = B.find(x => x.slug === 'planteur-maison') || B.find(x => x.rubrique === RUB_BOISSONS) || B[0];
+    if (p) {
+      const L = Math.ceil(invites / PLANTEUR_INVITES_PAR_LITRE);
+      extras.push({ nom: 'le planteur maison', lignes: [ligne(p, Math.max(p.min || 1, L), 'Planteur maison', { conseil: `🍹 Planteur maison : 1 litre pour ${PLANTEUR_INVITES_PAR_LITRE} personnes, soit ${L} litres pour ${invites} invités. À consommer avec modération.` })] });
     }
   }
   if (personnel) {
@@ -298,4 +308,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
