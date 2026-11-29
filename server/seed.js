@@ -53,7 +53,7 @@ const REGLAGES_DEFAUT = {
     sousTitre: 'Traiteur, animations et lieux de réception pour tous vos événements.',
     videos: [
       { src: '/site/v/italien-boucle.mp4', poster: '/site/v/italien-boucle.jpg', titre: 'Buffet italien', lien: '/saveurs-du-monde/buffet-italien-entree-plat-dessert' },
-      { src: '/site/v/accueil-douceurs.mp4', poster: '/site/v/accueil-douceurs.jpg', titre: 'Animations sucrées', lien: '/douceurs' },
+      { src: '/site/v/antillais-serveurs.mp4', poster: '/site/v/antillais-serveurs.jpg', titre: 'Buffet antillais', lien: '/buffet-antillais' },
       { src: '/site/v/chinois-boucle.mp4', poster: '/site/v/chinois-boucle.jpg', titre: 'Buffet chinois', lien: '/buffet-chinois' },
     ],
     chiffres: [
@@ -957,6 +957,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     const vids = (RDou.accueil?.videos || []).map(v => /\/site\/v\/antillais-(serveurs|boucle)\.mp4$/.test(v?.src || '')
       ? { src: '/site/v/accueil-douceurs.mp4', poster: '/site/v/accueil-douceurs.jpg', titre: 'Animations sucrées', lien: '/douceurs' } : v);
     await store.set('site/reglages', { ...RDou, accueil: { ...(RDou.accueil || {}), videos: vids }, accueilDouceurs1: true });
+  }
+
+  /* Retour en arrière (Jean-Luc, 2026-11-29, 15 min après) : « remets les 3 garçons » → la vidéo des 3 serveurs revient
+     au milieu de l'accueil, exactement comme avant (titre Buffet antillais, lien /buffet-antillais). Une fois. */
+  const RDou2 = await store.get('site/reglages');
+  if (RDou2 && !RDou2.accueilDouceursAnnule1) {
+    const vids = (RDou2.accueil?.videos || []).map(v => v?.src === '/site/v/accueil-douceurs.mp4'
+      ? { src: '/site/v/antillais-serveurs.mp4', poster: '/site/v/antillais-serveurs.jpg', titre: 'Buffet antillais', lien: '/buffet-antillais' } : v);
+    await store.set('site/reglages', { ...RDou2, accueil: { ...(RDou2.accueil || {}), videos: vids }, accueilDouceursAnnule1: true });
   }
 
   /* Buffet chinois, « Nos buffets » (Jean-Luc, 2026-11-27) : les 3 formules montraient toutes la même vidéo (chinois-boucle).
