@@ -9,12 +9,24 @@
    le client peut les retirer). Règles : formules 10 invités minimum (ou le minimum de la fiche), 1 personne de service
    pour 25 invités, 4 h minimum. */
 const { rangementDe } = require('./seed');
-const { MARGE_BUDGET, packConseille, CONSEIL_PACK } = require('./composer');
+const { MARGE_BUDGET, packConseille, CONSEIL_PACK, composer } = require('./composer');
+/* Même compositeur sur une page de spécialité (Jean-Luc, 2026-11-29 : Buffet antillais) : « Votre sélection » = Buffet
+   (les formules buffet de la spécialité) ou Produits à l'unité (entrées, plats, accompagnements, desserts de la spécialité,
+   composés pour le nombre d'invités par server/composer.js). Boissons, vin, personnel, options, budget : identiques. */
+const RUB_VEGE = 'traiteur-vegetarien-vegan';
+function produitsSpe(c, spe) {
+  /* d'abord les fiches de la spécialité elle-même, puis celles qu'elle partage (accras, samoussas…), chacune dans l'ordre de la carte */
+  return [...c.bySlug.values()].filter(p => p && p.rubrique !== RUB_VEGE && (p.sous === spe || (p.autresSous || []).includes(spe)))
+    .sort((a, b) => (a.sous === spe ? 0 : 1) - (b.sous === spe ? 0 : 1) || (a.ordre ?? 0) - (b.ordre ?? 0));
+}
+const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
 const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
-function completer(c, reste, invites, depasse = 0) {
-  const P = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && COMPLEMENTS.test(p.titre || ''))
-    .filter(p => !/antill|japon|italien|liban|chinois|bokit/i.test(p.titre || ''));
+function completer(c, reste, invites, depasse = 0, spe = '') {
+  /* spécialité : ses propres coffrets, corbeilles et assortiments à partager */
+  const P = spe ? produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /coffret|corbeille|assortiment|plateau/i.test(p.titre || '') && !/pack/i.test(p.titre || ''))
+    : (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && COMPLEMENTS.test(p.titre || ''))
+      .filter(p => !/antill|japon|italien|liban|chinois|bokit/i.test(p.titre || ''));
   const n = new Map(), maxi = Math.max(1, Math.ceil(invites / 20)); /* au plus 1 plateau de chaque sorte pour 20 invités */
   const libres = () => P.filter(p => (n.get(p) || 0) < maxi);
   for (let tour = 0; tour < 60 && reste > 0; tour++) {
@@ -68,7 +80,9 @@ function pieces(p) {
   const m = t.match(/(\d{1,2})\s*pi[èe]ces?/i); /* le premier nombre cité = le total (« 20 pièces raffinées : 14 salées… ») */
   return m ? +m[1] : null;
 }
-function formules(c, type, moment = '') {
+function formules(c, type, moment = '', spe = '') {
+  /* spécialité : ses formules buffet par personne, de la plus complète (la plus chère) à la plus simple */
+  if (spe) return produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || '') && rangementDe(p) === 'buffets').sort((a, b) => b.prixCents - a.prixCents);
   const L = (c.byRub.get(RUB_FOOD) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || ''));
   let t = L.filter(p => (type === 'buffet' ? /buffet/i : /cocktail/i).test(p.titre || ''));
   if (type !== 'buffet' && moment) {
@@ -117,10 +131,12 @@ function choixParDefaut(p) {
   return { choix, resume: labels.join(', ') };
 }
 
-function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, options: opts = [], essai = 0 } = {}) {
-  type = type === 'buffet' ? 'buffet' : 'cocktail';
-  moment = type === 'buffet' ? '' : moment === 'aperitif' ? 'aperitif' : 'dinatoire';
-  const nomType = type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
+function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, options: opts = [], essai = 0, spe = '' } = {}) {
+  spe = spe && produitsSpe(c, spe).length ? spe : '';
+  type = spe ? (type === 'unite' ? 'unite' : 'buffet') : type === 'buffet' ? 'buffet' : 'cocktail';
+  moment = type !== 'cocktail' ? '' : moment === 'aperitif' ? 'aperitif' : 'dinatoire';
+  const cuisine = cuisineDe(spe);
+  const nomType = spe ? (type === 'unite' ? `menu ${cuisine} à l’unité` : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
   invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budget = budgetCents > 0 ? Math.round(budgetTotal ? budgetCents : budgetCents * invites) : 0;
@@ -167,7 +183,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   const coutExtras = extras.reduce((t, e) => t + somme(e.lignes), 0);
 
   /* 2. la nourriture d'abord : la formule la plus généreuse qui laisse la place aux extras, sinon celle qui tient seule */
-  const F = formules(c, type, moment);
+  const F = type === 'unite' ? [] : formules(c, type, moment, spe);
   const qteF = p => Math.max(p.min || MIN_INVITES, invites);
   const coutF = p => qteF(p) * p.prixCents;
   let f = null, gardes = extras.length, complements = [];
@@ -175,7 +191,23 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   const dejaPack = (opts || []).some(o => /pack|vaisselle/i.test(String(o)));
   const pk = budget && !dejaPack ? packConseille(c, invites) : null;
   const lignePack = pk && ligne(pk.p, pk.qte, 'Pour une réception réussie', { conseil: CONSEIL_PACK });
-  if (budget) {
+  /* produits à l'unité : entrées, plats, accompagnements et desserts pour le nombre d'invités (server/composer.js), dans ce qui
+     reste du budget une fois les éléments demandés comptés ; si rien ne tient, on laisse de côté les derniers éléments */
+  let menu = null;
+  if (type === 'unite') {
+    const P = produitsSpe(c, spe);
+    const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack });
+    if (budget) {
+      for (let k = extras.length; k >= 0 && !menu; k--) {
+        const fb = budget - extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);
+        if (fb <= 0) continue;
+        const m = compo(fb);
+        if (m.lignes.length && m.totalCents <= fb * MARGE_BUDGET) { menu = m; gardes = k; }
+      }
+      if (!menu) { menu = compo(budget); gardes = 0; }
+    } else menu = compo(0);
+  }
+  if (type === 'unite') { /* fait ci-dessus */ } else if (budget) {
     /* nourriture d'abord, et viser le budget au plus près (Jean-Luc, 2026-11-29) : pour chaque formule qui laisse la place
        aux éléments demandés, on complète avec des plateaux à partager jusqu'au budget (5 % au-dessus au plus) ;
        on garde la proposition la plus proche du budget, de préférence au-dessus plutôt qu'en dessous.
@@ -187,7 +219,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
         if (k === extras.length) {
           const avecPack = lignePack && reste > 0 && pk.cout <= reste + budget * (MARGE_BUDGET - 1);
           if (avecPack) reste -= pk.cout;
-          comp = [...(avecPack ? [lignePack] : []), ...completer(c, reste, invites, budget * (MARGE_BUDGET - 1) - (reste < 0 ? -reste : 0))];
+          comp = [...(avecPack ? [lignePack] : []), ...completer(c, reste, invites, budget * (MARGE_BUDGET - 1) - (reste < 0 ? -reste : 0), spe)];
         }
         const tot = coutF(p) + cout + somme(comp), plateaux = somme(comp.filter(l => l !== lignePack));
         return { p, comp, tot, ecart: (tot >= budget ? tot - budget : (budget - tot) * 3) + plateaux * 0.15 }; /* en dessous compte triple ; la formule passe avant les plateaux ajoutés */
@@ -197,6 +229,8 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     if (!f) { f = F.slice().sort((a, b) => a.prixCents - b.prixCents)[0] || null; gardes = 0; }
   } else if (F.length) f = F[essai % F.length];
   const lignes = [];
+  if (menu) lignes.push(...menu.lignes.map(l => ({ groupe: l.coursNom, slug: l.slug, titre: l.titre, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, photo: l.photo, href: l.href,
+    info: l.info || `${eu(l.prixCents)} / ${l.unite || 'unité'}`, ...(l.conseil ? { conseil: l.conseil } : {}) })));
   if (f) {
     const { choix, resume } = choixParDefaut(f);
     const n = type === 'buffet' ? null : pieces(f);
@@ -204,12 +238,20 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     const conseil = type === 'buffet' ? '' : n != null && n < DINATOIRE_MIN_PIECES
       ? `🥂 Cocktail apéritif (${n} pièces par personne) : idéal avant un repas, ce n’est pas un cocktail dînatoire. Un cocktail dînatoire, qui remplace le repas, compte au minimum 15 à 18 pièces par personne.`
       : `🍽️ Cocktail dînatoire${n ? ` (${n} pièces par personne)` : ''} : il remplace le repas (au minimum 15 à 18 pièces par personne).`;
-    lignes.push(ligne(f, qteF(f), type === 'buffet' ? 'Votre buffet' : moment === 'aperitif' ? 'Votre cocktail apéritif' : 'Votre cocktail dînatoire', { choix, resume, conseil, info: `${eu(f.prixCents)} / personne${n ? ` · ${n} pièces par personne` : ''}${f.min > invites ? ` · ${f.min} personnes minimum` : ''}${resume ? ' · ' + resume : ''}` }));
+    lignes.push(ligne(f, qteF(f), type === 'buffet' ? (spe ? `Votre buffet ${cuisine}` : 'Votre buffet') : moment === 'aperitif' ? 'Votre cocktail apéritif' : 'Votre cocktail dînatoire', { choix, resume, conseil, info: `${eu(f.prixCents)} / personne${n ? ` · ${n} pièces par personne` : ''}${f.min > invites ? ` · ${f.min} personnes minimum` : ''}${resume ? ' · ' + resume : ''}` }));
   }
   extras.forEach(e => lignes.push(...e.lignes));
   lignes.push(...complements);
 
   /* 3. le budget : on nomme ce qu'il ne couvre pas */
+  if (menu) {
+    messages.push(...menu.messages);
+    const food = menu.lignes.filter(l => l.cours !== 'pack').reduce((t, l) => t + l.totalCents, 0);
+    if (budget && food <= budget * MARGE_BUDGET) {
+      const manque = extras.slice(gardes).map(e => e.nom);
+      if (manque.length) messages.push(`Votre budget couvre la nourriture, mais il est insuffisant pour ${liste(manque)} : il manque ${eu(food + coutExtras - budget)} TTC. Vous pouvez retirer un élément ci-dessous (×) ou ajuster votre budget.`);
+    } else if (budget && extras.length) messages.push(`Les autres éléments demandés (${extras.map(e => e.nom).join(', ')}) s’ajoutent à ce montant.`);
+  }
   if (budget && f) {
     const food = coutF(f);
     if (food > budget * MARGE_BUDGET) {
@@ -223,11 +265,11 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
       }
     }
   }
-  if (!f) messages.push('Aucune formule ne correspond pour le moment : appelez-nous, nous composons votre réception sur mesure.');
+  if (!f && !menu?.lignes.length) messages.push('Aucune formule ne correspond pour le moment : appelez-nous, nous composons votre réception sur mesure.');
   const totalCents = somme(lignes);
   return { type, invites, budgetCents: budget, budgetPersCents: budget ? Math.round(budget / invites) : 0, lignes, totalCents, parPersonne: Math.round(totalCents / invites), messages,
-    moment, titre: `Votre ${nomType} pour ${invites} invités`, note: `${nomType.charAt(0).toUpperCase() + nomType.slice(1)} français composé pour ${invites} invités` };
+    moment, spe, titre: `Votre ${nomType} pour ${invites} invités`, note: `${nomType.charAt(0).toUpperCase() + nomType.slice(1)}${spe ? '' : ' français'} composé pour ${invites} invités` };
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { composerFrancais, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };

@@ -94,3 +94,25 @@ test('sous le budget : le Petit pack traiteur passe en premier, avec une phrase,
   assert.ok(!composerFrancais(C, { invites: 20, budgetCents: 2100 }).lignes.some(x => x.slug === pack.slug)); /* ne tient pas : pas de pack */
   assert.strictEqual(composerFrancais(C, { invites: 20, budgetCents: 2500, options: [pack.slug] }).lignes.filter(x => x.slug === pack.slug).length, 1);
 });
+
+test('spécialité (buffet antillais) : Buffet = ses formules ; Produits à l’unité = entrée, plat, accompagnement et dessert, gâteau de 10 parts compté à la part', () => {
+  const S = 'buffet-antillais', mk = (slug, titre, rangement, unite, prixCents, min = 5) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min, prixCents });
+  const L = [
+    mk('b1', 'Buffet antillais — Entrée + plat + dessert', 'buffets', 'personne', 2990, 10), mk('b2', 'Buffet antillais — Plat seul', 'buffets', 'personne', 1490, 10),
+    mk('acras', 'Acras de morue', 'entrees', 'pièce', 65), mk('boudin', 'Boudin antillais', 'entrees', 'pièce', 150),
+    mk('colombo', 'Colombo de poulet', 'plats', 'portion', 1990), mk('riz', 'Riz nature', 'accompagnements', 'portion', 290),
+    mk('gratin', 'Gratin de bananes plantains', 'accompagnements', 'portion', 500),
+    mk('flan', 'Flan coco fait maison (gâteau de 10 parts)', 'desserts', 'gâteau', 4990, 1),
+  ];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  const b = composerFrancais(C, { spe: S, type: 'buffet', invites: 20 });
+  assert.strictEqual(b.lignes[0].slug, 'b1'); /* sans budget : la formule la plus complète */
+  assert.match(b.titre, /Votre buffet antillais pour 20 invités/);
+  const u = composerFrancais(C, { spe: S, type: 'unite', invites: 20 });
+  const g = new Set(u.lignes.map(l => l.groupe));
+  assert.ok(['Entrées', 'Plats', 'Accompagnements', 'Desserts'].every(x => g.has(x)), [...g].join(','));
+  assert.ok(!u.lignes.some(l => l.groupe === 'Plats' && l.slug === 'gratin')); /* un gratin reste un accompagnement */
+  assert.strictEqual(u.lignes.find(l => l.slug === 'flan').qte, 2); /* 20 invités = 2 gâteaux de 10 parts */
+  const t = composerFrancais(C, { spe: S, type: 'unite', invites: 20, budgetCents: 1500 });
+  assert.ok(t.lignes.some(l => l.groupe === 'Desserts')); /* le dessert n'est jamais retiré */
+});
