@@ -280,7 +280,7 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
       if (g.compris || g.facultatif || (g.options || []).length < 2 && !g.mode) continue;
       if ((g.variantes || []).length && (p.variantes || []).length && !g.variantes.includes(l.variante)) continue; /* groupe d'une autre formule */
       const ch = l.choix?.[g.id] || [];
-      if (g.mode === 'quantites') { const n = ch.reduce((t, x) => t + (+String(x).split(':')[1] || 0), 0); if (n !== +l.qte) r.push(`${nom} : choix « ${g.titre || 'options'} » incomplets`); continue; }
+      if (g.mode === 'quantites') { const n = ch.reduce((t, x) => t + (+String(x).split(':')[1] || 0), 0); if (n !== +l.qte * (g.parPieces && +g.parPersonne > 1 ? +g.parPersonne : 1)) r.push(`${nom} : choix « ${g.titre || 'options'} » incomplets`); continue; }
       if (!ch.length) r.push(`${nom} : aucun choix pour « ${g.titre || 'options'} »`);
       else if (g.exact && g.max && ch.length !== +g.max) r.push(`${nom} : il faut ${g.max} choix pour « ${g.titre || 'options'} »`);
     }
