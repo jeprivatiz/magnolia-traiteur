@@ -206,6 +206,30 @@ function composerHtml() {
     <div class="compo-r" data-compo-r hidden></div>
   </details>`;
 }
+/* « Nous composons votre cocktail ou buffet français » (Jean-Luc, 2026-11-29) : même encadré doré que le végétarien,
+   options en bandeau défilant tirées de la rubrique Les indispensables (server/composer-francais.js, public/js/site.js « compo ») */
+function composerFrancaisHtml(c) {
+  const CF = require('./composer-francais');
+  const O = CF.options(c);
+  const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
+  const chip = (p, k) => `<label class="compo-opt"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
+  return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
+    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète en quelques secondes.</small></span><span class="compo-go">Essayer</span></summary>
+    <form class="compo-f" data-compo-f novalidate>
+      <fieldset class="compo-reg"><legend>Votre réception</legend>
+        <label><input type="radio" name="type" value="cocktail" checked> 🥂 Cocktail</label>
+        <label><input type="radio" name="type" value="buffet"> 🍽️ Buffet</label>
+      </fieldset>
+      <label>Nombre d’invités<input type="number" name="invites" min="10" max="2000" inputmode="numeric" value="30" required></label>
+      <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
+        <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
+      <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('vin', 'Vin')}${ouiNon('personnel', 'Personnel', '(service)')}</div>
+      ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez pour ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
+      <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
+    </form>
+    <div class="compo-r" data-compo-r hidden></div>
+  </details>`;
+}
 function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   const { prix, unite } = prixCourt(p, euros);
@@ -777,6 +801,7 @@ const LANDINGS = {
     surtitre: 'Traiteur français · par Magnolia Traiteur',
     signature: 'L’art de recevoir à la française',
     blocTitre: 'Nos cocktails et buffets',
+    composer: 'francais', // encadré « Nous composons votre cocktail ou buffet français » (2026-11-29)
     anime: true, // toutes les photos de la page bougent doucement : vignettes en fondu + zoom lent, photos Instagram (Jean-Luc, 2026-11-29)
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur français sur Paris et l’Île-de-France', 'Canapés, verrines, mini-burgers et petits fours', 'Livraison 7 j/7', 'Anniversaires · mariages · cocktails d’entreprise'],
     avis: ['mt_44818', 'mt_45461', 'mt_55647', 'mt_45061', 'mt_46233', 'mt_41523'],
@@ -837,7 +862,7 @@ function pageLanding(c, r, x) {
   const insta = R.instagram && instaL.length >= 3 ? `<section class="wrap lp-ig"><a class="lp-ig-h" href="${esc(R.instagram)}" target="_blank" rel="noopener">${igCouleur('iglp')}<span><b>${esc(igCompte(R.instagram))}</b><small>Nos buffets, nos équipes, vos fêtes : suivez-nous sur Instagram</small></span><span class="btn btn-line">Suivre</span></a>
     <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}${L.anime ? ' kb-ig' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
-<section class="wrap shop spe-sections lp-top">${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
+<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
 ${avisHtml}${equipe}${insta}
 ${blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">À la carte</p><h2>Composez votre menu à l’unité</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>` : ''}

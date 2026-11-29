@@ -1,0 +1,44 @@
+'use strict';
+/* « Nous composons votre cocktail ou buffet français » (server/composer-francais.js) */
+const test = require('node:test');
+const assert = require('node:assert');
+const { composerFrancais } = require('../server/composer-francais');
+
+const P = [
+  { slug: 'petit', titre: 'Petit Cocktail', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 1200, ordre: 2 },
+  { slug: 'grand', titre: 'Grand Cocktail', rubrique: 'cocktails-buffets', unite: 'personne', min: 15, prixCents: 4000, ordre: 1 },
+  { slug: 'buf', titre: 'Buffet des traditions', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 3000, groupes: [{ id: 'sal', max: 2, exact: true, options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }] }] },
+  { slug: 'coca', titre: 'Coca-Cola Zéro (1,5 L)', rubrique: 'boissons', unite: 'bouteille', prixCents: 500 },
+  { slug: 'evian', titre: 'Eau minérale Evian', rubrique: 'boissons', unite: 'bouteille', prixCents: 200 },
+  { slug: 'sp', titre: 'Eau gazeuse San Pellegrino', rubrique: 'boissons', unite: 'bouteille', prixCents: 300 },
+  { slug: 'jus', titre: 'Jus d’orange', rubrique: 'boissons', unite: 'bouteille', prixCents: 800 },
+  { slug: 'rouge', titre: 'Vin rouge', rubrique: 'boissons', unite: 'bouteille', prixCents: 1500, rangement: 'vins-rouges' },
+  { slug: 'blanc', titre: 'Vin blanc', rubrique: 'boissons', unite: 'bouteille', prixCents: 1500, rangement: 'vins-blancs' },
+  { slug: 'personnel-de-service-polyvalent', titre: 'Personnel de service polyvalent', rubrique: 'personnel', unite: 'heure', min: 4, prixCents: 4188 },
+  { slug: 'booth', titre: 'Notre Photo Booth', rubrique: 'indispensables', unite: 'forfait', min: 1, prixCents: 58800 },
+  { slug: 'chaise', titre: 'Chaise', rubrique: 'indispensables', unite: 'chaise', min: 1, prixCents: 600 },
+];
+const c = { bySlug: new Map(P.map(p => [p.slug, p])), byRub: new Map() };
+for (const p of P) { if (!c.byRub.has(p.rubrique)) c.byRub.set(p.rubrique, []); c.byRub.get(p.rubrique).push(p); }
+
+test('softs : 1 bouteille par personne, à parts égales ; vin 1 pour 3 ; 1 serveur pour 25 invités, 4 h', () => {
+  const r = composerFrancais(c, { invites: 50, boissons: true, vin: true, personnel: true });
+  const q = s => r.lignes.find(l => l.slug === s)?.qte;
+  assert.strictEqual(q('coca') + q('evian') + q('sp') + q('jus'), 50);
+  assert.strictEqual(q('rouge') + q('blanc'), 17);
+  assert.strictEqual(q('personnel-de-service-polyvalent'), 8);
+  assert.strictEqual(r.lignes[0].qte, 50);
+});
+test('nourriture d’abord : ce que le budget ne couvre pas est nommé', () => {
+  const r = composerFrancais(c, { invites: 20, budgetCents: 2100, personnel: true, options: ['booth'] });
+  assert.strictEqual(r.lignes[0].slug, 'petit'); /* 12 € tient avec le personnel, pas le grand */
+  assert.ok(r.messages.some(m => /insuffisant pour « Photo Booth »/.test(m)), r.messages.join(' '));
+  assert.ok(!r.messages.some(m => /personnel/.test(m)));
+});
+test('sans budget : formule du chef, buffet avec choix par défaut, minimums respectés', () => {
+  assert.strictEqual(composerFrancais(c, { invites: 12 }).lignes[0].qte, 15);
+  const b = composerFrancais(c, { type: 'buffet', invites: 5, options: ['chaise'] });
+  assert.strictEqual(b.invites, 10);
+  assert.deepStrictEqual(b.lignes[0].choix, { sal: ['a', 'b'] });
+  assert.strictEqual(b.lignes.find(l => l.slug === 'chaise').qte, 10);
+});
