@@ -868,7 +868,7 @@ function tuilesSections(r, sections) {
     return `<a class="cat" href="#${esc(k)}" data-cat="${esc(k)}">${img(src, t)}<span class="cat-t">${esc(t)}<small>${L.length} produit${L.length > 1 ? 's' : ''}</small></span></a>`;
   }).join('')}</nav>`;
 }
-function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique', liste = null, fil = null, chips = '', hero = '', seo = null, intro = null, sections = null, avant = '', apres = '', scripts = '' }) {
+function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique', liste = null, fil = null, chips = '', hero = '', seo = null, intro = null, sections = null, avant = '', apres = '', scripts = '', bodyClass = '' }) {
   const rubs = c.rubriques.filter(r => r.statut !== 'masque' && r.slug !== 'lieux');
   const prods = liste || (q ? c.search(c, q, 400) : c.produits.filter(p => p.statut !== 'masque'));
   const r = rubs.find(x => x.slug === rub);
@@ -892,7 +892,7 @@ ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rub
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}
   ${!prods.length ? `<div class="empty"><p>Aucune prestation ne correspond à « ${esc(q)} ».</p><p>Appelez-nous au <a href="tel:${esc(c.reglages.telephone)}">${esc(c.reglages.telephone)}</a> : nous trouvons toujours une solution.</p></div>` : ''}
 </section>${apres}`;
-  return layout(c, { title: seo?.title || (r && path === '/' + r.slug && r.seoTitre) || titre, description: seo?.description || (r && path === '/' + r.slug && r.seoDescription) || chapo || (path === '/boutique' && !q ? bandeauDe(c, 'boutique').chapo : ''), body, path, scripts, image: path === '/boutique' && !q ? bandeauDe(c, 'boutique').photo : photo });
+  return layout(c, { title: seo?.title || (r && path === '/' + r.slug && r.seoTitre) || titre, description: seo?.description || (r && path === '/' + r.slug && r.seoDescription) || chapo || (path === '/boutique' && !q ? bandeauDe(c, 'boutique').chapo : ''), body, path, scripts, bodyClass, image: path === '/boutique' && !q ? bandeauDe(c, 'boutique').photo : photo });
 }
 
 /* Plateau de fruits de mer (Jean-Luc, 2026-11-23) : le client choisit ses produits à l'unité, nous les dressons.
