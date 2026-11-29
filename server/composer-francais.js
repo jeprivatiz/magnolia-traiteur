@@ -88,7 +88,9 @@ function composerFrancais(c, { type = 'cocktail', invites = 30, budgetCents = 0,
     const V = [moinsCher('vins-rouges'), moinsCher('vins-blancs')].filter(Boolean);
     if (V.length) {
       const N = Math.ceil(invites / VIN_INVITES_PAR_BOUTEILLE);
-      extras.push({ nom: 'le vin', lignes: V.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / V.length) + (i < N % V.length ? 1 : 0)), 'Vins')) });
+      /* règle validée par Jean-Luc (2026-11-29), écrite sur la première ligne de vin */
+      const conseil = `🍷 Nous avons prévu 1 bouteille de vin pour ${VIN_INVITES_PAR_BOUTEILLE} personnes (${N} bouteilles pour ${invites} invités) : vous pouvez en ajouter si vous le souhaitez.`;
+      extras.push({ nom: 'le vin', lignes: V.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / V.length) + (i < N % V.length ? 1 : 0)), 'Vins', i ? {} : { conseil })) });
     }
   }
   if (personnel) {
@@ -97,7 +99,7 @@ function composerFrancais(c, { type = 'cocktail', invites = 30, budgetCents = 0,
     if (p && p.statut !== 'masque' && p.prixCents > 0) {
       extras.push({ nom: 'le personnel de service', lignes: [ligne(p, nb * HEURES_PERSONNEL, 'Personnel', { resume: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h`, info: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h = ${nb * HEURES_PERSONNEL} heures · ${eu(p.prixCents)} / heure`,
         /* conseil bien visible sur la ligne (Jean-Luc, 2026-11-29) : 1 personne de service pour 25 invités, arrondi au-dessus */
-        conseil: `Pour ${invites} invités, nombre de personnes de service recommandé : ${nb}` })] });
+        conseil: `👥 Pour ${invites} invités, nombre de personnes de service recommandé : ${nb}` })] });
     }
   }
   const O = options(c);
