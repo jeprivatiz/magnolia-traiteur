@@ -1,0 +1,48 @@
+name: Temporaire - photos couverts Fornuft
+
+# Temporaire : cherche et télécharge les photos produit du set de couverts ; retiré avant fusion.
+on:
+  push:
+    branches: [claude/project-thread-g9z84q]
+    paths:
+      - .github/workflows/recuperer-fornuft.yml
+
+permissions:
+  contents: write
+
+jobs:
+  recuperer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recherche et téléchargement
+        run: |
+          mkdir -p tmp-fornuft && cd tmp-fornuft
+          curl -fsSL -A "Mozilla/5.0" "https://sik.search.blue.cdtapps.com/fr/fr/search-result-page?q=fornuft&size=40&types=PRODUCT" -o recherche.json || echo "échec recherche"
+          python3 - <<'PY'
+          import json, re, subprocess
+          try: d = json.load(open('recherche.json'))
+          except Exception as e: print('json', e); d = {}
+          urls = []
+          def walk(x):
+              if isinstance(x, dict):
+                  if 'pipUrl' in x or 'mainImageUrl' in x:
+                      urls.append((x.get('name'), x.get('typeName'), x.get('itemMeasureReferenceText'), x.get('pipUrl'), x.get('mainImageUrl'), x.get('contextualImageUrl')))
+                  for v in x.values(): walk(v)
+              elif isinstance(x, list):
+                  for v in x: walk(v)
+          walk(d)
+          with open('liste.txt', 'w') as f:
+              for i, u in enumerate(urls):
+                  f.write(' | '.join(map(str, u)) + '\n')
+                  if u[4] and ('fornuft' in (u[4] or '').lower()):
+                      subprocess.run(['curl', '-fsSL', '-A', 'Mozilla/5.0', '-o', f'{i:02d}.jpg', u[4].split('?')[0] + '?f=xxl'])
+          PY
+          cat liste.txt; ls -la
+      - name: Enregistrer
+        run: |
+          git config user.name "magnolia-bot"
+          git config user.email "magnolia-bot@users.noreply.github.com"
+          git add tmp-fornuft
+          git commit -m "Temporaire : photos couverts" && git push
