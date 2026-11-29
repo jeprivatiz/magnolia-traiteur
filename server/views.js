@@ -203,6 +203,7 @@ function composerHtml() {
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
       <button type="submit" class="btn btn-or compo-b">Composer mon buffet</button>
     </form>
+    <div class="compo-share"><button type="button" class="compo-share-b" data-compo-partage>📤 Partager ce moteur par SMS, e-mail ou WhatsApp</button></div>
     <div class="compo-r" data-compo-r hidden></div>
   </details>`;
 }
@@ -228,6 +229,7 @@ function composerFrancaisHtml(c) {
       ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
     </form>
+    <div class="compo-share"><button type="button" class="compo-share-b" data-compo-partage>📤 Partager ce moteur par SMS, e-mail ou WhatsApp</button></div>
     <div class="compo-r" data-compo-r hidden></div>
   </details>`;
 }

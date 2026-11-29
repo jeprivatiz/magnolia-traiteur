@@ -231,7 +231,7 @@
         ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li${nouv(l) ? ' class="compo-new"' : ''}><button type="button" class="compo-vue" data-apz="${h(l.slug)}" data-href="${h(l.href)}" aria-label="Voir ${h(coupe(l.titre))}">${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}</button><span class="compo-n"><a href="${h(l.href)}" data-apz="${h(l.slug)}">${h(coupe(l.titre))}${nouv(l) ? ' <em class="compo-nv">Nouveau</em>' : ''}</a><small>${l.info ? h(l.info) : `${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}`}</small>${l.conseil ? `<strong class="compo-cons">${h(l.conseil)}</strong>` : ''}</span>
           <span class="compo-q"><button type="button" data-cq="${i}" data-d="-1" aria-label="Moins">−</button><input type="number" min="${l.min}" value="${l.qte}" data-cqi="${i}" inputmode="numeric" aria-label="Quantité"><button type="button" data-cq="${i}" data-d="1" aria-label="Plus">+</button></span>
           <b class="compo-pt">${eu(l.qte * l.prixCents)}</b><button type="button" class="compo-x" data-cx="${i}" aria-label="Retirer">×</button></li>`).join('')}</ul>`).join('')}
-        <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button><button type="button" class="btn btn-line compo-ann" data-compo-annuler>✕ Annuler</button></div>
+        <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button><button type="button" class="btn btn-line" data-compo-partage="1">📤 Partager cette proposition</button><button type="button" class="btn btn-line compo-ann" data-compo-annuler>✕ Annuler</button></div>
         <p class="compo-note">Quantités modifiables ici ou dans votre sélection. Notre équipe vérifie tout avec vous avant la commande.</p>`;
       out.hidden = false;
     };
@@ -258,6 +258,59 @@
       } catch { if (moi === tour) out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
     };
     f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
+
+    /* Partager le moteur ou la proposition (Jean-Luc, 2026-11-29) : lien vers la page avec l'encadré pré-rempli
+       (#compo:invites=50&formule=…) ; avec une proposition affichée, le lien la recompose à l'identique (même essai).
+       Téléphone : menu de partage du téléphone ; sinon petit menu SMS / e-mail / WhatsApp / copier le lien. */
+    const lienCompo = avecProposition => {
+      const d = new FormData(f), q = new URLSearchParams();
+      for (const k of new Set(d.keys())) { const v = d.getAll(k).join(','); if (v !== '') q.set(k, v); }
+      if (avecProposition && res) { q.set('essai', essai); q.set('go', '1'); }
+      return location.origin + location.pathname + '#compo:' + q.toString();
+    };
+    const fermeMenu = () => $$('.compo-share-m', compo).forEach(m => m.remove());
+    const partage = async (b, avecProposition) => {
+      fermeMenu();
+      const url = lienCompo(avecProposition);
+      const titre = $('summary b', compo)?.textContent.trim() || document.title;
+      const texte = avecProposition && res ? `Voici une proposition de Magnolia Traiteur : ${res.titre || titre} (${eu(total())} TTC). Vous pouvez la modifier à votre goût :` : `${titre}, avec Magnolia Traiteur :`;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: 'Magnolia Traiteur', text: texte, url }); return; }
+        catch (err) { if (err && err.name === 'AbortError') return; }
+      }
+      const corps = texte + ' ' + url, m = document.createElement('div');
+      m.className = 'compo-share-m'; m.setAttribute('role', 'menu');
+      m.innerHTML = `<a role="menuitem" href="sms:?&body=${encodeURIComponent(corps)}">💬 SMS</a>
+        <a role="menuitem" href="mailto:?subject=${encodeURIComponent('Magnolia Traiteur : ' + (avecProposition && res?.titre ? res.titre : titre))}&body=${encodeURIComponent(corps)}">✉️ E-mail</a>
+        <a role="menuitem" href="https://wa.me/?text=${encodeURIComponent(corps)}" target="_blank" rel="noopener">🟢 WhatsApp</a>
+        <button type="button" role="menuitem" data-compo-copie>🔗 Copier le lien</button>`;
+      b.insertAdjacentElement('afterend', m);
+      $('[data-compo-copie]', m).onclick = async () => { fermeMenu(); toast(await copier(url) ? 'Lien copié : collez-le dans un SMS, un e-mail ou WhatsApp.' : 'Copiez ce lien : ' + url); };
+      $$('a', m).forEach(a => a.addEventListener('click', () => setTimeout(fermeMenu, 300)));
+    };
+    compo.addEventListener('click', e => {
+      const b = e.target.closest('[data-compo-partage]');
+      if (b) { e.preventDefault(); partage(b, b.dataset.compoPartage === '1'); return; }
+      if (!e.target.closest('.compo-share-m')) fermeMenu();
+    });
+    /* lien partagé : on remplit l'encadré, on l'ouvre, et on recompose la proposition si elle était affichée */
+    const ouvreLien = () => {
+      const m = location.hash.match(/^#compo:(.*)$/); if (!m) return;
+      const q = new URLSearchParams(m[1]);
+      for (const [k, v] of q) {
+        if (k === 'essai' || k === 'go') continue;
+        const L = $$(`[name="${CSS.escape(k)}"]`, f); if (!L.length) continue;
+        if (/radio|checkbox/.test(L[0].type)) { const V = v.split(','); L.forEach(x => { x.checked = V.includes(x.value); }); }
+        else L[0].value = v;
+      }
+      $$('[data-jumeau]', f).forEach(x => { x.checked = !!$(`input[name=options][value="${CSS.escape(x.value)}"]`, f)?.checked; });
+      $$('.compo-opt', compo).forEach(x => x.classList.toggle('on', !!$('input', x)?.checked));
+      compo.open = true;
+      history.replaceState(null, '', location.pathname + location.search);
+      if (q.get('go') === '1') { essai = +q.get('essai') || 0; lance(); }
+      else setTimeout(() => compo.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    };
+    ouvreLien();
     /* un critère change (régime, spécialités, invités, budget, options) : l'ancienne proposition s'efface aussitôt */
     ['input', 'change'].forEach(ev => f.addEventListener(ev, () => { if (!out.hidden) { essai = 0; vider(); } }));
     /* clic sur la photo ou le nom d'un produit : sa fiche s'ouvre en fenêtre, la proposition reste en place (Jean-Luc, 2026-11-29) */
