@@ -1968,7 +1968,14 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .compo-x { border: 0; background: none; font-size: 1.3rem; color: #a33; cursor: pointer; }
 .compo-a { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .compo-note { margin: 10px 0 0; font-size: .85rem; color: #6b6a62; }
-.compo-load { color: #6b6a62; }
+.compo-load { color: #6b6a62; min-height: 320px; display: flex; align-items: center; justify-content: center; gap: 12px; background: #fff; border-radius: 10px; font-size: 1.05rem; }
+.compo-spin { width: 22px; height: 22px; border: 3px solid #eadfc4; border-top-color: #b8924a; border-radius: 50%; animation: compoTourne .8s linear infinite; }
+@keyframes compoTourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .compo-spin { animation: none; } }
+.compo-num { margin: 0 0 6px; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b8924a; }
+.compo-new { background: #f6fbf3; }
+.compo-nv { font-style: normal; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: #3f7a4a; border-radius: 999px; padding: 2px 7px; margin-left: 6px; vertical-align: 2px; }
+.compo-pareil { border-left-color: #3f7a4a; background: #eef6ec; }
 @media (max-width: 860px) {
   .compo > summary { flex-wrap: wrap; }
   .compo-go { margin-left: auto; }
@@ -2042,3 +2049,4 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .compo-opt, .compo-on label, .compo-spe label { position: relative; }
 /* personnel recommandé selon le nombre d'invités (compositeur français, 2026-11-29) */
 .compo-cons { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 8px; background: #eef4ee; color: #1f3d2a; font-size: .85rem; font-weight: 600; }
+.compo-r { scroll-margin-top: 190px; }
