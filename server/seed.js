@@ -1284,6 +1284,23 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisUneBrochette: true });
   }
+  /* Buffets chinois « Entrées + plat » et « Entrées + plat + dessert » (Jean-Luc, 2026-11-29) : les entrées se comptent en PIÈCES,
+     total = invités × pièces par personne (ex. 10 × 6 = 60), 5 pièces minimum par entrée choisie (avant : une portion par personne). Une fois. */
+  const RChP = await store.get('site/reglages');
+  if (RChP && !RChP.chinoisEntreesPieces) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^buffet-chinois-entrees/.test(p.slug || id) || !(p.groupes || []).length) continue;
+      let ok = false;
+      const groupes = p.groupes.map(g => {
+        if (g.mode !== 'quantites' || !(+g.parPersonne > 1) || !/pi[eè]ce/.test(g.uniteQuantite || '')) return g;
+        ok = true;
+        return { ...g, parPieces: true, minParVariete: 5,
+          aide: `${g.parPersonne} pièces par personne : choisissez vos entrées, 5 pièces minimum pour chaque entrée choisie. Le total se calcule selon votre nombre d’invités.` };
+      });
+      if (ok) await store.set('produits/' + id, { ...p, groupes });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisEntreesPieces: true });
+  }
 
   /* Blinis par 25 (Jean-Luc, 2026-11-28) : sur la page Plateaux de fruits de mer, les blinis sont vendus par lot de 25 pièces
      (au lieu de 4 ou 5). Textes, unité et minimum mis à jour ; prix gardé au même prix à la pièce (6,00 € les 4 → 37,50 € les 25)

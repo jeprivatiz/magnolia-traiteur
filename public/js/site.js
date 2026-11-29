@@ -362,7 +362,7 @@
       /* « compris dans la formule » (Buffet des traditions) : simple liste cochée d'avance, rien à choisir */
       if (g.compris) { if (opts.length) html += `<div class="conf-inc"${(g.variantes || []).length && (P.variantes || []).length ? ` data-var="${esc(JSON.stringify(g.variantes))}"` : ''}><p class="conf-inc-t">${esc(g.titre || 'Compris dans la formule')}</p><ul>${opts.map(o => `<li>${esc(o.label)}</li>`).join('')}</ul></div>`; continue; }
       const max = g.max || opts.length;
-      html += `<fieldset class="conf-g" data-g="${esc(g.id)}"${(g.variantes || []).length && (P.variantes || []).length ? ` data-var="${esc(JSON.stringify(g.variantes))}"` : ''} data-max="${max}" data-exact="${g.exact ? 1 : 0}"><legend>${esc(g.titre || 'Vos choix')} <small>${g.radio ? '' : g.mode === 'quantites' ? `${g.minParVariete || 1} portions minimum par ${esc(g.singulier || 'choix')}` : g.exact ? `${max} au choix` : max < opts.length ? `jusqu’à ${max} au choix` : 'au choix'}${g.facultatif ? ' · facultatif' : ''}</small></legend>
+      html += `<fieldset class="conf-g" data-g="${esc(g.id)}"${(g.variantes || []).length && (P.variantes || []).length ? ` data-var="${esc(JSON.stringify(g.variantes))}"` : ''} data-max="${max}" data-exact="${g.exact ? 1 : 0}"><legend>${esc(g.titre || 'Vos choix')} <small>${g.radio ? '' : g.mode === 'quantites' ? `${g.minParVariete || 1} ${g.parPieces ? 'pièces' : 'portions'} minimum par ${esc(g.singulier || 'choix')}` : g.exact ? `${max} au choix` : max < opts.length ? `jusqu’à ${max} au choix` : 'au choix'}${g.facultatif ? ' · facultatif' : ''}</small></legend>
         ${g.aide ? `<p class="small">${esc(g.aide)}</p>` : ''}
         ${!g.radio && g.mode !== 'quantites' && g.parPersonne && /pi[eè]ce/.test(g.uniteQuantite || 'pièces') ? `<p class="gstat" data-gpp="${+g.parPersonne}" aria-live="polite"></p>` : ''}
         ${g.mode === 'quantites' ? `<p class="gstat" data-gstat aria-live="polite"></p><div class="opts-q">${opts.map(o => `<div class="optq" data-optq>${o.photos?.[0] ? `<img src="${esc(o.photos[0])}" alt="" loading="lazy">` : ''}<span>${esc(o.label)}${o.supCents ? `<small class="optq-sup" title="Supplément de ${euros(o.supCents)} TTC par part">+ ${euros(o.supCents)} / part</small>` : ''}<small class="optq-why" data-why></small></span><span class="optq-c"><button type="button" data-om="-1" aria-label="Moins : ${esc(o.label)}">−</button><input type="number" min="0" step="1" inputmode="numeric" value="0" data-oq="${esc(o.id)}" data-lab="${esc(o.label)}" data-sup="${o.supCents || 0}" aria-label="Portions : ${esc(o.label)}"><button type="button" data-om="1" aria-label="Plus : ${esc(o.label)}">+</button></span></div>`).join('')}</div>` : g.radio ? `<div class="opts-r">${opts.map((o, k) => `<label class="opt-r"><input type="radio" name="r_${esc(g.id)}" value="${esc(o.id)}" data-sup="${o.supCents || 0}"${k === 0 ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div>` : `<div class="opts">${opts.map(o => `<label class="opt"><input type="checkbox" value="${esc(o.id)}" data-sup="${o.supCents || 0}">${o.photos?.[0] ? `<img src="${esc(o.photos[0])}" alt="" loading="lazy">` : ''}<span>${esc(o.label)}${o.supCents ? `<small>+ ${euros(o.supCents)}${/personne/.test(P.unite || '') ? ' / pers.' : ''}</small>` : ''}${o.supDevis ? '<small>sur devis</small>' : ''}</span></label>`).join('')}</div>`}</fieldset>`;
@@ -398,38 +398,50 @@
     };
     /* plats à choisir en portions (règle de Jean-Luc) : le total des portions = le nombre de personnes,
        au moins « minParVariete » portions (5) pour chaque plat choisi, donc au plus floor(personnes / 5) plats différents */
-    const regleG = fs => { const g = (P.groupes || []).find(x => x.id === fs.dataset.g) || {}; const mn = g.minParVariete || 1, sg = g.singulier || 'choix'; return { g, mn, sg, sgs: /[sx]$/.test(sg) ? sg : sg + 's' }; };
+    /* entrées « en pièces » (buffet chinois, Jean-Luc 2026-11-29) : le total = personnes × pièces par personne (ex. 10 × 6 = 60),
+       au moins 5 pièces par entrée choisie. Repéré par `parPieces` sur le groupe ; sinon une portion par personne. */
+    const regleG = fs => { const g = (P.groupes || []).find(x => x.id === fs.dataset.g) || {}; const mn = g.minParVariete || 1, sg = g.singulier || 'choix';
+      const k = g.parPieces && +g.parPersonne > 1 ? +g.parPersonne : 1, u = g.parPieces ? 'pièce' : 'portion';
+      return { g, mn, sg, sgs: /[sx]$/.test(sg) ? sg : sg + 's', k, u, us: u + 's', parPers: k > 1 ? `${k} ${u}s par personne` : `une par personne` }; };
     const portions = (fs, qte) => {
-      const { g, mn, sg, sgs } = regleG(fs);
+      const { mn, sg, sgs, k, u, us, parPers } = regleG(fs), cible = qte * k;
       const ins = $$('[data-oq]', fs), v = ins.map(i => Math.max(0, Math.round(+i.value || 0)));
-      const tot = v.reduce((a, b) => a + b, 0), nb = v.filter(x => x > 0).length, reste = qte - tot;
-      const maxF = +fs.dataset.max || ins.length, maxP = Math.floor(qte / mn), maxChoix = Math.max(1, Math.min(maxF, maxP));
+      const tot = v.reduce((a, b) => a + b, 0), nb = v.filter(x => x > 0).length, reste = cible - tot;
+      const maxF = +fs.dataset.max || ins.length, maxP = Math.floor(cible / mn), maxChoix = Math.max(1, Math.min(maxF, maxP));
       const fem = /ée$/.test(sg), chac = fem ? 'chacune' : 'chacun', diff = n => (fem ? 'différente' : 'différent') + (n > 1 ? 's' : '');
+      const pl = n => (n > 1 ? us : u);
       const st = $('[data-gstat]', fs);
       if (st) {
         st.className = 'gstat ' + (reste === 0 ? 'ok' : reste < 0 ? 'ko' : '');
-        st.innerHTML = `<b>${reste === 0 ? `✓ ${tot} portions sur ${qte} : c’est complet` : reste > 0 ? `${reste} portion${reste > 1 ? 's' : ''} restante${reste > 1 ? 's' : ''} sur ${qte}` : `${-reste} portion${reste < -1 ? 's' : ''} de trop (${tot} pour ${qte} personnes)`}</b>`
-          + `<span>Le total doit faire ${qte} portions (une par personne), avec ${mn} portions minimum par ${sg}. ${maxF <= maxP ? `Cette formule : jusqu’à ${maxChoix}` : `Pour ${qte} personnes : jusqu’à ${maxChoix}`} ${maxChoix > 1 ? sgs : sg} ${diff(maxChoix)}.</span>`;
+        st.innerHTML = `<b>${reste === 0 ? `✓ ${tot} ${us} sur ${cible} : c’est complet` : reste > 0 ? `${reste} ${pl(reste)} restante${reste > 1 ? 's' : ''} sur ${cible}` : `${-reste} ${pl(-reste)} de trop (${tot} pour ${qte} personnes)`}</b>`
+          + `<span>${k > 1 ? `Pour ${qte} invités : ${parPers}, soit ${cible} ${us} au total` : `Le total doit faire ${cible} ${us} (une par personne)`}, avec ${mn} ${us} minimum par ${sg} choisie. ${maxF <= maxP ? `Cette formule : jusqu’à ${maxChoix}` : `Pour ${qte} personnes : jusqu’à ${maxChoix}`} ${maxChoix > 1 ? sgs : sg} ${diff(maxChoix)}.</span>`;
+        if (!fem) st.innerHTML = st.innerHTML.replace(`par ${sg} choisie`, `par ${sg} choisi`);
       }
-      ins.forEach((i, k) => {
-        const box = i.closest('[data-optq]'), why = $('[data-why]', box), on = v[k] > 0;
+      ins.forEach((i, j) => {
+        const box = i.closest('[data-optq]'), why = $('[data-why]', box), on = v[j] > 0;
         let bloque = '';
-        if (!on && nb >= maxChoix) bloque = maxF <= maxP ? `Cette formule comprend ${maxF} ${maxF > 1 ? sgs : sg} au maximum.` : `Pour ${qte} personnes, ${maxP} ${maxP > 1 ? sgs : sg} au maximum (${mn} portions minimum ${chac}).`;
-        else if (!on && reste < mn) bloque = reste > 0 ? `Il ne reste que ${reste} portion${reste > 1 ? 's' : ''} : ajoutez-les à un ${sg} déjà choisi.` : `Toutes les portions sont attribuées.`;
+        if (!on && nb >= maxChoix) bloque = maxF <= maxP ? `Cette formule comprend ${maxF} ${maxF > 1 ? sgs : sg} au maximum.` : `Pour ${qte} personnes, ${maxP} ${maxP > 1 ? sgs : sg} au maximum (${mn} ${us} minimum ${chac}).`;
+        else if (!on && reste < mn) bloque = reste > 0 ? `Il ne reste que ${reste} ${pl(reste)} : ajoutez-les à un ${sg} déjà choisi.` : `Toutes les ${us} sont attribuées.`;
         box.classList.toggle('on', on); box.classList.toggle('off', !!bloque);
         $('[data-om="1"]', box).disabled = !!bloque || (on && reste <= 0);
         $('[data-om="-1"]', box).disabled = !on;
         i.disabled = !!bloque;
-        if (why) why.textContent = bloque || (on && v[k] < mn ? `${mn} portions minimum` : '');
+        if (why) why.textContent = bloque || (on && v[j] < mn ? `${mn} ${us} minimum` : '');
       });
       return { tot, mn, sg, sgs };
     };
+    /* nombre tapé à la main sous le minimum (ex. 3) : remonté au minimum (5) dès qu'on quitte la case */
+    form.addEventListener('change', e => {
+      const i = e.target.closest && e.target.closest('[data-oq]'); if (!i) return;
+      const { mn } = regleG(i.closest('[data-g]')), n = Math.max(0, Math.round(+i.value || 0));
+      if (n > 0 && n < mn) i.value = mn;
+    }, true);
     form.addEventListener('click', e => {
       const pb = e.target.closest('[data-pq]');
       if (pb) { const d = pb.closest('[data-prop]'), i = $('[data-pq-n]', d), x = (P.propositions || []).flatMap(B => B.items).find(y => y.slug === d.dataset.prop) || {}; i.value = Math.max(x.min || 1, (+i.value || 0) + (+pb.dataset.pq)); $('[data-prop-on]', d).checked = true; refresh(); return; }
       const b = e.target.closest('[data-om]'); if (!b) return;
-      const fs = b.closest('[data-g]'), i = $('[data-oq]', b.parentElement), { mn } = regleG(fs);
-      const qte = Math.max(P.min || 1, +(q?.value) || 0), tot = $$('[data-oq]', fs).reduce((a, x) => a + Math.max(0, Math.round(+x.value || 0)), 0);
+      const fs = b.closest('[data-g]'), i = $('[data-oq]', b.parentElement), { mn, k } = regleG(fs);
+      const qte = Math.max(P.min || 1, +(q?.value) || 0) * k, tot = $$('[data-oq]', fs).reduce((a, x) => a + Math.max(0, Math.round(+x.value || 0)), 0);
       const cur = Math.max(0, Math.round(+i.value || 0));
       /* + : de 0, on prend d'un coup le minimum (5), ou tout ce qui reste ; − : sous le minimum, on retire le plat */
       if (+b.dataset.om > 0) i.value = cur === 0 ? Math.max(mn, Math.min(qte - tot, mn)) : cur + 1;
@@ -514,11 +526,11 @@
         if (fs.hidden) continue;
         const g = (P.groupes || []).find(x => x.id === fs.dataset.g) || {};
         if ($('[data-oq]', fs)) {
-          const v = $$('[data-oq]', fs).map(i => Math.max(0, Math.round(+i.value || 0))), tot = v.reduce((a, b) => a + b, 0), mn = g.minParVariete || 1, sg = g.singulier || 'choix';
+          const v = $$('[data-oq]', fs).map(i => Math.max(0, Math.round(+i.value || 0))), tot = v.reduce((a, b) => a + b, 0), { mn, sg, k, u, us, parPers } = regleG(fs), cible = r.qte * k;
           let msg = '';
           if (!tot) msg = `Indiquez le nombre voulu pour chaque ${sg}.`;
-          else if (v.some(x => x > 0 && x < mn)) msg = `${mn} portions minimum pour chaque ${sg} choisi.`;
-          else if (tot !== r.qte) msg = tot < r.qte ? `Il reste ${r.qte - tot} portion${r.qte - tot > 1 ? 's' : ''} à répartir : le total doit faire ${r.qte} (une par personne).` : `${tot - r.qte} portion${tot - r.qte > 1 ? 's' : ''} de trop : le total doit faire ${r.qte} (une par personne).`;
+          else if (v.some(x => x > 0 && x < mn)) msg = `${mn} ${us} minimum pour chaque ${sg} choisi${/ée$/.test(sg) ? 'e' : ''}.`;
+          else if (tot !== cible) msg = tot < cible ? `Il reste ${cible - tot} ${cible - tot > 1 ? us : u} à répartir : le total doit faire ${cible} (${parPers}).` : `${tot - cible} ${tot - cible > 1 ? us : u} de trop : le total doit faire ${cible} (${parPers}).`;
           if (msg) { toast(msg); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
           continue;
         }
