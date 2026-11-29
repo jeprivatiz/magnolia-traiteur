@@ -1020,6 +1020,22 @@ function propositionsDe(c, p) {
 }
 /* fiches dont la grande photo bouge doucement (zoom lent) et passe seule à la suivante toutes les 6 s, jusqu'au premier geste (Jean-Luc, 2026-11-29) */
 const GAL_ANIMEE = ['cocktails-buffets'];
+/* fiche produit en fenêtre (compositeurs, Jean-Luc 2026-11-29) : photos, prix, description, allergènes, sans quitter la page */
+function apercuProduit(c, p) {
+  const photos = (p.photos || []).slice(0, 8);
+  const prix = p.prixCents == null ? (p.prixAffiche || 'Sur devis') : euros(p.prixCents);
+  return `<div class="apz-gal">${photos.length ? `<img class="apz-img" src="${esc(photos[0].src)}" alt="${esc(photos[0].alt || titreTexte(p.titre))}" data-apz-img>` : '<div class="apz-img noimg"></div>'}
+  ${photos.length > 1 ? `<div class="apz-th">${photos.map((ph, i) => `<button type="button" data-apz-go="${esc(ph.src)}"${i ? '' : ' class="on"'} aria-label="Photo ${i + 1}"><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
+  <div class="apz-txt">
+    <h2 id="apz-titre">${titreHtml(p.titre)}</h2>${regimeTag(p, 'regime-fiche')}
+    <p class="fiche-prix"><b>${esc(prix)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` (${esc(p.contenuPortion)})` : ''}</span>` : ''}${p.min > 1 ? `<span class="min"> · dès ${p.min} ${esc(p.unite || '')}</span>` : ''}</p>
+    ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
+    ${(p.sousPhoto || []).length ? `<div class="sous-photo"><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div></div>` : ''}
+    ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+    ${allergenesHtml(p)}
+  </div>`;
+}
+
 function produit(c, p) {
   const r = c.rubriques.find(x => x.slug === p.rubrique) || { nom: '', slug: p.rubrique };
   const R = c.reglages, T = R.tarifs || {};
@@ -1603,5 +1619,6 @@ function facturePage(c, f, t, { apercu = false } = {}) {
 }
 
 module.exports = {
+  apercuProduit,
   sousPhotoHtml,
   sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };

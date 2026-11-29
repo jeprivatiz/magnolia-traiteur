@@ -4076,6 +4076,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* page d'une offre promo qui touche plusieurs rubriques, spécialités ou prestations : le bouton du pop-up y mène */
   /* « Nous composons votre buffet végétarien ou végan » (server/composer.js, 2026-11-29) */
+  /* fiche produit en fenêtre, pour les compositeurs (public/js/site.js) */
+  app.get('/api/apercu-produit/:slug', wrap(async (req, res) => {
+    const c = await cat.get();
+    const p = c.bySlug.get(String(req.params.slug || ''));
+    if (!p || p.statut === 'masque') return res.status(404).json({ erreur: 'Produit introuvable' });
+    res.set('Cache-Control', 'public, max-age=300').json({ html: views.apercuProduit(c, p), href: `/${p.rubrique}/${p.slug}` });
+  }));
   app.get('/api/composer-buffet', wrap(async (req, res) => {
     const q = req.query || {};
     const budget = Math.round(parseFloat(String(q.budget || '').replace(',', '.')) * 100) || 0;
