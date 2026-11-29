@@ -2186,6 +2186,14 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (ps) await store.set('produits/buffet-antillais-plat-seul', { ...ps, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-antillais' });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisDeuxBuffets: true });
   }
+  /* Jean-Luc (2026-11-29, plus tard) : l'« Assortiment d'entrées antillaises » (ex-Entrées seules) est retiré aussi ; les
+     clients prennent leurs entrées une par une à l'unité. Son adresse mène à la page Buffet antillais. Une fois. */
+  const RBe = await store.get('site/reglages');
+  if (RBe && !RBe.antillaisSansAssortiment) {
+    const es = await store.get('produits/buffet-antillais-entrees-seules');
+    if (es) await store.set('produits/buffet-antillais-entrees-seules', { ...es, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-antillais' });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisSansAssortiment: true });
+  }
   /* Jean-Luc (2026-11-24) : vraies vidéos en haut de 2 autres pages, sans photo dessous. Spécialités japonaises :
      un chef pose le saumon sur le maki puis le tranche (Pexels 8901982 + 8901980). Cocktails & buffets : petits fours
      pris sur le buffet, invités en tenue avec un verre, cocktail du soir en smoking (Pexels 6760602, 6761146, 12350362). Une fois. */
