@@ -8,6 +8,7 @@ const P = [
   { slug: 'petit', titre: 'Petit Cocktail', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 1200, ordre: 2 },
   { slug: 'grand', titre: 'Grand Cocktail', rubrique: 'cocktails-buffets', unite: 'personne', min: 15, prixCents: 4000, ordre: 1 },
   { slug: 'buf', titre: 'Buffet des traditions', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 3000, groupes: [{ id: 'sal', max: 2, exact: true, options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }] }] },
+  { slug: 'cocan', titre: 'Coca-Cola (1,5 L)', rubrique: 'boissons', unite: 'bouteille', prixCents: 550 },
   { slug: 'coca', titre: 'Coca-Cola Zéro (1,5 L)', rubrique: 'boissons', unite: 'bouteille', prixCents: 500 },
   { slug: 'evian', titre: 'Eau minérale Evian', rubrique: 'boissons', unite: 'bouteille', prixCents: 200 },
   { slug: 'sp', titre: 'Eau gazeuse San Pellegrino', rubrique: 'boissons', unite: 'bouteille', prixCents: 300 },
@@ -21,10 +22,10 @@ const P = [
 const c = { bySlug: new Map(P.map(p => [p.slug, p])), byRub: new Map() };
 for (const p of P) { if (!c.byRub.has(p.rubrique)) c.byRub.set(p.rubrique, []); c.byRub.get(p.rubrique).push(p); }
 
-test('softs : 1 bouteille par personne, à parts égales ; vin 1 pour 3 ; 1 serveur pour 25 invités, 4 h', () => {
+test('softs : 1 bouteille par personne, 35 % eau, 25 % gazeuse, 15 % Coca, 15 % Coca Zéro, 10 % jus ; vin 1 pour 3 ; 1 serveur pour 25 invités, 4 h', () => {
   const r = composerFrancais(c, { invites: 50, boissons: true, vin: true, personnel: true });
   const q = s => r.lignes.find(l => l.slug === s)?.qte;
-  assert.strictEqual(q('coca') + q('evian') + q('sp') + q('jus'), 50);
+  assert.deepStrictEqual([q('evian'), q('sp'), q('cocan'), q('coca'), q('jus')], [18, 13, 7, 7, 5]); /* 35/25/15/15/10 %, le reste à l'eau */
   assert.strictEqual(q('rouge') + q('blanc'), 17);
   assert.match(r.lignes.find(l => l.slug === 'rouge').conseil, /1 bouteille de vin pour 3 personnes \(17 bouteilles pour 50 invités\) : vous pouvez en ajouter/);
   assert.strictEqual(q('personnel-de-service-polyvalent'), 8);
@@ -80,4 +81,15 @@ test('budget visé au plus près : complété par des plateaux, jamais plus de 5
   assert.ok(r.lignes.some(l => l.slug === 'plf'));
   const r2 = composerFrancais(c, { invites: 20, budgetCents: 1800 }); /* 360 € : petit 240 + fromages 65 + charcuteries 58 = 363 €, juste au-dessus */
   assert.strictEqual(r2.totalCents, 36300);
+});
+
+test('sous le budget : le Petit pack traiteur passe en premier, avec une phrase, sauf si un pack est déjà pris', () => {
+  const pack = { slug: 'petit-pack-traiteur-eco-responsable', titre: 'Petit Pack Traiteur éco-responsable', rubrique: 'indispensables', unite: 'personne', min: 6, prixCents: 450 };
+  const f = { slug: 'f', titre: 'Cocktail Maison', extrait: '18 pièces', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 2000 };
+  const C = { bySlug: new Map([[pack.slug, pack], [f.slug, f]]), byRub: new Map([['indispensables', [pack]], ['cocktails-buffets', [f]]]) };
+  const r = composerFrancais(C, { invites: 20, budgetCents: 2500 });
+  const l = r.lignes.find(x => x.slug === pack.slug);
+  assert.ok(l && l.qte === 20 && /Presque indispensable/.test(l.conseil));
+  assert.ok(!composerFrancais(C, { invites: 20, budgetCents: 2100 }).lignes.some(x => x.slug === pack.slug)); /* ne tient pas : pas de pack */
+  assert.strictEqual(composerFrancais(C, { invites: 20, budgetCents: 2500, options: [pack.slug] }).lignes.filter(x => x.slug === pack.slug).length, 1);
 });
