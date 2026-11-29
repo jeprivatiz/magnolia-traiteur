@@ -196,7 +196,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
     <div class="card-b"><p class="eyebrow">Notre champagne de récoltant</p><h3>${titreHtml(p.titre)}</h3>${(p.description || [p.extrait]).filter(Boolean).slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
-  return `<a class="card" href="${prodHref(p)}" data-card data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
+  return `<a class="card" href="${prodHref(p)}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
     <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}</div>
     <div class="card-b"><h3>${titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
@@ -895,6 +895,10 @@ ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rub
       <label class="tri"><span class="sr">Trier</span><select data-sort><option value="ordre">Classement</option><option value="az">Ordre alphabétique (A à Z)</option><option value="asc">Prix croissant</option><option value="desc">Prix décroissant</option></select></label>
     </div>${rubm ? rubmRetour() : ''}
   </div>
+${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" aria-label="Choisir les produits">
+    <p class="regimes-q">Que recherchez-vous ?</p>
+    <div class="regimes-b"><button type="button" class="on" data-regime-f="" aria-pressed="true">Les deux</button><button type="button" data-regime-f="vegan" aria-pressed="false">🌱 Végan uniquement</button><button type="button" data-regime-f="vegetarien" aria-pressed="false">🌿 Végétarien <small>(lait, œufs, fromage)</small></button></div>
+  </div>` : ''}
   <p class="count"><span data-count>${prods.length}</span> prestations · tarifs TTC${q ? ` pour « ${esc(q)} »` : ''}</p>
   ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}
