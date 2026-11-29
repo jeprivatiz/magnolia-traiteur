@@ -1310,6 +1310,20 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisEntreesSansMax: true });
   }
+  /* Buffet chinois « Entrées + plat » : 5 pièces d'entrées par personne, pas 6 (Jean-Luc, 2026-11-29). Textes, encadré et total suivent. Une fois. */
+  const RCh5 = await store.get('site/reglages');
+  if (RCh5 && !RCh5.chinoisEntreesPlat5) {
+    const slug = 'buffet-chinois-entrees-plat';
+    const p = await store.get('produits/' + slug);
+    if (p) {
+      const txt = v => typeof v === 'string' ? v.replace(/\b6 pièces/g, '5 pièces').replace(/multiplié par 6\b/g, 'multiplié par 5')
+        : Array.isArray(v) ? v.map(txt) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, txt(x)])) : v;
+      const q = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, ['id', 'slug', 'photos', 'video'].includes(k) ? v : txt(v)]));
+      q.groupes = (q.groupes || []).map(g => (g.id === 'entrees' && +g.parPersonne === 6 ? { ...g, parPersonne: 5 } : g));
+      await store.set('produits/' + slug, q);
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisEntreesPlat5: true });
+  }
 
   /* Blinis par 25 (Jean-Luc, 2026-11-28) : sur la page Plateaux de fruits de mer, les blinis sont vendus par lot de 25 pièces
      (au lieu de 4 ou 5). Textes, unité et minimum mis à jour ; prix gardé au même prix à la pièce (6,00 € les 4 → 37,50 € les 25)
