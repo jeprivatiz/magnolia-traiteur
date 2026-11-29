@@ -26,6 +26,7 @@ test('softs : 1 bouteille par personne, à parts égales ; vin 1 pour 3 ; 1 serv
   const q = s => r.lignes.find(l => l.slug === s)?.qte;
   assert.strictEqual(q('coca') + q('evian') + q('sp') + q('jus'), 50);
   assert.strictEqual(q('rouge') + q('blanc'), 17);
+  assert.match(r.lignes.find(l => l.slug === 'rouge').conseil, /1 bouteille de vin pour 3 personnes \(17 bouteilles pour 50 invités\) : vous pouvez en ajouter/);
   assert.strictEqual(q('personnel-de-service-polyvalent'), 8);
   assert.match(r.lignes.find(l => l.slug === 'personnel-de-service-polyvalent').conseil, /Pour 50 invités, nombre de personnes de service recommandé : 2/);
   assert.match(composerFrancais(c, { invites: 80, personnel: true }).lignes.at(-1).conseil, /recommandé : 4$/);
