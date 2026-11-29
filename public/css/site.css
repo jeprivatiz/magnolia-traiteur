@@ -1916,3 +1916,13 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .regime-vegan { background: #2d6a3e; color: #fff; }
 .regime.regime-fiche { position: static; margin: 4px 0 10px; box-shadow: none; border: 1px solid #cfe0d3; }
 .regime-vegan.regime-fiche { border-color: #2d6a3e; }
+/* boutons Végan / Végétarien en haut de la rubrique (2026-11-29) */
+.regimes { margin: 6px 0 18px; padding: 16px 18px; background: #f1f6f1; border: 1px solid #d5e4d8; border-radius: 14px; }
+.regimes-q { margin: 0 0 10px; font-weight: 600; color: #1f3d2a; }
+.regimes-b { display: flex; flex-wrap: wrap; gap: 10px; }
+.regimes-b button { font: inherit; font-size: .95rem; cursor: pointer; padding: 10px 18px; border-radius: 999px; border: 1.5px solid #2d6a3e; background: #fff; color: #2d6a3e; }
+.regimes-b button small { font-size: .78em; opacity: .8; }
+.regimes-b button.on { background: #2d6a3e; color: #fff; }
+.rubm-t[hidden] { display: none !important; }
+@media (max-width: 860px) { .regimes-b button { flex: 1 1 100%; } }
+.spe-bloc[hidden] { display: none !important; }

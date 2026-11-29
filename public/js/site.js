@@ -224,12 +224,25 @@
       let n = 0;
       cards.forEach(c => {
         const t = c.textContent.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-        const ok = (!shop._f || c.dataset.rub.split(' ').includes(shop._f)) && words.every(w => t.includes(w));
+        const ok = (!shop._f || c.dataset.rub.split(' ').includes(shop._f)) && (!shop._regime || c.dataset.regime === shop._regime) && words.every(w => t.includes(w));
         c.hidden = !ok; if (ok) n++;
       });
       if (count) count.textContent = n;
       $$('[data-bloc]', shop).forEach(b => { b.hidden = !$$('[data-card]', b).some(c => !c.hidden); });
+      /* Produits végétariens et véganes : les vignettes de spécialité suivent le choix Végan / Végétarien */
+      $$('[data-rubm-go]', shop).forEach(t => {
+        const b = document.getElementById(t.dataset.rubmGo); if (!b) return;
+        const k = $$('[data-card]', b).filter(c => !c.hidden).length;
+        t.hidden = !k;
+        const sm = $('small', t); if (sm) sm.textContent = k + ' produit' + (k > 1 ? 's' : '');
+      });
     };
+    /* boutons « Les deux / Végan uniquement / Végétarien » (rubrique Produits végétariens et véganes, 2026-11-29) */
+    $$('[data-regime-f]', shop).forEach(bt => bt.addEventListener('click', () => {
+      shop._regime = bt.dataset.regimeF;
+      $$('[data-regime-f]', shop).forEach(x => { x.classList.toggle('on', x === bt); x.setAttribute('aria-pressed', x === bt ? 'true' : 'false'); });
+      apply();
+    }));
     $$('[data-filter]', shop).forEach(a => {
       if (!$('[data-filter=""]', shop)) return; /* page rubrique : vrais liens */
       a.addEventListener('click', e => {
