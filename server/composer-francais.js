@@ -9,6 +9,24 @@
    le client peut les retirer). Règles : formules 10 invités minimum (ou le minimum de la fiche), 1 personne de service
    pour 25 invités, 4 h minimum. */
 const { rangementDe } = require('./seed');
+const { MARGE_BUDGET } = require('./composer');
+/* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
+const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
+function completer(c, reste, invites, depasse = 0) {
+  const P = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && COMPLEMENTS.test(p.titre || ''))
+    .filter(p => !/antill|japon|italien|liban|chinois|bokit/i.test(p.titre || ''));
+  const n = new Map(), maxi = Math.max(1, Math.ceil(invites / 20)); /* au plus 1 plateau de chaque sorte pour 20 invités */
+  const libres = () => P.filter(p => (n.get(p) || 0) < maxi);
+  for (let tour = 0; tour < 60 && reste > 0; tour++) {
+    /* le plus cher qui tient dans ce qui reste ; à la fin, le moins cher s'il ne fait pas dépasser de plus de 5 % */
+    const q = libres().filter(p => p.prixCents <= reste).sort((a, b) => b.prixCents - a.prixCents)[0]
+      || libres().filter(p => p.prixCents - reste <= depasse).sort((a, b) => a.prixCents - b.prixCents)[0];
+    if (!q) break;
+    n.set(q, (n.get(q) || 0) + 1); reste -= q.prixCents;
+  }
+  return [...n.entries()].map(([p, k]) => ({ groupe: 'Pour compléter', slug: p.slug, titre: p.titre, rubrique: p.rubrique, unite: p.unite, min: p.min || 1, prixCents: p.prixCents, qte: k,
+    photo: p.photos?.[0]?.src || '', href: `/${p.rubrique}/${p.slug}`, info: `${eu(p.prixCents)} / ${p.unite || 'unité'}`, conseil: '✨ Ajouté pour profiter pleinement de votre budget : retirez-le si vous préférez.' }));
+}
 
 const RUB_FOOD = 'cocktails-buffets', RUB_BOISSONS = 'boissons', RUB_OPTIONS = 'indispensables';
 const MIN_INVITES = 10;
@@ -137,14 +155,20 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   const F = formules(c, type, moment);
   const qteF = p => Math.max(p.min || MIN_INVITES, invites);
   const coutF = p => qteF(p) * p.prixCents;
-  let f = null, gardes = extras.length;
+  let f = null, gardes = extras.length, complements = [];
   if (budget) {
-    /* nourriture d'abord : la formule la plus généreuse qui tient avec tous les éléments demandés ; sinon on laisse de côté
-       les derniers (options, puis personnel, vin, boissons) jusqu'à ce qu'une formule tienne ; ce qui est laissé de côté est nommé */
+    /* nourriture d'abord, et viser le budget au plus près (Jean-Luc, 2026-11-29) : pour chaque formule qui laisse la place
+       aux éléments demandés, on complète avec des plateaux à partager jusqu'au budget (5 % au-dessus au plus) ;
+       on garde la proposition la plus proche du budget, de préférence au-dessus plutôt qu'en dessous.
+       Si rien ne tient, on laisse de côté les derniers éléments (options, puis personnel, vin, boissons) et on les nomme. */
     for (let k = extras.length; k >= 0 && !f; k--) {
       const cout = extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);
-      const L = F.filter(p => coutF(p) + cout <= budget).sort((a, b) => b.prixCents - a.prixCents);
-      if (L.length) { f = L[essai % L.length]; gardes = k; }
+      const L = F.filter(p => coutF(p) + cout <= budget * MARGE_BUDGET).map(p => {
+        const comp = k === extras.length ? completer(c, budget - coutF(p) - cout, invites, budget * (MARGE_BUDGET - 1)) : [];
+        const tot = coutF(p) + cout + somme(comp);
+        return { p, comp, tot, ecart: (tot >= budget ? tot - budget : (budget - tot) * 3) + somme(comp) * 0.15 }; /* en dessous compte triple ; la formule passe avant les plateaux ajoutés */
+      }).sort((a, b) => a.ecart - b.ecart);
+      if (L.length) { const x = L[essai % L.length]; f = x.p; complements = x.comp; gardes = k; }
     }
     if (!f) { f = F.slice().sort((a, b) => a.prixCents - b.prixCents)[0] || null; gardes = 0; }
   } else if (F.length) f = F[essai % F.length];
@@ -159,11 +183,12 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     lignes.push(ligne(f, qteF(f), type === 'buffet' ? 'Votre buffet' : moment === 'aperitif' ? 'Votre cocktail apéritif' : 'Votre cocktail dînatoire', { choix, resume, conseil, info: `${eu(f.prixCents)} / personne${n ? ` · ${n} pièces par personne` : ''}${f.min > invites ? ` · ${f.min} personnes minimum` : ''}${resume ? ' · ' + resume : ''}` }));
   }
   extras.forEach(e => lignes.push(...e.lignes));
+  lignes.push(...complements);
 
   /* 3. le budget : on nomme ce qu'il ne couvre pas */
   if (budget && f) {
     const food = coutF(f);
-    if (food > budget) {
+    if (food > budget * MARGE_BUDGET) {
       messages.push(`Votre budget est insuffisant pour la nourriture : notre ${nomType} le plus économique revient à ${eu(food)} TTC pour ${invites} invités (${eu(f.prixCents)} par personne).`);
       if (extras.length) messages.push(`Les autres éléments demandés (${extras.map(e => e.nom).join(', ')}) s’ajoutent à ce montant.`);
     } else {
