@@ -2056,3 +2056,4 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .compo-top .compo-num { margin: 0; }
 .compo-ann-h { border: 1px solid #d9b7ad; background: #fff; color: #8a3a2e; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
 .compo-ann-h:hover { background: #fbf0ec; }
+.compo-liv { margin: 4px 0 10px; font-size: .88rem; color: #1f3d2a; background: #f3efe2; border-radius: 6px; padding: 7px 12px; }
