@@ -286,6 +286,33 @@
        une case et sa jumelle restent cochées ensemble, la rangée s'arrête quand on la touche */
     const defile = $('[data-compo-defile]', compo);
     if (defile) {
+      /* une bulle touchée ouvre la fiche de l'option dans une fenêtre (Jean-Luc, 2026-11-29) : photo, description, prix,
+         « Ajouter » / « Retirer », puis on la referme sans quitter la page ; le bandeau ne défile pas pendant ce temps */
+      const dlg = $('[data-compo-dlg]', compo);
+      let FICHES = {};
+      try { FICHES = JSON.parse($('[data-compo-fiches]', compo)?.textContent || '{}'); } catch {}
+      const coche = (v, on) => $$(`.compo-opt input[value="${CSS.escape(v)}"]`, defile).forEach(x => { x.checked = on; x.closest('.compo-opt').classList.toggle('on', on); });
+      const ouvre = v => {
+        const F = FICHES[v]; if (!F || !dlg?.showModal) return false;
+        const on = !!$(`.compo-opt input[name=options][value="${CSS.escape(v)}"]`, defile)?.checked;
+        dlg.innerHTML = `<button type="button" class="compo-dlg-x" data-dlg-x aria-label="Fermer">×</button>
+          ${F.photos.length ? `<div class="compo-dlg-ph${F.photos.length > 1 ? ' n' : ''}">${F.photos.map((src, i) => `<img src="${h(src)}" alt="${i ? '' : h(F.titre)}" loading="lazy">`).join('')}</div>` : ''}
+          <div class="compo-dlg-b"><h3 id="compo-dlg-t">${h(F.titre)}</h3><p class="compo-dlg-prix">${h(F.prix)}</p>${F.texte.map(t => `<p>${h(t)}</p>`).join('')}
+          <div class="compo-dlg-a"><button type="button" class="btn ${on ? 'btn-line' : 'btn-or'}" data-dlg-ok>${on ? 'Retirer de ma réception' : 'Ajouter à ma réception'}</button><a class="lnk" href="${h(F.href)}" target="_blank" rel="noopener">Voir la fiche complète</a></div></div>`;
+        $('[data-dlg-ok]', dlg).onclick = () => { coche(v, !on); dlg.close(); };
+        $('[data-dlg-x]', dlg).onclick = () => dlg.close();
+        dlg.showModal(); dlg._ouvert = true;
+        return true;
+      };
+      if (dlg) {
+        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); /* clic à côté de la fenêtre */
+        dlg.addEventListener('close', () => { dlg._ouvert = false; });
+        defile.addEventListener('click', e => {
+          const l = e.target.closest('.compo-opt'); if (!l) return;
+          const v = $('input', l).value;
+          if (FICHES[v] && dlg.showModal) { e.preventDefault(); ouvre(v); }
+        });
+      }
       f.addEventListener('change', e => {
         const cb = e.target.closest('.compo-opt input'); if (!cb) return;
         $$(`.compo-opt input[value="${CSS.escape(cb.value)}"]`, defile).forEach(x => { x.checked = cb.checked; x.closest('.compo-opt').classList.toggle('on', cb.checked); });
@@ -298,7 +325,7 @@
         defile.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { pause = performance.now() + 600; pos = defile.scrollLeft; } });
         const pas = now => {
           const dt = t0 ? Math.min(64, now - t0) : 16; t0 = now;
-          if (compo.open && now > pause && defile.offsetParent) {
+          if (compo.open && now > pause && defile.offsetParent && !(dlg && dlg._ouvert)) {
             const moitie = defile.scrollWidth / 2;
             pos += dt * 0.035; if (pos >= moitie) pos -= moitie;
             defile.scrollLeft = pos;

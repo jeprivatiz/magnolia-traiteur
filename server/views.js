@@ -224,10 +224,16 @@ function composerFrancaisHtml(c) {
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
       <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('vin', 'Vin')}${ouiNon('personnel', 'Personnel', '(service)')}</div>
-      ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez pour ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
+      ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
     </form>
     <div class="compo-r" data-compo-r hidden></div>
+    ${O.length ? `<script type="application/json" data-compo-fiches>${JSON.stringify(Object.fromEntries(O.map(p => [p.slug, {
+      titre: titreTexte(p.titre), prix: `${euros(p.prixCents)} TTC / ${p.unite || 'unité'}${(p.min || 1) > 1 ? ` · dès ${p.min}` : ''}`, href: prodHref(p),
+      photos: (p.photos || []).map(x => x?.src).filter(x => x && !/photo-a-venir|\.svg/.test(x)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4),
+      texte: [p.extrait, ...(p.description || [])].map(t => String(t || '').trim()).filter((t, i, a) => t && a.indexOf(t) === i).slice(0, 4),
+    }]))).replace(/</g, '\\u003c')}</script>
+    <dialog class="compo-dlg" data-compo-dlg aria-labelledby="compo-dlg-t"></dialog>` : ''}
   </details>`;
 }
 function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
