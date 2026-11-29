@@ -863,9 +863,24 @@ async function tropicanaAnanasPhoto(store) {
   await store.set('_migr/caveTropicanaAnanas1', { at: new Date().toISOString() });
 }
 
+/* Coca-Cola normal (Jean-Luc, 2026-11-29) : indispensable dans les softs des devis automatiques ; fiche 1,5 L à 5,50 € TTC,
+   comme le Coca Zéro. Une fois : créée si elle manque, remise en ligne si elle a été masquée. */
+async function cocaNormal(store) {
+  if (await store.get('_migr/cocaNormal1')) return;
+  const x = await store.get('produits/coca-cola-1-5-l'), d = SODAS_COCA[0];
+  if (!x) await store.set('produits/' + d.slug, {
+    id: d.slug, slug: d.slug, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'sodas', titre: d.titre, prixCents: 550, coutCents: null, prixTexte: null,
+    unite: 'bouteille', min: 1, minimumTexte: null, extrait: d.extrait, description: d.description, sections: [], details: [],
+    photos: [{ src: d.photo[0], alt: d.photo[1] }], video: null, groupes: [], variantes: [], regles: {}, ordre: d.ordre, statut: 'visible', maison: false, tva: 10,
+    allergenes: [], aCompleter: false, createdAt: new Date().toISOString(),
+  });
+  else if (x.statut === 'masque' || !(x.prixCents > 0)) await store.set('produits/coca-cola-1-5-l', { ...x, statut: 'visible', prixCents: x.prixCents > 0 ? x.prixCents : 550 });
+  await store.set('_migr/cocaNormal1', { at: new Date().toISOString(), avant: x ? x.statut || 'visible' : 'absente' });
+}
+
 async function initCave(store) {
   await prixCave(store);
-  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); return k; }
+  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); await cocaNormal(store); return k; }
   const now = new Date().toISOString();
   let n = 0;
   for (const d of await store.list('produits')) {
@@ -921,7 +936,7 @@ async function initCave(store) {
   await valettePrix(store);
   await minutyCave(store);
   await rosesCave2(store);
-  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); return n + k;
+  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); await cocaNormal(store); return n + k;
 }
 
 module.exports = { texteBarCocktails, BARMAN, OPEN_BAR_VC, CAVE_SECTIONS, CAVE_PRODUITS, AJOUTS_CAVE, CAVE_GARDEES, INTRO_CAVE, ttc, initCave };

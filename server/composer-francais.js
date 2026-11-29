@@ -9,7 +9,7 @@
    le client peut les retirer). Règles : formules 10 invités minimum (ou le minimum de la fiche), 1 personne de service
    pour 25 invités, 4 h minimum. */
 const { rangementDe } = require('./seed');
-const { MARGE_BUDGET } = require('./composer');
+const { MARGE_BUDGET, packConseille, CONSEIL_PACK } = require('./composer');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
 const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
 function completer(c, reste, invites, depasse = 0) {
@@ -30,10 +30,17 @@ function completer(c, reste, invites, depasse = 0) {
 
 const RUB_FOOD = 'cocktails-buffets', RUB_BOISSONS = 'boissons', RUB_OPTIONS = 'indispensables';
 const MIN_INVITES = 10;
-/* Softs : 1 bouteille par personne, à parts égales entre Coca Zéro, eau plate, eau gazeuse et jus d'orange (Jean-Luc, 2026-11-29).
-   Constante facile à changer (ex. 0.5 pour une bouteille pour deux). */
+/* Softs : 1 bouteille par personne (Jean-Luc, 2026-11-29), toujours la moins chère de chaque sorte, répartie ainsi :
+   35 % eau plate, 25 % eau gazeuse, 15 % Coca-Cola, 15 % Coca-Cola Zéro, 10 % jus d'orange.
+   Arrondi : les bouteilles restantes vont d'abord à l'eau plate, puis à l'eau gazeuse (« plutôt plus d'eau »). */
 const SOFTS_PAR_PERSONNE = 1;
-const SOFTS = [/coca.*z[ée]ro/i, /evian|eau (min[ée]rale|plate)/i, /pellegrino|eau gazeuse/i, /jus d.orange/i];
+const SOFTS = [
+  [/evian|eau (min[ée]rale|plate)/i, 35],
+  [/pellegrino|eau gazeuse|eau p[ée]tillante/i, 25],
+  [/coca(?!.*z[ée]ro)/i, 15],
+  [/coca.*z[ée]ro/i, 15],
+  [/jus d.orange/i, 10],
+];
 /* Vin : 1 bouteille de 75 cl pour 3 invités (2 verres chacun), moitié rouge, moitié blanc */
 const VIN_INVITES_PAR_BOUTEILLE = 3;
 /* Personnel : 1 personne de service pour 25 invités, 4 heures minimum (fiche « Personnel de service polyvalent ») */
@@ -117,10 +124,13 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     const B = c.byRub.get(RUB_BOISSONS) || [];
     /* toujours le moins cher de chaque sorte, pour tenir le budget du client (Jean-Luc, 2026-11-29) :
        un jus d'orange moins cher ajouté dans La cave de Magnolia sera pris automatiquement */
-    const P = SOFTS.map(re => B.filter(p => p.statut !== 'masque' && p.prixCents > 0 && re.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0]).filter(Boolean);
+    const P = SOFTS.map(([re, part]) => ({ part, p: B.filter(p => p.statut !== 'masque' && p.prixCents > 0 && re.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0] })).filter(x => x.p);
     if (P.length) {
-      const N = Math.ceil(invites * SOFTS_PAR_PERSONNE);
-      const L = P.map((p, i) => ligne(p, Math.max(p.min || 1, Math.floor(N / P.length) + (i < N % P.length ? 1 : 0)), 'Boissons'));
+      const N = Math.ceil(invites * SOFTS_PAR_PERSONNE), tot = P.reduce((t, x) => t + x.part, 0);
+      const Q = P.map(x => Math.floor(N * x.part / tot));
+      /* plus grands restes d'abord ; à égalité, l'ordre de la liste (eau plate, puis eau gazeuse…) */
+      P.map((x, i) => [N * x.part / tot - Q[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, N - Q.reduce((t, q) => t + q, 0)).forEach(([, i]) => Q[i]++);
+      const L = P.filter((x, i) => Q[i] > 0).map(x => ligne(x.p, Math.max(x.p.min || 1, Q[P.indexOf(x)]), 'Boissons'));
       extras.push({ nom: 'les boissons', lignes: L });
     }
   }
@@ -156,6 +166,10 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   const qteF = p => Math.max(p.min || MIN_INVITES, invites);
   const coutF = p => qteF(p) * p.prixCents;
   let f = null, gardes = extras.length, complements = [];
+  /* sous le budget, le Petit pack traiteur passe avant les plateaux (Jean-Luc, 2026-11-29), sauf si le client a déjà pris un pack ou de la vaisselle */
+  const dejaPack = (opts || []).some(o => /pack|vaisselle/i.test(String(o)));
+  const pk = budget && !dejaPack ? packConseille(c, invites) : null;
+  const lignePack = pk && ligne(pk.p, pk.qte, 'Pour une réception réussie', { conseil: CONSEIL_PACK });
   if (budget) {
     /* nourriture d'abord, et viser le budget au plus près (Jean-Luc, 2026-11-29) : pour chaque formule qui laisse la place
        aux éléments demandés, on complète avec des plateaux à partager jusqu'au budget (5 % au-dessus au plus) ;
@@ -164,9 +178,14 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     for (let k = extras.length; k >= 0 && !f; k--) {
       const cout = extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);
       const L = F.filter(p => coutF(p) + cout <= budget * MARGE_BUDGET).map(p => {
-        const comp = k === extras.length ? completer(c, budget - coutF(p) - cout, invites, budget * (MARGE_BUDGET - 1)) : [];
-        const tot = coutF(p) + cout + somme(comp);
-        return { p, comp, tot, ecart: (tot >= budget ? tot - budget : (budget - tot) * 3) + somme(comp) * 0.15 }; /* en dessous compte triple ; la formule passe avant les plateaux ajoutés */
+        let comp = [], reste = budget - coutF(p) - cout;
+        if (k === extras.length) {
+          const avecPack = lignePack && reste > 0 && pk.cout <= reste + budget * (MARGE_BUDGET - 1);
+          if (avecPack) reste -= pk.cout;
+          comp = [...(avecPack ? [lignePack] : []), ...completer(c, reste, invites, budget * (MARGE_BUDGET - 1) - (reste < 0 ? -reste : 0))];
+        }
+        const tot = coutF(p) + cout + somme(comp), plateaux = somme(comp.filter(l => l !== lignePack));
+        return { p, comp, tot, ecart: (tot >= budget ? tot - budget : (budget - tot) * 3) + plateaux * 0.15 }; /* en dessous compte triple ; la formule passe avant les plateaux ajoutés */
       }).sort((a, b) => a.ecart - b.ecart);
       if (L.length) { const x = L[essai % L.length]; f = x.p; complements = x.comp; gardes = k; }
     }

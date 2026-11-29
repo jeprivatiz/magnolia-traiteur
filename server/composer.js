@@ -63,6 +63,17 @@ function quantite(p, cours, invites, k, gen = 1) {
 /* Viser le budget au plus près (Jean-Luc, 2026-11-29) : jamais nettement en dessous ; si on ne tombe pas pile,
    plutôt légèrement au-dessus (5 % au plus) qu'en dessous. Commun aux deux compositeurs. */
 const MARGE_BUDGET = 1.05;
+/* Sous le budget, on ajoute d'abord le Petit pack traiteur (Jean-Luc, 2026-11-29) : peu cher et presque indispensable
+   (vaisselle, verres, couverts, serviettes, matériel de buffet). Retirable par le client. */
+const SLUG_PACK = 'petit-pack-traiteur-eco-responsable';
+const CONSEIL_PACK = '✨ Presque indispensable : assiettes, verres, couverts, serviettes et matériel de buffet sont prévus. Vos invités se servent en toute simplicité, le buffet est impeccable et vous profitez pleinement de votre réception. Retirez-le si vous préférez.';
+function packConseille(c, invites) {
+  const ok = p => p && p.statut !== 'masque' && p.prixCents > 0;
+  const p = [c.bySlug?.get(SLUG_PACK), ...(c.byRub?.get('indispensables') || []).filter(x => /petit pack traiteur/i.test(x.titre || ''))].find(ok);
+  if (!p) return null;
+  const qte = Math.max(p.min || 1, /personne/i.test(p.unite || '') ? invites : 1);
+  return { p, qte, cout: qte * p.prixCents };
+}
 
 /* choix de départ : la carte dans l'ordre du chef, en tournant d'un cran à chaque « autre proposition » ;
    en mélange, on alterne les spécialités pour la variété */
@@ -100,8 +111,8 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     const n = Math.min(K[k], parCours[k].length);
     choix[k] = depart(parCours[k], n, 0, specs.length !== 1);
   }
-  let gen = 1;
-  const coutPers = () => COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length, gen) * p.prixCents, 0), 0) / invites;
+  let gen = 1, pack = null;
+  const coutPers = () => (COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length, gen) * p.prixCents, 0), 0) + (pack ? pack.cout : 0)) / invites;
   /* au-dessus du budget : on remplace le produit le plus cher par le moins cher encore libre du même cours */
   const messages = [];
   if (budgetPers) {
@@ -125,6 +136,9 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
       if (moinsCher) { choix.desserts = [moinsCher]; if (coutPers() > budgetPers) choix.desserts = []; }
       if (!choix.desserts.length) messages.push('Pour tenir votre budget, nous avons retiré les desserts : ajoutez-en depuis la page si vous le souhaitez.');
     }
+    /* en dessous du budget : d'abord le Petit pack traiteur, s'il tient (5 % au-dessus au plus) */
+    const pk = coutPers() < budgetPers ? packConseille(c, invites) : null;
+    if (pk) { pack = pk; if (coutPers() > budgetPers * MARGE_BUDGET) pack = null; }
     /* en dessous du budget : on remonte vers les produits préférés du chef (ordre de la carte), 5 % au-dessus au plus */
     for (let tour = 0; tour < 40 && coutPers() < budgetPers; tour++) {
       let fait = false;
@@ -150,6 +164,8 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     const qte = quantite(p, k, invites, choix[k].length, gen);
     lignes.push({ cours: k, coursNom: t, slug: p.slug, titre: p.titre, rubrique: p.rubrique, unite: p.unite, min: p.min || 1, prixCents: p.prixCents, qte, totalCents: qte * p.prixCents, regime: p.regime, photo: p.photos?.[0]?.src || '', href: `/${p.rubrique}/${p.slug}` });
   }
+  if (pack) lignes.push({ cours: 'pack', coursNom: 'Pour une réception réussie', slug: pack.p.slug, titre: pack.p.titre, rubrique: pack.p.rubrique, unite: pack.p.unite, min: pack.p.min || 1, prixCents: pack.p.prixCents, qte: pack.qte, totalCents: pack.cout,
+    photo: pack.p.photos?.[0]?.src || '', href: `/${pack.p.rubrique}/${pack.p.slug}`, info: `${(pack.p.prixCents / 100).toFixed(2).replace('.', ',')} € TTC / ${pack.p.unite || 'unité'}`, conseil: CONSEIL_PACK });
   const totalCents = lignes.reduce((s, l) => s + l.totalCents, 0);
   const parPersonne = Math.round(totalCents / invites);
   if (budgetPers && parPersonne > budgetPers * MARGE_BUDGET) messages.push(`Votre budget est un peu juste pour ${invites} invités : notre proposition la plus économique revient à ${(parPersonne / 100).toFixed(2).replace('.', ',')} € TTC par personne.`);
@@ -157,4 +173,4 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   return { regime, specialites: specs, invites, budgetPersCents: Math.round(budgetPers), lignes, totalCents, parPersonne, messages };
 }
 
-module.exports = { MARGE_BUDGET, composer, SPECIALITES, COURS, coursDe, MIN_INVITES };
+module.exports = { MARGE_BUDGET, packConseille, CONSEIL_PACK, SLUG_PACK, composer, SPECIALITES, COURS, coursDe, MIN_INVITES };
