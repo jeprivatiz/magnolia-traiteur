@@ -464,6 +464,48 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/verresReutilisablesPhoto', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : la gamme de verres réutilisables éco-responsables devient TROIS fiches, 0,70 € TTC le verre,
+     achat 0,10 € HT (coutCents en TTC, TVA 20 %) : le verre 33 cl (fiche existante, même adresse), le verre à vin à pied 25 cl
+     et le tumbler 50 cl pour la bière et les cocktails. Les nouvelles fiches reprennent la rubrique, les rubriques « aussi dans »
+     et la section (Vaisselle & verres) de l'ancienne. Photo du verre à vin : Pexels 5550939 (verre à pied translucide, fond blanc éclairci) ;
+     tumbler : photo de Jean-Luc de son verre 50 cl. */
+  if (!(await store.get('_migr/verresReutilisables3'))) {
+    const SLUG = 'verres-reutilisables-eco-responsables';
+    const base = await store.get('produits/' + SLUG);
+    if (base) {
+      const caution = (base.details || []).filter(d => /caution/i.test(d));
+      const min = base.min > 1 ? base.min : 100;
+      const VERRES = [
+        { slug: SLUG, titre: 'Verre réutilisable éco-responsable 33 cl', cl: 33, photo: base.photos?.length ? base.photos : [{ src: '/site/c/materiel/verres-reutilisables-blancs.webp', alt: 'Verre réutilisable en polypropylène blanc translucide' }],
+          modele: 'Verre droit en plastique réutilisable blanc translucide', pour: 'pour l’eau, les jus et les softs, au buffet comme au bar' },
+        { slug: 'verre-a-vin-reutilisable-eco-responsable', titre: 'Verre à vin réutilisable éco-responsable 25 cl', cl: 25,
+          photo: [{ src: '/site/c/materiel/verre-a-vin-reutilisable.webp', alt: 'Verre à vin à pied translucide, sur fond blanc' }],
+          modele: 'Verre à pied en plastique réutilisable translucide', pour: 'pour servir le vin et le champagne sans verre cassé, en intérieur comme en extérieur' },
+        { slug: 'tumbler-reutilisable-eco-responsable', titre: 'Tumbler réutilisable éco-responsable 50 cl (bière et cocktail)', cl: 50,
+          photo: [{ src: '/site/c/materiel/gobelet-biere-50cl.webp', alt: 'Grand verre tumbler 50 cl en plastique réutilisable givré, sur fond blanc' }],
+          modele: 'Grand verre droit en plastique réutilisable givré', pour: 'pour la bière pression, les cocktails et les grands softs' },
+      ];
+      let i = 0;
+      for (const v of VERRES) {
+        const ancien = v.slug === SLUG;
+        if (!ancien && (await store.get('produits/' + v.slug))) { i++; continue; }
+        const texte = `${v.modele} de ${v.cl} cl, ${v.pour}. 0,70 € TTC le verre.`;
+        const p = { ...base, id: v.slug, slug: v.slug, titre: v.titre, statut: 'visible',
+          prixCents: 70, coutCents: Math.round(10 * 1.2) /* 0,10 € HT le verre */, tva: 20, prixTexte: null, unite: 'verre', min, minimumTexte: null, aCompleter: false,
+          extrait: texte, description: [texte],
+          sousPhoto: [`Notre ${v.titre.charAt(0).toLowerCase() + v.titre.slice(1)} se lave et se réutilise d’un événement à l’autre : pas de gobelet jetable, pas de verre cassé. Nous les livrons propres et les reprenons après votre réception, vous n’avez rien à laver.`],
+          sousPhotoAuto: false, photos: v.photo,
+          sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: [v.modele, `Contenance : ${v.cl} cl`, 'Prix : 0,70 € TTC le verre', `Minimum de commande : ${min} verres`] }],
+          details: [`Minimum de commande : ${min} verres. Hors frais de livraison.`, ...caution],
+          ordre: (base.ordre ?? 0) + i * 0.01,
+          ...(ancien ? {} : { seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() }) };
+        if (!ancien) { delete p.seoAuto; delete p.fusionneDans; }
+        await store.set('produits/' + v.slug, p);
+        i++;
+      }
+    }
+    await store.set('_migr/verresReutilisables3', { at: new Date().toISOString() });
+  }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
   /* une seule fois (Jean-Luc, 2026-11-25) : la fiche « Verres à vin et flûtes à champagne » devient TROIS fiches louées au rack, 36 € TTC le rack,
