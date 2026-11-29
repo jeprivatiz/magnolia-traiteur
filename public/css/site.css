@@ -1994,3 +1994,10 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .compo-f { grid-template-columns: auto minmax(0, .8fr) minmax(0, 1.6fr) auto; }
 .compo-f > :not(.compo-spe) { order: 2; }
 @media (max-width: 860px) { .compo-f { grid-template-columns: 1fr 1fr; } .compo-spe { order: 0; } }
+/* paiement demandé par le commercial (Renvoyer le devis avec lien de paiement) */
+.pay-box { border: 2px solid #b8913a; border-radius: 14px; padding: 16px 18px; margin: 12px 0 18px; background: #fbf8f1; }
+.pay-box .pay-h { font-size: 1.15rem; color: #1d3b2f; margin: 0 0 6px; }
+.pay-box .virement { background: #fff; border: 1px solid #e7e1d3; }
+.pay-esp { background: #fff4e5; border: 1px solid #e3a04a; border-radius: 12px; padding: 12px 16px; margin: 12px 0 0; }
+.pay-esp p { margin: 0 0 4px; }
+.pay-warn { color: #9a3412; font-weight: 700; }
