@@ -50,11 +50,20 @@ function options(c) {
     .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
 }
 /* quantité conseillée d'une option selon son unité ; toujours modifiable par le client */
+const INVITES_PAR_TABLE = 20;
+/* explication écrite sur la ligne */
+function conseilOption(p, invites, n) {
+  const u = String(p.unite || '').toLowerCase();
+  if (/table/.test(u)) return `🍽️ Tables traiteur pour présenter le buffet : 1 table pour ${INVITES_PAR_TABLE} invités, soit ${n} pour ${invites} invités.`;
+  if (/nappe/.test(u)) return `Une nappe par table traiteur (1 table pour ${INVITES_PAR_TABLE} invités), soit ${n} pour ${invites} invités.`;
+  return '';
+}
 function qteOption(p, invites) {
   const u = String(p.unite || '').toLowerCase(), m = p.min || 1;
   let n = m;
   if (/personne|chaise|couvert/.test(u)) n = invites;
-  else if (/table|nappe/.test(u)) n = Math.ceil(invites / 8);
+  /* tables traiteur pour poser le buffet, pas des tables d'invités (Jean-Luc, 2026-11-29) : 1 pour 20 invités, la nappe suit */
+  else if (/table|nappe/.test(u)) n = Math.ceil(invites / INVITES_PAR_TABLE);
   else if (/mange/.test(u)) n = Math.ceil(invites / 10);
   else if (/rack/.test(u)) n = Math.ceil(invites / 25);
   return Math.max(m, n);
@@ -120,7 +129,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   const O = options(c);
   for (const s of [...new Set((opts || []).map(String))]) {
     const p = O.find(x => x.slug === s);
-    if (p) extras.push({ nom: '« ' + coupe(p.titre).replace(/^(Notre|Nos) /i, '') + ' »', lignes: [ligne(p, qteOption(p, invites), 'Options')] });
+    if (p) extras.push({ nom: '« ' + coupe(p.titre).replace(/^(Notre|Nos) /i, '') + ' »', lignes: [(n => ligne(p, n, 'Options', conseilOption(p, invites, n) ? { conseil: conseilOption(p, invites, n) } : {}))(qteOption(p, invites))] });
   }
   const coutExtras = extras.reduce((t, e) => t + somme(e.lignes), 0);
 

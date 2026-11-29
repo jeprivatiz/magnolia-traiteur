@@ -63,3 +63,11 @@ test('cocktail apéritif ou dînatoire : 15 pièces minimum en dînatoire, menti
   assert.match(a.lignes[0].conseil, /ce n’est pas un cocktail dînatoire.*15 à 18 pièces/);
   assert.match(a.titre, /cocktail apéritif/);
 });
+test('tables traiteur : 1 pour 20 invités, la nappe suit', () => {
+  const t = { slug: 'tab', titre: 'Tables rectangulaires', rubrique: 'indispensables', unite: 'table', min: 1, prixCents: 1950 };
+  const n = { slug: 'nap', titre: 'Nappage', rubrique: 'indispensables', unite: 'nappe', min: 1, prixCents: 3480 };
+  c.byRub.get('indispensables').push(t, n); c.bySlug.set('tab', t); c.bySlug.set('nap', n);
+  const q = (inv, s) => composerFrancais(c, { invites: inv, options: ['tab', 'nap'] }).lignes.find(l => l.slug === s);
+  assert.strictEqual(q(20, 'tab').qte, 1); assert.strictEqual(q(40, 'tab').qte, 2); assert.strictEqual(q(50, 'tab').qte, 3); assert.strictEqual(q(50, 'nap').qte, 3);
+  assert.match(q(50, 'tab').conseil, /1 table pour 20 invités, soit 3 pour 50 invités/);
+});
