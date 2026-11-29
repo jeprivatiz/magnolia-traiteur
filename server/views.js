@@ -212,7 +212,7 @@ function composerFrancaisHtml(c) {
   const CF = require('./composer-francais');
   const O = CF.options(c);
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
-  const chip = (p, k) => `<label class="compo-opt"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
+  const chip = (p, k) => `<label class="compo-opt" data-href="${esc(prodHref(p))}"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
     <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète en quelques secondes.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
@@ -228,12 +228,6 @@ function composerFrancaisHtml(c) {
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
     </form>
     <div class="compo-r" data-compo-r hidden></div>
-    ${O.length ? `<script type="application/json" data-compo-fiches>${JSON.stringify(Object.fromEntries(O.map(p => [p.slug, {
-      titre: titreTexte(p.titre), prix: `${euros(p.prixCents)} TTC / ${p.unite || 'unité'}${(p.min || 1) > 1 ? ` · dès ${p.min}` : ''}`, href: prodHref(p),
-      photos: (p.photos || []).map(x => x?.src).filter(x => x && !/photo-a-venir|\.svg/.test(x)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4),
-      texte: [p.extrait, ...(p.description || [])].map(t => String(t || '').trim()).filter((t, i, a) => t && a.indexOf(t) === i).slice(0, 4),
-    }]))).replace(/</g, '\\u003c')}</script>
-    <dialog class="compo-dlg" data-compo-dlg aria-labelledby="compo-dlg-t"></dialog>` : ''}
   </details>`;
 }
 function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
@@ -1026,6 +1020,22 @@ function propositionsDe(c, p) {
 }
 /* fiches dont la grande photo bouge doucement (zoom lent) et passe seule à la suivante toutes les 6 s, jusqu'au premier geste (Jean-Luc, 2026-11-29) */
 const GAL_ANIMEE = ['cocktails-buffets'];
+/* fiche produit en fenêtre (compositeurs, Jean-Luc 2026-11-29) : photos, prix, description, allergènes, sans quitter la page */
+function apercuProduit(c, p) {
+  const photos = (p.photos || []).slice(0, 8);
+  const prix = p.prixCents == null ? (p.prixAffiche || 'Sur devis') : euros(p.prixCents);
+  return `<div class="apz-gal">${photos.length ? `<img class="apz-img" src="${esc(photos[0].src)}" alt="${esc(photos[0].alt || titreTexte(p.titre))}" data-apz-img>` : '<div class="apz-img noimg"></div>'}
+  ${photos.length > 1 ? `<div class="apz-th">${photos.map((ph, i) => `<button type="button" data-apz-go="${esc(ph.src)}"${i ? '' : ' class="on"'} aria-label="Photo ${i + 1}"><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
+  <div class="apz-txt">
+    <h2 id="apz-titre">${titreHtml(p.titre)}</h2>${regimeTag(p, 'regime-fiche')}
+    <p class="fiche-prix"><b>${esc(prix)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` (${esc(p.contenuPortion)})` : ''}</span>` : ''}${p.min > 1 ? `<span class="min"> · dès ${p.min} ${esc(p.unite || '')}</span>` : ''}</p>
+    ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
+    ${(p.sousPhoto || []).length ? `<div class="sous-photo"><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div></div>` : ''}
+    ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+    ${allergenesHtml(p)}
+  </div>`;
+}
+
 function produit(c, p) {
   const r = c.rubriques.find(x => x.slug === p.rubrique) || { nom: '', slug: p.rubrique };
   const R = c.reglages, T = R.tarifs || {};
@@ -1609,5 +1619,6 @@ function facturePage(c, f, t, { apercu = false } = {}) {
 }
 
 module.exports = {
+  apercuProduit,
   sousPhotoHtml,
   sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };

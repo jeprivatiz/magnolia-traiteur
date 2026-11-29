@@ -228,7 +228,7 @@
         <p class="compo-liv">🚚 Les frais de livraison seront ajoutés à la validation du devis${t > 250000 ? ' : pour cette commande de plus de 2 500 € TTC, la livraison est offerte' : ' (livraison offerte au-delà de 2 500 € TTC de commande)'}.</p>
         ${res.pareil ? '<p class="compo-msg compo-pareil">Avec ces critères (spécialités, budget), c’est la seule proposition possible. Pour en voir d’autres, augmentez un peu le budget ou ajoutez une spécialité.</p>' : ''}
         ${res.messages.map(m => `<p class="compo-msg">${h(m)}</p>`).join('')}
-        ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li${nouv(l) ? ' class="compo-new"' : ''}>${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}<span class="compo-n"><a href="${h(l.href)}" target="_blank" rel="noopener">${h(coupe(l.titre))}${nouv(l) ? ' <em class="compo-nv">Nouveau</em>' : ''}</a><small>${l.info ? h(l.info) : `${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}`}</small>${l.conseil ? `<strong class="compo-cons">👥 ${h(l.conseil)}</strong>` : ''}</span>
+        ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li${nouv(l) ? ' class="compo-new"' : ''}><button type="button" class="compo-vue" data-apz="${h(l.slug)}" data-href="${h(l.href)}" aria-label="Voir ${h(coupe(l.titre))}">${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}</button><span class="compo-n"><a href="${h(l.href)}" data-apz="${h(l.slug)}">${h(coupe(l.titre))}${nouv(l) ? ' <em class="compo-nv">Nouveau</em>' : ''}</a><small>${l.info ? h(l.info) : `${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}`}</small>${l.conseil ? `<strong class="compo-cons">${h(l.conseil)}</strong>` : ''}</span>
           <span class="compo-q"><button type="button" data-cq="${i}" data-d="-1" aria-label="Moins">−</button><input type="number" min="${l.min}" value="${l.qte}" data-cqi="${i}" inputmode="numeric" aria-label="Quantité"><button type="button" data-cq="${i}" data-d="1" aria-label="Plus">+</button></span>
           <b class="compo-pt">${eu(l.qte * l.prixCents)}</b><button type="button" class="compo-x" data-cx="${i}" aria-label="Retirer">×</button></li>`).join('')}</ul>`).join('')}
         <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button><button type="button" class="btn btn-line compo-ann" data-compo-annuler>✕ Annuler</button></div>
@@ -260,8 +260,41 @@
     f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
     /* un critère change (régime, spécialités, invités, budget, options) : l'ancienne proposition s'efface aussitôt */
     ['input', 'change'].forEach(ev => f.addEventListener(ev, () => { if (!out.hidden) { essai = 0; vider(); } }));
+    /* clic sur la photo ou le nom d'un produit : sa fiche s'ouvre en fenêtre, la proposition reste en place (Jean-Luc, 2026-11-29) */
+    let apz = null, apzRetour = null;
+    const fermeApz = () => { if (!apz || apz.hidden) return; apz.hidden = true; document.documentElement.classList.remove('apz-ouvert'); apzRetour?.focus?.(); };
+    const ouvreApz = async (slug, href, depuis, action = null) => {
+      if (!apz) {
+        apz = document.createElement('div'); apz.className = 'apz'; apz.hidden = true;
+        apz.innerHTML = '<div class="apz-fond" data-apz-ferme></div><div class="apz-boite" role="dialog" aria-modal="true" aria-labelledby="apz-titre"><button type="button" class="apz-x" data-apz-ferme aria-label="Fermer">×</button><div class="apz-corps" data-apz-corps></div><div class="apz-pied"><a class="btn btn-line" data-apz-lien target="_blank" rel="noopener">Voir la fiche complète</a><button type="button" class="btn btn-or" data-apz-ferme>Fermer</button></div></div>';
+        document.body.appendChild(apz);
+        apz.addEventListener('click', e => {
+          if (e.target.closest('[data-apz-ferme]')) { fermeApz(); return; }
+          const g = e.target.closest('[data-apz-go]');
+          if (g) { $('[data-apz-img]', apz).src = g.dataset.apzGo; $$('[data-apz-go]', apz).forEach(x => x.classList.toggle('on', x === g)); }
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') fermeApz(); });
+      }
+      apzRetour = depuis;
+      const corps = $('[data-apz-corps]', apz);
+      corps.innerHTML = '<p class="compo-load"><span class="compo-spin"></span>Chargement…</p>';
+      $('[data-apz-lien]', apz).href = href;
+      /* bouton d'action facultatif : « Ajouter à ma réception » / « Retirer » (options du compositeur français) */
+      $('[data-apz-action]', apz)?.remove();
+      if (action) {
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn ' + (action.cls || 'btn-or'); bt.dataset.apzAction = ''; bt.textContent = action.label;
+        bt.onclick = () => { action.fn(); fermeApz(); };
+        $('.apz-pied', apz).appendChild(bt);
+      }
+      apz.hidden = false; document.documentElement.classList.add('apz-ouvert');
+      $('.apz-x', apz).focus();
+      try { const r = await fetch('/api/apercu-produit/' + encodeURIComponent(slug)).then(x => x.ok ? x.json() : Promise.reject()); corps.innerHTML = r.html; corps.scrollTop = 0; }
+      catch { corps.innerHTML = `<p class="compo-msg">La fiche n’a pas pu s’ouvrir. <a href="${h(href)}" target="_blank" rel="noopener">Ouvrir la page du produit</a></p>`; }
+    };
     out.addEventListener('click', e => {
       const b = e.target.closest('[data-cq]');
+      const vue = e.target.closest('[data-apz]');
+      if (vue) { e.preventDefault(); ouvreApz(vue.dataset.apz, vue.getAttribute('href') || vue.dataset.href, vue); return; }
       if (b) { const l = res.lignes[+b.dataset.cq]; l.qte = Math.max(l.min || 1, l.qte + (+b.dataset.d)); dessine(); return; }
       const x = e.target.closest('[data-cx]');
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
@@ -286,33 +319,15 @@
        une case et sa jumelle restent cochées ensemble, la rangée s'arrête quand on la touche */
     const defile = $('[data-compo-defile]', compo);
     if (defile) {
-      /* une bulle touchée ouvre la fiche de l'option dans une fenêtre (Jean-Luc, 2026-11-29) : photo, description, prix,
-         « Ajouter » / « Retirer », puis on la referme sans quitter la page ; le bandeau ne défile pas pendant ce temps */
-      const dlg = $('[data-compo-dlg]', compo);
-      let FICHES = {};
-      try { FICHES = JSON.parse($('[data-compo-fiches]', compo)?.textContent || '{}'); } catch {}
-      const coche = (v, on) => $$(`.compo-opt input[value="${CSS.escape(v)}"]`, defile).forEach(x => { x.checked = on; x.closest('.compo-opt').classList.toggle('on', on); });
-      const ouvre = v => {
-        const F = FICHES[v]; if (!F || !dlg?.showModal) return false;
-        const on = !!$(`.compo-opt input[name=options][value="${CSS.escape(v)}"]`, defile)?.checked;
-        dlg.innerHTML = `<button type="button" class="compo-dlg-x" data-dlg-x aria-label="Fermer">×</button>
-          ${F.photos.length ? `<div class="compo-dlg-ph${F.photos.length > 1 ? ' n' : ''}">${F.photos.map((src, i) => `<img src="${h(src)}" alt="${i ? '' : h(F.titre)}" loading="lazy">`).join('')}</div>` : ''}
-          <div class="compo-dlg-b"><h3 id="compo-dlg-t">${h(F.titre)}</h3><p class="compo-dlg-prix">${h(F.prix)}</p>${F.texte.map(t => `<p>${h(t)}</p>`).join('')}
-          <div class="compo-dlg-a"><button type="button" class="btn ${on ? 'btn-line' : 'btn-or'}" data-dlg-ok>${on ? 'Retirer de ma réception' : 'Ajouter à ma réception'}</button><a class="lnk" href="${h(F.href)}" target="_blank" rel="noopener">Voir la fiche complète</a></div></div>`;
-        $('[data-dlg-ok]', dlg).onclick = () => { coche(v, !on); dlg.close(); };
-        $('[data-dlg-x]', dlg).onclick = () => dlg.close();
-        dlg.showModal(); dlg._ouvert = true;
-        return true;
-      };
-      if (dlg) {
-        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); /* clic à côté de la fenêtre */
-        dlg.addEventListener('close', () => { dlg._ouvert = false; });
-        defile.addEventListener('click', e => {
-          const l = e.target.closest('.compo-opt'); if (!l) return;
-          const v = $('input', l).value;
-          if (FICHES[v] && dlg.showModal) { e.preventDefault(); ouvre(v); }
-        });
-      }
+      /* une bulle touchée ouvre la fiche de l'option dans la fenêtre des produits (Jean-Luc, 2026-11-29),
+         avec « Ajouter à ma réception » / « Retirer » ; le bandeau ne défile pas tant qu'elle est ouverte */
+      const coche = (v, on) => { $$(`.compo-opt input[value="${CSS.escape(v)}"]`, defile).forEach(x => { x.checked = on; x.closest('.compo-opt').classList.toggle('on', on); }); if (!out.hidden) { essai = 0; vider(); } };
+      defile.addEventListener('click', e => {
+        const l = e.target.closest('.compo-opt'); if (!l) return;
+        e.preventDefault();
+        const v = $('input', l).value, on = !!$(`.compo-opt input[name=options][value="${CSS.escape(v)}"]`, defile)?.checked;
+        ouvreApz(v, l.dataset.href || '#', l, { label: on ? 'Retirer de ma réception' : 'Ajouter à ma réception', cls: on ? 'btn-line' : 'btn-or', fn: () => coche(v, !on) });
+      });
       f.addEventListener('change', e => {
         const cb = e.target.closest('.compo-opt input'); if (!cb) return;
         $$(`.compo-opt input[value="${CSS.escape(cb.value)}"]`, defile).forEach(x => { x.checked = cb.checked; x.closest('.compo-opt').classList.toggle('on', cb.checked); });
@@ -325,7 +340,7 @@
         defile.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { pause = performance.now() + 600; pos = defile.scrollLeft; } });
         const pas = now => {
           const dt = t0 ? Math.min(64, now - t0) : 16; t0 = now;
-          if (compo.open && now > pause && defile.offsetParent && !(dlg && dlg._ouvert)) {
+          if (compo.open && now > pause && defile.offsetParent && !(apz && !apz.hidden)) {
             const moitie = defile.scrollWidth / 2;
             pos += dt * 0.035; if (pos >= moitie) pos -= moitie;
             defile.scrollLeft = pos;
