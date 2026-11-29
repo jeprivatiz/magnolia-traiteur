@@ -209,18 +209,22 @@ function composerHtml() {
 }
 /* « Nous composons votre cocktail ou buffet français » (Jean-Luc, 2026-11-29) : même encadré doré que le végétarien,
    options en bandeau défilant tirées de la rubrique Les indispensables (server/composer-francais.js, public/js/site.js « compo ») */
-function composerFrancaisHtml(c) {
+/* spe : page d'une spécialité (Buffet antillais, Jean-Luc 2026-11-29) : « Votre sélection » = Buffet ou Produits à l'unité */
+function composerFrancaisHtml(c, { spe = '' } = {}) {
   const CF = require('./composer-francais');
+  const cuisine = spe.replace(/^buffet-/, '').replace(/-/g, ' ');
   const O = CF.options(c);
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
   const chip = (p, k) => `<label class="compo-opt" data-href="${esc(prodHref(p))}"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
-    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français en quelques secondes</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
+    <summary><span class="compo-ico">✨</span><span><b>${spe ? `Nous composons votre buffet ${esc(cuisine)} en quelques secondes` : 'Nous composons votre cocktail ou buffet français en quelques secondes'}</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
-      <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>
+      <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${spe ? `<input type="hidden" name="spe" value="${esc(spe)}">
+        <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}es)</small></label>
+        <label><input type="radio" name="formule" value="unite"> 🥘 Produits à l’unité <small>(entrée, plat, dessert)</small></label>` : `
         <label><input type="radio" name="formule" value="aperitif"> 🥂 Cocktail apéritif <small>(avant un repas)</small></label>
         <label><input type="radio" name="formule" value="dinatoire" checked> 🍸 Cocktail dînatoire <small>(15 pièces et plus)</small></label>
-        <label><input type="radio" name="formule" value="buffet"> 🍽️ Buffet</label>
+        <label><input type="radio" name="formule" value="buffet"> 🍽️ Buffet</label>`}
       </fieldset>
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="2000" inputmode="numeric" value="30" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
@@ -613,6 +617,7 @@ ${require('./blog-pages').blocSpecialite(c, x)}`;
 const LANDINGS = {
   'buffet-antillais': {
     surtitre: 'Traiteur antillais · par Magnolia Traiteur',
+    composer: 'specialite', // encadré « Nous composons votre buffet antillais » : Buffet ou Produits à l'unité (Jean-Luc, 2026-11-29)
     signature: 'Les Antilles s’invitent à votre table',
     /* suite: [[vidéo, image]] = vidéos jouées après celle du bandeau, en fondu (option). Antillais : les mariés sont
        désormais dans la vidéo du bandeau elle-même (buffet-antillais-mariage.mp4), plus fiable sur iPhone. */
@@ -864,7 +869,7 @@ function pageLanding(c, r, x) {
   const insta = R.instagram && instaL.length >= 3 ? `<section class="wrap lp-ig"><a class="lp-ig-h" href="${esc(R.instagram)}" target="_blank" rel="noopener">${igCouleur('iglp')}<span><b>${esc(igCompte(R.instagram))}</b><small>Nos buffets, nos équipes, vos fêtes : suivez-nous sur Instagram</small></span><span class="btn btn-line">Suivre</span></a>
     <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}${L.anime ? ' kb-ig' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
-<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
+<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
 ${avisHtml}${equipe}${insta}
 ${blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">À la carte</p><h2>Composez votre menu à l’unité</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>` : ''}
