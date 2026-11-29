@@ -706,6 +706,14 @@ async function createApp(opts = {}) {
       { src: '/site/c/materiel/verres-tumbler-2.webp', alt: 'Verre tumbler rempli de citronnade avec glaçons et rondelles de citron' }] });
     await store.set('_migr/tumblerPhotos', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-29) : photo principale des Verres tumbler = la sienne (serveur qui dispose les verres sur un buffet),
+     les autres photos restent derrière */
+  if (!(await store.get('_migr/tumblerBuffet'))) {
+    const p = await store.get('produits/verres-tumbler'), SRC = '/site/c/materiel/verres-tumbler-buffet.webp';
+    if (p) await store.set('produits/verres-tumbler', { ...p, photos: [
+      { src: SRC, alt: 'Serveur qui dispose des verres tumbler sur un buffet nappé de blanc' }, ...(p.photos || []).filter(x => x?.src !== SRC)] });
+    await store.set('_migr/tumblerBuffet', { at: new Date().toISOString() });
+  }
   /* une seule fois (Jean-Luc, 2026-11-27) : les produits de sa brochure absents du site sont créés avec le prix de la brochure.
      Seule manquait l'enceinte Bose L1 Pro (72,00 € TTC la location, page 77), rangée à côté de la S1 Pro. */
   if (!(await store.get('_migr/enceinteL1'))) {
