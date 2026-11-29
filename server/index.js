@@ -4314,6 +4314,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     }
     const p = c.bySlug.get(req.params.slug);
     if (p && p.fusionneDans) { const q = c.bySlug.get(p.fusionneDans); if (q && q.statut !== 'masque') { res.redirect(301, `/${q.rubrique}/${q.slug}`); return; } }
+    if (p && p.statut === 'masque' && p.redirigeVers && !apercu(req)) { res.redirect(301, p.redirigeVers); return; } /* fiche retirée : son ancienne adresse mène à la page choisie */
     if (!p || (p.statut === 'masque' && !apercu(req))) return next();
     req._masque = p.statut === 'masque';
     if (p.rubrique !== req.params.rub && !(p.autresRubriques || []).includes(req.params.rub)) { res.redirect(301, `/${p.rubrique}/${p.slug}`); return; }

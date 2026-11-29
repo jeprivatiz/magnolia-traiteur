@@ -2174,6 +2174,18 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (sm) await store.set('rubriques/saveurs-du-monde', { ...sm, sous: (sm.sous || []).map(x => x.slug === 'buffet-antillais' && x.bandeauVideo === '/site/v/bandeaux/buffet-antillais-mariage.mp4' ? { ...x, bandeauVideo: '/site/v/bandeaux/buffet-antillais-mariage-2.mp4' } : x) });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), bandeauAntillaisMariage2: true });
   }
+  /* Buffet antillais (Jean-Luc, 2026-11-29) : plus que 2 buffets. « Entrées seules » quitte Nos buffets et devient
+     « Assortiment d'entrées antillaises » dans les entrées à l'unité (même adresse, même prix, mêmes choix) ;
+     « Plat seul » est retiré (le client prend ses plats à l'unité), son adresse mène à la page Buffet antillais. Une fois. */
+  const RBd = await store.get('site/reglages');
+  if (RBd && !RBd.antillaisDeuxBuffets) {
+    const es = await store.get('produits/buffet-antillais-entrees-seules');
+    const seoT = 'Assortiment d’entrées antillaises | Magnolia Traiteur', seoD = 'Accras, boudins créoles et samoussas faits maison, 4 pièces par personne. 10,90 € TTC par personne. Livraison 7 j/7 en Île-de-France.';
+    if (es) await store.set('produits/buffet-antillais-entrees-seules', { ...es, seoAuto: { titre: seoT, description: seoD } /* texte automatique : l'IA peut l'améliorer */, titre: 'Assortiment d’entrées antillaises', rangement: 'entrees', seoTitre: seoT, seoDescription: seoD });
+    const ps = await store.get('produits/buffet-antillais-plat-seul');
+    if (ps) await store.set('produits/buffet-antillais-plat-seul', { ...ps, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-antillais' });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisDeuxBuffets: true });
+  }
   /* Jean-Luc (2026-11-24) : vraies vidéos en haut de 2 autres pages, sans photo dessous. Spécialités japonaises :
      un chef pose le saumon sur le maki puis le tranche (Pexels 8901982 + 8901980). Cocktails & buffets : petits fours
      pris sur le buffet, invités en tenue avec un verre, cocktail du soir en smoking (Pexels 6760602, 6761146, 12350362). Une fois. */
