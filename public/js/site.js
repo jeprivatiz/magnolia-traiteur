@@ -298,6 +298,23 @@
     });
   }
 
+  /* ---------- vignettes en fondu (Cocktails & buffets français) : chaque vignette passe à sa photo suivante,
+     décalées les unes des autres ; pause hors écran et onglet caché ; rien si animations réduites ---------- */
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const D = $$('[data-diapo]'), vis = new Set(D);
+    if ('IntersectionObserver' in window) { vis.clear(); const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? vis.add(e.target) : vis.delete(e.target)), { rootMargin: '100px' }); D.forEach(d => io.observe(d)); }
+    D.forEach((d, n) => {
+      const ims = $$('img', d); let k = 0;
+      ims.slice(1).forEach(im => { im.loading = 'eager'; });
+      setTimeout(() => setInterval(() => {
+        if (!vis.has(d) || document.hidden) return;
+        const suiv = ims[(k + 1) % ims.length];
+        if (!suiv.complete || !suiv.naturalWidth) return; // on attend que la photo suivante soit chargée
+        ims[k].classList.toggle('on', false); k = (k + 1) % ims.length; suiv.classList.toggle('on', true);
+      }, 5200), 900 + (n % 4) * 1300);
+    });
+  }
+
   /* ---------- fiche produit : galerie ---------- */
   $$('[data-gal]').forEach(g => {
     const items = $$('[data-gal-item]', g), th = $$('[data-gal-go]', g);
@@ -310,6 +327,13 @@
     th.forEach((b, n) => b.addEventListener('click', () => go(n)));
     $('[data-gal-prev]', g)?.addEventListener('click', () => go(i - 1));
     $('[data-gal-next]', g)?.addEventListener('click', () => go(i + 1));
+    /* défilement tout seul (fiches Cocktails & buffets français) : une photo toutes les 6 s, arrêt au premier geste, pause hors écran */
+    if (g.hasAttribute('data-gal-auto') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let vu = true;
+      const t = setInterval(() => { if (vu && !document.hidden && items[i]?.tagName !== 'VIDEO') go(i + 1); }, 6000);
+      ['pointerdown', 'touchstart', 'keydown'].forEach(ev => g.addEventListener(ev, () => clearInterval(t), { passive: true, once: true }));
+      if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { vu = e.isIntersecting; }).observe(g);
+    }
     let x0 = null;
     g.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
     g.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(i + (dx < 0 ? 1 : -1)); x0 = null; });

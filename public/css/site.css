@@ -290,7 +290,17 @@ img[src*="/seafood30/blanc/"] { object-fit: contain !important; background: #fff
 @keyframes kb-b { from { transform: scale(1.16) translate(3%, 1%); } to { transform: scale(1.03) translate(-1%, -1%); } }
 @keyframes kb-c { from { transform: scale(1.03) translate(-2%, 2%); } to { transform: scale(1.17) translate(2%, -2%); } }
 @keyframes kb-d { from { transform: scale(1.15) translate(-3%, -1%); } to { transform: scale(1.02) translate(2%, 1%); } }
-@media (prefers-reduced-motion: reduce) { .cards.kb-anim .card-img img { animation: none; } }
+/* vignettes en fondu (Cocktails & buffets français, 2026-11-29) : photos superposées, une seule visible, fondu lent de l'une à l'autre */
+.card-img .diapo { position: absolute; inset: 0; display: block; }
+.card-img .diapo img { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease-in-out, transform .6s; }
+.card-img .diapo img.on { opacity: 1; }
+/* photos Instagram de la page : zoom lent, chacune à son rythme */
+.lp-ig-g.kb-ig img { animation: kb-a 18s ease-in-out infinite alternate; will-change: transform; }
+.lp-ig-g.kb-ig a:nth-child(3n+2) img { animation-name: kb-b; animation-duration: 20s; animation-delay: -6s; }
+.lp-ig-g.kb-ig a:nth-child(3n+3) img { animation-name: kb-c; animation-duration: 19s; animation-delay: -11s; }
+/* fiche produit : la grande photo bouge doucement */
+.gal-kb .gal-main > img:not([hidden]) { animation: kb-a 14s ease-in-out infinite alternate; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .cards.kb-anim .card-img img, .lp-ig-g.kb-ig img, .gal-kb .gal-main > img { animation: none; } .card-img .diapo img { transition: none; } }
 .tag { position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, .94); color: #1b211e; font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; padding: 5px 9px; border-radius: 6px; font-weight: 500; }
 .card-b { padding: 16px 18px 18px; display: flex; flex-direction: column; flex: 1; }
 .card-b h3 { font-size: 1.3rem; margin-bottom: .3em; }
