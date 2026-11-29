@@ -2057,3 +2057,31 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .compo-ann-h { border: 1px solid #d9b7ad; background: #fff; color: #8a3a2e; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
 .compo-ann-h:hover { background: #fbf0ec; }
 .compo-liv { margin: 4px 0 10px; font-size: .88rem; color: #1f3d2a; background: #f3efe2; border-radius: 6px; padding: 7px 12px; }
+/* fiche produit en fenêtre (compositeurs) */
+.compo-vue { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; border-radius: 8px; overflow: hidden; }
+.compo-vue img, .compo-vue .compo-ph { display: block; }
+.compo-n a { cursor: pointer; }
+.compo-n a:hover { text-decoration: underline; }
+html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
+.apz { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.apz[hidden] { display: none; }
+.apz-fond { position: absolute; inset: 0; background: rgba(20, 28, 22, .62); }
+.apz-boite { position: relative; background: #fffdf8; border-radius: 16px; width: min(920px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.3); overflow: hidden; }
+.apz-corps { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.apz-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; background: #eee6d4; }
+.apz-th { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; }
+.apz-th button { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; flex: 0 0 auto; }
+.apz-th button.on { border-color: #b8924a; }
+.apz-th img { width: 58px; height: 44px; object-fit: cover; border-radius: 6px; display: block; }
+.apz-txt h2 { margin: 0 0 6px; font-size: 1.5rem; padding-right: 36px; }
+.apz-txt .allerg-f h2 { font-size: 1rem; padding: 0; }
+.apz-x { position: absolute; top: 10px; right: 12px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.18); font-size: 1.6rem; line-height: 1; cursor: pointer; color: #1b211e; }
+.apz-pied { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #efe7d4; background: #fff; }
+.apz .compo-load { grid-column: 1 / -1; min-height: 240px; }
+@media (max-width: 860px) {
+  .apz { padding: 0; align-items: flex-end; }
+  .apz-boite { border-radius: 16px 16px 0 0; max-height: 92vh; max-height: 92dvh; }
+  .apz-corps { grid-template-columns: 1fr; padding: 16px; gap: 14px; }
+  .apz-pied { padding-left: 16px; padding-right: 16px; }
+  .apz-pied .btn { flex: 1 1 0; }
+}
