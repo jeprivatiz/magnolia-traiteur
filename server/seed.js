@@ -2163,8 +2163,16 @@ async function initSousRubriques(store, { log = console } = {}) {
   const RBm = await store.get('site/reglages');
   if (RBm && !RBm.bandeauAntillaisMariage) {
     const sm = await store.get('rubriques/saveurs-du-monde');
-    if (sm) await store.set('rubriques/saveurs-du-monde', { ...sm, sous: (sm.sous || []).map(x => x.slug === 'buffet-antillais' && (!x.bandeauVideo || x.bandeauVideo === '/site/v/bandeaux/buffet-antillais.mp4') ? { ...x, bandeauVideo: '/site/v/bandeaux/buffet-antillais-mariage.mp4', bandeauPoster: '/site/v/bandeaux/buffet-antillais-mariage.jpg' } : x) });
+    if (sm) await store.set('rubriques/saveurs-du-monde', { ...sm, sous: (sm.sous || []).map(x => x.slug === 'buffet-antillais' && (!x.bandeauVideo || x.bandeauVideo === '/site/v/bandeaux/buffet-antillais.mp4') ? { ...x, bandeauVideo: '/site/v/bandeaux/buffet-antillais-mariage-2.mp4', bandeauPoster: '/site/v/bandeaux/buffet-antillais-mariage.jpg' } : x) });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), bandeauAntillaisMariage: true });
+  }
+  /* La vidéo ci-dessus était encodée en 4:4:4, que Safari et l'iPhone ne savent pas lire (bandeau vide chez Jean-Luc,
+     2026-11-29). Ré-encodée en 4:2:0 sous un nouveau nom (évite l'ancienne copie en cache). Une fois. */
+  const RBm2 = await store.get('site/reglages');
+  if (RBm2 && !RBm2.bandeauAntillaisMariage2) {
+    const sm = await store.get('rubriques/saveurs-du-monde');
+    if (sm) await store.set('rubriques/saveurs-du-monde', { ...sm, sous: (sm.sous || []).map(x => x.slug === 'buffet-antillais' && x.bandeauVideo === '/site/v/bandeaux/buffet-antillais-mariage.mp4' ? { ...x, bandeauVideo: '/site/v/bandeaux/buffet-antillais-mariage-2.mp4' } : x) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), bandeauAntillaisMariage2: true });
   }
   /* Jean-Luc (2026-11-24) : vraies vidéos en haut de 2 autres pages, sans photo dessous. Spécialités japonaises :
      un chef pose le saumon sur le maki puis le tranche (Pexels 8901982 + 8901980). Cocktails & buffets : petits fours
