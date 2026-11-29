@@ -212,7 +212,7 @@ function composerFrancaisHtml(c) {
   const CF = require('./composer-francais');
   const O = CF.options(c);
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
-  const chip = (p, k) => `<label class="compo-opt"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
+  const chip = (p, k) => `<label class="compo-opt" data-href="${esc(prodHref(p))}"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
     <summary><span class="compo-ico">✨</span><span><b>Nous composons votre cocktail ou buffet français</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète en quelques secondes.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
@@ -224,7 +224,7 @@ function composerFrancaisHtml(c) {
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
       <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('vin', 'Vin')}${ouiNon('personnel', 'Personnel', '(service)')}</div>
-      ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez pour ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
+      ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
     </form>
     <div class="compo-r" data-compo-r hidden></div>

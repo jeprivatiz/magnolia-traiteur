@@ -263,7 +263,7 @@
     /* clic sur la photo ou le nom d'un produit : sa fiche s'ouvre en fenêtre, la proposition reste en place (Jean-Luc, 2026-11-29) */
     let apz = null, apzRetour = null;
     const fermeApz = () => { if (!apz || apz.hidden) return; apz.hidden = true; document.documentElement.classList.remove('apz-ouvert'); apzRetour?.focus?.(); };
-    const ouvreApz = async (slug, href, depuis) => {
+    const ouvreApz = async (slug, href, depuis, action = null) => {
       if (!apz) {
         apz = document.createElement('div'); apz.className = 'apz'; apz.hidden = true;
         apz.innerHTML = '<div class="apz-fond" data-apz-ferme></div><div class="apz-boite" role="dialog" aria-modal="true" aria-labelledby="apz-titre"><button type="button" class="apz-x" data-apz-ferme aria-label="Fermer">×</button><div class="apz-corps" data-apz-corps></div><div class="apz-pied"><a class="btn btn-line" data-apz-lien target="_blank" rel="noopener">Voir la fiche complète</a><button type="button" class="btn btn-or" data-apz-ferme>Fermer</button></div></div>';
@@ -279,6 +279,14 @@
       const corps = $('[data-apz-corps]', apz);
       corps.innerHTML = '<p class="compo-load"><span class="compo-spin"></span>Chargement…</p>';
       $('[data-apz-lien]', apz).href = href;
+      /* bouton d'action facultatif : « Ajouter à ma réception » / « Retirer » (options du compositeur français) */
+      $('[data-apz-action]', apz)?.remove();
+      const fermer = $('.apz-pied [data-apz-ferme]', apz); fermer.classList.toggle('btn-or', !action); fermer.classList.toggle('btn-line', !!action);
+      if (action) {
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn ' + (action.cls || 'btn-or'); bt.dataset.apzAction = ''; bt.textContent = action.label;
+        bt.onclick = () => { action.fn(); fermeApz(); };
+        $('.apz-pied', apz).appendChild(bt);
+      }
       apz.hidden = false; document.documentElement.classList.add('apz-ouvert');
       $('.apz-x', apz).focus();
       try { const r = await fetch('/api/apercu-produit/' + encodeURIComponent(slug)).then(x => x.ok ? x.json() : Promise.reject()); corps.innerHTML = r.html; corps.scrollTop = 0; }
@@ -312,6 +320,15 @@
        une case et sa jumelle restent cochées ensemble, la rangée s'arrête quand on la touche */
     const defile = $('[data-compo-defile]', compo);
     if (defile) {
+      /* une bulle touchée ouvre la fiche de l'option dans la fenêtre des produits (Jean-Luc, 2026-11-29),
+         avec « Ajouter à ma réception » / « Retirer » ; le bandeau ne défile pas tant qu'elle est ouverte */
+      const coche = (v, on) => { $$(`.compo-opt input[value="${CSS.escape(v)}"]`, defile).forEach(x => { x.checked = on; x.closest('.compo-opt').classList.toggle('on', on); }); if (!out.hidden) { essai = 0; vider(); } };
+      defile.addEventListener('click', e => {
+        const l = e.target.closest('.compo-opt'); if (!l) return;
+        e.preventDefault();
+        const v = $('input', l).value, on = !!$(`.compo-opt input[name=options][value="${CSS.escape(v)}"]`, defile)?.checked;
+        ouvreApz(v, l.dataset.href || '#', l, { label: on ? 'Retirer de ma réception' : 'Ajouter à ma réception', cls: on ? 'btn-line' : 'btn-or', fn: () => coche(v, !on) });
+      });
       f.addEventListener('change', e => {
         const cb = e.target.closest('.compo-opt input'); if (!cb) return;
         $$(`.compo-opt input[value="${CSS.escape(cb.value)}"]`, defile).forEach(x => { x.checked = cb.checked; x.closest('.compo-opt').classList.toggle('on', cb.checked); });
@@ -324,7 +341,7 @@
         defile.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { pause = performance.now() + 600; pos = defile.scrollLeft; } });
         const pas = now => {
           const dt = t0 ? Math.min(64, now - t0) : 16; t0 = now;
-          if (compo.open && now > pause && defile.offsetParent) {
+          if (compo.open && now > pause && defile.offsetParent && !(apz && !apz.hidden)) {
             const moitie = defile.scrollWidth / 2;
             pos += dt * 0.035; if (pos >= moitie) pos -= moitie;
             defile.scrollLeft = pos;
