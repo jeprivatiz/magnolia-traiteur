@@ -23,7 +23,7 @@ const RUB = {
   'animations-salees': ['Animations culinaires salées | Magnolia Traiteur', 'Pizzaïolo, bar à burrata, barbecue, ti punch et accras : des animations cuisinées devant vos invités pour vos mariages, soirées et séminaires.'],
   'douceurs': ['Animations sucrées et desserts | Magnolia Traiteur', 'Crêpes à volonté, barbe à papa, fontaine à chocolat, sorbets, gâteaux et pièces montées pour régaler vos invités. Livraison en Île-de-France.'],
   'petits-dejeuners': ['Petit-déjeuner et pause café traiteur | Magnolia Traiteur', 'Pause café, petit-déjeuner classique ou luxe pour vos séminaires, réunions et accueils d’invités, dès 20 personnes. Livraison 7 j/7 en Île-de-France.'],
-  'indispensables': ['Location de matériel de réception | Magnolia Traiteur', 'Vaisselle, nappage, tables, mange-debout, tente, tireuse à bières, photo booth : tout le matériel pour réussir votre réception, livré et repris.'],
+  'indispensables': ['Location de matériel de réception | Magnolia Traiteur', 'Vaisselle, nappage, tables, mange-debout, photo booth : tout le matériel pour réussir votre réception, livré et repris.'],
   'personnel': ['Serveurs et maîtres d’hôtel | Magnolia Traiteur', 'Maîtres d’hôtel, serveurs, régisseur, grilladin et pizzaïolo pour le service de votre cocktail ou de votre buffet, 4 heures minimum.'],
   'musique-animations': ['DJ, musiciens et spectacles | Magnolia Traiteur', 'DJ, groupes live, jazz, saxophoniste, magicien, sonorisation, lumières et écran LED pour animer votre mariage, anniversaire ou soirée d’entreprise.'],
   'lieux': ['Lieux de réception à privatiser | Magnolia Traiteur', 'Salles et lieux de réception à privatiser pour vos mariages, anniversaires et événements d’entreprise, avec le traiteur Magnolia en cuisine.'],
