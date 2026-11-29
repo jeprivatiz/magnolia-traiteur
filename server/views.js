@@ -186,6 +186,25 @@ function regimeTag(p, cls = '') {
   const t = require('./vegetarien').regimeNom(p?.regime);
   return t ? `<span class="regime regime-${esc(p.regime)}${cls ? ' ' + cls : ''}">${p.regime === 'vegan' ? '🌱 ' : '🌿 '}${t}</span>` : '';
 }
+/* « Nous composons votre buffet végétarien ou végan » (server/composer.js, public/js/site.js « compo ») */
+function composerHtml() {
+  const { SPECIALITES } = require('./composer');
+  return `<details class="compo" data-compo>
+    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre buffet végétarien ou végan</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons un buffet complet en quelques secondes.</small></span><span class="compo-go">Essayer</span></summary>
+    <form class="compo-f" data-compo-f novalidate>
+      <fieldset class="compo-reg"><legend>Votre buffet</legend>
+        <label><input type="radio" name="regime" value="vegan"> 🌱 Végan</label>
+        <label><input type="radio" name="regime" value="vegetarien" checked> 🌿 Végétarien</label>
+      </fieldset>
+      <label>Spécialité<select name="specialite">${SPECIALITES.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>
+      <label>Nombre d’invités<input type="number" name="invites" min="10" max="1000" inputmode="numeric" value="20" required></label>
+      <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 25"></label>
+        <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
+      <button type="submit" class="btn btn-or compo-b">Composer mon buffet</button>
+    </form>
+    <div class="compo-r" data-compo-r hidden></div>
+  </details>`;
+}
 function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   const { prix, unite } = prixCourt(p, euros);
@@ -898,7 +917,8 @@ ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rub
 ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" aria-label="Choisir les produits">
     <p class="regimes-q">Que recherchez-vous ?</p>
     <div class="regimes-b"><button type="button" class="on" data-regime-f="" aria-pressed="true">Les deux <b class="nb">${prods.length}</b></button><button type="button" data-regime-f="vegan" aria-pressed="false">🌱 Végan uniquement <b class="nb">${prods.filter(p => p.regime === 'vegan').length}</b></button><button type="button" data-regime-f="vegetarien" aria-pressed="false">🌿 Végétarien <small>(lait, œufs, fromage)</small> <b class="nb">${prods.filter(p => p.regime === 'vegetarien').length}</b></button></div>
-  </div>` : ''}
+  </div>
+  ${composerHtml()}` : ''}
   <p class="count"><span data-count>${prods.length}</span> prestations · tarifs TTC${q ? ` pour « ${esc(q)} »` : ''}</p>
   ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}

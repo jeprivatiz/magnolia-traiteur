@@ -1928,3 +1928,56 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .spe-bloc[hidden] { display: none !important; }
 .regimes-b .nb { display: inline-block; min-width: 1.9em; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #2d6a3e; color: #fff; font-size: .85em; font-weight: 600; text-align: center; }
 .regimes-b button.on .nb { background: #fff; color: #2d6a3e; }
+/* « Nous composons votre buffet végétarien ou végan » (2026-11-29) */
+.compo { margin: 0 0 22px; border: 1.5px solid #c9a961; border-radius: 16px; background: #fffaf0; overflow: hidden; }
+.compo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
+.compo > summary::-webkit-details-marker { display: none; }
+.compo-ico { font-size: 1.6rem; }
+.compo > summary > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.compo > summary b { font-size: 1.08rem; color: #1f3d2a; }
+.compo > summary small { color: #5c5a52; font-size: .9rem; }
+.compo-go { background: #b8924a; color: #fff; padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: .9rem; white-space: nowrap; }
+.compo[open] .compo-go { display: none; }
+.compo-f { display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1.6fr) auto; gap: 12px; align-items: end; padding: 4px 18px 18px; }
+.compo-f label { display: flex; flex-direction: column; gap: 5px; font-size: .85rem; font-weight: 600; color: #1f3d2a; }
+.compo-f input, .compo-f select { font: inherit; font-weight: 400; padding: 10px 12px; border: 1.5px solid #d9cfb8; border-radius: 10px; background: #fff; min-width: 0; }
+.compo-reg { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.compo-reg legend { font-size: .85rem; font-weight: 600; color: #1f3d2a; margin-bottom: 5px; padding: 0; }
+.compo-reg label { flex-direction: row; align-items: center; font-weight: 500; font-size: .95rem; }
+.compo-bud { display: flex; gap: 6px; align-items: end; }
+.compo-bud label:first-child { flex: 1; min-width: 90px; white-space: nowrap; }
+.compo-b { white-space: nowrap; }
+.compo-r { border-top: 1px solid #eadfc6; padding: 16px 18px 18px; background: #fff; }
+.compo-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; }
+.compo-h p { margin: 0; }
+.compo-tot { font-size: 1.25rem; font-weight: 700; color: #1f3d2a; }
+.compo-tot small { display: block; font-size: .8rem; font-weight: 400; color: #5c5a52; text-align: right; }
+.compo-msg { background: #fdf1e2; border-left: 3px solid #c98a2b; padding: 8px 12px; border-radius: 6px; font-size: .92rem; }
+.compo-r h4 { margin: 16px 0 6px; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: #8a6d35; }
+.compo-l { list-style: none; margin: 0; padding: 0; }
+.compo-l li { display: grid; grid-template-columns: 52px 1fr auto 86px 28px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0ead9; }
+.compo-l img, .compo-ph { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; background: #eee; }
+.compo-n { display: flex; flex-direction: column; min-width: 0; }
+.compo-n a { color: #1b211e; font-weight: 600; text-decoration: none; }
+.compo-n small { color: #6b6a62; font-size: .8rem; }
+.compo-q { display: inline-flex; align-items: center; border: 1.5px solid #d9cfb8; border-radius: 999px; overflow: hidden; }
+.compo-q button { border: 0; background: #f6f1e4; width: 32px; height: 34px; font-size: 1.1rem; cursor: pointer; color: #1f3d2a; }
+.compo-q input { width: 48px; border: 0; text-align: center; font: inherit; -moz-appearance: textfield; }
+.compo-q input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.compo-pt { text-align: right; }
+.compo-x { border: 0; background: none; font-size: 1.3rem; color: #a33; cursor: pointer; }
+.compo-a { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.compo-note { margin: 10px 0 0; font-size: .85rem; color: #6b6a62; }
+.compo-load { color: #6b6a62; }
+@media (max-width: 860px) {
+  .compo > summary { flex-wrap: wrap; }
+  .compo-go { margin-left: auto; }
+  .compo-f { grid-template-columns: 1fr 1fr; }
+  .compo-reg, .compo-b, .compo-bud { grid-column: 1 / -1; }
+  .compo-reg { flex-direction: row; gap: 18px; }
+  .compo-l li { grid-template-columns: 44px 1fr auto; grid-template-areas: "img nom x" "img q pt"; row-gap: 6px; }
+  .compo-l img, .compo-ph { grid-area: img; width: 44px; height: 44px; }
+  .compo-n { grid-area: nom; } .compo-q { grid-area: q; justify-self: start; } .compo-pt { grid-area: pt; } .compo-x { grid-area: x; }
+  .compo-a .btn { flex: 1 1 100%; }
+}
+@media (max-width: 860px) { .compo-tot small { text-align: left; } }
