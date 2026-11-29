@@ -4001,6 +4001,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     return views.boutique(c, { titre, liste, path: req.path, photo: liste[0]?.photos?.[0]?.src, chapo: r?.chapo || '' });
   }));
   /* page d'une offre promo qui touche plusieurs rubriques, spécialités ou prestations : le bouton du pop-up y mène */
+  /* « Nous composons votre buffet végétarien ou végan » (server/composer.js, 2026-11-29) */
+  app.get('/api/composer-buffet', wrap(async (req, res) => {
+    const q = req.query || {};
+    const budget = Math.round(parseFloat(String(q.budget || '').replace(',', '.')) * 100) || 0;
+    res.set('Cache-Control', 'no-store').json(require('./composer').composer(await cat.get(), { regime: String(q.regime || ''), specialite: String(q.specialite || ''), invites: +q.invites || 0, budgetCents: budget > 0 ? budget : 0, budgetTotal: q.budgetType === 'total', essai: +q.essai || 0 }));
+  }));
   app.get('/offre/:id', page((c, req, res, next) => {
     const p = PROMOS.enCours(c.promos).find(x => x.id === req.params.id);
     if (!p) { res.redirect(302, '/boutique'); return; }

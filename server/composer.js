@@ -1,0 +1,138 @@
+'use strict';
+/* « Nous composons votre buffet végétarien ou végan » (Jean-Luc, 2026-11-29).
+   Sur la page Produits végétariens et véganes, le client choisit végan ou végétarien, une spécialité (ou un mélange),
+   son nombre d'invités et son budget ; on lui propose aussitôt un buffet équilibré tiré du catalogue :
+   entrées, plats, riz / pains / féculents, desserts. Calcul sans IA (immédiat, gratuit, toujours le même pour les
+   mêmes réponses, bouton « Une autre proposition » pour varier). Le client ajoute le tout à sa sélection, la modifie,
+   puis envoie sa demande de devis : l'équipe valide avec lui comme pour toute demande.
+   Règles : minimum de chaque produit respecté (5 pièces / portions), 10 invités minimum, budget TTC respecté
+   autant que possible (sinon on le dit, avec le budget minimum conseillé). */
+const { rangementDe } = require('./seed');
+const VEG = require('./vegetarien');
+
+const SPECIALITES = [
+  ['', 'Un mélange de nos spécialités'],
+  ['buffet-indien', 'Indienne'],
+  ['buffet-libanais', 'Libanaise'],
+  ['buffet-chinois', 'Chinoise'],
+  ['buffet-africain', 'Africaine'],
+  ['buffet-antillais', 'Antillaise'],
+];
+const COURS = [['entrees', 'Entrées'], ['plats', 'Plats'], ['feculents', 'Riz, pains et féculents'], ['desserts', 'Desserts']];
+/* riz, pains, semoules… : servis avec les plats ; les autres accompagnements (gratins, légumes sautés) sont des plats */
+const FECULENT = /^(riz|nouilles|naan|cheese naan|kashmiri naan|paratha|masala kulcha|tandoori roti|boulghour|attiéké|attieke|foutou|placali|ablo|alloco)/i;
+/* ce qu'un invité mange dans chaque cours, au total (réparti entre les produits choisis) */
+const PAR_INVITE = { portion: { entrees: 1, plats: 1, feculents: 1, desserts: 1 }, piece: { entrees: 3, plats: 1, feculents: 1, desserts: 2 } };
+const MIN_INVITES = 10;
+
+function coursDe(p) {
+  const r = rangementDe(p);
+  if (r === 'entrees' || r === 'mezzes-froids' || r === 'mezzes-chauds') return 'entrees';
+  if (r === 'plats') return 'plats';
+  if (r === 'accompagnements') return FECULENT.test(String(p.titre || '').trim()) ? 'feculents' : 'plats';
+  if (r === 'desserts') return 'desserts';
+  return '';
+}
+/* « pièce » au-delà de 3 € (desserts libanais) : c'est en fait une part, une par invité */
+const unitePiece = p => /pi[èe]ce/i.test(p.unite || '') && (p.prixCents || 0) < 300;
+const uniteOk = p => /^(portion|pi[èe]ce)s?$/i.test(String(p.unite || '').trim());
+
+/* nombre de produits différents par cours, selon le nombre d'invités */
+function sortes(invites) {
+  if (invites <= 15) return { entrees: 2, plats: 2, feculents: 1, desserts: 1 };
+  if (invites <= 40) return { entrees: 3, plats: 2, feculents: 1, desserts: 2 };
+  if (invites <= 80) return { entrees: 4, plats: 3, feculents: 2, desserts: 2 };
+  return { entrees: 5, plats: 3, feculents: 2, desserts: 3 };
+}
+
+function candidats(c, regime, specialite) {
+  const L = (c.byRub.get(VEG.SLUG) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && uniteOk(p) && coursDe(p)
+    && (regime === 'vegan' ? p.regime === 'vegan' : p.regime === 'vegan' || p.regime === 'vegetarien')
+    && (!specialite || p.sous === specialite || (p.autresSous || []).includes(specialite)));
+  return L.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+}
+
+/* quantité d'un produit : part de l'invité × invités ÷ nombre de produits du cours, jamais sous le minimum */
+function quantite(p, cours, invites, k) {
+  const r = PAR_INVITE[unitePiece(p) ? 'piece' : 'portion'][cours];
+  return Math.max(p.min || 1, Math.ceil(r * invites / k));
+}
+
+/* choix de départ : la carte dans l'ordre du chef, en tournant d'un cran à chaque « autre proposition » ;
+   en mélange, on alterne les spécialités pour la variété */
+function depart(liste, k, essai, melange) {
+  if (!liste.length) return [];
+  let L = liste;
+  if (melange) {
+    const parSpe = new Map();
+    for (const p of liste) { const s = p.sous || ''; if (!parSpe.has(s)) parSpe.set(s, []); parSpe.get(s).push(p); }
+    const rang = s => { const i = SPECIALITES.findIndex(([x]) => x === s); return i < 0 ? 99 : i; };
+    const files = [...parSpe.entries()].sort((a, b) => rang(a[0]) - rang(b[0])).map(e => e[1]); L = [];
+    for (let i = 0; L.length < liste.length; i++) for (const f of files) if (f[i]) L.push(f[i]);
+  }
+  const dec = (essai * Math.max(1, k)) % L.length;
+  return [...L.slice(dec), ...L.slice(0, dec)].slice(0, k);
+}
+
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0 } = {}) {
+  regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
+  if (!SPECIALITES.some(([s]) => s === specialite)) specialite = '';
+  invites = Math.max(MIN_INVITES, Math.min(1000, Math.round(+invites || 0)));
+  essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
+  const budgetPers = budgetCents > 0 ? (budgetTotal ? budgetCents / invites : budgetCents) : 0;
+  const tous = candidats(c, regime, specialite);
+  const parCours = Object.fromEntries(COURS.map(([k]) => [k, tous.filter(p => coursDe(p) === k)]));
+  const K = sortes(invites);
+  const choix = {};
+  for (const [k] of COURS) {
+    const n = Math.min(K[k], parCours[k].length);
+    choix[k] = depart(parCours[k], n, essai, !specialite);
+  }
+  const coutPers = () => COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length) * p.prixCents, 0), 0) / invites;
+  /* au-dessus du budget : on remplace le produit le plus cher par le moins cher encore libre du même cours */
+  const messages = [];
+  if (budgetPers) {
+    for (let tour = 0; tour < 60 && coutPers() > budgetPers; tour++) {
+      let mieux = null;
+      for (const [k] of COURS) for (const p of choix[k]) {
+        const q = parCours[k].filter(x => !choix[k].includes(x) && x.prixCents < p.prixCents).sort((a, b) => a.prixCents - b.prixCents)[0];
+        if (q && (!mieux || p.prixCents - q.prixCents > mieux.gain)) mieux = { k, p, q, gain: p.prixCents - q.prixCents };
+      }
+      if (!mieux) break;
+      choix[mieux.k] = choix[mieux.k].map(x => x === mieux.p ? mieux.q : x);
+    }
+    /* toujours trop cher : un seul dessert, le moins cher, puis plus de dessert du tout */
+    if (coutPers() > budgetPers && choix.desserts.length > 1) choix.desserts = [parCours.desserts.slice().sort((a, b) => a.prixCents - b.prixCents)[0]];
+    if (coutPers() > budgetPers && choix.desserts.length) {
+      choix.desserts = [];
+      /* sans dessert il reste de la marge ? on remet le dessert le moins cher, en remplaçant d'abord les autres cours par les moins chers */
+      const moinsCher = parCours.desserts.slice().sort((a, b) => a.prixCents - b.prixCents)[0];
+      if (moinsCher) { choix.desserts = [moinsCher]; if (coutPers() > budgetPers) choix.desserts = []; }
+      if (!choix.desserts.length) messages.push('Pour tenir votre budget, nous avons retiré les desserts : ajoutez-en depuis la page si vous le souhaitez.');
+    }
+    /* bien en dessous du budget : on remonte vers les produits préférés du chef (ordre de la carte), sans dépasser */
+    for (let tour = 0; tour < 40 && coutPers() < budgetPers * 0.9; tour++) {
+      let fait = false;
+      for (const [k] of COURS) {
+        for (const p of choix[k].slice().sort((a, b) => a.prixCents - b.prixCents)) {
+          const q = parCours[k].find(x => !choix[k].includes(x) && x.prixCents > p.prixCents && (() => { const av = choix[k]; choix[k] = av.map(y => y === p ? x : y); const ok = coutPers() <= budgetPers; choix[k] = av; return ok; })());
+          if (q) { choix[k] = choix[k].map(y => y === p ? q : y); fait = true; break; }
+        }
+        if (fait) break;
+      }
+      if (!fait) break;
+    }
+  }
+  const lignes = [];
+  for (const [k, t] of COURS) for (const p of choix[k]) {
+    const qte = quantite(p, k, invites, choix[k].length);
+    lignes.push({ cours: k, coursNom: t, slug: p.slug, titre: p.titre, rubrique: p.rubrique, unite: p.unite, min: p.min || 1, prixCents: p.prixCents, qte, totalCents: qte * p.prixCents, regime: p.regime, photo: p.photos?.[0]?.src || '', href: `/${p.rubrique}/${p.slug}` });
+  }
+  const totalCents = lignes.reduce((s, l) => s + l.totalCents, 0);
+  const parPersonne = Math.round(totalCents / invites);
+  if (budgetPers && parPersonne > budgetPers * 1.02) messages.push(`Votre budget est un peu juste pour ${invites} invités : notre proposition la plus économique revient à ${(parPersonne / 100).toFixed(2).replace('.', ',')} € TTC par personne.`);
+  if (!lignes.length) messages.push('Aucun produit ne correspond à ces choix : essayez une autre spécialité.');
+  return { regime, specialite, invites, budgetPersCents: Math.round(budgetPers), lignes, totalCents, parPersonne, messages };
+}
+
+module.exports = { composer, SPECIALITES, COURS, coursDe, MIN_INVITES };

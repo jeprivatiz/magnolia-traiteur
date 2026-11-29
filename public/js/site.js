@@ -210,6 +210,50 @@
   }
   badge();
 
+  /* ---------- « Nous composons votre buffet végétarien ou végan » (server/composer.js) ---------- */
+  const compo = $('[data-compo]');
+  if (compo) {
+    const f = $('[data-compo-f]', compo), out = $('[data-compo-r]', compo);
+    const eu = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const h = t => String(t ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
+    let essai = 0, res = null;
+    const coupe = t => String(t || '').split(/\s+[—·]\s+/)[0];
+    const total = () => res.lignes.reduce((s, l) => s + l.qte * l.prixCents, 0);
+    const dessine = () => {
+      const t = total(), pp = Math.round(t / res.invites);
+      const cours = [...new Set(res.lignes.map(l => l.coursNom))];
+      out.innerHTML = `<div class="compo-h"><p><b>Votre buffet ${res.regime === 'vegan' ? '🌱 végan' : '🌿 végétarien'} pour ${res.invites} invités</b></p><p class="compo-tot">${eu(t)} TTC <small>soit ${eu(pp)} par personne${res.budgetPersCents ? ` · budget ${eu(res.budgetPersCents)} / pers.` : ''}</small></p></div>
+        ${res.messages.map(m => `<p class="compo-msg">${h(m)}</p>`).join('')}
+        ${cours.map(c => `<h4>${h(c)}</h4><ul class="compo-l">${res.lignes.map((l, i) => l.coursNom !== c ? '' : `<li>${l.photo ? `<img src="${h(l.photo)}" alt="" loading="lazy">` : '<span class="compo-ph"></span>'}<span class="compo-n"><a href="${h(l.href)}" target="_blank" rel="noopener">${h(coupe(l.titre))}</a><small>${l.regime === 'vegan' ? '🌱 Végan' : '🌿 Végétarien'} · ${eu(l.prixCents)} / ${h(l.unite)}</small></span>
+          <span class="compo-q"><button type="button" data-cq="${i}" data-d="-1" aria-label="Moins">−</button><input type="number" min="${l.min}" value="${l.qte}" data-cqi="${i}" inputmode="numeric" aria-label="Quantité"><button type="button" data-cq="${i}" data-d="1" aria-label="Plus">+</button></span>
+          <b class="compo-pt">${eu(l.qte * l.prixCents)}</b><button type="button" class="compo-x" data-cx="${i}" aria-label="Retirer">×</button></li>`).join('')}</ul>`).join('')}
+        <div class="compo-a"><button type="button" class="btn btn-or" data-compo-add${res.lignes.length ? '' : ' disabled'}>Ajouter à ma sélection et demander mon devis</button><button type="button" class="btn btn-line" data-compo-autre>↻ Une autre proposition</button></div>
+        <p class="compo-note">Quantités modifiables ici ou dans votre sélection. Notre équipe vérifie tout avec vous avant la commande.</p>`;
+      out.hidden = false;
+    };
+    const lance = async () => {
+      const d = new FormData(f);
+      const q = new URLSearchParams({ regime: d.get('regime'), specialite: d.get('specialite'), invites: d.get('invites') || '', budget: d.get('budget') || '', budgetType: d.get('budgetType') === 'total' ? 'total' : 'pers', essai });
+      out.hidden = false; out.innerHTML = '<p class="compo-load">Nous composons votre buffet…</p>';
+      try { res = await (await fetch('/api/composer-buffet?' + q)).json(); dessine(); out.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch { out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
+    out.addEventListener('click', e => {
+      const b = e.target.closest('[data-cq]');
+      if (b) { const l = res.lignes[+b.dataset.cq]; l.qte = Math.max(l.min || 1, l.qte + (+b.dataset.d)); dessine(); return; }
+      const x = e.target.closest('[data-cx]');
+      if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
+      if (e.target.closest('[data-compo-autre]')) { essai++; lance(); return; }
+      if (e.target.closest('[data-compo-add]')) {
+        const note = `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
+        res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note, personnel: null, pack: null, lieu: false }));
+        location.href = '/ma-selection';
+      }
+    });
+    out.addEventListener('change', e => { const i = e.target.dataset.cqi; if (i == null) return; const l = res.lignes[+i]; l.qte = Math.max(l.min || 1, Math.round(+e.target.value) || l.min || 1); dessine(); });
+  }
+
   /* ---------- boutique : filtres et tri sans recharger ---------- */
   const shop = $('[data-shop]');
   if (shop) {
