@@ -743,6 +743,7 @@ const LANDINGS = {
   },
   'buffet-africain': {
     surtitre: 'Traiteur africain · par Magnolia Traiteur',
+    composer: 'specialite', // même compositeur que le Buffet antillais (Buffet ou Produits à l'unité), sans planteur ni bière (Jean-Luc, 2026-11-30)
     signature: 'La chaleur de l’Afrique à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur africain sur Paris et l’Île-de-France', 'Mafé, yassa, alloco, attiéké', 'Livraison 7 j/7', 'Mariages · baptêmes · anniversaires · entreprises'],
     avis: ['mt_51616', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_55632'],
