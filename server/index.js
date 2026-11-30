@@ -853,6 +853,8 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/plateauxPropres', { at: new Date().toISOString() });
   }
+  /* Coffrets à partager (Jean-Luc, 2026-11-30) : ses photos sur fond blanc, descriptions fidèles, Plateau de bonbons (server/coffrets-photos.js) */
+  await require('./coffrets-photos').initCoffretsFondBlanc(store);
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
   if (!(await store.get('_migr/bokitsBuffet'))) {
