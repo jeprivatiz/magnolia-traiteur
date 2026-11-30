@@ -863,6 +863,16 @@ async function createApp(opts = {}) {
       { src: SRC, alt: 'Plat de mini bokits garnis sur un buffet nappé de blanc' }, ...(p.photos || []).filter(x => x?.src !== SRC)] });
     await store.set('_migr/bokitsBuffet', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-30) : Plateau de 80 mini clubs = de vrais mini-clubs en triangle sur un buffet traiteur
+     (Pexels 16436249 et 16436276, Xuân Thống Trần). Les photos qui ne montrent pas de mini-clubs (mini-burgers, sushis, coffret) sont retirées. */
+  if (!(await store.get('_migr/miniClubsBuffet'))) {
+    const p = await store.get('produits/plateau-de-80-mini-clubs');
+    if (p) await store.set('produits/plateau-de-80-mini-clubs', { ...p, photos: [
+      { src: '/site/c/coffrets/mini-clubs-buffet-olives-vertes.webp', alt: 'Mini clubs sandwichs en triangle piqués d’une olive, sur un buffet traiteur' },
+      { src: '/site/c/coffrets/mini-clubs-buffet-olives-noires.webp', alt: 'Plat de mini clubs sandwichs en triangle jambon fromage sur un buffet' },
+    ] });
+    await store.set('_migr/miniClubsBuffet', { at: new Date().toISOString() });
+  }
   /* une seule fois (Jean-Luc, 2026-11-28) : la fiche Barman avait une photo qui ne s'affichait pas (lien Pexels externe) →
      même photo, gardée sur le site ; et les deux forfaits DJ ont chacun leur photo (le 7 h en prenait la même que le 4 h) */
   if (!(await store.get('_migr/barmanDjPhotos'))) {
