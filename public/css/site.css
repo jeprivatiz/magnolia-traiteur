@@ -2252,3 +2252,17 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .lpp-pr { grid-template-columns: 1fr; }
   .lpp-pr-t { padding: 24px 20px 26px; }
 }
+/* photo du plateau Prestige animée (Jean-Luc, 2026-11-30, essai) : le plateau pivote doucement en 3D et flotte,
+   un reflet doré passe sur la photo ; arrêt si l'appareil demande moins d'animations */
+.lpp-pr-ph { overflow: hidden; perspective: 1100px; }
+.lpp-pr-ph img { transform-origin: 50% 60%; animation: lppTourne 9s ease-in-out infinite; filter: drop-shadow(0 18px 22px rgba(20, 30, 25, .22)); will-change: transform; }
+.lpp-pr-ph::after { content: ''; position: absolute; inset: -20% -60%; pointer-events: none; z-index: 1;
+  background: linear-gradient(105deg, transparent 42%, rgba(201, 162, 90, .22) 47%, rgba(255, 248, 225, .55) 50%, rgba(201, 162, 90, .22) 53%, transparent 58%);
+  transform: translateX(-70%); animation: lppReflet 6s ease-in-out infinite 1.2s; }
+.lpp-pr-badge { z-index: 2; }
+@keyframes lppTourne {
+  0%, 100% { transform: rotateY(-12deg) rotateX(5deg) scale(.9) translateY(4px); }
+  50% { transform: rotateY(12deg) rotateX(-1deg) scale(.96) translateY(-10px); }
+}
+@keyframes lppReflet { 0% { transform: translateX(-70%); } 45%, 100% { transform: translateX(70%); } }
+@media (prefers-reduced-motion: reduce) { .lpp-pr-ph img, .lpp-pr-ph::after { animation: none; } .lpp-pr-ph::after { display: none; } }

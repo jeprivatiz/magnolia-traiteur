@@ -916,11 +916,11 @@ const LP_PLATEAUX = {
     ['🚚', 'Livraison offerte à 8 km', 'Dès 150 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant 14 h', 'Une réunion demain midi ? Il est encore temps : vos plateaux sont prêts le lendemain matin.'],
     ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
-    ['🥗', 'Un vrai repas complet', 'Entrée, plat et dessert, pain individuel, une boisson comprise ; plateaux à composer selon vos goûts.'],
+    ['🥗', '100 % froid, prêt à déguster', 'Entrée, plat, fromage, dessert, pain et boisson au choix : un vrai repas complet, sans rien à réchauffer.'],
     ['❄️', 'Pas de réfrigérateur ?', 'Louez nos sacs isothermes Magnolia : 6 plateaux par sac, bien frais jusqu’à la pause déjeuner.'],
   ],
   etapes: [
-    ['Choisissez vos plateaux', 'Nos trois incontournables ou les plateaux du mois du chef. Pour chaque plateau, l’entrée, le plat, le dessert et la boisson au choix.'],
+    ['Choisissez vos plateaux', 'Nos trois plateaux froids, dont un végétarien, ou notre plateau Prestige. Pour chacun, la boisson au choix.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant 14 h. Vous recevez aussitôt votre devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent entre 9 h 30 et 12 h 30, prêts à déguster, avec couverts, serviette et pain.'],
   ],
@@ -932,15 +932,16 @@ const LP_PLATEAUX = {
     surtitre: 'Pour vos équipes',
     titre: 'Le déjeuner de réunion, sans souci',
     texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, présenté dans un plateau individuel fermé, avec couverts, serviette et condiments.', 'Devis immédiat, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
-    points: ['Un plateau végétarien chaque mois', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
+    points: ['Un plateau végétarien, le Jardin potager', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
     ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 150 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
     ['Quand faut-il commander ?', 'La veille avant 14 h. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner, ou louez nos sacs isothermes (6 plateaux par sac).'],
+    ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 150 € de commande, soit environ 8 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Oui : chaque plateau comprend une boisson au choix (canette ou eau 50 cl) et un petit pain individuel. Vous pouvez ajouter des petits pains pour 1 € TTC.'],
-    ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : plusieurs plateaux du mois sont végétariens, et les plateaux à composer proposent des choix sans porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
+    ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
     ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
   ],
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
@@ -957,7 +958,7 @@ function pagePlateaux(c, r) {
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
     : img(B.photo, '', '', 'fetchpriority="high"').replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, r.slug)}">${media}<div class="phero-c wrap">
-    <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p><p class="lead">${esc(r.chapo || r.accroche || '')}</p>
+    <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
     ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau, boisson comprise</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 150 €</p></div></div></section>`;
@@ -971,10 +972,10 @@ function pagePlateaux(c, r) {
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Prestige</span></a>
-    <div class="lpp-pr-t"><p class="eyebrow">Haut de gamme</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
+    <div class="lpp-pr-t"><p class="eyebrow">Haut de gamme${/ · /.test(p.titre || '') ? ' · ' + esc(String(p.titre).split(' · ').pop()) : ''}</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/Boisson/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}<li><b>Boisson au choix</b> comprise</li></ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau, boisson comprise</p>
-    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Composer mon plateau Prestige</a><a class="lnk" href="#plateaux-jour">ou voir nos plateaux standard</a></div></div></div></div>`).join('');
+    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau Prestige</a><a class="lnk" href="#plateaux-froids">ou voir nos plateaux froids</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
