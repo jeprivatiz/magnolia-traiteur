@@ -34,6 +34,15 @@ const PRIORITES = { 'buffet-antillais': {
   plats: { ensuite: [/poulet aux noix de cajou/i, /crevettes [àa] la sauce aigre-douce/i] },
   feculents: { ensuite: [/riz cantonais/i] },
 } };
+/* « Sans porc » (Jean-Luc, 2026-11-30, Buffet chinois et Buffet antillais) : avec les choix à l'unité, aucun produit contenant du porc.
+   Repéré d'après le nom, la description et la composition ; en cas de doute (recettes chinoises qui en contiennent
+   d'habitude : riz cantonais au jambon, bouchées et raviolis à la viande, rouleaux de printemps, bò bún ; antillais : tous les boudins (sang de porc ou boyau de porc),
+   assortiments et coffrets qui contiennent du boudin, haricots rouges souvent cuits avec du porc salé), le produit est écarté. */
+const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais']);
+const PORC = /porc|lardons?|jambon|saucisses?|chorizo|bacon|saindoux/i;
+const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges/i;
+const texteProduit = p => [p.titre, p.extrait, ...(p.description || []), p.sousPhoto, JSON.stringify(p.sections || []), JSON.stringify(p.details || [])].join(' ');
+const avecPorc = p => PORC.test(texteProduit(p)) || PORC_DOUTE.test(p.titre || '');
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
 const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
@@ -158,14 +167,15 @@ function choixParDefaut(p) {
   return { choix, resume: labels.join(', ') };
 }
 
-function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false, sansEntree = false } = {}) {
+function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false, sansEntree = false, sansPorc = false } = {}) {
   spe = spe && produitsSpe(c, spe).length ? spe : '';
   type = spe ? (type === 'unite' ? 'unite' : 'buffet') : type === 'buffet' ? 'buffet' : 'cocktail';
   moment = type !== 'cocktail' ? '' : moment === 'aperitif' ? 'aperitif' : 'dinatoire';
   const cuisine = cuisineDe(spe);
   sansDessert = type === 'unite' && !!sansDessert;
   sansEntree = type === 'unite' && !sansDessert && !!sansEntree;
-  const nomType = spe ? (type === 'unite' ? (sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
+  sansPorc = type === 'unite' && AVEC_SANS_PORC.has(spe) && !!sansPorc;
+  const nomType = spe ? (type === 'unite' ? (sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) + (sansPorc ? ' sans porc' : '') : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
   invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budget = budgetCents > 0 ? Math.round(budgetTotal ? budgetCents : budgetCents * invites) : 0;
@@ -232,7 +242,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
      reste du budget une fois les éléments demandés comptés ; si rien ne tient, on laisse de côté les derniers éléments */
   let menu = null;
   if (type === 'unite') {
-    const P = produitsSpe(c, spe);
+    const P = produitsSpe(c, spe).filter(p => !sansPorc || !avecPorc(p));
     const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {}, sansDessert, sansEntree });
     if (budget) {
       for (let k = extras.length; k >= 0 && !menu; k--) {
@@ -322,4 +332,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
