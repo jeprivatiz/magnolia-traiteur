@@ -248,3 +248,23 @@ test('buffet indien « Entrées en assortiment » : seulement des entrées, pour
   assert.match(r.titre, /assortiment d’entrées indiennes pour 40 invités/);
   assert.ok(r.lignes.reduce((t, l) => t + l.qte, 0) >= 40);
 });
+
+test('La carte Magnolia : repas à l’assiette (une entrée, un plat, un dessert pour tous), fromage en option, art de la table, jamais de buffet', () => {
+  const S = 'carte-magnolia', mk = (slug, titre, rangement, prixCents) => ({ slug, titre, rubrique: S, rangement, unite: 'personne', min: 5, prixCents });
+  const L = [mk('carp', 'Carpaccio de tomates', 'entrees', 690), mk('fg', 'Foie gras', 'entrees', 790), mk('bourg', 'Bœuf bourguignon', 'plats', 2189), mk('rp', 'Rôti de porc', 'plats', 2189),
+    mk('magret', 'Magret de canard', 'plats', 2849), mk('trio', 'Le trio affiné', 'fromages', 750), mk('pb', 'Paris-Brest', 'desserts', 790), mk('op', 'Opéra', 'desserts', 790),
+    { slug: 'vaisselle-complete', titre: 'Vaisselle complète', rubrique: 'indispensables', unite: 'personne', min: 1, prixCents: 828 }];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([[S, L.slice(0, -1)], ['indispensables', [L[L.length - 1]]]]) };
+  const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 80, fromage: true, artTable: true });
+  const g = r.lignes.map(l => [l.groupe, l.slug, l.qte]);
+  assert.deepStrictEqual(r.lignes.map(l => l.groupe), ['Entrées', 'Plats', 'Fromage', 'Desserts', 'Art de la table'], JSON.stringify(g));
+  assert.ok(r.lignes.every(l => l.qte === 80), JSON.stringify(g));
+  assert.match(r.titre, /Votre menu Magnolia \(entrée, plat, fromage, dessert\) pour 80 invités/);
+  const ep = composerFrancais(C, { spe: S, type: 'unite', sansDessert: true, invites: 80 });
+  assert.deepStrictEqual(ep.lignes.map(l => l.groupe), ['Entrées', 'Plats']);
+  const sp = composerFrancais(C, { spe: S, type: 'unite', sansEntree: true, sansPorc: true, invites: 80, essai: 1 });
+  assert.ok(!sp.lignes.some(l => ['rp', 'bourg'].includes(l.slug)), JSON.stringify(sp.lignes.map(l => l.slug))); /* bourguignon : souvent des lardons */
+  const b = composerFrancais(C, { spe: S, type: 'unite', invites: 80, fromage: true, budgetCents: 5000 }); /* 50 € par personne */
+  assert.ok(b.totalCents <= 80 * 5000 * 1.05 && b.totalCents > 80 * 4419, b.totalCents);
+  assert.ok(!b.lignes.some(l => /pack/i.test(l.titre)));
+});

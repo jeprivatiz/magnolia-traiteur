@@ -216,13 +216,19 @@ function composerHtml() {
 function composerFrancaisHtml(c, { spe = '' } = {}) {
   const CF = require('./composer-francais');
   const cuisine = spe.replace(/^buffet-/, '').replace(/-/g, ' ');
+  const carte = spe === CF.CARTE; /* La carte Magnolia (2026-11-30) : repas à l'assiette, pas de buffet */
   const O = CF.options(c);
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
   const chip = (p, k) => `<label class="compo-opt" data-href="${esc(prodHref(p))}"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
-    <summary><span class="compo-ico">✨</span><span><b>${spe ? `Nous composons votre buffet ${esc(cuisine)} en quelques secondes` : 'Nous composons votre cocktail ou buffet français en quelques secondes'}</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
+    <summary><span class="compo-ico">✨</span><span><b>${carte ? 'Nous composons votre menu Magnolia en quelques secondes' : spe ? `Nous composons votre buffet ${esc(cuisine)} en quelques secondes` : 'Nous composons votre cocktail ou buffet français en quelques secondes'}</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
-      <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${spe ? `<input type="hidden" name="spe" value="${esc(spe)}">
+      <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${carte ? `<input type="hidden" name="spe" value="${esc(spe)}">
+        <label><input type="radio" name="formule" value="unite" checked> 🍽️ Entrée, plat, dessert</label>
+        <label><input type="radio" name="formule" value="unite-ep"> 🥗 Entrée + plat</label>
+        <label><input type="radio" name="formule" value="unite-pd"> 🍰 Plat + dessert</label>
+        <label class="compo-sp compo-fro"><input type="checkbox" name="fromage" value="oui" checked> 🧀 Avec fromage <small>(entre le plat et le dessert)</small></label>
+        <label class="compo-sp"><input type="checkbox" name="sansPorc" value="oui" data-sans-porc> 🚫 Sans porc</label>` : spe ? `<input type="hidden" name="spe" value="${esc(spe)}">
         <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}${/ien$/.test(cuisine) ? 'nes' : 'es'})</small></label>
         <label><input type="radio" name="formule" value="unite"> 🥘 Entrée, plat, dessert <small>(produits à l’unité)</small></label>
         <label><input type="radio" name="formule" value="unite-ep"> 🍛 Entrée + plat <small>(produits à l’unité)</small></label>
@@ -236,6 +242,7 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="2000" inputmode="numeric" value="30" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
+      ${carte ? `<fieldset class="compo-art"><legend>🍽️ Art de la table <small>assiettes, couverts et verres pour chaque invité : idéal pour un mariage</small></legend><label><input type="radio" name="artTable" value="oui" checked> Oui, une belle table complète</label><label><input type="radio" name="artTable" value="non"> Non merci</label></fieldset>` : ''}
       <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('vin', 'Vin')}${CF.AVEC_PLANTEUR.has(spe) ? ouiNon('planteur', 'Planteur maison') : ''}${ouiNon('personnel', 'Personnel', '(service)')}</div>
       ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
@@ -965,7 +972,7 @@ ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" 
     <p class="regimes-q">Que recherchez-vous ?</p>
     <div class="regimes-b"><button type="button" data-regime-f="vegan" aria-pressed="false">🌱 Végan uniquement <b class="nb">${prods.filter(p => p.regime === 'vegan').length}</b></button><button type="button" data-regime-f="vegetarien" aria-pressed="false">🌿 Végétarien <small>(lait, œufs, fromage)</small> <b class="nb">${prods.filter(p => p.regime === 'vegetarien').length}</b></button><button type="button" class="on" data-regime-f="" aria-pressed="true">Les deux <b class="nb">${prods.length}</b></button></div>
   </div>
-  ${composerHtml()}` : ''}
+  ${composerHtml()}` : ''}${r?.slug === 'carte-magnolia' ? composerFrancaisHtml(c, { spe: 'carte-magnolia' }) : ''}
   <p class="count"><span data-count>${prods.length}</span> prestations · tarifs TTC${q ? ` pour « ${esc(q)} »` : ''}</p>
   ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${(r?.textesSections || {})[k] ? `<div class="bloc-intro">${String(r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l.replace(/\{mois\}/g, require('./plateaux-repas').moisLibelle()))}</p>`).join('')}</div>` : ''}${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}

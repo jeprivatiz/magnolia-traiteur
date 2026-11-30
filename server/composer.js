@@ -97,7 +97,7 @@ function depart(liste, k, essai, melange) {
 
 /* produits : liste imposée (compositeur d'une spécialité, ex. Buffet antillais « produits à l'unité ») : pas de filtre
    végétarien, les accompagnements sont servis comme accompagnements ; sansPack : le client a déjà pris un pack */
-function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false, seulesEntrees = false } = {}) {
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false, seulesEntrees = false, sortes: sortesImposees = null, genereux = true } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
   /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
   const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
@@ -128,7 +128,8 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     t.forEach(p => gardes.add(p));
     [...t, ...e].forEach(p => enTete.add(p));
   }
-  const K = sortes(invites);
+  /* sortesImposees : La carte Magnolia, repas à l'assiette = une entrée, un plat, un dessert pour tous (2026-11-30) */
+  const K = sortesImposees || sortes(invites);
   const choix = {};
   for (const [k] of COURS) {
     const n = Math.min(K[k], parCours[k].length);
@@ -182,7 +183,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
       if (!fait) break;
     }
     /* toujours en dessous : des quantités plus généreuses (jusqu'à + 50 %), sans dépasser le budget de plus de 5 % */
-    while (coutPers() < budgetPers && gen < 1.5) {
+    while (genereux && coutPers() < budgetPers && gen < 1.5) {
       gen = Math.round((gen + 0.05) * 100) / 100;
       if (coutPers() > budgetPers * MARGE_BUDGET) { gen = Math.round((gen - 0.05) * 100) / 100; break; }
     }
