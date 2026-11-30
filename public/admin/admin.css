@@ -2984,3 +2984,4 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
   .ra-env .btn { margin-left: 0; width: 100%; }
 }
 #raf textarea { resize: vertical; line-height: 1.45; }
+.ra-essai-res { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6efe2; border: 1px solid #e6d9bf; font-size: .88rem; line-height: 1.5; }

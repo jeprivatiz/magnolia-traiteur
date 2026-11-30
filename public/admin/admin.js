@@ -434,8 +434,16 @@
     $('[data-rk-save]')?.addEventListener('click', async ev => { lire(); ev.target.disabled = true; try { await sauverR(); rerender(); } catch (err) { toast(err.message, true); ev.target.disabled = false; } });
     $('[data-rk-essai]')?.addEventListener('click', async ev => {
       lire(); ev.target.disabled = true;
-      try { const r = await api(A + '/remarketing/essai', { method: 'POST', body: { i: RK.etape, etape: e(), email: $('[data-essai=email]').value, tel: $('[data-essai=tel]').value } }); toast(`Essai : e-mail ${r.email || '—'} · SMS ${r.sms || '—'}${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}`); }
-      catch (err) { toast(err.message, true); }
+      try { const r = await api(A + '/remarketing/essai', { method: 'POST', body: { i: RK.etape, etape: e(), email: $('[data-essai=email]').value, tel: $('[data-essai=tel]').value } }); toast(`Essai : e-mail ${r.email || '—'} · SMS ${r.sms || '—'}${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}`);
+        /* résultat gardé à l'écran (le message en bas disparaît vite) */
+        const em = $('[data-essai=email]').value.trim(), tl = $('[data-essai=tel]').value.trim(), h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const lignes = [];
+        if (r.email && r.email !== '—') lignes.push(r.email === 'envoyé' ? `✅ E-mail d’essai remis à Brevo à ${h} pour <b>${esc(em)}</b>. Il arrive en général en moins d’une minute : regardez aussi les <b>Indésirables (spams)</b> et l’onglet <b>Promotions</b> de Gmail. S’il part de la même adresse que l’expéditeur (infos@…), Gmail le range parfois seulement dans « Envoyés » : essayez avec une autre adresse.` : `⚠ E-mail non parti (${esc(r.email)})${em ? ` pour ${esc(em)}` : ''}.`);
+        if (r.sms && r.sms !== '—') lignes.push(r.sms === 'envoyé' ? `✅ SMS d’essai envoyé à ${h} au <b>${esc(tl)}</b>.` : `⚠ SMS non parti : ${esc(r.sms)}.`);
+        if (!r.brevo) lignes.push('⚠ Brevo n’est pas branché sur ce site : rien n’est vraiment parti (mode test).');
+        const res = $('[data-ra-essai-res]'); if (res) { res.hidden = !lignes.length; res.innerHTML = lignes.join('<br>'); }
+      }
+      catch (err) { toast(err.message, true); const res = $('[data-ra-essai-res]'); if (res) { res.hidden = false; res.innerHTML = '⚠ ' + esc(err.message); } }
       ev.target.disabled = false;
     });
     apercu();
@@ -531,7 +539,7 @@
             <label>Dates de naissance<select data-s="naissance">${rkOpts([['oui', 'Oui'], ['non', 'Non']], R.sources.naissance ? 'oui' : 'non')}</select></label></div>
             <p class="muted sm">Quand la date de naissance est sur la fiche, c’est elle qui compte. Sinon on reprend le jour et le mois de la dernière fête d’anniversaire faite avec nous.</p></fieldset>
           ${ecrit ? `<div class="row rk-save"><button type="button" class="btn or" data-ra-save>💾 Enregistrer les réglages</button><span class="muted sm">${R.majLe ? `Enregistré le ${esc(dateH(R.majLe))}${R.majPar ? ' par ' + esc(R.majPar) : ''}` : 'Réglages conseillés par défaut, pas encore enregistrés.'}</span></div>
-          <fieldset class="df-fs rk-essai"><legend>Recevoir un essai de la relance ${RA.etape + 1}</legend><div class="rk-f2"><label>Votre e-mail<input data-essai="email" type="email" value="${esc(d.moi.email)}"></label><label>Votre portable<input data-essai="tel" value="${esc(d.moi.tel)}"></label></div><button type="button" class="btn sm ghost" data-ra-essai>📨 M’envoyer l’essai</button><p class="muted sm">L’essai part seulement à vous, avec l’exemple d’Alexandra.</p></fieldset>` : '<p class="muted sm">Votre compte peut voir ces réglages mais pas les changer (droit « Envois groupés »).</p>'}
+          <fieldset class="df-fs rk-essai"><legend>Recevoir un essai de la relance ${RA.etape + 1}</legend><div class="rk-f2"><label>Votre e-mail<input data-essai="email" type="email" value="${esc(d.moi.email)}"></label><label>Votre portable<input data-essai="tel" value="${esc(d.moi.tel)}"></label></div><button type="button" class="btn sm ghost" data-ra-essai>📨 M’envoyer l’essai</button><p class="muted sm">L’essai part seulement à vous, avec l’exemple d’Alexandra.</p><p class="ra-essai-res" data-ra-essai-res hidden></p></fieldset>` : '<p class="muted sm">Votre compte peut voir ces réglages mais pas les changer (droit « Envois groupés »).</p>'}
         </form></section>
         <aside class="rk-side"><section class="box rk-prev"><div class="rk-ph"><h2>Aperçu</h2><span class="pr-dev"><button type="button" class="${RA.vue === 'email' ? 'on' : ''}" data-ra-vue="email">✉ E-mail</button><button type="button" class="${RA.vue === 'sms' ? 'on' : ''}" data-ra-vue="sms">💬 SMS</button></span></div>
           <div class="df-tel rk-tel"><div class="df-ile"></div><div class="df-st"><b>${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b><span>▂▄▆ 5G ▭</span></div><div class="rk-ecran" data-ra-ecran><p class="muted sm" style="padding:20px">Chargement…</p></div></div>
@@ -625,8 +633,16 @@
     $('[data-ra-save]')?.addEventListener('click', async ev => { lire(); ev.target.disabled = true; try { await sauver(); RA.data = null; const y = scrollY; await render(); scrollTo(0, y); } catch (err) { toast(err.message, true); ev.target.disabled = false; } });
     $('[data-ra-essai]')?.addEventListener('click', async ev => {
       lire(); ev.target.disabled = true;
-      try { const r = await api(A + '/relance-anniv/essai', { method: 'POST', body: { i: RA.etape, reglages: R, email: $('[data-essai=email]').value, tel: $('[data-essai=tel]').value } }); toast(`Essai : e-mail ${r.email || '—'} · SMS ${r.sms || '—'}${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}`); }
-      catch (err) { toast(err.message, true); }
+      try { const r = await api(A + '/relance-anniv/essai', { method: 'POST', body: { i: RA.etape, reglages: R, email: $('[data-essai=email]').value, tel: $('[data-essai=tel]').value } }); toast(`Essai : e-mail ${r.email || '—'} · SMS ${r.sms || '—'}${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}`);
+        /* résultat gardé à l'écran (le message en bas disparaît vite) */
+        const em = $('[data-essai=email]').value.trim(), tl = $('[data-essai=tel]').value.trim(), h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const lignes = [];
+        if (r.email && r.email !== '—') lignes.push(r.email === 'envoyé' ? `✅ E-mail d’essai remis à Brevo à ${h} pour <b>${esc(em)}</b>. Il arrive en général en moins d’une minute : regardez aussi les <b>Indésirables (spams)</b> et l’onglet <b>Promotions</b> de Gmail. S’il part de la même adresse que l’expéditeur (infos@…), Gmail le range parfois seulement dans « Envoyés » : essayez avec une autre adresse.` : `⚠ E-mail non parti (${esc(r.email)})${em ? ` pour ${esc(em)}` : ''}.`);
+        if (r.sms && r.sms !== '—') lignes.push(r.sms === 'envoyé' ? `✅ SMS d’essai envoyé à ${h} au <b>${esc(tl)}</b>.` : `⚠ SMS non parti : ${esc(r.sms)}.`);
+        if (!r.brevo) lignes.push('⚠ Brevo n’est pas branché sur ce site : rien n’est vraiment parti (mode test).');
+        const res = $('[data-ra-essai-res]'); if (res) { res.hidden = !lignes.length; res.innerHTML = lignes.join('<br>'); }
+      }
+      catch (err) { toast(err.message, true); const res = $('[data-ra-essai-res]'); if (res) { res.hidden = false; res.innerHTML = '⚠ ' + esc(err.message); } }
       ev.target.disabled = false;
     });
     apercu();
