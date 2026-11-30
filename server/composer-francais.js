@@ -133,11 +133,7 @@ const SOFTS = [
 /* Bière (Jean-Luc, 2026-11-30) : choix « Bière » à part dans le moteur (Oui / Non, comme le vin), 1 canette de 33 cl pour 2 invités, la moins chère des canettes
    de bière en ligne et avec un prix dans La cave (Heineken 33 cl) ; rien tant que la fiche n'a pas de prix. */
 const BIERE_INVITES_PAR_CANETTE = 2;
-const BIERE = /bi[eè]re|heineken|tsingtao/i;
-/* choix « Bière » SEULEMENT sur le moteur Buffet chinois, avec la Tsingtao (Jean-Luc, 2026-11-30) : retiré de tous les autres
-   moteurs (la Heineken sert aux plateaux repas livrés). */
-const BIERE_SPE = { 'buffet-chinois': /tsingtao/i };
-const BIERE_NOM = { 'buffet-chinois': 'chinoise, Tsingtao 33 cl' };
+const BIERE = /bi[eè]re|heineken/i;
 /* Vin : 1 bouteille de 75 cl pour 3 invités (2 verres chacun), en nombre de bouteilles 50 % blanc, 30 % rouge, 20 % rosé
    (Jean-Luc, 2026-11-29) ; le moins cher de chaque couleur ; les bouteilles restantes de l'arrondi vont d'abord au blanc */
 const VIN_INVITES_PAR_BOUTEILLE = 3;
@@ -254,9 +250,8 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
       extras.push({ nom: 'les boissons', lignes: L });
     }
   }
-  if (biere && BIERE_SPE[spe]) {
-    const T = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && BIERE.test(p.titre || '') && /canette|33 ?cl/i.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents);
-    const bi = T.find(p => BIERE_SPE[spe].test(p.titre || ''));
+  if (biere) {
+    const bi = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && BIERE.test(p.titre || '') && /canette|33 ?cl/i.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0];
     if (bi) extras.push({ nom: 'la bière', lignes: [ligne(bi, Math.max(bi.min || 1, Math.ceil(invites / BIERE_INVITES_PAR_CANETTE)), 'Bière')] });
   }
   if (vin) {
@@ -413,4 +408,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { BIERE_SPE, BIERE_NOM, ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, BIERE_INVITES_PAR_CANETTE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, BIERE_INVITES_PAR_CANETTE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };

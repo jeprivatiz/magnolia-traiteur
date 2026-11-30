@@ -2266,3 +2266,6 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 }
 @keyframes lppReflet { 0% { transform: translateX(-70%); } 45%, 100% { transform: translateX(70%); } }
 @media (prefers-reduced-motion: reduce) { .lpp-pr-ph img, .lpp-pr-ph::after { animation: none; } .lpp-pr-ph::after { display: none; } }
+
+/* mention « barquettes micro-ondables » sous le titre des incontournables (Jean-Luc, 2026-11-30) */
+.lpp-mo { display: inline-flex; align-items: center; gap: 8px; margin: -4px 0 14px; padding: 8px 16px; border-radius: 999px; background: #fff4dc; border: 1px solid var(--or-2); color: var(--vert); font-weight: 600; font-size: .95rem; }
