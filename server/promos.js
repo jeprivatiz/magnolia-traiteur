@@ -114,8 +114,21 @@ function lien(p, c) {
   return '/offre/' + p.id;
 }
 
-/* photo du pop-up : celle choisie, sinon la première vraie photo d'une prestation concernée (une fiche « maison » d'abord) */
-const photoDe = (p, L) => p.photo || (L.find(x => x.maison && x.photos?.[0]?.src) || L.find(x => x.photos?.[0]?.src))?.photos[0].src || '';
+/* photo du pop-up (Jean-Luc, 2026-11-30 : « jamais une photo qui fait IA ») : celle choisie dans l'offre, sinon une photo
+   déjà validée comme vraie photo : vignette ou bandeau de la rubrique / de la spécialité (data/credits-photos-univers.md),
+   bandeau de la boutique pour « tout le site ». Les photos des fiches ne servent qu'en dernier recours (certaines viennent du brouillon). */
+const estImage = u => !!u && !/\.(mp4|mov|webm)(\?|$)/i.test(u);
+function photoDe(p, L, c = {}) {
+  if (p.photo) return p.photo;
+  const rubs = c.rubriques || [], cands = [];
+  if (p.portee === 'tout') cands.push(c.reglages?.bandeaux?.boutique?.photo);
+  if (p.portee === 'rubriques') for (const s of p.cibles || []) { const r = rubs.find(x => x.slug === s); if (r) cands.push(r.photoAccueil, r.bandeauPhoto, r.photo); }
+  if (p.portee === 'specialites') for (const s of p.cibles || []) { const x = specialites(c).find(y => y.slug === s), r = rubs.find(y => y.slug === x?.rubrique), so = (r?.sous || []).find(y => y.slug === s); if (so) cands.push(so.photoVignette, so.photo, so.bandeauPhoto); }
+  if (p.portee === 'produits') for (const s of p.cibles || []) cands.push(c.bySlug?.get(s)?.photos?.[0]?.src);
+  const prods = L.map(x => x.photos?.[0]?.src).filter(Boolean);
+  cands.push(...prods.filter(u => /pexels|unsplash|-client-|client-\d/i.test(u)), ...prods);
+  return cands.find(estImage) || '';
+}
 /* adresses des pages « concernées » : fiches des prestations, rubriques / spécialités choisies, page de l'offre */
 function pagesConcernees(p, c, L) {
   const out = new Set([lien(p, c), '/offre/' + p.id]);
@@ -130,7 +143,7 @@ function pourSite(c, now) {
     const t = textes(p, c);
     const sauf = p.portee === 'tout' ? (c.produits || []).filter(x => !concerne(p, x)).map(x => x.slug) : null;
     const L = produitsConcernes(p, c);
-    return { id: p.id, type: p.type, valeur: p.valeur, minCents: p.minCents || 0, fin: p.fin, popup: p.popup !== false, photo: photoDe(p, L), lien: lien(p, c), ...t,
+    return { id: p.id, type: p.type, valeur: p.valeur, minCents: p.minCents || 0, fin: p.fin, popup: p.popup !== false, photo: photoDe(p, L, c), lien: lien(p, c), ...t,
       tout: p.portee === 'tout', sauf, slugs: p.portee === 'tout' ? null : L.map(x => x.slug),
       reglage: { parVisite: p.parVisite ?? 1, max: p.maxAffichages ?? 3, repos: p.reposJours ?? 3, delai: p.delaiSec ?? 10, accueil: /accueil|partout/.test(p.pages || 'partout'),
         pages: !p.pages || p.pages === 'partout' || (p.portee === 'tout' && /concernees/.test(p.pages)) ? null : /concernees/.test(p.pages) ? pagesConcernees(p, c, L) : [] } };

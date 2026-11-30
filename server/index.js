@@ -2037,7 +2037,7 @@ async function createApp(opts = {}) {
   const infosPromo = (p, c) => {
     const L = PROMOS.produitsConcernes(p, c);
     const sousCout = p.type === 'pct' ? L.filter(x => x.prixCents != null && x.coutCents > 0 && Math.round(x.prixCents * (1 - p.valeur / 100)) < x.coutCents).map(x => titreTexte(x.titre)) : [];
-    return { ...PROMOS.textes(p, c), lien: PROMOS.lien(p, c), nbProduits: L.length, exemples: L.slice(0, 6).map(x => ({ titre: titreTexte(x.titre), photo: x.photos?.[0]?.src || '', prixCents: x.prixCents, promoCents: x.prixCents == null || p.type !== 'pct' ? null : Math.round(x.prixCents * (1 - p.valeur / 100)) })), sousCout, dateFin: PROMOS.dateLongue(p.fin), dateDebut: PROMOS.dateLongue(p.debut) };
+    return { ...PROMOS.textes(p, c), lien: PROMOS.lien(p, c), photoAuto: PROMOS.photoDe(p, L, c), nbProduits: L.length, exemples: L.slice(0, 6).map(x => ({ titre: titreTexte(x.titre), photo: x.photos?.[0]?.src || '', prixCents: x.prixCents, promoCents: x.prixCents == null || p.type !== 'pct' ? null : Math.round(x.prixCents * (1 - p.valeur / 100)) })), sousCout, dateFin: PROMOS.dateLongue(p.fin), dateDebut: PROMOS.dateLongue(p.debut) };
   };
   A.get('/promos', wrap(async (req, res) => {
     const c = await cat.get();
