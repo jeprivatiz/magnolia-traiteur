@@ -1052,6 +1052,17 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), sushisSansLogo: true });
   }
+  /* Grand plateau de sushis : photo plus élégante (Jean-Luc, 2026-11-30) : grand plat rond sushis et sashimis sur fond sombre,
+     Pexels 31393430 (Matheus Bertelli). Une fois, seulement si la fiche montre encore l'ancienne photo. */
+  const RSg = await store.get('site/reglages');
+  if (RSg && !RSg.grandPlateauSushi2) {
+    const p = await store.get('produits/plateau-japonais-75-pieces');
+    if (p && (p.photos || []).some(ph => ph.src === '/site/sushis/grand-plateau-75.webp')) {
+      await store.set('produits/plateau-japonais-75-pieces', { ...p, photos: p.photos.map(ph => ph.src === '/site/sushis/grand-plateau-75.webp'
+        ? { ...ph, src: '/site/sushis/grand-plateau-75-v2.webp', alt: 'Grand plateau de sushis, makis et sashimis en assortiment' } : ph) });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), grandPlateauSushi2: true });
+  }
   /* chiffres de l'accueil (Jean-Luc, 2026-11-22) : « 800 / plus de 800 prestations par an » à la place du nombre de prestations en ligne, et « Sur Google, plus de 650 avis ». Une fois. */
   const RSh = await store.get('site/reglages');
   if (RSh && !RSh.chiffre800) {
@@ -2747,7 +2758,7 @@ const PHOTOS_FICHES = [
 const SUSHI_ANCIENNE_ADRESSE = 'https://www.magnoliatraiteur.fr/wp-content/uploads/2024/01/';
 const PLATEAUX_SUSHIS = [
   { slug: 'plateau-japonais-75-pieces', titre: 'Grand plateau de sushis en assortiment', pieces: 75, prixCents: 9790, pour: 'pour 15 à 20 personnes en cocktail (3 à 4 pièces par personne)',
-    photo: '/site/sushis/grand-plateau-75.webp',
+    photo: '/site/sushis/grand-plateau-75-v2.webp',
     compo: ['9 sushis saumon', '9 sushis crevette', '9 sushis saumon laqué sésame', '4 makis saumon', '8 makis concombre', '8 makis avocat', '8 makis thon cuit mayonnaise', '8 cristal saumon', '8 californias saumon', '4 californias thon cuit mayonnaise oignons frits'] },
   { slug: 'plateau-japonais-38-pieces', titre: 'Plateau de sushis gourmet en assortiment', pieces: 38, prixCents: 6590, pour: 'pour 8 à 9 personnes en cocktail (3 à 4 pièces par personne)',
     photo: '/site/sushis/plateau-gourmet-38.webp',
