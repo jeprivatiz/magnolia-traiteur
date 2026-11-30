@@ -16,7 +16,7 @@ const { MARGE_BUDGET, packConseille, CONSEIL_PACK, composer } = require('./compo
 const RUB_VEGE = 'traiteur-vegetarien-vegan';
 function produitsSpe(c, spe) {
   /* d'abord les fiches de la spécialité elle-même, puis celles qu'elle partage (accras, samoussas…), chacune dans l'ordre de la carte */
-  return [...c.bySlug.values()].filter(p => p && p.rubrique !== RUB_VEGE && (p.sous === spe || (p.autresSous || []).includes(spe)))
+  return [...c.bySlug.values()].filter(p => p && p.rubrique !== RUB_VEGE && (p.sous === spe || (p.autresSous || []).includes(spe) || p.rubrique === spe))
     .sort((a, b) => (a.sous === spe ? 0 : 1) - (b.sous === spe ? 0 : 1) || (a.ordre ?? 0) - (b.ordre ?? 0));
 }
 /* produits proposés en premier en « Produits à l'unité » (Jean-Luc, 2026-11-29) : antillais = colombo de poulet d'abord
@@ -50,11 +50,18 @@ const PRIORITES = { 'buffet-antillais': {
    Repéré d'après le nom, la description et la composition ; en cas de doute (recettes chinoises qui en contiennent
    d'habitude : riz cantonais au jambon, bouchées et raviolis à la viande, rouleaux de printemps, bò bún ; antillais : tous les boudins (sang de porc ou boyau de porc),
    assortiments et coffrets qui contiennent du boudin, haricots rouges souvent cuits avec du porc salé), le produit est écarté. */
+/* La carte Magnolia (Jean-Luc, 2026-11-30) : repas servi à l'assiette, pas de buffet. Entrée + plat + dessert, entrée + plat
+   ou plat + dessert, fromage en option ; une seule entrée, un seul plat, un seul dessert pour tous les invités ;
+   « Art de la table » mis en avant (souvent des mariages) : assiettes, couverts et verres pour chaque invité. */
+const CARTE = 'carte-magnolia';
+const SORTES_CARTE = { entrees: 1, plats: 1, feculents: 0, desserts: 1 };
+const ART_TABLE = ['vaisselle-complete', 'set-de-vaisselle-complet-par-personne', 'grand-pack-traiteur-vaisselle-en-dur'];
+const CONSEIL_ART = '🍽️ Art de la table : assiettes, couverts et verres pour chacun de vos invités. Une belle table, rien à prévoir, et nous reprenons tout après la réception.';
 /* « Entrées en assortiment » (Jean-Luc, 2026-11-30) : 5e choix du Buffet indien, entrées à l'unité seulement */
 const AVEC_ASSORTIMENT = new Set(['buffet-indien']);
-const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais', 'buffet-indien', 'buffet-libanais']);
+const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais', 'buffet-indien', 'buffet-libanais', 'carte-magnolia']);
 const PORC = /porc|lardons?|jambon|saucisses?|chorizo|bacon|saindoux/i;
-const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges|momos/i;
+const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges|momos|tartiflette|bourguignon|paupiette|bolognaise/i;
 const texteProduit = p => [p.titre, p.extrait, ...(p.description || []), p.sousPhoto, JSON.stringify(p.sections || []), JSON.stringify(p.details || [])].join(' ');
 const avecPorc = p => PORC.test(texteProduit(p)) || PORC_DOUTE.test(p.titre || '');
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
@@ -183,8 +190,10 @@ function choixParDefaut(p) {
   return { choix, resume: labels.join(', ') };
 }
 
-function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false, sansEntree = false, seulesEntrees = false, sansPorc = false } = {}) {
+function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false, sansEntree = false, seulesEntrees = false, sansPorc = false, fromage = false, artTable = false } = {}) {
   spe = spe && produitsSpe(c, spe).length ? spe : '';
+  const carte = spe === CARTE;
+  if (carte) type = 'unite';
   type = spe ? (type === 'unite' ? 'unite' : 'buffet') : type === 'buffet' ? 'buffet' : 'cocktail';
   moment = type !== 'cocktail' ? '' : moment === 'aperitif' ? 'aperitif' : 'dinatoire';
   const cuisine = cuisineDe(spe);
@@ -192,14 +201,20 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   sansEntree = type === 'unite' && !sansDessert && !!sansEntree;
   seulesEntrees = type === 'unite' && AVEC_ASSORTIMENT.has(spe) && !!seulesEntrees;
   sansPorc = type === 'unite' && AVEC_SANS_PORC.has(spe) && !!sansPorc;
-  const nomType = spe ? (type === 'unite' ? (seulesEntrees ? `assortiment d’entrées ${cuisine}nes` : sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) + (sansPorc ? ' sans porc' : '') : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
+  fromage = carte && !!fromage;
+  const services = [!sansEntree && 'entrée', 'plat', fromage && 'fromage', !sansDessert && 'dessert'].filter(Boolean);
+  const nomType = carte ? `menu Magnolia (${services.join(', ')})${sansPorc ? ' sans porc' : ''}` : spe ? (type === 'unite' ? (seulesEntrees ? `assortiment d’entrées ${cuisine}nes` : sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) + (sansPorc ? ' sans porc' : '') : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
   invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budget = budgetCents > 0 ? Math.round(budgetTotal ? budgetCents : budgetCents * invites) : 0;
   const messages = [];
 
-  /* 1. ce qui s'ajoute à la nourriture, dans l'ordre : boissons, vin, personnel, options */
+  /* 1. ce qui s'ajoute à la nourriture, dans l'ordre : (art de la table), boissons, vin, personnel, options */
   const extras = [];
+  if (carte && artTable) {
+    const p = ART_TABLE.map(s => c.bySlug.get(s)).find(x => x && x.statut !== 'masque' && x.prixCents > 0);
+    if (p) extras.push({ nom: 'l’art de la table', lignes: [ligne(p, Math.max(p.min || 1, invites), 'Art de la table', { conseil: CONSEIL_ART })] });
+  }
   if (boissons) {
     const B = c.byRub.get(RUB_BOISSONS) || [];
     /* toujours le moins cher de chaque sorte, pour tenir le budget du client (Jean-Luc, 2026-11-29) :
@@ -252,15 +267,31 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   const coutF = p => qteF(p) * p.prixCents;
   let f = null, gardes = extras.length, complements = [];
   /* sous le budget, le Petit pack traiteur passe avant les plateaux (Jean-Luc, 2026-11-29), sauf si le client a déjà pris un pack ou de la vaisselle */
-  const dejaPack = (opts || []).some(o => /pack|vaisselle/i.test(String(o)));
+  const dejaPack = carte || (opts || []).some(o => /pack|vaisselle/i.test(String(o))); /* carte : jamais le Petit pack (buffet) */
   const pk = budget && !dejaPack ? packConseille(c, invites) : null;
   const lignePack = pk && ligne(pk.p, pk.qte, 'Pour une réception réussie', { conseil: CONSEIL_PACK });
   /* produits à l'unité : entrées, plats, accompagnements et desserts pour le nombre d'invités (server/composer.js), dans ce qui
      reste du budget une fois les éléments demandés comptés ; si rien ne tient, on laisse de côté les derniers éléments */
   let menu = null;
   if (type === 'unite') {
-    const P = produitsSpe(c, spe).filter(p => !sansPorc || !avecPorc(p));
-    const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {}, sansDessert, sansEntree, seulesEntrees });
+    const P = produitsSpe(c, spe).filter(p => (!sansPorc || !avecPorc(p)) && !(carte && rangementDe(p) === 'fromages'));
+    /* carte : le fromage (une assiette par invité, le moins cher de la carte) est compté à part, entre le plat et le dessert */
+    const fr = fromage ? produitsSpe(c, spe).filter(p => rangementDe(p) === 'fromages' && p.statut !== 'masque' && p.prixCents > 0).sort((a, b) => a.prixCents - b.prixCents)[0] : null;
+    const qFr = fr ? Math.max(fr.min || 1, invites) : 0, coutFr = fr ? qFr * fr.prixCents : 0;
+    const compo = fb => {
+      const m = composer(c, { produits: P, invites, budgetCents: fb ? Math.max(1, fb - coutFr) : 0, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {}, sansDessert, sansEntree, seulesEntrees,
+        ...(carte ? { sortes: SORTES_CARTE, genereux: false } : {}) });
+      if (fr) {
+        const i = m.lignes.findIndex(l => l.cours === 'desserts' || l.cours === 'pack');
+        m.lignes.splice(i < 0 ? m.lignes.length : i, 0, { cours: 'fromages', coursNom: 'Fromage', slug: fr.slug, titre: fr.titre, rubrique: fr.rubrique, unite: fr.unite, min: fr.min || 1, prixCents: fr.prixCents, qte: qFr, totalCents: coutFr, photo: fr.photos?.[0]?.src || '', href: `/${fr.rubrique}/${fr.slug}` });
+        m.totalCents += coutFr;
+        /* le message « budget un peu juste » de composer() ne comptait pas le fromage : on le refait sur le total */
+        m.messages = m.messages.filter(x => !/^Votre budget est un peu juste/.test(x));
+        m.parPersonne = Math.round(m.totalCents / invites);
+        if (fb && m.totalCents > fb * MARGE_BUDGET) m.messages.unshift(`Votre budget est un peu juste pour ${invites} invités : notre proposition la plus économique revient à ${eu(m.parPersonne)} TTC par personne.`);
+      }
+      return m;
+    };
     if (budget) {
       for (let k = extras.length; k >= 0 && !menu; k--) {
         const fb = budget - extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);
@@ -349,4 +380,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
