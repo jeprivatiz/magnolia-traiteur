@@ -52,6 +52,7 @@ Licence Pexels : usage commercial gratuit, sans obligation de citer l'auteur (ht
 | Fiche « contorsionniste-2-4-min » (Contorsionniste, à la place de la page de brochure) | https://www.pexels.com/photo/11496079/ | 22/11/2026 (sans brochure) |
 | Fiche « diseuse-de-bonne-aventure-1-heure » (Tirage de cartes de tarot, à la place de la page de brochure) | https://www.pexels.com/photo/7181711/ | 22/11/2026 (sans brochure) |
 | Fiche « animations-pour-enfants » (Animation d’anniversaire pour enfants, à la place de la page de brochure) | https://www.pexels.com/photo/8385870/ | 22/11/2026 (sans brochure) |
+| Bandeau de la page Anniversaire (/anniversaire) : femme qui souffle les bougies de son gâteau, entourée de ses amis (photo Alexander Mass) | https://www.pexels.com/photo/joyful-birthday-celebration-with-friends-and-cake-photo-by-alexander-mass-32333375/ | 30/11/2026 (affichée depuis Pexels, modifiable dans Photos & textes › Bandeaux des pages › Anniversaire) |
 | Fiche « casino » (Table de roulette de casino, à la place de la page de brochure) | https://www.pexels.com/photo/7594343/ | 22/11/2026 (sans brochure) |
 | Fiche « blind-test » (Amis en plein jeu, à la place de la page de brochure) | https://www.pexels.com/photo/8763175/ | 22/11/2026 (sans brochure) |
 | Fiche « karaoke » (Karaoké entre amis, à la place de la page de brochure) | https://www.pexels.com/photo/30489716/ | 22/11/2026 (sans brochure) |
