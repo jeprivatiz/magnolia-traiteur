@@ -36,10 +36,11 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const rubs = c.rubriques.filter(r => !r.discret).map(r => r.slug);
     assert.equal(rubs.indexOf('plateaux-repas'), rubs.indexOf('coffrets-plateaux') + 1, 'juste après Coffrets & plateaux');
     const L = c.byRub.get('plateaux-repas');
-    assert.equal(L.length, 11);
+    assert.equal(L.length, 12);
     assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
-    assert.equal(L[0].prixCents, 2900); assert.equal(L[0].coutCents, null); assert.equal(L[0].photos.length, 3);
-    for (const p of L.slice(1)) {
+    assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
+    for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.ok(x.photos.length >= 3); }
+    for (const p of L.slice(2)) {
       assert.equal(p.min, 3); assert.equal(p.delaiCommande, '48 h'); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
       assert.ok(p.photos[0].src.startsWith('/site/c/plateaux-repas/') && fs.existsSync(path.join(__dirname, '..', 'public', p.photos[0].src)), p.slug);
     }
@@ -48,9 +49,14 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
     assert.match(page, /29,00/);
+    const iJour = page.indexOf('Les plateaux du jour'), iTous = page.indexOf('Nos plateaux repas complets');
+    assert.ok(iJour > 0 && iTous > iJour, 'plateaux du jour en premier');
+    assert.ok(page.indexOf('Soleil des îles') > iJour && page.indexOf('Soleil des îles') < iTous);
+    assert.ok(page.indexOf('Jardin de Canton') > iJour && page.indexOf('Jardin de Canton') < iTous);
     assert.doesNotMatch(page, /\bHT\b/);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).text();
     assert.match(fiche, /Poulet teriyaki/);
+    assert.match(fiche, /dès 3 plateaux/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
@@ -92,4 +98,15 @@ test('anciens noms renommés une fois : nouvelle adresse, minimum 3, commande 48
   assert.match(n.sousPhoto.join(' '), /48 h à l’avance/);
   const r = await store.get('rubriques/plateaux-repas');
   assert.match(r.chapo, /48 h/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
+});
+
+test('plateau antillais déjà créé à 29 € : passe à 19,90 € (achat 8 € HT) ; plateau chinois ajouté', async () => {
+  const docs = new Map();
+  const store = { async get(k) { return docs.get(k) ?? null; }, async set(k, v) { docs.set(k, v); }, async delete(k) { docs.delete(k); }, async list() { return []; } };
+  for (const m of ['plateauxRepas1', 'plateauxRepas2', 'plateauRepasAntillais1']) await store.set('_migr/' + m, { at: 'x' });
+  await store.set('produits/' + P.ANTILLAIS.slug, { slug: P.ANTILLAIS.slug, prixCents: 2900, coutCents: null });
+  await P.initPlateauxRepas(store);
+  const a = await store.get('produits/' + P.ANTILLAIS.slug);
+  assert.equal(a.prixCents, 1990); assert.equal(a.coutCents, 880);
+  assert.equal((await store.get('produits/' + P.CHINOIS.slug)).prixCents, 1990);
 });

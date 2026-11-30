@@ -42,6 +42,9 @@ const prodHref = p => '/' + p.rubrique + '/' + p.slug;
 const kb = (c, photo, cle = '') => photo && c.reglages?.effetBandeaux !== false ? ` kb kb${[...String(cle)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3 + 1}` : '';
 /* « Description sous la photo » : **gras**, lignes « - … » = puces (groupées en une liste), ligne vide = petit espace */
 const PUCE = /^[-•]\s+/;
+/* pluriel d'une unité : « 3 plateaux », « 5 gâteaux », « 4 pièces » ; « lot de 6 » et mots déjà au pluriel inchangés */
+const plurUnite = (u, n) => { u = String(u || ''); if (!(n > 1) || !u || / de /.test(u)) return u; const m = /^(\S+)(.*)$/.exec(u); const w = m[1];
+  return /[sxz]$/i.test(w) ? u : (/(au|eu)$/i.test(w) && !/^(bleu|pneu)$/i.test(w) ? w + 'x' : w + 's') + m[2]; };
 function sousPhotoHtml(lignes) {
   const fort = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*\*/g, '');
   let h = '', puces = [];
@@ -1079,7 +1082,7 @@ function produit(c, p) {
     <div class="fiche-info">
       <p class="eyebrow"><a href="/${esc(r.slug)}">${esc(r.nom)}</a></p>
       <h1>${titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
-      <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` <strong class="portion">(${esc(p.contenuPortion)})</strong>` : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(p.unite || '')}${p.min > 1 && p.unite && !/s$/.test(p.unite) ? 's' : ''}</span>` : ''}</p>
+      <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` <strong class="portion">(${esc(p.contenuPortion)})</strong>` : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
       <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>

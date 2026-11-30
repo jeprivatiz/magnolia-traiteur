@@ -588,7 +588,8 @@
     const qte0 = P.min || 1;
     const propInv = perPers && nbInv > qte0 ? nbInv : 0;
     const R = P.regles || {};
-    const plur = (u, n) => (n > 1 && u && !/[sx]$/.test(u) && !/ de /.test(u) ? u + 's' : u);
+    /* pluriel : « 3 plateaux » (mots en -au / -eu : x), sinon s ; « lot de 6 » inchangé */
+    const plur = (u, n) => (n > 1 && u && !/[sxz]$/.test(u) && !/ de /.test(u) ? u + (/(au|eu)$/.test(u) && !/^(bleu|pneu)$/.test(u) ? 'x' : 's') : u);
     let html = '';
     if (!P.lieu) html += `<div class="conf-q"><span class="lab">Quantité</span><div class="qty"><button type="button" data-q="-1" aria-label="Moins">−</button><input type="number" name="qte" min="${P.min || 1}" value="${qte0}" inputmode="numeric" aria-label="Quantité"><button type="button" data-q="1" aria-label="Plus">+</button></div><span class="unit" data-unit>${esc(plur(P.unite || '', qte0))}</span></div>${P.min > 1 || P.delai ? `<p class="small">${P.min > 1 ? `Minimum : ${P.min} ${esc(plur(P.unite || '', P.min))}` : ''}${P.min > 1 && P.delai ? ' · ' : ''}${P.delai ? `<b class="delai-cmd">À commander ${esc(P.delai)} à l’avance</b>` : ''}</p>` : ''}${propInv ? `<p class="small"><button type="button" class="lnk-inv" data-inv="${propInv}">Mettre ${propInv} ${esc(plur(P.unite || '', propInv))} (vos invités)</button></p>` : ''}`;
     /* règle de Jean-Luc (2026-11-28) : 1 personne de service pour 25 invités, donnée comme simple indication */
@@ -640,7 +641,7 @@
        au moins 5 pièces par entrée choisie. Repéré par `parPieces` sur le groupe ; sinon une portion par personne. */
     const regleG = fs => { const g = (P.groupes || []).find(x => x.id === fs.dataset.g) || {}; const mn = g.minParVariete || 1, sg = g.singulier || 'choix';
       const k = g.parPieces && +g.parPersonne > 1 ? +g.parPersonne : 1, u = g.parPieces ? 'pièce' : 'portion';
-      return { g, mn, sg, sgs: /[sx]$/.test(sg) ? sg : sg + 's', k, u, us: u + 's', parPers: k > 1 ? `${k} ${u}s par personne` : `une par personne` }; };
+      return { g, mn, sg, sgs: plur(sg, 2), k, u, us: plur(u, 2), parPers: k > 1 ? `${k} ${plur(u, 2)} par personne` : `une par personne` }; };
     /* quantité libre (lasagnes du Buffet italien, Jean-Luc 2026-11-29) : le client choisit son nombre de parts,
        sans lien obligatoire avec le nombre d'invités ; 0 = pas de lasagnes, sinon au moins « minParVariete » (5) */
     const libre = (fs, qte) => {
