@@ -973,7 +973,7 @@ function pagePlateaux(c, r) {
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Prestige</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Haut de gamme${/ · /.test(p.titre || '') ? ' · ' + esc(String(p.titre).split(' · ').pop()) : ''}</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
-    <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/Boisson/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}<li><b>Boissons</b> en supplément, 1 €</li></ul>
+    <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau Prestige</a><a class="lnk" href="#plateaux-froids">ou voir nos plateaux froids</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
