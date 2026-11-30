@@ -980,7 +980,8 @@ function pagePlateaux(c, r) {
   const schema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: L.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
   const fin = `<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBadge(c)}</section>`;
   const barre = `<div class="lpp-barre" data-lpp-barre><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-vert" href="tel:${esc(tel)}" aria-label="Appeler le ${esc(R.telephone || '')}">${icon.phone}<span>Appeler</span></a></div><script>(()=>{const b=document.querySelector('[data-lpp-barre]'),h=document.querySelector('.lp-hero .land-cta');if(!b||!h||!('IntersectionObserver'in window)){b&&b.classList.add('on');return}new IntersectionObserver(e=>b.classList.toggle('on',!e[0].isIntersecting&&e[0].boundingClientRect.top<0)).observe(h)})()</script>`;
-  const body = `${hero}${defile}${atouts}${etapes}${blocs}${avisHtml}${equipe}${PR.zoneHtml()}${faq}
+  /* logos des entreprises clientes sous la bande défilante orange (Jean-Luc, 2026-11-30 : la page s'adresse aux entreprises) */
+  const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${etapes}${blocs}${avisHtml}${equipe}${PR.zoneHtml()}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}${barre}`;
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
     scripts: `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${V}" defer></script>` });
