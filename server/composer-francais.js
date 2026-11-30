@@ -33,14 +33,26 @@ const PRIORITES = { 'buffet-antillais': {
   entrees: { toujours: [/^nems aux crevettes/i], ensuite: [/assortiment de bouch[ée]es vapeur/i, /^raviolis frits aux crevettes/i] },
   plats: { ensuite: [/poulet aux noix de cajou/i, /crevettes [àa] la sauce aigre-douce/i] },
   feculents: { ensuite: [/riz cantonais/i] },
+},
+/* Buffet indien et Buffet libanais (2026-11-30) : première proposition = les classiques (choix de Claude) */
+'buffet-indien': {
+  entrees: { ensuite: [/^samossas l[ée]gumes/i, /^chicken tikka salade/i, /^oignon bhajia/i] },
+  plats: { ensuite: [/^butter chicken/i, /^agneau rogan josh/i] },
+  feculents: { ensuite: [/^naan$/i, /^riz au safran/i] },
+},
+'buffet-libanais': {
+  entrees: { ensuite: [/^houmous/i, /^taboul[ée]/i, /^falafel/i] },
+  plats: { ensuite: [/chich taouk/i, /^kefta/i] },
+  feculents: { ensuite: [/^riz oriental aux vermicelles/i] },
+  desserts: { ensuite: [/^baklawa/i] },
 } };
 /* « Sans porc » (Jean-Luc, 2026-11-30, Buffet chinois et Buffet antillais) : avec les choix à l'unité, aucun produit contenant du porc.
    Repéré d'après le nom, la description et la composition ; en cas de doute (recettes chinoises qui en contiennent
    d'habitude : riz cantonais au jambon, bouchées et raviolis à la viande, rouleaux de printemps, bò bún ; antillais : tous les boudins (sang de porc ou boyau de porc),
    assortiments et coffrets qui contiennent du boudin, haricots rouges souvent cuits avec du porc salé), le produit est écarté. */
-const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais']);
+const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais', 'buffet-indien', 'buffet-libanais']);
 const PORC = /porc|lardons?|jambon|saucisses?|chorizo|bacon|saindoux/i;
-const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges/i;
+const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges|momos/i;
 const texteProduit = p => [p.titre, p.extrait, ...(p.description || []), p.sousPhoto, JSON.stringify(p.sections || []), JSON.stringify(p.details || [])].join(' ');
 const avecPorc = p => PORC.test(texteProduit(p)) || PORC_DOUTE.test(p.titre || '');
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
@@ -56,7 +68,7 @@ function servis(p) {
 }
 function completer(c, reste, invites, depasse = 0, spe = '') {
   /* spécialité : ses propres coffrets, corbeilles et assortiments à partager */
-  const P = spe ? produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /coffret|corbeille|assortiment|plateau/i.test(p.titre || '') && !/pack/i.test(p.titre || ''))
+  const P = spe ? produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /coffret|corbeille|assortiment|plateau/i.test(p.titre || '') && !/pack/i.test(p.titre || '') && !/^(pi[èe]ce|portion)s?$/i.test(String(p.unite || '').trim()))
     : (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && COMPLEMENTS.test(p.titre || ''))
       .filter(p => !/antill|japon|italien|liban|chinois|bokit/i.test(p.titre || ''));
   /* un complément est toujours prévu pour TOUS les invités, ou pas du tout (Jean-Luc, 2026-11-29 : « une entrée pour
@@ -116,9 +128,11 @@ function pieces(p) {
   const m = t.match(/(\d{1,2})\s*pi[èe]ces?/i); /* le premier nombre cité = le total (« 20 pièces raffinées : 14 salées… ») */
   return m ? +m[1] : null;
 }
+/* formule de spécialité : entrée (ou mezzés) + plat + dessert d'abord ; « … ou … » (au choix) compte une étape de moins */
+const complete = p => { const t = p.titre || ''; return /entr[ée]e|mezz[ée]/i.test(t) + /plat/i.test(t) + /dessert/i.test(t) - / ou /i.test(t); };
 function formules(c, type, moment = '', spe = '') {
   /* spécialité : ses formules buffet par personne, de la plus complète (la plus chère) à la plus simple */
-  if (spe) return produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || '') && rangementDe(p) === 'buffets').sort((a, b) => b.prixCents - a.prixCents);
+  if (spe) return produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || '') && rangementDe(p) === 'buffets').sort((a, b) => complete(b) - complete(a) || b.prixCents - a.prixCents);
   const L = (c.byRub.get(RUB_FOOD) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || ''));
   let t = L.filter(p => (type === 'buffet' ? /buffet/i : /cocktail/i).test(p.titre || ''));
   if (type !== 'buffet' && moment) {

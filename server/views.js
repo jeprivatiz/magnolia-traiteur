@@ -220,7 +220,7 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
     <summary><span class="compo-ico">✨</span><span><b>${spe ? `Nous composons votre buffet ${esc(cuisine)} en quelques secondes` : 'Nous composons votre cocktail ou buffet français en quelques secondes'}</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
     <form class="compo-f" data-compo-f novalidate>
       <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${spe ? `<input type="hidden" name="spe" value="${esc(spe)}">
-        <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}es)</small></label>
+        <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}${/ien$/.test(cuisine) ? 'nes' : 'es'})</small></label>
         <label><input type="radio" name="formule" value="unite"> 🥘 Entrée, plat, dessert <small>(produits à l’unité)</small></label>
         <label><input type="radio" name="formule" value="unite-ep"> 🍛 Entrée + plat <small>(produits à l’unité)</small></label>
         <label><input type="radio" name="formule" value="unite-pd"> 🍰 Plat + dessert <small>(produits à l’unité)</small></label>${CF.AVEC_SANS_PORC.has(spe) ? `
@@ -673,6 +673,7 @@ const LANDINGS = {
   },
   'buffet-libanais': {
     surtitre: 'Traiteur libanais · par Magnolia Traiteur',
+    composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'La générosité libanaise à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur libanais sur Paris et l’Île-de-France', 'Mezzés, grillades et douceurs orientales', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
     avis: ['mt_56616', 'mt_54332', 'mt_43443', 'mt_26919', 'mt_53782', 'mt_59271'],
@@ -779,6 +780,7 @@ const LANDINGS = {
   },
   'buffet-indien': {
     surtitre: 'Traiteur indien · par Magnolia Traiteur',
+    composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les épices de l’Inde à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur indien sur Paris et l’Île-de-France', 'Tandoori, tikka massala, naans et biryani', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     avis: ['mt_49756', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169'],
