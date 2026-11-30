@@ -109,7 +109,7 @@ const PLATEAUX = [
 ];
 
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
-const SECTIONS = { parSections: true, ordreSections: ['plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
+const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
 const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
@@ -175,6 +175,7 @@ async function initPlateauxRepas(store) {
   await photosJeanLuc(store);
   await plateauxAComposer(store);
   await landingSeo(store);
+  await prestige(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -573,6 +574,53 @@ async function sacLocation(store) {
   await store.set('_migr/sacIsothermeLocation', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : un plateau « Prestige », plus haut de gamme, mis en avant en tête de page (section « plateaux-prestige ») ;
+   les trois plateaux fixes deviennent « Plateau standard · … ». Prestige à composer comme les autres, avec les produits nobles
+   de La carte Magnolia (repas servis à table). Prix proposé par Claude : 45 € TTC, achat 27 € (−40 %), à valider par Jean-Luc.
+   Photo : plateau noir à couvercle (vraie photo de produit, déjà utilisée pour les plateaux du jour). Une fois. */
+const PRESTIGE_SLUG = 'plateau-repas-prestige';
+const PRESTIGE_CHOIX = {
+  entree: ['Foie gras & douceur de figues', 'Tartare de noix de Saint-Jacques', 'Salade de jeunes pousses aux gambas'],
+  plat: ['Magret de canard et sa sauce', 'Saumon, sauce beurre blanc', 'Souris d’agneau confite'],
+  dessert: ['Paris-Brest praliné', 'Opéra chocolat-café', 'Millefeuille à la crème'],
+};
+const PRESTIGE_SOUS_PHOTO = ['Notre plateau haut de gamme, pour vos clients, vos comités de direction et les grandes occasions, composé à votre goût :', '',
+  '- **Entrée au choix** : foie gras & douceur de figues, tartare de noix de Saint-Jacques ou salade de jeunes pousses aux gambas',
+  '- **Plat au choix** : magret de canard et sa sauce, saumon sauce beurre blanc ou souris d’agneau confite',
+  '- **Fromage** : le trio affiné',
+  '- **Pain** : petit pain individuel',
+  '- **Dessert au choix** : Paris-Brest praliné, opéra chocolat-café ou millefeuille à la crème',
+  '- **Boisson au choix** : Coca-Cola (canette), Coca-Cola Zéro (canette), eau Evian (50 cl), eau pétillante San Pellegrino (50 cl) ou jus d’orange (canette)', '',
+  LIVRE, DELAI];
+const PRESTIGE_EXTRAIT = 'Notre plateau haut de gamme · Foie gras, Saint-Jacques ou gambas · Magret, saumon beurre blanc ou souris d’agneau · Trio de fromages affinés · Dessert de pâtissier.';
+const STANDARDS = ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-tradition-francaise'];
+async function prestige(store) {
+  if (await store.get('_migr/plateauPrestige')) return;
+  if (!(await store.get('produits/' + PRESTIGE_SLUG))) {
+    const f = fiche(['prestige', 'Prestige', 4500, '', [], ['Gluten', 'Œufs', 'Lait', 'Poissons', 'Crustacés', 'Mollusques', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sulfites'], '', false], -10);
+    await store.set('produits/' + PRESTIGE_SLUG, { ...f, id: PRESTIGE_SLUG, slug: PRESTIGE_SLUG, titre: 'Plateau repas Prestige', rangement: 'plateaux-prestige', moisPlateau: [],
+      prixCents: 4500, coutCents: achat(4500), extrait: PRESTIGE_EXTRAIT, description: [PRESTIGE_EXTRAIT], sousPhoto: PRESTIGE_SOUS_PHOTO,
+      photos: [{ src: PHOTO_JOUR, alt: 'Plateau repas Prestige Magnolia : saumon, gambas et légumes dans un plateau noir à couvercle' }],
+      groupes: [
+        groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 foies gras et 1 tartare.', PRESTIGE_CHOIX.entree),
+        groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', PRESTIGE_CHOIX.plat),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', PRESTIGE_CHOIX.dessert),
+        GROUPE_BOISSON, GROUPE_PAIN, GROUPE_SAC,
+      ] });
+  }
+  for (const slug of STANDARDS) {
+    const p = await store.get('produits/' + slug);
+    if (p && /^Plateau repas · /.test(p.titre || '')) await store.set('produits/' + slug, { ...p, titre: p.titre.replace(/^Plateau repas · /, 'Plateau standard · '), updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const ordre = r.ordreSections || [];
+    await store.set('rubriques/' + SLUG, { ...r, ordreSections: ordre.includes('plateaux-prestige') ? ordre : ['plateaux-prestige', ...ordre],
+      titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Notre plateau Prestige', ...((r.titresSections || {})['plateaux-jour'] === 'Nos trois plateaux, toute l’année' ? { 'plateaux-jour': 'Nos trois plateaux standard, toute l’année' } : {}) } });
+  }
+  await store.set('_migr/plateauPrestige', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -679,4 +727,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
