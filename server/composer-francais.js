@@ -9,7 +9,7 @@
    le client peut les retirer). Règles : formules 10 invités minimum (ou le minimum de la fiche), 1 personne de service
    pour 25 invités, 4 h minimum. */
 const { rangementDe } = require('./seed');
-const { MARGE_BUDGET, packConseille, CONSEIL_PACK, composer } = require('./composer');
+const { MARGE_BUDGET, packConseille, CONSEIL_PACK, composer, sortes: sortesDe } = require('./composer');
 /* Même compositeur sur une page de spécialité (Jean-Luc, 2026-11-29 : Buffet antillais) : « Votre sélection » = Buffet
    (les formules buffet de la spécialité) ou Produits à l'unité (entrées, plats, accompagnements, desserts de la spécialité,
    composés pour le nombre d'invités par server/composer.js). Boissons, vin, personnel, options, budget : identiques. */
@@ -30,8 +30,9 @@ const PRIORITES = { 'buffet-antillais': {
 },
 /* Buffet chinois (2026-11-30) : les nems toujours en entrée ; première proposition = les classiques d'un buffet chinois */
 'buffet-chinois': {
-  entrees: { toujours: [/^nems aux crevettes/i], ensuite: [/assortiment de bouch[ée]es vapeur/i, /^raviolis frits aux crevettes/i] },
-  plats: { ensuite: [/poulet aux noix de cajou/i, /crevettes [àa] la sauce aigre-douce/i] },
+  entrees: { toujours: [/^nems aux crevettes/i], ensuite: [/assortiment de bouch[ée]es vapeur/i, /^samoussas au b/i] },
+  /* variété (2026-11-30) : une viande et un poisson, pas de crevettes en plat puisque les nems en ont */
+  plats: { ensuite: [/poulet aux noix de cajou/i, /filet de poisson [àa] la sauce aigre-douce/i] },
   feculents: { ensuite: [/riz cantonais/i] },
 },
 /* Buffet indien et Buffet libanais (2026-11-30) : première proposition = les classiques (choix de Claude) */
@@ -59,6 +60,17 @@ const SORTES_CARTE = { entrees: 1, plats: 1, feculents: 0, desserts: 1 };
 const CARTE_DEUX_PLATS = 20;
 const POISSON = /poisson|cabillaud|saumon|saint-jacques|thon|bar\b|dorade|sole|lotte|crevette|gambas|homard|langouste|truite|merlu|colin|daurade/i;
 const FAMILLES_CARTE = { plats: p => POISSON.test(p.titre || '') ? 'poisson' : 'viande' };
+/* Variété des menus de spécialité (Jean-Luc, 2026-11-30, Buffet chinois) : ingrédient principal d'un produit, jamais deux fois
+   entre les entrées et les plats d'un même menu (une seule entrée aux crevettes, pas de plat aux crevettes s'il y en a déjà) ;
+   2 plats = de préférence une viande ET un poisson ou des fruits de mer ; 2 desserts différents. */
+const INGREDIENTS = [['crevette', /crevette|crustac|gambas|prawn|hacao|scampi|dombr[ée]s aux crevettes/i], ['crabe', /crabe/i], ['langouste', /langouste|homard/i],
+  ['saint-jacques', /saint-jacques/i], ['seiche', /seiche|calamar|sipi|poulpe|chatrou|lambi/i], ['morue', /morue/i],
+  ['poisson', /poisson|fish|cabillaud|saumon|thon|lotte|vivaneau|\bbar\b|dorade|daurade|battera/i], ['canard', /canard/i],
+  ['poulet', /poulet|chicken|murg|volaille|\bcoq\b|yakitori|taouk/i], ['porc', /porc|travers/i], ['boeuf', /b(œ|oe|o)uf|beef|kefta|keema/i],
+  ['agneau', /agneau|mutton|gosht|cabri|lamb|rogan|kofta/i], ['grenouille', /grenouille/i]];
+const MER = new Set(['crevette', 'crabe', 'langouste', 'saint-jacques', 'seiche', 'morue', 'poisson']);
+const ingredientDe = p => (INGREDIENTS.find(([, re]) => re.test(p.titre || '')) || [''])[0];
+const FAMILLES_SPE = { plats: { de: p => { const i = ingredientDe(p); return MER.has(i) ? 'mer' : i ? 'viande' : 'autre'; }, ordre: ['viande', 'mer'] } };
 /* service à table : 1 personne de service pour 10 invités (Jean-Luc, 2026-11-30), contre 1 pour 25 en buffet */
 const INVITES_PAR_SERVEUR_TABLE = 10;
 const ART_TABLE = ['vaisselle-complete', 'set-de-vaisselle-complet-par-personne', 'grand-pack-traiteur-vaisselle-en-dur'];
@@ -286,7 +298,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     const qFr = fr ? Math.max(fr.min || 1, invites) : 0, coutFr = fr ? qFr * fr.prixCents : 0;
     const compo = fb => {
       const m = composer(c, { produits: P, invites, budgetCents: fb ? Math.max(1, fb - coutFr) : 0, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {}, sansDessert, sansEntree, seulesEntrees,
-        ...(carte ? { sortes: { ...SORTES_CARTE, plats: invites >= CARTE_DEUX_PLATS ? 2 : 1 }, genereux: false, familles: FAMILLES_CARTE } : {}) });
+        ingredient: ingredientDe, ...(carte ? { sortes: { ...SORTES_CARTE, plats: invites >= CARTE_DEUX_PLATS ? 2 : 1 }, genereux: false, familles: FAMILLES_CARTE } : { sortes: { ...sortesDe(invites), plats: Math.max(2, sortesDe(invites).plats), desserts: Math.max(2, sortesDe(invites).desserts) }, familles: FAMILLES_SPE }) });
       if (fr) {
         const i = m.lignes.findIndex(l => l.cours === 'desserts' || l.cours === 'pack');
         m.lignes.splice(i < 0 ? m.lignes.length : i, 0, { cours: 'fromages', coursNom: 'Fromage', slug: fr.slug, titre: fr.titre, rubrique: fr.rubrique, unite: fr.unite, min: fr.min || 1, prixCents: fr.prixCents, qte: qFr, totalCents: coutFr, photo: fr.photos?.[0]?.src || '', href: `/${fr.rubrique}/${fr.slug}` });

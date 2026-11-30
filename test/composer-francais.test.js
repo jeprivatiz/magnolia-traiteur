@@ -290,3 +290,22 @@ test('La carte Magnolia : dès 20 invités un poisson ET une viande, gardés mê
   assert.strictEqual(pers?.qte, 16); /* 4 personnes × 4 h */
   assert.match(pers.conseil, /1 personne de service pour 10 invités, soit 4 pour 40 invités/);
 });
+
+test('variété des spécialités : une seule entrée aux crevettes, pas de plat aux crevettes ensuite, 2 plats viande + mer, 2 desserts', () => {
+  const S = 'buffet-chinois', mk = (slug, titre, rangement, unite, prixCents, ordre) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min: 5, prixCents, ordre });
+  const L = [mk('nems', 'Nems aux crevettes', 'entrees', 'pièce', 120, 1), mk('bc', 'Beignets de crevettes', 'entrees', 'pièce', 200, 2), mk('rc', 'Raviolis frits aux crevettes', 'entrees', 'pièce', 160, 3),
+    mk('np', 'Nems au porc', 'entrees', 'pièce', 120, 4), mk('bb', 'Bouchées au bœuf', 'entrees', 'pièce', 160, 5), mk('pot', 'Potage de crustacés', 'entrees', 'portion', 840, 6),
+    mk('cad', 'Crevettes à la sauce aigre-douce', 'plats', 'portion', 1330, 7), mk('pc', 'Porc au caramel', 'plats', 'portion', 1060, 8), mk('pcaj', 'Poulet aux noix de cajou', 'plats', 'portion', 1020, 9),
+    mk('fp', 'Filet de poisson à la sauce citron', 'plats', 'portion', 1080, 10), mk('riz', 'Riz cantonais', 'accompagnements', 'portion', 590, 11),
+    mk('pco', 'Perles coco', 'desserts', 'pièce', 100, 12), mk('mo', 'Mochi', 'desserts', 'pièce', 120, 13)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  for (const essai of [0, 1, 2, 3, 4]) for (const invites of [12, 40]) {
+    const r = composerFrancais(C, { spe: S, type: 'unite', invites, essai });
+    const t = r.lignes.map(l => l.titre), crev = t.filter(x => /crevette|crustac/i.test(x));
+    assert.ok(crev.length <= 1, t.join(', '));
+    const P = r.lignes.filter(l => l.groupe === 'Plats');
+    assert.strictEqual(P.length, 2, t.join(', '));
+    assert.ok(P.some(l => /poisson|crevette/i.test(l.titre)) && P.some(l => /porc|poulet/i.test(l.titre)), t.join(', '));
+    assert.strictEqual(r.lignes.filter(l => l.groupe === 'Desserts').length, 2, t.join(', '));
+  }
+});
