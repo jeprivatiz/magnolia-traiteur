@@ -217,8 +217,9 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
   const CF = require('./composer-francais');
   const cuisine = spe.replace(/^buffet-/, '').replace(/-/g, ' ');
   const carte = spe === CF.CARTE; /* La carte Magnolia (2026-11-30) : repas à l'assiette, pas de buffet */
-  const CHOIX_SPE = { buffet: `🍽️ Buffet <small>(nos formules ${esc(cuisine)}${/ien$/.test(cuisine) ? 'nes' : 'es'})</small>`, unite: '🥘 Entrée, plat, dessert <small>(produits à l’unité)</small>',
-    'unite-ep': '🍛 Entrée + plat <small>(produits à l’unité)</small>', 'unite-pd': '🍰 Plat + dessert <small>(produits à l’unité)</small>', 'unite-e': '🥟 Entrées en assortiment <small>(produits à l’unité)</small>' };
+  const ENT = CF.MOT_ENTREE[spe] || 'Entrée'; /* libanais : « Mezzés » à la place d'« Entrée » (Jean-Luc, 2026-11-30) */
+  const CHOIX_SPE = { buffet: `🍽️ Buffet <small>(nos formules ${esc(cuisine)}${/ien$/.test(cuisine) ? 'nes' : 'es'})</small>`, unite: `🥘 ${ENT}, plat, dessert <small>(produits à l’unité)</small>`,
+    'unite-ep': `🍛 ${ENT} + plat <small>(produits à l’unité)</small>`, 'unite-pd': '🍰 Plat + dessert <small>(produits à l’unité)</small>', 'unite-e': '🥟 Entrées en assortiment <small>(produits à l’unité)</small>' };
   const choixSpe = CF.ORDRE_CHOIX[spe] || ['buffet', 'unite', 'unite-ep', 'unite-pd', ...(CF.AVEC_ASSORTIMENT.has(spe) ? ['unite-e'] : [])];
   const O = CF.options(c);
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;

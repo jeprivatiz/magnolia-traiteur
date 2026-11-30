@@ -80,6 +80,8 @@ const CONSEIL_ART = '🍽️ Art de la table : assiettes, couverts et verres pou
 const AVEC_ASSORTIMENT = new Set(['buffet-indien', 'buffet-chinois']);
 /* ordre des choix de « Votre sélection » (Jean-Luc, 2026-11-30 : chinois = assortiment d'entrées en premier, buffet en dernier) */
 const ORDRE_CHOIX = { 'buffet-chinois': ['unite-e', 'unite-ep', 'unite', 'unite-pd', 'buffet'] };
+/* mot affiché à la place d'« Entrée » dans les choix du moteur (Jean-Luc, 2026-11-30 : « Mezzés, plat, dessert », « Mezzés + plat ») */
+const MOT_ENTREE = { 'buffet-libanais': 'Mezzés' };
 const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais', 'buffet-indien', 'buffet-libanais', 'carte-magnolia']);
 const PORC = /porc|lardons?|jambon|saucisses?|chorizo|bacon|saindoux/i;
 const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges|momos|tartiflette|bourguignon|paupiette|bolognaise/i;
@@ -386,7 +388,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     if (food > budget * MARGE_BUDGET) {
       messages.push(`Votre budget est insuffisant pour la nourriture : notre ${nomType} le plus économique revient à ${eu(food)} TTC pour ${invites} invités (${eu(f.prixCents)} par personne).`);
       /* spécialité : les produits à l'unité se composent selon le budget (Jean-Luc, 2026-11-29 : plus que 2 buffets antillais) */
-      if (spe) messages.push('Choisissez plutôt « Entrée + plat », « Plat + dessert » ou « Entrée, plat, dessert » à l’unité : nous composons votre menu selon votre budget.');
+      if (spe) { const E = MOT_ENTREE[spe] || 'Entrée'; messages.push(`Choisissez plutôt « ${E} + plat », « Plat + dessert » ou « ${E}, plat, dessert » à l’unité : nous composons votre menu selon votre budget.`); }
       if (extras.length) messages.push(`Les autres éléments demandés (${extras.map(e => e.nom).join(', ')}) s’ajoutent à ce montant.`);
     } else {
       const manque = extras.slice(gardes).map(e => e.nom);
@@ -414,4 +416,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { BIERE_SPE, BIERE_NOM, ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, BIERE_INVITES_PAR_CANETTE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { MOT_ENTREE, BIERE_SPE, BIERE_NOM, ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, BIERE_INVITES_PAR_CANETTE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
