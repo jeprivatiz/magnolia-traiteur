@@ -33,13 +33,32 @@
   }
   /* nom de la spécialité écrit en très fin tout en haut de la photo (« Buffet chinois »…), Jean-Luc 2026-11-30 */
   let nomHero = null;
+  /* 2026-11-30 (2e retour) : nom 2 fois plus gros, qui bat comme un cœur à chaque changement : il grossit jusqu'à 4 fois sa taille puis revient,
+     en même temps que le pavé du bas grossit ; sur téléphone le battement est limité à la largeur de l'écran pour rester lisible */
   function majNomHero(t) {
     if (!hero) return;
-    if (!nomHero) { nomHero = document.createElement('p'); nomHero.className = 'phero-nom'; nomHero.setAttribute('aria-hidden', 'true'); hero.appendChild(nomHero); }
-    if (nomHero.textContent === t && nomHero.classList.contains('on')) return;
+    if (!nomHero) { nomHero = document.createElement('p'); nomHero.className = 'phero-nom'; nomHero.setAttribute('aria-hidden', 'true'); nomHero.innerHTML = '<span></span>'; hero.appendChild(nomHero); }
+    const sp = nomHero.firstChild;
+    if (sp.textContent === t && nomHero.classList.contains('on')) return;
     nomHero.classList.remove('on');
     clearTimeout(nomHero._t);
-    nomHero._t = setTimeout(() => { nomHero.textContent = t || ''; if (t) nomHero.classList.add('on'); }, 260);
+    nomHero._t = setTimeout(() => {
+      sp.textContent = t || '';
+      if (!t) return;
+      nomHero.classList.add('on');
+      if (calme || !sp.animate) return;
+      const w = sp.offsetWidth || 1, h = sp.offsetHeight || 1;
+      const max = Math.min(4, (hero.clientWidth * .96) / w, (hero.clientHeight * .4) / h);
+      const pic = Math.max(1.15, max), rebond = 1 + (pic - 1) * .3;
+      sp.getAnimations().forEach(an => an.cancel());
+      sp.animate([
+        { transform: 'scale(1)', offset: 0 },
+        { transform: `scale(${pic})`, offset: .28, easing: 'ease-in' },
+        { transform: 'scale(1)', offset: .55, easing: 'ease-out' },
+        { transform: `scale(${rebond})`, offset: .72 },
+        { transform: 'scale(1)', offset: 1 },
+      ], { duration: 1700, easing: 'ease-out' });
+    }, 260);
   }
   /* préchargement discret des photos des pays */
   addEventListener('load', () => setTimeout(() => items.forEach(x => { if (x.photo) { const i = new Image(); i.src = x.photo; } }), 1500));
