@@ -60,5 +60,10 @@
   function horsZone(cp) { const c = String(cp || '').replace(/\D/g, ''); return c.length === 5 && !IDF.includes(c.slice(0, 2)); }
   /* coût réel du km pour Magnolia (livreur + véhicule), compté dans la marge des devis : 1 € TTC par défaut */
   function coutKmCents(T) { const v = T && T.livraisonCoutKmCents; return v == null || v === '' || isNaN(+v) ? 100 : Math.max(0, Math.round(+v)); }
-  return { DEFAUT, IDF, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
+  /* Plateaux repas (Jean-Luc, 2026-11-30) : livraison OFFERTE dans un rayon de 8 km autour du laboratoire (Villebon-sur-Yvette),
+     dès le minimum de commande ; au-delà, frais habituels par paliers. Le km envoyé est l'aller-retour estimé (vol d'oiseau × 1,3 × 2),
+     donc 8 km à vol d'oiseau ≈ 21 km aller-retour. */
+  const ZONE_PLATEAUX = { rayonKm: 8, kmAR: Math.round(8 * 1.3 * 2) };
+  function plateauxOfferts(km) { const k = +km || 0; return k > 0 && k <= ZONE_PLATEAUX.kmAR; }
+  return { DEFAUT, IDF, ZONE_PLATEAUX, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
 });

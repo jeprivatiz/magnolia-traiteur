@@ -44,7 +44,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     for (const x of L) { const g = (x.groupes || []).find(y => y.id === 'boisson'); assert.ok(g, 'boisson au choix : ' + x.slug); assert.equal(g.options.length, 5); assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(x.sousPhoto.some(l => /^- \*\*Boisson\*\* : une boisson au choix/.test(l))); }
     assert.match(accueil, /data-vignette="\/site\/v\/accueil\/plateaux-repas\.mp4/);
     for (const p of L.slice(2)) {
-      assert.equal(p.min, 1); assert.equal(p.delaiCommande, '48 h'); assert.equal(p.minCommandeCents, 20000); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
+      assert.equal(p.min, 1); assert.equal(p.delaiCommande, 'la veille avant 14 h'); assert.equal(p.minCommandeCents, 15000); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
       assert.ok(p.photos[0].src.startsWith('/site/c/plateaux-repas/') && fs.existsSync(path.join(__dirname, '..', 'public', p.photos[0].src)), p.slug);
     }
     const r = await fetch(base + '/plateaux-repas');
@@ -59,7 +59,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.doesNotMatch(page, /\bHT\b/);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).text();
     assert.match(fiche, /Poulet teriyaki/);
-    assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:20000/); assert.match(page, /200 € de commande/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
+    assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:15000/); assert.match(page, /150 € de commande/); assert.match(page, /Zone de livraison de nos plateaux repas/); assert.match(page, /data-zp-map/); assert.match(page, /zone-plateaux\.js/); assert.match(page, /Vérifier mon adresse/); assert.match(page, /Au-delà de 8 km, nous consulter/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
@@ -96,11 +96,11 @@ test('anciens noms renommés une fois : nouvelle adresse, minimum 3, commande 48
   await P.initPlateauxRepas(store);
   assert.equal(await store.get('produits/plateau-repas-escale-nordique'), null);
   const n = await store.get('produits/plateau-repas-cap-au-nord');
-  assert.equal(n.titre, 'Plateau repas · Cap au Nord'); assert.equal(n.min, 1); assert.equal(n.delaiCommande, '48 h');
+  assert.equal(n.titre, 'Plateau repas · Cap au Nord'); assert.equal(n.min, 1); assert.equal(n.delaiCommande, 'la veille avant 14 h');
   assert.equal(n.photos[0].src, '/site/c/plateaux-repas/cap-au-nord-v2.webp');
-  assert.match(n.sousPhoto.join(' '), /48 h à l’avance/);
+  assert.match(n.sousPhoto.join(' '), /la veille avant 14 h/);
   const r = await store.get('rubriques/plateaux-repas');
-  assert.match(r.chapo, /48 h.*200 €/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
+  assert.match(r.chapo, /veille avant 14 h.*150 €/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
 });
 
 test('plateau antillais déjà créé à 29 € : passe à 19,90 € (achat 8 € HT) ; plateau chinois ajouté', async () => {
@@ -112,4 +112,10 @@ test('plateau antillais déjà créé à 29 € : passe à 19,90 € (achat 8 �
   const a = await store.get('produits/' + P.ANTILLAIS.slug);
   assert.equal(a.prixCents, 1990); assert.equal(a.coutCents, 880);
   assert.equal((await store.get('produits/' + P.CHINOIS.slug)).prixCents, 1990);
+});
+
+test('livraison des plateaux offerte à moins de 8 km du laboratoire', () => {
+  const L = require('../public/js/livraison-paliers');
+  assert.equal(L.ZONE_PLATEAUX.rayonKm, 8);
+  assert.ok(L.plateauxOfferts(16)); assert.ok(L.plateauxOfferts(21)); assert.ok(!L.plateauxOfferts(22)); assert.ok(!L.plateauxOfferts(0));
 });

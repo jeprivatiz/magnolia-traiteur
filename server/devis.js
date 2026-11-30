@@ -192,7 +192,7 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
     const { base, remisePct } = prixLivraison(tarifs, pu);
     const offerte = pu === 0;
     const des = LIVR.offerteDes(tarifs);
-    out.push({ designation: offerte ? 'Livraison et reprise (offerte)' : 'Livraison et reprise', detail: `${demande.evenement?.ville || ''} · ${demande.livraison.km} km aller-retour${offerte ? (demande.livraison.relance ? ' · offerte (offre spéciale envoyée au client)' : des != null ? ` · offerte au-delà de ${LIVR.eur(des)} TTC de commande` : '') : remisePct ? ' · remise selon le montant de la commande' : ''}`,
+    out.push({ designation: offerte ? 'Livraison et reprise (offerte)' : 'Livraison et reprise', detail: `${demande.evenement?.ville || ''} · ${demande.livraison.km} km aller-retour${offerte ? (demande.livraison.relance ? ' · offerte (offre spéciale envoyée au client)' : demande.livraison.zonePlateaux ? ' · offerte (plateaux repas, moins de 8 km de notre laboratoire)' : des != null ? ` · offerte au-delà de ${LIVR.eur(des)} TTC de commande` : '') : remisePct ? ' · remise selon le montant de la commande' : ''}`,
       qte: demande.livraison.km, unite: 'km', puCents: pu, ...(remisePct ? { puBaseCents: base, remisePct } : {}), coutCents: LIVR.coutKmCents(tarifs), tva: 20, livraison: true });
   }
   return out;

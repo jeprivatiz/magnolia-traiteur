@@ -12,9 +12,11 @@ const SLUG = 'plateaux-repas';
 const achat = c => Math.round(c * 6 / 10);
 const PH = n => `/site/c/plateaux-repas/${n}.webp`;
 const LIVRE = 'Livré dans un plateau et des contenants en bois, avec couverts en bambou, serviette, condiments et pain individuel.';
-const DELAI = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
+const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
+const DELAI = 'À commander la veille avant 14 h. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 150 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
-const MIN_CMD = 20000;
+const MIN_CMD = 15000;
+const DELAI_CMD = 'la veille avant 14 h';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
 const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-2.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-2.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
@@ -95,7 +97,8 @@ const PLATEAUX = [
 
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
 const SECTIONS = { parSections: true, ordreSections: ['plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
-const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
+const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
+const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
@@ -119,7 +122,7 @@ function fiche([slug, nom, prix, compo, lignes, allergenes, regime, sansGluten],
   const extrait = compo + '.';
   return {
     id, slug: id, rubrique: SLUG, autresRubriques: [], rangement: '',
-    titre, prixCents: prix, coutCents: achat(prix), prixTexte: null, unite: 'plateau', min: 1, minimumTexte: null, delaiCommande: '48 h', minCommandeCents: MIN_CMD,
+    titre, prixCents: prix, coutCents: achat(prix), prixTexte: null, unite: 'plateau', min: 1, minimumTexte: null, delaiCommande: DELAI_CMD, minCommandeCents: MIN_CMD,
     extrait, description: [extrait],
     sousPhoto: ['Un repas complet, de l’entrée au dessert :', '', ...lignes.map(([t, x]) => `- **${t}** : ${x}`), '',
       ...(sansGluten ? ['Sans gluten.', ''] : []), LIVRE, DELAI],
@@ -142,6 +145,7 @@ async function initPlateauxRepas(store) {
   await photoEtVideo(store);
   await boissons(store);
   await photosEtVideo2(store);
+  await veille150(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -323,4 +327,40 @@ async function photosEtVideo2(store) {
   await store.set('_migr/plateauxRepasPhotos2', { at: new Date().toISOString() });
 }
 
-module.exports = { BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-11-30) : commande la veille avant 14 h (au lieu de 48 h), livraison dès 150 € (au lieu de 200 €),
+   offerte à moins de 8 km du laboratoire (règle dans public/js/livraison-paliers.js). Textes changés seulement s'ils sont d'origine. Une fois. */
+async function veille150(store) {
+  if (await store.get('_migr/plateauxRepasVeille150')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    await store.set('produits/' + id, { ...p, delaiCommande: p.delaiCommande === '48 h' ? DELAI_CMD : p.delaiCommande,
+      minCommandeCents: p.minCommandeCents === 20000 ? MIN_CMD : p.minCommandeCents,
+      sousPhoto: (p.sousPhoto || []).map(l => (l === DELAI_200 || l === DELAI_2 ? DELAI : l)), updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && (r.chapo === CHAPO_200 || r.chapo === CHAPO_2)) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO });
+  await store.set('_migr/plateauxRepasVeille150', { at: new Date().toISOString() });
+}
+
+/* Section « Zone de livraison de nos plateaux repas » (Jean-Luc, 2026-11-30) : carte du laboratoire + cercle de 8 km,
+   case « Vérifier mon adresse » (public/js/zone-plateaux.js). Placée sous les plateaux sur la page de la rubrique. */
+function zoneHtml() {
+  const min = (MIN_CMD / 100).toLocaleString('fr-FR') + ' €';
+  return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
+<section class="wrap zp" id="zone-de-livraison" data-zp data-zp-min="${MIN_CMD}">
+  <div class="zp-txt">
+    <p class="eyebrow">Livraison</p>
+    <h2>Zone de livraison de nos plateaux repas</h2>
+    <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès ${min} de commande.</p>
+    <ul class="zp-pts"><li>Commande la veille avant 14 h</li><li>Livraison offerte dans le cercle, dès ${min}</li><li>Au-delà, nous consulter : nos frais de livraison habituels s’appliquent, ou faites-nous une demande</li></ul>
+    <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
+      <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
+      <ul class="zp-sugg" data-zp-sugg role="listbox" hidden></ul></div>
+    <p class="zp-res" data-zp-res aria-live="polite" hidden></p>
+    <p class="small">Au-delà de 8 km, nous consulter. <a href="/zone-de-livraison">Nos frais de livraison</a> · <a href="/contact">Nous faire une demande</a></p>
+  </div>
+  <div class="zp-map" data-zp-map role="img" aria-label="Carte : notre laboratoire de Villebon-sur-Yvette et le cercle de 8 km de livraison offerte"></div>
+</section>`;
+}
+
+module.exports = { zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

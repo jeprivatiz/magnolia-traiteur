@@ -1347,7 +1347,9 @@ async function createApp(opts = {}) {
     const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
-    const hz = LIVR.horsZone(b.cp), kmC = hz || livR ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
+    /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
+    const zonePR = !!(lignes.length && lignes.every(l => +c.bySlug.get(l.slug)?.minCommandeCents > 0) && !LIVR.horsZone(b.cp) && LIVR.plateauxOfferts(km));
+    const hz = LIVR.horsZone(b.cp), kmC = hz || livR || zonePR ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
     const { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
     const id = 'd_' + rid(8);
@@ -1355,7 +1357,7 @@ async function createApp(opts = {}) {
     const demande = {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
       evenement: { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
-      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
+      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
       ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : ''), statut: 'demande',
@@ -4355,7 +4357,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (views.sousVisibles(r).length) return views.pageSpecialites(c, r);
     if (views.LANDINGS[r.slug] && r.landing !== false) return views.pageLanding(c, r, r); // univers en page d'arrivée (Cocktails & buffets français, 2026-11-28)
     const p3 = r.slug === 'grand-large' && r.plateau3d !== false ? views.plateau3dHtml(c, r, c.byRub.get(r.slug)) : '';
-    return views.boutique(c, { apres: BLOGV.blocSpecialite(c, r), intro: { titre: r.introTitre, texte: r.introTexte }, rub: r.slug, titre: r.nom, chapo: r.chapo || r.accroche, photo: r.bandeauPhoto || r.photoAccueil || r.photo, path: '/' + r.slug, liste: c.byRub.get(r.slug), sections: views.sectionsRub(r, c.byRub.get(r.slug)), avant: p3, bodyClass: r.slug === require('./noel').SLUG ? 'page-noel' : '' /* fond de Noël et neige (Jean-Luc, 2026-11-29) */, scripts: p3 ? `<script src="/js/plateau.js?v=${views.V}" defer></script>` : '' });
+    const PR = require('./plateaux-repas'), zonePR = r.slug === PR.SLUG;
+    return views.boutique(c, { apres: (zonePR ? PR.zoneHtml() : '') + BLOGV.blocSpecialite(c, r), intro: { titre: r.introTitre, texte: r.introTexte }, rub: r.slug, titre: r.nom, chapo: r.chapo || r.accroche, photo: r.bandeauPhoto || r.photoAccueil || r.photo, path: '/' + r.slug, liste: c.byRub.get(r.slug), sections: views.sectionsRub(r, c.byRub.get(r.slug)), avant: p3, bodyClass: r.slug === require('./noel').SLUG ? 'page-noel' : '' /* fond de Noël et neige (Jean-Luc, 2026-11-29) */, scripts: p3 ? `<script src="/js/plateau.js?v=${views.V}" defer></script>` : zonePR ? `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${views.V}" defer></script>` : '' });
   }));
   /* fiche « Matériel traiteur » retirée (2026-11-28) : l'ancienne adresse mène à Les indispensables */
   app.get('/:rub/materiel-traiteur', wrap(async (req, res, next) => {
