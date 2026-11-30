@@ -4421,7 +4421,7 @@
     const M = [0, 1, 2].map(moisCle), L = liste.filter(p => p.rubrique === 'plateaux-repas');
     if (!L.length) return '';
     return `<section class="box plan-mois"><div class="bh"><h2>🗓 Plateaux du mois</h2></div>
-      <p class="small">Cochez « Toute l’année » pour les plateaux fixes (en tête de page). Pour les autres, cochez les mois où ils sont proposés : la page affiche « Nos plateaux de ${moisNom(M[0])} » et change toute seule le 1er du mois. Préparez le mois suivant à l’avance en cochant sa colonne. Chaque case est enregistrée aussitôt.</p>
+      <p class="small">Cochez « Toute l’année » pour les plateaux fixes (en tête de page). Pour les autres, cochez les mois où ils sont proposés (aucun mois coché = plateau retiré du site, gardé ici) : la page affiche « Nos plateaux de ${moisNom(M[0])} » et change toute seule le 1er du mois. Préparez le mois suivant à l’avance en cochant sa colonne. Chaque case est enregistrée aussitôt.</p>
       <div class="plan-t"><table><thead><tr><th>Plateau</th><th>Toute l’année</th>${M.map((k, i) => `<th>${esc(moisNom(k))}${i === 0 ? ' <small>(en ce moment)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
       ${L.map(p => { const fixe = p.rangement === 'plateaux-jour', mp = p.moisPlateau || []; return `<tr data-pm="${esc(p.id)}"><td><a href="#/catalogue/${esc(p.id)}">${esc(String(p.titre || '').replace(/^Plateau repas · /, ''))}</a> <small class="plan-tj"${!fixe && !mp.length ? '' : ' hidden'}>tous les mois</small></td><td><input type="checkbox" data-pm-fixe${fixe ? ' checked' : ''} aria-label="Toute l’année"></td>${M.map(k => `<td><input type="checkbox" data-pm-mois="${k}"${!fixe && mp.includes(k) ? ' checked' : ''}${fixe ? ' disabled' : ''} aria-label="${esc(moisNom(k))}"></td>`).join('')}</tr>`; }).join('')}
       </tbody></table></div></section>`;
@@ -4646,12 +4646,13 @@
       const p = cache.produits.find(x => x.id === tr.dataset.pm); if (!p) return;
       const cases = [...tr.querySelectorAll('[data-pm-mois]')], fixe = tr.querySelector('[data-pm-fixe]').checked;
       const autres = (p.moisPlateau || []).filter(k => !cases.some(i => i.dataset.pmMois === k)); /* mois passés ou lointains gardés */
-      const mois = fixe ? [] : [...autres, ...cases.filter(i => i.checked).map(i => i.dataset.pmMois)].sort();
+      const mois = fixe ? [] : [...autres.filter(k => k !== 'aucun'), ...cases.filter(i => i.checked).map(i => i.dataset.pmMois)].sort();
+      if (!fixe && !mois.length) mois.push('aucun'); /* aucun mois coché = retiré du site (gardé ici pour un autre mois) */
       const next = { ...p, rangement: fixe ? 'plateaux-jour' : 'plateaux-repas', moisPlateau: mois };
       tr.querySelectorAll('input').forEach(i => { i.disabled = true; });
       try {
         await api(`${A}/produits/${p.id}`, { method: 'PUT', body: next }); Object.assign(p, next);
-        toast(fixe ? `« ${p.titre} » : proposé toute l’année.` : mois.length ? `« ${p.titre} » : proposé en ${mois.map(moisNom).join(', ')}.` : `« ${p.titre} » : proposé tous les mois.`);
+        toast(fixe ? `« ${p.titre} » : proposé toute l’année.` : mois[0] === 'aucun' ? `« ${p.titre} » : retiré du site (aucun mois coché).` : `« ${p.titre} » : proposé en ${mois.filter(k => k !== 'aucun').map(moisNom).join(', ')}.`);
       } catch (err) { toast('Erreur : ' + err.message); }
       tr.querySelectorAll('input').forEach(i => { i.disabled = i.matches('[data-pm-mois]') && tr.querySelector('[data-pm-fixe]').checked; });
       tr.querySelector('.plan-tj').hidden = !(!p.rangement || p.rangement !== 'plateaux-jour') || (p.moisPlateau || []).length > 0;

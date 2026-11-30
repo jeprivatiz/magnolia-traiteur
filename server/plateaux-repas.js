@@ -31,7 +31,7 @@ const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 15000;
 const DELAI_CMD = 'la veille avant 14 h';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
-const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-2.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-2.jpg';
+const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-3.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-3.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
@@ -162,6 +162,8 @@ async function initPlateauxRepas(store) {
   await veille150(store);
   await duMois(store);
   await sansBois(store);
+  await bandeau3(store);
+  await quatreDuMois(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -410,6 +412,30 @@ async function sansBois(store) {
   const r = await store.get('rubriques/' + SLUG);
   if (r) await store.set('rubriques/' + SLUG, { ...r, chapo: [CHAPO_150_BOIS, CHAPO_200, CHAPO_2, CHAPO_1].includes(r.chapo) ? CHAPO : r.chapo, introTexte: r.introTexte === INTRO_BOIS ? RUBRIQUE.introTexte : r.introTexte });
   await store.set('_migr/plateauxRepasSansBois', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : on doit VOIR le repas : vidéo d'un déjeuner au bureau, boîte repas en gros plan (Pexels 5971270 puis 5971275),
+   sur la vignette et le bandeau (nouveau nom pour passer le cache). Une fois, si le bandeau est l'un des nôtres. */
+async function bandeau3(store) {
+  if (await store.get('_migr/plateauxRepasBandeau3')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && (!r.bandeauVideo || /\/site\/v\/bandeaux\/plateaux-repas(-2)?\.mp4$/.test(r.bandeauVideo))) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: BANDEAU_V, bandeauPoster: BANDEAU_P });
+  await store.set('_migr/plateauxRepasBandeau3', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : en plus des 3 incontournables, seulement Soir de fête, Cap au Nord et Route des épices ce mois-ci
+   (Tradition française est déjà l'incontournable français) ; les 6 autres sont retirés du site (moisPlateau ['aucun']),
+   gardés au back-office pour un autre mois. Une fois. */
+const DU_MOIS = ['soir-de-fete', 'cap-au-nord', 'route-des-epices'];
+async function quatreDuMois(store) {
+  if (await store.get('_migr/plateauxQuatreDuMois')) return;
+  const mois = [moisCle(), moisCle(new Date(), 1)];
+  for (const [slug] of PLATEAUX) {
+    if (slug === 'tradition-francaise') continue;
+    const id = 'plateau-repas-' + slug, p = await store.get('produits/' + id);
+    if (p) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: DU_MOIS.includes(slug) ? mois : ['aucun'], ordre: DU_MOIS.includes(slug) ? DU_MOIS.indexOf(slug) : p.ordre, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxQuatreDuMois', { at: new Date().toISOString() });
 }
 
 module.exports = { moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
