@@ -184,6 +184,7 @@ async function initPlateauxRepas(store) {
   await mentionMicroOndes(store);
   await photoPrestige(store);
   await boissonsSupplement(store);
+  await tsingtaoChinoisSeul(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -834,6 +835,21 @@ async function boissonsSupplement(store) {
       titresSections: { ...(r.titresSections || {}), 'plateaux-froids': 'Nos plateaux froids du mois ({mois})' } });
   }
   await store.set('_migr/plateauxBoissonsSup', { at: now });
+}
+
+/* Jean-Luc (2026-11-30) : la bière chinoise Tsingtao seulement sur le plateau chinois (Jardin de Canton) ; retirée des
+   boissons, de l'aide et de la description de tous les autres plateaux. Une fois. */
+const SLUG_CHINOIS = 'plateau-repas-jardin-de-canton';
+async function tsingtaoChinoisSeul(store) {
+  if (await store.get('_migr/plateauxTsingtaoChinois')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG || (p.slug || id) === SLUG_CHINOIS) continue;
+    const groupes = (p.groupes || []).map(g => g.id !== 'boisson' ? g : { ...g, options: (g.options || []).filter(o => o.id !== OPTION_TSINGTAO.id),
+      aide: String(g.aide || '').replace(' (bière chinoise Tsingtao : 2 €)', '') });
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boisson/.test(l) ? l.replace(' ; bière chinoise Tsingtao 2 € TTC', '') : l);
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxTsingtaoChinois', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
