@@ -79,7 +79,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     { const lp = await (await fetch(base + '/plateaux-repas')).text();
       assert.match(lp, /<h1>Les plateaux repas<span class="h1-l2">Magnolia<\/span><\/h1>|<h1>Les plateaux repas Magnolia<\/h1>/, 'grand titre');
       assert.match(lp, /<title>Plateau repas Essonne \(91\)/); assert.match(lp, /Villebon, Massy, Palaiseau, Saclay, Courtab/);
-      assert.match(lp, /lpp-atouts/); assert.match(lp, /FAQPage/); assert.match(lp, /id="coffrets-a-partager"/); assert.match(lp, /id="zone-de-livraison"/);
+      assert.match(lp, /lpp-atouts/); assert.ok(lp.indexOf('lp-defile') < lp.indexOf('Ils nous confient les déjeuners') && lp.indexOf('Ils nous confient les déjeuners') < lp.indexOf('lpp-atouts'), 'logos clients sous la bande orange'); assert.match(lp, /FAQPage/); assert.match(lp, /id="coffrets-a-partager"/); assert.match(lp, /id="zone-de-livraison"/);
       assert.ok(lp.indexOf('id="plateaux-repas"') < lp.indexOf('id="coffrets-a-partager"'), 'coffrets sous les plateaux du mois');
       assert.doesNotMatch(lp, /2 500/); }
     assert.match(fiche, /data-livr-plateaux/); assert.doesNotMatch(fiche, /2 500/, 'pas de « offerte au-delà de 2 500 € » sur les plateaux');
