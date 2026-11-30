@@ -448,6 +448,13 @@ const BANDEAUX_DEFAUT = {
   entreprises: { photo: '/site/v/entreprises/soiree.jpg', video: '/site/v/entreprises/soiree.mp4', titre: 'Magnolia Traiteur\nle partenaire des entreprises', chapo: 'Petits-déjeuners, plateaux repas, cocktails, séminaires et soirées d’entreprise : un seul interlocuteur pour tout votre événement, du café d’accueil au dernier verre.', bouton: 'Recevoir mon devis sous 24 h', ancre: '#devis-entreprise',
     fiches: ['cocktail-corporate-magnolia', 'petit-dejeuner-classique', 'pause-cafe', 'coffret-italien-mamma-mia', 'plateau-japonais-38-pieces', 'grand-cocktail-magnolia', 'repas-servi-a-table-elabore-par-le-chef', 'open-bar-vins-et-champagnes'],
     introTitre: 'Tout ce dont votre entreprise a besoin, au même endroit', introTexte: 'Réunion du matin, déjeuner de travail, séminaire, inauguration, pot de départ ou soirée de fin d’année : choisissez votre besoin ci-dessous, vous arrivez directement sur nos propositions, avec leurs prix TTC. Vous pouvez aussi nous décrire votre projet en quelques lignes : un conseiller vous envoie votre devis sous 24 h, au nom de votre société.' },
+  /* page d'arrivée des anniversaires, particuliers (publicité Google Ads « traiteur anniversaire », Jean-Luc 2026-11-30).
+     Photo Pexels 32333375 (licence Pexels, usage commercial libre) : femme qui souffle les bougies entourée de ses amis, voir data/credits-photos-univers.md */
+  anniversaire: { photo: 'https://images.pexels.com/photos/32333375/pexels-photo-32333375.jpeg?auto=compress&cs=tinysrgb&w=2400', video: '', position: 'center 40%', alt: 'Une femme souffle les bougies de son gâteau d’anniversaire, entourée de ses amis',
+    surtitre: 'Traiteur anniversaire · par Magnolia Traiteur', titre: 'Votre anniversaire\nmérite une vraie fête', chapo: 'Buffets du monde, cocktails, coffrets à partager, gâteau, boissons, serveurs et DJ : nous préparons tout, vous profitez de vos invités.', bouton: 'Recevoir mon devis sous 24 h', ancre: '#devis-anniversaire',
+    fiches: ['grand-cocktail-magnolia', 'buffet-antillais-entree-plat-dessert', 'buffet-libanais-6-mezzes-1-plat', 'paella-royale', 'coffret-italien-mamma-mia', 'buffet-italien-entree-plat-dessert', 'pizzaiolo-a-domicile', 'nos-open-bars'],
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', '18 ans · 30 ans · 40 ans · 50 ans · 60 ans', 'Buffet, gâteau, boissons, serveurs et DJ', 'Livraison 7 j/7', 'Votre devis sous 24 h'],
+    introTitre: 'Une fête à votre image, sans rien avoir à gérer', introTexte: 'Les 18 ans de votre fille, vos 50 ans, les 70 ans de votre père ou une soirée surprise : chaque anniversaire est unique. Choisissez vos idées ci-dessous, avec leurs prix TTC, ou décrivez-nous simplement votre fête : un conseiller vous envoie votre devis sous 24 h, du buffet jusqu’au gâteau.' },
   maison: { photo: '/site/c/personnel80-client-20261102.webp.webp', video: '', titre: 'La maison Magnolia', chapo: 'Votre événement commence ici.', bouton: 'Découvrir nos propositions', ancre: '/boutique' },
 };
 function bandeauDe(c, cle) {
@@ -1546,6 +1553,116 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
   return layout(c, { title: 'Traiteur entreprise : cocktails, plateaux repas, séminaires', description: B.chapo, body, path: '/entreprises', schema, image: B.photo, bodyClass: 'page-ent' });
 }
 
+/* ---------- page Anniversaire : page d'arrivée de la publicité « traiteur anniversaire » pour les particuliers (Jean-Luc, 2026-11-30) ----------
+   Les anniversaires font environ 60 % du chiffre d'affaires. Page hors menu, lien propre /anniversaire (redirections /anniversaires,
+   /traiteur-anniversaire). Même principe que la page Entreprises : elle ne recrée aucun produit, chaque vignette mène aux univers
+   du catalogue. Bandeau, présentation et formules se changent dans le back-office › Photos & textes du site › Bandeaux des pages ›
+   Anniversaire. La carte Magnolia (surtout pour les mariages) n'y est qu'en simple lien. Le formulaire crée une demande marquée
+   « Anniversaire » (POST /api/demandes, anniversaire: true). */
+const BESOINS_ANNIV = [
+  ['Buffets du monde', 'Antillais, libanais, italien, paëlla… dix traiteurs, une seule maison', '/saveurs-du-monde'],
+  ['Cocktails & buffets', 'Pièces salées et sucrées pour un apéritif dînatoire', '/cocktails-buffets'],
+  ['Coffrets à partager', 'Prêts à poser sur la table, à picorer entre amis', '/coffrets-plateaux'],
+  ['Plateaux de fruits de mer', 'Huîtres, crevettes, homard : la touche de fête', '/grand-large'],
+  ['Animations salées', 'Pizzaïolo, barbecue, bar à burrata devant vos invités', '/animations-salees'],
+  ['Gâteaux & animations sucrées', 'Le gâteau, les macarons, la fontaine à chocolat', '/douceurs'],
+  ['La cave & les open bars', 'Champagne, vins, cocktails et barmen', '/boissons'],
+  ['Personnel de réception', 'Serveurs, maîtres d’hôtel : profitez de votre fête', '/personnel'],
+  ['DJ, musique & spectacles', 'DJ, musiciens, magicien pour faire danser vos invités', '/musique-animations'],
+  ['Décoration & matériel', 'Photo booth, décoration, vaisselle, mange-debout', '/indispensables'],
+  ['Végétarien & vegan', 'Des buffets pensés pour tous vos invités', '/traiteur-vegetarien-vegan'],
+  ['Lieux à privatiser', 'Péniches, lofts, rooftops pour votre soirée', '/lieux'],
+];
+/* avis du site qui parlent d'anniversaires (ids mt_ = data/avis-magnolia.json) */
+const AVIS_ANNIV = ['mt_53920', 'mt_46166', 'mt_46649', 'mt_53582', 'mt_40693', 'mt_51532'];
+const GATEAUX_ANNIV = ['fraisier-32-parts', 'framboisine-32-parts', 'gateau-chocolat-32-parts', 'croquant-caramel-16-parts', 'macarons-36-pieces', 'croquembouche-50-parts-200-choux'];
+const AGES_ANNIV = ['Anniversaire', '18 ans', '20 ans', '30 ans', '40 ans', '50 ans', '60 ans', '70 ans et plus', 'Anniversaire d’enfant', 'Anniversaire surprise', 'Anniversaire de mariage'];
+const ATOUTS_ANNIV = [
+  [pic('M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5 6.8 15M17.2 9l2.6-1.5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'), 'Votre devis sous 24 h', 'Détaillé, en euros TTC, à signer en ligne en un clic. Sans engagement et sans paiement sur le site.'],
+  [pic('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.4-4 4.4-6 8-6s6.6 2 8 6M17 4l1.5 1.5L21 3'), 'Un conseiller pour votre fête', 'Une seule personne vous accompagne, de la première idée jusqu’au jour J : vous savez toujours qui appeler.'],
+  [pic('M4 7h16M4 12h16M4 17h10'), 'Tout au même endroit', 'Buffet, gâteau, boissons, serveurs, DJ, décoration et même le lieu : une seule demande, un seul devis.'],
+  [pic('M3 7h11v9H3zM14 10h4l3 3v3h-7M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01'), 'Livraison 7 j/7', 'Sur Paris et toute l’Île-de-France, le samedi comme le dimanche, avec installation et reprise du matériel.'],
+  [pic('M12 21s-7-4.5-7-11a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 6.5-7 11-7 11z'), 'Tous vos invités servis', 'Plats végétariens, sans porc, allergènes indiqués sur chaque fiche : personne n’est oublié.'],
+  [pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5'), 'Un paiement simple', 'Moins de 800 € TTC : réglé à la validation. Au-delà : 50 % d’acompte, le solde 10 jours avant la fête.'],
+];
+const FAQ_ANNIV = [
+  ['Combien de temps à l’avance faut-il réserver ?', 'Idéalement deux à quatre semaines avant, surtout pour un samedi soir ou si vous voulez du personnel, un DJ ou un lieu. Pour un buffet ou des coffrets livrés, quelques jours peuvent suffire selon nos disponibilités : appelez-nous.'],
+  ['À partir de combien de personnes ?', 'Nos buffets se commandent à partir de 10 personnes, et nos pièces à l’unité à partir de 5 pièces. Petit dîner en famille ou grande soirée de 150 invités : nous adaptons les quantités à votre fête.'],
+  ['Pouvez-vous fournir le gâteau d’anniversaire ?', 'Oui : fraisier, framboisine, gâteau au chocolat, croquembouche ou pyramide de macarons, pour 10 à 50 personnes et plus. Indiquez-nous l’âge et le prénom à fêter dans votre demande.'],
+  ['Pouvez-vous aussi fournir les serveurs, le DJ et la décoration ?', 'Oui. Serveurs et maîtres d’hôtel, barmen, DJ, musiciens, photo booth, décoration, vaisselle et mobilier : nous installons et nous reprenons tout après la fête. Vous profitez de vos invités.'],
+  ['Vous n’avez pas encore de salle ?', 'Nous vous proposons des péniches, lofts et salons à privatiser en Île-de-France, avec le traiteur dans la même demande.'],
+  ['Livrez-vous en dehors de l’Île-de-France ?', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France. Pour une fête en province, contactez-nous : nous étudions chaque demande.'],
+  ['Comment se passe le paiement ?', 'Après votre demande, vous recevez votre devis par e-mail. Pour une commande de moins de 800 € TTC, la totalité est réglée à la validation ; au-delà, un acompte de 50 % réserve la date et le solde est réglé au plus tard 10 jours avant la fête.'],
+];
+function anniversaire(c) {
+  const R = c.reglages, B = bandeauDe(c, 'anniversaire'), A = R.accueil || {};
+  const tel = (R.telephone || '').replace(/\s/g, '');
+  const D = BANDEAUX_DEFAUT.anniversaire;
+  const fiches = ((R.bandeaux?.anniversaire?.fiches || []).length ? R.bandeaux.anniversaire.fiches : D.fiches).map(s => c.bySlug.get(s)).filter(p => p && p.statut !== 'masque');
+  const gateaux = GATEAUX_ANNIV.map(s => c.bySlug.get(s)).filter(p => p && p.statut !== 'masque');
+  const rubVue = new Set(c.rubriques.filter(r => r.statut !== 'masque').map(r => '/' + r.slug).concat('/lieux'));
+  const tuiles = BESOINS_ANNIV.map(([t, sous, href]) => {
+    if (!rubVue.has(href)) return null;
+    const r = c.rubriques.find(x => '/' + x.slug === href);
+    const v = videoAccueil(href === '/lieux' ? 'lieux' : r?.slug, r);
+    const ph = href === '/lieux' ? c.lieux[0]?.photos?.[0] : (r?.photoAccueil || r?.photo || r?.bandeauPhoto);
+    return `<a class="tile" href="${esc(href)}">${v || img(ph, '')}<span class="tile-t"><b>${esc(t)}</b><small>${esc(sous)}</small></span></a>`;
+  }).filter(Boolean).join('');
+  const carte = c.rubriques.find(r => r.slug === 'carte-magnolia' && r.statut !== 'masque');
+  const defile = D.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P')));
+  const media = B.video
+    ? `<video src="${esc(B.video)}" poster="${esc(B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
+    : img(B.photo, B.alt || '', '', `fetchpriority="high"${B.position ? ` style="object-position:${esc(B.position)}"` : ''}`).replace(' loading="lazy"', '');
+  const hero = `<section class="phero land lp-hero anniv-hero${kb(c, B.video ? '' : B.photo, 'anniversaire')}">${media}<div class="phero-c wrap">
+    <p class="lp-sur">${esc(B.surtitre || D.surtitre)}</p><h1>${titreLignes(B.titre)}</h1><p class="lead">${esc(B.chapo)}</p>
+    <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '#devis-anniversaire')}">${esc(B.bouton || 'Recevoir mon devis')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
+    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
+  const bande = `<div class="marquee lp-defile" aria-label="${esc(defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const avis = AVIS_ANNIV.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
+  const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
+  const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
+    <div class="lp-avis-h"><div><p class="eyebrow">Avis clients</p><h2>Ils ont fêté leur anniversaire avec nous</h2></div>${gBadge(c)}</div>
+    <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote><figcaption>${esc(a.auteur || 'Client Magnolia')}${a.date ? `<small>${esc(a.date)}</small>` : ''}</figcaption></figure>`).join('')}</div>
+    <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
+  const chiffres = (A.chiffres || []).filter(x => x.valeur).map(x => `<div><b>${esc(x.valeur)}</b>${/\/\s*5\s*$/.test(x.valeur || '') ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(x.label === 'prestations en ligne, prix TTC' ? 'prestations en ligne' : x.label)}</span></div>`).join('');
+  const body = `${hero}${bande}
+<section class="wrap ent-intro">${introHtml(B.introTitre, B.introTexte)}</section>
+<section class="wrap" id="univers"><div class="sec-h"><div><p class="eyebrow">Composez votre fête</p><h2>Tout pour votre anniversaire</h2></div><p>Un clic sur une idée : vous arrivez sur nos propositions, avec photos, compositions et prix TTC.</p></div>
+  <div class="tiles ent-tiles anniv-tiles">${tuiles}</div>
+  ${carte ? `<p class="anniv-carte">Plutôt un dîner assis, servi à table ? <a class="lnk" href="/carte-magnolia">Découvrez aussi la carte Magnolia ${icon.arrow}</a></p>` : ''}</section>
+${fiches.length ? `<section class="wrap" id="formules"><div class="sec-h"><div><p class="eyebrow">Les plus choisis pour un anniversaire</p><h2>Nos idées de menus</h2></div><a class="lnk" href="/boutique">Voir toute la boutique ${icon.arrow}</a></div>
+  <div class="cards scroller ent-cards">${fiches.map(p => card(p, c)).join('')}</div></section>` : ''}
+${gateaux.length ? `<section class="wrap" id="gateaux"><div class="sec-h"><div><p class="eyebrow">Le moment des bougies</p><h2>Le gâteau d’anniversaire</h2></div><a class="lnk" href="/douceurs">Tous nos desserts ${icon.arrow}</a></div>
+  <div class="cards scroller ent-cards">${gateaux.map(p => card(p, c)).join('')}</div></section>` : ''}
+${avisHtml}
+<section class="band-creme ent-atouts"><div class="wrap"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Vous fêtez, on s’occupe du reste</h2>
+  <div class="ent-a">${ATOUTS_ANNIV.map(([ic, t, x]) => `<div class="ent-a-i"><span class="ent-ic">${ic}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></div></section>
+${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>` : ''}
+<section class="wrap ent-form" id="devis-anniversaire"><div class="ent-form-in">
+  <div class="ent-form-t"><p class="eyebrow">Devis anniversaire</p><h2>Parlez-nous de votre fête</h2><p class="lead">Quelques champs suffisent : un conseiller vous rappelle et vous envoie votre devis sous 24 h.</p>
+    <ul class="ent-ok"><li>Sans engagement, sans paiement en ligne</li><li>Buffet, gâteau, boissons, personnel, DJ et lieu dans un seul devis</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
+    <p class="ent-tel">Une question ? <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
+    ${gBadge(c, 'clair')}
+    ${B.photoForm ? `<div class="ent-ph">${img(B.photoForm, 'Fête d’anniversaire')}</div>` : ''}</div>
+  <form class="card-form" data-anniversaire novalidate>
+    <div class="f2"><label>Prénom et nom<input name="nom" required maxlength="120" autocomplete="name"></label><label>Téléphone<input type="tel" name="tel" required autocomplete="tel"></label></div>
+    <label>E-mail<input type="email" name="email" required autocomplete="email"></label>
+    <label>Quel anniversaire ?<select name="evenement">${AGES_ANNIV.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
+    <div class="f2 ent-2"><label>Invités<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="40" required aria-label="Nombre d’invités"></label><label>Date<input type="date" name="date" required></label></div>
+    <label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015"></label>
+    <label>Vos envies <small class="muted">(facultatif)</small><textarea name="message" rows="4" maxlength="3000" placeholder="Ex. : les 50 ans de ma femme, 60 invités, buffet antillais, gâteau, un serveur et un DJ."></textarea></label>
+    <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
+    <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <button class="btn btn-vert wide" data-send>Recevoir mon devis sous 24 h</button>
+  </form></div></section>
+<section class="wrap prose ent-faq"><h2>Vos questions sur votre anniversaire</h2>${FAQ_ANNIV.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
+<section class="cta wrap lp-fin"><h2>Votre plus bel anniversaire commence ici</h2><div class="row"><a class="btn btn-vert" href="#devis-anniversaire">Demander mon devis</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBadge(c)}</section>
+<div class="lpp-barre" data-lpp-barre><a class="btn btn-or" href="#devis-anniversaire">Mon devis</a><a class="btn btn-vert" href="tel:${esc(tel)}" aria-label="Appeler le ${esc(R.telephone || '')}">${icon.phone}<span>Appeler</span></a></div><script>(()=>{const b=document.querySelector('[data-lpp-barre]'),h=document.querySelector('.lp-hero .land-cta'),f=document.querySelector('#devis-anniversaire');if(!b||!h||!('IntersectionObserver'in window)){b&&b.classList.add('on');return}let haut=false,form=false;const maj=()=>b.classList.toggle('on',haut&&!form);new IntersectionObserver(e=>{haut=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;maj()}).observe(h);if(f)new IntersectionObserver(e=>{form=e[0].isIntersecting;maj()}).observe(f)})()</script>`;
+  const schema = [{ '@context': 'https://schema.org', '@type': 'Service', name: 'Traiteur pour anniversaire', serviceType: 'Traiteur pour fête d’anniversaire', provider: { '@type': 'Caterer', name: R.nom, telephone: R.telephone }, areaServed: 'Île-de-France' },
+    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ_ANNIV.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
+  return layout(c, { title: 'Traiteur anniversaire : buffets, gâteaux, personnel et DJ', description: B.chapo, body, path: '/anniversaire', schema, image: B.photo, bodyClass: 'page-ent page-lp page-lpp page-anniv' });
+}
+
 function commander(c) {
   const html = `<ol class="etapes big"><li><b>Faites vos choix</b><span>Consultez la composition de chaque prestation, les prix TTC, les unités et les minimums, puis ajoutez-les à <a href="/ma-selection">votre sélection</a>. Pour les menus à choix, sélectionnez vos plats directement sur la fiche.</span></li>
   <li><b>Précisez votre événement</b><span>Ajustez les quantités, ajoutez le personnel ou les packs traiteur, une note pour chaque prestation, puis la date, le nombre d’invités, la ville et l’horaire de livraison.</span></li>
@@ -1760,4 +1877,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };
+  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };

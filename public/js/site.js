@@ -1065,6 +1065,25 @@
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
     });
   }
+  /* page Anniversaire : demande courte de particulier, sans sélection, marquée « Anniversaire » (Jean-Luc 2026-11-30) */
+  const annForm = $('[data-anniversaire]');
+  if (annForm) {
+    const ad = annForm.querySelector('[name=date]'); if (ad) ad.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'cp']) if (c0[k] && annForm[k] && !annForm[k].value) annForm[k].value = c0[k]; } catch { /* */ }
+    annForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!annForm.checkValidity()) { annForm.reportValidity(); return; }
+      const btn = $('[data-send]', annForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
+      const f = Object.fromEntries(new FormData(annForm));
+      try { const c0 = store.get('mg_contact') || {}; store.set('mg_contact', { ...c0, nom: f.nom, email: f.email, tel: f.tel, cp: f.cp }); } catch { /* */ }
+      try {
+        const r = await post('/api/demandes', { ...f, anniversaire: true, lignes: [] });
+        conversion('demande', r.ref);
+        annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(String(f.nom).split(' ')[0])} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Un conseiller Magnolia vous rappelle et vous envoie votre devis sous 24 h.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
+        annForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
+    });
+  }
   const avisForm = $('[data-avis]');
   avisForm?.addEventListener('submit', async e => {
     e.preventDefault();
