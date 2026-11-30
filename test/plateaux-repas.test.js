@@ -49,9 +49,14 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
     assert.match(page, /29,00/);
+    const iJour = page.indexOf('Les plateaux du jour'), iTous = page.indexOf('Nos plateaux repas complets');
+    assert.ok(iJour > 0 && iTous > iJour, 'plateaux du jour en premier');
+    assert.ok(page.indexOf('Soleil des îles') > iJour && page.indexOf('Soleil des îles') < iTous);
+    assert.ok(page.indexOf('Jardin de Canton') > iJour && page.indexOf('Jardin de Canton') < iTous);
     assert.doesNotMatch(page, /\bHT\b/);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).text();
     assert.match(fiche, /Poulet teriyaki/);
+    assert.match(fiche, /dès 3 plateaux/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);

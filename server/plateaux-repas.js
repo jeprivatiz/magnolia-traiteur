@@ -88,6 +88,8 @@ const PLATEAUX = [
     ['Gluten', 'Céleri', 'Sésame'], 'vegan', false],
 ];
 
+/* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
+const SECTIONS = { parSections: true, ordreSections: ['plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
@@ -98,7 +100,7 @@ const RUBRIQUE = {
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau et des contenants en bois aussi élégants qu’écologiques, avec couverts en bambou, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
   seoTitre: 'Plateaux repas livrés au bureau | Magnolia Traiteur',
   seoDescription: 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.',
-  statut: 'visible', tva: 10,
+  statut: 'visible', tva: 10, ...SECTIONS,
   photoAccueil: PH('tradition-francaise'), photo: PH('tradition-francaise'),
 };
 
@@ -129,6 +131,7 @@ async function initPlateauxRepas(store) {
   await plateauAntillais(store);
   await prixAntillais(store);
   await plateauChinois(store);
+  await platsDuJour(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -242,6 +245,17 @@ async function plateauChinois(store) {
       extrait: CHINOIS.extrait, description: [CHINOIS.extrait], sousPhoto: CHINOIS.sousPhoto, photos: CHINOIS.photos });
   }
   await store.set('_migr/plateauRepasChinois1', { at: new Date().toISOString() });
+}
+
+async function platsDuJour(store) {
+  if (await store.get('_migr/plateauxDuJour1')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, ...SECTIONS });
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || p.rangement) continue;
+    await store.set('produits/' + id, { ...p, rangement: [ANTILLAIS.slug, CHINOIS.slug].includes(p.slug) ? 'plateaux-jour' : 'plateaux-repas' });
+  }
+  await store.set('_migr/plateauxDuJour1', { at: new Date().toISOString() });
 }
 
 module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
