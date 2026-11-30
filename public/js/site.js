@@ -1072,12 +1072,66 @@
     try { await post('/api/avis', Object.fromEntries(new FormData(avisForm))); avisForm.innerHTML = '<p class="ok">Merci beaucoup ! Votre avis sera publié après relecture par l’équipe.</p>'; }
     catch (err) { toast(err.message); }
   });
-  const lien = $('[data-lien]');
+  /* espace client (Jean-Luc 2026-11-30) : connexion e-mail + mot de passe, lien « première connexion / oubli », onglets */
+  const lien = $('[data-lien]'), conn = $('[data-connexion]');
+  $$('[data-bascule]').forEach(b => b.addEventListener('click', () => {
+    if (!lien || !conn) return;
+    const versLien = !conn.hidden;
+    conn.hidden = versLien; lien.hidden = !versLien;
+    const de = versLien ? conn : lien, vers = versLien ? lien : conn;
+    if (de.email.value && !vers.email.value) vers.email.value = de.email.value;
+    vers.email.focus();
+  }));
+  $$('[data-voir]').forEach(b => b.addEventListener('click', () => {
+    const i = b.previousElementSibling, vis = i.type === 'password';
+    i.type = vis ? 'text' : 'password'; b.textContent = vis ? 'Masquer' : 'Afficher';
+  }));
+  const occupe = (f, oui) => { const b = $('button:not([type=button])', f); if (b) b.disabled = oui; };
+  conn?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('[data-msg]', conn);
+    if (!conn.email.value.trim() || !conn.password.value) { msg.textContent = 'Indiquez votre e-mail et votre mot de passe.'; return; }
+    occupe(conn, true); msg.textContent = '';
+    try { await post('/api/client/connexion', { email: conn.email.value.trim(), password: conn.password.value }); location.replace('/espace-client'); }
+    catch (err) { msg.textContent = err.message; occupe(conn, false); }
+  });
   lien?.addEventListener('submit', async e => {
     e.preventDefault();
-    try { await post('/api/client/lien', { email: lien.email.value }); $('[data-lien-msg]').textContent = 'Si une demande existe avec cette adresse, un lien de connexion vient de vous être envoyé. Pensez à regarder vos courriers indésirables.'; }
-    catch (err) { $('[data-lien-msg]').textContent = err.message; }
+    const msg = $('[data-lien-msg]', lien);
+    if (!lien.email.value.trim()) { msg.textContent = 'Indiquez votre adresse e-mail.'; return; }
+    occupe(lien, true);
+    try { await post('/api/client/lien', { email: lien.email.value.trim() }); msg.textContent = 'C’est envoyé ! Si cette adresse est connue chez nous, vous recevez un lien pour choisir votre mot de passe (valable 24 heures). Pensez à regarder vos courriers indésirables.'; }
+    catch (err) { msg.textContent = err.message; }
+    occupe(lien, false);
   });
+  $$('[data-mdp]').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('[data-msg]', f), p1 = f.password.value, p2 = f.password2.value;
+    if (p1.length < 8) { msg.textContent = 'Le mot de passe doit faire au moins 8 caractères.'; return; }
+    if (p1 !== p2) { msg.textContent = 'Les deux mots de passe ne sont pas identiques.'; return; }
+    occupe(f, true);
+    try {
+      await post('/api/client/mot-de-passe', { password: p1, ...(f.dataset.mdp ? { t: f.dataset.mdp } : {}) });
+      if (f.dataset.mdp) return location.replace('/espace-client');
+      msg.textContent = '✓ Mot de passe enregistré. Vous pourrez vous connecter avec votre e-mail et ce mot de passe.';
+      f.reset();
+      const bd = $('.esp-bandeau-mdp'); if (bd) bd.hidden = true;
+    } catch (err) { msg.textContent = err.message; }
+    occupe(f, false);
+  }));
+  const esp = $('[data-espace]');
+  if (esp) {
+    const ouvrir = (k, push) => {
+      $$('[data-onglet]', esp).forEach(a => { const on = a.dataset.onglet === k; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); });
+      $$('[data-panel]', esp).forEach(p => { p.hidden = p.dataset.panel !== k; });
+      if (push) history.replaceState(null, '', '?o=' + k);
+    };
+    $$('[data-onglet], [data-onglet-lien]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault(); ouvrir(a.dataset.onglet || a.dataset.ongletLien, true);
+      if (a.dataset.ongletLien) $('[data-panel="infos"] input[type=password]', esp)?.focus();
+    }));
+  }
+  if (/^\/facture\//.test(location.pathname) && new URLSearchParams(location.search).get('imprimer') === '1') addEventListener('load', () => setTimeout(() => print(), 400));
   const cf = $('[data-com] [data-com-form]');
   if (cf) {
     const token = cf.closest('[data-com]').dataset.com;
