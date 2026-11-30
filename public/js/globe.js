@@ -27,9 +27,19 @@
     }
     const cur = heroImgs[heroVisible], next = heroImgs[1 - heroVisible];
     if (cur.classList.contains('on') && cur.getAttribute('src') === x.photo) return;
-    const go = () => { next.classList.add('on'); cur.classList.remove('on'); hero.classList.add('pays-on'); heroVisible = 1 - heroVisible; };
+    const go = () => { next.classList.add('on'); cur.classList.remove('on'); hero.classList.add('pays-on'); heroVisible = 1 - heroVisible; majNomHero(x.nom); const v = hero.querySelector('video'); v && v.pause(); };
     if (next.getAttribute('src') === x.photo && next.complete) go();
     else { next.onload = go; next.src = x.photo; }
+  }
+  /* nom de la spécialité écrit en très fin tout en haut de la photo (« Buffet chinois »…), Jean-Luc 2026-11-30 */
+  let nomHero = null;
+  function majNomHero(t) {
+    if (!hero) return;
+    if (!nomHero) { nomHero = document.createElement('p'); nomHero.className = 'phero-nom'; nomHero.setAttribute('aria-hidden', 'true'); hero.appendChild(nomHero); }
+    if (nomHero.textContent === t && nomHero.classList.contains('on')) return;
+    nomHero.classList.remove('on');
+    clearTimeout(nomHero._t);
+    nomHero._t = setTimeout(() => { nomHero.textContent = t || ''; if (t) nomHero.classList.add('on'); }, 260);
   }
   /* préchargement discret des photos des pays */
   addEventListener('load', () => setTimeout(() => items.forEach(x => { if (x.photo) { const i = new Image(); i.src = x.photo; } }), 1500));
@@ -122,7 +132,7 @@
         <rect x="-5" y="-6" width="10" height="12" rx="2" fill="url(#sm-corps)" stroke="#7a5c2c" stroke-width=".5"/>
         <path d="M0-6v-3.5" stroke="#d9d4c7" stroke-width=".8"/><circle cx="0" cy="-10.5" r="2.4" fill="#f6f1e8" stroke="#8d9499" stroke-width=".5"/></g>
       <g id="sm-station"><path d="M-46 0H46" stroke="#cfd3d6" stroke-width="2.2"/><path d="M-46 0H46" stroke="#8d9499" stroke-width=".6" stroke-dasharray="2 2"/>
-        ${[-40, -27, 27, 40].map(x => `<rect x="${x - 4}" y="-25" width="8" height="21" fill="url(#sm-panneau)" stroke="#c9a46a" stroke-width=".6"/><rect x="${x - 4}" y="4" width="8" height="21" fill="url(#sm-panneau)" stroke="#c9a46a" stroke-width=".6"/><path d="M${x}-25v50M${x - 4}-14.5h8M${x - 4}14.5h8" stroke="#c9a46a" stroke-width=".35" opacity=".8"/>`).join('')}
+        ${[-40, -27, 27, 40].map(x => `<rect x="${x - 4}" y="-25" width="8" height="21" fill="url(#sm-panneau)" stroke="#c9a46a" stroke-width=".6"/><rect x="${x - 4}" y="4" width="8" height="21" fill="url(#sm-panneau)" stroke="#c9a46a" stroke-width=".6"/><path d="M${x} -25v50M${x - 4} -14.5h8M${x - 4} 14.5h8" stroke="#c9a46a" stroke-width=".35" opacity=".8"/>`).join('')}
         <rect x="-17" y="-5" width="34" height="10" rx="4" fill="url(#sm-module)" stroke="#6f777c" stroke-width=".5"/>
         <rect x="-6" y="-9" width="12" height="18" rx="4" fill="url(#sm-module)" stroke="#6f777c" stroke-width=".5"/>
         <rect x="17" y="-3.5" width="9" height="7" rx="3" fill="url(#sm-corps)" stroke="#7a5c2c" stroke-width=".5"/>
@@ -208,7 +218,8 @@
     const ss = $('[data-sm-sous]'); if (ss) ss.hidden = false;
     $('[data-sm-titre]').textContent = titre0; const ph = $('[data-sm-phrase]'); if (ph) ph.textContent = phrase0;
     const t = $('[data-sm-tete]'); t.classList.remove('entre'); void t.offsetWidth; t.classList.add('entre');
-    if (heroImgs) { heroImgs.forEach(im => im.classList.remove('on')); hero.classList.remove('pays-on'); }
+    if (heroImgs) { heroImgs.forEach(im => im.classList.remove('on')); hero.classList.remove('pays-on'); majNomHero(''); }
+    vedetteI = -1; synchroVedette(true);
     trait.setAttribute('d', ''); root.classList.remove('sm-cache');
     if (!map || !geo) return;
     marque && marque.remove(); carteVoir && carteVoir.remove(); marque = carteVoir = null;
@@ -281,6 +292,51 @@
     bande.scrollLeft = Math.round(bandePos);
   }
   requestAnimationFrame(defile);
+
+  /* ---------- pavé en vedette = photo du haut (Jean-Luc, 2026-11-30) ----------
+     le pavé qui passe au centre de la bande (téléphone) ou, sur ordinateur, chaque pavé de la colonne à tour de rôle,
+     s'éclaire et grossit légèrement ; au même moment la photo du bandeau prend l'ambiance de son pays
+     et son nom s'écrit en fin tout en haut. La photo correspond toujours au pavé mis en avant. */
+  let vedetteI = -1, vedetteT = 0, survol = -1;
+  const PAS_ORDI = 4500; // ms par spécialité sur ordinateur
+  function mettreEnVedette(i) {
+    if (i === vedetteI || !items[i]) return;
+    vedetteI = i;
+    $$('[data-sm-i]').forEach(p => p.classList.toggle('vedette', +p.dataset.smI === i));
+    if (actif < 0) majBandeau(items[i]);
+    const suivant = items[(i + 1) % items.length]; // la photo suivante se charge en avance
+    if (suivant?.photo) { const im = new Image(); im.src = suivant.photo; }
+  }
+  function paveAuCentre() {
+    const B = bande.getBoundingClientRect(), mil = B.left + B.width / 2;
+    let best = -1, d = Infinity;
+    for (const p of $$('[data-sm-i]', bande)) {
+      const r = p.getBoundingClientRect(); if (!r.width) continue;
+      const e = Math.abs(r.left + r.width / 2 - mil);
+      if (e < d) { d = e; best = +p.dataset.smI; }
+    }
+    return best;
+  }
+  function synchroVedette(force) {
+    if (actif >= 0) return; // un pays est choisi : on n'y touche plus
+    if (mobile()) { const i = paveAuCentre(); if (i >= 0) mettreEnVedette(i); return; }
+    if (survol >= 0) { mettreEnVedette(survol); return; }
+    const t = performance.now();
+    if (force || vedetteI < 0) { vedetteT = t; mettreEnVedette(vedetteI < 0 ? 0 : vedetteI); return; }
+    if (t - vedetteT >= PAS_ORDI) { vedetteT = t; mettreEnVedette((vedetteI + 1) % items.length); }
+  }
+  if (hero && items.length) {
+    $$('[data-sm-i]', bande).forEach(p => {
+      p.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse' || mobile()) return; survol = +p.dataset.smI; synchroVedette(); });
+      p.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; survol = -1; vedetteT = performance.now(); });
+    });
+    let derniere = 0;
+    (function boucle(t) {
+      requestAnimationFrame(boucle);
+      if (document.hidden || t - derniere < 120) return; derniere = t;
+      synchroVedette();
+    })(0);
+  }
 
   /* ---------- globe ---------- */
   /* carte à plat d'abord (Jean-Luc, 2026-11-28) ; le globe 3D seulement avec le bouton « Vue 3D » */
