@@ -188,7 +188,7 @@ test('spécialité : budget trop petit pour les buffets, on renvoie vers les pro
   const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
   const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 60, budgetCents: 2000 });
   assert.strictEqual(r.lignes[0].slug, 'b2');
-  assert.ok(r.messages.some(m => /Produits à l’unité/.test(m)), r.messages.join(' '));
+  assert.ok(r.messages.some(m => /Entrée \+ plat.*à l’unité/.test(m)), r.messages.join(' '));
 });
 
 test('buffet chinois : même compositeur (nems toujours en entrée, sans dessert en Entrée + plat), jamais de planteur', () => {
@@ -236,4 +236,15 @@ test('indien et libanais : même compositeur ; formule la plus complète d’abo
   const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 40, budgetCents: 3300 });
   assert.ok(!r.lignes.some(l => l.slug === 'as'), JSON.stringify(r.lignes.map(l => [l.slug, l.qte])));
   assert.match(composerFrancais(C, { spe: S, type: 'unite', sansEntree: true, sansPorc: true, invites: 40 }).titre, /menu indien plat \+ dessert sans porc/);
+});
+
+test('buffet indien « Entrées en assortiment » : seulement des entrées, pour tous les invités', () => {
+  const S = 'buffet-indien', mk = (slug, titre, rangement, unite, prixCents) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min: 5, prixCents });
+  const L = [mk('sam', 'Samossas légumes', 'entrees', 'portion', 880), mk('bh', 'Oignon Bhajia', 'entrees', 'portion', 880), mk('pk', 'Mix Pakora', 'entrees', 'portion', 1020),
+    mk('bc', 'Butter chicken', 'plats', 'portion', 1760), mk('naan', 'Naan', 'accompagnements', 'pièce', 340), mk('gj', 'Gulab Jamun', 'desserts', 'portion', 750)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  const r = composerFrancais(C, { spe: S, type: 'unite', seulesEntrees: true, invites: 40 });
+  assert.ok(r.lignes.length && r.lignes.every(l => l.groupe === 'Entrées'), JSON.stringify(r.lignes.map(l => [l.slug, l.groupe])));
+  assert.match(r.titre, /assortiment d’entrées indiennes pour 40 invités/);
+  assert.ok(r.lignes.reduce((t, l) => t + l.qte, 0) >= 40);
 });

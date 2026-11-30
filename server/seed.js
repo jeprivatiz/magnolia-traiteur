@@ -2203,6 +2203,17 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (es) await store.set('produits/buffet-antillais-entrees-seules', { ...es, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-antillais' });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisSansAssortiment: true });
   }
+  /* Buffet indien (Jean-Luc, 2026-11-30) : comme l'antillais, plus que 2 buffets. « Plat seul » et « Entrées à l'unité »
+     sont retirés (ce ne sont pas des buffets : le client prend ses entrées et ses plats à l'unité) ; leurs adresses mènent
+     à la page Buffet indien. Une fois. */
+  const RBi = await store.get('site/reglages');
+  if (RBi && !RBi.indienDeuxBuffets) {
+    for (const slug of ['buffet-indien-plat-seul', 'buffet-indien-entrees-a-l-unite']) {
+      const x = await store.get('produits/' + slug);
+      if (x) await store.set('produits/' + slug, { ...x, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-indien' });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), indienDeuxBuffets: true });
+  }
   /* Jean-Luc (2026-11-24) : vraies vidéos en haut de 2 autres pages, sans photo dessous. Spécialités japonaises :
      un chef pose le saumon sur le maki puis le tranche (Pexels 8901982 + 8901980). Cocktails & buffets : petits fours
      pris sur le buffet, invités en tenue avec un verre, cocktail du soir en smoking (Pexels 6760602, 6761146, 12350362). Une fois. */
