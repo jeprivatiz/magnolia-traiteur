@@ -126,6 +126,36 @@ function fiche([slug, nom, prix, compo, lignes, allergenes, regime, sansGluten],
 async function initPlateauxRepas(store) {
   await creer(store);
   await plateauxRepas2(store);
+  await plateauAntillais(store);
+}
+
+/* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
+   part de gâteau à l'ananas fait maison. Photos des produits antillais du catalogue. Prix fixé par Claude, dans la gamme
+   des autres plateaux (29 € à 39 €) ; prix d'achat laissé vide (produit Magnolia) : à saisir au back-office. Placé en premier. */
+const ANTILLAIS = {
+  slug: 'plateau-repas-soleil-des-iles', titre: 'Plateau repas · Soleil des îles', prixCents: 2900,
+  extrait: 'Accras de morue · Colombo de poulet et son riz · Pain · Gâteau à l’ananas fait maison.',
+  sousPhoto: ['Un repas complet aux couleurs des Antilles, de l’entrée au dessert :', '',
+    '- **Entrée** : accras de morue croustillants, cuits le jour même',
+    '- **Plat** : colombo de poulet mijoté aux épices créoles, et son riz blanc',
+    '- **Pain** : petit pain individuel',
+    '- **Dessert** : part de gâteau à l’ananas fait maison', '',
+    LIVRE, DELAI],
+  photos: [
+    { src: '/site/c/antilles-site/colombo-de-poulet-1-20261101.webp.webp', alt: 'Colombo de poulet et son riz' },
+    { src: '/site/c/antilles-menus/accras-client-20261101.webp.webp', alt: 'Accras de morue' },
+    { src: '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp', alt: 'Gâteau à l’ananas fait maison' },
+  ],
+  allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'],
+};
+async function plateauAntillais(store) {
+  if (await store.get('_migr/plateauRepasAntillais1')) return;
+  if (!(await store.get('produits/' + ANTILLAIS.slug))) {
+    const f = fiche(['soleil-des-iles', 'Soleil des îles', ANTILLAIS.prixCents, '', [], ANTILLAIS.allergenes, '', false], -1);
+    await store.set('produits/' + ANTILLAIS.slug, { ...f, id: ANTILLAIS.slug, slug: ANTILLAIS.slug, titre: ANTILLAIS.titre, coutCents: null,
+      extrait: ANTILLAIS.extrait, description: [ANTILLAIS.extrait], sousPhoto: ANTILLAIS.sousPhoto, photos: ANTILLAIS.photos });
+  }
+  await store.set('_migr/plateauRepasAntillais1', { at: new Date().toISOString() });
 }
 async function creer(store) {
   if (await store.get('_migr/plateauxRepas1')) return;
@@ -174,4 +204,4 @@ async function plateauxRepas2(store) {
   await store.set('_migr/plateauxRepas2', { at: new Date().toISOString(), fiches: n });
 }
 
-module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, achat, initPlateauxRepas };
+module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, achat, initPlateauxRepas };

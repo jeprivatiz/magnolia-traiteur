@@ -36,8 +36,10 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const rubs = c.rubriques.filter(r => !r.discret).map(r => r.slug);
     assert.equal(rubs.indexOf('plateaux-repas'), rubs.indexOf('coffrets-plateaux') + 1, 'juste après Coffrets & plateaux');
     const L = c.byRub.get('plateaux-repas');
-    assert.equal(L.length, 10);
-    for (const p of L) {
+    assert.equal(L.length, 11);
+    assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
+    assert.equal(L[0].prixCents, 2900); assert.equal(L[0].coutCents, null); assert.equal(L[0].photos.length, 3);
+    for (const p of L.slice(1)) {
       assert.equal(p.min, 3); assert.equal(p.delaiCommande, '48 h'); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
       assert.ok(p.photos[0].src.startsWith('/site/c/plateaux-repas/') && fs.existsSync(path.join(__dirname, '..', 'public', p.photos[0].src)), p.slug);
     }
