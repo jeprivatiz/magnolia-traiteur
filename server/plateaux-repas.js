@@ -127,13 +127,15 @@ async function initPlateauxRepas(store) {
   await creer(store);
   await plateauxRepas2(store);
   await plateauAntillais(store);
+  await prixAntillais(store);
+  await plateauChinois(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
    part de gâteau à l'ananas fait maison. Photos des produits antillais du catalogue. Prix fixé par Claude, dans la gamme
    des autres plateaux (29 € à 39 €) ; prix d'achat laissé vide (produit Magnolia) : à saisir au back-office. Placé en premier. */
 const ANTILLAIS = {
-  slug: 'plateau-repas-soleil-des-iles', titre: 'Plateau repas · Soleil des îles', prixCents: 2900,
+  slug: 'plateau-repas-soleil-des-iles', titre: 'Plateau repas · Soleil des îles', prixCents: 1990, coutCents: 880,
   extrait: 'Accras de morue · Colombo de poulet et son riz · Pain · Gâteau à l’ananas fait maison.',
   sousPhoto: ['Un repas complet aux couleurs des Antilles, de l’entrée au dessert :', '',
     '- **Entrée** : accras de morue croustillants, cuits le jour même',
@@ -152,7 +154,7 @@ async function plateauAntillais(store) {
   if (await store.get('_migr/plateauRepasAntillais1')) return;
   if (!(await store.get('produits/' + ANTILLAIS.slug))) {
     const f = fiche(['soleil-des-iles', 'Soleil des îles', ANTILLAIS.prixCents, '', [], ANTILLAIS.allergenes, '', false], -1);
-    await store.set('produits/' + ANTILLAIS.slug, { ...f, id: ANTILLAIS.slug, slug: ANTILLAIS.slug, titre: ANTILLAIS.titre, coutCents: null,
+    await store.set('produits/' + ANTILLAIS.slug, { ...f, id: ANTILLAIS.slug, slug: ANTILLAIS.slug, titre: ANTILLAIS.titre, coutCents: ANTILLAIS.coutCents,
       extrait: ANTILLAIS.extrait, description: [ANTILLAIS.extrait], sousPhoto: ANTILLAIS.sousPhoto, photos: ANTILLAIS.photos });
   }
   await store.set('_migr/plateauRepasAntillais1', { at: new Date().toISOString() });
@@ -204,4 +206,42 @@ async function plateauxRepas2(store) {
   await store.set('_migr/plateauxRepas2', { at: new Date().toISOString(), fiches: n });
 }
 
-module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, achat, initPlateauxRepas };
+/* Prix donnés par Jean-Luc (2026-11-30) : plateau antillais 19,90 € TTC, prix d'achat 8 € HT (stocké TTC : 8,80 €). Une fois,
+   seulement si le prix n'a pas déjà été changé au back-office. */
+async function prixAntillais(store) {
+  if (await store.get('_migr/plateauRepasAntillaisPrix1')) return;
+  const p = await store.get('produits/' + ANTILLAIS.slug);
+  if (p && p.prixCents === 2900) await store.set('produits/' + ANTILLAIS.slug, { ...p, prixCents: ANTILLAIS.prixCents, coutCents: ANTILLAIS.coutCents, updatedAt: new Date().toISOString() });
+  await store.set('_migr/plateauRepasAntillaisPrix1', { at: new Date().toISOString() });
+}
+
+/* Plateau repas chinois (Jean-Luc, 2026-11-30) : assortiment vapeur, brochettes de poulet, riz cantonais, litchis.
+   Mêmes prix que le plateau antillais (19,90 € TTC, achat 8 € HT). Photos des produits du buffet chinois du catalogue. */
+const CHINOIS = {
+  slug: 'plateau-repas-jardin-de-canton', titre: 'Plateau repas · Jardin de Canton', prixCents: 1990, coutCents: 880,
+  extrait: 'Assortiment de bouchées vapeur · Brochettes de poulet yakitori · Riz cantonais · Litchis.',
+  sousPhoto: ['Un repas complet aux saveurs de la Chine, de l’entrée au dessert :', '',
+    '- **Entrée** : assortiment de bouchées vapeur',
+    '- **Plat** : brochettes de poulet yakitori, laquées et grillées',
+    '- **Accompagnement** : riz cantonais',
+    '- **Dessert** : litchis au sirop', '',
+    'Livré dans un plateau et des contenants en bois, avec couverts, serviette et baguettes.', DELAI],
+  photos: [
+    { src: '/site/c/chinois-menus/brochettes-yakitori.webp.webp', alt: 'Brochettes de poulet yakitori' },
+    { src: '/site/c/chinois-carte/assortiment-de-bouchees-vapeur.webp', alt: 'Assortiment de bouchées vapeur' },
+    { src: '/site/c/chinois-menus/riz-cantonais-sans-logo-20261106.webp.webp', alt: 'Riz cantonais' },
+    { src: '/site/c/chinois-menus/litchis-sirop.webp.webp', alt: 'Litchis au sirop' },
+  ],
+  allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Soja', 'Sésame'],
+};
+async function plateauChinois(store) {
+  if (await store.get('_migr/plateauRepasChinois1')) return;
+  if (!(await store.get('produits/' + CHINOIS.slug))) {
+    const f = fiche(['jardin-de-canton', 'Jardin de Canton', CHINOIS.prixCents, '', [], CHINOIS.allergenes, '', false], -1);
+    await store.set('produits/' + CHINOIS.slug, { ...f, id: CHINOIS.slug, slug: CHINOIS.slug, titre: CHINOIS.titre, coutCents: CHINOIS.coutCents, ordre: -0.5,
+      extrait: CHINOIS.extrait, description: [CHINOIS.extrait], sousPhoto: CHINOIS.sousPhoto, photos: CHINOIS.photos });
+  }
+  await store.set('_migr/plateauRepasChinois1', { at: new Date().toISOString() });
+}
+
+module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
