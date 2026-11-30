@@ -171,6 +171,7 @@ async function initPlateauxRepas(store) {
   await antillaisAuChoix(store);
   await painSup(store);
   await sacIsotherme(store);
+  await sacLocation(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -542,6 +543,33 @@ async function sacIsotherme(store) {
   await store.set('_migr/plateauxSacIsotherme', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : le sac isotherme est aussi une fiche du catalogue location (Mobilier et matériel à la location,
+   Matériel de cuisine & de service) : mêmes nom, prix (15 € TTC), prix d'achat (5 €) et photo que l'option des plateaux repas. Une fois. */
+const SAC_SLUG = 'sac-isotherme-magnolia-6-plateaux';
+async function sacLocation(store) {
+  if (await store.get('_migr/sacIsothermeLocation')) return;
+  if (!(await store.get('produits/' + SAC_SLUG))) {
+    const ref = await store.get('produits/bouilloire-electrique-inox-1-5-l') || await store.get('produits/cuiseur-a-riz-professionnel');
+    const caution = (ref?.details || []).filter(d => /caution/i.test(d));
+    const texte = 'Sac isotherme Magnolia pour 6 plateaux repas : vos plateaux restent bien au frais jusqu’à l’heure du déjeuner. 15 € TTC la location.';
+    await store.set('produits/' + SAC_SLUG, {
+      id: SAC_SLUG, slug: SAC_SLUG, rubrique: 'mobilier-a-la-location', autresRubriques: [], rangement: ref?.rangement || 'materiel',
+      titre: 'Sac isotherme Magnolia (6 plateaux)', statut: 'visible', prixCents: 1500, coutCents: 500, tva: 20,
+      prixTexte: null, unite: 'sac', min: 1, minimumTexte: null, aCompleter: false,
+      extrait: texte, description: [texte],
+      sousPhoto: ['Pas de réfrigérateur à portée de main ? Nos grands sacs isothermes noirs, doublés d’une paroi isolante et fermés par une fermeture éclair, gardent vos plateaux repas au frais entre la livraison du matin et la pause déjeuner. Un sac contient 6 plateaux.', '',
+        '- **Capacité** : 6 plateaux repas',
+        '- **Prix** : 15 € TTC la location', '',
+        'Vous commandez des plateaux repas ? Le sac se loue aussi directement depuis la fiche de chaque plateau.'],
+      sousPhotoAuto: false,
+      photos: [{ src: GROUPE_SAC.options[0].photos[0], alt: 'Sac isotherme noir Magnolia Traiteur, ouvert, doublure argentée' }],
+      sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: ['Sac isotherme noir à doublure isolante, fermeture éclair et anses', 'Capacité : 6 plateaux repas', 'Prix : 15 € TTC la location'] }],
+      details: ['Hors frais de livraison.', ...caution],
+      ordre: (ref?.ordre ?? 0) + 0.02, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
+  }
+  await store.set('_migr/sacIsothermeLocation', { at: new Date().toISOString() });
+}
+
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
 async function bandeauCadre(store) {
   if (await store.get('_migr/plateauxRepasBandeauCadre')) return;
@@ -550,4 +578,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
