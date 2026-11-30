@@ -1360,7 +1360,7 @@ const ATOUTS_ENT = [
   [pic('M12 21s-7-4.5-7-11a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 6.5-7 11-7 11z'), 'Tous les régimes', 'Menus végétariens et vegan, allergènes indiqués sur chaque fiche : chacun de vos invités est servi.'],
 ];
 const FAQ_ENT = [
-  ['Quel est le délai pour commander ?', 'Idéalement une à deux semaines avant pour un cocktail ou un séminaire, et 48 h pour des plateaux repas ou un petit-déjeuner, selon nos disponibilités. Appelez-nous pour une demande urgente.'],
+  ['Quel est le délai pour commander ?', 'Idéalement une à deux semaines avant pour un cocktail ou un séminaire, et la veille avant 14 h pour des plateaux repas ou un petit-déjeuner, selon nos disponibilités. Appelez-nous pour une demande urgente.'],
   ['Pouvez-vous facturer au nom de notre société ?', 'Oui. Le devis et la facture portent la raison sociale, l’adresse de facturation et, si vous le souhaitez, votre numéro de bon de commande.'],
   ['Comment payer ?', 'Par virement bancaire. Pour une commande de moins de 800 € TTC, la totalité est réglée à la validation ; au-delà, un acompte de 50 % réserve la date et le solde est réglé au plus tard 10 jours avant l’événement. Les administrations et établissements publics peuvent régler via Chorus Pro.'],
   ['Livrez-vous en dehors de l’Île-de-France ?', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France. Pour un événement en province, contactez-nous : nous étudions chaque demande.'],

@@ -2145,3 +2145,29 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 
 /* minimum de commande des plateaux repas, page Ma sélection (2026-11-30) */
 .sel-mincmd { margin: 16px 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff4e0; border: 1px solid #e2b45c; color: #6b4a10; font-size: 14px; line-height: 1.45; }
+
+/* Zone de livraison des plateaux repas (Jean-Luc, 2026-11-30) : texte + vérification d'adresse à gauche, carte à droite */
+.zp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(20px, 3vw, 40px); align-items: stretch; margin: clamp(40px, 6vw, 72px) auto; }
+.zp h2 { margin: .2em 0 .5em; }
+.zp-pts { list-style: none; padding: 0; margin: 14px 0 18px; display: grid; gap: 8px; }
+.zp-pts li { position: relative; padding-left: 26px; }
+.zp-pts li::before { content: '✓'; position: absolute; left: 0; color: var(--or); font-weight: 700; }
+.zp-q { position: relative; margin-top: 8px; }
+.zp-q label { display: block; font-weight: 600; margin-bottom: 6px; }
+.zp-row { display: flex; gap: 8px; }
+.zp-row input { flex: 1; min-width: 0; padding: 12px 14px; border: 1.5px solid var(--ligne); border-radius: 999px; font: inherit; background: var(--carte); color: var(--encre); }
+.zp-row input:focus { outline: none; border-color: var(--vert-2); }
+.zp-row .btn { white-space: nowrap; }
+.zp-sugg { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; box-shadow: var(--ombre); }
+.zp-sugg button { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none; font: inherit; color: var(--encre); border-radius: 8px; cursor: pointer; }
+.zp-sugg button:hover, .zp-sugg button:focus { background: var(--creme); }
+.zp-sugg .vide { padding: 9px 12px; color: var(--gris); }
+.zp-res { margin: 14px 0 8px; padding: 14px 16px; border-radius: 12px; background: var(--creme); line-height: 1.5; }
+.zp-res.ok { background: color-mix(in srgb, var(--vert-2) 14%, transparent); border: 1px solid color-mix(in srgb, var(--vert-2) 35%, transparent); }
+.zp-res.loin { background: color-mix(in srgb, var(--or) 13%, transparent); border: 1px solid color-mix(in srgb, var(--or) 35%, transparent); }
+.zp-res .btn { display: inline-block; margin-top: 10px; }
+.zp-map { min-height: 420px; border-radius: var(--rayon); overflow: hidden; background: var(--creme-2); box-shadow: var(--ombre); }
+.zp-labo { display: flex; flex-direction: column; align-items: center; }
+.zp-labo span { background: var(--vert); color: #fff; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 8px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+.zp-labo::after { content: ''; width: 14px; height: 14px; margin-top: 4px; border-radius: 50%; background: var(--or); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+@media (max-width: 860px) { .zp { grid-template-columns: 1fr; } .zp-map { min-height: 320px; } }
