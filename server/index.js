@@ -8,6 +8,8 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
+/* définition sous le prix du « Stand pour bar à cocktails » (Jean-Luc, 2026-11-30) */
+const STAND_BAR_DESC = 'Tout le matériel nécessaire pour monter un bar à cocktails à la hauteur de vos envies, pour le plaisir de vos invités : une table avec son nappage, des verres, une vasque, la décoration, ainsi qu’une planche, des couteaux et un shaker pour préparer les cocktails.';
 const { createStore } = require('./store');
 const { createBrevo, isEmail } = require('./brevo');
 const { createCatalogue } = require('./catalogue');
@@ -675,6 +677,13 @@ async function createApp(opts = {}) {
     const SLUG = 'bouilloire-electrique-inox-1-5-l', b = await store.get('produits/' + SLUG);
     if (b) await store.set('produits/' + SLUG, { ...b, photos: [{ src: '/site/c/materiel/bouilloire-inox-v2.webp', alt: 'Bouilloire électrique en inox sur son socle noir, sur fond blanc' }, ...(b.photos || []).filter(x => !/bouilloire-inox-1-5-l\.webp/.test(x?.src || ''))] });
     await store.set('_migr/bouilloirePhoto2', { at: new Date().toISOString() });
+  }
+  /* une seule fois (Jean-Luc, 2026-11-30) : « Stand pour bar à cocktails », petite définition sous le prix (champ description).
+     Équipements repris de la fiche (table, nappage, vasque, décoration, planche, couteaux, shaker) + les verres demandés par Jean-Luc. */
+  if (!(await store.get('_migr/standBarCocktailsDesc1'))) {
+    const SLUG = 'stand-pour-bar-a-cocktails', b = await store.get('produits/' + SLUG);
+    if (b) await store.set('produits/' + SLUG, { ...b, description: [STAND_BAR_DESC] });
+    await store.set('_migr/standBarCocktailsDesc1', { at: new Date().toISOString() });
   }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
