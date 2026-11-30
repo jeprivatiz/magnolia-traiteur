@@ -109,7 +109,7 @@ const PLATEAUX = [
 ];
 
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
-const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
+const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-froids', 'plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
 const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
@@ -176,6 +176,7 @@ async function initPlateauxRepas(store) {
   await plateauxAComposer(store);
   await landingSeo(store);
   await prestige(store);
+  await plateauxFroids(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -621,6 +622,65 @@ async function prestige(store) {
   await store.set('_migr/plateauPrestige', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : lancement des plateaux FROIDS, créés par Magnolia, qui REMPLACENT tous les plateaux d'avant.
+   3 plateaux froids (dont un végétarien) + le Prestige, refait en froid (même adresse). Composition fixe, boisson au choix,
+   petit pain en supplément et sac isotherme comme avant. Noms, compositions et prix proposés par Claude, à valider par Jean-Luc ;
+   prix d'achat = −40 %. Photos : celles de Jean-Luc déjà au site (plateaux d'avant), en attendant les photos de ses produits.
+   Les anciens plateaux sont masqués (fiches gardées au back-office) et leur adresse mène à la page Plateaux repas. Une fois. */
+const BOISSON_LIGNE = '- **Boisson au choix** : Coca-Cola (canette), Coca-Cola Zéro (canette), eau Evian (50 cl), eau pétillante San Pellegrino (50 cl) ou jus d’orange (canette)';
+const FROIDS = [
+  { slug: 'plateau-repas-riviera', titre: 'Plateau froid · Riviera', prix: 2290, ordre: 1, regime: '',
+    accroche: 'Le soleil de la Méditerranée dans un plateau frais et léger :',
+    lignes: [['Entrée', 'taboulé aux herbes fraîches, menthe et citron'], ['Plat', 'émincé de poulet rôti, salade croquante et sauce yaourt-citron'],
+      ['Fromage', 'tomme de brebis'], ['Pain', 'petit pain individuel'], ['Dessert', 'tiramisu maison']],
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Moutarde'],
+    photo: ['/site/c/plateaux-repas/maree-du-jour-v2.webp', 'Plateau repas froid : salades composées, pain et dessert dans un plateau kraft'] },
+  { slug: 'plateau-repas-escale-oceane', titre: 'Plateau froid · Escale océane', prix: 2490, ordre: 2, regime: '',
+    accroche: 'Un plateau iodé, frais et généreux :',
+    lignes: [['Entrée', 'crevettes et avocat, sauce cocktail'], ['Plat', 'saumon mi-cuit, sauce aux herbes, salade de pommes grenailles'],
+      ['Fromage', 'comté'], ['Pain', 'petit pain individuel'], ['Dessert', 'tarte au citron']],
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Poissons', 'Crustacés', 'Moutarde'],
+    photo: ['/site/c/plateaux-repas/soir-de-fete-v2.webp', 'Plateau repas froid : crevettes, saumon, olives et crudités'] },
+  { slug: 'plateau-repas-jardin-potager', titre: 'Plateau froid · Jardin potager', prix: 1990, ordre: 3, regime: 'vegetarien',
+    accroche: 'Notre plateau végétarien, plein de légumes et de couleurs :',
+    lignes: [['Entrée', 'tomates cerises et mozzarella, basilic'], ['Plat', 'salade de penne au pesto, légumes grillés et copeaux de parmesan'],
+      ['Fromage', 'chèvre frais aux herbes'], ['Pain', 'petit pain individuel'], ['Dessert', 'salade de fruits frais']],
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Fruits à coque'],
+    photo: ['/site/c/plateaux-repas/dolce-autunno-v2.webp', 'Plateau repas froid végétarien : salade de pâtes, tomates et crudités'] },
+  { slug: 'plateau-repas-prestige', titre: 'Plateau Prestige · Belle Époque', prix: 4500, ordre: -10, regime: '', rangement: 'plateaux-prestige',
+    accroche: 'Notre plateau haut de gamme, pour vos clients, vos comités de direction et les grandes occasions :',
+    lignes: [['Entrée', 'foie gras de canard, chutney de figues et pain d’épices'], ['Plat', 'magret de canard rôti en fines tranches, jeunes pousses et légumes croquants au sésame'],
+      ['Fromage', 'le trio affiné : comté 18 mois, brie de Meaux et chèvre'], ['Pain', 'petit pain individuel'], ['Dessert', 'tartelette du pâtissier aux fruits de saison']],
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Sésame', 'Sulfites', 'Moutarde', 'Fruits à coque'],
+    photo: ['/site/c/plateaux-repas/coin-du-feu-v2.webp', 'Plateau repas Prestige : magret de canard, légumes au sésame, fromage, pain et tartelette'] },
+];
+const FROIDS_SLUGS = FROIDS.map(f => f.slug);
+async function plateauxFroids(store) {
+  if (await store.get('_migr/plateauxFroids')) return;
+  const now = new Date().toISOString();
+  for (const f of FROIDS) {
+    const base = (await store.get('produits/' + f.slug)) || fiche([f.slug.replace('plateau-repas-', ''), f.titre, f.prix, '', [], f.allergenes, f.regime, false], f.ordre);
+    const extrait = f.lignes.filter(([t]) => t !== 'Pain').map(([, x]) => x.charAt(0).toUpperCase() + x.slice(1)).join(' · ') + ' · Boisson au choix.';
+    await store.set('produits/' + f.slug, { ...base, id: f.slug, slug: f.slug, rubrique: SLUG, titre: f.titre, rangement: f.rangement || 'plateaux-froids', moisPlateau: [],
+      prixCents: f.prix, coutCents: achat(f.prix), ordre: f.ordre, statut: 'visible', regime: f.regime, allergenes: f.allergenes, froid: true,
+      extrait, description: [extrait], sousPhoto: [f.accroche, '', ...f.lignes.map(([t, x]) => `- **${t}** : ${x}`), BOISSON_LIGNE, '', 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.', LIVRE, DELAI],
+      sousPhotoAuto: false, photos: [{ src: f.photo[0], alt: f.photo[1] }], groupes: [GROUPE_BOISSON, GROUPE_PAIN, GROUPE_SAC], updatedAt: now });
+  }
+  for (const d of await store.list('produits')) {
+    const p = d.data;
+    if (p.rubrique !== SLUG || FROIDS_SLUGS.includes(p.slug || d.id) || p.statut === 'masque') continue;
+    await store.set('produits/' + d.id, { ...p, statut: 'masque', redirigeVers: '/' + SLUG, updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const ordre = (r.ordreSections || []).filter(k => !['plateaux-prestige', 'plateaux-froids'].includes(k));
+    await store.set('rubriques/' + SLUG, { ...r, ordreSections: ['plateaux-prestige', 'plateaux-froids', ...ordre],
+      titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Notre plateau Prestige', 'plateaux-froids': 'Nos plateaux froids' },
+      textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Trois plateaux 100 % froids, faits maison, prêts à déguster dès la fin de votre réunion : rien à réchauffer. Entrée, plat, fromage, dessert, pain et boisson au choix. Le Jardin potager est végétarien.' } });
+  }
+  await store.set('_migr/plateauxFroids', { at: now });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -727,4 +787,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
