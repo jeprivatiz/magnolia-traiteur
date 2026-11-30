@@ -185,6 +185,7 @@ async function initPlateauxRepas(store) {
   await photoPrestige(store);
   await boissonsSupplement(store);
   await tsingtaoChinoisSeul(store);
+  await plateauIndien(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -852,6 +853,50 @@ async function tsingtaoChinoisSeul(store) {
   await store.set('_migr/plateauxTsingtaoChinois', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : un plateau indien rejoint les incontournables, à composer comme les autres (un plateau à la fois) :
+   3 entrées, 2 plats, 2 accompagnements et 3 desserts au choix, pris dans la carte du Buffet indien. Boissons en supplément
+   comme partout (1 €, Heineken 1 €, pas de Tsingtao). Mention micro-ondes. Achat −40 % comme les plateaux. Une fois. */
+const INDIEN_SLUG = 'plateau-repas-palais-de-jaipur';
+const INDIEN_CHOIX = {
+  entree: ['2 samossas aux légumes', 'Oignon bhaji', 'Pakoras de légumes'],
+  plat: ['Poulet tikka massala', 'Poulet korma, sauce douce'],
+  accomp: ['Riz au safran', 'Cheese naan'],
+  dessert: ['Gulab jamun', 'Kheer, riz au lait indien', 'Halwa maison'],
+};
+async function plateauIndien(store) {
+  if (await store.get('_migr/plateauIndien')) return;
+  if (!(await store.get('produits/' + INDIEN_SLUG))) {
+    const f = fiche(['palais-de-jaipur', 'Palais de Jaipur', 2490, '', [], ['Gluten', 'Lait', 'Fruits à coque', 'Moutarde'], '', false], 1);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'À composer : entrée, plat, accompagnement et dessert au choix · Samossas, oignon bhaji ou pakoras · Poulet tikka massala ou korma · Riz au safran ou cheese naan.';
+    await store.set('produits/' + INDIEN_SLUG, { ...f, id: INDIEN_SLUG, slug: INDIEN_SLUG, titre: 'Plateau repas · Palais de Jaipur', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2490, coutCents: achat(2490), extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs de l’Inde, composé à votre goût pour chaque plateau :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Entrée au choix** : ' + ouListe(INDIEN_CHOIX.entree),
+        '- **Plat au choix** : poulet tikka massala ou poulet korma, sauce douce',
+        '- **Accompagnement au choix** : riz au safran ou cheese naan (pain au fromage)',
+        '- **Dessert au choix** : gulab jamun, kheer (riz au lait indien) ou halwa maison',
+        LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '',
+        LIVRE, DELAI],
+      photos: [{ src: '/site/c/indien-menus/menu-client-2.webp.webp', alt: 'Poulet tikka massala, riz basmati et naan' },
+        { src: '/site/c/indien-menus/samossas-legumes.webp.webp', alt: 'Samossas aux légumes' }],
+      groupes: [
+        groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque.', INDIEN_CHOIX.entree),
+        groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', INDIEN_CHOIX.plat),
+        groupePlateau('accompagnement', 'Votre accompagnement', 'accompagnement', 'Un accompagnement par plateau, pour aller avec le plat. Indiquez combien de chaque.', INDIEN_CHOIX.accomp),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', INDIEN_CHOIX.dessert),
+        boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('Le Soleil des îles et le Jardin de Canton, à composer')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('Le Soleil des îles et le Jardin de Canton, à composer', 'Le Soleil des îles, le Jardin de Canton et le Palais de Jaipur, à composer') } });
+  await store.set('_migr/plateauIndien', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -958,4 +1003,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
