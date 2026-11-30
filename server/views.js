@@ -843,6 +843,12 @@ const LANDINGS = {
     fin: 'Prêt à recevoir vos invités ?',
   },
 };
+const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+/* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
+function gBadge(c, cls = '') {
+  const G = c.reglages.avisGoogle || {};
+  return `<a class="g-badge ${cls}" href="${esc(G.url || '/temoignages')}" target="_blank" rel="noopener">${G_LOGO}<span class="g-n">${esc(G.note || '4,9')}</span><span class="g-s"><i aria-hidden="true">★★★★★</i><small>${G.nombre ? `${esc(G.nombre)} avis Google` : 'Avis Google'}</small></span><span class="g-go">Lire les avis ${icon.arrow}</span></a>`;
+}
 function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
@@ -854,7 +860,7 @@ function pageLanding(c, r, x) {
   const blocs = tous.filter(b => b[0] !== 'buffets');
   const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
-  const gLogo = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  const gLogo = G_LOGO;
   const gBouton = (cls = '') => `<a class="g-badge ${cls}" href="${esc(gUrl)}" target="_blank" rel="noopener">${gLogo}<span class="g-n">${esc(G.note || '4,9')}</span><span class="g-s"><i aria-hidden="true">★★★★★</i><small>${G.nombre ? `${esc(G.nombre)} avis Google` : 'Avis Google'}</small></span><span class="g-go">Lire les avis ${icon.arrow}</span></a>`;
   const B = { photo: x.bandeauPhoto || x.photo, video: x.bandeauVideo ?? x.video ?? '', poster: x.bandeauPoster || '', position: x.bandeauPosition || '' };
   const media = B.video
@@ -888,6 +894,96 @@ ${blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubm
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp' });
+}
+
+/* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
+   Bandeau vidéo + promesse, bande défilante, nos atouts, comment commander, nos plateaux (fixes puis ceux du mois,
+   avec leurs textes), avis d'entreprises, le déjeuner de bureau, carte de livraison (8 km), questions fréquentes,
+   appel final ; barre « Choisir mes plateaux / Appeler » en bas de l'écran sur téléphone. */
+const LP_PLATEAUX = {
+  surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
+  signature: 'Le déjeuner de bureau, fait maison et livré',
+  defile: ['★★★★★ 4,9/5 sur Google', 'Fait maison dans notre laboratoire de Villebon-sur-Yvette', 'Livraison offerte à 8 km dès 150 €', 'Commandez la veille avant 14 h', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
+  atouts: [
+    ['👨‍🍳', 'Fait maison', 'Cuisiné chaque jour dans notre laboratoire de Villebon-sur-Yvette, avec des produits frais et de saison.'],
+    ['🚚', 'Livraison offerte à 8 km', 'Dès 150 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
+    ['⏰', 'Commande la veille avant 14 h', 'Une réunion demain midi ? Il est encore temps : vos plateaux sont prêts le lendemain matin.'],
+    ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
+    ['🥗', 'Un vrai repas complet', 'Entrée, plat et dessert, pain individuel, une boisson comprise ; plateaux à composer selon vos goûts.'],
+    ['❄️', 'Pas de réfrigérateur ?', 'Louez nos sacs isothermes Magnolia : 6 plateaux par sac, bien frais jusqu’à la pause déjeuner.'],
+  ],
+  etapes: [
+    ['Choisissez vos plateaux', 'Nos trois incontournables ou les plateaux du mois du chef. Pour chaque plateau, l’entrée, le plat, le dessert et la boisson au choix.'],
+    ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant 14 h. Vous recevez aussitôt votre devis.'],
+    ['Nous livrons le matin', 'Vos plateaux arrivent entre 9 h 30 et 12 h 30, prêts à déguster, avec couverts, serviette et pain.'],
+  ],
+  /* avis du site qui parlent de déjeuners d'entreprise (ids mt_ = data/avis-magnolia.json) */
+  avis: ['mt_45992', 'mt_28562', 'mt_26529', 'mt_41879', 'mt_24244', 'mt_41660'],
+  avisTitre: 'Les entreprises nous font confiance',
+  equipe: {
+    photo: '/site/v/accueil/plateaux-repas.jpg',
+    surtitre: 'Pour vos équipes',
+    titre: 'Le déjeuner de réunion, sans souci',
+    texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, présenté dans un plateau individuel fermé, avec couverts, serviette et condiments.', 'Devis immédiat, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
+    points: ['Un plateau végétarien chaque mois', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
+  },
+  faq: [
+    ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 150 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
+    ['Quand faut-il commander ?', 'La veille avant 14 h. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
+    ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner, ou louez nos sacs isothermes (6 plateaux par sac).'],
+    ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 150 € de commande, soit environ 8 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
+    ['La boisson et le pain sont-ils compris ?', 'Oui : chaque plateau comprend une boisson au choix (canette ou eau 50 cl) et un petit pain individuel. Vous pouvez ajouter des petits pains pour 1 € TTC.'],
+    ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : plusieurs plateaux du mois sont végétariens, et les plateaux à composer proposent des choix sans porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
+    ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
+  ],
+  fin: 'Votre prochaine réunion mérite un bon déjeuner',
+};
+function pagePlateaux(c, r) {
+  const L = LP_PLATEAUX, R = c.reglages, PR = require('./plateaux-repas');
+  const tel = (R.telephone || '').replace(/\s/g, '');
+  const liste = c.byRub.get(r.slug) || [];
+  const sections = (sectionsRub(r, liste) || [['plateaux-repas', 'Nos plateaux repas', liste]]).slice();
+  const ancre = '#' + (sections[0]?.[0] || 'prestations');
+  const prixMin = Math.min(...liste.filter(p => p.prixCents).map(p => p.prixCents));
+  const B = { photo: r.bandeauPhoto || r.photo, video: r.bandeauVideo || '', poster: r.bandeauPoster || '', position: r.bandeauPosition || '' };
+  const media = B.video
+    ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
+    : img(B.photo, '', '', 'fetchpriority="high"').replace(' loading="lazy"', '');
+  const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, r.slug)}">${media}<div class="phero-c wrap">
+    <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p><p class="lead">${esc(r.chapo || r.accroche || '')}</p>
+    ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau, boisson comprise</p>` : ''}
+    <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
+    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 150 €</p></div></div></section>`;
+  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas faits maison, livrés à l’heure</h2>
+    <div class="lpp-at">${L.atouts.map(([i, t, x]) => `<div class="lpp-a"><span class="lpp-i" aria-hidden="true">${i}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></section>`;
+  const etapes = `<section class="lpp-etapes band-creme"><div class="wrap"><p class="eyebrow center">Comment commander</p><h2 class="center">Simple comme un déjeuner</h2>
+    <ol class="lpp-et">${L.etapes.map(([t, x], i) => `<li><span class="lpp-n">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></li>`).join('')}</ol>
+    <p class="center"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a></p></div></section>`;
+  const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
+  /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
+  const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true })).join('')}</div></div>`).join('')}</section>`;
+  const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
+  const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
+  const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
+    <div class="lp-avis-h"><div><p class="eyebrow">Avis clients</p><h2>${esc(L.avisTitre)}</h2></div>${gBadge(c)}</div>
+    <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
+    <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
+  const E = L.equipe;
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia en carton kraft')}</div>
+    <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
+  const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
+    <div class="lpp-fq">${L.faq.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`;
+  const schema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: L.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
+  const fin = `<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBadge(c)}</section>`;
+  const barre = `<div class="lpp-barre" data-lpp-barre><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-vert" href="tel:${esc(tel)}" aria-label="Appeler le ${esc(R.telephone || '')}">${icon.phone}<span>Appeler</span></a></div><script>(()=>{const b=document.querySelector('[data-lpp-barre]'),h=document.querySelector('.lp-hero .land-cta');if(!b||!h||!('IntersectionObserver'in window)){b&&b.classList.add('on');return}new IntersectionObserver(e=>b.classList.toggle('on',!e[0].isIntersecting&&e[0].boundingClientRect.top<0)).observe(h)})()</script>`;
+  const body = `${hero}${defile}${atouts}${etapes}${blocs}${avisHtml}${equipe}${PR.zoneHtml()}${faq}
+${require('./blog-pages').blocSpecialite(c, r)}${fin}${barre}`;
+  return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
+    scripts: `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${V}" defer></script>` });
 }
 
 /* Petit pavé « Menu de Noël » (Jean-Luc, 2026-11-28) : un sapin dont les guirlandes scintillent, de la neige qui tombe,
@@ -1645,6 +1741,7 @@ function facturePage(c, f, t, { apercu = false } = {}) {
 }
 
 module.exports = {
+  pagePlateaux,
   apercuProduit,
   sousPhotoHtml,
   sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };

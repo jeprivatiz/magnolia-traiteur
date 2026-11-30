@@ -4364,6 +4364,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!r) return next();
     req._masque = r.statut === 'masque';
     if (views.sousVisibles(r).length) return views.pageSpecialites(c, r);
+    if (r.slug === require('./plateaux-repas').SLUG && r.landing !== false) return views.pagePlateaux(c, r); // page d'arrivée Google Ads « plateau repas » (Jean-Luc, 2026-11-30)
     if (views.LANDINGS[r.slug] && r.landing !== false) return views.pageLanding(c, r, r); // univers en page d'arrivée (Cocktails & buffets français, 2026-11-28)
     const p3 = r.slug === 'grand-large' && r.plateau3d !== false ? views.plateau3dHtml(c, r, c.byRub.get(r.slug)) : '';
     const PR = require('./plateaux-repas'), zonePR = r.slug === PR.SLUG;
