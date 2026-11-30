@@ -162,7 +162,8 @@ function corpsHtml(texte) {
 function emailHtml({ objet = '', titre = '', corps = '', bouton = null, photo = '', prenom = '', R = {}, site = '', lienDesinscription = '#', apercu = false }) {
   const E = R.entreprise || {};
   const abs = u => !u ? '' : /^https?:\/\//.test(u) ? u : site + (u.startsWith('/') ? u : '/' + u);
-  const logo = E.logo && !/\.svg(\?|$)/i.test(E.logo) ? abs(E.logo) : '';
+  /* monogramme clair, sans fond, posé dans le bandeau vert (Jean-Luc 2026-11-30 : le logo de « Mon entreprise » a un fond blanc) */
+  const logo = abs('/brand/monogramme-email-clair.png');
   const texte = String(corps || '').replace(/\{prenom\}/gi, prenom || '').replace(/Bonjour\s+,/i, 'Bonjour,');
   const tel = String(R.telephone || '07 63 66 98 92');
   const btn = bouton && bouton.texte && /^https?:\/\//.test(abs(bouton.lien)) ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#b08a4f;border-radius:999px"><a href="${esc(abs(bouton.lien))}" style="display:inline-block;padding:14px 28px;font:600 16px/1 Arial,Helvetica,sans-serif;color:#ffffff;text-decoration:none">${esc(bouton.texte)}</a></td></tr></table>` : '';
@@ -171,7 +172,7 @@ function emailHtml({ objet = '', titre = '', corps = '', bouton = null, photo = 
 <div style="display:none;max-height:0;overflow:hidden">${esc(String(texte).replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 140))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3ddd2">
-<tr><td style="background:#1d3b2f;padding:26px 32px;text-align:center">${logo ? `<img src="${esc(logo)}" alt="Magnolia Traiteur" height="56" style="height:56px;max-width:220px;margin:0 auto 6px;display:block">` : ''}<div style="font:400 30px/1.1 Georgia,'Times New Roman',serif;color:#ffffff;letter-spacing:.5px">Magnolia</div><div style="font:600 11px/1.6 Arial,Helvetica,sans-serif;color:#c9a46a;letter-spacing:4px;text-transform:uppercase">Traiteur</div></td></tr>
+<tr><td style="background:#1d3b2f;padding:26px 32px;text-align:center">${logo ? `<img src="${esc(logo)}" alt="Magnolia Traiteur" width="66" height="56" style="width:66px;height:56px;margin:0 auto 10px;display:block;border:0">` : ''}<div style="font:400 30px/1.1 Georgia,'Times New Roman',serif;color:#ffffff;letter-spacing:.5px">Magnolia</div><div style="font:600 11px/1.6 Arial,Helvetica,sans-serif;color:#c9a46a;letter-spacing:4px;text-transform:uppercase">Traiteur</div></td></tr>
 ${photo ? `<tr><td><img src="${esc(abs(photo))}" alt="" width="600" style="display:block;width:100%;height:auto;max-height:320px;object-fit:cover"></td></tr>` : ''}
 <tr><td style="padding:32px 32px 8px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">
 ${titre ? `<h1 style="margin:0 0 18px;font:400 26px/1.25 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(titre)}</h1>` : ''}
