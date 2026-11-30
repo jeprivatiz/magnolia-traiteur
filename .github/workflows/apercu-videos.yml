@@ -7,23 +7,13 @@ permissions:
 jobs:
   apercu:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null
           mkdir -p apercu-videos && cd apercu-videos
-          dl() { curl -fsSL -A "Mozilla/5.0" -o "$1.mp4" "$2" || echo "échec $1"; }
-          dl 41292690 https://videos.pexels.com/video-files/41292690/17696196_1920_1080_24fps.mp4
-          dl 6683368 https://videos.pexels.com/video-files/6683368/6683368-hd_1920_1080_25fps.mp4
-          dl 5794586 https://videos.pexels.com/video-files/5794586/5794586-hd_1920_1080_25fps.mp4
-          dl 9507657 https://videos.pexels.com/video-files/9507657/9507657-hd_1920_1080_25fps.mp4
-          dl 9507654 https://videos.pexels.com/video-files/9507654/9507654-hd_1920_1080_25fps.mp4
-          dl 3768298 https://videos.pexels.com/video-files/3768298/3768298-hd_1920_1080_25fps.mp4
+          curl -fsSL -A "Mozilla/5.0" -o chaises-blanches.jpg "https://images.pexels.com/photos/33024028/pexels-photo-33024028.jpeg?auto=compress&cs=tinysrgb&w=2000"
+          curl -fsSL -A "Mozilla/5.0" -o chaises-pov.mp4 https://videos.pexels.com/video-files/41292690/17696196_1920_1080_24fps.mp4
           ls -la
-          for f in *.mp4; do n=${f%.mp4}; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f"); echo "$n $d" >> durees.txt
-            ffmpeg -nostdin -loglevel error -i "$f" -vf "fps=8/$d,scale=480:-2,tile=4x2" -frames:v 1 "$n.jpg" || true; done
-          cat durees.txt
-      - run: |
           git config user.name magnolia-bot; git config user.email magnolia-bot@users.noreply.github.com
-          git add apercu-videos/*.jpg apercu-videos/durees.txt; git commit -m "apercu videos mobilier"; git push
+          git add . ; git commit -m "sources mobilier"; git push
