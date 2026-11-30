@@ -36,7 +36,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const rubs = c.rubriques.filter(r => !r.discret).map(r => r.slug);
     assert.equal(rubs.indexOf('plateaux-repas'), rubs.indexOf('coffrets-plateaux') + 1, 'juste après Coffrets & plateaux');
     const L = c.byRub.get('plateaux-repas');
-    assert.equal(L.length, 12);
+    assert.equal(L.length, 6, "3 incontournables + 3 plateaux du mois");
     assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
     for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.equal(x.photos[0].src, '/site/c/plateaux-repas/plateau-du-jour.webp'); }
@@ -52,13 +52,13 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
     assert.match(page, /29,00/);
-    const iJour = page.indexOf('Les plateaux du jour'), iTous = page.indexOf('Nos plateaux repas complets');
+    const iJour = page.indexOf('Nos trois plateaux, toute l’année'), iTous = page.indexOf('Nos plateaux de ');
     assert.ok(iJour > 0 && iTous > iJour, 'plateaux du jour en premier');
     assert.ok(page.indexOf('Soleil des îles') > iJour && page.indexOf('Soleil des îles') < iTous);
     assert.ok(page.indexOf('Jardin de Canton') > iJour && page.indexOf('Jardin de Canton') < iTous);
     assert.doesNotMatch(page, /\bHT\b/);
-    const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).text();
-    assert.match(fiche, /Poulet teriyaki/);
+    const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete')).text();
+    assert.match(fiche, /foie gras/);
     assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:15000/); assert.match(page, /150 € de commande/); assert.match(page, /Zone de livraison de nos plateaux repas/); assert.match(page, /data-zp-map/); assert.match(page, /zone-plateaux\.js/); assert.match(page, /Vérifier mon adresse/); assert.match(page, /Au-delà de 8 km, nous consulter/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
@@ -67,11 +67,11 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal((await call('/api/admin/rubriques/plateaux-repas', { method: 'PUT', body: { ...rub, statut: 'masque' } })).status, 200);
     assert.doesNotMatch(await (await fetch(base + '/')).text(), /href="\/plateaux-repas"/);
     assert.equal((await fetch(base + '/plateaux-repas')).status, 404);
-    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).status, 404);
-    assert.doesNotMatch(await (await fetch(base + '/boutique?q=teriyaki')).text(), /plateau-repas-wok-et-sesame/);
+    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete')).status, 404);
+    assert.doesNotMatch(await (await fetch(base + '/boutique?q=stracciatella')).text(), /plateau-repas-soir-de-fete/);
     assert.equal((await call('/api/admin/rubriques/plateaux-repas', { method: 'PUT', body: { ...rub, statut: 'visible' } })).status, 200);
     assert.match(await (await fetch(base + '/')).text(), /href="\/plateaux-repas"/);
-    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).status, 200);
+    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete')).status, 200);
 
     /* vignette Lieux masquée : les pages Lieux ne sont plus accessibles */
     const lieux = await (await call('/api/admin/rubriques')).json().then(l => l.find(x => x.slug === 'lieux'));
@@ -118,4 +118,26 @@ test('livraison des plateaux offerte à moins de 8 km du laboratoire', () => {
   const L = require('../public/js/livraison-paliers');
   assert.equal(L.ZONE_PLATEAUX.rayonKm, 8);
   assert.ok(L.plateauxOfferts(16)); assert.ok(L.plateauxOfferts(21)); assert.ok(!L.plateauxOfferts(22)); assert.ok(!L.plateauxOfferts(0));
+});
+
+test('plateaux du mois : 3 fixes, titre du mois, plateaux hors de leurs mois retirés du site', async () => {
+  const PR = require('../server/plateaux-repas');
+  assert.equal(PR.moisLibelle('2027-01'), 'janvier 2027');
+  assert.ok(PR.horsDuMois({ moisPlateau: ['2026-12'] }, '2027-01')); assert.ok(!PR.horsDuMois({ moisPlateau: [] }, '2027-01')); assert.ok(!PR.horsDuMois({ moisPlateau: ['2027-01'] }, '2027-01'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const store = app.locals.store || require('../server/store');
+    let c = await app.locals.catalogue.get();
+    const L = c.produits.filter(p => p.rubrique === 'plateaux-repas');
+    assert.deepEqual(L.filter(p => p.rangement === 'plateaux-jour').map(p => p.slug).sort(), ['plateau-repas-jardin-de-canton', 'plateau-repas-soleil-des-iles', 'plateau-repas-tradition-francaise']);
+    const page = await (await fetch(base + '/plateaux-repas')).text();
+    assert.match(page, new RegExp('Nos plateaux de ' + PR.moisLibelle()));
+    assert.match(page, /humeur du chef/); assert.match(page, /Nos trois plateaux, toute l’année/);
+    assert.ok(page.indexOf('Nos trois plateaux') < page.indexOf('Nos plateaux de '));
+    assert.deepEqual(c.byRub.get('plateaux-repas').filter(p => p.rangement === 'plateaux-repas').map(p => p.slug), ['plateau-repas-soir-de-fete', 'plateau-repas-cap-au-nord', 'plateau-repas-route-des-epices']);
+    assert.equal(c.byRub.get('plateaux-repas').length, 6);
+  } finally { srv.close(); }
 });

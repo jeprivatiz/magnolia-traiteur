@@ -27,10 +27,12 @@
     const ml = window.maplibregl, box = $('[data-zp-map]');
     if (!ml || !box) return;
     try { const cv = document.createElement('canvas'); if (!(cv.getContext('webgl2') || cv.getContext('webgl'))) return; } catch (e) { return; }
-    const tuiles = ['a', 'b', 'c', 'd'].map(s => `https://${s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png`);
+    /* fond de carte : Plan IGN v2 de la Géoplateforme (gratuit, sans clé) ; CARTO demande désormais une clé (« API key required ») */
+    const tuiles = ['https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}'];
     map = new ml.Map({
       container: box, attributionControl: { compact: true }, cooperativeGestures: true,
-      style: { version: 8, sources: { fond: { type: 'raster', tiles: tuiles, tileSize: 256, attribution: '© OpenStreetMap · © CARTO' } }, layers: [{ id: 'fond', type: 'raster', source: 'fond' }] },
+      locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer la carte', 'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer la carte', 'CooperativeGesturesHandler.MobileHelpText': 'Utilisez deux doigts pour déplacer la carte', 'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer' },
+      style: { version: 8, sources: { fond: { type: 'raster', tiles: tuiles, tileSize: 256, maxzoom: 18, attribution: '© IGN · Géoplateforme' } }, layers: [{ id: 'fond', type: 'raster', source: 'fond' }] },
       center: [LABO.lon, LABO.lat], zoom: 10.4,
     });
     map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');

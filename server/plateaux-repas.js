@@ -8,17 +8,30 @@
    Créé une seule fois : Jean-Luc modifie ensuite tout dans Back-office › Catalogue › Plateaux repas. */
 
 const SLUG = 'plateaux-repas';
+/* Plateaux du mois (Jean-Luc, 2026-11-30) : 3 plateaux fixes toute l'année (section « plateaux-jour »), les autres « selon l'humeur
+   du chef » : champ produit `moisPlateau` = liste de mois « AAAA-MM » où le plateau est proposé (vide = toujours). Mois à l'heure de Paris. */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const moisCle = (d = new Date(), plus = 0) => {
+  const [y, m] = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(d).split('-').map(Number);
+  const t = y * 12 + (m - 1) + plus; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`;
+};
+const moisLibelle = (cle = moisCle()) => { const [y, m] = String(cle).split('-').map(Number); return `${MOIS[m - 1] || ''} ${y}`; };
+const horsDuMois = (p, cle = moisCle()) => Array.isArray(p?.moisPlateau) && p.moisPlateau.length > 0 && !p.moisPlateau.includes(cle);
 /* prix d'achat = prix de vente − 40 % (en entiers, pour éviter les erreurs d'arrondi) */
 const achat = c => Math.round(c * 6 / 10);
 const PH = n => `/site/c/plateaux-repas/${n}.webp`;
-const LIVRE = 'Livré dans un plateau et des contenants en bois, avec couverts en bambou, serviette, condiments et pain individuel.';
+const INTRO_BOIS = 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau et des contenants en bois aussi élégants qu’écologiques, avec couverts en bambou, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.';
+const LIVRE_BOIS = 'Livré dans un plateau et des contenants en bois, avec couverts en bambou, serviette, condiments et pain individuel.';
+const LIVRE_CH_BOIS = 'Livré dans un plateau et des contenants en bois, avec couverts, serviette et baguettes.';
+const LIVRE_CH = 'Livré dans un plateau individuel fermé, avec couverts, serviette et baguettes.';
+const LIVRE = 'Livré dans un plateau individuel fermé, avec couverts, serviette, condiments et pain.';
 const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
 const DELAI = 'À commander la veille avant 14 h. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 150 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 15000;
 const DELAI_CMD = 'la veille avant 14 h';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
-const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-2.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-2.jpg';
+const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-3.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-3.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
@@ -98,7 +111,8 @@ const PLATEAUX = [
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
 const SECTIONS = { parSections: true, ordreSections: ['plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
-const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
@@ -106,7 +120,7 @@ const RUBRIQUE = {
   accroche: 'Le déjeuner de bureau, livré',
   chapo: CHAPO,
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
-  introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau et des contenants en bois aussi élégants qu’écologiques, avec couverts en bambou, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
+  introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau individuel bien fermé, avec couverts, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
   seoTitre: 'Plateaux repas livrés au bureau | Magnolia Traiteur',
   seoDescription: 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.',
   statut: 'visible', tva: 10, ...SECTIONS,
@@ -146,6 +160,10 @@ async function initPlateauxRepas(store) {
   await boissons(store);
   await photosEtVideo2(store);
   await veille150(store);
+  await duMois(store);
+  await sansBois(store);
+  await bandeau3(store);
+  await quatreDuMois(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -238,7 +256,7 @@ const CHINOIS = {
     '- **Plat** : brochettes de poulet yakitori, laquées et grillées',
     '- **Accompagnement** : riz cantonais',
     '- **Dessert** : litchis au sirop', '',
-    'Livré dans un plateau et des contenants en bois, avec couverts, serviette et baguettes.', DELAI],
+    LIVRE_CH, DELAI],
   photos: [{ src: PHOTO_JOUR, alt: 'Plateau repas noir à couvercle transparent' }],
   allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Soja', 'Sésame'],
 };
@@ -335,10 +353,10 @@ async function veille150(store) {
     if (!p || p.rubrique !== SLUG) continue;
     await store.set('produits/' + id, { ...p, delaiCommande: p.delaiCommande === '48 h' ? DELAI_CMD : p.delaiCommande,
       minCommandeCents: p.minCommandeCents === 20000 ? MIN_CMD : p.minCommandeCents,
-      sousPhoto: (p.sousPhoto || []).map(l => (l === DELAI_200 || l === DELAI_2 ? DELAI : l)), updatedAt: new Date().toISOString() });
+      sousPhoto: (p.sousPhoto || []).map(l => (l === DELAI_200 || l === DELAI_2 ? DELAI : l === LIVRE_BOIS ? LIVRE : l === LIVRE_CH_BOIS ? LIVRE_CH : l)), updatedAt: new Date().toISOString() });
   }
   const r = await store.get('rubriques/' + SLUG);
-  if (r && (r.chapo === CHAPO_200 || r.chapo === CHAPO_2)) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO });
+  if (r && (r.chapo === CHAPO_200 || r.chapo === CHAPO_2 || r.chapo === CHAPO_150_BOIS)) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO });
   await store.set('_migr/plateauxRepasVeille150', { at: new Date().toISOString() });
 }
 
@@ -363,4 +381,61 @@ function zoneHtml() {
 </section>`;
 }
 
-module.exports = { zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-11-30) : trois plateaux fixes (chinois, antillais, Tradition française) en tête, toute l'année ; les neuf autres
+   deviennent « Nos plateaux de décembre 2026 », selon l'humeur du chef (proposés en novembre et décembre 2026). Une fois. */
+const TITRES_MOIS = { 'plateaux-jour': 'Nos trois plateaux, toute l’année', 'plateaux-repas': 'Nos plateaux de {mois}' };
+const TEXTES_MOIS = {
+  'plateaux-jour': 'Le Jardin de Canton, le Soleil des îles et notre Tradition française : nos trois incontournables, à commander toute l’année.',
+  'plateaux-repas': 'Le reste de notre carte, c’est selon l’humeur du chef ! Chaque mois, il compose de nouveaux plateaux avec les produits de saison qu’il a choisis, tout est fait maison dans notre laboratoire de Villebon-sur-Yvette.\nRevenez le mois prochain : la carte aura changé.',
+};
+async function duMois(store) {
+  if (await store.get('_migr/plateauxDuMois1')) return;
+  const mois = [moisCle(), moisCle(new Date(), 1)];
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    if (id === 'plateau-repas-tradition-francaise') await store.set('produits/' + id, { ...p, rangement: 'plateaux-jour', ordre: 1, moisPlateau: [], updatedAt: new Date().toISOString() });
+    else if ((p.rangement || '') !== 'plateaux-jour' && !(p.moisPlateau || []).length) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: mois, updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, titresSections: { ...(r.titresSections || {}), ...TITRES_MOIS }, textesSections: { ...TEXTES_MOIS, ...(r.textesSections || {}) } });
+  await store.set('_migr/plateauxDuMois1', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : les nouvelles photos montrent des plateaux noirs ou kraft : plus de « plateau en bois » dans les textes. Une fois. */
+async function sansBois(store) {
+  if (await store.get('_migr/plateauxRepasSansBois')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    const sp = (p.sousPhoto || []).map(l => (l === LIVRE_BOIS ? LIVRE : l === LIVRE_CH_BOIS ? LIVRE_CH : l));
+    if (sp.join('\n') !== (p.sousPhoto || []).join('\n')) await store.set('produits/' + id, { ...p, sousPhoto: sp, updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, chapo: [CHAPO_150_BOIS, CHAPO_200, CHAPO_2, CHAPO_1].includes(r.chapo) ? CHAPO : r.chapo, introTexte: r.introTexte === INTRO_BOIS ? RUBRIQUE.introTexte : r.introTexte });
+  await store.set('_migr/plateauxRepasSansBois', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : on doit VOIR le repas : vidéo d'un déjeuner au bureau, boîte repas en gros plan (Pexels 5971270 puis 5971275),
+   sur la vignette et le bandeau (nouveau nom pour passer le cache). Une fois, si le bandeau est l'un des nôtres. */
+async function bandeau3(store) {
+  if (await store.get('_migr/plateauxRepasBandeau3')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && (!r.bandeauVideo || /\/site\/v\/bandeaux\/plateaux-repas(-2)?\.mp4$/.test(r.bandeauVideo))) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: BANDEAU_V, bandeauPoster: BANDEAU_P });
+  await store.set('_migr/plateauxRepasBandeau3', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : en plus des 3 incontournables, seulement Soir de fête, Cap au Nord et Route des épices ce mois-ci
+   (Tradition française est déjà l'incontournable français) ; les 6 autres sont retirés du site (moisPlateau ['aucun']),
+   gardés au back-office pour un autre mois. Une fois. */
+const DU_MOIS = ['soir-de-fete', 'cap-au-nord', 'route-des-epices'];
+async function quatreDuMois(store) {
+  if (await store.get('_migr/plateauxQuatreDuMois')) return;
+  const mois = [moisCle(), moisCle(new Date(), 1)];
+  for (const [slug] of PLATEAUX) {
+    if (slug === 'tradition-francaise') continue;
+    const id = 'plateau-repas-' + slug, p = await store.get('produits/' + id);
+    if (p) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: DU_MOIS.includes(slug) ? mois : ['aucun'], ordre: DU_MOIS.includes(slug) ? DU_MOIS.indexOf(slug) : p.ordre, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxQuatreDuMois', { at: new Date().toISOString() });
+}
+
+module.exports = { moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
