@@ -93,8 +93,8 @@ const libelleFournisseur = f => [f.entreprise, [f.prenom, f.nom].filter(Boolean)
 /* ---------- mise en page A4 (en millimètres) : la page a une hauteur fixe, rien ne déborde ----------
    Si tout tient sur une seule page, les lignes s'agrandissent (photos plus grandes) ; sinon pages numérotées,
    en-tête rappelé, et le bloc « Tarifs accordés le / clause / signatures » sur la dernière page avec au moins 2 produits. */
-const MM = { page: 277, tete1: 70, teteN: 13, th: 9, pied: 8, fin: 66 };
-const LIGNE_MIN = 10, LIGNE_MAX = 26, LIGNE_MULTI = 12.5;
+const MM = { page: 266, tete1: 70, teteN: 13, th: 9, pied: 8, fin: 66 };
+const LIGNE_MIN = 9.4, LIGNE_MAX = 26, LIGNE_MULTI = 12.5;
 function pagination(n) {
   const dispo1 = MM.page - MM.tete1 - MM.th - MM.pied - MM.fin;
   if (n <= Math.floor(dispo1 / LIGNE_MIN)) return { ligne: n ? Math.min(LIGNE_MAX, Math.floor(10 * dispo1 / n) / 10) : LIGNE_MAX, pages: [n] };
@@ -201,7 +201,6 @@ function documentHtml({ spe, lignes, fournisseur = {}, R = {}, duree = DUREE_DEF
 <title>Tarifs préférentiels · ${esc(spe.nom)}${F.entreprise ? ' · ' + esc(F.entreprise) : ''}</title>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-@page { size: A4 portrait; margin: 0; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; background: #e9e4d8; font-family: Jost, 'Helvetica Neue', Arial, sans-serif; color: #1d2a24; }
@@ -262,15 +261,39 @@ th.no { text-align: center; }
 .sig p { margin: 0; font-size: 6.8pt; color: #7a7d75; }
 .pd { margin-top: auto; flex: none; display: flex; justify-content: space-between; align-items: flex-end; font-size: 6.8pt; color: #8a8d85; border-top: .2mm solid #e3dccb; padding-top: 1mm; }
 .par i { display: inline-block; width: 12mm; height: 4mm; border: .2mm solid #bbb; border-radius: 1mm; vertical-align: middle; margin-left: 1mm; }
-@media print { body { background: #fff; } .barre { display: none; } .pg { margin: 0; box-shadow: none; } }
+/* Impression (Jean-Luc, 2026-11-30 : blancs et pages vides sur Mac) : les marges viennent de @page et non plus de la feuille,
+   la feuille prend la hauteur de son contenu (environ 4 mm de marge de sécurité) : si Safari ou l'imprimante imposent leurs propres marges,
+   une page ne déborde plus sur la suivante (c'était la cause des pages blanches). */
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body { background: #fff; }
+  .barre { display: none; }
+  .pg { width: auto; height: auto; padding: 0; margin: 0; box-shadow: none; overflow: visible; }
+  .pg + .pg { break-before: page; page-break-before: always; }
+  .pg, .pg:last-child { break-after: auto; page-break-after: auto; break-inside: avoid; page-break-inside: avoid; }
+  tr, .fin, .t1 { break-inside: avoid; page-break-inside: avoid; }
+  .pd { margin-top: 3mm; }
+}
 body.pdf .pg { margin: 0; box-shadow: none; zoom: 1; }
 @media screen and (max-width: 820px) { .pg { zoom: .45; } }
 </style></head><body>
-<div class="barre"><span>${nb} page${nb > 1 ? 's' : ''} A4 · ${lignes.length} produit${lignes.length > 1 ? 's' : ''}</span><button type="button" onclick="window.print()">🖨 Imprimer ou enregistrer en PDF</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button></div>
+<div class="barre"><span>${nb} page${nb > 1 ? 's' : ''} A4 · ${lignes.length} produit${lignes.length > 1 ? 's' : ''}</span><button type="button" onclick="telechargerPdf(this)">⬇ Télécharger le PDF (A4 exact)</button><button type="button" class="g" onclick="window.print()">🖨 Imprimer</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button></div>
 <script>/* « Fermer » : window.close() est refusé quand l'onglet n'a pas été ouvert par le back-office (Safari, lien ouvert à la main) : on revient alors à l'écran Validation tarifs */
 function fermer() { try { if (window.opener && !window.opener.closed) { window.close(); } } catch (e) {} setTimeout(function () { location.href = '/admin#/tarifs/grille'; }, 250); }
 /* PDF du document (pièce jointe de l'e-mail au fournisseur) : chaque page A4 est photographiée telle quelle, puis assemblée */
 function charger(u) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { ko(new Error('Chargement impossible : ' + u)); }; document.head.appendChild(s); }); }
+/* « Télécharger le PDF » : le même PDF que celui joint à l'e-mail, page par page au format A4, identique sur Safari et Chrome */
+async function telechargerPdf(b) {
+  var t = b.textContent; b.disabled = true; b.textContent = 'Préparation du PDF…';
+  try {
+    var bin = atob(await window.versPdf()), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    a.download = (document.title.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s*·\s*/g, ' - ') || 'tarifs') + '.pdf';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  } catch (e) { alert('Le PDF n’a pas pu être préparé : ' + e.message); }
+  b.disabled = false; b.textContent = t;
+}
 window.versPdf = async function () {
   if (!window.html2canvas) await charger('/vendor/pdf/html2canvas.min.js');
   if (!window.jspdf) await charger('/vendor/pdf/jspdf.umd.min.js');
