@@ -1161,6 +1161,21 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), lumiereSono2: true });
   }
 
+  /* Brochettes de fruits frais (Jean-Luc, 2026-11-30) : sa photo d'assiette de brochettes ajoutée en fin de galerie,
+     en plus des photos existantes. Une fois : si elle est retirée ensuite dans le back-office, elle n'est pas remise. */
+  const RBfa = await store.get('site/reglages');
+  if (RBfa && !RBfa.brochettesFruitsAssiette) {
+    const NOUVELLE = { src: '/site/c/fruits/assiette-brochettes-de-fruits.webp', alt: 'Assiette de brochettes de fruits frais' };
+    const FICHES = ['brochettes-de-fruits-frais-plateau-de-20-brochettes', 'brochettes-de-fruits-frais-plateau-de-20-brochettes-antilles'];
+    for (const { id, data: pr } of await store.list('produits')) {
+      if (!FICHES.includes(pr.slug || id)) continue;
+      const ph = pr.photos || [];
+      if (ph.some(x => (x && x.src) === NOUVELLE.src)) continue;
+      await store.set('produits/' + id, { ...pr, photos: [...ph, NOUVELLE] });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), brochettesFruitsAssiette: true });
+  }
+
   /* Plateau de fruits de mer (Jean-Luc, 2026-11-24) : toutes les photos sur fond blanc pur, produit détouré et centré,
      format carré (comme les praires). Une fois : seule une photo encore d'origine est remplacée, jamais une photo
      changée ensuite dans le back-office. */
