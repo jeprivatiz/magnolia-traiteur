@@ -186,6 +186,8 @@ async function initPlateauxRepas(store) {
   await boissonsSupplement(store);
   await tsingtaoChinoisSeul(store);
   await plateauIndien(store);
+  await demiBouteilles(store);
+  await prestigeAuChoix(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -895,6 +897,63 @@ async function plateauIndien(store) {
   if (T && T.includes('Le Soleil des îles et le Jardin de Canton, à composer')) await store.set('rubriques/' + SLUG, { ...r,
     textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('Le Soleil des îles et le Jardin de Canton, à composer', 'Le Soleil des îles, le Jardin de Canton et le Palais de Jaipur, à composer') } });
   await store.set('_migr/plateauIndien', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
+   pour la boisson du plateau Prestige. Prix proposés par Claude (à valider), achat dans le rapport des vins de la cave.
+   Photos : haut des bouteilles de la cave, sans étiquette, en attendant de vraies photos. Une fois. */
+const DEMI_BOUTEILLES = [
+  { slug: 'demi-bouteille-vin-rouge-37-5-cl', couleur: 'rouge', rangement: 'vins-rouges', ordre: 90 },
+  { slug: 'demi-bouteille-vin-blanc-37-5-cl', couleur: 'blanc', rangement: 'vins-blancs', ordre: 90 },
+  { slug: 'demi-bouteille-vin-rose-37-5-cl', couleur: 'rosé', rangement: 'vins-roses', ordre: 90 },
+];
+async function demiBouteilles(store) {
+  if (await store.get('_migr/caveDemiBouteilles')) return;
+  for (const x of DEMI_BOUTEILLES) {
+    if (await store.get('produits/' + x.slug)) continue;
+    const titre = `Demi-bouteille de vin ${x.couleur} (37,5 cl)`;
+    const extrait = `Une demi-bouteille de vin ${x.couleur}, la bonne mesure pour un repas individuel ou un plateau repas. 37,5 cl.`;
+    await store.set('produits/' + x.slug, {
+      id: x.slug, slug: x.slug, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: x.rangement, titre, prixCents: 890, coutCents: 712, prixTexte: null,
+      unite: 'demi-bouteille', min: 1, minimumTexte: null, extrait, description: [extrait, 'Comprise au choix dans notre plateau repas Prestige.', 'À consommer avec modération.'], sections: [], details: [],
+      photos: [{ src: `/site/c/cave/demi-vin-${x.couleur === 'rosé' ? 'rose' : x.couleur}.webp`, alt: `Bouteille de vin ${x.couleur}` }], video: null, groupes: [], variantes: [], regles: {}, ordre: x.ordre,
+      statut: 'visible', maison: false, tva: 20, allergenes: ['Sulfites'], aCompleter: false, createdAt: new Date().toISOString(),
+    });
+  }
+  await store.set('_migr/caveDemiBouteilles', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : le Prestige se compose plateau par plateau : entrée au choix (foie gras ou saumon fumé), plat au
+   choix viande ou poisson, fromage et dessert fixes. Boisson INCLUSE dans le prix (sans supplément), une par plateau, au choix :
+   demi-bouteille de vin rouge, blanc ou rosé, Heineken ou soft. Prix inchangé (45 €). Une fois. */
+const PRESTIGE_V2 = {
+  entree: ['Foie gras de canard, chutney de figues', 'Saumon fumé d’Écosse, crème à l’aneth et blinis'],
+  plat: ['Viande : magret de canard rôti', 'Poisson : filet de bar, sauce vierge'],
+};
+const DEMI_LABELS = ['Demi-bouteille de vin rouge (37,5 cl)', 'Demi-bouteille de vin blanc (37,5 cl)', 'Demi-bouteille de vin rosé (37,5 cl)'];
+const LIGNE_BOISSON_PRESTIGE = '- **Boisson incluse, au choix** : une demi-bouteille de vin rouge, blanc ou rosé (37,5 cl), une bière Heineken 33 cl ou un soft (Coca-Cola, Coca-Cola Zéro, eau Evian 50 cl, eau pétillante San Pellegrino 50 cl ou jus d’orange)';
+async function prestigeAuChoix(store) {
+  if (await store.get('_migr/prestigeAuChoix')) return;
+  const p = await store.get('produits/' + PRESTIGE_SLUG);
+  if (p) {
+    const boisson = { id: 'boisson', titre: 'Votre boisson, incluse', singulier: 'boisson', unite: 'boisson', par: 'plateau', mode: 'quantites', minParVariete: 1, facultatif: false,
+      legende: 'comprise dans le prix', aide: 'Une boisson comprise par plateau, sans supplément. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 vins rouges et 1 Evian.',
+      options: [...DEMI_LABELS, 'Bière Heineken (canette 33 cl)', ...BOISSONS].map(label => ({ id: idOpt(label), label, supCents: 0 })) };
+    const sp = (p.sousPhoto || []).filter(l => !/^- \*\*(Entrée|Plat|Boisson)/.test(l));
+    const iF = sp.findIndex(l => /^- \*\*Fromage/.test(l));
+    sp.splice(iF >= 0 ? iF : 2, 0, '- **Entrée au choix** : foie gras de canard, chutney de figues et pain d’épices, ou saumon fumé d’Écosse, crème à l’aneth et blinis',
+      '- **Plat au choix, viande ou poisson** : magret de canard rôti en fines tranches, ou filet de bar, sauce vierge ; jeunes pousses et légumes croquants au sésame');
+    const iD = sp.findIndex(l => /^- \*\*Dessert/.test(l));
+    sp.splice(iD + 1, 0, LIGNE_BOISSON_PRESTIGE);
+    sp[0] = String(sp[0]).replace(/ :$/, ', composé à votre goût :');
+    const extrait = 'Notre plateau haut de gamme · Foie gras ou saumon fumé · Magret de canard ou filet de bar · Trio de fromages affinés · Tartelette du pâtissier · Demi-bouteille de vin ou boisson incluse.';
+    await store.set('produits/' + PRESTIGE_SLUG, { ...p, sousPhoto: sp, sousPhotoAuto: false, extrait, description: [extrait],
+      allergenes: [...new Set([...(p.allergenes || []), 'Poissons', 'Sulfites'])],
+      groupes: [groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 foies gras et 1 saumon fumé.', PRESTIGE_V2.entree),
+        groupePlateau('plat', 'Votre plat, viande ou poisson', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', PRESTIGE_V2.plat),
+        boisson, ...(p.groupes || []).filter(g => !['entree', 'plat', 'boisson'].includes(g.id))], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/prestigeAuChoix', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
