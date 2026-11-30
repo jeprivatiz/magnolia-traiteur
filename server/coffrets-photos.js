@@ -175,4 +175,20 @@ async function initCoffretsFondBlanc(store) {
   await store.set('_migr/coffretsFondBlanc1', { at: new Date().toISOString(), faits });
 }
 
-module.exports = { initCoffretsFondBlanc, COFFRETS, BONBONS };
+/* Plateau de charcuteries et plateau de 48 mini wraps (Jean-Luc, 2026-11-30) : leurs anciennes photos sont remplacées
+   par de vraies photos libres (Pexels 8963447 détourée sur fond blanc, Pexels 5112578 ; sources dans data/credits-photos.md).
+   Toutes les anciennes photos de ces deux fiches sont retirées. Une seule fois. */
+const VRAIES = [
+  { slug: 'plateau-de-charcuteries', src: D + 'plateau-charcuteries-fond-blanc.webp', alt: 'Plateau de charcuteries : jambon blanc roulé, saucisson sec, olives vertes et noires' },
+  { slug: 'plateau-de-48-mini-wraps', src: D + 'plateau-mini-wraps.webp', alt: 'Mini wraps roulés et garnis, posés sur une planche en bois' },
+];
+async function initVraiesPhotos(store) {
+  if (await store.get('_migr/charcuteriesWrapsPhotos1')) return;
+  for (const v of VRAIES) {
+    const p = await store.get('produits/' + v.slug);
+    if (p) await store.set('produits/' + v.slug, { ...p, photos: [{ src: v.src, alt: v.alt }], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/charcuteriesWrapsPhotos1', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, COFFRETS, BONBONS };
