@@ -139,6 +139,7 @@ async function initPlateauxRepas(store) {
   await platsDuJour(store);
   await sansMinimum(store);
   await photoEtVideo(store);
+  await boissons(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -283,4 +284,27 @@ async function photoEtVideo(store) {
   await store.set('_migr/plateauxRepasPhotoVideo1', { at: new Date().toISOString() });
 }
 
-module.exports = { MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-11-30) : une boisson comprise par plateau, au choix parmi cinq (sans supplément). Groupe « en portions »
+   avec une boisson par plateau : le total des boissons = le nombre de plateaux. Ligne « Boisson » ajoutée à la description. Une fois. */
+const BOISSONS = ['Coca-Cola Zéro (canette)', 'Coca-Cola (canette)', 'Eau Evian (50 cl)', 'Eau pétillante San Pellegrino (50 cl)', 'Jus d’orange (canette)'];
+const GROUPE_BOISSON = {
+  id: 'boisson', titre: 'Votre boisson', singulier: 'boisson', unite: 'boisson', par: 'plateau', mode: 'quantites', minParVariete: 1, facultatif: false,
+  aide: 'Une boisson comprise par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 Coca-Cola et 1 Evian.',
+  options: BOISSONS.map(label => ({ id: label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), label, supCents: 0 })),
+};
+const LIGNE_BOISSON = '- **Boisson** : une boisson au choix (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino ou jus d’orange)';
+async function boissons(store) {
+  if (await store.get('_migr/plateauxRepasBoisson1')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    const sp = [...(p.sousPhoto || [])];
+    if (!sp.some(l => /^- \*\*Boisson\*\*/.test(l))) {
+      let k = -1; sp.forEach((l, i) => { if (/^- \*\*/.test(l)) k = i; });
+      sp.splice(k >= 0 ? k + 1 : sp.length, 0, LIGNE_BOISSON);
+    }
+    await store.set('produits/' + id, { ...p, groupes: [...(p.groupes || []).filter(g => g.id !== 'boisson'), GROUPE_BOISSON], sousPhoto: sp, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxRepasBoisson1', { at: new Date().toISOString() });
+}
+
+module.exports = { BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
