@@ -222,7 +222,8 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
       <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${spe ? `<input type="hidden" name="spe" value="${esc(spe)}">
         <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}es)</small></label>
         <label><input type="radio" name="formule" value="unite"> 🥘 Entrée, plat, dessert <small>(produits à l’unité)</small></label>
-        <label><input type="radio" name="formule" value="unite-ep"> 🍛 Entrée + plat <small>(produits à l’unité)</small></label>` : `
+        <label><input type="radio" name="formule" value="unite-ep"> 🍛 Entrée + plat <small>(produits à l’unité)</small></label>
+        <label><input type="radio" name="formule" value="unite-pd"> 🍰 Plat + dessert <small>(produits à l’unité)</small></label>` : `
         <label><input type="radio" name="formule" value="aperitif"> 🥂 Cocktail apéritif <small>(avant un repas)</small></label>
         <label><input type="radio" name="formule" value="dinatoire" checked> 🍸 Cocktail dînatoire <small>(15 pièces et plus)</small></label>
         <label><input type="radio" name="formule" value="buffet"> 🍽️ Buffet</label>`}
@@ -647,6 +648,7 @@ const LANDINGS = {
   /* même présentation pour le chinois et le libanais (Jean-Luc, 2026-11-28) ; fournisseurs jamais nommés */
   'buffet-chinois': {
     surtitre: 'Traiteur chinois · par Magnolia Traiteur',
+    composer: 'specialite', // même compositeur que le Buffet antillais, sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les saveurs de la Chine à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur chinois sur Paris et l’Île-de-France', 'Nems, bouchées vapeur, wok parfumé', 'Livraison 7 j/7', 'Anniversaires · baptêmes · séminaires · Nouvel An chinois'],
     avis: ['mt_44310', 'mt_51604', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558'],
