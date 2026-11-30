@@ -13,7 +13,12 @@ function createCatalogue(store) {
       store.list('rubriques'), store.list('produits'), store.list('lieux'), store.list('avis'), store.get('site/reglages'), store.list('pages'), store.list('blog'), store.get('site/medias'), store.list('promos'),
     ]);
     const rubriques = rub.map(d => finie(d.data)).sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
-    const produits = prod.map(d => finie(d.data)).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    /* vignette d'univers masquée au back-office (interrupteur « Affichée / Masquée », Jean-Luc 2026-11-30) : ses fiches disparaissent
+       aussi du site (boutique, recherche, adresses), sauf si elles sont aussi rangées dans une autre rubrique affichée */
+    const rubMasquee = new Set(rubriques.filter(r => r.statut === 'masque').map(r => r.slug));
+    const rubVisible = new Set(rubriques.filter(r => r.statut !== 'masque').map(r => r.slug));
+    const horsRub = p => p.statut !== 'masque' && rubMasquee.has(p.rubrique) && !(p.autresRubriques || []).some(r => rubVisible.has(r)) ? { ...p, statut: 'masque', rubriqueMasquee: true } : p;
+    const produits = prod.map(d => horsRub(finie(d.data))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {

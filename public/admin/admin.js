@@ -4163,9 +4163,9 @@
     const titreCat = 'Catalogue' + pavesCat(prods, 'produits');
     return page(titreCat, '', `
       <div class="trouve"><label for="trouveQ">🔍 Trouver un produit <small>dans toutes les rubriques</small></label><input id="trouveQ" type="search" data-q placeholder="Tapez un nom : boudin, nems, champagne, serveur…" autocomplete="off"></div><div id="qres" hidden></div>
-      <div class="catg"><nav class="rubs">${rubs.map(x => `<a href="#/catalogue?r=${x.slug}" class="${x.slug === r ? 'on' : ''}${x.statut === 'masque' ? ' hid' : ''}">${esc(x.nom)}<small>${nbRub(x.slug)}</small></a>`).join('')}<button class="lnk" data-newrub>+ Nouvelle rubrique</button></nav>
-      <div><section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2><a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? `<a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
-        <form id="rf" class="g3"><label>Nom<input name="nom" value="${esc(rub.nom || '')}"></label><label>Accroche (sur la vignette)<input name="accroche" value="${esc(rub.accroche || '')}" placeholder="ex. Le monde entier à votre table"></label><label>Statut<select name="statut"><option value="visible">Visible</option><option value="masque"${rub.statut === 'masque' ? ' selected' : ''}>Masquée</option></select></label>
+      <div class="catg"><nav class="rubs">${rubs.map(x => `<a href="#/catalogue?r=${x.slug}" class="${x.slug === r ? 'on' : ''}${x.statut === 'masque' ? ' hid' : ''}"${x.statut === 'masque' ? ' title="Vignette et page masquées sur le site"' : ''}>${esc(x.nom)}${x.statut === 'masque' ? ' <em class="rub-off">masquée</em>' : ''}<small>${nbRub(x.slug)}</small></a>`).join('')}<button class="lnk" data-newrub>+ Nouvelle rubrique</button></nav>
+      <div><section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? `<a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
+        <form id="rf" class="g3"><label>Nom<input name="nom" value="${esc(rub.nom || '')}"></label><label>Accroche (sur la vignette)<input name="accroche" value="${esc(rub.accroche || '')}" placeholder="ex. Le monde entier à votre table"></label><input type="hidden" name="statut" value="${rub.statut === 'masque' ? 'masque' : 'visible'}">
         <label class="span3">Texte d’introduction<textarea name="chapo" rows="2">${esc(rub.chapo || '')}</textarea></label>
         <label>Titre du paragraphe de présentation<input name="introTitre" value="${esc(rub.introTitre || '')}" placeholder="ex. Cocktails et buffets à la française"></label>
         <label class="span3">Paragraphe de présentation <small class="muted">(sous le bandeau, centré ; une ligne vide = nouveau paragraphe ; vide = rien)</small><textarea name="introTexte" rows="5">${esc(rub.introTexte || '')}</textarea></label>
@@ -4411,6 +4411,8 @@
   /* produits visibles d'abord, masqués à la fin, en gardant l'ordre choisi dans chaque groupe (Jean-Luc 2026-11-25) */
   /* un produit est dans une rubrique par sa rubrique principale ou par « Aussi dans ces rubriques » (Jean-Luc 2026-11-25 : Mobilier et matériel à la location) */
   const dansRub = (p, r) => p.rubrique === r || (p.autresRubriques || []).includes(r);
+  /* interrupteur de la vignette d'univers (en haut de la rubrique, Catalogue) */
+  const interrVignette = rub => rub?.slug ? `<button type="button" class="interr${rub.statut === 'masque' ? '' : ' on'}" data-interr role="switch" aria-checked="${rub.statut === 'masque' ? 'false' : 'true'}" title="Afficher ou masquer la vignette de l’accueil et la page de cette rubrique"><span class="interr-b" aria-hidden="true"></span><span><b>${rub.statut === 'masque' ? 'Masquée' : 'Affichée'}</b> <small>${rub.statut === 'masque' ? 'vignette et page retirées du site' : 'vignette et page visibles sur le site'}</small></span></button>` : '';
   const masquesALaFin = L => [...L.filter(p => p.statut !== 'masque'), ...L.filter(p => p.statut === 'masque')];
   const ordreSite = (a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0);
   const prow = p => `<a class="prow${p.statut === 'masque' ? ' hid' : ''}" href="#/catalogue/${p.id || p.slug}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${titreHtml(p.titre)}</b><small>${p.prixCents == null ? 'Sur devis' : euros(p.prixCents) + (p.unite ? ' / ' + esc(p.unite) : '')}${p.min > 1 ? ' · min. ' + p.min : ''}</small></span><span class="pill ${p.statut === 'masque' ? 'd-refuse' : 'd-accepte'}">${p.statut === 'masque' ? 'Masqué' : 'Visible'}</span>${cache.catR && p.rubrique !== cache.catR && (p.autresRubriques || []).includes(cache.catR) ? `<span class="pill" title="Fiche rangée dans « ${esc(nomRubAdmin(p.rubrique))} », affichée aussi ici (« Aussi dans ces rubriques »)">↪ ${esc(nomRubAdmin(p.rubrique))}</span>` : ''}${p.maison ? '<span class="pill" title="Réglage « Ordre sur le site » de la fiche : produit affiché en premier">★ En premier sur le site</span>' : ''}${sansMarge(p) ? `<span class="pill smpill">${p.coutCents == null ? 'Prix d’achat manquant' : 'Vendu à perte'}</span>` : ''}${p.sous ? `<span class="pill">${esc(((cache.rubriques || []).find(r => r.slug === p.rubrique)?.sous || []).find(x => x.slug === p.sous)?.nom || '')}</span>` : ''}</a>`;
@@ -4624,6 +4626,19 @@
     $('[data-pq]').addEventListener('input', filtrer);
     $('[data-pq]').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const a = $('#plist a.prow'); if (a) location.hash = a.getAttribute('href'); } });
     bindPhotos($('#rf'));
+    /* interrupteur « Affichée / Masquée » de la vignette d'univers et de sa page (Jean-Luc, 2026-11-30) : enregistré aussitôt */
+    $('[data-interr]')?.addEventListener('click', async e => {
+      const b = e.currentTarget, rub = cache.rubriques.find(x => x.slug === cache.catR); if (!rub) return;
+      const statut = rub.statut === 'masque' ? 'visible' : 'masque';
+      if (statut === 'masque' && !confirm(`Masquer « ${rub.nom} » ?\n\nLa vignette disparaît de l’accueil et sa page n’est plus accessible sur le site. Vous pourrez la réafficher ici en un clic.`)) return;
+      b.disabled = true;
+      try {
+        await api(`${A}/rubriques/${cache.catR}`, { method: 'PUT', body: { ...rub, statut } }); rub.statut = statut;
+        const f = $('#rf [name=statut]'); if (f) f.value = statut;
+        b.outerHTML = interrVignette(rub); toast(statut === 'masque' ? `« ${rub.nom} » est masquée : vignette et page retirées du site.` : `« ${rub.nom} » est de nouveau affichée sur le site.`);
+        render();
+      } catch (err) { b.disabled = false; toast('Erreur : ' + err.message); }
+    });
     $('#rf').addEventListener('submit', async e => {
       e.preventDefault(); lireSous(); const f = Object.fromEntries(new FormData(e.target)); const rub = cache.rubriques.find(x => x.slug === cache.catR);
       for (const k of Object.keys(f)) if (/^(sp|bp)\d+$/.test(k)) delete f[k];
