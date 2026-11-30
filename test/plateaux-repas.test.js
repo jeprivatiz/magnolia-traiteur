@@ -40,6 +40,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
     for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.equal(x.photos[0].src, '/site/c/plateaux-repas/plateau-du-jour.webp'); }
+    for (const x of L.slice(2)) assert.match(x.photos[0].src, /-v2\.webp$/, 'photo de Jean-Luc : ' + x.slug);
     for (const x of L) { const g = (x.groupes || []).find(y => y.id === 'boisson'); assert.ok(g, 'boisson au choix : ' + x.slug); assert.equal(g.options.length, 5); assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(x.sousPhoto.some(l => /^- \*\*Boisson\*\* : une boisson au choix/.test(l))); }
     assert.match(accueil, /data-vignette="\/site\/v\/accueil\/plateaux-repas\.mp4/);
     for (const p of L.slice(2)) {
@@ -96,7 +97,7 @@ test('anciens noms renommés une fois : nouvelle adresse, minimum 3, commande 48
   assert.equal(await store.get('produits/plateau-repas-escale-nordique'), null);
   const n = await store.get('produits/plateau-repas-cap-au-nord');
   assert.equal(n.titre, 'Plateau repas · Cap au Nord'); assert.equal(n.min, 1); assert.equal(n.delaiCommande, '48 h');
-  assert.equal(n.photos[0].src, '/site/c/plateaux-repas/cap-au-nord.webp');
+  assert.equal(n.photos[0].src, '/site/c/plateaux-repas/cap-au-nord-v2.webp');
   assert.match(n.sousPhoto.join(' '), /48 h à l’avance/);
   const r = await store.get('rubriques/plateaux-repas');
   assert.match(r.chapo, /48 h.*200 €/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
