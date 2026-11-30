@@ -16,6 +16,7 @@ const DELAI = 'À commander au moins 48 h à l’avance. Livraison dès 200 € 
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 20000;
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
+const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-2.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-2.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
@@ -139,6 +140,8 @@ async function initPlateauxRepas(store) {
   await platsDuJour(store);
   await sansMinimum(store);
   await photoEtVideo(store);
+  await boissons(store);
+  await photosEtVideo2(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -279,8 +282,45 @@ async function photoEtVideo(store) {
     if (p) await store.set('produits/' + slug, { ...p, photos: [{ src: PHOTO_JOUR, alt: p.titre }], updatedAt: new Date().toISOString() });
   }
   const r = await store.get('rubriques/' + SLUG);
-  if (r && !r.bandeauVideo) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: '/site/v/bandeaux/plateaux-repas.mp4', bandeauPoster: '/site/v/bandeaux/plateaux-repas.jpg' });
+  if (r && !r.bandeauVideo) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: BANDEAU_V, bandeauPoster: BANDEAU_P });
   await store.set('_migr/plateauxRepasPhotoVideo1', { at: new Date().toISOString() });
 }
 
-module.exports = { MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-11-30) : une boisson comprise par plateau, au choix parmi cinq (sans supplément). Groupe « en portions »
+   avec une boisson par plateau : le total des boissons = le nombre de plateaux. Ligne « Boisson » ajoutée à la description. Une fois. */
+const BOISSONS = ['Coca-Cola Zéro (canette)', 'Coca-Cola (canette)', 'Eau Evian (50 cl)', 'Eau pétillante San Pellegrino (50 cl)', 'Jus d’orange (canette)'];
+const GROUPE_BOISSON = {
+  id: 'boisson', titre: 'Votre boisson', singulier: 'boisson', unite: 'boisson', par: 'plateau', mode: 'quantites', minParVariete: 1, facultatif: false,
+  aide: 'Une boisson comprise par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 Coca-Cola et 1 Evian.',
+  options: BOISSONS.map(label => ({ id: label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), label, supCents: 0 })),
+};
+const LIGNE_BOISSON = '- **Boisson** : une boisson au choix (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino ou jus d’orange)';
+async function boissons(store) {
+  if (await store.get('_migr/plateauxRepasBoisson1')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    const sp = [...(p.sousPhoto || [])];
+    if (!sp.some(l => /^- \*\*Boisson\*\*/.test(l))) {
+      let k = -1; sp.forEach((l, i) => { if (/^- \*\*/.test(l)) k = i; });
+      sp.splice(k >= 0 ? k + 1 : sp.length, 0, LIGNE_BOISSON);
+    }
+    await store.set('produits/' + id, { ...p, groupes: [...(p.groupes || []).filter(g => g.id !== 'boisson'), GROUPE_BOISSON], sousPhoto: sp, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxRepasBoisson1', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : page de test pour trouver des idées avec le futur responsable du département : ses 10 photos de plateaux
+   remplacent celles des 10 plateaux d'origine (textes, étiquettes et logos effacés). Vidéo de bandeau : deux collègues qui déjeunent
+   (Pexels 4109359) puis la réunion d'avant (8519404), sous un nouveau nom pour passer le cache. Une fois. */
+async function photosEtVideo2(store) {
+  if (await store.get('_migr/plateauxRepasPhotos2')) return;
+  for (const [slug] of PLATEAUX) {
+    const id = 'plateau-repas-' + slug, p = await store.get('produits/' + id);
+    if (p) await store.set('produits/' + id, { ...p, photos: [{ src: PH(slug + '-v2'), alt: p.titre }], updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && (!r.bandeauVideo || r.bandeauVideo === '/site/v/bandeaux/plateaux-repas.mp4')) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: BANDEAU_V, bandeauPoster: BANDEAU_P });
+  await store.set('_migr/plateauxRepasPhotos2', { at: new Date().toISOString() });
+}
+
+module.exports = { BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
