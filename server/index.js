@@ -646,6 +646,29 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/vaisselleSansMarque1', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-11-30) : bouilloire électrique en inox 1,5 L à la location, rubrique Mobilier et matériel à la location,
+     section Matériel de cuisine & de service. 5,90 € TTC, achat 2 € HT (coutCents en TTC, TVA 20 %), minimum 1 (le compteur part de 1).
+     Photo libre Pexels 37309530 (Aibek Skakov), recadrée sur la bouilloire, sans marque ni texte. */
+  if (!(await store.get('_migr/bouilloireInox1'))) {
+    const SLUG = 'bouilloire-electrique-inox-1-5-l';
+    if (!(await store.get('produits/' + SLUG))) {
+      const ref = await store.get('produits/cuiseur-a-riz-professionnel') || await store.get('produits/set-de-vaisselle-dessert-par-personne');
+      const caution = (ref?.details || []).filter(d => /caution/i.test(d));
+      const texte = 'Bouilloire électrique en inox de 1,5 litre, sans fil sur son socle : l’eau chaude en quelques minutes pour le thé, le café et les tisanes. 5,90 € TTC la location.';
+      await store.set('produits/' + SLUG, {
+        id: SLUG, slug: SLUG, rubrique: 'mobilier-a-la-location', autresRubriques: [], rangement: 'materiel',
+        titre: 'Bouilloire électrique inox 1,5 L', statut: 'visible', prixCents: 590, coutCents: Math.round(200 * 1.2) /* 2 € HT */, tva: 20,
+        prixTexte: null, unite: 'pièce', min: 1, minimumTexte: null, aCompleter: false,
+        extrait: texte, description: [texte],
+        sousPhoto: ['Pratique pour un petit-déjeuner, une pause café ou un buffet de thés : notre bouilloire en inox chauffe 1,5 litre d’eau en quelques minutes et s’arrête toute seule. Elle se branche sur une prise ordinaire. Nous la livrons propre et la reprenons après votre réception.'],
+        sousPhotoAuto: false,
+        photos: [{ src: '/site/c/materiel/bouilloire-inox-1-5-l.webp', alt: 'Bouilloire électrique en inox sur son socle noir' }],
+        sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: ['Bouilloire électrique en inox, sans fil sur son socle', 'Contenance : 1,5 litre', 'Arrêt automatique', 'Prix : 5,90 € TTC la location'] }],
+        details: ['Hors frais de livraison.', ...caution],
+        ordre: (ref?.ordre ?? 0) + 0.01, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
+    }
+    await store.set('_migr/bouilloireInox1', { at: new Date().toISOString() });
+  }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
   /* une seule fois (Jean-Luc, 2026-11-25) : la fiche « Verres à vin et flûtes à champagne » devient TROIS fiches louées au rack, 36 € TTC le rack,
