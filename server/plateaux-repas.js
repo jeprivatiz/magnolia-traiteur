@@ -109,7 +109,7 @@ const PLATEAUX = [
 ];
 
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
-const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-froids', 'plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
+const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-froids', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
 const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
@@ -177,6 +177,7 @@ async function initPlateauxRepas(store) {
   await landingSeo(store);
   await prestige(store);
   await plateauxFroids(store);
+  await incontournables(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -679,6 +680,30 @@ async function plateauxFroids(store) {
       textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Trois plateaux 100 % froids, faits maison, prêts à déguster dès la fin de votre réunion : rien à réchauffer. Entrée, plat, fromage, dessert, pain et boisson au choix. Le Jardin potager est végétarien.' } });
   }
   await store.set('_migr/plateauxFroids', { at: now });
+}
+
+/* Jean-Luc (2026-11-30) : erreur corrigée, Soleil des îles et Jardin de Canton RESTENT (ils avaient été masqués avec
+   les plateaux froids). Remis en ligne tels quels (choix, descriptions, photos, prix), titre « Plateau repas · … », dans la
+   section « Nos incontournables, disponibles toute l'année », juste après le Prestige. Tradition française reste masqué. Une fois. */
+const INCONTOURNABLES = ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton'];
+async function incontournables(store) {
+  if (await store.get('_migr/plateauxIncontournables')) return;
+  for (const slug of INCONTOURNABLES) {
+    const p = await store.get('produits/' + slug);
+    if (!p) continue;
+    const q = { ...p, statut: 'visible', rangement: 'plateaux-jour', titre: String(p.titre || '').replace(/^Plateau standard · /, 'Plateau repas · '),
+      ...Object.fromEntries(['seoTitre', 'seoDescription'].filter(k => typeof p[k] === 'string').map(k => [k, p[k].replace(/Plateau standard/g, 'Plateau repas')])), updatedAt: new Date().toISOString() };
+    delete q.redirigeVers;
+    await store.set('produits/' + slug, q);
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const reste = (r.ordreSections || []).filter(k => !['plateaux-prestige', 'plateaux-jour', 'plateaux-froids'].includes(k));
+    await store.set('rubriques/' + SLUG, { ...r, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-froids', ...reste],
+      titresSections: { ...(r.titresSections || {}), 'plateaux-jour': 'Nos incontournables, disponibles toute l’année' },
+      textesSections: { ...(r.textesSections || {}), 'plateaux-jour': 'Le Soleil des îles et le Jardin de Canton, nos deux plateaux à composer, à commander toute l’année : pour chaque plateau, l’entrée, le plat, le dessert et la boisson au choix.' } });
+  }
+  await store.set('_migr/plateauxIncontournables', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre

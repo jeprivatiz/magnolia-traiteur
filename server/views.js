@@ -920,7 +920,7 @@ const LP_PLATEAUX = {
     ['❄️', 'Pas de réfrigérateur ?', 'Louez nos sacs isothermes Magnolia : 6 plateaux par sac, bien frais jusqu’à la pause déjeuner.'],
   ],
   etapes: [
-    ['Choisissez vos plateaux', 'Nos trois plateaux froids, dont un végétarien, ou notre plateau Prestige. Pour chacun, la boisson au choix.'],
+    ['Choisissez vos plateaux', 'Nos incontournables antillais et chinois, nos trois plateaux froids (dont un végétarien) ou notre plateau Prestige. Pour chacun, la boisson au choix.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant 14 h. Vous recevez aussitôt votre devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent entre 9 h 30 et 12 h 30, prêts à déguster, avec couverts, serviette et pain.'],
   ],

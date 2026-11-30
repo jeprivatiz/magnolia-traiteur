@@ -38,13 +38,17 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     /* plateaux froids (Jean-Luc, 2026-11-30) : seuls sur le site ; les anciens masqués, fiches gardées */
     const PRm = require('../server/plateaux-repas');
     const TOUS = c.byRub.get('plateaux-repas');
-    assert.deepEqual(TOUS.map(p => p.slug), ['plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-escale-oceane', 'plateau-repas-jardin-potager'], 'Prestige puis les 3 plateaux froids');
-    for (const x of TOUS) { assert.equal(x.coutCents, Math.round(x.prixCents * 0.6)); assert.ok(x.froid); assert.deepEqual(x.groupes.map(g => g.id), ['boisson', 'pain', 'sac']);
+    const INC = ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton'];
+    assert.deepEqual(TOUS.map(p => p.slug).filter(s => !INC.includes(s)), ['plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-escale-oceane', 'plateau-repas-jardin-potager'], 'Prestige puis les 3 plateaux froids');
+    assert.equal(TOUS.length, 6, 'les 2 incontournables rétablis');
+    for (const s of INC) { const x = c.bySlug.get(s); assert.equal(x.statut, 'visible'); assert.ok(!x.redirigeVers); assert.equal(x.rangement, 'plateaux-jour'); assert.match(x.titre, /^Plateau repas · /); assert.equal(x.prixCents, 1990); }
+    assert.equal(c.bySlug.get('plateau-repas-tradition-francaise').statut, 'masque');
+    for (const x of TOUS.filter(p => !INC.includes(p.slug))) { assert.equal(x.coutCents, Math.round(x.prixCents * 0.6)); assert.ok(x.froid); assert.deepEqual(x.groupes.map(g => g.id), ['boisson', 'pain', 'sac']);
       assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', x.photos[0].src)), x.slug); assert.ok(x.sousPhoto.some(l => /^- \*\*Fromage\*\*/.test(l)) && x.sousPhoto.some(l => /^- \*\*Dessert\*\*/.test(l))); }
     assert.equal(TOUS[0].prixCents, 4500); assert.equal(TOUS[0].rangement, 'plateaux-prestige'); assert.equal(c.bySlug.get('plateau-repas-jardin-potager').regime, 'vegetarien');
-    for (const x of TOUS.slice(1)) assert.equal(x.rangement, 'plateaux-froids');
+    for (const x of TOUS.filter(p => !INC.includes(p.slug)).slice(1)) assert.equal(x.rangement, 'plateaux-froids');
     const ANC = c.produits.filter(p => p.rubrique === 'plateaux-repas' && !PRm.FROIDS_SLUGS.includes(p.slug) && !PRm.horsDuMois(p));
-    assert.equal(ANC.length, 7); for (const x of ANC) { assert.equal(x.statut, 'masque', x.slug); assert.equal(x.redirigeVers, '/plateaux-repas'); }
+    assert.equal(ANC.length, 7); for (const x of ANC.filter(p => !INC.includes(p.slug))) { assert.equal(x.statut, 'masque', x.slug); assert.equal(x.redirigeVers, '/plateaux-repas'); }
     const L = ANC;
     assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
@@ -80,7 +84,8 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     { const iP = page.indexOf('id="plateaux-prestige"'), iF = page.indexOf('id="plateaux-froids"');
       assert.ok(iP > 0 && iF > iP, 'Prestige puis plateaux froids'); assert.match(page, /Nos plateaux froids/);
       for (const n of ['Riviera', 'Escale océane', 'Jardin potager', 'Belle Époque']) assert.ok(page.includes(n), n);
-      assert.doesNotMatch(page, /Soleil des îles|Jardin de Canton|Nos plateaux de /, 'anciens plateaux retirés');
+      assert.doesNotMatch(page, /Tradition française|Nos plateaux de /, 'anciens plateaux retirés');
+      { const iI = page.indexOf('Nos incontournables, disponibles toute l’année'); assert.ok(iI > iP && iI < iF, 'incontournables entre Prestige et plateaux froids'); assert.ok(page.includes('Soleil des îles') && page.includes('Jardin de Canton')); }
       assert.doesNotMatch(page, /Entrée, plat, fromage et dessert dans un plateau individuel/, 'phrase retirée du bandeau'); }
     { const rr = await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete', { redirect: 'manual' }); assert.equal(rr.status, 301); assert.equal(rr.headers.get('location'), '/plateaux-repas'); }
     assert.doesNotMatch(page, /\bHT\b/);
@@ -169,9 +174,9 @@ test('plateaux du mois : 3 fixes, titre du mois, plateaux hors de leurs mois ret
     let c = await app.locals.catalogue.get();
     /* depuis les plateaux froids (2026-11-30), les plateaux du jour et du mois sont tous masqués, adresse redirigée */
     const L = c.produits.filter(p => p.rubrique === 'plateaux-repas');
-    for (const p of L.filter(p => ['plateaux-jour', 'plateaux-repas'].includes(p.rangement))) assert.equal(p.statut, 'masque', p.slug);
+    for (const p of L.filter(p => ['plateaux-jour', 'plateaux-repas'].includes(p.rangement) && !['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton'].includes(p.slug))) assert.equal(p.statut, 'masque', p.slug);
     const page = await (await fetch(base + '/plateaux-repas')).text();
     assert.doesNotMatch(page, new RegExp('Nos plateaux de ' + PR.moisLibelle())); assert.doesNotMatch(page, /Nos trois plateaux standard/);
-    assert.equal(c.byRub.get('plateaux-repas').length, 4);
+    assert.equal(c.byRub.get('plateaux-repas').length, 6);
   } finally { srv.close(); }
 });
