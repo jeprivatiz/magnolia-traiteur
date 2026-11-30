@@ -49,6 +49,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.ok(a.sousPhoto.join(' ').includes('rougail saucisse')); }
     for (const x of L) { const g = x.groupes.find(y => y.id === 'pain'); assert.ok(g && g.libre && g.facultatif, 'petit pain en supplément : ' + x.slug); assert.equal(g.options[0].supCents, 100); }
     for (const x of L) { const g = x.groupes.find(y => y.id === 'sac'); assert.ok(g && g.libre && g.facultatif && g.parN === 6, 'sac isotherme : ' + x.slug); assert.equal(g.options[0].supCents, 1500); assert.equal(g.options[0].coutCents, 500); }
+    { const sac = c.bySlug.get('sac-isotherme-magnolia-6-plateaux'); assert.ok(sac, 'sac isotherme au catalogue location'); assert.equal(sac.rubrique, 'mobilier-a-la-location'); assert.equal(sac.prixCents, 1500); assert.equal(sac.coutCents, 500); }
     assert.match(accueil, /data-vignette="\/site\/v\/accueil\/plateaux-repas\.mp4/);
     for (const p of L.slice(2)) {
       assert.equal(p.min, 1); assert.equal(p.delaiCommande, 'la veille avant 14 h'); assert.equal(p.minCommandeCents, 15000); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
