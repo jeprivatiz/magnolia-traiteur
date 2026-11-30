@@ -16,7 +16,7 @@ const ANCIENNES = new Set([
 const POUR = 'Pour 8 à 10 personnes.';
 const COFFRETS = [
   {
-    slugs: ['coffret-mexicain'], photo: 'coffret-mexicain-fond-blanc.webp',
+    slugs: ['coffret-mexicain'], photo: 'coffret-mexicain-fond-blanc-2.webp',
     alt: 'Coffret mexicain en bois de 9 cases : guacamole, pico de gallo, mini tacos, ailes de poulet, croquettes et chips de tortilla',
     extrait: 'Guacamole, pico de gallo, mini tacos garnis, ailes de poulet grillées, croquettes de poulet panées et chips de tortilla. ' + POUR,
     cases: ['Un coffret en bois de 9 cases aux couleurs du Mexique :', '',
@@ -28,7 +28,7 @@ const COFFRETS = [
       '- **Chips de tortilla**'],
   },
   {
-    slugs: ['coffret-fruits-frais', 'coffret-de-fruits-frais-pour-8-10-pers'], photo: 'coffret-fruits-frais-fond-blanc.webp',
+    slugs: ['coffret-fruits-frais', 'coffret-de-fruits-frais-pour-8-10-pers'], photo: 'coffret-fruits-frais-fond-blanc-2.webp',
     alt: 'Coffret de fruits frais en bois de 9 cases : ananas, fraises, raisin, mangue, melon, clémentines, myrtilles et framboises',
     extrait: 'Ananas, fraises, raisin blanc, raisin noir, mangue, billes de melon, clémentines, myrtilles et framboises, prêts à déguster. ' + POUR,
     cases: ['Un coffret en bois de 9 cases, un fruit par case, prêt à déguster :', '',
@@ -44,7 +44,7 @@ const COFFRETS = [
       'Selon la saison, un fruit peut être remplacé par un autre fruit frais.'],
   },
   {
-    slugs: ['coffret-crudites-bio-du-jardin'], photo: 'coffret-crudites-fond-blanc.webp',
+    slugs: ['coffret-crudites-bio-du-jardin'], photo: 'coffret-crudites-fond-blanc-2.webp',
     alt: 'Coffret de crudités en bois de 9 cases : olives, poivrons farcis, poivrons grillés, tomates cerises, concombre, chou-fleur, radis, champignons et carottes',
     extrait: 'Olives noires, poivrons farcis au fromage frais, poivrons grillés, tomates cerises, concombre, chou-fleur, radis, champignons et bâtonnets de carotte. ' + POUR,
     cases: ['Un coffret en bois de 9 cases de légumes à croquer :', '',
@@ -59,7 +59,7 @@ const COFFRETS = [
       '- **Bâtonnets de carotte**'],
   },
   {
-    slugs: ['plateau-de-fromages', 'coffret-fromages-de-nos-regions'], photo: 'coffret-fromages-fond-blanc.webp',
+    slugs: ['plateau-de-fromages', 'coffret-fromages-de-nos-regions'], photo: 'coffret-fromages-fond-blanc-2.webp',
     alt: 'Plateau de fromages en bois de 9 cases : raisins, bleu, tomme, camembert, comté, brie et mimolette',
     extrait: 'Raisin blanc et noir, bleu, tomme, camembert, comté, brie et mimolette, avec cerneaux de noix et roquette. ' + POUR,
     cases: ['Un plateau en bois de 9 cases, fromages déjà taillés :', '',
@@ -74,7 +74,7 @@ const COFFRETS = [
       '- **Raisin noir**'],
   },
   {
-    slugs: ['coffret-chinois-aux-neuf-saveurs'], photo: 'coffret-chinois-fond-blanc.webp',
+    slugs: ['coffret-chinois-aux-neuf-saveurs'], photo: 'coffret-chinois-fond-blanc-2.webp',
     alt: 'Coffret chinois en bois de 9 cases : nems, raviolis frits, boulettes laquées, crevettes tempura, salade de chou, gyozas, pâtés impériaux, samoussas et bouchées vapeur',
     extrait: 'Nems, raviolis frits, boulettes laquées, crevettes tempura, salade de chou à la menthe, gyozas grillés, pâtés impériaux, samoussas et bouchées vapeur. ' + POUR,
     cases: ['Un coffret en bois de 9 cases, une spécialité par case :', '',
@@ -89,7 +89,7 @@ const COFFRETS = [
       '- **Bouchées vapeur** et citron vert'],
   },
   {
-    slugs: ['coffret-italien-mamma-mia'], photo: 'coffret-italien-fond-blanc.webp',
+    slugs: ['coffret-italien-mamma-mia'], photo: 'coffret-italien-fond-blanc-2.webp',
     alt: 'Coffret italien en bois de 9 cases : fromage, arancini, jambon cru, mozzarella, saumon mariné, tomates cerises et poivrons farcis',
     extrait: 'Dés de fromage, arancini, jambon cru et mozzarella, boulettes aux herbes, billes de mozzarella au pesto, jambon de Parme, tomates cerises, saumon mariné et poivrons farcis. ' + POUR,
     cases: ['Un coffret en bois de 9 cases aux saveurs d’Italie :', '',
@@ -104,7 +104,7 @@ const COFFRETS = [
       '- **Mini poivrons farcis** au fromage frais, sur roquette'],
   },
   {
-    slugs: ['coffret-libanais-du-chef-leon'], photo: 'coffret-libanais-fond-blanc.webp',
+    slugs: ['coffret-libanais-du-chef-leon'], photo: 'coffret-libanais-fond-blanc-2.webp',
     alt: 'Coffret libanais en bois de 9 cases : sambousek, feuilles de vigne, kebbé, houmous, falafels, shawarma, taboulé et salade de lentilles',
     extrait: 'Sambousek, feuilles de vigne, kebbé, houmous, falafels, fatayer, shawarma roulé, taboulé et salade de lentilles aux pistaches. ' + POUR,
     cases: ['Un coffret en bois de 9 cases de mezzés libanais :', '',
@@ -119,7 +119,7 @@ const COFFRETS = [
       '- **Salade de lentilles** aux pistaches'],
   },
   {
-    slugs: ['le-coffret-antillais-saveurs-pays', 'coffret-antillais-pour-10-pers'], photo: 'coffret-antillais-fond-blanc.webp',
+    slugs: ['le-coffret-antillais-saveurs-pays', 'coffret-antillais-pour-10-pers'], photo: 'coffret-antillais-fond-blanc-2.webp',
     alt: 'Coffret antillais en bois de 9 cases : accras, tomates cerises, boudins créoles, pâtés salés et sauce pimentée',
     extrait: 'Accras, boudins créoles, pâtés salés, tomates cerises et un pot de sauce pimentée maison. ' + POUR,
     cases: ['Un coffret en bois de 9 cases aux saveurs des Antilles :', '',
@@ -131,11 +131,13 @@ const COFFRETS = [
   },
 ];
 
+const BONBONS_EXTRAIT = 'Un coffret rond de 7 compartiments : pastilles à l’orange, bananes, oursons, billes colorées, bouteilles de cola, langues acidulées et un mélange au centre. Pour 10 à 12 personnes.';
+const BONBONS_ALT = 'Coffret rond de bonbons en 7 compartiments : pastilles, bananes, oursons, billes, bouteilles de cola et langues acidulées';
 const BONBONS = {
   id: 'plateau-de-bonbons', slug: 'plateau-de-bonbons', rubrique: 'douceurs', autresRubriques: ['coffrets-plateaux'],
-  titre: 'Plateau de bonbons', prixCents: 9000, prixTexte: '90,00 € TTC', unite: 'plateau', min: 1, minimumTexte: null,
-  extrait: 'Un plateau rond de 7 compartiments : pastilles à l’orange, bananes, oursons, billes colorées, bouteilles de cola, langues acidulées et un mélange au centre.',
-  sousPhoto: ['Un plateau de bonbons à partager, pour le dessert, un anniversaire ou un buffet d’enfants :', '',
+  titre: 'Coffret de bonbons pour 10 à 12 personnes', prixCents: 9000, prixTexte: '90,00 € TTC', unite: 'coffret', min: 1, minimumTexte: 'Pour 10 à 12 personnes',
+  extrait: BONBONS_EXTRAIT,
+  sousPhoto: ['Un coffret de bonbons à partager, pour le dessert, un anniversaire ou un buffet d’enfants :', '',
     '- **Pastilles** à l’orange',
     '- **Bananes**',
     '- **Oursons** bleus',
@@ -143,7 +145,7 @@ const BONBONS = {
     '- **Bouteilles de cola** sucrées',
     '- **Langues acidulées**',
     '- **Un mélange** de bonbons au centre'],
-  photos: [{ src: D + 'plateau-de-bonbons-fond-blanc.webp', alt: 'Plateau rond de bonbons en 7 compartiments : pastilles, bananes, oursons, billes, bouteilles de cola et langues acidulées' }],
+  photos: [{ src: D + 'plateau-de-bonbons-fond-blanc-2.webp', alt: BONBONS_ALT }],
   video: null, groupes: [], variantes: [], sections: [], details: [],
   regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: null, packs: false, notePrix: null },
   ordre: 60, statut: 'visible', maison: true, tva: 10,
@@ -179,7 +181,7 @@ async function initCoffretsFondBlanc(store) {
    par de vraies photos libres (Pexels 8963447 détourée sur fond blanc, Pexels 5112578 ; sources dans data/credits-photos.md).
    Toutes les anciennes photos de ces deux fiches sont retirées. Une seule fois. */
 const VRAIES = [
-  { slug: 'plateau-de-charcuteries', src: D + 'plateau-charcuteries-fond-blanc.webp', alt: 'Plateau de charcuteries : jambon blanc roulé, saucisson sec, olives vertes et noires' },
+  { slug: 'plateau-de-charcuteries', src: D + 'plateau-charcuteries-fond-blanc-2.webp', alt: 'Plateau de charcuteries : jambon blanc roulé, saucisson sec, olives vertes et noires' },
   { slug: 'plateau-de-48-mini-wraps', src: D + 'plateau-mini-wraps.webp', alt: 'Mini wraps roulés et garnis, posés sur une planche en bois' },
 ];
 async function initVraiesPhotos(store) {
@@ -191,4 +193,29 @@ async function initVraiesPhotos(store) {
   await store.set('_migr/charcuteriesWrapsPhotos1', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, COFFRETS, BONBONS };
+/* Jean-Luc (2026-11-30) : toutes les photos cadrées comme le coffret crudités : plateau entier, centré, avec une marge
+   blanche, au format 4:3 des vignettes (rien de coupé sur la page). Fichiers « -fond-blanc-2.webp » ; les fiches qui
+   pointaient vers les premières versions sont mises à jour partout. Une seule fois. */
+async function initCadrage2(store) {
+  if (await store.get('_migr/coffretsCadrage2')) return;
+  const re = /(\/site\/c\/coffrets\/[a-z-]+)-fond-blanc\.webp/g;
+  for (const parent of ['produits', 'rubriques', 'site']) {
+    for (const { id, data } of await store.list(parent)) {
+      const j = JSON.stringify(data || null);
+      if (!re.test(j)) continue;
+      re.lastIndex = 0;
+      await store.set(parent + '/' + id, JSON.parse(j.replace(re, '$1-fond-blanc-2.webp')));
+    }
+  }
+  /* Jean-Luc : le « Plateau de bonbons » s'appelle « Coffret de bonbons pour 10 à 12 personnes » */
+  const b = await store.get('produits/' + BONBONS.slug);
+  if (b && b.titre === 'Plateau de bonbons') {
+    await store.set('produits/' + BONBONS.slug, { ...b, titre: BONBONS.titre, unite: 'coffret', minimumTexte: BONBONS.minimumTexte,
+      extrait: BONBONS_EXTRAIT, description: [BONBONS_EXTRAIT], sousPhoto: BONBONS.sousPhoto,
+      photos: (b.photos || []).map((x, i) => i === 0 ? { ...x, alt: BONBONS_ALT } : x), seoTitre: undefined, seoDescription: undefined, seoAuto: undefined,
+      updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/coffretsCadrage2', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, COFFRETS, BONBONS };
