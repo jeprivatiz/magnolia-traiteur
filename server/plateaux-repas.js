@@ -31,7 +31,7 @@ const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 15000;
 const DELAI_CMD = 'la veille avant 14 h';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
-const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-4.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-4.jpg';
+const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-5.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-5.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
@@ -167,6 +167,7 @@ async function initPlateauxRepas(store) {
   await bandeauCadre(store);
   await bandeauIphone(store);
   await coinDuFeu(store);
+  await bandeauPhoto(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -455,6 +456,15 @@ async function coinDuFeu(store) {
   const id = 'plateau-repas-coin-du-feu', p = await store.get('produits/' + id);
   if (p) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: [moisCle(), moisCle(new Date(), 1)], ordre: 3, updatedAt: new Date().toISOString() });
   await store.set('_migr/plateauxCoinDuFeu', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : bandeau = SA photo du plateau kraft (petite, 450 px) animée en lent zoom, posée à droite sur un fond
+   flou d'elle-même (le texte est à gauche) ; cadrée à 74 % sur iPhone pour voir le plateau. Remplace la vidéo du déjeuner au bureau. Une fois. */
+async function bandeauPhoto(store) {
+  if (await store.get('_migr/plateauxRepasBandeauPhoto')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && /\/site\/v\/bandeaux\/plateaux-repas(-[2-5])?\.mp4$/.test(r.bandeauVideo || '')) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: BANDEAU_V, bandeauPoster: BANDEAU_P, bandeauPosition: '74% 50%' });
+  await store.set('_migr/plateauxRepasBandeauPhoto', { at: new Date().toISOString() });
 }
 
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
