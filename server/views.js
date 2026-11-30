@@ -916,11 +916,11 @@ const LP_PLATEAUX = {
     ['🚚', 'Livraison offerte à 8 km', 'Dès 150 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant 14 h', 'Une réunion demain midi ? Il est encore temps : vos plateaux sont prêts le lendemain matin.'],
     ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
-    ['🥗', '100 % froid, prêt à déguster', 'Entrée, plat, fromage, dessert, pain et boisson au choix : un vrai repas complet, sans rien à réchauffer.'],
+    ['🥗', '100 % froid, prêt à déguster', 'Entrée, plat, fromage, dessert et pain : un vrai repas complet, sans rien à réchauffer.'],
     ['❄️', 'Pas de réfrigérateur ?', 'Louez nos sacs isothermes Magnolia : 6 plateaux par sac, bien frais jusqu’à la pause déjeuner.'],
   ],
   etapes: [
-    ['Choisissez vos plateaux', 'Nos incontournables (antillais, chinois et le Bistrot du chef à réchauffer), nos trois plateaux froids (dont un végétarien) ou notre plateau Prestige. Pour chacun, la boisson au choix.'],
+    ['Choisissez vos plateaux', 'Nos incontournables (antillais, chinois et le Bistrot du chef à réchauffer), nos trois plateaux froids (dont un végétarien) ou notre plateau Prestige. Boissons en supplément : 1 €.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant 14 h. Vous recevez aussitôt votre devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent entre 9 h 30 et 12 h 30, prêts à déguster, avec couverts, serviette et pain.'],
   ],
@@ -940,7 +940,7 @@ const LP_PLATEAUX = {
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner, ou louez nos sacs isothermes (6 plateaux par sac).'],
     ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 150 € de commande, soit environ 8 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
-    ['La boisson et le pain sont-ils compris ?', 'Oui : chaque plateau comprend une boisson au choix (canette ou eau 50 cl) et un petit pain individuel. Vous pouvez ajouter des petits pains pour 1 € TTC.'],
+    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao. Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
     ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
   ],
@@ -959,7 +959,7 @@ function pagePlateaux(c, r) {
     : img(B.photo, '', '', 'fetchpriority="high"').replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, r.slug)}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
-    ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau, boisson comprise</p>` : ''}
+    ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 150 €</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
@@ -973,8 +973,8 @@ function pagePlateaux(c, r) {
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Prestige</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Haut de gamme${/ · /.test(p.titre || '') ? ' · ' + esc(String(p.titre).split(' · ').pop()) : ''}</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
-    <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/Boisson/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}<li><b>Boisson au choix</b> comprise</li></ul>
-    <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau, boisson comprise</p>
+    <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/Boisson/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}<li><b>Boissons</b> en supplément, 1 €</li></ul>
+    <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau Prestige</a><a class="lnk" href="#plateaux-froids">ou voir nos plateaux froids</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
