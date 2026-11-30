@@ -1161,6 +1161,21 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), lumiereSono2: true });
   }
 
+  /* Brochettes de fruits frais (Jean-Luc, 2026-11-30) : sa photo d'assiette de brochettes ajoutée en fin de galerie,
+     en plus des photos existantes. Une fois : si elle est retirée ensuite dans le back-office, elle n'est pas remise. */
+  const RBfa = await store.get('site/reglages');
+  if (RBfa && !RBfa.brochettesFruitsAssiette) {
+    const NOUVELLE = { src: '/site/c/fruits/assiette-brochettes-de-fruits.webp', alt: 'Assiette de brochettes de fruits frais' };
+    const FICHES = ['brochettes-de-fruits-frais-plateau-de-20-brochettes', 'brochettes-de-fruits-frais-plateau-de-20-brochettes-antilles'];
+    for (const { id, data: pr } of await store.list('produits')) {
+      if (!FICHES.includes(pr.slug || id)) continue;
+      const ph = pr.photos || [];
+      if (ph.some(x => (x && x.src) === NOUVELLE.src)) continue;
+      await store.set('produits/' + id, { ...pr, photos: [...ph, NOUVELLE] });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), brochettesFruitsAssiette: true });
+  }
+
   /* Plateau de fruits de mer (Jean-Luc, 2026-11-24) : toutes les photos sur fond blanc pur, produit détouré et centré,
      format carré (comme les praires). Une fois : seule une photo encore d'origine est remplacée, jamais une photo
      changée ensuite dans le back-office. */
@@ -2329,6 +2344,20 @@ async function initSousRubriques(store, { log = console } = {}) {
       await store.set('produits/' + id, { ...p, ...sansSeoAuto(p), prixCents: x[1], prixTexte: euros(x[1]), unite: p.unite || 'portion', aCompleter: false });
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisPrix1: true });
+  }
+
+  /* Haricots rouges (Jean-Luc, 2026-11-30) : allergènes renseignés d'après la recette antillaise classique (haricots rouges
+     mijotés avec oignon, ail, cive, thym, piment, huile et lard) : aucun des 14 allergènes réglementaires. Toutes les fiches
+     « Haricots rouges », sauf si des allergènes y ont été cochés à la main. Une fois ; modifiable ensuite au back-office. */
+  const RHr = await store.get('site/reglages');
+  if (RHr && !RHr.haricotsAllergenes1) {
+    const sans = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^haricots? rouges?\b/.test(sans(p.titre))) continue;
+      if ((p.allergenes || []).length && !p.allergenesAuto) continue;
+      await store.set('produits/' + id, { ...p, allergenes: [], allergenesAuto: false, sansAllergene: true });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), haricotsAllergenes1: true });
   }
 
   /* Buffet antillais, « Produits divers à l'unité » (Jean-Luc, 2026-11-25) : les plateaux de mini wraps et de mini club

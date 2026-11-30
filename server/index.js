@@ -40,6 +40,7 @@ const SRC = require('./sources');
 const HIST = require('./historique');
 const HSUP = require('./heures-sup');
 const { creerRemarketing } = require('./remarketing');
+const { creerRelanceAnniv } = require('./relance-anniv');
 const TAR = require('./tarifs');
 const BLOG = require('./blog');
 const BLOGV = require('./blog-pages');
@@ -1219,7 +1220,7 @@ async function createApp(opts = {}) {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const publicWrites = limiter(+(env.PUBLIC_WRITE_LIMIT || 20), 10 * 60e3);
   /* Remarketing (Jean-Luc, 2026-11-29) : sélections commencées mais pas envoyées, relancées toutes seules (server/remarketing.js) */
-  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne });
+  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => app.locals.relanceAnniv });
   app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 
@@ -1415,35 +1416,92 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(DIF.pageDesinscription({ etat: c ? 'fait' : 'invalide', R: (await cat.get()).reglages }));
   }));
 
-  /* ---------- espace client (lien magique par e-mail) ---------- */
+  /* ---------- espace client (Jean-Luc 2026-11-30) ----------
+     Connexion par e-mail + mot de passe. Le mot de passe se crée au premier passage (lien reçu par e-mail,
+     « Première connexion ou mot de passe oublié ») ; le lien des e-mails de demande ouvre toujours l'espace directement.
+     Mot de passe : _clientpass/<clientId> (jamais dans la fiche client). Session : cookie mg_c, 90 jours. */
   const lienTries = limiter(5, 60 * 60e3);
+  const connTries = limiter(10, 15 * 60e3);
+  const MDP_MIN = 8;
+  async function ouvrirSessionClient(res, clientId) {
+    const tok = rid(32);
+    await store.set('_csessions/' + sha(tok), { clientId, expires: Date.now() + 90 * 86400e3 });
+    setCookie(res, 'mg_c', tok, 90 * 86400);
+  }
+  async function lienMotDePasse(clientId) {
+    const tok = rid(24);
+    await store.set('_clinks/' + sha(tok), { clientId, mdp: true, expires: Date.now() + 86400e3 });
+    return SITE + '/espace-client/mot-de-passe?t=' + tok;
+  }
+  /* « Première connexion ou mot de passe oublié » : même réponse que l'adresse soit connue ou non */
   app.post('/api/client/lien', sameSite, json, wrap(async (req, res) => {
     const email = s(req.body?.email, 160).toLowerCase();
     if (!lienTries(req.ip) || !lienTries('m|' + email)) return res.status(429).json({ error: 'Trop de demandes. Réessayez plus tard.' });
     const idx = isEmail(email) ? await store.get('_clientemail/' + sha(email)) : null;
-    if (idx) {
-      const lien = await lienEspace(idx.id, 1);
-      await brevo.sendEmail({ to: email, subject: 'Votre lien de connexion Magnolia', html: `<p>Bonjour,</p><p>Voici votre lien pour ouvrir votre espace Magnolia (valable 24 heures) :</p><p><a href="${lien}">Ouvrir mon espace</a></p>`, text: lien });
+    const cl = idx ? await store.get('clients/' + idx.id) : null;
+    if (cl) {
+      const lien = await lienMotDePasse(idx.id), R = (await cat.get()).reglages;
+      const deja = !!(await store.get('_clientpass/' + idx.id));
+      await brevo.sendEmail({ to: email, name: cl.nom, replyTo: R.email, subject: deja ? 'Magnolia Traiteur : changer votre mot de passe' : 'Magnolia Traiteur : créez votre mot de passe',
+        html: `<p>Bonjour ${esc(String(cl.nom || '').split(' ')[0])},</p><p>${deja ? 'Pour choisir un nouveau mot de passe' : 'Pour créer votre mot de passe et ouvrir votre espace client'}, cliquez ici (lien valable 24 heures) :</p><p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${deja ? 'Choisir un nouveau mot de passe' : 'Créer mon mot de passe'}</a></p><p>Vous y retrouverez vos demandes, vos devis et vos factures.</p><p class="small">Vous n’avez rien demandé ? Ignorez simplement cet e-mail.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`,
+        text: lien }).catch(e => log.error?.(e));
     }
     res.json({ ok: true });
   }));
+  app.post('/api/client/connexion', sameSite, json, wrap(async (req, res) => {
+    const email = s(req.body?.email, 160).toLowerCase(), mdp = String(req.body?.password || '').slice(0, 200);
+    if (!connTries(req.ip) || !connTries('m|' + email)) return res.status(429).json({ error: 'Trop d’essais. Réessayez dans 15 minutes, ou cliquez sur « Mot de passe oublié ».' });
+    const idx = isEmail(email) ? await store.get('_clientemail/' + sha(email)) : null;
+    const pw = idx ? await store.get('_clientpass/' + idx.id) : null;
+    if (!pw || !mdp || !(await bcrypt.compare(mdp, pw.hash)) || !(await store.get('clients/' + idx.id))) return res.status(401).json({ error: 'E-mail ou mot de passe incorrect. Première connexion ? Cliquez sur « Première connexion ou mot de passe oublié ».' });
+    await ouvrirSessionClient(res, idx.id);
+    res.json({ ok: true });
+  }));
+  /* création / changement du mot de passe : avec le lien reçu par e-mail (t) ou une fois connecté */
+  app.post('/api/client/mot-de-passe', sameSite, json, wrap(async (req, res) => {
+    const mdp = String(req.body?.password || '');
+    if (mdp.length < MDP_MIN) return res.status(400).json({ error: `Le mot de passe doit faire au moins ${MDP_MIN} caractères.` });
+    if (mdp.length > 200) return res.status(400).json({ error: 'Mot de passe trop long.' });
+    let clientId = null, lienCle = null;
+    if (req.body?.t) {
+      lienCle = '_clinks/' + sha(String(req.body.t));
+      const l = await store.get(lienCle);
+      if (!l || l.expires < Date.now()) return res.status(400).json({ error: 'Ce lien a expiré : demandez-en un nouveau.' });
+      clientId = l.clientId;
+    } else if (req.client) clientId = req.client.id;
+    if (!clientId || !(await store.get('clients/' + clientId))) return res.status(401).json({ error: 'Connectez-vous d’abord.' });
+    await store.set('_clientpass/' + clientId, { hash: await bcrypt.hash(mdp, 11), le: new Date().toISOString() });
+    if (lienCle) { await store.delete(lienCle); await ouvrirSessionClient(res, clientId); }
+    res.json({ ok: true });
+  }));
+  app.get('/espace-client/mot-de-passe', wrap(async (req, res) => {
+    const c = await cat.get(), t = s(req.query.t, 60);
+    const l = t ? await store.get('_clinks/' + sha(t)) : null;
+    const cl = l && l.expires > Date.now() ? await store.get('clients/' + l.clientId) : null;
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(cl ? views.espaceMotDePasse(c, { token: t, client: cl, deja: !!(await store.get('_clientpass/' + cl.id)) }) : views.espaceConnexion(c, 'Ce lien a expiré : demandez-en un nouveau ci-dessous.', { oubli: true }));
+  }));
   app.get('/espace-client', wrap(async (req, res) => {
     const c = await cat.get();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
     if (req.query.t) {
       const l = await store.get('_clinks/' + sha(String(req.query.t)));
-      if (!l || l.expires < Date.now()) return res.send(views.espaceConnexion(c, 'Ce lien a expiré : demandez-en un nouveau ci-dessous.'));
-      const tok = rid(32);
-      await store.set('_csessions/' + sha(tok), { clientId: l.clientId, expires: Date.now() + 90 * 86400e3 });
-      setCookie(res, 'mg_c', tok, 90 * 86400);
+      if (!l || l.expires < Date.now()) return res.send(views.espaceConnexion(c, 'Ce lien a expiré : connectez-vous avec votre e-mail et votre mot de passe.'));
+      if (l.mdp) return res.redirect('/espace-client/mot-de-passe?t=' + encodeURIComponent(String(req.query.t)));
+      await ouvrirSessionClient(res, l.clientId);
       return res.redirect('/espace-client');
     }
     if (!req.client) return res.send(views.espaceConnexion(c));
     const client = await store.get('clients/' + req.client.id);
     if (!client) return res.send(views.espaceConnexion(c));
-    const demandes = (await store.list('demandes')).map(d => d.data).filter(d => d.clientId === req.client.id && d.type !== 'contact').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const devis = (await store.list('devis')).map(d => d.data).filter(d => d.clientId === req.client.id && d.statut !== 'brouillon');
-    const factures = (await store.list('factures')).map(d => d.data).filter(f => f.clientId === req.client.id);
-    res.set('Cache-Control', 'no-store').send(views.espace(c, { client, demandes, devis, factures }));
+    const demandes = (await store.list('demandes')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.type !== 'contact').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    /* tous les devis du client, y compris ceux faits par un commercial sans demande sur le site */
+    const devis = (await store.list('devis')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.statut !== 'brouillon')
+      .map(d => ({ ...d, _ttc: totaux(d).ttcCents })).sort((a, b) => String(b.envoyeLe || b.createdAt).localeCompare(String(a.envoyeLe || a.createdAt)));
+    /* factures envoyées au client (ou déjà réglées) ; jamais une facture en préparation */
+    const factures = (await store.list('factures')).map(d => d.data).filter(f => f && f.clientId === req.client.id && (f.envoyeeLe || FAC.etat(f).regleCents))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const onglet = ['demandes', 'devis', 'factures', 'infos'].includes(req.query.o) ? req.query.o : '';
+    res.send(views.espace(c, { client, demandes, devis, factures, onglet, aMotDePasse: !!(await store.get('_clientpass/' + client.id)) }));
   }));
   app.post('/espace-client/deconnexion', wrap(async (req, res) => {
     if (req.client) await store.delete('_csessions/' + req.client.session);
@@ -1796,6 +1854,11 @@ async function createApp(opts = {}) {
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
   RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Relance anniversaire (Jean-Luc, 2026-11-30) : clients dont l'anniversaire revient, e-mail « bientôt votre anniversaire » + offre (server/relance-anniv.js) */
+  const ANNIV = creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
+    affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
+  app.locals.relanceAnniv = ANNIV;
+  ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
@@ -2649,7 +2712,7 @@ async function createApp(opts = {}) {
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: `Votre devis Magnolia Traiteur ${d.numero}`,
-      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
+      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le et signez en ligne : ${lien}` });
     const envoi = { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) };
@@ -3233,7 +3296,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (r.type) { add(r.createdAt, 'rdv', `${r.type === 'visio' ? 'Visio' : 'Appel'} programmé ${quandFr(r)}`, { detail: [r.motif, r.commerciaux?.length ? 'Avec ' + r.commerciaux.join(', ') : 'Toute l’équipe', r.envoye?.email || r.envoye?.sms ? 'Invitation envoyée au client par ' + [r.envoye.email ? 'e-mail' : '', r.envoye.sms ? 'SMS' : ''].filter(Boolean).join(' et ') : ''].filter(Boolean).join('\n'), par: r.par, lien: r.lien || '' }); continue; }
       add(r.date + 'T' + (/^\d\d:\d\d/.test(r.titre) ? r.titre.slice(0, 5) : '09:00'), 'rdv', 'Rendez-vous : ' + r.titre, { detail: r.detail || '' });
     }
-    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : 'note', j.type === 'appel' ? 'Appel téléphonique' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
+    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : j.type === 'anniv' ? 'email' : 'note', j.type === 'appel' ? 'Appel téléphonique' : j.type === 'anniv' ? 'Relance anniversaire' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
     if (c.creeLe) add(c.creeLe, 'client', 'Fiche client créée', { par: c.source || '' });
     /* historique commercial de l'ancien CRM (Teamleader) : une ligne par affaire, au jour de la signature (ou du refus) */
     const factTlC = (await facturesTlVisibles(req)).filter(f => f.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -4432,6 +4495,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
+    setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
   }
 
   app.locals.store = store;
