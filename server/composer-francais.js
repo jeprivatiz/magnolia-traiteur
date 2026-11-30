@@ -130,7 +130,7 @@ const SOFTS = [
   [/coca.*z[ée]ro/i, 15],
   [/jus d.orange/i, 10],
 ];
-/* Bière (Jean-Luc, 2026-11-30) : avec les boissons, 1 canette de 33 cl pour 2 invités, la moins chère des canettes
+/* Bière (Jean-Luc, 2026-11-30) : choix « Bière » à part dans le moteur (Oui / Non, comme le vin), 1 canette de 33 cl pour 2 invités, la moins chère des canettes
    de bière en ligne et avec un prix dans La cave (Heineken 33 cl) ; rien tant que la fiche n'a pas de prix. */
 const BIERE_INVITES_PAR_CANETTE = 2;
 const BIERE = /bi[eè]re|heineken/i;
@@ -214,7 +214,7 @@ function choixParDefaut(p) {
   return { choix, resume: labels.join(', ') };
 }
 
-function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false, sansEntree = false, seulesEntrees = false, sansPorc = false, fromage = false, artTable = false } = {}) {
+function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, biere = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false, sansEntree = false, seulesEntrees = false, sansPorc = false, fromage = false, artTable = false } = {}) {
   spe = spe && produitsSpe(c, spe).length ? spe : '';
   const carte = spe === CARTE;
   if (carte) type = 'unite';
@@ -247,10 +247,12 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     if (P.length) {
       const Q = repartir(Math.ceil(invites * SOFTS_PAR_PERSONNE), P.map(x => x.part)); /* à égalité : eau plate, puis eau gazeuse… */
       const L = P.filter((x, i) => Q[i] > 0).map(x => ligne(x.p, Math.max(x.p.min || 1, Q[P.indexOf(x)]), 'Boissons'));
-      const bi = B.filter(p => p.statut !== 'masque' && p.prixCents > 0 && BIERE.test(p.titre || '') && /canette|33 ?cl/i.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0];
-      if (bi) L.push(ligne(bi, Math.max(bi.min || 1, Math.ceil(invites / BIERE_INVITES_PAR_CANETTE)), 'Boissons'));
       extras.push({ nom: 'les boissons', lignes: L });
     }
+  }
+  if (biere) {
+    const bi = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && BIERE.test(p.titre || '') && /canette|33 ?cl/i.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0];
+    if (bi) extras.push({ nom: 'la bière', lignes: [ligne(bi, Math.max(bi.min || 1, Math.ceil(invites / BIERE_INVITES_PAR_CANETTE)), 'Bière')] });
   }
   if (vin) {
     const B = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0);
