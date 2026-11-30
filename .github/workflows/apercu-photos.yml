@@ -15,7 +15,7 @@ jobs:
       - run: |
           mkdir -p apercu-photos && cd apercu-photos
           dl() { curl -fsSL -A "Mozilla/5.0 (magnolia-recuperation)" -o "$1-$2.jpg" "https://images.pexels.com/photos/$2/pexels-photo-$2.jpeg?auto=compress&cs=tinysrgb&w=2000" || echo "échec $1 $2"; }
-          for i in 13728915 29585262 4873697 19585065 6660065 13084371 26838688 1927383 7175711 6660071; do dl charcut2 $i; done
+          for i in 4639391 28976234 4993256 1927376 20856316; do dl charcut3 $i; done
           ls -la
       - run: |
           git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
