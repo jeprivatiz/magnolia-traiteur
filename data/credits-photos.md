@@ -55,5 +55,5 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - Set de couverts 4 pièces (fourchette, couteau, cuillère, petite cuillère) : photo produit du fabricant, fond blanc, reprise à la demande de Jean-Luc — public/site/c/materiel/set-couverts-4-pieces.webp (2026-11-29).
 
 ## Plateau de charcuteries et plateau de mini wraps (2026-11-30)
-- public/site/c/coffrets/plateau-charcuteries-fond-blanc.webp : Pexels 8963447 « Assorted Ham on a White Ceramic Plate », https://www.pexels.com/photo/assorted-ham-on-a-white-ceramic-plate-8963447/ (licence Pexels), détourée sur fond blanc.
+- public/site/c/coffrets/plateau-charcuteries-fond-blanc-2.webp : Pexels 8963447 « Assorted Ham on a White Ceramic Plate », https://www.pexels.com/photo/assorted-ham-on-a-white-ceramic-plate-8963447/ (licence Pexels), détourée sur fond blanc.
 - public/site/c/coffrets/plateau-mini-wraps.webp : Pexels 5112578 « Wraps on Wooden Board », https://www.pexels.com/photo/wraps-on-wooden-board-5112578/ (licence Pexels), recadrée.
