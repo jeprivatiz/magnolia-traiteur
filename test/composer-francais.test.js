@@ -190,3 +190,22 @@ test('spécialité : budget trop petit pour les buffets, on renvoie vers les pro
   assert.strictEqual(r.lignes[0].slug, 'b2');
   assert.ok(r.messages.some(m => /Produits à l’unité/.test(m)), r.messages.join(' '));
 });
+
+test('buffet chinois : même compositeur (nems toujours en entrée, sans dessert en Entrée + plat), jamais de planteur', () => {
+  const S = 'buffet-chinois', mk = (slug, titre, rangement, unite, prixCents, ordre) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min: 5, prixCents, ordre });
+  const L = [mk('pot', 'Potage de crustacés', 'entrees', 'portion', 840, 1), mk('nems', 'Nems aux crevettes', 'entrees', 'pièce', 120, 2), mk('bv', 'Assortiment de bouchées vapeur', 'entrees', 'pièce', 150, 3),
+    mk('lang', 'Langouste au gingembre', 'plats', 'portion', 4590, 4), mk('caj', 'Poulet aux noix de cajou', 'plats', 'portion', 1020, 5),
+    mk('riz', 'Riz cantonais', 'accompagnements', 'portion', 590, 6), mk('d', 'Perles coco', 'desserts', 'pièce', 100, 7),
+    { slug: 'planteur-maison', titre: 'Planteur maison · 1 litre', rubrique: 'boissons', rangement: 'alcools-forts', unite: 'litre', min: 1, prixCents: 1800 }];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L.slice(0, -1)], ['boissons', [L[L.length - 1]]]]) };
+  for (const essai of [0, 1, 2]) {
+    const r = composerFrancais(C, { spe: S, type: 'unite', sansDessert: true, invites: 40, essai, planteur: true });
+    assert.ok(r.lignes.some(l => l.slug === 'nems'));
+    assert.ok(!r.lignes.some(l => l.groupe === 'Desserts' || /planteur/i.test(l.titre)));
+    assert.match(r.titre, /menu chinois entrée \+ plat/);
+  }
+  assert.ok(composerFrancais(C, { spe: S, type: 'unite', invites: 40 }).lignes.some(l => l.slug === 'caj'));
+  const pd = composerFrancais(C, { spe: S, type: 'unite', sansEntree: true, invites: 40 }); /* Plat + dessert */
+  assert.ok(!pd.lignes.some(l => l.groupe === 'Entrées') && pd.lignes.some(l => l.groupe === 'Desserts') && pd.lignes.some(l => l.groupe === 'Plats'));
+  assert.match(pd.titre, /menu chinois plat \+ dessert/);
+});

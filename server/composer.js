@@ -97,7 +97,7 @@ function depart(liste, k, essai, melange) {
 
 /* produits : liste imposée (compositeur d'une spécialité, ex. Buffet antillais « produits à l'unité ») : pas de filtre
    végétarien, les accompagnements sont servis comme accompagnements ; sansPack : le client a déjà pris un pack */
-function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false } = {}) {
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
   /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
   const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
@@ -134,6 +134,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     const n = Math.min(K[k], parCours[k].length);
     choix[k] = depart(parCours[k], n, 0, !seul);
   }
+  if (sansEntree) choix.entrees = []; /* « Plat + dessert » (Jean-Luc 2026-11-30) */
   if (sansDessert) choix.desserts = []; /* « Entrée + plat » (compositeur antillais, Jean-Luc 2026-11-30) */
   let gen = 1, pack = null;
   const coutPers = () => (COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length, gen) * p.prixCents, 0), 0) + (pack ? pack.cout : 0)) / invites;
