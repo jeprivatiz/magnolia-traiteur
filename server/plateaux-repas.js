@@ -169,6 +169,7 @@ async function initPlateauxRepas(store) {
   await coinDuFeu(store);
   await bandeauPhoto(store);
   await antillaisAuChoix(store);
+  await painSup(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -507,6 +508,22 @@ async function antillaisAuChoix(store) {
   await store.set('_migr/plateauAntillaisAuChoix', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : sur tous les plateaux, « petit pain individuel supplémentaire » à 1 € TTC, quantité libre (0 = aucun).
+   Groupe libre facultatif ; le supplément s'ajoute sur sa propre ligne du devis (« Supplément petit pain individuel »).
+   Prix d'achat = vente − 40 % comme les plateaux. Photo Pexels 30767546 (petit pain seul sur planche). Une fois. */
+const PHOTO_PAIN = 'https://images.pexels.com/photos/30767546/pexels-photo-30767546.jpeg?auto=compress&cs=tinysrgb&w=400&h=400&fit=crop';
+const GROUPE_PAIN = { id: 'pain', titre: 'Petit pain individuel supplémentaire', singulier: 'petit pain', pluriel: 'petits pains', legende: '1,00 € TTC l’unité', masc: true, par: 'plateau', mode: 'quantites', libre: true, facultatif: true, minParVariete: 1, max: null, exact: false,
+  aide: 'Un petit pain individuel est déjà compris dans chaque plateau. Envie d’un petit pain de plus ? 1,00 € TTC l’unité.',
+  options: [{ id: 'petit-pain', label: 'Petit pain individuel', supCents: 100, coutCents: 60, photos: [PHOTO_PAIN] }] };
+async function painSup(store) {
+  if (await store.get('_migr/plateauxPainSup')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    await store.set('produits/' + id, { ...p, groupes: [...(p.groupes || []).filter(g => g.id !== 'pain'), GROUPE_PAIN], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxPainSup', { at: new Date().toISOString() });
+}
+
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
 async function bandeauCadre(store) {
   if (await store.get('_migr/plateauxRepasBandeauCadre')) return;
@@ -515,4 +532,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
