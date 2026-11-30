@@ -1514,6 +1514,53 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), karaoke1: true });
   }
 
+  /* Mentaliste (Jean-Luc, 2026-11-30) : trois formules au choix sur la même fiche (liste « Formule ») :
+     - cocktail : 1 h de passage parmi les convives, de groupe en groupe, puis 20 min de spectacle pour tous : 990 € TTC (prix de la fiche) ;
+     - spectacle en groupe de 50 min : 1 590 € TTC ; spectacle en groupe de 1 h 15 : 1 890 € TTC (sonorisation et casque micro inclus).
+     Prix d'achat = vente − 30 % (693 €, 1 113 €, 1 323 € TTC, jamais montrés au client). Prénom de l'artiste non publié (« notre mentaliste »).
+     Personnel de service et packs vaisselle retirés de la fiche. Adresse de la fiche gardée. Une fois ; modifiable ensuite dans Catalogue > fiche. */
+  const RMe = await store.get('site/reglages');
+  if (RMe && !RMe.mentaliste1) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if ((p.slug || id) !== 'mentaliste-2-30-min') continue;
+      const formule = { id: 'formule', titre: 'Formule', radio: true, max: 1, exact: true, options: [
+        { id: 'cocktail', label: 'Cocktail : 1 h parmi les convives + 20 min de spectacle', supCents: 0, coutCents: 0 },
+        { id: 'spectacle-50', label: 'Spectacle en groupe : 50 min', supCents: 60000, coutCents: 42000 },
+        { id: 'spectacle-75', label: 'Spectacle en groupe : 1 h 15', supCents: 90000, coutCents: 63000 },
+      ] };
+      await store.set('produits/' + id, { ...p, titre: 'Mentaliste — 3 formules au choix', prixCents: 99000, coutCents: 69300, prixTexte: null, unite: 'prestation', min: 1, minimumTexte: null, aCompleter: false,
+        groupes: [formule, ...(p.groupes || []).filter(g => g.id !== 'formule')],
+        extrait: 'Prédictions, télépathie, intuitions : notre mentaliste circule parmi vos convives ou offre un vrai spectacle à tous vos invités. Trois formules, de 990 € à 1 890 € TTC.',
+        description: [
+          'Notre mentaliste démontre son extraordinaire faculté à influencer vos pensées, à induire décisions et actions, par le pouvoir de la suggestion, de la persuasion… et peut-être grâce à un don psychique.',
+          'Une expérience dont vos invités se souviendront toute leur vie. Trois formules au choix : en cocktail parmi vos convives (990 € TTC), ou en spectacle pour tous de 50 min (1 590 € TTC) ou 1 h 15 (1 890 € TTC).',
+        ],
+        sousPhoto: [
+          '**LE MENTALISME**',
+          '- **Un moment qui marque** : le mentalisme laisse un souvenir durable à vos convives et crée du lien entre les invités.',
+          '- **Des effets bluffants** : prédictions, télépathie, intuitions… vos invités deviennent les acteurs de l’expérience.',
+          '- **Une prestation haut de gamme** qui démarque votre événement en créant la surprise et, surtout, l’inattendu.',
+          '',
+          '**FORMULE COCKTAIL : 990 € TTC**',
+          '- **1 h de passage parmi les convives**, de groupe en groupe, pendant votre cocktail.',
+          '- **Puis 20 min avec tous les convives en même temps**, façon spectacle.',
+          '- Un moment intimiste qui amuse et détend vos convives, avec beaucoup de respect pour chacun.',
+          '',
+          '**FORMULES SPECTACLE EN GROUPE**',
+          '- **50 min de spectacle** pour tous vos invités : 1 590 € TTC.',
+          '- **1 h 15 de spectacle** pour tous vos invités : 1 890 € TTC.',
+          '- **Sonorisation et casque micro inclus.**',
+          '',
+          '**POUR QUELS ÉVÉNEMENTS ?**',
+          '- Anniversaire, soirée entre amis, mariage ou événement professionnel.',
+        ],
+        sousPhotoAuto: false,
+        regles: { ...(p.regles || {}), personnel: null, packs: false },
+        updatedAt: new Date().toISOString() });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), mentaliste1: true });
+  }
+
   /* Duo Flaming Soul (Jean-Luc, 2026-11-28) : 1 790 € TTC la prestation (prix d'achat 1 000 € TTC, jamais montré au client) ;
      la mention « Sur devis » disparaît. Une fois ; modifiable ensuite dans Catalogue > fiche. */
   const RFs = await store.get('site/reglages');
