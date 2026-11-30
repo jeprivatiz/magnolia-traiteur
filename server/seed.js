@@ -2214,6 +2214,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), indienDeuxBuffets: true });
   }
+  /* Buffet chinois (Jean-Luc, 2026-11-30) : plus que 2 buffets (Entrées + plat, Entrées + plat + dessert). L'« Assortiment
+     9 pièces salées » est retiré (les entrées se prennent à l'unité ou en « Entrées en assortiment » dans le moteur) ;
+     son adresse mène à la page Buffet chinois. Une fois. */
+  const RBch2 = await store.get('site/reglages');
+  if (RBch2 && !RBch2.chinoisDeuxBuffets) {
+    const x = await store.get('produits/buffet-chinois-assortiment-13-pieces-salees');
+    if (x) await store.set('produits/buffet-chinois-assortiment-13-pieces-salees', { ...x, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-chinois' });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisDeuxBuffets: true });
+  }
   /* Jean-Luc (2026-11-24) : vraies vidéos en haut de 2 autres pages, sans photo dessous. Spécialités japonaises :
      un chef pose le saumon sur le maki puis le tranche (Pexels 8901982 + 8901980). Cocktails & buffets : petits fours
      pris sur le buffet, invités en tenue avec un verre, cocktail du soir en smoking (Pexels 6760602, 6761146, 12350362). Une fois. */

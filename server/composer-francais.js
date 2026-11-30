@@ -76,7 +76,9 @@ const INVITES_PAR_SERVEUR_TABLE = 10;
 const ART_TABLE = ['vaisselle-complete', 'set-de-vaisselle-complet-par-personne', 'grand-pack-traiteur-vaisselle-en-dur'];
 const CONSEIL_ART = '🍽️ Art de la table : assiettes, couverts et verres pour chacun de vos invités. Une belle table, rien à prévoir, et nous reprenons tout après la réception.';
 /* « Entrées en assortiment » (Jean-Luc, 2026-11-30) : 5e choix du Buffet indien, entrées à l'unité seulement */
-const AVEC_ASSORTIMENT = new Set(['buffet-indien']);
+const AVEC_ASSORTIMENT = new Set(['buffet-indien', 'buffet-chinois']);
+/* ordre des choix de « Votre sélection » (Jean-Luc, 2026-11-30 : chinois = assortiment d'entrées en premier, buffet en dernier) */
+const ORDRE_CHOIX = { 'buffet-chinois': ['unite-e', 'unite-ep', 'unite', 'unite-pd', 'buffet'] };
 const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais', 'buffet-indien', 'buffet-libanais', 'carte-magnolia']);
 const PORC = /porc|lardons?|jambon|saucisses?|chorizo|bacon|saindoux/i;
 const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges|momos|tartiflette|bourguignon|paupiette|bolognaise/i;
@@ -221,7 +223,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   sansPorc = type === 'unite' && AVEC_SANS_PORC.has(spe) && !!sansPorc;
   fromage = carte && !!fromage;
   const services = [!sansEntree && 'entrée', carte && Math.round(+invites || 0) >= CARTE_DEUX_PLATS ? 'poisson ou viande' : 'plat', fromage && 'fromage', !sansDessert && 'dessert'].filter(Boolean);
-  const nomType = carte ? `menu Magnolia (${services.join(', ')})${sansPorc ? ' sans porc' : ''}` : spe ? (type === 'unite' ? (seulesEntrees ? `assortiment d’entrées ${cuisine}nes` : sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) + (sansPorc ? ' sans porc' : '') : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
+  const nomType = carte ? `menu Magnolia (${services.join(', ')})${sansPorc ? ' sans porc' : ''}` : spe ? (type === 'unite' ? (seulesEntrees ? `assortiment d’entrées ${cuisine}${/ien$/.test(cuisine) ? 'nes' : 'es'}` : sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) + (sansPorc ? ' sans porc' : '') : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
   invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budget = budgetCents > 0 ? Math.round(budgetTotal ? budgetCents : budgetCents * invites) : 0;
@@ -398,4 +400,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
