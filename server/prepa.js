@@ -254,6 +254,22 @@ function itemsDoc(l) {
   return `<div class="it">${[...g].map(([k, l2]) => `<div>${k ? `<em>${esc(k)}${l2.length > 1 && l2.every(x => x.n !== '') ? ` · ${l2.reduce((t, x) => t + (+x.n || 0), 0)} au total` : ''}</em>` : ''}<ul>${l2.map(x => `<li><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${x.n !== '' && x.n != null ? esc(String(x.n).replace('.', ',')) : '…'}</b> ${esc(nomItem(x))}</li>`).join('')}</ul></div>`).join('')}</div>`;
 }
 
+/* plateaux composés un par un (Jean-Luc, 2026-11-30) : une ligne par plateau sur le bon ; en dessous, les totaux par plat
+   pour la cuisine (« Jardin de Canton : 4 plateaux · entrée : 2 × nems, 2 × raviolis … »), dès que 2 lignes du même produit ont des choix */
+function totauxDoc(prod) {
+  const P = new Map();
+  for (const l of prod) {
+    const it = (l.items || []).filter(x => x.nom && +x.n > 0);
+    if (!l.produit || !it.length) continue;
+    if (!P.has(l.produit)) P.set(l.produit, { nom: l.designation, n: 0, lignes: 0, g: new Map() });
+    const e = P.get(l.produit); e.lignes++; e.n += +l.qteDevis || 1;
+    for (const x of it) { const k = x.groupe || ''; if (!e.g.has(k)) e.g.set(k, new Map()); const m = e.g.get(k); m.set(x.nom, (m.get(x.nom) || 0) + (+x.n)); }
+  }
+  const L = [...P.values()].filter(e => e.lignes > 1);
+  if (!L.length) return '';
+  return `<div class="rq tot"><h3>Totaux pour la cuisine</h3>${L.map(e => `<p><b>${esc(e.nom)}</b> : ${e.n} plateaux</p><ul>${[...e.g].map(([k, m]) => `<li>${k ? `<em>${esc(k)}</em> : ` : ''}${[...m].map(([nm, q]) => `${q} × ${esc(nm)}`).join(', ')}</li>`).join('')}</ul>`).join('')}</div>`;
+}
+
 /* le bon en A4 (aperçu, impression, PDF, lien envoyé à la cuisine) — sans aucun prix */
 /* liv = bon de livraison (Jean-Luc, 2026-11-28) : les produits livrés au client (sans les packs internes), à faire signer à la livraison */
 function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '', recup = false, liv = false } = {}) {
@@ -370,7 +386,7 @@ ${recup ? `<div class="hor" style="grid-template-columns:1fr 1fr 2fr"><div><smal
 <div class="equipe${recup || liv ? ' eq2' : ''}">${roles.map(([k, lab]) => equipe(k, lab)).join('')}</div>
 <h2>${recup ? 'À RÉCUPÉRER' : liv ? 'LIVRÉ' : 'À PRÉPARER'} <span>${prod.length} produit${prod.length > 1 ? 's' : ''}${b.evenement.invites ? ' · ' + esc(b.evenement.invites) + ' invités' : ''}</span></h2>
 <table><thead><tr><th class="no">N°</th><th>☐ Produit et choix</th><th class="q">Quantité du devis</th><th class="q">${recup || liv ? 'Quantité livrée' : 'Quantité à préparer'}</th><th class="nt">${recup || liv ? 'Remarque' : 'Remarque pour la préparation'}</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${recup ? 'Rien à récupérer : cochez « À récupérer » sur les lignes du bon de préparation.' : 'Aucun produit.'}</td></tr>`}</tbody></table>
-${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
+${!recup && !liv ? totauxDoc(prod) : ''}${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
 <div class="sig">${recup ? '<div><b>Récupéré par</b>Nom, date et heure</div><div><b>Contrôlé au retour au laboratoire par</b>Nom, date et heure</div>' : liv ? '<div><b>Livré par</b>Nom, date et heure</div><div><b>Reçu par le client</b>Nom, date, heure et signature</div>' : '<div><b>Préparé par</b>Nom, date et heure</div><div><b>Vérifié au départ par</b>Nom, date et heure</div>'}</div>
 <footer><span>${liv ? `${esc(nomM)} · bon de livraison · sans prix` : `Document interne · ${esc(nomM)} · ne pas remettre au client`}</span><span>${esc(b.client.nom)}${b.evenement.date ? ' · ' + esc(dateCourte(b.evenement.date)) : ''}</span></footer>
 </section>
@@ -457,4 +473,5 @@ ${consigne ? 'Consigne de la personne qui envoie (prioritaire) : ' + consigne + 
 Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
-module.exports = { itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };
+module.exports = {
+  totauxDoc, itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };

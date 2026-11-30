@@ -183,3 +183,11 @@ test('plateaux du mois : 3 fixes, titre du mois, plateaux hors de leurs mois ret
     assert.equal(c.byRub.get('plateaux-repas').length, 7);
   } finally { srv.close(); }
 });
+
+test('plateaux composés un par un : totaux par plat pour la cuisine sur le bon de préparation', () => {
+  const PREP = require('../server/prepa');
+  const l = (n, e, p) => ({ type: 'produit', produit: 'plateau-repas-jardin-de-canton', designation: 'Plateau repas · Jardin de Canton', qteDevis: 1, note: 'Plateau ' + n, items: [{ groupe: 'Entrée', nom: e, n: 1 }, { groupe: 'Plat', nom: p, n: 1 }] });
+  const h = PREP.totauxDoc([l(1, '3 nems aux légumes', 'Poulet au curry'), l(2, '3 raviolis aux légumes', 'Poulet au curry'), l(3, '3 nems aux légumes', 'Porc aigre-doux')]);
+  assert.match(h, /Totaux pour la cuisine/); assert.match(h, /3 plateaux/); assert.match(h, /2 × 3 nems aux légumes/); assert.match(h, /2 × Poulet au curry/); assert.match(h, /1 × Porc aigre-doux/);
+  assert.equal(PREP.totauxDoc([l(1, 'a', 'b')]), '', 'un seul plateau : pas de totaux');
+});
