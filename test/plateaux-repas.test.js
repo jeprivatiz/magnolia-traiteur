@@ -38,7 +38,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const L = c.byRub.get('plateaux-repas');
     assert.equal(L.length, 10);
     for (const p of L) {
-      assert.equal(p.min, 5); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
+      assert.equal(p.min, 3); assert.equal(p.delaiCommande, '48 h'); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
       assert.ok(p.photos[0].src.startsWith('/site/c/plateaux-repas/') && fs.existsSync(path.join(__dirname, '..', 'public', p.photos[0].src)), p.slug);
     }
     const r = await fetch(base + '/plateaux-repas');
@@ -47,7 +47,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.match(page, /Les plateaux repas/);
     assert.match(page, /29,00/);
     assert.doesNotMatch(page, /\bHT\b/);
-    const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-umami')).text();
+    const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).text();
     assert.match(fiche, /Poulet teriyaki/);
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
@@ -56,11 +56,11 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal((await call('/api/admin/rubriques/plateaux-repas', { method: 'PUT', body: { ...rub, statut: 'masque' } })).status, 200);
     assert.doesNotMatch(await (await fetch(base + '/')).text(), /href="\/plateaux-repas"/);
     assert.equal((await fetch(base + '/plateaux-repas')).status, 404);
-    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-umami')).status, 404);
-    assert.doesNotMatch(await (await fetch(base + '/boutique?q=teriyaki')).text(), /plateau-repas-umami/);
+    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).status, 404);
+    assert.doesNotMatch(await (await fetch(base + '/boutique?q=teriyaki')).text(), /plateau-repas-wok-et-sesame/);
     assert.equal((await call('/api/admin/rubriques/plateaux-repas', { method: 'PUT', body: { ...rub, statut: 'visible' } })).status, 200);
     assert.match(await (await fetch(base + '/')).text(), /href="\/plateaux-repas"/);
-    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-umami')).status, 200);
+    assert.equal((await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).status, 200);
 
     /* vignette Lieux masquée : les pages Lieux ne sont plus accessibles */
     const lieux = await (await call('/api/admin/rubriques')).json().then(l => l.find(x => x.slug === 'lieux'));
@@ -69,4 +69,25 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.equal((await fetch(base + '/lieux')).status, 404);
     }
   } finally { srv.close(); }
+});
+
+test('anciens noms renommés une fois : nouvelle adresse, minimum 3, commande 48 h', async () => {
+  const docs = new Map();
+  const store = {
+    async get(k) { return docs.get(k) ?? null; }, async set(k, v) { docs.set(k, v); }, async delete(k) { docs.delete(k); },
+    async list(pre) { return [...docs].filter(([k]) => k.startsWith(pre + '/')).map(([k, data]) => ({ id: k.slice(pre.length + 1), data })); },
+  };
+  /* état laissé par la première version : anciens noms, minimum 5, commande la veille */
+  await store.set('_migr/plateauxRepas1', { at: 'x' });
+  await store.set('rubriques/plateaux-repas', { ...P.RUBRIQUE, chapo: 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.', photoAccueil: '/site/c/plateaux-repas/table-francaise.webp' });
+  await store.set('produits/plateau-repas-escale-nordique', { id: 'plateau-repas-escale-nordique', slug: 'plateau-repas-escale-nordique', titre: 'Plateau repas · Escale nordique', min: 5, prixCents: 3200,
+    photos: [{ src: '/site/c/plateaux-repas/escale-nordique.webp' }], sousPhoto: ['x', 'À commander au plus tard la veille avant 16 h. Minimum 5 plateaux.'] });
+  await P.initPlateauxRepas(store);
+  assert.equal(await store.get('produits/plateau-repas-escale-nordique'), null);
+  const n = await store.get('produits/plateau-repas-cap-au-nord');
+  assert.equal(n.titre, 'Plateau repas · Cap au Nord'); assert.equal(n.min, 3); assert.equal(n.delaiCommande, '48 h');
+  assert.equal(n.photos[0].src, '/site/c/plateaux-repas/cap-au-nord.webp');
+  assert.match(n.sousPhoto.join(' '), /48 h à l’avance/);
+  const r = await store.get('rubriques/plateaux-repas');
+  assert.match(r.chapo, /48 h/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
 });

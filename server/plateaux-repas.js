@@ -12,74 +12,74 @@ const SLUG = 'plateaux-repas';
 const achat = c => Math.round(c * 6 / 10);
 const PH = n => `/site/c/plateaux-repas/${n}.webp`;
 const LIVRE = 'Livré dans un plateau et des contenants en bois, avec couverts en bambou, serviette, condiments et pain individuel.';
-const DELAI = 'À commander au plus tard la veille avant 16 h. Minimum 5 plateaux.';
+const DELAI = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
 const PLATEAUX = [
-  ['comme-au-reveillon', 'Comme au réveillon', 3900,
+  ['soir-de-fete', 'Soir de fête', 3900,
     'Légumes oubliés rôtis, stracciatella & truffe · Lentilles, foie gras & magret fumé · Gouda à la truffe · Mousse aux marrons',
     [['Entrée', 'Méli-mélo de topinambours & patates douces rôties à l’huile de truffe, stracciatella, pickles d’oignons rouges, pommes grenailles à l’origan, crème de truffe & pignons de pin'],
       ['Plat', 'Lentilles parfumées à l’huile de noix, fines tranches de magret de canard fumé, foie gras fondant, patate douce rôtie, duo d’endives blanches et rouges & ciboulette fraîche'],
       ['Fromage', 'Gouda à la truffe, fruits secs & mesclun'],
       ['Dessert', 'Mousse aux marrons, meringue & orange confite']],
     ['Œufs', 'Lait', 'Fruits à coque', 'Moutarde', 'Sulfites'], '', true],
-  ['bistrot-d-hiver', 'Bistrot d’hiver', 3200,
+  ['coin-du-feu', 'Au coin du feu', 3200,
     'Légumes d’hiver rôtis, lentilles & féta · Parmentier de canard revisité · Comté · Crumble poire chocolat',
     [['Entrée', 'Légumes rôtis (carottes multicolores, céleri, patate douce), lentilles à l’huile de noix, pickles d’oignons rouges, féta grecque & granola maison'],
       ['Plat', 'Effiloché de canard confit à l’orange, patate douce rôtie, purée de pommes de terre au beurre, oignons caramélisés, ciboulette & crème de balsamique au poivre de Sichuan'],
       ['Fromage', 'Comté AOP, mesclun & fruits secs'],
       ['Dessert', 'Crumble poire chocolat']],
     ['Gluten', 'Lait', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sésame', 'Sulfites'], '', false],
-  ['escale-nordique', 'Escale nordique', 3200,
+  ['cap-au-nord', 'Cap au Nord', 3200,
     'Salade d’endives, chèvre & comté · Saumon au citron confit · Comté · Trifle',
     [['Entrée', 'Duo d’endives, billes de chèvre, comté, granola maison, pickles d’oignons rouges, raisin noir & pomme Granny'],
       ['Plat', 'Pavé de saumon MSC rôti, carottes multicolores & patates douces rôties, pousses d’épinards fraîches, duo de quinoa rouge & blanc, sauce citron confit gingembre'],
       ['Fromage', 'Comté AOP, mesclun & fruits secs'],
       ['Dessert', 'Trifle : mousse crémeuse aux pommes caramélisées & spéculoos']],
     ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Fruits à coque', 'Moutarde', 'Sésame', 'Sulfites'], '', false],
-  ['umami', 'Umami', 3000,
+  ['wok-et-sesame', 'Wok & sésame', 3000,
     'Carottes & patates douces au gochujang, féta & sésame · Poulet teriyaki & nouilles aux légumes · Comté · Salade aux deux kiwis',
     [['Entrée', 'Carottes & patates douces sautées au gochujang, féta, pickles d’oignons rouges, cébette & sésame doré'],
       ['Plat', 'Poulet teriyaki, nouilles chinoises & légumes sautés à la sauce thaï, citron vert, cébette, coriandre, sésame doré & piment doux'],
       ['Fromage', 'Comté AOP, mesclun & fruits secs'],
       ['Dessert', 'Salade aux deux kiwis']],
     ['Gluten', 'Soja', 'Lait', 'Moutarde', 'Sésame', 'Sulfites'], '', false],
-  ['table-francaise', 'Table française', 3000,
+  ['tradition-francaise', 'Tradition française', 3000,
     'Champignons & œufs à la truffe · Poulet aux deux poireaux & pommes grenailles · Comté · Mousse au chocolat',
     [['Entrée', 'Poêlée de champignons, œufs brouillés au comté & truffe'],
       ['Plat', 'Poulet rôti au pesto de poireaux, pommes de terre grenailles à l’origan, pignons de pin, châtaignes grillées & fondue de poireaux à l’huile fumée'],
       ['Fromage', 'Comté AOP (lait cru), mesclun & fruits secs'],
       ['Dessert', 'Mousse au chocolat à l’ancienne & éclats d’amandes']],
     ['Œufs', 'Lait', 'Fruits à coque'], '', true],
-  ['retour-de-peche', 'Retour de pêche', 3000,
+  ['maree-du-jour', 'Marée du jour', 3000,
     'Poireaux mimosa · Merlu en croûte d’herbes · Comté · Tiramisu au café',
     [['Entrée', 'Poireaux fondants, œuf dur & vinaigrette aux câpres'],
       ['Plat', 'Pavé de merlu rôti en croûte d’herbes, sauce tartare maison, carottes multicolores rôties, radis & navets croquants, duo de boulgour & quinoa aux agrumes'],
       ['Fromage', 'Comté AOP, mesclun & fruits secs'],
       ['Dessert', 'Tiramisu traditionnel de Trévise au café']],
     ['Gluten', 'Œufs', 'Poissons', 'Soja', 'Lait', 'Moutarde', 'Sulfites'], '', false],
-  ['ete-indien', 'Été indien', 2900,
+  ['route-des-epices', 'Route des épices', 2900,
     'Tikka massala veggie · Méli-mélo de choux & purée de carotte au gingembre · Comté · Banoffee',
     [['Entrée', 'Carottes multicolores rôties, chou-fleur au curcuma & cumin, patate douce rôtie, épinards, citron vert, persil, duo de riz basmati & lentilles beluga, sauce tikka massala maison'],
       ['Plat', 'Méli-mélo de chou-fleur, romanesco & chou chinois au curcuma et cumin, purée de carotte au gingembre et à l’orange, pickles de chou rouge'],
       ['Fromage', 'Comté AOP, mesclun & fruits secs'],
       ['Dessert', 'Banoffee : mousse à la crème de salidou & spéculoos, banane fraîche']],
     ['Gluten', 'Œufs', 'Lait', 'Sulfites'], 'vegetarien', false],
-  ['trattoria-d-automne', 'Trattoria d’automne', 2900,
+  ['dolce-autunno', 'Dolce autunno', 2900,
     'Légumes rôtis au zaatar & crème de ricotta · Butternut rôti aux herbes & burratina · Comté · Tiramisu spéculoos',
     [['Entrée', 'Betterave jaune, carottes multicolores & patates douces rôties, ricotta à l’huile d’olive, sauce zaatar, persil plat & cerfeuil'],
       ['Plat', 'Burratina sur son lit de risoni au pesto de roquette, butternut rôti au romarin & thym, noix de pécan, roquette fraîche'],
       ['Fromage', 'Comté AOP, mesclun & fruits secs'],
       ['Dessert', 'Tiramisu du chef aux éclats de spéculoos']],
     ['Gluten', 'Céleri', 'Sésame'], 'vegetarien', false],
-  ['des-sous-bois', 'Des sous-bois', 2900,
+  ['balade-en-foret', 'Balade en forêt', 2900,
     'Légumes d’hiver & quinoa, sauce grenade sumac · Champignons sauce tahini, châtaigne & romanesco · Mezze · Salade de fruits',
     [['Entrée', 'Butternut rôti au romarin & thym, granola maison, pickles de chou rouge, betterave jaune rôtie, radis rouge, duo de quinoa blanc & rouge, ciboulette & vinaigrette grenade-sumac'],
       ['Plat', 'Poêlée de pleurotes & champignons de Paris sautés à la sauce tahini, châtaignes grillées, chou romanesco & potimarron rôtis, épinards sautés & persil plat'],
       ['Mezze', 'Feuilles de vigne farcies au riz citronné à la libanaise'],
       ['Dessert', 'Salade de fruits de saison']],
     ['Soja', 'Fruits à coque', 'Moutarde', 'Sésame', 'Sulfites'], 'vegan', true],
-  ['douceurs-de-l-atlas', 'Douceurs de l’Atlas', 2900,
+  ['soleil-de-marrakech', 'Soleil de Marrakech', 2900,
     'Duo de betterave & chou-fleur rôti aux épices · Couscous de l’Atlas revisité · Mezze · Salade d’oranges à la marocaine',
     [['Entrée', 'Betteraves jaunes rôties, chou-fleur rôti au curcuma & cumin, pickles d’oignons rouges, houmous de betterave, raisins secs & persil plat'],
       ['Plat', 'Couscous à la chermoula, légumes rôtis aux épices (butternut, carottes multicolores, céleri & patate douce), olives Kalamata, pois chiches, raisins secs, coriandre, persil & sauce chermoula à la harissa douce'],
@@ -88,18 +88,22 @@ const PLATEAUX = [
     ['Gluten', 'Céleri', 'Sésame'], 'vegan', false],
 ];
 
+const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
+const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
   slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas',
   accroche: 'Le déjeuner de bureau, livré',
-  chapo: 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.',
+  chapo: CHAPO,
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau et des contenants en bois aussi élégants qu’écologiques, avec couverts en bambou, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
   seoTitre: 'Plateaux repas livrés au bureau | Magnolia Traiteur',
   seoDescription: 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.',
   statut: 'visible', tva: 10,
-  photoAccueil: PH('table-francaise'), photo: PH('table-francaise'),
+  photoAccueil: PH('tradition-francaise'), photo: PH('tradition-francaise'),
 };
 
+/* anciens noms (ceux du partenaire, PR #549) → nouveaux noms (Jean-Luc, 2026-11-30 : « même produit, nom différent ») */
+const ANCIENS = {'comme-au-reveillon': 'soir-de-fete', 'bistrot-d-hiver': 'coin-du-feu', 'escale-nordique': 'cap-au-nord', 'umami': 'wok-et-sesame', 'table-francaise': 'tradition-francaise', 'retour-de-peche': 'maree-du-jour', 'ete-indien': 'route-des-epices', 'trattoria-d-automne': 'dolce-autunno', 'des-sous-bois': 'balade-en-foret', 'douceurs-de-l-atlas': 'soleil-de-marrakech'};
 const titreDe = nom => 'Plateau repas · ' + nom;
 
 function fiche([slug, nom, prix, compo, lignes, allergenes, regime, sansGluten], i) {
@@ -107,7 +111,7 @@ function fiche([slug, nom, prix, compo, lignes, allergenes, regime, sansGluten],
   const extrait = compo + '.';
   return {
     id, slug: id, rubrique: SLUG, autresRubriques: [], rangement: '',
-    titre, prixCents: prix, coutCents: achat(prix), prixTexte: null, unite: 'plateau', min: 5, minimumTexte: 'Minimum 5 plateaux',
+    titre, prixCents: prix, coutCents: achat(prix), prixTexte: null, unite: 'plateau', min: 3, minimumTexte: 'Minimum 3 plateaux', delaiCommande: '48 h',
     extrait, description: [extrait],
     sousPhoto: ['Un repas complet, de l’entrée au dessert :', '', ...lignes.map(([t, x]) => `- **${t}** : ${x}`), '',
       ...(sansGluten ? ['Sans gluten.', ''] : []), LIVRE, DELAI],
@@ -120,6 +124,10 @@ function fiche([slug, nom, prix, compo, lignes, allergenes, regime, sansGluten],
 
 /* une seule fois : la rubrique, ses dix fiches, et sa place parmi les vignettes (juste après « Coffrets & plateaux ») */
 async function initPlateauxRepas(store) {
+  await creer(store);
+  await plateauxRepas2(store);
+}
+async function creer(store) {
   if (await store.get('_migr/plateauxRepas1')) return;
   if (!(await store.get('rubriques/' + SLUG))) {
     const rubs = (await store.list('rubriques')).sort((a, b) => (a.data.ordre ?? 99) - (b.data.ordre ?? 99));
@@ -137,4 +145,33 @@ async function initPlateauxRepas(store) {
   await store.set('_migr/plateauxRepas1', { at: new Date().toISOString(), fiches: n });
 }
 
-module.exports = { SLUG, PLATEAUX, RUBRIQUE, achat, initPlateauxRepas };
+/* une seule fois (Jean-Luc, 2026-11-30) : nouveaux noms et adresses des plateaux (plus ceux du partenaire), minimum 3 plateaux,
+   commande 48 h à l'avance. Titre, texte et photo changés seulement s'ils n'ont pas été retouchés au back-office. */
+async function plateauxRepas2(store) {
+  if (await store.get('_migr/plateauxRepas2')) return;
+  const neuf = new Map(PLATEAUX.map((x, i) => [x[0], { x, i }]));
+  const vieuxTitres = {}; for (const [a, b] of Object.entries(ANCIENS)) vieuxTitres[b] = a;
+  let n = 0;
+  for (const [ancien, nouveau] of Object.entries(ANCIENS)) {
+    const p = await store.get('produits/plateau-repas-' + ancien), id = 'plateau-repas-' + nouveau;
+    if (!p || await store.get('produits/' + id)) continue;
+    const f = fiche(neuf.get(nouveau).x, neuf.get(nouveau).i);
+    const vieillePhoto = `/site/c/plateaux-repas/${ancien}.webp`;
+    await store.set('produits/' + id, {
+      ...p, id, slug: id, min: 3, minimumTexte: f.minimumTexte, delaiCommande: f.delaiCommande,
+      titre: /^Plateau repas · /.test(p.titre || '') ? f.titre : p.titre,
+      photos: (p.photos || []).map(ph => ph.src === vieillePhoto ? { ...ph, src: f.photos[0].src, alt: f.titre } : ph),
+      sousPhoto: (p.sousPhoto || []).map(l => /^À commander au plus tard la veille/.test(l) ? DELAI : l),
+      seoTitre: null, seoAuto: null, updatedAt: new Date().toISOString(),
+    });
+    await store.delete('produits/plateau-repas-' + ancien); n++;
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const vieille = PH('table-francaise'), nv = x => (x === vieille ? PH('tradition-francaise') : x);
+    await store.set('rubriques/' + SLUG, { ...r, chapo: r.chapo === CHAPO_1 ? CHAPO : r.chapo, photoAccueil: nv(r.photoAccueil), photo: nv(r.photo), bandeauPhoto: nv(r.bandeauPhoto) });
+  }
+  await store.set('_migr/plateauxRepas2', { at: new Date().toISOString(), fiches: n });
+}
+
+module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, achat, initPlateauxRepas };
