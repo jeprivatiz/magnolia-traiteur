@@ -16,6 +16,7 @@ const CAVE_SECTIONS = [
   ['eaux', 'Les eaux', px(31107362)],
   ['sodas', 'Sodas', px(35020136)],
   ['jus', 'Jus de fruits', px(8679601)],
+  ['bieres', 'Bières', '/site/c/cave/biere-blonde-verre.webp'],
   ['vins-rouges', 'Vins rouges', px(29436323)],
   ['vins-blancs', 'Vins blancs', px(20848541)],
   ['vins-roses', 'Vin rosé', px(15006642)],
@@ -882,6 +883,32 @@ async function planteurMaison(store) {
   }
   await store.set('_migr/planteurMaison1', { at: new Date().toISOString() });
 }
+/* Bière Heineken 33 cl (Jean-Luc, 2026-11-30) : ajoutée aux boissons du moteur Cocktails & buffets français.
+   Fiche créée une fois dans La cave (section Bières), MASQUÉE et sans prix : elle passe en ligne, et dans le moteur,
+   dès que Jean-Luc saisit son prix de vente TTC et la remet « visible ». La section Bières est ajoutée après les jus.
+   Photo sans marque : verre recadré de « Berber limited Edition, 2019 » (Wikimedia Commons, CC BY-SA 4.0). */
+async function biereHeineken(store) {
+  if (await store.get('_migr/biereHeineken1')) return;
+  if (!(await store.get('produits/heineken-canette-33-cl'))) {
+    await store.set('produits/heineken-canette-33-cl', {
+      id: 'heineken-canette-33-cl', slug: 'heineken-canette-33-cl', rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'bieres', titre: 'Bière Heineken · canette 33 cl',
+      prixCents: null, coutCents: null, prixTexte: null, unite: 'canette', min: 1, minimumTexte: null,
+      extrait: 'La bière blonde Heineken en canette de 33 cl, servie bien fraîche. À consommer avec modération.',
+      description: ['La bière blonde Heineken en canette de 33 cl, livrée prête à servir bien fraîche.', 'À consommer avec modération.'],
+      sections: [], details: [], photos: [{ src: '/site/c/cave/biere-blonde-verre.webp', alt: 'Verre de bière blonde bien fraîche' }], video: null, groupes: [], variantes: [], regles: {}, ordre: 50, statut: 'masque', tva: 20,
+      allergenes: ['Gluten (orge)'], aCompleter: true, createdAt: new Date().toISOString(),
+    });
+  }
+  const rb = await store.get('rubriques/boissons');
+  if (rb && Array.isArray(rb.ordreSections) && !rb.ordreSections.includes('bieres')) {
+    const o = [...rb.ordreSections], i = o.indexOf('jus');
+    o.splice(i < 0 ? o.length : i + 1, 0, 'bieres');
+    await store.set('rubriques/boissons', { ...rb, ordreSections: o,
+      titresSections: { ...(rb.titresSections || {}), bieres: rb.titresSections?.bieres || 'Bières' },
+      photosSections: { ...(rb.photosSections || {}), bieres: rb.photosSections?.bieres || '/site/c/cave/biere-blonde-verre.webp' } });
+  }
+  await store.set('_migr/biereHeineken1', { at: new Date().toISOString() });
+}
 async function cocaNormal(store) {
   if (await store.get('_migr/cocaNormal1')) return;
   const x = await store.get('produits/coca-cola-1-5-l'), d = SODAS_COCA[0];
@@ -911,7 +938,7 @@ async function tropicanaPrix(store) {
 
 async function initCave(store) {
   await prixCave(store);
-  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); await tropicanaPrix(store); await cocaNormal(store); await planteurMaison(store); return k; }
+  if (await store.get('_migr/caveCercle')) { await openBarCave(store); await sodasCave(store); await vinsCave(store); await eauxCave(store); await cocaPhotos(store); await cristalineGaz(store); await cristalinePlate(store); await caveBandeauBadoit(store); await barmanSousPhoto(store); await barmanPrix(store); await alcoolsBlanc(store); await vinsRouges2(store); await barCocktailsMin(store); await barCocktailsVideo(store); await barCocktailsTexte(store); await barCocktailsRetablir(store); await valettePrix(store); await minutyCave(store); await rosesCave2(store); const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); await tropicanaPrix(store); await cocaNormal(store); await planteurMaison(store); await biereHeineken(store); return k; }
   const now = new Date().toISOString();
   let n = 0;
   for (const d of await store.list('produits')) {
@@ -967,7 +994,7 @@ async function initCave(store) {
   await valettePrix(store);
   await minutyCave(store);
   await rosesCave2(store);
-  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); await tropicanaPrix(store); await cocaNormal(store); await planteurMaison(store); return n + k;
+  const k = await ajoutsCave(store); await metroCave(store); await barmanHeuresSup(store); await rosesPhotos(store); await barmanVideo(store); await openBarVideo(store); await openBarPersonnel(store); await saintTropezPhoto(store); await barsVideos(store); await openBarTextes(store); await pepsiMax(store); await pepsiMaxPhoto(store); await jusPhotos(store); await pechePhoto(store); await valettePhoto(store); await blancsPhotos(store); await eauxBouteilles(store); await rougesPhotos(store); await eauxEvianPellegrino(store); await eauxPrix2(store); await evianAchat(store); await openBarChampagne(store); await rougesAchat(store); await tropicanaCave(store); await tropicanaAnanasPhoto(store); await tropicanaPrix(store); await cocaNormal(store); await planteurMaison(store); await biereHeineken(store); return n + k;
 }
 
 module.exports = { texteBarCocktails, BARMAN, OPEN_BAR_VC, CAVE_SECTIONS, CAVE_PRODUITS, AJOUTS_CAVE, CAVE_GARDEES, INTRO_CAVE, ttc, initCave };
