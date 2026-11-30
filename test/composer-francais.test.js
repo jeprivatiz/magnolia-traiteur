@@ -152,6 +152,24 @@ test('antillais à l’unité : colombo de poulet toujours proposé en premier, 
   assert.ok(plats(composerFrancais(C, { spe: S, type: 'unite', invites: 30, essai: 1 })).includes('colp')); /* autre proposition : gardé */
 });
 
+test('antillais Entrée + plat : pas de dessert ; boudin, acras et samoussa toujours en entrée ; colombo de poulet en plat', () => {
+  const S = 'buffet-antillais', mk = (slug, titre, rangement, unite, prixCents, ordre) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min: 5, prixCents, ordre });
+  const L = [mk('pastel', 'Pastels de bœuf', 'entrees', 'pièce', 120, 1), mk('crab', 'Matoutou de crabe', 'entrees', 'pièce', 300, 2), mk('sam', 'Samoussa légumes', 'entrees', 'pièce', 90, 3),
+    mk('acras', 'Acras de morue', 'entrees', 'pièce', 65, 4), mk('boudin', 'Boudin antillais', 'entrees', 'pièce', 150, 5),
+    mk('porc', 'Colombo de porc', 'plats', 'portion', 1990, 6), mk('colp', 'Colombo de poulet', 'plats', 'portion', 1990, 7),
+    mk('riz', 'Riz nature', 'accompagnements', 'portion', 290, 8), mk('d', 'Salade de fruits', 'desserts', 'portion', 590, 9)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  for (const essai of [0, 1, 2, 3]) {
+    const r = composerFrancais(C, { spe: S, type: 'unite', sansDessert: true, invites: 40, essai });
+    const en = r.lignes.filter(l => l.groupe === 'Entrées').map(l => l.slug);
+    assert.ok(['boudin', 'acras', 'sam'].every(x => en.includes(x)), en.join(','));
+    assert.ok(r.lignes.some(l => l.slug === 'colp'));
+    assert.ok(!r.lignes.some(l => l.groupe === 'Desserts'));
+    assert.match(r.titre, /entrée \+ plat/);
+  }
+  assert.ok(composerFrancais(C, { spe: S, type: 'unite', invites: 40 }).lignes.some(l => l.groupe === 'Desserts'));
+});
+
 test('antillais : Planteur maison oui = 1 litre pour 3 invités (pas sur le compositeur français)', () => {
   const S = 'buffet-antillais', L = [
     { slug: 'b1', titre: 'Buffet antillais — Entrée + plat + dessert', rubrique: 'saveurs-du-monde', sous: S, rangement: 'buffets', unite: 'personne', min: 10, prixCents: 2990 },

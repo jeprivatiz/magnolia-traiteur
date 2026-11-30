@@ -23,7 +23,11 @@ function produitsSpe(c, spe) {
    (meilleure marge), puis cuisse de poulet boucané */
 /* Planteur maison (Jean-Luc, 2026-11-29) : choix proposé sur le compositeur antillais, 1 litre pour 3 invités */
 const AVEC_PLANTEUR = new Set(['buffet-antillais']), PLANTEUR_INVITES_PAR_LITRE = 3;
-const PRIORITES = { 'buffet-antillais': { plats: [/colombo de poulet/i, /cuisse de poulet boucan/i] } };
+const PRIORITES = { 'buffet-antillais': {
+  plats: { toujours: [/colombo de poulet/i], ensuite: [/cuisse de poulet boucan/i] },
+  /* nos basiques antillais, toujours en entrée (Jean-Luc, 2026-11-30) */
+  entrees: { toujours: [/boudin/i, /^a[c]{1,2}ras/i, /samoussa/i] },
+} };
 const cuisineDe = spe => String(spe || '').replace(/^buffet-/, '').replace(/-/g, ' ');
 /* plateaux à partager « à la française » pour compléter jusqu'au budget (rubrique Coffrets & plateaux) */
 const COMPLEMENTS = /fromage|charcut|crudit|fruits|mini[ -]?(cheese|burger|wrap|club)/i;
@@ -148,12 +152,13 @@ function choixParDefaut(p) {
   return { choix, resume: labels.join(', ') };
 }
 
-function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '' } = {}) {
+function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites = 30, budgetCents = 0, budgetTotal = false, boissons = false, vin = false, personnel = false, planteur = false, options: opts = [], essai = 0, spe = '', sansDessert = false } = {}) {
   spe = spe && produitsSpe(c, spe).length ? spe : '';
   type = spe ? (type === 'unite' ? 'unite' : 'buffet') : type === 'buffet' ? 'buffet' : 'cocktail';
   moment = type !== 'cocktail' ? '' : moment === 'aperitif' ? 'aperitif' : 'dinatoire';
   const cuisine = cuisineDe(spe);
-  const nomType = spe ? (type === 'unite' ? `menu ${cuisine} à l’unité` : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
+  sansDessert = type === 'unite' && !!sansDessert;
+  const nomType = spe ? (type === 'unite' ? (sansDessert ? `menu ${cuisine} entrée + plat` : `menu ${cuisine} à l’unité`) : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
   invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
   const budget = budgetCents > 0 ? Math.round(budgetTotal ? budgetCents : budgetCents * invites) : 0;
@@ -221,7 +226,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   let menu = null;
   if (type === 'unite') {
     const P = produitsSpe(c, spe);
-    const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {} });
+    const compo = fb => composer(c, { produits: P, invites, budgetCents: fb, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {}, sansDessert });
     if (budget) {
       for (let k = extras.length; k >= 0 && !menu; k--) {
         const fb = budget - extras.slice(0, k).reduce((t, e) => t + somme(e.lignes), 0);

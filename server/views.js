@@ -221,7 +221,8 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
     <form class="compo-f" data-compo-f novalidate>
       <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${spe ? `<input type="hidden" name="spe" value="${esc(spe)}">
         <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}es)</small></label>
-        <label><input type="radio" name="formule" value="unite"> 🥘 Produits à l’unité <small>(entrée, plat, dessert)</small></label>` : `
+        <label><input type="radio" name="formule" value="unite"> 🥘 Entrée, plat, dessert <small>(produits à l’unité)</small></label>
+        <label><input type="radio" name="formule" value="unite-ep"> 🍛 Entrée + plat <small>(produits à l’unité)</small></label>` : `
         <label><input type="radio" name="formule" value="aperitif"> 🥂 Cocktail apéritif <small>(avant un repas)</small></label>
         <label><input type="radio" name="formule" value="dinatoire" checked> 🍸 Cocktail dînatoire <small>(15 pièces et plus)</small></label>
         <label><input type="radio" name="formule" value="buffet"> 🍽️ Buffet</label>`}

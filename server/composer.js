@@ -97,7 +97,7 @@ function depart(liste, k, essai, melange) {
 
 /* produits : liste imposée (compositeur d'une spécialité, ex. Buffet antillais « produits à l'unité ») : pas de filtre
    végétarien, les accompagnements sont servis comme accompagnements ; sansPack : le client a déjà pris un pack */
-function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {} } = {}) {
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
   /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
   const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
@@ -117,13 +117,16 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   /* produits à proposer en premier, dans cet ordre (ex. antillais : colombo de poulet, puis cuisse de poulet boucané) ;
      le premier est « gardé » : jamais remplacé pour tenir ou approcher le budget (Jean-Luc, 2026-11-29 : meilleure marge) */
   const gardes = new Set(), enTete = new Set(); /* enTete : jamais remplacés par un produit plus cher (le budget sert à autre chose) */
-  for (const [k, L] of Object.entries(priorites || {})) {
+  /* priorites[cours] : liste (le 1er toujours, les autres seulement sur la 1re proposition)
+     ou { toujours: [...], ensuite: [...] } (Jean-Luc, 2026-11-30 : boudin, accras et samoussas toujours en entrée) */
+  for (const [k, v] of Object.entries(priorites || {})) {
     if (!parCours[k]) continue;
-    /* « Une autre proposition » : seul le premier reste en tête, les autres plats varient */
-    const devant = (essai ? L.slice(0, 1) : L).map(re => parCours[k].find(p => re.test(p.titre || ''))).filter(Boolean);
-    parCours[k] = [...new Set([...devant, ...parCours[k]])];
-    if (devant[0]) gardes.add(devant[0]);
-    devant.forEach(p => enTete.add(p));
+    const toujours = Array.isArray(v) ? v.slice(0, 1) : v.toujours || [], ensuite = Array.isArray(v) ? v.slice(1) : v.ensuite || [];
+    const trouve = L => L.map(re => parCours[k].find(p => re.test(p.titre || ''))).filter(Boolean);
+    const t = trouve(toujours), e = essai ? [] : trouve(ensuite); /* « Une autre proposition » : seuls les « toujours » restent en tête */
+    parCours[k] = [...new Set([...t, ...e, ...parCours[k]])];
+    t.forEach(p => gardes.add(p));
+    [...t, ...e].forEach(p => enTete.add(p));
   }
   const K = sortes(invites);
   const choix = {};
@@ -131,6 +134,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
     const n = Math.min(K[k], parCours[k].length);
     choix[k] = depart(parCours[k], n, 0, !seul);
   }
+  if (sansDessert) choix.desserts = []; /* « Entrée + plat » (compositeur antillais, Jean-Luc 2026-11-30) */
   let gen = 1, pack = null;
   const coutPers = () => (COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length, gen) * p.prixCents, 0), 0) + (pack ? pack.cout : 0)) / invites;
   /* au-dessus du budget : on remplace le produit le plus cher par le moins cher encore libre du même cours */
