@@ -310,18 +310,19 @@ test('variété des spécialités : une seule entrée aux crevettes, pas de plat
   }
 });
 
-test('bière Heineken 33 cl : 1 canette pour 2 invités avec les boissons, seulement si la fiche est en ligne avec un prix', () => {
+test('bière Heineken 33 cl : choix Bière à part, 1 canette pour 2 invités, seulement si la fiche est en ligne avec un prix', () => {
   const L = P.map(p => ({ ...p }));
   const bi = { slug: 'heineken-canette-33-cl', titre: 'Bière Heineken · canette 33 cl', rubrique: 'boissons', rangement: 'bieres', unite: 'canette', min: 1, prixCents: null, statut: 'masque' };
   L.push(bi);
   const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map() };
   for (const p of L) { if (!C.byRub.has(p.rubrique)) C.byRub.set(p.rubrique, []); C.byRub.get(p.rubrique).push(p); }
   const q = (r, s) => r.lignes.find(l => l.slug === s)?.qte;
-  assert.strictEqual(q(composerFrancais(C, { invites: 25, boissons: true }), bi.slug), undefined); /* sans prix : pas de bière */
+  assert.strictEqual(q(composerFrancais(C, { invites: 25, biere: true }), bi.slug), undefined); /* sans prix : pas de bière */
   bi.prixCents = 250; bi.statut = 'visible';
-  const r = composerFrancais(C, { invites: 25, boissons: true, vin: true });
-  assert.strictEqual(q(r, bi.slug), 13); /* 25 / 2, arrondi au-dessus */
+  const r = composerFrancais(C, { invites: 25, boissons: true, biere: true, vin: true });
+  assert.strictEqual(q(r, bi.slug), 13);
+  assert.strictEqual(r.lignes.find(l => l.slug === bi.slug).groupe, 'Bière'); /* 25 / 2, arrondi au-dessus */
   assert.strictEqual(q(r, 'evian'), 9); /* les softs ne changent pas */
   assert.strictEqual(r.lignes.filter(l => /vin/i.test(l.titre)).length, 3); /* la bière n'est pas comptée dans le vin */
-  assert.strictEqual(q(composerFrancais(C, { invites: 25, boissons: false }), bi.slug), undefined);
+  assert.strictEqual(q(composerFrancais(C, { invites: 25, boissons: true }), bi.slug), undefined); /* choix Bière sur Non */
 });
