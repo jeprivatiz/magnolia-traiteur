@@ -15,6 +15,8 @@ const LIVRE = 'Livré dans un plateau et des contenants en bois, avec couverts e
 const DELAI = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 20000;
+/* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
+const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
 const PLATEAUX = [
@@ -136,6 +138,7 @@ async function initPlateauxRepas(store) {
   await plateauChinois(store);
   await platsDuJour(store);
   await sansMinimum(store);
+  await photoEtVideo(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -150,11 +153,7 @@ const ANTILLAIS = {
     '- **Pain** : petit pain individuel',
     '- **Dessert** : part de gâteau à l’ananas fait maison', '',
     LIVRE, DELAI],
-  photos: [
-    { src: '/site/c/antilles-site/colombo-de-poulet-1-20261101.webp.webp', alt: 'Colombo de poulet et son riz' },
-    { src: '/site/c/antilles-menus/accras-client-20261101.webp.webp', alt: 'Accras de morue' },
-    { src: '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp', alt: 'Gâteau à l’ananas fait maison' },
-  ],
+  photos: [{ src: PHOTO_JOUR, alt: 'Plateau repas noir à couvercle transparent' }],
   allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'],
 };
 async function plateauAntillais(store) {
@@ -233,12 +232,7 @@ const CHINOIS = {
     '- **Accompagnement** : riz cantonais',
     '- **Dessert** : litchis au sirop', '',
     'Livré dans un plateau et des contenants en bois, avec couverts, serviette et baguettes.', DELAI],
-  photos: [
-    { src: '/site/c/chinois-menus/brochettes-yakitori.webp.webp', alt: 'Brochettes de poulet yakitori' },
-    { src: '/site/c/chinois-carte/assortiment-de-bouchees-vapeur.webp', alt: 'Assortiment de bouchées vapeur' },
-    { src: '/site/c/chinois-menus/riz-cantonais-sans-logo-20261106.webp.webp', alt: 'Riz cantonais' },
-    { src: '/site/c/chinois-menus/litchis-sirop.webp.webp', alt: 'Litchis au sirop' },
-  ],
+  photos: [{ src: PHOTO_JOUR, alt: 'Plateau repas noir à couvercle transparent' }],
   allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Soja', 'Sésame'],
 };
 async function plateauChinois(store) {
@@ -274,6 +268,19 @@ async function sansMinimum(store) {
   const r = await store.get('rubriques/' + SLUG);
   if (r && r.chapo === CHAPO_2) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO });
   await store.set('_migr/plateauxRepasMin200', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : sa photo de plateau sur les deux plateaux du jour, et la vidéo de réunion (Pexels 8519404) en bandeau de la page.
+   La vignette de l'accueil prend la vidéo par VIDEOS_ACCUEIL (server/views.js). Une fois. */
+async function photoEtVideo(store) {
+  if (await store.get('_migr/plateauxRepasPhotoVideo1')) return;
+  for (const slug of [ANTILLAIS.slug, CHINOIS.slug]) {
+    const p = await store.get('produits/' + slug);
+    if (p) await store.set('produits/' + slug, { ...p, photos: [{ src: PHOTO_JOUR, alt: p.titre }], updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && !r.bandeauVideo) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: '/site/v/bandeaux/plateaux-repas.mp4', bandeauPoster: '/site/v/bandeaux/plateaux-repas.jpg' });
+  await store.set('_migr/plateauxRepasPhotoVideo1', { at: new Date().toISOString() });
 }
 
 module.exports = { MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
