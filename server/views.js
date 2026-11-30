@@ -243,7 +243,7 @@ ${choixSpe.map((v, i) => `
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 40"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
       ${carte ? `<fieldset class="compo-art"><legend>🍽️ Art de la table <small>assiettes, couverts et verres pour chaque invité : idéal pour un mariage</small></legend><label><input type="radio" name="artTable" value="oui" checked> Oui, une belle table complète</label><label><input type="radio" name="artTable" value="non"> Non merci</label></fieldset>` : ''}
-      <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs et bière)')}${ouiNon('vin', 'Vin')}${CF.AVEC_PLANTEUR.has(spe) ? ouiNon('planteur', 'Planteur maison') : ''}${ouiNon('personnel', 'Personnel', '(service)')}</div>
+      <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${ouiNon('biere', '🍺 Bière', '(Heineken 33 cl)')}${ouiNon('vin', 'Vin')}${CF.AVEC_PLANTEUR.has(spe) ? ouiNon('planteur', 'Planteur maison') : ''}${ouiNon('personnel', 'Personnel', '(service)')}</div>
       ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
       <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
     </form>
