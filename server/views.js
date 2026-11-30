@@ -141,7 +141,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
     <form class="drawer-s" action="/boutique" role="search"><input type="search" name="q" placeholder="Paëlla, DJ, fruits de mer…" aria-label="Rechercher"><button aria-label="Rechercher">${icon.search}</button></form>
     <a class="drawer-ent" href="/entreprises"><span><b>Vous êtes une entreprise ?</b>Cocktails, coffrets à partager, séminaires : votre page</span>${icon.arrow}</a>
     <p class="eyebrow">Nos univers</p>
-    <ul class="drawer-l">${rubs.map(r => `<li><a href="${rubHref(r)}">${esc(r.nom)}<span>${c.byRub.get(r.slug)?.length || ''}</span></a></li>`).join('')}<li><a href="/lieux">Lieux de réception<span>${c.lieux.filter(l => l.statut !== 'masque').length}</span></a></li></ul>
+    <ul class="drawer-l">${rubs.map(r => `<li><a href="${rubHref(r)}">${esc(r.nom)}<span>${c.byRub.get(r.slug)?.length || ''}</span></a></li>`).join('')}${lienMasque(c, '/lieux') ? '' : `<li><a href="/lieux">Lieux de réception<span>${c.lieux.filter(l => l.statut !== 'masque').length}</span></a></li>`}</ul>
     <p class="eyebrow">Magnolia</p>
     <ul class="drawer-l small"><li><a href="/maison">La maison</a></li><li><a href="/comment-commander">Comment commander</a></li><li><a href="/temoignages">Avis clients</a></li>${c.blog?.some(a => !a.specialite) ? '<li><a href="/blog">Nos reportages</a></li>' : ''}<li><a href="/zone-de-livraison">Nos zones de livraison</a></li><li><a href="/contact">Contact</a></li><li><a href="/espace-client">Mon espace client</a></li></ul>
     ${igLien(R, 'drawer-ig', `${igCouleur('igm')}<span><b>Suivez-nous sur Instagram</b>${esc(igCompte(R.instagram))}</span>`, false)}
@@ -156,7 +156,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
       <button type="button" class="x" data-close-search aria-label="Fermer">×</button>
     </form>
     ${aideRech(R)}
-    <div class="sugg-lay" data-sugg><p class="eyebrow">Idées de recherche</p>${suggChips(R)}</div>
+    <div class="sugg-lay" data-sugg><p class="eyebrow">Idées de recherche</p>${suggChips(R, '', c)}</div>
     <div class="live" data-live-results></div>
   </div>
 </div>
@@ -408,7 +408,7 @@ ${bandeLogos(c, { lien: true, titre: 'Particuliers et entreprises : ils nous fon
   <form class="bigsearch inline" action="/boutique" role="search" data-live-search>${icon.search}<input type="search" name="q" placeholder="Paëlla, DJ, fruits de mer, personnel…" aria-label="Que recherchez-vous ?" autocomplete="off"><button type="button" class="mic" data-dictee aria-label="Dicter ma recherche">${icon.mic}<span>Dicter</span></button></form>
   ${aideRech(R, 'center')}
   <div class="live" data-live-results></div>
-  ${suggChips(R, 'center')}
+  ${suggChips(R, 'center', c)}
 </section>
 <section class="wrap"><div class="sec-h"><div><p class="eyebrow">Tout pour le plaisir de recevoir</p><h2>Nos univers</h2></div><p>Cocktails, buffets du monde, animations, personnel et lieux : toute la brochure, avec ses prix.</p></div>
   <div class="tiles">${univers(c)}</div></section>
@@ -467,11 +467,13 @@ function bandeauHtml(c, B, fil) {
 }
 
 /* suggestions de recherche (petits rectangles) : texte simple ou { label, lien } ; sans lien = recherche du mot */
-const suggestions = R => (R.accueil?.suggestions || []).map(x => typeof x === 'string' ? { label: x, lien: '' } : x).filter(x => x && x.label)
+/* lien vers une vignette d'univers masquée au back-office (ex. /plateaux-repas, /lieux) : la bulle n'est pas affichée */
+const lienMasque = (c, href) => { const s = String(href || '').split(/[?#]/)[0].split('/')[1]; return !!s && !!c?.rubriques?.some(r => r.slug === s && r.statut === 'masque'); };
+const suggestions = (R, c) => (R.accueil?.suggestions || []).map(x => typeof x === 'string' ? { label: x, lien: '' } : x).filter(x => x && x.label && !lienMasque(c, x.lien))
   .map(x => ({ label: x.label, href: x.lien || '/boutique?q=' + encodeURIComponent(x.label) }));
 const AIDE_RECH = 'Écrivez ou dites un mot ou deux pour trouver ce que vous voulez. Exemples : paëlla, couscous, libanais.';
 const aideRech = (R, cls = '') => { const t = R.accueil?.aideRecherche ?? AIDE_RECH; return t ? `<p class="aide-rech ${cls}">${esc(t)}</p>` : ''; };
-const suggChips = (R, cls = '') => `<div class="chips sugg ${cls}">${suggestions(R).map(x => `<a class="chip" href="${esc(x.href)}">${esc(x.label)}</a>`).join('')}</div>`;
+const suggChips = (R, cls = '', c = null) => `<div class="chips sugg ${cls}">${suggestions(R, c).map(x => `<a class="chip" href="${esc(x.href)}">${esc(x.label)}</a>`).join('')}</div>`;
 /* ---------- pages d'atterrissage des spécialités (publicité Google Ads) ---------- */
 const { SPE_TEXTES, RANGEMENTS, rangementDe } = require('./seed');
 const { carteSvg, lieuDe } = require('./cartes');

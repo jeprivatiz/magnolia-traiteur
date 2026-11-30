@@ -793,6 +793,8 @@ async function createApp(opts = {}) {
   }
   /* Menu de Noël antillais (Jean-Luc, 2026-11-28) : rubrique + fiches créées une fois, retirées seules le 5 janvier 2027 (server/noel.js) */
   await require('./noel').initNoel(store);
+  /* Plateaux repas (Jean-Luc, 2026-11-30) : rubrique + dix fiches créées une fois (server/plateaux-repas.js) */
+  await require('./plateaux-repas').initPlateauxRepas(store);
   /* une seule fois (Jean-Luc, 2026-11-28) : la photo des sandwichs club colorés (mini-clubs) est remplacée PARTOUT
      (fiches, rubriques, réglages du site) par sa photo du coffret bois 9 cases, recadrée sans le logo */
   if (!(await store.get('_migr/coffretPartout'))) {
@@ -4262,8 +4264,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (pg) return res.redirect(302, pg.href); /* « zone de livraison » tapé dans la recherche → la page */
     return views.boutique(c, { q: s(req.query.q, 80), titre: req.query.q ? 'Recherche' : 'La boutique' });
   }));
-  app.get('/lieux', page((c, req) => views.lieux(c, req.query)));
-  app.get('/lieux/:slug', page((c, req, res, next) => { const l = c.lieux.find(x => x.slug === req.params.slug && (x.statut !== 'masque' || apercu(req))); if (!l) return next(); req._masque = l.statut === 'masque'; return views.lieu(c, l); }));
+  /* vignette « Lieux » masquée au back-office (Catalogue › Lieux de réception › interrupteur) : les pages Lieux ne sont plus accessibles */
+  const lieuxMasques = (c, req) => !apercu(req) && c.rubriques.some(r => r.slug === 'lieux' && r.statut === 'masque');
+  app.get('/lieux', page((c, req, res, next) => lieuxMasques(c, req) ? next() : views.lieux(c, req.query)));
+  app.get('/lieux/:slug', page((c, req, res, next) => { if (lieuxMasques(c, req)) return next(); const l = c.lieux.find(x => x.slug === req.params.slug && (x.statut !== 'masque' || apercu(req))); if (!l) return next(); req._masque = l.statut === 'masque'; return views.lieu(c, l); }));
   /* la brochure sans prix, avec QR codes (Jean-Luc, 2026-11-27) : voir server/brochure.js */
   const PDF_BROCHURE = path.join(PUBLIC, 'magnolia-traiteur-brochure.pdf');
   const baseBrochure = req => {

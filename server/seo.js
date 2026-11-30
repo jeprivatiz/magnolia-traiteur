@@ -19,6 +19,7 @@ const RUB = {
   'grand-large': ['Plateaux de fruits de mer traiteur | Magnolia Traiteur', 'Huîtres, crevettes, homard, tourteau et langoustines en plateaux de fruits de mer pour vos réceptions et repas de fête. Livraison en Île-de-France.'],
   'boissons': ['Boissons, vins et champagne | Magnolia Traiteur', 'Champagne, vins, softs, open bars et boissons chaudes pour accompagner votre buffet ou votre cocktail, livrés avec votre commande traiteur.'],
   'coffrets-plateaux': ['Coffrets et plateaux traiteur | Magnolia Traiteur', 'Coffrets antillais, italien, libanais, plateaux de mini burgers, de fromages ou de fruits : à partager, prêts à servir. Livraison 7 j/7.'],
+  'plateaux-repas': ['Plateaux repas livrés au bureau | Magnolia Traiteur', 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.'],
   'traiteur-vegetarien-vegan': ['Produits végétariens et véganes | Magnolia Traiteur', 'Buffets végétariens et produits véganes de nos spécialités du monde : indien, libanais, africain, chinois, antillais. Livraison 7 j/7 en Île-de-France.'],
   'animations-salees': ['Animations culinaires salées | Magnolia Traiteur', 'Pizzaïolo, bar à burrata, barbecue, ti punch et accras : des animations cuisinées devant vos invités pour vos mariages, soirées et séminaires.'],
   'douceurs': ['Animations sucrées et desserts | Magnolia Traiteur', 'Crêpes à volonté, barbe à papa, fontaine à chocolat, sorbets, gâteaux et pièces montées pour régaler vos invités. Livraison en Île-de-France.'],
@@ -43,7 +44,7 @@ const SOUS = {
 /* mot-clé ajouté au nom du produit quand il ne le dit pas déjà */
 const MOT_RUB = {
   'cocktails-buffets': 'traiteur cocktail', 'carte-magnolia': 'traiteur', 'grand-large': 'fruits de mer', boissons: 'boisson pour réception',
-  'coffrets-plateaux': 'coffret traiteur', 'traiteur-vegetarien-vegan': 'traiteur végétarien', 'animations-salees': 'animation traiteur',
+  'coffrets-plateaux': 'coffret traiteur', 'plateaux-repas': 'plateau repas', 'traiteur-vegetarien-vegan': 'traiteur végétarien', 'animations-salees': 'animation traiteur',
   douceurs: 'dessert traiteur', 'petits-dejeuners': 'petit-déjeuner traiteur', indispensables: 'location réception', personnel: 'personnel de réception',
   'musique-animations': 'animation de soirée', lieux: 'lieu de réception',
 };
