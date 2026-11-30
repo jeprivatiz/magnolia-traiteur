@@ -16,7 +16,7 @@ Branchement : `VIDEOS_ACCUEIL` dans `server/views.js`, lecture dans `public/js/s
 | Animations sucrées & desserts | churros | https://www.pexels.com/video/40304302/ (Delicious Churros with Powdered Sugar Topping), recadrée sans le gobelet imprimé | Anh Nguyen |
 | Musique & spectacles | dj | https://www.pexels.com/video/3134595/ (A Disc Jockey Scratching A Record : mains du DJ sur la platine) | Caleb Oquendo |
 | Plateaux de fruits de mer | huitres | https://www.pexels.com/video/4084096/ (Close-Up Shot of a Seafood Platter : grand plateau filmé en mouvement) | Catherine Franken |
-| Mobilier et matériel à la location | mobilier | https://www.pexels.com/video/39846486/ (Elegant Indoor Wedding Reception Setup : tables nappées, chaises habillées) | Mir Burhan |
+| Mobilier et matériel à la location | mobilier | PHOTO https://www.pexels.com/photo/33024028/ (Stack of White Chairs in Tranquil Garden Setting : piles de chaises Napoléon blanches), animée en lent zoom avant 8 s en boucle (30/11/2026, Jean-Luc ne voulait plus la salle de mariage 39846486 ; aucune vidéo libre de mobilier chargé dans un camion sans logo trouvée sur Pexels/Pixabay) | Murat Ak |
 | Coffrets & plateaux | coffrets | Photo de Magnolia Traiteur (plateau bois 9 cases, Instagram), animée en lent gros plan qui glisse sur les cases ; recadrée sans le logo ni les points Instagram | Magnolia Traiteur |
 | Lieux de réception | soiree-dansante | https://www.pexels.com/video/12350371/ (soirée de gala : invités en tenue sombre et smokings qui dansent dans une grande salle boisée à lustres), 28/11/2026 à la demande de Jean-Luc (« gens qui dansent, corporate, bien habillés, grand lieu ») ; remplace le bateau 39354183 | Joseph Eulo |
 
