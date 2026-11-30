@@ -178,6 +178,7 @@ async function initPlateauxRepas(store) {
   await prestige(store);
   await plateauxFroids(store);
   await incontournables(store);
+  await bistrot(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -706,6 +707,36 @@ async function incontournables(store) {
   await store.set('_migr/plateauxIncontournables', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : le plateau chaud « Bistrot du chef » (fiche de production validée) rejoint les incontournables.
+   Livré froid le matin avec les autres, plat en barquette qui passe au micro-ondes : 2 min. 22,90 € TTC, achat −40 %.
+   Photos de Jean-Luc : plat chaud en barquette à couvercle, puis plateau complet. Une fois. */
+const BISTROT_SLUG = 'plateau-repas-bistrot-du-chef';
+async function bistrot(store) {
+  if (await store.get('_migr/plateauBistrot')) return;
+  if (!(await store.get('produits/' + BISTROT_SLUG))) {
+    const f = fiche(['bistrot-du-chef', 'Bistrot du chef', 2290, '', [], ['Gluten', 'Œufs', 'Lait', 'Moutarde', 'Céleri', 'Sulfites'], '', false], 0);
+    const extrait = 'À réchauffer 2 min au micro-ondes · Salade de lentilles · Suprême de volaille sauce forestière, écrasé de pommes de terre · Brie · Moelleux au chocolat · Boisson au choix.';
+    await store.set('produits/' + BISTROT_SLUG, { ...f, id: BISTROT_SLUG, slug: BISTROT_SLUG, titre: 'Plateau repas · Bistrot du chef', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2290, coutCents: achat(2290), chaud: true, extrait, description: [extrait],
+      sousPhoto: ['Le déjeuner de bistrot, avec un vrai plat chaud : livré le matin, réchauffé 2 minutes au micro-ondes au moment du repas.', '',
+        '- **Entrée** : salade de lentilles vertes, vinaigrette à l’échalote',
+        '- **Plat chaud, à réchauffer** : suprême de volaille, sauce forestière, écrasé de pommes de terre, en barquette qui passe au micro-ondes (2 min)',
+        '- **Fromage** : brie',
+        '- **Pain** : petit pain individuel',
+        '- **Dessert** : moelleux au chocolat',
+        '- **Boisson au choix** : Coca-Cola (canette), Coca-Cola Zéro (canette), eau Evian (50 cl), eau pétillante San Pellegrino (50 cl) ou jus d’orange (canette)', '',
+        LIVRE, DELAI],
+      photos: [{ src: '/site/c/plateaux-repas/wok-et-sesame-v2.webp', alt: 'Plat chaud en barquette à couvercle, à réchauffer au micro-ondes' },
+        { src: '/site/c/plateaux-repas/tradition-francaise-v3.webp', alt: 'Plateau repas complet : entrée, plat, fromage et dessert' }],
+      groupes: [GROUPE_BOISSON, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (r && (!T || /^Le Soleil des îles et le Jardin de Canton, nos deux plateaux/.test(T))) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...(r.textesSections || {}), 'plateaux-jour': 'Le Soleil des îles et le Jardin de Canton, à composer, et le Bistrot du chef, avec son plat chaud à réchauffer 2 minutes au micro-ondes : nos incontournables, à commander toute l’année.' } });
+  await store.set('_migr/plateauBistrot', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -812,4 +843,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
