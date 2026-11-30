@@ -367,6 +367,8 @@ async function veille150(store) {
 
 /* Section « Zone de livraison de nos plateaux repas » (Jean-Luc, 2026-11-30) : carte du laboratoire + cercle de 8 km,
    case « Vérifier mon adresse » (public/js/zone-plateaux.js). Placée sous les plateaux sur la page de la rubrique. */
+/* Jean-Luc (2026-11-30) : bien faire comprendre qu'on ne livre pas tout le monde à midi (texte à lui, gras comme sur sa capture) */
+const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕗 Livraison le matin, entre 8 h 30 et 12 h 30</p><p>Nous vous rappelons que vos plateaux repas seront livrés le matin (sans rendez-vous) entre 8 h 30 et 12 h 30. <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
 function zoneHtml() {
   const min = (MIN_CMD / 100).toLocaleString('fr-FR') + ' €';
   return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
@@ -375,6 +377,7 @@ function zoneHtml() {
     <p class="eyebrow">Livraison</p>
     <h2>Zone de livraison de nos plateaux repas</h2>
     <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès ${min} de commande.</p>
+    ${matinHtml()}
     <ul class="zp-pts"><li>Commande la veille avant 14 h</li><li>Livraison offerte dans le cercle, dès ${min}</li><li>Au-delà, nous consulter : nos frais de livraison habituels s’appliquent, ou faites-nous une demande</li></ul>
     <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
       <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
@@ -512,4 +515,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

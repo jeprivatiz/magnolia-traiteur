@@ -1081,7 +1081,7 @@ function produit(c, p) {
 <section class="wrap fiche">
   ${crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
   <div class="fiche-g">
-    <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}</div>
+    <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${p.rubrique === 'plateaux-repas' ? require('./plateaux-repas').matinHtml() : ''}</div>
     <div class="fiche-info">
       <p class="eyebrow"><a href="/${esc(r.slug)}">${esc(r.nom)}</a></p>
       <h1>${titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}

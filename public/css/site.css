@@ -2174,3 +2174,8 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 /* texte de présentation sous le titre d'une section (Plateaux repas : « selon l'humeur du chef », 2026-11-30) */
 .bloc-intro { max-width: 760px; margin: -4px 0 22px; color: var(--gris); font-size: 1.05rem; line-height: 1.6; }
 .bloc-intro p { margin: 0 0 6px; }
+
+/* plateaux repas : livraison le matin (Jean-Luc, 2026-11-30) */
+.pr-matin { margin: 18px 0; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, var(--or) 12%, transparent); border: 1px solid color-mix(in srgb, var(--or) 45%, transparent); border-left: 5px solid var(--or); }
+.pr-matin p { margin: 0; line-height: 1.6; }
+.pr-matin .pr-matin-t { font-weight: 700; font-size: 1.05rem; margin-bottom: 6px; color: var(--vert, inherit); }
