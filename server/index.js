@@ -1246,6 +1246,8 @@ async function createApp(opts = {}) {
   /* pages du site trouvées par la recherche (ex. « zone de livraison » sur téléphone → la page, pas la boutique) */
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' '); /* « livraisons » = « livraison » */
   const PAGES_RECHERCHE = [
+    /* page d'arrivée Anniversaire, hors menu (Jean-Luc, 2026-11-30 : « anniversaire » dans la loupe doit la faire sortir en premier) */
+    { titre: 'Votre anniversaire avec Magnolia', href: '/anniversaire', info: 'Buffets, gâteaux, boissons, serveurs et DJ pour votre fête', mots: ['anniversaire', 'anniversaires', 'anniv', 'fete d anniversaire', 'fete anniversaire', 'soiree anniversaire', 'gateau d anniversaire', 'birthday'] },
     { titre: 'Nos zones de livraison', href: '/zone-de-livraison', info: 'Carte, frais de livraison par paliers, offerte au-delà de 2 500 € TTC', mots: ['zone de livraison', 'zones de livraison', 'livraison', 'livrer', 'livrez', 'frais de livraison', 'tarif livraison', 'prix livraison', 'zone', 'livraison offerte', 'livraison gratuite', 'flotte', 'camion', 'vehicule'] },
     { titre: 'Avis clients', href: '/temoignages', info: 'Ce que disent nos clients', mots: ['avis', 'avis clients', 'temoignages', 'temoignage', 'note google'] },
     { titre: 'La maison', href: '/maison', info: 'Qui sommes-nous', mots: ['la maison', 'maison', 'qui sommes nous'] },
