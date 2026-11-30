@@ -1597,29 +1597,93 @@ function erreur(c, code = 404) {
 }
 
 /* ---------- espace client, devis et factures (pages privées, non indexées) ---------- */
-function espaceConnexion(c, msg = '') {
-  const body = `<section class="wrap narrow page-h"><h1>Mon espace Magnolia</h1><p class="lead">Votre menu, vos devis et vos factures au même endroit. Recevez un lien de connexion par e-mail : pas de mot de passe à retenir.</p>
-  ${msg ? `<p class="alert">${esc(msg)}</p>` : ''}
-  <form class="card-form" data-lien novalidate><label>Votre adresse e-mail<input type="email" name="email" required autocomplete="email"></label><button class="btn btn-vert wide">Recevoir mon lien de connexion</button><p class="small" data-lien-msg></p></form>
-  <p class="small">Pas encore de demande ? <a href="/boutique">Composez votre sélection</a> : votre espace s’ouvre avec votre première demande.</p></section>`;
-  return layout(c, { title: 'Mon espace', body, path: '/espace-client' });
+/* Espace client (Jean-Luc 2026-11-30) : connexion e-mail + mot de passe, onglets Demandes / Devis / Factures / Mes informations */
+const ESP_PHOTO = '/site/c/accueil/table-ronde-mariage.webp';
+function espaceAuth(c, { titre, lead, inner, title }) {
+  const body = `<section class="esp-auth"><div class="esp-auth-photo" style="background-image:url('${ESP_PHOTO}')"><div><p class="eyebrow light">Mon espace Magnolia</p><p class="esp-auth-slogan">Vos demandes, vos devis et vos factures, au même endroit.</p></div></div>
+  <div class="esp-auth-form"><h1>${titre}</h1><p class="lead">${lead}</p>${inner}</div></section>`;
+  return layout(c, { title: title || 'Mon espace', body, path: '/espace-client', bodyClass: 'p-espace' });
+}
+function espaceConnexion(c, msg = '', { oubli = false } = {}) {
+  const inner = `${msg ? `<p class="alert">${esc(msg)}</p>` : ''}
+  <form class="card-form esp-form" data-connexion novalidate${oubli ? ' hidden' : ''}><label>Votre adresse e-mail<input type="email" name="email" required autocomplete="username"></label>
+  <label>Votre mot de passe<span class="esp-mdp"><input type="password" name="password" required autocomplete="current-password"><button type="button" class="esp-voir" data-voir aria-label="Afficher le mot de passe">Afficher</button></span></label>
+  <button class="btn btn-vert wide">Me connecter</button><p class="small esp-msg" data-msg role="status"></p>
+  <button type="button" class="lnk" data-bascule>Première connexion ou mot de passe oublié ?</button></form>
+  <form class="card-form esp-form" data-lien novalidate${oubli ? '' : ' hidden'}><p class="esp-etape"><b>Première connexion ou mot de passe oublié</b><br>Indiquez l’e-mail utilisé pour votre demande ou votre devis : nous vous envoyons un lien pour choisir votre mot de passe.</p>
+  <label>Votre adresse e-mail<input type="email" name="email" required autocomplete="email"></label><button class="btn btn-vert wide">Recevoir le lien par e-mail</button><p class="small esp-msg" data-lien-msg role="status"></p>
+  <button type="button" class="lnk" data-bascule>← J’ai déjà un mot de passe</button></form>
+  <p class="small esp-pied">Pas encore de demande ? <a href="/boutique">Composez votre sélection</a> : votre espace s’ouvre avec votre première demande.</p>`;
+  return espaceAuth(c, { titre: 'Mon espace client', lead: 'Connectez-vous avec votre e-mail et votre mot de passe.', inner });
+}
+function espaceMotDePasse(c, { token, client, deja }) {
+  const inner = `<form class="card-form esp-form" data-mdp="${esc(token)}" novalidate><label>Adresse e-mail<input type="email" value="${esc(client.email || '')}" autocomplete="username" readonly></label>
+  <label>${deja ? 'Nouveau mot de passe' : 'Choisissez un mot de passe'}<span class="esp-mdp"><input type="password" name="password" required minlength="8" autocomplete="new-password"><button type="button" class="esp-voir" data-voir aria-label="Afficher le mot de passe">Afficher</button></span><small>8 caractères minimum</small></label>
+  <label>Confirmez le mot de passe<input type="password" name="password2" required minlength="8" autocomplete="new-password"></label>
+  <button class="btn btn-vert wide">Enregistrer et ouvrir mon espace</button><p class="small esp-msg" data-msg role="status"></p></form>`;
+  return espaceAuth(c, { titre: `Bonjour ${esc(String(client.nom || '').split(' ')[0])}`, lead: deja ? 'Choisissez votre nouveau mot de passe.' : 'Créez votre mot de passe : il vous servira à chaque connexion.', inner, title: 'Mot de passe' });
 }
 
 const STATUTS = { demande: 'Demande reçue', devis_envoye: 'Devis envoyé', relance: 'Devis envoyé', accord: 'Devis accepté', reserve: 'Réservé', refuse: 'Clôturé', termine: 'Événement passé' };
-function espace(c, { client, demandes, devis, factures }) {
-  const body = `<section class="wrap page-h"><h1>Bonjour ${esc((client.nom || '').split(' ')[0])}</h1><p class="lead">Retrouvez ici vos demandes, vos devis et vos factures.</p><form method="post" action="/espace-client/deconnexion"><button class="lnk">Me déconnecter</button></form></section>
-  <section class="wrap espace">
-  ${demandes.length ? demandes.map(d => {
-    const dv = devis.filter(x => x.demandeId === d.id);
-    return `<article class="ev"><header><div><p class="eyebrow">${esc(d.evenement?.type || '')} · ${esc(dateFr(d.evenement?.date))}</p><h2>${esc(d.evenement?.invites || '')} invités · ${esc(d.evenement?.ville || '')}</h2></div><span class="pill p-${esc(d.statut)}">${esc(STATUTS[d.statut] || d.statut)}</span></header>
-    <p class="small">Référence ${esc(d.ref)} · envoyée le ${esc(dateFr(d.createdAt))}</p>
-    <ul class="lignes">${(d.lignes || []).map(l => `<li><span>${titreHtml(l.titre)}${l.resume ? `<small>${esc(l.resume)}</small>` : ''}</span><b>${esc(l.qte)} ${esc(l.unite || '')}</b></li>`).join('')}</ul>
-    ${dv.map(x => `<p class="row"><a class="btn btn-vert" href="/devis/${esc(x.token)}">Voir le devis ${esc(x.numero)}</a> <span class="pill p-${esc(x.statut)}">${esc({ envoye: 'À signer', accepte: 'Signé', refuse: 'Refusé', brouillon: 'En préparation' }[x.statut] || '')}</span></p>`).join('')}
-    ${factures.filter(f => dv.some(x => x.id === f.devisId)).map(f => `<p><a class="lnk" href="/facture/${esc(f.token)}">${f.type === 'avoir' ? 'Avoir' : 'Facture'} ${esc(f.numero)} · ${esc(euros(f.totalCents))}${f.type !== 'avoir' && FAC.etat(f).resteCents && FAC.etat(f).regleCents ? ' · solde ' + esc(euros(FAC.etat(f).resteCents)) : ''}</a></p>`).join('')}
+function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse = true }) {
+  const R = c.reglages, today = new Date().toISOString().slice(0, 10);
+  const expire = d => d.statut === 'envoye' && d.validiteJusquau && d.validiteJusquau < today;
+  const etatDevis = d => expire(d) ? ['refuse', 'Expiré'] : ({ envoye: ['envoye', 'À signer'], accepte: ['accepte', 'Signé'], refuse: ['refuse', 'Refusé'] }[d.statut] || ['', '']);
+  const etatFac = f => { const e = FAC.etat(f); return f.type === 'avoir' ? ['accepte', 'Avoir', e] : f.annuleeParAvoir ? ['refuse', 'Annulée', e] : e.payee ? ['accepte', 'Réglée', e] : e.regleCents ? ['envoye', 'Acompte reçu', e] : ['envoye', 'À régler', e]; };
+  const aSigner = devis.filter(d => d.statut === 'envoye' && !expire(d));
+  const aRegler = factures.filter(f => { const [, l] = etatFac(f); return l === 'À régler' || l === 'Acompte reçu'; });
+  const actif = onglet || (aSigner.length ? 'devis' : demandes.length ? 'demandes' : devis.length ? 'devis' : factures.length ? 'factures' : 'demandes');
+  const titreEv = ev => [ev?.type, ev?.date ? dateFr(ev.date) : ''].filter(Boolean).join(' · ');
+  const resume = [aSigner.length ? `<b>${aSigner.length}</b> devis à signer` : '', aRegler.length ? `<b>${aRegler.length}</b> facture${aRegler.length > 1 ? 's' : ''} à régler` : ''].filter(Boolean).join(' · ');
+  const vide = (txt, lien) => `<div class="esp-vide"><p>${txt}</p>${lien || ''}</div>`;
+  const payer = /^https:\/\//.test(R.paiement?.lien || '');
+
+  const cDemandes = demandes.length ? demandes.map(d => {
+    const dv = devis.filter(x => x.demandeId === d.id), ev = d.evenement || {};
+    return `<article class="esp-carte"><header><div><p class="eyebrow">${esc(titreEv(ev) || 'Demande')}</p><h3>${ev.invites ? `${esc(ev.invites)} invité${+ev.invites > 1 ? 's' : ''}` : 'Votre demande'}${ev.ville ? ' · ' + esc(ev.ville) : ''}</h3></div><span class="pill p-${esc(d.statut)}">${esc(STATUTS[d.statut] || d.statut || '')}</span></header>
+    <p class="small">Référence ${esc(d.ref || '')} · envoyée le ${esc(dateFr(d.createdAt))}</p>
+    ${(d.lignes || []).length ? `<details class="esp-det"><summary>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''} demandée${d.lignes.length > 1 ? 's' : ''}${d.totalEstimeCents ? ` · estimation ${esc(euros(d.totalEstimeCents))} TTC` : ''}</summary><ul class="lignes">${d.lignes.map(l => `<li><span>${titreHtml(l.titre)}${l.resume ? `<small>${esc(l.resume)}</small>` : ''}</span><b>${esc(l.qte)} ${esc(l.unite || '')}</b></li>`).join('')}</ul></details>` : ''}
+    ${dv.length ? `<div class="esp-liens">${dv.map(x => { const [k, l] = etatDevis(x); return `<a class="esp-lien" href="/devis/${esc(x.token)}"><span>Devis ${esc(x.numero)} · <b>${esc(euros(x._ttc))}</b></span><span class="pill p-${k}">${l}</span></a>`; }).join('')}</div>` : `<p class="small esp-attente">Votre conseiller prépare votre devis : vous le recevrez par e-mail et il apparaîtra ici.</p>`}
     </article>`;
-  }).join('') : '<p>Aucune demande pour le moment.</p>'}
+  }).join('') : vide('Vous n’avez pas encore fait de demande sur le site.', '<a class="btn btn-vert" href="/boutique">Composer mon événement</a>');
+
+  const cDevis = devis.length ? devis.map(d => {
+    const [k, l] = etatDevis(d), ev = d.evenement || {}, dem = demandes.find(x => x.id === d.demandeId);
+    const evt = titreEv({ type: ev.type || dem?.evenement?.type, date: ev.date || dem?.evenement?.date });
+    const ac = regleAcompte(d._ttc, d, R.tarifs);
+    const regle = factures.some(f => f.devisId === d.id && FAC.etat(f).regleCents);
+    const btn = k === 'envoye' ? `<a class="btn btn-or" href="/devis/${esc(d.token)}#bon">Voir et signer</a>`
+      : d.statut === 'accepte' && !regle && (payer || R.paiement?.iban || d.paiementDemande) ? `<a class="btn btn-or" href="/devis/${esc(d.token)}#bon">${ac.total ? 'Régler ma commande' : 'Régler l’acompte'}</a><a class="btn btn-line" href="/devis/${esc(d.token)}">Voir le devis</a>`
+      : `<a class="btn btn-line" href="/devis/${esc(d.token)}">Voir le devis</a>`;
+    return `<article class="esp-carte"><header><div><p class="eyebrow">Devis ${esc(d.numero)}${evt ? ' · ' + esc(evt) : ''}</p><h3>${esc(d.titre || (ev.type || dem?.evenement?.type ? 'Votre ' + String(ev.type || dem.evenement.type).toLowerCase() : 'Votre événement'))}</h3></div><span class="pill p-${k}">${l}</span></header>
+    <div class="esp-montant"><b>${esc(euros(d._ttc))}</b> <span>TTC</span></div>
+    <p class="small">Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${k === 'envoye' && d.validiteJusquau ? ` · valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}${d.statut === 'accepte' && d.signature?.at ? ` · signé le ${esc(dateFr(d.signature.at))}` : ''}${d.statut === 'accepte' ? (regle ? ' · règlement reçu ✓' : ` · ${ac.total ? 'règlement' : 'acompte'} attendu : ${esc(euros(ac.cents))}`) : ''}</p>
+    <div class="row esp-btns">${btn}</div></article>`;
+  }).join('') : vide('Aucun devis pour le moment. Dès que votre conseiller vous envoie un devis, il apparaît ici.');
+
+  const cFactures = factures.length ? factures.map(f => {
+    const [k, l, e] = etatFac(f), avoir = f.type === 'avoir';
+    return `<article class="esp-carte"><header><div><p class="eyebrow">${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero || '')}${f.devisNumero ? ' · devis ' + esc(f.devisNumero) : ''}</p><h3>${esc(f.objet || (avoir ? 'Avoir' : 'Facture'))}</h3></div><span class="pill p-${k}">${l}</span></header>
+    <div class="esp-montant"><b>${avoir ? '− ' : ''}${esc(euros(avoir ? e.ttcCents - (f.dejaRegleCents || 0) : e.dueCents))}</b> <span>TTC</span></div>
+    <p class="small">Du ${esc(dateFr(f.date))}${!avoir && !f.annuleeParAvoir && e.regleCents && e.resteCents ? ` · déjà réglé ${esc(euros(e.regleCents))} · <b>reste ${esc(euros(e.resteCents))}</b>` : ''}</p>
+    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(R.paiement.lien)}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}?imprimer=1">Télécharger (PDF)</a></div></article>`;
+  }).join('') : vide('Aucune facture pour le moment.');
+
+  const cInfos = `<div class="esp-infos"><article class="esp-carte"><h3>Mes coordonnées</h3><dl class="esp-dl"><div><dt>Nom</dt><dd>${esc(client.nom || '')}</dd></div>${client.societe ? `<div><dt>Société</dt><dd>${esc(client.societe)}</dd></div>` : ''}<div><dt>E-mail</dt><dd>${esc(client.email || '')}</dd></div>${client.tel ? `<div><dt>Téléphone</dt><dd>${esc(client.tel)}</dd></div>` : ''}</dl>
+    <p class="small">Une information à corriger ? Écrivez-nous à <a href="mailto:${esc(R.email || '')}">${esc(R.email || '')}</a> ou appelez le ${esc(R.telephone || '')}.</p></article>
+    <article class="esp-carte"><h3>${aMotDePasse ? 'Changer mon mot de passe' : 'Créer mon mot de passe'}</h3>${aMotDePasse ? '' : '<p class="small">Créez-le maintenant : vous pourrez ensuite vous connecter avec votre e-mail et ce mot de passe.</p>'}
+    <form class="card-form esp-form" data-mdp="" novalidate><label>${aMotDePasse ? 'Nouveau mot de passe' : 'Mot de passe'}<span class="esp-mdp"><input type="password" name="password" required minlength="8" autocomplete="new-password"><button type="button" class="esp-voir" data-voir aria-label="Afficher le mot de passe">Afficher</button></span><small>8 caractères minimum</small></label><label>Confirmez<input type="password" name="password2" required minlength="8" autocomplete="new-password"></label><button class="btn btn-vert">Enregistrer</button><p class="small esp-msg" data-msg role="status"></p></form></article></div>`;
+
+  const tabs = [['demandes', 'Mes demandes', demandes.length], ['devis', 'Mes devis', devis.length], ['factures', 'Mes factures', factures.length], ['infos', 'Mes informations', null]];
+  const body = `<section class="esp-hero" style="--esp-photo:url('${ESP_PHOTO}')"><div class="wrap"><div><p class="eyebrow light">Mon espace Magnolia</p><h1>Bonjour ${esc((client.nom || '').split(' ')[0])}</h1><p class="esp-resume">${resume || 'Retrouvez ici vos demandes, vos devis et vos factures.'}</p></div>
+  <div class="esp-hero-act"><a class="btn btn-or" href="/boutique">Nouvel événement</a><form method="post" action="/espace-client/deconnexion"><button class="lnk esp-deco">Me déconnecter</button></form></div></div></section>
+  ${aMotDePasse ? '' : `<div class="wrap"><p class="esp-bandeau-mdp">🔒 Pour vous reconnecter facilement, <a href="?o=infos" data-onglet-lien="infos">créez votre mot de passe</a>.</p></div>`}
+  <section class="wrap esp" data-espace>
+  <nav class="esp-tabs" role="tablist">${tabs.map(([k, l, n]) => `<a href="?o=${k}" role="tab" data-onglet="${k}" aria-selected="${k === actif}" class="${k === actif ? 'on' : ''}">${l}${n !== null ? ` <span>${n}</span>` : ''}</a>`).join('')}</nav>
+  ${[['demandes', cDemandes], ['devis', cDevis], ['factures', cFactures], ['infos', cInfos]].map(([k, h]) => `<div class="esp-panel" role="tabpanel" data-panel="${k}"${k === actif ? '' : ' hidden'}>${h}</div>`).join('')}
+  <p class="small esp-aide">Une question ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone || '')}</a> ou écrivez à <a href="mailto:${esc(R.email || '')}">${esc(R.email || '')}</a>.</p>
   </section>`;
-  return layout(c, { title: 'Mon espace', body, path: '/espace-client' });
+  return layout(c, { title: 'Mon espace', body, path: '/espace-client', bodyClass: 'p-espace' });
 }
 
 function devisLignesHtml(d) {
@@ -1708,7 +1772,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   ${devisLignesHtml(d)}
   ${totauxHtml(t)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
-  <div class="sign"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
+  <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
   ${signe ? `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>
      ${PD || `${payer ? `<p>${quoi} pour réserver votre date :</p><p><a class="btn btn-or" href="${esc(payer)}" rel="noopener">${ac.total ? 'Régler par carte' : 'Régler l’acompte par carte'}</a></p>` : ''}
      ${R.paiement?.iban ? `<div class="virement"><p class="eyebrow">${payer ? 'Ou par virement' : `${ac.total ? 'Règlement' : 'Acompte'} de ${euros(acompte)} par virement`}</p><p>Titulaire : <b>${esc(R.paiement.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(R.paiement.iban)}</b>${R.paiement.bic ? `<br>BIC : <b class="mono">${esc(R.paiement.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(d.numero)}</b></p></div>` : ''}
@@ -1760,4 +1824,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };
+  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };
