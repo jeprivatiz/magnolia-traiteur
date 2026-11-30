@@ -40,6 +40,7 @@ const SRC = require('./sources');
 const HIST = require('./historique');
 const HSUP = require('./heures-sup');
 const { creerRemarketing } = require('./remarketing');
+const { creerRelanceAnniv } = require('./relance-anniv');
 const TAR = require('./tarifs');
 const BLOG = require('./blog');
 const BLOGV = require('./blog-pages');
@@ -1219,7 +1220,7 @@ async function createApp(opts = {}) {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const publicWrites = limiter(+(env.PUBLIC_WRITE_LIMIT || 20), 10 * 60e3);
   /* Remarketing (Jean-Luc, 2026-11-29) : sélections commencées mais pas envoyées, relancées toutes seules (server/remarketing.js) */
-  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne });
+  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => app.locals.relanceAnniv });
   app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 
@@ -1848,6 +1849,11 @@ async function createApp(opts = {}) {
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
   RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Relance anniversaire (Jean-Luc, 2026-11-30) : clients dont l'anniversaire revient, e-mail « bientôt votre anniversaire » + offre (server/relance-anniv.js) */
+  const ANNIV = creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
+    affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
+  app.locals.relanceAnniv = ANNIV;
+  ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
@@ -3285,7 +3291,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (r.type) { add(r.createdAt, 'rdv', `${r.type === 'visio' ? 'Visio' : 'Appel'} programmé ${quandFr(r)}`, { detail: [r.motif, r.commerciaux?.length ? 'Avec ' + r.commerciaux.join(', ') : 'Toute l’équipe', r.envoye?.email || r.envoye?.sms ? 'Invitation envoyée au client par ' + [r.envoye.email ? 'e-mail' : '', r.envoye.sms ? 'SMS' : ''].filter(Boolean).join(' et ') : ''].filter(Boolean).join('\n'), par: r.par, lien: r.lien || '' }); continue; }
       add(r.date + 'T' + (/^\d\d:\d\d/.test(r.titre) ? r.titre.slice(0, 5) : '09:00'), 'rdv', 'Rendez-vous : ' + r.titre, { detail: r.detail || '' });
     }
-    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : 'note', j.type === 'appel' ? 'Appel téléphonique' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
+    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : j.type === 'anniv' ? 'email' : 'note', j.type === 'appel' ? 'Appel téléphonique' : j.type === 'anniv' ? 'Relance anniversaire' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
     if (c.creeLe) add(c.creeLe, 'client', 'Fiche client créée', { par: c.source || '' });
     /* historique commercial de l'ancien CRM (Teamleader) : une ligne par affaire, au jour de la signature (ou du refus) */
     const factTlC = (await facturesTlVisibles(req)).filter(f => f.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -4481,6 +4487,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
+    setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
   }
 
   app.locals.store = store;

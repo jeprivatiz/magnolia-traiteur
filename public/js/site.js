@@ -45,6 +45,33 @@
     t.innerHTML = esc(msg) + (lien ? ` <a href="${lien[1]}">${esc(lien[0])}</a>` : '');
     t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 4200);
   };
+  /* ---------- offre reçue par e-mail (Relance anniversaire : lien /a/<code> → /?offre=<code>) ----------
+     l'offre est gardée (mg_reprise, même place que le remarketing) et s'applique toute seule dans « Ma sélection » ;
+     un bandeau doré la rappelle sur toutes les pages tant qu'elle est valable et que le visiteur ne l'a pas fermé. */
+  (() => {
+    const code = new URLSearchParams(location.search).get('offre');
+    const montrer = () => {
+      const r = store.get('mg_reprise', null), o = r?.offre;
+      if (!o || !o.anniversaire || Date.parse(o.jusquau) < Date.now() || store.get('mg_offre_vue', '') === r.code || /^\/ma-selection/.test(location.pathname)) return;
+      const b = document.createElement('div');
+      b.className = 'offre-anniv'; b.setAttribute('role', 'status');
+      b.innerHTML = `<span class="oa-ic" aria-hidden="true">🎂</span><p><b>Votre offre anniversaire : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Choisissez vos prestations : la remise s’applique toute seule à votre demande.</p><a class="oa-go" href="/boutique">Voir la boutique</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+      document.body.append(b);
+      $('.oa-x', b).addEventListener('click', () => { store.set('mg_offre_vue', r.code); b.remove(); });
+    };
+    if (!code || !/^A[\w-]{5,19}$/.test(code)) { montrer(); return; }
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* */ }
+    fetch('/api/paniers/reprise/' + encodeURIComponent(code)).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (!j?.offre) { toast('Cette offre n’est plus valable, mais nous serons ravis de préparer votre fête : demandez-nous un devis.'); return; }
+      store.set('mg_reprise', { code, offre: j.offre });
+      store.set('mg_offre_vue', '');
+      const c = store.get('mg_contact', {});
+      if (!c.email && !c.tel && j.contact) store.set('mg_contact', { nom: j.contact.nom || '', email: j.contact.email || '', tel: j.contact.tel || '', societe: j.contact.societe || '', cp: '' });
+      const ev = store.get('mg_evt', {});
+      if (!ev.evt && !ev.date && j.evenement) store.set('mg_evt', { ...ev, evt: j.evenement.type, date: j.evenement.date });
+      montrer();
+    }).catch(() => {});
+  })();
   /* temps passé (copie de public/admin/admin.js) : une personne de l'équipe connectée qui vérifie le site travaille aussi */
   if (/(?:^|;\s*)mg_eq=1/.test(document.cookie)) {
     let geste = Date.now(), signe = 0, fini = false;

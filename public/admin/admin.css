@@ -2958,3 +2958,29 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .plan-t th { font-size: 13px; text-transform: capitalize; }
 .plan-t input[type=checkbox] { width: 20px; height: 20px; accent-color: #1d3b2f; }
 .plan-tj { color: #8a6a35; }
+
+/* ---------- Relance anniversaire (CRM, server/relance-anniv.js) : réutilise les styles du Remarketing (.rk-*) ---------- */
+#raf select, #raf input, #raf textarea { background: var(--bo-card, #fff); border: 1.5px solid #cfc6b3; border-radius: 10px; padding: 9px 11px; font: inherit; color: var(--bo-ink, #1d2b26); width: 100%; box-sizing: border-box; }
+#raf select:focus, #raf input:focus, #raf textarea:focus { outline: 2px solid var(--or, #b08a4f); outline-offset: 1px; border-color: var(--or, #b08a4f); }
+#raf label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 600; margin: 0 0 10px; }
+#raf .rk-steps { margin: 14px 0 12px; }
+.ra-bar .ra-ex { font-weight: 500; }
+.ra-bar .ra-ex input, .ra-tout input, .ra-ck input { width: 18px; height: 18px; accent-color: var(--or, #b08a4f); }
+.ra-env { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px; background: #f6efe2; border: 1px solid #e6d9bf; }
+.ra-env label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 600; }
+.ra-env .ra-tout { flex-direction: row; align-items: center; gap: 8px; align-self: center; }
+.ra-env select { background: #fff; border: 1.5px solid #cfc6b3; border-radius: 10px; padding: 9px 11px; font: inherit; max-width: 100%; }
+.ra-env .btn { margin-left: auto; }
+.ra-p .rk-p-h { align-items: center; }
+.ra-ck { flex: none; width: 26px; display: flex; align-items: center; }
+.ra-p .rk-p-n { flex: 1; }
+.ra-date b { color: var(--vert, #1d3b2f); white-space: nowrap; }
+.ra-date small { text-align: right; }
+.ra-p.ra-off { opacity: .62; background: #faf8f4; }
+.rk-env.ra-bloque { background: #fbeceb; border-color: #f0c9c5; color: #8a2d24; }
+@media (max-width: 720px) {
+  .ra-p .rk-p-h { flex-direction: row; flex-wrap: wrap; }
+  .ra-p .rk-p-m { flex-basis: 100%; padding-left: 38px; text-align: left; }
+  .ra-env .btn { margin-left: 0; width: 100%; }
+}
+#raf textarea { resize: vertical; line-height: 1.45; }

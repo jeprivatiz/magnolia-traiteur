@@ -168,7 +168,8 @@ function statistiques({ paniers, demandes, devis, jours = 30, now = Date.now() }
 }
 
 /* ======================================================================== */
-function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, log = console, estimerLigne }) {
+function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, log = console, estimerLigne, externe = () => null }) {
+  /* autres liens à offre qui passent par le même chemin (Relance anniversaire : /a/<code>, server/relance-anniv.js) */
   const reglages = async () => normaliser((await store.get('_remarketing/reglages')) || { ...DEFAUT, etapes: DEFAUT.etapes });
   const tous = async () => (await store.list('paniers')).map(x => x.data).filter(Boolean);
   const jetonStop = async id => DIF.jeton(await secret(), 'panier|' + id);
@@ -230,6 +231,7 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
   async function offreValable(code, now = Date.now()) {
     if (!/^[\w-]{6,20}$/.test(String(code || ''))) return null;
     const p = (await tous()).find(x => x.code === code);
+    if (!p && externe()) return externe().offreValable(code, now);
     if (!p || !p.offre || p.offre.type === 'aucune') return null;
     if (Date.parse(p.offre.jusquau) < now) return null;
     return { ...p.offre, nom: nomOffre(p.offre), panierId: p.id };
@@ -237,7 +239,7 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
   async function reprise(code) {
     if (!/^[\w-]{6,20}$/.test(String(code || ''))) return null;
     const p = (await tous()).find(x => x.code === code);
-    if (!p) return null;
+    if (!p) return externe() ? externe().reprise(code) : null;
     await store.set('paniers/' + p.id, { ...p, clics: (p.clics || 0) + 1, clicLe: new Date().toISOString() });
     const o = p.offre && p.offre.type !== 'aucune' && Date.parse(p.offre.jusquau) > Date.now() ? { type: p.offre.type, valeur: p.offre.valeur, minCents: p.offre.minCents, texte: texteOffre(p.offre), jusquau: p.offre.jusquau, fin: dateLongue(p.offre.jusquau) } : null;
     return { lignes: p.statut === 'converti' ? [] : p.lignes, contact: p.contact, evenement: p.evenement, offre: o, cle: p.cle };
