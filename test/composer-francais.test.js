@@ -209,3 +209,20 @@ test('buffet chinois : même compositeur (nems toujours en entrée, sans dessert
   assert.ok(!pd.lignes.some(l => l.groupe === 'Entrées') && pd.lignes.some(l => l.groupe === 'Desserts') && pd.lignes.some(l => l.groupe === 'Plats'));
   assert.match(pd.titre, /menu chinois plat \+ dessert/);
 });
+
+test('Sans porc (chinois et antillais, choix à l’unité) : aucun produit avec du porc, ni en cas de doute', () => {
+  const S = 'buffet-antillais', mk = (slug, titre, rangement, unite, prixCents, ordre) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min: 5, prixCents, ordre });
+  const L = [mk('boudin', 'Boudin antillais', 'entrees', 'pièce', 150, 1), mk('acras', 'Acras de morue', 'entrees', 'pièce', 65, 2), mk('pate', 'Mini pâté antillais au porc', 'entrees', 'pièce', 200, 3),
+    mk('porc', 'Colombo de porc', 'plats', 'portion', 1990, 4), mk('colp', 'Colombo de poulet', 'plats', 'portion', 1990, 5), mk('rs', 'Rougail saucisse', 'plats', 'portion', 1590, 6),
+    mk('har', 'Haricots rouges', 'accompagnements', 'portion', 290, 7), mk('riz', 'Riz nature', 'accompagnements', 'portion', 290, 8), mk('d', 'Salade de fruits', 'desserts', 'portion', 590, 9)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  for (const essai of [0, 1, 2]) for (const o of [{}, { sansDessert: true }, { sansEntree: true }]) {
+    const r = composerFrancais(C, { spe: S, type: 'unite', invites: 40, essai, sansPorc: true, ...o });
+    const s = r.lignes.map(l => l.slug);
+    assert.ok(!s.some(x => ['boudin', 'pate', 'porc', 'rs', 'har'].includes(x)), s.join(','));
+    assert.strictEqual(r.lignes.find(l => l.groupe === 'Plats')?.slug, 'colp');
+    assert.match(r.titre, /sans porc/);
+  }
+  assert.ok(composerFrancais(C, { spe: S, type: 'unite', invites: 40 }).lignes.some(l => l.slug === 'boudin')); /* case non cochée : boudin proposé */
+  assert.ok(!composerFrancais(c, { invites: 40, sansPorc: true }).titre.includes('sans porc')); /* pas sur le compositeur français */
+});

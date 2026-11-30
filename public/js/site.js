@@ -258,6 +258,10 @@
       } catch { if (moi === tour) out.innerHTML = '<p class="compo-msg">La proposition n’a pas pu être calculée. Réessayez dans un instant.</p>'; }
     };
     f.addEventListener('submit', e => { e.preventDefault(); essai = 0; lance(); });
+    /* « Sans porc » (Buffet chinois) : seulement avec Entrée plat dessert, Entrée + plat ou Plat + dessert, pas avec Buffet */
+    const sp = $('[data-sans-porc]', f);
+    const majSp = () => { if (!sp) return; const off = !/^unite/.test(f.elements.formule?.value || ''); sp.disabled = off; if (off) sp.checked = false; sp.closest('label').classList.toggle('off', off); };
+    f.addEventListener('change', majSp); majSp();
 
     /* Partager le moteur ou la proposition (Jean-Luc, 2026-11-29) : lien vers la page avec l'encadré pré-rempli
        (#compo:invites=50&formule=…) ; avec une proposition affichée, le lien la recompose à l'identique (même essai).

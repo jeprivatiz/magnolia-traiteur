@@ -2138,3 +2138,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .sm-page .phero.land .crumbs { display: none; }
 }
 @media (max-width: 860px) { .sm-pave b { max-width: 240px; } }
+
+/* « Sans porc » (Buffet chinois, 2026-11-30) : case à cocher en plus d'un choix à l'unité */
+.compo-sel .compo-sp { margin-top: 4px; padding-top: 8px; border-top: 1px dashed #e0d3b8; }
+.compo-sel .compo-sp.off { opacity: .45; }

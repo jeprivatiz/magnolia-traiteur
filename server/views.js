@@ -223,7 +223,8 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
         <label><input type="radio" name="formule" value="buffet" checked> 🍽️ Buffet <small>(nos formules ${esc(cuisine)}es)</small></label>
         <label><input type="radio" name="formule" value="unite"> 🥘 Entrée, plat, dessert <small>(produits à l’unité)</small></label>
         <label><input type="radio" name="formule" value="unite-ep"> 🍛 Entrée + plat <small>(produits à l’unité)</small></label>
-        <label><input type="radio" name="formule" value="unite-pd"> 🍰 Plat + dessert <small>(produits à l’unité)</small></label>` : `
+        <label><input type="radio" name="formule" value="unite-pd"> 🍰 Plat + dessert <small>(produits à l’unité)</small></label>${CF.AVEC_SANS_PORC.has(spe) ? `
+        <label class="compo-sp"><input type="checkbox" name="sansPorc" value="oui" data-sans-porc> 🚫 Sans porc <small>(avec les choix à l’unité)</small></label>` : ''}` : `
         <label><input type="radio" name="formule" value="aperitif"> 🥂 Cocktail apéritif <small>(avant un repas)</small></label>
         <label><input type="radio" name="formule" value="dinatoire" checked> 🍸 Cocktail dînatoire <small>(15 pièces et plus)</small></label>
         <label><input type="radio" name="formule" value="buffet"> 🍽️ Buffet</label>`}
