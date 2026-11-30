@@ -2346,6 +2346,20 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisPrix1: true });
   }
 
+  /* Haricots rouges (Jean-Luc, 2026-11-30) : allergènes renseignés d'après la recette antillaise classique (haricots rouges
+     mijotés avec oignon, ail, cive, thym, piment, huile et lard) : aucun des 14 allergènes réglementaires. Toutes les fiches
+     « Haricots rouges », sauf si des allergènes y ont été cochés à la main. Une fois ; modifiable ensuite au back-office. */
+  const RHr = await store.get('site/reglages');
+  if (RHr && !RHr.haricotsAllergenes1) {
+    const sans = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^haricots? rouges?\b/.test(sans(p.titre))) continue;
+      if ((p.allergenes || []).length && !p.allergenesAuto) continue;
+      await store.set('produits/' + id, { ...p, allergenes: [], allergenesAuto: false, sansAllergene: true });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), haricotsAllergenes1: true });
+  }
+
   /* Buffet antillais, « Produits divers à l'unité » (Jean-Luc, 2026-11-25) : les plateaux de mini wraps et de mini club
      sandwichs ne s'affichent plus sur cette page (ils restent sur le buffet africain et dans Coffrets & plateaux) ; le grand
      pack traiteur de la page est masqué (le pack est proposé dans le panier) ; l'animation sorbet coco passe aux desserts.

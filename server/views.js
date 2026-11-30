@@ -1126,8 +1126,10 @@ function plateau3dHtml(c, r, liste) {
 function allergenesHtml(p) {
   const l = p.allergenes || [];
   if (!l.length && (p.tva || 10) !== 10) return '';
+  /* `sansAllergene` (case « Aucun des 14 allergènes » du back-office) : la recette n'en contient aucun, on le dit clairement */
   return `<section class="allerg-f" aria-label="Allergènes"><h2>Allergènes</h2>${l.length
     ? `<p class="pastilles">${l.map(a => `<span>${esc(a)}</span>`).join('')}</p>`
+    : p.sansAllergene ? '<p class="pastilles"><span class="aucun">Aucun des 14 allergènes réglementaires dans la recette</span></p>'
     : '<p class="small">Liste détaillée sur simple demande.</p>'}<p class="small">Préparé dans un laboratoire qui travaille aussi les 14 allergènes réglementaires : des traces sont possibles. <a href="/allergenes">En savoir plus</a></p><p class="allerg-contact">Merci de nous contacter pour parler des produits qui vous sont contre-indiqués avant validation de votre devis.</p></section>`;
 }
 /* Fiches liées (Jean-Luc, 2026-11-25, modèle : Open bar vins et champagnes) : au lieu d'afficher le prix des barmans ou des verres,

@@ -764,6 +764,7 @@ body.noscroll .partage { display: none; }
 .allerg-f h2 { font: 600 .72rem/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; margin: 0 0 10px; color: #1b211e; }
 .allerg-f .pastilles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .allerg-f .pastilles span { padding: 4px 11px; border-radius: 999px; background: #fff3dc; border: 1px solid #e8c98a; color: #6b4a12; font-size: .82rem; font-weight: 500; }
+.allerg-f .pastilles span.aucun { background: #eaf4ec; border-color: #9cc5a5; color: #1f5130; }
 .allerg-f .small { margin: 0; }
 .allerg-f .small + .small { margin-top: 6px; }
 .allerg-f .allerg-contact { margin: 8px 0 0; font-weight: 600; font-size: .86rem; color: #1b211e; }
