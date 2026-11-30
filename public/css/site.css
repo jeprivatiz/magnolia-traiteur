@@ -2112,3 +2112,27 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .sel-rmk { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #f6efe1; border: 1px solid #e2cfa6; color: #4d3a1a; line-height: 1.45; }
 .sel-rmk[hidden] { display: none; }
 .sel-garde { margin: -4px 0 12px; color: #6b716d; line-height: 1.45; }
+
+/* Saveurs du monde : le pavé en vedette (au centre de la bande, ou à tour de rôle sur ordinateur) s'éclaire et grossit légèrement,
+   la photo du haut prend l'ambiance de son pays et son nom s'écrit en fin tout en haut (Jean-Luc, 2026-11-30) */
+.sm-pave { transition: background .5s, border-color .5s, transform .5s ease, box-shadow .5s, filter .5s; }
+.sm-paves { padding-right: 16px; }
+.sm-pave.vedette:not(.on) { background: #c9a061; border-color: #e2c495; filter: brightness(1.06); transform: scale(1.04); transform-origin: left center; box-shadow: 0 0 0 1px rgba(226, 196, 149, .6), 0 10px 28px rgba(201, 160, 97, .45); }
+.phero-nom { position: absolute; top: clamp(14px, 3vh, 26px); left: 0; right: 0; z-index: 2; margin: 0; text-align: center; color: #fff; font-family: Jost, Poppins, sans-serif; font-weight: 300; font-size: clamp(.72rem, 1.1vw, .86rem); letter-spacing: .38em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); opacity: 0; transform: translateY(-4px); transition: opacity .6s ease, transform .6s ease; pointer-events: none; }
+.phero-nom.on { opacity: .92; transform: none; }
+@media (max-width: 860px) {
+  .sm-paves { padding-top: 10px; padding-bottom: 14px; }
+  .sm-paves { padding-right: 16px; }
+  .sm-pave.vedette:not(.on) { transform: scale(1.08); transform-origin: center; }
+  .phero-nom { letter-spacing: .3em; }
+}
+@media (prefers-reduced-motion: reduce) { .sm-pave, .phero-nom { transition: none; } }
+/* téléphone : la bande des pavés passe juste sous la photo, pour voir les deux ensemble (Jean-Luc, 2026-11-30) */
+@media (max-width: 860px) {
+  .sm-globe .sm-paves { order: 1; background: #12261d; padding-top: 12px; padding-bottom: 14px; }
+  .sm-globe .sm-tete { order: 2; }
+  .sm-page .phero.land { min-height: 0; }
+  .sm-page .phero.land .phero-c { padding-top: 58px; padding-bottom: 26px; }
+  .sm-page .phero.land .crumbs { display: none; }
+}
+@media (max-width: 860px) { .sm-pave b { max-width: 240px; } }
