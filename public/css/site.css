@@ -1736,6 +1736,8 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 .lp-defile .marquee-t span { font-size: 1.35rem; }
 .lp-defile .marquee-t i { color: #1d3b2f; }
 .lp-top { margin-top: 44px; }
+/* produits à l'unité juste sous « Nos buffets » (page antillaise) : un peu d'air entre les deux */
+.lp-top + #prestations { margin-top: 56px; }
 .lp-top .spe-bloc h2, .lp-unite-h h2 { font-size: clamp(2rem, 4vw, 2.8rem); }
 .lp-avis { padding: 64px 0; margin: 40px 0 0; }
 .lp-avis-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; }
