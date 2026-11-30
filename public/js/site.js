@@ -620,8 +620,20 @@
     });
     html += `<label class="conf-l">Vos annotations et souhaits <small>(facultatif)</small><textarea name="note" rows="2" placeholder="Allergies, présentation, horaire…"></textarea></label>`;
     body.innerHTML = html;
+    /* plateaux à composer (Jean-Luc, 2026-11-30) : un plateau à la fois, pour savoir quelle entrée va avec quel plat.
+       Chaque plateau devient sa propre ligne (quantité 1, « Plateau 2 : Marie » en note), visible sur le devis et le bon de préparation. */
+    const unParUn = (P.groupes || []).some(g => g.par === 'plateau' && g.mode === 'quantites' && !g.libre);
+    let numPl = 0, dernier = null;
+    if (unParUn) {
+      const cq = $('.conf-q', body); if (cq) { cq.hidden = true; cq.style.display = 'none'; }
+      numPl = sel.all().filter(l => l.slug === P.slug).length + 1;
+      body.insertAdjacentHTML('afterbegin', `<div class="pl-un" data-pl-un><p class="pl-un-t">🍱 Vous composez <b>un plateau à la fois</b> : chaque plateau garde son entrée, son plat et son dessert. Ensuite, composez le suivant.</p><label class="conf-l pl-un-l"><span><b>Plateau <span data-pl-n>${numPl}</span></b> · prénom de la personne <small>(facultatif)</small></span><input name="convive" maxlength="40" placeholder="Ex. Marie" autocomplete="off"></label></div>`);
+      $$('button[type=submit][value=add]', form).forEach(b => { b.textContent = 'Ajouter ce plateau'; });
+      $$('button[type=submit][value=devis]', form).forEach(b => { b.textContent = 'Ajouter ce plateau et demander mon devis'; });
+    }
 
     const q = form.qte;
+    if (unParUn && q) q.value = 1;
     const read = () => {
       const qte = q ? Math.max(P.min || 1, +q.value || 0) : 1;
       let sup = 0; const choix = {}, labels = [], supps = [];
@@ -783,6 +795,25 @@
     $$('[data-q]', form).forEach(b => b.addEventListener('click', () => { const step = perPers && +q.value >= 20 ? 5 : 1; q.value = Math.max(P.min || 1, (+q.value || 0) + (+b.dataset.q) * step); refresh(); }));
     refresh();
     let go = 'add';
+    /* après « Ajouter ce plateau » : récapitulatif, puis plateau suivant (choix remis à zéro) ou le même plateau encore une fois */
+    const platSuivant = (etiq, resume) => {
+      const box = $('[data-pl-un]', form); if (!box) return;
+      let ok = $('[data-pl-ok]', box);
+      if (!ok) { box.insertAdjacentHTML('beforeend', '<div class="pl-ok" data-pl-ok aria-live="polite"></div>'); ok = $('[data-pl-ok]', box); }
+      const nb = sel.all().filter(l => l.slug === P.slug).length;
+      ok.innerHTML = `<p>✓ <b>${esc(etiq)}</b> ajouté${resume ? ' : ' + esc(resume) : ''}.<br><small>${nb} plateau${nb > 1 ? 'x' : ''} ${esc(String(P.titre || '').split(' · ').pop())} dans votre sélection.</small></p><div class="row"><button type="button" class="btn btn-or sm" data-pl-next>Composer le plateau suivant</button><button type="button" class="btn btn-line sm" data-pl-dup>Ajouter le même plateau</button><a class="btn btn-line sm" href="/ma-selection">Voir ma sélection</a></div>`;
+      numPl = nb + 1;
+      $('[data-pl-next]', ok).onclick = () => {
+        $$('[data-oq]', form).forEach(i => { i.value = 0; }); if (form.convive) form.convive.value = ''; if (form.note) form.note.value = '';
+        $('[data-pl-n]', form).textContent = numPl; ok.remove(); refresh(); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+      $('[data-pl-dup]', ok).onclick = () => {
+        if (!dernier) return;
+        const e2 = `Plateau ${numPl}`; sel.add({ ...dernier, note: [e2, dernier.note].filter(Boolean).join(' · ') });
+        platSuivant(e2, dernier.resume);
+      };
+      ok.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
     $$('button[type=submit]', form).forEach(b => b.addEventListener('click', () => { go = b.value; }));
     form.addEventListener('submit', e => {
       e.preventDefault();
@@ -804,9 +835,12 @@
         if (!g.facultatif && n === 0) { toast('Choisissez au moins une option : ' + (g.titre || '')); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
         if (g.exact && n !== +fs.dataset.max) { toast(`Choisissez exactement ${fs.dataset.max} options : ${g.titre || ''}`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
-      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
+      if (unParUn) dernier = { slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
+      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
       r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
+      else if (unParUn) platSuivant(etiq, r.labels.join(', '));
       else toast(r.props.length ? `Ajouté à votre sélection, avec ${r.props.length > 1 ? r.props.length + ' propositions' : '1 proposition'}.` : 'Ajouté à votre sélection.', ['Voir ma sélection', '/ma-selection']);
     });
   });
