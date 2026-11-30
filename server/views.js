@@ -695,6 +695,7 @@ const LANDINGS = {
   },
   'buffet-libanais': {
     surtitre: 'Traiteur libanais · par Magnolia Traiteur',
+    instaApresUnite: true, // bandeau Instagram juste après les produits à l'unité (mezzés, plats, accompagnements, desserts) (Jean-Luc, 2026-11-30)
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'La générosité libanaise à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur libanais sur Paris et l’Île-de-France', 'Mezzés, grillades et douceurs orientales', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
