@@ -2118,13 +2118,15 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .sm-pave { transition: background .5s, border-color .5s, transform .5s ease, box-shadow .5s, filter .5s; }
 .sm-paves { padding-right: 16px; }
 .sm-pave.vedette:not(.on) { background: #c9a061; border-color: #e2c495; filter: brightness(1.06); transform: scale(1.04); transform-origin: left center; box-shadow: 0 0 0 1px rgba(226, 196, 149, .6), 0 10px 28px rgba(201, 160, 97, .45); }
-.phero-nom { position: absolute; top: clamp(14px, 3vh, 26px); left: 0; right: 0; z-index: 2; margin: 0; text-align: center; color: #fff; font-family: Jost, Poppins, sans-serif; font-weight: 300; font-size: clamp(.72rem, 1.1vw, .86rem); letter-spacing: .38em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); opacity: 0; transform: translateY(-4px); transition: opacity .6s ease, transform .6s ease; pointer-events: none; }
-.phero-nom.on { opacity: .92; transform: none; }
+.phero-nom { position: absolute; top: clamp(14px, 3vh, 26px); left: 0; right: 0; z-index: 2; margin: 0; text-align: center; color: #fff; font-family: Jost, Poppins, sans-serif; font-weight: 400; font-size: clamp(1.15rem, 2.2vw, 1.72rem); line-height: 1.2; letter-spacing: .26em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 2px 14px rgba(0, 0, 0, .55); opacity: 0; transform: translateY(-4px); transition: opacity .6s ease, transform .6s ease; pointer-events: none; }
+.phero-nom.on { opacity: 1; transform: none; }
+.phero-nom span { display: inline-block; transform-origin: 50% 0; will-change: transform; padding-left: .26em; }
 @media (max-width: 860px) {
   .sm-paves { padding-top: 10px; padding-bottom: 14px; }
   .sm-paves { padding-right: 16px; }
   .sm-pave.vedette:not(.on) { transform: scale(1.08); transform-origin: center; }
-  .phero-nom { letter-spacing: .3em; }
+  .phero-nom { letter-spacing: .14em; font-size: 1.1rem; padding: 0 12px; }
+  .phero-nom span { padding-left: .14em; }
 }
 @media (prefers-reduced-motion: reduce) { .sm-pave, .phero-nom { transition: none; } }
 /* téléphone : la bande des pavés passe juste sous la photo, pour voir les deux ensemble (Jean-Luc, 2026-11-30) */
