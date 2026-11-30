@@ -97,7 +97,7 @@ function depart(liste, k, essai, melange) {
 
 /* produits : liste imposée (compositeur d'une spécialité, ex. Buffet antillais « produits à l'unité ») : pas de filtre
    végétarien, les accompagnements sont servis comme accompagnements ; sansPack : le client a déjà pris un pack */
-function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false, seulesEntrees = false, sortes: sortesImposees = null, genereux = true } = {}) {
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false, seulesEntrees = false, sortes: sortesImposees = null, genereux = true, familles = {} } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
   /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
   const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
@@ -134,7 +134,16 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   for (const [k] of COURS) {
     const n = Math.min(K[k], parCours[k].length);
     choix[k] = depart(parCours[k], n, 0, !seul);
+    /* familles[cours] (La carte Magnolia, Jean-Luc 2026-11-30) : un produit de chaque famille (un poisson ET une viande) */
+    const fam = familles[k];
+    if (fam && n >= 2) {
+      const F = [...new Set(parCours[k].map(fam))];
+      const un = F.map(f => parCours[k].find(p => fam(p) === f)).filter(Boolean);
+      choix[k] = [...un, ...parCours[k].filter(p => !un.includes(p))].slice(0, n);
+    }
   }
+  /* un remplaçant garde la famille du produit remplacé (poisson pour poisson, viande pour viande) */
+  const memeFam = (k, a, b) => !familles[k] || familles[k](a) === familles[k](b);
   if (seulesEntrees) { choix.plats = []; choix.feculents = []; choix.desserts = []; } /* « Entrées en assortiment » (Buffet indien, Jean-Luc 2026-11-30) */
   if (sansEntree) choix.entrees = []; /* « Plat + dessert » (Jean-Luc 2026-11-30) */
   if (sansDessert) choix.desserts = []; /* « Entrée + plat » (compositeur antillais, Jean-Luc 2026-11-30) */
@@ -148,7 +157,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
       for (const [k] of COURS) for (const p of choix[k]) {
         if (gardes.has(p)) continue;
         /* plusieurs spécialités : on remplace d'abord par un produit de la même spécialité, pour garder le mélange équilibré */
-        const moins = parCours[k].filter(x => !choix[k].includes(x) && pu(x) < pu(p)).sort((a, b) => pu(a) - pu(b));
+        const moins = parCours[k].filter(x => !choix[k].includes(x) && memeFam(k, x, p) && pu(x) < pu(p)).sort((a, b) => pu(a) - pu(b));
         const q = moins.find(x => x.sous === p.sous) || moins[0];
         if (q && (!mieux || pu(p) - pu(q) > mieux.gain)) mieux = { k, p, q, gain: pu(p) - pu(q) };
       }
@@ -174,7 +183,7 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
       for (const [k] of COURS) {
         for (const p of choix[k].slice().sort((a, b) => pu(a) - pu(b))) {
           if (gardes.has(p) || enTete.has(p)) continue;
-          const ok = parCours[k].filter(x => !choix[k].includes(x) && pu(x) > pu(p) && (() => { const av = choix[k]; choix[k] = av.map(y => y === p ? x : y); const r = coutPers() <= budgetPers * MARGE_BUDGET; choix[k] = av; return r; })());
+          const ok = parCours[k].filter(x => !choix[k].includes(x) && memeFam(k, x, p) && pu(x) > pu(p) && (() => { const av = choix[k]; choix[k] = av.map(y => y === p ? x : y); const r = coutPers() <= budgetPers * MARGE_BUDGET; choix[k] = av; return r; })());
           const q = ok.find(x => x.sous === p.sous) || (seul ? ok[0] : null);
           if (q) { choix[k] = choix[k].map(y => y === p ? q : y); fait = true; break; }
         }

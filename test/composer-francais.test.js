@@ -257,14 +257,36 @@ test('La carte Magnolia : repas à l’assiette (une entrée, un plat, un desser
   const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([[S, L.slice(0, -1)], ['indispensables', [L[L.length - 1]]]]) };
   const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 80, fromage: true, artTable: true });
   const g = r.lignes.map(l => [l.groupe, l.slug, l.qte]);
-  assert.deepStrictEqual(r.lignes.map(l => l.groupe), ['Entrées', 'Plats', 'Fromage', 'Desserts', 'Art de la table'], JSON.stringify(g));
-  assert.ok(r.lignes.every(l => l.qte === 80), JSON.stringify(g));
-  assert.match(r.titre, /Votre menu Magnolia \(entrée, plat, fromage, dessert\) pour 80 invités/);
+  assert.deepStrictEqual(r.lignes.map(l => l.groupe), ['Entrées', 'Plats', 'Plats', 'Fromage', 'Desserts', 'Art de la table'], JSON.stringify(g));
+  assert.ok(r.lignes.every(l => l.qte === (l.groupe === 'Plats' ? 40 : 80)), JSON.stringify(g)); /* 2 plats : 40 + 40 */
+  assert.match(r.titre, /Votre menu Magnolia \(entrée, poisson ou viande, fromage, dessert\) pour 80 invités/);
   const ep = composerFrancais(C, { spe: S, type: 'unite', sansDessert: true, invites: 80 });
-  assert.deepStrictEqual(ep.lignes.map(l => l.groupe), ['Entrées', 'Plats']);
+  assert.deepStrictEqual(ep.lignes.map(l => l.groupe), ['Entrées', 'Plats', 'Plats']);
   const sp = composerFrancais(C, { spe: S, type: 'unite', sansEntree: true, sansPorc: true, invites: 80, essai: 1 });
   assert.ok(!sp.lignes.some(l => ['rp', 'bourg'].includes(l.slug)), JSON.stringify(sp.lignes.map(l => l.slug))); /* bourguignon : souvent des lardons */
   const b = composerFrancais(C, { spe: S, type: 'unite', invites: 80, fromage: true, budgetCents: 5000 }); /* 50 € par personne */
   assert.ok(b.totalCents <= 80 * 5000 * 1.05 && b.totalCents > 80 * 4419, b.totalCents);
   assert.ok(!b.lignes.some(l => /pack/i.test(l.titre)));
+});
+
+test('La carte Magnolia : dès 20 invités un poisson ET une viande, gardés même pour tenir ou monter le budget ; service à table 1 pour 10', () => {
+  const S = 'carte-magnolia', mk = (slug, titre, rangement, prixCents) => ({ slug, titre, rubrique: S, rangement, unite: 'personne', min: 5, prixCents });
+  const L = [mk('carp', 'Carpaccio de tomates', 'entrees', 690), mk('fg', 'Foie gras', 'entrees', 790), mk('bourg', 'Bœuf bourguignon', 'plats', 2189), mk('blq', 'Blanquette de veau', 'plats', 2629),
+    mk('magret', 'Magret de canard', 'plats', 2849), mk('cab', 'Dos de cabillaud', 'plats', 2629), mk('saumon', 'Saumon, sauce beurre blanc', 'plats', 2849), mk('pb', 'Paris-Brest', 'desserts', 790),
+    { slug: 'personnel-de-service-polyvalent', titre: 'Personnel de service', rubrique: 'personnel', unite: 'heure', min: 4, prixCents: 4188 }];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([[S, L.slice(0, -1)]]) };
+  const poisson = l => /cabillaud|saumon/i.test(l.titre);
+  for (const [budgetCents, essai] of [[0, 0], [0, 1], [0, 2], [3000, 0], [6000, 0], [4000, 3]]) {
+    const r = composerFrancais(C, { spe: S, type: 'unite', sansDessert: true, invites: 40, budgetCents, essai });
+    const P = r.lignes.filter(l => l.groupe === 'Plats');
+    assert.strictEqual(P.length, 2, JSON.stringify(P));
+    assert.ok(P.some(poisson) && P.some(l => !poisson(l)), JSON.stringify(P.map(l => l.titre)));
+    assert.ok(P.every(l => l.qte === 20));
+  }
+  const riche = composerFrancais(C, { spe: S, type: 'unite', sansDessert: true, invites: 40, budgetCents: 6000 });
+  assert.ok(riche.lignes.some(l => l.slug === 'fg')); /* gros budget : la plus belle entrée */
+  assert.strictEqual(composerFrancais(C, { spe: S, type: 'unite', invites: 15 }).lignes.filter(l => l.groupe === 'Plats').length, 1);
+  const pers = composerFrancais(C, { spe: S, type: 'unite', invites: 40, personnel: true }).lignes.find(l => l.groupe === 'Personnel');
+  assert.strictEqual(pers?.qte, 16); /* 4 personnes × 4 h */
+  assert.match(pers.conseil, /1 personne de service pour 10 invités, soit 4 pour 40 invités/);
 });

@@ -55,6 +55,12 @@ const PRIORITES = { 'buffet-antillais': {
    « Art de la table » mis en avant (souvent des mariages) : assiettes, couverts et verres pour chaque invité. */
 const CARTE = 'carte-magnolia';
 const SORTES_CARTE = { entrees: 1, plats: 1, feculents: 0, desserts: 1 };
+/* dès 20 invités, 2 plats : un poisson et une viande (Jean-Luc, 2026-11-30), quantités réparties entre les deux */
+const CARTE_DEUX_PLATS = 20;
+const POISSON = /poisson|cabillaud|saumon|saint-jacques|thon|bar\b|dorade|sole|lotte|crevette|gambas|homard|langouste|truite|merlu|colin|daurade/i;
+const FAMILLES_CARTE = { plats: p => POISSON.test(p.titre || '') ? 'poisson' : 'viande' };
+/* service à table : 1 personne de service pour 10 invités (Jean-Luc, 2026-11-30), contre 1 pour 25 en buffet */
+const INVITES_PAR_SERVEUR_TABLE = 10;
 const ART_TABLE = ['vaisselle-complete', 'set-de-vaisselle-complet-par-personne', 'grand-pack-traiteur-vaisselle-en-dur'];
 const CONSEIL_ART = '🍽️ Art de la table : assiettes, couverts et verres pour chacun de vos invités. Une belle table, rien à prévoir, et nous reprenons tout après la réception.';
 /* « Entrées en assortiment » (Jean-Luc, 2026-11-30) : 5e choix du Buffet indien, entrées à l'unité seulement */
@@ -202,7 +208,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   seulesEntrees = type === 'unite' && AVEC_ASSORTIMENT.has(spe) && !!seulesEntrees;
   sansPorc = type === 'unite' && AVEC_SANS_PORC.has(spe) && !!sansPorc;
   fromage = carte && !!fromage;
-  const services = [!sansEntree && 'entrée', 'plat', fromage && 'fromage', !sansDessert && 'dessert'].filter(Boolean);
+  const services = [!sansEntree && 'entrée', carte && Math.round(+invites || 0) >= CARTE_DEUX_PLATS ? 'poisson ou viande' : 'plat', fromage && 'fromage', !sansDessert && 'dessert'].filter(Boolean);
   const nomType = carte ? `menu Magnolia (${services.join(', ')})${sansPorc ? ' sans porc' : ''}` : spe ? (type === 'unite' ? (seulesEntrees ? `assortiment d’entrées ${cuisine}nes` : sansDessert ? `menu ${cuisine} entrée + plat` : sansEntree ? `menu ${cuisine} plat + dessert` : `menu ${cuisine} à l’unité`) + (sansPorc ? ' sans porc' : '') : `buffet ${cuisine}`) : type === 'buffet' ? 'buffet' : moment === 'aperitif' ? 'cocktail apéritif' : 'cocktail dînatoire';
   invites = Math.max(MIN_INVITES, Math.min(2000, Math.round(+invites || 0)));
   essai = Math.max(0, Math.min(50, Math.round(+essai || 0)));
@@ -247,11 +253,11 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   }
   if (personnel) {
     const p = c.bySlug.get(SLUG_PERSONNEL);
-    const nb = Math.max(1, Math.ceil(invites / INVITES_PAR_SERVEUR));
+    const nb = Math.max(1, Math.ceil(invites / (carte ? INVITES_PAR_SERVEUR_TABLE : INVITES_PAR_SERVEUR)));
     if (p && p.statut !== 'masque' && p.prixCents > 0) {
       extras.push({ nom: 'le personnel de service', lignes: [ligne(p, nb * HEURES_PERSONNEL, 'Personnel', { resume: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h`, info: `${nb} personne${nb > 1 ? 's' : ''} × ${HEURES_PERSONNEL} h = ${nb * HEURES_PERSONNEL} heures · ${eu(p.prixCents)} / heure`,
         /* conseil bien visible sur la ligne (Jean-Luc, 2026-11-29) : 1 personne de service pour 25 invités, arrondi au-dessus */
-        conseil: `👥 Pour ${invites} invités, nombre de personnes de service recommandé : ${nb}` })] });
+        conseil: carte ? `👥 Repas servi à table : 1 personne de service pour ${INVITES_PAR_SERVEUR_TABLE} invités, soit ${nb} pour ${invites} invités` : `👥 Pour ${invites} invités, nombre de personnes de service recommandé : ${nb}` })] });
     }
   }
   const O = options(c);
@@ -280,7 +286,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     const qFr = fr ? Math.max(fr.min || 1, invites) : 0, coutFr = fr ? qFr * fr.prixCents : 0;
     const compo = fb => {
       const m = composer(c, { produits: P, invites, budgetCents: fb ? Math.max(1, fb - coutFr) : 0, budgetTotal: true, essai, sansPack: dejaPack, priorites: PRIORITES[spe] || {}, sansDessert, sansEntree, seulesEntrees,
-        ...(carte ? { sortes: SORTES_CARTE, genereux: false } : {}) });
+        ...(carte ? { sortes: { ...SORTES_CARTE, plats: invites >= CARTE_DEUX_PLATS ? 2 : 1 }, genereux: false, familles: FAMILLES_CARTE } : {}) });
       if (fr) {
         const i = m.lignes.findIndex(l => l.cours === 'desserts' || l.cours === 'pack');
         m.lignes.splice(i < 0 ? m.lignes.length : i, 0, { cours: 'fromages', coursNom: 'Fromage', slug: fr.slug, titre: fr.titre, rubrique: fr.rubrique, unite: fr.unite, min: fr.min || 1, prixCents: fr.prixCents, qte: qFr, totalCents: coutFr, photo: fr.photos?.[0]?.src || '', href: `/${fr.rubrique}/${fr.slug}` });
