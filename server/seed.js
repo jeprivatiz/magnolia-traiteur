@@ -17,7 +17,7 @@ const tvaProduit = p => (p.rubrique === 'boissons' && ALCOOL.test(p.titre) && !/
 const TVA_RUBRIQUE = { 'personnel': 20, 'musique-animations': 20, 'lieux': 20, 'indispensables': 20 };
 
 /* bulles sous la recherche de l'accueil, dans l'ordre choisi par Jean-Luc (2026-11-23) :
-   toute la nourriture d'abord, puis les options, « Lieu à privatiser » en dernier ; sans lien = recherche du mot */
+   toute la nourriture d'abord, puis les options, « Lieux à privatiser » en dernier ; sans lien = recherche du mot */
 const SUGGESTIONS_ACCUEIL = [
   { label: 'Buffet & cocktail français', lien: '/cocktails-buffets' },
   { label: 'Buffet antillais', lien: '/saveurs-du-monde/buffet-antillais' },
@@ -29,7 +29,7 @@ const SUGGESTIONS_ACCUEIL = [
   { label: 'DJ', lien: '' },
   { label: 'Louer des verres', lien: '/boutique?q=verres' },
   { label: 'Personnel de service', lien: '/personnel' },
-  { label: 'Lieu à privatiser', lien: '/lieux' },
+  { label: 'Lieux à privatiser', lien: '/lieux' },
 ];
 /* La maison, à côté de « Une seule maison, une seule demande » : soirée corporate, vraie photo (Unsplash, Jean-Luc 2026-11-22) */
 const PHOTO_MAISON_INTRO = 'https://images.unsplash.com/photo-1768508948849-b2ee9e074ab1?auto=format&fit=crop&w=1600&q=80';
@@ -1090,6 +1090,13 @@ async function initSousRubriques(store, { log = console } = {}) {
     let sg = (RSb6.accueil?.suggestions || []).map(x => /^pi[eè]ces? mont[ée]es?$/i.test(nom(x)) ? { label: 'Coffrets à partager', lien: '/coffrets-plateaux' } : x);
     sg = sg.filter((x, i) => !/^coffrets à partager$/i.test(nom(x)) || sg.findIndex(y => /^coffrets à partager$/i.test(nom(y))) === i);
     await store.set('site/reglages', { ...RSb6, accueil: { ...(RSb6.accueil || {}), suggestions: sg }, bullesAccueil6: true });
+  }
+  /* Jean-Luc (2026-11-30) : bulle « Lieu à privatiser » au pluriel (on en a plusieurs). Une fois, seul ce libellé change. */
+  const RSb7 = await store.get('site/reglages');
+  if (RSb7 && !RSb7.bullesAccueil7) {
+    const nom = x => String(typeof x === 'string' ? x : x?.label || '').trim();
+    const sg = (RSb7.accueil?.suggestions || []).map(x => !/^lieu à privatiser$/i.test(nom(x)) ? x : typeof x === 'string' ? 'Lieux à privatiser' : { ...x, label: 'Lieux à privatiser' });
+    await store.set('site/reglages', { ...RSb7, accueil: { ...(RSb7.accueil || {}), suggestions: sg }, bullesAccueil7: true });
   }
   /* prix corrigé par Jean-Luc (2026-11-22) : le brouillon avait repris le prix de « Entrées + plat » (21,90 €). Une fois. */
   const RSc = await store.get('site/reglages');
