@@ -39,8 +39,8 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(L.length, 7, "3 incontournables + 4 plateaux du mois");
     assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
-    for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.equal(x.photos[0].src, '/site/c/plateaux-repas/plateau-du-jour.webp'); }
-    for (const x of L.slice(2)) assert.match(x.photos[0].src, /-v2\.webp$/, 'photo de Jean-Luc : ' + x.slug);
+    for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); if (!['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton'].includes(x.slug)) assert.equal(x.photos[0].src, '/site/c/plateaux-repas/plateau-du-jour.webp'); }
+    for (const x of L.slice(2)) if (x.slug !== 'plateau-repas-tradition-francaise') assert.match(x.photos[0].src, /-v2\.webp$/, 'photo de Jean-Luc : ' + x.slug);
     for (const x of L) { const g = (x.groupes || []).find(y => y.id === 'boisson'); assert.ok(g, 'boisson au choix : ' + x.slug); assert.equal(g.options.length, 5); assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(x.sousPhoto.some(l => /^- \*\*Boisson( au choix)?\*\* : /.test(l))); }
     { const a = L[0]; assert.deepEqual(a.groupes.map(g => g.id), ['entree', 'plat', 'dessert', 'boisson', 'pain', 'sac'], 'antillais : entrée, plat, dessert, boisson au choix');
       for (const g of a.groupes.slice(0, 4)) { assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(g.options.every(o => !o.supCents)); }
@@ -49,6 +49,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.ok(a.sousPhoto.join(' ').includes('rougail saucisse')); }
     for (const x of L) { const g = x.groupes.find(y => y.id === 'pain'); assert.ok(g && g.libre && g.facultatif, 'petit pain en supplément : ' + x.slug); assert.equal(g.options[0].supCents, 100); }
     for (const x of L) { const g = x.groupes.find(y => y.id === 'sac'); assert.ok(g && g.libre && g.facultatif && g.parN === 6, 'sac isotherme : ' + x.slug); assert.equal(g.options[0].supCents, 1500); assert.equal(g.options[0].coutCents, 500); }
+    for (const [sl, f] of [['soleil-des-iles', 'soleil-des-iles-table'], ['jardin-de-canton', 'jardin-de-canton-blanc'], ['tradition-francaise', 'tradition-francaise-v3']]) assert.equal(c.bySlug.get('plateau-repas-' + sl).photos[0].src, `/site/c/plateaux-repas/${f}.webp`, 'photo de Jean-Luc : ' + sl);
     { const sac = c.bySlug.get('sac-isotherme-magnolia-6-plateaux'); assert.ok(sac, 'sac isotherme au catalogue location'); assert.equal(sac.rubrique, 'mobilier-a-la-location'); assert.equal(sac.prixCents, 1500); assert.equal(sac.coutCents, 500); }
     assert.match(accueil, /data-vignette="\/site\/v\/accueil\/plateaux-repas\.mp4/);
     for (const p of L.slice(2)) {
@@ -68,6 +69,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.match(page, /livrés le matin \(sans rendez-vous\) entre 9\sh\s30 et 12\sh\s30/); assert.doesNotMatch(page, /8\sh\s30/); assert.match(page, /<b>caisses frigorifiques<\/b>/); assert.doesNotMatch(page, /forfait livraison/i);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete')).text();
     assert.match(fiche, /class="pr-matin"/, 'encadré livraison du matin sur la fiche');
+    assert.match(fiche, /data-livr-plateaux/); assert.doesNotMatch(fiche, /2 500/, 'pas de « offerte au-delà de 2 500 € » sur les plateaux');
     assert.match(fiche, /foie gras/);
     assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:15000/); assert.match(page, /150 € de commande/); assert.match(page, /Zone de livraison de nos plateaux repas/); assert.match(page, /data-zp-map/); assert.match(page, /zone-plateaux\.js/); assert.match(page, /Vérifier mon adresse/); assert.match(page, /Au-delà de 8 km, nous consulter/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
