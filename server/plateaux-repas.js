@@ -31,7 +31,7 @@ const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 15000;
 const DELAI_CMD = 'la veille avant 14 h';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
-const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-3.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-3.jpg';
+const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-4.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-4.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
@@ -165,6 +165,8 @@ async function initPlateauxRepas(store) {
   await bandeau3(store);
   await quatreDuMois(store);
   await bandeauCadre(store);
+  await bandeauIphone(store);
+  await coinDuFeu(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -437,6 +439,22 @@ async function quatreDuMois(store) {
     if (p) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: DU_MOIS.includes(slug) ? mois : ['aucun'], ordre: DU_MOIS.includes(slug) ? DU_MOIS.indexOf(slug) : p.ordre, updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauxQuatreDuMois', { at: new Date().toISOString() });
+}
+
+/* la vidéo -3 était en 4:4:4, que l'iPhone (Safari) ne lit pas : elle ne s'affichait pas. -4 = même montage en 4:2:0. Une fois. */
+async function bandeauIphone(store) {
+  if (await store.get('_migr/plateauxRepasBandeauIphone')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && /\/site\/v\/bandeaux\/plateaux-repas-3\.mp4$/.test(r.bandeauVideo || '')) await store.set('rubriques/' + SLUG, { ...r, bandeauVideo: BANDEAU_V, bandeauPoster: BANDEAU_P });
+  await store.set('_migr/plateauxRepasBandeauIphone', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : 4 plateaux du mois, pas 3 → Au coin du feu rejoint Soir de fête, Cap au Nord et Route des épices. Une fois. */
+async function coinDuFeu(store) {
+  if (await store.get('_migr/plateauxCoinDuFeu')) return;
+  const id = 'plateau-repas-coin-du-feu', p = await store.get('produits/' + id);
+  if (p) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: [moisCle(), moisCle(new Date(), 1)], ordre: 3, updatedAt: new Date().toISOString() });
+  await store.set('_migr/plateauxCoinDuFeu', { at: new Date().toISOString() });
 }
 
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */

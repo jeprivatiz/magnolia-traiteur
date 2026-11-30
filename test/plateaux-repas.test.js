@@ -36,7 +36,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const rubs = c.rubriques.filter(r => !r.discret).map(r => r.slug);
     assert.equal(rubs.indexOf('plateaux-repas'), rubs.indexOf('coffrets-plateaux') + 1, 'juste après Coffrets & plateaux');
     const L = c.byRub.get('plateaux-repas');
-    assert.equal(L.length, 6, "3 incontournables + 3 plateaux du mois");
+    assert.equal(L.length, 7, "3 incontournables + 4 plateaux du mois");
     assert.equal(L[0].slug, 'plateau-repas-soleil-des-iles', 'le plateau antillais en premier');
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
     for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.equal(x.photos[0].src, '/site/c/plateaux-repas/plateau-du-jour.webp'); }
@@ -137,7 +137,7 @@ test('plateaux du mois : 3 fixes, titre du mois, plateaux hors de leurs mois ret
     assert.match(page, new RegExp('Nos plateaux de ' + PR.moisLibelle()));
     assert.match(page, /humeur du chef/); assert.match(page, /Nos trois plateaux, toute l’année/);
     assert.ok(page.indexOf('Nos trois plateaux') < page.indexOf('Nos plateaux de '));
-    assert.deepEqual(c.byRub.get('plateaux-repas').filter(p => p.rangement === 'plateaux-repas').map(p => p.slug), ['plateau-repas-soir-de-fete', 'plateau-repas-cap-au-nord', 'plateau-repas-route-des-epices']);
-    assert.equal(c.byRub.get('plateaux-repas').length, 6);
+    assert.deepEqual(c.byRub.get('plateaux-repas').filter(p => p.rangement === 'plateaux-repas').map(p => p.slug), ['plateau-repas-soir-de-fete', 'plateau-repas-cap-au-nord', 'plateau-repas-route-des-epices', 'plateau-repas-coin-du-feu']);
+    assert.equal(c.byRub.get('plateaux-repas').length, 7);
   } finally { srv.close(); }
 });
