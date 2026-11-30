@@ -63,7 +63,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.ok(page.indexOf('Soleil des îles') > iJour && page.indexOf('Soleil des îles') < iTous);
     assert.ok(page.indexOf('Jardin de Canton') > iJour && page.indexOf('Jardin de Canton') < iTous);
     assert.doesNotMatch(page, /\bHT\b/);
-    assert.match(page, /livrés le matin \(sans rendez-vous\) entre 8\sh\s30 et 12\sh\s30/); assert.match(page, /<b>caisses frigorifiques<\/b>/); assert.doesNotMatch(page, /forfait livraison/i);
+    assert.match(page, /livrés le matin \(sans rendez-vous\) entre 9\sh\s30 et 12\sh\s30/); assert.doesNotMatch(page, /8\sh\s30/); assert.match(page, /<b>caisses frigorifiques<\/b>/); assert.doesNotMatch(page, /forfait livraison/i);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete')).text();
     assert.match(fiche, /class="pr-matin"/, 'encadré livraison du matin sur la fiche');
     assert.match(fiche, /foie gras/);
