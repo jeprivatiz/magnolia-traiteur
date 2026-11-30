@@ -1091,7 +1091,8 @@ function produit(c, p) {
       <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
-        <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>
+        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 15000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant 14 h, livré le matin entre 9 h 30 et 12 h 30.</p>` : `
+<p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
         <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
       </form>
       ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}

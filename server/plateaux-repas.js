@@ -172,6 +172,7 @@ async function initPlateauxRepas(store) {
   await painSup(store);
   await sacIsotherme(store);
   await sacLocation(store);
+  await photosJeanLuc(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -568,6 +569,24 @@ async function sacLocation(store) {
       ordre: (ref?.ordre ?? 0) + 0.02, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
   }
   await store.set('_migr/sacIsothermeLocation', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : ses photos remplacent la première photo de 3 plateaux (fiche et page Plateaux repas). Une fois.
+   - Soleil des îles : table antillaise (accras, salade aux crevettes, bananes plantain).
+   - Jardin de Canton : seul le plateau du premier plan (nouilles, sauté, nems), détouré sur fond blanc.
+   - Tradition française : plateau kraft (quiche, melon, fromage), détouré sur fond blanc. */
+const PHOTOS_JL = [
+  [ANTILLAIS.slug, '/site/c/plateaux-repas/soleil-des-iles-table.webp', 'Accras de morue, salade aux crevettes et bananes plantain sur une table antillaise'],
+  ['plateau-repas-jardin-de-canton', '/site/c/plateaux-repas/jardin-de-canton-blanc.webp', 'Plateau repas chinois : nouilles sautées, poulet aux légumes, nems et salade'],
+  ['plateau-repas-tradition-francaise', '/site/c/plateaux-repas/tradition-francaise-v3.webp', 'Plateau repas kraft : quiche, melon, salade, fromage et dessert'],
+];
+async function photosJeanLuc(store) {
+  if (await store.get('_migr/plateauxPhotosJeanLuc')) return;
+  for (const [slug, src, alt] of PHOTOS_JL) {
+    const p = await store.get('produits/' + slug);
+    if (p) await store.set('produits/' + slug, { ...p, photos: [{ src, alt }, ...(p.photos || []).slice(1)], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxPhotosJeanLuc', { at: new Date().toISOString() });
 }
 
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
