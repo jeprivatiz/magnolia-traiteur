@@ -857,6 +857,7 @@ async function createApp(opts = {}) {
   await require('./coffrets-photos').initCoffretsFondBlanc(store);
   await require('./coffrets-photos').initVraiesPhotos(store);
   await require('./coffrets-photos').initCadrage2(store);
+  await require('./coffrets-photos').initCharcuteries3(store);
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
   if (!(await store.get('_migr/bokitsBuffet'))) {

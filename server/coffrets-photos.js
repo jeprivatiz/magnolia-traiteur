@@ -218,4 +218,13 @@ async function initCadrage2(store) {
   await store.set('_migr/coffretsCadrage2', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, COFFRETS, BONBONS };
+/* Jean-Luc (2026-11-30, 23 h) : la petite assiette ne fait pas « plateau pour 8 à 10 personnes ». Photo remplacée par un
+   grand plat de saucisson et de chorizo en tranches qui remplit toute l'image (Pexels 20856316, recadrée). Une seule fois. */
+async function initCharcuteries3(store) {
+  if (await store.get('_migr/charcuteries3')) return;
+  const p = await store.get('produits/plateau-de-charcuteries');
+  if (p) await store.set('produits/plateau-de-charcuteries', { ...p, photos: [{ src: D + 'plateau-charcuteries-3.webp', alt: 'Grand plat de charcuteries tranchées : saucisson et chorizo au romarin' }], updatedAt: new Date().toISOString() });
+  await store.set('_migr/charcuteries3', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, COFFRETS, BONBONS };
