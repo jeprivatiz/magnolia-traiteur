@@ -2186,3 +2186,47 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .compo-art legend small { display: block; font-weight: 400; font-size: .85rem; color: #6b6a62; margin-top: 2px; }
 .compo-art label { display: inline-flex; flex-direction: row; align-items: center; gap: 0; font-weight: 600; color: #1f3d2a; }
 .compo-art input { accent-color: #b8913f; margin-right: 6px; }
+/* ---------- Plateaux repas en page d'arrivée (Jean-Luc, 2026-11-30) ---------- */
+.lpp-prix { margin: 4px 0 14px; color: #fff; font-size: 1.02rem; }
+.lpp-prix b { font-size: 1.35rem; color: var(--or-2); }
+.lpp-atouts { margin-top: 64px; margin-bottom: 64px; }
+.lpp-atouts h2, .lpp-etapes h2, .lpp-faq h2 { margin-bottom: 30px; }
+.lpp-at { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.lpp-a { background: #fff; border: 1px solid var(--creme-2); border-radius: 18px; padding: 24px 22px; box-shadow: 0 10px 28px rgba(20, 30, 25, .06); transition: transform .25s, box-shadow .25s; }
+.lpp-a:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(20, 30, 25, .1); }
+.lpp-a h3 { margin: 10px 0 6px; font-size: 1.12rem; }
+.lpp-a p { margin: 0; color: #5b605c; font-size: .95rem; line-height: 1.55; }
+.lpp-i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--creme); font-size: 1.6rem; }
+.lpp-etapes { padding: 60px 0; }
+.lpp-et { list-style: none; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; counter-reset: none; }
+.lpp-et li { position: relative; background: #fff; border-radius: 18px; padding: 26px 22px 22px; }
+.lpp-et h3 { margin: 12px 0 6px; font-size: 1.1rem; }
+.lpp-et p { margin: 0; color: #5b605c; font-size: .95rem; line-height: 1.55; }
+.lpp-n { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--vert); color: #fff; font-weight: 600; font-size: 1.1rem; }
+.lpp-plateaux { margin-top: 56px; }
+.lpp-faq { margin-top: 70px; margin-bottom: 40px; max-width: 860px; }
+.lpp-fq details { border-bottom: 1px solid var(--creme-2); padding: 4px 0; }
+.lpp-fq summary { cursor: pointer; list-style: none; padding: 16px 36px 16px 0; font-weight: 600; font-size: 1.05rem; position: relative; }
+.lpp-fq summary::-webkit-details-marker { display: none; }
+.lpp-fq summary::after { content: '+'; position: absolute; right: 6px; top: 12px; font-size: 1.5rem; color: var(--or); transition: transform .2s; }
+.lpp-fq details[open] summary::after { transform: rotate(45deg); }
+.lpp-fq details p { margin: 0 0 18px; color: #5b605c; line-height: 1.6; }
+.lpp-barre { display: none; }
+@media (max-width: 860px) {
+  .lpp-at, .lpp-et { grid-template-columns: 1fr; gap: 12px; }
+  .lpp-a { display: grid; grid-template-columns: 52px 1fr; column-gap: 14px; padding: 18px 16px; }
+  .lpp-a .lpp-i { grid-row: span 2; }
+  .lpp-a h3 { margin: 2px 0 4px; }
+  .lpp-atouts { margin-top: 40px; margin-bottom: 40px; }
+  .lpp-etapes { padding: 40px 0; }
+  .lpp-et li { display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; padding: 18px 16px; }
+  .lpp-et .lpp-n { grid-row: span 2; }
+  .lpp-et h3 { margin: 6px 0 4px; }
+  .page-lpp .lpp-barre { transform: translateY(160%); transition: transform .3s; display: flex; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 60; padding: 8px; border-radius: 999px; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
+  .page-lpp .lpp-barre .btn { flex: 1; justify-content: center; padding: 12px 10px; }
+  .page-lpp .lpp-barre .btn:last-child { flex: 0 0 auto; display: inline-flex; gap: 6px; align-items: center; }
+  .page-lpp footer { padding-bottom: 90px; }
+  .page-lpp .lpp-barre.on { transform: none; }
+  .page-lpp .partage, .page-lpp .retour { display: none; } /* la barre « Choisir / Appeler » les remplace */
+  .page-lpp .spe-bloc { scroll-margin-top: 80px; }
+}

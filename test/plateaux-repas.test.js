@@ -76,6 +76,12 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.match(page, /livrés le matin \(sans rendez-vous\) entre 9\sh\s30 et 12\sh\s30/); assert.doesNotMatch(page, /8\sh\s30/); assert.match(page, /<b>caisses frigorifiques<\/b>/); assert.doesNotMatch(page, /forfait livraison/i);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete')).text();
     assert.match(fiche, /class="pr-matin"/, 'encadré livraison du matin sur la fiche');
+    { const lp = await (await fetch(base + '/plateaux-repas')).text();
+      assert.match(lp, /<h1>Les plateaux repas<span class="h1-l2">Magnolia<\/span><\/h1>|<h1>Les plateaux repas Magnolia<\/h1>/, 'grand titre');
+      assert.match(lp, /<title>Plateau repas Essonne \(91\)/); assert.match(lp, /Villebon, Massy, Palaiseau, Saclay, Courtab/);
+      assert.match(lp, /lpp-atouts/); assert.match(lp, /FAQPage/); assert.match(lp, /id="coffrets-a-partager"/); assert.match(lp, /id="zone-de-livraison"/);
+      assert.ok(lp.indexOf('id="plateaux-repas"') < lp.indexOf('id="coffrets-a-partager"'), 'coffrets sous les plateaux du mois');
+      assert.doesNotMatch(lp, /2 500/); }
     assert.match(fiche, /data-livr-plateaux/); assert.doesNotMatch(fiche, /2 500/, 'pas de « offerte au-delà de 2 500 € » sur les plateaux');
     assert.match(fiche, /foie gras/);
     assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:15000/); assert.match(page, /150 € de commande/); assert.match(page, /Zone de livraison de nos plateaux repas/); assert.match(page, /data-zp-map/); assert.match(page, /zone-plateaux\.js/); assert.match(page, /Vérifier mon adresse/); assert.match(page, /Au-delà de 8 km, nous consulter/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
