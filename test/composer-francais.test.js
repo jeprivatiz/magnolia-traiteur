@@ -226,3 +226,14 @@ test('Sans porc (chinois et antillais, choix à l’unité) : aucun produit avec
   assert.ok(composerFrancais(C, { spe: S, type: 'unite', invites: 40 }).lignes.some(l => l.slug === 'boudin')); /* case non cochée : boudin proposé */
   assert.ok(!composerFrancais(c, { invites: 40, sansPorc: true }).titre.includes('sans porc')); /* pas sur le compositeur français */
 });
+
+test('indien et libanais : même compositeur ; formule la plus complète d’abord (« … ou … » après) ; complément à la pièce jamais ajouté', () => {
+  const S = 'buffet-indien', mk = (slug, titre, rangement, unite, prixCents, min = 5) => ({ slug, titre, rubrique: 'saveurs-du-monde', sous: S, rangement, unite, min, prixCents });
+  const L = [mk('ou', 'Buffet indien · Entrée + plat ou plat + dessert', 'buffets', 'personne', 3220, 10), mk('epd', 'Buffet indien · Entrée + plat + dessert', 'buffets', 'personne', 3110, 10),
+    mk('as', 'Assortiment de samossas', 'entrees', 'pièce', 150), mk('bc', 'Butter chicken', 'plats', 'portion', 1760), mk('naan', 'Naan', 'accompagnements', 'pièce', 340), mk('gj', 'Gulab Jamun', 'desserts', 'portion', 750)];
+  const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map([['saveurs-du-monde', L]]) };
+  assert.strictEqual(composerFrancais(C, { spe: S, type: 'buffet', invites: 40 }).lignes[0].slug, 'epd');
+  const r = composerFrancais(C, { spe: S, type: 'buffet', invites: 40, budgetCents: 3300 });
+  assert.ok(!r.lignes.some(l => l.slug === 'as'), JSON.stringify(r.lignes.map(l => [l.slug, l.qte])));
+  assert.match(composerFrancais(C, { spe: S, type: 'unite', sansEntree: true, sansPorc: true, invites: 40 }).titre, /menu indien plat \+ dessert sans porc/);
+});
