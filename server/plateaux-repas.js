@@ -369,7 +369,7 @@ async function veille150(store) {
 /* Section « Zone de livraison de nos plateaux repas » (Jean-Luc, 2026-11-30) : carte du laboratoire + cercle de 8 km,
    case « Vérifier mon adresse » (public/js/zone-plateaux.js). Placée sous les plateaux sur la page de la rubrique. */
 /* Jean-Luc (2026-11-30) : bien faire comprendre qu'on ne livre pas tout le monde à midi (texte à lui, gras comme sur sa capture) */
-const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕗 Livraison le matin, entre 8 h 30 et 12 h 30</p><p>Nous vous rappelons que vos plateaux repas seront livrés le matin (sans rendez-vous) entre 8 h 30 et 12 h 30. <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
+const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕤 Livraison le matin, entre 9 h 30 et 12 h 30</p><p>Nous vous rappelons que vos plateaux repas seront livrés le matin (sans rendez-vous) entre 9 h 30 et 12 h 30. <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
 function zoneHtml() {
   const min = (MIN_CMD / 100).toLocaleString('fr-FR') + ' €';
   return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
