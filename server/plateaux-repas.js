@@ -170,6 +170,7 @@ async function initPlateauxRepas(store) {
   await bandeauPhoto(store);
   await antillaisAuChoix(store);
   await painSup(store);
+  await sacIsotherme(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -524,6 +525,23 @@ async function painSup(store) {
   await store.set('_migr/plateauxPainSup', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : location d'un sac isotherme Magnolia (6 plateaux par sac), 15 € TTC le sac, prix d'achat 5 €,
+   proposé dans la commande de tous les plateaux. Ligne à part sur le devis (« Location sac isotherme Magnolia »), TVA 20 % (location).
+   Photo : sac de Jean-Luc (même modèle), logo Magnolia Traiteur posé à la place de l'ancien marquage. Une fois. */
+const GROUPE_SAC = { id: 'sac', titre: 'Gardez vos plateaux au frais !', singulier: 'sac', masc: true, par: 'plateau', parN: 6, legende: 'location · 15,00 € TTC le sac',
+  mode: 'quantites', libre: true, facultatif: true, minParVariete: 1, max: null, exact: false,
+  aide: 'Pas de réfrigérateur à portée de main ? Louez nos sacs isothermes Magnolia : vos plateaux restent bien frais jusqu’à l’heure du déjeuner. Un sac contient 6 plateaux.',
+  options: [{ id: 'sac-isotherme', label: 'Sac isotherme Magnolia (6 plateaux)', ligne: 'Location sac isotherme Magnolia (6 plateaux)', unite: 'sac', tva: 20,
+    supCents: 1500, coutCents: 500, photos: ['/site/c/plateaux-repas/sac-isotherme-magnolia.webp'] }] };
+async function sacIsotherme(store) {
+  if (await store.get('_migr/plateauxSacIsotherme')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    await store.set('produits/' + id, { ...p, groupes: [...(p.groupes || []).filter(g => g.id !== 'sac'), GROUPE_SAC], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxSacIsotherme', { at: new Date().toISOString() });
+}
+
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
 async function bandeauCadre(store) {
   if (await store.get('_migr/plateauxRepasBandeauCadre')) return;
@@ -532,4 +550,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

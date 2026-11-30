@@ -13,7 +13,7 @@ function supplementsParPart(l, p) {
     for (const id of l.choix?.[g.id] || []) {
       const [oid, n] = String(id).split(':'); const o = (g.options || []).find(x => x.id === oid);
       const nb = Math.max(0, Math.round(+n || 0));
-      if (o?.supCents && nb) out.push({ id: o.id, label: o.label, n: nb, puCents: o.supCents, coutCents: o.coutCents ?? null });
+      if (o?.supCents && nb) out.push({ id: o.id, label: o.label, n: nb, puCents: o.supCents, coutCents: o.coutCents ?? null, ...(o.ligne ? { ligne: o.ligne } : {}), ...(o.unite ? { unite: o.unite } : {}), ...(o.tva != null ? { tva: o.tva } : {}) });
     }
   }
   return out;
@@ -166,7 +166,7 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
       tva: p?.tva ?? 10, produit: l.slug, ...(produitPersonnel(p) ? { personnel: true } : {}),
     });
     for (const x of supplementsParPart(l, p)) {
-      out.push({ designation: 'Supplément ' + x.label.toLowerCase(), detail: `${titreTexte(l.titre)} · ${x.n} part${x.n > 1 ? 's' : ''} × ${(x.puCents / 100).toLocaleString('fr-FR')} € TTC`, qte: x.n, unite: 'part', ...promoPu(x.puCents), coutCents: x.coutCents, tva: p?.tva ?? 10, supplement: x.id });
+      out.push({ designation: x.ligne || 'Supplément ' + x.label.toLowerCase(), detail: `${titreTexte(l.titre)} · ${x.n} ${x.unite || 'part'}${x.n > 1 ? 's' : ''} × ${(x.puCents / 100).toLocaleString('fr-FR')} € TTC`, qte: x.n, unite: x.unite || 'part', ...promoPu(x.puCents), coutCents: x.coutCents, tva: x.tva ?? p?.tva ?? 10, supplement: x.id });
     }
     if (l.personnel?.nb) {
       out.push({ designation: tarifs.personnel?.label || 'Personnel de service', detail: `${l.personnel.nb} pers. × ${l.personnel.heures} h`, qte: l.personnel.nb * l.personnel.heures, unite: 'heure', personnel: true, puCents: tarifs.personnel?.heureCents || 4188, coutCents: null, tva: 20 });
