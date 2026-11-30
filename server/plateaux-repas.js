@@ -12,7 +12,9 @@ const SLUG = 'plateaux-repas';
 const achat = c => Math.round(c * 6 / 10);
 const PH = n => `/site/c/plateaux-repas/${n}.webp`;
 const LIVRE = 'Livré dans un plateau et des contenants en bois, avec couverts en bambou, serviette, condiments et pain individuel.';
-const DELAI = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
+const DELAI = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
+const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
+const MIN_CMD = 20000;
 
 /* [slug, nom, prix TTC (centimes), composition courte, [entrée, plat, fromage ou mezze, dessert], allergènes, régime, sans gluten] */
 const PLATEAUX = [
@@ -90,7 +92,8 @@ const PLATEAUX = [
 
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
 const SECTIONS = { parSections: true, ordreSections: ['plateaux-jour', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
-const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
+const CHAPO = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
+const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
   slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas',
@@ -113,7 +116,7 @@ function fiche([slug, nom, prix, compo, lignes, allergenes, regime, sansGluten],
   const extrait = compo + '.';
   return {
     id, slug: id, rubrique: SLUG, autresRubriques: [], rangement: '',
-    titre, prixCents: prix, coutCents: achat(prix), prixTexte: null, unite: 'plateau', min: 3, minimumTexte: 'Minimum 3 plateaux', delaiCommande: '48 h',
+    titre, prixCents: prix, coutCents: achat(prix), prixTexte: null, unite: 'plateau', min: 1, minimumTexte: null, delaiCommande: '48 h', minCommandeCents: MIN_CMD,
     extrait, description: [extrait],
     sousPhoto: ['Un repas complet, de l’entrée au dessert :', '', ...lignes.map(([t, x]) => `- **${t}** : ${x}`), '',
       ...(sansGluten ? ['Sans gluten.', ''] : []), LIVRE, DELAI],
@@ -132,6 +135,7 @@ async function initPlateauxRepas(store) {
   await prixAntillais(store);
   await plateauChinois(store);
   await platsDuJour(store);
+  await sansMinimum(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -258,4 +262,18 @@ async function platsDuJour(store) {
   await store.set('_migr/plateauxDuJour1', { at: new Date().toISOString() });
 }
 
-module.exports = { SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-11-30) : plus de minimum de plateaux (on peut en commander 1), mais la livraison demande 200 € de commande au total
+   (affiché sur la page, les fiches et Ma sélection, où l'envoi est bloqué tant qu'il manque). Une fois. */
+async function sansMinimum(store) {
+  if (await store.get('_migr/plateauxRepasMin200')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    await store.set('produits/' + id, { ...p, min: p.min === 3 ? 1 : p.min, minimumTexte: null, minCommandeCents: MIN_CMD,
+      sousPhoto: (p.sousPhoto || []).map(l => l === DELAI_2 ? DELAI : l), updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && r.chapo === CHAPO_2) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO });
+  await store.set('_migr/plateauxRepasMin200', { at: new Date().toISOString() });
+}
+
+module.exports = { MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

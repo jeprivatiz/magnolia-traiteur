@@ -41,7 +41,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
     for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.ok(x.photos.length >= 3); }
     for (const p of L.slice(2)) {
-      assert.equal(p.min, 3); assert.equal(p.delaiCommande, '48 h'); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
+      assert.equal(p.min, 1); assert.equal(p.delaiCommande, '48 h'); assert.equal(p.minCommandeCents, 20000); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));
       assert.ok(p.photos[0].src.startsWith('/site/c/plateaux-repas/') && fs.existsSync(path.join(__dirname, '..', 'public', p.photos[0].src)), p.slug);
     }
     const r = await fetch(base + '/plateaux-repas');
@@ -56,7 +56,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.doesNotMatch(page, /\bHT\b/);
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-wok-et-sesame')).text();
     assert.match(fiche, /Poulet teriyaki/);
-    assert.match(fiche, /dès 3 plateaux/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
+    assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:20000/); assert.match(page, /200 € de commande/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
@@ -88,16 +88,16 @@ test('anciens noms renommés une fois : nouvelle adresse, minimum 3, commande 48
   /* état laissé par la première version : anciens noms, minimum 5, commande la veille */
   await store.set('_migr/plateauxRepas1', { at: 'x' });
   await store.set('rubriques/plateaux-repas', { ...P.RUBRIQUE, chapo: 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.', photoAccueil: '/site/c/plateaux-repas/table-francaise.webp' });
-  await store.set('produits/plateau-repas-escale-nordique', { id: 'plateau-repas-escale-nordique', slug: 'plateau-repas-escale-nordique', titre: 'Plateau repas · Escale nordique', min: 5, prixCents: 3200,
+  await store.set('produits/plateau-repas-escale-nordique', { id: 'plateau-repas-escale-nordique', rubrique: 'plateaux-repas', slug: 'plateau-repas-escale-nordique', titre: 'Plateau repas · Escale nordique', min: 5, prixCents: 3200,
     photos: [{ src: '/site/c/plateaux-repas/escale-nordique.webp' }], sousPhoto: ['x', 'À commander au plus tard la veille avant 16 h. Minimum 5 plateaux.'] });
   await P.initPlateauxRepas(store);
   assert.equal(await store.get('produits/plateau-repas-escale-nordique'), null);
   const n = await store.get('produits/plateau-repas-cap-au-nord');
-  assert.equal(n.titre, 'Plateau repas · Cap au Nord'); assert.equal(n.min, 3); assert.equal(n.delaiCommande, '48 h');
+  assert.equal(n.titre, 'Plateau repas · Cap au Nord'); assert.equal(n.min, 1); assert.equal(n.delaiCommande, '48 h');
   assert.equal(n.photos[0].src, '/site/c/plateaux-repas/cap-au-nord.webp');
   assert.match(n.sousPhoto.join(' '), /48 h à l’avance/);
   const r = await store.get('rubriques/plateaux-repas');
-  assert.match(r.chapo, /48 h/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
+  assert.match(r.chapo, /48 h.*200 €/); assert.equal(r.photoAccueil, '/site/c/plateaux-repas/tradition-francaise.webp');
 });
 
 test('plateau antillais déjà créé à 29 € : passe à 19,90 € (achat 8 € HT) ; plateau chinois ajouté', async () => {

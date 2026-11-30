@@ -591,7 +591,7 @@
     /* pluriel : « 3 plateaux » (mots en -au / -eu : x), sinon s ; « lot de 6 » inchangé */
     const plur = (u, n) => (n > 1 && u && !/[sxz]$/.test(u) && !/ de /.test(u) ? u + (/(au|eu)$/.test(u) && !/^(bleu|pneu)$/.test(u) ? 'x' : 's') : u);
     let html = '';
-    if (!P.lieu) html += `<div class="conf-q"><span class="lab">Quantité</span><div class="qty"><button type="button" data-q="-1" aria-label="Moins">−</button><input type="number" name="qte" min="${P.min || 1}" value="${qte0}" inputmode="numeric" aria-label="Quantité"><button type="button" data-q="1" aria-label="Plus">+</button></div><span class="unit" data-unit>${esc(plur(P.unite || '', qte0))}</span></div>${P.min > 1 || P.delai ? `<p class="small">${P.min > 1 ? `Minimum : ${P.min} ${esc(plur(P.unite || '', P.min))}` : ''}${P.min > 1 && P.delai ? ' · ' : ''}${P.delai ? `<b class="delai-cmd">À commander ${esc(P.delai)} à l’avance</b>` : ''}</p>` : ''}${propInv ? `<p class="small"><button type="button" class="lnk-inv" data-inv="${propInv}">Mettre ${propInv} ${esc(plur(P.unite || '', propInv))} (vos invités)</button></p>` : ''}`;
+    if (!P.lieu) html += `<div class="conf-q"><span class="lab">Quantité</span><div class="qty"><button type="button" data-q="-1" aria-label="Moins">−</button><input type="number" name="qte" min="${P.min || 1}" value="${qte0}" inputmode="numeric" aria-label="Quantité"><button type="button" data-q="1" aria-label="Plus">+</button></div><span class="unit" data-unit>${esc(plur(P.unite || '', qte0))}</span></div>${P.min > 1 || P.delai || P.minCmd ? `<p class="small">${[P.min > 1 ? `Minimum : ${P.min} ${esc(plur(P.unite || '', P.min))}` : '', P.delai ? `<b class="delai-cmd">À commander ${esc(P.delai)} à l’avance</b>` : '', P.minCmd ? `<b class="delai-cmd">Livraison dès ${euros(P.minCmd)} de commande</b>` : ''].filter(Boolean).join(' · ')}</p>` : ''}${propInv ? `<p class="small"><button type="button" class="lnk-inv" data-inv="${propInv}">Mettre ${propInv} ${esc(plur(P.unite || '', propInv))} (vos invités)</button></p>` : ''}`;
     /* règle de Jean-Luc (2026-11-28) : 1 personne de service pour 25 invités, donnée comme simple indication */
     const ficheService = /personnel-de-service/.test(P.slug || '');
     if (ficheService) html += `<p class="conseil-pers" data-conseil-pers>Comptez 1 personne de service pour 25 invités.</p>`;
@@ -797,7 +797,7 @@
         if (!g.facultatif && n === 0) { toast('Choisissez au moins une option : ' + (g.titre || '')); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
         if (g.exact && n !== +fs.dataset.max) { toast(`Choisissez exactement ${fs.dataset.max} options : ${g.titre || ''}`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
-      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
       r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
       else toast(r.props.length ? `Ajouté à votre sélection, avec ${r.props.length > 1 ? r.props.length + ' propositions' : '1 proposition'}.` : 'Ajouté à votre sélection.', ['Voir ma sélection', '/ma-selection']);
@@ -888,6 +888,11 @@
       const pk = (T.packs || []).find(x => x.id === l.pack?.id); if (pk) t += pk.prixCents * (l.pack.nb || l.qte);
       return t;
     };
+    const minCmdManque = items => {
+      const min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
+      const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
+      return tot < min ? { min, manque: min - tot } : null;
+    };
     const render = () => {
       const items = sel.all();
       if (!items.length) {
@@ -928,6 +933,9 @@
         rest.innerHTML = msg ? `${hors || offerte || !L ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
         rest.classList.toggle('proche', !!(L && !hors && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
+      /* minimum de commande pour la livraison (Plateaux repas : 200 €, Jean-Luc 2026-11-30) : message et envoi bloqué tant qu'il manque */
+      const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
+      bm.hidden = !mc; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${euros(mc.min).replace(',00', '')} de commande</b> au total. Il manque encore <b>${euros(mc.manque)}</b> : ajoutez des plateaux ou d’autres prestations.`;
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       sauver();
     };
@@ -964,6 +972,8 @@
       e.preventDefault();
       const items = sel.all();
       if (!items.length) { toast('Ajoutez au moins une prestation.'); return; }
+      const mc = minCmdManque(items);
+      if (mc) { toast(`Livraison des plateaux repas dès ${euros(mc.min)} de commande : il manque ${euros(mc.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { form.reportValidity(); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(form));
