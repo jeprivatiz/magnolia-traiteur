@@ -1,0 +1,3 @@
+francais: 0
+[('Bière chinoise Tsingtao · 33 cl', 20, 490)]
+fini
