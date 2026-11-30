@@ -2142,3 +2142,6 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 /* « Sans porc » (Buffet chinois, 2026-11-30) : case à cocher en plus d'un choix à l'unité */
 .compo-sel .compo-sp { margin-top: 4px; padding-top: 8px; border-top: 1px dashed #e0d3b8; }
 .compo-sel .compo-sp.off { opacity: .45; }
+
+/* minimum de commande des plateaux repas, page Ma sélection (2026-11-30) */
+.sel-mincmd { margin: 16px 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff4e0; border: 1px solid #e2b45c; color: #6b4a10; font-size: 14px; line-height: 1.45; }
