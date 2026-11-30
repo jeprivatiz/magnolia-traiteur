@@ -662,12 +662,19 @@ async function createApp(opts = {}) {
         extrait: texte, description: [texte],
         sousPhoto: ['Pratique pour un petit-déjeuner, une pause café ou un buffet de thés : notre bouilloire en inox chauffe 1,5 litre d’eau en quelques minutes et s’arrête toute seule. Elle se branche sur une prise ordinaire. Nous la livrons propre et la reprenons après votre réception.'],
         sousPhotoAuto: false,
-        photos: [{ src: '/site/c/materiel/bouilloire-inox-1-5-l.webp', alt: 'Bouilloire électrique en inox sur son socle noir' }],
+        photos: [{ src: '/site/c/materiel/bouilloire-inox-v2.webp', alt: 'Bouilloire électrique en inox sur son socle noir, sur fond blanc' }],
         sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: ['Bouilloire électrique en inox, sans fil sur son socle', 'Contenance : 1,5 litre', 'Arrêt automatique', 'Prix : 5,90 € TTC la location'] }],
         details: ['Hors frais de livraison.', ...caution],
         ordre: (ref?.ordre ?? 0) + 0.01, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
     }
     await store.set('_migr/bouilloireInox1', { at: new Date().toISOString() });
+  }
+  /* une seule fois (Jean-Luc, 2026-11-30) : la bouilloire prend la photo envoyée par Jean-Luc (fond blanc), marque effacée.
+     Seule la photo change : prix, minimum et textes modifiés au back-office sont gardés. */
+  if (!(await store.get('_migr/bouilloirePhoto2'))) {
+    const SLUG = 'bouilloire-electrique-inox-1-5-l', b = await store.get('produits/' + SLUG);
+    if (b) await store.set('produits/' + SLUG, { ...b, photos: [{ src: '/site/c/materiel/bouilloire-inox-v2.webp', alt: 'Bouilloire électrique en inox sur son socle noir, sur fond blanc' }, ...(b.photos || []).filter(x => !/bouilloire-inox-1-5-l\.webp/.test(x?.src || ''))] });
+    await store.set('_migr/bouilloirePhoto2', { at: new Date().toISOString() });
   }
   /* La cave de Magnolia refaite (Jean-Luc, 2026-11-25) : catégories avec photo, boissons reprises d'une carte de traiteur, champagne André Diligent en grand (server/cave.js) */
   { const n = await require('./cave').initCave(store); if (n) console.log(`[demarrage] La cave de Magnolia : ${n} boissons créées`); }
