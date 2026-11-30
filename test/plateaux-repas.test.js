@@ -49,6 +49,13 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.ok(a.sousPhoto.join(' ').includes('rougail saucisse')); }
     for (const x of L) { const g = x.groupes.find(y => y.id === 'pain'); assert.ok(g && g.libre && g.facultatif, 'petit pain en supplément : ' + x.slug); assert.equal(g.options[0].supCents, 100); }
     for (const x of L) { const g = x.groupes.find(y => y.id === 'sac'); assert.ok(g && g.libre && g.facultatif && g.parN === 6, 'sac isotherme : ' + x.slug); assert.equal(g.options[0].supCents, 1500); assert.equal(g.options[0].coutCents, 500); }
+    { const ch = c.bySlug.get('plateau-repas-jardin-de-canton'), fr = c.bySlug.get('plateau-repas-tradition-francaise');
+      assert.deepEqual(ch.groupes.map(g => g.id), ['entree', 'plat', 'accompagnement', 'dessert', 'boisson', 'pain', 'sac'], 'chinois à composer');
+      assert.deepEqual(fr.groupes.map(g => g.id), ['entree', 'plat', 'dessert', 'boisson', 'pain', 'sac'], 'français à composer');
+      assert.equal(ch.groupes[0].options.length, 4); assert.equal(ch.groupes[1].options.length, 4); assert.ok(ch.groupes[3].options.some(o => /Litchis/.test(o.label)));
+      assert.equal(fr.groupes[1].options.length, 3); assert.ok(fr.groupes[2].options.some(o => o.label === '4 petits fours'));
+      assert.equal(ch.prixCents, 1990); assert.equal(fr.prixCents, 3000);
+      assert.ok(ch.sousPhoto.some(l => /Entrée au choix/.test(l))); assert.ok(fr.sousPhoto.some(l => /cabillaud/.test(l))); assert.ok(!fr.sousPhoto.includes('Sans gluten.')); }
     for (const [sl, f] of [['soleil-des-iles', 'soleil-des-iles-table'], ['jardin-de-canton', 'jardin-de-canton-blanc'], ['tradition-francaise', 'tradition-francaise-v3']]) assert.equal(c.bySlug.get('plateau-repas-' + sl).photos[0].src, `/site/c/plateaux-repas/${f}.webp`, 'photo de Jean-Luc : ' + sl);
     { const sac = c.bySlug.get('sac-isotherme-magnolia-6-plateaux'); assert.ok(sac, 'sac isotherme au catalogue location'); assert.equal(sac.rubrique, 'mobilier-a-la-location'); assert.equal(sac.prixCents, 1500); assert.equal(sac.coutCents, 500); }
     assert.match(accueil, /data-vignette="\/site\/v\/accueil\/plateaux-repas\.mp4/);
