@@ -453,7 +453,7 @@
     if (id) return fichePromo(id, d);
     const ecrit = peut('prix');
     const ligne = p => { const [lab, st] = ETAT_PROMO[p.etat] || ETAT_PROMO.brouillon; return `<article class="pr-l">
-      <a class="pr-mini" href="#/promos/${esc(p.id)}">${p.infos.exemples[0]?.photo || p.photo ? `<img src="${esc(p.photo || p.infos.exemples[0].photo)}" alt="">` : ''}<b>${esc(p.infos.badge)}</b></a>
+      <a class="pr-mini" href="#/promos/${esc(p.id)}">${p.photo || p.infos.photoAuto ? `<img src="${esc(p.photo || p.infos.photoAuto)}" alt="">` : ''}<b>${esc(p.infos.badge)}</b></a>
       <div class="pr-c"><a href="#/promos/${esc(p.id)}" class="pr-t">${esc(p.infos.titre)}</a><small>${esc(p.nom && p.nom !== p.infos.titre ? p.nom + ' · ' : '')}${p.debut ? `du ${datePromo(p.debut)} au ${datePromo(p.fin)}` : 'dates à choisir'} · ${p.infos.nbProduits} prestation${p.infos.nbProduits > 1 ? 's' : ''}${p.minCents ? ' · dès ' + euros(p.minCents) : ''}${p.popup === false ? ' · sans pop-up' : ` · pop-up ${({ partout: 'partout', accueil: 'sur l’accueil', concernees: 'sur les pages en promo', 'accueil-concernees': 'accueil + pages en promo' })[p.pages || 'partout']}, ${p.parVisite === 2 ? '2' : '1'}×/visite`}</small>
         <small class="pr-u">${p.usage.demandes ? `🛒 ${p.usage.demandes} demande${p.usage.demandes > 1 ? 's' : ''} avec cette offre · ${euros(p.usage.remiseCents)} de remise accordée` : 'Pas encore utilisée par un client'}</small></div>
       <span class="pill" style="${st}">${lab}</span>
@@ -507,7 +507,7 @@
           <label>Grand titre <small class="muted">(vide = écrit tout seul)</small><input name="titre" value="${esc(p.titre || '')}" maxlength="90" data-auto="titre"></label>
           <label>Petit texte <small class="muted">(vide = écrit tout seul)</small><textarea name="texte" rows="2" maxlength="220" data-auto="texte">${esc(p.texte || '')}</textarea></label>
           <label>Texte du bouton<input name="bouton" value="${esc(p.bouton || '')}" maxlength="40" placeholder="J’en profite"></label>
-          ${photoField('photo', p.photo || '', 'Photo du pop-up (vide = photo d’une prestation concernée)')}
+          ${photoField('photo', p.photo || '', 'Photo du pop-up (vide = vraie photo de la rubrique ou de la spécialité, déjà validée)')}
           <label>Nom interne <small class="muted">(seulement pour l’équipe, facultatif)</small><input name="nom" value="${esc(p.nom && p.nom !== p.infos?.titre ? p.nom : '')}" maxlength="120" placeholder="ex. Promo antillais décembre"></label></section>
       </div>
       <div class="pr-side"><section class="box pr-prev"><div class="pr-ph"><h2>Aperçu du pop-up</h2><span class="pr-dev"><button type="button" class="on" data-prdev="ordi">💻 Ordinateur</button><button type="button" data-prdev="iphone">📱 iPhone</button></span></div>
@@ -534,7 +534,7 @@
         $$('[data-auto]', form).forEach(x => { x.placeholder = r[x.dataset.auto] || ''; });
         const auj = new Date(d.aujourdhui + 'T12:00'), jr = b.fin ? Math.round((new Date(b.fin + 'T12:00') - auj) / 864e5) : null;
         const reste = jr == null ? '' : jr <= 0 ? 'Dernier jour !' : jr < 7 ? `Plus que ${jr + 1} jours` : '';
-        const photo = b.photo || r.exemples.find(x => x.photo)?.photo || '';
+        const photo = b.photo || r.photoAuto || '';
         { const P = { partout: 'sur tout le site', accueil: 'sur la page d’accueil seulement', concernees: 'sur les pages des prestations en promo', 'accueil-concernees': 'sur l’accueil et les pages des prestations en promo' }, mx = +b.maxAffichages, rj = +b.reposJours;
           $('[data-prreg]').hidden = !form.popup.checked;
           $('[data-prresume]').innerHTML = `En clair : le pop-up s’ouvre <b>${esc(P[b.pages] || P.partout)}</b>, <b>${b.delaiSec} secondes</b> après l’arrivée du visiteur, <b>${+b.parVisite === 2 ? '2 fois' : '1 fois'} par visite</b> au maximum${mx ? `, <b>${mx} fois en tout</b> pour une même personne` : ''}. ${rj ? `Fermé, il ne revient pas avant <b>${rj} jour${rj > 1 ? 's' : ''}</b>` : 'Fermé, il peut revenir dès la visite suivante'} ; entre-temps, une petite étiquette dorée sur le bord de l’écran permet de le rouvrir.`; }

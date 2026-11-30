@@ -25,6 +25,11 @@ test('calcul : meilleure remise en %, minimum de commande, montant offert, perso
   assert.match(PROMOS.textes(anti, c).titre, /−15 % sur le buffet antillais/);
   assert.match(PROMOS.textes({ ...anti, fin: '2026-12-11' }, c).texte, /vendredi 11 décembre/);
   assert.equal(PROMOS.lien(anti, c), '/saveurs-du-monde/buffet-antillais');
+  /* photo du pop-up : vraie photo validée de la rubrique (vignette), jamais d'abord la photo d'une fiche (Jean-Luc, 2026-11-30) */
+  const c2 = { ...c, rubriques: [...c.rubriques, { slug: 'cocktails', photoAccueil: 'https://images.pexels.com/photos/34279947/x.jpeg', photo: '/site/c/brouillon-ia.webp' }], reglages: { bandeaux: { boutique: { photo: '/b.jpg' } } } };
+  assert.equal(PROMOS.photoDe({ portee: 'rubriques', cibles: ['cocktails'] }, [{ photos: [{ src: '/site/c/brouillon-ia.webp' }] }], c2), 'https://images.pexels.com/photos/34279947/x.jpeg');
+  assert.equal(PROMOS.photoDe({ portee: 'tout' }, [{ photos: [{ src: '/site/c/brouillon-ia.webp' }] }], c2), '/b.jpg');
+  assert.equal(PROMOS.photoDe({ portee: 'tout', photo: '/choisie.jpg' }, [], c2), '/choisie.jpg');
 });
 
 test('offre créée au back-office : pop-up sur le site, remise sur la demande et le devis', async () => {
