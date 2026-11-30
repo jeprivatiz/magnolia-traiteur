@@ -179,6 +179,7 @@ async function initPlateauxRepas(store) {
   await plateauxFroids(store);
   await incontournables(store);
   await bistrot(store);
+  await biere(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -735,6 +736,23 @@ async function bistrot(store) {
   if (r && (!T || /^Le Soleil des îles et le Jardin de Canton, nos deux plateaux/.test(T))) await store.set('rubriques/' + SLUG, { ...r,
     textesSections: { ...(r.textesSections || {}), 'plateaux-jour': 'Le Soleil des îles et le Jardin de Canton, à composer, et le Bistrot du chef, avec son plat chaud à réchauffer 2 minutes au micro-ondes : nos incontournables, à commander toute l’année.' } });
   await store.set('_migr/plateauBistrot', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : la bière Heineken 33 cl (La cave de Magnolia) était prévue pour les plateaux repas livrés :
+   ajoutée aux boissons au choix de tous les plateaux, sans supplément (supplément éventuel à confirmer par Jean-Luc).
+   La ligne « Boisson » de la description sous le prix est complétée. Une fois. */
+const OPTION_BIERE = { id: 'biere-heineken-canette-33-cl', label: 'Bière Heineken (canette 33 cl)', supCents: 0 };
+async function biere(store) {
+  if (await store.get('_migr/plateauxBiere')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG) continue;
+    const groupes = (p.groupes || []).map(g => g.id === 'boisson' && !(g.options || []).some(o => o.id === OPTION_BIERE.id)
+      ? { ...g, options: [...(g.options || []), OPTION_BIERE], aide: String(g.aide || '').replace('par exemple 2 Coca-Cola et 1 Evian', 'par exemple 2 Coca-Cola et 1 Heineken') } : g);
+    const sousPhoto = (p.sousPhoto || []).map(l => !/^- \*\*Boisson/.test(l) || /Heineken/.test(l) ? l
+      : l.replace(' ou jus d’orange (canette)', ', jus d’orange (canette) ou bière Heineken (canette 33 cl)').replace(' ou jus d’orange)', ', jus d’orange ou bière Heineken)'));
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxBiere', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
