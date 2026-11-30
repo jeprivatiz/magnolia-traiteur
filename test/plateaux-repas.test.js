@@ -41,7 +41,12 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(L[1].slug, 'plateau-repas-jardin-de-canton', 'puis le plateau chinois');
     for (const x of L.slice(0, 2)) { assert.equal(x.prixCents, 1990); assert.equal(x.coutCents, 880); assert.equal(x.photos[0].src, '/site/c/plateaux-repas/plateau-du-jour.webp'); }
     for (const x of L.slice(2)) assert.match(x.photos[0].src, /-v2\.webp$/, 'photo de Jean-Luc : ' + x.slug);
-    for (const x of L) { const g = (x.groupes || []).find(y => y.id === 'boisson'); assert.ok(g, 'boisson au choix : ' + x.slug); assert.equal(g.options.length, 5); assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(x.sousPhoto.some(l => /^- \*\*Boisson\*\* : une boisson au choix/.test(l))); }
+    for (const x of L) { const g = (x.groupes || []).find(y => y.id === 'boisson'); assert.ok(g, 'boisson au choix : ' + x.slug); assert.equal(g.options.length, 5); assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(x.sousPhoto.some(l => /^- \*\*Boisson( au choix)?\*\* : /.test(l))); }
+    { const a = L[0]; assert.deepEqual(a.groupes.map(g => g.id), ['entree', 'plat', 'dessert', 'boisson'], 'antillais : entrée, plat, dessert, boisson au choix');
+      for (const g of a.groupes) { assert.equal(g.mode, 'quantites'); assert.equal(g.par, 'plateau'); assert.ok(g.options.every(o => !o.supCents)); }
+      assert.equal(a.groupes[0].options.length, 5); assert.equal(a.groupes[1].options.length, 3); assert.equal(a.groupes[2].options.length, 3); assert.equal(a.prixCents, 1990);
+      for (const t of ['Entrée au choix', 'Plat au choix', 'Pain', 'Dessert au choix', 'Boisson au choix']) assert.ok(a.sousPhoto.some(l => l.startsWith('- **' + t + '**')), t);
+      assert.ok(a.sousPhoto.join(' ').includes('rougail saucisse')); }
     assert.match(accueil, /data-vignette="\/site\/v\/accueil\/plateaux-repas\.mp4/);
     for (const p of L.slice(2)) {
       assert.equal(p.min, 1); assert.equal(p.delaiCommande, 'la veille avant 14 h'); assert.equal(p.minCommandeCents, 15000); assert.equal(p.coutCents, Math.round(p.prixCents * 0.6));

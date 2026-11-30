@@ -168,6 +168,7 @@ async function initPlateauxRepas(store) {
   await bandeauIphone(store);
   await coinDuFeu(store);
   await bandeauPhoto(store);
+  await antillaisAuChoix(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -467,6 +468,42 @@ async function bandeauPhoto(store) {
   await store.set('_migr/plateauxRepasBandeauPhoto', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : le plateau antillais se compose : une entrée, un plat, un dessert et une boisson au choix pour chaque
+   plateau (pain individuel compris), même principe que la boisson ; prix inchangé (19,90 € TTC). Description réécrite. Une fois. */
+const idOpt = label => label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const groupePlateau = (id, titre, singulier, aide, labels) => ({ id, titre, singulier, unite: singulier, par: 'plateau', mode: 'quantites', minParVariete: 1, facultatif: false,
+  aide, options: labels.map(label => ({ id: idOpt(label), label, supCents: 0 })) });
+const ANTILLAIS_CHOIX = {
+  entree: ['4 accras de morue', '2 samoussas', '2 samoussas au poulet', '2 samoussas aux légumes', '1 boudin créole'], /* nombre en tête : pas de « 1 portion = … » ajouté */
+  plat: ['Colombo de poulet et son riz', 'Colombo de porc et son riz', 'Rougail saucisse et son riz'],
+  dessert: ['Fondant au chocolat', 'Salade de fruits exotiques', 'Gâteau à l’ananas fait maison'],
+};
+const GROUPES_ANTILLAIS = [
+  groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 accras et 1 boudin.', ANTILLAIS_CHOIX.entree),
+  groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau, servi avec son riz. Indiquez combien de chaque.', ANTILLAIS_CHOIX.plat),
+  groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', ANTILLAIS_CHOIX.dessert),
+];
+const SOUS_PHOTO_ANTILLAIS = ['Un repas complet aux couleurs des Antilles, composé à votre goût pour chaque plateau :', '',
+  '- **Entrée au choix** : 4 accras de morue, 2 samoussas, 2 samoussas au poulet, 2 samoussas aux légumes ou 1 boudin créole',
+  '- **Plat au choix** : colombo de poulet, colombo de porc ou rougail saucisse, servi avec son riz',
+  '- **Pain** : petit pain individuel',
+  '- **Dessert au choix** : fondant au chocolat, salade de fruits exotiques ou gâteau à l’ananas fait maison',
+  '- **Boisson au choix** : Coca-Cola (canette), Coca-Cola Zéro (canette), eau Evian (50 cl), eau pétillante San Pellegrino (50 cl) ou jus d’orange (canette)', '',
+  LIVRE, DELAI];
+const EXTRAIT_ANTILLAIS = 'À composer : entrée, plat, dessert et boisson au choix · Accras, samoussas ou boudin · Colombo ou rougail · Pain individuel.';
+async function antillaisAuChoix(store) {
+  if (await store.get('_migr/plateauAntillaisAuChoix')) return;
+  const p = await store.get('produits/' + ANTILLAIS.slug);
+  if (p) {
+    const autres = (p.groupes || []).filter(g => !['entree', 'plat', 'dessert', 'boisson'].includes(g.id));
+    const boisson = (p.groupes || []).find(g => g.id === 'boisson') || GROUPE_BOISSON;
+    await store.set('produits/' + ANTILLAIS.slug, { ...p, groupes: [...autres, ...GROUPES_ANTILLAIS, boisson], sousPhoto: SOUS_PHOTO_ANTILLAIS,
+      extrait: EXTRAIT_ANTILLAIS, description: [EXTRAIT_ANTILLAIS], allergenes: [...new Set([...(p.allergenes || []), 'Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'])],
+      updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauAntillaisAuChoix', { at: new Date().toISOString() });
+}
+
 /* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
 async function bandeauCadre(store) {
   if (await store.get('_migr/plateauxRepasBandeauCadre')) return;
@@ -475,4 +512,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
