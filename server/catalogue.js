@@ -18,7 +18,9 @@ function createCatalogue(store) {
     const rubMasquee = new Set(rubriques.filter(r => r.statut === 'masque').map(r => r.slug));
     const rubVisible = new Set(rubriques.filter(r => r.statut !== 'masque').map(r => r.slug));
     const horsRub = p => p.statut !== 'masque' && rubMasquee.has(p.rubrique) && !(p.autresRubriques || []).some(r => rubVisible.has(r)) ? { ...p, statut: 'masque', rubriqueMasquee: true } : p;
-    const produits = prod.map(d => horsRub(finie(d.data))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    /* plateaux repas « du mois » (Jean-Luc, 2026-11-30) : hors de leurs mois, retirés du site ; le cache se refait au moins toutes les heures */
+    const PR = require('./plateaux-repas'), mois = PR.moisCle(), duMois = p => p.statut !== 'masque' && PR.horsDuMois(p, mois) ? { ...p, statut: 'masque', horsMois: true } : p;
+    const produits = prod.map(d => duMois(horsRub(finie(d.data)))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {
@@ -41,7 +43,7 @@ function createCatalogue(store) {
       promos: promos.map(d => d.data).filter(Boolean),
       loadedAt: Date.now(),
       /* moment où une offre de saison se termine : le catalogue est relu à cet instant */
-      finA: prochaineFin([...rub.map(d => d.data), ...prod.map(d => d.data)]),
+      finA: Math.min(prochaineFin([...rub.map(d => d.data), ...prod.map(d => d.data)]), prod.some(d => (d.data?.moisPlateau || []).length) ? Date.now() + 3600e3 : Infinity),
     };
     cache.search = (c, q, limit) => search(c || cache, q, limit);
     return cache;

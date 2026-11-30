@@ -2950,3 +2950,11 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .interr.on .interr-b::after { left: 23px; }
 .interr:disabled { opacity: .6; cursor: wait; }
 .rubs .rub-off { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #e3ddd2; color: #6b6255; white-space: nowrap; }
+/* Plateaux du mois (Plateaux repas, 2026-11-30) */
+.plan-t { overflow-x: auto; }
+.plan-t table { border-collapse: collapse; width: 100%; min-width: 560px; }
+.plan-t th, .plan-t td { padding: 8px 10px; border-bottom: 1px solid var(--ligne); text-align: center; }
+.plan-t th:first-child, .plan-t td:first-child { text-align: left; }
+.plan-t th { font-size: 13px; text-transform: capitalize; }
+.plan-t input[type=checkbox] { width: 20px; height: 20px; accent-color: #1d3b2f; }
+.plan-tj { color: #8a6a35; }

@@ -4164,7 +4164,7 @@
     return page(titreCat, '', `
       <div class="trouve"><label for="trouveQ">🔍 Trouver un produit <small>dans toutes les rubriques</small></label><input id="trouveQ" type="search" data-q placeholder="Tapez un nom : boudin, nems, champagne, serveur…" autocomplete="off"></div><div id="qres" hidden></div>
       <div class="catg"><nav class="rubs">${rubs.map(x => `<a href="#/catalogue?r=${x.slug}" class="${x.slug === r ? 'on' : ''}${x.statut === 'masque' ? ' hid' : ''}"${x.statut === 'masque' ? ' title="Vignette et page masquées sur le site"' : ''}>${esc(x.nom)}${x.statut === 'masque' ? ' <em class="rub-off">masquée</em>' : ''}<small>${nbRub(x.slug)}</small></a>`).join('')}<button class="lnk" data-newrub>+ Nouvelle rubrique</button></nav>
-      <div><section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? `<a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
+      <div>${r === 'plateaux-repas' ? planMois(liste) : ''}<section class="box rubbox"><div class="bh"><h2>${esc(rub.nom || '')}</h2>${interrVignette(rub)}<a class="btn voir-site" href="/${esc(r)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${r === 'lieux' ? `<a class="btn" href="#/lieux">Gérer les ${nbLieux} lieux</a>` : `<button class="btn" data-new="${esc(r)}">+ Créer dans « ${esc(rub.nom || '')} »</button>`}</div>
         <form id="rf" class="g3"><label>Nom<input name="nom" value="${esc(rub.nom || '')}"></label><label>Accroche (sur la vignette)<input name="accroche" value="${esc(rub.accroche || '')}" placeholder="ex. Le monde entier à votre table"></label><input type="hidden" name="statut" value="${rub.statut === 'masque' ? 'masque' : 'visible'}">
         <label class="span3">Texte d’introduction<textarea name="chapo" rows="2">${esc(rub.chapo || '')}</textarea></label>
         <label>Titre du paragraphe de présentation<input name="introTitre" value="${esc(rub.introTitre || '')}" placeholder="ex. Cocktails et buffets à la française"></label>
@@ -4412,6 +4412,20 @@
   /* un produit est dans une rubrique par sa rubrique principale ou par « Aussi dans ces rubriques » (Jean-Luc 2026-11-25 : Mobilier et matériel à la location) */
   const dansRub = (p, r) => p.rubrique === r || (p.autresRubriques || []).includes(r);
   /* interrupteur de la vignette d'univers (en haut de la rubrique, Catalogue) */
+  /* Plateaux du mois (Jean-Luc, 2026-11-30) : un tableau plateau × mois ; « Toute l'année » = plateau fixe en tête de page,
+     sinon le plateau n'est sur le site que les mois cochés (aucun mois coché = toujours). Enregistré à chaque case. */
+  const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const moisCle = (plus = 0) => { const [y, m] = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number); const t = y * 12 + m - 1 + plus; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
+  const moisNom = k => { const [y, m] = k.split('-').map(Number); return `${MOIS_FR[m - 1]} ${y}`; };
+  const planMois = liste => {
+    const M = [0, 1, 2].map(moisCle), L = liste.filter(p => p.rubrique === 'plateaux-repas');
+    if (!L.length) return '';
+    return `<section class="box plan-mois"><div class="bh"><h2>🗓 Plateaux du mois</h2></div>
+      <p class="small">Cochez « Toute l’année » pour les plateaux fixes (en tête de page). Pour les autres, cochez les mois où ils sont proposés : la page affiche « Nos plateaux de ${moisNom(M[0])} » et change toute seule le 1er du mois. Préparez le mois suivant à l’avance en cochant sa colonne. Chaque case est enregistrée aussitôt.</p>
+      <div class="plan-t"><table><thead><tr><th>Plateau</th><th>Toute l’année</th>${M.map((k, i) => `<th>${esc(moisNom(k))}${i === 0 ? ' <small>(en ce moment)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
+      ${L.map(p => { const fixe = p.rangement === 'plateaux-jour', mp = p.moisPlateau || []; return `<tr data-pm="${esc(p.id)}"><td><a href="#/catalogue/${esc(p.id)}">${esc(String(p.titre || '').replace(/^Plateau repas · /, ''))}</a> <small class="plan-tj"${!fixe && !mp.length ? '' : ' hidden'}>tous les mois</small></td><td><input type="checkbox" data-pm-fixe${fixe ? ' checked' : ''} aria-label="Toute l’année"></td>${M.map(k => `<td><input type="checkbox" data-pm-mois="${k}"${!fixe && mp.includes(k) ? ' checked' : ''}${fixe ? ' disabled' : ''} aria-label="${esc(moisNom(k))}"></td>`).join('')}</tr>`; }).join('')}
+      </tbody></table></div></section>`;
+  };
   const interrVignette = rub => rub?.slug ? `<button type="button" class="interr${rub.statut === 'masque' ? '' : ' on'}" data-interr role="switch" aria-checked="${rub.statut === 'masque' ? 'false' : 'true'}" title="Afficher ou masquer la vignette de l’accueil et la page de cette rubrique"><span class="interr-b" aria-hidden="true"></span><span><b>${rub.statut === 'masque' ? 'Masquée' : 'Affichée'}</b> <small>${rub.statut === 'masque' ? 'vignette et page retirées du site' : 'vignette et page visibles sur le site'}</small></span></button>` : '';
   const masquesALaFin = L => [...L.filter(p => p.statut !== 'masque'), ...L.filter(p => p.statut === 'masque')];
   const ordreSite = (a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0);
@@ -4626,6 +4640,22 @@
     $('[data-pq]').addEventListener('input', filtrer);
     $('[data-pq]').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const a = $('#plist a.prow'); if (a) location.hash = a.getAttribute('href'); } });
     bindPhotos($('#rf'));
+    /* plateaux du mois : une case = un enregistrement de la fiche */
+    $('.plan-mois')?.addEventListener('change', async e => {
+      const tr = e.target.closest('[data-pm]'); if (!tr) return;
+      const p = cache.produits.find(x => x.id === tr.dataset.pm); if (!p) return;
+      const cases = [...tr.querySelectorAll('[data-pm-mois]')], fixe = tr.querySelector('[data-pm-fixe]').checked;
+      const autres = (p.moisPlateau || []).filter(k => !cases.some(i => i.dataset.pmMois === k)); /* mois passés ou lointains gardés */
+      const mois = fixe ? [] : [...autres, ...cases.filter(i => i.checked).map(i => i.dataset.pmMois)].sort();
+      const next = { ...p, rangement: fixe ? 'plateaux-jour' : 'plateaux-repas', moisPlateau: mois };
+      tr.querySelectorAll('input').forEach(i => { i.disabled = true; });
+      try {
+        await api(`${A}/produits/${p.id}`, { method: 'PUT', body: next }); Object.assign(p, next);
+        toast(fixe ? `« ${p.titre} » : proposé toute l’année.` : mois.length ? `« ${p.titre} » : proposé en ${mois.map(moisNom).join(', ')}.` : `« ${p.titre} » : proposé tous les mois.`);
+      } catch (err) { toast('Erreur : ' + err.message); }
+      tr.querySelectorAll('input').forEach(i => { i.disabled = i.matches('[data-pm-mois]') && tr.querySelector('[data-pm-fixe]').checked; });
+      tr.querySelector('.plan-tj').hidden = !(!p.rangement || p.rangement !== 'plateaux-jour') || (p.moisPlateau || []).length > 0;
+    });
     /* interrupteur « Affichée / Masquée » de la vignette d'univers et de sa page (Jean-Luc, 2026-11-30) : enregistré aussitôt */
     $('[data-interr]')?.addEventListener('click', async e => {
       const b = e.currentTarget, rub = cache.rubriques.find(x => x.slug === cache.catR); if (!rub) return;

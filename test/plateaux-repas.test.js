@@ -52,7 +52,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
     assert.match(page, /29,00/);
-    const iJour = page.indexOf('Les plateaux du jour'), iTous = page.indexOf('Nos plateaux repas complets');
+    const iJour = page.indexOf('Nos trois plateaux, toute l’année'), iTous = page.indexOf('Nos plateaux de ');
     assert.ok(iJour > 0 && iTous > iJour, 'plateaux du jour en premier');
     assert.ok(page.indexOf('Soleil des îles') > iJour && page.indexOf('Soleil des îles') < iTous);
     assert.ok(page.indexOf('Jardin de Canton') > iJour && page.indexOf('Jardin de Canton') < iTous);
@@ -118,4 +118,26 @@ test('livraison des plateaux offerte à moins de 8 km du laboratoire', () => {
   const L = require('../public/js/livraison-paliers');
   assert.equal(L.ZONE_PLATEAUX.rayonKm, 8);
   assert.ok(L.plateauxOfferts(16)); assert.ok(L.plateauxOfferts(21)); assert.ok(!L.plateauxOfferts(22)); assert.ok(!L.plateauxOfferts(0));
+});
+
+test('plateaux du mois : 3 fixes, titre du mois, plateaux hors de leurs mois retirés du site', async () => {
+  const PR = require('../server/plateaux-repas');
+  assert.equal(PR.moisLibelle('2027-01'), 'janvier 2027');
+  assert.ok(PR.horsDuMois({ moisPlateau: ['2026-12'] }, '2027-01')); assert.ok(!PR.horsDuMois({ moisPlateau: [] }, '2027-01')); assert.ok(!PR.horsDuMois({ moisPlateau: ['2027-01'] }, '2027-01'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const store = app.locals.store || require('../server/store');
+    let c = await app.locals.catalogue.get();
+    const L = c.produits.filter(p => p.rubrique === 'plateaux-repas');
+    assert.deepEqual(L.filter(p => p.rangement === 'plateaux-jour').map(p => p.slug).sort(), ['plateau-repas-jardin-de-canton', 'plateau-repas-soleil-des-iles', 'plateau-repas-tradition-francaise']);
+    for (const p of L.filter(p => p.rangement !== 'plateaux-jour')) assert.ok(p.moisPlateau.includes(PR.moisCle()), p.slug);
+    const page = await (await fetch(base + '/plateaux-repas')).text();
+    assert.match(page, new RegExp('Nos plateaux de ' + PR.moisLibelle()));
+    assert.match(page, /humeur du chef/); assert.match(page, /Nos trois plateaux, toute l’année/);
+    assert.ok(page.indexOf('Nos trois plateaux') < page.indexOf('Nos plateaux de '));
+    assert.equal(c.byRub.get('plateaux-repas').length, 12);
+  } finally { srv.close(); }
 });

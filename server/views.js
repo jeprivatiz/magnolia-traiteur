@@ -928,7 +928,9 @@ function sectionsRub(r, liste) {
   const sec = p => { const k = (p.rangements || {})[r.slug]; return RANGEMENTS.some(([x]) => x === k) ? k : rangementDe(p); };
   /* Produits végétariens et véganes : dans chaque spécialité, entrées, plats, accompagnements puis desserts */
   const rang = p => { const i = RANGEMENTS.findIndex(([x]) => x === rangementDe(p)); return i < 0 ? 99 : i; };
-  return R.map(([k, t]) => { const P = L.filter(p => sec(p) === k); return [k, (r.titresSections || {})[k] || t, k.startsWith('veg-') ? P.sort((a, b) => rang(a) - rang(b)) : P]; }).filter(b => b[2].length);
+  /* « {mois} » dans un titre de section = mois en cours (« Nos plateaux de décembre 2026 », Plateaux repas, Jean-Luc 2026-11-30) */
+  const moisT = x => String(x).replace(/\{mois\}/g, require('./plateaux-repas').moisLibelle());
+  return R.map(([k, t]) => { const P = L.filter(p => sec(p) === k); return [k, moisT((r.titresSections || {})[k] || t), k.startsWith('veg-') ? P.sort((a, b) => rang(a) - rang(b)) : P]; }).filter(b => b[2].length);
 }
 /* La cave de Magnolia (Jean-Luc, 2026-11-25) : la page s'ouvre sur ses catégories, une photo chacune. On touche une catégorie :
    seule celle-ci reste affichée (public/js/site.js, « catégories »), pour ne pas faire défiler toute la cave sur téléphone. */
@@ -964,7 +966,7 @@ ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" 
   </div>
   ${composerHtml()}` : ''}
   <p class="count"><span data-count>${prods.length}</span> prestations · tarifs TTC${q ? ` pour « ${esc(q)} »` : ''}</p>
-  ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
+  ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${(r?.textesSections || {})[k] ? `<div class="bloc-intro">${String(r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l.replace(/\{mois\}/g, require('./plateaux-repas').moisLibelle()))}</p>`).join('')}</div>` : ''}${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}
   ${!prods.length ? `<div class="empty"><p>Aucune prestation ne correspond à « ${esc(q)} ».</p><p>Appelez-nous au <a href="tel:${esc(c.reglages.telephone)}">${esc(c.reglages.telephone)}</a> : nous trouvons toujours une solution.</p></div>` : ''}
 </section>${apres}`;
