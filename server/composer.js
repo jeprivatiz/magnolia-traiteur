@@ -97,7 +97,7 @@ function depart(liste, k, essai, melange) {
 
 /* produits : liste imposée (compositeur d'une spécialité, ex. Buffet antillais « produits à l'unité ») : pas de filtre
    végétarien, les accompagnements sont servis comme accompagnements ; sansPack : le client a déjà pris un pack */
-function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false, seulesEntrees = false, sortes: sortesImposees = null, genereux = true, familles = {} } = {}) {
+function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, budgetCents = 0, budgetTotal = false, essai = 0, produits = null, sansPack = false, priorites = {}, sansDessert = false, sansEntree = false, seulesEntrees = false, sortes: sortesImposees = null, genereux = true, familles = {}, ingredient = null } = {}) {
   regime = regime === 'vegan' ? 'vegan' : 'vegetarien';
   /* une ou plusieurs spécialités (Jean-Luc, 2026-11-29) : « indien,libanais » ; aucune = toutes */
   const specs = [...new Set(String(specialite || '').split(',').map(x => x.trim()).filter(x => x && SPECIALITES.some(([s]) => s === x)))];
@@ -116,13 +116,14 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   const parCours = Object.fromEntries(COURS.map(([k]) => [k, melanger(tous.filter(p => cours(p) === k))]));
   /* produits à proposer en premier, dans cet ordre (ex. antillais : colombo de poulet, puis cuisse de poulet boucané) ;
      le premier est « gardé » : jamais remplacé pour tenir ou approcher le budget (Jean-Luc, 2026-11-29 : meilleure marge) */
-  const gardes = new Set(), enTete = new Set(); /* enTete : jamais remplacés par un produit plus cher (le budget sert à autre chose) */
+  const gardes = new Set(), enTete = new Set(), pris = new Set(); /* enTete : jamais remplacés par un produit plus cher (le budget sert à autre chose) */
   /* priorites[cours] : liste (le 1er toujours, les autres seulement sur la 1re proposition)
      ou { toujours: [...], ensuite: [...] } (Jean-Luc, 2026-11-30 : boudin, accras et samoussas toujours en entrée) */
   for (const [k, v] of Object.entries(priorites || {})) {
     if (!parCours[k]) continue;
     const toujours = Array.isArray(v) ? v.slice(0, 1) : v.toujours || [], ensuite = Array.isArray(v) ? v.slice(1) : v.ensuite || [];
-    const trouve = L => L.map(re => parCours[k].find(p => re.test(p.titre || ''))).filter(Boolean);
+    /* parmi les produits qui répondent (ex. « samoussa »), de préférence un ingrédient pas encore pris (pas un samoussa au poulet avec le colombo de poulet) */
+    const trouve = L => L.map(re => { const C = parCours[k].filter(p => re.test(p.titre || '')); const x = C.find(p => !ingredient || !ingredient(p) || !pris.has(ingredient(p))) || C[0]; if (x && ingredient && ingredient(x)) pris.add(ingredient(x)); return x; }).filter(Boolean);
     const t = trouve(toujours), e = essai ? [] : trouve(ensuite); /* « Une autre proposition » : seuls les « toujours » restent en tête */
     parCours[k] = [...new Set([...t, ...e, ...parCours[k]])];
     t.forEach(p => gardes.add(p));
@@ -131,22 +132,35 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   /* sortesImposees : La carte Magnolia, repas à l'assiette = une entrée, un plat, un dessert pour tous (2026-11-30) */
   const K = sortesImposees || sortes(invites);
   const choix = {};
+  /* services retirés par le client : « Entrées en assortiment », « Plat + dessert », « Entrée + plat » (Jean-Luc 2026-11-30) */
+  const retire = k => (seulesEntrees && k !== 'entrees') || (sansEntree && k === 'entrees') || (sansDessert && k === 'desserts');
+  /* familles[cours] : un produit de chaque famille (carte Magnolia : un poisson ET une viande ; spécialités : fruits de mer ET
+     viande), dans l'ordre donné par familles[cours].ordre s'il existe. ingredient(p) : ingrédient principal (crevette, porc…) :
+     jamais deux fois le même entre les entrées et les plats d'un menu (Jean-Luc 2026-11-30 : « 3 fois de la crevette ») */
+  const famDe = k => familles[k] ? (familles[k].de || familles[k]) : null;
+  const VARIES = new Set(['entrees', 'plats']);
+  const ingr = p => (ingredient && ingredient(p)) || '';
+  const utilises = (sauf) => new Set(['entrees', 'plats'].flatMap(k => (choix[k] || []).filter(x => x !== sauf).map(ingr)).filter(Boolean));
+  const libre = (k, x, sauf) => !ingredient || !VARIES.has(k) || !ingr(x) || !utilises(sauf).has(ingr(x));
   for (const [k] of COURS) {
-    const n = Math.min(K[k], parCours[k].length);
-    choix[k] = depart(parCours[k], n, 0, !seul);
-    /* familles[cours] (La carte Magnolia, Jean-Luc 2026-11-30) : un produit de chaque famille (un poisson ET une viande) */
-    const fam = familles[k];
+    const n = retire(k) ? 0 : Math.min(K[k], parCours[k].length);
+    choix[k] = [];
+    if (!n) continue;
+    const fam = famDe(k);
+    if (!ingredient && !fam) { choix[k] = depart(parCours[k], n, 0, !seul); continue; }
+    const prend = x => { if (choix[k].length < n && !choix[k].includes(x)) choix[k].push(x); };
+    /* les produits demandés par Jean-Luc (priorites : colombo de poulet puis cuisse boucanée, boudin, accras…) passent avant la variété */
+    for (const x of parCours[k]) if (enTete.has(x)) prend(x);
     if (fam && n >= 2) {
-      const F = [...new Set(parCours[k].map(fam))];
-      const un = F.map(f => parCours[k].find(p => fam(p) === f)).filter(Boolean);
-      choix[k] = [...un, ...parCours[k].filter(p => !un.includes(p))].slice(0, n);
+      const ordre = familles[k].ordre || [];
+      const F = [...new Set([...ordre, ...parCours[k].map(fam)])];
+      for (const f of F) { if (choix[k].some(y => fam(y) === f)) continue; const x = parCours[k].find(y => fam(y) === f && libre(k, y)); if (x) prend(x); }
     }
+    for (const x of parCours[k]) if (libre(k, x)) prend(x);
+    for (const x of parCours[k]) prend(x); /* pas assez de produits différents : on complète quand même */
   }
-  /* un remplaçant garde la famille du produit remplacé (poisson pour poisson, viande pour viande) */
-  const memeFam = (k, a, b) => !familles[k] || familles[k](a) === familles[k](b);
-  if (seulesEntrees) { choix.plats = []; choix.feculents = []; choix.desserts = []; } /* « Entrées en assortiment » (Buffet indien, Jean-Luc 2026-11-30) */
-  if (sansEntree) choix.entrees = []; /* « Plat + dessert » (Jean-Luc 2026-11-30) */
-  if (sansDessert) choix.desserts = []; /* « Entrée + plat » (compositeur antillais, Jean-Luc 2026-11-30) */
+  /* un remplaçant garde la famille du produit remplacé (poisson pour poisson, viande pour viande) et n'apporte pas un ingrédient déjà servi */
+  const memeFam = (k, a, b) => (!famDe(k) || famDe(k)(a) === famDe(k)(b)) && libre(k, a, b);
   let gen = 1, pack = null;
   const coutPers = () => (COURS.reduce((t, [k]) => t + choix[k].reduce((s, p) => s + quantite(p, k, invites, choix[k].length, gen) * p.prixCents, 0), 0) + (pack ? pack.cout : 0)) / invites;
   /* au-dessus du budget : on remplace le produit le plus cher par le moins cher encore libre du même cours */
@@ -213,4 +227,4 @@ function composer(c, { regime = 'vegetarien', specialite = '', invites = 20, bud
   return { regime, specialites: specs, invites, budgetPersCents: Math.round(budgetPers), lignes, totalCents, parPersonne, messages };
 }
 
-module.exports = { MARGE_BUDGET, packConseille, CONSEIL_PACK, SLUG_PACK, composer, SPECIALITES, COURS, coursDe, MIN_INVITES };
+module.exports = { sortes, MARGE_BUDGET, packConseille, CONSEIL_PACK, SLUG_PACK, composer, SPECIALITES, COURS, coursDe, MIN_INVITES };
