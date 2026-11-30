@@ -173,6 +173,7 @@ async function initPlateauxRepas(store) {
   await sacIsotherme(store);
   await sacLocation(store);
   await photosJeanLuc(store);
+  await plateauxAComposer(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -571,6 +572,74 @@ async function sacLocation(store) {
   await store.set('_migr/sacIsothermeLocation', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30) : Jardin de Canton et Tradition française se composent comme le Soleil des îles : entrée, plat,
+   dessert et boisson au choix pour chaque plateau, prix inchangés. Choix pris parmi les moins chers de nos cartes :
+   - chinois : entrées et plats du buffet chinois à l'unité, accompagnement riz cantonais ou nouilles, litchis + 2 desserts ;
+   - français : entrées et plats de La carte Magnolia (repas servis à table) : un poisson, une viande, une volaille ;
+     desserts demandés par Jean-Luc (salade de fruits, 4 petits fours, fondant au chocolat). Comté gardé. Descriptions réécrites. Une fois. */
+const CHINOIS_CHOIX = {
+  entree: ['3 nems aux légumes', '3 nems aux crevettes', '3 raviolis aux légumes', '3 bouchées vapeur assorties'],
+  plat: ['Porc aigre-doux', 'Poulet aux noix de cajou', 'Poulet au curry', 'Poulet en beignet au citron'],
+  accomp: ['Riz cantonais', 'Nouilles sautées aux légumes'],
+  dessert: ['Litchis au sirop', '2 perles coco', '2 mochis'],
+};
+const FRANCAIS_CHOIX = {
+  entree: ['Carpaccio de tomates', 'Tartare de saumon', 'Carpaccio de bœuf'],
+  plat: ['Bœuf bourguignon', 'Parmentier de canard', 'Dos de cabillaud, sauce citronnée'],
+  dessert: ['Salade de fruits', '4 petits fours', 'Fondant au chocolat'],
+};
+const minus = x => x.charAt(0).toLowerCase() + x.slice(1);
+const ouListe = L => L.slice(0, -1).map(minus).join(', ') + ' ou ' + minus(L[L.length - 1]);
+const LIGNE_BOISSON_CHOIX = '- **Boisson au choix** : Coca-Cola (canette), Coca-Cola Zéro (canette), eau Evian (50 cl), eau pétillante San Pellegrino (50 cl) ou jus d’orange (canette)';
+const COMPOSES = {
+  'plateau-repas-jardin-de-canton': {
+    groupes: [
+      groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 nems et 1 bouchées vapeur.', CHINOIS_CHOIX.entree),
+      groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', CHINOIS_CHOIX.plat),
+      groupePlateau('accompagnement', 'Votre accompagnement', 'accompagnement', 'Un accompagnement par plateau, pour aller avec le plat. Indiquez combien de chaque.', CHINOIS_CHOIX.accomp),
+      groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', CHINOIS_CHOIX.dessert),
+    ],
+    sousPhoto: ['Un repas complet aux saveurs de la Chine, composé à votre goût pour chaque plateau :', '',
+      '- **Entrée au choix** : ' + ouListe(CHINOIS_CHOIX.entree),
+      '- **Plat au choix** : ' + ouListe(CHINOIS_CHOIX.plat),
+      '- **Accompagnement au choix** : riz cantonais ou nouilles sautées aux légumes',
+      '- **Dessert au choix** : ' + ouListe(CHINOIS_CHOIX.dessert),
+      LIGNE_BOISSON_CHOIX, '', LIVRE_CH, DELAI],
+    extrait: 'À composer : entrée, plat, accompagnement, dessert et boisson au choix · Nems, raviolis ou bouchées vapeur · Porc aigre-doux ou poulet · Riz cantonais ou nouilles.',
+    allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Soja', 'Sésame', 'Fruits à coque', 'Lait'],
+  },
+  'plateau-repas-tradition-francaise': {
+    groupes: [
+      groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 tartares de saumon et 1 carpaccio de bœuf.', FRANCAIS_CHOIX.entree),
+      groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau : une viande, une volaille ou un poisson. Indiquez combien de chaque.', FRANCAIS_CHOIX.plat),
+      groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', FRANCAIS_CHOIX.dessert),
+    ],
+    sousPhoto: ['Un repas complet à la française, composé à votre goût pour chaque plateau :', '',
+      '- **Entrée au choix** : ' + ouListe(FRANCAIS_CHOIX.entree),
+      '- **Plat au choix** : bœuf bourguignon (viande), parmentier de canard (volaille) ou dos de cabillaud, sauce citronnée (poisson)',
+      '- **Fromage** : Comté AOP, mesclun & fruits secs',
+      '- **Pain** : petit pain individuel',
+      '- **Dessert au choix** : salade de fruits, assortiment de 4 petits fours ou fondant au chocolat',
+      LIGNE_BOISSON_CHOIX, '', LIVRE, DELAI],
+    extrait: 'À composer : entrée, plat, dessert et boisson au choix · Carpaccio ou tartare · Bœuf bourguignon, parmentier de canard ou cabillaud · Comté.',
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Poissons', 'Céleri', 'Moutarde', 'Fruits à coque', 'Sulfites'],
+  },
+};
+async function plateauxAComposer(store) {
+  if (await store.get('_migr/plateauxChinoisFrancaisAuChoix')) return;
+  for (const [slug, x] of Object.entries(COMPOSES)) {
+    const p = await store.get('produits/' + slug);
+    if (!p) continue;
+    const ids = ['entree', 'plat', 'accompagnement', 'dessert', 'boisson'];
+    const autres = (p.groupes || []).filter(g => !ids.includes(g.id));
+    const boisson = (p.groupes || []).find(g => g.id === 'boisson') || GROUPE_BOISSON;
+    await store.set('produits/' + slug, { ...p, groupes: [...x.groupes, boisson, ...autres], sousPhoto: x.sousPhoto, sousPhotoAuto: false,
+      extrait: x.extrait, description: [x.extrait], allergenes: [...new Set([...(p.allergenes || []), ...x.allergenes])], regime: '',
+      updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxChinoisFrancaisAuChoix', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : ses photos remplacent la première photo de 3 plateaux (fiche et page Plateaux repas). Une fois.
    - Soleil des îles : table antillaise (accras, salade aux crevettes, bananes plantain).
    - Jardin de Canton : seul le plateau du premier plan (nouilles, sauté, nems), détouré sur fond blanc.
@@ -597,4 +666,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
