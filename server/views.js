@@ -139,7 +139,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
     <div class="drawer-h"><span class="brand-txt">Magnolia<small>${esc(R.sousNom || '')}</small></span><button type="button" class="x" data-close-menu aria-label="Fermer">×</button></div>
     <a class="drawer-broch" href="/brochure">${icon.doc}<span><b>Télécharger notre brochure</b>À feuilleter, imprimer ou télécharger en PDF</span></a>
     <form class="drawer-s" action="/boutique" role="search"><input type="search" name="q" placeholder="Paëlla, DJ, fruits de mer…" aria-label="Rechercher"><button aria-label="Rechercher">${icon.search}</button></form>
-    <a class="drawer-ent" href="/entreprises"><span><b>Vous êtes une entreprise ?</b>Cocktails, plateaux repas, séminaires : votre page</span>${icon.arrow}</a>
+    <a class="drawer-ent" href="/entreprises"><span><b>Vous êtes une entreprise ?</b>Cocktails, coffrets à partager, séminaires : votre page</span>${icon.arrow}</a>
     <p class="eyebrow">Nos univers</p>
     <ul class="drawer-l">${rubs.map(r => `<li><a href="${rubHref(r)}">${esc(r.nom)}<span>${c.byRub.get(r.slug)?.length || ''}</span></a></li>`).join('')}<li><a href="/lieux">Lieux de réception<span>${c.lieux.filter(l => l.statut !== 'masque').length}</span></a></li></ul>
     <p class="eyebrow">Magnolia</p>
@@ -387,7 +387,7 @@ function home(c) {
 </section>
 <div class="marquee band-vert" aria-label="Nos spécialités du monde"><div class="marquee-t">${[0, 1].map(k => (A.bandeau || []).map(t => lienMot(c, t)).map(({ t, href }) => `<span${k ? ' aria-hidden="true"' : ''}><a href="${esc(href)}"${k ? ' tabindex="-1"' : ''}>${esc(t)}</a><i>✳</i></span>`).join('')).join('')}</div></div>
 ${bandeLogos(c, { lien: true, titre: 'Particuliers et entreprises : ils nous font confiance' })}
-<p class="lien-ent"><a href="/entreprises"><b>Vous êtes une entreprise ?</b> Cocktails, plateaux repas, séminaires : découvrez notre offre ${icon.arrow}</a></p>
+<p class="lien-ent"><a href="/entreprises"><b>Vous êtes une entreprise ?</b> Cocktails, coffrets à partager, séminaires : découvrez notre offre ${icon.arrow}</a></p>
 <section class="chiffres wrap${R.instagram ? ' avec-ig' : ''}">${(() => {
   const l = (A.chiffres || []).map(x => {
     const v = x.valeur; // chiffres fixes, saisis dans Photos & textes (Jean-Luc, 2026-11-22)
