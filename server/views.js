@@ -968,10 +968,17 @@ function pagePlateaux(c, r) {
     <ol class="lpp-et">${L.etapes.map(([t, x], i) => `<li><span class="lpp-n">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></li>`).join('')}</ol>
     <p class="center"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a></p></div></section>`;
   const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
+  /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
+  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
+    <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Prestige</span></a>
+    <div class="lpp-pr-t"><p class="eyebrow">Haut de gamme</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
+    <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/Boisson/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}<li><b>Boisson au choix</b> comprise</li></ul>
+    <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau, boisson comprise</p>
+    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Composer mon plateau Prestige</a><a class="lnk" href="#plateaux-jour">ou voir nos plateaux standard</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true })).join('')}</div></div>`).join('')}</section>`;
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true })).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
