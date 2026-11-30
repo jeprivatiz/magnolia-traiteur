@@ -116,13 +116,13 @@ const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prê
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
-  slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas',
+  slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia',
   accroche: 'Le déjeuner de bureau, livré',
   chapo: CHAPO,
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau individuel bien fermé, avec couverts, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
-  seoTitre: 'Plateaux repas livrés au bureau | Magnolia Traiteur',
-  seoDescription: 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.',
+  seoTitre: 'Plateau repas Essonne (91) livré au bureau | Magnolia',
+  seoDescription: 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 € boisson comprise, livraison offerte à 8 km.',
   statut: 'visible', tva: 10, ...SECTIONS,
   photoAccueil: PH('tradition-francaise'), photo: PH('tradition-francaise'),
 };
@@ -174,6 +174,7 @@ async function initPlateauxRepas(store) {
   await sacLocation(store);
   await photosJeanLuc(store);
   await plateauxAComposer(store);
+  await landingSeo(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -570,6 +571,18 @@ async function sacLocation(store) {
       ordre: (ref?.ordre ?? 0) + 0.02, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
   }
   await store.set('_migr/sacIsothermeLocation', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
+   « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
+async function landingSeo(store) {
+  if (await store.get('_migr/plateauxLandingSeo')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r,
+    titrePage: !r.titrePage || r.titrePage === 'Les plateaux repas' ? RUBRIQUE.titrePage : r.titrePage,
+    seoTitre: !r.seoTitre || r.seoTitre === 'Plateaux repas livrés au bureau | Magnolia Traiteur' ? RUBRIQUE.seoTitre : r.seoTitre,
+    seoDescription: !r.seoDescription || r.seoDescription === 'Plateaux repas complets pour vos réunions : entrée, plat, fromage et dessert, plateaux végétariens et véganes. Livraison 7 j/7.' ? RUBRIQUE.seoDescription : r.seoDescription });
+  await store.set('_migr/plateauxLandingSeo', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : Jardin de Canton et Tradition française se composent comme le Soleil des îles : entrée, plat,
