@@ -17,7 +17,7 @@ const tvaProduit = p => (p.rubrique === 'boissons' && ALCOOL.test(p.titre) && !/
 const TVA_RUBRIQUE = { 'personnel': 20, 'musique-animations': 20, 'lieux': 20, 'indispensables': 20 };
 
 /* bulles sous la recherche de l'accueil, dans l'ordre choisi par Jean-Luc (2026-11-23) :
-   toute la nourriture d'abord, puis les options, « Lieu à privatiser » en dernier ; sans lien = recherche du mot */
+   toute la nourriture d'abord, puis les options, « Lieux à privatiser » en dernier ; sans lien = recherche du mot */
 const SUGGESTIONS_ACCUEIL = [
   { label: 'Buffet & cocktail français', lien: '/cocktails-buffets' },
   { label: 'Buffet antillais', lien: '/saveurs-du-monde/buffet-antillais' },
@@ -32,7 +32,7 @@ const SUGGESTIONS_ACCUEIL = [
   { label: 'DJ', lien: '' },
   { label: 'Louer des verres', lien: '/boutique?q=verres' },
   { label: 'Personnel de service', lien: '/personnel' },
-  { label: 'Lieu à privatiser', lien: '/lieux' },
+  { label: 'Lieux à privatiser', lien: '/lieux' },
 ];
 /* La maison, à côté de « Une seule maison, une seule demande » : soirée corporate, vraie photo (Unsplash, Jean-Luc 2026-11-22) */
 const PHOTO_MAISON_INTRO = 'https://images.unsplash.com/photo-1768508948849-b2ee9e074ab1?auto=format&fit=crop&w=1600&q=80';
@@ -801,6 +801,17 @@ async function initSousRubriques(store, { log = console } = {}) {
   const RSb = await store.get('site/reglages');
   if (RSb && !RSb.bullesAccueil3) {
     await store.set('site/reglages', { ...RSb, accueil: { ...(RSb.accueil || {}), suggestions: SUGGESTIONS_ACCUEIL }, bullesAccueil3: true });
+  }
+  /* bulle « Lieu à privatiser » mise au pluriel (Jean-Luc 2026-11-30 : on en a plusieurs). Une fois, seul ce libellé change. */
+  const RSl = await store.get('site/reglages');
+  if (RSl && !RSl.bulleLieuxPluriel) {
+    const sg = (RSl.accueil?.suggestions || []).map(x => {
+      const lab = typeof x === 'string' ? x : x?.label;
+      if (!/^\s*lieu à privatiser\s*$/i.test(lab || '')) return x;
+      return typeof x === 'string' ? 'Lieux à privatiser' : { ...x, label: 'Lieux à privatiser' };
+    });
+    const acc = RSl.accueil?.suggestions ? { ...RSl.accueil, suggestions: sg } : RSl.accueil;
+    await store.set('site/reglages', { ...RSl, ...(acc ? { accueil: acc } : {}), bulleLieuxPluriel: true });
   }
   /* prix corrigé par Jean-Luc (2026-11-22) : le brouillon avait repris le prix de « Entrées + plat » (21,90 €). Une fois. */
   const RSc = await store.get('site/reglages');
