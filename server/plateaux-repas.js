@@ -122,7 +122,7 @@ const RUBRIQUE = {
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau individuel bien fermé, avec couverts, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
   seoTitre: 'Plateau repas Essonne (91) livré au bureau | Magnolia',
-  seoDescription: 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 € boisson comprise, livraison offerte à 8 km.',
+  seoDescription: 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.',
   statut: 'visible', tva: 10, ...SECTIONS,
   photoAccueil: PH('tradition-francaise'), photo: PH('tradition-francaise'),
 };
@@ -182,6 +182,8 @@ async function initPlateauxRepas(store) {
   await biere(store);
   await biereSupplement(store);
   await mentionMicroOndes(store);
+  await photoPrestige(store);
+  await boissonsSupplement(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -785,6 +787,53 @@ async function mentionMicroOndes(store) {
     await store.set('produits/' + slug, { ...p, sousPhoto: S, updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauxMicroOndes', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : sa photo de plateau (charcuterie, melon, taboulé, coleslaw, tartelette, pain) remplace
+   la photo du plateau Prestige. Une fois. */
+const PHOTO_PRESTIGE = '/site/c/plateaux-repas/prestige-belle-epoque.webp';
+async function photoPrestige(store) {
+  if (await store.get('_migr/prestigePhotoJL')) return;
+  const p = await store.get('produits/' + PRESTIGE_SLUG);
+  if (p) await store.set('produits/' + PRESTIGE_SLUG, { ...p, photos: [{ src: PHOTO_PRESTIGE, alt: 'Plateau repas Prestige Magnolia : melon et jambon cru, coleslaw, taboulé, jambon et cornichons, tartelette et petit pain' }], updatedAt: new Date().toISOString() });
+  await store.set('_migr/prestigePhotoJL', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : les boissons ne sont plus comprises. Dans tous les plateaux : boissons sans alcool et Heineken
+   + 1 € TTC, bière chinoise Tsingtao + 2 € TTC ; boisson facultative (en supplément, sur sa ligne du devis). Textes « boisson
+   comprise / au choix » retirés (fiches, descriptions Google, sections). Section des plateaux froids : « Nos plateaux froids
+   du mois ({mois}) », mois mis à jour tout seul à l'affichage. Une fois. */
+const OPTION_TSINGTAO = { id: 'biere-chinoise-tsingtao-33-cl', label: 'Bière chinoise Tsingtao (33 cl)', supCents: 200, unite: 'bière' };
+const LIGNE_BOISSON_SUP = '- **Boisson en supplément** : 1 € TTC (Coca-Cola, Coca-Cola Zéro, eau Evian 50 cl, eau pétillante San Pellegrino 50 cl, jus d’orange ou bière Heineken 33 cl) ; bière chinoise Tsingtao 2 € TTC';
+const sansBoissonComprise = t => typeof t !== 'string' ? t : t
+  .replace('entrée, plat, accompagnement, dessert et boisson au choix', 'entrée, plat, accompagnement et dessert')
+  .replace('entrée, plat, dessert et boisson au choix', 'entrée, plat et dessert')
+  .replace(/ · Boisson au choix\./, '.').replace(/,? ?boisson comprise/gi, '').replace(/, une boisson comprise/gi, '')
+  .replace('pain et boisson au choix', 'et pain').replace(' et la boisson au choix', '');
+async function boissonsSupplement(store) {
+  if (await store.get('_migr/plateauxBoissonsSup')) return;
+  const now = new Date().toISOString();
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG) continue;
+    const groupes = (p.groupes || []).map(g => {
+      if (g.id !== 'boisson') return g;
+      const options = (g.options || []).map(o => /biere/.test(o.id) ? { ...o, supCents: o.supCents || 100 } : { ...o, supCents: 100, unite: 'boisson' });
+      if (!options.some(o => o.id === OPTION_TSINGTAO.id)) options.push(OPTION_TSINGTAO);
+      return { ...g, titre: 'Vos boissons', options, libre: true, facultatif: true, legende: 'en supplément',
+        aide: 'Les boissons sont en supplément : 1 € TTC (bière chinoise Tsingtao : 2 €). Indiquez combien de chaque, ou rien si vous n’en voulez pas.' };
+    });
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boisson/.test(l) ? LIGNE_BOISSON_SUP : sansBoissonComprise(l));
+    const extrait = sansBoissonComprise(p.extrait);
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, extrait, description: (p.description || []).map(sansBoissonComprise),
+      ...(typeof p.seoDescription === 'string' ? { seoDescription: sansBoissonComprise(p.seoDescription) } : {}), updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const T = {}; for (const [k, v] of Object.entries(r.textesSections || {})) T[k] = sansBoissonComprise(v);
+    await store.set('rubriques/' + SLUG, { ...r, textesSections: T, seoDescription: sansBoissonComprise(r.seoDescription),
+      titresSections: { ...(r.titresSections || {}), 'plateaux-froids': 'Nos plateaux froids du mois ({mois})' } });
+  }
+  await store.set('_migr/plateauxBoissonsSup', { at: now });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
