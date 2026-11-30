@@ -180,6 +180,8 @@ async function initPlateauxRepas(store) {
   await incontournables(store);
   await bistrot(store);
   await biere(store);
+  await biereSupplement(store);
+  await mentionMicroOndes(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -755,6 +757,36 @@ async function biere(store) {
   await store.set('_migr/plateauxBiere', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-11-30, carte de décision) : la Heineken des plateaux coûte + 1 € TTC (achat 1,50 €). Le supplément
+   s'ajoute sur sa propre ligne du devis (« Bière Heineken : n × 1 € »). Une fois. */
+async function biereSupplement(store) {
+  if (await store.get('_migr/plateauxBiereSup')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG) continue;
+    let ch = false;
+    const groupes = (p.groupes || []).map(g => g.id !== 'boisson' ? g : { ...g, options: (g.options || []).map(o => o.id !== OPTION_BIERE.id || o.supCents ? o : (ch = true, { ...o, supCents: 100, coutCents: 150, unite: 'bière' })) });
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boisson/.test(l) ? l.replace('bière Heineken (canette 33 cl)', 'bière Heineken (canette 33 cl, + 1 €)').replace('ou bière Heineken)', 'ou bière Heineken, + 1 €)') : l);
+    if (ch) await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxBiereSup', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-11-30) : sur les incontournables (Soleil des îles, Jardin de Canton, Bistrot du chef), la mention
+   « Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats » : sous le titre de la section
+   (pagePlateaux) et en tête de la description de chaque fiche. Une fois. */
+const MENTION_MICRO_ONDES = 'Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats';
+async function mentionMicroOndes(store) {
+  if (await store.get('_migr/plateauxMicroOndes')) return;
+  for (const slug of ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', BISTROT_SLUG]) {
+    const p = await store.get('produits/' + slug);
+    if (!p || (p.sousPhoto || []).some(l => l.includes(MENTION_MICRO_ONDES))) continue;
+    const S = (p.sousPhoto || []).slice();
+    S.splice(S.length ? 1 : 0, 0, '', '**🔥 ' + MENTION_MICRO_ONDES + '.**');
+    await store.set('produits/' + slug, { ...p, sousPhoto: S, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxMicroOndes', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -861,4 +893,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
