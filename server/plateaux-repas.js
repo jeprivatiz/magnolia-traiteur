@@ -164,6 +164,7 @@ async function initPlateauxRepas(store) {
   await sansBois(store);
   await bandeau3(store);
   await quatreDuMois(store);
+  await bandeauCadre(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -436,6 +437,14 @@ async function quatreDuMois(store) {
     if (p) await store.set('produits/' + id, { ...p, rangement: 'plateaux-repas', moisPlateau: DU_MOIS.includes(slug) ? mois : ['aucun'], ordre: DU_MOIS.includes(slug) ? DU_MOIS.indexOf(slug) : p.ordre, updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauxQuatreDuMois', { at: new Date().toISOString() });
+}
+
+/* bandeau très large sur ordinateur : on cadre plus bas pour voir la boîte repas, pas seulement la fourchette. Une fois, si non réglé. */
+async function bandeauCadre(store) {
+  if (await store.get('_migr/plateauxRepasBandeauCadre')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && !r.bandeauPosition && r.bandeauVideo === BANDEAU_V) await store.set('rubriques/' + SLUG, { ...r, bandeauPosition: 'center 72%' });
+  await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
 module.exports = { moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

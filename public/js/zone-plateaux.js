@@ -72,11 +72,15 @@
       sugg.hidden = false;
     }, 250);
   });
-  sugg.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const f = list[+b.dataset.i]; sugg.hidden = true; q.value = f.properties.label; verdict(f); });
+  sugg.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const f = list[+b.dataset.i]; clearTimeout(tq); sugg.hidden = true; q.value = f.properties.label; verdict(f); });
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = sugg.querySelector('button'); if (b) b.click(); } });
   root.querySelector('[data-zp-go]')?.addEventListener('click', async () => {
     const val = q.value.trim(); if (val.length < 3) { q.focus(); return; }
-    const r = await chercher(val); if (r && r.length) { q.value = r[0].properties.label; sugg.hidden = true; verdict(r[0]); }
+    clearTimeout(tq);
+    const r = await chercher(val);
+    /* adresse sûre : on répond tout de suite ; sinon on laisse choisir dans la liste (ex. « rue de Paris, Massy » ≠ « rue de Passy ») */
+    if (r && r.length && (r.length === 1 || (r[0].properties.score || 0) >= 0.75)) { q.value = r[0].properties.label; sugg.hidden = true; verdict(r[0]); }
+    else if (r && r.length) { list = r; sugg.innerHTML = '<li class="vide">Choisissez votre adresse :</li>' + r.map((f, i) => `<li role="option"><button type="button" data-i="${i}">${esc(f.properties.label)}</button></li>`).join(''); sugg.hidden = false; }
     else { out.hidden = false; out.className = 'zp-res'; out.innerHTML = r == null ? 'La recherche d’adresse est indisponible pour le moment. Appelez-nous ou faites-nous une demande.' : 'Adresse introuvable : vérifiez l’orthographe ou indiquez le code postal.'; }
   });
   function verdict(f) {
