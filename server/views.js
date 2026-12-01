@@ -1059,7 +1059,7 @@ function pagePlateaux(c, r) {
       <p>Il reste chez vous tant que vous commandez. Sans commande pendant 3 mois, nous passons simplement le récupérer : chaque nouvelle commande repousse ce délai.</p>
       <ul class="ent-ok"><li>Prêt gratuit, sans engagement</li><li>Installé et repris par nos livreurs</li></ul>
       <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article>
-    <article class="lpp-off lpp-off-c"><div class="lpp-off-v"><img src="${esc(PR.GROUPE_SAC.options[0].photos[0])}" alt="Caisse traiteur isotherme noire à glissières, avec plaque réfrigérante" loading="lazy" width="400" height="300"><span class="lpp-off-b">15 €</span></div>
+    <article class="lpp-off lpp-off-c"><div class="lpp-off-v"><img src="${esc(PR.GROUPE_SAC.options[0].photos[0])}" alt="Caisses traiteur isothermes noires à glissières, l’une ouverte" loading="lazy" width="900" height="900"><span class="lpp-off-b">15 €</span></div>
       <div class="lpp-off-t"><p class="eyebrow">Pas de réfrigérateur ?</p><h2>La caisse réfrigérée</h2>
       <p>Nous vous laissons une caisse traiteur isotherme noire, avec plaques réfrigérantes : <b>jusqu’à 6 plateaux</b> restent bien au frais jusqu’au déjeuner.</p>
       <p><b>15 € TTC la caisse</b>. Nous passons la récupérer le lendemain ou le surlendemain.</p>
