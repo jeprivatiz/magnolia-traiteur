@@ -926,12 +926,12 @@ const LP_PLATEAUX = {
   signature: 'Le déjeuner de bureau, fait maison et livré',
   defile: ['★★★★★ 4,9/5 sur Google', 'Fait maison dans notre laboratoire de Villebon-sur-Yvette', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
-    ['👨‍🍳', 'Fait maison', 'Cuisiné chaque jour dans notre laboratoire de Villebon-sur-Yvette, avec des produits frais et de saison.'],
-    ['🚚', 'Livraison offerte à 8 km', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
+    ['🚚', 'Livraison offerte', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
     ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
     ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
     ['❄️', 'Pas de réfrigérateur ?', 'Caisse réfrigérée Magnolia : 15 € pour 6 plateaux, bien frais jusqu’à la pause déjeuner.'],
+    ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
     ['Choisissez vos plateaux', 'Nos incontournables (antillais, chinois et le Bistrot du chef à réchauffer), le plateau du jour, ou nos plateaux du mois (trois plateaux froids, dont un végétarien, et le Prestige). Boissons en supplément : 1 €.'],
