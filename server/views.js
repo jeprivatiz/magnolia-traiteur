@@ -924,7 +924,7 @@ ${require('./blog-pages').blocSpecialite(c, x)}
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
   signature: 'Le déjeuner de bureau, livré',
-  defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais et indien faits maison', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
+  defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais, indien et libanais faits maison', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['🚚', 'Livraison offerte', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
@@ -961,7 +961,7 @@ const LP_PLATEAUX = {
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
 };
 /* pavé « Plat à réchauffer » sur les vignettes (Jean-Luc, 2026-12-01) : Prestige, Soleil des îles, Jardin de Canton, Bistrot du chef, Palais de Jaipur */
-const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur']);
+const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence']);
 /* camionnettes de livraison Magnolia Traiteur, dessinées en SVG avec un effet 3D (Jean-Luc, 2026-12-01) : elles traversent
    le pavé « Zones de livraison » de la page Plateaux repas, l'une après l'autre, en boucle (styles « rz- » dans site.css) */
 function camionSvg(k) {
