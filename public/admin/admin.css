@@ -3112,3 +3112,14 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-bulle { max-width: 340px; background: #e9e9eb; color: #111; border-radius: 18px 18px 18px 4px; padding: 10px 14px; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: normal; word-break: break-word; }
 .pl-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 @media (max-width: 860px) { .pl-table td .btn { margin: 4px 0 0; } .pl-btns .btn { flex: 1 1 auto; } }
+
+.pl-cherche { position: relative; margin: 0 0 14px; padding: 12px 14px; background: #f6f1e6; border: 1px solid #eadfca; border-radius: 12px; }
+.pl-cherche label { display: block; font-weight: 700; margin-bottom: 6px; }
+.pl-cherche input { width: 100%; font-size: 1rem; padding: 11px 12px; border: 1.5px solid #cbbd9c; border-radius: 10px; background: #fff; }
+.pl-cherche .muted { margin: 6px 0 0; }
+.pl-sug { position: absolute; left: 14px; right: 14px; top: 78px; z-index: 30; background: #fff; border: 1px solid #d9cfb8; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); overflow: hidden; max-height: 360px; overflow-y: auto; }
+.pl-sg { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f0e9da; background: #fff; padding: 10px 14px; cursor: pointer; font: inherit; }
+.pl-sg:hover, .pl-sg:focus { background: #eef4f0; outline: none; }
+.pl-sg small { display: block; color: #7a6a4f; font-size: .85rem; }
+.pl-sg-new b { color: var(--bo-green, #1F3D36); }
+.pl-sg-deja { padding: 8px 14px; margin: 0; }

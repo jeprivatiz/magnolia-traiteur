@@ -696,16 +696,11 @@
   }
   const plOpts = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   function plCarte(p, i, d) {
-    const props = d.personnesProposees || [];
-    const connu = props.find(x => x.nom.toLowerCase() === String(p.nom || '').toLowerCase());
-    const libre = p.libre || (p.nom && !connu);
-    const groupes = [...new Set(props.map(x => x.groupe))];
-    const sel = `<select data-plnom><option value="">— Choisir une personne —</option>${groupes.map(g => `<optgroup label="${esc(g)}">${props.filter(x => x.groupe === g).map(x => `<option value="${esc(x.nom)}"${!libre && connu === x ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</optgroup>`).join('')}<option value="__autre"${libre ? ' selected' : ''}>✏ Autre personne (taper le nom)</option></select>`;
     const tous = !p.choisir && !(p.plateaux || []).length;
     const ap = PL.apercus[p.id];
     return `<article class="pl-pers${p.actif === false ? ' off' : ''}" data-pi="${i}">
-      <div class="pl-ptete"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn ghost sm" data-plessai="${esc(p.id || '')}"${p.id ? '' : ' disabled'} title="Envoie une commande imaginaire à cette personne">🧪 Essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
-      <div class="g3"><label>Nom${sel}${libre ? `<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" class="alp-libre">` : `<input type="hidden" data-pk="nom" value="${esc(p.nom || '')}">`}</label>
+      <div class="pl-ptete"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
+      <div class="g3"><label>Nom<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
         <label>Portable (SMS)<input type="tel" data-pk="tel" value="${esc(p.tel || '')}" placeholder="06 12 34 56 78"></label>
         <label>E-mail<input type="email" data-pk="email" value="${esc(p.email || '')}" placeholder="prenom@magnoliatraiteur.fr"></label></div>
       <div class="g3"><label>Recevoir par<select data-pk="canal">${plOpts([['sms', '📱 SMS seulement'], ['email', '✉ E-mail seulement'], ['les2', '📱 SMS et ✉ e-mail']], (p.canaux || ['sms']).length === 2 ? 'les2' : (p.canaux || ['sms'])[0])}</select></label>
@@ -720,6 +715,7 @@
     return `<section class="box"><h2>📲 Qui prévenir quand une commande est validée</h2>
       <p class="muted sm">Pour chaque personne : comment elle est prévenue (SMS, e-mail ou les deux), <b>ce qu’elle reçoit</b> (tout le détail, seulement la partie cuisine pour les achats et la préparation, ou seulement la livraison) et <b>quels plateaux</b> la concernent. Chaque SMS se termine par un lien vers la fiche de la commande, imprimable, sans prix.</p>
       <label class="chk pl-actif"><input type="checkbox" id="plactif"${d.reglages.actif !== false ? ' checked' : ''}> Envoyer les alertes (décocher pour tout arrêter)</label>
+      <div class="pl-cherche"><label for="plq">🔎 Ajouter une personne : tapez son nom</label><input id="plq" type="search" placeholder="Ex. Romain, Stéphanie, ou le nom d’une nouvelle personne…" autocomplete="off" enterkeyhint="go"><div id="plsug" class="pl-sug" role="listbox" hidden></div><p class="muted sm">Choisissez une personne de l’équipe ou un prestataire ; si elle n’existe pas, cliquez sur « Créer » et indiquez son portable.</p></div>
       <div id="plpers">${PL.pers.map((p, i) => plCarte(p, i, d)).join('') || '<p class="muted">Personne pour l’instant.</p>'}</div>
       <div class="row pl-btns"><button type="button" class="btn ghost" data-pladd>+ Ajouter une personne</button><span class="pc-sp"></span><button type="button" class="btn ghost" data-plap>👁 Voir les SMS</button><button type="button" class="btn ghost" data-plessai="">🧪 Envoyer un essai à tous</button><button type="button" class="btn vt-or" data-plsave>💾 Enregistrer</button></div></section>`;
   }
@@ -761,19 +757,43 @@
     const box = $('#plpers'); if (!box) return;
     box.addEventListener('change', e => {
       const el = e.target.closest('.pl-pers'); if (!el) return;
-      if (e.target.matches('[data-plnom]')) {
-        plLire(); const p = PL.pers[+el.dataset.pi], v = e.target.value;
-        if (v === '__autre') { p.libre = true; p.nom = ''; }
-        else { p.libre = false; const x = (PL.d.personnesProposees || []).find(y => y.nom === v); p.nom = x ? x.nom : ''; if (x) { p.tel = x.tel || p.tel || ''; p.email = x.email || p.email || ''; } }
-        plDessiner(); if (v === '__autre') $(`#plpers .pl-pers[data-pi="${el.dataset.pi}"] .alp-libre`)?.focus(); return;
-      }
       if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') PL.pers[+el.dataset.pi].choisir = true; plDessiner(); }
     });
     box.addEventListener('click', async e => {
       const el = e.target.closest('.pl-pers');
       if (e.target.closest('[data-pldel]') && el) { plLire(); PL.pers.splice(+el.dataset.pi, 1); plDessiner(); }
     });
-    $('[data-pladd]')?.addEventListener('click', () => { plLire(); PL.pers.push({ nom: '', tel: '', email: '', canaux: ['sms'], contenu: 'tout', plateaux: [], recap: false, actif: true }); plDessiner(); });
+    /* recherche par le nom (Jean-Luc, 2026-12-01) : équipe + prestataires ; sinon « Créer » une nouvelle personne */
+    const q = $('#plq'), sug = $('#plsug'), sansAcc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const ajouter = (x, nouveau) => {
+      plLire();
+      PL.pers.push({ nom: x.nom, tel: x.tel || '', email: x.email || '', canaux: x.tel || !x.email ? ['sms'] : ['email'], contenu: 'tout', plateaux: [], recap: false, actif: true });
+      q.value = ''; sug.hidden = true; plDessiner();
+      const carte = $$('#plpers .pl-pers').pop(); carte?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      carte?.querySelector(nouveau || !x.tel ? '[data-pk="tel"]' : '[data-pk="contenu"]')?.focus({ preventScroll: true });
+      toast(nouveau ? `${x.nom} est créé(e) : indiquez son portable, puis Enregistrer.` : `${x.nom} ajouté(e) : choisissez ce qu’il ou elle reçoit, puis Enregistrer.`);
+    };
+    const suggerer = () => {
+      const t = q.value.trim(), k = sansAcc(t);
+      if (!k) { sug.hidden = true; return; }
+      const deja = new Set(plLire().map(p => sansAcc(p.nom)));
+      const L = (PL.d.personnesProposees || []).filter(x => !deja.has(sansAcc(x.nom)) && sansAcc(x.nom).split(/\s+/).some(m => m.startsWith(k)) || sansAcc(x.nom).includes(k) && !deja.has(sansAcc(x.nom))).slice(0, 8);
+      const exact = L.some(x => sansAcc(x.nom) === k) || deja.has(k);
+      sug.innerHTML = L.map((x, i) => `<button type="button" class="pl-sg" data-sg="${i}"><b>${esc(x.nom)}</b><small>${esc(x.groupe || '')}${x.tel ? ' · 📱 ' + esc(x.tel) : ' · pas de portable'}</small></button>`).join('')
+        + (exact ? '' : `<button type="button" class="pl-sg pl-sg-new" data-sgnew><b>➕ Créer « ${esc(t)} »</b><small>Nouvelle personne : vous indiquerez son portable et son e-mail</small></button>`)
+        + (deja.has(k) ? '<p class="muted sm pl-sg-deja">Cette personne est déjà dans la liste ci-dessous.</p>' : '');
+      sug._L = L; sug.hidden = false;
+    };
+    q?.addEventListener('input', suggerer);
+    q?.addEventListener('focus', suggerer);
+    q?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = sug.querySelector('.pl-sg'); b?.click(); } if (e.key === 'Escape') sug.hidden = true; });
+    sug?.addEventListener('click', e => {
+      const b = e.target.closest('.pl-sg'); if (!b) return;
+      if (b.hasAttribute('data-sgnew')) { const nom = q.value.trim().replace(/\s+/g, ' ').split(' ').map((m, i, a) => i === a.length - 1 && a.length > 1 ? m.toUpperCase() : m.charAt(0).toUpperCase() + m.slice(1)).join(' '); ajouter({ nom }, true); }
+      else ajouter(sug._L[+b.dataset.sg], false);
+    });
+    document.addEventListener('click', e => { if (sug && !e.target.closest('.pl-cherche')) sug.hidden = true; });
+    $('[data-pladd]')?.addEventListener('click', () => { q.scrollIntoView({ block: 'center', behavior: 'smooth' }); q.focus({ preventScroll: true }); suggerer(); });
     $('[data-plsave]')?.addEventListener('click', () => plEnregistrer());
     $('[data-plap]')?.addEventListener('click', plApercu);
     $('.content').addEventListener('click', async e => {
