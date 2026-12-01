@@ -2245,7 +2245,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .page-lpp .lpp-barre .btn:last-child { flex: 0 0 auto; display: inline-flex; gap: 6px; align-items: center; }
   .page-lpp footer { padding-bottom: 90px; }
   .page-lpp .lpp-barre.on { transform: none; }
-  .page-lpp .partage, .page-lpp .retour { display: none; } /* la barre « Choisir / Appeler » les remplace */
+  .page-lpp:has(.lpp-barre) .partage, .page-lpp:has(.lpp-barre) .retour { display: none; } /* la barre « Choisir / Appeler » les remplace (page Anniversaire) */
   .page-lpp .spe-bloc { scroll-margin-top: 80px; }
 }
 
