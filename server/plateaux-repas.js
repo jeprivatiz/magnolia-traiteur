@@ -26,10 +26,10 @@ const LIVRE_CH_BOIS = 'Livré dans un plateau et des contenants en bois, avec co
 const LIVRE_CH = 'Livré dans un plateau individuel fermé, avec couverts, serviette et baguettes.';
 const LIVRE = 'Livré dans un plateau individuel fermé, avec couverts, serviette, condiments et pain.';
 const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
-const DELAI = 'À commander la veille avant 14 h. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 150 € de commande.';
+const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 150 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 15000;
-const DELAI_CMD = 'la veille avant 14 h';
+const DELAI_CMD = 'la veille avant midi pour le lendemain';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
 const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-5.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-5.jpg';
 const PHOTO_JOUR = '/site/c/plateaux-repas/plateau-du-jour.webp';
@@ -111,8 +111,8 @@ const PLATEAUX = [
 /* page en deux parties (Jean-Luc, 2026-11-30) : « Les plateaux du jour » (antillais et chinois) puis tous les plateaux */
 const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-froids', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
-const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
-const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant 14 h ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const RUBRIQUE = {
@@ -188,6 +188,8 @@ async function initPlateauxRepas(store) {
   await plateauIndien(store);
   await demiBouteilles(store);
   await prestigeAuChoix(store);
+  await plateauDuJour(store);
+  await commandeMidi(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -397,7 +399,7 @@ function zoneHtml() {
     <h2>Zone de livraison de nos plateaux repas</h2>
     <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès ${min} de commande.</p>
     ${matinHtml()}
-    <ul class="zp-pts"><li>Commande la veille avant 14 h</li><li>Livraison offerte dans le cercle, dès ${min}</li><li>Au-delà, nous consulter : nos frais de livraison habituels s’appliquent, ou faites-nous une demande</li></ul>
+    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li>Livraison offerte dans le cercle, dès ${min}</li><li>Au-delà, nous consulter : nos frais de livraison habituels s’appliquent, ou faites-nous une demande</li></ul>
     <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
       <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
       <ul class="zp-sugg" data-zp-sugg role="listbox" hidden></ul></div>
@@ -956,6 +958,70 @@ async function prestigeAuChoix(store) {
   await store.set('_migr/prestigeAuChoix', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-12-01) : « Le plateau du jour » prend la place du Prestige en tête de la page : entrée, plat (à réchauffer
+   2 min), fromage, pain et dessert, 24,90 € TTC, boisson en supplément (1 €) comme partout. Photo de Jean-Luc (plateau blanc :
+   volaille sauce crème, quiche, tarte fine aux pommes). Le Prestige rejoint « Nos plateaux du mois » (ex « plateaux froids du
+   mois »), avec son plat chaud à réchauffer. Titres = nom du plateau : « Plateau Riviera », « Plateau Soleil des îles »… Une fois. */
+const DU_JOUR_SLUG = 'plateau-repas-du-jour';
+const TITRES_NOMS = { 'plateau-repas-riviera': 'Plateau Riviera', 'plateau-repas-escale-oceane': 'Plateau Escale océane', 'plateau-repas-jardin-potager': 'Plateau Jardin potager', [PRESTIGE_SLUG]: 'Plateau Prestige' };
+async function plateauDuJour(store) {
+  if (await store.get('_migr/plateauDuJour')) return;
+  const now = new Date().toISOString();
+  if (!(await store.get('produits/' + DU_JOUR_SLUG))) {
+    const f = fiche(['du-jour', 'du jour', 2490, '', [], ['Gluten', 'Œufs', 'Lait', 'Céleri', 'Moutarde'], '', false], -20);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'Quiche lorraine et jeunes pousses · Suprême de volaille, sauce crème aux champignons, flan de légumes · Brie de Meaux · Tarte fine aux pommes · Pain.';
+    await store.set('produits/' + DU_JOUR_SLUG, { ...f, id: DU_JOUR_SLUG, slug: DU_JOUR_SLUG, titre: 'Le plateau du jour', rangement: 'plateaux-prestige', moisPlateau: [],
+      prixCents: 2490, coutCents: achat(2490), chaud: true, extrait, description: [extrait],
+      sousPhoto: ['Le déjeuner de la maison, généreux et fait maison dans notre laboratoire de Villebon-sur-Yvette :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Entrée** : quiche lorraine individuelle et sa salade de jeunes pousses',
+        '- **Plat, à réchauffer 2 min** : suprême de volaille, sauce crème aux champignons, et son flan de légumes',
+        '- **Fromage** : brie de Meaux',
+        '- **Pain** : petit pain individuel',
+        '- **Dessert** : tarte fine aux pommes',
+        LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '',
+        LIVRE, DELAI],
+      photos: [{ src: '/site/c/plateaux-repas/tradition-francaise-v2.webp', alt: 'Le plateau du jour : volaille sauce crème, quiche, salade, tarte fine aux pommes et pain' }],
+      groupes: [boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const pr = await store.get('produits/' + PRESTIGE_SLUG);
+  if (pr) {
+    const sp = (pr.sousPhoto || []).filter(l => !/100 % froid|rien à réchauffer/.test(l));
+    const iL = sp.findIndex(l => /^Livré dans/.test(l));
+    sp.splice(iL >= 0 ? iL : sp.length, 0, 'Le plat chaud arrive dans une barquette qui passe au micro-ondes : 2 minutes de chauffe.');
+    await store.set('produits/' + PRESTIGE_SLUG, { ...pr, rangement: 'plateaux-froids', chaud: true, sousPhoto: sp, updatedAt: now });
+  }
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG || p.statut === 'masque') continue;
+    const t = TITRES_NOMS[p.slug || id] || (/^Plateau repas · /.test(p.titre || '') ? p.titre.replace(/^Plateau repas · /, 'Plateau ') : null);
+    if (t && t !== p.titre) await store.set('produits/' + id, { ...p, titre: t, updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r,
+    titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Le plateau du jour', 'plateaux-froids': 'Nos plateaux du mois ({mois})' },
+    textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Nos trois plateaux froids, faits maison, prêts à déguster : entrée, plat, fromage, dessert et pain ; le Jardin potager est végétarien. Et notre plateau Prestige, haut de gamme, avec son plat chaud à réchauffer 2 minutes au micro-ondes et sa boisson incluse.' } });
+  await store.set('_migr/plateauDuJour', { at: now });
+}
+
+/* Jean-Luc (2026-12-01) : sur tous les plateaux, commande « la veille avant midi pour le lendemain » (au lieu de 14 h) :
+   délai de la fiche, description sous le prix, extrait, textes de la rubrique. Une fois. */
+const midi = t => typeof t !== 'string' ? t : t.replace(/la veille avant 14 h( pour le lendemain)?/g, 'la veille avant midi pour le lendemain').replace(/Commandez la veille avant 14 h/g, 'Commandez la veille avant midi');
+async function commandeMidi(store) {
+  if (await store.get('_migr/plateauxCommandeMidi')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG) continue;
+    await store.set('produits/' + id, { ...p, delaiCommande: midi(p.delaiCommande), sousPhoto: (p.sousPhoto || []).map(midi), extrait: midi(p.extrait),
+      description: (p.description || []).map(midi), updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) { const T = {}; for (const [k, v] of Object.entries(r.textesSections || {})) T[k] = midi(v);
+    await store.set('rubriques/' + SLUG, { ...r, chapo: midi(r.chapo), seoDescription: midi(r.seoDescription), textesSections: T }); }
+  await store.set('_migr/plateauxCommandeMidi', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -1062,4 +1128,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

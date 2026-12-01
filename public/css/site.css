@@ -2401,3 +2401,16 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .page-anniv main > section + section { margin-top: clamp(48px, 7vw, 88px); }
 .page-anniv main > .lp-avis, .page-anniv main > .ent-atouts { margin-top: clamp(48px, 7vw, 88px); }
 .page-anniv main > .lp-avis + .ent-atouts { margin-top: 0; }
+
+/* pavé sur la photo des plateaux du mois : « Plateau froid » / « Plateau chaud à réchauffer » (Jean-Luc, 2026-12-01) */
+.card-pave { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 7px 13px; border-radius: 999px; background: var(--or); color: #fff; font: 600 .8rem/1.1 var(--sans); letter-spacing: .03em; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); pointer-events: none; }
+
+/* rappel des zones de livraison avant le plateau du jour (Jean-Luc, 2026-12-01) */
+.lpp-rz { margin-top: 28px; margin-bottom: 8px; }
+.lpp-rz a { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; background: #fff8e8; border: 1.5px solid var(--or-2); color: var(--encre); text-decoration: none; font-size: .95rem; line-height: 1.45; }
+.lpp-rz a:hover { background: #fff1d2; }
+.lpp-rz b { color: var(--vert); margin-right: 6px; }
+.lpp-rz-i { font-size: 1.5rem; }
+.lpp-rz-v { margin-left: auto; white-space: nowrap; font-weight: 600; color: var(--or); display: inline-flex; align-items: center; gap: 6px; }
+.lpp-rz-v svg { width: 16px; height: 16px; }
+@media (max-width: 700px) { .lpp-rz a { flex-wrap: wrap; } .lpp-rz-v { margin-left: 0; } }
