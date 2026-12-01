@@ -4009,6 +4009,35 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const pr = cls.map(x => x.data).filter(c => c && !c.supprime && (c.genre === 'prestataire' || (c.genre !== 'client' && (c.metiers || []).length))).map(c => ({ nom: c.nom || '', tel: c.tel || '', email: c.email || '', groupe: 'Prestataires', metiers: (c.metiers || []).slice(0, 4) }));
     return [...eq, ...pr].filter(p => p.nom).sort((a, b) => a.groupe.localeCompare(b.groupe) || a.nom.localeCompare(b.nom, 'fr'));
   }
+  /* recherche d'une personne dans TOUTE la base (Jean-Luc, 2026-12-01) : équipe, personnes à prévenir, livreurs, prestataires, puis tous les contacts.
+     Tous les mots tapés, sans accents ni majuscules, dans n'importe quel ordre (« jean luc », « bernard jean-luc », « jeanluc ») */
+  const motsRech = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9@.]+/g, ' ').trim().split(' ').filter(Boolean);
+  const correspond = (mots, texte) => { const m = motsRech(texte), colle = m.join(''); return mots.every(w => m.some(x => x.startsWith(w))) || (mots.length && colle.includes(mots.join(''))); };
+  async function chercherPersonnes(q, max = 20) {
+    const mots = motsRech(q); if (!mots.length) return [];
+    const out = [], vus = new Set();
+    const pousse = (p, rang) => { const k = motsRech(p.nom).join(' ') + '|' + String(p.tel || '').replace(/\D/g, '').slice(-9); if (!p.nom || vus.has(k)) return; vus.add(k); out.push({ ...p, rang }); };
+    const [base, R, livr] = await Promise.all([personnesPrepa(), cat.get().then(c => c.reglages || {}), plLivreurs().catch(() => [])]);
+    for (const p of base) if (p.groupe === 'Équipe Magnolia' && correspond(mots, p.nom)) pousse(p, 0);
+    for (const p of (R.alertes?.personnes || [])) if (p?.nom && correspond(mots, p.nom)) pousse({ nom: nomPropre(p.nom), tel: p.tel || '', email: p.email || '', groupe: 'Équipe Magnolia' }, 0);
+    for (const p of livr) if (p?.nom && correspond(mots, p.nom)) pousse({ nom: nomPropre(p.nom), tel: p.tel || '', email: p.email || '', groupe: 'Livreur' }, 1);
+    for (const p of base) if (p.groupe !== 'Équipe Magnolia' && correspond(mots, [p.nom, ...(p.metiers || [])].join(' '))) pousse(p, correspond(mots, p.nom) ? 1 : 3);
+    const { items } = await annuaireServeur();
+    for (const a of items) {
+      const c = a.c; if (!c || c.supprime || !c.nom) continue;
+      const surNom = correspond(mots, c.nom);
+      if (!surNom && !correspond(mots, [c.nom, c.societe, c.fonction, c.email, ...(c.metiers || [])].join(' '))) continue;
+      const presta = c.genre === 'prestataire' || (c.genre !== 'client' && (c.metiers || []).length);
+      pousse({ nom: c.nom, tel: c.tel || '', email: c.email || '', groupe: presta ? 'Prestataires' : 'Contacts', metiers: (c.metiers || []).slice(0, 4), societe: c.societe || '', id: a.id }, (surNom ? 2 : 4) + (presta ? 0 : 0.5));
+      if (out.length > 400) break;
+    }
+    /* d'abord les noms où chaque mot tapé est un mot entier (« jean luc » → Jean-Luc avant Jean LUCIANI) */
+    const entier = p => { const m = motsRech(p.nom); return mots.every(w => m.includes(w)) ? 0 : 1; };
+    return out.sort((x, y) => entier(x) - entier(y) || x.rang - y.rang || String(x.nom).localeCompare(String(y.nom), 'fr')).slice(0, max).map(({ rang, ...p }) => p);
+  }
+  A.get('/personnes-recherche', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ personnes: await chercherPersonnes(String(req.query.q || '').slice(0, 80), Math.min(40, +req.query.max || 20)) });
+  }));
   /* ---------- Plateaux repas : alerte « commande validée » (Jean-Luc, 2026-12-01) : CRM › Plateaux repas (server/plateaux-commandes.js) ---------- */
   const PCMD = require('./plateaux-commandes');
   const pcReglages = async () => (await store.get('plateauxAlertes/reglages')) || { actif: true, personnes: [] };
