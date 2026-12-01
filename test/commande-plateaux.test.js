@@ -1,0 +1,50 @@
+'use strict';
+/* Commande directe des plateaux repas (Jean-Luc, 2026-12-01) : pas de demande de devis ; adresse complète, livraison entre 9 h et
+   midi, commande la veille avant midi, paiement par virement (carte dès qu'un lien est branché) ; la cuisine est prévenue. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const CMDP = require('../server/commande-plateaux');
+
+test('date minimale : demain avant midi, après-demain après midi (heure de Paris)', () => {
+  assert.equal(CMDP.dateMin(Date.parse('2026-12-01T10:30:00Z')), '2026-12-02'); /* 11 h 30 à Paris */
+  assert.equal(CMDP.dateMin(Date.parse('2026-12-01T11:30:00Z')), '2026-12-03'); /* 12 h 30 à Paris */
+});
+
+test('commande de plateaux repas : commande validée, page de règlement, cuisine prévenue, sans devis à signer', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const envois = [];
+  const brevo = { live: false, async sendEmail(o) { envois.push({ k: 'email', ...o }); return { test: true }; }, async sendSms(o) { envois.push({ k: 'sms', ...o }); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const post = async (u, body) => { const r = await fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify(body) }); return { status: r.status, j: await r.json() }; };
+  const store = app.locals.store;
+  try {
+    const c = await app.locals.catalogue.get();
+    const p = c.bySlug.get('plateau-repas-riviera');
+    assert.equal(p.minCommandeCents, 10000, 'minimum 100 €');
+    const date = CMDP.dateMin();
+    const ligne = { slug: p.slug, titre: p.titre, qte: 6, choix: {}, unite: 'plateau' };
+    const base0 = { nom: 'marie dupont', email: 'marie@example.test', tel: '0611223344', societe: 'ACME', cp: '91140', ville: 'Villebon-sur-Yvette', km: 6, date, plateaux: true, lignes: [ligne] };
+    assert.equal((await post('/api/demandes', { ...base0, adresse: '' , paiement: 'virement', cgv: true })).status, 400, 'adresse obligatoire');
+    assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: false })).status, 400, 'CGV à accepter');
+    assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'carte', cgv: true })).status, 400, 'pas de carte sans lien de paiement');
+    const veille = new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    assert.equal((await post('/api/demandes', { ...base0, date: veille, adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: true })).status, 400, 'pas de livraison le jour même');
+    const r = await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.ok(r.j.commande); assert.match(r.j.lien, /^\/devis\//);
+    const dv = (await store.list('devis')).map(x => x.data).find(d => d.commandeDirecte);
+    assert.equal(dv.statut, 'accepte'); assert.equal(dv.evenement.type, 'Plateau repas'); assert.equal(dv.evenement.invites, 6);
+    assert.equal(dv.evenement.horaire, 'Livraison entre 9 h et 12 h'); assert.match(dv.evenement.adresse, /Baltique · Bâtiment B/);
+    assert.ok(dv.lignes.some(l => l.livraison && l.puCents === 0), 'livraison offerte dans les 8 km');
+    const page = await (await fetch(base + r.j.lien)).text();
+    assert.match(page, /Commande validée/); assert.match(page, /Règlement de votre commande/); assert.match(page, /Référence à indiquer/); assert.doesNotMatch(page, /Signer le devis/);
+    assert.ok(envois.some(e => e.k === 'email' && e.to === 'marie@example.test' && /commande de plateaux repas/.test(e.subject)), 'confirmation au client');
+    const dm = (await store.list('demandes')).map(x => x.data).find(d => d.commandePlateaux);
+    assert.equal(dm.statut, 'commande'); assert.equal(dm.evenement.type, 'Plateau repas');
+  } finally { srv.close(); }
+});

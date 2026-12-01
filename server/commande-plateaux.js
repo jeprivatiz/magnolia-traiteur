@@ -1,0 +1,48 @@
+'use strict';
+/* Commande directe des plateaux repas (Jean-Luc, 2026-12-01) : pas de demande de devis pour les plateaux.
+   Le client indique sa date, son adresse complète et choisit son paiement (virement dès maintenant ; carte bancaire dès qu'un
+   lien de paiement ou Stripe est branché). La commande devient aussitôt un devis « accepté » (statut 'accepte') : la cuisine est
+   prévenue (CRM › Plateaux repas, alerterPlateaux) et la page de la commande (/devis/:token) montre comment régler.
+   Plus tard : « client en compte » (paiement sur facture), quand il y aura des clients en compte. */
+const { esc, euros, dateFr } = require('./util');
+
+const HORAIRE = 'Livraison entre 9 h et 12 h';
+const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
+const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
+
+/* première date de livraison possible : demain si on commande avant midi (heure de Paris), sinon après-demain */
+function dateMin(now = Date.now()) {
+  const h = +new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2);
+  const jours = h < HEURE_LIMITE ? 1 : 2;
+  return new Date(now + jours * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+}
+
+/* moyens de paiement proposés sur le site */
+function moyens(R = {}) {
+  const P = R.paiement || {};
+  return {
+    carte: https(P.lien) || '', /* lien de paiement par carte (SumUp, Stripe…) de Mon entreprise › Banque et paiement */
+    virement: { titulaire: P.titulaire || R.entreprise?.raisonSociale || 'Magnolia Traiteur', banque: R.entreprise?.banque || '', iban: P.iban || '', bic: P.bic || '' },
+  };
+}
+
+/* bloc « Régler ma commande » (page de la commande et e-mail) */
+function blocHtml(d, R, ttcCents, { mail = false } = {}) {
+  const c = d.commandeDirecte; if (!c) return '';
+  const M = moyens(R), V = M.virement;
+  const S = mail ? {
+    box: 'style="border:2px solid #b8913a;border-radius:10px;padding:16px 18px;margin:16px 0;background:#fbf8f1"', h: 'style="margin:0 0 8px;font-size:17px;color:#1d3b2f"',
+    btn: 'style="background:#b8913a;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block;font-weight:700"',
+    vir: 'style="background:#fff;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.6"',
+  } : { box: 'class="pay-box" id="bon"', h: 'class="pay-h"', btn: 'class="btn btn-or"', vir: 'class="virement"' };
+  if (d.regle || c.payeLe) return `<div ${S.box}><p ${S.h}><b>✓ Commande réglée</b></p><p>Merci ! Votre règlement de ${euros(ttcCents)} est bien reçu.</p></div>`;
+  const carte = c.paiement === 'carte' && M.carte;
+  const virement = `<div ${S.vir}><p style="margin:0 0 4px"><b>${carte ? 'Ou par virement bancaire' : 'Par virement bancaire'}</b></p>${V.iban
+    ? `Titulaire : <b>${esc(V.titulaire)}</b><br>${V.banque ? `Banque : ${esc(V.banque)}<br>` : ''}IBAN : <b style="font-family:monospace">${esc(V.iban)}</b><br>${V.bic ? `BIC : <b>${esc(V.bic)}</b><br>` : ''}`
+    : 'Nos coordonnées bancaires vous sont envoyées par e-mail par notre équipe.<br>'}Référence à indiquer : <b>${esc(d.numero || '')}</b></div>`;
+  return `<div ${S.box}><p ${S.h}><b>Règlement de votre commande : ${euros(ttcCents)} TTC</b></p>
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}.${carte ? ' Réglez-la par carte bancaire ou par virement.' : ' Réglez-la par virement, avec la référence ci-dessous, avant la livraison.'}</p>
+    ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
+}
+
+module.exports = { HORAIRE, HEURE_LIMITE, dateMin, moyens, blocHtml };

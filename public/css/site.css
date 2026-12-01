@@ -2414,3 +2414,14 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-rz-v { margin-left: auto; white-space: nowrap; font-weight: 600; color: var(--or); display: inline-flex; align-items: center; gap: 6px; }
 .lpp-rz-v svg { width: 16px; height: 16px; }
 @media (max-width: 700px) { .lpp-rz a { flex-wrap: wrap; } .lpp-rz-v { margin-left: 0; } }
+
+/* commande directe des plateaux repas sur Ma sélection (Jean-Luc, 2026-12-01) */
+.pl-info { margin: -4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff8e8; border: 1px solid var(--or-2); font-size: .93rem; }
+.pl-pay { display: grid; gap: 8px; margin: 4px 0 12px; }
+.pl-pay .check { padding: 10px 12px; border: 1px solid var(--ligne, #e4ddcc); border-radius: 12px; background: #fff; }
+.pl-pay .pl-off { opacity: .55; }
+
+[data-ev][hidden], [data-pl][hidden] { display: none !important; }
+.pl-pay .check { align-items: center; }
+.pl-pay .check input[type=radio] { flex: 0 0 22px; width: 22px !important; height: 22px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; accent-color: #1d3b2f; }
+.pl-pay .check small { color: var(--gris); }

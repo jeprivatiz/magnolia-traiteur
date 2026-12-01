@@ -21,6 +21,7 @@ const STATS = require('./statistiques');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
+const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
@@ -1365,6 +1366,17 @@ async function createApp(opts = {}) {
     if (anniv && b.evenement && !views.AGES_ANNIV.includes(b.evenement)) b.evenement = 'Anniversaire';
     if (anniv && b.evenement && !/^Anniversaire/.test(b.evenement)) b.evenement = 'Anniversaire ' + b.evenement;
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv) return res.status(400).json({ error: 'Votre sélection est vide.' });
+    /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : pas de devis à étudier, commande ferme + paiement (server/commande-plateaux.js) */
+    const plat = !ent && !anniv && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
+    if (plat) {
+      if (!lignesIn.every(l => +c.bySlug.get(s(l.slug, 120))?.minCommandeCents > 0)) return res.status(400).json({ error: 'Votre sélection contient d’autres prestations que des plateaux repas : envoyez plutôt une demande de devis.' });
+      if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
+      if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
+      if (!['virement', 'carte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
+      if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
+    }
     const lignes = lignesIn.map(l => {
       const p = c.bySlug.get(s(l.slug, 120));
       const est = estimerLigne(l, p, T);
@@ -1402,15 +1414,20 @@ async function createApp(opts = {}) {
     const ref = await prochainNumero(store, 'demande');
     const demande = {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
-      evenement: { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
+      evenement: plat ? { type: 'Plateau repas', date: b.date, invites: lignes.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0) || lignes.reduce((t, l) => t + (+l.qte || 0), 0),
+          adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: CMDP.HORAIRE }
+        : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
       ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : ''), statut: 'demande',
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
-      createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : 'Site', /* source de la demande : venue du site */
+      createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : plat ? 'Site · commande de plateaux repas' : 'Site', /* source de la demande : venue du site */
+      ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
+    if (plat && sousTotal < Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${euros(Math.max(...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))).replace(',00', '')} de commande.` });
     await store.set('demandes/' + id, demande);
+    if (plat) return res.json(await commanderPlateaux(demande, b));
     if (demande.type === 'devis') await RMK.converti({ cle: s(b.panier, 40), email: contact.email, tel: contact.tel, demandeId: id }).catch(e => log.error?.('[remarketing]', e));
     const lien = await lienEspace(clientId);
     const R = c.reglages;
@@ -2809,6 +2826,33 @@ async function createApp(opts = {}) {
      au minimum, choix faits, date, invités, adresse, téléphone) → devis créé et envoyé tout de suite, quel que soit le montant ;
      l'équipe est prévenue pour rappeler le client. Sinon la demande reste dans « Demandes de devis », avec la raison. ---------- */
   const IA_CTX = { uid: 'ia', name: 'IA', email: '' };
+  /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : la demande devient aussitôt une commande validée (devis 'accepte'),
+     la cuisine est prévenue (alerterPlateaux), le client reçoit sa commande et comment la régler */
+  const SITE_CTX = { uid: 'site', name: 'Commande en ligne', email: '' };
+  async function commanderPlateaux(demande, b = {}) {
+    const c = await cat.get(), R = c.reglages, now = new Date().toISOString();
+    await store.set('demandes/' + demande.id, { ...demande, priseEnCharge: { at: now, par: '', quoi: 'commande de plateaux repas en ligne' } });
+    const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
+      validiteJusquau: demande.evenement.date, acomptePct: 100,
+      intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${CMDP.HORAIRE.toLowerCase()}, à l’adresse indiquée.`,
+      conditions: 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
+      commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
+    const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
+    const dd = (await store.get('demandes/' + demande.id)) || demande;
+    await store.set('demandes/' + demande.id, { ...dd, statut: 'commande', devisAuto: { essaye: now, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [], commande: true } });
+    audit(SITE_CTX, 'commande de plateaux repas en ligne', 'devis/' + id, d.numero);
+    alerterPlateaux(id).catch(e => log.error?.('[plateaux repas]', e)); /* la cuisine (CRM › Plateaux repas › Qui prévenir) */
+    const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
+    const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
+    brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
+      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos plateaux repas seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(CMDP.HORAIRE.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
+      text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} entre 9 h et 12 h. Votre commande et le règlement : ${lien}` }).catch(e2 => log.error?.(e2));
+    if (ct.tel) brevo.sendSms({ to: ct.tel, content: `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
+    alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
+      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${demande.commandePlateaux?.paiement === 'carte' ? 'carte bancaire' : 'virement'}</b> (à vérifier à réception)</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
+      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${demande.commandePlateaux?.paiement === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
+    return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
+  }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
   async function devisAutomatique(demande) {
     const c = await cat.get(), R = c.reglages;
