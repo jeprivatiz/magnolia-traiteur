@@ -923,8 +923,8 @@ ${require('./blog-pages').blocSpecialite(c, x)}
    appel final ; barre « Choisir mes plateaux / Appeler » en bas de l'écran sur téléphone. */
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
-  signature: 'Le déjeuner de bureau, fait maison et livré',
-  defile: ['★★★★★ 4,9/5 sur Google', 'Fait maison dans notre laboratoire de Villebon-sur-Yvette', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
+  signature: 'Le déjeuner de bureau, livré',
+  defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais et indien faits maison', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['🚚', 'Livraison offerte', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
@@ -1033,7 +1033,7 @@ function pagePlateaux(c, r) {
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
-    <div class="lpp-pr-t"><p class="eyebrow">Fait maison · livré le matin</p><h2>${esc(t)}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
+    <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${esc(t)}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');

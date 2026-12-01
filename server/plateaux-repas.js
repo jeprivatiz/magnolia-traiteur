@@ -122,7 +122,8 @@ const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prê
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const SEO_DESC_19 = 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.';
-const SEO_DESC = 'Plateaux repas faits maison livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
+const SEO_DESC_FM = 'Plateaux repas faits maison livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
+const SEO_DESC = 'Plateaux repas livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
 const RUBRIQUE = {
   slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia',
   accroche: 'Le déjeuner de bureau, livré',
@@ -203,6 +204,31 @@ async function initPlateauxRepas(store) {
   await caisseRefrigeree(store);
   await caissePhoto(store);
   await seoSansPrix(store);
+  await faitMaisonExotiques(store);
+}
+/* Jean-Luc (2026-12-01) : « fait maison » seulement sur les plateaux chinois, antillais, indien (et libanais) ; retiré des plateaux
+   français et des textes de la page qui le disaient pour tous. Sur les fiches et la rubrique enregistrées. Une fois. */
+const sansFaitMaison = t => typeof t !== 'string' ? t : t
+  .replace(/,\s*généreux et fait maison dans notre laboratoire de Villebon-sur-Yvette/gi, ', simple et généreux')
+  .replace(/,\s*tout est fait maison dans notre laboratoire de Villebon-sur-Yvette/gi, '')
+  .replace(/,\s*faits? maison,/gi, ',')
+  .replace(/\s+faits? maison\b/gi, '');
+const nettoieFM = v => Array.isArray(v) ? v.map(sansFaitMaison) : sansFaitMaison(v);
+async function faitMaisonExotiques(store) {
+  if (await store.get('_migr/plateauxFaitMaison')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', INDIEN_SLUG].includes(p.slug || id) || /liban/i.test(p.slug || id)) continue;
+    const n = { ...p, extrait: nettoieFM(p.extrait), description: nettoieFM(p.description), sousPhoto: nettoieFM(p.sousPhoto), chapo: nettoieFM(p.chapo) };
+    if (JSON.stringify(n) !== JSON.stringify(p)) await store.set('produits/' + id, { ...n, updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const ts = Object.fromEntries(Object.entries(r.textesSections || {}).map(([k, v]) => [k, sansFaitMaison(v)]));
+    const n = { ...r, textesSections: ts, chapo: sansFaitMaison(r.chapo), introTexte: sansFaitMaison(r.introTexte), accroche: sansFaitMaison(r.accroche),
+      seoDescription: r.seoDescription === SEO_DESC_FM ? SEO_DESC : sansFaitMaison(r.seoDescription) };
+    if (JSON.stringify(n) !== JSON.stringify(r)) await store.set('rubriques/' + SLUG, n);
+  }
+  await store.set('_migr/plateauxFaitMaison', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-01) : plus de « Dès 19,90 € » dans la description (Google et aperçu du lien envoyé). Seulement si le texte est d'origine. Une fois. */
 async function seoSansPrix(store) {
@@ -452,7 +478,7 @@ function zoneHtml() {
 const TITRES_MOIS = { 'plateaux-jour': 'Nos trois plateaux, toute l’année', 'plateaux-repas': 'Nos plateaux de {mois}' };
 const TEXTES_MOIS = {
   'plateaux-jour': 'Le Jardin de Canton, le Soleil des îles et notre Tradition française : nos trois incontournables, à commander toute l’année.',
-  'plateaux-repas': 'Le reste de notre carte, c’est selon l’humeur du chef ! Chaque mois, il compose de nouveaux plateaux avec les produits de saison qu’il a choisis, tout est fait maison dans notre laboratoire de Villebon-sur-Yvette.\nRevenez le mois prochain : la carte aura changé.',
+  'plateaux-repas': 'Le reste de notre carte, c’est selon l’humeur du chef ! Chaque mois, il compose de nouveaux plateaux avec les produits de saison qu’il a choisis.\nRevenez le mois prochain : la carte aura changé.',
 };
 async function duMois(store) {
   if (await store.get('_migr/plateauxDuMois1')) return;
@@ -729,7 +755,7 @@ async function plateauxFroids(store) {
     const ordre = (r.ordreSections || []).filter(k => !['plateaux-prestige', 'plateaux-froids'].includes(k));
     await store.set('rubriques/' + SLUG, { ...r, ordreSections: ['plateaux-prestige', 'plateaux-froids', ...ordre],
       titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Notre plateau Prestige', 'plateaux-froids': 'Nos plateaux froids' },
-      textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Trois plateaux 100 % froids, faits maison, prêts à déguster dès la fin de votre réunion : rien à réchauffer. Entrée, plat, fromage, dessert, pain et boisson au choix. Le Jardin potager est végétarien.' } });
+      textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Trois plateaux 100 % froids, prêts à déguster dès la fin de votre réunion : rien à réchauffer. Entrée, plat, fromage, dessert, pain et boisson au choix. Le Jardin potager est végétarien.' } });
   }
   await store.set('_migr/plateauxFroids', { at: now });
 }
@@ -1015,7 +1041,7 @@ async function plateauDuJour(store) {
     const extrait = 'Quiche lorraine et jeunes pousses · Suprême de volaille, sauce crème aux champignons, flan de légumes · Brie de Meaux · Tarte fine aux pommes · Pain.';
     await store.set('produits/' + DU_JOUR_SLUG, { ...f, id: DU_JOUR_SLUG, slug: DU_JOUR_SLUG, titre: 'Le plateau du jour', rangement: 'plateaux-prestige', moisPlateau: [],
       prixCents: 2490, coutCents: achat(2490), chaud: true, extrait, description: [extrait],
-      sousPhoto: ['Le déjeuner de la maison, généreux et fait maison dans notre laboratoire de Villebon-sur-Yvette :', '',
+      sousPhoto: ['Le déjeuner de la maison, simple et généreux :', '',
         '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
         '- **Entrée** : quiche lorraine individuelle et sa salade de jeunes pousses',
         '- **Plat, à réchauffer 2 min** : suprême de volaille, sauce crème aux champignons, et son flan de légumes',
@@ -1042,7 +1068,7 @@ async function plateauDuJour(store) {
   const r = await store.get('rubriques/' + SLUG);
   if (r) await store.set('rubriques/' + SLUG, { ...r,
     titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Le plateau du jour', 'plateaux-froids': 'Nos plateaux du mois ({mois})' },
-    textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Nos trois plateaux froids, faits maison, prêts à déguster : entrée, plat, fromage, dessert et pain ; le Jardin potager est végétarien. Et notre plateau Prestige, haut de gamme, avec son plat chaud à réchauffer 2 minutes au micro-ondes et sa boisson incluse.' } });
+    textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Nos trois plateaux froids, prêts à déguster : entrée, plat, fromage, dessert et pain ; le Jardin potager est végétarien. Et notre plateau Prestige, haut de gamme, avec son plat chaud à réchauffer 2 minutes au micro-ondes et sa boisson incluse.' } });
   await store.set('_migr/plateauDuJour', { at: now });
 }
 
@@ -1191,4 +1217,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
