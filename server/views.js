@@ -252,7 +252,7 @@ ${choixSpe.map((v, i) => `
     <div class="compo-r" data-compo-r hidden></div>
   </details>`;
 }
-function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
+function card(p, c, { rubNom = true, vedette = false, diapo = false, bulle = '' } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   const { prix, unite } = prixCourt(p, euros);
   const ph = p.photos?.[0];
@@ -263,7 +263,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false } = {}) {
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
   return `<a class="card" href="${prodHref(p)}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
-    <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}</div>
+    <div class="card-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}${bulle ? `<span class="card-bulle">${esc(bulle)}</span>` : ''}</div>
     <div class="card-b"><h3>${titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
@@ -954,7 +954,7 @@ const LP_PLATEAUX = {
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner, ou louez nos sacs isothermes (6 plateaux par sac).'],
     ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 150 € de commande, soit environ 8 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
-    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
+    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois. Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
     ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
   ],
@@ -983,6 +983,7 @@ function pagePlateaux(c, r) {
     <ol class="lpp-et">${L.etapes.map(([t, x], i) => `<li><span class="lpp-n">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></li>`).join('')}</ol>
     <p class="center"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a></p></div></section>`;
   const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
+  const maj = x => x.charAt(0).toUpperCase() + x.slice(1);
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Prestige</span></a>
@@ -990,10 +991,20 @@ function pagePlateaux(c, r) {
     <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau Prestige</a><a class="lnk" href="#plateaux-froids">ou voir nos plateaux froids</a></div></div></div></div>`).join('');
+  /* Plateau du jour / de la semaine (Jean-Luc, 2026-12-01) : en tête de page, à la place du Prestige, et présenté autrement :
+     une ardoise de bistrot (entrée, plat, dessert à la craie), le prix dans un macaron, la photo à droite. */
+  const jourHtml = (t, P) => P.map(p => { const M = (p.sousPhoto || []).map(l => l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/)).filter(m => m && /^(Entrée|Plat|Dessert)/.test(m[1]));
+    return `<div class="spe-bloc lpp-jour" id="plateau-du-jour"><div class="lpj">
+    <div class="lpj-ardoise"><p class="lpj-sur">${esc(t)}</p><h2>Aujourd’hui au menu</h2>
+    <ul class="lpj-menu">${M.map(m => `<li><span>${esc(m[1])}</span><b>${esc(m[2].charAt(0).toUpperCase() + m[2].slice(1))}</b></li>`).join('')}</ul>
+    <p class="lpj-txt">${esc(p.description?.[0] || p.extrait || '')}</p>
+    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander le plateau du jour</a><a class="lnk" href="#plateaux-froids">ou voir nos plateaux du mois</a></div></div>
+    <a class="lpj-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpj-prix"><small>le plateau</small><b>${esc(euros(p.prixCents))}</b><small>TTC</small></span></a>
+    </div></div>`; }).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true })).join('')}</div></div>`).join('')}</section>`;
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : k === 'plateau-du-jour' ? jourHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${(r.sousTitresSections || {})[k] ? `<p class="lpp-mois">${esc(maj(moisT(r.sousTitresSections[k])))}</p>` : ''}${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true, bulle: k === 'plateaux-froids' ? (p.chaud ? 'Plateau chaud' : 'Plateau froid') : '' })).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">

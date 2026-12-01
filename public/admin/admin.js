@@ -4708,7 +4708,7 @@
   const moisCle = (plus = 0) => { const [y, m] = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number); const t = y * 12 + m - 1 + plus; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
   const moisNom = k => { const [y, m] = k.split('-').map(Number); return `${MOIS_FR[m - 1]} ${y}`; };
   const planMois = liste => {
-    const M = [0, 1, 2].map(moisCle), L = liste.filter(p => p.rubrique === 'plateaux-repas' && !['plateaux-prestige', 'plateaux-froids'].includes(p.rangement));
+    const M = [0, 1, 2].map(moisCle), L = liste.filter(p => p.rubrique === 'plateaux-repas' && !['plateau-du-jour', 'plateaux-prestige', 'plateaux-froids'].includes(p.rangement));
     if (!L.length) return '';
     return `<section class="box plan-mois"><div class="bh"><h2>🗓 Plateaux du mois</h2></div>
       <p class="small">Cochez « Toute l’année » pour les plateaux fixes (en tête de page). Pour les autres, cochez les mois où ils sont proposés (aucun mois coché = plateau retiré du site, gardé ici) : la page affiche « Nos plateaux de ${moisNom(M[0])} » et change toute seule le 1er du mois. Préparez le mois suivant à l’avance en cochant sa colonne. Chaque case est enregistrée aussitôt.</p>
