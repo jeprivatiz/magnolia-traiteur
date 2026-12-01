@@ -3005,3 +3005,4 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .table.jp .da-ok { display: block; width: fit-content; white-space: normal; max-width: 200px; margin-top: 8px; line-height: 1.35; }
 .table.jp td.act [data-prendre] { white-space: nowrap; }
 .table.jp .da-prendre { margin-top: 8px; white-space: nowrap; }
+.table.jp .da-signe { --c: var(--orange); font-weight: 700; }
