@@ -341,6 +341,9 @@
       if (q.get('go') === '1') { essai = +q.get('essai') || 0; lance(); }
       else setTimeout(() => compo.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     };
+    /* nombre d'invités déjà donné (pavé de l'accueil, devis…) : prérempli dans l'encadré (Jean-Luc, 2026-12-01) ; un lien partagé passe avant */
+    const invMemo = +(store.get('mg_evt', {}).invites) || 0;
+    if (invMemo > 0 && f.elements.invites) f.elements.invites.value = invMemo;
     ouvreLien();
     /* un critère change (régime, spécialités, invités, budget, options) : l'ancienne proposition s'efface aussitôt */
     ['input', 'change'].forEach(ev => f.addEventListener(ev, () => { if (!out.hidden) { essai = 0; vider(); } }));
