@@ -192,6 +192,15 @@ async function initPlateauxRepas(store) {
   await commandeMidi(store);
   await prixDuJour(store);
   await minimum100(store);
+  await caisseRefrigeree(store);
+}
+async function caisseRefrigeree(store) {
+  if (await store.get('_migr/plateauxCaisseRefrigeree')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || !(p.groupes || []).some(g => g.id === 'sac')) continue;
+    await store.set('produits/' + id, { ...p, groupes: p.groupes.map(g => g.id === 'sac' ? GROUPE_SAC : g), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxCaisseRefrigeree', { at: new Date().toISOString() });
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -549,11 +558,14 @@ async function painSup(store) {
 /* Jean-Luc (2026-11-30) : location d'un sac isotherme Magnolia (6 plateaux par sac), 15 € TTC le sac, prix d'achat 5 €,
    proposé dans la commande de tous les plateaux. Ligne à part sur le devis (« Location sac isotherme Magnolia »), TVA 20 % (location).
    Photo : sac de Jean-Luc (même modèle), logo Magnolia Traiteur posé à la place de l'ancien marquage. Une fois. */
-const GROUPE_SAC = { id: 'sac', titre: 'Gardez vos plateaux au frais !', singulier: 'sac', masc: true, par: 'plateau', parN: 6, legende: 'location · 15,00 € TTC le sac',
+/* Jean-Luc (2026-12-01) : le sac devient une caisse traiteur réfrigérée (plaques réfrigérantes), 15 € TTC, 6 plateaux, récupérée le lendemain
+   ou le surlendemain. Même groupe ('sac') et même option (id 'sac-isotherme') pour ne rien casser ; textes et photo changés (migration caisseRefrigeree). */
+const CAISSE_PHOTO = '/site/c/plateaux-repas/caisse-refrigeree.svg'; /* dessin provisoire, en attendant la photo de la caisse de Magnolia */
+const GROUPE_SAC = { id: 'sac', titre: 'Gardez vos plateaux au frais !', singulier: 'caisse', masc: false, par: 'plateau', parN: 6, legende: 'location · 15,00 € TTC la caisse',
   mode: 'quantites', libre: true, facultatif: true, minParVariete: 1, max: null, exact: false,
-  aide: 'Pas de réfrigérateur à portée de main ? Louez nos sacs isothermes Magnolia : vos plateaux restent bien frais jusqu’à l’heure du déjeuner. Un sac contient 6 plateaux.',
-  options: [{ id: 'sac-isotherme', label: 'Sac isotherme Magnolia (6 plateaux)', ligne: 'Location sac isotherme Magnolia (6 plateaux)', unite: 'sac', tva: 20,
-    supCents: 1500, coutCents: 500, photos: ['/site/c/plateaux-repas/sac-isotherme-magnolia.webp'] }] };
+  aide: 'Pas de réfrigérateur ? Nous vous laissons une caisse traiteur réfrigérée, avec plaques réfrigérantes : jusqu’à 6 plateaux restent bien frais jusqu’au déjeuner. Nous la récupérons le lendemain ou le surlendemain.',
+  options: [{ id: 'sac-isotherme', label: 'Caisse réfrigérée (6 plateaux)', ligne: 'Location caisse réfrigérée Magnolia (6 plateaux)', unite: 'caisse', tva: 20,
+    supCents: 1500, coutCents: 500, photos: [CAISSE_PHOTO] }] };
 async function sacIsotherme(store) {
   if (await store.get('_migr/plateauxSacIsotherme')) return;
   for (const { id, data: p } of await store.list('produits')) {
@@ -582,7 +594,7 @@ async function sacLocation(store) {
         '- **Prix** : 15 € TTC la location', '',
         'Vous commandez des plateaux repas ? Le sac se loue aussi directement depuis la fiche de chaque plateau.'],
       sousPhotoAuto: false,
-      photos: [{ src: GROUPE_SAC.options[0].photos[0], alt: 'Sac isotherme noir Magnolia Traiteur, ouvert, doublure argentée' }],
+      photos: [{ src: '/site/c/plateaux-repas/sac-isotherme-magnolia.webp', alt: 'Sac isotherme noir Magnolia Traiteur, ouvert, doublure argentée' }],
       sections: [{ note: null, apres: null, titre: 'Caractéristiques', paragraphes: [], items: ['Sac isotherme noir à doublure isolante, fermeture éclair et anses', 'Capacité : 6 plateaux repas', 'Prix : 15 € TTC la location'] }],
       details: ['Hors frais de livraison.', ...caution],
       ordre: (ref?.ordre ?? 0) + 0.02, seoTitre: '', seoDescription: '', createdAt: new Date().toISOString() });
