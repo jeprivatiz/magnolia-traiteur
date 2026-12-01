@@ -3466,12 +3466,12 @@
     CL.multi = true;
     const r = await api(urlClients());
     return page('Recherche multicritère', '<a class="btn ghost" href="#/clients">👥 Liste des contacts</a>', `
-      <div class="df-compte rc-compte" aria-live="polite"><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-rcnb>${Number(r.total).toLocaleString('fr-FR')}</b><span class="df-sur">sur ${Number(r.tous).toLocaleString('fr-FR')}</span></span></div>
+      <div class="df-compte rc-compte" aria-live="polite"><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-rcnb>${Number(r.total).toLocaleString('fr-FR')}</b><span class="df-sur">sur ${Number(r.tous).toLocaleString('fr-FR')}</span></span><button type="button" class="df-raz" data-raz title="Remettre tous les critères à zéro">↺ Recommencer</button></div>
       <p class="muted sm">Choisissez un ou plusieurs critères : le compteur baisse à chaque critère, la liste des contacts trouvés se met à jour aussitôt, et vous pouvez leur envoyer un SMS ou un e-mail.</p>
       <div class="cl-bar"><input type="search" placeholder="🔍 Un mot en plus (facultatif) : nom, téléphone, société, ville, métier, remarque…" data-q value="${esc(CL.q)}" aria-label="Mot à chercher"></div>
       <div id="clMulti">${filtresClients(r.facettes, r.total)}</div><div id="clTable">${tableClients(r)}</div>`);
   }
-  recherche.after = () => clients.after('', '');
+  recherche.after = () => { clients.after('', ''); $('[data-raz]')?.addEventListener('click', () => { CL.k = {}; CL.q = ''; CL.filtre = ''; CL.page = 1; CL.sel.clear(); toast('Critères remis à zéro.'); render(); }); };
   /* grand compteur collant de l'écran Recherche multicritère (Jean-Luc, 2026-12-01) */
   function majCompteRecherche(total) {
     const b = $('[data-rcnb]'); if (!b) return;
@@ -3829,7 +3829,7 @@
       ${conf.brevo ? '' : '<p class="aq-warn">Brevo n’est pas branché sur ce site : rien ne partira vraiment (mode essai). La clé BREVO_API_KEY doit être dans les variables Railway.</p>'}
       <div class="df-cols">
         <section class="box df-qui"><h2><span class="df-n">1</span> À qui ?</h2>
-          <div class="df-compte" aria-live="polite"><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-nb>…</b><span class="df-sur">sur ${joignables.toLocaleString('fr-FR')}</span></span><span data-nbl class="df-nbl"></span></div>
+          <div class="df-compte" aria-live="polite"><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-nb>…</b><span class="df-sur">sur ${joignables.toLocaleString('fr-FR')}</span></span><button type="button" class="df-raz" data-raz title="Remettre tous les critères à zéro">↺ Recommencer</button><span data-nbl class="df-nbl"></span></div>
           <div class="df-mode" role="radiogroup">${st.recherche ? chip('mode', 'recherche', '🔎 Les contacts de ma recherche', st.mode === 'recherche') : ''}${chip('mode', 'criteres', 'Selon les critères', st.mode === 'criteres')}${chip('mode', 'manuel', 'Choisir un par un', st.mode === 'manuel')}</div>
           ${st.recherche ? `<div class="df-rech"${st.mode === 'recherche' ? '' : ' hidden'}><p><b>🔎 Les contacts trouvés par votre recherche</b></p><div class="pf-ps">${(st.recherche.resume || []).length ? st.recherche.resume.map(x => `<span class="pf-p">${esc(x)}</span>`).join('') : '<span class="pf-p">Tous les contacts</span>'}</div><p class="muted sm" data-nonj></p><a href="#/${st.recherche.multi || Object.values(st.recherche.k || {}).some(Boolean) ? 'recherche' : 'clients'}" class="lnk" data-modrech>← Modifier la recherche</a></div>` : ''}
           <div class="df-crit"${st.mode !== 'criteres' ? ' hidden' : ''}>
@@ -3885,6 +3885,8 @@
     let nb = 0, seq = 0;
     const sel = () => ({ canal, criteres: k, mode: st.mode, exclus: st.exclus, inclus: st.inclus, recherche: st.recherche });
     const garder = () => garderDif(canal, st);
+    /* « ↺ Recommencer » dans le bandeau vert : tous les critères à zéro, le message est gardé (Jean-Luc, 2026-12-01) */
+    $('[data-raz]')?.addEventListener('click', () => { st.criteres = {}; st.mode = 'criteres'; st.recherche = null; garderDif(canal, st); toast('Critères remis à zéro.'); render(); });
     const charger = async () => {
       const my = ++seq;
       const r = await api(A + '/diffusion/selection', { method: 'POST', body: { ...sel(), q: st.q, page: st.page, seulementCoches: st.seulementCoches } }).catch(e => { toast(e.message, true); return null; });
