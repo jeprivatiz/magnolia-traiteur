@@ -2469,3 +2469,12 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-off-t .ent-ok { margin: 4px 0 0; }
 .lpp-off-a { margin-top: auto !important; padding-top: 6px; color: var(--vert); font-size: .93rem; }
 @media (max-width: 600px) { .lpp-off { grid-template-columns: 1fr; } .lpp-off-v img { aspect-ratio: 4 / 3; height: auto; } }
+
+/* panneaux de direction (villes livrées) que les camionnettes dépassent (Jean-Luc, 2026-12-01) */
+.rz-pan { position: absolute; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; z-index: 0; }
+.rz-pan b { display: block; padding: 1.5px; background: #1b1b1b; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); }
+.rz-pan i { display: block; font-style: normal; font: 700 11px/1 Arial, Helvetica, sans-serif; letter-spacing: .02em; color: #1b1b1b; background: #fff; padding: 4px 13px 4px 6px;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); white-space: nowrap; }
+.rz-pan::after { content: ''; width: 3px; height: 24px; margin-left: 10px; background: linear-gradient(90deg, #9a9a9a, #6f6f6f); border-radius: 1px; }
+.rz-piste { z-index: 1; }
+@media (max-width: 700px) { .rz-pan { bottom: 11px; } .rz-pan::after { height: 18px; } .rz-pan i { font-size: 10px; } .rz-pan:nth-child(n+4) { display: none; } .rz-pan:nth-child(2) { left: 40% !important; } .rz-pan:nth-child(3) { left: 72% !important; } }
