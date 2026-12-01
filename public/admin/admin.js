@@ -139,7 +139,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'tarifs', 'prepa', 'promos', 'remarketing', 'anniversaires'];
+  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
@@ -150,11 +150,11 @@
     ['clients', 'Contacts'],
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
-    ['tarifs', 'Validation tarifs'],
     ['prepa', 'Prépa de commande'],
     ['promos', 'Offre promo'],
     ['remarketing', 'Remarketing'],
     ['anniversaires', 'Relance anniversaire'],
+    ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
     ['agenda', 'Agenda'],
     ['-'],
     ['catalogue', 'Catalogue'],
@@ -173,7 +173,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Clients, Statistiques, Validation tarifs, Prépa de commande, Offre promo, Remarketing">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -1543,7 +1543,7 @@
     const jour = d => dateFr(d, { day: 'numeric', month: 'short', year: 'numeric' });
     const statut = f => f.scans ? `<span class="pill d-accepte">📎 Signé reçu${f.signeLe ? ' · ' + jour(f.signeLe) : ''}</span>` : f.envoyeLe ? `<span class="pill d-envoye">✉ Envoyé le ${jour(f.envoyeLe)}</span>` : f.specialites.length ? '<span class="pill">🧾 Grille à envoyer</span>' : '<span class="pill">À compléter</span>';
     const rows = L.fournisseurs.map(f => `<tr data-href="#/tarifs/f/${esc(f.id)}" data-vtq="${esc([f.libelle, f.profil, f.ville, f.telephone, f.email, ...f.specialites.map(nomS)].join(' ').toLowerCase())}"><td><b>${esc(f.entreprise || f.contact || 'Sans nom')}</b>${f.entreprise && f.contact ? `<small class="vt-sub">${esc(f.contact)}</small>` : ''}</td><td>${esc(f.profil)}${f.ville ? `<small class="vt-sub">${esc(f.ville)}</small>` : ''}</td><td>${f.specialites.length ? f.specialites.map(c => `<button type="button" class="vt-chip" data-vtgo="${esc(f.id)}" data-cle="${esc(c)}" title="Ouvrir sa grille">${esc(nomS(c))} ›</button>`).join('') : '<span class="muted sm">aucune spécialité</span>'}</td><td>${f.telephone ? `<a href="tel:${esc(f.telephone.replace(/\s/g, ''))}">${esc(f.telephone)}</a>` : ''}${f.email ? `<small class="vt-sub"><a href="mailto:${esc(f.email)}">${esc(f.email)}</a></small>` : ''}</td><td>${statut(f)}</td><td class="n"><a class="qs-back" href="#/tarifs/f/${esc(f.id)}">Fiche ›</a></td></tr>`).join('');
-    return page('🧾 Validation tarifs', `<a class="btn vt-or" href="#/tarifs/f/nouveau">➕ Nouveau fournisseur</a><a class="btn ghost" href="#/tarifs/grille">🧾 Préparer une grille</a><a class="btn ghost" href="#/tarifs/comparatif">⚖ Comparatif</a>`, `
+    return page('🧾 Tarif partenaire', `<a class="btn vt-or" href="#/tarifs/f/nouveau">➕ Nouveau fournisseur</a><a class="btn ghost" href="#/tarifs/grille">🧾 Préparer une grille</a><a class="btn ghost" href="#/tarifs/comparatif">⚖ Comparatif</a>`, `
       <p class="muted vt-intro">Tous vos fournisseurs. Cliquez sur un fournisseur pour ouvrir sa fiche (coordonnées, spécialités, documents signés), ou sur une de ses spécialités pour préparer sa grille de tarifs, l’imprimer ou l’envoyer par e-mail. Tout reste interne : jamais visible sur le site.</p>
       <section class="box vt-box"><div class="vt-lbar"><input type="search" data-vtrech placeholder="🔍 Rechercher un fournisseur, une spécialité, une ville…" aria-label="Rechercher"><span class="muted sm" data-vtnb>${L.fournisseurs.length} fournisseur${L.fournisseurs.length > 1 ? 's' : ''}</span></div>
       ${L.fournisseurs.length ? `<div class="table vt-lf"><table><thead><tr><th>Fournisseur</th><th>Profil</th><th>Spécialités</th><th>Contact</th><th>Statut</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Aucun fournisseur pour le moment. Commencez par « ➕ Nouveau fournisseur ».</p>'}</section>`);
@@ -1600,7 +1600,7 @@
     return page('⚖ Comparatif des tarifs fournisseurs', `<button type="button" class="btn ghost" data-vtcprint>🖨 Imprimer</button><a class="btn ghost" href="#/tarifs">← Mes fournisseurs</a>`, `
       <p class="muted vt-intro">Pour chaque produit, les tarifs de chaque fournisseur côte à côte. <b>En vert, le moins cher</b> : on compare le tarif préférentiel accordé (saisi une fois le document signé reçu) ; s’il n’y en a encore aucun pour ce produit, le tarif client habituel. Interne : jamais visible sur le site.</p>
       <section class="box vt-box"><div class="vt-cbar">${opt}${F.length ? `<span class="vt-cres">${F.map(f => `<span class="pill">${esc(f.libelle)} : <b>${gagne.get(f.id) || 0}</b> meilleur${(gagne.get(f.id) || 0) > 1 ? 's' : ''} tarif${(gagne.get(f.id) || 0) > 1 ? 's' : ''}</span>`).join('')}</span>` : ''}</div>
-      ${L.length ? `<div class="table vt-comp"><table><thead><tr><th>Produit</th>${F.map(f => `<th class="n">${esc(f.libelle)}</th>`).join('')}<th>Meilleur tarif</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="muted">Aucun tarif saisi pour le moment. Dans Validation tarifs, choisissez la spécialité et le fournisseur, puis remplissez « Tarif préférentiel accordé » (ou « Tarif client habituel ») : le comparatif se remplit tout seul.</p>'}</section>`);
+      ${L.length ? `<div class="table vt-comp"><table><thead><tr><th>Produit</th>${F.map(f => `<th class="n">${esc(f.libelle)}</th>`).join('')}<th>Meilleur tarif</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="muted">Aucun tarif saisi pour le moment. Dans Tarif partenaire, choisissez la spécialité et le fournisseur, puis remplissez « Tarif préférentiel accordé » (ou « Tarif client habituel ») : le comparatif se remplit tout seul.</p>'}</section>`);
   }
   comparatifTarifs.after = () => {
     $('[data-vtcs]')?.addEventListener('change', e => { VT.compSpe = e.target.value; render(); });
