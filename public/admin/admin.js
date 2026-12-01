@@ -1959,7 +1959,7 @@
         </div>
         <div class="qs-col qs-mt k4c">${msg ? '' : `<small class="qs-lb">Montant 🔒</small>${chiffresDemande(d)}`}</div>
       </div>
-      <div class="qs-foot da-foot"><div class="da-etats">${etats}${pourquoi}</div><div class="qs-acts">${auto ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
+      <div class="qs-foot da-foot"><div class="da-etats">${etats}${!auto && !d.classee && (msg || aTraiter(d, dv)) ? chronoHtml(d.createdAt, 'En attente depuis ') : ''}${pourquoi}</div><div class="qs-acts">${auto ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
     </article>`;
     };
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
@@ -2131,7 +2131,7 @@
   /* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) : depuis combien de temps le client a envoyé sa demande,
      en heures, minutes, secondes ; il tourne en direct et disparaît dès que le devis est envoyé */
   const chronoTexte = (ms, court) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = String(Math.floor(t / 60) % 60).padStart(2, '0'), s = String(t % 60).padStart(2, '0'); return court ? `${h}:${m}:${s}` : `${h} h ${m} min ${s} s`; };
-  const chronoHtml = depuis => { const t0 = Date.parse(depuis); return isNaN(t0) ? '' : `<span class="qs-chrono" data-chrono="${t0}" title="Temps écoulé depuis la demande du client (heures : minutes : secondes)">⏱ <span class="chr-l">${chronoTexte(Date.now() - t0)}</span><span class="chr-c">${chronoTexte(Date.now() - t0, 1)}</span></span>`; };
+  const chronoHtml = (depuis, avant = '') => { const t0 = Date.parse(depuis); return isNaN(t0) ? '' : `<span class="qs-chrono" data-chrono="${t0}" title="Temps écoulé depuis la demande du client (heures : minutes : secondes)">⏱ ${avant}<span class="chr-l">${chronoTexte(Date.now() - t0)}</span><span class="chr-c">${chronoTexte(Date.now() - t0, 1)}</span></span>`; };
   setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-chrono]').forEach(e => { const ms = now - +e.dataset.chrono; e.querySelector('.chr-l').textContent = chronoTexte(ms); e.querySelector('.chr-c').textContent = chronoTexte(ms, 1); }); }, 1000);
   const etape = (cls, label, sub, mark) => `<div class="qs-st ${cls}"><div class="qs-dot">${mark || ''}</div><b>${esc(label)}</b><i>${esc(sub || '—')}</i></div>`;
   const btnEtape = (o, k, html) => o.d.statut === 'refuse' ? html : `<button type="button" class="qs-stb" data-qstep="${k}" data-q="${o.d.id}" title="Cliquer pour mettre à jour">${html}</button>`;
