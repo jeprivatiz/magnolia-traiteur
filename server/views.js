@@ -1054,7 +1054,7 @@ function pagePlateaux(c, r) {
     <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
-  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : volaille sauce crème, flan de légumes, tarte fine aux pommes et pain')}</div>
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : quiche et melon, feuilleté sur salade, fromages et dessert')}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
   const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
