@@ -85,4 +85,10 @@ const coupeTitre = t => { t = avecPortion(t); const m = FORMULE_RE.exec(String(t
 const titreHtml = t => { const [n, f] = coupeTitre(t); return f ? `${esc(n)}<span class="formule">${esc(f)}</span>` : esc(n); };
 const titreTexte = t => { const [n, f] = coupeTitre(t); return f ? `${n} (${f.charAt(0).toLowerCase() + f.slice(1)})` : n; };
 
-module.exports = { avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine };
+/* recherche de contacts (Jean-Luc, 2026-12-01) : accents, majuscules, traits d'union et apostrophes ignorés ;
+   « Jean-Luc », « Jean Luc » et « jeanluc » trouvent la même personne. hayC = le texte sans espaces ni ponctuation. */
+const pourRecherche = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-\u2010-\u2015'\u2019_]+/g, ' ');
+const sansEspaces = t => pourRecherche(t).replace(/[\s.,;:/()]+/g, '');
+const motsRecherche = q => pourRecherche(q).trim().split(/\s+/).filter(Boolean);
+const motTrouve = (hay, hayC, w) => hay.includes(w) || hayC.includes(w.replace(/[.,;:/()]+/g, ''));
+module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine };

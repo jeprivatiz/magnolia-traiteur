@@ -3846,7 +3846,7 @@
             ${(conf.contactDe || []).length ? `<div class="df-lab">🤝 Contact de <small>(aucun choisi = tous)</small></div><div class="df-chips">${conf.contactDe.slice(0, 40).map(([t, n]) => chip('cde', t, `${esc(t)} <small>${n}</small>`, k.contactDe.includes(t))).join('')}</div>` : ''}
             ${conf.types.length ? `<div class="df-lab">Type d’événement <small>(aucun choisi = tous)</small></div><div class="df-chips" data-types>${conf.types.slice(0, 24).map(([t, n]) => chip('type', t, `${esc(t)} <small>${n}</small>`, k.types.includes(t))).join('')}</div>` : ''}
           </div>
-          <div class="df-lh"><input type="search" placeholder="Rechercher un client (nom, société…)" data-dq><label class="check sm"><input type="checkbox" data-coches> Voir seulement les cochés</label></div>
+          <div class="df-lh"><input type="search" placeholder="🔍 Envoyer à un seul contact : tapez son nom, sa société, son portable…" data-dq value="${esc(st.q || '')}" aria-label="Rechercher un contact"><label class="check sm"><input type="checkbox" data-coches> Voir seulement les cochés</label></div>
           <div class="df-acts row"><button type="button" class="btn ghost sm" data-tout="1">Tout cocher</button><button type="button" class="btn ghost sm" data-tout="0">Tout décocher</button></div>
           <ul class="df-list" data-dlist><li class="muted">Chargement…</li></ul>
           <div class="df-pages row" data-dpages></div>
@@ -3883,7 +3883,7 @@
   diffusion.after = canal => {
     const { conf, st } = cache.dif, sms = canal === 'sms', k = st.criteres;
     let nb = 0, seq = 0;
-    const sel = () => ({ canal, criteres: k, mode: st.mode, exclus: st.exclus, inclus: st.inclus, recherche: st.recherche });
+    const sel = () => ({ canal, criteres: k, mode: st.mode, exclus: st.exclus, inclus: st.inclus, recherche: st.recherche, q: st.q });
     const garder = () => garderDif(canal, st);
     /* « ↺ Recommencer » dans le bandeau vert : tous les critères à zéro, le message est gardé (Jean-Luc, 2026-12-01) */
     $('[data-raz]')?.addEventListener('click', () => { st.criteres = {}; st.mode = 'criteres'; st.recherche = null; garderDif(canal, st); toast('Critères remis à zéro.'); render(); });
@@ -3894,12 +3894,12 @@
       nb = r.nb;
       const nj = $('[data-nonj]'); if (nj) nj.textContent = st.mode === 'recherche' ? `${r.correspondent.toLocaleString('fr-FR')} contact${r.correspondent > 1 ? 's' : ''} joignable${r.correspondent > 1 ? 's' : ''} par ${sms ? 'SMS (portable)' : 'e-mail'}${r.nonJoignables ? ` · ${r.nonJoignables.toLocaleString('fr-FR')} autre${r.nonJoignables > 1 ? 's' : ''} sans ${sms ? 'portable' : 'e-mail'}, désinscrit${r.nonJoignables > 1 ? 's' : ''} ou « ne pas contacter » : ${r.nonJoignables > 1 ? 'ils ne recevront rien' : 'il ne recevra rien'}` : ''}.` : '';
       { const b = $('[data-nb]'), v = r.nb.toLocaleString('fr-FR'); if (b.textContent !== v) { b.textContent = v; const c = b.closest('.df-compte'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
-      $('[data-nbl]').textContent = st.mode !== 'manuel' && r.correspondent !== r.nb ? `dont ${r.correspondent - r.nb} décoché${r.correspondent - r.nb > 1 ? 's' : ''} à la main` : '';
+      $('[data-nbl]').textContent = [st.mode !== 'manuel' && st.q.trim() ? `🔍 seulement « ${st.q.trim()} »` : '', st.mode !== 'manuel' && r.correspondent !== r.nb ? `dont ${r.correspondent - r.nb} décoché${r.correspondent - r.nb > 1 ? 's' : ''} à la main` : ''].filter(Boolean).join(' · ');
       $('[data-dlist]').innerHTML = r.lignes.length ? r.lignes.map(p => `<li><label class="df-cl${p.coche ? ' on' : ''}"><input type="checkbox" data-cid="${esc(p.id)}"${p.coche ? ' checked' : ''}><span class="qs-av">${esc(initiales(p.nom))}</span><span class="df-t"><b>${esc(p.nom || '—')}</b><small>${esc([p.societe, p.contact].filter(Boolean).join(' · '))}</small></span><span class="df-m">${p.totalCents ? euros(p.totalCents) : '<span class="muted">pas de commande</span>'}<small>${esc(p.deps.join(', '))}${p.derniere ? (p.deps.length ? ' · ' : '') + dateFr(p.derniere) : ''}</small></span></label><button type="button" class="qs-back df-edit" data-dedit="${esc(p.id)}" title="Corriger la fiche de ce contact" aria-label="Modifier la fiche">✏<span class="df-edit-t"> Modifier</span></button></li>`).join('')
         : `<li class="muted df-vide">${st.q ? 'Aucun client trouvé.' : st.mode === 'manuel' && st.seulementCoches ? 'Aucun client coché.' : 'Aucun client ne correspond à ces critères.'}</li>`;
       $('[data-dpages]').innerHTML = r.pages > 1 ? `<button type="button" class="btn ghost sm" data-pg="-1"${st.page ? '' : ' disabled'}>‹ Précédents</button><span class="muted sm">Page ${st.page + 1} / ${r.pages} · ${r.vue.toLocaleString('fr-FR')} clients</span><button type="button" class="btn ghost sm" data-pg="1"${st.page + 1 < r.pages ? '' : ' disabled'}>Suivants ›</button>` : '';
       const go = $('[data-envoyer]');
-      go.textContent = r.nb ? `${sms ? '💬' : '✉️'} Envoyer à tous (${r.nb.toLocaleString('fr-FR')} contact${r.nb > 1 ? 's' : ''})` : 'Choisissez des destinataires';
+      go.textContent = r.nb === 1 ? `${sms ? '💬' : '✉️'} Envoyer à ce contact` : r.nb ? `${sms ? '💬' : '✉️'} Envoyer à tous (${r.nb.toLocaleString('fr-FR')} contacts)` : 'Choisissez des destinataires';
       go.disabled = !r.nb || (sms && !conf.creneauSms.ok);
       if (sms) majCpt(); else majCout();
     };

@@ -6,7 +6,7 @@
  * lien de désinscription signé.
  */
 const crypto = require('crypto');
-const { esc, euros } = require('./util');
+const { esc, euros, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 
 /* département d'un code postal (Corse : 2A / 2B ; DOM : 971…976) */
 function departement(cp) {
@@ -65,7 +65,7 @@ function profils({ clients, demandes, devis, factures, totaux }) {
 /* critères de la sélection (identiques pour l'e-mail et le SMS) */
 function filtrer(liste, canal, k = {}) {
   const min = Math.max(0, Math.round(+k.montantMin || 0)), deps = (k.deps || []).map(String), types = (k.types || []).map(String);
-  const q = String(k.q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mots = motsRecherche(k.q);
   return liste.filter(p => {
     if (canal === 'email' ? !p.emailOk || p.stopEmail : !p.mobile || p.stopSms) return false;
     if (k.statut === 'commandes' && !p.nbCommandes) return false;
@@ -80,7 +80,8 @@ function filtrer(liste, canal, k = {}) {
     if (k.contactDe?.length && !k.contactDe.includes(p.contactDe)) return false;
     if (k.civ && p.civ !== k.civ) return false;
     if (k.accord && !(canal === 'email' ? p.accordEmail : p.accordSms)) return false;
-    if (q && !(p.nom + ' ' + p.societe + ' ' + p.email + ' ' + p.tel).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)) return false;
+    /* chaque mot tapé doit se trouver dans la fiche, dans n'importe quel ordre (« Bernard Jean-Luc » trouve « Jean-Luc BERNARD ») */
+    if (mots.length) { const t = p.nom + ' ' + p.societe + ' ' + p.email + ' ' + p.tel + ' ' + String(p.tel || '').replace(/\D/g, ''); const h = pourRecherche(t), hc = sansEspaces(t); if (!mots.every(w => motTrouve(h, hc, w))) return false; }
     return true;
   });
 }
