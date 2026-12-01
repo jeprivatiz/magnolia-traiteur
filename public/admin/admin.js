@@ -1549,7 +1549,7 @@
       ${L.fournisseurs.length ? `<div class="table vt-lf"><table><thead><tr><th>Fournisseur</th><th>Profil</th><th>Spécialités</th><th>Contact</th><th>Statut</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Aucun fournisseur pour le moment. Commencez par « ➕ Nouveau fournisseur ».</p>'}</section>`);
   }
   listeFournisseurs.after = () => {
-    $$('tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button')) location.hash = tr.dataset.href; }));
+    $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m')) location.hash = tr.dataset.href; }));
     $$('[data-vtgo]').forEach(b => b.addEventListener('click', async () => {
       try { await api(A + '/tarifs/specialite/' + b.dataset.cle, { method: 'PUT', body: { fournisseurId: b.dataset.vtgo } }); VT.spe = b.dataset.cle; mem.set('mg_vt_spe', VT.spe); VT.allerProduits = true; location.hash = '#/tarifs/grille'; } catch (err) { toast(err.message, true); }
     }));
@@ -1924,26 +1924,51 @@
       if (d.devisAuto?.envoye && !d.priseEnCharge) return `${x ? `<a class="lnk sm" href="#/devis/${x.id}">Voir le devis ${esc(x.numero || '')}</a>` : ''}`;
       return `${x ? `<a class="btn sm" href="#/devis/${x.id}">${x.statut === 'brouillon' ? 'Terminer le devis' : 'Ouvrir le devis'}</a>` : `<button class="btn sm" type="button" data-mk="${d.id}">Créer un devis</button><button class="btn ghost sm anc-btn" type="button" data-mkanc="${d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>`}${voir === 'todo' ? `<button class="lnk sm" type="button" data-classer="${d.id}">Déjà traitée : classer</button>` : ''}`;
     };
-    const row = d => `<tr data-href="#/demandes/${d.id}"${d.statut === 'demande' && !d.vue ? ' class="new"' : ''}>
-      <td>${new Date(d.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}<small>${esc(d.ref)}</small>${pillSource(canalDe(d))}${d.devisAuto?.envoye && !d.priseEnCharge ? `<span class="pill d-accepte da-ok">✅ Devis rempli correctement · envoyé automatiquement</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? '<span class="pill d-refuse da-ok">✖ Devis refusé en ligne · à appeler</span>' : ''}<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}</td>
-      <td>${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}<b>${esc(d.contact?.nom)}</b>${d.contact?.societe ? `<small class="ink">${esc(d.contact.societe)}</small>` : ''}<small>${esc(d.contact?.email)}${d.contact?.tel ? `<br><a href="tel:${esc(tel(d.contact.tel))}">${esc(d.contact.tel)}</a>` : ''}</small></td>
-      <td>${d.type === 'contact' ? `<b>Message</b><small>${esc(d.sujet || '')}</small>` : `<b>${esc(d.evenement?.type || '—')}</b><small>${esc([d.evenement?.cp, d.evenement?.ville].filter(Boolean).join(' '))}${d.evenement?.horaire ? ' · ' + esc(d.evenement.horaire) : ''}</small>`}</td>
-      <td>${d.evenement?.date ? dateFr(d.evenement.date, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</td>
-      <td class="n">${d.evenement?.invites || '—'}</td>
-      <td>${(d.lignes || []).length ? `<b>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''}</b> · ${euros(d.totalEstimeCents)}<small>${esc(d.lignes.slice(0, 3).map(l => l.titre).join(', '))}${d.lignes.length > 3 ? '…' : ''}</small>` : ''}${d.message ? `<small class="msg">${esc(String(d.message).slice(0, 160))}${String(d.message).length > 160 ? '…' : ''}</small>` : ''}</td>
-      <td class="k4c">${d.type === 'contact' ? '' : chiffresDemande(d)}</td>
-      <td class="act">${action(d)}${d.devisAuto && !d.devisAuto.envoye && (d.devisAuto.raisons || []).length ? `<small class="da-why" title="Pourquoi l’IA n’a pas envoyé le devis toute seule">À faire à la main : ${esc(d.devisAuto.raisons.slice(0, 2).join(' ; '))}${d.devisAuto.raisons.length > 2 ? '…' : ''}</small>` : ''}</td></tr>`;
+    /* cartes rangées comme le Suivi client (Jean-Luc, 2026-12-01) : Client · Événement · Demande · Montant,
+       puis une seule ligne en bas avec l'état du devis automatique, « Je prends ce client » et les boutons */
+    const row = d => {
+      const c = d.contact || {}, e = d.evenement || {}, msg = d.type === 'contact';
+      const ini = (c.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      const auto = d.devisAuto?.envoye && !d.priseEnCharge;
+      const etats = auto ? `<span class="pill d-accepte da-ok">✅ Devis rempli correctement · envoyé automatiquement</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? '<span class="pill d-refuse da-ok">✖ Devis refusé en ligne · à appeler</span>' : ''}` : '';
+      const pourquoi = d.devisAuto && !d.devisAuto.envoye && (d.devisAuto.raisons || []).length ? `<small class="da-why" title="Pourquoi l’IA n’a pas envoyé le devis toute seule">À faire à la main : ${esc(d.devisAuto.raisons.slice(0, 2).join(' ; '))}${d.devisAuto.raisons.length > 2 ? '…' : ''}</small>` : '';
+      const lieu = [[e.cp, e.ville].filter(Boolean).join(' '), e.horaire].filter(Boolean).join(' · ');
+      return `<article class="qs-card qs-v2 da-card${d.statut === 'demande' && !d.vue ? ' new' : ''}" data-href="#/demandes/${d.id}">
+      <div class="qs-hd">
+        <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
+          <div class="qs-nm">${esc(c.nom || '—')}</div>${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}
+          ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
+          ${c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
+          ${c.tel ? `<div class="qs-li">📞 <a href="tel:${esc(tel(c.tel))}">${esc(c.tel)}</a></div>` : ''}
+        </div></div>
+        <div class="qs-col qs-evt"><small class="qs-lb">${msg ? 'Message' : 'Événement'}</small>
+          ${msg ? `<div class="qs-li qs-ty">${esc(d.sujet || 'Message')}</div>` : `<div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
+          <div class="qs-li">📅 ${e.date ? dateFr(e.date, { day: 'numeric', month: 'long', year: 'numeric' }) : 'date à définir'}</div>
+          ${e.invites ? `<div class="qs-li">👥 ${esc(e.invites)} pers.</div>` : ''}
+          ${lieu ? `<div class="qs-li">📍 ${esc(lieu)}</div>` : ''}`}
+        </div>
+        <div class="qs-col da-dem"><small class="qs-lb">Demande reçue</small>
+          <div class="qs-li">🕘 ${new Date(d.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div><div class="qs-li da-ref">${esc(d.ref)}</div>
+          ${canalDe(d) ? `<div>${pillSource(canalDe(d))}</div>` : ''}
+          ${(d.lignes || []).length ? `<div class="qs-li"><b>${d.lignes.length} prestation${d.lignes.length > 1 ? 's' : ''}</b> · <span class="nw">${euros(d.totalEstimeCents)}</span></div><div class="qs-li da-sel">${esc(d.lignes.slice(0, 3).map(l => l.titre).join(', '))}${d.lignes.length > 3 ? '…' : ''}</div>` : ''}
+          ${d.message ? `<div class="qs-li da-msg">💬 ${esc(String(d.message).slice(0, 160))}${String(d.message).length > 160 ? '…' : ''}</div>` : ''}
+        </div>
+        <div class="qs-col qs-mt k4c">${msg ? '' : `<small class="qs-lb">Montant 🔒</small>${chiffresDemande(d)}`}</div>
+      </div>
+      <div class="qs-foot da-foot"><div class="da-etats">${etats}${pourquoi}</div><div class="qs-acts">${auto ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
+    </article>`;
+    };
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
     return page('Demandes de devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
       <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Suivi client », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
-      ${shown.length ? `<div class="table jp"><table><thead><tr><th>Reçue</th><th>Client</th><th>Événement</th><th>Date</th><th class="n">Invités</th><th>Sélection et message</th><th class="n">Montants 🔒</th><th></th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>`
+      ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
         : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Suivi client ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
   }
   demandes.after = id => {
     if (id) return demande.after(id);
-    $$('tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button')) location.hash = tr.dataset.href; }));
+    $$('.da-card[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button,.k4m')) location.hash = tr.dataset.href; }));
     $$('[data-voir]').forEach(b => b.addEventListener('click', () => { demandes.voir = b.dataset.voir; render(); }));
     $('[data-dasmsok]')?.addEventListener('click', async () => {
       const v = $('[data-dasms]').value.trim();
