@@ -1573,3 +1573,17 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   };
   setTimeout(essai, attendre);
 })();
+
+/* Plateau du jour : la date sous le titre reste juste si la page reste ouverte après minuit (heure de Paris) */
+(() => {
+  const el = document.querySelector('[data-jour-paris]');
+  if (!el) return;
+  const maj = () => {
+    try {
+      const f = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+      el.textContent = `${f.weekday.charAt(0).toUpperCase()}${f.weekday.slice(1)} ${f.day === '1' ? '1er' : f.day} ${f.month} ${f.year}`;
+    } catch (e) { /* on garde la date du serveur */ }
+  };
+  maj(); setInterval(maj, 60000);
+  window.addEventListener('pageshow', maj);
+})();

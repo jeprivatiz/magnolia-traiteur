@@ -2258,6 +2258,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-pr-t { padding: 36px 38px; display: flex; flex-direction: column; justify-content: center; }
 .lpp-pr-t .eyebrow { color: var(--or-2); }
 .lpp-pr-t h2 { color: #fff; margin: 4px 0 10px; }
+.lpp-pr-t .lpp-pr-date { color: var(--or-2); font: 500 1.05rem/1.3 var(--sans); margin: -4px 0 14px; letter-spacing: .02em; }
 .lpp-pr-t .lead { color: rgba(246, 241, 232, .85); font-size: 1rem; margin: 0 0 14px; }
 .lpp-pr-l { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; font-size: .95rem; line-height: 1.5; }
 .lpp-pr-l li { padding-left: 22px; position: relative; color: rgba(246, 241, 232, .9); }
