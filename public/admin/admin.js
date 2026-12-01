@@ -3858,7 +3858,7 @@
               <button type="button" class="btn aq-btn" data-redige${conf.ia ? '' : ' disabled'}>✨ Rédiger avec l’IA</button></div>
             <p class="df-iamsg" data-iamsg>${conf.ia ? '' : '<span class="err">L’IA n’est pas activée (clé ANTHROPIC_API_KEY absente de Railway).</span>'}</p></div>
           <div data-champs>${champsMessage(canal, st.message)}</div>
-          <div class="row df-voir"><button type="button" class="btn voir-site" data-voir>👁 ${sms ? 'Voir le SMS sur un téléphone' : 'Voir le mail avant de l’envoyer'}</button></div>
+          <div class="row df-voir"><button type="button" class="btn voir-site" data-voir>👁 ${sms ? 'Voir le SMS sur un téléphone' : 'Voir le mail avant de l’envoyer'}</button><button type="button" class="btn df-env2" data-envoyer2 disabled>${sms ? '💬' : '✉️'} Envoyer le message</button><span class="muted sm df-env2-why" data-env2why></span></div>
         </section>
       </div>
       <section class="box df-env"><h2><span class="df-n">3</span> Envoyer</h2>
@@ -3997,6 +3997,11 @@
       catch (err) { toast(err.message, true); }
       b.disabled = false;
     });
+    /* « Envoyer le message » à côté de l'aperçu (Jean-Luc, 2026-12-01) : même bouton que le grand « Envoyer » du cadre 3, mêmes vérifications */
+    { const go = $('[data-envoyer]'), b2 = $('[data-envoyer2]'), raison = $('.df-env .aq-warn');
+      const copie = () => { b2.disabled = go.disabled; b2.title = go.disabled ? (raison?.textContent.trim() || 'Choisissez d’abord les destinataires et écrivez le message.') : go.textContent; $('[data-env2why]').textContent = go.disabled && raison ? raison.textContent.trim() : ''; };
+      new MutationObserver(copie).observe(go, { attributes: true, attributeFilter: ['disabled'], childList: true, characterData: true, subtree: true }); copie();
+      b2.addEventListener('click', () => { if (!go.disabled) go.click(); }); }
     $('[data-envoyer]').addEventListener('click', async () => {
       lireChamps();
       const err = sms ? (!st.message.texte?.trim() ? 'Écrivez d’abord le SMS.' : smsCompte(st.message.texte).sms > 3 ? 'Le SMS est trop long (3 SMS au maximum).' : '') : (!st.message.objet?.trim() ? 'Écrivez d’abord l’objet de l’e-mail.' : !st.message.corps?.trim() ? 'Écrivez d’abord le texte de l’e-mail.' : '');

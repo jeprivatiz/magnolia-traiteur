@@ -2997,3 +2997,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 #raf textarea { resize: vertical; line-height: 1.45; }
 .ra-essai-res { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6efe2; border: 1px solid #e6d9bf; font-size: .88rem; line-height: 1.5; }
 .vt-act { white-space: nowrap; } .vt-act .btn { margin-right: 8px; }
+/* « Envoyer le message » à droite de l'aperçu (Jean-Luc, 2026-12-01) */
+.df-voir { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.df-env2 { background: var(--vert, #1d3b2f); color: #fff; }
+.df-env2:disabled { opacity: .45; cursor: not-allowed; }
