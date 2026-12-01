@@ -960,6 +960,45 @@ const LP_PLATEAUX = {
   ],
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
 };
+/* pavé « Plat à réchauffer » sur les vignettes (Jean-Luc, 2026-12-01) : Prestige, Soleil des îles, Jardin de Canton, Bistrot du chef, Palais de Jaipur */
+const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur']);
+/* camionnettes de livraison Magnolia Traiteur, dessinées en SVG avec un effet 3D (Jean-Luc, 2026-12-01) : elles traversent
+   le pavé « Zones de livraison » de la page Plateaux repas, l'une après l'autre, en boucle (styles « rz- » dans site.css) */
+function camionSvg(k) {
+  const C = k === 'creme'
+    ? { h: '#fffaf0', m: '#f3ead6', b: '#d9ccb0', toit: '#ffffff', face: '#c9b993', txt: '#1d3b2f', sous: '#b8913a', fil: '#1d3b2f' }
+    : { h: '#3a6b55', m: '#1d3b2f', b: '#11261d', toit: '#4d8069', face: '#0d1f17', txt: '#fbf3e2', sous: '#d8b45e', fil: '#b8913a' };
+  const g = 'rz' + k;
+  const roue = x => `<g transform="translate(${x} 53)"><circle r="11" fill="#1b1b1b"/><circle r="10" fill="#2b2b2b"/><g class="rz-w"><circle r="5.6" fill="url(#${g}j)"/><path d="M0-5.6V5.6M-5.6 0H5.6M-4 -4 4 4M-4 4 4-4" stroke="#8d8d8d" stroke-width="1"/><circle r="1.8" fill="#5a5a5a"/></g></g>`;
+  return `<svg viewBox="0 0 172 70" width="150" height="61" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="${g}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.h}"/><stop offset=".55" stop-color="${C.m}"/><stop offset="1" stop-color="${C.b}"/></linearGradient>
+    <linearGradient id="${g}v" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9f3f6"/><stop offset=".5" stop-color="#9fc0cc"/><stop offset="1" stop-color="#5b7f8c"/></linearGradient>
+    <radialGradient id="${g}j" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9a9a9a"/></radialGradient>
+    <linearGradient id="${g}p" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient>
+    <radialGradient id="${g}o" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="80" cy="63" rx="74" ry="5" fill="url(#${g}o)"/>
+    <path class="rz-phare" d="M151 44 172 38V56L151 50Z" fill="url(#${g}p)"/>
+    <g class="rz-caisse">
+      <path d="M10 9 16 4H108L104 9Z" fill="${C.toit}"/>
+      <rect x="6" y="9" width="100" height="44" rx="5" fill="url(#${g}c)"/>
+      <path d="M106 19H128Q137 19 143 30L150 40Q153 44 153 49V53H106Z" fill="url(#${g}c)"/>
+      <path d="M150 40 155 43Q157 46 157 50V54L153 53V49Q153 44 150 40Z" fill="${C.face}"/>
+      <path d="M110 22H127Q133 22 137 30L141 37H110Z" fill="url(#${g}v)"/>
+      <path d="M114 22H119L112 33V25Z" fill="#fff" opacity=".55"/>
+      <rect x="106" y="19" width="2.2" height="34" fill="${C.b}" opacity=".5"/>
+      <rect x="122" y="40" width="7" height="1.6" rx=".8" fill="${C.fil}"/>
+      <rect x="6" y="41" width="150" height="2.6" fill="${C.fil}"/>
+      <rect x="150" y="44" width="5" height="4" rx="1.2" fill="#fff6cf"/>
+      <rect x="5" y="15" width="2.4" height="8" rx="1" fill="#d9442f"/>
+      <g transform="translate(26 25)"><g fill="${C.sous}"><ellipse cx="0" cy="-4.2" rx="2.4" ry="4.4"/><ellipse cx="0" cy="-4.2" rx="2.4" ry="4.4" transform="rotate(72)"/><ellipse cx="0" cy="-4.2" rx="2.4" ry="4.4" transform="rotate(144)"/><ellipse cx="0" cy="-4.2" rx="2.4" ry="4.4" transform="rotate(216)"/><ellipse cx="0" cy="-4.2" rx="2.4" ry="4.4" transform="rotate(288)"/></g><circle r="1.8" fill="${C.txt}"/></g>
+      <text x="67" y="27" text-anchor="middle" font-family="Jost, Poppins, Arial, sans-serif" font-size="15" font-weight="600" fill="${C.txt}">Magnolia</text>
+      <text x="67" y="37" text-anchor="middle" font-family="Jost, Poppins, Arial, sans-serif" font-size="7.4" font-weight="600" letter-spacing="2.6" fill="${C.sous}">TRAITEUR</text>
+      <path d="M8 11H104" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"/>
+    </g>
+    <path d="M22 53A12 12 0 0 1 46 53" fill="${C.b}"/><path d="M112 53A12 12 0 0 1 136 53" fill="${C.b}"/>
+    ${roue(34)}${roue(124)}
+    <g class="rz-fumee" fill="#b9b3a6"><circle cx="2" cy="50" r="2.6"/><circle cx="-4" cy="47" r="2"/></g></svg>`;
+}
 function pagePlateaux(c, r) {
   const L = LP_PLATEAUX, R = c.reglages, PR = require('./plateaux-repas');
   const tel = (R.telephone || '').replace(/\s/g, '');
@@ -993,7 +1032,7 @@ function pagePlateaux(c, r) {
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true, pave: k === 'plateaux-froids' ? (p.chaud ? 'Plateau chaud à réchauffer' : 'Plateau froid') : '' })).join('')}</div></div>`).join('')}</section>`;
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true, pave: PAVE_CHAUD.has(p.slug) || p.chaud ? 'Plat à réchauffer' : k === 'plateaux-froids' ? 'Plateau froid' : '' })).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1012,7 +1051,7 @@ function pagePlateaux(c, r) {
   /* logos des entreprises clientes sous la bande défilante orange (Jean-Luc, 2026-11-30 : la page s'adresse aux entreprises) */
   /* Jean-Luc (2026-12-01) : arriver plus vite aux plateaux : petit rappel des zones de livraison juste avant le plateau du jour
      (lien vers la carte), puis plateaux ; avis entreprises, puis « Pourquoi Magnolia » collé à la carte des zones, sous les plateaux */
-  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span><b>Zones de livraison</b> Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay… Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span></a></div>`;
+  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span><b>Zones de livraison</b> Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay… Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true"><span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocs}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}${barre}`;
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
