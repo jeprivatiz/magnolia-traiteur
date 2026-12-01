@@ -143,3 +143,68 @@ test('capacité par jour : jour complet ou fermé → commande refusée avec un 
     assert.equal(L.capacite.max, 16); assert.deepEqual(L.capacite.fermes, [autre]); assert.equal(L.parJour[date], 16);
   } finally { srv.close(); }
 });
+
+test('livreurs : attribution d’une commande → SMS + e-mail au livreur, fiche de livraison et « C’est livré »', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const envois = [];
+  const brevo = { live: false, async sendEmail(o) { envois.push({ k: 'email', ...o }); return { test: true }; }, async sendSms(o) { envois.push({ k: 'sms', ...o }); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, error() {}, warn() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, anonyme, sansMg } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', ...(sansMg ? {} : { 'x-mg': '1' }), ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  const store = app.locals.store;
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
+    const date = new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10);
+    const r1 = await call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'paul durand', societe: 'Durand SA', email: 'paul@example.test', tel: '0612345678', date, adresse: '12 rue des Lilas', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: p.slug, qte: 8 }] } });
+    assert.equal(r1.status, 200, JSON.stringify(r1.j));
+    let L = (await call('/api/admin/plateaux')).j;
+    const k0 = L.commandes.find(x => x.client.nom === 'Paul DURAND');
+    assert.ok(k0); assert.equal(k0.statut, 'accepte'); assert.deepEqual(L.livreurs, []);
+    /* 15 € à encaisser en espèces */
+    const dv = await store.get('devis/' + k0.devisId);
+    await store.set('devis/' + k0.devisId, { ...dv, paiementDemande: { ...(dv.paiementDemande || {}), especesCents: 1500 } });
+    /* les livreurs */
+    const put = await call('/api/admin/plateaux/livreurs', { method: 'PUT', body: { livreurs: [{ nom: 'kevin martin', tel: '0699999999', email: 'kevin@example.test', canaux: ['sms', 'email'] }, { nom: 'Sans Contact', canaux: ['sms'] }] } });
+    assert.equal(put.status, 200); assert.equal(put.j.livreurs[0].nom, 'Kevin MARTIN');
+    const kev = put.j.livreurs[0];
+    /* sans coordonnées : refusé */
+    assert.equal((await call(`/api/admin/plateaux/${k0.devisId}/livreur`, { method: 'POST', body: { livreurId: put.j.livreurs[1].id } })).status, 400);
+    envois.length = 0;
+    const at = await call(`/api/admin/plateaux/${k0.devisId}/livreur`, { method: 'POST', body: { livreurId: kev.id } });
+    assert.equal(at.status, 200, JSON.stringify(at.j)); assert.equal(at.j.envois.length, 2);
+    const sms = envois.find(e => e.k === 'sms' && e.to === '0699999999');
+    assert.ok(sms);
+    assert.match(sms.content, /Livraison plateaux repas/); assert.match(sms.content, /Paul DURAND - Durand SA - 0612345678/);
+    assert.match(sms.content, /12 rue des Lilas, 91140 Villebon-sur-Yvette/); assert.match(sms.content, /A livrer : 8 plateaux/);
+    assert.match(sms.content, /A ENCAISSER : 15,00 € en especes/); assert.match(sms.content, /\/livraison-plateaux\/[\w-]{16,}/);
+    assert.ok(sms.content.length <= 600);
+    const mail = envois.find(e => e.k === 'email' && e.to === 'kevin@example.test');
+    assert.match(mail.subject, /Livraison plateaux repas/); assert.match(mail.html, /google\.com\/maps\/dir/); assert.match(mail.html, /waze\.com/);
+    L = (await call('/api/admin/plateaux')).j;
+    let k = L.commandes.find(x => x.devisId === k0.devisId);
+    assert.equal(k.livreur.nom, 'Kevin MARTIN'); assert.equal(k.livreurEnvois.length, 2); assert.ok(!k.livreLe);
+    /* fiche du livreur, sans connexion */
+    const tok = k.lienLivreur.split('/').pop();
+    const pg = await call('/livraison-plateaux/' + tok, { anonyme: true });
+    assert.equal(pg.status, 200); assert.match(pg.j, /Paul DURAND/); assert.match(pg.j, /Waze/); assert.match(pg.j, /15,00 € en espèces/); assert.match(pg.j, /C’est livré/);
+    assert.equal((await call('/api/livraison-plateaux/' + tok + '/livre', { method: 'POST', anonyme: true, sansMg: true })).status, 403);
+    assert.equal((await call('/api/livraison-plateaux/' + tok + '/livre', { method: 'POST', anonyme: true })).status, 200);
+    k = (await call('/api/admin/plateaux')).j.commandes.find(x => x.devisId === k0.devisId);
+    assert.ok(k.livreLe);
+    assert.match((await call('/livraison-plateaux/' + tok, { anonyme: true })).j, /Livré le/);
+    /* tournée du jour, essai */
+    envois.length = 0;
+    const tr = await call('/api/admin/plateaux/tournee', { method: 'POST', body: { date } });
+    assert.equal(tr.j.livraisons, 1); assert.equal(tr.j.messages, 2);
+    envois.length = 0;
+    const es = await call('/api/admin/plateaux/livreurs/essai', { method: 'POST', body: { id: kev.id } });
+    assert.equal(es.status, 200); assert.ok(envois.some(e => e.k === 'sms' && /ESSAI/.test(e.content) && /A ENCAISSER/.test(e.content))); assert.match(es.j.apercu, /ESSAI/);
+    /* retirer le livreur */
+    assert.equal((await call(`/api/admin/plateaux/${k0.devisId}/livreur`, { method: 'POST', body: { livreurId: '' } })).status, 200);
+    assert.equal((await call('/api/admin/plateaux')).j.commandes.find(x => x.devisId === k0.devisId).livreur, null);
+  } finally { srv.close(); }
+});

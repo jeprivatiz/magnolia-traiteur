@@ -665,18 +665,19 @@
   /* ---------- Plateaux repas (Jean-Luc, 2026-12-01) : CRM › Plateaux repas ----------
      Commandes de plateaux (signées ou en attente), récap par jour de livraison, et « Qui prévenir » : chaque personne reçoit
      par SMS et/ou e-mail le détail de chaque commande validée (tout, cuisine ou livraison, tous les plateaux ou certains). */
-  const PL = { d: null, pers: [], filtre: 'avenir', apercus: {} };
+  const PL = { d: null, pers: [], liv: [], filtre: 'avenir', apercus: {} };
   const plJour = d => d ? dateFr(d, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   async function plateaux(onglet) {
     const d = PL.d = await api(A + '/plateaux');
     PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
-    const tab = onglet === 'prevenir' ? 'prevenir' : 'commandes';
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a></nav>`;
+    PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
+    const tab = ['prevenir', 'livreurs'].includes(onglet) ? onglet : 'commandes';
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
-    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : plCommandes(d)));
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : plCommandes(d)));
   }
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
@@ -698,11 +699,71 @@
       <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small></td>
       <td class="nw n">${euros(c.ttcCents)}<small class="vt-sub"><a href="#/devis/${esc(c.devisId)}">${esc(c.numero)}</a></small></td>
       <td>${etatAl(c)}${qui(c)}</td>
+      <td class="pl-lv">${plCaseLivreur(c, d)}</td>
       <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button></td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
     return capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
-      ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
+      ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
   }
+  /* ---------- livreurs (Jean-Luc, 2026-12-01) : un livreur par commande, prévenu par SMS et/ou e-mail ---------- */
+  const plLivEtat = c => c.livreLe ? `<span class="pill d-accepte">✅ Livré · ${esc(dateFr(c.livreLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>`
+    : c.livreur ? (() => { const ok = (c.livreurEnvois || []).filter(e => e.ok); const der = ok[ok.length - 1]; return der ? `<span class="pill d-envoye" title="${esc(ok.map(e => `${e.canal === 'sms' ? 'SMS' : 'e-mail'} · ${dateFr(e.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`).join('\n'))}">📲 Prévenu · ${esc(dateFr(der.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : '<span class="pill d-refuse">Pas encore prévenu</span>'; })() : '';
+  function plCaseLivreur(c, d) {
+    const L = (d.livreurs || []).filter(l => l.actif !== false || l.id === c.livreur?.id);
+    if (!L.length && !c.livreur) return '<a class="lnk sm" href="#/plateaux/livreurs">+ Ajouter un livreur</a>';
+    return `<select class="pl-lvsel" data-lvset="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}" aria-label="Livreur"><option value="">— Choisir le livreur —</option>${L.map(l => `<option value="${esc(l.id)}"${l.id === c.livreur?.id ? ' selected' : ''}>🚚 ${esc(l.nom)}</option>`).join('')}${c.livreur && !L.some(l => l.id === c.livreur.id) ? `<option value="${esc(c.livreur.id)}" selected>🚚 ${esc(c.livreur.nom)}</option>` : ''}</select>
+      <div class="pl-lvst">${plLivEtat(c)}${c.livreur && !c.livreLe ? `<button type="button" class="lnk" data-lvre="${esc(c.devisId)}" data-lvid="${esc(c.livreur.id)}">Renvoyer</button>` : ''}${c.lienLivreur ? `<a class="lnk" target="_blank" rel="noopener" href="${esc(c.lienLivreur)}" title="La page que reçoit le livreur : itinéraire, appel du client, montant à encaisser, bouton « C’est livré »">Fiche livreur ↗</a>` : ''}</div>`;
+  }
+  function plCarteLiv(l, i) {
+    const ap = PL.apercus['lv-' + l.id];
+    return `<article class="pl-pers${l.actif === false ? ' off' : ''}" data-li="${i}">
+      <div class="pl-ptete"><span class="eq-av">🚚</span><b>${esc(l.nom || 'Nouveau livreur')}</b><label class="chk"><input type="checkbox" data-lk="actif"${l.actif !== false ? ' checked' : ''}> Disponible</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-lvessai title="Enregistre, puis envoie à ce livreur une livraison d’exemple : exactement ce qu’il recevra">🧪 Envoyer un essai</button><button type="button" class="lnk" data-lvdel>Retirer</button></div>
+      <div class="g3"><label>Nom<input data-lk="nom" value="${esc(l.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
+        <label>Portable (SMS)<input type="tel" data-lk="tel" value="${esc(l.tel || '')}" placeholder="06 12 34 56 78"></label>
+        <label>E-mail<input type="email" data-lk="email" value="${esc(l.email || '')}" placeholder="prenom@exemple.fr"></label></div>
+      <div class="g3"><label>Prévenir par<select data-lk="canal">${plOpts([['sms', '📱 SMS seulement'], ['email', '✉ E-mail seulement'], ['les2', '📱 SMS et ✉ e-mail']], (l.canaux || ['sms']).length === 2 ? 'les2' : (l.canaux || ['sms'])[0])}</select></label></div>
+      ${ap ? `<div class="pl-ap"><p class="pl-apt">Ce que reçoit le livreur <small>(livraison imaginaire)</small></p><div class="pl-bulle">${esc(ap).replace(/\n/g, '<br>')}</div></div>` : ''}
+    </article>`;
+  }
+  function plLivreurs(d) {
+    const auj = d.aujourdhui, J = new Map();
+    for (const c of d.commandes) if (c.statut === 'accepte' && c.date && c.date >= auj) { if (!J.has(c.date)) J.set(c.date, []); J.get(c.date).push(c); }
+    const tournees = [...J].sort(([a], [b]) => a.localeCompare(b)).slice(0, 14).map(([date, L]) => {
+      const parLiv = new Map(); for (const c of L) { const k = c.livreur?.nom || ''; if (!parLiv.has(k)) parLiv.set(k, []); parLiv.get(k).push(c); }
+      return `<article class="pl-jour pl-tour"><div class="pl-tour-h"><h3>${esc(plJour(date))}${date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3>${L.some(c => c.livreur) ? `<button type="button" class="btn ghost sm" data-lvtour="${esc(date)}" title="Chaque livreur reçoit à nouveau toutes ses livraisons de ce jour">📲 Envoyer la tournée</button>` : ''}</div>
+        ${[...parLiv].sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, 'fr')).map(([nom, cs]) => `<p class="pl-tour-l">${nom ? `🚚 <b>${esc(nom)}</b>` : '<b class="pl-sans">⚠ Sans livreur</b>'} · ${cs.length} livraison${cs.length > 1 ? 's' : ''}</p><ul>${cs.map(c => `<li>${c.livreLe ? '✅ ' : ''}<b>${esc(c.client.societe || c.client.nom)}</b> · ${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))} · ${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}${c.encaisserCents > 0 ? ` · 💶 ${euros(c.encaisserCents)} à encaisser` : ''}<div class="pl-tour-sel">${plCaseLivreur(c, d)}</div></li>`).join('')}</ul>`).join('')}</article>`;
+    }).join('');
+    return `<section class="box"><h2>🚚 Les livreurs</h2>
+      <p class="muted sm">Choisissez ensuite le livreur de chaque commande (ici dans « Tournées à venir », ou dans l’onglet Commandes) : il est <b>prévenu aussitôt</b> par SMS, e-mail ou les deux, avec la date et le créneau, le client et son téléphone, l’adresse complète et l’accès, les plateaux et les boissons à livrer, le <b>montant à encaisser</b> s’il y en a un, et un lien vers sa fiche de livraison : <b>itinéraire Google Maps ou Waze</b>, appel du client en un geste, et bouton <b>« C’est livré »</b> qui le note ici.</p>
+      <div class="pl-cherche"><label for="lvq">🔎 Ajouter un livreur : tapez son nom</label><input id="lvq" type="search" placeholder="Ex. Kevin, ou le nom d’un nouveau livreur…" autocomplete="off" enterkeyhint="go"><div id="lvsug" class="pl-sug" role="listbox" hidden></div><p class="muted sm">Choisissez une personne de l’équipe ou un prestataire ; s’il n’existe pas, cliquez sur « Créer » et indiquez son portable.</p></div>
+      <div id="lvpers">${PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'}</div>
+      <div class="row pl-btns"><span class="pc-sp"></span><button type="button" class="btn vt-or" data-lvsave>💾 Enregistrer les livreurs</button></div></section>
+      <section class="box"><h2>🗓 Tournées à venir</h2><p class="muted sm">Les commandes <b>validées</b> à livrer, jour par jour, avec leur livreur. Changer le livreur d’une commande prévient aussitôt le nouveau.</p>${tournees ? `<div class="pl-jours">${tournees}</div>` : '<p class="muted">Aucune livraison de plateaux à venir.</p>'}</section>`;
+  }
+  const plLireLiv = () => {
+    $$('#lvpers .pl-pers').forEach(el => {
+      const l = PL.liv[+el.dataset.li]; if (!l) return;
+      el.querySelectorAll('[data-lk]').forEach(inp => { const k = inp.dataset.lk; if (k === 'canal') l.canaux = inp.value === 'les2' ? ['sms', 'email'] : [inp.value]; else if (inp.type === 'checkbox') l[k] = inp.checked; else l[k] = inp.value.trim(); });
+    });
+    return PL.liv;
+  };
+  const plDessinerLiv = () => { const b = $('#lvpers'); if (b) b.innerHTML = PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'; };
+  const plEnregistrerLiv = async silence => {
+    const L = plLireLiv(), vide = L.find(l => l.actif !== false && !(l.canaux.includes('sms') && l.tel) && !(l.canaux.includes('email') && l.email));
+    if (vide) { toast(`${vide.nom || 'Un livreur'} : indiquez ${vide.canaux.includes('sms') ? 'son portable' : 'son e-mail'}.`, true); return false; }
+    try { const r = await api(A + '/plateaux/livreurs', { method: 'PUT', body: { livreurs: L } }); PL.liv = r.livreurs; PL.d.livreurs = JSON.parse(JSON.stringify(r.livreurs)); if (!silence) { toast('Livreurs enregistrés : choisissez maintenant le livreur de chaque commande.'); render(); } return true; }
+    catch (e) { toast(e.message, true); return false; }
+  };
+  /* attribuer le livreur d'une commande (prévient le livreur) */
+  const plAttribuerLiv = async (devisId, livreurId, sig, sel) => {
+    if (livreurId && sig !== '1' && !confirm('Ce devis n’est pas encore signé. Prévenir le livreur quand même ?')) { if (sel) sel.value = ''; return; }
+    try {
+      const r = await api(A + '/plateaux/' + encodeURIComponent(devisId) + '/livreur', { method: 'POST', body: { livreurId } });
+      const ok = (r.envois || []).filter(e => e.ok);
+      toast(!livreurId ? 'Livreur retiré de cette commande.' : ok.length ? `${r.livreur.nom} est prévenu (${ok.map(e => e.canal === 'sms' ? 'SMS' : 'e-mail').join(' + ')})${PL.d.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : `${r.livreur.nom} est attribué, mais aucun message n’est parti : vérifiez son portable ou son e-mail.`, !!livreurId && !ok.length);
+      render();
+    } catch (e) { toast(e.message, true); }
+  };
   const plOpts = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   function plCarte(p, i, d) {
     const tous = !p.choisir && !(p.plateaux || []).length;
@@ -756,6 +817,58 @@
     catch (e) { toast(e.message, true); }
   };
   plateaux.after = onglet => {
+    $$('[data-lvset]').forEach(sel => sel.addEventListener('change', () => plAttribuerLiv(sel.dataset.lvset, sel.value, sel.dataset.sig, sel)));
+    $$('[data-lvre]').forEach(b => b.addEventListener('click', () => { b.disabled = true; plAttribuerLiv(b.dataset.lvre, b.dataset.lvid, '1'); }));
+    $$('[data-lvtour]').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { const r = await api(A + '/plateaux/tournee', { method: 'POST', body: { date: b.dataset.lvtour } }); toast(`Tournée envoyée : ${r.livraisons} livraison${r.livraisons > 1 ? 's' : ''}, ${r.messages} message${r.messages > 1 ? 's' : ''}.`); render(); }
+      catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+    const lvBox = $('#lvpers');
+    if (lvBox) {
+      lvBox.addEventListener('click', async e => {
+        const el = e.target.closest('.pl-pers'); if (!el) return;
+        if (e.target.closest('[data-lvdel]')) { plLireLiv(); PL.liv.splice(+el.dataset.li, 1); plDessinerLiv(); return; }
+        const b = e.target.closest('[data-lvessai]'); if (!b) return;
+        const i = +el.dataset.li;
+        if (!(await plEnregistrerLiv(true))) return;
+        const l = PL.liv[i]; if (!l) return;
+        b.disabled = true;
+        try { const r = await api(A + '/plateaux/livreurs/essai', { method: 'POST', body: { id: l.id } }); const ok = r.envois.filter(x => x.ok); toast(ok.length ? `Essai envoyé à ${l.nom} (${ok.map(x => x.canal === 'sms' ? 'SMS' : 'e-mail').join(' + ')})${r.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : 'Aucun message envoyé : vérifiez le portable ou l’e-mail.', !ok.length); PL.apercus['lv-' + l.id] = r.apercu || ''; plDessinerLiv(); }
+        catch (err) { toast(err.message, true); b.disabled = false; }
+      });
+      lvBox.addEventListener('change', e => { if (e.target.matches('[data-lk="actif"]')) { plLireLiv(); plDessinerLiv(); } });
+      $('[data-lvsave]')?.addEventListener('click', () => plEnregistrerLiv());
+      const q = $('#lvq'), sug = $('#lvsug'), sansAcc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const ajouter = (x, nouveau) => {
+        plLireLiv();
+        PL.liv.push({ nom: x.nom, tel: x.tel || '', email: x.email || '', canaux: x.tel || !x.email ? ['sms'] : ['email'], actif: true });
+        q.value = ''; sug.hidden = true; plDessinerLiv();
+        const carte = $$('#lvpers .pl-pers').pop(); carte?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        carte?.querySelector('[data-lk="tel"]')?.focus({ preventScroll: true });
+        toast(nouveau ? `${x.nom} est créé : indiquez son portable, puis Enregistrer.` : `${x.nom} ajouté : vérifiez son portable, puis Enregistrer.`);
+      };
+      const suggerer = () => {
+        const t = q.value.trim(), k = sansAcc(t);
+        if (!k) { sug.hidden = true; return; }
+        const deja = new Set(plLireLiv().map(p => sansAcc(p.nom)));
+        const L = (PL.d.personnesProposees || []).filter(x => !deja.has(sansAcc(x.nom)) && sansAcc(x.nom).includes(k)).slice(0, 8);
+        const exact = L.some(x => sansAcc(x.nom) === k) || deja.has(k);
+        sug.innerHTML = L.map((x, i) => `<button type="button" class="pl-sg" data-sg="${i}"><b>${esc(x.nom)}</b><small>${esc(x.groupe || '')}${x.tel ? ' · 📱 ' + esc(x.tel) : ' · pas de portable'}</small></button>`).join('')
+          + (exact ? '' : `<button type="button" class="pl-sg pl-sg-new" data-sgnew><b>➕ Créer « ${esc(t)} »</b><small>Nouveau livreur : vous indiquerez son portable et son e-mail</small></button>`)
+          + (deja.has(k) ? '<p class="muted sm pl-sg-deja">Ce livreur est déjà dans la liste ci-dessous.</p>' : '');
+        sug._L = L; sug.hidden = false;
+      };
+      q.addEventListener('input', suggerer);
+      q.addEventListener('focus', suggerer);
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sug.querySelector('.pl-sg')?.click(); } if (e.key === 'Escape') sug.hidden = true; });
+      sug.addEventListener('click', e => {
+        const b = e.target.closest('.pl-sg'); if (!b) return;
+        if (b.hasAttribute('data-sgnew')) { const nom = q.value.trim().replace(/\s+/g, ' ').split(' ').map((m, i, a) => i === a.length - 1 && a.length > 1 ? m.toUpperCase() : m.charAt(0).toUpperCase() + m.slice(1)).join(' '); ajouter({ nom }, true); }
+        else ajouter(sug._L[+b.dataset.sg], false);
+      });
+      document.addEventListener('click', e => { if (!e.target.closest('.pl-cherche')) sug.hidden = true; });
+    }
     const capFermes = () => [...(PL.d.capacite?.fermes || [])];
     const capSave = async fermes => {
       try { const r = await api(A + '/plateaux/capacite', { method: 'PUT', body: { actif: $('#capon').checked, max: +$('#capmax').value, fermes } }); PL.d.capacite = r.capacite; toast(r.capacite.actif ? `Enregistré : ${r.capacite.max} plateaux au plus par jour.` : 'Enregistré : pas de limite par jour.'); render(); }
