@@ -131,13 +131,14 @@ const COFFRETS = [
   },
 ];
 
-const BONBONS_EXTRAIT = 'Un coffret rond de 7 compartiments : pastilles à l’orange, bananes, oursons, billes colorées, bouteilles de cola, langues acidulées et un mélange au centre. Pour 10 à 12 personnes.';
+const BONBONS_EXTRAIT = 'Un coffret rond de 7 compartiments : pastilles à l’orange, bananes, oursons, billes colorées, bouteilles de cola, langues acidulées et un mélange au centre. 3 kg de bonbons, pour 10 à 12 personnes.';
 const BONBONS_ALT = 'Coffret rond de bonbons en 7 compartiments : pastilles, bananes, oursons, billes, bouteilles de cola et langues acidulées';
+const BONBONS_LIGNE_3KG = 'Le coffret contient **3 kg de bonbons**.';
 const BONBONS = {
   id: 'plateau-de-bonbons', slug: 'plateau-de-bonbons', rubrique: 'douceurs', autresRubriques: ['coffrets-plateaux'],
-  titre: 'Coffret de bonbons pour 10 à 12 personnes', prixCents: 9000, prixTexte: '90,00 € TTC', unite: 'coffret', min: 1, minimumTexte: 'Pour 10 à 12 personnes',
+  titre: 'Coffret de bonbons pour 10 à 12 personnes', prixCents: 7900, prixTexte: '79,00 € TTC', unite: 'coffret', min: 1, minimumTexte: 'Pour 10 à 12 personnes',
   extrait: BONBONS_EXTRAIT,
-  sousPhoto: ['Un coffret de bonbons à partager, pour le dessert, un anniversaire ou un buffet d’enfants :', '',
+  sousPhoto: [BONBONS_LIGNE_3KG, '', 'Un coffret de bonbons à partager, pour le dessert, un anniversaire ou un buffet d’enfants :', '',
     '- **Pastilles** à l’orange',
     '- **Bananes**',
     '- **Oursons** bleus',
@@ -227,4 +228,27 @@ async function initCharcuteries3(store) {
   await store.set('_migr/charcuteries3', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, COFFRETS, BONBONS };
+/* Jean-Luc (2026-12-01) : le coffret de bonbons pour 10 à 12 personnes passe à 79 € TTC le coffret, et la fiche dit
+   qu'il contient 3 kg de bonbons (accroche + première ligne de la description sous le prix). Une seule fois ; les
+   textes retouchés au back-office sont gardés, on ajoute seulement la mention des 3 kg s'il ne l'ont pas. */
+async function initBonbons79(store) {
+  if (await store.get('_migr/bonbons79')) return;
+  const b = await store.get('produits/' + BONBONS.slug);
+  if (b) {
+    const a3kg = t => /3\s*kg/i.test(String(t || ''));
+    const extrait = a3kg(b.extrait) ? b.extrait
+      : String(b.extrait || '').trim() === BONBONS_EXTRAIT.replace(' 3 kg de bonbons, pour', ' Pour') || !b.extrait ? BONBONS_EXTRAIT
+      : String(b.extrait).trim().replace(/\.?$/, '.') + ' 3 kg de bonbons.';
+    let sousPhoto = b.sousPhoto;
+    const sp = Array.isArray(sousPhoto) ? sousPhoto.join('\n') : String(sousPhoto || '');
+    if (!a3kg(sp)) sousPhoto = Array.isArray(sousPhoto) ? [BONBONS_LIGNE_3KG, '', ...sousPhoto] : (sp ? BONBONS_LIGNE_3KG + '\n\n' + sp : [BONBONS_LIGNE_3KG]);
+    const desc = Array.isArray(b.description) ? b.description : [];
+    const description = desc.some(a3kg) ? desc : desc.length ? [extrait, ...desc.slice(1)] : [extrait];
+    await store.set('produits/' + BONBONS.slug, { ...b, prixCents: 7900, prixTexte: '79,00 € TTC', unite: b.unite || 'coffret',
+      extrait, description, sousPhoto, seoTitre: undefined, seoDescription: undefined, seoAuto: undefined,
+      updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/bonbons79', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initBonbons79, COFFRETS, BONBONS };
