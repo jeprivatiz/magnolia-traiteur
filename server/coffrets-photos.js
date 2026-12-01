@@ -265,4 +265,17 @@ async function initCharcuteries4(store) {
   await store.set('_migr/charcuteries4', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initCharcuteries4, initBonbons79, CHARCUTERIES4, COFFRETS, BONBONS };
+/* Jean-Luc (2026-12-01, 22 h 19) : la même photo, retouchée par lui sans les petits drapeaux, remplace la version à
+   drapeaux (même recadrage). L'ancienne photo reste derrière dans la galerie. Une seule fois. */
+const CHARCUTERIES5 = { src: D + 'plateau-charcuteries-5.webp', alt: CHARCUTERIES4.alt };
+async function initCharcuteries5(store) {
+  if (await store.get('_migr/charcuteries5')) return;
+  const p = await store.get('produits/plateau-de-charcuteries');
+  if (p) {
+    const autres = (p.photos || []).filter(x => x && x.src && x.src !== CHARCUTERIES4.src && x.src !== CHARCUTERIES5.src);
+    await store.set('produits/plateau-de-charcuteries', { ...p, photos: [CHARCUTERIES5, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/charcuteries5', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initCharcuteries4, initCharcuteries5, initBonbons79, CHARCUTERIES4, CHARCUTERIES5, COFFRETS, BONBONS };
