@@ -2238,6 +2238,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (x) await store.set('produits/buffet-chinois-assortiment-13-pieces-salees', { ...x, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-chinois' });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), chinoisDeuxBuffets: true });
   }
+  /* Buffet libanais (Jean-Luc, 2026-12-01) : « Plat seul » est retiré (« ça ne sert plus à rien ») ; le reste de la page
+     ne change pas. Son adresse mène à la page Buffet libanais. Rien n'est effacé. Une fois. */
+  const RBlps = await store.get('site/reglages');
+  if (RBlps && !RBlps.libanaisSansPlatSeul) {
+    for (const { id, data: p } of await store.list('produits'))
+      if (p && (p.slug === 'buffet-libanais-plat-seul' || id === 'buffet-libanais-plat-seul' || id === 'libanais-plat-seul'))
+        await store.set('produits/' + id, { ...p, statut: 'masque', redirigeVers: '/saveurs-du-monde/buffet-libanais' });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), libanaisSansPlatSeul: true });
+  }
   /* Jean-Luc (2026-11-24) : vraies vidéos en haut de 2 autres pages, sans photo dessous. Spécialités japonaises :
      un chef pose le saumon sur le maki puis le tranche (Pexels 8901982 + 8901980). Cocktails & buffets : petits fours
      pris sur le buffet, invités en tenue avec un verre, cocktail du soir en smoking (Pexels 6760602, 6761146, 12350362). Une fois. */
