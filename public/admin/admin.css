@@ -3006,3 +3006,49 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .table.jp td.act [data-prendre] { white-space: nowrap; }
 .table.jp .da-prendre { margin-top: 8px; white-space: nowrap; }
 .table.jp .da-signe { --c: var(--orange); font-weight: 700; }
+
+/* ===== Suivi client : cartes rangées (Jean-Luc, 2026-12-01) =====
+   En-tête en 4 colonnes titrées (Client · Événement · Commercial · Montant), puis la frise (inchangée),
+   l'alerte « sans nouvelles » et une seule rangée de boutons en bas. */
+#qs .qs-card.qs-v2{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:18px 22px}
+#qs .qs-v2 > *{grid-column:auto;grid-row:auto}
+.qs-v2 .qs-hd{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:0;align-items:stretch}
+.qs-v2 .qs-col{min-width:0;padding:0 18px;border-left:1px solid var(--bo-line);display:flex;flex-direction:column;gap:3px}
+.qs-v2 .qs-col:first-child{padding-left:0;border-left:0}
+.qs-v2 .qs-col:last-child{padding-right:0}
+.qs-v2 .qs-lb{display:block;font-size:10.5px;color:var(--bo-soft);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-bottom:2px}
+.qs-v2 .qs-lb ~ .qs-lb{margin-top:8px}
+.qs-v2 .qs-li{font-size:13px;color:var(--bo-ink);line-height:1.45;overflow-wrap:anywhere}
+.qs-v2 .qs-ty{font-weight:700;font-size:14px}
+.qs-v2 .qs-cli{flex-direction:row;gap:12px;align-items:flex-start}
+.qs-v2 .qs-cli .qs-av{flex:0 0 44px;height:44px}
+.qs-v2 .qs-cli-t{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.qs-v2 .qs-cli-t .qs-li{color:var(--bo-soft)}
+.qs-v2 .qs-nm{font-size:16px;line-height:1.25}
+.qs-v2 .qs-cli-t .qs-tag{margin:0 0 3px}
+.qs-v2 .qs-sui > div{position:relative}
+.qs-v2 .qs-own-pick{margin-top:0;white-space:nowrap}
+.qs-v2 .qs-mt{align-items:flex-end;text-align:right}
+.qs-v2 .qs-mt .k4{grid-template-columns:repeat(2,auto);gap:6px 18px;margin:0}
+.qs-v2 .qs-mt .k4 .ttc b{font-size:17px}
+.qs-v2 > .qs-tl{padding:12px 0 2px;border-top:1px solid var(--bo-line)}
+.qs-v2 > .qs-alert{margin:0}
+.qs-v2 .qs-foot{padding-top:12px;border-top:1px solid var(--bo-line)}
+.qs-v2 .qs-foot .qs-acts{margin-left:auto}
+@container (max-width: 980px){
+  .qs-v2 .qs-hd{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 0}
+  .qs-v2 .qs-col:nth-child(3){padding-left:0;border-left:0}
+  .qs-v2 .qs-col:nth-child(3),.qs-v2 .qs-col:nth-child(4){padding-top:12px;border-top:1px solid var(--bo-line)}
+}
+@container (max-width: 600px){
+  #qs .qs-card.qs-v2{padding:14px;gap:12px}
+  .qs-v2 .qs-hd{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 0}
+  .qs-v2 .qs-cli{grid-column:1 / -1;padding:0}
+  .qs-v2 .qs-col:nth-child(2){padding-left:0;border-left:0;padding-top:12px;border-top:1px solid var(--bo-line)}
+  .qs-v2 .qs-col:nth-child(3){padding-left:14px;border-left:1px solid var(--bo-line)}
+  .qs-v2 .qs-col:nth-child(4){grid-column:1 / -1;padding:12px 0 0;border-left:0;align-items:stretch;text-align:left}
+  .qs-v2 .qs-col:nth-child(3){padding-top:12px}
+  .qs-v2 .qs-mt .k4{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px 8px}
+  .qs-v2 .qs-mt .k4>div{align-items:flex-start}
+  .qs-v2 .qs-foot .qs-acts{margin:0;width:100%;justify-content:flex-start}
+}
