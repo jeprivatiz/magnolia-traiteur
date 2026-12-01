@@ -3466,11 +3466,18 @@
     CL.multi = true;
     const r = await api(urlClients());
     return page('Recherche multicritère', '<a class="btn ghost" href="#/clients">👥 Liste des contacts</a>', `
-      <p class="muted sm">Choisissez un ou plusieurs critères : la liste des contacts trouvés se met à jour aussitôt, et vous pouvez leur envoyer un SMS ou un e-mail.</p>
+      <div class="df-compte rc-compte" aria-live="polite"><span class="df-cl1">👥 Contacts retenus</span><span class="df-nbw"><b data-rcnb>${Number(r.total).toLocaleString('fr-FR')}</b><span class="df-sur">sur ${Number(r.tous).toLocaleString('fr-FR')}</span></span></div>
+      <p class="muted sm">Choisissez un ou plusieurs critères : le compteur baisse à chaque critère, la liste des contacts trouvés se met à jour aussitôt, et vous pouvez leur envoyer un SMS ou un e-mail.</p>
       <div class="cl-bar"><input type="search" placeholder="🔍 Un mot en plus (facultatif) : nom, téléphone, société, ville, métier, remarque…" data-q value="${esc(CL.q)}" aria-label="Mot à chercher"></div>
       <div id="clMulti">${filtresClients(r.facettes, r.total)}</div><div id="clTable">${tableClients(r)}</div>`);
   }
   recherche.after = () => clients.after('', '');
+  /* grand compteur collant de l'écran Recherche multicritère (Jean-Luc, 2026-12-01) */
+  function majCompteRecherche(total) {
+    const b = $('[data-rcnb]'); if (!b) return;
+    const v = Number(total).toLocaleString('fr-FR'); if (b.textContent === v) return;
+    b.textContent = v; const c = b.closest('.df-compte'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+  }
   /* après une recherche : envoyer un SMS ou un e-mail aux contacts trouvés (Jean-Luc, 2026-11-27) */
   const rechercheActive = () => !!(CL.q.trim() || CL.filtre || Object.values(critK()).some(Boolean));
   function barreEnvoi(r) {
@@ -3510,7 +3517,7 @@
     if (id === 'historique') return importerHistorique.after();
     if (id === 'appels') return appelsClients.after();
     if (id && id !== 'clients') return client.after(id);
-    const recharger = async (multi) => { try { const r = await api(urlClients()); $('#clTable').innerHTML = tableClients(r); if (multi) { $('#clMulti').innerHTML = filtresClients(r.facettes, r.total); brancherMulti(); } else $$('[data-clcpt]').forEach(x => { x.innerHTML = compteClients(r.total); x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop'); }); brancher(); } catch (e) { toast(e.message, true); } };
+    const recharger = async (multi) => { try { const r = await api(urlClients()); majCompteRecherche(r.total); $('#clTable').innerHTML = tableClients(r); if (multi) { $('#clMulti').innerHTML = filtresClients(r.facettes, r.total); brancherMulti(); } else $$('[data-clcpt]').forEach(x => { x.innerHTML = compteClients(r.total); x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop'); }); brancher(); } catch (e) { toast(e.message, true); } };
     const brancherMulti = () => {
       $$('[data-ck]').forEach(x => x.addEventListener('change', () => { CL.k[x.dataset.ck] = x.value; CL.page = 1; recharger(true); }));
       $('[data-ckclear]')?.addEventListener('click', () => { CL.k = {}; CL.page = 1; recharger(true); });
