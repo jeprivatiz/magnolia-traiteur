@@ -4248,6 +4248,32 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const specs = (await store.list('tarifsSpecialites')).filter(d => d.data?.grilles?.[req.params.id]).map(d => d.id);
     res.set('Cache-Control', 'no-store').json({ ...f, id: req.params.id, specialites: specs });
   }));
+  /* « Voir la grille » (Jean-Luc, 2026-12-01) : en lecture seule, la grille de chaque spécialité du partenaire avec ses tarifs
+     (prix accordé = validé, sinon prix habituel noté), et les documents signés qu'il a renvoyés. Ne change rien. */
+  A.get('/tarifs/fournisseurs/:id/grille', peut('prix'), wrap(async (req, res) => {
+    const f = await store.get('tarifsFournisseurs/' + req.params.id);
+    if (!f) return res.status(404).send('Fiche introuvable.');
+    const { rubriques, produits } = await catalogueBrut();
+    const specs = TAR.specialites(rubriques, produits), id = req.params.id;
+    const prix = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const jour = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+    const blocs = [];
+    for (const { id: cle, data: c0 } of await store.list('tarifsSpecialites')) {
+      const g = c0?.grilles?.[id]; if (!g) continue;
+      const spe = specs.find(x => x.cle === cle); const L = spe && TAR.produitsDe(cle, rubriques, produits); if (!L) continue;
+      const lignes = L.filter(x => !(g.exclus || []).includes(x.slug)).map(x => ({ ...x, quantite: (g.quantites || {})[x.slug] || x.quantite, acc: (g.accordes || {})[x.slug] || 0, hab: (g.habituels || {})[x.slug] || 0 }));
+      const nbAcc = lignes.filter(x => x.acc).length;
+      const scans = (f.scans || []).filter(x => !x.specialite || x.specialite === cle);
+      blocs.push(`<section><h2>${esc(spe.nom)}</h2><p class="m">${nbAcc ? `✅ ${nbAcc} prix validé${nbAcc > 1 ? 's' : ''} sur ${lignes.length} produit${lignes.length > 1 ? 's' : ''}` : 'Aucun prix validé pour le moment'}${g.duree ? ` · tarifs garantis ${g.duree} mois` : ''}${g.imprimeLe ? ` · grille préparée le ${jour(g.imprimeLe)}` : ''}</p>
+        ${scans.length ? `<p class="sc">📎 Grille signée : ${scans.map(x => `<a href="/api/admin/tarifs/fournisseurs/${esc(id)}/scans/${esc(x.nom)}" target="_blank" rel="noopener">${esc(x.original)}</a>${x.signeLe || x.at ? ` <small>(${esc(jour(x.signeLe || x.at))})</small>` : ''}`).join(' · ')}</p>` : ''}
+        <table><thead><tr><th>Produit</th><th>Quantité</th><th class="n">Prix habituel</th><th class="n">Prix validé</th></tr></thead><tbody>${lignes.map(x => `<tr${x.acc ? ' class="ok"' : ''}><td>${esc(x.titre)}</td><td>${esc(x.quantite || '')}</td><td class="n">${x.hab ? prix(x.hab) : '—'}</td><td class="n"><b>${x.acc ? prix(x.acc) : '—'}</b></td></tr>`).join('')}</tbody></table></section>`);
+    }
+    const nom = TAR.libelleFournisseur(f);
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Grille · ${esc(nom)}</title>
+<style>body{margin:0;background:#f4efe6;color:#1d2a24;font:15px/1.5 Jost,system-ui,sans-serif}main{max-width:900px;margin:0 auto;padding:24px 16px 60px}h1{font-family:Georgia,serif;font-weight:400;color:#1d3b2f;margin:0 0 4px}h2{color:#1d3b2f;margin:0 0 4px;font-size:1.25rem}.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:18px}.b{display:inline-block;padding:9px 16px;border-radius:999px;background:#1d3b2f;color:#fff;text-decoration:none;font-weight:600;border:0;cursor:pointer;font:inherit}.b.g{background:#fff;color:#1d3b2f;border:1px solid #d8ccb4}section{background:#fff;border-radius:14px;padding:18px;margin:0 0 18px;box-shadow:0 2px 10px rgba(0,0,0,.05)}.m{color:#6d6456;margin:0 0 10px}.sc{background:#eef5ef;border-radius:10px;padding:8px 12px}.sc a{color:#1d3b2f;font-weight:600}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#8a7a5c;border-bottom:2px solid #e6dcc8;padding:6px}td{padding:7px 6px;border-bottom:1px solid #f0e8da}.n{text-align:right;white-space:nowrap}tr.ok td b{color:#2f7a4f}.v{color:#6d6456}@media print{.top .b{display:none}body{background:#fff}section{box-shadow:none;border:1px solid #ddd}}</style></head>
+<body><main><div class="top"><div><h1>🧾 ${esc(nom)}</h1><p class="v">Grille de tarifs partenaire · interne, jamais visible sur le site</p></div><div><button class="b g" onclick="print()">🖨 Imprimer</button> <a class="b" href="/admin#/tarifs/f/${esc(id)}">Fiche du partenaire ›</a></div></div>
+${blocs.join('') || `<section><p>Aucune grille préparée pour ce partenaire.</p></section>`}</main></body></html>`);
+  }));
   /* spécialités d'un fournisseur, cochées sur sa fiche (Jean-Luc, 2026-11-26) : cocher = lui ouvrir une grille, décocher = retirer sa grille */
   A.post('/tarifs/fournisseurs/:id/specialites', sameSite, json, peut('prix'), wrap(async (req, res) => {
     if (!(await store.get('tarifsFournisseurs/' + req.params.id))) return res.status(404).json({ error: 'Fiche introuvable.' });
