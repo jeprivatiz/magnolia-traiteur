@@ -2128,6 +2128,11 @@
       <div id="qsList">${list.length ? list.map(carte).join('') : `<div class="vide"><p>${all.length ? 'Aucune opportunité ici.' : 'Aucune demande pour l’instant. Les demandes envoyées depuis le site et les devis créés ici apparaissent dans ce suivi.'}</p></div>`}</div>`;
   }
   const d1 = x => x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
+  /* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) : depuis combien de temps le client a envoyé sa demande,
+     en heures, minutes, secondes ; il tourne en direct et disparaît dès que le devis est envoyé */
+  const chronoTexte = (ms, court) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = String(Math.floor(t / 60) % 60).padStart(2, '0'), s = String(t % 60).padStart(2, '0'); return court ? `${h}:${m}:${s}` : `${h} h ${m} min ${s} s`; };
+  const chronoHtml = depuis => { const t0 = Date.parse(depuis); return isNaN(t0) ? '' : `<span class="qs-chrono" data-chrono="${t0}" title="Temps écoulé depuis la demande du client (heures : minutes : secondes)">⏱ <span class="chr-l">${chronoTexte(Date.now() - t0)}</span><span class="chr-c">${chronoTexte(Date.now() - t0, 1)}</span></span>`; };
+  setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-chrono]').forEach(e => { const ms = now - +e.dataset.chrono; e.querySelector('.chr-l').textContent = chronoTexte(ms); e.querySelector('.chr-c').textContent = chronoTexte(ms, 1); }); }, 1000);
   const etape = (cls, label, sub, mark) => `<div class="qs-st ${cls}"><div class="qs-dot">${mark || ''}</div><b>${esc(label)}</b><i>${esc(sub || '—')}</i></div>`;
   const btnEtape = (o, k, html) => o.d.statut === 'refuse' ? html : `<button type="button" class="qs-stb" data-qstep="${k}" data-q="${o.d.id}" title="Cliquer pour mettre à jour">${html}</button>`;
   /* sous « Accord client » : validé en ligne par le client, ou validé par le commercial qui a cliqué (Jean-Luc, 2026-11-27) */
@@ -2141,7 +2146,7 @@
   function frise(o) {
     const st = o.d.statut, decided = ['accord', 'reserve', 'termine', 'refuse'].includes(st), sent = !!o.envoyeLe;
     const out = [etape('done', 'Demande', d1(o.d.createdAt) + (o.d.source ? ' · ' + (/IA/.test(o.d.source) ? '✨ IA' : 'tél.') : o.d.lignes ? ' · site' : ''), '✓')];
-    out.push(sent ? etape('done', 'Devis envoyé', d1(o.envoyeLe) + (o.envoyePar ? ' · par ' + o.envoyePar : ''), '✓') : `<button type="button" class="qs-stb" data-qdevis="${o.d.id}" title="Préparer le devis">${etape('now todo', 'Devis à envoyer', o.main ? 'brouillon, pas encore envoyé' : 'à préparer')}</button>`);
+    out.push(sent ? etape('done', 'Devis envoyé', d1(o.envoyeLe) + (o.envoyePar ? ' · par ' + o.envoyePar : ''), '✓') : `<button type="button" class="qs-stb" data-qdevis="${o.d.id}" title="Préparer le devis">${etape('now todo', 'Devis à envoyer', o.main ? 'brouillon, pas encore envoyé' : 'à préparer').replace(/<\/i><\/div>$/, decided ? '</i></div>' : `</i>${chronoHtml(o.d.createdAt)}</div>`)}</button>`);
     const rel = o.relances[o.relances.length - 1];
     const relB = h => `<button type="button" class="qs-stb" data-qrel="${o.d.id}" title="Choisir un modèle et envoyer une relance">${h}</button>`;
     out.push(relB(o.late && sent ? etape('warn', 'À relancer', 'depuis ' + (o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'), '!')
