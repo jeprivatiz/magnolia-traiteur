@@ -251,4 +251,18 @@ async function initBonbons79(store) {
   await store.set('_migr/bonbons79', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initBonbons79, COFFRETS, BONBONS };
+/* Jean-Luc (2026-12-01) : sa propre photo (grand plateau kraft de charcuteries, fromages, olives, cornichons, tomates
+   cerises et abricots secs, avec leurs étiquettes) devient la photo principale. L'ancienne photo est gardée derrière,
+   dans la galerie de la fiche. Une seule fois. */
+const CHARCUTERIES4 = { src: D + 'plateau-charcuteries-4.webp', alt: 'Grand plateau kraft de charcuteries : jambon cru, bresaola, rosettes, filet de porc, comté, olives et cornichons' };
+async function initCharcuteries4(store) {
+  if (await store.get('_migr/charcuteries4')) return;
+  const p = await store.get('produits/plateau-de-charcuteries');
+  if (p) {
+    const autres = (p.photos || []).filter(x => x && x.src && x.src !== CHARCUTERIES4.src);
+    await store.set('produits/plateau-de-charcuteries', { ...p, photos: [CHARCUTERIES4, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/charcuteries4', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initCharcuteries4, initBonbons79, CHARCUTERIES4, COFFRETS, BONBONS };
