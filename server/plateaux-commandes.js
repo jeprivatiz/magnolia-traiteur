@@ -12,7 +12,7 @@
  * Données : réglages `plateauxAlertes/reglages`, une fiche par commande `plateauxCommandes/<devisId>` (lien sans connexion,
  * envois), récap envoyés `plateauxRecap/<date>`. Jamais de prix dans les messages.
  */
-const { esc, nomPropre, rid, dateFr, titreTexte } = require('./util');
+const { esc, euros, nomPropre, rid, dateFr, titreTexte } = require('./util');
 const { estLivraison, totaux } = require('./devis');
 const LC = require('./livraison-client');
 const { versGsm } = require('./diffusion');
@@ -93,6 +93,7 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
     adresse, acces: s(e.livreurs || LC.infosLivreurs(liv), 400), contactSurPlace: s([liv.contact, liv.contactTel].filter(Boolean).join(' · '), 160),
     message: s(demande?.message, 600),
     plateaux, autres, nbPlateaux: plateaux.reduce((t, x) => t + x.qte, 0), ttcCents: totaux(devis).ttcCents,
+    paiement: devis.commandeDirecte?.paiement || (devis.paiementDemande?.especesCents ? 'especes' : ''), especesCents: devis.paiementDemande?.especesCents || (devis.commandeDirecte?.paiement === 'especes' ? totaux(devis).ttcCents : 0),
   };
 }
 const estCommandePlateaux = (devis, bySlug) => (devis?.lignes || []).some(l => estPlateau(bySlug.get(l.produit)));
@@ -132,6 +133,7 @@ function smsTexte(cmd, contenu = 'tout', lien = '', { court = false } = {}) {
     L.push(`Total : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}`);
   }
   if (cmd.autres.length) L.push('+ ' + cmd.autres.map(ligneAutre).join(', '));
+  if (cmd.especesCents && contenu !== 'cuisine') L.push(`A ENCAISSER EN ESPECES : ${euros(cmd.especesCents)}`);
   if (lien) L.push('Detail : ' + lien);
   return versGsm(L.filter(Boolean).join('\n'));
 }
@@ -157,6 +159,7 @@ function corpsHtml(cmd, contenu = 'tout') {
   const totaux = tot.size > 1 ? `<p style="margin:14px 0 4px;font-weight:700">À prévoir au total</p><p style="margin:0;font-size:14px;line-height:1.6">${[...tot].map(([k, n]) => `<span style="display:inline-block;background:#f6f1e6;border-radius:6px;padding:2px 8px;margin:2px"><b>${n} ×</b> ${esc(k.split('|')[1])}</span>`).join(' ')}</p>` : '';
   return `<table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #eadfca;border-radius:8px">
     <tr><td colspan="2" style="padding:12px 10px;background:#1d3b2f;color:#fff"><b style="font-size:17px">🚚 Livraison ${esc(cmd.date ? jourLong(cmd.date) : 'date à fixer')}</b><br><span style="color:#e8d6a8">${esc(horaireDe(cmd))}</span></td></tr>
+    ${cmd.especesCents && coord ? `<tr><td colspan="2" style="padding:10px;background:#fff4e5;border-bottom:1px solid #e3a04a;font-size:16px;color:#9a3412"><b>💵 À encaisser en espèces à la livraison : ${euros(cmd.especesCents)}</b><br><span style="font-size:13px">Le client a choisi de payer le livreur (appoint demandé).</span></td></tr>` : ''}
     ${coord ? `<tr><td colspan="2" style="padding:10px;border-bottom:1px solid #eadfca;font-size:14px;line-height:1.5"><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? ' · ' + esc(cmd.client.societe) : ''}${cmd.client.tel ? ` · <a href="tel:${esc(cmd.client.tel.replace(/\s/g, ''))}">${esc(cmd.client.tel)}</a>` : ''}<br>📍 ${esc(adresseTexte(cmd.adresse) || 'adresse à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}</td></tr>` : `<tr><td colspan="2" style="padding:10px;border-bottom:1px solid #eadfca;font-size:14px">Client : <b>${esc(cmd.client.societe || cmd.client.nom)}</b></td></tr>`}
     ${lignes}${contenu === 'livraison' ? '' : aut}
     <tr><td colspan="2" style="padding:10px;font-size:16px"><b>Total : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</b>${cmd.filtre ? ' <span style="color:#7a6a4f;font-size:13px">(seulement les plateaux qui vous concernent)</span>' : ''}</td></tr>

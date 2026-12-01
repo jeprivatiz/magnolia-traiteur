@@ -1373,7 +1373,7 @@ async function createApp(opts = {}) {
       if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
       if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
-      if (!['virement', 'carte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      if (!['virement', 'carte', 'especes'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
       /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
@@ -1430,6 +1430,7 @@ async function createApp(opts = {}) {
       ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
     if (plat && sousTotal < Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${euros(Math.max(...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))).replace(',00', '')} de commande.` });
+    if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
     if (plat) return res.json(await commanderPlateaux(demande, b));
     if (demande.type === 'devis') await RMK.converti({ cle: s(b.panier, 40), email: contact.email, tel: contact.tel, demandeId: id }).catch(e => log.error?.('[remarketing]', e));
@@ -1573,7 +1574,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0 }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -2839,9 +2840,12 @@ async function createApp(opts = {}) {
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
       intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${CMDP.HORAIRE.toLowerCase()}, à l’adresse indiquée.`,
-      conditions: 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
+      conditions: demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} Livraison entre 9 h et 12 h à l’adresse indiquée.` : 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
+    const pay = demande.commandePlateaux?.paiement || 'virement', esp = pay === 'especes';
+    /* espèces : le montant à encaisser part sur le bon de livraison (sans caution par empreinte de carte pour les plateaux) */
+    if (esp) { d.paiementDemande = { especes: true, especesCents: ttcCents, montantCents: 0, cautionCents: 0, sansCaution: true, plateaux: true, at: d.accepteLe || new Date().toISOString(), par: 'Commande en ligne' }; await store.set('devis/' + id, d); }
     const dd = (await store.get('demandes/' + demande.id)) || demande;
     await store.set('demandes/' + demande.id, { ...dd, statut: 'commande', devisAuto: { essaye: now, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [], commande: true } });
     audit(SITE_CTX, 'commande de plateaux repas en ligne', 'devis/' + id, d.numero);
@@ -2850,11 +2854,11 @@ async function createApp(opts = {}) {
     const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
       html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos plateaux repas seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(CMDP.HORAIRE.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
-      text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} entre 9 h et 12 h. Votre commande et le règlement : ${lien}` }).catch(e2 => log.error?.(e2));
-    if (ct.tel) brevo.sendSms({ to: ct.tel, content: `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
+      text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} entre 9 h et 12 h.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
+    if (ct.tel) brevo.sendSms({ to: ct.tel, content: esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} entre 9 h et 12 h. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
     alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
-      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${demande.commandePlateaux?.paiement === 'carte' ? 'carte bancaire' : 'virement'}</b> (à vérifier à réception)</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
-      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${demande.commandePlateaux?.paiement === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
+      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
+      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
     return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
   }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
@@ -4273,7 +4277,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(req.params.id);
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0 }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
   const ROLE_OK = r => PREP.ROLES_MSG.some(([k]) => k === r);
