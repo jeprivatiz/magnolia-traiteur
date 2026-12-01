@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { initCharcuteries4, initCharcuteries5, CHARCUTERIES4, CHARCUTERIES5 } = require('../server/coffrets-photos');
+const { initSushis75, SUSHIS75, initCharcuteries4, initCharcuteries5, CHARCUTERIES4, CHARCUTERIES5 } = require('../server/coffrets-photos');
 
 function fauxStore(init) {
   const m = new Map(Object.entries(init));
@@ -25,4 +25,12 @@ test('Plateau de charcuteries : la version sans drapeaux remplace celle à drape
   await initCharcuteries5(s);
   assert.deepStrictEqual(s.m.get('produits/plateau-de-charcuteries').photos.map(x => x.src), [CHARCUTERIES5.src, ancienne.src]);
   assert.ok(require('fs').existsSync(require('path').join(__dirname, '..', 'public', CHARCUTERIES5.src)));
+});
+
+test('Grand plateau de sushis : photo de Jean-Luc en premier, ancienne gardée', async () => {
+  const ancienne = { src: '/site/sushis/grand-plateau-75-v2.webp', alt: 'ancienne' };
+  const s = fauxStore({ 'produits/plateau-japonais-75-pieces': { photos: [ancienne] } });
+  await initSushis75(s);
+  assert.deepStrictEqual(s.m.get('produits/plateau-japonais-75-pieces').photos.map(x => x.src), [SUSHIS75.src, ancienne.src]);
+  assert.ok(require('fs').existsSync(require('path').join(__dirname, '..', 'public', SUSHIS75.src)));
 });
