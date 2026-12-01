@@ -1052,6 +1052,17 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), sushisSansLogo: true });
   }
+  /* Grand plateau de sushis : photo plus élégante (Jean-Luc, 2026-11-30) : grand plat rond sushis et sashimis sur fond sombre,
+     Pexels 31393430 (Matheus Bertelli). Une fois, seulement si la fiche montre encore l'ancienne photo. */
+  const RSg = await store.get('site/reglages');
+  if (RSg && !RSg.grandPlateauSushi2) {
+    const p = await store.get('produits/plateau-japonais-75-pieces');
+    if (p && (p.photos || []).some(ph => ph.src === '/site/sushis/grand-plateau-75.webp')) {
+      await store.set('produits/plateau-japonais-75-pieces', { ...p, photos: p.photos.map(ph => ph.src === '/site/sushis/grand-plateau-75.webp'
+        ? { ...ph, src: '/site/sushis/grand-plateau-75-v2.webp', alt: 'Grand plateau de sushis, makis et sashimis en assortiment' } : ph) });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), grandPlateauSushi2: true });
+  }
   /* chiffres de l'accueil (Jean-Luc, 2026-11-22) : « 800 / plus de 800 prestations par an » à la place du nombre de prestations en ligne, et « Sur Google, plus de 650 avis ». Une fois. */
   const RSh = await store.get('site/reglages');
   if (RSh && !RSh.chiffre800) {
@@ -1159,6 +1170,21 @@ async function initSousRubriques(store, { log = console } = {}) {
       await store.set('produits/' + id, { ...pr, photos: [NOUVELLE, ...ph] });
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), lumiereSono2: true });
+  }
+
+  /* Brochettes de fruits frais (Jean-Luc, 2026-11-30) : sa photo d'assiette de brochettes ajoutée en fin de galerie,
+     en plus des photos existantes. Une fois : si elle est retirée ensuite dans le back-office, elle n'est pas remise. */
+  const RBfa = await store.get('site/reglages');
+  if (RBfa && !RBfa.brochettesFruitsAssiette) {
+    const NOUVELLE = { src: '/site/c/fruits/assiette-brochettes-de-fruits.webp', alt: 'Assiette de brochettes de fruits frais' };
+    const FICHES = ['brochettes-de-fruits-frais-plateau-de-20-brochettes', 'brochettes-de-fruits-frais-plateau-de-20-brochettes-antilles'];
+    for (const { id, data: pr } of await store.list('produits')) {
+      if (!FICHES.includes(pr.slug || id)) continue;
+      const ph = pr.photos || [];
+      if (ph.some(x => (x && x.src) === NOUVELLE.src)) continue;
+      await store.set('produits/' + id, { ...pr, photos: [...ph, NOUVELLE] });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), brochettesFruitsAssiette: true });
   }
 
   /* Plateau de fruits de mer (Jean-Luc, 2026-11-24) : toutes les photos sur fond blanc pur, produit détouré et centré,
@@ -1486,6 +1512,53 @@ async function initSousRubriques(store, { log = console } = {}) {
         updatedAt: new Date().toISOString() });
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), karaoke1: true });
+  }
+
+  /* Mentaliste (Jean-Luc, 2026-11-30) : trois formules au choix sur la même fiche (liste « Formule ») :
+     - cocktail : 1 h de passage parmi les convives, de groupe en groupe, puis 20 min de spectacle pour tous : 990 € TTC (prix de la fiche) ;
+     - spectacle en groupe de 50 min : 1 590 € TTC ; spectacle en groupe de 1 h 15 : 1 890 € TTC (sonorisation et casque micro inclus).
+     Prix d'achat = vente − 30 % (693 €, 1 113 €, 1 323 € TTC, jamais montrés au client). Prénom de l'artiste non publié (« notre mentaliste »).
+     Personnel de service et packs vaisselle retirés de la fiche. Adresse de la fiche gardée. Une fois ; modifiable ensuite dans Catalogue > fiche. */
+  const RMe = await store.get('site/reglages');
+  if (RMe && !RMe.mentaliste1) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if ((p.slug || id) !== 'mentaliste-2-30-min') continue;
+      const formule = { id: 'formule', titre: 'Formule', radio: true, max: 1, exact: true, options: [
+        { id: 'cocktail', label: 'Cocktail : 1 h parmi les convives + 20 min de spectacle', supCents: 0, coutCents: 0 },
+        { id: 'spectacle-50', label: 'Spectacle en groupe : 50 min', supCents: 60000, coutCents: 42000 },
+        { id: 'spectacle-75', label: 'Spectacle en groupe : 1 h 15', supCents: 90000, coutCents: 63000 },
+      ] };
+      await store.set('produits/' + id, { ...p, titre: 'Mentaliste — 3 formules au choix', prixCents: 99000, coutCents: 69300, prixTexte: null, unite: 'prestation', min: 1, minimumTexte: null, aCompleter: false,
+        groupes: [formule, ...(p.groupes || []).filter(g => g.id !== 'formule')],
+        extrait: 'Prédictions, télépathie, intuitions : notre mentaliste circule parmi vos convives ou offre un vrai spectacle à tous vos invités. Trois formules, de 990 € à 1 890 € TTC.',
+        description: [
+          'Notre mentaliste démontre son extraordinaire faculté à influencer vos pensées, à induire décisions et actions, par le pouvoir de la suggestion, de la persuasion… et peut-être grâce à un don psychique.',
+          'Une expérience dont vos invités se souviendront toute leur vie. Trois formules au choix : en cocktail parmi vos convives (990 € TTC), ou en spectacle pour tous de 50 min (1 590 € TTC) ou 1 h 15 (1 890 € TTC).',
+        ],
+        sousPhoto: [
+          '**LE MENTALISME**',
+          '- **Un moment qui marque** : le mentalisme laisse un souvenir durable à vos convives et crée du lien entre les invités.',
+          '- **Des effets bluffants** : prédictions, télépathie, intuitions… vos invités deviennent les acteurs de l’expérience.',
+          '- **Une prestation haut de gamme** qui démarque votre événement en créant la surprise et, surtout, l’inattendu.',
+          '',
+          '**FORMULE COCKTAIL : 990 € TTC**',
+          '- **1 h de passage parmi les convives**, de groupe en groupe, pendant votre cocktail.',
+          '- **Puis 20 min avec tous les convives en même temps**, façon spectacle.',
+          '- Un moment intimiste qui amuse et détend vos convives, avec beaucoup de respect pour chacun.',
+          '',
+          '**FORMULES SPECTACLE EN GROUPE**',
+          '- **50 min de spectacle** pour tous vos invités : 1 590 € TTC.',
+          '- **1 h 15 de spectacle** pour tous vos invités : 1 890 € TTC.',
+          '- **Sonorisation et casque micro inclus.**',
+          '',
+          '**POUR QUELS ÉVÉNEMENTS ?**',
+          '- Anniversaire, soirée entre amis, mariage ou événement professionnel.',
+        ],
+        sousPhotoAuto: false,
+        regles: { ...(p.regles || {}), personnel: null, packs: false },
+        updatedAt: new Date().toISOString() });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), mentaliste1: true });
   }
 
   /* Duo Flaming Soul (Jean-Luc, 2026-11-28) : 1 790 € TTC la prestation (prix d'achat 1 000 € TTC, jamais montré au client) ;
@@ -2331,6 +2404,20 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), antillaisPrix1: true });
   }
 
+  /* Haricots rouges (Jean-Luc, 2026-11-30) : allergènes renseignés d'après la recette antillaise classique (haricots rouges
+     mijotés avec oignon, ail, cive, thym, piment, huile et lard) : aucun des 14 allergènes réglementaires. Toutes les fiches
+     « Haricots rouges », sauf si des allergènes y ont été cochés à la main. Une fois ; modifiable ensuite au back-office. */
+  const RHr = await store.get('site/reglages');
+  if (RHr && !RHr.haricotsAllergenes1) {
+    const sans = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!/^haricots? rouges?\b/.test(sans(p.titre))) continue;
+      if ((p.allergenes || []).length && !p.allergenesAuto) continue;
+      await store.set('produits/' + id, { ...p, allergenes: [], allergenesAuto: false, sansAllergene: true });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), haricotsAllergenes1: true });
+  }
+
   /* Buffet antillais, « Produits divers à l'unité » (Jean-Luc, 2026-11-25) : les plateaux de mini wraps et de mini club
      sandwichs ne s'affichent plus sur cette page (ils restent sur le buffet africain et dans Coffrets & plateaux) ; le grand
      pack traiteur de la page est masqué (le pack est proposé dans le panier) ; l'animation sorbet coco passe aux desserts.
@@ -2718,7 +2805,7 @@ const PHOTOS_FICHES = [
 const SUSHI_ANCIENNE_ADRESSE = 'https://www.magnoliatraiteur.fr/wp-content/uploads/2024/01/';
 const PLATEAUX_SUSHIS = [
   { slug: 'plateau-japonais-75-pieces', titre: 'Grand plateau de sushis en assortiment', pieces: 75, prixCents: 9790, pour: 'pour 15 à 20 personnes en cocktail (3 à 4 pièces par personne)',
-    photo: '/site/sushis/grand-plateau-75.webp',
+    photo: '/site/sushis/grand-plateau-75-v2.webp',
     compo: ['9 sushis saumon', '9 sushis crevette', '9 sushis saumon laqué sésame', '4 makis saumon', '8 makis concombre', '8 makis avocat', '8 makis thon cuit mayonnaise', '8 cristal saumon', '8 californias saumon', '4 californias thon cuit mayonnaise oignons frits'] },
   { slug: 'plateau-japonais-38-pieces', titre: 'Plateau de sushis gourmet en assortiment', pieces: 38, prixCents: 6590, pour: 'pour 8 à 9 personnes en cocktail (3 à 4 pièces par personne)',
     photo: '/site/sushis/plateau-gourmet-38.webp',

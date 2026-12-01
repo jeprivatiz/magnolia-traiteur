@@ -310,19 +310,17 @@ test('variété des spécialités : une seule entrée aux crevettes, pas de plat
   }
 });
 
-test('bière Heineken 33 cl : choix Bière à part, 1 canette pour 2 invités, seulement si la fiche est en ligne avec un prix', () => {
-  const L = P.map(p => ({ ...p }));
-  const bi = { slug: 'heineken-canette-33-cl', titre: 'Bière Heineken · canette 33 cl', rubrique: 'boissons', rangement: 'bieres', unite: 'canette', min: 1, prixCents: null, statut: 'masque' };
-  L.push(bi);
+test('bière : choix seulement sur le moteur Buffet chinois, avec la Tsingtao', () => {
+  const L = [{ slug: 'b1', titre: 'Buffet chinois', rubrique: 'saveurs-du-monde', sous: 'buffet-chinois', unite: 'personne', min: 10, prixCents: 2500, groupes: [] },
+    { slug: 'heineken-canette-33-cl', titre: 'Bière Heineken · canette 33 cl', rubrique: 'boissons', unite: 'canette', min: 1, prixCents: 290 },
+    { slug: 'tsingtao-33-cl', titre: 'Bière chinoise Tsingtao · 33 cl', rubrique: 'boissons', unite: 'bouteille', min: 1, prixCents: 290 },
+    { slug: 'grand', titre: 'Grand Cocktail', rubrique: 'cocktails-buffets', unite: 'personne', min: 10, prixCents: 4000 }];
   const C = { bySlug: new Map(L.map(p => [p.slug, p])), byRub: new Map() };
   for (const p of L) { if (!C.byRub.has(p.rubrique)) C.byRub.set(p.rubrique, []); C.byRub.get(p.rubrique).push(p); }
-  const q = (r, s) => r.lignes.find(l => l.slug === s)?.qte;
-  assert.strictEqual(q(composerFrancais(C, { invites: 25, biere: true }), bi.slug), undefined); /* sans prix : pas de bière */
-  bi.prixCents = 250; bi.statut = 'visible';
-  const r = composerFrancais(C, { invites: 25, boissons: true, biere: true, vin: true });
-  assert.strictEqual(q(r, bi.slug), 13);
-  assert.strictEqual(r.lignes.find(l => l.slug === bi.slug).groupe, 'Bière'); /* 25 / 2, arrondi au-dessus */
-  assert.strictEqual(q(r, 'evian'), 9); /* les softs ne changent pas */
-  assert.strictEqual(r.lignes.filter(l => /vin/i.test(l.titre)).length, 3); /* la bière n'est pas comptée dans le vin */
-  assert.strictEqual(q(composerFrancais(C, { invites: 25, boissons: true }), bi.slug), undefined); /* choix Bière sur Non */
+  const bi = r => r.lignes.filter(l => l.groupe === 'Bière').map(l => l.slug);
+  assert.deepStrictEqual(bi(composerFrancais(C, { invites: 20, biere: true, spe: 'buffet-chinois' })), ['tsingtao-33-cl']);
+  assert.strictEqual(composerFrancais(C, { invites: 20, biere: true, spe: 'buffet-chinois' }).lignes.find(l => l.groupe === 'Bière').qte, 10); /* 1 pour 2 invités */
+  assert.deepStrictEqual(bi(composerFrancais(C, { invites: 20, biere: true })), []); /* plus de bière sur les autres moteurs */
+  assert.deepStrictEqual(bi(composerFrancais(C, { invites: 20, biere: true, spe: 'buffet-antillais' })), []);
+  assert.deepStrictEqual(bi(composerFrancais(C, { invites: 20, boissons: true, spe: 'buffet-chinois' })), []); /* choix Bière sur Non */
 });

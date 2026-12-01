@@ -22,7 +22,7 @@ const ANC = require('./anciens');
 const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const PAY = require('./paiement-devis');
-const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte } = require('./util');
+const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
@@ -40,6 +40,7 @@ const SRC = require('./sources');
 const HIST = require('./historique');
 const HSUP = require('./heures-sup');
 const { creerRemarketing } = require('./remarketing');
+const { creerRelanceAnniv } = require('./relance-anniv');
 const TAR = require('./tarifs');
 const BLOG = require('./blog');
 const BLOGV = require('./blog-pages');
@@ -162,6 +163,19 @@ async function createApp(opts = {}) {
       await store.set('demandes/' + id, { ...d, commercial: d.commercial || t.par || '', priseEnCharge: { at: traces[0].at, par: t.par || '', quoi: traces[0].quoi, reprise: true } });
     }
     await store.set('_migr/priseEnCharge', { at: new Date().toISOString() });
+  }
+  /* une seule fois (Jean-Luc, 2026-12-01) : les demandes récentes dont le devis est parti tout seul et qu'aucun commercial n'a prises
+     (passées dans Suivi client par l'envoi automatique ou la signature du client) reviennent dans « Demandes de devis » */
+  if (!(await store.get('_migr/remiseDemandesAuto'))) {
+    let n = 0;
+    for (const { id, data: d } of await store.list('demandes')) {
+      if (!d?.devisAuto?.envoye || !d.priseEnCharge || String(d.createdAt || '') < '2026-11-30') continue;
+      if (String(d.priseEnCharge.par || '').trim() && !/^(site|client|IA)\b/i.test(d.priseEnCharge.par)) continue;
+      const { priseEnCharge: _p, ...libre } = d;
+      await store.set('demandes/' + id, libre); n++;
+    }
+    if (n) console.log(`[demarrage] ${n} demande(s) à devis automatique remise(s) dans Demandes de devis`);
+    await store.set('_migr/remiseDemandesAuto', { at: new Date().toISOString() });
   }
   /* une seule fois (règle de Jean-Luc, 2026-11-24) : fiches existantes en « Prénom NOM » (factures déjà émises inchangées) */
   if (!(await store.get('_migr/nomsClients'))) {
@@ -852,6 +866,11 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/plateauxPropres', { at: new Date().toISOString() });
   }
+  /* Coffrets à partager (Jean-Luc, 2026-11-30) : ses photos sur fond blanc, descriptions fidèles, Plateau de bonbons (server/coffrets-photos.js) */
+  await require('./coffrets-photos').initCoffretsFondBlanc(store);
+  await require('./coffrets-photos').initVraiesPhotos(store);
+  await require('./coffrets-photos').initCadrage2(store);
+  await require('./coffrets-photos').initCharcuteries3(store);
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
   if (!(await store.get('_migr/bokitsBuffet'))) {
@@ -859,6 +878,16 @@ async function createApp(opts = {}) {
     if (p) await store.set('produits/plateau-de-20-mini-bokits', { ...p, photos: [
       { src: SRC, alt: 'Plat de mini bokits garnis sur un buffet nappé de blanc' }, ...(p.photos || []).filter(x => x?.src !== SRC)] });
     await store.set('_migr/bokitsBuffet', { at: new Date().toISOString() });
+  }
+  /* une seule fois (Jean-Luc, 2026-11-30) : Plateau de 80 mini clubs = de vrais mini-clubs en triangle sur un buffet traiteur
+     (Pexels 16436249 et 16436276, Xuân Thống Trần). Les photos qui ne montrent pas de mini-clubs (mini-burgers, sushis, coffret) sont retirées. */
+  if (!(await store.get('_migr/miniClubsBuffet'))) {
+    const p = await store.get('produits/plateau-de-80-mini-clubs');
+    if (p) await store.set('produits/plateau-de-80-mini-clubs', { ...p, photos: [
+      { src: '/site/c/coffrets/mini-clubs-buffet-olives-vertes.webp', alt: 'Mini clubs sandwichs en triangle piqués d’une olive, sur un buffet traiteur' },
+      { src: '/site/c/coffrets/mini-clubs-buffet-olives-noires.webp', alt: 'Plat de mini clubs sandwichs en triangle jambon fromage sur un buffet' },
+    ] });
+    await store.set('_migr/miniClubsBuffet', { at: new Date().toISOString() });
   }
   /* une seule fois (Jean-Luc, 2026-11-28) : la fiche Barman avait une photo qui ne s'affichait pas (lien Pexels externe) →
      même photo, gardée sur le site ; et les deux forfaits DJ ont chacun leur photo (le 7 h en prenait la même que le 4 h) */
@@ -1219,7 +1248,7 @@ async function createApp(opts = {}) {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const publicWrites = limiter(+(env.PUBLIC_WRITE_LIMIT || 20), 10 * 60e3);
   /* Remarketing (Jean-Luc, 2026-11-29) : sélections commencées mais pas envoyées, relancées toutes seules (server/remarketing.js) */
-  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne });
+  const RMK = creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret: () => secretDesinscription(), log, estimerLigne, externe: () => app.locals.relanceAnniv });
   app.locals.remarketing = RMK;
   const loginTries = limiter(10, 15 * 60e3);
 
@@ -1245,6 +1274,8 @@ async function createApp(opts = {}) {
   /* pages du site trouvées par la recherche (ex. « zone de livraison » sur téléphone → la page, pas la boutique) */
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' '); /* « livraisons » = « livraison » */
   const PAGES_RECHERCHE = [
+    /* page d'arrivée Anniversaire, hors menu (Jean-Luc, 2026-11-30 : « anniversaire » dans la loupe doit la faire sortir en premier) */
+    { titre: 'Votre anniversaire avec Magnolia', href: '/anniversaire', info: 'Buffets, gâteaux, boissons, serveurs et DJ pour votre fête', mots: ['anniversaire', 'anniversaires', 'anniv', 'fete d anniversaire', 'fete anniversaire', 'soiree anniversaire', 'gateau d anniversaire', 'birthday'] },
     { titre: 'Nos zones de livraison', href: '/zone-de-livraison', info: 'Carte, frais de livraison par paliers, offerte au-delà de 2 500 € TTC', mots: ['zone de livraison', 'zones de livraison', 'livraison', 'livrer', 'livrez', 'frais de livraison', 'tarif livraison', 'prix livraison', 'zone', 'livraison offerte', 'livraison gratuite', 'flotte', 'camion', 'vehicule'] },
     { titre: 'Avis clients', href: '/temoignages', info: 'Ce que disent nos clients', mots: ['avis', 'avis clients', 'temoignages', 'temoignage', 'note google'] },
     { titre: 'La maison', href: '/maison', info: 'Qui sommes-nous', mots: ['la maison', 'maison', 'qui sommes nous'] },
@@ -1327,7 +1358,12 @@ async function createApp(opts = {}) {
     const ent = b.entreprise === true || b.entreprise === '1';
     if (ent && !contact.societe) return res.status(400).json({ error: 'Merci d’indiquer le nom de votre société.' });
     if (ent && s(b.site, 10)) return res.json({ ok: true, ref: '' }); /* case piège à robots */
-    if (!lignesIn.length && b.type !== 'contact' && !ent) return res.status(400).json({ error: 'Votre sélection est vide.' });
+    /* demande de la page Anniversaire (Jean-Luc 2026-11-30) : sans sélection, particuliers, marquée « Anniversaire » */
+    const anniv = !ent && (b.anniversaire === true || b.anniversaire === '1');
+    if (anniv && s(b.site, 10)) return res.json({ ok: true, ref: '' });
+    if (anniv && b.evenement && !views.AGES_ANNIV.includes(b.evenement)) b.evenement = 'Anniversaire';
+    if (anniv && b.evenement && !/^Anniversaire/.test(b.evenement)) b.evenement = 'Anniversaire ' + b.evenement;
+    if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv) return res.status(400).json({ error: 'Votre sélection est vide.' });
     const lignes = lignesIn.map(l => {
       const p = c.bySlug.get(s(l.slug, 120));
       const est = estimerLigne(l, p, T);
@@ -1369,9 +1405,9 @@ async function createApp(opts = {}) {
       livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
       ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
-      message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : ''), statut: 'demande',
+      message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : ''), statut: 'demande',
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
-      createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : 'Site', /* source de la demande : venue du site */
+      createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : 'Site', /* source de la demande : venue du site */
     };
     await store.set('demandes/' + id, demande);
     if (demande.type === 'devis') await RMK.converti({ cle: s(b.panier, 40), email: contact.email, tel: contact.tel, demandeId: id }).catch(e => log.error?.('[remarketing]', e));
@@ -1379,7 +1415,8 @@ async function createApp(opts = {}) {
     const R = c.reglages;
     let auto = null;
     if (demande.type === 'devis') {
-      try { auto = ent ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande entreprise : devis sur mesure à préparer'] } : await devisAutomatique(demande); }
+      /* les demandes d'entreprise complètes partent aussi toutes seules (Jean-Luc, 2026-12-01) */
+      try { auto = anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire : devis sur mesure à préparer'] } : await devisAutomatique(demande); }
       catch (e) { console.error('devis automatique', e); auto = { essaye: new Date().toISOString(), envoye: false, raisons: ['erreur pendant la préparation automatique'] }; }
       const d0 = (await store.get('demandes/' + id)) || demande;
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
@@ -1389,7 +1426,7 @@ async function createApp(opts = {}) {
     brevo.sendEmail({ to: contact.email, name: contact.nom, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
       html: `<p>Bonjour ${esc(contact.nom.split(' ')[0])},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
-    alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`).catch(() => {});
+    alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */
     res.json({ ok: true, ref, totalEstimeCents: demande.totalEstimeCents, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
   }));
@@ -1410,35 +1447,92 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(DIF.pageDesinscription({ etat: c ? 'fait' : 'invalide', R: (await cat.get()).reglages }));
   }));
 
-  /* ---------- espace client (lien magique par e-mail) ---------- */
+  /* ---------- espace client (Jean-Luc 2026-11-30) ----------
+     Connexion par e-mail + mot de passe. Le mot de passe se crée au premier passage (lien reçu par e-mail,
+     « Première connexion ou mot de passe oublié ») ; le lien des e-mails de demande ouvre toujours l'espace directement.
+     Mot de passe : _clientpass/<clientId> (jamais dans la fiche client). Session : cookie mg_c, 90 jours. */
   const lienTries = limiter(5, 60 * 60e3);
+  const connTries = limiter(10, 15 * 60e3);
+  const MDP_MIN = 8;
+  async function ouvrirSessionClient(res, clientId) {
+    const tok = rid(32);
+    await store.set('_csessions/' + sha(tok), { clientId, expires: Date.now() + 90 * 86400e3 });
+    setCookie(res, 'mg_c', tok, 90 * 86400);
+  }
+  async function lienMotDePasse(clientId) {
+    const tok = rid(24);
+    await store.set('_clinks/' + sha(tok), { clientId, mdp: true, expires: Date.now() + 86400e3 });
+    return SITE + '/espace-client/mot-de-passe?t=' + tok;
+  }
+  /* « Première connexion ou mot de passe oublié » : même réponse que l'adresse soit connue ou non */
   app.post('/api/client/lien', sameSite, json, wrap(async (req, res) => {
     const email = s(req.body?.email, 160).toLowerCase();
     if (!lienTries(req.ip) || !lienTries('m|' + email)) return res.status(429).json({ error: 'Trop de demandes. Réessayez plus tard.' });
     const idx = isEmail(email) ? await store.get('_clientemail/' + sha(email)) : null;
-    if (idx) {
-      const lien = await lienEspace(idx.id, 1);
-      await brevo.sendEmail({ to: email, subject: 'Votre lien de connexion Magnolia', html: `<p>Bonjour,</p><p>Voici votre lien pour ouvrir votre espace Magnolia (valable 24 heures) :</p><p><a href="${lien}">Ouvrir mon espace</a></p>`, text: lien });
+    const cl = idx ? await store.get('clients/' + idx.id) : null;
+    if (cl) {
+      const lien = await lienMotDePasse(idx.id), R = (await cat.get()).reglages;
+      const deja = !!(await store.get('_clientpass/' + idx.id));
+      await brevo.sendEmail({ to: email, name: cl.nom, replyTo: R.email, subject: deja ? 'Magnolia Traiteur : changer votre mot de passe' : 'Magnolia Traiteur : créez votre mot de passe',
+        html: `<p>Bonjour ${esc(String(cl.nom || '').split(' ')[0])},</p><p>${deja ? 'Pour choisir un nouveau mot de passe' : 'Pour créer votre mot de passe et ouvrir votre espace client'}, cliquez ici (lien valable 24 heures) :</p><p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${deja ? 'Choisir un nouveau mot de passe' : 'Créer mon mot de passe'}</a></p><p>Vous y retrouverez vos demandes, vos devis et vos factures.</p><p class="small">Vous n’avez rien demandé ? Ignorez simplement cet e-mail.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`,
+        text: lien }).catch(e => log.error?.(e));
     }
     res.json({ ok: true });
   }));
+  app.post('/api/client/connexion', sameSite, json, wrap(async (req, res) => {
+    const email = s(req.body?.email, 160).toLowerCase(), mdp = String(req.body?.password || '').slice(0, 200);
+    if (!connTries(req.ip) || !connTries('m|' + email)) return res.status(429).json({ error: 'Trop d’essais. Réessayez dans 15 minutes, ou cliquez sur « Mot de passe oublié ».' });
+    const idx = isEmail(email) ? await store.get('_clientemail/' + sha(email)) : null;
+    const pw = idx ? await store.get('_clientpass/' + idx.id) : null;
+    if (!pw || !mdp || !(await bcrypt.compare(mdp, pw.hash)) || !(await store.get('clients/' + idx.id))) return res.status(401).json({ error: 'E-mail ou mot de passe incorrect. Première connexion ? Cliquez sur « Première connexion ou mot de passe oublié ».' });
+    await ouvrirSessionClient(res, idx.id);
+    res.json({ ok: true });
+  }));
+  /* création / changement du mot de passe : avec le lien reçu par e-mail (t) ou une fois connecté */
+  app.post('/api/client/mot-de-passe', sameSite, json, wrap(async (req, res) => {
+    const mdp = String(req.body?.password || '');
+    if (mdp.length < MDP_MIN) return res.status(400).json({ error: `Le mot de passe doit faire au moins ${MDP_MIN} caractères.` });
+    if (mdp.length > 200) return res.status(400).json({ error: 'Mot de passe trop long.' });
+    let clientId = null, lienCle = null;
+    if (req.body?.t) {
+      lienCle = '_clinks/' + sha(String(req.body.t));
+      const l = await store.get(lienCle);
+      if (!l || l.expires < Date.now()) return res.status(400).json({ error: 'Ce lien a expiré : demandez-en un nouveau.' });
+      clientId = l.clientId;
+    } else if (req.client) clientId = req.client.id;
+    if (!clientId || !(await store.get('clients/' + clientId))) return res.status(401).json({ error: 'Connectez-vous d’abord.' });
+    await store.set('_clientpass/' + clientId, { hash: await bcrypt.hash(mdp, 11), le: new Date().toISOString() });
+    if (lienCle) { await store.delete(lienCle); await ouvrirSessionClient(res, clientId); }
+    res.json({ ok: true });
+  }));
+  app.get('/espace-client/mot-de-passe', wrap(async (req, res) => {
+    const c = await cat.get(), t = s(req.query.t, 60);
+    const l = t ? await store.get('_clinks/' + sha(t)) : null;
+    const cl = l && l.expires > Date.now() ? await store.get('clients/' + l.clientId) : null;
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(cl ? views.espaceMotDePasse(c, { token: t, client: cl, deja: !!(await store.get('_clientpass/' + cl.id)) }) : views.espaceConnexion(c, 'Ce lien a expiré : demandez-en un nouveau ci-dessous.', { oubli: true }));
+  }));
   app.get('/espace-client', wrap(async (req, res) => {
     const c = await cat.get();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
     if (req.query.t) {
       const l = await store.get('_clinks/' + sha(String(req.query.t)));
-      if (!l || l.expires < Date.now()) return res.send(views.espaceConnexion(c, 'Ce lien a expiré : demandez-en un nouveau ci-dessous.'));
-      const tok = rid(32);
-      await store.set('_csessions/' + sha(tok), { clientId: l.clientId, expires: Date.now() + 90 * 86400e3 });
-      setCookie(res, 'mg_c', tok, 90 * 86400);
+      if (!l || l.expires < Date.now()) return res.send(views.espaceConnexion(c, 'Ce lien a expiré : connectez-vous avec votre e-mail et votre mot de passe.'));
+      if (l.mdp) return res.redirect('/espace-client/mot-de-passe?t=' + encodeURIComponent(String(req.query.t)));
+      await ouvrirSessionClient(res, l.clientId);
       return res.redirect('/espace-client');
     }
     if (!req.client) return res.send(views.espaceConnexion(c));
     const client = await store.get('clients/' + req.client.id);
     if (!client) return res.send(views.espaceConnexion(c));
-    const demandes = (await store.list('demandes')).map(d => d.data).filter(d => d.clientId === req.client.id && d.type !== 'contact').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const devis = (await store.list('devis')).map(d => d.data).filter(d => d.clientId === req.client.id && d.statut !== 'brouillon');
-    const factures = (await store.list('factures')).map(d => d.data).filter(f => f.clientId === req.client.id);
-    res.set('Cache-Control', 'no-store').send(views.espace(c, { client, demandes, devis, factures }));
+    const demandes = (await store.list('demandes')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.type !== 'contact').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    /* tous les devis du client, y compris ceux faits par un commercial sans demande sur le site */
+    const devis = (await store.list('devis')).map(d => d.data).filter(d => d && d.clientId === req.client.id && d.statut !== 'brouillon')
+      .map(d => ({ ...d, _ttc: totaux(d).ttcCents })).sort((a, b) => String(b.envoyeLe || b.createdAt).localeCompare(String(a.envoyeLe || a.createdAt)));
+    /* factures envoyées au client (ou déjà réglées) ; jamais une facture en préparation */
+    const factures = (await store.list('factures')).map(d => d.data).filter(f => f && f.clientId === req.client.id && (f.envoyeeLe || FAC.etat(f).regleCents))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const onglet = ['demandes', 'devis', 'factures', 'infos'].includes(req.query.o) ? req.query.o : '';
+    res.send(views.espace(c, { client, demandes, devis, factures, onglet, aMotDePasse: !!(await store.get('_clientpass/' + client.id)) }));
   }));
   app.post('/espace-client/deconnexion', wrap(async (req, res) => {
     if (req.client) await store.delete('_csessions/' + req.client.session);
@@ -1484,7 +1578,8 @@ async function createApp(opts = {}) {
         html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p><p>Merci pour votre confiance ! Votre devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) est bien signé.</p><p>Pour réserver définitivement votre date, il reste à régler ${ac.total ? `la totalité (${euros(ac.cents)})` : `l’acompte de ${ac.pct} % (${euros(ac.cents)})`} : <a href=\"${SITE}/devis/${d.token}\">voir le devis et payer</a>.</p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
         text: `Votre devis ${d.numero} est signé. Paiement : ${SITE}/devis/${d.token}` }).catch(e => log.error?.(e));
     }
-    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p><p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}`).catch(() => {});
+    const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
+    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Demandes de devis », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${libre ? ', client à appeler (Demandes de devis)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
   /* commentaire laissé par le client sur son devis : gardé sur le devis et envoyé au commercial du devis (e-mail + SMS) */
@@ -1529,7 +1624,10 @@ async function createApp(opts = {}) {
   async function changerStatut(demandeId, statut, par) {
     const d = await store.get('demandes/' + demandeId);
     if (!d || d.statut === statut) return;
-    await store.set('demandes/' + demandeId, priseDe({ ...d, statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par }] }, par, 'étape : ' + statut));
+    const h = { ...d, statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par }] };
+    /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
+       jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
+    await store.set('demandes/' + demandeId, d.devisAuto?.envoye && !equipier(par) ? h : priseDe(h, par, 'étape : ' + statut));
   }
   /* première action de l'équipe sur une demande (devis, e-mail, SMS, appel, note, rendez-vous, attribution, étape) :
      elle quitte « Demandes de devis » et passe dans « Suivi client », au nom de celui qui l'a traitée (s'il n'y avait personne) */
@@ -1674,7 +1772,7 @@ async function createApp(opts = {}) {
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
     /* commercial d'une demande : celui de la fiche, sinon celui de son devis principal (même règle que le Suivi client) */
     const devisDe = id => devisTous.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
-    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && d.statut === 'demande' && !devisDe(d.id).length;
+    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length));
     const comDem = d => { const l = devisDe(d.id); const m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0]; return nomDe(d.commercial) || nomDe(m?.commercial); };
     const demById = new Map(demandesTous.map(d => [d.id, d]));
     const comDevis = v => nomDe(v.commercial) || (v.demandeId && demById.has(v.demandeId) ? nomDe(demById.get(v.demandeId).commercial) : '');
@@ -1791,6 +1889,11 @@ async function createApp(opts = {}) {
   const historique = HIST.creerHistorique({ store, sources: { liste: () => SOURCES.liste(), ajouter: n => SOURCES.ajouter(n) }, log });
   historique.routes(A, { sameSite, manager: peut('fichiers'), wrap, audit });
   RMK.routes(app, A, { sameSite, json, wrap, audit, peut });
+  /* Relance anniversaire (Jean-Luc, 2026-11-30) : clients dont l'anniversaire revient, e-mail « bientôt votre anniversaire » + offre (server/relance-anniv.js) */
+  const ANNIV = creerRelanceAnniv({ store, cat, brevo, SITE, isEmail, log, lienDesinscription: id => lienDesinscription(id),
+    affairesToutes: async () => (await store.list('affaires')).map(d => d.data).filter(Boolean), photo: () => '/site/c/anniversaire/fete-confettis.jpg' });
+  app.locals.relanceAnniv = ANNIV;
+  ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
@@ -1806,7 +1909,7 @@ async function createApp(opts = {}) {
 
   /* ---------- entreprises : plusieurs contacts reliés à une même fiche entreprise (server/entreprises.js) ---------- */
   const ENT = creerEntreprises({ store, log, totaux });
-  ENT.routes(A, { sameSite, json, wrap, audit });
+  ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   ENT.synchro().catch(e => log.warn?.('Entreprises : reprise impossible', e.message));
   /* ---------- clients : recherche et pages côté serveur (le fichier importé compte ~60 000 fiches) ---------- */
   const sansAcc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -1829,7 +1932,7 @@ async function createApp(opts = {}) {
       importe: c.source === 'import CRM', last: String(c.derniereActivite || ''), verrou: lies.has(id) || histo.has(id) || histoFac.has(id),
       /* « Clients » (Jean-Luc, 2026-11-26) : toutes les personnes sans entreprise renseignée, qu'elles aient commandé ou non */
       acheteur: !c.entrepriseId && !String(c.societe || '').trim(),
-      hay: sansAcc(texteFiche(c) + ' ' + (extra.get(id) || '')),
+      hay: pourRecherche(texteFiche(c) + ' ' + (extra.get(id) || '')), hayC: sansEspaces(texteFiche(c) + ' ' + (extra.get(id) || '')),
       tels: [c.tel, c.telE164, c.telAutre].map(telK).filter(Boolean),
       k: { ...critereClient(c), h: HIST.critere(histo.get(id), jourIci, histoFac.get(id)) },
       histo: histo.get(id) || null, fac: histoFac.get(id) || null,
@@ -1898,11 +2001,11 @@ async function createApp(opts = {}) {
     });
   }
   function filtrerClients(items, q) {
-    const words = sansAcc(q).trim().split(/\s+/).filter(Boolean);
+    const words = motsRecherche(q);
     if (!words.length) return items;
     const chiffres = String(q).replace(/[\s.+()-]/g, '');
     if (/^\d{3,}$/.test(chiffres)) { const k = chiffres.length >= 9 ? chiffres.slice(-9) : chiffres.replace(/^0+/, ''); const l = items.filter(a => a.tels.some(t => t.includes(k)) || a.hay.includes(chiffres)); if (l.length) return l; }
-    return items.filter(a => words.every(w => a.hay.includes(w) || (/^\d{3,}$/.test(w) && a.tels.some(t => t.includes(w.replace(/^0+/, ''))))));
+    return items.filter(a => words.every(w => motTrouve(a.hay, a.hayC, w) || (/^\d{3,}$/.test(w) && a.tels.some(t => t.includes(w.replace(/^0+/, ''))))));
   }
   A.get('/clients', wrap(async (req, res, next) => {
     const q = req.query;
@@ -2644,7 +2747,7 @@ async function createApp(opts = {}) {
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: `Votre devis Magnolia Traiteur ${d.numero}`,
-      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
+      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le et signez en ligne : ${lien}` });
     const envoi = { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) };
@@ -2737,8 +2840,22 @@ async function createApp(opts = {}) {
       if (deja.has(t.replace(/\D/g, '').slice(-9))) continue; /* déjà prévenu par les alertes de l'équipe */
       await brevo.sendSms({ to: t, lien: false, content: `Magnolia Traiteur : demande de devis reçue sur le site, devis envoyé par l'IA. ${ct.nom}, ${euros(ttcCents)} TTC, ${e.invites} pers. le ${dateFr(e.date)}. Tél. client : ${ct.tel}` }).catch(() => {});
     }
+    /* la demande RESTE dans « Demandes de devis » (« devis rempli correctement, envoyé automatiquement ») jusqu'à ce qu'un commercial
+       clique « Je prends ce client » : elle passe alors dans son Suivi client (Jean-Luc, 2026-12-01) */
+    const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...libre } = dd;
+    await store.set('demandes/' + demande.id, { ...libre, commercial: demande.commercial || '' });
     return { ...auto, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [] };
   }
+  A.post('/actions/prendre-demande/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get('demandes/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (d.priseEnCharge && d.commercial) return res.status(409).json({ error: `Déjà prise par ${d.commercial}.` });
+    const qui = req.ctx.name || req.ctx.email || '';
+    await store.set('demandes/' + d.id, { ...d, commercial: d.commercial || qui, priseEnCharge: { at: new Date().toISOString(), par: qui, quoi: 'client pris en charge' } });
+    for (const { id, data: v } of await store.list('devis')) if (v?.demandeId === d.id && !v.commercial) await store.set('devis/' + id, { ...v, commercial: qui });
+    audit(req.ctx, 'demande prise en charge', 'demandes/' + d.id, d.ref || '');
+    res.json({ ok: true, commercial: d.commercial || qui });
+  }));
 
   /* nom du client pour « Bonjour {prenom} » : jamais un nom fabriqué à partir de l'adresse e-mail (« Tarabernard75 ») */
   const cleNom = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -3228,7 +3345,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (r.type) { add(r.createdAt, 'rdv', `${r.type === 'visio' ? 'Visio' : 'Appel'} programmé ${quandFr(r)}`, { detail: [r.motif, r.commerciaux?.length ? 'Avec ' + r.commerciaux.join(', ') : 'Toute l’équipe', r.envoye?.email || r.envoye?.sms ? 'Invitation envoyée au client par ' + [r.envoye.email ? 'e-mail' : '', r.envoye.sms ? 'SMS' : ''].filter(Boolean).join(' et ') : ''].filter(Boolean).join('\n'), par: r.par, lien: r.lien || '' }); continue; }
       add(r.date + 'T' + (/^\d\d:\d\d/.test(r.titre) ? r.titre.slice(0, 5) : '09:00'), 'rdv', 'Rendez-vous : ' + r.titre, { detail: r.detail || '' });
     }
-    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : 'note', j.type === 'appel' ? 'Appel téléphonique' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
+    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : j.type === 'anniv' ? 'email' : 'note', j.type === 'appel' ? 'Appel téléphonique' : j.type === 'anniv' ? 'Relance anniversaire' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
     if (c.creeLe) add(c.creeLe, 'client', 'Fiche client créée', { par: c.source || '' });
     /* historique commercial de l'ancien CRM (Teamleader) : une ligne par affaire, au jour de la signature (ou du refus) */
     const factTlC = (await facturesTlVisibles(req)).filter(f => f.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -3303,9 +3420,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   async function destinataires(l, canal, b) {
     if (b?.mode === 'recherche') {
       const ids = await idsRecherche(b.recherche), ex = new Set((b.exclus || []).map(String));
-      return DIF.filtrer(l, canal, {}).filter(p => ids.has(p.id) && !ex.has(p.id));
+      return DIF.filtrer(l, canal, { q: b.q }).filter(p => ids.has(p.id) && !ex.has(p.id));
     }
-    const base = DIF.filtrer(l, canal, critDe(b?.criteres));
+    /* un nom tapé dans « Rechercher un client » réduit aussi les destinataires (Jean-Luc, 2026-12-01) : taper « Jean-Luc Bernard » = SMS à lui seul */
+    const base = DIF.filtrer(l, canal, { ...critDe(b?.criteres), q: b?.q });
     if (b?.mode === 'manuel') { const ins = new Set((b.inclus || []).map(String)); return DIF.filtrer(l, canal, {}).filter(p => ins.has(p.id)); }
     const ex = new Set((b?.exclus || []).map(String));
     return base.filter(p => !ex.has(p.id));
@@ -3331,13 +3449,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* liste affichée : en mode critères, ceux qui correspondent ; en mode un par un, tout le fichier joignable ; en mode recherche, les contacts trouvés */
     const k = critDe(b.criteres);
     let trouves = null, nonJoignables = 0;
-    if (b.mode === 'recherche') { const tous = await idsRecherche(b.recherche), ok = DIF.filtrer(l, canal, {}); trouves = ok.filter(p => tous.has(p.id)); nonJoignables = tous.size - trouves.length; }
+    if (b.mode === 'recherche') { const tous = await idsRecherche(b.recherche), ok = DIF.filtrer(l, canal, {}); trouves = ok.filter(p => tous.has(p.id)); nonJoignables = tous.size - trouves.length; if (b.q) trouves = DIF.filtrer(trouves, canal, { q: b.q }); }
     let vue = b.mode === 'manuel' ? DIF.filtrer(l, canal, { q: b.q }) : b.mode === 'recherche' ? DIF.filtrer(trouves, canal, { q: b.q }) : DIF.filtrer(l, canal, { ...k, q: b.q });
     if (b.seulementCoches) vue = vue.filter(p => ids.has(p.id));
     vue.sort((a, c) => (c.totalCents - a.totalCents) || String(c.derniere).localeCompare(String(a.derniere)));
     const page = Math.max(0, +b.page | 0), N = 50;
     res.json({
-      nb: choisis.length, correspondent: b.mode === 'manuel' ? null : trouves ? trouves.length : DIF.filtrer(l, canal, k).length, nonJoignables, vue: vue.length, page, pages: Math.ceil(vue.length / N),
+      nb: choisis.length, correspondent: b.mode === 'manuel' ? null : trouves ? trouves.length : DIF.filtrer(l, canal, { ...k, q: b.q }).length, nonJoignables, vue: vue.length, page, pages: Math.ceil(vue.length / N),
       lignes: vue.slice(page * N, page * N + N).map(p => ({ id: p.id, nom: p.nom, societe: p.societe, contact: canal === 'email' ? p.email : p.tel, deps: p.deps, totalCents: p.totalCents, nbCommandes: p.nbCommandes, derniere: p.derniere, coche: ids.has(p.id) })),
     });
   }));
@@ -4163,6 +4281,36 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const specs = (await store.list('tarifsSpecialites')).filter(d => d.data?.grilles?.[req.params.id]).map(d => d.id);
     res.set('Cache-Control', 'no-store').json({ ...f, id: req.params.id, specialites: specs });
   }));
+  /* « Voir la grille » (Jean-Luc, 2026-12-01) : en lecture seule, la grille de chaque spécialité du partenaire avec ses tarifs
+     (prix accordé = validé, sinon prix habituel noté), et les documents signés qu'il a renvoyés. Ne change rien. */
+  A.get('/tarifs/fournisseurs/:id/grille', peut('prix'), wrap(async (req, res) => {
+    const f = await store.get('tarifsFournisseurs/' + req.params.id);
+    if (!f) return res.status(404).send('Fiche introuvable.');
+    const { rubriques, produits } = await catalogueBrut();
+    const specs = TAR.specialites(rubriques, produits), id = req.params.id;
+    const prix = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const jour = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+    const blocs = [];
+    for (const { id: cle, data: c0 } of await store.list('tarifsSpecialites')) {
+      const g = c0?.grilles?.[id]; if (!g) continue;
+      const spe = specs.find(x => x.cle === cle); const L = spe && TAR.produitsDe(cle, rubriques, produits); if (!L) continue;
+      const lignes = L.filter(x => !(g.exclus || []).includes(x.slug)).map(x => ({ ...x, quantite: (g.quantites || {})[x.slug] || x.quantite, acc: (g.accordes || {})[x.slug] || 0, hab: (g.habituels || {})[x.slug] || 0 }));
+      const nbAcc = lignes.filter(x => x.acc).length;
+      const scans = (f.scans || []).filter(x => !x.specialite || x.specialite === cle);
+      blocs.push(`<section><h2>${esc(spe.nom)}</h2><p class="m">${nbAcc ? `✅ ${nbAcc} prix validé${nbAcc > 1 ? 's' : ''} sur ${lignes.length} produit${lignes.length > 1 ? 's' : ''}` : 'Aucun prix validé pour le moment'}${g.duree ? ` · tarifs garantis ${g.duree} mois` : ''}${g.imprimeLe ? ` · grille préparée le ${jour(g.imprimeLe)}` : ''}</p>
+        ${scans.length ? `<p class="sc">📎 Grille signée : ${scans.map(x => `<a href="/api/admin/tarifs/fournisseurs/${esc(id)}/scans/${esc(x.nom)}" target="_blank" rel="noopener">${esc(x.original)}</a>${x.signeLe || x.at ? ` <small>(${esc(jour(x.signeLe || x.at))})</small>` : ''}`).join(' · ')}</p>` : ''}
+        <table><thead><tr><th>Produit</th><th>Quantité</th><th class="n">Prix habituel</th><th class="n">Prix validé</th></tr></thead><tbody>${lignes.map(x => `<tr${x.acc ? ' class="ok"' : ''}><td>${esc(x.titre)}</td><td>${esc(x.quantite || '')}</td><td class="n">${x.hab ? prix(x.hab) : '—'}</td><td class="n"><b>${x.acc ? prix(x.acc) : '—'}</b></td></tr>`).join('')}</tbody></table></section>`);
+    }
+    const nom = TAR.libelleFournisseur(f);
+    /* grilles remplies à la main puis scannées (Jean-Luc, 2026-12-01) : le scan s'affiche ici, en entier, avec sa date */
+    const scanUrl = x => `/api/admin/tarifs/fournisseurs/${esc(id)}/scans/${esc(x.nom)}`;
+    const vue = x => /^image\/(jpeg|png|webp|gif)$/.test(x.type || '') ? `<img src="${scanUrl(x)}" alt="Grille scannée">` : x.type === 'application/pdf' ? `<iframe src="${scanUrl(x)}" title="Grille scannée"></iframe>` : `<p><a href="${scanUrl(x)}" target="_blank" rel="noopener">Ouvrir le fichier</a></p>`;
+    const scansHtml = (f.scans || []).length ? `<section><h2>📎 Grille${f.scans.length > 1 ? 's' : ''} scannée${f.scans.length > 1 ? 's' : ''}</h2>${f.scans.map(x => `<div class="scan"><p class="m"><b>${esc(x.specialiteNom || x.original)}</b> · scannée le ${esc(jour(x.at))}${x.signeLe ? ` · signée le ${esc(jour(x.signeLe))}` : ''}${x.par ? ` · déposée par ${esc(x.par)}` : ''} · <a href="${scanUrl(x)}" target="_blank" rel="noopener">ouvrir en grand</a></p>${vue(x)}</div>`).join('')}</section>` : '';
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Grille · ${esc(nom)}</title>
+<style>body{margin:0;background:#f4efe6;color:#1d2a24;font:15px/1.5 Jost,system-ui,sans-serif}main{max-width:900px;margin:0 auto;padding:24px 16px 60px}h1{font-family:Georgia,serif;font-weight:400;color:#1d3b2f;margin:0 0 4px}h2{color:#1d3b2f;margin:0 0 4px;font-size:1.25rem}.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:18px}.b{display:inline-block;padding:9px 16px;border-radius:999px;background:#1d3b2f;color:#fff;text-decoration:none;font-weight:600;border:0;cursor:pointer;font:inherit}.b.g{background:#fff;color:#1d3b2f;border:1px solid #d8ccb4}section{background:#fff;border-radius:14px;padding:18px;margin:0 0 18px;box-shadow:0 2px 10px rgba(0,0,0,.05)}.m{color:#6d6456;margin:0 0 10px}.sc{background:#eef5ef;border-radius:10px;padding:8px 12px}.sc a{color:#1d3b2f;font-weight:600}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#8a7a5c;border-bottom:2px solid #e6dcc8;padding:6px}td{padding:7px 6px;border-bottom:1px solid #f0e8da}.n{text-align:right;white-space:nowrap}tr.ok td b{color:#2f7a4f}.scan{margin:0 0 16px}.scan img{display:block;max-width:100%;border:1px solid #e6dcc8;border-radius:8px}.scan iframe{width:100%;height:80vh;border:1px solid #e6dcc8;border-radius:8px}.v{color:#6d6456}@media print{.top .b{display:none}body{background:#fff}section{box-shadow:none;border:1px solid #ddd}}</style></head>
+<body><main><div class="top"><div><h1>🧾 ${esc(nom)}</h1><p class="v">Grille de tarifs partenaire · interne, jamais visible sur le site</p></div><div><button class="b g" onclick="print()">🖨 Imprimer</button> <a class="b" href="/admin#/tarifs/f/${esc(id)}">Fiche du partenaire ›</a></div></div>
+${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille préparée pour ce partenaire.</p></section>`)}</main></body></html>`);
+  }));
   /* spécialités d'un fournisseur, cochées sur sa fiche (Jean-Luc, 2026-11-26) : cocher = lui ouvrir une grille, décocher = retirer sa grille */
   A.post('/tarifs/fournisseurs/:id/specialites', sameSite, json, peut('prix'), wrap(async (req, res) => {
     if (!(await store.get('tarifsFournisseurs/' + req.params.id))) return res.status(404).json({ error: 'Fiche introuvable.' });
@@ -4311,6 +4459,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   app.get('/contact', page(c => views.contact(c)));
   app.get('/entreprises', page(c => views.entreprises(c)));
   app.get(['/entreprise', '/traiteur-entreprise', '/traiteur-entreprises'], (req, res) => res.redirect(301, '/entreprises'));
+  /* page d'arrivée Anniversaire (Jean-Luc, 2026-11-30) : hors menu, lien propre pour la publicité Google Ads */
+  app.get('/anniversaire', page(c => views.anniversaire(c)));
+  app.get(['/anniversaires', '/traiteur-anniversaire', '/fete-anniversaire'], (req, res) => res.redirect(301, '/anniversaire'));
   app.get('/blog', page((c, req) => BLOGV.liste(c, { type: String(req.query.type || '') })));
   app.get(['/reportages', '/nos-reportages'], (req, res) => res.redirect(301, '/blog'));
   app.get('/blog/:slug', page(async (c, req, res, next) => {
@@ -4424,6 +4575,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
+    setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
   }
 
   app.locals.store = store;

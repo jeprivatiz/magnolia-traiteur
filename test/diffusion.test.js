@@ -70,6 +70,14 @@ test('envoi groupé de bout en bout', async () => {
     const ines = tous.lignes.find(x => /inès/i.test(x.nom)).id;
     assert.equal((await sel('email', { exclus: [ines] })).nb, 2, 'décoché à la main');
     assert.equal((await sel('email', { mode: 'manuel', inclus: [ines] })).nb, 1, 'choisi un par un');
+    /* un nom tapé réduit les destinataires (Jean-Luc, 2026-12-01), mots dans n'importe quel ordre */
+    const nomI = tous.lignes.find(x => x.id === ines).nom.split(' ');
+    const q1 = await sel('email', { q: nomI.slice().reverse().join(' ') });
+    assert.equal(q1.nb, 1, 'un seul destinataire'); assert.equal(q1.correspondent, 1);
+    const u = require('../server/util'); const hJ = u.pourRecherche('Jean-Luc BERNARD'), hcJ = u.sansEspaces('Jean-Luc BERNARD');
+    for (const q of ['Jean-Luc', 'jean luc', 'JEANLUC', 'bernard jéan-luc']) assert.ok(u.motsRecherche(q).every(w => u.motTrouve(hJ, hcJ, w)), q);
+    assert.ok(!u.motsRecherche('jean marc').every(w => u.motTrouve(hJ, hcJ, w)));
+    assert.equal((await sel('email', { mode: 'manuel', inclus: [ines], q: 'zzz' })).nb, 1, 'un par un : la recherche ne retire pas les cochés');
     /* IA */
     const m = (await call('/api/admin/ia/diffusion-email', { method: 'POST', body: { infos: 'nouveau buffet libanais 15 mezzés' } })).j;
     assert.equal(m.objet, 'Nouveau buffet libanais'); assert.equal(m.bouton.lien, '/saveurs-du-monde');

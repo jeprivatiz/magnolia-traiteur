@@ -64,6 +64,11 @@ test('droits détaillés : création, opportunités, prix, fichiers, factures, �
     assert.equal((await romain('/api/admin/produits/' + p.slug, { method: 'PUT', body: { ...p, titre: 'x' } })).status, 403);
     assert.equal((await romain('/api/admin/actions/equipe', { method: 'POST', body: { nom: 'Pirate', email: 'p@x.test', password: 'aaaaaaaaaa', droits: { admin: true } } })).status, 403);
     assert.equal((await romain('/api/admin/actions/journal')).status, 403);
+    /* effacer des contacts et des entreprises : case à part (Jean-Luc, 2026-12-01) */
+    const ent = (await chef('/api/admin/entreprises', { method: 'POST', body: { nom: 'Société Essai' } })).j;
+    assert.equal((await romain('/api/admin/entreprises/' + ent.id, { method: 'DELETE' })).status, 403, 'sans la case, pas de suppression d’entreprise');
+    assert.equal((await romain('/api/admin/actions/effacer-clients', { method: 'POST', body: { ids: ['x'] } })).status, 403);
+    assert.equal((await chef('/api/admin/entreprises/' + ent.id, { method: 'DELETE' })).status, 200);
     assert.equal((await romain('/api/admin/site', { method: 'PUT', body: { slogan: 'pirate' } })).status, 403);
 
     /* responsable produits : modifie les fiches, mais pas les prix */

@@ -45,6 +45,33 @@
     t.innerHTML = esc(msg) + (lien ? ` <a href="${lien[1]}">${esc(lien[0])}</a>` : '');
     t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 4200);
   };
+  /* ---------- offre reçue par e-mail (Relance anniversaire : lien /a/<code> → /?offre=<code>) ----------
+     l'offre est gardée (mg_reprise, même place que le remarketing) et s'applique toute seule dans « Ma sélection » ;
+     un bandeau doré la rappelle sur toutes les pages tant qu'elle est valable et que le visiteur ne l'a pas fermé. */
+  (() => {
+    const code = new URLSearchParams(location.search).get('offre');
+    const montrer = () => {
+      const r = store.get('mg_reprise', null), o = r?.offre;
+      if (!o || !o.anniversaire || Date.parse(o.jusquau) < Date.now() || store.get('mg_offre_vue', '') === r.code || /^\/ma-selection/.test(location.pathname)) return;
+      const b = document.createElement('div');
+      b.className = 'offre-anniv'; b.setAttribute('role', 'status');
+      b.innerHTML = `<span class="oa-ic" aria-hidden="true">🎂</span><p><b>Votre offre anniversaire : ${esc(o.texte)}</b>, jusqu’au ${esc(o.fin)}. Choisissez vos prestations : la remise s’applique toute seule à votre demande.</p><a class="oa-go" href="/boutique">Voir la boutique</a><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+      document.body.append(b);
+      $('.oa-x', b).addEventListener('click', () => { store.set('mg_offre_vue', r.code); b.remove(); });
+    };
+    if (!code || !/^A[\w-]{5,19}$/.test(code)) { montrer(); return; }
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* */ }
+    fetch('/api/paniers/reprise/' + encodeURIComponent(code)).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (!j?.offre) { toast('Cette offre n’est plus valable, mais nous serons ravis de préparer votre fête : demandez-nous un devis.'); return; }
+      store.set('mg_reprise', { code, offre: j.offre });
+      store.set('mg_offre_vue', '');
+      const c = store.get('mg_contact', {});
+      if (!c.email && !c.tel && j.contact) store.set('mg_contact', { nom: j.contact.nom || '', email: j.contact.email || '', tel: j.contact.tel || '', societe: j.contact.societe || '', cp: '' });
+      const ev = store.get('mg_evt', {});
+      if (!ev.evt && !ev.date && j.evenement) store.set('mg_evt', { ...ev, evt: j.evenement.type, date: j.evenement.date });
+      montrer();
+    }).catch(() => {});
+  })();
   /* temps passé (copie de public/admin/admin.js) : une personne de l'équipe connectée qui vérifie le site travaille aussi */
   if (/(?:^|;\s*)mg_eq=1/.test(document.cookie)) {
     let geste = Date.now(), signe = 0, fini = false;
@@ -314,6 +341,9 @@
       if (q.get('go') === '1') { essai = +q.get('essai') || 0; lance(); }
       else setTimeout(() => compo.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     };
+    /* nombre d'invités déjà donné (pavé de l'accueil, devis…) : prérempli dans l'encadré (Jean-Luc, 2026-12-01) ; un lien partagé passe avant */
+    const invMemo = +(store.get('mg_evt', {}).invites) || 0;
+    if (invMemo > 0 && f.elements.invites) f.elements.invites.value = invMemo;
     ouvreLien();
     /* un critère change (régime, spécialités, invités, budget, options) : l'ancienne proposition s'efface aussitôt */
     ['input', 'change'].forEach(ev => f.addEventListener(ev, () => { if (!out.hidden) { essai = 0; vider(); } }));
@@ -1065,6 +1095,25 @@
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
     });
   }
+  /* page Anniversaire : demande courte de particulier, sans sélection, marquée « Anniversaire » (Jean-Luc 2026-11-30) */
+  const annForm = $('[data-anniversaire]');
+  if (annForm) {
+    const ad = annForm.querySelector('[name=date]'); if (ad) ad.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'cp']) if (c0[k] && annForm[k] && !annForm[k].value) annForm[k].value = c0[k]; } catch { /* */ }
+    annForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!annForm.checkValidity()) { annForm.reportValidity(); return; }
+      const btn = $('[data-send]', annForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
+      const f = Object.fromEntries(new FormData(annForm));
+      try { const c0 = store.get('mg_contact') || {}; store.set('mg_contact', { ...c0, nom: f.nom, email: f.email, tel: f.tel, cp: f.cp }); } catch { /* */ }
+      try {
+        const r = await post('/api/demandes', { ...f, anniversaire: true, lignes: [] });
+        conversion('demande', r.ref);
+        annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(String(f.nom).split(' ')[0])} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Un conseiller Magnolia vous rappelle et vous envoie votre devis sous 24 h.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
+        annForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
+    });
+  }
   const avisForm = $('[data-avis]');
   avisForm?.addEventListener('submit', async e => {
     e.preventDefault();
@@ -1072,12 +1121,66 @@
     try { await post('/api/avis', Object.fromEntries(new FormData(avisForm))); avisForm.innerHTML = '<p class="ok">Merci beaucoup ! Votre avis sera publié après relecture par l’équipe.</p>'; }
     catch (err) { toast(err.message); }
   });
-  const lien = $('[data-lien]');
+  /* espace client (Jean-Luc 2026-11-30) : connexion e-mail + mot de passe, lien « première connexion / oubli », onglets */
+  const lien = $('[data-lien]'), conn = $('[data-connexion]');
+  $$('[data-bascule]').forEach(b => b.addEventListener('click', () => {
+    if (!lien || !conn) return;
+    const versLien = !conn.hidden;
+    conn.hidden = versLien; lien.hidden = !versLien;
+    const de = versLien ? conn : lien, vers = versLien ? lien : conn;
+    if (de.email.value && !vers.email.value) vers.email.value = de.email.value;
+    vers.email.focus();
+  }));
+  $$('[data-voir]').forEach(b => b.addEventListener('click', () => {
+    const i = b.previousElementSibling, vis = i.type === 'password';
+    i.type = vis ? 'text' : 'password'; b.textContent = vis ? 'Masquer' : 'Afficher';
+  }));
+  const occupe = (f, oui) => { const b = $('button:not([type=button])', f); if (b) b.disabled = oui; };
+  conn?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('[data-msg]', conn);
+    if (!conn.email.value.trim() || !conn.password.value) { msg.textContent = 'Indiquez votre e-mail et votre mot de passe.'; return; }
+    occupe(conn, true); msg.textContent = '';
+    try { await post('/api/client/connexion', { email: conn.email.value.trim(), password: conn.password.value }); location.replace('/espace-client'); }
+    catch (err) { msg.textContent = err.message; occupe(conn, false); }
+  });
   lien?.addEventListener('submit', async e => {
     e.preventDefault();
-    try { await post('/api/client/lien', { email: lien.email.value }); $('[data-lien-msg]').textContent = 'Si une demande existe avec cette adresse, un lien de connexion vient de vous être envoyé. Pensez à regarder vos courriers indésirables.'; }
-    catch (err) { $('[data-lien-msg]').textContent = err.message; }
+    const msg = $('[data-lien-msg]', lien);
+    if (!lien.email.value.trim()) { msg.textContent = 'Indiquez votre adresse e-mail.'; return; }
+    occupe(lien, true);
+    try { await post('/api/client/lien', { email: lien.email.value.trim() }); msg.textContent = 'C’est envoyé ! Si cette adresse est connue chez nous, vous recevez un lien pour choisir votre mot de passe (valable 24 heures). Pensez à regarder vos courriers indésirables.'; }
+    catch (err) { msg.textContent = err.message; }
+    occupe(lien, false);
   });
+  $$('[data-mdp]').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('[data-msg]', f), p1 = f.password.value, p2 = f.password2.value;
+    if (p1.length < 8) { msg.textContent = 'Le mot de passe doit faire au moins 8 caractères.'; return; }
+    if (p1 !== p2) { msg.textContent = 'Les deux mots de passe ne sont pas identiques.'; return; }
+    occupe(f, true);
+    try {
+      await post('/api/client/mot-de-passe', { password: p1, ...(f.dataset.mdp ? { t: f.dataset.mdp } : {}) });
+      if (f.dataset.mdp) return location.replace('/espace-client');
+      msg.textContent = '✓ Mot de passe enregistré. Vous pourrez vous connecter avec votre e-mail et ce mot de passe.';
+      f.reset();
+      const bd = $('.esp-bandeau-mdp'); if (bd) bd.hidden = true;
+    } catch (err) { msg.textContent = err.message; }
+    occupe(f, false);
+  }));
+  const esp = $('[data-espace]');
+  if (esp) {
+    const ouvrir = (k, push) => {
+      $$('[data-onglet]', esp).forEach(a => { const on = a.dataset.onglet === k; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); });
+      $$('[data-panel]', esp).forEach(p => { p.hidden = p.dataset.panel !== k; });
+      if (push) history.replaceState(null, '', '?o=' + k);
+    };
+    $$('[data-onglet], [data-onglet-lien]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault(); ouvrir(a.dataset.onglet || a.dataset.ongletLien, true);
+      if (a.dataset.ongletLien) $('[data-panel="infos"] input[type=password]', esp)?.focus();
+    }));
+  }
+  if (/^\/facture\//.test(location.pathname) && new URLSearchParams(location.search).get('imprimer') === '1') addEventListener('load', () => setTimeout(() => print(), 400));
   const cf = $('[data-com] [data-com-form]');
   if (cf) {
     const token = cf.closest('[data-com]').dataset.com;

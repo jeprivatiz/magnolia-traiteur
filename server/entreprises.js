@@ -105,7 +105,7 @@ function creerEntreprises({ store, log = console, totaux }) {
     if (ids.size) for (const { id: did, data: d } of await store.list('demandes')) if (ids.has(d.clientId) && d.contact && d.contact.societe !== nom) await store.set('demandes/' + did, { ...d, contact: { ...d.contact, societe: nom } });
   }
 
-  function routes(A, { sameSite, json, wrap, audit }) {
+  function routes(A, { sameSite, json, wrap, audit, peutEffacer = (q, r, n) => n() }) {
     A.get('/entreprises', wrap(async (req, res) => {
       const { items } = await annuaire();
       const q = sansAcc(req.query.q || '').trim().slice(0, 80), mots = q.split(/\s+/).filter(Boolean);
@@ -170,7 +170,8 @@ function creerEntreprises({ store, log = console, totaux }) {
       res.json({ ok: true });
     }));
     /* supprimer une entreprise : ses contacts restent, simplement détachés */
-    A.delete('/entreprises/:id', sameSite, wrap(async (req, res) => {
+    /* droit « Effacer des contacts et des entreprises » (Jean-Luc, 2026-12-01) */
+    A.delete('/entreprises/:id', sameSite, peutEffacer, wrap(async (req, res) => {
       const e = await store.get('entreprises/' + req.params.id);
       if (!e) return res.json({ ok: true });
       let n = 0;

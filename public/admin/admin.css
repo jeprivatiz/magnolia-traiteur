@@ -630,6 +630,7 @@ a.qs-back { display: inline-flex; align-items: center; text-decoration: none; }
 .side .tabs .chip[data-tab="factures"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 10h18M7 15h3'/%3E%3C/svg%3E")}
 .side .tabs .chip[data-tab="agenda"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='16.5' rx='2.5'/%3E%3Cpath d='M3 9.5h18M8 2.5v4M16 2.5v4'/%3E%3Cpath d='M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2'/%3E%3C/svg%3E")}
 .side .tabs .chip[data-tab="clients"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E")}
+.side .tabs .chip[data-tab="recherche"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21M7.5 9h6M7.5 12h4'/%3E%3C/svg%3E")}
 .side .tabs .chip[data-tab="catalogue"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18h18M5 18a7 7 0 0 1 14 0M12 8V6M10 6h4'/%3E%3C/svg%3E")}
 .side .tabs .chip[data-tab="lieux"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V9a7 7 0 0 1 14 0v12z'/%3E%3Cpath d='M12 4v17'/%3E%3C/svg%3E")}
 .side .tabs .chip[data-tab="site"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'/%3E%3Ccircle cx='12' cy='13.5' r='3.5'/%3E%3C/svg%3E")}
@@ -895,8 +896,18 @@ td.ck input, th.ck input { width: 20px; height: 20px; accent-color: #1f3d34; cur
 .df-chip small { opacity: .7; font-weight: 500; margin-left: 2px; }
 .df-accord { align-self: end; margin-bottom: 14px; }
 .df-autre[hidden] { display: none; }
-.df-compte { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 16px 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--bo-tint, #eef2ef); }
-.df-compte b { font-size: 2rem; line-height: 1; color: var(--bo-green, #1F3D36); }
+.df-compte { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 12px 0 16px; padding: 14px 18px; border-radius: 14px; background: var(--vert, #1F3D36); color: #fff; box-shadow: 0 6px 18px rgba(31, 61, 54, .25); }
+/* compteur bien visible, qui baisse à chaque critère (Jean-Luc, 2026-12-01) */
+.df-cl1 { font-size: .95rem; font-weight: 500; opacity: .9; }
+.df-nbw { display: inline-flex; align-items: baseline; gap: 8px; }
+.df-compte b { font-size: 2.6rem; line-height: 1; font-weight: 700; color: var(--or-2, #c9a56b); }
+.df-sur { font-size: 1rem; opacity: .85; }
+.df-nbl { flex-basis: 100%; font-size: .85rem; opacity: .85; }
+.df-nbl:empty { display: none; }
+.df-raz { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .7); background: transparent; color: #fff; font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; white-space: nowrap; }
+.df-raz:hover, .df-raz:focus-visible { background: #fff; color: var(--vert, #1d3b2f); }
+@media (max-width: 900px) { .df-compte { top: 66px; padding: 10px 14px; } .df-compte b { font-size: 2.2rem; } .df-raz { padding: 6px 12px; font-size: .85rem; } }
+.df-compte.pop b { display: inline-block; animation: clpop .35s ease; }
 .df-lh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .df-lh input[type=search] { flex: 1; min-width: 180px; }
 .df-acts { margin: 8px 0; }
@@ -1488,7 +1499,7 @@ input.verrou { background: var(--doux); color: var(--gris); cursor: not-allowed;
 .k4 small{font-size:10.5px;color:var(--bo-soft);text-transform:uppercase;letter-spacing:.04em;font-weight:600;display:inline-flex;align-items:center;gap:4px}
 .k4 b{font-weight:650;font-size:14px;color:var(--bo-ink)}
 .k4 .ttc b{font-size:15.5px}
-.k4 .mg.pos b{color:var(--ok)}.k4 .mg.neg b{color:var(--ko)}
+.k4 .mg.pos b{color:var(--ok,#23704a)}.k4 .mg.neg b{color:var(--ko,#b8382b)}
 .k4.partiel .mg b{opacity:.75}
 .k4m{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#d0261b;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;text-transform:none;letter-spacing:0}
 .k4pop{display:none;position:absolute;right:-8px;top:calc(100% + 6px);z-index:30;width:270px;max-width:80vw;background:var(--bo-card,#fff);color:var(--bo-ink);border:1px solid #e8b4ae;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:10px 12px;text-align:left;white-space:normal;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px}
@@ -2958,3 +2969,114 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .plan-t th { font-size: 13px; text-transform: capitalize; }
 .plan-t input[type=checkbox] { width: 20px; height: 20px; accent-color: #1d3b2f; }
 .plan-tj { color: #8a6a35; }
+
+/* ---------- Relance anniversaire (CRM, server/relance-anniv.js) : réutilise les styles du Remarketing (.rk-*) ---------- */
+#raf select, #raf input, #raf textarea { background: var(--bo-card, #fff); border: 1.5px solid #cfc6b3; border-radius: 10px; padding: 9px 11px; font: inherit; color: var(--bo-ink, #1d2b26); width: 100%; box-sizing: border-box; }
+#raf select:focus, #raf input:focus, #raf textarea:focus { outline: 2px solid var(--or, #b08a4f); outline-offset: 1px; border-color: var(--or, #b08a4f); }
+#raf label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 600; margin: 0 0 10px; }
+#raf .rk-steps { margin: 14px 0 12px; }
+.ra-bar .ra-ex { font-weight: 500; }
+.ra-bar .ra-ex input, .ra-tout input, .ra-ck input { width: 18px; height: 18px; accent-color: var(--or, #b08a4f); }
+.ra-env { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px; background: #f6efe2; border: 1px solid #e6d9bf; }
+.ra-env label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 600; }
+.ra-env .ra-tout { flex-direction: row; align-items: center; gap: 8px; align-self: center; }
+.ra-env select { background: #fff; border: 1.5px solid #cfc6b3; border-radius: 10px; padding: 9px 11px; font: inherit; max-width: 100%; }
+.ra-env .btn { margin-left: auto; }
+.ra-p .rk-p-h { align-items: center; }
+.ra-ck { flex: none; width: 26px; display: flex; align-items: center; }
+.ra-p .rk-p-n { flex: 1; }
+.ra-date b { color: var(--vert, #1d3b2f); white-space: nowrap; }
+.ra-date small { text-align: right; }
+.ra-p.ra-off { opacity: .62; background: #faf8f4; }
+.rk-env.ra-bloque { background: #fbeceb; border-color: #f0c9c5; color: #8a2d24; }
+@media (max-width: 720px) {
+  .ra-p .rk-p-h { flex-direction: row; flex-wrap: wrap; }
+  .ra-p .rk-p-m { flex-basis: 100%; padding-left: 38px; text-align: left; }
+  .ra-env .btn { margin-left: 0; width: 100%; }
+}
+#raf textarea { resize: vertical; line-height: 1.45; }
+.ra-essai-res { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6efe2; border: 1px solid #e6d9bf; font-size: .88rem; line-height: 1.5; }
+.vt-act { white-space: nowrap; } .vt-act .btn { margin-right: 8px; }
+/* « Envoyer le message » à droite de l'aperçu (Jean-Luc, 2026-12-01) */
+.df-voir { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.df-env2 { background: var(--vert, #1d3b2f); color: #fff; }
+.df-env2:disabled { opacity: .45; cursor: not-allowed; }
+/* devis parti tout seul : reste dans Demandes de devis jusqu'à « Je prends ce client » (Jean-Luc, 2026-12-01) */
+.table.jp .da-ok { display: block; width: fit-content; white-space: normal; max-width: 200px; margin-top: 8px; line-height: 1.35; }
+.table.jp td.act [data-prendre] { white-space: nowrap; }
+.table.jp .da-prendre { margin-top: 8px; white-space: nowrap; }
+.table.jp .da-signe { --c: var(--orange); font-weight: 700; }
+
+/* ===== Suivi client : cartes rangées (Jean-Luc, 2026-12-01) =====
+   En-tête en 4 colonnes titrées (Client · Événement · Commercial · Montant), puis la frise (inchangée),
+   l'alerte « sans nouvelles » et une seule rangée de boutons en bas. */
+.qs-card.qs-v2.qs-v2{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:18px 22px}
+#qs .qs-v2 > *{grid-column:auto;grid-row:auto}
+.qs-v2 .qs-hd{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:0;align-items:stretch}
+.qs-v2 .qs-col{min-width:0;padding:0 18px;border-left:1px solid var(--bo-line);display:flex;flex-direction:column;gap:3px}
+.qs-v2 .qs-col:first-child{padding-left:0;border-left:0}
+.qs-v2 .qs-col:last-child{padding-right:0}
+.qs-v2 .qs-lb{display:block;font-size:10.5px;color:var(--bo-soft);text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin-bottom:2px}
+.qs-v2 .qs-lb ~ .qs-lb{margin-top:8px}
+.qs-v2 .qs-li{font-size:13px;color:var(--bo-ink);line-height:1.45;overflow-wrap:anywhere}
+.qs-v2 .qs-ty{font-weight:700;font-size:14px}
+.qs-v2 .qs-cli{flex-direction:row;gap:12px;align-items:flex-start}
+.qs-v2 .qs-cli .qs-av{flex:0 0 44px;height:44px}
+.qs-v2 .qs-cli-t{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.qs-v2 .qs-cli-t .qs-li{color:var(--bo-soft)}
+.qs-v2 .qs-nm{font-size:16px;line-height:1.25}
+.qs-v2 .qs-cli-t .qs-tag{margin:0 0 3px}
+.qs-v2 .qs-sui > div{position:relative}
+.qs-v2 .qs-own-pick{margin-top:0;white-space:nowrap}
+.qs-v2 .qs-mt{align-items:flex-end;text-align:right}
+.qs-v2 .qs-mt .k4{grid-template-columns:repeat(2,auto);gap:6px 18px;margin:0}
+.qs-v2 .qs-mt .k4 .ttc b{font-size:17px}
+.qs-v2 > .qs-tl{padding:12px 0 2px;border-top:1px solid var(--bo-line)}
+.qs-v2 > .qs-alert{margin:0}
+.qs-v2 .qs-foot{padding-top:12px;border-top:1px solid var(--bo-line)}
+.qs-v2 .qs-foot .qs-acts{margin-left:auto}
+@container (max-width: 980px){
+  .qs-v2 .qs-hd{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 0}
+  .qs-v2 .qs-col:nth-child(3){padding-left:0;border-left:0}
+  .qs-v2 .qs-col:nth-child(3),.qs-v2 .qs-col:nth-child(4){padding-top:12px;border-top:1px solid var(--bo-line)}
+}
+@container (max-width: 600px){
+  .qs-card.qs-v2.qs-v2{padding:14px;gap:12px}
+  .qs-v2 .qs-hd{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 0}
+  .qs-v2 .qs-cli{grid-column:1 / -1;padding:0}
+  .qs-v2 .qs-col:nth-child(2){padding-left:0;border-left:0;padding-top:12px;border-top:1px solid var(--bo-line)}
+  .qs-v2 .qs-col:nth-child(3){padding-left:14px;border-left:1px solid var(--bo-line)}
+  .qs-v2 .qs-col:nth-child(4){grid-column:1 / -1;padding:12px 0 0;border-left:0;align-items:stretch;text-align:left}
+  .qs-v2 .qs-col:nth-child(3){padding-top:12px}
+  .qs-v2 .qs-mt .k4{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px 8px}
+  .qs-v2 .qs-mt .k4>div{align-items:flex-start}
+  .qs-v2 .qs-foot .qs-acts{margin:0;width:100%;justify-content:flex-start}
+}
+
+/* ===== Demandes de devis en cartes (Jean-Luc, 2026-12-01) : même rangement que le Suivi client ;
+   état du devis automatique + « Je prends ce client » + boutons sur une seule ligne en bas ===== */
+.da-list{container-type:inline-size;--or:#d9822b;--orbg:#fdf1e2}
+.da-card.new{box-shadow:inset 4px 0 0 var(--bo-gold),var(--bo-shadow)}
+.da-card .qs-cli-t .pill-ent{margin:0 0 3px}
+.da-card .qs-li a{color:inherit}
+.da-card .da-sel,.da-card .da-msg{color:var(--bo-soft);font-size:12.5px}
+.da-card .da-msg{font-style:italic}
+.da-card .qs-mt>small:not(.qs-lb){display:block;font-size:11px;color:var(--bo-soft);margin-top:4px}
+.da-card .qs-mt .k4.vide{display:block}
+.da-foot{flex-wrap:wrap}
+.da-etats{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.da-etats:empty{display:none}
+.da-etats .da-ok{margin:0;white-space:normal;padding:5px 12px;font-size:12.5px;line-height:1.3}
+.da-etats .da-signe{--c:var(--orange,#c2621a);font-weight:700}
+.da-etats .da-why{margin:0;max-width:none}
+.da-foot .qs-acts{align-items:center;flex-wrap:wrap}
+.da-foot .qs-acts .btn{margin:0}
+.da-foot .da-prendre{white-space:nowrap}
+.da-card .da-ref{color:var(--bo-soft);font-size:12px}
+.da-card .nw{white-space:nowrap}
+.presta-j{display:inline-block;margin-left:4px;padding:0 8px;border-radius:99px;background:var(--bo-tint);color:var(--bo-green);font-weight:700;font-size:12px;white-space:nowrap}
+/* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) */
+.qs-chrono{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:3px 9px;border-radius:8px;background:light-dark(#fdecea,#3a1d1a);border:1px solid light-dark(#f0b7b0,#6b3a33);color:#b8382b;font-weight:700;font-size:12px;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qs-chrono .chr-c{display:none}
+@container (max-width: 600px){.qs-chrono{padding:2px 6px;font-size:11.5px}.qs-chrono .chr-l{display:none}.qs-chrono .chr-c{display:inline}}
+.da-etats .qs-chrono{margin:0}

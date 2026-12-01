@@ -53,3 +53,8 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - /site/v/bandeaux/cocktails-buffets-4.mp4 (+ .jpg) : bandeau Cocktails & buffet français (29/11/2026, ordre demandé par Jean-Luc : la fête d'abord) = amies qui trinquent au champagne https://www.pexels.com/video/6396295/ et mains qui se servent au plateau de fromages https://www.pexels.com/video/6396312/ (Pavel Danilyuk), puis la scène de soirée (soiree.mp4), boucle en fondu.
 - Assiettes blanches (grande 25, petite 19, creuse 20, bol 15) : photos produit du fabricant, fond blanc, reprises à la demande de Jean-Luc (il achète ces assiettes chez ce fabricant) — public/site/c/materiel/grande-assiette-25cm, petite-assiette-19cm, assiette-creuse-20cm, bol-15cm .webp (2026-11-29).
 - Set de couverts 4 pièces (fourchette, couteau, cuillère, petite cuillère) : photo produit du fabricant, fond blanc, reprise à la demande de Jean-Luc — public/site/c/materiel/set-couverts-4-pieces.webp (2026-11-29).
+
+## Plateau de charcuteries et plateau de mini wraps (2026-11-30)
+- public/site/c/coffrets/plateau-charcuteries-fond-blanc-2.webp : Pexels 8963447 « Assorted Ham on a White Ceramic Plate », https://www.pexels.com/photo/assorted-ham-on-a-white-ceramic-plate-8963447/ (licence Pexels), détourée sur fond blanc.
+- public/site/c/coffrets/plateau-mini-wraps.webp : Pexels 5112578 « Wraps on Wooden Board », https://www.pexels.com/photo/wraps-on-wooden-board-5112578/ (licence Pexels), recadrée.
+- public/site/c/coffrets/plateau-charcuteries-3.webp (remplace la précédente, 2026-11-30) : Pexels 20856316 « Appetizer Slices of Salami and Pepperoni », https://www.pexels.com/photo/appetizer-slices-of-salami-and-pepperoni-20856316/ (licence Pexels), recadrée sur le grand plat.

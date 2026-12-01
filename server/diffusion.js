@@ -6,7 +6,7 @@
  * lien de désinscription signé.
  */
 const crypto = require('crypto');
-const { esc, euros } = require('./util');
+const { esc, euros, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 
 /* département d'un code postal (Corse : 2A / 2B ; DOM : 971…976) */
 function departement(cp) {
@@ -65,7 +65,7 @@ function profils({ clients, demandes, devis, factures, totaux }) {
 /* critères de la sélection (identiques pour l'e-mail et le SMS) */
 function filtrer(liste, canal, k = {}) {
   const min = Math.max(0, Math.round(+k.montantMin || 0)), deps = (k.deps || []).map(String), types = (k.types || []).map(String);
-  const q = String(k.q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mots = motsRecherche(k.q);
   return liste.filter(p => {
     if (canal === 'email' ? !p.emailOk || p.stopEmail : !p.mobile || p.stopSms) return false;
     if (k.statut === 'commandes' && !p.nbCommandes) return false;
@@ -80,7 +80,8 @@ function filtrer(liste, canal, k = {}) {
     if (k.contactDe?.length && !k.contactDe.includes(p.contactDe)) return false;
     if (k.civ && p.civ !== k.civ) return false;
     if (k.accord && !(canal === 'email' ? p.accordEmail : p.accordSms)) return false;
-    if (q && !(p.nom + ' ' + p.societe + ' ' + p.email + ' ' + p.tel).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)) return false;
+    /* chaque mot tapé doit se trouver dans la fiche, dans n'importe quel ordre (« Bernard Jean-Luc » trouve « Jean-Luc BERNARD ») */
+    if (mots.length) { const t = p.nom + ' ' + p.societe + ' ' + p.email + ' ' + p.tel + ' ' + String(p.tel || '').replace(/\D/g, ''); const h = pourRecherche(t), hc = sansEspaces(t); if (!mots.every(w => motTrouve(h, hc, w))) return false; }
     return true;
   });
 }
@@ -160,9 +161,9 @@ function corpsHtml(texte) {
   }).join('');
 }
 function emailHtml({ objet = '', titre = '', corps = '', bouton = null, photo = '', prenom = '', R = {}, site = '', lienDesinscription = '#', apercu = false }) {
-  const E = R.entreprise || {};
   const abs = u => !u ? '' : /^https?:\/\//.test(u) ? u : site + (u.startsWith('/') ? u : '/' + u);
-  const logo = E.logo && !/\.svg(\?|$)/i.test(E.logo) ? abs(E.logo) : '';
+  /* monogramme clair, sans fond, posé dans le bandeau vert (Jean-Luc 2026-11-30 : le logo de « Mon entreprise » a un fond blanc) */
+  const logo = abs('/brand/monogramme-email-clair.png');
   const texte = String(corps || '').replace(/\{prenom\}/gi, prenom || '').replace(/Bonjour\s+,/i, 'Bonjour,');
   const tel = String(R.telephone || '07 63 66 98 92');
   const btn = bouton && bouton.texte && /^https?:\/\//.test(abs(bouton.lien)) ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#b08a4f;border-radius:999px"><a href="${esc(abs(bouton.lien))}" style="display:inline-block;padding:14px 28px;font:600 16px/1 Arial,Helvetica,sans-serif;color:#ffffff;text-decoration:none">${esc(bouton.texte)}</a></td></tr></table>` : '';
@@ -171,14 +172,14 @@ function emailHtml({ objet = '', titre = '', corps = '', bouton = null, photo = 
 <div style="display:none;max-height:0;overflow:hidden">${esc(String(texte).replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 140))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3ddd2">
-<tr><td style="background:#1d3b2f;padding:26px 32px;text-align:center">${logo ? `<img src="${esc(logo)}" alt="Magnolia Traiteur" height="56" style="height:56px;max-width:220px;margin:0 auto 6px;display:block">` : ''}<div style="font:400 30px/1.1 Georgia,'Times New Roman',serif;color:#ffffff;letter-spacing:.5px">Magnolia</div><div style="font:600 11px/1.6 Arial,Helvetica,sans-serif;color:#c9a46a;letter-spacing:4px;text-transform:uppercase">Traiteur</div></td></tr>
+<tr><td style="background:#1d3b2f;padding:26px 32px;text-align:center">${logo ? `<img src="${esc(logo)}" alt="Magnolia Traiteur" width="66" height="56" style="width:66px;height:56px;margin:0 auto 10px;display:block;border:0">` : ''}<div style="font:400 30px/1.1 Georgia,'Times New Roman',serif;color:#ffffff;letter-spacing:.5px">Magnolia</div><div style="font:600 11px/1.6 Arial,Helvetica,sans-serif;color:#c9a46a;letter-spacing:4px;text-transform:uppercase">Traiteur</div></td></tr>
 ${photo ? `<tr><td><img src="${esc(abs(photo))}" alt="" width="600" style="display:block;width:100%;height:auto;max-height:320px;object-fit:cover"></td></tr>` : ''}
 <tr><td style="padding:32px 32px 8px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">
 ${titre ? `<h1 style="margin:0 0 18px;font:400 26px/1.25 Georgia,'Times New Roman',serif;color:#1d3b2f">${esc(titre)}</h1>` : ''}
 ${corpsHtml(texte)}${btn}
 </td></tr>
 <tr><td style="padding:0 32px 28px;font:15px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">L’équipe Magnolia Traiteur<br><a href="tel:${esc(tel.replace(/\s/g, ''))}" style="color:#1d3b2f;font-weight:bold;text-decoration:none">${esc(tel)}</a> · <a href="mailto:${esc(R.email || 'infos@magnoliatraiteur.fr')}" style="color:#1d3b2f">${esc(R.email || 'infos@magnoliatraiteur.fr')}</a></td></tr>
-<tr><td style="background:#efe7da;padding:18px 32px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5d6661">${esc(E.raisonSociale || 'Magnolia Traiteur')} · ${esc(R.adresse || '15 avenue de Norvège, 91140 Villebon-sur-Yvette')}<br>Livraison 7 j/7 à Paris et dans toute l’Île-de-France · <a href="${esc(site || '')}/" style="color:#5d6661">magnoliatraiteur.fr</a><br><br>Vous recevez cet e-mail car vous êtes client ou avez demandé un devis à Magnolia Traiteur.<br><a href="${esc(lienDesinscription)}" style="color:#1d3b2f;font-weight:bold"${apercu ? ' onclick="return false"' : ''}>Se désinscrire</a> : vous ne recevrez plus nos e-mails d’information.</td></tr>
+<tr><td style="background:#efe7da;padding:18px 32px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5d6661"><b style="color:#1d3b2f">Magnolia Traiteur</b> · <a href="${esc(site || '')}/" style="color:#5d6661">www.magnoliatraiteur.fr</a><br>Livraison 7 j/7 sur Paris et toute l’Île-de-France<br><br>Vous recevez cet e-mail car vous êtes client ou avez demandé un devis à Magnolia Traiteur.<br><a href="${esc(lienDesinscription)}" style="color:#1d3b2f;font-weight:bold"${apercu ? ' onclick="return false"' : ''}>Se désinscrire</a> : vous ne recevrez plus nos e-mails d’information.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function emailTexte({ titre = '', corps = '', bouton = null, prenom = '', R = {}, site = '', lienDesinscription = '' }) {

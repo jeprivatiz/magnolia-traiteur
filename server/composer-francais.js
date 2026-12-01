@@ -21,7 +21,8 @@ function produitsSpe(c, spe) {
 }
 /* produits proposés en premier en « Produits à l'unité » (Jean-Luc, 2026-11-29) : antillais = colombo de poulet d'abord
    (meilleure marge), puis cuisse de poulet boucané */
-/* Planteur maison (Jean-Luc, 2026-11-29) : choix proposé sur le compositeur antillais, 1 litre pour 3 invités */
+/* Planteur maison (Jean-Luc, 2026-11-29) : choix proposé sur le compositeur antillais, 1 litre pour 3 invités ; affiché à la place
+   de la bière (« 🍹 Planteur (maison, 1 litre) », Jean-Luc 2026-11-30 : plus de Heineken dans aucun moteur, seul le chinois garde la Tsingtao) */
 const AVEC_PLANTEUR = new Set(['buffet-antillais']), PLANTEUR_INVITES_PAR_LITRE = 3;
 const PRIORITES = { 'buffet-antillais': {
   plats: { toujours: [/colombo de poulet/i], ensuite: [/cuisse de poulet boucan/i] },
@@ -79,6 +80,8 @@ const CONSEIL_ART = '🍽️ Art de la table : assiettes, couverts et verres pou
 const AVEC_ASSORTIMENT = new Set(['buffet-indien', 'buffet-chinois']);
 /* ordre des choix de « Votre sélection » (Jean-Luc, 2026-11-30 : chinois = assortiment d'entrées en premier, buffet en dernier) */
 const ORDRE_CHOIX = { 'buffet-chinois': ['unite-e', 'unite-ep', 'unite', 'unite-pd', 'buffet'] };
+/* mot affiché à la place d'« Entrée » dans les choix du moteur (Jean-Luc, 2026-11-30 : « Mezzés, plat, dessert », « Mezzés + plat ») */
+const MOT_ENTREE = { 'buffet-libanais': 'Mezzés' };
 const AVEC_SANS_PORC = new Set(['buffet-chinois', 'buffet-antillais', 'buffet-indien', 'buffet-libanais', 'carte-magnolia']);
 const PORC = /porc|lardons?|jambon|saucisses?|chorizo|bacon|saindoux/i;
 const PORC_DOUTE = /riz cantonais|assortiment de bouch[ée]es vapeur|raviolis p[ée]kinois|raviolis vietnamiens|rouleaux de printemps|b[òo]\s*b[úu]n|potage p[ée]kinois|toasts aux crevettes|riz gluant|boudin|assiette cr[ée]ole|assortiment d.entr[ée]es antillaises|coffret antillais|haricots rouges|momos|tartiflette|bourguignon|paupiette|bolognaise/i;
@@ -133,7 +136,11 @@ const SOFTS = [
 /* Bière (Jean-Luc, 2026-11-30) : choix « Bière » à part dans le moteur (Oui / Non, comme le vin), 1 canette de 33 cl pour 2 invités, la moins chère des canettes
    de bière en ligne et avec un prix dans La cave (Heineken 33 cl) ; rien tant que la fiche n'a pas de prix. */
 const BIERE_INVITES_PAR_CANETTE = 2;
-const BIERE = /bi[eè]re|heineken/i;
+const BIERE = /bi[eè]re|heineken|tsingtao/i;
+/* choix « Bière » SEULEMENT sur le moteur Buffet chinois, avec la Tsingtao (Jean-Luc, 2026-11-30) : retiré de tous les autres
+   moteurs (la Heineken sert aux plateaux repas livrés). */
+const BIERE_SPE = { 'buffet-chinois': /tsingtao/i };
+const BIERE_NOM = { 'buffet-chinois': 'chinoise, Tsingtao 33 cl' };
 /* Vin : 1 bouteille de 75 cl pour 3 invités (2 verres chacun), en nombre de bouteilles 50 % blanc, 30 % rouge, 20 % rosé
    (Jean-Luc, 2026-11-29) ; le moins cher de chaque couleur ; les bouteilles restantes de l'arrondi vont d'abord au blanc */
 const VIN_INVITES_PAR_BOUTEILLE = 3;
@@ -250,8 +257,9 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
       extras.push({ nom: 'les boissons', lignes: L });
     }
   }
-  if (biere) {
-    const bi = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && BIERE.test(p.titre || '') && /canette|33 ?cl/i.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents)[0];
+  if (biere && BIERE_SPE[spe]) {
+    const T = (c.byRub.get(RUB_BOISSONS) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && BIERE.test(p.titre || '') && /canette|33 ?cl/i.test(p.titre || '')).sort((a, b) => a.prixCents - b.prixCents);
+    const bi = T.find(p => BIERE_SPE[spe].test(p.titre || ''));
     if (bi) extras.push({ nom: 'la bière', lignes: [ligne(bi, Math.max(bi.min || 1, Math.ceil(invites / BIERE_INVITES_PAR_CANETTE)), 'Bière')] });
   }
   if (vin) {
@@ -380,7 +388,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     if (food > budget * MARGE_BUDGET) {
       messages.push(`Votre budget est insuffisant pour la nourriture : notre ${nomType} le plus économique revient à ${eu(food)} TTC pour ${invites} invités (${eu(f.prixCents)} par personne).`);
       /* spécialité : les produits à l'unité se composent selon le budget (Jean-Luc, 2026-11-29 : plus que 2 buffets antillais) */
-      if (spe) messages.push('Choisissez plutôt « Entrée + plat », « Plat + dessert » ou « Entrée, plat, dessert » à l’unité : nous composons votre menu selon votre budget.');
+      if (spe) { const E = MOT_ENTREE[spe] || 'Entrée'; messages.push(`Choisissez plutôt « ${E} + plat », « Plat + dessert » ou « ${E}, plat, dessert » à l’unité : nous composons votre menu selon votre budget.`); }
       if (extras.length) messages.push(`Les autres éléments demandés (${extras.map(e => e.nom).join(', ')}) s’ajoutent à ce montant.`);
     } else {
       const manque = extras.slice(gardes).map(e => e.nom);
@@ -408,4 +416,4 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
 }
 const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
 
-module.exports = { ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, BIERE_INVITES_PAR_CANETTE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
+module.exports = { MOT_ENTREE, BIERE_SPE, BIERE_NOM, ORDRE_CHOIX, CARTE, AVEC_ASSORTIMENT, AVEC_SANS_PORC, avecPorc, AVEC_PLANTEUR, PLANTEUR_INVITES_PAR_LITRE, composerFrancais, produitsSpe, options, pieces, DINATOIRE_MIN_PIECES, formules, SOFTS_PAR_PERSONNE, BIERE_INVITES_PAR_CANETTE, VIN_INVITES_PAR_BOUTEILLE, VINS, INVITES_PAR_SERVEUR, HEURES_PERSONNEL };
