@@ -1015,7 +1015,11 @@ function pagePlateaux(c, r) {
   const BK = '/site/c/plateaux-repas/bandeau-plateau-kraft.webp';
   const mediaK = `<img class="lpk-fond" src="/site/c/plateaux-repas/bandeau-plateau-fond.webp" alt="" aria-hidden="true"><div class="lpk-cadre"><img src="${BK}" alt="Plateau repas Magnolia vu de dessus : rouget, brie, pain, œufs et tartine, dans son coffret kraft" width="509" height="708" fetchpriority="high"></div>`;
   void media;
-  const hero = `<section class="phero land lp-hero lpk">${mediaK}<div class="phero-c wrap">
+  /* Jean-Luc (2026-12-01, 2e demande) : la vidéo Adobe Stock qu'il a fournie remplace la photo animée, en plein bandeau */
+  const V = '/site/v/plateaux-repas/bandeau-plateaux';
+  const mediaV = `<video poster="${V}.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true" data-autoplay><source src="${V}-tel.mp4" type="video/mp4" media="(max-width: 700px)"><source src="${V}.mp4" type="video/mp4"></video>`;
+  void mediaK;
+  const hero = `<section class="phero land lp-hero lpv">${mediaV}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
     ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
