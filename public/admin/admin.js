@@ -1393,8 +1393,8 @@
     const PC_HEURES = Array.from({ length: 22 * 4 }, (_, i) => { const m = 5 * 60 + i * 15, hh = Math.floor(m / 60) % 24, mm = m % 60; return `${hh} h${mm ? ' ' + String(mm).padStart(2, '0') : ''}`; });
     const pcHeure = (k, lab, v) => { v = String(v ?? ''); return `<label>${lab}<select data-f="${k}"><option value="">— Choisir —</option>${v && !PC_HEURES.includes(v) ? `<option selected>${esc(v)}</option>` : ''}${PC_HEURES.map(o => `<option${o === v ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`; };
     const pcRole = (k, lab) => `<div class="pc-role" data-role="${k}"><h3>${PC_ICO[k] || ''} ${esc(lab)}</h3><div class="pc-chips" data-chips="${k}">${pcChips(b, k)}</div>
-          <div class="pc-rech"><input type="search" data-pcrech="${k}" placeholder="🔍 Rechercher : équipe, prestataires…" aria-label="Rechercher une personne : ${esc(lab)}" autocomplete="off"><div class="pc-sugg" data-sugg="${k}" hidden></div></div>
-          <div class="pc-libre"><input data-pclibre="${k}" placeholder="ou tapez un nom" aria-label="Nom"><input data-pctel="${k}" type="tel" placeholder="Portable" aria-label="Portable"><button type="button" class="btn ghost sm" data-pcajout="${k}">Ajouter</button></div>
+          <div class="pc-rech"><input type="search" name="pc-search-${k}" data-pcrech="${k}" placeholder="🔍 Tapez un nom : toute la base Magnolia" aria-label="Rechercher une personne dans toute la base : ${esc(lab)}" role="combobox" aria-autocomplete="list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true"><div class="pc-sugg" data-sugg="${k}" hidden></div></div>
+          <div class="pc-libre"><input data-pclibre="${k}" name="pc-search-libre-${k}" placeholder="ou tapez un nom" aria-label="Nom" autocomplete="off" data-1p-ignore data-lpignore="true"><input data-pctel="${k}" type="tel" placeholder="Portable" aria-label="Portable"><button type="button" class="btn ghost sm" data-pcajout="${k}">Ajouter</button></div>
           <div class="pc-rbtn" data-pcrbtn="${k}">${pcMsgBtns(b, k)}</div>
           <button type="button" class="pc-hbtn" data-pchist="${k}">🕘 Historique des envois <b>${env.filter(v => v.groupe === k).length}</b></button></div>`;
     const inp = (k, lab, v, at = '') => `<label>${lab}<input data-f="${k}" value="${esc(v ?? '')}"${at}></label>`;
@@ -1424,7 +1424,7 @@
       </div>
       <section class="box pc-box"><h2>🕒 Horaires</h2><div class="pc-hor">${x.horaires.map(([k, lab]) => k === 'reprise' ? `<div class="pc-hrep"><span class="pc-hrepl">${lab} <small class="muted">(jour et heure)</small></span><div class="pc-hrep2"><label><span class="pc-sr">Jour de la reprise</span><input type="date" data-f="recuperation.date" data-twin="rdate" value="${esc((b.recuperation || {}).date || e.date || '')}"></label>${pcHeure('horaires.reprise', '<span class="pc-sr">Heure de la reprise</span>', h.reprise || (b.recuperation || {}).heure || '').replace('<select ', '<select data-twin="rheure" ')}</div></div>` : pcHeure('horaires.' + k, lab, h[k])).join('')}</div></section>
       <section class="box pc-box"><h2>👥 Équipe sur l’événement <button type="button" class="pc-hbtn pc-hall" data-pchist="">🕘 Historique de tous les envois <b>${env.length}</b></button></h2>
-        <p class="muted sm">Choisissez dans la liste (équipe Magnolia et prestataires des Contacts) ou tapez un nom. ${b.personnelDevis.length ? `<b>Prévu au devis :</b> ${esc(b.personnelDevis.join(' · '))}` : ''}</p>
+        <p class="muted sm">Tapez un nom, un prénom ou un métier : la recherche porte sur toute la base Magnolia (équipe, livreurs, prestataires et contacts). Si la personne n’y est pas, « Ajouter » la crée sur ce bon. ${b.personnelDevis.length ? `<b>Prévu au devis :</b> ${esc(b.personnelDevis.join(' · '))}` : ''}</p>
         <div class="pc-roles">${x.roles.map(([k, lab]) => pcRole(k, lab)).join('')}</div>
       </section>
       <section class="box pc-box"><h2>📋 À préparer <small class="muted pc-nb" data-pcnb></small></h2>
@@ -1523,12 +1523,35 @@
       $(`[data-pclignes] .pc-l[data-i="${s.dataset.itadd}"] .pc-itr:last-of-type [data-it="n"]`)?.focus();
     });
     /* recherche d'une personne (équipe + prestataires) : suggestions sous la case, un clic l'ajoute au groupe */
+    /* recherche dans TOUTE la base Magnolia (Jean-Luc, 2026-12-01) : équipe, livreurs, prestataires et tous les contacts ;
+       tous les mots, sans accents ni majuscules, prénom et nom dans n'importe quel ordre. D'abord la liste chargée (instantané), puis le serveur */
+    const motsP = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9@.]+/g, ' ').trim().split(' ').filter(Boolean);
+    const vaP = (mots, t) => { const m = motsP(t); return mots.every(w => m.some(x => x.startsWith(w))) || m.join('').includes(mots.join('')); };
+    const pcTrouves = {}; let pcMinut = 0, pcNo = 0;
     const sugg = (k, q) => {
-      const box = $(`[data-sugg="${k}"]`), n = String(q || '').trim().toLowerCase();
-      const deja = new Set((k === 'recuperateurs' ? [[k]] : PC.x.roles || []).flatMap(([r]) => (b()[r] || []).map(p => p.nom.toLowerCase())));
-      const L = PC.x.personnes.map((p, i) => ({ p, i })).filter(({ p }) => !deja.has(p.nom.toLowerCase()) && (!n || [p.nom, p.groupe, ...(p.metiers || [])].join(' ').toLowerCase().includes(n))).slice(0, 12);
-      box.innerHTML = L.length ? L.map(({ p, i }) => `<button type="button" data-pcpick="${k}:${i}"><b>${esc(p.nom)}</b><small>${esc([(p.metiers || []).join(', ') || p.groupe, p.tel].filter(Boolean).join(' · '))}</small></button>`).join('') : `<p class="muted sm">Personne trouvée${n ? ` : tapez le nom dans « ou tapez un nom » ci-dessous` : ''}.</p>`;
-      box.hidden = false;
+      const box = $(`[data-sugg="${k}"]`), t = String(q || '').trim(), mots = motsP(t);
+      const deja = new Set((k === 'recuperateurs' ? [[k]] : PC.x.roles || []).flatMap(([r]) => (b()[r] || []).map(p => motsP(p.nom).join(' '))));
+      const libre = p => !deja.has(motsP(p.nom).join(' '));
+      const loc = PC.x.personnes.filter(p => libre(p) && (!mots.length || vaP(mots, [p.nom, ...(p.metiers || [])].join(' '))));
+      const dessine = (L, cherche) => {
+        pcTrouves[k] = L;
+        const exact = L.some(p => motsP(p.nom).join(' ') === mots.join(' '));
+        box.innerHTML = (L.length ? L.map((p, i) => `<button type="button" data-pcpick="${k}:${i}"><b>${esc(p.nom)}</b><small>${esc([p.groupe, (p.metiers || []).join(', ') || p.societe, p.tel ? '📱 ' + p.tel : 'pas de portable'].filter(Boolean).join(' · '))}</small></button>`).join('') : (t && !cherche ? '<p class="muted sm">Aucune personne avec ce nom dans la base.</p>' : ''))
+          + (cherche ? '<p class="muted sm pc-cherche">🔎 Recherche dans toute la base…</p>' : '')
+          + (t && !exact ? `<button type="button" class="pc-sgnew" data-pcnew="${k}"><b>➕ Ajouter « ${esc(nomPropre(t))} »</b><small>Personne qui n’est pas dans la base : indiquez son portable dans la case juste en dessous</small></button>` : '')
+          + (!t ? '<p class="muted sm">Tapez un nom, un prénom ou un métier : la recherche porte sur toute la base Magnolia (équipe, prestataires, contacts).</p>' : '');
+        box.hidden = false;
+      };
+      dessine(loc.slice(0, 12), mots.length > 0);
+      clearTimeout(pcMinut); if (!mots.length) return;
+      const no = ++pcNo;
+      pcMinut = setTimeout(async () => {
+        let r; try { r = await api(A + '/personnes-recherche?max=25&q=' + encodeURIComponent(t)); } catch (e) { if (no === pcNo) dessine(loc.slice(0, 12), false); return; }
+        if (no !== pcNo) return;
+        const vus = new Set(), L = [];
+        for (const p of [...(r.personnes || []), ...loc]) { const c = motsP(p.nom).join(' ') + '|' + String(p.tel || '').replace(/\D/g, '').slice(-9); if (!libre(p) || vus.has(c)) continue; vus.add(c); L.push(p); }
+        dessine(L.slice(0, 25), false);
+      }, 220);
     };
     $$('[data-pcrech]').forEach(i => {
       i.addEventListener('focus', () => sugg(i.dataset.pcrech, i.value));
@@ -1541,7 +1564,9 @@
       const aj = e.target.closest('[data-pcajout]');
       if (aj) { const k = aj.dataset.pcajout, n = $(`[data-pclibre="${k}"]`), t = $(`[data-pctel="${k}"]`); const nom = nomPropre(n.value); if (!nom) { n.focus(); toast('Tapez d’abord un nom.', true); return; } ajouter(k, { nom, tel: t.value.trim(), email: '' }); n.value = ''; t.value = ''; return; }
       const pk = e.target.closest('[data-pcpick]');
-      if (pk) { const [k, i] = pk.dataset.pcpick.split(':'); const p = PC.x.personnes[+i]; ajouter(k, { nom: p.nom, tel: p.tel || '', email: p.email || '' }); const r = $(`[data-pcrech="${k}"]`); r.value = ''; $(`[data-sugg="${k}"]`).hidden = true; toast(`${p.nom} ajouté(e).`); return; }
+      const nw = e.target.closest('[data-pcnew]');
+      if (nw) { const k = nw.dataset.pcnew, r = $(`[data-pcrech="${k}"]`), n = $(`[data-pclibre="${k}"]`); n.value = nomPropre(r.value); r.value = ''; $(`[data-sugg="${k}"]`).hidden = true; $(`[data-pctel="${k}"]`).focus(); toast('Indiquez son portable, puis « Ajouter ».'); return; }
+      if (pk) { const [k, i] = pk.dataset.pcpick.split(':'); const p = (pcTrouves[k] || [])[+i]; if (!p) return; ajouter(k, { nom: p.nom, tel: p.tel || '', email: p.email || '' }); const r = $(`[data-pcrech="${k}"]`); r.value = ''; $(`[data-sugg="${k}"]`).hidden = true; toast(`${p.nom} ajouté(e).`); return; }
       const ir = e.target.closest('[data-itrm]');
       if (ir) { pcLire(); const [i, j] = ir.dataset.itrm.split(':'); b().lignes[+i].items.splice(+j, 1); redessiner(); PC.sale = true; return; }
       const inp = e.target.closest('[data-itnappe]');
