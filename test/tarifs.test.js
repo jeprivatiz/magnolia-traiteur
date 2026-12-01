@@ -54,6 +54,12 @@ test('Validation tarifs : fiche fournisseur, choix, document, scan privé', asyn
     assert.equal(f.nom, 'EXEMPLE'); assert.equal(f.prenom, 'Marie');
     const retire = d.produits[0].slug;
     await req('/api/admin/tarifs/specialite/' + spe.cle, { method: 'PUT', body: { fournisseurId: f.id, exclus: [retire], quantites: { [d.produits[1].slug]: '1 kg' }, duree: 24 } });
+    /* « Voir la grille » (Jean-Luc, 2026-12-01) : lecture seule, avec le prix validé */
+    await req('/api/admin/tarifs/specialite/' + spe.cle, { method: 'PUT', body: { fournisseurId: f.id, accordes: { [d.produits[1].slug]: 1234 } } });
+    const vg = await req('/api/admin/tarifs/fournisseurs/' + f.id + '/grille');
+    assert.equal(vg.status, 200); assert.match(vg.t, /Fournisseur Secret Essai/); assert.match(vg.t, /12,34\s€/); assert.match(vg.t, /1 kg/);
+    assert.ok(!vg.t.includes(d.produits[0].titre) || d.produits.filter(x => x.titre === d.produits[0].titre).length > 1, 'produit retiré absent');
+    assert.ok((await req('/api/admin/tarifs')).j.fournisseurs.find(x => x.id === f.id).specialites.includes(spe.cle));
     const doc = await req('/api/admin/tarifs/document/' + spe.cle);
     assert.equal(doc.status, 200);
     assert.match(doc.t, /TARIFS PRÉFÉRENTIELS ACCORDÉS À MAGNOLIA TRAITEUR/);
