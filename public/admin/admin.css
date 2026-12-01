@@ -3155,3 +3155,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-vit-i input { width: 22px; height: 22px; flex: 0 0 22px; accent-color: #1d3b2f; }
 .pl-vit-i.off { background: #fbeeee; border-color: #e9b9b9; }
 .pl-vit-i.off img { filter: grayscale(1); opacity: .6; }
+.pc-sugg .pc-sgnew { border-top: 1px dashed #d9cfb8; border-radius: 0 0 8px 8px; }
+.pc-sugg .pc-sgnew b { color: var(--bo-green, #1F3D36); }
+.pc-sugg .pc-cherche { font-style: italic; }
