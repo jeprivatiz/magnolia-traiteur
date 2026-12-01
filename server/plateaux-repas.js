@@ -206,6 +206,8 @@ async function initPlateauxRepas(store) {
   await seoSansPrix(store);
   await faitMaisonExotiques(store);
   await photoUnique(store);
+  await plateauLibanais(store);
+  await plateauEspagnol(store);
   await photoDuJourRemise(store);
 }
 /* Jean-Luc (2026-12-01) : le plateau du jour reprend sa photo d'avant (plateau noir : volaille sauce crème, flan, tarte aux pommes). Une fois. */
@@ -995,6 +997,88 @@ async function plateauIndien(store) {
   await store.set('_migr/plateauIndien', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-12-01) : un plateau libanais rejoint les incontournables, à composer comme le Palais de Jaipur (un plateau
+   à la fois) : houmous et taboulé compris, un mezzé chaud, un plat, un accompagnement et un dessert au choix, pris dans la
+   carte du Buffet libanais ; pain pita compris. Plat chaud à réchauffer 2 min. Boissons en supplément comme partout
+   (1 €, pas de Tsingtao). Prix fixés par Jean-Luc : 27,90 € TTC, achat 15 €. Une fois. */
+const LIBANAIS_SLUG = 'plateau-repas-saveurs-de-beyrouth';
+const LIBANAIS_CHOIX = {
+  entree: ['2 falafels', '2 sambousseks à la viande', '2 fatayers aux épinards', '2 rikakats au fromage'],
+  plat: ['Chich taouk, poulet mariné grillé', 'Kefta de bœuf grillée aux épices', 'Moussaka libanaise, aubergines et pois chiches'],
+  accomp: ['Riz oriental aux vermicelles', 'Boulghour à la tomate'],
+  dessert: ['2 baklawas aux pistaches', 'Mouhalabié à la fleur d’oranger'],
+};
+async function plateauLibanais(store) {
+  if (await store.get('_migr/plateauLibanais')) return;
+  if (!(await store.get('produits/' + LIBANAIS_SLUG))) {
+    const f = fiche(['saveurs-de-beyrouth', 'Saveurs de Beyrouth', 2790, '', [], ['Gluten', 'Sésame', 'Fruits à coque', 'Lait'], '', false], 2);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'À composer : houmous et taboulé, mezzé chaud, plat, accompagnement et dessert au choix · Falafels, sambousseks ou fatayers · Chich taouk, kefta ou moussaka · Pain pita.';
+    await store.set('produits/' + LIBANAIS_SLUG, { ...f, id: LIBANAIS_SLUG, slug: LIBANAIS_SLUG, titre: 'Plateau Saveurs de Beyrouth', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2790, coutCents: 1500, chaud: true, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs du Liban, composé à votre goût pour chaque plateau :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Mezzés froids** : houmous et taboulé',
+        '- **Mezzé chaud au choix** : ' + ouListe(LIBANAIS_CHOIX.entree),
+        '- **Plat au choix, à réchauffer 2 min** : chich taouk (poulet mariné grillé), kefta de bœuf grillée aux épices ou moussaka libanaise (végétarienne)',
+        '- **Accompagnement au choix** : riz oriental aux vermicelles ou boulghour à la tomate',
+        '- **Pain** : pain pita libanais',
+        '- **Dessert au choix** : 2 baklawas aux pistaches ou mouhalabié à la fleur d’oranger',
+        LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '',
+        LIVRE, DELAI],
+      photos: [{ ...PHOTO_UNIQUE }], photosOrigine: [{ src: '/site/c/libanais-mezzes.webp.webp', alt: 'Mezzés libanais : houmous, taboulé et falafels' }],
+      groupes: [
+        { ...groupePlateau('entree', 'Votre mezzé chaud', 'mezzé', 'Un mezzé chaud par plateau, en plus du houmous et du taboulé. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 plateaux avec falafels et 1 avec fatayers.', LIBANAIS_CHOIX.entree), masc: true },
+        groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', LIBANAIS_CHOIX.plat),
+        groupePlateau('accompagnement', 'Votre accompagnement', 'accompagnement', 'Un accompagnement par plateau, pour aller avec le plat. Indiquez combien de chaque.', LIBANAIS_CHOIX.accomp),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', LIBANAIS_CHOIX.dessert),
+        boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('le Jardin de Canton et le Palais de Jaipur')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('le Jardin de Canton et le Palais de Jaipur', 'le Jardin de Canton, le Palais de Jaipur et les Saveurs de Beyrouth') } });
+  await store.set('_migr/plateauLibanais', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-01) : plateau espagnol dicté par Jean-Luc : empanadas en entrée, paella en plat (à réchauffer 2 min),
+   tarte maison en dessert, pain. Garniture des empanadas au choix (un plateau à la fois). Pas de « fait maison » sur la fiche
+   (réservé aux plateaux chinois, antillais, indien, libanais). Prix PROPOSÉ par Claude, à valider : 24,90 € TTC, achat −40 %.
+   Photo provisoire commune à tous les plateaux (brouillon). Une fois. */
+const ESPAGNOL_SLUG = 'plateau-repas-fiesta-de-valence';
+const ESPAGNOL_CHOIX = { entree: ['2 empanadas au bœuf', '2 empanadas au poulet', '2 empanadas aux légumes'] };
+async function plateauEspagnol(store) {
+  if (await store.get('_migr/plateauEspagnol')) return;
+  if (!(await store.get('produits/' + ESPAGNOL_SLUG))) {
+    const f = fiche(['fiesta-de-valence', 'Fiesta de Valence', 2490, '', [], ['Gluten', 'Crustacés', 'Mollusques', 'Poissons', 'Œufs', 'Lait', 'Céleri'], '', false], 3);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'Empanadas au choix · Paella royale à réchauffer 2 min au micro-ondes · Tarte maison · Pain.';
+    await store.set('produits/' + ESPAGNOL_SLUG, { ...f, id: ESPAGNOL_SLUG, slug: ESPAGNOL_SLUG, titre: 'Plateau Fiesta de Valence', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2490, coutCents: achat(2490), chaud: true, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux couleurs de l’Espagne, avec sa paella :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Entrée au choix** : 2 empanadas au bœuf, au poulet ou aux légumes',
+        '- **Plat, à réchauffer 2 min** : paella royale (poulet, chorizo, gambas, moules et calamars, riz au safran)',
+        '- **Pain** : petit pain individuel',
+        '- **Dessert** : part de tarte maison',
+        LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '',
+        LIVRE, DELAI],
+      photos: [{ ...PHOTO_UNIQUE }], photosOrigine: [{ src: '/site/c/paella-royale/client-1.webp.webp', alt: 'Paella royale' }, { src: '/site/c/brochure/empanadas.webp', alt: 'Empanadas' }],
+      groupes: [
+        groupePlateau('entree', 'Vos empanadas', 'entrée', 'Deux empanadas par plateau, de la même garniture. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 au bœuf et 1 aux légumes.', ESPAGNOL_CHOIX.entree),
+        boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('le Palais de Jaipur et les Saveurs de Beyrouth')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('le Palais de Jaipur et les Saveurs de Beyrouth', 'le Palais de Jaipur, les Saveurs de Beyrouth et la Fiesta de Valence') } });
+  await store.set('_migr/plateauEspagnol', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
    pour la boisson du plateau Prestige. Prix proposés par Claude (à valider), achat dans le rapport des vins de la cave.
    Photos : haut des bouteilles de la cave, sans étiquette, en attendant de vraies photos. Une fois. */
@@ -1245,4 +1329,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
