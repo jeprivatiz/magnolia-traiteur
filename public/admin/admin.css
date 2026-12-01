@@ -3134,3 +3134,14 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-jauge span { display: block; height: 100%; background: var(--bo-green, #1F3D36); border-radius: 99px; }
 .pl-jauge.plein span { background: #b3261e; }
 .pl-jl { display: block; color: #7a6a4f; margin-bottom: 6px; }
+
+/* livreurs des plateaux repas (Jean-Luc, 2026-12-01) */
+.pl-lv { min-width: 190px; }
+.pl-lvsel { width: 100%; min-width: 170px; font-size: .9rem; padding: 6px 8px; }
+.pl-lvst { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 5px; font-size: .85rem; }
+.pl-tour-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pl-tour-l { margin: 10px 0 2px; }
+.pl-tour ul { padding-left: 18px; }
+.pl-tour li { margin: 6px 0 10px; }
+.pl-tour-sel { margin-top: 5px; max-width: 320px; }
+.pl-sans { color: #b3261e; }

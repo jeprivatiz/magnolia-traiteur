@@ -94,6 +94,9 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
     message: s(demande?.message, 600),
     plateaux, autres, nbPlateaux: plateaux.reduce((t, x) => t + x.qte, 0), ttcCents: totaux(devis).ttcCents,
     paiement: devis.commandeDirecte?.paiement || (devis.paiementDemande?.especesCents ? 'especes' : ''), especesCents: devis.paiementDemande?.especesCents || (devis.commandeDirecte?.paiement === 'especes' ? totaux(devis).ttcCents : 0),
+    /* livreur : ce qu'il doit encaisser (espèces), ou rien si c'est déjà réglé */
+    regle: !!(devis.regle || devis.commandeDirecte?.payeLe),
+    encaisserCents: devis.regle || devis.commandeDirecte?.payeLe ? 0 : (devis.paiementDemande?.especesCents || (devis.commandeDirecte?.paiement === 'especes' ? totaux(devis).ttcCents : 0)),
   };
 }
 const estCommandePlateaux = (devis, bySlug) => (devis?.lignes || []).some(l => estPlateau(bySlug.get(l.produit)));
@@ -225,4 +228,64 @@ function exemple(plateaux = [], date = '') {
   };
 }
 
-module.exports = { CONTENUS, HORAIRE_DEFAUT, RECAP_HEURE, estPlateau, nomPlateau, nettoyerReglages, commandeDepuis, estCommandePlateaux, pourPersonne, sms, smsTexte, sujet, emailHtml, pageHtml, corpsHtml, recapJour, recapSms, exemple };
+/* ---------- livreurs (Jean-Luc, 2026-12-01) : chaque commande reçoit un livreur, prévenu par SMS et/ou e-mail ---------- */
+const eurosTxt = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+function nettoyerLivreurs(l = []) {
+  return (Array.isArray(l) ? l : []).slice(0, 50).map(p => {
+    const canaux = ['sms', 'email'].filter(c => (Array.isArray(p?.canaux) ? p.canaux : []).includes(c));
+    return { id: s(p?.id, 20) || 'l' + rid(6), nom: nomPropre(s(p?.nom, 80)), tel: s(p?.tel, 30), email: s(p?.email, 160).toLowerCase(), canaux: canaux.length ? canaux : ['sms'], actif: p?.actif !== false };
+  }).filter(p => p.nom);
+}
+const boissonsDe = cmd => { const m = new Map(); for (const x of cmd.plateaux) for (const g of x.choix) if (/boisson/i.test(g.titre)) for (const i of g.items) m.set(i.label, (m.get(i.label) || 0) + (i.n || x.qte)); return [...m].map(([label, n]) => ({ label, n })); };
+const adresseLivreur = a => [a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+const mapsUrl = a => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(adresseLivreur(a));
+const wazeUrl = a => 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(adresseLivreur(a));
+function encaisserTexte(cmd) { return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
+function livreurSms(cmd, lien = '') {
+  const b = boissonsDe(cmd);
+  const L = [
+    `Magnolia - Livraison plateaux repas${cmd.numero ? ' (' + cmd.numero + ')' : ''}${cmd.essai ? ' - ESSAI' : ''}`,
+    `${cmd.date ? jourCourt(cmd.date) : 'Date a fixer'}, ${horaireDe(cmd)}`,
+    `Client : ${[cmd.client.nom, cmd.client.societe].filter(Boolean).join(' - ')}${cmd.client.tel ? ' - ' + cmd.client.tel : ''}`,
+    `Adresse : ${adresseLivreur(cmd.adresse) || 'a confirmer'}`,
+    cmd.acces ? 'Acces : ' + cmd.acces : '', cmd.contactSurPlace ? 'Sur place : ' + cmd.contactSurPlace : '',
+    `A livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''} (${cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', ')})`,
+    b.length ? 'Boissons : ' + b.map(x => `${x.n} ${etiquette(x.label)}`).join(', ') : '',
+    cmd.autres.length ? 'Aussi : ' + cmd.autres.map(ligneAutre).join(', ') : '',
+    encaisserTexte(cmd),
+    lien ? 'Itineraire, appel du client et bouton Livre : ' + lien : '',
+  ];
+  let t = versGsm(L.filter(Boolean).join('\n'));
+  if (t.length > 600) t = versGsm(L.filter((x, i) => x && i !== 4 && i !== 5 && i !== 7).join('\n'));
+  return t;
+}
+function livreurEmailHtml(cmd, lien = '') {
+  const b = boissonsDe(cmd), a = cmd.adresse;
+  return `<div style="font-family:Arial,sans-serif;color:#222;max-width:640px">${cmd.essai ? '<p><b style="color:#b3261e">ESSAI : livraison imaginaire, rien à livrer.</b></p>' : ''}
+    <p style="font-size:15px">Une livraison de plateaux repas vous est attribuée${cmd.numero ? ` (commande <b>${esc(cmd.numero)}</b>)` : ''}.</p>
+    <table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #eadfca">
+      <tr><td style="padding:12px;background:#1d3b2f;color:#fff"><b style="font-size:17px">🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><br><span style="color:#e8d6a8">${esc(horaireDe(cmd))}</span></td></tr>
+      <tr><td style="padding:12px;font-size:15px;line-height:1.6"><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? ' · ' + esc(cmd.client.societe) : ''}${cmd.client.tel ? `<br>📞 <a href="tel:${esc(cmd.client.tel.replace(/\s/g, ''))}">${esc(cmd.client.tel)}</a>` : ''}<br>📍 ${esc(adresseLivreur(a) || 'adresse à confirmer')}<br><a href="${esc(mapsUrl(a))}">Itinéraire Google Maps</a> · <a href="${esc(wazeUrl(a))}">Waze</a>${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}</td></tr>
+      <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:15px"><b>À livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</b><ul style="margin:6px 0">${cmd.plateaux.map(x => `<li>${nb(x.qte)} × ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `Boissons : ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}` : ''}</td></tr>
+      <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:16px;${cmd.encaisserCents > 0 ? 'background:#fff4d6' : ''}"><b>${cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser'}</b></td></tr>
+    </table>
+    ${lien ? `<p style="margin-top:16px"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Ouvrir la fiche de livraison (itinéraire, appel, « Livré »)</a></p>` : ''}</div>`;
+}
+/* fiche du livreur, sans connexion : gros boutons pour le téléphone */
+function livreurPageHtml(cmd, { token = '', livreLe = '', livreur = '' } = {}) {
+  const a = cmd.adresse, b = boissonsDe(cmd), tel = (cmd.client.tel || '').replace(/\s/g, '');
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Livraison · ${esc(cmd.client.societe || cmd.client.nom)}</title>
+  <style>body{margin:0;background:#f6f1e6;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#1f2a24}main{max-width:560px;margin:0 auto;padding:14px 14px 40px}.h{background:#1d3b2f;color:#fff;border-radius:14px;padding:14px 16px}.h b{font-size:19px}.h span{color:#e8d6a8;display:block;margin-top:2px}.c{background:#fff;border:1px solid #eadfca;border-radius:14px;padding:14px 16px;margin-top:12px;font-size:16px;line-height:1.5}.c h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#7a6a4f;margin:0 0 6px}.bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.bt a,.bt button{flex:1 1 140px;text-align:center;text-decoration:none;border:0;border-radius:12px;padding:14px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}.g{background:#1d3b2f;color:#fff}.o{background:#b8913a;color:#fff}.w{background:#fff;color:#1d3b2f;border:1.5px solid #1d3b2f!important}.big{font-size:22px;font-weight:800;color:#1d3b2f}ul{margin:4px 0;padding-left:20px}.enc{background:#fff4d6;border-color:#e6c46a}.ok{background:#e6f2ea;border-color:#9cc8a9;color:#1d5b34;font-weight:700}.liv{width:100%;font-size:19px;padding:18px;margin-top:14px}</style></head>
+  <body><main>
+  <div class="h"><b>🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><span>${esc(horaireDe(cmd))}${cmd.numero ? ' · commande ' + esc(cmd.numero) : ''}</span></div>
+  <div class="c"><h2>Client</h2><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? '<br>' + esc(cmd.client.societe) : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}${tel ? `<div class="bt"><a class="g" href="tel:${esc(tel)}">📞 Appeler ${esc(cmd.client.tel)}</a><a class="w" href="sms:${esc(tel)}">💬 SMS</a></div>` : ''}</div>
+  <div class="c"><h2>Adresse</h2>📍 ${esc(adresseLivreur(a) || 'à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}<div class="bt"><a class="g" href="${esc(mapsUrl(a))}">🗺 Google Maps</a><a class="w" href="${esc(wazeUrl(a))}">🚗 Waze</a></div></div>
+  <div class="c"><h2>À livrer</h2><p class="big">${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
+  <div class="c ${cmd.encaisserCents > 0 ? 'enc' : ''}"><h2>Paiement</h2><b>${cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser'}</b></div>
+  ${livreur ? `<p style="color:#7a6a4f;font-size:14px;margin:12px 4px 0">Livreur : ${esc(livreur)}</p>` : ''}
+  <div id="etat">${livreLe ? `<div class="c ok">✅ Livré le ${esc(dateFr(livreLe, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</div>` : token ? `<div class="bt"><button class="o liv" id="livre">✅ C’est livré</button></div>` : ''}</div>
+  ${token && !livreLe ? `<script>document.getElementById('livre').onclick=async function(){this.disabled=true;this.textContent='Envoi…';try{const r=await fetch('/api/livraison-plateaux/${esc(token)}/livre',{method:'POST',headers:{'x-mg':'1'}});if(!r.ok)throw 0;document.getElementById('etat').innerHTML='<div class="c ok">✅ Livré, merci ! C’est noté dans le back-office.</div>';}catch(e){this.disabled=false;this.textContent='✅ C’est livré';alert('Pas de réseau : réessayez.');}};</script>` : ''}
+  </main></body></html>`;
+}
+
+module.exports = { nettoyerLivreurs, livreurSms, livreurEmailHtml, livreurPageHtml, mapsUrl, CONTENUS, HORAIRE_DEFAUT, RECAP_HEURE, estPlateau, nomPlateau, nettoyerReglages, commandeDepuis, estCommandePlateaux, pourPersonne, sms, smsTexte, sujet, emailHtml, pageHtml, corpsHtml, recapJour, recapSms, exemple };

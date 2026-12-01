@@ -4171,7 +4171,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
-      commandes: L.map(({ cmd, fiche, demandeId }) => ({ ...cmd, demandeId, lien: fiche?.token ? pcLien(fiche.token) : '', alerteLe: fiche?.alerteLe || '', envois: (fiche?.envois || []).slice(-20) })),
+      commandes: L.map(({ cmd, fiche, demandeId }) => ({ ...cmd, demandeId, lien: fiche?.token ? pcLien(fiche.token) : '', lienLivreur: fiche?.token ? plLienLivreur(fiche.token) : '', alerteLe: fiche?.alerteLe || '', envois: (fiche?.envois || []).slice(-20), livreur: fiche?.livreur || null, livreurEnvois: (fiche?.livreurEnvois || []).slice(-10), livreLe: fiche?.livreLe || '' })),
+      livreurs: await plLivreurs(),
     });
   }));
   A.put('/plateaux/reglages', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -4203,6 +4204,86 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!envois) return res.status(404).json({ error: 'Commande de plateaux introuvable.' });
     audit(req.ctx, 'plateaux repas : alerte renvoyée', 'devis/' + req.params.id, `${envois.length} message(s)`);
     res.json({ ok: true, envois });
+  }));
+  /* ---------- livreurs (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Livreurs ----------
+     Liste `plateauxLivreurs/liste` { livreurs: [{id, nom, tel, email, canaux, actif}] }.
+     Sur la fiche `plateauxCommandes/<devisId>` : livreur {id, nom}, livreurEnvois[], livreLe, livrePar.
+     Attribuer un livreur l'avertit aussitôt (SMS et/ou e-mail) ; sa fiche /livraison-plateaux/:token (sans connexion)
+     donne itinéraire, appel du client, montant à encaisser et le bouton « C'est livré ». */
+  const plLivreurs = async () => PCMD.nettoyerLivreurs((await store.get('plateauxLivreurs/liste'))?.livreurs || []);
+  const plLienLivreur = token => `${SITE}/livraison-plateaux/${token}`;
+  async function plPrevenirLivreur(cmd, livreur, { token = '', R = {}, par = '' } = {}) {
+    const lien = token ? plLienLivreur(token) : `${SITE}/livraison-plateaux/exemple`, out = [];
+    if (livreur.canaux.includes('sms') && livreur.tel) {
+      const r = await brevo.sendSms({ to: livreur.tel, content: PCMD.livreurSms(cmd, lien) }).catch(e => ({ error: e.message }));
+      out.push({ at: new Date().toISOString(), nom: livreur.nom, canal: 'sms', a: livreur.tel, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', par });
+    }
+    if (livreur.canaux.includes('email') && isEmail(livreur.email)) {
+      const r = await brevo.sendEmail({ to: livreur.email, name: livreur.nom, replyTo: R?.email, subject: `${cmd.essai ? 'ESSAI · ' : ''}Livraison plateaux repas · ${dateFr(cmd.date, { weekday: 'long', day: 'numeric', month: 'long' }) || 'date à fixer'} · ${cmd.client.societe || cmd.client.nom}`, html: PCMD.livreurEmailHtml(cmd, lien), text: PCMD.livreurSms(cmd, lien) }).catch(e => ({ error: e.message }));
+      out.push({ at: new Date().toISOString(), nom: livreur.nom, canal: 'email', a: livreur.email, ok: !r?.error, erreur: r?.error || '', par });
+    }
+    return out;
+  }
+  /* attribue (ou retire) le livreur d'une commande, et le prévient */
+  async function plAttribuer(devisId, livreurId, { par = '', prevenir = true } = {}) {
+    const x = await pcCommande(devisId);
+    if (!x) return { erreur: 'Commande de plateaux introuvable.', code: 404 };
+    const fiche = await pcFiche(devisId);
+    if (!livreurId) { await store.set('plateauxCommandes/' + devisId, { ...fiche, livreur: null }); return { ok: true, envois: [] }; }
+    const l = (await plLivreurs()).find(p => p.id === livreurId);
+    if (!l) return { erreur: 'Livreur introuvable : enregistrez-le d’abord dans l’onglet Livreurs.', code: 400 };
+    if (!l.tel && !isEmail(l.email)) return { erreur: `Ajoutez le portable ou l’e-mail de ${l.nom}.`, code: 400 };
+    const envois = prevenir ? await plPrevenirLivreur(x.cmd, l, { token: fiche.token, R: x.R, par }) : [];
+    await store.set('plateauxCommandes/' + devisId, { ...fiche, livreur: { id: l.id, nom: l.nom, le: new Date().toISOString(), par }, livreurEnvois: [...(fiche.livreurEnvois || []), ...envois].slice(-50) });
+    return { ok: true, envois, livreur: l };
+  }
+  A.put('/plateaux/livreurs', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const livreurs = PCMD.nettoyerLivreurs(req.body?.livreurs);
+    await store.set('plateauxLivreurs/liste', { livreurs, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
+    audit(req.ctx, 'plateaux repas : livreurs', 'plateauxLivreurs/liste', `${livreurs.length} livreur(s)`);
+    res.json({ ok: true, livreurs });
+  }));
+  A.post('/plateaux/livreurs/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const l = (await plLivreurs()).find(p => p.id === req.body?.id);
+    if (!l) return res.status(400).json({ error: 'Enregistrez d’abord ce livreur.' });
+    if (!l.tel && !isEmail(l.email)) return res.status(400).json({ error: `Ajoutez le portable ou l’e-mail de ${l.nom}.` });
+    const c = await cat.get(), demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const cmd = { ...PCMD.exemple(pcPlateauxCatalogue(c), demain), encaisserCents: 18900 };
+    const envois = await plPrevenirLivreur(cmd, l, { R: c.reglages, par: req.ctx.name });
+    res.json({ ok: true, envois, brevo: !!brevo.live, apercu: PCMD.livreurSms(cmd, `${SITE}/livraison-plateaux/exemple`) });
+  }));
+  A.post('/plateaux/:id/livreur', sameSite, json, wrap(async (req, res) => {
+    const r = await plAttribuer(req.params.id, String(req.body?.livreurId || ''), { par: req.ctx.name || '', prevenir: req.body?.prevenir !== false });
+    if (r.erreur) return res.status(r.code).json({ error: r.erreur });
+    audit(req.ctx, 'plateaux repas : livreur', 'devis/' + req.params.id, r.livreur ? `${r.livreur.nom} · ${r.envois.length} message(s)` : 'livreur retiré');
+    res.json(r);
+  }));
+  /* « Envoyer la tournée » : chaque livreur reçoit à nouveau ses commandes du jour */
+  A.post('/plateaux/tournee', sameSite, json, wrap(async (req, res) => {
+    const date = String(req.body?.date || '');
+    const L = (await pcListe()).filter(x => x.cmd.statut === 'accepte' && x.cmd.date === date && x.fiche?.livreur?.id);
+    let n = 0;
+    for (const x of L) { const r = await plAttribuer(x.cmd.devisId, x.fiche.livreur.id, { par: req.ctx.name || '' }); n += r.envois?.length || 0; }
+    audit(req.ctx, 'plateaux repas : tournée envoyée', 'plateauxCommandes', `${date} · ${L.length} livraison(s)`);
+    res.json({ ok: true, livraisons: L.length, messages: n });
+  }));
+  const plFicheParToken = async token => /^[\w-]{16,40}$/.test(token) ? (await store.list('plateauxCommandes')).map(x => x.data).find(x => x?.token === token) : null;
+  app.get('/livraison-plateaux/:token', wrap(async (req, res, next) => {
+    const f = await plFicheParToken(req.params.token);
+    const x = f && await pcCommande(f.devisId);
+    if (!x) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(PCMD.livreurPageHtml(x.cmd, { token: f.token, livreLe: f.livreLe || '', livreur: f.livreur?.nom || '' }));
+  }));
+  app.post('/api/livraison-plateaux/:token/livre', sameSite, wrap(async (req, res) => {
+    const f = await plFicheParToken(req.params.token);
+    const x = f && await pcCommande(f.devisId);
+    if (!x) return res.status(404).json({ error: 'Livraison introuvable.' });
+    if (!f.livreLe) {
+      const fiche = { ...f, livreLe: new Date().toISOString(), livrePar: f.livreur?.nom || 'livreur' };
+      await store.set('plateauxCommandes/' + f.devisId, fiche);
+      log.log?.(`[plateaux repas] ${x.cmd.numero} livré (${fiche.livrePar})`);
+    }
+    res.json({ ok: true });
   }));
   /* packs d'organisation (kits de mise en place internes, jamais sur le site) : collection `kits`, remplie une fois depuis server/kits.js */
   const KITS = require('./kits');
