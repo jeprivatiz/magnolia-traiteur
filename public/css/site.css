@@ -1938,6 +1938,15 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .regimes-b button.on .nb { background: #fff; color: #2d6a3e; }
 /* « Nous composons votre buffet végétarien ou végan » (2026-11-29) */
 .compo { margin: 0 0 22px; border: 1.5px solid #c9a961; border-radius: 16px; background: #fffaf0; overflow: hidden; }
+/* encadré toujours clair : en mode sombre (iPhone), le texte hérité devenait crème sur fond crème, illisible (2026-12-01) */
+[data-compo] {
+  --vert: #1d3b2f; --vert-2: #2b5242; --vert-3: #e7efe9; --or: #b08a4f; --or-2: #c9a46a;
+  --creme: #f6f1e8; --creme-2: #efe7da; --encre: #1b211e; --gris: #5d6661; --ligne: #e3ddd2;
+  --fond: #fffdf9; --carte: #ffffff;
+  color: var(--encre); color-scheme: light;
+}
+[data-compo] input, [data-compo] select { color: #1b211e; }
+[data-compo] .compo-q input { background: #fff; }
 .compo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
 .compo > summary::-webkit-details-marker { display: none; }
 .compo-ico { font-size: 1.6rem; }
