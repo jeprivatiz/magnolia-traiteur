@@ -1947,6 +1947,10 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 }
 [data-compo] input, [data-compo] select { color: #1b211e; }
 [data-compo] .compo-q input { background: #fff; }
+/* couleurs fixes, sans dépendre du thème (Jean-Luc, 2026-12-01 : « toujours en grisé ») */
+.compo-r, .compo-h b, .compo-msg, .compo-pt, .compo-q input, .compo-n small, .compo-note { color: #1b211e !important; }
+.compo-n small, .compo-note { color: #55534b !important; }
+.compo-q input { background: #fff !important; -webkit-text-fill-color: #1b211e; }
 .compo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
 .compo > summary::-webkit-details-marker { display: none; }
 .compo-ico { font-size: 1.6rem; }
