@@ -190,6 +190,7 @@ async function initPlateauxRepas(store) {
   await prestigeAuChoix(store);
   await plateauDuJour(store);
   await commandeMidi(store);
+  await prixDuJour(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -1020,6 +1021,14 @@ async function commandeMidi(store) {
   if (r) { const T = {}; for (const [k, v] of Object.entries(r.textesSections || {})) T[k] = midi(v);
     await store.set('rubriques/' + SLUG, { ...r, chapo: midi(r.chapo), seoDescription: midi(r.seoDescription), textesSections: T }); }
   await store.set('_migr/plateauxCommandeMidi', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-01) : le plateau du jour passe à 28,90 € TTC (contenant oublié : plateau + sac, environ 5 €). Une fois. */
+async function prixDuJour(store) {
+  if (await store.get('_migr/plateauDuJour2890')) return;
+  const p = await store.get('produits/' + DU_JOUR_SLUG);
+  if (p && p.prixCents === 2490) await store.set('produits/' + DU_JOUR_SLUG, { ...p, prixCents: 2890, coutCents: achat(2890), updatedAt: new Date().toISOString() });
+  await store.set('_migr/plateauDuJour2890', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
