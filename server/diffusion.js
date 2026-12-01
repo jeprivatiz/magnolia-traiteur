@@ -161,7 +161,6 @@ function corpsHtml(texte) {
   }).join('');
 }
 function emailHtml({ objet = '', titre = '', corps = '', bouton = null, photo = '', prenom = '', R = {}, site = '', lienDesinscription = '#', apercu = false }) {
-  const E = R.entreprise || {};
   const abs = u => !u ? '' : /^https?:\/\//.test(u) ? u : site + (u.startsWith('/') ? u : '/' + u);
   /* monogramme clair, sans fond, posé dans le bandeau vert (Jean-Luc 2026-11-30 : le logo de « Mon entreprise » a un fond blanc) */
   const logo = abs('/brand/monogramme-email-clair.png');
@@ -180,7 +179,7 @@ ${titre ? `<h1 style="margin:0 0 18px;font:400 26px/1.25 Georgia,'Times New Roma
 ${corpsHtml(texte)}${btn}
 </td></tr>
 <tr><td style="padding:0 32px 28px;font:15px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">L’équipe Magnolia Traiteur<br><a href="tel:${esc(tel.replace(/\s/g, ''))}" style="color:#1d3b2f;font-weight:bold;text-decoration:none">${esc(tel)}</a> · <a href="mailto:${esc(R.email || 'infos@magnoliatraiteur.fr')}" style="color:#1d3b2f">${esc(R.email || 'infos@magnoliatraiteur.fr')}</a></td></tr>
-<tr><td style="background:#efe7da;padding:18px 32px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5d6661">${esc(E.raisonSociale || 'Magnolia Traiteur')} · ${esc(R.adresse || '15 avenue de Norvège, 91140 Villebon-sur-Yvette')}<br>Livraison 7 j/7 à Paris et dans toute l’Île-de-France · <a href="${esc(site || '')}/" style="color:#5d6661">magnoliatraiteur.fr</a><br><br>Vous recevez cet e-mail car vous êtes client ou avez demandé un devis à Magnolia Traiteur.<br><a href="${esc(lienDesinscription)}" style="color:#1d3b2f;font-weight:bold"${apercu ? ' onclick="return false"' : ''}>Se désinscrire</a> : vous ne recevrez plus nos e-mails d’information.</td></tr>
+<tr><td style="background:#efe7da;padding:18px 32px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5d6661"><b style="color:#1d3b2f">Magnolia Traiteur</b> · <a href="${esc(site || '')}/" style="color:#5d6661">www.magnoliatraiteur.fr</a><br>Livraison 7 j/7 sur Paris et toute l’Île-de-France<br><br>Vous recevez cet e-mail car vous êtes client ou avez demandé un devis à Magnolia Traiteur.<br><a href="${esc(lienDesinscription)}" style="color:#1d3b2f;font-weight:bold"${apercu ? ' onclick="return false"' : ''}>Se désinscrire</a> : vous ne recevrez plus nos e-mails d’information.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function emailTexte({ titre = '', corps = '', bouton = null, prenom = '', R = {}, site = '', lienDesinscription = '' }) {
