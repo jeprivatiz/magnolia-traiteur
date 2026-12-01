@@ -138,7 +138,11 @@ function smsTexte(cmd, contenu = 'tout', lien = '', { court = false } = {}) {
 /* SMS : 4 parties au plus (612 caractères) ; trop long → sans le détail des choix, qui reste sur le lien */
 function sms(cmd, contenu, lien) {
   const t = smsTexte(cmd, contenu, lien);
-  return t.length <= 600 ? t : smsTexte(cmd, contenu, lien, { court: true });
+  if (t.length <= 600) return t;
+  /* sinon : libellés des choix raccourcis, puis sans les choix */
+  const abr = { ...cmd, plateaux: cmd.plateaux.map(x => ({ ...x, choix: x.choix.map(g => ({ ...g, items: g.items.map(i => ({ ...i, label: etiquette(i.label).replace(/\s+(et|avec|à la|au|aux)\s.*$/i, '').slice(0, 22).trim() })) })) })) };
+  const t2 = smsTexte(abr, contenu, lien);
+  return t2.length <= 600 ? t2 : smsTexte(cmd, contenu, lien, { court: true });
 }
 const sujet = (cmd, contenu) => `${cmd.essai ? '[ESSAI] ' : ''}${contenu === 'livraison' ? 'Livraison' : 'Commande'} plateaux repas · ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''} · ${cmd.date ? jourLong(cmd.date) : 'date à fixer'}`;
 
@@ -195,16 +199,24 @@ function recapSms(date, cmds, contenu = 'tout', lien = '') {
   return t;
 }
 
-/* commande imaginaire pour les essais et l'aperçu */
+/* commande imaginaire (menu type) pour les essais et l'aperçu : deux plateaux, avec tous leurs choix (entrée, plat, dessert, boissons) */
 function exemple(plateaux = [], date = '') {
-  const pick = plateaux.slice(0, 2);
-  const L = pick.length ? pick : [{ slug: 'exemple', titre: 'Plateau repas · Tradition française', groupes: [] }];
+  const nbG = p => (p.groupes || []).filter(g => (g.options || []).length && (!g.facultatif || g.id === 'boisson')).length;
+  /* un plateau « à composer » (entrée, plat, dessert, boisson) + un plateau simple (boisson au choix) */
+  const compose = [...plateaux].sort((a, b) => Math.abs(nbG(a) - 4) - Math.abs(nbG(b) - 4))[0];
+  const simple = plateaux.find(p => p !== compose && nbG(p) <= 1) || plateaux.find(p => p !== compose);
+  const pick = [compose, simple].filter(Boolean);
+  if (!pick.length) pick.push({ slug: 'exemple', titre: 'Plateau repas · Tradition française', groupes: [] });
   return {
-    essai: true, devisId: '', numero: 'ESSAI', statut: 'accepte', client: { nom: 'Claire MARTIN', societe: 'Société Exemple', tel: '06 00 00 00 00', email: '' },
+    essai: true, devisId: '', numero: '', statut: 'accepte', client: { nom: 'Claire MARTIN', societe: 'Société Exemple', tel: '06 00 00 00 00', email: '' },
     date, horaire: '', adresse: { adresse: '15 avenue de Norvège', cp: '91140', ville: 'Villebon-sur-Yvette' }, acces: 'Entreprise / bureaux · interphone', contactSurPlace: '', message: '',
-    plateaux: L.map((p, i) => {
-      const q = i ? 4 : 6, g = (p.groupes || []).find(x => x.id === 'boisson'), o = g?.options || [];
-      return { slug: p.slug, nom: nomPlateau(p.titre), qte: q, choix: o.length >= 2 ? [{ titre: titreGroupe(g), items: [{ label: o[0].label, n: q - 2 }, { label: o[1].label, n: 2 }] }] : [], detail: '', note: '', extras: [] };
+    plateaux: pick.map((p, i) => {
+      const q = i ? 4 : 6;
+      const choix = (p.groupes || []).filter(g => (g.options || []).length && (!g.facultatif || g.id === 'boisson')).map(g => {
+        const o = g.options;
+        return { titre: titreGroupe(g), items: o.length >= 2 ? [{ label: o[0].label, n: q - 2 }, { label: o[1].label, n: 2 }] : [{ label: o[0].label, n: q }] };
+      });
+      return { slug: p.slug, nom: nomPlateau(p.titre), qte: q, choix, detail: '', note: '', extras: [] };
     }),
     autres: [], get nbPlateaux() { return this.plateaux.reduce((t, x) => t + x.qte, 0); }, ttcCents: 0,
   };
