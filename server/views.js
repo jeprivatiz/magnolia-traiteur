@@ -1013,7 +1013,7 @@ function pagePlateaux(c, r) {
   /* Jean-Luc (2026-12-01) : arriver plus vite aux plateaux : petit rappel des zones de livraison juste avant le plateau du jour
      (lien vers la carte), puis plateaux ; avis entreprises, puis « Pourquoi Magnolia » collé à la carte des zones, sous les plateaux */
   const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span><b>Zones de livraison</b> Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay… Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span></a></div>`;
-  const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${rappelZone}${blocs}${avisHtml}${atouts}${PR.zoneHtml()}${etapes}${equipe}${faq}
+  const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocs}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}${barre}`;
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
     scripts: `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${V}" defer></script>` });
