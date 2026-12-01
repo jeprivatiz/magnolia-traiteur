@@ -81,7 +81,7 @@ test('parcours : liste, essai, envoi à la main, lien de l’offre, demande avec
     await ra.tour(Date.now()); assert.equal((await outbox()).length, 0);
     /* aperçu + essai (seulement à moi) */
     const ap = (await call('/api/admin/relance-anniv/apercu', { method: 'POST', body: { i: 0, reglages: d.reglages } })).j;
-    assert.match(ap.html, /Bientôt votre anniversaire/); assert.match(ap.html, /fete-confettis\.jpg/); assert.match(ap.sms.texte, /STOP au 36173$/);
+    assert.match(ap.html, /Bientôt votre anniversaire/); assert.match(ap.html, /fete-confettis\.jpg/); assert.doesNotMatch(ap.html, /Norvège|Villebon/, 'pas d’adresse postale (Jean-Luc 2026-12-01)'); assert.match(ap.html, /www\.magnoliatraiteur\.fr/); assert.match(ap.html, /Livraison 7 j\/7 sur Paris et toute l’Île-de-France/); assert.match(ap.sms.texte, /STOP au 36173$/);
     const es = (await call('/api/admin/relance-anniv/essai', { method: 'POST', body: { i: 0, reglages: d.reglages, email: 'moi@magnolia.test' } })).j;
     assert.equal(es.email, 'envoyé');
     let ob = await outbox(); assert.equal(ob.length, 1); assert.equal(ob[0].payload.to[0].email, 'moi@magnolia.test'); assert.match(ob[0].payload.subject, /^\[ESSAI\]/);
