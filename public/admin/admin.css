@@ -3074,3 +3074,4 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .da-foot .da-prendre{white-space:nowrap}
 .da-card .da-ref{color:var(--bo-soft);font-size:12px}
 .da-card .nw{white-space:nowrap}
+.presta-j{display:inline-block;margin-left:4px;padding:0 8px;border-radius:99px;background:var(--bo-tint);color:var(--bo-green);font-weight:700;font-size:12px;white-space:nowrap}

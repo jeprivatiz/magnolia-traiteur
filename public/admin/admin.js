@@ -80,6 +80,10 @@
     return majPrenom(w.slice(0, i).join(' ')) + ' ' + w.slice(i).join(' ').toLocaleUpperCase('fr-FR');
   }
   document.addEventListener('focusout', e => { const i = e.target; if (!i.matches || !String(i.value || "").trim()) return; if (i.matches("input[data-nomclient]")) i.value = nomPropre(i.value); else if (i.matches("input[data-prenom]")) i.value = majPrenom(i.value.trim()); else if (i.matches("input[data-nomfam]")) i.value = i.value.trim().toLocaleUpperCase("fr-FR"); });
+  /* « (Presta N) » à droite de la date de l'événement (Jean-Luc, 2026-12-01) : N = nombre de dossiers enregistrés pour ce jour-là,
+     celui-ci compris (demandes et opportunités, hors messages et hors refusés) */
+  const prestasDuJour = (date, liste) => date ? (liste || []).filter(x => x && x.type !== 'contact' && x.statut !== 'refuse' && x.evenement?.date === date).length : 0;
+  const prestaHtml = (date, liste) => { const n = prestasDuJour(date, liste); return n ? ` <span class="presta-j" title="${n} prestation${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''} ce jour-là (hors refusées)">(Presta ${n})</span>` : ''; };
   const STATUTS = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', accord: 'Accord', reserve: 'Réservé', refuse: 'Refusé', termine: 'Terminé' };
   const DSTAT = { brouillon: 'Brouillon', envoye: 'Envoyé', accepte: 'Signé', refuse: 'Refusé' };
   const UNITES = ['personne', 'pièce', 'portion', 'plateau', 'coffret', 'corbeille', 'gâteau', 'forfait', 'prestation', 'heure', 'location', 'bouteille', 'cocktail', 'lot de 6', 'conditionnement', 'litre', 'table', 'chaise', 'km', 'unité'];
@@ -1943,7 +1947,7 @@
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">${msg ? 'Message' : 'Événement'}</small>
           ${msg ? `<div class="qs-li qs-ty">${esc(d.sujet || 'Message')}</div>` : `<div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
-          <div class="qs-li">📅 ${e.date ? dateFr(e.date, { day: 'numeric', month: 'long', year: 'numeric' }) : 'date à définir'}</div>
+          <div class="qs-li">📅 ${e.date ? dateFr(e.date, { day: 'numeric', month: 'long', year: 'numeric' }) + prestaHtml(e.date, list0) : 'date à définir'}</div>
           ${e.invites ? `<div class="qs-li">👥 ${esc(e.invites)} pers.</div>` : ''}
           ${lieu ? `<div class="qs-li">📍 ${esc(lieu)}</div>` : ''}`}
         </div>
@@ -2032,7 +2036,7 @@
     const [dem, devisL, eq, cl, fac, R, prods] = await Promise.all([api(A + '/demandes'), api(A + '/devis'), api(A + '/actions/equipe').catch(() => []), api(A + '/clients?vue=actifs').catch(() => []), api(A + '/factures').catch(() => []), cache.R ? Promise.resolve(cache.R) : api(A + '/site').catch(() => ({})), cache.produits || api(A + '/produits').catch(() => null)]);
     if (prods) cache.produits = prods;
     cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R;
-    cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
+    cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     return page('Suivi client', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
@@ -2242,7 +2246,7 @@
         </div></div>
         <div class="qs-col qs-evt"><small class="qs-lb">Événement</small>
           <div class="qs-li qs-ty">${esc(e.type || 'Type à définir')}</div>
-          <div class="qs-li">📅 ${esc(quand)}</div>
+          <div class="qs-li">📅 ${esc(quand)}${prestaHtml(e.date, cache.demTout)}</div>
           ${e.invites || e.ville ? `<div class="qs-li">${e.invites ? '👥 ' + esc(e.invites) + ' pers.' : ''}${e.invites && e.ville ? ' · ' : ''}${e.ville ? '📍 ' + esc(e.ville) : ''}</div>` : ''}
         </div>
         <div class="qs-col qs-sui"><small class="qs-lb">Commercial</small>
@@ -2261,7 +2265,7 @@
     await api(`${A}/demandes/${id}`, { method: 'PUT', body: f(d) });
     if (msg) toast(msg);
     const [dem, devisL] = await Promise.all([api(A + '/demandes'), api(A + '/devis')]);
-    cache.devisL = devisL; cache.opps = dem.filter(x => x.type !== 'contact').map(x => opportunite(x, devisL)); suiviDessin();
+    cache.devisL = devisL; cache.demTout = dem; cache.opps = dem.filter(x => x.type !== 'contact').map(x => opportunite(x, devisL)); suiviDessin();
   }
   suivi.after = () => {
     suiviDessin();
