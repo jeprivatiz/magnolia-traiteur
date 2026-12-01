@@ -208,6 +208,17 @@ async function initPlateauxRepas(store) {
   await photoUnique(store);
   await plateauLibanais(store);
   await plateauEspagnol(store);
+  await photoDuJourRemise(store);
+}
+/* Jean-Luc (2026-12-01) : le plateau du jour reprend sa photo d'avant (plateau noir : volaille sauce crème, flan, tarte aux pommes). Une fois. */
+async function photoDuJourRemise(store) {
+  if (await store.get('_migr/plateauDuJourPhotoRemise')) return;
+  const p = await store.get('produits/' + DU_JOUR_SLUG);
+  if (p && p.photosOrigine?.length && p.photos?.[0]?.src === PHOTO_UNIQUE.src) {
+    const { photosOrigine, ...reste } = p;
+    await store.set('produits/' + DU_JOUR_SLUG, { ...reste, photos: photosOrigine, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauDuJourPhotoRemise', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-01) : « comme c'est un brouillon », TOUS les plateaux prennent la même photo, celle du plateau kraft
    (quiche, melon, salade, feuilleté, fromages). Les photos d'avant sont gardées dans `photosOrigine` (fiches) et
@@ -217,7 +228,7 @@ async function photoUnique(store) {
   if (await store.get('_migr/plateauxPhotoUnique')) return;
   const now = new Date().toISOString();
   for (const { id, data: p } of await store.list('produits')) {
-    if (!p || p.rubrique !== SLUG || (p.slug || id) === SAC_SLUG) continue;
+    if (!p || p.rubrique !== SLUG || [SAC_SLUG, DU_JOUR_SLUG].includes(p.slug || id)) continue; /* le plateau du jour garde sa photo (Jean-Luc, 2026-12-01) */
     await store.set('produits/' + id, { ...p, photosOrigine: p.photosOrigine || p.photos || [], photos: [{ ...PHOTO_UNIQUE }], updatedAt: now });
   }
   const r = await store.get('rubriques/' + SLUG);
