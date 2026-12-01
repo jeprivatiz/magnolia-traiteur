@@ -90,12 +90,12 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(r.status, 200);
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
-    assert.match(page, /19,90/); assert.doesNotMatch(page, /boisson comprise/i); assert.match(page, new RegExp('Nos plateaux du mois \\(' + PRm.moisLibelle() + '\\)')); assert.match(page, /<span class="card-pave">Plateau froid<\/span>/); assert.match(page, /<span class="card-pave">Plat à réchauffer<\/span>/); assert.match(page, /Commander mon plateau du jour/);
-    { const iP = page.indexOf('id="plateaux-prestige"'), iF = page.indexOf('id="plateaux-froids"');
-      assert.ok(iP > 0 && iF > iP, 'plateau du jour puis plateaux du mois'); assert.ok(page.indexOf('Plateau Prestige') > iF, 'Prestige dans les plateaux du mois');
+    assert.match(page, /19,90/); assert.doesNotMatch(page, /boisson comprise/i); assert.doesNotMatch(page, /Nos plateaux du mois|Nos incontournables|class="lpp-mo"/, 'une seule grille « Nos plateaux repas » (2026-12-01)'); assert.match(page, /<span class="card-pave">Plateau froid<\/span>/); assert.match(page, /<span class="card-pave">Plat à réchauffer<\/span>/); assert.match(page, /Commander mon plateau du jour/);
+    { const iP = page.indexOf('id="plateaux-prestige"'), iF = page.indexOf('id="plateaux-jour"');
+      assert.ok(iP > 0 && iF > iP, 'plateau du jour puis plateaux du mois'); assert.ok(page.indexOf('Plateau Prestige') > iF, 'Prestige dans les plateaux repas'); assert.match(page, /<h2>Nos plateaux repas<\/h2><div class="cards/, 'grille aussitôt sous le titre');
       for (const n of ['Plateau Riviera', 'Plateau Escale océane', 'Plateau Jardin potager', 'Plateau Prestige', 'Le plateau du jour']) assert.ok(page.includes(n), n);
       assert.doesNotMatch(page, /Tradition française|Nos plateaux de /, 'anciens plateaux retirés');
-      { const iI = page.indexOf('Nos incontournables, disponibles toute l’année'); assert.ok(iI > iP && iI < iF, 'incontournables entre Prestige et plateaux froids'); assert.ok(page.includes('Soleil des îles') && page.includes('Jardin de Canton')); assert.ok(page.indexOf('class="lpp-mo"') > iI && page.indexOf('class="lpp-mo"') < iF, 'mention sous le titre des incontournables'); }
+      assert.ok(page.indexOf('Soleil des îles') > iF && page.indexOf('Soleil des îles') < page.indexOf('Plateau Riviera'), 'plateaux du mois à la suite des autres');
       assert.doesNotMatch(page, /Entrée, plat, fromage et dessert dans un plateau individuel/, 'phrase retirée du bandeau'); }
     { const rr = await fetch(base + '/plateaux-repas/plateau-repas-soir-de-fete', { redirect: 'manual' }); assert.equal(rr.status, 301); assert.equal(rr.headers.get('location'), '/plateaux-repas'); }
     assert.doesNotMatch(page, /\bHT\b/);
@@ -106,7 +106,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.match(lp, /<h1>Les plateaux repas<span class="h1-l2">Magnolia<\/span><\/h1>|<h1>Les plateaux repas Magnolia<\/h1>/, 'grand titre');
       assert.match(lp, /<title>Plateau repas Essonne \(91\)/); assert.match(lp, /Villebon, Massy, Palaiseau, Saclay, Courtab/);
       assert.match(lp, /lpp-atouts/); assert.ok(lp.indexOf('lp-defile') < lp.indexOf('Ils nous confient les déjeuners') && lp.indexOf('Ils nous confient les déjeuners') < lp.indexOf('lpp-atouts'), 'logos clients sous la bande orange'); assert.match(lp, /FAQPage/); assert.match(lp, /id="coffrets-a-partager"/); assert.match(lp, /id="zone-de-livraison"/);
-      assert.ok(lp.indexOf('id="plateaux-froids"') < lp.indexOf('id="coffrets-a-partager"'), 'coffrets sous les plateaux froids');
+      assert.ok(lp.indexOf('id="plateaux-jour"') < lp.indexOf('id="coffrets-a-partager"'), 'coffrets sous les plateaux froids');
       assert.doesNotMatch(lp, /2 500/); }
     assert.match(fiche, /data-livr-plateaux/); assert.doesNotMatch(fiche, /2 500/, 'pas de « offerte au-delà de 2 500 € » sur les plateaux');
     assert.match(fiche, /foie gras/);
