@@ -671,13 +671,13 @@
     const d = PL.d = await api(A + '/plateaux');
     PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
     PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
-    const tab = ['prevenir', 'livreurs'].includes(onglet) ? onglet : 'commandes';
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a></nav>`;
+    const tab = ['prevenir', 'livreurs', 'dujour'].includes(onglet) ? onglet : 'commandes';
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
-    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : plCommandes(d)));
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
   const plVitrine = d => `<section class="box pl-vit"><h2>🍱 Plateaux en vente sur le site</h2>
@@ -704,7 +704,7 @@
     const qui = c => { const n = [...new Set((c.envois || []).filter(e => e.ok).map(e => e.nom))]; return n.length ? `<small class="vt-sub">→ ${esc(n.join(', '))}</small>` : ''; };
     const rows = L.map(c => `<tr><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
       <td><b>${esc(c.client.nom || '—')}</b>${c.client.societe ? `<small class="vt-sub">${esc(c.client.societe)}</small>` : ''}<small class="vt-sub">${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))}</small></td>
-      <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small></td>
+      <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.filter(x => !x.menu).map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small>${c.plateaux.filter(x => x.menu).map(x => plMenuHtml(x)).join('')}</td>
       <td class="nw n">${euros(c.ttcCents)}<small class="vt-sub"><a href="#/devis/${esc(c.devisId)}">${esc(c.numero)}</a></small>${c.paiement === 'especes' || c.especesCents ? '<small class="vt-sub"><span class="pill d-relance" title="Le livreur encaisse le montant en espèces (appoint demandé)">💵 Espèces à la livraison</span></small>' : c.paiement === 'carte' ? '<small class="vt-sub">💳 Carte</small>' : c.paiement === 'virement' ? '<small class="vt-sub">🏦 Virement</small>' : ''}</td>
       <td>${etatAl(c)}${qui(c)}</td>
       <td class="pl-lv">${plCaseLivreur(c, d)}</td>
@@ -712,6 +712,22 @@
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
     return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
       ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
+  }
+  /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : sa composition change d'un jour à l'autre ---------- */
+  const PDJ_COURT = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' };
+  const plMenuHtml = x => `<details class="pl-menu"${PL.ouvert === x.slug ? ' open' : ''}><summary>🍽 ${String(x.qte).replace('.', ',')} ${esc(x.nom)} <span>voir le contenu</span></summary><ul>${Object.keys(PDJ_COURT).filter(k => x.menu[k]).map(k => `<li><b>${PDJ_COURT[k]}</b> ${esc(x.menu[k])}</li>`).join('')}</ul><small class="muted">${x.menuFige ? '🔒 Composition du ' + esc(plJour(x.menu.date)) + ', gardée telle que commandée' : 'Composition prévue pour le ' + esc(plJour(x.menu.date) || 'jour de livraison') + ' (pas encore validée)'}</small></details>`;
+  function plDuJour(d) {
+    const P = d.plateauDuJour || { defaut: {}, jours: {}, champs: [] }, C = P.champs, auj = d.aujourdhui;
+    const nbJour = dt => d.commandes.filter(c => c.date === dt).reduce((t, c) => t + c.plateaux.filter(x => x.slug === P.slug).reduce((u, x) => u + x.qte, 0), 0);
+    const jours = []; for (let i = 0; i < 21; i++) { const x = new Date(auj + 'T12:00:00'); x.setDate(x.getDate() + i); jours.push(x.toLocaleDateString('sv-SE')); }
+    for (const k of Object.keys(P.jours || {}).sort()) if (!jours.includes(k)) jours.push(k);
+    return `<section class="box"><h2>🍽 La composition habituelle</h2>
+      <p class="muted sm">C’est la composition du plateau du jour quand rien n’est indiqué pour une date. Le site l’affiche, chaque commande garde la composition de <b>sa date de livraison</b> (figée dès qu’elle est validée), et elle part dans les SMS de la cuisine et du livreur.</p>
+      <div class="pdj-def">${C.map(([k, t]) => `<label>${esc(t)}<input data-pdjdef="${k}" value="${esc(P.defaut[k] || '')}"></label>`).join('')}</div></section>
+      <section class="box"><h2>🗓 Jour par jour</h2>
+      <p class="muted sm">Tapez seulement ce qui change ce jour-là : une case vide garde la composition habituelle (en gris). Les commandes déjà validées gardent la composition qu’elles avaient.</p>
+      <div class="table pdj-table"><table><thead><tr><th>Livraison</th>${C.map(([k]) => `<th>${PDJ_COURT[k]}</th>`).join('')}</tr></thead><tbody>${jours.map(dt => { const j = P.jours[dt] || {}, n = nbJour(dt); return `<tr data-pdjj="${esc(dt)}"${Object.keys(j).length ? ' class="pdj-sp"' : ''}><td class="nw"><b>${esc(dateFr(dt, { weekday: 'short', day: 'numeric', month: 'short' }))}</b>${n ? `<small class="vt-sub">${String(n).replace('.', ',')} commandé${n > 1 ? 's' : ''}</small>` : ''}</td>${C.map(([k]) => `<td><input data-pdjk="${k}" value="${esc(j[k] || '')}" placeholder="${esc(P.defaut[k] || '')}" aria-label="${esc(PDJ_COURT[k])} du ${esc(dt)}"></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
+      <p class="pl-cap-b"><button type="button" class="btn vt-or" data-pdjsave>💾 Enregistrer le plateau du jour</button></p></section>`;
   }
   /* ---------- livreurs (Jean-Luc, 2026-12-01) : un livreur par commande, prévenu par SMS et/ou e-mail ---------- */
   const plLivEtat = c => c.livreLe ? `<span class="pill d-accepte">✅ Livré · ${esc(dateFr(c.livreLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>`
@@ -825,6 +841,14 @@
     catch (e) { toast(e.message, true); }
   };
   plateaux.after = onglet => {
+    $('[data-pdjsave]')?.addEventListener('click', async e => {
+      const defaut = {}, jours = {};
+      $$('[data-pdjdef]').forEach(i => { defaut[i.dataset.pdjdef] = i.value.trim(); });
+      $$('[data-pdjj]').forEach(tr => { const m = {}; tr.querySelectorAll('[data-pdjk]').forEach(i => { if (i.value.trim()) m[i.dataset.pdjk] = i.value.trim(); }); if (Object.keys(m).length) jours[tr.dataset.pdjj] = m; });
+      e.target.disabled = true;
+      try { const r = await api(A + '/plateaux/plateau-du-jour', { method: 'PUT', body: { defaut, jours } }); const n = Object.keys(r.plateauDuJour.jours).length; toast(`Plateau du jour enregistré${n ? ` : ${n} jour${n > 1 ? 's' : ''} avec une composition particulière` : ''}.`); render(); }
+      catch (err) { toast(err.message, true); e.target.disabled = false; }
+    });
     $$('[data-lvset]').forEach(sel => sel.addEventListener('change', () => plAttribuerLiv(sel.dataset.lvset, sel.value, sel.dataset.sig, sel)));
     $$('[data-lvre]').forEach(b => b.addEventListener('click', () => { b.disabled = true; plAttribuerLiv(b.dataset.lvre, b.dataset.lvid, '1'); }));
     $$('[data-lvtour]').forEach(b => b.addEventListener('click', async () => {

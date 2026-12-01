@@ -2520,3 +2520,8 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpv > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
 .lpv.phero.land::after { background: linear-gradient(180deg, rgba(8, 12, 10, 0) 55%, rgba(8, 12, 10, .55) 100%), linear-gradient(90deg, rgba(8, 12, 10, .78) 0%, rgba(8, 12, 10, .45) 55%, rgba(8, 12, 10, .2) 100%); }
 @media (max-width: 900px) { .lpv > video { object-position: 40% 50%; } .lpv.phero.land::after { background: linear-gradient(180deg, rgba(8, 12, 10, .5) 0%, rgba(8, 12, 10, .5) 35%, rgba(8, 12, 10, .88) 100%); } }
+
+/* plateau du jour : composition de la date choisie (Jean-Luc, 2026-12-01) */
+.pl-menujour { margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; line-height: 1.45; }
+.pl-menujour ul { margin: 6px 0 0; padding-left: 0; list-style: none; }
+.pl-menujour li span { display: inline-block; min-width: 70px; color: #8a7448; font-weight: 600; }

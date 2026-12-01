@@ -4050,8 +4050,36 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(devisId);
     if (!x || !PCMD.estCommandePlateaux(x.devis, x.bySlug)) return null;
     const ent = x.client?.entrepriseId ? await store.get('entreprises/' + x.client.entrepriseId).catch(() => null) : null;
-    return { cmd: PCMD.commandeDepuis({ ...x, entreprise: ent }), R: x.R, devis: x.devis };
+    return { cmd: PCMD.commandeDepuis({ ...x, entreprise: ent, menuJour: await pdjMenuCommande(x.devis) }), R: x.R, devis: x.devis };
   }
+  /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : composition par date de livraison (server/plateau-du-jour.js) ----------
+     La commande garde la composition de sa date, figée dès qu'elle est validée (plateauxCommandes/<devisId>.menuJour). */
+  async function pdjMenuCommande(devis) {
+    if (!(devis.lignes || []).some(l => l.produit === PDJM.DU_JOUR_SLUG)) return null;
+    const date = devis.evenement?.date || '';
+    const f = await store.get('plateauxCommandes/' + devis.id);
+    if (f?.menuJour && f.menuJour.date === date) return { ...f.menuJour, fige: true };
+    const m = PDJM.menuPour(pdjDoc, date);
+    if (devis.statut === 'accepte') { const fiche = await pcFiche(devis.id); await store.set('plateauxCommandes/' + devis.id, { ...fiche, menuJour: { ...m, figeLe: new Date().toISOString() } }); return { ...m, fige: true }; }
+    return m;
+  }
+  const PDJM = require('./plateau-du-jour');
+  let pdjDoc = await PDJM.lire(store);
+  /* catalogue du site : le plateau du jour montre la composition du jour (et ce qui change les jours suivants) */
+  const pdjMemo = new WeakMap();
+  function pdjCatalogue(c) {
+    const p = c.bySlug?.get(PDJM.DU_JOUR_SLUG);
+    if (!p) return c;
+    const auj = aujourdhui(), cle = auj + JSON.stringify(pdjDoc), m0 = pdjMemo.get(c);
+    if (m0?.cle === cle) return m0.c;
+    const q = PDJM.appliquer(p, PDJM.menuPour(pdjDoc, auj), PDJM.prochains(pdjDoc));
+    const bySlug = new Map(c.bySlug); bySlug.set(q.slug, q);
+    const byRub = c.byRub ? new Map([...c.byRub].map(([k, L]) => [k, L.map(x => x === p ? q : x)])) : c.byRub;
+    const c2 = { ...c, bySlug, byRub, produits: c.produits.map(x => x === p ? q : x) };
+    pdjMemo.set(c, { cle, c: c2 });
+    return c2;
+  }
+  app.locals.pdjCatalogue = pdjCatalogue;
   async function pcFiche(devisId) {
     const f = (await store.get('plateauxCommandes/' + devisId)) || { devisId, token: rid(24), envois: [], creeLe: new Date().toISOString() };
     if (!f.token) f.token = rid(24);
@@ -4125,7 +4153,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   app.get('/api/plateaux/disponibilite', wrap(async (req, res) => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : '';
     const nb = Math.min(10000, Math.max(0, parseInt(req.query.nb, 10) || 0));
-    res.set('Cache-Control', 'no-store').json(date ? await pcDisponibilite(date, nb) : { ok: true });
+    res.set('Cache-Control', 'no-store').json(date ? { ...(await pcDisponibilite(date, nb)), menuJour: PDJM.menuPour(pdjDoc, date) } : { ok: true });
   }));
   /* plateaux affichés ou en rupture de stock (Jean-Luc, 2026-12-01) : un clic retire le plateau du site et des commandes */
   A.put('/plateaux/vitrine/:slug', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -4144,6 +4172,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     await store.set('site/reglages', { ...before, especesPlateaux: actif, updatedAt: new Date().toISOString() });
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement en espèces ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, especes: actif });
+  }));
+  A.put('/plateaux/plateau-du-jour', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const doc = { ...PDJM.nettoyer(req.body || {}, aujourdhui()), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
+    await store.set('plateauDuJour/menus', doc);
+    pdjDoc = await PDJM.lire(store);
+    audit(req.ctx, 'plateaux repas : plateau du jour', 'plateauDuJour/menus', `${Object.keys(doc.jours).length} jour(s) particulier(s)`);
+    res.json({ ok: true, plateauDuJour: pdjDoc });
   }));
   A.put('/plateaux/capacite', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {}, auj = aujourdhui();
@@ -4216,6 +4251,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
       commandes: L.map(({ cmd, fiche, demandeId }) => ({ ...cmd, demandeId, lien: fiche?.token ? pcLien(fiche.token) : '', lienLivreur: fiche?.token ? plLienLivreur(fiche.token) : '', alerteLe: fiche?.alerteLe || '', envois: (fiche?.envois || []).slice(-20), livreur: fiche?.livreur || null, livreurEnvois: (fiche?.livreurEnvois || []).slice(-10), livreLe: fiche?.livreLe || '' })),
       livreurs: await plLivreurs(),
+      plateauDuJour: { ...pdjDoc, champs: PDJM.CHAMPS, slug: PDJM.DU_JOUR_SLUG },
     });
   }));
   A.put('/plateaux/reglages', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -4322,7 +4358,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = f && await pcCommande(f.devisId);
     if (!x) return res.status(404).json({ error: 'Livraison introuvable.' });
     if (!f.livreLe) {
-      const fiche = { ...f, livreLe: new Date().toISOString(), livrePar: f.livreur?.nom || 'livreur' };
+      const fiche = { ...((await store.get('plateauxCommandes/' + f.devisId)) || f), livreLe: new Date().toISOString(), livrePar: f.livreur?.nom || 'livreur' };
       await store.set('plateauxCommandes/' + f.devisId, fiche);
       log.log?.(`[plateaux repas] ${x.cmd.numero} livré (${fiche.livrePar})`);
     }
@@ -4775,7 +4811,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.get(['/admin', '/connexion'], (req, res) => res.set('Cache-Control', 'no-store').type('html').send(adminHtml()));
 
   /* ---------- pages du site ---------- */
-  const page = fn => wrap(async (req, res, next) => { const c = await cat.get(); let html = await fn(c, req, res, next); if (html) { if (apercu(req)) { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store'); html = bandeauApercu(html, req._masque); } res.send(html); } });
+  const page = fn => wrap(async (req, res, next) => { const c = app.locals.pdjCatalogue ? app.locals.pdjCatalogue(await cat.get()) : await cat.get(); let html = await fn(c, req, res, next); if (html) { if (apercu(req)) { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store'); html = bandeauApercu(html, req._masque); } res.send(html); } });
   /* « Voir la présentation sur le site » depuis le back-office : l'équipe connectée voit la page comme un client, même masquée */
   const apercu = req => 'apercu' in req.query && (req.ctx.role === 'manager' || req.ctx.role === 'collab');
   const bandeauApercu = (html, masque) => html.replace(/(<body[^>]*>)/, `$1<div class="apercu-bo" role="status"><span><b>Aperçu de l’équipe</b> · ${masque ? `cette page est <em>masquée</em> : les clients ne la voient pas encore` : 'voici la page telle que vos clients la voient'}</span><button type="button" onclick="window.close()">Fermer l’aperçu</button></div>`);
