@@ -934,7 +934,7 @@ const LP_PLATEAUX = {
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
-    ['Choisissez vos plateaux', 'Nos incontournables (antillais, chinois et le Bistrot du chef à réchauffer), le plateau du jour, ou nos plateaux du mois (trois plateaux froids, dont un végétarien, et le Prestige). Boissons en supplément : 1 €.'],
+    ['Choisissez vos plateaux', 'Le plateau du jour, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons en supplément : 1 €.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant midi pour le lendemain. Vous recevez aussitôt votre devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent entre 9 h 30 et 12 h 30, prêts à déguster, avec couverts, serviette et pain.'],
   ],
@@ -1010,13 +1010,18 @@ function pagePlateaux(c, r) {
   const media = B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
     : img(B.photo, '', '', 'fetchpriority="high"').replace(' loading="lazy"', '');
-  const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, r.slug)}">${media}<div class="phero-c wrap">
+  /* Jean-Luc (2026-12-01) : bandeau = sa photo du plateau kraft vu de dessus, animée (fond flou qui glisse + photo nette en cadre
+     qui zoome lentement sur ordinateur ; plein écran avec zoom lent sur téléphone). Styles « lpk- » dans site.css. */
+  const BK = '/site/c/plateaux-repas/bandeau-plateau-kraft.webp';
+  const mediaK = `<img class="lpk-fond" src="/site/c/plateaux-repas/bandeau-plateau-fond.webp" alt="" aria-hidden="true"><div class="lpk-cadre"><img src="${BK}" alt="Plateau repas Magnolia vu de dessus : rouget, brie, pain, œufs et tartine, dans son coffret kraft" width="509" height="708" fetchpriority="high"></div>`;
+  void media;
+  const hero = `<section class="phero land lp-hero lpk">${mediaK}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
     ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 100 €</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
-  const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas faits maison, livrés à l’heure</h2>
+  const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas copieux, livrés à l’heure</h2>
     <div class="lpp-at">${L.atouts.map(([i, t, x]) => `<div class="lpp-a"><span class="lpp-i" aria-hidden="true">${i}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></section>`;
   const etapes = `<section class="lpp-etapes band-creme"><div class="wrap"><p class="eyebrow center">Comment commander</p><h2 class="center">Simple comme un déjeuner</h2>
     <ol class="lpp-et">${L.etapes.map(([t, x], i) => `<li><span class="lpp-n">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></li>`).join('')}</ol>
@@ -1028,11 +1033,17 @@ function pagePlateaux(c, r) {
     <div class="lpp-pr-t"><p class="eyebrow">Fait maison · livré le matin</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
-    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-froids">ou voir nos plateaux du mois</a></div></div></div></div>`).join('');
+    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),
+     les plateaux du mois à la suite, sans leur titre ni leur texte d'intro. Le pavé « Plateau froid » reste sur ces plateaux. */
+  const iJ = sections.findIndex(x => x[0] === 'plateaux-jour'), iF = sections.findIndex(x => x[0] === 'plateaux-froids');
+  const froids = new Set(iF >= 0 ? sections[iF][2].map(p => p.slug) : []);
+  if (iJ >= 0 && iF >= 0) { sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', [...sections[iJ][2], ...sections[iF][2]], ' ']; sections.splice(iF, 1); }
+  else if (iJ >= 0) sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', sections[iJ][2], ' '];
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${txt || (r.textesSections || {})[k] ? `<div class="bloc-intro">${String(txt || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true, pave: PAVE_CHAUD.has(p.slug) || p.chaud ? 'Plat à réchauffer' : k === 'plateaux-froids' ? 'Plateau froid' : '' })).join('')}</div></div>`).join('')}</section>`;
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true, pave: PAVE_CHAUD.has(p.slug) || p.chaud ? 'Plat à réchauffer' : k === 'plateaux-froids' || froids.has(p.slug) ? 'Plateau froid' : '' })).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1063,7 +1074,7 @@ function pagePlateaux(c, r) {
       <p>Nous vous laissons une caisse traiteur isotherme noire, avec plaques réfrigérantes : <b>jusqu’à 6 plateaux</b> restent bien au frais jusqu’au déjeuner.</p>
       <p><b>15 € TTC la caisse</b>. Nous passons la récupérer le lendemain ou le surlendemain.</p>
       <p class="lpp-off-a">Ajoutez-la en commandant, sur la fiche de votre plateau (« Gardez vos plateaux au frais ! »).</p></div></article></div>`;
-  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
+  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison et conditions</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
   const blocsPlus = blocs.includes('<div class="spe-bloc" id="coffrets-a-partager">') ? blocs.replace('<div class="spe-bloc" id="coffrets-a-partager">', pavesPlus + '<div class="spe-bloc" id="coffrets-a-partager">') : blocs.replace(/<\/section>$/, pavesPlus + '</section>');
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
