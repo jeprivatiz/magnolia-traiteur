@@ -924,10 +924,10 @@ ${require('./blog-pages').blocSpecialite(c, x)}
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
   signature: 'Le déjeuner de bureau, fait maison et livré',
-  defile: ['★★★★★ 4,9/5 sur Google', 'Fait maison dans notre laboratoire de Villebon-sur-Yvette', 'Livraison offerte à 8 km dès 150 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
+  defile: ['★★★★★ 4,9/5 sur Google', 'Fait maison dans notre laboratoire de Villebon-sur-Yvette', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['👨‍🍳', 'Fait maison', 'Cuisiné chaque jour dans notre laboratoire de Villebon-sur-Yvette, avec des produits frais et de saison.'],
-    ['🚚', 'Livraison offerte à 8 km', 'Dès 150 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
+    ['🚚', 'Livraison offerte à 8 km', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
     ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
     ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
@@ -949,11 +949,11 @@ const LP_PLATEAUX = {
     points: ['Un plateau végétarien, le Jardin potager', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
-    ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 150 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
+    ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 100 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner, ou louez nos sacs isothermes (6 plateaux par sac).'],
     ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
-    ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 150 € de commande, soit environ 8 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
+    ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
     ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
@@ -975,7 +975,7 @@ function pagePlateaux(c, r) {
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
     ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
-    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 150 €</p></div></div></section>`;
+    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 100 €</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
   const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas faits maison, livrés à l’heure</h2>
     <div class="lpp-at">${L.atouts.map(([i, t, x]) => `<div class="lpp-a"><span class="lpp-i" aria-hidden="true">${i}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></section>`;
@@ -1012,7 +1012,7 @@ function pagePlateaux(c, r) {
   /* logos des entreprises clientes sous la bande défilante orange (Jean-Luc, 2026-11-30 : la page s'adresse aux entreprises) */
   /* Jean-Luc (2026-12-01) : arriver plus vite aux plateaux : petit rappel des zones de livraison juste avant le plateau du jour
      (lien vers la carte), puis plateaux ; avis entreprises, puis « Pourquoi Magnolia » collé à la carte des zones, sous les plateaux */
-  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span><b>Zones de livraison</b> Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay… Livraison offerte à 8 km dès 150 €. Commande la veille avant midi pour le lendemain.</span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span></a></div>`;
+  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span><b>Zones de livraison</b> Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay… Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span></a></div>`;
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${rappelZone}${blocs}${avisHtml}${atouts}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}${barre}`;
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
@@ -1222,7 +1222,7 @@ function produit(c, p) {
       <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
-        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 15000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30.</p>` : `
+        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30.</p>` : `
 <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
         <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
       </form>
@@ -1296,32 +1296,43 @@ function lieu(c, l) {
   return layout(c, { title: l.nom, description: l.description, body, path: '/lieux/' + l.slug, image: l.photos?.[0] });
 }
 
+const CMDP_V = require('./commande-plateaux');
 function selection(c) {
   const R = c.reglages;
-  const body = `<section class="wrap page-h">${crumbs([['Ma sélection']])}<h1>Ma sélection</h1><p class="lead">Ajustez les quantités, puis envoyez votre demande : l’équipe valide avec vous avant toute commande. Aucun paiement sur le site.</p></section>
+  const body = `<section class="wrap page-h">${crumbs([['Ma sélection']])}<h1>Ma sélection</h1><p class="lead"><span data-ev>Ajustez les quantités, puis envoyez votre demande : l’équipe valide avec vous avant toute commande. Aucun paiement sur le site.</span><span data-pl hidden>Vérifiez vos plateaux, indiquez votre adresse de livraison et passez commande : pas de devis à attendre.</span></p></section>
 <section class="wrap sel" data-selection>
   <div class="sel-l" data-sel-list></div>
   <aside class="sel-r">
     <form class="card-form" data-demande novalidate>
       <p class="sel-rmk" data-sel-rmk-b hidden></p>
-      <h2>Votre événement</h2>
-      <div class="f2"><label>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
-      <label>Date<input type="date" name="date" required></label></div>
-      <div class="f2"><label>Nombre d’invités<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
+      <h2 data-ev>Votre événement</h2>
+      <h2 data-pl hidden>Votre commande de plateaux repas</h2>
+      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain.</p>
+      <div class="f2"><label data-ev>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
+      <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span><input type="date" name="date" required></label></div>
+      <div class="f2" data-ev><label>Nombre d’invités<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
       <label>Horaire de livraison<select name="horaire">${['Matin (8 h – 12 h)', 'Midi (11 h – 13 h)', 'Après-midi (13 h – 17 h)', 'Soir (17 h – 20 h)', 'À préciser avec l’équipe'].map(h => `<option>${h}</option>`).join('')}</select></label></div>
-      <div class="f2"><label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="\\d{5}" required data-cp></label>
+      <label data-pl hidden>Adresse de livraison <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>
+      <label data-pl hidden>Complément d’adresse <small>(société, bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>
+      <div class="f2"><label>Code postal<span data-ev> du lieu</span><input name="cp" inputmode="numeric" maxlength="5" pattern="\\d{5}" required data-cp></label>
       <label>Ville<select name="ville" required data-ville><option value="">D’abord le code postal</option></select></label></div>
-      <p class="livr" data-livr>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
+      <p class="livr" data-pl hidden>🎁 Livraison offerte dans un rayon de 8 km autour de notre laboratoire de Villebon-sur-Yvette, dès 100 € de commande. Au-delà, frais de livraison selon la distance, calculés dès que vous indiquez votre ville.</p>
+      <p class="livr" data-livr data-ev>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
       <h2>Vos coordonnées</h2>
       <div class="f2"><label>Prénom et nom<input name="nom" autocomplete="name" required></label><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label></div>
       <div class="f2"><label>E-mail<input type="email" name="email" autocomplete="email" required></label><label>Téléphone<input type="tel" name="tel" autocomplete="tel" required></label></div>
       <p class="small sel-garde">Votre sélection est gardée dès que vous écrivez votre e-mail ou votre téléphone, pour pouvoir vous la renvoyer si vous n’avez pas le temps de terminer. Vous pouvez refuser en un clic dans chaque message (<a href="/confidentialite">confidentialité</a>).</p>
-      <label>Votre message <small>(allergies, déroulé, accès…)</small><textarea name="message" rows="3"></textarea></label>
+      <label>Votre message <small><span data-ev>(allergies, déroulé, accès…)</span><span data-pl hidden>(allergies, accès, personne à prévenir…)</span></small><textarea name="message" rows="3"></textarea></label>
+      <div data-pl hidden><h2>Votre règlement</h2>
+      <div class="pl-pay"><label class="check"><input type="radio" name="paiement" value="virement" checked required><span><b>Virement bancaire</b><br><small>Référence de commande et coordonnées bancaires sur votre commande, dès sa validation.</small></span></label>
+      ${CMDP_V.moyens(R).carte ? `<label class="check"><input type="radio" name="paiement" value="carte"><span><b>Carte bancaire</b><br><small>Paiement sécurisé en ligne, juste après la commande.</small></span></label>` : `<label class="check pl-off"><input type="radio" name="paiement" value="carte" disabled><span><b>Carte bancaire</b><br><small>Bientôt disponible.</small></span></label>`}</div>
+      <label class="check"><input type="checkbox" name="cgv" value="1" required><span>J’accepte les <a href="/cgv" target="_blank">conditions générales de vente</a> et je passe une commande ferme.</span></label></div>
       <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).</span></label>
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
       <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
-      <p class="small center">Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
+      <p class="small center" data-ev>Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
+      <p class="small center" data-pl hidden>Votre commande est enregistrée tout de suite : vous recevez aussitôt sa confirmation et le moyen de la régler.</p>
     </form>
   </aside>
 </section>
@@ -1889,20 +1900,21 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
   const payer = https(d.lienPaiement) || https(R.paiement?.lien);
   /* paiement demandé par le commercial (« Renvoyer le devis avec lien de paiement ») : montant et moyens choisis */
-  const PD = d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R) : '';
+  const PD = d.commandeDirecte ? require('./commande-plateaux').blocHtml(d, R, t.ttcCents) /* commande directe de plateaux repas (2026-12-01) */
+    : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R) : '';
   const body = `${apercu ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}</p><button class="btn btn-line" type="button" onclick="window.close()">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${entrepriseInfos(R).logo}<p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
-  <div class="doc-ref"><h1>Devis ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
+  <div class="doc-ref"><h1>${d.commandeDirecte ? 'Commande' : 'Devis'} ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau && !d.commandeDirecte ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: d.commandeDirecte ? 'Commande validée' : 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
   <div class="doc-parties"><div><p class="eyebrow">Client</p><p><b>${esc(client?.nom || '')}</b>${client?.societe ? '<br>' + esc(client.societe) : ''}<br>${esc(client?.email || '')}<br>${esc(client?.tel || '')}</p></div>
   ${(() => { const nat = d.evenement?.type || demande?.evenement?.type || '', dt = d.evenement?.date || demande?.evenement?.date, nb = d.evenement?.invites || demande?.evenement?.invites, lieu = d.evenement?.lieu || (d.evenement?.ville ? '' : demande?.evenement?.ville || ''), ev = d.evenement || {}, adrL = [ev.adresse, [ev.cp, ev.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), hor = ev.horaire || demande?.evenement?.horaire || '';
-    return `<div><p class="eyebrow">Événement</p><p>${nat ? `Nature : <b>${esc(nat)}</b><br>` : ''}${dt ? `Le ${esc(dateFr(dt))}<br>` : ''}${nb ? `${esc(nb)} personne${+nb > 1 ? 's' : ''}<br>` : ''}${lieu ? esc(lieu) + '<br>' : ''}${adrL ? `Livraison : ${esc(adrL)}<br>` : ''}${hor ? `Horaire de livraison : ${esc(hor)}` : ''}</p></div>`; })()}${com?.nom ? `<div><p class="eyebrow">Votre conseiller</p><p><b>${esc(com.nom)}</b>${com.tel ? `<br><a href="tel:${esc(com.tel.replace(/\s/g, ''))}">${esc(com.tel)}</a>` : ''}${com.email ? `<br>${esc(com.email)}` : ''}</p></div>` : ''}</div>
+    return `<div><p class="eyebrow">Événement</p><p>${nat ? `Nature : <b>${esc(nat)}</b><br>` : ''}${dt ? `Le ${esc(dateFr(dt))}<br>` : ''}${nb ? `${esc(nb)} ${d.commandeDirecte ? 'plateau' + (+nb > 1 ? 'x' : '') : 'personne' + (+nb > 1 ? 's' : '')}<br>` : ''}${lieu ? esc(lieu) + '<br>' : ''}${adrL ? `Livraison : ${esc(adrL)}<br>` : ''}${hor ? `Horaire de livraison : ${esc(hor)}` : ''}</p></div>`; })()}${com?.nom ? `<div><p class="eyebrow">Votre conseiller</p><p><b>${esc(com.nom)}</b>${com.tel ? `<br><a href="tel:${esc(com.tel.replace(/\s/g, ''))}">${esc(com.tel)}</a>` : ''}${com.email ? `<br>${esc(com.email)}` : ''}</p></div>` : ''}</div>
   ${d.intro ? `<p class="doc-intro">${esc(d.intro)}</p>` : ''}
   ${devisLieuxHtml(c, d)}
   ${devisLignesHtml(d)}
   ${totauxHtml(t)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
-  ${signe ? `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>
+  ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}
      ${PD || `${payer ? `<p>${quoi} pour réserver votre date :</p><p><a class="btn btn-or" href="${esc(payer)}" rel="noopener">${ac.total ? 'Régler par carte' : 'Régler l’acompte par carte'}</a></p>` : ''}
      ${R.paiement?.iban ? `<div class="virement"><p class="eyebrow">${payer ? 'Ou par virement' : `${ac.total ? 'Règlement' : 'Acompte'} de ${euros(acompte)} par virement`}</p><p>Titulaire : <b>${esc(R.paiement.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(R.paiement.iban)}</b>${R.paiement.bic ? `<br>BIC : <b class="mono">${esc(R.paiement.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(d.numero)}</b></p></div>` : ''}
      ${!payer && !R.paiement?.iban ? `<p>L’équipe vous envoie le lien de paiement ${ac.total ? 'de la totalité' : 'de l’acompte'} (${euros(acompte)}).</p>` : ''}`}`

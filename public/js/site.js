@@ -964,6 +964,22 @@
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
       return tot < min ? { min, manque: min - tot } : null;
     };
+    /* plateaux repas seuls (Jean-Luc, 2026-12-01) : commande directe, sans demande de devis. Pas de type d'événement ni d'invités
+       (le nombre de plateaux est connu), livraison entre 9 h et midi à l'adresse complète, paiement par virement ou carte */
+    let pl = false;
+    const dateMinPl = () => { const h = +new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2); return new Date(Date.now() + (h < 12 ? 1 : 2) * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
+    const modePlateaux = items => {
+      const v = !!(items.length && items.every(l => +l.minCmd > 0));
+      const nb = items.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+      const n = $('[data-pl-nb]'); if (n) n.textContent = `${nb} plateau${nb > 1 ? 'x' : ''} repas`;
+      if (v === pl && document.body.dataset.plMode) return;
+      pl = v; document.body.dataset.plMode = v ? '1' : '0';
+      $$('[data-ev]').forEach(el => { el.hidden = v; $$('input,select,textarea', el).forEach(i => { i.disabled = v; }); });
+      $$('[data-pl]').forEach(el => { el.hidden = !v; $$('input,select,textarea', el).forEach(i => { if (!i.closest('.pl-off')) i.disabled = !v; }); });
+      const btn = $('[data-send]', form); if (btn && !btn.disabled) btn.textContent = v ? 'Valider ma commande' : 'Envoyer ma demande de devis';
+      form.date.min = v ? dateMinPl() : new Date().toISOString().slice(0, 10);
+      if (v && form.date.value && form.date.value < form.date.min) form.date.value = '';
+    };
     const render = () => {
       const items = sel.all();
       if (!items.length) {
@@ -1002,14 +1018,15 @@
       $('[data-sel-livr]').textContent = hors ? 'Nous consulter' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
       const rest = $('[data-sel-offerte]');
       if (rest) {
-        const msg = hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : zonePR ? '🎁 Livraison offerte : vous êtes dans notre zone des plateaux repas (8 km autour de notre laboratoire).' : livR ? '🎁 Livraison offerte grâce à votre offre.' : L ? L.message(T, sub) : '';
+        const msg = pl && !km ? '' : hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : zonePR ? '🎁 Livraison offerte : vous êtes dans notre zone des plateaux repas (8 km autour de notre laboratoire).' : livR ? '🎁 Livraison offerte grâce à votre offre.' : L ? L.message(T, sub) : '';
         rest.innerHTML = msg ? `${hors || offerte || !L ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
         rest.classList.toggle('proche', !!(L && !hors && !zonePR && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
-      /* minimum de commande pour la livraison (Plateaux repas : 150 €, Jean-Luc 2026-11-30) : message et envoi bloqué tant qu'il manque */
+      /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
       bm.hidden = !mc; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${euros(mc.min).replace(',00', '')} de commande</b> au total. Il manque encore <b>${euros(mc.manque)}</b> : ajoutez des plateaux ou d’autres prestations.`;
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
+      modePlateaux(items);
       sauver();
     };
     list.addEventListener('click', e => {
@@ -1053,17 +1070,18 @@
       store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp });
       store.set('mg_evt', { evt: f.evenement, date: f.date, invites: +f.invites });
       try {
-        const r = await post('/api/demandes', { ...f, km, lignes: items, panier: pcle, reprise: offreR() ? rmk.code : '' });
+        const r = await post('/api/demandes', { ...f, km, lignes: items, panier: pcle, reprise: offreR() ? rmk.code : '', ...(pl ? { plateaux: true } : {}) });
         envoye = true; clearTimeout(tSave);
         store.set('mg_reprise', null); store.set('mg_panier', nouvelleCle());
         sel.save([]);
         conversion('demande', r.ref, r.totalEstimeCents);
+        if (r.commande && r.lien) { location.href = r.lien + '#bon'; return; } /* commande de plateaux : page de la commande et du règlement */
         selPage.hidden = true;
         const done = $('[data-done]');
         done.hidden = false;
         done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(f.nom.split(' ')[0])} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter et le signer en ligne dès maintenant.</p><p>Un conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
         scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Envoyer ma demande de devis'; }
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = pl ? 'Valider ma commande' : 'Envoyer ma demande de devis'; }
     });
   }
 

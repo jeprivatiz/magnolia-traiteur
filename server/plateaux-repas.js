@@ -26,9 +26,9 @@ const LIVRE_CH_BOIS = 'Livré dans un plateau et des contenants en bois, avec co
 const LIVRE_CH = 'Livré dans un plateau individuel fermé, avec couverts, serviette et baguettes.';
 const LIVRE = 'Livré dans un plateau individuel fermé, avec couverts, serviette, condiments et pain.';
 const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
-const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 150 € de commande.';
+const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 100 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
-const MIN_CMD = 15000;
+const MIN_CMD = 10000; /* minimum de commande des plateaux : 100 € TTC pour le démarrage (Jean-Luc, 2026-12-01 ; avant 150 €) */
 const DELAI_CMD = 'la veille avant midi pour le lendemain';
 /* photo des plateaux du jour (envoyée par Jean-Luc, 2026-11-30) : plateau noir compartimenté à couvercle transparent */
 const BANDEAU_V = '/site/v/bandeaux/plateaux-repas-5.mp4', BANDEAU_P = '/site/v/bandeaux/plateaux-repas-5.jpg';
@@ -191,6 +191,7 @@ async function initPlateauxRepas(store) {
   await plateauDuJour(store);
   await commandeMidi(store);
   await prixDuJour(store);
+  await minimum100(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -1029,6 +1030,21 @@ async function prixDuJour(store) {
   const p = await store.get('produits/' + DU_JOUR_SLUG);
   if (p && p.prixCents === 2490) await store.set('produits/' + DU_JOUR_SLUG, { ...p, prixCents: 2890, coutCents: achat(2890), updatedAt: new Date().toISOString() });
   await store.set('_migr/plateauDuJour2890', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-01) : minimum de commande des plateaux repas à 100 € TTC pour le démarrage (au lieu de 150 €), textes compris. Une fois. */
+const cent = t => typeof t !== 'string' ? t : t.replace(/dès 150 €/g, 'dès 100 €').replace(/150 € de commande/g, '100 € de commande');
+async function minimum100(store) {
+  if (await store.get('_migr/plateauxMinimum100')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG) continue;
+    await store.set('produits/' + id, { ...p, ...(p.minCommandeCents === 15000 ? { minCommandeCents: MIN_CMD } : {}), sousPhoto: (p.sousPhoto || []).map(cent), extrait: cent(p.extrait),
+      description: (p.description || []).map(cent), updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) { const T = {}; for (const [k, v] of Object.entries(r.textesSections || {})) T[k] = cent(v);
+    await store.set('rubriques/' + SLUG, { ...r, chapo: cent(r.chapo), seoDescription: cent(r.seoDescription), textesSections: T }); }
+  await store.set('_migr/plateauxMinimum100', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
