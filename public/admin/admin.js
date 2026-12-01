@@ -2157,7 +2157,7 @@
     else {
       const acc = ['accord', 'reserve', 'termine'].includes(st), sig = o.main?.statut === 'accepte' && o.main.signature;
       out.push(btnEtape(o, 'accord', acc ? etape('done acc', 'Accord client', sig ? 'validé en ligne · ' + d1(o.main.signature.at) : accordPar(o), '✓') : etape('opt', 'Accord client', '+ en attente d’acompte')));
-      out.push(btnEtape(o, 'reserve', ['reserve', 'termine'].includes(st) ? etape('done', 'Réservé', 'acompte reçu · ' + d1(o.at('reserve')), '✓') : etape('opt', 'Réservé', acc ? 'en attente d’acompte' : '+ réserver')));
+      out.push(btnEtape(o, 'reserve', ['reserve', 'termine'].includes(st) ? etape('done', 'Réservé', 'acompte reçu · ' + d1(o.at('reserve')), '✓') : (acc ? etape('opt', 'Réservé', 'en attente d’acompte').replace(/<\/i><\/div>$/, `</i>${chronoHtml(sig ? o.main.signature.at : o.at('accord') || o.d.updatedAt)}</div>`) : etape('opt', 'Réservé', '+ réserver'))));
       if (!acc) out.push(btnEtape(o, 'refuse', etape('opt refuse', 'Refusé', 'si le client refuse')));
     }
     let lastI = -1; out.forEach((x, i) => { if (/class="qs-st (done|now|warn|lost)/.test(x)) lastI = i; });
