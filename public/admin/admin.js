@@ -679,6 +679,10 @@
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
     return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : plCommandes(d)));
   }
+  /* paiement en espèces à la livraison, proposé ou non sur le site (Jean-Luc, 2026-12-01) */
+  const plEspeces = d => `<section class="box pl-esp"><h2>💵 Paiement en espèces à la livraison</h2>
+      <p class="muted sm">Quand c’est activé, le client peut choisir de payer le livreur en espèces (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC. Désactivé : le choix disparaît du site, il reste le virement (et la carte quand elle sera branchée).</p>
+      <label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>Proposer le paiement en espèces sur le site</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span></section>`;
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
     const L = d.commandes.filter(c => F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
@@ -702,7 +706,7 @@
       <td class="pl-lv">${plCaseLivreur(c, d)}</td>
       <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button></td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
-    return capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
+    return plEspeces(d) + capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
       ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
   }
   /* ---------- livreurs (Jean-Luc, 2026-12-01) : un livreur par commande, prévenu par SMS et/ou e-mail ---------- */
@@ -875,6 +879,11 @@
       catch (e) { toast(e.message, true); }
     };
     $('[data-capsave]')?.addEventListener('click', () => capSave(capFermes()));
+    $('#plesp')?.addEventListener('change', async e => {
+      const on = e.target.checked;
+      try { const r = await api(A + '/plateaux/especes', { method: 'PUT', body: { actif: on } }); PL.d.especes = r.especes; const t = $('#plespetat'); if (t) { t.textContent = r.especes ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.especes ? 'd-accepte' : 'd-refuse'); } toast(r.especes ? 'Paiement en espèces proposé sur le site.' : 'Paiement en espèces retiré du site.'); }
+      catch (err) { e.target.checked = !on; toast(err.message, true); }
+    });
     $('[data-capadd]')?.addEventListener('click', () => { const v = $('#capjour').value; if (!v) return toast('Choisissez d’abord le jour à fermer.', true); capSave([...capFermes(), v]); });
     $$('[data-capdel]').forEach(b => b.addEventListener('click', () => capSave(capFermes().filter(x => x !== b.dataset.capdel))));
     $$('[data-plf]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); PL.filtre = b.dataset.plf; $('.content').innerHTML = page('🍱 Plateaux repas', '', $('.pl-etat').outerHTML + $('.df-tabs').outerHTML + plCommandes(PL.d)); plateaux.after(onglet); }));

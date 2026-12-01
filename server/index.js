@@ -1373,6 +1373,7 @@ async function createApp(opts = {}) {
       if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
       if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
+      if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez le virement.' });
       if (!['virement', 'carte', 'especes'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
@@ -4095,6 +4096,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const nb = Math.min(10000, Math.max(0, parseInt(req.query.nb, 10) || 0));
     res.set('Cache-Control', 'no-store').json(date ? await pcDisponibilite(date, nb) : { ok: true });
   }));
+  /* paiement en espèces à la livraison proposé ou non sur le site (Jean-Luc, 2026-12-01) */
+  A.put('/plateaux/especes', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...before, especesPlateaux: actif, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement en espèces ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
+    res.json({ ok: true, especes: actif });
+  }));
   A.put('/plateaux/capacite', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {}, auj = aujourdhui();
     const cap = { actif: !!b.actif, max: Math.min(5000, Math.max(1, parseInt(b.max, 10) || 50)), fermes: [...new Set((Array.isArray(b.fermes) ? b.fermes : []).map(String).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= auj))].sort().slice(0, 200), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
@@ -4159,7 +4167,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),

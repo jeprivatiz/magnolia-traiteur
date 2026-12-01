@@ -13,6 +13,8 @@ const APPOINT = 'Merci de prévoir l’appoint si possible.';
 const PLAFOND_ESPECES_CENTS = 100000;
 const NOMS = { carte: 'carte bancaire', virement: 'virement', especes: 'espèces à la livraison' };
 const nomPaiement = k => NOMS[k] || NOMS.virement;
+/* interrupteur du back-office (CRM › Plateaux repas, Jean-Luc 2026-12-01) : réglage du site especesPlateaux, activé par défaut */
+const especesActif = (R = {}) => R.especesPlateaux !== false;
 const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
 
@@ -53,4 +55,4 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 
-module.exports = { HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, dateMin, moyens, blocHtml };
+module.exports = { HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };
