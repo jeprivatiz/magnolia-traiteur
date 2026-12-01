@@ -999,13 +999,13 @@ function camionSvg(k) {
     ${roue(34)}${roue(124)}
     <g class="rz-fumee" fill="#b9b3a6"><circle cx="2" cy="50" r="2.6"/><circle cx="-4" cy="47" r="2"/></g></svg>`;
 }
+const PARTAGE_PLATEAUX = '/site/c/plateaux-repas/partage-plateaux-repas.jpg';
 function pagePlateaux(c, r) {
   const L = LP_PLATEAUX, R = c.reglages, PR = require('./plateaux-repas');
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = c.byRub.get(r.slug) || [];
   const sections = (sectionsRub(r, liste) || [['plateaux-repas', 'Nos plateaux repas', liste]]).slice();
   const ancre = '#' + (sections[0]?.[0] || 'prestations');
-  const prixMin = Math.min(...liste.filter(p => p.prixCents).map(p => p.prixCents));
   const B = { photo: r.bandeauPhoto || r.photo, video: r.bandeauVideo || '', poster: r.bandeauPoster || '', position: r.bandeauPosition || '' };
   const media = B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
@@ -1021,7 +1021,6 @@ function pagePlateaux(c, r) {
   void mediaK;
   const hero = `<section class="phero land lp-hero lpv">${mediaV}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
-    ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 100 €</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
@@ -1055,7 +1054,7 @@ function pagePlateaux(c, r) {
     <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
-  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia en carton kraft')}</div>
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : volaille sauce crème, flan de légumes, tarte fine aux pommes et pain')}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
   const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
@@ -1082,7 +1081,8 @@ function pagePlateaux(c, r) {
   const blocsPlus = blocs.includes('<div class="spe-bloc" id="coffrets-a-partager">') ? blocs.replace('<div class="spe-bloc" id="coffrets-a-partager">', pavesPlus + '<div class="spe-bloc" id="coffrets-a-partager">') : blocs.replace(/<\/section>$/, pavesPlus + '</section>');
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
-  return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
+  return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, /* aperçu quand on envoie le lien (SMS, WhatsApp, e-mail) : photo de plateau 1200 × 630, ?v= pour que les applications reprennent la nouvelle image (Jean-Luc, 2026-12-01) */
+    image: logoExiste(PARTAGE_PLATEAUX) ? versionne(PARTAGE_PLATEAUX) : (r.bandeauPoster || r.photoAccueil || r.photo), bodyClass: 'page-lp page-lpp', schema,
     scripts: `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${V}" defer></script>` });
 }
 

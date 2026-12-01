@@ -121,6 +121,8 @@ const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau e
 const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
+const SEO_DESC_19 = 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.';
+const SEO_DESC = 'Plateaux repas faits maison livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
 const RUBRIQUE = {
   slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia',
   accroche: 'Le déjeuner de bureau, livré',
@@ -128,7 +130,7 @@ const RUBRIQUE = {
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau individuel bien fermé, avec couverts, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
   seoTitre: 'Plateau repas Essonne (91) livré au bureau | Magnolia',
-  seoDescription: 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.',
+  seoDescription: SEO_DESC,
   statut: 'visible', tva: 10, ...SECTIONS,
   photoAccueil: PH('tradition-francaise'), photo: PH('tradition-francaise'),
 };
@@ -200,6 +202,14 @@ async function initPlateauxRepas(store) {
   await minimum100(store);
   await caisseRefrigeree(store);
   await caissePhoto(store);
+  await seoSansPrix(store);
+}
+/* Jean-Luc (2026-12-01) : plus de « Dès 19,90 € » dans la description (Google et aperçu du lien envoyé). Seulement si le texte est d'origine. Une fois. */
+async function seoSansPrix(store) {
+  if (await store.get('_migr/plateauxSeoSansPrix')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && r.seoDescription === SEO_DESC_19) await store.set('rubriques/' + SLUG, { ...r, seoDescription: SEO_DESC });
+  await store.set('_migr/plateauxSeoSansPrix', { at: new Date().toISOString() });
 }
 /* la photo de la caisse (Jean-Luc, 2026-12-01) remplace le dessin dans l'option « Gardez vos plateaux au frais ! ». Une fois. */
 async function caissePhoto(store) {
