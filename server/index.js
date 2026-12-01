@@ -1891,7 +1891,7 @@ async function createApp(opts = {}) {
 
   /* ---------- entreprises : plusieurs contacts reliés à une même fiche entreprise (server/entreprises.js) ---------- */
   const ENT = creerEntreprises({ store, log, totaux });
-  ENT.routes(A, { sameSite, json, wrap, audit });
+  ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   ENT.synchro().catch(e => log.warn?.('Entreprises : reprise impossible', e.message));
   /* ---------- clients : recherche et pages côté serveur (le fichier importé compte ~60 000 fiches) ---------- */
   const sansAcc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
