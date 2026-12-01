@@ -904,7 +904,9 @@ td.ck input, th.ck input { width: 20px; height: 20px; accent-color: #1f3d34; cur
 .df-sur { font-size: 1rem; opacity: .85; }
 .df-nbl { flex-basis: 100%; font-size: .85rem; opacity: .85; }
 .df-nbl:empty { display: none; }
-@media (max-width: 900px) { .df-compte { top: 66px; padding: 10px 14px; } .df-compte b { font-size: 2.2rem; } }
+.df-raz { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .7); background: transparent; color: #fff; font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; white-space: nowrap; }
+.df-raz:hover, .df-raz:focus-visible { background: #fff; color: var(--vert, #1d3b2f); }
+@media (max-width: 900px) { .df-compte { top: 66px; padding: 10px 14px; } .df-compte b { font-size: 2.2rem; } .df-raz { padding: 6px 12px; font-size: .85rem; } }
 .df-compte.pop b { display: inline-block; animation: clpop .35s ease; }
 .df-lh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .df-lh input[type=search] { flex: 1; min-width: 180px; }
