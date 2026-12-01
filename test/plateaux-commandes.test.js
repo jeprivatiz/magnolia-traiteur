@@ -208,3 +208,45 @@ test('livreurs : attribution d’une commande → SMS + e-mail au livreur, fiche
     assert.equal((await call('/api/admin/plateaux')).j.commandes.find(x => x.devisId === k0.devisId).livreur, null);
   } finally { srv.close(); }
 });
+
+test('plateau du jour : composition par date, figée sur la commande, dans les SMS et sur le site', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const envois = [];
+  const brevo = { live: false, async sendEmail(o) { envois.push({ k: 'email', ...o }); return { test: true }; }, async sendSms(o) { envois.push({ k: 'sms', ...o }); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, error() {}, warn() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, anonyme } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const jour = n => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const date = jour(3), auj = jour(0);
+    await call('/api/admin/plateaux/reglages', { method: 'PUT', body: { actif: true, personnes: [{ nom: 'Cuisine', tel: '0622222222', canaux: ['sms'], contenu: 'cuisine' }] } });
+    let L = (await call('/api/admin/plateaux')).j;
+    assert.match(L.plateauDuJour.defaut.plat, /suprême de volaille/);
+    const put = await call('/api/admin/plateaux/plateau-du-jour', { method: 'PUT', body: { defaut: L.plateauDuJour.defaut, jours: { [date]: { plat: 'Bœuf bourguignon et pommes vapeur', dessert: '' }, [auj]: { entree: 'Velouté de potiron' }, '2020-01-01': { plat: 'vieux' } } } });
+    assert.equal(put.status, 200); assert.deepEqual(Object.keys(put.j.plateauDuJour.jours).sort(), [auj, date].sort());
+    /* site : composition du jour sur la fiche, ce qui change ensuite, et celle de la date choisie dans Ma sélection */
+    const fiche = (await call('/plateaux-repas/plateau-repas-du-jour', { anonyme: true })).j;
+    assert.match(fiche, /Velouté de potiron/); assert.match(fiche, /Bœuf bourguignon/);
+    const dispo = (await call(`/api/plateaux/disponibilite?date=${date}&nb=4`, { anonyme: true })).j;
+    assert.match(dispo.menuJour.plat, /Bœuf bourguignon/); assert.match(dispo.menuJour.entree, /quiche/);
+    /* commande pour cette date */
+    envois.length = 0;
+    const r1 = await call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'lea petit', email: 'lea@example.test', tel: '0612345678', date, adresse: '3 rue des Roses', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: 'plateau-repas-du-jour', qte: 6 }] } });
+    assert.equal(r1.status, 200, JSON.stringify(r1.j));
+    for (let i = 0; i < 50 && !envois.some(e => e.to === '0622222222'); i++) await new Promise(r => setTimeout(r, 20));
+    const sms = envois.find(e => e.k === 'sms' && e.to === '0622222222');
+    assert.ok(sms); assert.match(sms.content, /Plat : B.uf bourguignon/);
+    /* la composition change après la commande : la commande garde la sienne */
+    await call('/api/admin/plateaux/plateau-du-jour', { method: 'PUT', body: { defaut: L.plateauDuJour.defaut, jours: { [date]: { plat: 'Lasagnes' } } } });
+    L = (await call('/api/admin/plateaux')).j;
+    const k = L.commandes.find(x => x.client.nom === 'Lea PETIT' || x.client.nom === 'Léa PETIT');
+    const pl = k.plateaux.find(x => x.slug === 'plateau-repas-du-jour');
+    assert.match(pl.menu.plat, /Bœuf bourguignon/); assert.equal(pl.menuFige, true);
+    const tok = k.lien.split('/').pop();
+    assert.match((await call('/plateaux-commande/' + tok, { anonyme: true })).j, /Bœuf bourguignon/);
+    assert.match((await call(`/api/plateaux/disponibilite?date=${date}`, { anonyme: true })).j.menuJour.plat, /Lasagnes/);
+  } finally { srv.close(); }
+});

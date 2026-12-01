@@ -3158,3 +3158,14 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pc-sugg .pc-sgnew { border-top: 1px dashed #d9cfb8; border-radius: 0 0 8px 8px; }
 .pc-sugg .pc-sgnew b { color: var(--bo-green, #1F3D36); }
 .pc-sugg .pc-cherche { font-style: italic; }
+
+/* plateau du jour (Jean-Luc, 2026-12-01) */
+.pl-menu { margin-top: 6px; min-width: 260px; }
+.pl-menu summary { cursor: pointer; color: var(--bo-green, #1F3D36); font-weight: 600; font-size: .9rem; }
+.pl-menu summary span { color: #a5812f; font-weight: 500; text-decoration: underline; margin-left: 4px; }
+.pl-menu ul { margin: 6px 0 4px; padding-left: 18px; font-size: .88rem; }
+.pl-menu li b { display: inline-block; min-width: 62px; color: #7a6a4f; }
+.pdj-def { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.pdj-table input { min-width: 150px; font-size: .88rem; padding: 6px 8px; }
+.pdj-table input::placeholder { color: #a99d86; }
+.pdj-table tr.pdj-sp td:first-child b { color: #a5812f; }

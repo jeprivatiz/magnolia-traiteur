@@ -17,6 +17,7 @@ const { estLivraison, totaux } = require('./devis');
 const LC = require('./livraison-client');
 const { versGsm } = require('./diffusion');
 const PR = require('./plateaux-repas');
+const PDJ = require('./plateau-du-jour');
 
 const CONTENUS = [
   ['tout', 'Tout le détail de la commande'],
@@ -63,7 +64,7 @@ function choixDe(ligneDem, p) {
   return out;
 }
 
-function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map(), entreprise = null }) {
+function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map(), entreprise = null, menuJour = null }) {
   const e = devis.evenement || {}, a = client ? LC.adresseLivraison(client) : {}, liv = client?.livraison || {};
   const memeVille = !e.cp || !a.cp || a.cp === e.cp;
   const libres = [...(demande?.lignes || [])];
@@ -78,6 +79,8 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
       const i = libres.findIndex(x => x.slug === l.produit && Number(x.qte) === Number(l.qte));
       const ld = i >= 0 ? libres.splice(i, 1)[0] : null;
       dernier = { slug: p.slug, nom: nomPlateau(p.titre || l.designation), qte, choix: ld ? choixDe(ld, p) : [], detail: ld ? '' : s(l.detail, 400), note: s(ld?.note, 300), extras: [] };
+      /* plateau du jour : la composition de sa date de livraison (figée sur la ligne quand la commande est validée) */
+      if (p.slug === PDJ.DU_JOUR_SLUG && (l.menuJour || menuJour)) { dernier.menu = l.menuJour || menuJour; dernier.menuFige = !!(l.menuJour || menuJour?.fige); dernier.choix.unshift(PDJ.groupe(dernier.menu)); }
       plateaux.push(dernier);
     } else {
       dernier = null;
@@ -145,7 +148,7 @@ function sms(cmd, contenu, lien) {
   const t = smsTexte(cmd, contenu, lien);
   if (t.length <= 600) return t;
   /* sinon : libellés des choix raccourcis, puis sans les choix */
-  const abr = { ...cmd, plateaux: cmd.plateaux.map(x => ({ ...x, choix: x.choix.map(g => ({ ...g, items: g.items.map(i => ({ ...i, label: etiquette(i.label).replace(/\s+(et|avec|à la|au|aux)\s.*$/i, '').slice(0, 22).trim() })) })) })) };
+  const abr = { ...cmd, plateaux: cmd.plateaux.map(x => ({ ...x, choix: x.choix.map(g => ({ ...g, items: g.items.map(i => g.menu ? { ...i, label: i.label.split(',')[0].replace(/\s+(et|avec|sauce)\s.*$/i, '').slice(0, 40).trim() } : ({ ...i, label: etiquette(i.label).replace(/\s+(et|avec|à la|au|aux)\s.*$/i, '').slice(0, 22).trim() })) })) })) };
   const t2 = smsTexte(abr, contenu, lien);
   return t2.length <= 600 ? t2 : smsTexte(cmd, contenu, lien, { court: true });
 }
@@ -252,11 +255,13 @@ function livreurSms(cmd, lien = '') {
     `A livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''} (${cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', ')})`,
     b.length ? 'Boissons : ' + b.map(x => `${x.n} ${etiquette(x.label)}`).join(', ') : '',
     cmd.autres.length ? 'Aussi : ' + cmd.autres.map(ligneAutre).join(', ') : '',
+    cmd.plateaux.filter(x => x.menu).map(x => `${x.nom} : ${PDJ.texte(x.menu)}`).join('\n'),
     encaisserTexte(cmd),
     lien ? 'Itineraire, appel du client et bouton Livre : ' + lien : '',
   ];
   let t = versGsm(L.filter(Boolean).join('\n'));
   if (t.length > 600) t = versGsm(L.filter((x, i) => x && i !== 4 && i !== 5 && i !== 7).join('\n'));
+  if (t.length > 600) t = versGsm(L.filter((x, i) => x && i !== 4 && i !== 5 && i !== 7 && i !== 9).join('\n'));
   return t;
 }
 function livreurEmailHtml(cmd, lien = '') {
@@ -280,7 +285,7 @@ function livreurPageHtml(cmd, { token = '', livreLe = '', livreur = '' } = {}) {
   <div class="h"><b>🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><span>${esc(horaireDe(cmd))}${cmd.numero ? ' · commande ' + esc(cmd.numero) : ''}</span></div>
   <div class="c"><h2>Client</h2><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? '<br>' + esc(cmd.client.societe) : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}${tel ? `<div class="bt"><a class="g" href="tel:${esc(tel)}">📞 Appeler ${esc(cmd.client.tel)}</a><a class="w" href="sms:${esc(tel)}">💬 SMS</a></div>` : ''}</div>
   <div class="c"><h2>Adresse</h2>📍 ${esc(adresseLivreur(a) || 'à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}<div class="bt"><a class="g" href="${esc(mapsUrl(a))}">🗺 Google Maps</a><a class="w" href="${esc(wazeUrl(a))}">🚗 Waze</a></div></div>
-  <div class="c"><h2>À livrer</h2><p class="big">${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
+  <div class="c"><h2>À livrer</h2><p class="big">${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}${x.menu ? `<br><small style="color:#5d5444">${esc(PDJ.texte(x.menu))}</small>` : ''}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
   <div class="c ${cmd.encaisserCents > 0 ? 'enc' : ''}"><h2>Paiement</h2><b>${cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser'}</b></div>
   ${livreur ? `<p style="color:#7a6a4f;font-size:14px;margin:12px 4px 0">Livreur : ${esc(livreur)}</p>` : ''}
   <div id="etat">${livreLe ? `<div class="c ok">✅ Livré le ${esc(dateFr(livreLe, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</div>` : token ? `<div class="bt"><button class="o liv" id="livre">✅ C’est livré</button></div>` : ''}</div>

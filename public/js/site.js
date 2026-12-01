@@ -986,12 +986,16 @@
     const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
     const verifDispo = async () => {
       const box = $('[data-pl-dispo]'), d = form.date.value;
-      if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; return; }
+      const mbox = $('[data-pl-menu]');
+      if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; if (mbox) mbox.hidden = true; return; }
       try {
         const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}`).then(x => x.json());
         if (form.date.value !== d) return;
         dispoKo = r.ok ? '' : r.message;
         if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
+        /* plateau du jour : sa composition change chaque jour → celle de la date choisie (Jean-Luc, 2026-12-01) */
+        const m = r.menuJour, duJour = sel.all().some(l => l.slug === 'plateau-repas-du-jour');
+        if (mbox) { mbox.hidden = !(m && duJour); if (m && duJour) { const N = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' }; mbox.innerHTML = '<b>🍽 Votre plateau du jour de ce jour-là</b><ul>' + Object.keys(N).filter(k => m[k]).map(k => `<li><span>${N[k]}</span> ${esc(m[k])}</li>`).join('') + '</ul>'; } }
       } catch { /* le serveur vérifie de toute façon à l'envoi */ }
     };
     form.date.addEventListener('change', verifDispo);
