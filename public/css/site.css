@@ -2478,3 +2478,11 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .rz-pan::after { content: ''; width: 3px; height: 24px; margin-left: 10px; background: linear-gradient(90deg, #9a9a9a, #6f6f6f); border-radius: 1px; }
 .rz-piste { z-index: 1; }
 @media (max-width: 700px) { .rz-pan { bottom: 11px; } .rz-pan::after { height: 18px; } .rz-pan i { font-size: 10px; } .rz-pan:nth-child(n+4) { display: none; } .rz-pan:nth-child(2) { left: 40% !important; } .rz-pan:nth-child(3) { left: 72% !important; } }
+
+/* « Zones de livraison » en vrai titre, les villes dessous (Jean-Luc, 2026-12-01) */
+.lpp-rz-t { display: flex; flex-direction: column; gap: 4px; }
+.lpp-rz .lpp-rz-h { margin: 0 0 2px; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; color: var(--vert); }
+.lpp-rz-v1 { font-weight: 600; font-size: 1.05rem; color: var(--encre); }
+.lpp-rz-s { color: var(--encre); opacity: .85; }
+.lpp-rz-i { font-size: 2rem; align-self: flex-start; }
+@media (max-width: 700px) { .lpp-rz-i { display: none; } }
