@@ -16,6 +16,12 @@ const moisCle = (d = new Date(), plus = 0) => {
   const t = y * 12 + (m - 1) + plus; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`;
 };
 const moisLibelle = (cle = moisCle()) => { const [y, m] = String(cle).split('-').map(Number); return `${MOIS[m - 1] || ''} ${y}`; };
+/* date du jour à l'heure de Paris, ex. « Mardi 1er décembre 2026 » (Jean-Luc, 2026-12-01 : sous le titre du plateau du jour) */
+const jourLibelle = (d = new Date()) => {
+  const f = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(d).map(x => [x.type, x.value]));
+  const j = f.day === '1' ? '1er' : f.day;
+  return `${f.weekday.charAt(0).toUpperCase()}${f.weekday.slice(1)} ${j} ${f.month} ${f.year}`;
+};
 const horsDuMois = (p, cle = moisCle()) => Array.isArray(p?.moisPlateau) && p.moisPlateau.length > 0 && !p.moisPlateau.includes(cle);
 /* prix d'achat = prix de vente − 40 % (en entiers, pour éviter les erreurs d'arrondi) */
 const achat = c => Math.round(c * 6 / 10);
@@ -1175,4 +1181,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
