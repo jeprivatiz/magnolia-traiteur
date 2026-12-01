@@ -22,7 +22,7 @@ const ANC = require('./anciens');
 const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const PAY = require('./paiement-devis');
-const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte } = require('./util');
+const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
@@ -1914,7 +1914,7 @@ async function createApp(opts = {}) {
       importe: c.source === 'import CRM', last: String(c.derniereActivite || ''), verrou: lies.has(id) || histo.has(id) || histoFac.has(id),
       /* « Clients » (Jean-Luc, 2026-11-26) : toutes les personnes sans entreprise renseignée, qu'elles aient commandé ou non */
       acheteur: !c.entrepriseId && !String(c.societe || '').trim(),
-      hay: sansAcc(texteFiche(c) + ' ' + (extra.get(id) || '')),
+      hay: pourRecherche(texteFiche(c) + ' ' + (extra.get(id) || '')), hayC: sansEspaces(texteFiche(c) + ' ' + (extra.get(id) || '')),
       tels: [c.tel, c.telE164, c.telAutre].map(telK).filter(Boolean),
       k: { ...critereClient(c), h: HIST.critere(histo.get(id), jourIci, histoFac.get(id)) },
       histo: histo.get(id) || null, fac: histoFac.get(id) || null,
@@ -1983,11 +1983,11 @@ async function createApp(opts = {}) {
     });
   }
   function filtrerClients(items, q) {
-    const words = sansAcc(q).trim().split(/\s+/).filter(Boolean);
+    const words = motsRecherche(q);
     if (!words.length) return items;
     const chiffres = String(q).replace(/[\s.+()-]/g, '');
     if (/^\d{3,}$/.test(chiffres)) { const k = chiffres.length >= 9 ? chiffres.slice(-9) : chiffres.replace(/^0+/, ''); const l = items.filter(a => a.tels.some(t => t.includes(k)) || a.hay.includes(chiffres)); if (l.length) return l; }
-    return items.filter(a => words.every(w => a.hay.includes(w) || (/^\d{3,}$/.test(w) && a.tels.some(t => t.includes(w.replace(/^0+/, ''))))));
+    return items.filter(a => words.every(w => motTrouve(a.hay, a.hayC, w) || (/^\d{3,}$/.test(w) && a.tels.some(t => t.includes(w.replace(/^0+/, ''))))));
   }
   A.get('/clients', wrap(async (req, res, next) => {
     const q = req.query;
@@ -3388,9 +3388,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   async function destinataires(l, canal, b) {
     if (b?.mode === 'recherche') {
       const ids = await idsRecherche(b.recherche), ex = new Set((b.exclus || []).map(String));
-      return DIF.filtrer(l, canal, {}).filter(p => ids.has(p.id) && !ex.has(p.id));
+      return DIF.filtrer(l, canal, { q: b.q }).filter(p => ids.has(p.id) && !ex.has(p.id));
     }
-    const base = DIF.filtrer(l, canal, critDe(b?.criteres));
+    /* un nom tapé dans « Rechercher un client » réduit aussi les destinataires (Jean-Luc, 2026-12-01) : taper « Jean-Luc Bernard » = SMS à lui seul */
+    const base = DIF.filtrer(l, canal, { ...critDe(b?.criteres), q: b?.q });
     if (b?.mode === 'manuel') { const ins = new Set((b.inclus || []).map(String)); return DIF.filtrer(l, canal, {}).filter(p => ins.has(p.id)); }
     const ex = new Set((b?.exclus || []).map(String));
     return base.filter(p => !ex.has(p.id));
@@ -3416,13 +3417,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* liste affichée : en mode critères, ceux qui correspondent ; en mode un par un, tout le fichier joignable ; en mode recherche, les contacts trouvés */
     const k = critDe(b.criteres);
     let trouves = null, nonJoignables = 0;
-    if (b.mode === 'recherche') { const tous = await idsRecherche(b.recherche), ok = DIF.filtrer(l, canal, {}); trouves = ok.filter(p => tous.has(p.id)); nonJoignables = tous.size - trouves.length; }
+    if (b.mode === 'recherche') { const tous = await idsRecherche(b.recherche), ok = DIF.filtrer(l, canal, {}); trouves = ok.filter(p => tous.has(p.id)); nonJoignables = tous.size - trouves.length; if (b.q) trouves = DIF.filtrer(trouves, canal, { q: b.q }); }
     let vue = b.mode === 'manuel' ? DIF.filtrer(l, canal, { q: b.q }) : b.mode === 'recherche' ? DIF.filtrer(trouves, canal, { q: b.q }) : DIF.filtrer(l, canal, { ...k, q: b.q });
     if (b.seulementCoches) vue = vue.filter(p => ids.has(p.id));
     vue.sort((a, c) => (c.totalCents - a.totalCents) || String(c.derniere).localeCompare(String(a.derniere)));
     const page = Math.max(0, +b.page | 0), N = 50;
     res.json({
-      nb: choisis.length, correspondent: b.mode === 'manuel' ? null : trouves ? trouves.length : DIF.filtrer(l, canal, k).length, nonJoignables, vue: vue.length, page, pages: Math.ceil(vue.length / N),
+      nb: choisis.length, correspondent: b.mode === 'manuel' ? null : trouves ? trouves.length : DIF.filtrer(l, canal, { ...k, q: b.q }).length, nonJoignables, vue: vue.length, page, pages: Math.ceil(vue.length / N),
       lignes: vue.slice(page * N, page * N + N).map(p => ({ id: p.id, nom: p.nom, societe: p.societe, contact: canal === 'email' ? p.email : p.tel, deps: p.deps, totalCents: p.totalCents, nbCommandes: p.nbCommandes, derniere: p.derniere, coche: ids.has(p.id) })),
     });
   }));
