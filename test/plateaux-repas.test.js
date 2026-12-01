@@ -38,7 +38,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     /* plateaux froids (Jean-Luc, 2026-11-30) : seuls sur le site ; les anciens masqués, fiches gardées */
     const PRm = require('../server/plateaux-repas');
     const TOUS = c.byRub.get('plateaux-repas');
-    const DJ = c.bySlug.get('plateau-repas-du-jour'); assert.equal(DJ.rangement, 'plateaux-prestige'); assert.equal(DJ.prixCents, 2490); assert.equal(DJ.titre, 'Le plateau du jour'); assert.deepEqual(DJ.groupes.map(g => g.id), ['boisson', 'pain', 'sac']); assert.ok(DJ.groupes[0].libre && DJ.groupes[0].options.every(o => o.supCents === 100));
+    const DJ = c.bySlug.get('plateau-repas-du-jour'); assert.equal(DJ.rangement, 'plateaux-prestige'); assert.equal(DJ.prixCents, 2890); assert.equal(DJ.coutCents, 1734); assert.equal(DJ.titre, 'Le plateau du jour'); assert.deepEqual(DJ.groupes.map(g => g.id), ['boisson', 'pain', 'sac']); assert.ok(DJ.groupes[0].libre && DJ.groupes[0].options.every(o => o.supCents === 100));
     for (const n of ['Entrée', 'Plat', 'Fromage', 'Pain', 'Dessert']) assert.ok(DJ.sousPhoto.some(l => l.startsWith('- **' + n)), 'plateau du jour : ' + n);
     const INC = ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur'];
     assert.deepEqual(TOUS.map(p => p.slug).filter(s => !INC.includes(s) && s !== 'plateau-repas-du-jour'), ['plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-escale-oceane', 'plateau-repas-jardin-potager'], 'Prestige puis les 3 plateaux froids');
