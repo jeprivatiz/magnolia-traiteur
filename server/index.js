@@ -164,6 +164,19 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/priseEnCharge', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-12-01) : les demandes récentes dont le devis est parti tout seul et qu'aucun commercial n'a prises
+     (passées dans Suivi client par l'envoi automatique ou la signature du client) reviennent dans « Demandes de devis » */
+  if (!(await store.get('_migr/remiseDemandesAuto'))) {
+    let n = 0;
+    for (const { id, data: d } of await store.list('demandes')) {
+      if (!d?.devisAuto?.envoye || !d.priseEnCharge || String(d.createdAt || '') < '2026-11-30') continue;
+      if (String(d.priseEnCharge.par || '').trim() && !/^(site|client|IA)\b/i.test(d.priseEnCharge.par)) continue;
+      const { priseEnCharge: _p, ...libre } = d;
+      await store.set('demandes/' + id, libre); n++;
+    }
+    if (n) console.log(`[demarrage] ${n} demande(s) à devis automatique remise(s) dans Demandes de devis`);
+    await store.set('_migr/remiseDemandesAuto', { at: new Date().toISOString() });
+  }
   /* une seule fois (règle de Jean-Luc, 2026-11-24) : fiches existantes en « Prénom NOM » (factures déjà émises inchangées) */
   if (!(await store.get('_migr/nomsClients'))) {
     for (const { id, data: c } of await store.list('clients')) { const n = nomPropre(c.nom); if (c.nom && n !== c.nom) await store.set('clients/' + id, { ...c, nom: n }); }
@@ -1565,7 +1578,8 @@ async function createApp(opts = {}) {
         html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p><p>Merci pour votre confiance ! Votre devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) est bien signé.</p><p>Pour réserver définitivement votre date, il reste à régler ${ac.total ? `la totalité (${euros(ac.cents)})` : `l’acompte de ${ac.pct} % (${euros(ac.cents)})`} : <a href=\"${SITE}/devis/${d.token}\">voir le devis et payer</a>.</p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
         text: `Votre devis ${d.numero} est signé. Paiement : ${SITE}/devis/${d.token}` }).catch(e => log.error?.(e));
     }
-    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p><p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}`).catch(() => {});
+    const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
+    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Demandes de devis », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${libre ? ', client à appeler (Demandes de devis)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
   /* commentaire laissé par le client sur son devis : gardé sur le devis et envoyé au commercial du devis (e-mail + SMS) */
@@ -1610,7 +1624,10 @@ async function createApp(opts = {}) {
   async function changerStatut(demandeId, statut, par) {
     const d = await store.get('demandes/' + demandeId);
     if (!d || d.statut === statut) return;
-    await store.set('demandes/' + demandeId, priseDe({ ...d, statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par }] }, par, 'étape : ' + statut));
+    const h = { ...d, statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par }] };
+    /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
+       jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
+    await store.set('demandes/' + demandeId, d.devisAuto?.envoye && !equipier(par) ? h : priseDe(h, par, 'étape : ' + statut));
   }
   /* première action de l'équipe sur une demande (devis, e-mail, SMS, appel, note, rendez-vous, attribution, étape) :
      elle quitte « Demandes de devis » et passe dans « Suivi client », au nom de celui qui l'a traitée (s'il n'y avait personne) */

@@ -47,6 +47,12 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.match(b.devisAuto.raisons.join(' '), /Gâteau licorne.*catalogue/);
     assert.match(ch.devisAuto.raisons.join(' '), /adresse/);
     assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 3, 'le devis parti tout seul reste à prendre, avec les 2 incomplètes');
+    /* le client signe en ligne avant qu'un commercial l'ait prise : elle reste dans Demandes de devis (Jean-Luc, 2026-12-01) */
+    assert.ok(va.token);
+    assert.equal((await call('/api/devis/' + va.token + '/accepter', { method: 'POST', body: { nom: 'Alice Complete' } })).status, 200);
+    const aS = (await call('/api/admin/demandes/' + a.id)).j;
+    assert.equal(aS.statut, 'accord'); assert.ok(!aS.priseEnCharge, 'signé mais pas encore pris : reste à appeler');
+    assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 3);
     /* « Je prends ce client » : la demande passe dans le Suivi client du commercial */
     assert.equal((await call('/api/admin/actions/prendre-demande/' + a.id, { method: 'POST' })).status, 200);
     const a2 = (await call('/api/admin/demandes/' + a.id)).j;
