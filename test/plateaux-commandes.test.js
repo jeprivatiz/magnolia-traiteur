@@ -108,3 +108,38 @@ test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans
     assert.equal(envois.filter(e => e.k === 'sms').length, 1, 'récap une seule fois');
   } finally { srv.close(); }
 });
+
+test('capacité par jour : jour complet ou fermé → commande refusée avec un message clair', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms() { return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, anonyme } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
+    assert.ok(p, 'un plateau simple');
+    const date = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), autre = new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10);
+    const commander = (d, qte, nom) => call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom, email: nom.toLowerCase() + '@example.test', tel: '0612345678', date: d, adresse: '1 rue de Paris', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: p.slug, qte }] } });
+    /* sans limite : la commande passe */
+    const r1 = await commander(date, 10, 'Alpha');
+    assert.equal(r1.status, 200, JSON.stringify(r1.j)); assert.equal(r1.j.commande, true);
+    /* limite à 12 par jour */
+    assert.equal((await call('/api/admin/plateaux/capacite', { method: 'PUT', body: { actif: true, max: 16, fermes: [autre] } })).status, 200);
+    const d1 = (await call(`/api/plateaux/disponibilite?date=${date}&nb=7`, { anonyme: true })).j;
+    assert.equal(d1.ok, false); assert.equal(d1.restants, 6); assert.match(d1.message, /Il ne nous reste que 6 plateaux/);
+    const r2 = await commander(date, 8, 'Bravo');
+    assert.equal(r2.status, 409); assert.match(r2.j.error, /Il ne nous reste que 6 plateaux/);
+    const rc = await commander(date, 6, 'Charlie'); assert.equal(rc.status, 200, JSON.stringify(rc.j));
+    const r3 = await commander(date, 1, 'Delta');
+    assert.equal(r3.status, 409); assert.match(r3.j.error, /^Nous sommes complets pour le .* Merci de choisir une autre date de livraison\.$/);
+    /* jour fermé à la main */
+    const r4 = await commander(autre, 5, 'Echo');
+    assert.equal(r4.status, 409); assert.match(r4.j.error, /complets/);
+    const L = (await call('/api/admin/plateaux')).j;
+    assert.equal(L.capacite.max, 16); assert.deepEqual(L.capacite.fermes, [autre]); assert.equal(L.parJour[date], 16);
+  } finally { srv.close(); }
+});

@@ -2425,3 +2425,6 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-pay .check { align-items: center; }
 .pl-pay .check input[type=radio] { flex: 0 0 22px; width: 22px !important; height: 22px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; accent-color: #1d3b2f; }
 .pl-pay .check small { color: var(--gris); }
+
+/* jour complet pour les plateaux repas (Jean-Luc, 2026-12-01) */
+.pl-dispo { margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: #fdecea; border: 1px solid #e8b4ae; color: #8a1f17; font-size: .92rem; line-height: 1.45; }
