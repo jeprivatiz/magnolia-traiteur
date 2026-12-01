@@ -46,5 +46,18 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.ok(envois.some(e => e.k === 'email' && e.to === 'marie@example.test' && /commande de plateaux repas/.test(e.subject)), 'confirmation au client');
     const dm = (await store.list('demandes')).map(x => x.data).find(d => d.commandePlateaux);
     assert.equal(dm.statut, 'commande'); assert.equal(dm.evenement.type, 'Plateau repas');
+    /* espèces à la livraison (Jean-Luc, 2026-12-01) : appoint demandé, montant à encaisser pour le livreur, 1 000 € au plus */
+    const trop = await post('/api/demandes', { ...base0, email: 'gros@example.test', lignes: [{ ...ligne, qte: 60 }], adresse: '1 rue A', paiement: 'especes', cgv: true });
+    assert.equal(trop.status, 400, 'espèces limitées à 1 000 €'); assert.match(trop.j.error, /espèces/);
+    const r2 = await post('/api/demandes', { ...base0, email: 'paul@example.test', adresse: '3 rue des Lilas', paiement: 'especes', cgv: true });
+    assert.equal(r2.status, 200, JSON.stringify(r2.j));
+    const d2 = (await store.list('devis')).map(x => x.data).find(d => d.commandeDirecte?.paiement === 'especes');
+    assert.ok(d2.paiementDemande.especesCents > 0); assert.ok(d2.paiementDemande.sansCaution);
+    const page2 = await (await fetch(base + r2.j.lien)).text();
+    assert.match(page2, /Paiement en espèces à la livraison/); assert.match(page2, /appoint/); assert.doesNotMatch(page2, /Référence à indiquer/);
+    assert.ok(envois.some(e => e.k === 'sms' && /especes au livreur/.test(e.content) && /appoint/.test(e.content)), 'SMS au client');
+    const PCMD = require('../server/plateaux-commandes');
+    const cmd = PCMD.commandeDepuis({ devis: d2, bySlug: c.bySlug });
+    assert.equal(cmd.paiement, 'especes'); assert.match(PCMD.smsTexte(cmd, 'livraison'), /A ENCAISSER EN ESPECES/); assert.match(PCMD.corpsHtml(cmd, 'livraison'), /À encaisser en espèces/);
   } finally { srv.close(); }
 });

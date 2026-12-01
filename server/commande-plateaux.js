@@ -7,6 +7,12 @@
 const { esc, euros, dateFr } = require('./util');
 
 const HORAIRE = 'Livraison entre 9 h et 12 h';
+/* espèces à la livraison (Jean-Luc, 2026-12-01) : le livreur encaisse ; 1 000 € au plus (paiement en espèces à un professionnel) */
+const ESPECES = 'Espèces à la livraison';
+const APPOINT = 'Merci de prévoir l’appoint si possible.';
+const PLAFOND_ESPECES_CENTS = 100000;
+const NOMS = { carte: 'carte bancaire', virement: 'virement', especes: 'espèces à la livraison' };
+const nomPaiement = k => NOMS[k] || NOMS.virement;
 const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
 
@@ -36,6 +42,8 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     vir: 'style="background:#fff;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.6"',
   } : { box: 'class="pay-box" id="bon"', h: 'class="pay-h"', btn: 'class="btn btn-or"', vir: 'class="virement"' };
   if (d.regle || c.payeLe) return `<div ${S.box}><p ${S.h}><b>✓ Commande réglée</b></p><p>Merci ! Votre règlement de ${euros(ttcCents)} est bien reçu.</p></div>`;
+  if (c.paiement === 'especes') return `<div ${S.box}><p ${S.h}><b>💵 Paiement en espèces à la livraison : ${euros(ttcCents)} TTC</b></p>
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}. Vous réglez <b>${euros(ttcCents)}</b> en espèces au livreur, à la remise des plateaux. <b>${esc(APPOINT)}</b></p></div>`;
   const carte = c.paiement === 'carte' && M.carte;
   const virement = `<div ${S.vir}><p style="margin:0 0 4px"><b>${carte ? 'Ou par virement bancaire' : 'Par virement bancaire'}</b></p>${V.iban
     ? `Titulaire : <b>${esc(V.titulaire)}</b><br>${V.banque ? `Banque : ${esc(V.banque)}<br>` : ''}IBAN : <b style="font-family:monospace">${esc(V.iban)}</b><br>${V.bic ? `BIC : <b>${esc(V.bic)}</b><br>` : ''}`
@@ -45,4 +53,4 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 
-module.exports = { HORAIRE, HEURE_LIMITE, dateMin, moyens, blocHtml };
+module.exports = { HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, dateMin, moyens, blocHtml };
