@@ -3001,3 +3001,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .df-voir { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .df-env2 { background: var(--vert, #1d3b2f); color: #fff; }
 .df-env2:disabled { opacity: .45; cursor: not-allowed; }
+/* devis parti tout seul : reste dans Demandes de devis jusqu'à « Je prends ce client » (Jean-Luc, 2026-12-01) */
+.table.jp .da-ok { display: block; width: fit-content; white-space: normal; max-width: 200px; margin-top: 8px; line-height: 1.35; }
+.table.jp td.act [data-prendre] { white-space: nowrap; }
+.table.jp .da-prendre { margin-top: 8px; white-space: nowrap; }

@@ -42,11 +42,18 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.ok(va, 'devis créé'); assert.equal(va.statut, 'envoye'); assert.equal(va.auto, true); assert.equal(va.commercial, null);
     assert.equal(va.envois[0].ia, true); assert.deepEqual(va.envois[0].canaux, ['email', 'sms']);
     assert.ok(va.lignes.some(l => l.unite === 'km' && l.qte === 24), 'livraison au kilomètre');
-    assert.equal(a.statut, 'devis_envoye'); assert.ok(a.priseEnCharge?.ia, 'passe dans Suivi client'); assert.equal(a.devisAuto.envoye, true);
+    assert.equal(a.statut, 'devis_envoye'); assert.ok(!a.priseEnCharge, 'reste dans Demandes de devis (Jean-Luc, 2026-12-01)'); assert.equal(a.devisAuto.envoye, true); assert.ok(!a.commercial);
     assert.ok(!dv.some(v => v.demandeId === b.id)); assert.ok(!b.priseEnCharge); assert.equal(b.statut, 'demande');
     assert.match(b.devisAuto.raisons.join(' '), /Gâteau licorne.*catalogue/);
     assert.match(ch.devisAuto.raisons.join(' '), /adresse/);
-    assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 2, 'seules les 2 demandes incomplètes restent à traiter');
+    assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 3, 'le devis parti tout seul reste à prendre, avec les 2 incomplètes');
+    /* « Je prends ce client » : la demande passe dans le Suivi client du commercial */
+    assert.equal((await call('/api/admin/actions/prendre-demande/' + a.id, { method: 'POST' })).status, 200);
+    const a2 = (await call('/api/admin/demandes/' + a.id)).j;
+    assert.ok(a2.priseEnCharge); assert.ok(a2.commercial);
+    assert.equal((await call('/api/admin/devis/' + va.id)).j.commercial, a2.commercial, 'le devis passe au commercial');
+    assert.equal((await call('/api/admin/actions/prendre-demande/' + a.id, { method: 'POST' })).status, 409, 'déjà prise');
+    assert.equal((await call('/api/admin/stats')).j.nouvellesTous, 2);
 
     /* timeline du client : « Devis … envoyé par l'IA » */
     const h = (await call('/api/admin/actions/historique-client/' + a.clientId)).j;

@@ -1402,7 +1402,8 @@ async function createApp(opts = {}) {
     const R = c.reglages;
     let auto = null;
     if (demande.type === 'devis') {
-      try { auto = ent ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande entreprise : devis sur mesure à préparer'] } : anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire : devis sur mesure à préparer'] } : await devisAutomatique(demande); }
+      /* les demandes d'entreprise complètes partent aussi toutes seules (Jean-Luc, 2026-12-01) */
+      try { auto = anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire : devis sur mesure à préparer'] } : await devisAutomatique(demande); }
       catch (e) { console.error('devis automatique', e); auto = { essaye: new Date().toISOString(), envoye: false, raisons: ['erreur pendant la préparation automatique'] }; }
       const d0 = (await store.get('demandes/' + id)) || demande;
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
@@ -1754,7 +1755,7 @@ async function createApp(opts = {}) {
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
     /* commercial d'une demande : celui de la fiche, sinon celui de son devis principal (même règle que le Suivi client) */
     const devisDe = id => devisTous.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
-    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && d.statut === 'demande' && !devisDe(d.id).length;
+    const aTraiterSrv = d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length));
     const comDem = d => { const l = devisDe(d.id); const m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0]; return nomDe(d.commercial) || nomDe(m?.commercial); };
     const demById = new Map(demandesTous.map(d => [d.id, d]));
     const comDevis = v => nomDe(v.commercial) || (v.demandeId && demById.has(v.demandeId) ? nomDe(demById.get(v.demandeId).commercial) : '');
@@ -2822,8 +2823,22 @@ async function createApp(opts = {}) {
       if (deja.has(t.replace(/\D/g, '').slice(-9))) continue; /* déjà prévenu par les alertes de l'équipe */
       await brevo.sendSms({ to: t, lien: false, content: `Magnolia Traiteur : demande de devis reçue sur le site, devis envoyé par l'IA. ${ct.nom}, ${euros(ttcCents)} TTC, ${e.invites} pers. le ${dateFr(e.date)}. Tél. client : ${ct.tel}` }).catch(() => {});
     }
+    /* la demande RESTE dans « Demandes de devis » (« devis rempli correctement, envoyé automatiquement ») jusqu'à ce qu'un commercial
+       clique « Je prends ce client » : elle passe alors dans son Suivi client (Jean-Luc, 2026-12-01) */
+    const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...libre } = dd;
+    await store.set('demandes/' + demande.id, { ...libre, commercial: demande.commercial || '' });
     return { ...auto, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [] };
   }
+  A.post('/actions/prendre-demande/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get('demandes/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (d.priseEnCharge && d.commercial) return res.status(409).json({ error: `Déjà prise par ${d.commercial}.` });
+    const qui = req.ctx.name || req.ctx.email || '';
+    await store.set('demandes/' + d.id, { ...d, commercial: d.commercial || qui, priseEnCharge: { at: new Date().toISOString(), par: qui, quoi: 'client pris en charge' } });
+    for (const { id, data: v } of await store.list('devis')) if (v?.demandeId === d.id && !v.commercial) await store.set('devis/' + id, { ...v, commercial: qui });
+    audit(req.ctx, 'demande prise en charge', 'demandes/' + d.id, d.ref || '');
+    res.json({ ok: true, commercial: d.commercial || qui });
+  }));
 
   /* nom du client pour « Bonjour {prenom} » : jamais un nom fabriqué à partir de l'adresse e-mail (« Tarabernard75 ») */
   const cleNom = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
