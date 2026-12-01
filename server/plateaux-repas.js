@@ -193,6 +193,16 @@ async function initPlateauxRepas(store) {
   await prixDuJour(store);
   await minimum100(store);
   await caisseRefrigeree(store);
+  await caissePhoto(store);
+}
+/* la photo de la caisse (Jean-Luc, 2026-12-01) remplace le dessin dans l'option « Gardez vos plateaux au frais ! ». Une fois. */
+async function caissePhoto(store) {
+  if (await store.get('_migr/plateauxCaissePhoto')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || !(p.groupes || []).some(g => g.id === 'sac')) continue;
+    await store.set('produits/' + id, { ...p, groupes: p.groupes.map(g => g.id === 'sac' ? { ...g, options: (g.options || []).map(o => o.id === 'sac-isotherme' ? { ...o, label: GROUPE_SAC.options[0].label, photos: [CAISSE_PHOTO] } : o) } : g), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxCaissePhoto', { at: new Date().toISOString() });
 }
 async function caisseRefrigeree(store) {
   if (await store.get('_migr/plateauxCaisseRefrigeree')) return;
@@ -560,7 +570,7 @@ async function painSup(store) {
    Photo : sac de Jean-Luc (même modèle), logo Magnolia Traiteur posé à la place de l'ancien marquage. Une fois. */
 /* Jean-Luc (2026-12-01) : le sac devient une caisse traiteur réfrigérée (plaques réfrigérantes), 15 € TTC, 6 plateaux, récupérée le lendemain
    ou le surlendemain. Même groupe ('sac') et même option (id 'sac-isotherme') pour ne rien casser ; textes et photo changés (migration caisseRefrigeree). */
-const CAISSE_PHOTO = '/site/c/plateaux-repas/caisse-refrigeree.svg'; /* dessin provisoire, en attendant la photo de la caisse de Magnolia */
+const CAISSE_PHOTO = '/site/c/plateaux-repas/caisse-refrigeree.webp'; /* photo envoyée par Jean-Luc (2026-12-01), à la place du dessin provisoire */
 const GROUPE_SAC = { id: 'sac', titre: 'Gardez vos plateaux au frais !', singulier: 'caisse', masc: false, par: 'plateau', parN: 6, legende: 'location · 15,00 € TTC la caisse',
   mode: 'quantites', libre: true, facultatif: true, minParVariete: 1, max: null, exact: false,
   aide: 'Pas de réfrigérateur ? Nous vous laissons une caisse traiteur réfrigérée, avec plaques réfrigérantes : jusqu’à 6 plateaux restent bien frais jusqu’au déjeuner. Nous la récupérons le lendemain ou le surlendemain.',
