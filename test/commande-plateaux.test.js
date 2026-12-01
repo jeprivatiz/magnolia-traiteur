@@ -58,6 +58,11 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.ok(envois.some(e => e.k === 'sms' && /especes au livreur/.test(e.content) && /appoint/.test(e.content)), 'SMS au client');
     const PCMD = require('../server/plateaux-commandes');
     const cmd = PCMD.commandeDepuis({ devis: d2, bySlug: c.bySlug });
+    /* interrupteur du back-office : espèces désactivées → le choix disparaît et le site refuse */
+    assert.match(await (await fetch(base + '/ma-selection')).text(), /value="especes"/);
+    await store.set('site/reglages', { ...((await store.get('site/reglages')) || {}), especesPlateaux: false }); app.locals.catalogue.invalidate();
+    assert.doesNotMatch(await (await fetch(base + '/ma-selection')).text(), /value="especes"/);
+    assert.equal((await post('/api/demandes', { ...base0, email: 'zoe@example.test', adresse: '5 rue B', paiement: 'especes', cgv: true })).status, 400, 'espèces désactivées');
     assert.equal(cmd.paiement, 'especes'); assert.match(PCMD.smsTexte(cmd, 'livraison'), /A ENCAISSER EN ESPECES/); assert.match(PCMD.corpsHtml(cmd, 'livraison'), /À encaisser en espèces/);
   } finally { srv.close(); }
 });
