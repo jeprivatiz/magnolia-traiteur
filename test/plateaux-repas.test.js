@@ -90,9 +90,9 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(r.status, 200);
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
-    assert.match(page, /19,90/); assert.doesNotMatch(page, /boisson comprise/i); assert.doesNotMatch(page, /Nos plateaux du mois|Nos incontournables|class="lpp-mo"/, 'une seule grille « Nos plateaux repas » (2026-12-01)'); assert.match(page, /<span class="card-pave">Plateau froid<\/span>/); assert.match(page, /<span class="card-pave">Plat à réchauffer<\/span>/); assert.match(page, /Commander mon plateau du jour/);
+    assert.match(page, /19,90/); assert.doesNotMatch(page, /boisson comprise/i); assert.doesNotMatch(page, /Nos plateaux du mois|Nos incontournables/, 'une seule grille « Nos plateaux repas » (2026-12-01)'); assert.match(page, /<span class="card-pave">Plateau froid<\/span>/); assert.match(page, /<span class="card-pave">Plat à réchauffer<\/span>/); assert.match(page, /Commander mon plateau du jour/);
     { const iP = page.indexOf('id="plateaux-prestige"'), iF = page.indexOf('id="plateaux-jour"');
-      assert.ok(iP > 0 && iF > iP, 'plateau du jour puis plateaux du mois'); assert.ok(page.indexOf('Plateau Prestige') > iF, 'Prestige dans les plateaux repas'); assert.match(page, /<h2>Nos plateaux repas<\/h2><div class="cards/, 'grille aussitôt sous le titre');
+      assert.ok(iP > 0 && iF > iP, 'plateau du jour puis plateaux du mois'); assert.ok(page.indexOf('Plateau Prestige') > iF, 'Prestige dans les plateaux repas'); assert.match(page, /<h2>Nos plateaux repas<\/h2><p class="lpp-mo">[^<]*<span[^>]*>🔥<\/span>[^<]*2 minutes de chauffe[^<]*<\/p><div class="cards/, 'pastille 2 minutes de chauffe gardée, puis la grille');
       for (const n of ['Plateau Riviera', 'Plateau Escale océane', 'Plateau Jardin potager', 'Plateau Prestige', 'Le plateau du jour']) assert.ok(page.includes(n), n);
       assert.doesNotMatch(page, /Tradition française|Nos plateaux de /, 'anciens plateaux retirés');
       assert.ok(page.indexOf('Soleil des îles') > iF && page.indexOf('Soleil des îles') < page.indexOf('Plateau Riviera'), 'plateaux du mois à la suite des autres');
