@@ -1,0 +1,110 @@
+'use strict';
+/* Plateaux repas (Jean-Luc, 2026-12-01) : une commande validée envoie le détail aux personnes choisies
+   (Back-office › CRM › Plateaux repas), chacune selon ce qu'elle doit recevoir (tout, cuisine, livraison) et ses plateaux. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const PCMD = require('../server/plateaux-commandes');
+
+test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans connexion, renvoi, récap de la veille', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const envois = [];
+  const brevo = { live: false, async sendEmail(o) { envois.push({ k: 'email', ...o }); return { test: true }; }, async sendSms(o) { envois.push({ k: 'sms', ...o }); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, anonyme } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  const store = app.locals.store;
+  try {
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+    const c = await app.locals.catalogue.get();
+    const pls = c.produits.filter(p => PCMD.estPlateau(p) && p.statut !== 'masque');
+    assert.ok(pls.length >= 2, 'des plateaux au catalogue');
+    const avecBoisson = pls.find(p => (p.groupes || []).some(g => g.id === 'boisson' && g.mode === 'quantites'));
+    const autre = pls.find(p => p !== avecBoisson);
+    const g = avecBoisson.groupes.find(x => x.id === 'boisson');
+
+    /* qui prévenir */
+    const r0 = await call('/api/admin/plateaux');
+    assert.equal(r0.status, 200); assert.ok(r0.j.plateaux.length >= 2); assert.deepEqual(r0.j.reglages.personnes, []);
+    const put = await call('/api/admin/plateaux/reglages', { method: 'PUT', body: { actif: true, personnes: [
+      { nom: 'romain goujon', tel: '0611111111', email: 'romain@example.test', canaux: ['sms', 'email'], contenu: 'tout', recap: true },
+      { nom: 'Cuisine Antilles', tel: '0622222222', canaux: ['sms'], contenu: 'cuisine', plateaux: [avecBoisson.slug] },
+      { nom: 'Livreur', tel: '0633333333', canaux: ['sms'], contenu: 'livraison' },
+      { nom: 'Ne suit que l’autre', tel: '0644444444', canaux: ['sms'], contenu: 'cuisine', plateaux: [autre.slug] },
+    ] } });
+    assert.equal(put.status, 200); assert.equal(put.j.reglages.personnes[0].nom, 'Romain GOUJON');
+
+    /* aperçu */
+    const ap = await call('/api/admin/plateaux/apercu', { method: 'POST', body: { personnes: put.j.reglages.personnes } });
+    assert.equal(ap.j.apercus.length, 4); assert.match(ap.j.apercus[0].sms, /Plateaux repas/);
+
+    /* une demande du site avec des plateaux (boissons au choix), puis le devis signé en ligne */
+    const date = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    const dem = await call('/api/demandes', { method: 'POST', anonyme: true, body: { nom: 'claire martin', email: 'claire@example.test', tel: '06 12 34 56 78', societe: 'ACME', evenement: 'Réunion', date, invites: 10, cp: '91140', ville: 'Villebon-sur-Yvette', km: 0,
+      lignes: [{ slug: avecBoisson.slug, qte: 6, choix: { boisson: [g.options[0].id + ':4', g.options[1].id + ':2'] }, resume: 'x' }, { slug: autre.slug, qte: 4 }] } });
+    assert.equal(dem.status, 200);
+    const d0 = (await call('/api/admin/demandes')).j.find(x => x.contact.nom === 'Claire MARTIN');
+    const id = (await call('/api/admin/actions/devis-depuis-demande/' + d0.id, { method: 'POST' })).j.id;
+    assert.equal((await call('/api/admin/actions/envoyer-devis/' + id, { method: 'POST', body: { canaux: ['email'] } })).status, 200);
+    const dv = await store.get('devis/' + id);
+    /* liste : en attente de signature, pas d'alerte */
+    let L = (await call('/api/admin/plateaux')).j;
+    let k = L.commandes.find(x => x.devisId === id);
+    assert.ok(k); assert.equal(k.statut, 'envoye'); assert.equal(k.nbPlateaux, 10); assert.ok(!k.alerteLe);
+    envois.length = 0;
+    assert.equal((await call('/api/devis/' + dv.token + '/accepter', { method: 'POST', anonyme: true, body: { nom: 'Claire Martin' } })).status, 200);
+    for (let i = 0; i < 50 && !envois.some(e => e.to === '0644444444'); i++) await new Promise(r => setTimeout(r, 20));
+    const sms = to => envois.find(e => e.k === 'sms' && e.to === to);
+    const s1 = sms('0611111111'), s2 = sms('0622222222'), s3 = sms('0633333333'), s4 = sms('0644444444');
+    assert.ok(s1 && s2 && s3 && s4, 'quatre SMS');
+    assert.match(s1.content, /Claire MARTIN - ACME - 06 12 34 56 78/); assert.match(s1.content, /91140 Villebon/); assert.match(s1.content, /Total : 10 plateaux/);
+    assert.match(s1.content, new RegExp('6 x ' + PCMD.nomPlateau(avecBoisson.titre).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 6)));
+    assert.match(s1.content, /4 x [A-Z]/, 'boissons comptées');
+    assert.notEqual(s1.lien, false, 'le lien magnoliatraiteur.fr est ajouté');
+    assert.match(s1.content, /\/plateaux-commande\/[\w-]{16,}/);
+    assert.doesNotMatch(s2.content, /06 12 34 56 78|Villebon/, 'cuisine : pas les coordonnées du client'); assert.match(s2.content, /Total : 6 plateaux/); assert.match(s2.content, /Client : ACME/);
+    assert.match(s3.content, /10 plateaux : 6 /); assert.match(s3.content, /Villebon/);
+    assert.match(s4.content, /Total : 4 plateaux/);
+    assert.doesNotMatch(s1.content + s2.content + s3.content, /€/, 'jamais de prix');
+    assert.ok(envois.find(e => e.k === 'email' && e.to === 'romain@example.test' && /Commande plateaux repas · 10 plateaux/.test(e.subject)));
+    /* une seule fois */
+    const n = envois.length;
+    await app.locals.tourPlateaux(Date.parse(date + 'T05:00:00Z') - 3 * 864e5);
+    assert.equal(envois.length, n, 'pas de double envoi');
+    L = (await call('/api/admin/plateaux')).j; k = L.commandes.find(x => x.devisId === id);
+    assert.ok(k.alerteLe); assert.equal(k.envois.length, 5);
+    assert.equal(L.recap.find(r => r.date === date)?.plateaux, 10);
+    /* fiche sans connexion */
+    const tok = k.lien.split('/').pop();
+    const pg = await call('/plateaux-commande/' + tok, { anonyme: true });
+    assert.equal(pg.status, 200); assert.match(pg.j, /Claire MARTIN/); assert.doesNotMatch(pg.j, /€/);
+    assert.doesNotMatch((await call('/plateaux-commande/' + tok + '?v=cuisine', { anonyme: true })).j, /06 12 34 56 78/);
+    /* renvoyer */
+    assert.equal((await call('/api/admin/plateaux/' + id + '/renvoyer', { method: 'POST' })).status, 200);
+    assert.ok(envois.length > n);
+    /* essai */
+    envois.length = 0;
+    const es = await call('/api/admin/plateaux/essai', { method: 'POST', body: {} });
+    assert.equal(es.status, 200); assert.ok(envois.some(e => e.k === 'sms' && /ESSAI/.test(e.content)));
+    /* récap de la veille : 14 h 15 la veille de la livraison */
+    envois.length = 0;
+    const veille = new Date(Date.parse(date + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+    await app.locals.tourPlateaux(Date.parse(veille + 'T10:00:00Z')); /* 11 h à Paris : trop tôt */
+    assert.equal(envois.length, 0);
+    await app.locals.tourPlateaux(Date.parse(veille + 'T14:00:00Z')); /* 15 h */
+    const rc = envois.filter(e => e.k === 'sms');
+    assert.equal(rc.length, 1, 'seulement la personne qui a coché le récap'); assert.match(rc[0].content, /de demain/); assert.match(rc[0].content, /10 plateaux/);
+    await app.locals.tourPlateaux(Date.parse(veille + 'T15:00:00Z'));
+    assert.equal(envois.filter(e => e.k === 'sms').length, 1, 'récap une seule fois');
+  } finally { srv.close(); }
+});

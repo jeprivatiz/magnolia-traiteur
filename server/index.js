@@ -1579,6 +1579,7 @@ async function createApp(opts = {}) {
         html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p><p>Merci pour votre confiance ! Votre devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) est bien signé.</p><p>Pour réserver définitivement votre date, il reste à régler ${ac.total ? `la totalité (${euros(ac.cents)})` : `l’acompte de ${ac.pct} % (${euros(ac.cents)})`} : <a href=\"${SITE}/devis/${d.token}\">voir le devis et payer</a>.</p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
         text: `Votre devis ${d.numero} est signé. Paiement : ${SITE}/devis/${d.token}` }).catch(e => log.error?.(e));
     }
+    if (accepte) alerterPlateaux(d.id).catch(e => log.error?.('[plateaux repas]', e)); /* commande de plateaux repas : prévenir la cuisine (CRM › Plateaux repas) */
     const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
     alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Demandes de devis », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${libre ? ', client à appeler (Demandes de devis)' : ''}`).catch(() => {});
     res.json({ ok: true });
@@ -3058,6 +3059,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       await store.set('devis/' + d.id, d);
       audit(req.ctx, 'devis accepté (acompte reçu)', 'devis/' + d.id, d.numero);
     }
+    alerterPlateaux(d.id).catch(e => log.error?.('[plateaux repas]', e));
     const r = await reglementSurDevis(d, req.body, req.ctx);
     res.json({ ...r, devisId: d.id, devisNumero: d.numero, devisTtcCents: totaux(d).ttcCents });
   }));
@@ -3952,6 +3954,159 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const pr = cls.map(x => x.data).filter(c => c && !c.supprime && (c.genre === 'prestataire' || (c.genre !== 'client' && (c.metiers || []).length))).map(c => ({ nom: c.nom || '', tel: c.tel || '', email: c.email || '', groupe: 'Prestataires', metiers: (c.metiers || []).slice(0, 4) }));
     return [...eq, ...pr].filter(p => p.nom).sort((a, b) => a.groupe.localeCompare(b.groupe) || a.nom.localeCompare(b.nom, 'fr'));
   }
+  /* ---------- Plateaux repas : alerte « commande validée » (Jean-Luc, 2026-12-01) : CRM › Plateaux repas (server/plateaux-commandes.js) ---------- */
+  const PCMD = require('./plateaux-commandes');
+  const pcReglages = async () => (await store.get('plateauxAlertes/reglages')) || { actif: true, personnes: [] };
+  const pcPlateauxCatalogue = c => c.produits.filter(p => PCMD.estPlateau(p) && p.statut !== 'masque' && !(p.moisPlateau || []).includes('aucun') /* retirés du site */).sort((a, b) => String(a.titre).localeCompare(String(b.titre), 'fr'));
+  /* début de la fonction : les devis signés avant ne déclenchent rien */
+  const pcDebut = async () => { let m = await store.get('_migr/plateauxAlertesDebut'); if (!m) { m = { at: new Date().toISOString() }; await store.set('_migr/plateauxAlertesDebut', m); } return m.at; };
+  await pcDebut();
+  const pcLien = (token, contenu) => `${SITE}/plateaux-commande/${token}${contenu && contenu !== 'tout' ? '?v=' + contenu : ''}`;
+  async function pcCommande(devisId) {
+    const x = await contextePrepa(devisId);
+    if (!x || !PCMD.estCommandePlateaux(x.devis, x.bySlug)) return null;
+    const ent = x.client?.entrepriseId ? await store.get('entreprises/' + x.client.entrepriseId).catch(() => null) : null;
+    return { cmd: PCMD.commandeDepuis({ ...x, entreprise: ent }), R: x.R, devis: x.devis };
+  }
+  async function pcFiche(devisId) {
+    const f = (await store.get('plateauxCommandes/' + devisId)) || { devisId, token: rid(24), envois: [], creeLe: new Date().toISOString() };
+    if (!f.token) f.token = rid(24);
+    return f;
+  }
+  /* envoie la commande aux personnes choisies ; rend la liste des envois */
+  async function pcEnvoyer(cmd, { R, fiche = null, personnes = null, par = 'automatique' } = {}) {
+    const reg = await pcReglages();
+    const P = (personnes || reg.personnes).filter(p => p.actif !== false);
+    const out = [];
+    for (const p of P) {
+      const c = PCMD.pourPersonne(cmd, p);
+      if (!c.plateaux.length) continue; /* aucun de « ses » plateaux dans cette commande */
+      const lien = fiche ? pcLien(fiche.token, p.contenu) : '';
+      if (p.canaux.includes('sms') && p.tel) {
+        const r = await brevo.sendSms({ to: p.tel, content: PCMD.sms(c, p.contenu, lien) }).catch(e => ({ error: e.message }));
+        out.push({ at: new Date().toISOString(), nom: p.nom, canal: 'sms', a: p.tel, contenu: p.contenu, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', par });
+      }
+      if (p.canaux.includes('email') && isEmail(p.email)) {
+        const r = await brevo.sendEmail({ to: p.email, name: p.nom, replyTo: R?.email, subject: PCMD.sujet(c, p.contenu), html: PCMD.emailHtml(c, p.contenu, lien), text: PCMD.smsTexte(c, p.contenu, lien) }).catch(e => ({ error: e.message }));
+        out.push({ at: new Date().toISOString(), nom: p.nom, canal: 'email', a: p.email, contenu: p.contenu, ok: !r?.error, erreur: r?.error || '', par });
+      }
+    }
+    return out;
+  }
+  /* commande validée : une seule alerte par devis (sauf « Renvoyer ») */
+  const pcEnCours = new Set(); /* évite deux envois si la signature et le tour régulier arrivent en même temps */
+  async function alerterPlateaux(devisId, o = {}) {
+    if (pcEnCours.has(devisId)) return null;
+    pcEnCours.add(devisId);
+    try { return await alerterPlateaux0(devisId, o); } finally { pcEnCours.delete(devisId); }
+  }
+  async function alerterPlateaux0(devisId, { force = false, par = 'automatique' } = {}) {
+    const reg = await pcReglages();
+    if (!force && reg.actif === false) return null;
+    const x = await pcCommande(devisId);
+    if (!x || (!force && x.devis.statut !== 'accepte')) return null;
+    const fiche = await pcFiche(devisId);
+    if (fiche.alerteLe && !force) return null;
+    const envois = await pcEnvoyer(x.cmd, { R: x.R, fiche, par });
+    await store.set('plateauxCommandes/' + devisId, { ...fiche, alerteLe: new Date().toISOString(), envois: [...(fiche.envois || []), ...envois].slice(-200) });
+    if (envois.length) log.log?.(`[plateaux repas] ${x.devis.numero} : ${envois.length} message(s)`);
+    return envois;
+  }
+  app.locals.alerterPlateaux = alerterPlateaux;
+  /* tour régulier : rattrape tout devis de plateaux validé (signature, accord, acompte, modification à la main…) et envoie le récap de la veille */
+  async function tourPlateaux(now = Date.now()) {
+    const debut = await pcDebut(), c = await cat.get();
+    const faits = new Set((await store.list('plateauxCommandes')).filter(x => x.data?.alerteLe).map(x => x.id));
+    for (const { id, data: d } of await store.list('devis')) {
+      if (!d || d.statut !== 'accepte' || faits.has(d.id || id)) continue;
+      const quand = d.signature?.at || d.accordManuel?.at || d.accepteLe || d.updatedAt || d.createdAt || '';
+      if (quand < debut || !PCMD.estCommandePlateaux(d, c.bySlug)) continue;
+      await alerterPlateaux(d.id || id).catch(e => log.error?.('[plateaux repas]', e));
+    }
+    /* récap de la veille, à partir de 14 h 15 (heure de Paris) */
+    const ici = new Date(now), heure = ici.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Paris' });
+    if (heure < PCMD.RECAP_HEURE) return;
+    const demain = new Date(now + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    if (await store.get('plateauxRecap/' + demain)) return;
+    const reg = await pcReglages(), P = reg.personnes.filter(p => p.actif !== false && p.recap);
+    if (reg.actif === false || !P.length) return;
+    const cmds = (await pcListe()).filter(x => x.cmd.statut === 'accepte' && x.cmd.date === demain).map(x => x.cmd);
+    const envois = [];
+    if (cmds.length) for (const p of P) {
+      const L = cmds.map(k => PCMD.pourPersonne(k, p)).filter(k => k.plateaux.length);
+      if (!L.length) continue;
+      const lien = `${SITE}/admin#/plateaux`;
+      if (p.canaux.includes('sms') && p.tel) { const r = await brevo.sendSms({ to: p.tel, content: PCMD.recapSms(demain, L, p.contenu, lien) }).catch(e => ({ error: e.message })); envois.push({ nom: p.nom, canal: 'sms', ok: !r?.error }); }
+      if (p.canaux.includes('email') && isEmail(p.email)) { const r = await brevo.sendEmail({ to: p.email, name: p.nom, subject: `Récap plateaux repas de demain · ${dateFr(demain, { weekday: 'long', day: 'numeric', month: 'long' })}`, html: `<div style="font-family:Arial,sans-serif"><p>Voici tous les plateaux repas validés à livrer demain.</p>${L.map(k => PCMD.corpsHtml(k, p.contenu)).join('<br>')}</div>`, text: PCMD.recapSms(demain, L, p.contenu, lien) }).catch(e => ({ error: e.message })); envois.push({ nom: p.nom, canal: 'email', ok: !r?.error }); }
+    }
+    await store.set('plateauxRecap/' + demain, { at: new Date(now).toISOString(), commandes: cmds.length, envois });
+  }
+  app.locals.tourPlateaux = tourPlateaux;
+  /* toutes les commandes de plateaux (signées ou en attente de signature) */
+  async function pcListe() {
+    const c = await cat.get();
+    const [dv, fiches] = await Promise.all([store.list('devis'), store.list('plateauxCommandes')]);
+    const F = new Map(fiches.map(x => [x.id, x.data]));
+    const out = [];
+    for (const { id, data: d } of dv) {
+      if (!d || !['envoye', 'accepte'].includes(d.statut) || !PCMD.estCommandePlateaux(d, c.bySlug)) continue;
+      const x = await pcCommande(d.id || id);
+      if (x) out.push({ cmd: x.cmd, fiche: F.get(d.id || id) || null, demandeId: d.demandeId || '' });
+    }
+    return out.sort((a, b) => String(a.cmd.date || '9999').localeCompare(String(b.cmd.date || '9999')));
+  }
+  /* fiche de la commande ouverte depuis le SMS / l'e-mail, sans connexion ; ?v=cuisine ou livraison */
+  app.get('/plateaux-commande/:token', wrap(async (req, res, next) => {
+    if (!/^[\w-]{16,40}$/.test(req.params.token)) return next();
+    const f = (await store.list('plateauxCommandes')).map(x => x.data).find(x => x?.token === req.params.token);
+    const x = f && await pcCommande(f.devisId);
+    if (!x) return next();
+    const v = ['cuisine', 'livraison'].includes(req.query.v) ? req.query.v : 'tout';
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(PCMD.pageHtml(x.cmd, v, x.R));
+  }));
+  A.get('/plateaux', wrap(async (req, res) => {
+    const c = await cat.get(), reg = await pcReglages();
+    const L = await pcListe(), auj = aujourdhui();
+    const jours = new Map();
+    for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
+    res.set('Cache-Control', 'no-store').json({
+      aujourdhui: auj, reglages: reg, contenus: PCMD.CONTENUS, recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
+      personnesProposees: await personnesPrepa(),
+      recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
+      commandes: L.map(({ cmd, fiche, demandeId }) => ({ ...cmd, demandeId, lien: fiche?.token ? pcLien(fiche.token) : '', alerteLe: fiche?.alerteLe || '', envois: (fiche?.envois || []).slice(-20) })),
+    });
+  }));
+  A.put('/plateaux/reglages', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const c = await cat.get();
+    const reg = PCMD.nettoyerReglages(req.body || {}, pcPlateauxCatalogue(c));
+    await store.set('plateauxAlertes/reglages', { ...reg, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
+    audit(req.ctx, 'plateaux repas : qui prévenir', 'plateauxAlertes/reglages', `${reg.personnes.length} personne(s)`);
+    res.json({ ok: true, reglages: reg });
+  }));
+  /* aperçu des messages, par personne, sur une commande imaginaire (ou la prochaine vraie commande) */
+  A.post('/plateaux/apercu', sameSite, json, wrap(async (req, res) => {
+    const c = await cat.get(), P = PCMD.nettoyerReglages({ personnes: req.body?.personnes || [] }, pcPlateauxCatalogue(c)).personnes;
+    const demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const cmd = PCMD.exemple(pcPlateauxCatalogue(c), demain);
+    res.json({ apercus: P.map(p => { const k = PCMD.pourPersonne(cmd, p.plateaux.length ? { plateaux: [...p.plateaux] } : p); const kk = k.plateaux.length ? k : { ...cmd, plateaux: cmd.plateaux.slice(0, 1), nbPlateaux: cmd.plateaux[0]?.qte || 0 }; return { id: p.id, sms: PCMD.sms(kk, p.contenu, `${SITE}/plateaux-commande/exemple`), sujet: PCMD.sujet(kk, p.contenu) }; }) });
+  }));
+  /* essai : commande imaginaire envoyée aux personnes (toutes, ou une seule) */
+  A.post('/plateaux/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const c = await cat.get(), reg = await pcReglages();
+    const P = reg.personnes.filter(p => !req.body?.id || p.id === req.body.id);
+    if (!P.length) return res.status(400).json({ error: 'Ajoutez d’abord une personne, puis enregistrez.' });
+    const demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const cmd = PCMD.exemple(pcPlateauxCatalogue(c), demain);
+    const envois = await pcEnvoyer(cmd, { R: c.reglages, personnes: P.map(p => ({ ...p, plateaux: [] })), par: req.ctx.name });
+    res.json({ ok: true, envois, brevo: !!brevo.live });
+  }));
+  A.post('/plateaux/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const envois = await alerterPlateaux(req.params.id, { force: true, par: req.ctx.name });
+    if (!envois) return res.status(404).json({ error: 'Commande de plateaux introuvable.' });
+    audit(req.ctx, 'plateaux repas : alerte renvoyée', 'devis/' + req.params.id, `${envois.length} message(s)`);
+    res.json({ ok: true, envois });
+  }));
   /* packs d'organisation (kits de mise en place internes, jamais sur le site) : collection `kits`, remplie une fois depuis server/kits.js */
   const KITS = require('./kits');
   async function kitsListe() {
@@ -4577,6 +4732,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
+    setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
   }
 
   app.locals.store = store;

@@ -143,7 +143,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
@@ -155,6 +155,7 @@
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
     ['prepa', 'Prépa de commande'],
+    ['plateaux', 'Plateaux repas'], /* commandes de plateaux et qui prévenir (Jean-Luc, 2026-12-01) */
     ['promos', 'Offre promo'],
     ['remarketing', 'Remarketing'],
     ['anniversaires', 'Relance anniversaire'],
@@ -177,7 +178,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -209,7 +210,7 @@
     }
     if (!session) return login();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, statistiques, tarifs, prepa, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
+    const views = { '': dashboard, statistiques, tarifs, prepa, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -661,6 +662,130 @@
   const datePromo = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '—';
   /* aperçu du pop-up, comme sur le site (styles « pp- » dans admin.css, copie de site.css « promo- ») */
   const apercuPopup = (t, photo, reste = '') => `<div class="pp-carte">${photo ? `<div class="pp-img"><img src="${esc(photo)}" alt=""></div>` : ''}<span class="pp-x">×</span><span class="pp-badge"><b>${esc(t.badge)}</b></span><div class="pp-in"><p class="pp-sur">Offre du moment</p><h3>${esc(t.titre)}</h3><p class="pp-txt">${esc(t.texte)}</p>${reste ? `<p class="pp-reste">${esc(reste)}</p>` : ''}<span class="pp-go">${esc(t.bouton)} →</span><span class="pp-tard">Plus tard</span></div></div>`;
+  /* ---------- Plateaux repas (Jean-Luc, 2026-12-01) : CRM › Plateaux repas ----------
+     Commandes de plateaux (signées ou en attente), récap par jour de livraison, et « Qui prévenir » : chaque personne reçoit
+     par SMS et/ou e-mail le détail de chaque commande validée (tout, cuisine ou livraison, tous les plateaux ou certains). */
+  const PL = { d: null, pers: [], filtre: 'avenir', apercus: {} };
+  const plJour = d => d ? dateFr(d, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  async function plateaux(onglet) {
+    const d = PL.d = await api(A + '/plateaux');
+    PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
+    const tab = onglet === 'prevenir' ? 'prevenir' : 'commandes';
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a></nav>`;
+    const actifs = PL.pers.filter(p => p.actif !== false);
+    const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
+      <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
+      ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : plCommandes(d)));
+  }
+  function plCommandes(d) {
+    const auj = d.aujourdhui, F = PL.filtre;
+    const L = d.commandes.filter(c => F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
+    const recap = d.recap.length ? `<section class="box"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p><ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
+    const etatAl = c => c.statut !== 'accepte' ? '<span class="pill d-relance">⏳ Pas encore signée</span>' : c.alerteLe ? `<span class="pill d-accepte" title="${esc((c.envois || []).map(e => `${e.nom} · ${e.canal === 'sms' ? 'SMS' : 'e-mail'}${e.ok ? '' : ' (échec)'}`).join('\n'))}">✓ Équipe prévenue · ${esc(dateFr(c.alerteLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : '<span class="pill d-refuse">Équipe pas encore prévenue</span>';
+    const qui = c => { const n = [...new Set((c.envois || []).filter(e => e.ok).map(e => e.nom))]; return n.length ? `<small class="vt-sub">→ ${esc(n.join(', '))}</small>` : ''; };
+    const rows = L.map(c => `<tr><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
+      <td><b>${esc(c.client.nom || '—')}</b>${c.client.societe ? `<small class="vt-sub">${esc(c.client.societe)}</small>` : ''}<small class="vt-sub">${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))}</small></td>
+      <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small></td>
+      <td class="nw n">${euros(c.ttcCents)}<small class="vt-sub"><a href="#/devis/${esc(c.devisId)}">${esc(c.numero)}</a></small></td>
+      <td>${etatAl(c)}${qui(c)}</td>
+      <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button></td></tr>`).join('');
+    const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
+    return recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
+      ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
+  }
+  const plOpts = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  function plCarte(p, i, d) {
+    const props = d.personnesProposees || [];
+    const connu = props.find(x => x.nom.toLowerCase() === String(p.nom || '').toLowerCase());
+    const libre = p.libre || (p.nom && !connu);
+    const groupes = [...new Set(props.map(x => x.groupe))];
+    const sel = `<select data-plnom><option value="">— Choisir une personne —</option>${groupes.map(g => `<optgroup label="${esc(g)}">${props.filter(x => x.groupe === g).map(x => `<option value="${esc(x.nom)}"${!libre && connu === x ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</optgroup>`).join('')}<option value="__autre"${libre ? ' selected' : ''}>✏ Autre personne (taper le nom)</option></select>`;
+    const tous = !p.choisir && !(p.plateaux || []).length;
+    const ap = PL.apercus[p.id];
+    return `<article class="pl-pers${p.actif === false ? ' off' : ''}" data-pi="${i}">
+      <div class="pl-ptete"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn ghost sm" data-plessai="${esc(p.id || '')}"${p.id ? '' : ' disabled'} title="Envoie une commande imaginaire à cette personne">🧪 Essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
+      <div class="g3"><label>Nom${sel}${libre ? `<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" class="alp-libre">` : `<input type="hidden" data-pk="nom" value="${esc(p.nom || '')}">`}</label>
+        <label>Portable (SMS)<input type="tel" data-pk="tel" value="${esc(p.tel || '')}" placeholder="06 12 34 56 78"></label>
+        <label>E-mail<input type="email" data-pk="email" value="${esc(p.email || '')}" placeholder="prenom@magnoliatraiteur.fr"></label></div>
+      <div class="g3"><label>Recevoir par<select data-pk="canal">${plOpts([['sms', '📱 SMS seulement'], ['email', '✉ E-mail seulement'], ['les2', '📱 SMS et ✉ e-mail']], (p.canaux || ['sms']).length === 2 ? 'les2' : (p.canaux || ['sms'])[0])}</select></label>
+        <label>Ce qu’elle reçoit<select data-pk="contenu">${plOpts(d.contenus, p.contenu || 'tout')}</select></label>
+        <label>Quels plateaux<select data-pk="tous">${plOpts([['1', 'Tous les plateaux'], ['0', 'Seulement certains plateaux…']], tous ? '1' : '0')}</select></label></div>
+      ${tous ? '' : `<div class="pl-choix">${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
+      <label class="chk pl-recap"><input type="checkbox" data-pk="recap"${p.recap ? ' checked' : ''}> Recevoir aussi, la veille à ${esc(d.recapHeure.replace(':', ' h '))}, le récap de tous les plateaux du lendemain</label>
+      ${ap ? `<div class="pl-ap"><p class="pl-apt">Aperçu du SMS <small>(commande imaginaire)</small></p><div class="pl-bulle">${esc(ap.sms).replace(/\n/g, '<br>')}</div></div>` : ''}
+    </article>`;
+  }
+  function plPrevenir(d) {
+    return `<section class="box"><h2>📲 Qui prévenir quand une commande est validée</h2>
+      <p class="muted sm">Pour chaque personne : comment elle est prévenue (SMS, e-mail ou les deux), <b>ce qu’elle reçoit</b> (tout le détail, seulement la partie cuisine pour les achats et la préparation, ou seulement la livraison) et <b>quels plateaux</b> la concernent. Chaque SMS se termine par un lien vers la fiche de la commande, imprimable, sans prix.</p>
+      <label class="chk pl-actif"><input type="checkbox" id="plactif"${d.reglages.actif !== false ? ' checked' : ''}> Envoyer les alertes (décocher pour tout arrêter)</label>
+      <div id="plpers">${PL.pers.map((p, i) => plCarte(p, i, d)).join('') || '<p class="muted">Personne pour l’instant.</p>'}</div>
+      <div class="row pl-btns"><button type="button" class="btn ghost" data-pladd>+ Ajouter une personne</button><span class="pc-sp"></span><button type="button" class="btn ghost" data-plap>👁 Voir les SMS</button><button type="button" class="btn ghost" data-plessai="">🧪 Envoyer un essai à tous</button><button type="button" class="btn vt-or" data-plsave>💾 Enregistrer</button></div></section>`;
+  }
+  const plLire = () => {
+    $$('#plpers .pl-pers').forEach(el => {
+      const p = PL.pers[+el.dataset.pi]; if (!p) return;
+      el.querySelectorAll('[data-pk]').forEach(inp => {
+        const k = inp.dataset.pk;
+        if (k === 'canal') p.canaux = inp.value === 'les2' ? ['sms', 'email'] : [inp.value];
+        else if (k === 'tous') { if (inp.value === '1') p.plateaux = []; else p.plateaux = [...el.querySelectorAll('[data-plpl]:checked')].map(x => x.value); p.choisir = inp.value === '0'; }
+        else if (inp.type === 'checkbox') p[k] = inp.checked;
+        else p[k] = inp.value.trim();
+      });
+    });
+    return PL.pers;
+  };
+  const plDessiner = () => { const b = $('#plpers'); if (b) b.innerHTML = PL.pers.map((p, i) => plCarte(p, i, PL.d)).join('') || '<p class="muted">Personne pour l’instant.</p>'; };
+  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, ...p }) => p) });
+  const plEnregistrer = async (silence) => {
+    const c = plCorps(), vide = c.personnes.find(p => p.actif !== false && !(p.canaux.includes('sms') ? p.tel : p.email) && !(p.canaux.includes('email') && p.email));
+    if (vide) { toast(`${vide.nom || 'Une personne'} : indiquez ${vide.canaux.includes('sms') ? 'un portable' : 'un e-mail'}.`, true); return false; }
+    const sansPl = c.personnes.find(p => p.choisir === true && !p.plateaux.length);
+    if (sansPl) { toast(`${sansPl.nom} : cochez au moins un plateau, ou choisissez « Tous les plateaux ».`, true); return false; }
+    try { const r = await api(A + '/plateaux/reglages', { method: 'PUT', body: c }); PL.pers = r.reglages.personnes; PL.d.reglages = r.reglages; if (!silence) toast('Enregistré : les prochaines commandes validées partiront à ces personnes.'); return true; }
+    catch (e) { toast(e.message, true); return false; }
+  };
+  const plApercu = async () => {
+    try { const r = await api(A + '/plateaux/apercu', { method: 'POST', body: { personnes: plCorps().personnes } }); PL.apercus = {}; const ids = plCorps().personnes.map(p => p.id); r.apercus.forEach((a, i) => { PL.apercus[ids[i] || a.id] = a; PL.pers[i].id ||= a.id; }); plDessiner(); }
+    catch (e) { toast(e.message, true); }
+  };
+  plateaux.after = onglet => {
+    $$('[data-plf]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); PL.filtre = b.dataset.plf; $('.content').innerHTML = page('🍱 Plateaux repas', '', $('.pl-etat').outerHTML + $('.df-tabs').outerHTML + plCommandes(PL.d)); plateaux.after(onglet); }));
+    $$('[data-plenv]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.sig !== '1' && !confirm('Ce devis n’est pas encore signé. Prévenir l’équipe quand même ?')) return;
+      b.disabled = true;
+      try { const r = await api(A + '/plateaux/' + encodeURIComponent(b.dataset.plenv) + '/renvoyer', { method: 'POST' }); toast(r.envois.length ? `${r.envois.filter(e => e.ok).length} message${r.envois.length > 1 ? 's' : ''} envoyé${r.envois.length > 1 ? 's' : ''} : ${[...new Set(r.envois.map(e => e.nom))].join(', ')}.` : 'Personne à prévenir : ajoutez des personnes dans « Qui prévenir ».', !r.envois.length); render(); }
+      catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+    const box = $('#plpers'); if (!box) return;
+    box.addEventListener('change', e => {
+      const el = e.target.closest('.pl-pers'); if (!el) return;
+      if (e.target.matches('[data-plnom]')) {
+        plLire(); const p = PL.pers[+el.dataset.pi], v = e.target.value;
+        if (v === '__autre') { p.libre = true; p.nom = ''; }
+        else { p.libre = false; const x = (PL.d.personnesProposees || []).find(y => y.nom === v); p.nom = x ? x.nom : ''; if (x) { p.tel = x.tel || p.tel || ''; p.email = x.email || p.email || ''; } }
+        plDessiner(); if (v === '__autre') $(`#plpers .pl-pers[data-pi="${el.dataset.pi}"] .alp-libre`)?.focus(); return;
+      }
+      if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') PL.pers[+el.dataset.pi].choisir = true; plDessiner(); }
+    });
+    box.addEventListener('click', async e => {
+      const el = e.target.closest('.pl-pers');
+      if (e.target.closest('[data-pldel]') && el) { plLire(); PL.pers.splice(+el.dataset.pi, 1); plDessiner(); }
+    });
+    $('[data-pladd]')?.addEventListener('click', () => { plLire(); PL.pers.push({ nom: '', tel: '', email: '', canaux: ['sms'], contenu: 'tout', plateaux: [], recap: false, actif: true }); plDessiner(); });
+    $('[data-plsave]')?.addEventListener('click', () => plEnregistrer());
+    $('[data-plap]')?.addEventListener('click', plApercu);
+    $('.content').addEventListener('click', async e => {
+      const b = e.target.closest('[data-plessai]'); if (!b) return;
+      if (!(await plEnregistrer(true))) return;
+      const pi = b.closest('.pl-pers')?.dataset.pi, id = pi != null ? PL.pers[+pi]?.id : '';
+      b.disabled = true;
+      try { const r = await api(A + '/plateaux/essai', { method: 'POST', body: { id } }); const ok = r.envois.filter(x => x.ok); toast(ok.length ? `Essai envoyé : ${ok.map(x => `${x.nom} (${x.canal === 'sms' ? 'SMS' : 'e-mail'})`).join(', ')}${r.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : 'Aucun message envoyé : vérifiez le portable ou l’e-mail.', !ok.length); await plApercu(); }
+      catch (err) { toast(err.message, true); }
+      b.disabled = false;
+    });
+  };
   async function promos(id) {
     const d = PR.data = await api(A + '/promos');
     if (id) return fichePromo(id, d);
