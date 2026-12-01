@@ -1310,6 +1310,7 @@ function selection(c) {
       <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain.</p>
       <div class="f2"><label data-ev>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
       <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span><input type="date" name="date" required></label></div>
+      <p class="pl-dispo" data-pl-dispo role="alert" hidden></p>
       <div class="f2" data-ev><label>Nombre d’invités<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
       <label>Horaire de livraison<select name="horaire">${['Matin (8 h – 12 h)', 'Midi (11 h – 13 h)', 'Après-midi (13 h – 17 h)', 'Soir (17 h – 20 h)', 'À préciser avec l’équipe'].map(h => `<option>${h}</option>`).join('')}</select></label></div>
       <label data-pl hidden>Adresse de livraison <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>

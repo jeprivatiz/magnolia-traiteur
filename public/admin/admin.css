@@ -3123,3 +3123,14 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-sg small { display: block; color: #7a6a4f; font-size: .85rem; }
 .pl-sg-new b { color: var(--bo-green, #1F3D36); }
 .pl-sg-deja { padding: 8px 14px; margin: 0; }
+
+.pl-cap-l { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.pl-cap-l select, .pl-cap-l input[type=date] { width: auto; min-width: 150px; }
+.pl-cap-on { font-weight: 700; }
+.pl-fermes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.pl-ferme { background: #fdecea; border: 1px solid #e8b4ae; color: #8a1f17; border-radius: 999px; padding: 4px 12px; font-size: .9rem; text-transform: none; }
+.pl-cap-b { margin: 12px 0 0; }
+.pl-jauge { height: 9px; background: #e6dfcf; border-radius: 99px; overflow: hidden; margin: 2px 0 4px; }
+.pl-jauge span { display: block; height: 100%; background: var(--bo-green, #1F3D36); border-radius: 99px; }
+.pl-jauge.plein span { background: #b3261e; }
+.pl-jl { display: block; color: #7a6a4f; margin-bottom: 6px; }
