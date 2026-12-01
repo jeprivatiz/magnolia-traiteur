@@ -205,6 +205,23 @@ async function initPlateauxRepas(store) {
   await caissePhoto(store);
   await seoSansPrix(store);
   await faitMaisonExotiques(store);
+  await photoUnique(store);
+}
+/* Jean-Luc (2026-12-01) : « comme c'est un brouillon », TOUS les plateaux prennent la même photo, celle du plateau kraft
+   (quiche, melon, salade, feuilleté, fromages). Les photos d'avant sont gardées dans `photosOrigine` (fiches) et
+   `photoOrigine` / `photoAccueilOrigine` (rubrique) pour les remettre plus tard. Une fois. */
+const PHOTO_UNIQUE = { src: PH('tradition-francaise-v3'), alt: 'Plateau repas Magnolia : quiche et melon, feuilleté sur salade, fromages et dessert' };
+async function photoUnique(store) {
+  if (await store.get('_migr/plateauxPhotoUnique')) return;
+  const now = new Date().toISOString();
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || (p.slug || id) === SAC_SLUG) continue;
+    await store.set('produits/' + id, { ...p, photosOrigine: p.photosOrigine || p.photos || [], photos: [{ ...PHOTO_UNIQUE }], updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, photoOrigine: r.photoOrigine || r.photo || '', photoAccueilOrigine: r.photoAccueilOrigine || r.photoAccueil || '',
+    photo: PHOTO_UNIQUE.src, photoAccueil: PHOTO_UNIQUE.src });
+  await store.set('_migr/plateauxPhotoUnique', { at: now });
 }
 /* Jean-Luc (2026-12-01) : « fait maison » seulement sur les plateaux chinois, antillais, indien (et libanais) ; retiré des plateaux
    français et des textes de la page qui le disaient pour tous. Sur les fiches et la rubrique enregistrées. Une fois. */
