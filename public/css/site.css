@@ -2428,3 +2428,29 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 
 /* jour complet pour les plateaux repas (Jean-Luc, 2026-12-01) */
 .pl-dispo { margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: #fdecea; border: 1px solid #e8b4ae; color: #8a1f17; font-size: .92rem; line-height: 1.45; }
+
+/* camionnettes Magnolia Traiteur qui traversent le pavé « Zones de livraison » (Jean-Luc, 2026-12-01) :
+   la verte traverse, sort, puis la crème entre et traverse à son tour ; en boucle. Seulement des transform (fluide sur iPhone). */
+.lpp-rz a { position: relative; padding-bottom: 82px; overflow: hidden; }
+.rz-route { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; overflow: hidden;
+  background: linear-gradient(180deg, transparent 0 58px, #e8dcc2 58px 70px); border-top: 0; }
+.rz-route::after { content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 2px;
+  background: repeating-linear-gradient(90deg, #fffaf0 0 18px, transparent 18px 36px); animation: rz-ligne .9s linear infinite; }
+.rz-piste { position: absolute; inset: 0 0 4px 0; animation: rz-drive 14s linear infinite both; will-change: transform; }
+.rz-piste svg { position: absolute; left: 0; bottom: 0; width: 150px; height: auto; overflow: visible; }
+.rz-b { animation-delay: 7s; }
+@keyframes rz-drive { 0% { transform: translateX(-160px); } 50%, 100% { transform: translateX(calc(100% + 30px)); } }
+@keyframes rz-ligne { to { background-position: -36px 0; } }
+.rz-w { transform-box: fill-box; transform-origin: center; animation: rz-roue .55s linear infinite; }
+@keyframes rz-roue { to { transform: rotate(360deg); } }
+.rz-caisse { animation: rz-bosse .42s ease-in-out infinite alternate; }
+@keyframes rz-bosse { to { transform: translateY(-1.2px); } }
+.rz-fumee circle { animation: rz-fumee 1.1s ease-out infinite; opacity: 0; }
+.rz-fumee circle + circle { animation-delay: .5s; }
+@keyframes rz-fumee { 0% { opacity: .7; transform: translate(0, 0) scale(.6); } 100% { opacity: 0; transform: translate(-14px, -6px) scale(1.6); } }
+.rz-phare { opacity: .85; }
+@media (max-width: 700px) { .lpp-rz a { padding-bottom: 70px; } .rz-route { height: 60px; background: linear-gradient(180deg, transparent 0 49px, #e8dcc2 49px 60px); } .rz-piste svg { width: 124px; } @keyframes rz-drive { 0% { transform: translateX(-134px); } 50%, 100% { transform: translateX(calc(100% + 30px)); } } }
+@media (prefers-reduced-motion: reduce) {
+  .rz-piste, .rz-w, .rz-caisse, .rz-fumee circle, .rz-route::after { animation: none; }
+  .rz-a { transform: translateX(calc(50% - 75px)); } .rz-b { display: none; } .rz-fumee { display: none; }
+}

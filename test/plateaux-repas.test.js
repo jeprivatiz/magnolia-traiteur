@@ -90,7 +90,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(r.status, 200);
     const page = await r.text();
     assert.match(page, /Les plateaux repas/);
-    assert.match(page, /19,90/); assert.doesNotMatch(page, /boisson comprise/i); assert.match(page, new RegExp('Nos plateaux du mois \\(' + PRm.moisLibelle() + '\\)')); assert.match(page, /<span class="card-pave">Plateau froid<\/span>/); assert.match(page, /<span class="card-pave">Plateau chaud à réchauffer<\/span>/); assert.match(page, /Commander mon plateau du jour/);
+    assert.match(page, /19,90/); assert.doesNotMatch(page, /boisson comprise/i); assert.match(page, new RegExp('Nos plateaux du mois \\(' + PRm.moisLibelle() + '\\)')); assert.match(page, /<span class="card-pave">Plateau froid<\/span>/); assert.match(page, /<span class="card-pave">Plat à réchauffer<\/span>/); assert.match(page, /Commander mon plateau du jour/);
     { const iP = page.indexOf('id="plateaux-prestige"'), iF = page.indexOf('id="plateaux-froids"');
       assert.ok(iP > 0 && iF > iP, 'plateau du jour puis plateaux du mois'); assert.ok(page.indexOf('Plateau Prestige') > iF, 'Prestige dans les plateaux du mois');
       for (const n of ['Plateau Riviera', 'Plateau Escale océane', 'Plateau Jardin potager', 'Plateau Prestige', 'Le plateau du jour']) assert.ok(page.includes(n), n);
