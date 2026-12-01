@@ -3080,3 +3080,35 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .qs-chrono .chr-c{display:none}
 @container (max-width: 600px){.qs-chrono{padding:2px 6px;font-size:11.5px}.qs-chrono .chr-l{display:none}.qs-chrono .chr-c{display:inline}}
 .da-etats .qs-chrono{margin:0}
+
+/* ---------- CRM › Plateaux repas (Jean-Luc, 2026-12-01) ---------- */
+.pl-etat { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pl-etat h2 { margin: 2px 0 4px; }
+.pl-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.pl-jour { background: #f6f1e6; border: 1px solid #eadfca; border-radius: 12px; padding: 12px 14px; }
+.pl-jour h3 { margin: 0 0 4px; font-size: 1rem; text-transform: capitalize; }
+.pl-big { font-size: 1.5rem; font-weight: 700; color: var(--bo-green, #1F3D36); margin: 0 0 6px; }
+.pl-big small { font-size: .85rem; font-weight: 500; color: #7a6a4f; }
+.pl-jour ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+.pl-jour details { margin-top: 6px; font-size: .9rem; }
+.pl-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pl-tete h2 { margin: 0; }
+.pl-filtres { margin: 0; }
+.pl-table td { vertical-align: top; }
+.pl-table td .btn + .btn { margin-left: 6px; }
+.pl-actif { display: block; margin: 10px 0 14px; font-weight: 600; }
+.pl-pers { border: 1px solid #e3dccb; background: #fffdf8; border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.pl-pers.off { opacity: .6; }
+.pl-ptete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pl-ptete b { font-size: 1.05rem; }
+.pl-pers .g3 { margin-bottom: 6px; }
+.pl-choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.pl-ck { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d9cfb8; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: .9rem; cursor: pointer; }
+.pl-ck.on { background: #e9f1ec; border-color: var(--bo-green, #1F3D36); font-weight: 600; }
+.pl-recap { display: block; margin-top: 4px; font-size: .92rem; }
+.pl-ap { margin-top: 10px; }
+.pl-apt { margin: 0 0 4px; font-weight: 600; font-size: .9rem; }
+.pl-apt small { font-weight: 400; color: #7a6a4f; }
+.pl-bulle { max-width: 340px; background: #e9e9eb; color: #111; border-radius: 18px 18px 18px 4px; padding: 10px 14px; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: normal; word-break: break-word; }
+.pl-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+@media (max-width: 860px) { .pl-table td .btn { margin: 4px 0 0; } .pl-btns .btn { flex: 1 1 auto; } }
