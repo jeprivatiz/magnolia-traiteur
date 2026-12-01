@@ -979,7 +979,22 @@
       const btn = $('[data-send]', form); if (btn && !btn.disabled) btn.textContent = v ? 'Valider ma commande' : 'Envoyer ma demande de devis';
       form.date.min = v ? dateMinPl() : new Date().toISOString().slice(0, 10);
       if (v && form.date.value && form.date.value < form.date.min) form.date.value = '';
+      verifDispo();
     };
+    /* jour complet (capacité de production, CRM › Plateaux repas) : message sous la date et commande bloquée (Jean-Luc, 2026-12-01) */
+    let dispoKo = '';
+    const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+    const verifDispo = async () => {
+      const box = $('[data-pl-dispo]'), d = form.date.value;
+      if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; return; }
+      try {
+        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}`).then(x => x.json());
+        if (form.date.value !== d) return;
+        dispoKo = r.ok ? '' : r.message;
+        if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
+      } catch { /* le serveur vérifie de toute façon à l'envoi */ }
+    };
+    form.date.addEventListener('change', verifDispo);
     const render = () => {
       const items = sel.all();
       if (!items.length) {
@@ -1065,6 +1080,7 @@
       const mc = minCmdManque(items);
       if (mc) { toast(`Livraison des plateaux repas dès ${euros(mc.min)} de commande : il manque ${euros(mc.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { form.reportValidity(); return; }
+      if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(form));
       store.set('mg_contact', { nom: f.nom, email: f.email, tel: f.tel, societe: f.societe, cp: f.cp });
@@ -1081,7 +1097,7 @@
         done.hidden = false;
         done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(f.nom.split(' ')[0])} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter et le signer en ligne dès maintenant.</p><p>Un conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
         scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = pl ? 'Valider ma commande' : 'Envoyer ma demande de devis'; }
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = pl ? 'Valider ma commande' : 'Envoyer ma demande de devis'; if (pl) verifDispo(); }
     });
   }
 

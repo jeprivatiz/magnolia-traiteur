@@ -681,7 +681,16 @@
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
     const L = d.commandes.filter(c => F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
-    const recap = d.recap.length ? `<section class="box"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p><ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
+    const cap = d.capacite || { actif: false, max: 50, fermes: [] };
+    const plein = dt => (cap.fermes || []).includes(dt) || (cap.actif && (d.parJour?.[dt] || 0) >= cap.max);
+    const jauge = dt => { const n = d.parJour?.[dt] || 0; if ((cap.fermes || []).includes(dt)) return '<span class="pill d-refuse">🔒 Jour fermé</span>'; if (!cap.actif) return ''; const pc = Math.min(100, Math.round(n / cap.max * 100)); return `<div class="pl-jauge${plein(dt) ? ' plein' : ''}" title="${n} / ${cap.max}"><span style="width:${pc}%"></span></div><small class="pl-jl">${plein(dt) ? '⛔ Complet : le site refuse les nouvelles commandes' : `${n} / ${cap.max} · encore ${cap.max - n} possibles`}</small>`; };
+    const capBox = `<section class="box pl-cap"><h2>🏭 Capacité de production</h2>
+      <p class="muted sm">Quand un jour est plein, le site refuse les nouvelles commandes de plateaux pour ce jour-là et affiche : <i>« Nous sommes complets pour le … : nous ne pouvons plus prendre de commande de plateaux repas pour ce jour-là. Merci de choisir une autre date de livraison. »</i></p>
+      <div class="pl-cap-l"><label class="chk pl-cap-on"><input type="checkbox" id="capon"${cap.actif ? ' checked' : ''}> Limiter à</label><select id="capmax">${[...new Set([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, cap.max])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === cap.max ? ' selected' : ''}>${n} plateaux</option>`).join('')}</select><span>par jour</span></div>
+      <div class="pl-cap-l"><span><b>Fermer un jour</b> (plus aucune commande ce jour-là) :</span><input type="date" id="capjour" min="${esc(auj)}"><button type="button" class="btn ghost sm" data-capadd>🔒 Fermer ce jour</button></div>
+      <div class="pl-fermes">${(cap.fermes || []).map(f => `<span class="pl-ferme">🔒 ${esc(plJour(f))} <button type="button" class="lnk" data-capdel="${esc(f)}" title="Rouvrir ce jour">Rouvrir</button></span>`).join('') || '<span class="muted sm">Aucun jour fermé.</span>'}</div>
+      <p class="pl-cap-b"><button type="button" class="btn vt-or" data-capsave>💾 Enregistrer la capacité</button></p></section>`;
+    const recap = d.recap.length ? `<section class="box"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p>${jauge(r.date)}<ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
     const etatAl = c => c.statut !== 'accepte' ? '<span class="pill d-relance">⏳ Pas encore signée</span>' : c.alerteLe ? `<span class="pill d-accepte" title="${esc((c.envois || []).map(e => `${e.nom} · ${e.canal === 'sms' ? 'SMS' : 'e-mail'}${e.ok ? '' : ' (échec)'}`).join('\n'))}">✓ Équipe prévenue · ${esc(dateFr(c.alerteLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : '<span class="pill d-refuse">Équipe pas encore prévenue</span>';
     const qui = c => { const n = [...new Set((c.envois || []).filter(e => e.ok).map(e => e.nom))]; return n.length ? `<small class="vt-sub">→ ${esc(n.join(', '))}</small>` : ''; };
     const rows = L.map(c => `<tr><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
@@ -691,7 +700,7 @@
       <td>${etatAl(c)}${qui(c)}</td>
       <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button></td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
-    return recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
+    return capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
       ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
   }
   const plOpts = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -747,6 +756,14 @@
     catch (e) { toast(e.message, true); }
   };
   plateaux.after = onglet => {
+    const capFermes = () => [...(PL.d.capacite?.fermes || [])];
+    const capSave = async fermes => {
+      try { const r = await api(A + '/plateaux/capacite', { method: 'PUT', body: { actif: $('#capon').checked, max: +$('#capmax').value, fermes } }); PL.d.capacite = r.capacite; toast(r.capacite.actif ? `Enregistré : ${r.capacite.max} plateaux au plus par jour.` : 'Enregistré : pas de limite par jour.'); render(); }
+      catch (e) { toast(e.message, true); }
+    };
+    $('[data-capsave]')?.addEventListener('click', () => capSave(capFermes()));
+    $('[data-capadd]')?.addEventListener('click', () => { const v = $('#capjour').value; if (!v) return toast('Choisissez d’abord le jour à fermer.', true); capSave([...capFermes(), v]); });
+    $$('[data-capdel]').forEach(b => b.addEventListener('click', () => capSave(capFermes().filter(x => x !== b.dataset.capdel))));
     $$('[data-plf]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); PL.filtre = b.dataset.plf; $('.content').innerHTML = page('🍱 Plateaux repas', '', $('.pl-etat').outerHTML + $('.df-tabs').outerHTML + plCommandes(PL.d)); plateaux.after(onglet); }));
     $$('[data-plenv]').forEach(b => b.addEventListener('click', async () => {
       if (b.dataset.sig !== '1' && !confirm('Ce devis n’est pas encore signé. Prévenir l’équipe quand même ?')) return;

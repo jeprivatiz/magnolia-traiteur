@@ -1376,6 +1376,10 @@ async function createApp(opts = {}) {
       if (!['virement', 'carte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
+      /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
+      const nbCmd = lignesIn.filter(l => PCMD.estPlateau(c.bySlug.get(s(l.slug, 120)))).reduce((t, l) => t + Math.max(0, +l.qte || 0), 0);
+      const dispo = await pcDisponibilite(b.date, nbCmd);
+      if (!dispo.ok) return res.status(409).json({ error: dispo.message, complet: true, restants: dispo.restants });
     }
     const lignes = lignesIn.map(l => {
       const p = c.bySlug.get(s(l.slug, 120));
@@ -4057,6 +4061,43 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     return envois;
   }
   app.locals.alerterPlateaux = alerterPlateaux;
+  /* ---------- capacité de production par jour (Jean-Luc, 2026-12-01) ----------
+     Réglages `plateauxCapacite/reglages` : { actif, max (plateaux par jour), fermes: ['AAAA-MM-JJ'] }.
+     Compte les plateaux des commandes validées (devis « accepte ») à livrer ce jour-là ; au-delà, le site refuse la commande. */
+  async function pcCapacite() { return { actif: false, max: 50, fermes: [], ...((await store.get('plateauxCapacite/reglages')) || {}) }; }
+  async function pcParJour() {
+    const c = await cat.get(), m = new Map();
+    for (const { data: d } of await store.list('devis')) {
+      if (!d || d.statut !== 'accepte' || !d.evenement?.date) continue;
+      const n = (d.lignes || []).filter(l => PCMD.estPlateau(c.bySlug.get(l.produit))).reduce((t, l) => t + (Number(l.qte) || 0), 0);
+      if (n) m.set(d.evenement.date, (m.get(d.evenement.date) || 0) + n);
+    }
+    return m;
+  }
+  async function pcDisponibilite(date, nb = 0) {
+    const cap = await pcCapacite();
+    const jour = dateFr(date, { weekday: 'long', day: 'numeric', month: 'long' });
+    const complet = `Nous sommes complets pour le ${jour} : nous ne pouvons plus prendre de commande de plateaux repas pour ce jour-là. Merci de choisir une autre date de livraison.`;
+    if ((cap.fermes || []).includes(date)) return { ok: false, ferme: true, restants: 0, message: complet };
+    if (!cap.actif || !(cap.max > 0)) return { ok: true, restants: null };
+    const deja = (await pcParJour()).get(date) || 0, restants = Math.max(0, cap.max - deja);
+    if (restants <= 0) return { ok: false, restants: 0, message: complet };
+    if (nb > restants) return { ok: false, restants, message: `Il ne nous reste que ${restants} plateau${restants > 1 ? 'x' : ''} disponible${restants > 1 ? 's' : ''} pour le ${jour} : nous ne pouvons pas préparer vos ${nb} plateaux ce jour-là. Merci de choisir une autre date de livraison, ou de réduire votre commande.` };
+    return { ok: true, restants };
+  }
+  /* pour le site : jours complets (60 prochains jours) et disponibilité d'une date */
+  app.get('/api/plateaux/disponibilite', wrap(async (req, res) => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : '';
+    const nb = Math.min(10000, Math.max(0, parseInt(req.query.nb, 10) || 0));
+    res.set('Cache-Control', 'no-store').json(date ? await pcDisponibilite(date, nb) : { ok: true });
+  }));
+  A.put('/plateaux/capacite', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const b = req.body || {}, auj = aujourdhui();
+    const cap = { actif: !!b.actif, max: Math.min(5000, Math.max(1, parseInt(b.max, 10) || 50)), fermes: [...new Set((Array.isArray(b.fermes) ? b.fermes : []).map(String).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= auj))].sort().slice(0, 200), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
+    await store.set('plateauxCapacite/reglages', cap);
+    audit(req.ctx, 'plateaux repas : capacité', 'plateauxCapacite/reglages', `${cap.actif ? cap.max + ' par jour' : 'sans limite'} · ${cap.fermes.length} jour(s) fermé(s)`);
+    res.json({ ok: true, capacite: cap });
+  }));
   /* tour régulier : rattrape tout devis de plateaux validé (signature, accord, acompte, modification à la main…) et envoie le récap de la veille */
   async function tourPlateaux(now = Date.now()) {
     const debut = await pcDebut(), c = await cat.get();
@@ -4114,7 +4155,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, contenus: PCMD.CONTENUS, recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      aujourdhui: auj, reglages: reg, contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
