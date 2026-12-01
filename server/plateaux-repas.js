@@ -188,6 +188,7 @@ async function initPlateauxRepas(store) {
   await plateauIndien(store);
   await demiBouteilles(store);
   await prestigeAuChoix(store);
+  await plateauDuJour(store);
 }
 
 /* Plateau repas antillais de la maison (Jean-Luc, 2026-11-30) : accras en entrée, colombo de poulet et son riz, pain,
@@ -956,6 +957,66 @@ async function prestigeAuChoix(store) {
   await store.set('_migr/prestigeAuChoix', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-12-01) : nouvelle organisation de la page.
+   - En tête, à la place du Prestige : « Plateau du jour / de la semaine » (section « plateau-du-jour »), présenté comme une ardoise
+     de bistrot (views.js, pagePlateaux). Menu économique pris dans son tableau « Les menus plateaux » (n° 13) : 8 € HT, soit
+     8,90 € TTC ; prix d'achat = coût matière du tableau (1,87 € HT, soit 2,05 € TTC). Photo : celle des plateaux du jour, en attendant la sienne.
+   - « Nos plateaux froids du mois » devient « Nos plateaux du mois », sous-titre du mois en cours (« Décembre 2026 »).
+     Titres : Plateau Riviera, Plateau Escale Océane, Plateau Jardin Potager, et le Plateau Prestige en 4e. Bulle sur la photo :
+     « Plateau froid » pour les trois premiers, « Plateau chaud » pour le Prestige (champ `chaud`).
+   - Incontournables : Soleil des îles → Plateau antillais, Jardin de Canton → Plateau chinois, Palais de Jaipur → Plateau indien.
+     Le Bistrot du chef ne change pas. Une fois. */
+const JOUR_SLUG = 'plateau-repas-du-jour';
+const JOUR_TEXTE = 'Le Plateau du jour : une formule simple, généreuse et de saison. Une entrée fraîche, un plat complet et un dessert maison, renouvelés selon le marché, au prix le plus doux de notre carte. Idéal pour les déjeuners d’équipe et les réunions du quotidien, livré frais et prêt à déguster.';
+const JOUR_MENU = [['Entrée', 'carottes râpées au citron et persil'], ['Plat', 'haut de cuisse de poulet rôti au paprika, salade de riz du marché'],
+  ['Pain', 'petit pain individuel'], ['Dessert', 'compote pomme-cannelle et sablé breton']];
+const NOUVEAUX_TITRES = {
+  'plateau-repas-riviera': 'Plateau Riviera', 'plateau-repas-escale-oceane': 'Plateau Escale Océane', 'plateau-repas-jardin-potager': 'Plateau Jardin Potager',
+  [PRESTIGE_SLUG]: 'Plateau Prestige',
+  'plateau-repas-soleil-des-iles': 'Plateau antillais', 'plateau-repas-jardin-de-canton': 'Plateau chinois', [INDIEN_SLUG]: 'Plateau indien',
+};
+const NOMS = [['Soleil des îles', 'plateau antillais'], ['Jardin de Canton', 'plateau chinois'], ['Palais de Jaipur', 'plateau indien']];
+const sansAnciensNoms = t => typeof t !== 'string' ? t : NOMS.reduce((x, [a, b]) => x.split('Plateau repas · ' + a).join('P' + b.slice(1)).split(a).join(b), t);
+async function plateauDuJour(store) {
+  if (await store.get('_migr/plateauDuJour')) return;
+  const now = new Date().toISOString();
+  if (!(await store.get('produits/' + JOUR_SLUG))) {
+    const f = fiche(['du-jour', 'Plateau du jour', 890, '', [], ['Gluten', 'Œufs', 'Lait', 'Moutarde', 'Sulfites'], '', false], -20);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'Carottes râpées au citron · Poulet rôti au paprika, salade de riz · Compote pomme-cannelle et sablé breton.';
+    await store.set('produits/' + JOUR_SLUG, { ...f, id: JOUR_SLUG, slug: JOUR_SLUG, titre: 'Plateau du jour', rangement: 'plateau-du-jour', moisPlateau: [],
+      prixCents: 890, coutCents: 205, froid: true, extrait, description: [JOUR_TEXTE],
+      sousPhoto: [JOUR_TEXTE, '', ...JOUR_MENU.map(([t, x]) => `- **${t}** : ${x}`), LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '', LIVRE, DELAI],
+      sousPhotoAuto: false, photos: [{ src: PHOTO_JOUR, alt: 'Plateau du jour Magnolia, livré dans un plateau individuel à couvercle' }],
+      groupes: [boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  for (const [slug, titre] of Object.entries(NOUVEAUX_TITRES)) {
+    const p = await store.get('produits/' + slug);
+    if (!p) continue;
+    const q = { ...p, titre, updatedAt: now };
+    for (const k of ['extrait', 'seoTitre', 'seoDescription']) if (typeof p[k] === 'string') q[k] = sansAnciensNoms(p[k]);
+    if (Array.isArray(p.description)) q.description = p.description.map(sansAnciensNoms);
+    if (slug === PRESTIGE_SLUG) Object.assign(q, { rangement: 'plateaux-froids', ordre: 4, chaud: true, froid: false,
+      sousPhoto: (p.sousPhoto || []).filter(l => !/^Un plateau 100 % froid/.test(l)) });
+    await store.set('produits/' + slug, q);
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const reste = (r.ordreSections || []).filter(k => !['plateau-du-jour', 'plateaux-prestige'].includes(k));
+    const T = { ...(r.textesSections || {}) };
+    if (T['plateaux-jour']) T['plateaux-jour'] = sansAnciensNoms(T['plateaux-jour']);
+    if (!T['plateaux-froids'] || /^Trois plateaux 100 % froids/.test(T['plateaux-froids']))
+      T['plateaux-froids'] = 'Trois plateaux froids, prêts à déguster, et notre plateau Prestige, avec son plat chaud : faits maison, avec entrée, plat, fromage, dessert et pain. Le Jardin Potager est végétarien.';
+    await store.set('rubriques/' + SLUG, { ...r, ordreSections: ['plateau-du-jour', ...reste],
+      titresSections: { ...(r.titresSections || {}), 'plateau-du-jour': 'Plateau du jour / de la semaine', 'plateaux-froids': 'Nos plateaux du mois' },
+      sousTitresSections: { ...(r.sousTitresSections || {}), 'plateaux-froids': '{mois}' }, textesSections: T,
+      ...(typeof r.seoDescription === 'string' ? { seoDescription: r.seoDescription.replace('Dès 19,90 €', 'Dès 8,90 €') } : {}) });
+  }
+  await store.set('_migr/plateauDuJour', { at: now });
+}
+
 /* Jean-Luc (2026-11-30) : la page devient une page d'arrivée Google Ads (« plateau repas » dans le 91) : grand titre
    « Les plateaux repas Magnolia », titre et description Google pour l'Essonne. Textes tapés au back-office gardés. Une fois. */
 async function landingSeo(store) {
@@ -1062,4 +1123,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
