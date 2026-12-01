@@ -20,7 +20,9 @@ function createCatalogue(store) {
     const horsRub = p => p.statut !== 'masque' && rubMasquee.has(p.rubrique) && !(p.autresRubriques || []).some(r => rubVisible.has(r)) ? { ...p, statut: 'masque', rubriqueMasquee: true } : p;
     /* plateaux repas « du mois » (Jean-Luc, 2026-11-30) : hors de leurs mois, retirés du site ; le cache se refait au moins toutes les heures */
     const PR = require('./plateaux-repas'), mois = PR.moisCle(), duMois = p => p.statut !== 'masque' && PR.horsDuMois(p, mois) ? { ...p, statut: 'masque', horsMois: true } : p;
-    const produits = prod.map(d => duMois(horsRub(finie(d.data)))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    /* rupture de stock d'un plateau (Jean-Luc, 2026-12-01, CRM › Plateaux repas) : retiré du site le temps de la rupture, sans toucher au statut de la fiche */
+    const rupt = p => p.statut !== 'masque' && p.rupture ? { ...p, statut: 'masque', enRupture: true } : p;
+    const produits = prod.map(d => rupt(duMois(horsRub(finie(d.data))))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {

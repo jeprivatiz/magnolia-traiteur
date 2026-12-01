@@ -1366,6 +1366,8 @@ async function createApp(opts = {}) {
     if (anniv && b.evenement && !views.AGES_ANNIV.includes(b.evenement)) b.evenement = 'Anniversaire';
     if (anniv && b.evenement && !/^Anniversaire/.test(b.evenement)) b.evenement = 'Anniversaire ' + b.evenement;
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv) return res.status(400).json({ error: 'Votre sélection est vide.' });
+    const enRupture = lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).find(p => p?.enRupture);
+    if (enRupture) return res.status(400).json({ error: `Le ${PCMD.nomPlateau(enRupture.titre).replace(/^Plateau /i, 'plateau ')} n’est plus disponible pour le moment : retirez-le de votre sélection, puis validez à nouveau.`, rupture: enRupture.slug });
     /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : pas de devis à étudier, commande ferme + paiement (server/commande-plateaux.js) */
     const plat = !ent && !anniv && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
     if (plat) {
@@ -4096,6 +4098,17 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const nb = Math.min(10000, Math.max(0, parseInt(req.query.nb, 10) || 0));
     res.set('Cache-Control', 'no-store').json(date ? await pcDisponibilite(date, nb) : { ok: true });
   }));
+  /* plateaux affichés ou en rupture de stock (Jean-Luc, 2026-12-01) : un clic retire le plateau du site et des commandes */
+  A.put('/plateaux/vitrine/:slug', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const c = await cat.get(), p = c.bySlug.get(String(req.params.slug));
+    if (!p || !PCMD.estPlateau(p)) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const id = (await store.list('produits')).find(d => (d.data?.slug || d.id) === p.slug)?.id || p.slug, f = await store.get('produits/' + id);
+    if (!f) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const rupture = req.body?.affiche === false;
+    await store.set('produits/' + id, { ...f, rupture, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : ' + (rupture ? 'retiré (rupture)' : 'remis en vente'), 'produits/' + id, PCMD.nomPlateau(p.titre));
+    res.json({ ok: true, slug: p.slug, rupture });
+  }));
   /* paiement en espèces à la livraison proposé ou non sur le site (Jean-Luc, 2026-12-01) */
   A.put('/plateaux/especes', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
@@ -4167,7 +4180,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages),
+      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
@@ -4789,6 +4803,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     }
     const p = c.bySlug.get(req.params.slug);
     if (p && p.fusionneDans) { const q = c.bySlug.get(p.fusionneDans); if (q && q.statut !== 'masque') { res.redirect(301, `/${q.rubrique}/${q.slug}`); return; } }
+    if (p && p.enRupture && !apercu(req)) { res.redirect(302, '/' + p.rubrique); return; } /* plateau en rupture : retour (temporaire) à la page des plateaux */
     if (p && p.statut === 'masque' && p.redirigeVers && !apercu(req)) { res.redirect(301, p.redirigeVers); return; } /* fiche retirée : son ancienne adresse mène à la page choisie */
     if (!p || (p.statut === 'masque' && !apercu(req))) return next();
     req._masque = p.statut === 'masque';

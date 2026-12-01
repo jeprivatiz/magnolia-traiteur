@@ -678,6 +678,10 @@
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
     return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : plCommandes(d)));
   }
+  /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
+  const plVitrine = d => `<section class="box pl-vit"><h2>🍱 Plateaux en vente sur le site</h2>
+      <p class="muted sm">Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas et ne peut plus être commandé. Recochez-le pour le remettre en vente.</p>
+      <div class="pl-vit-l">${(d.vitrine || []).map(p => `<label class="pl-vit-i${p.rupture ? ' off' : ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}<span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) : ''} · <span data-vitetat>${p.rupture ? '⛔ Retiré (rupture)' : '✅ En vente'}</span></small></span><input type="checkbox" data-vit="${esc(p.slug)}"${p.rupture ? '' : ' checked'}></label>`).join('') || '<p class="muted">Aucun plateau.</p>'}</div></section>`;
   /* paiement en espèces à la livraison, proposé ou non sur le site (Jean-Luc, 2026-12-01) */
   const plEspeces = d => `<section class="box pl-esp"><h2>💵 Paiement en espèces à la livraison</h2>
       <p class="muted sm">Quand c’est activé, le client peut choisir de payer le livreur en espèces (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC. Désactivé : le choix disparaît du site, il reste le virement (et la carte quand elle sera branchée).</p>
@@ -704,7 +708,7 @@
       <td>${etatAl(c)}${qui(c)}</td>
       <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button></td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
-    return plEspeces(d) + capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
+    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
       ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
   }
   const plOpts = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -766,6 +770,11 @@
       catch (e) { toast(e.message, true); }
     };
     $('[data-capsave]')?.addEventListener('click', () => capSave(capFermes()));
+    $$('[data-vit]').forEach(i => i.addEventListener('change', async () => {
+      const on = i.checked, l = i.closest('.pl-vit-i');
+      try { await api(A + '/plateaux/vitrine/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: { affiche: on } }); l.classList.toggle('off', !on); l.querySelector('[data-vitetat]').textContent = on ? '✅ En vente' : '⛔ Retiré (rupture)'; const v = (PL.d.vitrine || []).find(x => x.slug === i.dataset.vit); if (v) v.rupture = !on; toast(on ? 'Plateau remis en vente sur le site.' : 'Plateau retiré du site : il ne peut plus être commandé.'); }
+      catch (err) { i.checked = !on; toast(err.message, true); }
+    }));
     $('#plesp')?.addEventListener('change', async e => {
       const on = e.target.checked;
       try { const r = await api(A + '/plateaux/especes', { method: 'PUT', body: { actif: on } }); PL.d.especes = r.especes; const t = $('#plespetat'); if (t) { t.textContent = r.especes ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.especes ? 'd-accepte' : 'd-refuse'); } toast(r.especes ? 'Paiement en espèces proposé sur le site.' : 'Paiement en espèces retiré du site.'); }
