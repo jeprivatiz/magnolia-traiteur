@@ -3451,3 +3451,33 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
   .ft-rv { font-size: .92rem !important; }
   .ft-est { font-size: .8rem; }
 }
+
+/* ---------- liste Devis sur téléphone : cartes compactes (Jean-Luc, 2026-12-02) — l'ordinateur ne change pas ---------- */
+.dvl .dv-meta, .dvl .dv-pied { display: none; }
+@media (max-width: 700px) {
+  .table.dvl { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+  .table.dvl tr { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 12px 14px 12px; margin: 0 0 10px; background: var(--bo-card); border: 1px solid var(--bo-line); border-radius: 14px; background-image: linear-gradient(90deg, var(--bo-gold) 0 3px, transparent 3px); box-shadow: 0 1px 2px rgba(20, 30, 25, .05), 0 6px 18px -10px rgba(20, 30, 25, .18); }
+  .table.dvl tr:active { background: var(--bo-tint); }
+  .table.dvl td { padding: 0 !important; min-width: 0; }
+  .table.dvl td.dv-x, .table.dvl td.dv-vu { display: none !important; }
+  .table.dvl td.ck { grid-column: 1; grid-row: 1; display: flex !important; align-items: center; width: auto !important; }
+  .table.dvl td.ck input { width: 20px; height: 20px; margin: 0; }
+  .table.dvl td.dv-num { grid-column: 2; grid-row: 1; font-size: 14px; color: var(--bo-green); letter-spacing: .01em; }
+  .table.dvl td.dv-st { grid-column: 3; grid-row: 1; text-align: right; }
+  .table.dvl td.dv-cli { grid-column: 1 / -1; display: flex !important; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-weight: 650; font-size: 16px; color: var(--bo-ink); line-height: 1.25; margin-top: 2px; }
+  .table.dvl td.dv-cli small { display: inline; margin: 0; }
+  .table.dvl td.dv-cli .src-pill { font-size: 11.5px; padding: 1px 8px; font-weight: 600; }
+  .table.dvl td.dv-cli { order: 4; } .table.dvl td.dv-meta { order: 5; } .table.dvl td.k4c { order: 6; } .table.dvl td.dv-pied { order: 7; }
+  .table.dvl td.dv-meta { grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; color: var(--bo-soft); }
+  .table.dvl td.dv-meta span:first-child { color: var(--bo-ink); font-weight: 500; }
+  .table.dvl td.k4c { grid-column: 1 / -1; text-align: left; margin-top: 6px; padding-top: 8px !important; border-top: 1px dashed var(--bo-line); }
+  .table.dvl td.k4c .k4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 6px; width: 100%; }
+  .table.dvl td.k4c .k4 { align-items: start; }
+  .table.dvl td.k4c .k4 > div { align-items: flex-start; }
+  .table.dvl td.k4c .k4 .ttc { order: -1; }
+  .table.dvl td.k4c .k4 small { font-size: 9.5px; letter-spacing: .05em; }
+  .table.dvl td.k4c .k4 b { font-size: 13px; }
+  .table.dvl td.k4c .k4 .ttc b { font-size: 14.5px; color: var(--bo-green); }
+  .table.dvl td.k4c .k4.vide { display: block; background: none; box-shadow: none; padding: 0; min-height: 0; border-radius: 0; text-align: left; }
+  .table.dvl td.dv-pied { grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--bo-soft); margin-top: 2px; }
+}
