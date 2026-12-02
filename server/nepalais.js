@@ -70,8 +70,8 @@ async function bandeauNepal(store) {
 }
 
 /* Jean-Luc (2026-12-02) : plus de minimum de 5 par plat népalais (1 portion suffit), mais une commande minimum de 150 € TTC,
-   affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en dessous). Plateau népalais : livré dès
-   150 € de commande au lieu de 100 €. Une fois. */
+   affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en dessous).
+   Une fois. */
 const MIN_NEPALAIS = 15000;
 async function minimumNepalais(store) {
   if (await store.get('_migr/nepalaisMin150')) return;
@@ -79,8 +79,7 @@ async function minimumNepalais(store) {
     const p = await store.get('produits/' + slug);
     if (p && p.sous === SLUG) await store.set('produits/' + slug, { ...p, min: 1, minimumTexte: null, minCommandeSpeCents: MIN_NEPALAIS, minCommandeSpeNom: 'les spécialités népalaises', updatedAt: new Date().toISOString() });
   }
-  const pl = await store.get('produits/plateau-repas-saveurs-de-katmandou');
-  if (pl && !(pl.minCommandeCents > MIN_NEPALAIS)) await store.set('produits/plateau-repas-saveurs-de-katmandou', { ...pl, min: 1, minCommandeCents: MIN_NEPALAIS, updatedAt: new Date().toISOString() });
+  /* plateau népalais : resté à 100 € comme les autres plateaux (Jean-Luc, 2026-12-02) */
   await store.set('_migr/nepalaisMin150', { at: new Date().toISOString() });
 }
 
