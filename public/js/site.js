@@ -866,8 +866,8 @@
         if (g.exact && n !== +fs.dataset.max) { toast(`Choisissez exactement ${fs.dataset.max} options : ${g.titre || ''}`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
-      if (unParUn) dernier = { slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
-      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      if (unParUn) dernier = { slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
+      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
       r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
@@ -964,6 +964,12 @@
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
       return tot < min ? { min, manque: min - tot } : null;
     };
+    /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02) : sur le total de la sélection */
+    const minSpeManque = items => {
+      const l0 = items.filter(l => +l.minSpe > 0).sort((a, b) => b.minSpe - a.minSpe)[0]; if (!l0) return null;
+      const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
+      return tot < l0.minSpe ? { min: +l0.minSpe, manque: l0.minSpe - tot, nom: l0.speNom || 'cette spécialité' } : null;
+    };
     /* plateaux repas seuls (Jean-Luc, 2026-12-01) : commande directe, sans demande de devis. Pas de type d'événement ni d'invités
        (le nombre de plateaux est connu), livraison entre 9 h et midi à l'adresse complète, paiement par virement ou carte */
     let pl = false;
@@ -1043,7 +1049,9 @@
       }
       /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
-      bm.hidden = !mc; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${euros(mc.min).replace(',00', '')} de commande</b> au total. Il manque encore <b>${euros(mc.manque)}</b> : ajoutez des plateaux ou d’autres prestations.`;
+      const ms = mc ? null : minSpeManque(items);
+      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${euros(mc.min).replace(',00', '')} de commande</b> au total. Il manque encore <b>${euros(mc.manque)}</b> : ajoutez des plateaux ou d’autres prestations.`;
+      else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       modePlateaux(items);
       sauver();
@@ -1083,6 +1091,8 @@
       if (!items.length) { toast('Ajoutez au moins une prestation.'); return; }
       const mc = minCmdManque(items);
       if (mc) { toast(`Livraison des plateaux repas dès ${euros(mc.min)} de commande : il manque ${euros(mc.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      const ms = minSpeManque(items);
+      if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { form.reportValidity(); return; }
       if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';

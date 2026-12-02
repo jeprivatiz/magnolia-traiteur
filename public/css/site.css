@@ -2529,3 +2529,6 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .bientot { margin: 22px 0; padding: 18px 20px; border: 1px solid var(--ligne); border-left: 4px solid var(--or, #c9a46a); border-radius: 10px; background: #fbf8f1; }
 .bientot p { margin: 0 0 10px; line-height: 1.55; }
 .bientot .btn { margin-top: 6px; }
+/* minimum de commande d'une spécialité (népalais, Jean-Luc 2026-12-02) : bandeau du haut et fiche produit */
+.lp-min { display: inline-block; margin: 4px 0 18px; padding: 7px 14px; border-radius: 999px; background: rgba(201, 165, 107, .92); color: #1f2a22; font-weight: 600; font-size: 15px; }
+.conf-minspe { margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px; background: #fff4e0; border: 1px solid #e2b45c; color: #6b4a10; font-size: 14px; line-height: 1.45; }
