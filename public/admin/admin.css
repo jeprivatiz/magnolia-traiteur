@@ -3225,3 +3225,13 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pdj-res { color: #7a6a4f; font-size: .88rem; }
 .pdj-sp .pdj-res { color: #a5812f; font-weight: 600; }
 @media (max-width: 700px) { .plx-res { max-width: 32ch; } .plx-tout { margin-left: 0; width: 100%; } }
+
+/* capacité par plateau (Jean-Luc, 2026-12-02) */
+.pl-capp { margin: 12px 0; padding: 12px; border: 1px solid #e6dfcf; border-radius: 10px; background: #fffdf8; }
+.pl-capp > p { margin: 0 0 8px; }
+.pl-capp-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.pl-capp-i { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #eee6d6; border-radius: 8px; background: #fff; margin: 0; }
+.pl-capp-i.on { border-color: #c9a85a; background: #fffaf0; }
+.pl-capp-i > span { flex: 1; display: flex; flex-direction: column; font-size: .9rem; }
+.pl-capp-i input { width: 110px; padding: 6px 8px; }
+.pl-capp-i > small { color: #7a6a4f; }

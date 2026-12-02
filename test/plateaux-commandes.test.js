@@ -141,6 +141,22 @@ test('capacité par jour : jour complet ou fermé → commande refusée avec un 
     assert.equal(r4.status, 409); assert.match(r4.j.error, /complets/);
     const L = (await call('/api/admin/plateaux')).j;
     assert.equal(L.capacite.max, 16); assert.deepEqual(L.capacite.fermes, [autre]); assert.equal(L.parJour[date], 16);
+    /* limite PAR PLATEAU (Jean-Luc, 2026-12-02) : au bout de 20, ce plateau n'est plus proposé ce jour-là ; les autres restent possibles */
+    const p2 = c.produits.find(x => x.slug !== p.slug && PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
+    assert.ok(p2, 'un second plateau simple');
+    const j3 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    assert.equal((await call('/api/admin/plateaux/capacite', { method: 'PUT', body: { actif: false, max: 16, fermes: [], parPlateau: { [p.slug]: 20, 'pas-un-plateau': 3 } } })).status, 200);
+    assert.equal((await commander(j3, 15, 'Foxtrot')).status, 200);
+    const d3 = (await call(`/api/plateaux/disponibilite?date=${j3}&pl=${p.slug}:6`, { anonyme: true })).j;
+    assert.equal(d3.ok, false); assert.equal(d3.restants, 5); assert.match(d3.message, /Il ne nous reste que 5 /);
+    assert.equal((await commander(j3, 5, 'Golf')).status, 200);
+    const r5 = await commander(j3, 1, 'Hotel');
+    assert.equal(r5.status, 409); assert.match(r5.j.error, /n’est plus disponible pour le .*Choisissez un autre plateau/);
+    const r6 = await call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'India', email: 'india@example.test', tel: '0612345678', date: j3, adresse: '1 rue de Paris', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: p2.slug, qte: 10 }] } });
+    assert.equal(r6.status, 200, JSON.stringify(r6.j));
+    assert.deepEqual((await call(`/api/plateaux/disponibilite?date=${j3}`, { anonyme: true })).j.complets, [p.slug]);
+    const L2 = (await call('/api/admin/plateaux')).j;
+    assert.deepEqual(L2.capacite.parPlateau, { [p.slug]: 20 }); assert.equal(L2.parJourPlateau[j3][p.slug], 20);
   } finally { srv.close(); }
 });
 
