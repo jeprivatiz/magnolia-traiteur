@@ -213,6 +213,7 @@ async function initPlateauxRepas(store) {
   await himalaya(store);
   await japonais18(store);
   await origines(store);
+  await japonaisCouverts(store);
 }
 /* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
    (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
@@ -1170,6 +1171,25 @@ async function japonais18(store) {
     await store.set('produits/' + JAPONAIS_SLUG, { ...p, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), sousPhoto, updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauJaponais18', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : sur le plateau japonais, le client choisit pour chaque plateau des couverts classiques ou des
+   baguettes. Groupe « Vos couverts » ajouté avant les boissons ; phrase de livraison ajustée. Une fois. */
+const GROUPE_COUVERTS_JP = { ...groupePlateau('couverts', 'Vos couverts', 'couvert', 'Pour ce plateau : des couverts classiques ou des baguettes, comme vous préférez.', ['Couverts (fourchette, couteau, cuillère)', 'Baguettes']), masc: true };
+async function japonaisCouverts(store) {
+  if (await store.get('_migr/plateauJaponaisCouverts')) return;
+  const p = await store.get('produits/' + JAPONAIS_SLUG);
+  if (p && !(p.groupes || []).some(g => g.id === 'couverts')) {
+    const G = (p.groupes || []).slice();
+    const i = G.findIndex(g => g.id === 'boisson');
+    G.splice(i >= 0 ? i : G.length, 0, GROUPE_COUVERTS_JP);
+    const sousPhoto = (p.sousPhoto || []).map(l => /^Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette/.test(l)
+      ? l.replace('avec baguettes, couverts, serviette', 'avec couverts ou baguettes au choix, serviette') : l);
+    const iD = sousPhoto.findIndex(l => /^- \*\*Dessert/.test(l));
+    if (iD >= 0) sousPhoto.splice(iD + 1, 0, '- **Couverts au choix** : couverts (fourchette, couteau, cuillère) ou baguettes');
+    await store.set('produits/' + JAPONAIS_SLUG, { ...p, groupes: G, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauJaponaisCouverts', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
