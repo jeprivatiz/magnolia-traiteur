@@ -364,6 +364,14 @@ async function createApp(opts = {}) {
   }
   await require('./vegetarien').migrer(store, cat);
   await require('./vegetarien').migrerFrancais(store, cat);
+  /* une seule fois (Jean-Luc, 2026-12-02) : « Plateaux de fruits de mer » ajouté au bandeau vert défilant de l'accueil
+     (lien automatique vers /grand-large, la rubrique portant ce nom). */
+  if (!(await store.get('_migr/bandeauPlateaux'))) {
+    const R = (await store.get('site/reglages')) || {};
+    const b = R.accueil?.bandeau;
+    if (Array.isArray(b) && !b.some(t => /fruits de mer/i.test(t))) await store.set('site/reglages', { ...R, accueil: { ...R.accueil, bandeau: [...b, 'Plateaux de fruits de mer'] } });
+    await store.set('_migr/bandeauPlateaux', { at: new Date().toISOString() });
+  }
   if (!(await store.get('_migr/caveMagnolia'))) {
     const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     for (const { id, data: p } of await store.list('produits')) {
