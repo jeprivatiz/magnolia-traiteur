@@ -221,24 +221,23 @@ async function initPlateauxRepas(store) {
   await boissonsAlcoolisees(store);
   await himalayaGalerie(store);
 }
-/* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et ses photos (plats du
-   restaurant) s'ajoutent à la galerie en dessous. Doublon du tikka retiré ; façade non mise (enseigne lisible) ; sur la photo du
-   bar, logo de la machine à café et boîtes floutés. Ajoutées à la suite des photos déjà là, sans doublon. Une fois. */
+/* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
+   prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
+   /plateaux-repas/himalaya/, retirées). Ajoutées à la suite des photos déjà là, sans doublon. Une fois. */
 const HIMALAYA_GALERIE = [
-  ['curry-creme', 'Curry indien à la sauce crémeuse, servi en cassolette'], ['poulet-tikka', 'Poulet tikka grillé, oignons et citron'],
-  ['curry-epice', 'Curry épicé et naan'], ['momos', 'Momos, raviolis vapeur, et leur sauce'], ['samossas', 'Samossas et crudités'],
-  ['assortiment-sauces', 'Plats indiens en cassolettes'], ['dal-chutneys', 'Dal et chutneys'], ['nouilles-sautees', 'Nouilles sautées aux légumes'],
-  ['entree-papadum', 'Entrée indienne et papadum'], ['desserts-kheer-gulab', 'Kheer, gulab jamun et halwa'], ['gulab-jamun', 'Gulab jamun'],
-  ['halwa-physalis', 'Halwa et physalis'], ['salle-bar', 'Décor népalais et indien'],
-].map(([n, alt]) => ({ src: `/site/c/plateaux-repas/himalaya/${n}.webp`, alt }));
+  ['thali-curries-naan', 'Curries indiens, riz au safran et naans'], ['curry-poulet', 'Curry de poulet aux piments'],
+  ['curries-riz-naan', 'Curries, riz basmati et naan'], ['biryani', 'Biryani au poulet'], ['biryani-cassolette', 'Biryani en cassolette'],
+  ['biryani-agneau', 'Biryani d’agneau et crudités'], ['samossas-tikka-ardoise', 'Samossas, poulet tikka et dessert sur ardoise'],
+].map(([n, alt]) => ({ src: `/site/c/plateaux-repas/himalaya-hd/${n}.webp`, alt }));
 async function himalayaGalerie(store) {
-  if (await store.get('_migr/plateauHimalayaGalerie')) return;
+  if (await store.get('_migr/plateauHimalayaGalerieHD')) return;
   const p = await store.get('produits/' + INDIEN_SLUG);
   if (p) {
-    const deja = new Set((p.photos || []).map(ph => ph?.src || ph));
-    await store.set('produits/' + INDIEN_SLUG, { ...p, photos: [...(p.photos || []), ...HIMALAYA_GALERIE.filter(ph => !deja.has(ph.src))], updatedAt: new Date().toISOString() });
+    const gardees = (p.photos || []).filter(ph => !String(ph?.src || ph).includes('/plateaux-repas/himalaya/'));
+    const deja = new Set(gardees.map(ph => ph?.src || ph));
+    await store.set('produits/' + INDIEN_SLUG, { ...p, photos: [...gardees, ...HIMALAYA_GALERIE.filter(ph => !deja.has(ph.src))], updatedAt: new Date().toISOString() });
   }
-  await store.set('_migr/plateauHimalayaGalerie', { at: new Date().toISOString() });
+  await store.set('_migr/plateauHimalayaGalerieHD', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
    (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
