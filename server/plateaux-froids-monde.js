@@ -15,6 +15,7 @@ const FT = require('./fiches-techniques');
 const SLUG = 'plateaux-repas';
 const EMBALLAGE = 150; /* plateau kraft à couvercle, ramequins, couverts, serviette : 1,50 € HT (estimation) */
 const MO_MIN = 8, TAUX = 2000; /* 8 minutes d'assemblage à 20 € HT de l'heure chargée (estimation) */
+const ESTIMEE = 'Grammages et prix d’achat HT estimés le 2 décembre 2026 d’après les prix des grossistes (DS Distribution, Transgourmet, Metro) : à vérifier avec vos factures et vos pesées.';
 const PAIN = ['Pain', 'Petit pain individuel', 50, [['Petit pain individuel', 1, 'pièce', 25]], 'Sortir du congélateur la veille ou cuire le matin ; en sachet individuel.'];
 
 /* [titre, nom affiché, grammage total, [[ingrédient, quantité, unité, prix HT en centimes au kg / litre / pièce]], préparation] */
@@ -153,6 +154,7 @@ function ficheTechnique(d) {
       'Fermer le plateau et coller l’étiquette : nom du plateau, date de fabrication, date limite, allergènes.',
       'Ranger en chambre froide entre 0 °C et +3 °C jusqu’au départ en caisse frigorifique.'],
     remarques: 'ESTIMATIONS : grammages et prix HT des ingrédients proposés par Claude d’après les prix grossistes courants (DS Distribution, Transgourmet, Metro). À corriger avec vos vrais prix d’achat.',
+    estimee: ESTIMEE,
   };
 }
 /* coût matière + emballage, en centimes HT */
@@ -192,6 +194,16 @@ async function creerPlateauxFroidsMonde(store) {
   await store.set('_migr/plateauxFroidsMonde', { at: now });
 }
 
+/* fiches créées avant le bandeau « Estimation à vérifier » (PR #741) : bandeau ajouté une fois, si personne ne les a modifiées */
+async function bandeauEstimation(store) {
+  if (await store.get('_migr/plateauxFroidsMondeEstimee')) return;
+  for (const slug of SLUGS) {
+    const f = await store.get('fichesTechniques/' + slug);
+    if (f && !f.estimee && f.majPar === 'Claude (estimations)') await store.set('fichesTechniques/' + slug, { ...f, estimee: ESTIMEE });
+  }
+  await store.set('_migr/plateauxFroidsMondeEstimee', { at: new Date().toISOString() });
+}
+
 /* Plateau chaud ou froid (Jean-Luc, 2026-12-02) : chaque plateau porte `temperature` ('chaud' = plat à réchauffer au micro-ondes,
    'froid' = rien à réchauffer), modifiable au back-office (fiche produit). Le site propose « Plateaux chauds / Plateaux froids ».
    Réglé une fois sur les plateaux déjà en ligne. */
@@ -209,4 +221,4 @@ async function temperatures(store) {
 /* chaud ou froid : le champ du back-office d'abord, sinon l'ancien repère `chaud` */
 const temperatureDe = p => p?.temperature === 'chaud' || p?.temperature === 'froid' ? p.temperature : p?.chaud === true || CHAUDS.includes(p?.slug) ? 'chaud' : 'froid';
 
-module.exports = { PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
+module.exports = { bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
