@@ -3366,3 +3366,50 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-capp-i { flex-wrap: wrap; }
 .pl-capp-i > span { min-width: 200px; }
 @media (max-width: 700px) { .pl-capp-i > span { flex-basis: 100%; } }
+
+/* Moyennes par spécialité (Catalogue › Produits à l'unité, Jean-Luc 2026-12-02) */
+#spestat { display: grid; gap: 10px; margin: 4px 0 14px; }
+.spe-band { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; background: var(--vert); color: #f6f3ec; border: 2px solid var(--or); border-radius: var(--r); padding: 12px 14px; }
+.spe-band > span { display: flex; flex-direction: column; justify-content: center; background: rgba(255, 255, 255, .08); border-radius: 9px; padding: 8px 14px; min-width: 120px; flex: 1 1 120px; }
+.spe-band > span b { font-size: 1.35rem; line-height: 1.1; font-weight: 600; }
+.spe-band > span small { font-size: .74rem; opacity: .85; }
+.spe-band > .spe-mg { background: rgba(201, 165, 107, .22); }
+.spe-band > .spe-mg b { color: #f3d9a8; }
+.spe-tit { display: flex; flex-direction: column; justify-content: center; flex: 1 1 180px; min-width: 160px; }
+.spe-tit small { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+.spe-tit b { font-family: var(--serif); font-size: 1.35rem; line-height: 1.15; }
+.spe-tit em { font-style: normal; font-size: .8rem; color: #f3d9a8; margin-top: 2px; }
+.spe-note { flex-basis: 100%; margin: 0; font-size: .78rem; opacity: .85; }
+.spe-comp { background: #fbf7ee; border: 1px solid var(--or-2); border-radius: var(--r); padding: 10px 14px; }
+.spe-comp summary { cursor: pointer; font-weight: 600; color: var(--vert); }
+.spe-comp summary small { font-weight: 400; color: var(--gris); }
+.spe-tw { overflow-x: auto; margin-top: 10px; }
+.spe-comp table { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 560px; }
+.spe-comp th { text-align: left; font-size: .74rem; font-weight: 600; color: #5d4a2a; background: #efe3c9; padding: 7px 9px; white-space: nowrap; }
+.spe-comp td { padding: 7px 9px; border-top: 1px solid var(--ligne); background: var(--carte); white-space: nowrap; }
+.spe-comp tbody tr { cursor: pointer; }
+.spe-comp tbody tr:hover td { background: #fff7e6; }
+.spe-comp tbody tr.on td { background: #e8f1ea; font-weight: 600; }
+.spe-comp td:nth-child(n+2), .spe-comp th:nth-child(n+2) { text-align: right; }
+.spe-bar { display: inline-block; vertical-align: middle; width: 70px; height: 7px; border-radius: 4px; background: var(--doux); margin-right: 8px; overflow: hidden; }
+.spe-bar i { display: block; height: 100%; background: var(--vert-ok); border-radius: 4px; }
+.spe-comp > p { margin: 8px 0 0; }
+@media (prefers-color-scheme: dark) {
+  .spe-comp { background: var(--doux); }
+  .spe-comp th { background: #2a3a32; color: var(--or); }
+  .spe-comp tbody tr:hover td { background: #22302a; }
+  .spe-comp tbody tr.on td { background: #24392e; }
+  .spe-band { background: #1d3b2f; }
+}
+#spestat > * { min-width: 0; }
+@media (max-width: 600px) {
+  .spe-band { padding: 10px; gap: 8px; }
+  .spe-tit { flex-basis: 100%; }
+  .spe-band > span { flex: 1 1 40%; min-width: 0; padding: 8px 10px; }
+  .spe-band > span b { font-size: 1.15rem; }
+  .spe-comp { padding: 8px 10px; }
+  .spe-comp summary small { display: block; }
+  .spe-comp table { min-width: 0; font-size: .85rem; }
+  .spe-comp th:nth-child(3), .spe-comp td:nth-child(3), .spe-comp th:nth-child(6), .spe-comp td:nth-child(6), .spe-bar { display: none; }
+  .spe-comp th, .spe-comp td { padding: 7px 6px; white-space: normal; }
+}

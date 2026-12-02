@@ -5005,7 +5005,7 @@
       ${r === 'lieux' ? `<section class="box"><h2>Les lieux de réception <small class="muted">(${nbLieux} visibles sur le site${lieuxL.length > nbLieux ? `, ${lieuxL.length - nbLieux} masqué${lieuxL.length - nbLieux > 1 ? 's' : ''}` : ''})</small></h2><p class="muted">Les lieux ne sont pas des produits : chaque lieu a sa propre fiche (photos, capacité, type de lieu, événements…) dans le menu <b>Lieux</b>.</p><p><a class="btn" href="#/lieux">Gérer les lieux</a></p></section>` : ''}
       <section class="box pliable prodbox" data-pli="prods"${r === 'lieux' ? ' hidden' : ''}><div class="plihead"><h2>Produits à l’unité <small class="muted">(${liste.length})</small></h2><button type="button" class="btn ghost sm plibtn" data-plibtn></button></div><div class="plibody">
       <div class="row sousfiltre"><label class="pq">Rechercher une prestation<input type="search" data-pq placeholder="Tapez un nom : nems, mafé, paëlla…" autocomplete="off"></label><label class="vuebox">Présentation<select data-vue><option value="cartes">▦ En cartes (Kanban)</option><option value="liste">☰ En liste (prix, marge, fournisseur)</option></select></label>${(rub.sous || []).length ? `<label>Afficher<select data-sousf><option value="*">Toutes les prestations (${liste.length})</option>${[...rub.sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<option value="${esc(x.slug)}">${esc(x.nom)} (${liste.filter(p => p.sous === x.slug).length})</option>`).join('')}<option value="">Sans spécialité (${liste.filter(p => !(rub.sous || []).some(x => x.slug === p.sous)).length})</option></select></label>` : ''}<label>Classement<select data-tri><option value="">Ordre du site</option><option value="az">Ordre alphabétique (A → Z)</option><option value="za">Ordre alphabétique (Z → A)</option><option value="p+">Prix croissant</option><option value="p-">Prix décroissant</option></select></label><label>Visibilité<select data-vis><option value="">Tous les produits (${liste.length})</option><option value="visible">Produits visibles (${liste.filter(p => p.statut !== 'masque').length})</option><option value="masque">Produits masqués (${liste.filter(p => p.statut === 'masque').length})</option></select></label><span class="muted sm" data-pqn></span></div>
-      <div class="plist" id="plist">${liste.map(prowSel).join('') || '<p class="muted">Aucune prestation dans cette rubrique.</p>'}</div></div></section></div></div>`);
+      ${(rub.sous || []).length ? '<div id="spestat"></div>' : ''}<div class="plist" id="plist">${liste.map(prowSel).join('') || '<p class="muted">Aucune prestation dans cette rubrique.</p>'}</div></div></section></div></div>`);
   }
   /* Pavés vert foncé à droite du titre « Catalogue » : chacun est un lien (même classe .nbcat pour les suivants) */
   /* marge moyenne (Jean-Luc 2026-11-25) : moyenne simple des marges en % du prix de vente HT des produits visibles qui ont une marge
@@ -5374,6 +5374,7 @@
         await api(`${A}/produits/${id}`, { method: 'PUT', body: next });
         const c = qProd(row); if (c) Object.assign(c, { prixCents: next.prixCents, coutCents: next.coutCents, fournisseurs: fourn, fournisseur: undefined });
         { const pm = $('[data-pave="moyenne"]'); if (pm) pm.outerHTML = paveMoy(cache.produits || []); }
+        majSpe();
         row.classList.remove('qmod'); row.classList.add('qsave'); setTimeout(() => row.classList.remove('qsave'), 1200);
         b.hidden = true; b.disabled = false;
         if (fs.value === '__nouveau') { fs.insertAdjacentHTML('afterbegin', `<option>${esc(f)}</option>`); fs.value = f; fn.hidden = true; fn.value = ''; }
@@ -5447,7 +5448,44 @@
       $('#plist').className = enListe ? 'qlist' : 'plist';
       $('#plist').innerHTML = L.map(enListe ? qrow : prowSel).join('') || '<p class="muted">Aucune prestation ne correspond.</p>';
       $('[data-pqn]').textContent = q || vis ? `${L.length} résultat${L.length > 1 ? 's' : ''}` : '';
+      majSpe();
     };
+    /* moyennes par spécialité (Jean-Luc 2026-12-02) : bandeau de chiffres de la spécialité choisie + tableau comparatif de toutes les spécialités,
+       trié par marge %. Produits visibles seulement ; prix et marges moyens sur ceux qui ont un prix de vente ET un prix d'achat
+       (sans prix d'achat ou achat ≥ vente : non comptés, nombre indiqué). Prix moyen sur les mêmes produits que la marge (sinon sur tous ceux qui ont un prix).
+       Marge % = moyenne simple des % (comme le pavé « marge moyenne »). */
+    const statSpe = L => {
+      const vis = L.filter(p => p.statut !== 'masque'), prix = vis.filter(p => p.prixCents > 0);
+      const ok = prix.filter(p => p.coutCents != null && p.coutCents < p.prixCents);
+      const mg = ok.map(p => { const vHt = Math.round(p.prixCents / (1 + (+p.tva || 10) / 100)), m = vHt - achatHt(p.coutCents, p.tva); return { m, pc: vHt ? m / vHt * 100 : 0 }; });
+      const moy = a => a.length ? a.reduce((t, x) => t + x, 0) / a.length : null;
+      return { n: vis.length, nPrix: prix.length, nMarge: ok.length, sansAchat: prix.filter(p => p.coutCents == null).length, aPerte: prix.filter(p => p.coutCents != null && p.coutCents >= p.prixCents).length,
+        prixMoy: moy((ok.length ? ok : prix).map(p => p.prixCents)), margeMoy: moy(mg.map(x => x.m)), pcMoy: moy(mg.map(x => x.pc)) };
+    };
+    const pcT = x => x == null ? '—' : x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+    const euT = x => x == null ? '—' : euros(Math.round(x));
+    const horsCompte = st => [st.sansAchat ? `${st.sansAchat} sans prix d’achat` : '', st.aPerte ? `${st.aPerte} avec achat ≥ vente` : '', st.n - st.nPrix ? `${st.n - st.nPrix} sans prix` : ''].filter(Boolean).join(' · ');
+    const majSpe = () => {
+      const box = $('#spestat'); if (!box || !sous.length) return;
+      const v = $('[data-sousf]')?.value ?? '*', dansR = cache.produits.filter(p => dansRub(p, cache.catR));
+      const lignes = sous.map(x => ({ x, st: statSpe(dansR.filter(p => p.sous === x.slug)) })).filter(l => l.st.n);
+      lignes.sort((a, b) => (b.st.pcMoy ?? -1) - (a.st.pcMoy ?? -1) || b.st.n - a.st.n);
+      const choisie = lignes.find(l => l.x.slug === v);
+      let h = '';
+      if (choisie) {
+        const st = choisie.st, rang = lignes.filter(l => l.st.pcMoy != null).findIndex(l => l === choisie), nbR = lignes.filter(l => l.st.pcMoy != null).length;
+        const hc = horsCompte(st);
+        h += `<div class="spe-band" aria-label="Moyennes de la spécialité ${esc(choisie.x.nom)}"><div class="spe-tit"><small>Moyennes de la spécialité</small><b>${esc(choisie.x.nom)}</b>${rang >= 0 && nbR > 1 ? `<em>${rang === 0 ? '🏆 ' : ''}${rang + 1}<sup>${rang ? 'e' : 're'}</sup> sur ${nbR} pour la marge</em>` : ''}</div>`
+          + `<span><b>${st.n}</b><small>produit${st.n > 1 ? 's' : ''} visible${st.n > 1 ? 's' : ''}</small></span><span><b>${euT(st.prixMoy)}</b><small>prix de vente moyen TTC</small></span><span class="spe-mg"><b>${euT(st.margeMoy)}</b><small>marge moyenne HT</small></span><span class="spe-mg"><b>${pcT(st.pcMoy)}</b><small>marge moyenne en %</small></span>`
+          + `<p class="spe-note">${st.nMarge ? `Marge calculée sur ${st.nMarge} produit${st.nMarge > 1 ? 's' : ''}` : 'Aucun produit avec prix d’achat'}${hc ? ` · <b>non comptés :</b> ${hc}` : ''} · produits masqués non comptés.</p></div>`;
+      }
+      const ouvert = memo('spe-comp') !== '0';
+      h += `<details class="spe-comp"${ouvert ? ' open' : ''}><summary>📊 Comparer les spécialités <small>(marge moyenne, de la plus rentable à la moins rentable)</small></summary><div class="spe-tw"><table><thead><tr><th>Spécialité</th><th>Produits</th><th>Prix moyen TTC</th><th>Marge moy. HT</th><th>Marge %</th><th>Non comptés</th></tr></thead><tbody>${lignes.map((l, i) => { const st = l.st, nc = st.n - st.nMarge;
+        return `<tr data-spego="${esc(l.x.slug)}"${l.x.slug === v ? ' class="on"' : ''} title="Afficher les produits de ${esc(l.x.nom)}"><td><b>${st.pcMoy != null && i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${esc(l.x.nom)}</b></td><td>${st.n}</td><td>${euT(st.prixMoy)}</td><td>${euT(st.margeMoy)}</td><td><span class="spe-bar"><i style="width:${st.pcMoy == null ? 0 : Math.max(0, Math.min(100, st.pcMoy))}%"></i></span><b>${pcT(st.pcMoy)}</b></td><td${nc ? ` title="${esc(horsCompte(st))}"` : ''}>${nc ? nc : '–'}</td></tr>`; }).join('')}</tbody></table></div><p class="muted sm">Produits visibles seulement. Les produits sans prix d’achat ne comptent pas dans la marge (colonne « Non comptés »). Cliquez une ligne pour voir ses produits.</p></details>`;
+      box.innerHTML = h;
+      $('details', box).addEventListener('toggle', e => memo('spe-comp', e.target.open ? '1' : '0'));
+    };
+    $('#spestat')?.addEventListener('click', e => { const tr = e.target.closest('[data-spego]'); if (!tr) return; const s = $('[data-sousf]'); if (s) { s.value = tr.dataset.spego; filtrer(); } });
     $('[data-sousf]')?.addEventListener('change', filtrer);
     /* blocs repliables (Spécialités, Produits à l'unité) : le choix est retenu dans ce navigateur */
     const memo = (k, v) => { try { if (v === undefined) return localStorage.getItem('mg-' + k); localStorage.setItem('mg-' + k, v); } catch { return null; } };
@@ -5461,6 +5499,7 @@
     const triM = memo('tri-prods'); if (triM) $('[data-tri]').value = triM;
     if (memo('vue-prods') === 'liste') $('[data-vue]').value = 'liste';
     if (triM || memo('vue-prods') === 'liste') filtrer();
+    majSpe();
     $('[data-vue]').addEventListener('change', e => { memo('vue-prods', e.target.value); filtrer(); });
     $('[data-tri]').addEventListener('change', e => { memo('tri-prods', e.target.value); filtrer(); });
     $('[data-vis]').addEventListener('change', filtrer);
