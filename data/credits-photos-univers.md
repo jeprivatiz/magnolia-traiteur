@@ -351,3 +351,4 @@ Photos regardées une à une (vraies photos, sans texte ni logo), licence Pexels
 | Fiche Plateau de 80 mini clubs, photo 1 (mini-clubs en triangle, olives vertes, buffet) · /site/c/coffrets/mini-clubs-buffet-olives-vertes.webp | https://www.pexels.com/photo/16436249/ (Xuân Thống Trần) | 30/11/2026 (demande de Jean-Luc) |
 | Fiche Plateau de 80 mini clubs, photo 2 (mini-clubs en triangle, olives noires, buffet) · /site/c/coffrets/mini-clubs-buffet-olives-noires.webp | https://www.pexels.com/photo/16436276/ (Xuân Thống Trần) | 30/11/2026 (demande de Jean-Luc) |
 | Plateau Saveurs de Katmandou (népalais), momos vapeur et sauce tomate épicée · /site/c/plateaux-repas/nepalais/momos-vapeur.webp | https://www.pexels.com/photo/41076505/ (Jahra Tasfia Reza) | 02/12/2026 (demande de Jean-Luc) |
+| Fiche « brouilly-vin-rouge » (bouteille de Brouilly) | photo envoyée par Jean-Luc | 02/12/2026 |

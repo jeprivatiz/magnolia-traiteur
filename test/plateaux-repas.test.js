@@ -331,3 +331,24 @@ test('fiches Brouilly, Jarras, Pink Flamingo mises en place dans La cave et sur 
   const o = (await store.get('produits/plateau-repas-x')).groupes.find(g => g.id === 'alcool').options;
   assert.deepEqual(o.map(x => x.label), ['Vin rouge Brouilly (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)']);
 });
+
+test('Jarras et Pink Flamingo supprimés du catalogue : nouvelles fiches, et photo de bouteille du Brouilly (Jean-Luc, 2026-12-02)', async () => {
+  const PR = require('../server/plateaux-repas');
+  const db = new Map();
+  const store = { get: async k => db.get(k) ?? null, set: async (k, v) => { db.set(k, v); }, list: async col => [...db].filter(([k]) => k.startsWith(col + '/')).map(([k, data]) => ({ id: k.slice(col.length + 1), data })) };
+  await store.set('produits/plateau-repas-x', { slug: 'plateau-repas-x', rubrique: 'plateaux-repas', groupes: [{ id: 'alcool', options: [
+    { id: 'bouteille-vin-rouge', label: 'Vin rouge X (bouteille 75 cl)', supCents: 1590 }, { id: 'bouteille-vin-blanc', label: 'Vin blanc Y (bouteille 75 cl)', supCents: 1590 }, { id: 'bouteille-vin-rose', label: 'Vin rosé Z (bouteille 75 cl)', supCents: 1590 }] }] });
+  await PR.initPlateauxRepas(store);
+  assert.equal((await store.get('produits/chardonnay-bio-domaine-royal-de-jarras-vin-blanc')).prixCents, 1590);
+  assert.equal((await store.get('produits/pink-flamingo-gris-de-camargue-bio-vin-rose')).statut, 'visible');
+  assert.equal((await store.get('produits/brouilly-vin-rouge')).photos[0].src, '/site/c/cave/rouge-brouilly.webp');
+  const o = (await store.get('produits/plateau-repas-x')).groupes.find(g => g.id === 'alcool').options;
+  assert.deepEqual(o.map(x => x.label), ['Vin rouge Brouilly (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo, gris de Camargue bio (bouteille 75 cl)']);
+  assert.equal(o[0].photos[0], '/site/c/cave/rouge-brouilly.webp');
+  /* une ancienne fiche Brouilly avec la photo du verre reçoit la bouteille */
+  const db2 = new Map(); const st2 = { ...store, get: async k => db2.get(k) ?? null, set: async (k, v) => { db2.set(k, v); }, list: async col => [...db2].filter(([k]) => k.startsWith(col + '/')).map(([k, data]) => ({ id: k.slice(col.length + 1), data })) };
+  await st2.set('_migr/vinsFichesCave', { at: 'x' });
+  await st2.set('produits/brouilly-vin-rouge', { slug: 'brouilly-vin-rouge', rubrique: 'boissons', titre: 'Brouilly, vin rouge', prixCents: 1590, photos: [{ src: 'https://images.pexels.com/photos/312080/a.jpeg' }] });
+  await PR.initPlateauxRepas(st2);
+  assert.deepEqual((await st2.get('produits/brouilly-vin-rouge')).photos.map(f => f.src), ['/site/c/cave/rouge-brouilly.webp']);
+});

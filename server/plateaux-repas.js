@@ -233,6 +233,7 @@ async function initPlateauxRepas(store) {
   await plateauNepalaisOuvert(store);
   await plateauNepalaisPhotos(store);
   await vinsFichesCave(store);
+  await vinsFichesCave2(store);
   await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
@@ -1505,7 +1506,7 @@ const VINS_FICHES = [
   { re: /brouilly/i, slug: 'brouilly-vin-rouge', ancien: 'jean-des-valanges-pinot-noir-rouge', rangement: 'vins-rouges', titre: 'Brouilly, vin rouge',
     extrait: 'Un beaujolais cru, fruité et souple, bouteille de 75 cl.',
     description: ['Un cru du Beaujolais, fruité et souple, aux notes de fruits rouges : il accompagne aussi bien un plateau repas qu’un buffet.', 'Bouteille de 75 cl. À consommer avec modération.'],
-    photo: ['https://images.pexels.com/photos/312080/pexels-photo-312080.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Vin rouge versé dans un verre'] },
+    photo: ['/site/c/cave/rouge-brouilly.webp', 'Bouteille de Brouilly'] },
   { re: /jarras/i, slug: 'chardonnay-bio-du-domaine-royal-de-jarras', ancien: 'jean-des-valanges-chardonnay-blanc', rangement: 'vins-blancs' },
   { re: /flamingo/i, slug: 'pink-flamingo-origine-gris-de-camargue-bio', ancien: 'batti-batti-2024-rose', rangement: 'vins-roses' },
 ];
@@ -1528,6 +1529,37 @@ async function vinsFichesCave(store) {
     }
   }
   await store.set('_migr/vinsFichesCave', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 2e fois) : le blanc et le rosé n'avaient pas changé en ligne : les anciennes fiches Jarras et
+   Pink Flamingo avaient été supprimées du catalogue (pierre tombale : on ne peut plus les réécrire). Nouvelles fiches
+   sous un autre nom, si aucune fiche de La cave avec un prix ne porte encore ces noms. Brouilly : photo de la bouteille
+   envoyée par Jean-Luc à la place du verre. Une fois. */
+const VINS_FICHES_2 = [
+  { re: /jarras/i, slug: 'chardonnay-bio-domaine-royal-de-jarras-vin-blanc', ancien: 'jean-des-valanges-chardonnay-blanc', rangement: 'vins-blancs',
+    titre: 'Chardonnay bio du Domaine Royal de Jarras, vin blanc', extrait: 'Chardonnay bio des sables de Camargue, frais et fruité, bouteille de 75 cl.',
+    description: ['Robe jaune paille aux reflets verts ; nez de fleurs blanches, de noisette fraîche et d’amande ; bouche fruitée et légère, finale saline. Domaine conduit en agriculture biologique.', 'Bouteille de 75 cl. À consommer avec modération.'],
+    photo: ['https://images.pexels.com/photos/3171735/pexels-photo-3171735.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Verre de vin blanc'] },
+  { re: /flamingo/i, slug: 'pink-flamingo-gris-de-camargue-bio-vin-rose', ancien: 'batti-batti-2024-rose', rangement: 'vins-roses',
+    titre: 'Pink Flamingo, gris de Camargue bio, vin rosé', extrait: 'Gris de Camargue bio, frais et fruité, bouteille de 75 cl.',
+    description: ['Un gris de Camargue certifié bio : nez intense de petits fruits rouges et de pêche blanche, touche d’agrumes. Parfait à l’apéritif et pendant le repas.', 'Bouteille de 75 cl. À consommer avec modération.'],
+    photo: ['https://images.pexels.com/photos/9009956/pexels-photo-9009956.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Deux verres de gris de Camargue au bord de la mer'] },
+];
+const BROUILLY_PHOTO = { src: '/site/c/cave/rouge-brouilly.webp', alt: 'Bouteille de Brouilly' };
+async function vinsFichesCave2(store) {
+  if (await store.get('_migr/vinsFichesCave2')) return;
+  const produits = (await store.list('produits')).map(x => x.data).filter(Boolean);
+  for (const v of VINS_FICHES_2) {
+    if (produits.some(p => p.rubrique === 'boissons' && p.prixCents > 0 && v.re.test((p.titre || '') + ' ' + (p.slug || '')))) continue;
+    if (await store.get('produits/' + v.slug)) continue;
+    const a = await store.get('produits/' + v.ancien);
+    await store.set('produits/' + v.slug, { id: v.slug, slug: v.slug, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: v.rangement, titre: v.titre,
+      prixCents: 1590, coutCents: a?.coutCents ?? 1272, prixTexte: null, unite: 'bouteille', min: 1, minimumTexte: null, extrait: v.extrait, description: v.description, sections: [], details: [],
+      photos: [{ src: v.photo[0], alt: v.photo[1] }], video: null, groupes: [], variantes: [], regles: {}, ordre: 5, statut: 'visible', maison: false, tva: 20,
+      allergenes: ['Sulfites'], aCompleter: false, createdAt: new Date().toISOString() });
+  }
+  const b = await store.get('produits/brouilly-vin-rouge');
+  if (b && !/rouge-brouilly/.test(b.photos?.[0]?.src || '')) await store.set('produits/brouilly-vin-rouge', { ...b, photos: [BROUILLY_PHOTO, ...(b.photos || []).filter(f => !/312080/.test(f.src || f))], updatedAt: new Date().toISOString() });
+  await store.set('_migr/vinsFichesCave2', { at: new Date().toISOString() });
 }
 async function vinsPlateaux(store) {
   /* pas une migration unique : relancé au démarrage et à chaque enregistrement d'une boisson, pour que le prix corrigé
