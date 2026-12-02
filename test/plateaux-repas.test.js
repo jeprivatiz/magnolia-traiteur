@@ -281,3 +281,29 @@ test('plateau népalais : drapeau, photo, ouvert à la commande (entrée, plat, 
     assert.ok(!/Momos|Bhutuwa|Chow chow/.test(ind));
   } finally { srv.close(); }
 });
+
+test('vins des plateaux repris de La cave : Brouilly, Jarras, Pink Flamingo, au prix de leur fiche (Jean-Luc, 2026-12-02)', async () => {
+  const PR = require('../server/plateaux-repas');
+  const db = new Map();
+  const store = { get: async k => db.get(k) ?? null, set: async (k, v) => { db.set(k, v); }, list: async col => [...db].filter(([k]) => k.startsWith(col + '/')).map(([k, data]) => ({ id: k.slice(col.length + 1), data })) };
+  const alcool = { id: 'alcool', titre: 'Boissons alcoolisées', options: [{ id: 'biere-heineken-canette-33-cl', label: 'Bière Heineken (canette 33 cl)', supCents: 100 },
+    { id: 'bouteille-vin-rouge', label: 'Vin rouge X (bouteille 75 cl)', supCents: 1590 }, { id: 'bouteille-vin-blanc', label: 'Vin blanc Y (bouteille 75 cl)', supCents: 1590 },
+    { id: 'bouteille-vin-rose', label: 'Vin rosé Z (bouteille 75 cl)', supCents: 1590 }, { id: 'bouteille-champagne-andre-diligent', label: 'Champagne André Diligent (bouteille 75 cl)', supCents: 2850 }] };
+  await store.set('produits/plateau-repas-x', { slug: 'plateau-repas-x', rubrique: 'plateaux-repas', groupes: [alcool],
+    sousPhoto: ['- **Boissons alcoolisées en supplément** : bière Heineken (canette 33 cl) 1 € TTC ; bouteilles de 75 cl à partager : vin rouge X 15,90 €, vin blanc Y 15,90 €, vin rosé Z 15,90 €, Champagne André Diligent 28,50 € TTC ; paquet de glaçons 1 kg 2 € TTC'] });
+  await store.set('produits/chardonnay-bio-du-domaine-royal-de-jarras', { slug: 'chardonnay-bio-du-domaine-royal-de-jarras', rubrique: 'boissons', titre: 'Chardonnay bio du Domaine Royal de Jarras', prixCents: 1890, coutCents: 1200, photos: [{ src: '/a.webp' }] });
+  await store.set('produits/pink-flamingo-origine-gris-de-camargue-bio', { slug: 'pink-flamingo-origine-gris-de-camargue-bio', rubrique: 'boissons', titre: 'Pink Flamingo Origine, gris de Camargue bio', prixCents: null });
+  await PR.vinsPlateaux(store);
+  let p = await store.get('produits/plateau-repas-x');
+  let o = p.groupes[0].options;
+  assert.equal(o[2].label, 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)'); assert.equal(o[2].supCents, 1890); assert.equal(o[2].coutCents, 1200); assert.equal(o[2].tva, 20);
+  assert.equal(o[1].label, 'Vin rouge X (bouteille 75 cl)', 'pas de Brouilly : rouge inchangé'); assert.equal(o[3].supCents, 1590, 'Flamingo sans prix : rosé inchangé');
+  assert.match(p.sousPhoto[0], /vin blanc Chardonnay bio du Domaine Royal de Jarras 18,90 €, vin rosé Z 15,90 €, Champagne André Diligent 28,50 € TTC ; paquet de glaçons/);
+  /* le Brouilly créé plus tard au back-office, le Flamingo reçoit son prix : remplacés au démarrage suivant */
+  await store.set('produits/brouilly-aoc', { slug: 'brouilly-aoc', rubrique: 'boissons', titre: 'Brouilly AOC, vin rouge', prixCents: 1990, statut: 'visible' });
+  await store.set('produits/pink-flamingo-origine-gris-de-camargue-bio', { ...(await store.get('produits/pink-flamingo-origine-gris-de-camargue-bio')), prixCents: 1750 });
+  await PR.vinsPlateaux(store);
+  p = await store.get('produits/plateau-repas-x'); o = p.groupes[0].options;
+  assert.equal(o[1].label, 'Vin rouge Brouilly AOC (bouteille 75 cl)'); assert.equal(o[1].coutCents, 1592); assert.equal(o[3].label, 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)'); assert.equal(o[3].supCents, 1750);
+  assert.equal(o[2].supCents, 1890); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC 19,90 €/);
+});
