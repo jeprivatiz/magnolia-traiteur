@@ -235,6 +235,7 @@ async function initPlateauxRepas(store) {
   await vinsFichesCave(store);
   await vinsFichesCave2(store);
   await brouillyAppellation(store);
+  await demiRougeRavatys(store);
   await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
@@ -1572,6 +1573,22 @@ async function brouillyAppellation(store) {
   const b = await store.get('produits/brouilly-vin-rouge');
   if (b && b.titre === 'Brouilly, vin rouge') await store.set('produits/brouilly-vin-rouge', { ...b, ...BROUILLY, updatedAt: new Date().toISOString() });
   await store.set('_migr/brouillyAppellation', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02) : la demi-bouteille de vin rouge de La cave = Brouilly 2022 du Château des Ravatys, photo de la
+   bouteille (capture du site de son fournisseur, recadrée sur la bouteille). 12,90 € TTC, achat 8,90 € (Jean-Luc), 37,5 cl.
+   Seulement si la fiche porte encore son titre de départ. Une fois. */
+const DEMI_ROUGE = { titre: 'Demi-bouteille Brouilly 2022, Château des Ravatys (37,5 cl)', prixCents: 1290, coutCents: 890, prixTexte: null,
+  extrait: 'Rouge · Beaujolais · Brouilly AOP · 2022 · 14 % vol. · Demi-bouteille de 37,5 cl.',
+  description: ['Un Brouilly du Château des Ravatys, aux arômes délicats de fruits rouges, fraise et framboise. La bouche est souple et fine, bien équilibrée : un vin agréable du début à la fin du repas.',
+    'Vendanges faites à la main au château, pour garder toute la qualité du raisin.',
+    'Rouge · Beaujolais · Brouilly AOP · millésime 2022 · 14 % vol. · demi-bouteille de 37,5 cl, la bonne mesure pour un repas individuel ou un plateau repas.',
+    'Comprise au choix dans notre plateau repas Prestige.', 'À consommer avec modération.'],
+  photos: [{ src: '/site/c/cave/demi-rouge-brouilly-ravatys.webp', alt: 'Bouteille de Brouilly du Château des Ravatys' }] };
+async function demiRougeRavatys(store) {
+  if (await store.get('_migr/demiRougeRavatys')) return;
+  const d = await store.get('produits/demi-bouteille-vin-rouge-37-5-cl');
+  if (d && d.titre === 'Demi-bouteille de vin rouge (37,5 cl)') await store.set('produits/demi-bouteille-vin-rouge-37-5-cl', { ...d, ...DEMI_ROUGE, sousPhoto: '', sousPhotoAuto: false, updatedAt: new Date().toISOString() });
+  await store.set('_migr/demiRougeRavatys', { at: new Date().toISOString() });
 }
 async function vinsPlateaux(store) {
   /* pas une migration unique : relancé au démarrage et à chaque enregistrement d'une boisson, pour que le prix corrigé
