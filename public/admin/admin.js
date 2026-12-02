@@ -5744,6 +5744,7 @@
     const draw = () => {
       box.innerHTML = `<div class="bh"><h2>📋 Fiche technique <small class="muted">interne · jamais visible sur le site</small></h2><a class="btn vt-or" data-ftdoc href="${ftDoc(id)}" target="_blank" rel="noopener">📋 Voir / imprimer la fiche technique</a></div>
         <p class="muted sm">Pour <b>un plateau</b> : chaque élément avec son grammage, ses ingrédients (quantité, unité et prix d’achat HT au kilo, au litre ou à la pièce) et la préparation pour le cuisinier. Le coût matière, le prix de revient et la marge se calculent tout seuls. Ce qui est inconnu reste vide : complétez au fur et à mesure.${F.prerempli ? ' <b>Pré-remplie d’après la composition du plateau</b> : vérifiez, complétez, puis enregistrez.' : ''}</p>
+        ${F.estimee ? `<p class="ft-est">⚠ <b>Estimation à vérifier.</b> ${esc(F.estimee)}${lecture ? '' : ' <button type="button" class="btn ghost sm" data-ftverif>✓ Chiffres vérifiés : retirer la mention</button>'}</p>` : ''}
         <datalist id="ft-titres">${['Entrée', 'Plat', 'Accompagnement', 'Fromage', 'Pain', 'Dessert', 'Boisson', 'Entrée (au choix)', 'Plat (au choix)', 'Dessert (au choix)', 'Sauce', 'Condiments'].map(x => `<option value="${x}">`).join('')}</datalist>
         <div class="ft-grid"><div class="ft-els">${F.elements.map(elHtml).join('')}${lecture ? '' : '<button type="button" class="btn ghost ft-eadd" data-eadd>+ Ajouter un élément (entrée, plat, sauce…)</button>'}</div>
         <aside class="ft-som" data-som></aside></div>
@@ -5797,6 +5798,7 @@
       else if (t.matches('[data-idel]')) { const L = F.elements[+el.dataset.e].ingredients; L.splice(+t.closest('tr').dataset.i, 1); if (!L.length) L.push(ftIngVide()); draw(); marque(true); }
       else if (t.matches('[data-edel]')) { const x = F.elements[+el.dataset.e]; if ((x.nom || x.ingredients.some(i => i.nom)) && !confirm(`Retirer l’élément « ${x.titre || x.nom || 'sans nom'} » de la fiche technique ?`)) return; F.elements.splice(+el.dataset.e, 1); draw(); marque(true); }
       else if (t.matches('[data-eadd]')) { F.elements.push({ titre: '', nom: '', grammes: null, preparation: '', ingredients: [ftIngVide()] }); draw(); marque(true); $$('.ft-el [data-k="titre"]', box).pop()?.focus(); }
+      else if (t.matches('[data-ftverif]')) { F.estimee = ''; draw(); marque(true); toast('Mention retirée : pensez à enregistrer la fiche.'); }
       else if (t.matches('[data-ftsave]')) { t.disabled = true; try { await sauver(); draw(); toast('Fiche technique enregistrée.'); } catch (err) { toast(err.message, true); } t.disabled = false; }
       else if (t.matches('[data-ftreset]')) { if (!confirm('Repartir de la composition du plateau ? Ce que vous avez saisi dans la fiche technique sera remplacé (rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer »).')) return; try { const r = await api(`${A}/fiches-techniques/${encodeURIComponent(id)}?composition=1`); F = r.fiche; draw(); marque(true); } catch (err) { toast(err.message, true); } }
       else if (t.matches('[data-ftdoc]') && !lecture && (sale || F.prerempli)) {
@@ -5815,7 +5817,7 @@
     const pc = v => v == null ? '' : String(v).replace('.', ',') + ' %';
     const carte = x => `<article class="ftc${x.statut === 'masque' ? ' masq' : ''}"><a class="ftc-ph" href="${ftDoc(x.id)}" target="_blank" rel="noopener" title="Ouvrir la fiche technique (A4, imprimable)">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="ftc-btn">📋 Fiche technique</span></a>
       <div class="ftc-tx"><b>${esc(String(x.titre || '').replace(/^Plateau (?:repas )?· /, ''))}</b><small>${x.prixCents != null ? euros(x.prixCents) + ' TTC' : 'Sans prix'}${x.statut === 'masque' ? ' · masqué sur le site' : ''}</small>
-      <span class="pill ${x.enregistree ? (x.manquants ? 'd-relance' : 'd-accepte') : 'd-refuse'}">${x.enregistree ? (x.manquants ? `✏ ${x.manquants} prix à compléter` : '✓ Complète') : 'À compléter'}</span>
+      <span class="pill ${x.enregistree ? (x.manquants || x.estimee ? 'd-relance' : 'd-accepte') : 'd-refuse'}">${x.enregistree ? (x.manquants ? `✏ ${x.manquants} prix à compléter` : x.estimee ? '≈ Estimée : à vérifier' : '✓ Complète') : 'À compléter'}</span>
       <small class="ftc-ch">${x.revientCents ? `Prix de revient ${euros(x.revientCents)} HT · marge ${pc(x.margePct)}` : x.margeAchatPct != null ? `Marge sur prix d’achat ${pc(x.margeAchatPct)}` : ''}</small>
       <a class="btn ghost sm" href="#/catalogue/${esc(x.id)}" data-ftgo="${esc(x.id)}">✏ Compléter la fiche</a></div></article>`;
     const v = L.filter(x => x.statut !== 'masque'), m = L.filter(x => x.statut === 'masque');

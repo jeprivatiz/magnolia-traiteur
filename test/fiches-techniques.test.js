@@ -47,7 +47,14 @@ test('fiche technique : pré-remplie, enregistrée, document A4, rien côté sit
     assert.ok(L.length >= 5);
     assert.ok(L.every(x => !/glaçon|brouilly|sac/i.test(x.titre)), 'seulement les plateaux');
     const antillais = L.find(x => /soleil des îles/i.test(x.titre));
-    const r = (await call('/api/admin/fiches-techniques/' + antillais.id)).j;
+    /* estimation Île-de-France posée au démarrage */
+    const est = (await call('/api/admin/fiches-techniques/' + antillais.id)).j;
+    assert.equal(est.fiche.prerempli, false);
+    assert.match(est.fiche.estimee, /estimés/);
+    assert.equal(est.calculs.manquants, 0);
+    assert.equal(antillais.estimee, true);
+    /* « Repartir de la composition » : pré-remplissage sans grammages ni prix */
+    const r = (await call('/api/admin/fiches-techniques/' + antillais.id + '?composition=1')).j;
     assert.equal(r.fiche.prerempli, true);
     const accras = r.fiche.elements.find(e => /accras/i.test(e.nom));
     assert.equal(accras.titre, 'Entrée (au choix)');
@@ -81,4 +88,21 @@ test('fiche technique : pré-remplie, enregistrée, document A4, rien côté sit
     cookie = '';
     assert.equal((await call('/api/admin/fiches-techniques/' + antillais.id + '/document')).status, 401);
   } finally { srv.close(); }
+});
+
+test('estimations Île-de-France : chaque plateau a des grammages et des prix, posées une fois, jamais sur une fiche remplie', async () => {
+  const ES = require('../server/fiches-estimations');
+  for (const slug of ES.SLUGS) {
+    const f = ES.ficheEstimee(slug);
+    const C = FT.calculs(f, { prixCents: 2500, coutCents: null, tva: 10 });
+    assert.equal(C.manquants, 0, slug + ' : aucun prix manquant');
+    assert.ok(C.matiere > 150 && C.revient < 6000, slug + ' : coût plausible ' + C.matiere);
+    assert.ok(f.estimee && f.elements.every(e => e.ingredients.length));
+  }
+  const mem = new Map(); const store = { get: async k => mem.get(k), set: async (k, v) => { mem.set(k, v); } };
+  mem.set('produits/plateau-repas-riviera', {}); mem.set('produits/plateau-repas-du-jour', {});
+  mem.set('fichesTechniques/plateau-repas-du-jour', { elements: [{ titre: 'Entrée', ingredients: [{ nom: 'Quiche', qte: 1, unite: 'pièce', prixCents: 120 }] }] });
+  assert.deepEqual(await ES.appliquer(store), ['plateau-repas-riviera']);
+  assert.equal(mem.get('fichesTechniques/plateau-repas-du-jour').elements[0].ingredients[0].prixCents, 120, 'fiche remplie à la main gardée');
+  assert.deepEqual(await ES.appliquer(store), [], 'une seule fois');
 });
