@@ -1378,6 +1378,7 @@ async function createApp(opts = {}) {
       if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
       if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
+      { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez le virement.' });
       if (!['virement', 'carte', 'especes'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
@@ -4168,6 +4169,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   async function pcDisponibilite(date, nb = 0, lignes = []) {
     const cap = await pcCapacite();
     const jour = dateFr(date, { weekday: 'long', day: 'numeric', month: 'long' });
+    /* pas de livraison le dimanche ; le samedi, seulement les plateaux du monde (Jean-Luc, 2026-12-02) */
+    { const c = await cat.get(), regle = CMDP.regleJour(date, lignes.map(l => c.bySlug.get(l.slug)).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return { ok: false, restants: 0, jour: true, message: regle }; }
     /* plateaux complets ce jour-là (limite par plateau) */
     let completsJour = [];
     const lim = Object.entries(cap.parPlateau || {}).filter(([, m]) => m > 0);

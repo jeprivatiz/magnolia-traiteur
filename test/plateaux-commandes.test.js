@@ -8,6 +8,9 @@ const os = require('os');
 const path = require('path');
 const PCMD = require('../server/plateaux-commandes');
 
+/* n-ième jour du lundi au vendredi à partir d'aujourd'hui (pas de livraison de plateaux le dimanche, plateaux français pas le samedi) */
+const jourOuvre = n => { let t = Date.now(), k = 0; while (k < n) { t += 864e5; const j = new Date(t).getUTCDay(); if (j > 0 && j < 6) k++; } return new Date(t).toISOString().slice(0, 10); };
+
 test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans connexion, renvoi, récap de la veille', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const envois = [];
@@ -49,7 +52,7 @@ test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans
     assert.equal(ap.j.apercus.length, 4); assert.match(ap.j.apercus[0].sms, /Plateaux repas/);
 
     /* une demande du site avec des plateaux (boissons au choix), puis le devis signé en ligne */
-    const date = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    const date = jourOuvre(3);
     const dem = await call('/api/demandes', { method: 'POST', anonyme: true, body: { nom: 'claire martin', email: 'claire@example.test', tel: '06 12 34 56 78', societe: 'ACME', evenement: 'Réunion', date, invites: 10, cp: '91140', ville: 'Villebon-sur-Yvette', km: 0,
       lignes: [{ slug: avecBoisson.slug, qte: 6, choix: { boisson: [g.options[0].id + ':4', g.options[1].id + ':2'] }, resume: 'x' }, { slug: autre.slug, qte: 4 }] } });
     assert.equal(dem.status, 200);
@@ -122,7 +125,7 @@ test('capacité par jour : jour complet ou fermé → commande refusée avec un 
     const c = await app.locals.catalogue.get();
     const p = c.produits.find(x => PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
     assert.ok(p, 'un plateau simple');
-    const date = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), autre = new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10);
+    const date = jourOuvre(5), autre = jourOuvre(6);
     const commander = (d, qte, nom) => call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom, email: nom.toLowerCase() + '@example.test', tel: '0612345678', date: d, adresse: '1 rue de Paris', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: p.slug, qte }] } });
     /* sans limite : la commande passe */
     const r1 = await commander(date, 10, 'Alpha');
@@ -144,7 +147,7 @@ test('capacité par jour : jour complet ou fermé → commande refusée avec un 
     /* limite PAR PLATEAU (Jean-Luc, 2026-12-02) : au bout de 20, ce plateau n'est plus proposé ce jour-là ; les autres restent possibles */
     const p2 = c.produits.find(x => x.slug !== p.slug && PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
     assert.ok(p2, 'un second plateau simple');
-    const j3 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    const j3 = jourOuvre(7);
     assert.equal((await call('/api/admin/plateaux/capacite', { method: 'PUT', body: { actif: false, max: 16, fermes: [], parPlateau: { [p.slug]: 20, 'pas-un-plateau': 3 } } })).status, 200);
     assert.equal((await commander(j3, 15, 'Foxtrot')).status, 200);
     const d3 = (await call(`/api/plateaux/disponibilite?date=${j3}&pl=${p.slug}:6`, { anonyme: true })).j;
@@ -157,6 +160,17 @@ test('capacité par jour : jour complet ou fermé → commande refusée avec un 
     assert.deepEqual((await call(`/api/plateaux/disponibilite?date=${j3}`, { anonyme: true })).j.complets, [p.slug]);
     const L2 = (await call('/api/admin/plateaux')).j;
     assert.deepEqual(L2.capacite.parPlateau, { [p.slug]: 20 }); assert.equal(L2.parJourPlateau[j3][p.slug], 20);
+    /* jours de livraison (Jean-Luc, 2026-12-02) : pas le dimanche ; le samedi, seulement les plateaux du monde */
+    const prochain = jw => { let t = Date.now() + 2 * 864e5; while (new Date(t).getUTCDay() !== jw) t += 864e5; return new Date(t).toISOString().slice(0, 10); };
+    const dim = prochain(0), sam = prochain(6);
+    const cmdJ = (d, slug) => call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'Juliette', email: 'juliette@example.test', tel: '0612345678', date: d, adresse: '1 rue de Paris', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug, qte: 10 }] } });
+    const rd = await cmdJ(dim, 'plateau-repas-du-jour'); assert.equal(rd.status, 409); assert.match(rd.j.error, /pas les plateaux repas le dimanche/);
+    const rs = await cmdJ(sam, 'plateau-repas-du-jour'); assert.equal(rs.status, 409); assert.match(rs.j.error, /Le samedi, nous livrons seulement nos plateaux du monde.*plateau du jour/i);
+    assert.equal((await call(`/api/plateaux/disponibilite?date=${dim}`, { anonyme: true })).j.ok, false);
+    assert.equal((await call(`/api/plateaux/disponibilite?date=${sam}&pl=plateau-repas-jardin-de-canton:10`, { anonyme: true })).j.ok, true);
+    assert.equal((await call(`/api/plateaux/disponibilite?date=${sam}&pl=plateau-repas-bistrot-du-chef:10`, { anonyme: true })).j.ok, false);
+    const CMDP = require('../server/commande-plateaux');
+    assert.equal(CMDP.duMonde({ titre: 'Plateau Jardin de Canton (chinois)' }), true); assert.equal(CMDP.duMonde({ origine: 'français' }), false); assert.equal(CMDP.duMonde({ titre: 'Sans origine' }), false);
   } finally { srv.close(); }
 });
 
@@ -174,7 +188,7 @@ test('livreurs : attribution d’une commande → SMS + e-mail au livreur, fiche
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const c = await app.locals.catalogue.get();
     const p = c.produits.find(x => PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
-    const date = new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10);
+    const date = jourOuvre(4);
     const r1 = await call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'paul durand', societe: 'Durand SA', email: 'paul@example.test', tel: '0612345678', date, adresse: '12 rue des Lilas', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: p.slug, qte: 8 }] } });
     assert.equal(r1.status, 200, JSON.stringify(r1.j));
     let L = (await call('/api/admin/plateaux')).j;
@@ -237,7 +251,7 @@ test('plateau du jour : composition par date, figée sur la commande, dans les S
   try {
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const jour = n => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
-    const date = jour(3), auj = jour(0);
+    const date = jourOuvre(3), auj = jour(0);
     await call('/api/admin/plateaux/reglages', { method: 'PUT', body: { actif: true, personnes: [{ nom: 'Cuisine', tel: '0622222222', canaux: ['sms'], contenu: 'cuisine' }] } });
     let L = (await call('/api/admin/plateaux')).j;
     assert.match(L.plateauDuJour.defaut.plat, /suprême de volaille/);
@@ -279,7 +293,7 @@ test('paiement : commande non payée signalée, facture envoyée au client, clie
   const store = app.locals.store;
   try {
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
-    const date = new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10);
+    const date = jourOuvre(4);
     const cmd = (nom, soc) => call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom, societe: soc, email: nom.split(' ')[0] + '@example.test', tel: '0612345678', date, adresse: '1 rue A', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug: 'plateau-repas-du-jour', qte: 10 }] } });
     assert.equal((await cmd('anne roux', 'Roux SAS')).status, 200);
     let k = (await call('/api/admin/plateaux')).j.commandes.find(x => x.client.nom === 'Anne ROUX');

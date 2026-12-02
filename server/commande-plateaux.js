@@ -19,6 +19,23 @@ const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
 
 /* première date de livraison possible : demain si on commande avant midi (heure de Paris), sinon après-demain */
+/* Jours de livraison des plateaux repas (Jean-Luc, 2026-12-02) : pas de livraison le dimanche ; le samedi, seulement
+   les plateaux du monde (origine non française : chinois, indien, libanais, antillais, espagnol, japonais…).
+   L'origine vient du champ `origine` du plateau, sinon de la parenthèse à la fin de son nom. Origine inconnue = pas le samedi. */
+const JOURS_TEXTE = 'Livraison du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais).';
+const origineDe = p => String(p?.origine || (String(p?.titre || '').match(/\(([^)]*)\)\s*$/) || [])[1] || '').trim().toLowerCase();
+const duMonde = p => { const o = origineDe(p); return !!o && !/fran[cç]ais|france/.test(o); };
+const jourSemaine = date => /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? new Date(date + 'T12:00:00Z').getUTCDay() : -1;
+/* message d'erreur si ces plateaux ne peuvent pas être livrés ce jour-là ('' sinon) ; nomDe : nom affiché d'un plateau */
+function regleJour(date, plateaux = [], nomDe = p => p?.titre || '') {
+  const j = jourSemaine(date);
+  if (j === 0) return 'Nous ne livrons pas les plateaux repas le dimanche. Merci de choisir un autre jour de livraison (du lundi au samedi).';
+  if (j === 6) {
+    const fr = plateaux.filter(p => p && !duMonde(p));
+    if (fr.length) return `Le samedi, nous livrons seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais). ${fr.length > 1 ? 'Ces plateaux ne sont pas livrés' : 'Ce plateau n’est pas livré'} le samedi : ${[...new Set(fr.map(nomDe))].join(', ')}. Choisissez un autre jour de livraison, ou un plateau du monde.`;
+  }
+  return '';
+}
 function dateMin(now = Date.now()) {
   const h = +new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2);
   const jours = h < HEURE_LIMITE ? 1 : 2;
@@ -55,4 +72,4 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 
-module.exports = { HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };
+module.exports = { JOURS_TEXTE, origineDe, duMonde, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };
