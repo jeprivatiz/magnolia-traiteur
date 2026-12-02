@@ -209,6 +209,7 @@ async function initPlateauxRepas(store) {
   await plateauLibanais(store);
   await plateauEspagnol(store);
   await photoDuJourRemise(store);
+  await plateauJaponais(store);
 }
 /* Jean-Luc (2026-12-01) : le plateau du jour reprend sa photo d'avant (plateau noir : volaille sauce crème, flan, tarte aux pommes). Une fois. */
 async function photoDuJourRemise(store) {
@@ -1079,6 +1080,45 @@ async function plateauEspagnol(store) {
   await store.set('_migr/plateauEspagnol', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-12-02) : plateau japonais. Entrée au choix (soupe miso ou salade de chou), assortiment de 8 pièces
+   sushis et makis, dessert au choix (gâteau au chocolat, fondant au chocolat, cheesecake japonais trouvé par Claude).
+   Pas de pain. Boissons habituelles à 1 € + bière japonaise Asahi 33 cl à 3 € TTC, seulement sur ce plateau. Prix fixés
+   par Jean-Luc : 27,90 € TTC, achat 17,90 €. Photo commune provisoire en attendant le shooting. Une fois. */
+const JAPONAIS_SLUG = 'plateau-repas-fleur-de-kyoto';
+const OPTION_ASAHI = { id: 'biere-japonaise-asahi-33-cl', label: 'Bière japonaise Asahi (33 cl)', supCents: 300, coutCents: 180, unite: 'bière' };
+const JAPONAIS_CHOIX = {
+  entree: ['Soupe miso', 'Salade de chou à la japonaise'],
+  dessert: ['Gâteau au chocolat', 'Fondant au chocolat', 'Cheesecake japonais'],
+};
+async function plateauJaponais(store) {
+  if (await store.get('_migr/plateauJaponais')) return;
+  if (!(await store.get('produits/' + JAPONAIS_SLUG))) {
+    const f = fiche(['fleur-de-kyoto', 'Fleur de Kyoto', 2790, '', [], ['Poissons', 'Soja', 'Sésame', 'Gluten', 'Œufs', 'Lait'], '', false], 4);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC, la bière japonaise Asahi 3 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }, { ...OPTION_ASAHI }] };
+    const extrait = 'À composer : soupe miso ou salade de chou · Assortiment de 8 sushis et makis · Gâteau au chocolat, fondant ou cheesecake japonais.';
+    await store.set('produits/' + JAPONAIS_SLUG, { ...f, id: JAPONAIS_SLUG, slug: JAPONAIS_SLUG, titre: 'Plateau Fleur de Kyoto', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2790, coutCents: 1790, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs du Japon, composé à votre goût pour chaque plateau :', '',
+        '- **Entrée au choix** : soupe miso (à réchauffer 1 minute au micro-ondes) ou salade de chou à la japonaise, sauce sésame',
+        '- **Plat** : assortiment de 8 pièces, sushis et makis',
+        '- **Dessert au choix** : gâteau au chocolat, fondant au chocolat ou cheesecake japonais (gâteau au fromage soufflé, léger comme un nuage)',
+        '- **Boisson en supplément** : 1 € TTC (Coca-Cola, Coca-Cola Zéro, eau Evian 50 cl, eau pétillante San Pellegrino 50 cl, jus d’orange ou bière Heineken 33 cl) ; bière japonaise Asahi 33 cl 3 € TTC', '',
+        'Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette, sauce soja, wasabi et gingembre.', DELAI],
+      photos: [{ ...PHOTO_UNIQUE }], photosOrigine: [],
+      groupes: [
+        groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 soupes miso et 1 salade de chou.', JAPONAIS_CHOIX.entree),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', JAPONAIS_CHOIX.dessert),
+        boisson, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('les Saveurs de Beyrouth et la Fiesta de Valence')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('les Saveurs de Beyrouth et la Fiesta de Valence', 'les Saveurs de Beyrouth, la Fiesta de Valence et la Fleur de Kyoto') } });
+  await store.set('_migr/plateauJaponais', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
    pour la boisson du plateau Prestige. Prix proposés par Claude (à valider), achat dans le rapport des vins de la cave.
    Photos : haut des bouteilles de la cave, sans étiquette, en attendant de vraies photos. Une fois. */
@@ -1329,4 +1369,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
