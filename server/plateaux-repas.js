@@ -224,6 +224,7 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer2(store);
   await plateauFruitsDeMer3(store);
   await plateauFruitsDeMer4(store);
+  await plateauFruitsDeMer5(store);
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
@@ -334,6 +335,15 @@ async function plateauFruitsDeMer4(store) {
     await store.set('produits/' + MER_SLUG, { ...p, photos, ...(p.prixCents === 5900 ? { prixCents: 6900 } : {}), ...(p.minCommandeCents === 5900 ? { minCommandeCents: 6900 } : {}), updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauFruitsDeMer4', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 5e version) : 79,90 € TTC le plateau ; achat 43 € = 40 € + 3 € pour le dôme. Livraison non comptée
+   (livreur payé au mois), rince-doigts et vinaigre offerts par le poissonnier. Seulement si encore à 69 € / 40 €. Une fois. */
+async function plateauFruitsDeMer5(store) {
+  if (await store.get('_migr/plateauFruitsDeMer5')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) await store.set('produits/' + MER_SLUG, { ...p, ...(p.prixCents === 6900 ? { prixCents: 7990 } : {}), ...(p.minCommandeCents === 6900 ? { minCommandeCents: 7990 } : {}),
+    ...(p.coutCents === 4000 ? { coutCents: 4300 } : {}), updatedAt: new Date().toISOString() });
+  await store.set('_migr/plateauFruitsDeMer5', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
