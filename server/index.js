@@ -412,6 +412,26 @@ async function createApp(opts = {}) {
     await store.set('_migr/indien135', { at: new Date().toISOString(), fiches: n, exemples: ex });
     if (n) console.log(`[demarrage] Buffet indien : ${n} fiches passées à carte × 1,35 (achat carte × 0,90)`);
   }
+  /* une seule fois (Jean-Luc, 2026-12-02) : tarif négocié avec le fournisseur du Buffet indien, −15 % sur sa carte TTC.
+     C = prix carte TTC = prix d'achat actuel ÷ 0,90 (règle du 2026-11-25). Achat TTC = C × 0,85 ; achat HT = achat TTC ÷ 1,10 ;
+     vente HT = achat HT × 1,45 (+45 %) ; vente TTC = vente HT × 1,10, arrondie aux 10 centimes du dessus (comme avant).
+     Ex. : carte 10 € → achat 8,50 TTC = 7,73 HT → vente 11,21 HT = 12,33 TTC → 12,40 €. Fiches sans prix d'achat : non touchées. */
+  if (!(await store.get('_migr/indienNegocie'))) {
+    let n = 0; const ex = [], sansAchat = [];
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || p.sous !== 'buffet-indien' || p.prixCents == null) continue;
+      if (!(p.coutCents > 0)) { sansAchat.push(p.slug || id); continue; }
+      const carte = p.coutCents / 0.9, achatTtc = carte * 0.85;
+      const venteTtc = Math.round(achatTtc / 1.1 * 1.45 * 1.1);
+      const prix = Math.ceil(venteTtc / 10) * 10, cout = Math.round(achatTtc);
+      ex.push([p.slug || id, p.prixCents, prix, p.coutCents, cout]);
+      await store.set('produits/' + id, { ...p, prixCents: prix, coutCents: cout, updatedAt: new Date().toISOString() });
+      n++;
+    }
+    cat.invalidate?.();
+    await store.set('_migr/indienNegocie', { at: new Date().toISOString(), fiches: n, exemples: ex, sansAchat });
+    if (n) console.log(`[demarrage] Buffet indien : ${n} fiches au tarif négocié (carte −15 %, achat HT + 45 %), ${sansAchat.length} sans prix d'achat`);
+  }
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
      photo verre à vin + flûte (Pexels 19408256, Luis Felipe Pérez), casiers de 36, location dès 36 verres (1 casier). Prix inchangé, adresse inchangée
      (la fiche Open bar y renvoie). Les textes Google sont vidés pour être réécrits avec le nouveau nom. */
