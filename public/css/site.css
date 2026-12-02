@@ -594,6 +594,32 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
   .dl-txt { padding: 16px; }
 }
 @media print { .dl-lieu { box-shadow: none; } .dl-mos { aspect-ratio: 16 / 7; } .dl-lieux { break-inside: avoid; } }
+/* diapo de photos sous le devis (Jean-Luc, 2026-12-02) : une grande + deux petites, passe-partout crème et filet doré */
+.dp { margin: 26px 0 30px; break-inside: avoid; page-break-inside: avoid; }
+.dp-slide { position: relative; display: grid; gap: 8px; grid-template-columns: 1.85fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 16 / 7.4; padding: 10px; background: var(--creme); border-radius: 6px; box-shadow: 0 18px 40px -18px rgba(20, 30, 25, .35), 0 0 0 1px var(--ligne); }
+.dp-slide::after { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(176, 138, 79, .55); border-radius: 4px; pointer-events: none; }
+.dp-n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.dp-n2 { grid-template-columns: 1.6fr 1fr; grid-template-rows: 1fr; }
+.dp-n3 .dp-g { grid-row: 1 / 3; }
+.dp-ph { margin: 0; position: relative; overflow: hidden; min-height: 0; border-radius: 2px; background: var(--creme-2); }
+.dp-ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 2.4s cubic-bezier(.2, .6, .2, 1); }
+.dp-slide:hover .dp-ph img { transform: scale(1.04); }
+.dp-ph figcaption { position: absolute; inset: auto 0 0 0; padding: 34px 12px 9px; background: linear-gradient(to top, rgba(10, 22, 16, .72), rgba(10, 22, 16, 0)); color: #fff; font-size: .68rem; letter-spacing: .16em; text-transform: uppercase; line-height: 1.3; }
+.dp-g figcaption { padding: 90px clamp(18px, 3vw, 34px) clamp(16px, 2.6vw, 28px); background: linear-gradient(to top, rgba(10, 22, 16, .86), rgba(10, 22, 16, .35) 55%, rgba(10, 22, 16, 0)); letter-spacing: 0; text-transform: none; font-size: 1rem; }
+.dp-g figcaption span { display: block; font-size: .7rem; letter-spacing: .26em; text-transform: uppercase; color: #e2c495; }
+.dp-g figcaption b { display: block; font-family: var(--serif); font-weight: 400; font-size: clamp(1.6rem, 3.6vw, 2.6rem); line-height: 1.08; margin: 4px 0 10px; }
+.dp-g figcaption b::after { content: ''; display: block; width: 46px; height: 1px; background: #c9a46a; margin-top: 12px; }
+.dp-g figcaption i { display: block; font-style: normal; font-size: .68rem; letter-spacing: .18em; text-transform: uppercase; color: rgba(255, 255, 255, .82); }
+@media (max-width: 640px) {
+  .dp-slide { aspect-ratio: auto; padding: 7px; gap: 6px; grid-template-columns: 1fr 1fr; grid-template-rows: 230px 118px; }
+  .dp-slide::after { inset: 3px; }
+  .dp-n3 .dp-g { grid-row: auto; grid-column: 1 / 3; }
+  .dp-n1 { grid-template-columns: 1fr; grid-template-rows: 250px; }
+  .dp-n2 { grid-template-columns: 1fr; grid-template-rows: 230px 150px; }
+  .dp-ph figcaption { font-size: .6rem; padding: 26px 9px 7px; letter-spacing: .12em; }
+  .dp-g figcaption { padding: 60px 16px 14px; }
+}
+@media print { .dp-slide { box-shadow: none; aspect-ratio: 16 / 7; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .dp-slide:hover .dp-ph img { transform: none; } }
 @media (max-width: 640px) { .doc-parties { grid-template-columns: 1fr; } .doc-ref { text-align: left; } .tab th:nth-child(3), .tab td:nth-child(3) { display: none; } }
 @media print {
   .top, .foot, .noprint, .toast, .skip { display: none !important; }

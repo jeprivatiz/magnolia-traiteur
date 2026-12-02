@@ -2473,6 +2473,7 @@ async function createApp(opts = {}) {
       if (err.length) return res.status(400).json({ error: 'Marge négative bloquée : ' + err.join(' ') });
       data.token = before?.token || data.token;
       if (before) { if (before.modele) data.modele = true; else delete data.modele; } /* ⭐ Modèle : changé seulement par son bouton (un devis ouvert avant ne l'efface pas) */
+      if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (!data.photosDevis.masque && !data.photosDevis.choix.length) delete data.photosDevis; } /* photos sous le devis (2026-12-02) */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
     }
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
@@ -2838,6 +2839,25 @@ async function createApp(opts = {}) {
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3d9c4;border-radius:10px;overflow:hidden;margin:14px 0;background:#f6f1e8;border-collapse:separate">${photos}<tr><td colspan="2" style="padding:14px 16px"><p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b08a4f">Votre lieu de réception${l.ville ? ' · ' + esc(l.ville) : ''}</p><p style="margin:4px 0 6px;font-size:20px;color:#1d3b2f"><b>${esc(l.nom)}</b></p>${l.capacite ? `<p style="margin:0 0 6px">Jusqu’à ${esc(l.capacite)} personnes</p>` : ''}${l.description ? `<p style="margin:0;color:#5d6661">${esc(String(l.description).slice(0, 220).replace(/\s+\S*$/, ''))}${String(l.description).length > 220 ? '…' : ''}</p>` : ''}</td></tr></table>`;
     }).join('');
   }
+  /* écran Devis › « Photos sous le devis » : choix automatique + photos possibles d'après les lignes en cours (pas encore enregistrées) */
+  A.post('/devis-photos', sameSite, json, wrap(async (req, res) => {
+    const DP = require('./devis-photos'), c = await cat.get();
+    const lignes = (Array.isArray(req.body?.lignes) ? req.body.lignes : []).slice(0, 300).map(l => ({ type: l?.type, produit: s(l?.produit, 140), puCents: +l?.puCents || 0, qte: +l?.qte || 0, unite: s(l?.unite, 30), livraison: !!l?.livraison }));
+    const choix = (Array.isArray(req.body?.choix) ? req.body.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3);
+    res.json({ auto: DP.auto(c, lignes), candidats: DP.candidats(c, lignes).slice(0, 60), montrees: DP.photosDuDevis(c, { lignes, photosDevis: { choix } }) });
+  }));
+  /* e-mail de devis : la « diapo » de photos (une grande + deux petites) qui donne envie de signer (Jean-Luc, 2026-12-02) */
+  function photosMailHtml(c, d) {
+    const L = require('./devis-photos').photosDuDevis(c, d);
+    if (!L.length) return '';
+    const abs = u => /^https?:\/\//.test(u) ? u : SITE + (String(u).startsWith('/') ? '' : '/') + u;
+    const g = require('./devis-photos').legende(d);
+    const im = (x, h) => `<img src="${esc(abs(x.src))}" alt="${esc(x.titre || 'Magnolia Traiteur')}" width="100%" height="${h}" style="display:block;width:100%;height:${h}px;object-fit:cover;border:0">`;
+    const cap = `<p style="margin:0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#b08a4f">${esc(g.sur)}</p><p style="margin:2px 0 0;font-family:Georgia,serif;font-size:22px;color:#1d3b2f">${esc(g.titre)}</p>`;
+    const photos = L.length === 1 ? `<tr><td colspan="2">${im(L[0], 280)}</td></tr>`
+      : `<tr><td width="64%" rowspan="2" valign="top" style="padding-right:6px">${im(L[0], 286)}</td><td width="36%" valign="top" style="padding-bottom:6px">${im(L[1], 140)}</td></tr><tr><td width="36%" valign="top">${L[2] ? im(L[2], 140) : ''}</td></tr>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;background:#f6f1e8;border:1px solid #d9c6a2;border-radius:6px;border-collapse:separate"><tr><td style="padding:10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${photos}</table></td></tr><tr><td style="padding:2px 16px 14px">${cap}</td></tr></table>`;
+  }
   function messageDevis(cl, liste, msg, R, c = null) {
     const prenom = esc((cl.nom || '').split(' ')[0]);
     const plusieurs = liste.length > 1, ev = liste[0].evenement || {};
@@ -2845,7 +2865,8 @@ async function createApp(opts = {}) {
     const bloc = (d, i) => { const lien = `${SITE}/devis/${d.token}`, nom = d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Votre devis');
       return `<div style="border:1px solid #e3d9c4;border-radius:10px;padding:14px 16px;margin:12px 0"><p style="margin:0 0 4px"><b>${esc(nom)}</b> · devis ${esc(d.numero)}</p><p style="margin:0 0 10px">${euros(totaux(d).ttcCents)} TTC${d.validiteJusquau ? ` · valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer ${plusieurs ? 'cette proposition' : 'mon devis'}</a></div>`; };
     const lieuxH = c ? lieuxMailHtml(c, { lignes: liste.flatMap(d => d.lignes || []), evenement: liste[0].evenement }) : '';
-    const html = `<p>Bonjour ${prenom},</p>${intro}${lieuxH}${liste.map(bloc).join('')}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
+    const photosH = c ? photosMailHtml(c, liste.length === 1 || liste[0].photosDevis ? liste[0] : { ...liste[0], lignes: liste.flatMap(d => d.lignes || []) }) : '';
+    const html = `<p>Bonjour ${prenom},</p>${intro}${lieuxH}${photosH}${liste.map(bloc).join('')}<p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`;
     const sujet = plusieurs ? `Vos ${liste.length} devis Magnolia Traiteur` : `Votre devis Magnolia Traiteur ${liste[0].numero}`;
     const text = liste.map((d, i) => `${d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Devis')} ${d.numero} (${euros(totaux(d).ttcCents)} TTC) : ${SITE}/devis/${d.token}`).join('\n');
     const sms = plusieurs ? `Magnolia Traiteur : vos ${liste.length} devis sont prêts. ${liste.map((d, i) => `${d.titre || 'Proposition ' + LETTRES[i]} (${euros(totaux(d).ttcCents)}) : ${SITE}/devis/${d.token}`).join(' · ')}`
@@ -2889,7 +2910,7 @@ async function createApp(opts = {}) {
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: `Votre devis Magnolia Traiteur ${d.numero}`,
-      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
+      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le et signez en ligne : ${lien}` });
     const envoi = { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) };
