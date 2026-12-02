@@ -386,6 +386,18 @@ async function createApp(opts = {}) {
     if (Array.isArray(b) && !b.some(t => /fruits de mer/i.test(t))) await store.set('site/reglages', { ...R, accueil: { ...R.accueil, bandeau: [...b, 'Plateaux de fruits de mer'] } });
     await store.set('_migr/bandeauPlateaux', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-12-02) : « Népalais » ajouté au bandeau vert de l'accueil, après « Indien »
+     (lien automatique vers /saveurs-du-monde/specialites-nepalaises). */
+  if (!(await store.get('_migr/bandeauNepalais'))) {
+    const R = (await store.get('site/reglages')) || {};
+    const b = R.accueil?.bandeau;
+    if (Array.isArray(b) && !b.some(t => /n[ée]pal/i.test(t))) {
+      const i = b.findIndex(t => /^indien/i.test(String(t).trim()));
+      const nb = i < 0 ? [...b, 'Népalais'] : [...b.slice(0, i + 1), 'Népalais', ...b.slice(i + 1)];
+      await store.set('site/reglages', { ...R, accueil: { ...R.accueil, bandeau: nb } });
+    }
+    await store.set('_migr/bandeauNepalais', { at: new Date().toISOString() });
+  }
   if (!(await store.get('_migr/caveMagnolia'))) {
     const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     for (const { id, data: p } of await store.list('produits')) {
