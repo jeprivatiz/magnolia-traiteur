@@ -5746,7 +5746,7 @@
         <p class="muted sm">Pour <b>un plateau</b> : chaque élément avec son grammage, ses ingrédients (quantité, unité et prix d’achat HT au kilo, au litre ou à la pièce) et la préparation pour le cuisinier. Le coût matière, le prix de revient et la marge se calculent tout seuls. Ce qui est inconnu reste vide : complétez au fur et à mesure.${F.prerempli ? ' <b>Pré-remplie d’après la composition du plateau</b> : vérifiez, complétez, puis enregistrez.' : ''}</p>
         ${F.estimee ? `<p class="ft-est">⚠ <b>Estimation à vérifier.</b> ${esc(F.estimee)}${lecture ? '' : ' <button type="button" class="btn ghost sm" data-ftverif>✓ Chiffres vérifiés : retirer la mention</button>'}</p>` : ''}
         <datalist id="ft-titres">${['Entrée', 'Plat', 'Accompagnement', 'Fromage', 'Pain', 'Dessert', 'Boisson', 'Entrée (au choix)', 'Plat (au choix)', 'Dessert (au choix)', 'Sauce', 'Condiments'].map(x => `<option value="${x}">`).join('')}</datalist>
-        <div class="ft-grid"><div class="ft-els">${F.elements.map(elHtml).join('')}${lecture ? '' : '<button type="button" class="btn ghost ft-eadd" data-eadd>+ Ajouter un élément (entrée, plat, sauce…)</button>'}</div>
+        <div class="ft-grid"><div class="ft-els">${F.elements.map(elHtml).join('')}${lecture ? '' : '<button type="button" class="btn ghost ft-eadd" data-eadd>+ Ajouter un élément (entrée, plat, sauce…)</button>'}<p class="ft-ptot" data-ptot></p></div>
         <aside class="ft-som" data-som></aside></div>
         <div class="ft-bas"><div class="g2"><label>Temps de préparation <small class="muted">(ex. 12 min par plateau)</small><input data-g="tempsPrepa" value="${esc(F.tempsPrepa || '')}"${ro}></label>
           <label>Conservation<input data-g="conservation" value="${esc(F.conservation || '')}"${ro}></label></div>
@@ -5762,6 +5762,7 @@
         $$('tbody tr', el).forEach((tr, j) => { const v = ftCoutI(e.ingredients[j]); $('[data-cout]', tr).innerHTML = v == null ? '<span class="ft-manq">—</span>' : euros(v); $('[data-par]', tr).textContent = '€ / ' + (FT_BASE[e.ingredients[j].unite]?.[0] || 'pièce'); });
         $('[data-es]', el).innerHTML = `Coût de l’élément : <b>${euros(c.cout)}</b>${c.manq ? ` · <span class="ft-manq">${c.manq} prix ou quantité manquant${c.manq > 1 ? 's' : ''}</span>` : ''}${c.poids ? ` · ingrédients pesés : ${ftPoids(c.poids)}` : ''}${c.auChoix ? (c.compte ? ' · <b>✓ compté</b> (choix le plus cher)' : ' · non compté (un autre choix coûte plus)') : ''}`;
       });
+      $('[data-ptot]', box).innerHTML = `⚖ Poids total du plateau : <b>${C.poids ? ftPoids(C.poids) : '—'}</b>${C.auChoix ? ' <small>(un seul choix compté pour chaque élément au choix, le plus lourd)</small>' : ''}<small>somme des grammages de tous les éléments, recalculée à chaque saisie</small>`;
       const mg = m => m ? `<b class="${m.e < 0 ? 'neg' : 'pos'}">${euros(m.e)} · ${String(m.pc).replace('.', ',')} %</b>` : '<span class="muted">—</span>';
       $('[data-som]', box).innerHTML = `<h3>💰 Coûts d’un plateau <small>HT</small></h3>
         <p><span>Coût matière${C.auChoix ? ' <small>(le choix le plus cher)</small>' : ''}</span><b>${euros(C.matiere)}</b></p>${C.manq ? `<p class="ft-manq sm">⚠ ${C.manq} ingrédient${C.manq > 1 ? 's' : ''} sans prix ou sans quantité : coût partiel.</p>` : ''}

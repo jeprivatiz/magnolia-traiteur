@@ -79,6 +79,7 @@ test('fiche technique : pré-remplie, enregistrée, document A4, rien côté sit
     assert.match(doc.j, /Fiche cuisine · préparation/);
     assert.match(doc.j, /Frire 3 min à 175 °C\./);
     assert.match(doc.j, /Prix de revient/);
+    assert.match(doc.j, /Poids total du plateau/);
     assert.match(doc.j, /class="pg"/);
     /* rien côté public : la page du plateau ne montre ni la préparation ni le coût */
     const rp = await fetch(base + '/plateaux-repas/' + antillais.slug);
