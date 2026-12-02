@@ -895,6 +895,36 @@ const LANDINGS = {
     autre: ['/cocktails-buffets', 'Découvrir aussi nos cocktails et buffets'],
     fin: 'Prêt à passer à table ?',
   },
+  /* Plateaux de fruits de mer en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : sous le bandeau, la sélection
+     habituelle avec la photo FIXE du présentoir (plateau3dHtml, jamais de mouvement), puis avis, écailler, Instagram */
+  'grand-large': {
+    surtitre: 'Écailler traiteur · par Magnolia Traiteur',
+    signature: 'Ouvert le jour même, livré sur glace',
+    chapo: 'Huîtres, homard, langoustines, crevettes, tourteau et caviar : choisissez vos produits à l’unité, nous ouvrons et dressons votre plateau le jour même.',
+    p3: true, // la sélection avec la photo du présentoir (plateau3dHtml) remplace les vignettes
+    voir: 'Composer mon plateau',
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Ouvert et dressé le jour même', 'Huîtres Gillardeau, homard de Bretagne, caviar', 'Sur glace pilée, avec citrons et rince-doigts', 'Livraison 7 j/7'],
+    /* avis du site sur la fraîcheur et la qualité des produits (ids mt_ = data/avis-magnolia.json) ; 51843 cite les huîtres */
+    avis: ['mt_51843', 'mt_56173', 'mt_49389', 'mt_45281', 'mt_49904', 'mt_55207'],
+    avisTitre: 'Ils ont goûté notre fraîcheur',
+    equipe: {
+      photo: '/site/c/seafood30/homard.webp.webp', format: 'paysage',
+      surtitre: 'Notre écailler',
+      titre: 'Ouvert le jour même, livré prêt à poser',
+      texte: ['Huîtres Gillardeau, Utah Beach ou pleine mer, homard de Bretagne, langoustines, crevettes, bulots, praires et caviar : nous ouvrons et dressons votre plateau le jour même, pour garder tout l’iode et la fraîcheur.', 'Il arrive sur un lit de glace pilée, avec citrons et rince-doigts, emballé comme un grand paquet cadeau : en plateau à partager, en bar à huîtres ou en complément d’un buffet.'],
+      points: ['Dressage, glace, citrons et emballage compris', 'Livraison 7 j/7 en Île-de-France', 'Écailler sur place sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    insta: [
+      ['/site/c/seafood30/gillardeau.webp.webp', 'Huîtres Gillardeau sur glace'],
+      ['/site/c/seafood30/langoustines-nature-20261110.webp.webp', 'Langoustines cuites'],
+      ['/site/c/seafood30/caviar-nature-20261110.webp.webp', 'Caviar Impérial français'],
+      ['/site/c/seafood30/oursins.webp.webp', 'Oursins'],
+      ['/site/c/seafood30/demi-homard.webp.webp', 'Demi-homard de Bretagne'],
+      ['/site/c/seafood30/utah-beach.webp.webp', 'Huîtres Utah Beach'],
+    ],
+    autre: ['/carte-magnolia', 'Découvrir aussi la carte Magnolia'],
+    fin: 'Prêt à faire venir la mer ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -907,9 +937,9 @@ function pageLanding(c, r, x) {
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const tous = L.p3 ? [] : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
   const buffets = tous.find(b => b[0] === 'buffets');
-  const ancre = buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
+  const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
   const blocs = tous.filter(b => b[0] !== 'buffets');
   const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
@@ -944,11 +974,11 @@ function pageLanding(c, r, x) {
   const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
-<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
+${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? avisHtml + equipe + alaCarte + insta : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
-  return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp' });
+  return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
