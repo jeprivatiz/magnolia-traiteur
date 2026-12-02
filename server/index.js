@@ -2504,6 +2504,8 @@ async function createApp(opts = {}) {
     }
     if (['produits', 'rubriques', 'lieux', 'avis', 'pages'].includes(coll)) cat.invalidate();
     if (coll === 'produits') setTimeout(lancerSeoIa, 2000).unref?.();
+    /* vin de La cave (Brouilly, Jarras, Pink Flamingo) qui reçoit son prix : repris aussitôt dans les boissons des plateaux repas */
+    if (coll === 'produits' && data.rubrique === 'boissons' && data.prixCents > 0) { await require('./plateaux-repas').vinsPlateaux(store); cat.invalidate(); }
     /* fiche client corrigée (nom, société, e-mail, téléphone) : on reporte sur ses demandes, pour que le Suivi client affiche la même chose */
     if (coll === 'clients' && before) {
       for (const { data: dm } of await store.list('demandes')) {

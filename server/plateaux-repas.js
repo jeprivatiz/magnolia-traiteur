@@ -226,6 +226,7 @@ async function initPlateauxRepas(store) {
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
+  await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -1404,6 +1405,42 @@ async function biereIndienne(store) {
   await store.set('_migr/plateauIndienKingfisher', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-12-02) : sur tous les plateaux repas, les bouteilles de vin à partager deviennent des vins de La cave de
+   Magnolia : rouge = le Brouilly, blanc = le Chardonnay du Domaine Royal de Jarras, rosé = le Pink Flamingo, au prix et au
+   coût de leur fiche (coût inconnu = 80 % du prix, comme les autres vins). Vérifié à chaque démarrage : une couleur n'est
+   remplacée que si sa fiche existe avec un prix (le Brouilly peut être créé plus tard au back-office), puis plus jamais
+   retouchée (drapeau par couleur). */
+const VINS_PLATEAUX = [
+  ['bouteille-vin-rouge', 'Vin rouge', /brouilly/i],
+  ['bouteille-vin-blanc', 'Vin blanc', /jarras/i],
+  ['bouteille-vin-rose', 'Vin rosé', /flamingo/i],
+];
+const titreVin = t => String(t || '').replace(/,\s*vin (rouge|blanc|rosé)$/i, '').replace(/\s*\(.*\)$/, '').trim();
+async function vinsPlateaux(store) {
+  const fait = (await store.get('_migr/plateauxVinsCave')) || {};
+  if (VINS_PLATEAUX.every(([id]) => fait[id])) return;
+  const cave = (await store.list('produits')).map(x => x.data).filter(p => p && p.rubrique === 'boissons' && p.prixCents > 0 && !/demi-bouteille/.test(p.slug || ''));
+  const nouv = {};
+  for (const [id, nom, re] of VINS_PLATEAUX) {
+    if (fait[id]) continue;
+    const c = cave.filter(p => re.test((p.titre || '') + ' ' + (p.slug || ''))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque'))[0];
+    if (!c) continue;
+    const label = `${nom} ${titreVin(c.titre)} (bouteille 75 cl)`;
+    nouv[id] = { id, label, supCents: c.prixCents, coutCents: c.coutCents ?? Math.round(c.prixCents * 0.8), tva: 20, unite: 'bouteille', ligne: label,
+      ...(c.photos?.[0] ? { photos: [c.photos[0].src || c.photos[0]] } : {}) };
+  }
+  if (!Object.keys(nouv).length) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || !(p.groupes || []).some(g => g.id === 'alcool')) continue;
+    const groupes = p.groupes.map(g => g.id !== 'alcool' ? g : { ...g, options: (g.options || []).map(o => nouv[o.id] ? { ...nouv[o.id] } : o) });
+    const a = groupes.find(g => g.id === 'alcool');
+    const liste = a.options.filter(o => /^bouteille-/.test(o.id)).map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ');
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boissons alcoolisées en supplément/.test(l) ? l.replace(/bouteilles de 75 cl à partager : .*? TTC/, 'bouteilles de 75 cl à partager : ' + liste + ' TTC') : l);
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxVinsCave', { ...fait, ...Object.fromEntries(Object.keys(nouv).map(k => [k, new Date().toISOString()])) });
+}
+
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
    pour la boisson du plateau Prestige. Prix proposés par Claude (à valider), achat dans le rapport des vins de la cave.
    Photos : haut des bouteilles de la cave, sans étiquette, en attendant de vraies photos. Une fois. */
@@ -1724,4 +1761,4 @@ async function plateauNepalaisOuvert(store) {
   await store.set('_migr/plateauNepalaisOuvert', { at: new Date().toISOString() });
 }
 
-module.exports = { NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
