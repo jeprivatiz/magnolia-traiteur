@@ -103,7 +103,7 @@ ${image ? `<meta property="og:image" content="${esc(site + image)}">` : ''}
 <meta name="twitter:title" content="${esc(fullTitle)}">
 <meta name="twitter:description" content="${esc(partage || description)}">
 ${image ? `<meta name="twitter:image" content="${esc(site + image)}">` : ''}
-<meta name="theme-color" content="#1d3b2f">
+<meta name="theme-color" content="#1d3b2f"><meta name="color-scheme" content="light only">
 <link rel="icon" href="/brand/monogramme.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
