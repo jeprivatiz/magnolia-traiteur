@@ -878,6 +878,19 @@ async function createApp(opts = {}) {
   await require('./noel').initNoel(store);
   /* Plateaux repas (Jean-Luc, 2026-11-30) : rubrique + dix fiches créées une fois (server/plateaux-repas.js) */
   await require('./plateaux-repas').initPlateauxRepas(store);
+  /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
+     suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
+     dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */
+  if (!(await store.get('_migr/indienMin150'))) {
+    const now = new Date().toISOString();
+    for (const { id, data: p } of await store.list('produits')) {
+      if (p.sous !== 'buffet-indien' || (p.groupes || []).length) continue;
+      await store.set('produits/' + id, { ...p, min: 1, minimumTexte: null, minCommandeSpeCents: 15000, minCommandeSpeNom: 'le buffet indien', updatedAt: now });
+    }
+    const pl = await store.get('produits/plateau-repas-palais-de-jaipur');
+    if (pl && !(pl.minCommandeCents > 15000)) await store.set('produits/plateau-repas-palais-de-jaipur', { ...pl, min: 1, minCommandeCents: 15000, updatedAt: now });
+    await store.set('_migr/indienMin150', { at: now });
+  }
   /* une seule fois (Jean-Luc, 2026-11-28) : la photo des sandwichs club colorés (mini-clubs) est remplacée PARTOUT
      (fiches, rubriques, réglages du site) par sa photo du coffret bois 9 cases, recadrée sans le logo */
   if (!(await store.get('_migr/coffretPartout'))) {
