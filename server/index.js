@@ -1507,6 +1507,9 @@ async function createApp(opts = {}) {
       createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : plat ? 'Site · commande de plateaux repas' : 'Site', /* source de la demande : venue du site */
       ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
+    /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
+    { const ps = lignes.map(l => c.bySlug.get(l.slug)).filter(p => +p?.minCommandeSpeCents > 0).sort((a, b) => b.minCommandeSpeCents - a.minCommandeSpeCents)[0];
+      if (!plat && ps && sousTotal < ps.minCommandeSpeCents) return res.status(400).json({ error: `Commande minimum ${euros(ps.minCommandeSpeCents).replace(',00', '')} TTC pour ${ps.minCommandeSpeNom || 'cette spécialité'} : il manque ${euros(ps.minCommandeSpeCents - sousTotal)}.` }); }
     if (plat && sousTotal < Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${euros(Math.max(...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))).replace(',00', '')} de commande.` });
     if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
