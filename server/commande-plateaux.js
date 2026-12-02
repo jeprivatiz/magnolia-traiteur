@@ -22,17 +22,19 @@ const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : 
 /* Jours de livraison des plateaux repas (Jean-Luc, 2026-12-02) : pas de livraison le dimanche ; le samedi, seulement
    les plateaux du monde (origine non française : chinois, indien, libanais, antillais, espagnol, japonais…).
    L'origine vient du champ `origine` du plateau, sinon de la parenthèse à la fin de son nom. Origine inconnue = pas le samedi. */
-const JOURS_TEXTE = 'Livraison du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais).';
+const JOURS_TEXTE = 'Livraison du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais) et notre plateau de fruits de mer.';
 const origineDe = p => String(p?.origine || (String(p?.titre || '').match(/\(([^)]*)\)\s*$/) || [])[1] || '').trim().toLowerCase();
 const duMonde = p => { const o = origineDe(p); return !!o && !/fran[cç]ais|france/.test(o); };
+/* livré le samedi : plateaux du monde, et les plateaux marqués `samedi: true` (plateau de fruits de mer pour 2, Jean-Luc 2026-12-02) */
+const livreSamedi = p => p?.samedi === true || duMonde(p);
 const jourSemaine = date => /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? new Date(date + 'T12:00:00Z').getUTCDay() : -1;
 /* message d'erreur si ces plateaux ne peuvent pas être livrés ce jour-là ('' sinon) ; nomDe : nom affiché d'un plateau */
 function regleJour(date, plateaux = [], nomDe = p => p?.titre || '') {
   const j = jourSemaine(date);
   if (j === 0) return 'Nous ne livrons pas les plateaux repas le dimanche. Merci de choisir un autre jour de livraison (du lundi au samedi).';
   if (j === 6) {
-    const fr = plateaux.filter(p => p && !duMonde(p));
-    if (fr.length) return `Le samedi, nous livrons seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais). ${fr.length > 1 ? 'Ces plateaux ne sont pas livrés' : 'Ce plateau n’est pas livré'} le samedi : ${[...new Set(fr.map(nomDe))].join(', ')}. Choisissez un autre jour de livraison, ou un plateau du monde.`;
+    const fr = plateaux.filter(p => p && !livreSamedi(p));
+    if (fr.length) return `Le samedi, nous livrons seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais) et notre plateau de fruits de mer. ${fr.length > 1 ? 'Ces plateaux ne sont pas livrés' : 'Ce plateau n’est pas livré'} le samedi : ${[...new Set(fr.map(nomDe))].join(', ')}. Choisissez un autre jour de livraison, ou un plateau du monde.`;
   }
   return '';
 }
@@ -76,4 +78,4 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
 
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
 const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };
+module.exports = { COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };

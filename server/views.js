@@ -1033,7 +1033,7 @@ const LP_PLATEAUX = {
   faq: [
     ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 100 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
-    ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde : chinois, indien, libanais, antillais, espagnol et japonais. Les plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
+    ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol et japonais) et notre plateau de fruits de mer. Les autres plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
     ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
@@ -1367,7 +1367,7 @@ function produit(c, p) {
       <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
-        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30, ${require('./commande-plateaux').duMonde(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
+        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30, ${require('./commande-plateaux').livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
 <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
         <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
       </form>
@@ -1452,7 +1452,7 @@ function selection(c) {
       <p class="sel-rmk" data-sel-rmk-b hidden></p>
       <h2 data-ev>Votre événement</h2>
       <h2 data-pl hidden>Votre commande de plateaux repas</h2>
-      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais).</p>
+      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais) et notre plateau de fruits de mer.</p>
       <div class="f2"><label data-ev>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
       <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span><input type="date" name="date" required></label></div>
       <p class="pl-dispo" data-pl-dispo role="alert" hidden></p>
