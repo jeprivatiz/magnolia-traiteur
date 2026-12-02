@@ -46,7 +46,8 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     { const x = c.bySlug.get('plateau-repas-fleur-de-kyoto'); assert.equal(x.titre, 'Plateau Fleur de Kyoto'); assert.equal(x.statut, 'visible'); assert.equal(x.rangement, 'plateaux-jour'); assert.equal(x.prixCents, 2790); assert.equal(x.coutCents, 1790);
       assert.deepEqual(x.groupes.map(g => g.id), ['entree', 'dessert', 'boisson', 'sac']); assert.deepEqual(x.groupes.slice(0, 2).map(g => g.options.length), [2, 3]);
       const b = x.groupes[2]; assert.ok(b.libre && b.facultatif); assert.ok(b.options.some(o => /Asahi/.test(o.label) && o.supCents === 300)); assert.ok(!b.options.some(o => /Tsingtao/.test(o.label)));
-      assert.ok(x.sousPhoto.some(l => /8 pièces/.test(l)) && x.sousPhoto.some(l => /Asahi 33 cl 3 €/.test(l))); assert.ok(!x.sousPhoto.concat(x.extrait).some(l => /fait maison/i.test(l)));
+      assert.ok(x.sousPhoto.some(l => /18 pièces : 6 sushis saumon, 6 California rolls en assortiment et 6 makis en assortiment, avec wasabi, sauce soja salée et sauce soja sucrée/.test(l)) && x.sousPhoto.some(l => /Asahi 33 cl 3 €/.test(l)));
+      assert.match(x.extrait, /^18 pièces : 6 sushis saumon, 6 California rolls et 6 makis/); assert.equal(x.description[0], x.extrait); assert.ok(x.sousPhoto.some(l => /^Livré.*sauce soja sucrée/.test(l))); assert.ok(!x.sousPhoto.concat(x.extrait).some(l => /fait maison/i.test(l)));
       assert.equal(x.photos[0].src, '/site/c/plateaux-repas/tradition-francaise-v3.webp'); }
     { const x = c.bySlug.get('plateau-repas-fiesta-de-valence'); assert.equal(x.titre, 'Plateau Fiesta de Valence'); assert.equal(x.prixCents, 2490); assert.equal(x.coutCents, 1494); assert.ok(x.chaud);
       assert.deepEqual(x.groupes.map(g => g.id), ['entree', 'boisson', 'pain', 'sac']); assert.ok(x.groupes[0].options.every(o => /empanadas/.test(o.label)));
