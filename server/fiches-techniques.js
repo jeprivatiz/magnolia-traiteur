@@ -141,7 +141,8 @@ const qteTxt = i => i.qte == null ? '<span class="vd">à compléter</span>' : `$
 const gTxt = g => g == null ? '' : g >= 1000 ? nb(Math.round(g / 10) / 100) + ' kg' : nb(Math.round(g)) + ' g';
 const lignesTxt = t => esc(t).replace(/\n/g, '<br>');
 
-function documentHtml({ p, f, R = {}, cuisine = false }) {
+/* les pages d'un plateau : 1. coûts (sauf fiche cuisine seule), 2. fiche cuisine sans prix */
+function pagesFiche({ p, f, R = {}, cuisine = false }) {
   const E = R.entreprise || {}, nomM = E.raisonSociale || 'Magnolia Traiteur';
   const C = calculs(f, p), titre = titreTexte(p.titre || '');
   const photo = p.photos?.[0]?.src || '';
@@ -196,8 +197,19 @@ function documentHtml({ p, f, R = {}, cuisine = false }) {
     ${f.remarques ? `<h2>Remarques</h2><div class="pr">${lignesTxt(f.remarques)}</div>` : ''}
     ${pied(2)}</section>`;
 
+  return (cuisine ? '' : page1) + page2;
+}
+/* document A4 d'un plateau, ou « cahier » de toutes les fiches à la suite (Jean-Luc, 2026-12-02 : « imprimer toutes les fiches en une seule fois »).
+   `adresse` = adresse de la page sans « ?… », pour passer de la version avec les prix à la version cuisine et inversement. */
+function documentHtml({ p, f, fiches, R = {}, cuisine = false, cahier = false, adresse = '' }) {
+  const L = fiches || [{ p, f }];
+  const titre = cahier ? 'Cahier des fiches techniques' : titreTexte(L[0].p.titre || '');
+  const corps = L.map(x => pagesFiche({ ...x, R, cuisine })).join('\n');
+  const nbP = L.length;
+  const libelle = cahier ? (cuisine ? `Cahier cuisine · ${nbP} plateaux · sans les prix` : `Cahier des fiches techniques · ${nbP} plateaux · avec les prix`) : (cuisine ? 'Fiche cuisine A4 · sans les prix' : 'Fiche technique A4 · coûts, puis fiche cuisine');
+  const bascule = cuisine ? `<a class="lk" href="${esc(adresse || '?')}">💰 ${cahier ? 'Cahier' : 'Fiche'} avec les prix</a>` : `<a class="lk" href="${esc((adresse || '') + '?cuisine=1')}">🍳 ${cahier ? 'Cahier cuisine' : 'Fiche cuisine seule'} (sans prix)</a>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>${cuisine ? 'Fiche cuisine' : 'Fiche technique'} · ${esc(titre)}</title>
+<title>${cahier ? (cuisine ? 'Cahier cuisine des plateaux' : 'Cahier des fiches techniques') : `${cuisine ? 'Fiche cuisine' : 'Fiche technique'} · ${esc(titre)}`}</title>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 * { box-sizing: border-box; }
@@ -260,9 +272,8 @@ td { padding: 1.1mm 2mm; border-bottom: .25mm solid #eee7d8; vertical-align: top
 body.pdf .pg { margin: 0; box-shadow: none; zoom: 1; }
 @media screen and (max-width: 820px) { .pg { zoom: .45; } .barre { position: static; gap: 6px; padding: 8px 10px; font-size: 12px; } .barre > span { flex-basis: 100%; text-align: center; } .barre button, .barre .lk { font-size: 13px; padding: 7px 12px; } .barre small { font-size: 11px; } }
 </style></head><body>
-<div class="barre"><span>${cuisine ? 'Fiche cuisine A4 · sans les prix' : 'Fiche technique A4 · coûts, puis fiche cuisine'}</span>${cuisine ? '<a class="lk" href="?">📋 Fiche complète avec les coûts</a>' : '<a class="lk" href="?cuisine=1">🍳 Fiche cuisine seule (sans prix)</a>'}<button type="button" onclick="telechargerPdf(this)">⬇ Télécharger le PDF (A4)</button><button type="button" class="g" onclick="imprimer(this)">🖨 Imprimer</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button><small id="aideIos" hidden>Sur iPhone, le PDF s’ouvre : touchez Partager ⬆ puis « Imprimer ».</small></div>
-${cuisine ? '' : page1}
-${page2}
+<div class="barre"><span>${libelle}</span>${bascule}<button type="button" onclick="telechargerPdf(this)">⬇ Télécharger le PDF (A4)</button><button type="button" class="g" onclick="imprimer(this)">🖨 Imprimer</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button><small id="aideIos" hidden>Sur iPhone, le PDF s’ouvre : touchez Partager ⬆ puis « Imprimer ».</small></div>
+${corps}
 <script>
 /* texte trop long pour une page : on réduit la taille des caractères jusqu'à ce que tout tienne sur la feuille A4 */
 function ajuster() { document.querySelectorAll('.pg').forEach(function (pg) { var fs = 9.5, pied = pg.querySelector('.pd'); var limite = function () { var b = pg.getBoundingClientRect(), d = 0; [].forEach.call(pg.children, function (c) { if (c !== pied) d = Math.max(d, c.getBoundingClientRect().bottom); }); return d - b.top <= b.width * 297 / 210 - b.width * 20 / 210; }; var z = pg.style.zoom; pg.style.zoom = 1; while (!limite() && fs > 8) { fs -= .25; pg.style.fontSize = fs + 'pt'; } pg.style.zoom = z; }); }
@@ -271,7 +282,7 @@ function fermer() { try { if (window.opener && !window.opener.closed) { window.c
 function charger(u) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { ko(new Error('Chargement impossible : ' + u)); }; document.head.appendChild(s); }); }
 /* iPhone / iPad : window.print() est ignoré dans les navigateurs intégrés aux applis → on ouvre le PDF, puis Partager › Imprimer */
 var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-async function versPdf() {
+async function versPdf(b0) {
   if (!window.html2canvas) await charger('/vendor/pdf/html2canvas.min.js');
   if (!window.jspdf) await charger('/vendor/pdf/jspdf.umd.min.js');
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -279,9 +290,10 @@ async function versPdf() {
   var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), P = document.querySelectorAll('.pg');
   var premiere = true;
   for (var n = 0; n < P.length; n++) {
-    var c = await window.html2canvas(P[n], { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
+    var c = await window.html2canvas(P[n], { scale: P.length > 8 ? 1.5 : 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
     /* fiche plus longue qu'une feuille : découpée en plusieurs pages A4 */
     var hA4 = Math.round(c.width * 297 / 210);
+    b0 && (b0.textContent = 'PDF : page ' + (n + 1) + ' / ' + P.length + '…');
     for (var y = 0; y < c.height - 4; y += hA4) {
       var t = document.createElement('canvas'); t.width = c.width; t.height = hA4; var x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, y, c.width, Math.min(hA4, c.height - y), 0, 0, c.width, Math.min(hA4, c.height - y));
       if (!premiere) pdf.addPage(); premiere = false;
@@ -294,7 +306,7 @@ async function versPdf() {
 async function fabriquerPdf(b, action) {
   var t = b.textContent; b.disabled = true; b.textContent = 'Préparation du PDF…';
   try {
-    var url = URL.createObjectURL(await versPdf());
+    var url = URL.createObjectURL(await versPdf(b));
     if (action === 'ouvrir') { b.disabled = false; b.textContent = t; location.href = url; return; }
     var a = document.createElement('a'); a.href = url; a.download = document.title.replace(/[^0-9A-Za-zÀ-ÿ' -]+/g, ' ').replace(/ +/g, ' ').trim() + '.pdf';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);

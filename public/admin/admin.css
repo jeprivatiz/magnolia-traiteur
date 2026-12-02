@@ -3514,3 +3514,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
   .dph-ph em { opacity: 1; }
   .dph-grid { grid-template-columns: repeat(3, 1fr); }
 }
+.ftc-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; } .ftc-h h2 { margin: 0; }
+.ftc-tout { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .ftc-tout .btn { flex: 1 1 100%; justify-content: center; font-size: .85rem; } }

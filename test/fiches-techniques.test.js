@@ -81,6 +81,16 @@ test('fiche technique : pré-remplie, enregistrée, document A4, rien côté sit
     assert.match(doc.j, /Prix de revient/);
     assert.match(doc.j, /Poids total du plateau/);
     assert.match(doc.j, /class="pg"/);
+    /* cahier : toutes les fiches à la suite, avec ou sans les prix ; bascule entre les deux */
+    const cah = await call('/api/admin/fiches-techniques/cahier');
+    assert.equal(cah.status, 200);
+    assert.ok((cah.j.match(/Fiche technique · coûts/g) || []).length >= 10);
+    assert.match(cah.j, /Cahier cuisine \(sans prix\)/);
+    const cahC = await call('/api/admin/fiches-techniques/cahier?cuisine=1');
+    assert.doesNotMatch(cahC.j, /Prix de revient|Fiche technique · coûts/);
+    assert.match(cahC.j, /href="\/api\/admin\/fiches-techniques\/cahier">💰 Cahier avec les prix/);
+    const docC = await call('/api/admin/fiches-techniques/' + antillais.id + '/document?cuisine=1');
+    assert.match(docC.j, /💰 Fiche avec les prix/);
     /* rien côté public : la page du plateau ne montre ni la préparation ni le coût */
     const rp = await fetch(base + '/plateaux-repas/' + antillais.slug);
     assert.equal(rp.status, 200);
