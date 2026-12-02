@@ -462,6 +462,8 @@ async function createApp(opts = {}) {
     await store.set('_migr/indienMarge45', { at: new Date().toISOString(), fiches: n, exemples: ex, sansAchat });
     if (n) console.log(`[demarrage] Buffet indien + népalais : ${n} fiches à 45 % de marge sur la vente, ${sansAchat.length} sans prix d'achat`);
   }
+  /* Prix ramenés dans la moyenne du marché IDF, achat = vente − 35 % (Jean-Luc, 2026-12-02) : server/prix-moyenne.js. Une fois. */
+  await require('./prix-moyenne').prixMoyenne(store);
   cat.invalidate?.();
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
      photo verre à vin + flûte (Pexels 19408256, Luis Felipe Pérez), casiers de 36, location dès 36 verres (1 casier). Prix inchangé, adresse inchangée
