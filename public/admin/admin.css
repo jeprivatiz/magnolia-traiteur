@@ -3173,3 +3173,11 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 /* liste des plateaux suivis, repliée après Enregistrer (Jean-Luc, 2026-12-02) */
 .pl-choisis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; }
 .pl-choix[hidden] { display: none !important; }
+
+/* Qui prévenir : fiches repliées, une ligne Prénom NOM + flèche (Jean-Luc, 2026-12-02) */
+.pl-plie { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 2px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pl-plie b { font-size: 1.05rem; }
+.pl-plie small { font-size: .82rem; }
+.pl-fl { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #f3efe3; border: 1px solid #e3d6b4; color: #1F3D36; font-size: 1.1rem; }
+.pl-pers.ouverte .pl-plie { margin-bottom: 8px; }
+.pl-corps[hidden] { display: none !important; }

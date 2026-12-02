@@ -792,8 +792,11 @@
   function plCarte(p, i, d) {
     const tous = !p.choisir && !(p.plateaux || []).length;
     const ap = PL.apercus[p.id];
-    return `<article class="pl-pers${p.actif === false ? ' off' : ''}" data-pi="${i}">
-      <div class="pl-ptete"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
+    /* fiche repliée : une ligne Prénom NOM, la flèche déplie toute la fiche (Jean-Luc, 2026-12-02) */
+    return `<article class="pl-pers${p.actif === false ? ' off' : ''}${p._fiche ? ' ouverte' : ''}" data-pi="${i}">
+      <button type="button" class="pl-plie" data-plplie aria-expanded="${p._fiche ? 'true' : 'false'}"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b>${p.actif === false ? '<small class="muted">pas prévenue</small>' : ''}<span class="pl-fl" aria-hidden="true">${p._fiche ? '▴' : '▾'}</span></button>
+      <div class="pl-corps"${p._fiche ? '' : ' hidden'}>
+      <div class="pl-ptete"><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
       <div class="g3"><label>Nom<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
         <label>Portable (SMS)<input type="tel" data-pk="tel" value="${esc(p.tel || '')}" placeholder="06 12 34 56 78"></label>
         <label>E-mail<input type="email" data-pk="email" value="${esc(p.email || '')}" placeholder="prenom@magnoliatraiteur.fr"></label></div>
@@ -804,7 +807,7 @@
       ${tous ? '' : `<div class="pl-choix"${p._ouvert ? '' : ' hidden'}>${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
       <label class="chk pl-recap"><input type="checkbox" data-pk="recap"${p.recap ? ' checked' : ''}> Recevoir aussi, la veille à ${esc(d.recapHeure.replace(':', ' h '))}, le récap de tous les plateaux du lendemain</label>
       ${ap ? `<div class="pl-ap"><p class="pl-apt">Aperçu du SMS <small>(commande imaginaire)</small></p><div class="pl-bulle">${esc(ap.sms).replace(/\n/g, '<br>')}</div></div>` : ''}
-    </article>`;
+    </div></article>`;
   }
   function plPrevenir(d) {
     return `<section class="box"><h2>📲 Qui prévenir quand une commande est validée</h2>
@@ -828,17 +831,17 @@
     return PL.pers;
   };
   const plDessiner = () => { const b = $('#plpers'); if (b) b.innerHTML = PL.pers.map((p, i) => plCarte(p, i, PL.d)).join('') || '<p class="muted">Personne pour l’instant.</p>'; };
-  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, _ouvert, ...p }) => p) });
+  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, _ouvert, _fiche, ...p }) => p) });
   const plEnregistrer = async (silence) => {
     const c = plCorps(), vide = c.personnes.find(p => p.actif !== false && !(p.canaux.includes('sms') ? p.tel : p.email) && !(p.canaux.includes('email') && p.email));
-    if (vide) { toast(`${vide.nom || 'Une personne'} : indiquez ${vide.canaux.includes('sms') ? 'un portable' : 'un e-mail'}.`, true); return false; }
+    if (vide) { const k = c.personnes.indexOf(vide); if (PL.pers[k]) { PL.pers[k]._fiche = true; plDessiner(); } toast(`${vide.nom || 'Une personne'} : indiquez ${vide.canaux.includes('sms') ? 'un portable' : 'un e-mail'}.`, true); return false; }
     const sansPl = c.personnes.find(p => p.choisir === true && !p.plateaux.length);
     if (sansPl) { toast(`${sansPl.nom} : cochez au moins un plateau, ou choisissez « Tous les plateaux ».`, true); return false; }
     try { const r = await api(A + '/plateaux/reglages', { method: 'PUT', body: c }); PL.pers = r.reglages.personnes; PL.d.reglages = r.reglages; plDessiner(); /* listes de plateaux repliées une fois enregistré (Jean-Luc, 2026-12-02) */ if (!silence) toast('Enregistré : les prochaines commandes validées partiront à ces personnes.'); return true; }
     catch (e) { toast(e.message, true); return false; }
   };
-  const plApercu = async () => {
-    try { const r = await api(A + '/plateaux/apercu', { method: 'POST', body: { personnes: plCorps().personnes } }); PL.apercus = {}; const ids = plCorps().personnes.map(p => p.id); r.apercus.forEach((a, i) => { PL.apercus[ids[i] || a.id] = a; PL.pers[i].id ||= a.id; }); plDessiner(); }
+  const plApercu = async seul => {
+    try { const r = await api(A + '/plateaux/apercu', { method: 'POST', body: { personnes: plCorps().personnes } }); PL.apercus = {}; const ids = plCorps().personnes.map(p => p.id); r.apercus.forEach((a, i) => { PL.apercus[ids[i] || a.id] = a; PL.pers[i].id ||= a.id; }); PL.pers.forEach(p => { if (!seul || p.id === seul) p._fiche = true; }); plDessiner(); }
     catch (e) { toast(e.message, true); }
   };
   plateaux.after = onglet => {
@@ -934,6 +937,7 @@
     });
     box.addEventListener('click', async e => {
       const el = e.target.closest('.pl-pers');
+      if (e.target.closest('[data-plplie]') && el) { plLire(); const p = PL.pers[+el.dataset.pi]; p._fiche = !p._fiche; plDessiner(); return; }
       if (e.target.closest('[data-plouvrir]') && el) { plLire(); PL.pers[+el.dataset.pi]._ouvert = true; plDessiner(); return; }
       if (e.target.closest('[data-pldel]') && el) { plLire(); PL.pers.splice(+el.dataset.pi, 1); plDessiner(); }
     });
@@ -941,7 +945,7 @@
     const q = $('#plq'), sug = $('#plsug'), sansAcc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     const ajouter = (x, nouveau) => {
       plLire();
-      PL.pers.push({ nom: x.nom, tel: x.tel || '', email: x.email || '', canaux: x.tel || !x.email ? ['sms'] : ['email'], contenu: 'tout', plateaux: [], recap: false, actif: true });
+      PL.pers.push({ nom: x.nom, tel: x.tel || '', email: x.email || '', canaux: x.tel || !x.email ? ['sms'] : ['email'], contenu: 'tout', plateaux: [], recap: false, actif: true, _fiche: true });
       q.value = ''; sug.hidden = true; plDessiner();
       const carte = $$('#plpers .pl-pers').pop(); carte?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       carte?.querySelector(nouveau || !x.tel ? '[data-pk="tel"]' : '[data-pk="contenu"]')?.focus({ preventScroll: true });
@@ -969,13 +973,13 @@
     document.addEventListener('click', e => { if (sug && !e.target.closest('.pl-cherche')) sug.hidden = true; });
     $('[data-pladd]')?.addEventListener('click', () => { q.scrollIntoView({ block: 'center', behavior: 'smooth' }); q.focus({ preventScroll: true }); suggerer(); });
     $('[data-plsave]')?.addEventListener('click', () => plEnregistrer());
-    $('[data-plap]')?.addEventListener('click', plApercu);
+    $('[data-plap]')?.addEventListener('click', () => plApercu());
     $('.content').addEventListener('click', async e => {
       const b = e.target.closest('[data-plessai]'); if (!b) return;
       if (!(await plEnregistrer(true))) return;
       const pi = b.closest('.pl-pers')?.dataset.pi, id = pi != null ? PL.pers[+pi]?.id : '';
       b.disabled = true;
-      try { const r = await api(A + '/plateaux/essai', { method: 'POST', body: { id } }); const ok = r.envois.filter(x => x.ok); toast(ok.length ? `Essai envoyé : ${ok.map(x => `${x.nom} (${x.canal === 'sms' ? 'SMS' : 'e-mail'})`).join(', ')}${r.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : 'Aucun message envoyé : vérifiez le portable ou l’e-mail.', !ok.length); await plApercu(); }
+      try { const r = await api(A + '/plateaux/essai', { method: 'POST', body: { id } }); const ok = r.envois.filter(x => x.ok); toast(ok.length ? `Essai envoyé : ${ok.map(x => `${x.nom} (${x.canal === 'sms' ? 'SMS' : 'e-mail'})`).join(', ')}${r.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : 'Aucun message envoyé : vérifiez le portable ou l’e-mail.', !ok.length); await plApercu(id); }
       catch (err) { toast(err.message, true); }
       b.disabled = false;
     });
