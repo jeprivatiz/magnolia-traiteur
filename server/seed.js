@@ -260,6 +260,7 @@ const SPE_TEXTES = {
   'buffet-italien': ['Buffet italien', 'Antipasti, pâtes fraîches, pizzas, burrata et tiramisu : l’Italie généreuse pour vos événements.'],
   'buffet-antillais': ['Buffet antillais', 'Accras, boudins créoles, colombo, rougail et punchs : la cuisine des îles par Magnolia Traiteur.'],
   'buffet-indien': ['Buffet indien', 'Samoussas, currys, biryani, naans et lassis : un buffet parfumé pour vos réceptions.'],
+  'specialites-nepalaises': ['Spécialités népalaises', 'Momos vapeur, chow chow, daal bhaat et agneau bhutuwa : la cuisine du Népal pour vos réceptions, livrée prête à servir.'],
   'specialites-japonaises': ['Sushis et buffet japonais', 'Plateaux de sushis, makis, california et brochettes yakitori, livrés frais pour vos cocktails.'],
 };
 const SOUS_DEFAUT = {

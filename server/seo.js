@@ -38,6 +38,7 @@ const SOUS = {
   'buffet-italien': ['Traiteur italien, buffet italien | Magnolia Traiteur', 'Antipasti, pâtes, burrata, charcuterie italienne et tiramisu : un buffet italien généreux pour vos réceptions. Livraison 7 j/7 en Île-de-France.'],
   'buffet-antillais': ['Traiteur antillais, buffet créole | Magnolia Traiteur', 'Accras, boudins créoles, colombo, rougail et punchs faits maison : buffet antillais complet ou plats à l’unité. Livraison 7 j/7 en Île-de-France.'],
   'buffet-indien': ['Traiteur indien, buffet indien | Magnolia Traiteur', 'Samoussas, currys, biryani, naans et lassis : un buffet indien parfumé pour vos réceptions, ou des plats à l’unité. Livraison 7 j/7.'],
+  'specialites-nepalaises': ['Traiteur népalais, momos et chow chow | Magnolia Traiteur', 'Momos, chow chow, daal bhaat, bhutuwa et chicken chilli : les spécialités népalaises à l’unité pour vos réceptions. Livraison 7 j/7.'],
   'specialites-japonaises': ['Traiteur japonais, plateaux de sushis | Magnolia Traiteur', 'Plateaux de sushis, makis et californias en assortiment pour vos cocktails, réunions et soirées. Livraison 7 j/7 en Île-de-France.'],
 };
 
@@ -51,7 +52,7 @@ const MOT_RUB = {
 const MOT_SOUS = {
   'paella-party': 'paëlla party', 'buffet-libanais': 'traiteur libanais', 'buffet-chinois': 'traiteur chinois', 'buffet-africain': 'traiteur africain',
   'couscous-party': 'couscous party', 'buffet-italien': 'traiteur italien', 'buffet-antillais': 'traiteur antillais', 'buffet-indien': 'traiteur indien',
-  'specialites-japonaises': 'traiteur japonais',
+  'specialites-japonaises': 'traiteur japonais', 'specialites-nepalaises': 'traiteur népalais',
 };
 
 /* le nom du plateau indien « Palais de l’Himalaya » est permis (choix de Jean-Luc, 2026-12-02) ; le reste du nom du fournisseur reste interdit */

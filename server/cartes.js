@@ -10,7 +10,7 @@ const LIEUX = [
   ['afrique', 'Afrique (tout le continent)', AFRIQUE], ['senegal', 'Sénégal', ['686']], ['cote-d-ivoire', 'Côte d’Ivoire', ['384']], ['cameroun', 'Cameroun', ['120']], ['congo', 'Congo', ['178', '180']],
   ['antilles', 'Antilles', ['192', '332', '214', '388', '630'], 'antilles'], ['reunion', 'La Réunion', [], 'reunion'], ['polynesie', 'Polynésie', [], 'polynesie'],
   ['mexique', 'Mexique', ['484']], ['bresil', 'Brésil', ['076']], ['perou', 'Pérou', ['604']], ['argentine', 'Argentine', ['032']], ['etats-unis', 'États-Unis', ['840']],
-  ['inde', 'Inde', ['356']], ['chine', 'Chine', ['156']], ['japon', 'Japon', ['392']], ['coree', 'Corée', ['410']], ['vietnam', 'Vietnam', ['704']], ['thailande', 'Thaïlande', ['764']],
+  ['inde', 'Inde', ['356']], ['nepal', 'Népal', ['524']], ['chine', 'Chine', ['156']], ['japon', 'Japon', ['392']], ['coree', 'Corée', ['410']], ['vietnam', 'Vietnam', ['704']], ['thailande', 'Thaïlande', ['764']],
 ];
 const sansAccent = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 /* lieu d'une spécialité : choisi dans le back-office, sinon deviné d'après « Pays ou région » */
@@ -27,7 +27,7 @@ function carteSvg(x) {
     const big = sel.filter(p => !p.petit); const L = big.length ? big : sel;
     c = [L.reduce((s, p) => s + p.c[0], 0) / L.length, L.reduce((s, p) => s + p.c[1], 0) / L.length];
   }
-  const petit = l[3] || sel.every(p => p.petit) || ['espagne', 'portugal', 'italie', 'grece', 'liban', 'japon', 'coree', 'tunisie', 'senegal'].includes(l[0]);
+  const petit = l[3] || sel.every(p => p.petit) || ['espagne', 'portugal', 'italie', 'grece', 'liban', 'japon', 'coree', 'tunisie', 'senegal', 'nepal'].includes(l[0]);
   return `<svg class="carte" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="/cartes/monde.svg" width="${W}" height="${H}"/>`
     + (sel.length ? `<path d="${sel.map(p => p.d).join('')}" fill="#c9a56b" stroke="#e3c58f" stroke-width=".5"/>` : '')
     + (c ? `${petit ? `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="13" fill="none" stroke="#c9a56b" stroke-width="1.4"/><circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="22" fill="none" stroke="#c9a56b" stroke-width=".7" opacity=".5"/>` : ''}<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="2.6" fill="#fff"/>` : '')

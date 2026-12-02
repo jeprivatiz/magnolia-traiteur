@@ -432,6 +432,9 @@ async function createApp(opts = {}) {
     await store.set('_migr/indienNegocie', { at: new Date().toISOString(), fiches: n, exemples: ex, sansAchat });
     if (n) console.log(`[demarrage] Buffet indien : ${n} fiches au tarif négocié (carte −15 %, achat HT + 45 %), ${sansAchat.length} sans prix d'achat`);
   }
+  /* Spécialités népalaises (Jean-Luc, 2026-12-02) : server/nepalais.js. Une fois. */
+  await require('./nepalais').initNepalais(store);
+  cat.invalidate?.();
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
      photo verre à vin + flûte (Pexels 19408256, Luis Felipe Pérez), casiers de 36, location dès 36 verres (1 casier). Prix inchangé, adresse inchangée
      (la fiche Open bar y renvoie). Les textes Google sont vidés pour être réécrits avec le nouveau nom. */
