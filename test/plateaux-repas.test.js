@@ -128,7 +128,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-repas-prestige')).text();
     assert.match(fiche, /class="pr-matin"/, 'encadré livraison du matin sur la fiche');
     { const lp = await (await fetch(base + '/plateaux-repas')).text();
-      assert.match(lp, /<h1>Les plateaux repas<span class="h1-l2">Magnolia<\/span><\/h1>|<h1>Les plateaux repas Magnolia<\/h1>/, 'grand titre');
+      assert.match(lp, /<h1>Les plateaux repas Magnolia Traiteur<\/h1>/, 'grand titre');
       assert.match(lp, /<title>Plateau repas Essonne \(91\)/); assert.match(lp, /Villebon, Massy, Palaiseau, Saclay, Courtab/);
       assert.match(lp, /lpp-atouts/); assert.ok(lp.indexOf('lp-defile') < lp.indexOf('Ils nous confient les déjeuners') && lp.indexOf('Ils nous confient les déjeuners') < lp.indexOf('lpp-atouts'), 'logos clients sous la bande orange'); assert.match(lp, /FAQPage/); assert.match(lp, /id="coffrets-a-partager"/); assert.match(lp, /id="zone-de-livraison"/);
       assert.ok(lp.indexOf('id="plateaux-jour"') < lp.indexOf('id="coffrets-a-partager"'), 'coffrets sous les plateaux froids');
