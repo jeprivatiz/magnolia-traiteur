@@ -219,6 +219,26 @@ async function initPlateauxRepas(store) {
   await titreTraiteur(store);
   await japonaisCouverts(store);
   await boissonsAlcoolisees(store);
+  await himalayaGalerie(store);
+}
+/* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et ses photos (plats du
+   restaurant) s'ajoutent à la galerie en dessous. Doublon du tikka retiré ; façade non mise (enseigne lisible) ; sur la photo du
+   bar, logo de la machine à café et boîtes floutés. Ajoutées à la suite des photos déjà là, sans doublon. Une fois. */
+const HIMALAYA_GALERIE = [
+  ['curry-creme', 'Curry indien à la sauce crémeuse, servi en cassolette'], ['poulet-tikka', 'Poulet tikka grillé, oignons et citron'],
+  ['curry-epice', 'Curry épicé et naan'], ['momos', 'Momos, raviolis vapeur, et leur sauce'], ['samossas', 'Samossas et crudités'],
+  ['assortiment-sauces', 'Plats indiens en cassolettes'], ['dal-chutneys', 'Dal et chutneys'], ['nouilles-sautees', 'Nouilles sautées aux légumes'],
+  ['entree-papadum', 'Entrée indienne et papadum'], ['desserts-kheer-gulab', 'Kheer, gulab jamun et halwa'], ['gulab-jamun', 'Gulab jamun'],
+  ['halwa-physalis', 'Halwa et physalis'], ['salle-bar', 'Décor népalais et indien'],
+].map(([n, alt]) => ({ src: `/site/c/plateaux-repas/himalaya/${n}.webp`, alt }));
+async function himalayaGalerie(store) {
+  if (await store.get('_migr/plateauHimalayaGalerie')) return;
+  const p = await store.get('produits/' + INDIEN_SLUG);
+  if (p) {
+    const deja = new Set((p.photos || []).map(ph => ph?.src || ph));
+    await store.set('produits/' + INDIEN_SLUG, { ...p, photos: [...(p.photos || []), ...HIMALAYA_GALERIE.filter(ph => !deja.has(ph.src))], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauHimalayaGalerie', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
    (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
@@ -1522,4 +1542,4 @@ async function titreTraiteur(store) {
   await store.set('_migr/plateauxTitreTraiteur', { at: new Date().toISOString() });
 }
 
-module.exports = { ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
