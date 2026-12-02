@@ -4618,7 +4618,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     res.set('Cache-Control', 'no-store').json({
       aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages),
       vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
-      plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
+      plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), origine: CMDP.origineDe(p) || 'autre' })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
       commandes: L.map(({ cmd, fiche, demandeId }) => ({ ...cmd, demandeId, lien: fiche?.token ? pcLien(fiche.token) : '', lienLivreur: fiche?.token ? plLienLivreur(fiche.token) : '', alerteLe: fiche?.alerteLe || '', envois: (fiche?.envois || []).slice(-20), livreur: fiche?.livreur || null, livreurEnvois: (fiche?.livreurEnvois || []).slice(-10), livreLe: fiche?.livreLe || '' })),
@@ -4628,14 +4628,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   A.put('/plateaux/reglages', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const c = await cat.get();
-    const reg = PCMD.nettoyerReglages(req.body || {}, pcPlateauxCatalogue(c));
+    const reg = PCMD.nettoyerReglages(req.body || {}, c.produits.filter(p => PCMD.estPlateau(p)));
     await store.set('plateauxAlertes/reglages', { ...reg, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
     audit(req.ctx, 'plateaux repas : qui prévenir', 'plateauxAlertes/reglages', `${reg.personnes.length} personne(s)`);
     res.json({ ok: true, reglages: reg });
   }));
   /* aperçu des messages, par personne, sur une commande imaginaire (ou la prochaine vraie commande) */
   A.post('/plateaux/apercu', sameSite, json, wrap(async (req, res) => {
-    const c = await cat.get(), P = PCMD.nettoyerReglages({ personnes: req.body?.personnes || [] }, pcPlateauxCatalogue(c)).personnes;
+    const c = await cat.get(), P = PCMD.nettoyerReglages({ personnes: req.body?.personnes || [] }, c.produits.filter(p => PCMD.estPlateau(p))).personnes;
     const demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     const cmd = PCMD.exemple(pcPlateauxCatalogue(c), demain);
     res.json({ apercus: P.map(p => { const k = PCMD.pourPersonne(cmd, p.plateaux.length ? { plateaux: [...p.plateaux] } : p); const kk = k.plateaux.length ? k : { ...cmd, plateaux: cmd.plateaux.slice(0, 1), nbPlateaux: cmd.plateaux[0]?.qte || 0 }; return { id: p.id, sms: PCMD.sms(kk, p.contenu, `${SITE}/plateaux-commande/exemple`), sujet: PCMD.sujet(kk, p.contenu) }; }) });

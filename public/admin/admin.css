@@ -3366,3 +3366,24 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-capp-i { flex-wrap: wrap; }
 .pl-capp-i > span { min-width: 200px; }
 @media (max-width: 700px) { .pl-capp-i > span { flex-basis: 100%; } }
+
+/* « Quels plateaux » : menu déroulant à cases, plusieurs spécialités (Jean-Luc, 2026-12-02) */
+.pl-qp { display: flex; flex-direction: column; gap: 4px; position: relative; }
+.pl-qpl { font-size: .85rem; font-weight: 600; color: #3b4a43; }
+.pl-dd { position: relative; }
+.pl-dd > summary { list-style: none; cursor: pointer; border: 1px solid #d9cfb8; background: #faf6ec; border-radius: 8px; padding: 9px 34px 9px 12px; font-weight: 600; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.pl-dd > summary::-webkit-details-marker { display: none; }
+.pl-dd > summary::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #1F3D36; }
+.pl-dd[open] > summary { border-color: #a5812f; box-shadow: 0 0 0 3px rgba(165,129,47,.15); }
+.pl-dd-p { position: absolute; z-index: 30; right: 0; left: 0; min-width: 300px; margin-top: 6px; background: #fff; border: 1px solid #d9cfb8; border-radius: 12px; padding: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.14); }
+.pl-dd-tous { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.pl-dd-t { margin: 10px 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #7a6a4f; font-weight: 600; }
+.pl-dd-o { display: flex; flex-wrap: wrap; gap: 6px; }
+.pl-dd-l { display: flex; flex-direction: column; gap: 2px; }
+.pl-dd-i { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; margin: 0; font-size: .92rem; cursor: pointer; }
+.pl-dd-i:hover { background: #faf6ec; }
+.pl-dd-i.on { background: #e9f1ec; font-weight: 600; }
+.pl-dd-b { margin: 10px 0 0; text-align: right; }
+@media (max-width: 700px) { .pl-dd-p { position: static; min-width: 0; box-shadow: none; } }
+.pl-dd-o .pl-ck { margin: 0; }
+@media (min-width: 701px) { .pl-dd-p { left: auto; width: 440px; } }
