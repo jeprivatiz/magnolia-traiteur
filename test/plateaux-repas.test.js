@@ -239,6 +239,7 @@ test('plateau de fruits de mer pour 2 : fiche, prix, section, livré le samedi',
     const p = c.bySlug.get('plateau-fruits-de-mer-pour-2');
     assert.equal(p.prixCents, 5900); assert.equal(p.coutCents, 4000); assert.equal(p.minCommandeCents, 5900); assert.equal(p.rangement, 'plateaux-mer');
     assert.equal(p.titre, 'Plateau de fruits de mer pour 2 (français)'); assert.equal(p.samedi, true);
+    assert.ok(!p.sousPhoto.some(l => /[Hh]omard|[Bb]igorneaux|[Pp]alourdes/.test(l)) && p.sousPhoto.some(l => /12 huîtres de pleine mer/.test(l)) && p.sousPhoto.some(l => /6 langoustines/.test(l)));
     assert.ok(p.sousPhoto.some(l => /rince-doigts/.test(l)) && p.sousPhoto.some(l => /caisse isotherme/.test(l)));
     const CMDP = require('../server/commande-plateaux');
     assert.equal(CMDP.regleJour('2026-12-05', [p]), '', 'samedi : livré');
