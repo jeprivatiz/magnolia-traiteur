@@ -2428,6 +2428,39 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), burgerVideo2: true });
   }
 
+  /* Feuilles de vigne au riz (buffet libanais, Jean-Luc, 2026-12-02) : 9,80 € TTC était le prix d'un lot de 5 pièces, pas d'une
+     portion. Vendues à la pièce : 9,80 ÷ 5 = 1,96 € TTC, minimum 5 pièces (= 9,80 €), puis 1,96 € par pièce en plus.
+     Prix d'achat divisé de même. Une fois ; modifiable ensuite au back-office. */
+  const RFv = await store.get('site/reglages');
+  if (RFv && !RFv.feuillesVignePiece) {
+    const p = await store.get('produits/feuilles-de-vigne-au-riz-libanais');
+    if (p && p.unite !== 'pièce') {
+      const piece = t => String(t ?? '').replace(/\bportions?\b/ig, m => /s$/i.test(m) ? 'pièces' : 'pièce');
+      const seo = {}; /* textes Google posés avec l'ancien prix : vidés, ils sont refaits au démarrage */
+      if (p.seoAuto) {
+        if (p.seoTitre === p.seoAuto.titre) seo.seoTitre = '';
+        if (p.seoDescription === p.seoAuto.description) seo.seoDescription = '';
+        seo.seoAuto = null;
+      }
+      const prix = p.prixCents != null ? Math.round(p.prixCents / 5) : 196;
+      await store.set('produits/feuilles-de-vigne-au-riz-libanais', { ...p, ...seo, prixCents: prix, prixTexte: null, unite: 'pièce', min: 5,
+        minimumTexte: 'Minimum de commande : 5 pièces', ...(p.coutCents != null ? { coutCents: Math.round(p.coutCents / 5) } : {}),
+        extrait: /pièce/i.test(p.extrait || '') ? p.extrait : String(p.extrait || '').replace(/^Feuilles de vigne au riz\s*:/, 'Feuilles de vigne au riz, vendues à la pièce :').replace('préparé par notre chef et livré prêt à servir', 'préparées par notre chef et livrées prêtes à servir'),
+        description: (p.description || []).map(piece), ...(p.sousPhoto ? { sousPhoto: Array.isArray(p.sousPhoto) ? p.sousPhoto.map(piece) : piece(p.sousPhoto) } : {}) });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), feuillesVignePiece: true });
+  }
+  /* Houmous (Jean-Luc, 2026-12-02) : reste à la portion, 1 portion = 100 g, 1,80 € TTC la portion (et non 9,10 €),
+     minimum 5 portions (500 g = 9,00 €). Prix d'achat ramené dans la même proportion. Une fois. */
+  const RHm = await store.get('site/reglages');
+  if (RHm && !RHm.houmous100g) {
+    const p = await store.get('produits/houmous-libanais');
+    if (p) await store.set('produits/houmous-libanais', { ...p, contenuPortion: '100 g', unite: 'portion', prixCents: 180, prixTexte: null,
+      ...(p.coutCents != null && p.prixCents ? { coutCents: Math.round(p.coutCents * 180 / p.prixCents) } : {}),
+      ...(p.seoAuto ? { seoAuto: null, ...(p.seoTitre === p.seoAuto.titre ? { seoTitre: '' } : {}), ...(p.seoDescription === p.seoAuto.description ? { seoDescription: '' } : {}) } : {}), min: Math.max(5, p.min || 0), minimumTexte: 'Minimum de commande : 5 portions (500 g)' });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), houmous100g: true });
+  }
+
   /* Mini pâtés antillais (morue, bœuf, porc) : 2,90 € TTC la pièce, et non 3,90 € la portion (Jean-Luc, 2026-11-25).
      Vendus à la pièce, minimum 5 (règle des produits à l'unité) ; plus aucune mention de portion dans la fiche. Une fois. */
   const RMp = await store.get('site/reglages');
