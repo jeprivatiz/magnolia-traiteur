@@ -4922,6 +4922,15 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     }
     res.set('Cache-Control', 'no-store').json({ plateaux: L });
   }));
+  /* cahier : toutes les fiches des plateaux en vente, à la suite (avec les prix, ou ?cuisine=1 sans les prix) */
+  A.get('/fiches-techniques/cahier', wrap(async (req, res) => {
+    const { produits } = await catalogueBrut();
+    const L = produits.filter(p => FT.estPlateau(p) && p.statut !== 'masque').sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'));
+    const fiches = [];
+    for (const p of L) { const id = p.id || p.slug; fiches.push({ p: { ...p, id }, f: await ficheTechDe({ ...p, id }) }); }
+    if (!fiches.length) return res.status(404).send('Aucun plateau en vente.');
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(FT.documentHtml({ fiches, R: (await store.get('site/reglages')) || {}, cuisine: !!req.query.cuisine, cahier: true, adresse: '/api/admin/fiches-techniques/cahier' }));
+  }));
   A.get('/fiches-techniques/:id', wrap(async (req, res) => {
     const id = idFiche(req.params.id), p = id && await store.get('produits/' + id);
     if (!p) return res.status(404).json({ error: 'Produit introuvable.' });
@@ -4940,7 +4949,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const id = idFiche(req.params.id), p = id && await store.get('produits/' + id);
     if (!p) return res.status(404).send('Produit introuvable.');
     const f = await ficheTechDe({ ...p, id });
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(FT.documentHtml({ p: { ...p, id }, f, R: (await store.get('site/reglages')) || {}, cuisine: !!req.query.cuisine }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(FT.documentHtml({ p: { ...p, id }, f, R: (await store.get('site/reglages')) || {}, cuisine: !!req.query.cuisine, adresse: '/api/admin/fiches-techniques/' + encodeURIComponent(id) + '/document' }));
   }));
 
   /* ---------- Validation tarifs (Jean-Luc, 2026-11-26) : fiches fournisseurs, document A4 à faire signer, scans signés ----------
