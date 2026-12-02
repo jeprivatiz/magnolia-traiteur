@@ -230,6 +230,7 @@ async function initPlateauxRepas(store) {
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
+  await plateauNepalaisPhotos(store);
   await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
@@ -1800,6 +1801,19 @@ const NEPALAIS_CHOIX = {
   plat: ['Daal bhaat tarkari (végétarien)', 'Bhutuwa, agneau et riz basmati', 'Chicken chilli et riz basmati', 'Chow chow au poulet'],
   dessert: ['Gulab jamun', 'Kheer, riz au lait indien', 'Halwa maison'],
 };
+/* Jean-Luc (2026-12-02) : sur le plateau népalais, la photo des momos au petit pot rouge passe à la fin de la galerie ;
+   la photo du riz et des trois plats en premier (« ça donnera plus envie »). Une fois. */
+async function plateauNepalaisPhotos(store) {
+  if (await store.get('_migr/plateauNepalaisPhotos')) return;
+  const p = await store.get('produits/' + NEPALAIS_SLUG);
+  if (p && (p.photos || []).length > 1) {
+    const momos = p.photos.filter(ph => /momos-vapeur/.test(ph.src || '')), autres = p.photos.filter(ph => !/momos-vapeur/.test(ph.src || ''));
+    const i = autres.findIndex(ph => /thali-curries-naan/.test(ph.src || ''));
+    if (i > 0) autres.unshift(...autres.splice(i, 1));
+    await store.set('produits/' + NEPALAIS_SLUG, { ...p, photos: [...autres, ...momos], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauNepalaisPhotos', { at: new Date().toISOString() });
+}
 async function plateauNepalaisOuvert(store) {
   if (await store.get('_migr/plateauNepalaisOuvert')) return;
   const p = await store.get('produits/' + NEPALAIS_SLUG);
@@ -1817,8 +1831,8 @@ async function plateauNepalaisOuvert(store) {
         '- **Dessert au choix** : gulab jamun, kheer (riz au lait indien) ou halwa maison',
         ...lignesBoisson, '',
         LIVRE.replace(' et pain', ''), DELAI],
-      photos: [{ ...PHOTO_NEPALAIS }, { src: '/site/c/plateaux-repas/himalaya-hd/thali-curries-naan.webp', alt: 'Currys, riz et légumes servis à la népalaise' },
-        { src: '/site/c/chinois-menus/nouilles-legumes-sans-logo-20261106.webp.webp', alt: 'Chow chow, nouilles sautées aux épices' }],
+      photos: [{ src: '/site/c/plateaux-repas/himalaya-hd/thali-curries-naan.webp', alt: 'Currys, riz et légumes servis à la népalaise' },
+        { src: '/site/c/chinois-menus/nouilles-legumes-sans-logo-20261106.webp.webp', alt: 'Chow chow, nouilles sautées aux épices' }, { ...PHOTO_NEPALAIS }],
       allergenes: ['Gluten', 'Lait', 'Fruits à coque', 'Moutarde'], allergenesAuto: false,
       ...(p.seoAuto && p.seoTitre === p.seoAuto.titre ? { seoTitre: null, seoDescription: null, seoAuto: null } : {}),
       groupes: [
