@@ -5627,6 +5627,7 @@
           <div class="g2"><label>TVA<select name="tva">${[5.5, 10, 20].map(t => `<option value="${t}"${+(p.tva ?? 10) === t ? ' selected' : ''}>${String(t).replace('.', ',')} %</option>`).join('')}</select></label></div>
           <label class="chk"><input type="checkbox" name="r_personnel" ${p.regles?.personnel ? 'checked' : ''}> Proposer le personnel de service</label>
           <label class="chk"><input type="checkbox" name="r_packs" ${p.regles?.packs ? 'checked' : ''}> Proposer les packs traiteur</label>
+          <label class="chk"><input type="checkbox" name="bientot" ${p.bientot ? 'checked' : ''}> ⏳ Bientôt disponible <small class="muted">(montré sur le site sans prix, avec « Bientôt disponible », et ne peut pas être commandé : décochez quand la fiche est prête)</small></label>
           <div class="props" data-props><span class="fourn-lab">Autres propositions pour ce produit <small>ex. sur « Bar à cocktail » : « Mobilier pour bar à cocktail ». Choisissez des produits du catalogue : sur la page de ce produit, le client peut les ajouter à sa sélection en un clic. Elles ne concernent que ce produit.</small></span>
             <div data-props-list></div>
             <button type="button" class="btn ghost sm" data-props-add>+ Ajouter une proposition</button></div>
@@ -5923,7 +5924,7 @@
       });
       const next = { ...p, titre: f.get('titre'), rubrique: f.get('rubrique'), sous: f.get('rubrique') === p.rubrique ? (f.get('sous') ?? p.sous ?? '') : '', autresSous: f.get('rubrique') === p.rubrique ? f.getAll('autresSous').filter(x => x !== f.get('sous')) : [], autresRubriques: f.getAll('autresRubriques').filter(x => x !== f.get('rubrique')), rangement: f.get('rangement') ?? p.rangement ?? '', statut: f.get('statut'), regime: f.get('regime') ?? p.regime ?? '', maison: !!f.get('maison'), extrait: f.get('extrait'), seoTitre: String(f.get('seoTitre') || '').trim(), seoDescription: String(f.get('seoDescription') || '').replace(/\s+/g, ' ').trim(), description: lignesNettes(f.get('description')), sousPhoto: lignesSousPhoto(f.get('sousPhoto')),
         prixCents: toCents(f.get('prix')), unite: f.get('unite'), contenuPortion: String(f.get('contenuPortion') || '').trim(), min: +f.get('min') || 1, minimumTexte: '', prixTexte: '', coutCents: achatTtc(toCents(f.get('cout')), +f.get('tva')), fournisseurs: fourn.slice(), fournisseur: undefined, tva: +f.get('tva'),
-        regles: { ...(p.regles || {}), personnel: f.get('r_personnel') ? (p.regles?.personnel || 'service') : null, packs: !!f.get('r_packs') },
+        regles: { ...(p.regles || {}), personnel: f.get('r_personnel') ? (p.regles?.personnel || 'service') : null, packs: !!f.get('r_packs') }, bientot: !!f.get('bientot'),
         propositions: props.map(b => ({ titre: String(b.titre || '').trim(), slugs: b.slugs.slice() })).filter(b => b.slugs.length),
         variantes: String(f.get('variantes')).split('\n').map(x => x.trim()).filter(Boolean), photos: photos.filter(x => !x.envoi).map(({ src, alt }) => ({ src, alt })), video: f.get('video') ? { src: f.get('video'), poster: f.get('poster') || '' } : null,
         sections, details: String(f.get('details')).split('\n').map(x => x.trim()).filter(Boolean), groupes, allergenes: f.getAll('al'), sansAllergene: !!f.get('sansAl') && !f.getAll('al').length, allergenesAuto: false };
