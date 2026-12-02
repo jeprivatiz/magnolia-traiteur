@@ -125,7 +125,7 @@ const SEO_DESC_19 = 'Plateaux repas faits maison livrés en Essonne : Villebon, 
 const SEO_DESC_FM = 'Plateaux repas faits maison livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
 const SEO_DESC = 'Plateaux repas livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
 const RUBRIQUE = {
-  slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia',
+  slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia Traiteur',
   accroche: 'Le déjeuner de bureau, livré',
   chapo: CHAPO,
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
@@ -213,6 +213,7 @@ async function initPlateauxRepas(store) {
   await himalaya(store);
   await japonais18(store);
   await origines(store);
+  await titreTraiteur(store);
   await japonaisCouverts(store);
   await boissonsAlcoolisees(store);
 }
@@ -1507,6 +1508,15 @@ async function bandeauCadre(store) {
   const r = await store.get('rubriques/' + SLUG);
   if (r && !r.bandeauPosition && r.bandeauVideo === BANDEAU_V) await store.set('rubriques/' + SLUG, { ...r, bandeauPosition: 'center 72%' });
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : grand titre « Les plateaux repas Magnolia Traiteur » (au lieu de « … Magnolia »). Titre tapé
+   autrement au back-office gardé. Une fois. */
+async function titreTraiteur(store) {
+  if (await store.get('_migr/plateauxTitreTraiteur')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && (!r.titrePage || /^Les plateaux repas(\s*[|\n]?\s*Magnolia)?$/.test(r.titrePage.trim()))) await store.set('rubriques/' + SLUG, { ...r, titrePage: RUBRIQUE.titrePage });
+  await store.set('_migr/plateauxTitreTraiteur', { at: new Date().toISOString() });
 }
 
 module.exports = { ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
