@@ -223,6 +223,7 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer(store);
   await biereIndienne(store);
   await plateauNepalais(store);
+  await plateauNepalaisOuvert(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -1634,6 +1635,47 @@ async function plateauNepalais(store) {
       photos: [{ ...PHOTO_NEPALAIS }], photosOrigine: [], allergenes: [], allergenesAuto: false });
   }
   await store.set('_migr/plateauNepalais', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : le plateau népalais ouvre, à composer comme le plateau indien (même fournisseur) : une entrée, un plat
+   et un dessert au choix, pris dans les Spécialités népalaises (desserts = les desserts indiens, aussi affichés côté népalais).
+   Prix comme le plateau indien du même fournisseur : 24,90 € TTC, achat −40 % (règle des plateaux), modifiable au back-office.
+   Boissons : celles du plateau indien (dont la Kingfisher). Plus « Bientôt disponible ». Seulement si la fiche attend encore
+   son contenu (bientot, sans prix). Une fois. */
+const NEPALAIS_CHOIX = {
+  entree: ['Momos, raviolis vapeur', 'Chicken 65', 'Tamatar ko soupe'],
+  plat: ['Daal bhaat tarkari (végétarien)', 'Bhutuwa, agneau et riz basmati', 'Chicken chilli et riz basmati', 'Chow chow au poulet'],
+  dessert: ['Gulab jamun', 'Kheer, riz au lait indien', 'Halwa maison'],
+};
+async function plateauNepalaisOuvert(store) {
+  if (await store.get('_migr/plateauNepalaisOuvert')) return;
+  const p = await store.get('produits/' + NEPALAIS_SLUG);
+  if (p && p.bientot && p.prixCents == null) {
+    const ind = await store.get('produits/' + INDIEN_SLUG);
+    const boisson = (ind?.groupes || []).filter(g => g.id === 'boisson' || g.id === 'alcool');
+    const lignesBoisson = (ind?.sousPhoto || []).filter(l => /^- \*\*Boissons? .*en supplément|abus d’alcool/.test(l));
+    if (!lignesBoisson.length) lignesBoisson.push(LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''));
+    const extrait = 'À composer : entrée, plat et dessert au choix · Momos, chicken 65 ou soupe de tomates · Daal bhaat, bhutuwa, chicken chilli ou chow chow.';
+    await store.set('produits/' + NEPALAIS_SLUG, { ...p, bientot: false, prixCents: 2490, coutCents: achat(2490), extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs du Népal, composé à votre goût pour chaque plateau :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Entrée au choix** : momos (raviolis népalais à la viande, cuits à la vapeur, sauce tomate relevée), chicken 65 (poulet mariné au gingembre et à l’ail, frit et relevé) ou tamatar ko soupe (soupe de tomates aux épices et à la coriandre)',
+        '- **Plat au choix** : daal bhaat tarkari (lentilles, riz et légumes, végétarien), bhutuwa (agneau sauté à la népalaise, riz basmati), chicken chilli (poulet sauté aux oignons et poivrons, riz basmati) ou chow chow au poulet (nouilles sautées aux épices népalaises)',
+        '- **Dessert au choix** : gulab jamun, kheer (riz au lait indien) ou halwa maison',
+        ...lignesBoisson, '',
+        LIVRE.replace(' et pain', ''), DELAI],
+      photos: [{ ...PHOTO_NEPALAIS }, { src: '/site/c/plateaux-repas/himalaya-hd/thali-curries-naan.webp', alt: 'Currys, riz et légumes servis à la népalaise' },
+        { src: '/site/c/chinois-menus/nouilles-legumes-sans-logo-20261106.webp.webp', alt: 'Chow chow, nouilles sautées aux épices' }],
+      allergenes: ['Gluten', 'Lait', 'Fruits à coque', 'Moutarde'], allergenesAuto: false,
+      ...(p.seoAuto && p.seoTitre === p.seoAuto.titre ? { seoTitre: null, seoDescription: null, seoAuto: null } : {}),
+      groupes: [
+        groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 momos et 1 chicken 65.', NEPALAIS_CHOIX.entree),
+        groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', NEPALAIS_CHOIX.plat),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', NEPALAIS_CHOIX.dessert),
+        ...boisson, GROUPE_SAC],
+      updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauNepalaisOuvert', { at: new Date().toISOString() });
 }
 
 module.exports = { NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

@@ -857,7 +857,7 @@ const LANDINGS = {
     uniteApresBuffets: true, // pas de formule : les plats tout de suite sous la présentation
     uniteSurtitre: 'À la carte',
     fin: 'Prêt à faire voyager vos invités ?',
-    autre: ['/plateaux-repas/plateau-repas-saveurs-de-katmandou', 'Bientôt : notre plateau repas népalais'],
+    autre: ['/plateaux-repas/plateau-repas-saveurs-de-katmandou', 'Découvrir aussi notre plateau repas népalais'],
   },
   'specialites-japonaises': {
     surtitre: 'Traiteur japonais · par Magnolia Traiteur',
