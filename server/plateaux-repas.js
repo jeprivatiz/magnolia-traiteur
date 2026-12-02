@@ -118,7 +118,8 @@ const PLATEAUX = [
 const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-froids', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
 const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
-const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO_7J = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré du lundi au samedi. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
 const SEO_DESC_19 = 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.';
@@ -213,6 +214,8 @@ async function initPlateauxRepas(store) {
   await himalaya(store);
   await japonais18(store);
   await origines(store);
+  /* Jean-Luc (2026-12-02) : plus de livraison de plateaux le dimanche → « 7 j/7 » retiré du chapeau, s'il est d'origine */
+  { const r = await store.get('rubriques/' + SLUG); if (r && r.chapo === CHAPO_7J) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO }); }
   await titreTraiteur(store);
   await japonaisCouverts(store);
   await boissonsAlcoolisees(store);
