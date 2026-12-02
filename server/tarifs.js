@@ -206,6 +206,8 @@ html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; background: #e9e4d8; font-family: Jost, 'Helvetica Neue', Arial, sans-serif; color: #1d2a24; }
 .barre { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 16px; background: #1d3b2f; color: #f4efe3; font-size: 14px; }
 .barre button { font: 600 15px Jost, sans-serif; border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer; background: #c9a56b; color: #1d3b2f; }
+.barre small { flex-basis: 100%; text-align: center; font-size: 12px; opacity: .85; }
+.barre small[hidden] { display: none; }
 .barre button.g { background: transparent; color: #f4efe3; border: 1px solid rgba(244,239,227,.5); }
 .pg { width: 210mm; height: 297mm; padding: 10mm; margin: 14px auto; background: #fff; box-shadow: 0 4px 22px rgba(0,0,0,.16); display: flex; flex-direction: column; overflow: hidden; page-break-after: always; break-after: page; }
 .pg:last-child { page-break-after: auto; break-after: auto; }
@@ -277,23 +279,31 @@ th.no { text-align: center; }
 body.pdf .pg { margin: 0; box-shadow: none; zoom: 1; }
 @media screen and (max-width: 820px) { .pg { zoom: .45; } }
 </style></head><body>
-<div class="barre"><span>${nb} page${nb > 1 ? 's' : ''} A4 · ${lignes.length} produit${lignes.length > 1 ? 's' : ''}</span><button type="button" onclick="telechargerPdf(this)">⬇ Télécharger le PDF (A4 exact)</button><button type="button" class="g" onclick="window.print()">🖨 Imprimer</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button></div>
+<div class="barre"><span>${nb} page${nb > 1 ? 's' : ''} A4 · ${lignes.length} produit${lignes.length > 1 ? 's' : ''}</span><button type="button" onclick="telechargerPdf(this)">⬇ Télécharger le PDF (A4 exact)</button><button type="button" class="g" onclick="imprimer(this)">🖨 Imprimer</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button><small id="aideIos" hidden>Sur iPhone, le PDF s’ouvre : touchez Partager ⬆ puis « Imprimer ».</small></div>
 <script>/* « Fermer » : window.close() est refusé quand l'onglet n'a pas été ouvert par le back-office (Safari, lien ouvert à la main) : on revient alors à l'écran Validation tarifs */
 function fermer() { try { if (window.opener && !window.opener.closed) { window.close(); } } catch (e) {} setTimeout(function () { location.href = '/admin#/tarifs/grille'; }, 250); }
 /* PDF du document (pièce jointe de l'e-mail au fournisseur) : chaque page A4 est photographiée telle quelle, puis assemblée */
 function charger(u) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { ko(new Error('Chargement impossible : ' + u)); }; document.head.appendChild(s); }); }
-/* « Télécharger le PDF » : le même PDF que celui joint à l'e-mail, page par page au format A4, identique sur Safari et Chrome */
-async function telechargerPdf(b) {
+/* « Télécharger le PDF » : le même PDF que celui joint à l'e-mail, page par page au format A4, identique sur Safari et Chrome.
+   iPhone / iPad (Jean-Luc, 2026-12-02 : « Imprimer » ne faisait rien) : window.print() est ignoré dans les navigateurs intégrés
+   aux applis et le téléchargement y est peu fiable ; on ouvre donc le PDF dans l'onglet, puis Partager › Imprimer. */
+var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function fabriquerPdf(b, action) {
   var t = b.textContent; b.disabled = true; b.textContent = 'Préparation du PDF…';
   try {
     var bin = atob(await window.versPdf()), u8 = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
-    a.download = (document.title.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s*·\s*/g, ' - ') || 'tarifs') + '.pdf';
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    if (action === 'ouvrir') { b.disabled = false; b.textContent = t; location.href = url; return; }
+    var a = document.createElement('a'); a.href = url;
+    a.download = (document.title.replace(/[^0-9A-Za-zÀ-ÿ' -]+/g, ' ').replace(/ +/g, ' ').trim() || 'tarifs') + '.pdf';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
   } catch (e) { alert('Le PDF n’a pas pu être préparé : ' + e.message); }
   b.disabled = false; b.textContent = t;
 }
+function telechargerPdf(b) { return fabriquerPdf(b, IOS ? 'ouvrir' : 'telecharger'); }
+function imprimer(b) { if (IOS) return fabriquerPdf(b, 'ouvrir'); window.print(); }
+if (IOS) document.addEventListener('DOMContentLoaded', function () { var a = document.getElementById('aideIos'); if (a) a.hidden = false; });
 window.versPdf = async function () {
   if (!window.html2canvas) await charger('/vendor/pdf/html2canvas.min.js');
   if (!window.jspdf) await charger('/vendor/pdf/jspdf.umd.min.js');
