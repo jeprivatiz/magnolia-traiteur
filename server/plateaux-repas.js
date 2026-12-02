@@ -226,6 +226,7 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer4(store);
   await plateauFruitsDeMer5(store);
   await plateauFruitsDeMer6(store);
+  await plateauFruitsDeMer7(store);
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
@@ -366,6 +367,28 @@ async function plateauFruitsDeMer6(store) {
       ...(p.coutCents === 4300 ? { coutCents: 4600 } : {}), updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauFruitsDeMer6', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 7e version) : + 6 crevettes roses (achat 5 €), pain de seigle en tranches (achat 2 €), bulots 300 g
+   pour le plateau (au lieu de 250 g par personne), pot de tarama au saumon de 90 g. Achat 46 € → 53 €. Prix de vente 79,90 € → 95 € TTC
+   (Jean-Luc), minimum de commande = 1 plateau. Une fois. */
+const MER_EXTRAIT_7 = 'Pour 2 personnes : 12 huîtres de pleine mer, 6 crevettes roses, crevettes grises, bulots et tarama au saumon, avec pain de seigle et beurre salé.';
+async function plateauFruitsDeMer7(store) {
+  if (await store.get('_migr/plateauFruitsDeMer7')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    let sp = (p.sousPhoto || []).map(l => /^- \*\*Bulots\*\* : 250 g/.test(l) ? '- **Bulots** : 300 g de bulots cuits pour le plateau'
+      : l === '- **Tarama** : un pot de tarama au saumon' ? '- **Tarama** : un pot de tarama au saumon (90 g)'
+      : l === '- **Pain et beurre** : pain coupé en tranches et 2 mini-plaquettes de beurre salé' ? '- **Pain et beurre** : pain de seigle coupé en tranches et 2 mini-plaquettes de beurre salé' : l);
+    if (!sp.some(l => /^- \*\*Crevettes roses\*\*/.test(l))) {
+      const i = sp.findIndex(l => /^- \*\*Crevettes grises\*\*/.test(l));
+      sp.splice(i >= 0 ? i : sp.length, 0, '- **Crevettes roses** : 6 crevettes roses cuites pour le plateau');
+    }
+    const ext = p.extrait === MER_EXTRAIT_6 ? MER_EXTRAIT_7 : p.extrait;
+    const photos = (p.photos || []).some(ph => /crevettes-roses/.test(ph?.src || ph)) ? p.photos : (() => { const L = (p.photos || []).slice(), i = L.findIndex(ph => /crevettes-grises/.test(ph?.src || ph)); L.splice(i >= 0 ? i : L.length, 0, { src: MER_BLANC('crevettes-roses-v3'), alt: 'Crevettes roses cuites' }); return L; })();
+    await store.set('produits/' + MER_SLUG, { ...p, sousPhoto: sp, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), photos,
+      ...(p.coutCents === 4600 ? { coutCents: 5300 } : {}), ...(p.prixCents === 7990 ? { prixCents: 9500 } : {}), ...(p.minCommandeCents === 7990 ? { minCommandeCents: 9500 } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer7', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
@@ -1808,4 +1831,4 @@ async function plateauNepalaisOuvert(store) {
   await store.set('_migr/plateauNepalaisOuvert', { at: new Date().toISOString() });
 }
 
-module.exports = { vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

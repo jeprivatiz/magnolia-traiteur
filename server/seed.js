@@ -1432,6 +1432,21 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('_migr/homardBretagne49', { at: new Date().toISOString() });
   }
 
+  /* Pain de seigle (Jean-Luc, 2026-12-02) : page Plateaux de fruits de mer, 4 € TTC, achat 2 € ; aussi servi dans le plateau
+     de fruits de mer pour 2. Créé une fois s'il n'existe pas ; photo provisoire (celle du petit pain des plateaux repas). */
+  if (!(await store.get('_migr/painSeigle'))) {
+    const ex = (await store.list('produits')).some(({ data: p }) => /^pain de seigle/i.test(p?.titre || ''));
+    if (!ex) {
+      const now = new Date().toISOString();
+      await store.set('produits/pain-de-seigle', { id: 'pain-de-seigle', slug: 'pain-de-seigle', rubrique: 'grand-large', autresRubriques: [], titre: 'Pain de seigle',
+        prixCents: 400, coutCents: 200, prixTexte: null, unite: 'pain', min: 1, minimumTexte: null,
+        extrait: 'Pain de seigle coupé en tranches, le compagnon des huîtres et des fruits de mer.', description: ['Pain de seigle coupé en tranches, le compagnon des huîtres et des fruits de mer.'],
+        photos: [{ src: require('./plateaux-repas').PHOTO_PAIN, alt: 'Pain de seigle' }], video: null, groupes: [], variantes: [], sections: [], details: [],
+        regles: {}, statut: 'visible', maison: false, tva: 10, allergenes: ['Gluten'], ordre: 900, creeLe: now, updatedAt: now });
+    }
+    await store.set('_migr/painSeigle', { at: new Date().toISOString() });
+  }
+
   /* Escape game (Jean-Luc, 2026-11-28) : escape game mobile installé sur le lieu de l'événement, 70 € TTC par personne,
      15 personnes minimum (prix d'achat 50 € par personne, jamais montré au client). Présentation dans la description sous le prix,
      détail en puces dans la description sous la photo ; plus de « Sur devis ». Le personnel de service et les packs vaisselle
