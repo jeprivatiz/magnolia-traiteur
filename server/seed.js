@@ -2493,6 +2493,34 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), grammagesAsie: true });
   }
 
+  /* Samoussas (Jean-Luc, 2026-12-02) : plus de « (1 portion = 1 samoussa) » dans le nom (retiré de PORTIONS, server/util.js) ;
+     tous vendus à la pièce. Le prix ne change pas (1 portion valait déjà 1 samoussa), sauf Samossa Chicken. Placé après grammagesAsie :
+     le poids de portion posé sur les samossas indiens est retiré. Une fois. */
+  const RSam9 = await store.get('site/reglages');
+  if (RSam9 && !RSam9.samoussasPiece) {
+    const piece = t => String(t ?? '').replace(/\s*\(1 portion = 1 samoussa\)/ig, '').replace(/\bportions?\b/ig, m => /s$/i.test(m) ? 'pièces' : 'pièce');
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || !/^sam[ou]+s+as?\b/i.test(p.titre || '') || (p.groupes || []).length) continue;
+      const seo = p.seoAuto ? { seoAuto: null, ...(p.seoTitre === p.seoAuto.titre ? { seoTitre: '' } : {}), ...(p.seoDescription === p.seoAuto.description ? { seoDescription: '' } : {}) } : {};
+      /* Samossa Chicken : 1,70 € TTC la pièce, achat 0,70 € (Jean-Luc, 2026-12-02) */
+      const prixSc = /^samossa chicken/i.test(p.titre) ? { prixCents: 170, coutCents: 70, prixTexte: null, aCompleter: false } : {};
+      await store.set('produits/' + id, { ...p, ...seo, ...prixSc, unite: 'pièce', contenuPortion: '', titre: piece(p.titre).trim(),
+        ...(p.minimumTexte ? { minimumTexte: piece(p.minimumTexte) } : {}), extrait: piece(p.extrait), description: (p.description || []).map(piece),
+        ...(p.sousPhoto ? { sousPhoto: Array.isArray(p.sousPhoto) ? p.sousPhoto.map(piece) : piece(p.sousPhoto) } : {}) });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), samoussasPiece: true });
+  }
+  /* Chicken Tandoori (Jean-Luc, 2026-12-02) : vendu à la pièce de 250 g, 7,90 € TTC, sans minimum. Une fois. */
+  const RTd = await store.get('site/reglages');
+  if (RTd && !RTd.chickenTandooriPiece) {
+    const id = 'chicken-tandoori-cuisses-de-poulet-marinees-roties-au-tandoor-indien', p = await store.get('produits/' + id);
+    if (p) {
+      const seo = p.seoAuto ? { seoAuto: null, ...(p.seoTitre === p.seoAuto.titre ? { seoTitre: '' } : {}), ...(p.seoDescription === p.seoAuto.description ? { seoDescription: '' } : {}) } : {};
+      await store.set('produits/' + id, { ...p, ...seo, prixCents: 790, prixTexte: null, unite: 'pièce', contenuPortion: '250 g', min: 1, minimumTexte: '' });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), chickenTandooriPiece: true });
+  }
+
   /* Mini pâtés antillais (morue, bœuf, porc) : 2,90 € TTC la pièce, et non 3,90 € la portion (Jean-Luc, 2026-11-25).
      Vendus à la pièce, minimum 5 (règle des produits à l'unité) ; plus aucune mention de portion dans la fiche. Une fois. */
   const RMp = await store.get('site/reglages');
