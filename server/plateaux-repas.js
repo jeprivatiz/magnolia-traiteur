@@ -16,6 +16,12 @@ const moisCle = (d = new Date(), plus = 0) => {
   const t = y * 12 + (m - 1) + plus; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`;
 };
 const moisLibelle = (cle = moisCle()) => { const [y, m] = String(cle).split('-').map(Number); return `${MOIS[m - 1] || ''} ${y}`; };
+/* date du jour à l'heure de Paris, ex. « Mardi 1er décembre 2026 » (Jean-Luc, 2026-12-01 : sous le titre du plateau du jour) */
+const jourLibelle = (d = new Date()) => {
+  const f = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(d).map(x => [x.type, x.value]));
+  const j = f.day === '1' ? '1er' : f.day;
+  return `${f.weekday.charAt(0).toUpperCase()}${f.weekday.slice(1)} ${j} ${f.month} ${f.year}`;
+};
 const horsDuMois = (p, cle = moisCle()) => Array.isArray(p?.moisPlateau) && p.moisPlateau.length > 0 && !p.moisPlateau.includes(cle);
 /* prix d'achat = prix de vente − 40 % (en entiers, pour éviter les erreurs d'arrondi) */
 const achat = c => Math.round(c * 6 / 10);
@@ -112,17 +118,21 @@ const PLATEAUX = [
 const SECTIONS = { parSections: true, ordreSections: ['plateaux-prestige', 'plateaux-jour', 'plateaux-froids', 'plateaux-repas'], titresSections: { 'plateaux-jour': 'Les plateaux du jour', 'plateaux-repas': 'Nos plateaux repas complets' } };
 const CHAPO_200 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, livraison dès 200 € de commande.';
 const CHAPO_150_BOIS = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
-const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO_7J = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré 7 j/7. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
+const CHAPO = 'Entrée, plat, fromage et dessert dans un plateau individuel prêt à déguster : le déjeuner de réunion livré du lundi au samedi. Commande la veille avant midi pour le lendemain ; livraison offerte à moins de 8 km de notre laboratoire, dès 150 € de commande.';
 const CHAPO_2 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7. À commander 48 h à l’avance, dès 3 plateaux.';
 const CHAPO_1 = 'Entrée, plat, fromage et dessert dans un joli plateau en bois : le déjeuner de réunion livré prêt à déguster, 7 j/7.';
+const SEO_DESC_19 = 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.';
+const SEO_DESC_FM = 'Plateaux repas faits maison livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
+const SEO_DESC = 'Plateaux repas livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
 const RUBRIQUE = {
-  slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia',
+  slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia Traiteur',
   accroche: 'Le déjeuner de bureau, livré',
   chapo: CHAPO,
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau individuel bien fermé, avec couverts, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
   seoTitre: 'Plateau repas Essonne (91) livré au bureau | Magnolia',
-  seoDescription: 'Plateaux repas faits maison livrés en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Dès 19,90 €, livraison offerte à 8 km.',
+  seoDescription: SEO_DESC,
   statut: 'visible', tva: 10, ...SECTIONS,
   photoAccueil: PH('tradition-francaise'), photo: PH('tradition-francaise'),
 };
@@ -194,6 +204,111 @@ async function initPlateauxRepas(store) {
   await minimum100(store);
   await caisseRefrigeree(store);
   await caissePhoto(store);
+  await seoSansPrix(store);
+  await faitMaisonExotiques(store);
+  await photoUnique(store);
+  await plateauLibanais(store);
+  await plateauEspagnol(store);
+  await photoDuJourRemise(store);
+  await plateauJaponais(store);
+  await himalaya(store);
+  await japonais18(store);
+  await origines(store);
+  /* Jean-Luc (2026-12-02) : plus de livraison de plateaux le dimanche → « 7 j/7 » retiré du chapeau, s'il est d'origine */
+  { const r = await store.get('rubriques/' + SLUG); if (r && r.chapo === CHAPO_7J) await store.set('rubriques/' + SLUG, { ...r, chapo: CHAPO }); }
+  await titreTraiteur(store);
+  await japonaisCouverts(store);
+  await boissonsAlcoolisees(store);
+}
+/* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
+   (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
+   champ `origine`. Un nouveau plateau : mettre son origine dans le titre au back-office. Une fois. */
+const ORIGINES = {
+  'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
+  'plateau-repas-saveurs-de-beyrouth': 'libanais', 'plateau-repas-fiesta-de-valence': 'espagnol', 'plateau-repas-fleur-de-kyoto': 'japonais',
+  'plateau-repas-bistrot-du-chef': 'français', 'plateau-repas-du-jour': 'français', 'plateau-repas-prestige': 'français',
+  'plateau-repas-riviera': 'français', 'plateau-repas-escale-oceane': 'français', 'plateau-repas-jardin-potager': 'français',
+  'plateau-repas-tradition-francaise': 'français',
+};
+async function origines(store) {
+  if (await store.get('_migr/plateauxOrigines')) return;
+  for (const [slug, o] of Object.entries(ORIGINES)) {
+    const p = await store.get('produits/' + slug);
+    if (!p || !p.titre) continue;
+    const titre = /\([^)]*\)\s*$/.test(p.titre) ? p.titre : `${p.titre} (${o})`;
+    await store.set('produits/' + slug, { ...p, titre, origine: o, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxOrigines', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-01/02, confirmé en connaissance de cause) : le plateau indien s'appelle « Palais de l’Himalaya » (au lieu de
+   « Palais de Jaipur »). Exception voulue à la règle « nom du fournisseur jamais visible », pour CE plateau seulement (NOM_PLATEAU_INDIEN,
+   retiré avant les contrôles INTERDIT de seo.js / textes.js / blog.js). L'adresse (plateau-repas-palais-de-jaipur) ne change pas,
+   pour ne casser ni les commandes ni les liens. Textes enregistrés (fiche et rubrique). Une fois. */
+const versHimalaya = v => typeof v === 'string' ? v.replace(/Palais de Jaipur/g, 'Palais de l’Himalaya') : Array.isArray(v) ? v.map(versHimalaya) : (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, versHimalaya(x)])) : v);
+async function himalaya(store) {
+  if (await store.get('_migr/plateauHimalaya')) return;
+  const p = await store.get('produits/' + INDIEN_SLUG);
+  if (p) await store.set('produits/' + INDIEN_SLUG, versHimalaya({ ...p, updatedAt: new Date().toISOString() }));
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, textesSections: versHimalaya(r.textesSections || {}), chapo: versHimalaya(r.chapo), introTexte: versHimalaya(r.introTexte) });
+  await store.set('_migr/plateauHimalaya', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-01) : le plateau du jour reprend sa photo d'avant (plateau noir : volaille sauce crème, flan, tarte aux pommes). Une fois. */
+async function photoDuJourRemise(store) {
+  if (await store.get('_migr/plateauDuJourPhotoRemise')) return;
+  const p = await store.get('produits/' + DU_JOUR_SLUG);
+  if (p && p.photosOrigine?.length && p.photos?.[0]?.src === PHOTO_UNIQUE.src) {
+    const { photosOrigine, ...reste } = p;
+    await store.set('produits/' + DU_JOUR_SLUG, { ...reste, photos: photosOrigine, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauDuJourPhotoRemise', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-01) : « comme c'est un brouillon », TOUS les plateaux prennent la même photo, celle du plateau kraft
+   (quiche, melon, salade, feuilleté, fromages). Les photos d'avant sont gardées dans `photosOrigine` (fiches) et
+   `photoOrigine` / `photoAccueilOrigine` (rubrique) pour les remettre plus tard. Une fois. */
+const PHOTO_UNIQUE = { src: PH('tradition-francaise-v3'), alt: 'Plateau repas Magnolia : quiche et melon, feuilleté sur salade, fromages et dessert' };
+async function photoUnique(store) {
+  if (await store.get('_migr/plateauxPhotoUnique')) return;
+  const now = new Date().toISOString();
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || [SAC_SLUG, DU_JOUR_SLUG].includes(p.slug || id)) continue; /* le plateau du jour garde sa photo (Jean-Luc, 2026-12-01) */
+    await store.set('produits/' + id, { ...p, photosOrigine: p.photosOrigine || p.photos || [], photos: [{ ...PHOTO_UNIQUE }], updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, photoOrigine: r.photoOrigine || r.photo || '', photoAccueilOrigine: r.photoAccueilOrigine || r.photoAccueil || '',
+    photo: PHOTO_UNIQUE.src, photoAccueil: PHOTO_UNIQUE.src });
+  await store.set('_migr/plateauxPhotoUnique', { at: now });
+}
+/* Jean-Luc (2026-12-01) : « fait maison » seulement sur les plateaux chinois, antillais, indien (et libanais) ; retiré des plateaux
+   français et des textes de la page qui le disaient pour tous. Sur les fiches et la rubrique enregistrées. Une fois. */
+const sansFaitMaison = t => typeof t !== 'string' ? t : t
+  .replace(/,\s*généreux et fait maison dans notre laboratoire de Villebon-sur-Yvette/gi, ', simple et généreux')
+  .replace(/,\s*tout est fait maison dans notre laboratoire de Villebon-sur-Yvette/gi, '')
+  .replace(/,\s*faits? maison,/gi, ',')
+  .replace(/\s+faits? maison\b/gi, '');
+const nettoieFM = v => Array.isArray(v) ? v.map(sansFaitMaison) : sansFaitMaison(v);
+async function faitMaisonExotiques(store) {
+  if (await store.get('_migr/plateauxFaitMaison')) return;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG || ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', INDIEN_SLUG].includes(p.slug || id) || /liban/i.test(p.slug || id)) continue;
+    const n = { ...p, extrait: nettoieFM(p.extrait), description: nettoieFM(p.description), sousPhoto: nettoieFM(p.sousPhoto), chapo: nettoieFM(p.chapo) };
+    if (JSON.stringify(n) !== JSON.stringify(p)) await store.set('produits/' + id, { ...n, updatedAt: new Date().toISOString() });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) {
+    const ts = Object.fromEntries(Object.entries(r.textesSections || {}).map(([k, v]) => [k, sansFaitMaison(v)]));
+    const n = { ...r, textesSections: ts, chapo: sansFaitMaison(r.chapo), introTexte: sansFaitMaison(r.introTexte), accroche: sansFaitMaison(r.accroche),
+      seoDescription: r.seoDescription === SEO_DESC_FM ? SEO_DESC : sansFaitMaison(r.seoDescription) };
+    if (JSON.stringify(n) !== JSON.stringify(r)) await store.set('rubriques/' + SLUG, n);
+  }
+  await store.set('_migr/plateauxFaitMaison', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-01) : plus de « Dès 19,90 € » dans la description (Google et aperçu du lien envoyé). Seulement si le texte est d'origine. Une fois. */
+async function seoSansPrix(store) {
+  if (await store.get('_migr/plateauxSeoSansPrix')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && r.seoDescription === SEO_DESC_19) await store.set('rubriques/' + SLUG, { ...r, seoDescription: SEO_DESC });
+  await store.set('_migr/plateauxSeoSansPrix', { at: new Date().toISOString() });
 }
 /* la photo de la caisse (Jean-Luc, 2026-12-01) remplace le dessin dans l'option « Gardez vos plateaux au frais ! ». Une fois. */
 async function caissePhoto(store) {
@@ -436,7 +551,7 @@ function zoneHtml() {
 const TITRES_MOIS = { 'plateaux-jour': 'Nos trois plateaux, toute l’année', 'plateaux-repas': 'Nos plateaux de {mois}' };
 const TEXTES_MOIS = {
   'plateaux-jour': 'Le Jardin de Canton, le Soleil des îles et notre Tradition française : nos trois incontournables, à commander toute l’année.',
-  'plateaux-repas': 'Le reste de notre carte, c’est selon l’humeur du chef ! Chaque mois, il compose de nouveaux plateaux avec les produits de saison qu’il a choisis, tout est fait maison dans notre laboratoire de Villebon-sur-Yvette.\nRevenez le mois prochain : la carte aura changé.',
+  'plateaux-repas': 'Le reste de notre carte, c’est selon l’humeur du chef ! Chaque mois, il compose de nouveaux plateaux avec les produits de saison qu’il a choisis.\nRevenez le mois prochain : la carte aura changé.',
 };
 async function duMois(store) {
   if (await store.get('_migr/plateauxDuMois1')) return;
@@ -713,7 +828,7 @@ async function plateauxFroids(store) {
     const ordre = (r.ordreSections || []).filter(k => !['plateaux-prestige', 'plateaux-froids'].includes(k));
     await store.set('rubriques/' + SLUG, { ...r, ordreSections: ['plateaux-prestige', 'plateaux-froids', ...ordre],
       titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Notre plateau Prestige', 'plateaux-froids': 'Nos plateaux froids' },
-      textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Trois plateaux 100 % froids, faits maison, prêts à déguster dès la fin de votre réunion : rien à réchauffer. Entrée, plat, fromage, dessert, pain et boisson au choix. Le Jardin potager est végétarien.' } });
+      textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Trois plateaux 100 % froids, prêts à déguster dès la fin de votre réunion : rien à réchauffer. Entrée, plat, fromage, dessert, pain et boisson au choix. Le Jardin potager est végétarien.' } });
   }
   await store.set('_migr/plateauxFroids', { at: now });
 }
@@ -925,6 +1040,229 @@ async function plateauIndien(store) {
   await store.set('_migr/plateauIndien', { at: new Date().toISOString() });
 }
 
+/* Jean-Luc (2026-12-01) : un plateau libanais rejoint les incontournables, à composer comme le Palais de Jaipur (un plateau
+   à la fois) : houmous et taboulé compris, un mezzé chaud, un plat, un accompagnement et un dessert au choix, pris dans la
+   carte du Buffet libanais ; pain pita compris. Plat chaud à réchauffer 2 min. Boissons en supplément comme partout
+   (1 €, pas de Tsingtao). Prix fixés par Jean-Luc : 27,90 € TTC, achat 15 €. Une fois. */
+const LIBANAIS_SLUG = 'plateau-repas-saveurs-de-beyrouth';
+const LIBANAIS_CHOIX = {
+  entree: ['2 falafels', '2 sambousseks à la viande', '2 fatayers aux épinards', '2 rikakats au fromage'],
+  plat: ['Chich taouk, poulet mariné grillé', 'Kefta de bœuf grillée aux épices', 'Moussaka libanaise, aubergines et pois chiches'],
+  accomp: ['Riz oriental aux vermicelles', 'Boulghour à la tomate'],
+  dessert: ['2 baklawas aux pistaches', 'Mouhalabié à la fleur d’oranger'],
+};
+async function plateauLibanais(store) {
+  if (await store.get('_migr/plateauLibanais')) return;
+  if (!(await store.get('produits/' + LIBANAIS_SLUG))) {
+    const f = fiche(['saveurs-de-beyrouth', 'Saveurs de Beyrouth', 2790, '', [], ['Gluten', 'Sésame', 'Fruits à coque', 'Lait'], '', false], 2);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'À composer : houmous et taboulé, mezzé chaud, plat, accompagnement et dessert au choix · Falafels, sambousseks ou fatayers · Chich taouk, kefta ou moussaka · Pain pita.';
+    await store.set('produits/' + LIBANAIS_SLUG, { ...f, id: LIBANAIS_SLUG, slug: LIBANAIS_SLUG, titre: 'Plateau Saveurs de Beyrouth', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2790, coutCents: 1500, chaud: true, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs du Liban, composé à votre goût pour chaque plateau :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Mezzés froids** : houmous et taboulé',
+        '- **Mezzé chaud au choix** : ' + ouListe(LIBANAIS_CHOIX.entree),
+        '- **Plat au choix, à réchauffer 2 min** : chich taouk (poulet mariné grillé), kefta de bœuf grillée aux épices ou moussaka libanaise (végétarienne)',
+        '- **Accompagnement au choix** : riz oriental aux vermicelles ou boulghour à la tomate',
+        '- **Pain** : pain pita libanais',
+        '- **Dessert au choix** : 2 baklawas aux pistaches ou mouhalabié à la fleur d’oranger',
+        LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '',
+        LIVRE, DELAI],
+      photos: [{ ...PHOTO_UNIQUE }], photosOrigine: [{ src: '/site/c/libanais-mezzes.webp.webp', alt: 'Mezzés libanais : houmous, taboulé et falafels' }],
+      groupes: [
+        { ...groupePlateau('entree', 'Votre mezzé chaud', 'mezzé', 'Un mezzé chaud par plateau, en plus du houmous et du taboulé. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 plateaux avec falafels et 1 avec fatayers.', LIBANAIS_CHOIX.entree), masc: true },
+        groupePlateau('plat', 'Votre plat', 'plat', 'Un plat par plateau. Indiquez combien de chaque.', LIBANAIS_CHOIX.plat),
+        groupePlateau('accompagnement', 'Votre accompagnement', 'accompagnement', 'Un accompagnement par plateau, pour aller avec le plat. Indiquez combien de chaque.', LIBANAIS_CHOIX.accomp),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', LIBANAIS_CHOIX.dessert),
+        boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('le Jardin de Canton et le Palais de Jaipur')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('le Jardin de Canton et le Palais de Jaipur', 'le Jardin de Canton, le Palais de Jaipur et les Saveurs de Beyrouth') } });
+  await store.set('_migr/plateauLibanais', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-01) : plateau espagnol dicté par Jean-Luc : empanadas en entrée, paella en plat (à réchauffer 2 min),
+   tarte maison en dessert, pain. Garniture des empanadas au choix (un plateau à la fois). Pas de « fait maison » sur la fiche
+   (réservé aux plateaux chinois, antillais, indien, libanais). Prix PROPOSÉ par Claude, à valider : 24,90 € TTC, achat −40 %.
+   Photo provisoire commune à tous les plateaux (brouillon). Une fois. */
+const ESPAGNOL_SLUG = 'plateau-repas-fiesta-de-valence';
+const ESPAGNOL_CHOIX = { entree: ['2 empanadas au bœuf', '2 empanadas au poulet', '2 empanadas aux légumes'] };
+async function plateauEspagnol(store) {
+  if (await store.get('_migr/plateauEspagnol')) return;
+  if (!(await store.get('produits/' + ESPAGNOL_SLUG))) {
+    const f = fiche(['fiesta-de-valence', 'Fiesta de Valence', 2490, '', [], ['Gluten', 'Crustacés', 'Mollusques', 'Poissons', 'Œufs', 'Lait', 'Céleri'], '', false], 3);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }] };
+    const extrait = 'Empanadas au choix · Paella royale à réchauffer 2 min au micro-ondes · Tarte maison · Pain.';
+    await store.set('produits/' + ESPAGNOL_SLUG, { ...f, id: ESPAGNOL_SLUG, slug: ESPAGNOL_SLUG, titre: 'Plateau Fiesta de Valence', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2490, coutCents: achat(2490), chaud: true, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux couleurs de l’Espagne, avec sa paella :', '',
+        '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
+        '- **Entrée au choix** : 2 empanadas au bœuf, au poulet ou aux légumes',
+        '- **Plat, à réchauffer 2 min** : paella royale (poulet, chorizo, gambas, moules et calamars, riz au safran)',
+        '- **Pain** : petit pain individuel',
+        '- **Dessert** : part de tarte maison',
+        LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''), '',
+        LIVRE, DELAI],
+      photos: [{ ...PHOTO_UNIQUE }], photosOrigine: [{ src: '/site/c/paella-royale/client-1.webp.webp', alt: 'Paella royale' }, { src: '/site/c/brochure/empanadas.webp', alt: 'Empanadas' }],
+      groupes: [
+        groupePlateau('entree', 'Vos empanadas', 'entrée', 'Deux empanadas par plateau, de la même garniture. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 au bœuf et 1 aux légumes.', ESPAGNOL_CHOIX.entree),
+        boisson, GROUPE_PAIN, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('le Palais de Jaipur et les Saveurs de Beyrouth')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('le Palais de Jaipur et les Saveurs de Beyrouth', 'le Palais de Jaipur, les Saveurs de Beyrouth et la Fiesta de Valence') } });
+  await store.set('_migr/plateauEspagnol', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : plateau japonais. Entrée au choix (soupe miso ou salade de chou), assortiment de 8 pièces
+   sushis et makis, dessert au choix (gâteau au chocolat, fondant au chocolat, cheesecake japonais trouvé par Claude).
+   Pas de pain. Boissons habituelles à 1 € + bière japonaise Asahi 33 cl à 3 € TTC, seulement sur ce plateau. Prix fixés
+   par Jean-Luc : 27,90 € TTC, achat 17,90 €. Photo commune provisoire en attendant le shooting. Une fois. */
+const JAPONAIS_SLUG = 'plateau-repas-fleur-de-kyoto';
+const OPTION_ASAHI = { id: 'biere-japonaise-asahi-33-cl', label: 'Bière japonaise Asahi (33 cl)', supCents: 300, coutCents: 180, unite: 'bière' };
+const JAPONAIS_CHOIX = {
+  entree: ['Soupe miso', 'Salade de chou à la japonaise'],
+  dessert: ['Gâteau au chocolat', 'Fondant au chocolat', 'Cheesecake japonais'],
+};
+async function plateauJaponais(store) {
+  if (await store.get('_migr/plateauJaponais')) return;
+  if (!(await store.get('produits/' + JAPONAIS_SLUG))) {
+    const f = fiche(['fleur-de-kyoto', 'Fleur de Kyoto', 2790, '', [], ['Poissons', 'Soja', 'Sésame', 'Gluten', 'Œufs', 'Lait'], '', false], 4);
+    const boisson = { ...GROUPE_BOISSON, titre: 'Vos boissons', libre: true, facultatif: true, legende: 'en supplément',
+      aide: 'Les boissons sont en supplément : 1 € TTC, la bière japonaise Asahi 3 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.',
+      options: [...GROUPE_BOISSON.options.map(o => ({ ...o, supCents: 100, unite: 'boisson' })), { ...OPTION_BIERE, supCents: 100, coutCents: 150, unite: 'bière' }, { ...OPTION_ASAHI }] };
+    const extrait = 'À composer : soupe miso ou salade de chou · Assortiment de 8 sushis et makis · Gâteau au chocolat, fondant ou cheesecake japonais.';
+    await store.set('produits/' + JAPONAIS_SLUG, { ...f, id: JAPONAIS_SLUG, slug: JAPONAIS_SLUG, titre: 'Plateau Fleur de Kyoto', rangement: 'plateaux-jour', moisPlateau: [],
+      prixCents: 2790, coutCents: 1790, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs du Japon, composé à votre goût pour chaque plateau :', '',
+        '- **Entrée au choix** : soupe miso (à réchauffer 1 minute au micro-ondes) ou salade de chou à la japonaise, sauce sésame',
+        '- **Plat** : assortiment de 8 pièces, sushis et makis',
+        '- **Dessert au choix** : gâteau au chocolat, fondant au chocolat ou cheesecake japonais (gâteau au fromage soufflé, léger comme un nuage)',
+        '- **Boisson en supplément** : 1 € TTC (Coca-Cola, Coca-Cola Zéro, eau Evian 50 cl, eau pétillante San Pellegrino 50 cl, jus d’orange ou bière Heineken 33 cl) ; bière japonaise Asahi 33 cl 3 € TTC', '',
+        'Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette, sauce soja, wasabi et gingembre.', DELAI],
+      photos: [{ ...PHOTO_UNIQUE }], photosOrigine: [],
+      groupes: [
+        groupePlateau('entree', 'Votre entrée', 'entrée', 'Une entrée par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 soupes miso et 1 salade de chou.', JAPONAIS_CHOIX.entree),
+        groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', JAPONAIS_CHOIX.dessert),
+        boisson, GROUPE_SAC] });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  const T = r && (r.textesSections || {})['plateaux-jour'];
+  if (T && T.includes('les Saveurs de Beyrouth et la Fiesta de Valence')) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('les Saveurs de Beyrouth et la Fiesta de Valence', 'les Saveurs de Beyrouth, la Fiesta de Valence et la Fleur de Kyoto') } });
+  await store.set('_migr/plateauJaponais', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : le Fleur de Kyoto passe à 18 pièces : 6 sushis saumon, 6 California rolls et 6 makis en
+   assortiment, avec wasabi, sauce soja salée et sauce soja sucrée. Composition écrite sur la carte du plateau (extrait)
+   et sur la fiche. Prix inchangé. Seulement si les textes sont encore ceux d'origine. Une fois. */
+const JAPONAIS_EXTRAIT_18 = '18 pièces : 6 sushis saumon, 6 California rolls et 6 makis en assortiment · Soupe miso ou salade de chou · Dessert au choix.';
+const JAPONAIS_PLAT_18 = '- **Plat** : assortiment de 18 pièces : 6 sushis saumon, 6 California rolls en assortiment et 6 makis en assortiment, avec wasabi, sauce soja salée et sauce soja sucrée';
+const JAPONAIS_LIVRE_18 = 'Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette, wasabi, sauce soja salée, sauce soja sucrée et gingembre.';
+async function japonais18(store) {
+  if (await store.get('_migr/plateauJaponais18')) return;
+  const p = await store.get('produits/' + JAPONAIS_SLUG);
+  if (p) {
+    const ext = /8 sushis et makis/.test(p.extrait || '') ? JAPONAIS_EXTRAIT_18 : p.extrait;
+    const sousPhoto = (p.sousPhoto || []).map(l => l === '- **Plat** : assortiment de 8 pièces, sushis et makis' ? JAPONAIS_PLAT_18 : /^Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette, sauce soja, wasabi et gingembre\.$/.test(l) ? JAPONAIS_LIVRE_18 : l);
+    await store.set('produits/' + JAPONAIS_SLUG, { ...p, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauJaponais18', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : sur le plateau japonais, le client choisit pour chaque plateau des couverts classiques ou des
+   baguettes. Groupe « Vos couverts » ajouté avant les boissons ; phrase de livraison ajustée. Une fois. */
+const GROUPE_COUVERTS_JP = { ...groupePlateau('couverts', 'Vos couverts', 'couvert', 'Pour ce plateau : des couverts classiques ou des baguettes, comme vous préférez.', ['Couverts (fourchette, couteau, cuillère)', 'Baguettes']), masc: true };
+async function japonaisCouverts(store) {
+  if (await store.get('_migr/plateauJaponaisCouverts')) return;
+  const p = await store.get('produits/' + JAPONAIS_SLUG);
+  if (p && !(p.groupes || []).some(g => g.id === 'couverts')) {
+    const G = (p.groupes || []).slice();
+    const i = G.findIndex(g => g.id === 'boisson');
+    G.splice(i >= 0 ? i : G.length, 0, GROUPE_COUVERTS_JP);
+    const sousPhoto = (p.sousPhoto || []).map(l => /^Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette/.test(l)
+      ? l.replace('avec baguettes, couverts, serviette', 'avec couverts ou baguettes au choix, serviette') : l);
+    const iD = sousPhoto.findIndex(l => /^- \*\*Dessert/.test(l));
+    if (iD >= 0) sousPhoto.splice(iD + 1, 0, '- **Couverts au choix** : couverts (fourchette, couteau, cuillère) ou baguettes');
+    await store.set('produits/' + JAPONAIS_SLUG, { ...p, groupes: G, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauJaponaisCouverts', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : sur tous les plateaux, deux blocs de boissons séparés : « Boissons sans alcool » (softs, 1 €) et
+   « Boissons alcoolisées » : les bières (Heineken, Tsingtao sur le chinois, Asahi sur le japonais) + 4 bouteilles de 75 cl à
+   partager prises dans La cave de Magnolia (vin rouge, blanc, rosé, champagne André Diligent), au prix et au coût de la cave,
+   TVA 20 %, avec « L’abus d’alcool est dangereux pour la santé ». Le Prestige (boisson incluse) ne change pas. Une fois. */
+const MODERATION = 'L’abus d’alcool est dangereux pour la santé, à consommer avec modération.';
+const BOUTEILLES_PLATEAUX = [
+  ['bouteille-vin-rouge', 'jean-des-valanges-pinot-noir-rouge', 'Vin rouge', 1590],
+  ['bouteille-vin-blanc', 'jean-des-valanges-chardonnay-blanc', 'Vin blanc', 1590],
+  ['bouteille-vin-rose', 'batti-batti-2024-rose', 'Vin rosé', 1590],
+  ['bouteille-champagne-andre-diligent', 'champagne-andre-diligent', 'Champagne André Diligent', 2850],
+];
+/* Jean-Luc (2026-12-02) : paquet de glaçons 1 kg à 2 € TTC (achat 0,50 €) dans les boissons alcoolisées, et sa fiche dans
+   La cave de Magnolia (accessoires), photo des glaçons de la cave. */
+const GLACONS_SLUG = 'paquet-de-glacons-1-kg';
+const GLACONS_PHOTO = { src: 'https://images.pexels.com/photos/11931271/pexels-photo-11931271.jpeg?auto=compress&cs=tinysrgb&w=1600', alt: 'Glaçons' };
+const OPTION_GLACONS = { id: 'paquet-glacons-1-kg', label: 'Paquet de glaçons (1 kg)', supCents: 200, coutCents: 50, unite: 'paquet', ligne: 'Paquet de glaçons (1 kg)', photos: [GLACONS_PHOTO.src] };
+async function ficheGlacons(store) {
+  if (await store.get('produits/' + GLACONS_SLUG)) return;
+  const extrait = 'Un paquet de 1 kg de glaçons, livré avec votre commande pour garder vos boissons bien fraîches.';
+  await store.set('produits/' + GLACONS_SLUG, { id: GLACONS_SLUG, slug: GLACONS_SLUG, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'accessoires',
+    titre: 'Paquet de glaçons (1 kg)', prixCents: 200, coutCents: 50, prixTexte: null, unite: 'paquet', min: 1, minimumTexte: null, extrait,
+    description: [extrait, 'Glaçons alimentaires en paquet fermé de 1 kg : de quoi rafraîchir environ une bouteille de vin, de champagne ou quelques boissons.', 'À garder au congélateur jusqu’au moment de servir.'],
+    sections: [], details: [], photos: [GLACONS_PHOTO], video: null, groupes: [], variantes: [], regles: {}, ordre: 95,
+    statut: 'visible', maison: false, tva: 10, allergenes: [], aCompleter: false, createdAt: new Date().toISOString() });
+}
+const euros = c => (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
+async function boissonsAlcoolisees(store) {
+  if (await store.get('_migr/plateauxAlcools')) return;
+  await ficheGlacons(store);
+  const bouteilles = [];
+  for (const [id, slug, nom, prix] of BOUTEILLES_PLATEAUX) {
+    const c = await store.get('produits/' + slug);
+    const vin = c && !/^Champagne/.test(nom) ? ' ' + String(c.titre || '').replace(/,\s*vin (rouge|blanc|rosé)$/i, '').replace(/\s*\(.*\)$/, '') : '';
+    const label = `${nom}${vin} (bouteille 75 cl)`;
+    bouteilles.push({ id, label, supCents: c?.prixCents || prix, coutCents: c?.coutCents ?? Math.round((c?.prixCents || prix) * 0.8), tva: 20, unite: 'bouteille', ligne: label,
+      ...(c?.photos?.[0] ? { photos: [c.photos[0].src || c.photos[0]] } : {}) });
+  }
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    const G = p.groupes || [];
+    const ib = G.findIndex(g => g.id === 'boisson');
+    if (ib < 0 || !G[ib].libre || G.some(g => g.id === 'alcool')) continue;
+    const softs = (G[ib].options || []).filter(o => !/biere/.test(o.id));
+    const bieres = (G[ib].options || []).filter(o => /biere/.test(o.id));
+    const sansAlcool = { ...G[ib], titre: 'Boissons sans alcool', options: softs,
+      aide: 'Les boissons sans alcool sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.' };
+    const alcool = { id: 'alcool', titre: 'Boissons alcoolisées', singulier: 'boisson', unite: 'boisson', legende: 'en supplément', par: 'plateau', mode: 'quantites',
+      libre: true, facultatif: true, minParVariete: 1, max: null, exact: false,
+      aide: 'Bières et bouteilles de 75 cl à partager, en supplément. Indiquez combien de chaque, ou rien. ' + MODERATION,
+      options: [...bieres, ...bouteilles, { ...OPTION_GLACONS }] };
+    const groupes = [...G.slice(0, ib), sansAlcool, alcool, ...G.slice(ib + 1)];
+    const ligneSoft = '- **Boissons sans alcool en supplément** : 1 € TTC (' + softs.map(o => o.label.replace(/^(Eau|Jus)/, m => m.toLowerCase())).join(', ') + ')';
+    const ligneAlcool = '- **Boissons alcoolisées en supplément** : ' + bieres.map(o => o.label.replace(/^Bière /, 'bière ') + ' ' + euros(o.supCents) + ' TTC').join(', ')
+      + (bieres.length ? ' ; ' : '') + 'bouteilles de 75 cl à partager : ' + bouteilles.map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ') + ' TTC ; paquet de glaçons 1 kg 2 € TTC';
+    const sousPhoto = [];
+    let fait = false;
+    for (const l of p.sousPhoto || []) {
+      if (/^- \*\*Boisson(s)? (en supplément|au choix)/.test(l) && !fait) { sousPhoto.push(ligneSoft, ligneAlcool, '*' + MODERATION + '*'); fait = true; }
+      else sousPhoto.push(l);
+    }
+    if (!fait) { const iL = sousPhoto.findIndex(l => /^Livré dans/.test(l)); sousPhoto.splice(iL >= 0 ? iL : sousPhoto.length, 0, ligneSoft, ligneAlcool, '*' + MODERATION + '*', ''); }
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxAlcools', { at: new Date().toISOString() });
+}
+
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
    pour la boisson du plateau Prestige. Prix proposés par Claude (à valider), achat dans le rapport des vins de la cave.
    Photos : haut des bouteilles de la cave, sans étiquette, en attendant de vraies photos. Une fois. */
@@ -999,7 +1337,7 @@ async function plateauDuJour(store) {
     const extrait = 'Quiche lorraine et jeunes pousses · Suprême de volaille, sauce crème aux champignons, flan de légumes · Brie de Meaux · Tarte fine aux pommes · Pain.';
     await store.set('produits/' + DU_JOUR_SLUG, { ...f, id: DU_JOUR_SLUG, slug: DU_JOUR_SLUG, titre: 'Le plateau du jour', rangement: 'plateaux-prestige', moisPlateau: [],
       prixCents: 2490, coutCents: achat(2490), chaud: true, extrait, description: [extrait],
-      sousPhoto: ['Le déjeuner de la maison, généreux et fait maison dans notre laboratoire de Villebon-sur-Yvette :', '',
+      sousPhoto: ['Le déjeuner de la maison, simple et généreux :', '',
         '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
         '- **Entrée** : quiche lorraine individuelle et sa salade de jeunes pousses',
         '- **Plat, à réchauffer 2 min** : suprême de volaille, sauce crème aux champignons, et son flan de légumes',
@@ -1026,7 +1364,7 @@ async function plateauDuJour(store) {
   const r = await store.get('rubriques/' + SLUG);
   if (r) await store.set('rubriques/' + SLUG, { ...r,
     titresSections: { ...(r.titresSections || {}), 'plateaux-prestige': 'Le plateau du jour', 'plateaux-froids': 'Nos plateaux du mois ({mois})' },
-    textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Nos trois plateaux froids, faits maison, prêts à déguster : entrée, plat, fromage, dessert et pain ; le Jardin potager est végétarien. Et notre plateau Prestige, haut de gamme, avec son plat chaud à réchauffer 2 minutes au micro-ondes et sa boisson incluse.' } });
+    textesSections: { ...(r.textesSections || {}), 'plateaux-froids': 'Nos trois plateaux froids, prêts à déguster : entrée, plat, fromage, dessert et pain ; le Jardin potager est végétarien. Et notre plateau Prestige, haut de gamme, avec son plat chaud à réchauffer 2 minutes au micro-ondes et sa boisson incluse.' } });
   await store.set('_migr/plateauDuJour', { at: now });
 }
 
@@ -1175,4 +1513,13 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { DU_JOUR_SLUG, INDIEN_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-12-02) : grand titre « Les plateaux repas Magnolia Traiteur » (au lieu de « … Magnolia »). Titre tapé
+   autrement au back-office gardé. Une fois. */
+async function titreTraiteur(store) {
+  if (await store.get('_migr/plateauxTitreTraiteur')) return;
+  const r = await store.get('rubriques/' + SLUG);
+  if (r && (!r.titrePage || /^Les plateaux repas(\s*[|\n]?\s*Magnolia)?$/.test(r.titrePage.trim()))) await store.set('rubriques/' + SLUG, { ...r, titrePage: RUBRIQUE.titrePage });
+  await store.set('_migr/plateauxTitreTraiteur', { at: new Date().toISOString() });
+}
+
+module.exports = { ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

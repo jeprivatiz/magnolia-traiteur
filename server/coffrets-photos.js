@@ -251,4 +251,45 @@ async function initBonbons79(store) {
   await store.set('_migr/bonbons79', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initBonbons79, COFFRETS, BONBONS };
+/* Jean-Luc (2026-12-01) : sa propre photo (grand plateau kraft de charcuteries, fromages, olives, cornichons, tomates
+   cerises et abricots secs, avec leurs étiquettes) devient la photo principale. L'ancienne photo est gardée derrière,
+   dans la galerie de la fiche. Une seule fois. */
+const CHARCUTERIES4 = { src: D + 'plateau-charcuteries-4.webp', alt: 'Grand plateau kraft de charcuteries : jambon cru, bresaola, rosettes, filet de porc, comté, olives et cornichons' };
+async function initCharcuteries4(store) {
+  if (await store.get('_migr/charcuteries4')) return;
+  const p = await store.get('produits/plateau-de-charcuteries');
+  if (p) {
+    const autres = (p.photos || []).filter(x => x && x.src && x.src !== CHARCUTERIES4.src);
+    await store.set('produits/plateau-de-charcuteries', { ...p, photos: [CHARCUTERIES4, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/charcuteries4', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-01, 22 h 19) : la même photo, retouchée par lui sans les petits drapeaux, remplace la version à
+   drapeaux (même recadrage). L'ancienne photo reste derrière dans la galerie. Une seule fois. */
+const CHARCUTERIES5 = { src: D + 'plateau-charcuteries-5.webp', alt: CHARCUTERIES4.alt };
+async function initCharcuteries5(store) {
+  if (await store.get('_migr/charcuteries5')) return;
+  const p = await store.get('produits/plateau-de-charcuteries');
+  if (p) {
+    const autres = (p.photos || []).filter(x => x && x.src && x.src !== CHARCUTERIES4.src && x.src !== CHARCUTERIES5.src);
+    await store.set('produits/plateau-de-charcuteries', { ...p, photos: [CHARCUTERIES5, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/charcuteries5', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-01, 22 h 26) : sa photo (grand plat laqué de nigiris, tamagos, makis et californias) devient la photo
+   principale du « Grand plateau de sushis en assortiment » (75 pièces, aussi dans Coffrets & plateaux). L'ancienne
+   photo reste derrière dans la galerie. Une seule fois. */
+const SUSHIS75 = { slug: 'plateau-japonais-75-pieces', src: '/site/sushis/grand-plateau-75-jl.webp', alt: 'Grand plateau de sushis : nigiris saumon, thon, crevette, tamago, makis et californias' };
+async function initSushis75(store) {
+  if (await store.get('_migr/sushis75Photo1')) return;
+  const p = await store.get('produits/' + SUSHIS75.slug);
+  if (p) {
+    const autres = (p.photos || []).filter(x => x && x.src && x.src !== SUSHIS75.src);
+    await store.set('produits/' + SUSHIS75.slug, { ...p, photos: [{ src: SUSHIS75.src, alt: SUSHIS75.alt }, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/sushis75Photo1', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initCharcuteries4, initCharcuteries5, initSushis75, initBonbons79, SUSHIS75, CHARCUTERIES4, CHARCUTERIES5, COFFRETS, BONBONS };

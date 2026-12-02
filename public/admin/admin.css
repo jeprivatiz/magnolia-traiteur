@@ -3158,3 +3158,105 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pc-sugg .pc-sgnew { border-top: 1px dashed #d9cfb8; border-radius: 0 0 8px 8px; }
 .pc-sugg .pc-sgnew b { color: var(--bo-green, #1F3D36); }
 .pc-sugg .pc-cherche { font-style: italic; }
+
+/* plateau du jour (Jean-Luc, 2026-12-01) */
+.pl-menu { margin-top: 6px; min-width: 260px; }
+.pl-menu summary { cursor: pointer; color: var(--bo-green, #1F3D36); font-weight: 600; font-size: .9rem; }
+.pl-menu summary span { color: #a5812f; font-weight: 500; text-decoration: underline; margin-left: 4px; }
+.pl-menu ul { margin: 6px 0 4px; padding-left: 18px; font-size: .88rem; }
+.pl-menu li b { display: inline-block; min-width: 62px; color: #7a6a4f; }
+.pdj-def { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.pdj-table input { min-width: 150px; font-size: .88rem; padding: 6px 8px; }
+.pdj-table input::placeholder { color: #a99d86; }
+.pdj-table tr.pdj-sp td:first-child b { color: #a5812f; }
+
+/* liste des plateaux suivis, repliée après Enregistrer (Jean-Luc, 2026-12-02) */
+.pl-choisis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; }
+.pl-choix[hidden] { display: none !important; }
+
+/* Qui prévenir : fiches repliées, une ligne Prénom NOM + flèche (Jean-Luc, 2026-12-02) */
+.pl-plie { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 2px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pl-plie b { font-size: 1.05rem; }
+.pl-plie small { font-size: .82rem; }
+.pl-fl { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #f3efe3; border: 1px solid #e3d6b4; color: #1F3D36; font-size: 1.1rem; }
+.pl-pers.ouverte .pl-plie { margin-bottom: 8px; }
+.pl-corps[hidden] { display: none !important; }
+
+/* paiement des plateaux et clients en compte (Jean-Luc, 2026-12-02) */
+.pl-table tr.pl-np td { background: #fdf3f2; }
+.pl-table tr.pl-np td:first-child { box-shadow: inset 4px 0 0 #b3261e; }
+.pl-nonpaye { display: inline-block; margin-top: 6px; padding: 5px 10px; border-radius: 8px; background: #b3261e; color: #fff; font-weight: 700; font-size: .82rem; line-height: 1.3; text-align: left; animation: plClign 1.2s ease-in-out infinite; }
+.pl-nonpaye small { font-weight: 500; color: #fff !important; opacity: .95; }
+@keyframes plClign { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pl-nonpaye { animation: none; } }
+.pl-paye { display: inline-block; margin-top: 6px; }
+.pl-facsel { display: block; margin-top: 6px; width: auto; max-width: 220px; font-size: .85rem; padding: 6px 8px; }
+.pl-ct { font-size: .8rem; }
+.pl-cpt-tot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pl-cpt-tot h2 { font-size: 2rem; margin: 2px 0; }
+.pl-cpt-n { text-align: center; } .pl-cpt-n b { display: block; font-size: 1.6rem; }
+.pl-cpt { border: 1px solid #e6dfcf; border-radius: 12px; padding: 14px; margin: 12px 0; background: #fffdf8; }
+.pl-cpt.bloque { border-color: #e8b4ae; background: #fdf3f2; }
+.pl-cpt-h { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pl-cpt-h h3 { margin: 0 0 4px; }
+.pl-cpt-m { text-align: right; } .pl-cpt-m b { display: block; font-size: 1.4rem; } .pl-cpt-m small { color: #7a6a4f; }
+.pl-cpt-t { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .9rem; }
+.pl-cpt-t th, .pl-cpt-t td { padding: 6px 8px; border-bottom: 1px solid #eee6d6; text-align: left; } .pl-cpt-t .n { text-align: right; }
+.pl-cpt-t tr.pl-retard td { background: #fdecea; }
+
+/* blocs repliables des Plateaux repas (Jean-Luc, 2026-12-02) */
+.plx-tout { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.plx-tete { cursor: pointer; }
+.box > .plx-tete, .pl-jour > .plx-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.box > h2.plx-tete, .pl-jour > h3.plx-tete { margin-bottom: 0; }
+.plx-ferme { padding-bottom: 12px; }
+.plx-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 2px; cursor: pointer; font: inherit; font-size: .88rem; font-weight: 500; color: #7a6a4f; text-align: right; }
+.plx-res { display: none; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plx-ferme > .plx-tete .plx-res { display: inline; }
+.plx-fl { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f3ecdc; color: #1F3D36; font-size: 1rem; transition: transform .2s; }
+.plx-ferme > .plx-tete .plx-fl { transform: rotate(-90deg); }
+.plx-corps { margin-top: 10px; }
+.plx-corps[hidden] { display: none !important; }
+.pl-cpt-h.plx-tete { align-items: center; }
+.pdj-fl { background: #f3ecdc; border: 0; border-radius: 50%; width: 26px; height: 26px; margin-right: 8px; cursor: pointer; color: #1F3D36; transition: transform .2s; transform: rotate(90deg); vertical-align: middle; }
+.pdj-plie .pdj-fl { transform: none; }
+.pdj-table tr.pdj-plie td:not(:first-child):not(.pdj-res) { display: none; }
+.pdj-table tr:not(.pdj-plie) td.pdj-res { display: none; }
+.pdj-res { color: #7a6a4f; font-size: .88rem; }
+.pdj-sp .pdj-res { color: #a5812f; font-weight: 600; }
+@media (max-width: 700px) { .plx-res { max-width: 32ch; } .plx-tout { margin-left: 0; width: 100%; } }
+
+/* capacité par plateau (Jean-Luc, 2026-12-02) */
+.pl-capp { margin: 12px 0; padding: 12px; border: 1px solid #e6dfcf; border-radius: 10px; background: #fffdf8; }
+.pl-capp > p { margin: 0 0 8px; }
+.pl-capp-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.pl-capp-i { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #eee6d6; border-radius: 8px; background: #fff; margin: 0; }
+.pl-capp-i.on { border-color: #c9a85a; background: #fffaf0; }
+.pl-capp-i > span { flex: 1; display: flex; flex-direction: column; font-size: .9rem; }
+.pl-capp-i input { width: 110px; padding: 6px 8px; }
+.pl-capp-i > small { color: #7a6a4f; }
+/* demandes d'ouverture de compte (CRM › Plateaux repas, 2026-12-02) */
+.dc-badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: #b3402f; color: #fff; font-size: .75rem; line-height: 20px; text-align: center; margin-left: 4px; }
+.dc-regle { background: #fffaf0; border: 1px solid #e2c98f; border-radius: 10px; padding: 10px 14px; margin: 10px 0 0; }
+.dc-f label small { display: block; font-weight: 400; }
+.dc-let { margin: 10px 0; border: 1px dashed #cdbf9f; border-radius: 10px; padding: 8px 12px; background: #fffdf8; }
+.dc-let summary { cursor: pointer; font-weight: 600; }
+.dc-let textarea { width: 100%; margin-top: 8px; font: inherit; font-size: .95rem; line-height: 1.5; }
+.dc-b { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.dc-c { border: 1px solid #e6dcc6; border-radius: 12px; padding: 14px 16px; margin: 10px 0; background: #fff; }
+.dc-c.avalider { border-color: #e2c98f; background: #fffaf0; box-shadow: 0 0 0 3px rgba(201,162,74,.15); }
+.dc-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.dc-h h3 { margin: 0 0 2px; font-size: 1.05rem; }
+.dc-r { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: .9rem; }
+.dc-r span { background: #f6f1e6; border-radius: 8px; padding: 4px 9px; }
+.dc-ok { color: #1d5b34; margin: 10px 0 0; }
+.dc-ouv { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: #fff; border: 1.5px solid #c9a24a; display: grid; gap: 8px; }
+.dc-ouv p { margin: 0; }
+.dc-ouv .g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dc-ouv button { justify-self: start; }
+.dc-a { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dc-ap { width: min(760px, 96vw); }
+.dc-ap iframe { width: 100%; height: 70vh; border: 1px solid #e6dcc6; border-radius: 8px; background: #efe9dc; }
+.dc-ap .row { justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pc-caution { margin-top: 8px; }
+@media (max-width: 700px) { .dc-ouv .g4 { grid-template-columns: 1fr 1fr; } }

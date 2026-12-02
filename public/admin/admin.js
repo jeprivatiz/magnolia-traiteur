@@ -671,20 +671,22 @@
     const d = PL.d = await api(A + '/plateaux');
     PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
     PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
-    const tab = ['prevenir', 'livreurs'].includes(onglet) ? onglet : 'commandes';
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a></nav>`;
+    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures'].includes(onglet) ? onglet : 'commandes';
+    if (tab === 'comptes') PL.comptes = await api(A + '/plateaux/comptes');
+    if (tab === 'ouvertures') PL.dc = await api(A + '/comptes-demandes');
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
-    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : plCommandes(d)));
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
-  const plVitrine = d => `<section class="box pl-vit"><h2>🍱 Plateaux en vente sur le site</h2>
+  const plVitrine = d => `<section class="box pl-vit" data-plx="vitrine" data-resume="${(() => { const v = d.vitrine || [], k = v.filter(p => p.rupture).length; return `${v.length - k} en vente${k ? ` · ${k} retiré${k > 1 ? 's' : ''}` : ''}`; })()}"><h2>🍱 Plateaux en vente sur le site</h2>
       <p class="muted sm">Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas et ne peut plus être commandé. Recochez-le pour le remettre en vente.</p>
       <div class="pl-vit-l">${(d.vitrine || []).map(p => `<label class="pl-vit-i${p.rupture ? ' off' : ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}<span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) : ''} · <span data-vitetat>${p.rupture ? '⛔ Retiré (rupture)' : '✅ En vente'}</span></small></span><input type="checkbox" data-vit="${esc(p.slug)}"${p.rupture ? '' : ' checked'}></label>`).join('') || '<p class="muted">Aucun plateau.</p>'}</div></section>`;
   /* paiement en espèces à la livraison, proposé ou non sur le site (Jean-Luc, 2026-12-01) */
-  const plEspeces = d => `<section class="box pl-esp"><h2>💵 Paiement en espèces à la livraison</h2>
+  const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${d.especes ? 'Activé' : 'Désactivé'}"><h2>💵 Paiement en espèces à la livraison</h2>
       <p class="muted sm">Quand c’est activé, le client peut choisir de payer le livreur en espèces (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC. Désactivé : le choix disparaît du site, il reste le virement (et la carte quand elle sera branchée).</p>
       <label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>Proposer le paiement en espèces sur le site</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span></section>`;
   function plCommandes(d) {
@@ -693,25 +695,169 @@
     const cap = d.capacite || { actif: false, max: 50, fermes: [] };
     const plein = dt => (cap.fermes || []).includes(dt) || (cap.actif && (d.parJour?.[dt] || 0) >= cap.max);
     const jauge = dt => { const n = d.parJour?.[dt] || 0; if ((cap.fermes || []).includes(dt)) return '<span class="pill d-refuse">🔒 Jour fermé</span>'; if (!cap.actif) return ''; const pc = Math.min(100, Math.round(n / cap.max * 100)); return `<div class="pl-jauge${plein(dt) ? ' plein' : ''}" title="${n} / ${cap.max}"><span style="width:${pc}%"></span></div><small class="pl-jl">${plein(dt) ? '⛔ Complet : le site refuse les nouvelles commandes' : `${n} / ${cap.max} · encore ${cap.max - n} possibles`}</small>`; };
-    const capBox = `<section class="box pl-cap"><h2>🏭 Capacité de production</h2>
+    const nf = (cap.fermes || []).length;
+    const capBox = `<section class="box pl-cap" data-plx="capacite" data-resume="${cap.actif ? `Limité à ${cap.max} plateaux par jour` : 'Pas de limite globale'}${Object.keys(cap.parPlateau || {}).length ? ` · ${Object.keys(cap.parPlateau).length} plateau${Object.keys(cap.parPlateau).length > 1 ? 'x' : ''} limité${Object.keys(cap.parPlateau).length > 1 ? 's' : ''}` : ''}${nf ? ` · ${nf} jour${nf > 1 ? 's' : ''} fermé${nf > 1 ? 's' : ''}` : ''}"><h2>🏭 Capacité de production</h2>
       <p class="muted sm">Quand un jour est plein, le site refuse les nouvelles commandes de plateaux pour ce jour-là et affiche : <i>« Nous sommes complets pour le … : nous ne pouvons plus prendre de commande de plateaux repas pour ce jour-là. Merci de choisir une autre date de livraison. »</i></p>
-      <div class="pl-cap-l"><label class="chk pl-cap-on"><input type="checkbox" id="capon"${cap.actif ? ' checked' : ''}> Limiter à</label><select id="capmax">${[...new Set([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, cap.max])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === cap.max ? ' selected' : ''}>${n} plateaux</option>`).join('')}</select><span>par jour</span></div>
+      <div class="pl-cap-l"><label class="chk pl-cap-on"><input type="checkbox" id="capon"${cap.actif ? ' checked' : ''}> Limiter à</label><select id="capmax">${[...new Set([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, cap.max])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === cap.max ? ' selected' : ''}>${n} plateaux</option>`).join('')}</select><span>par jour, tous plateaux confondus</span></div>
+      <div class="pl-capp"><p><b>Par plateau</b> <span class="muted sm">: le nombre maximum que vous pouvez préparer par jour. Une fois atteint, le plateau n’est plus proposé aux clients pour ce jour-là (les autres plateaux et les autres jours restent possibles). Case vide = pas de limite.</span></p>
+      <div class="pl-capp-l">${(d.vitrine || []).map(p => { const m = (cap.parPlateau || {})[p.slug] || '', pleins = m ? Object.entries(d.parJourPlateau || {}).filter(([, j]) => (j[p.slug] || 0) >= m).map(([dt]) => dt).sort() : []; return `<label class="pl-capp-i${m ? ' on' : ''}"><span><b>${esc(p.nom)}</b>${pleins.length ? `<small class="pl-sans">Complet : ${pleins.slice(0, 4).map(dt => esc(dateFr(dt, { weekday: 'short', day: 'numeric', month: 'short' }))).join(', ')}${pleins.length > 4 ? '…' : ''}</small>` : ''}</span><input type="number" min="1" max="5000" inputmode="numeric" data-capp="${esc(p.slug)}" value="${m}" placeholder="pas de limite" aria-label="Plateaux ${esc(p.nom)} au plus par jour"><small>par jour</small></label>`; }).join('')}</div></div>
       <div class="pl-cap-l"><span><b>Fermer un jour</b> (plus aucune commande ce jour-là) :</span><input type="date" id="capjour" min="${esc(auj)}"><button type="button" class="btn ghost sm" data-capadd>🔒 Fermer ce jour</button></div>
       <div class="pl-fermes">${(cap.fermes || []).map(f => `<span class="pl-ferme">🔒 ${esc(plJour(f))} <button type="button" class="lnk" data-capdel="${esc(f)}" title="Rouvrir ce jour">Rouvrir</button></span>`).join('') || '<span class="muted sm">Aucun jour fermé.</span>'}</div>
       <p class="pl-cap-b"><button type="button" class="btn vt-or" data-capsave>💾 Enregistrer la capacité</button></p></section>`;
-    const recap = d.recap.length ? `<section class="box"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p>${jauge(r.date)}<ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
+    const totR = d.recap.reduce((t, r) => t + r.plateaux, 0);
+    const recap = d.recap.length ? `<section class="box" data-plx="recap" data-resume="${d.recap.length} jour${d.recap.length > 1 ? 's' : ''} · ${String(totR).replace('.', ',')} plateau${totR > 1 ? 'x' : ''}"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour" data-plx="j-${esc(r.date)}" data-resume="${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''} · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p>${jauge(r.date)}<ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
     const etatAl = c => c.statut !== 'accepte' ? '<span class="pill d-relance">⏳ Pas encore signée</span>' : c.alerteLe ? `<span class="pill d-accepte" title="${esc((c.envois || []).map(e => `${e.nom} · ${e.canal === 'sms' ? 'SMS' : 'e-mail'}${e.ok ? '' : ' (échec)'}`).join('\n'))}">✓ Équipe prévenue · ${esc(dateFr(c.alerteLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : '<span class="pill d-refuse">Équipe pas encore prévenue</span>';
     const qui = c => { const n = [...new Set((c.envois || []).filter(e => e.ok).map(e => e.nom))]; return n.length ? `<small class="vt-sub">→ ${esc(n.join(', '))}</small>` : ''; };
-    const rows = L.map(c => `<tr><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
-      <td><b>${esc(c.client.nom || '—')}</b>${c.client.societe ? `<small class="vt-sub">${esc(c.client.societe)}</small>` : ''}<small class="vt-sub">${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))}</small></td>
-      <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small></td>
-      <td class="nw n">${euros(c.ttcCents)}<small class="vt-sub"><a href="#/devis/${esc(c.devisId)}">${esc(c.numero)}</a></small>${c.paiement === 'especes' || c.especesCents ? '<small class="vt-sub"><span class="pill d-relance" title="Le livreur encaisse le montant en espèces (appoint demandé)">💵 Espèces à la livraison</span></small>' : c.paiement === 'carte' ? '<small class="vt-sub">💳 Carte</small>' : c.paiement === 'virement' ? '<small class="vt-sub">🏦 Virement</small>' : ''}</td>
+    const rows = L.map(c => `<tr${c.statut === 'accepte' && c.etatPaiement === 'nonpaye' ? ' class="pl-np"' : ''}><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
+      <td><b>${esc(c.client.nom || '—')}</b>${c.client.societe ? `<small class="vt-sub">${esc(c.client.societe)}</small>` : ''}<small class="vt-sub">${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))}</small><small class="vt-sub pl-ct">${c.client.tel ? '📱 ' + esc(c.client.tel) : '<span class="pl-sans">📱 pas de portable</span>'} · ${c.client.email ? '✉ ' + esc(c.client.email) : '<span class="pl-sans">✉ pas d’e-mail</span>'}${c.clientId && (!c.client.tel || !c.client.email) ? ` <a class="lnk" href="#/clients/${esc(c.clientId)}?edit=1">Compléter</a>` : ''}</small></td>
+      <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.filter(x => !x.menu).map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small>${c.plateaux.filter(x => x.menu).map(x => plMenuHtml(x)).join('')}</td>
+      <td class="nw n">${euros(c.ttcCents)}<small class="vt-sub"><a href="#/devis/${esc(c.devisId)}">${esc(c.numero)}</a></small>${c.paiement === 'especes' || c.especesCents ? '<small class="vt-sub"><span class="pill d-relance" title="Le livreur encaisse le montant en espèces (appoint demandé)">💵 Espèces à la livraison</span></small>' : c.paiement === 'carte' ? '<small class="vt-sub">💳 Carte</small>' : c.paiement === 'virement' ? '<small class="vt-sub">🏦 Virement</small>' : ''}${c.statut === 'accepte' ? plPayeHtml(c) : ''}</td>
       <td>${etatAl(c)}${qui(c)}</td>
       <td class="pl-lv">${plCaseLivreur(c, d)}</td>
-      <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button></td></tr>`).join('');
+      <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button>${c.statut === 'accepte' ? `<select class="pl-facsel" data-plfac="${esc(c.devisId)}" aria-label="Envoyer la facture"><option value="">🧾 ${c.factures?.some(f => f.envoyeeLe) ? 'Renvoyer la facture' : 'Envoyer la facture'}…</option><option value="email"${c.client.email ? '' : ' disabled'}>par e-mail</option><option value="sms"${c.client.tel ? '' : ' disabled'}>par SMS</option><option value="les2"${c.client.email && c.client.tel ? '' : ' disabled'}>par e-mail et SMS</option></select>${(c.factures || []).map(f => `<small class="vt-sub"><a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.envoyeeLe ? ' · envoyée le ' + esc(dateFr(f.envoyeeLe, { day: 'numeric', month: 'short' })) : ' · pas encore envoyée'}</small>`).join('')}` : ''}</td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
-    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
+    const nNp = L.filter(c => c.statut === 'accepte' && c.etatPaiement === 'nonpaye').length;
+    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box" data-plx="commandes" data-plx-def="1" data-resume="${L.length} commande${L.length > 1 ? 's' : ''}${nNp ? ` · ⛔ ${nNp} non payée${nNp > 1 ? 's' : ''}` : ''}"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
       ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
+  }
+  /* ---------- blocs repliables (Jean-Luc, 2026-12-02) : chaque bloc de Plateaux repas se replie sur son titre + un court résumé ;
+     la flèche (ou un clic sur le titre) le déplie. État mémorisé sur cet appareil. ---------- */
+  const plxEtat = () => { try { return JSON.parse(localStorage.getItem('mg_plplie') || '{}') || {}; } catch { return {}; } };
+  const plxSauve = (cles, ouvert) => { const E = plxEtat(); for (const k of cles) E[k] = ouvert; try { localStorage.setItem('mg_plplie', JSON.stringify(E)); } catch {} };
+  const plxMettre = (el, ouvert) => {
+    el.classList.toggle('plx-ferme', !ouvert);
+    const c = el.querySelector(':scope > .plx-corps'); if (c) c.hidden = !ouvert;
+    el.querySelector(':scope > .plx-tete .plx-btn')?.setAttribute('aria-expanded', String(ouvert));
+  };
+  function plPliage(onglet) {
+    const E = plxEtat();
+    $$('.content [data-plx]').forEach(el => {
+      if (el.dataset.plxPret) return;
+      const tete = el.querySelector(':scope > .pl-tete, :scope > h2, :scope > h3, :scope > .pl-tour-h, :scope > .pl-cpt-h, :scope > .pl-ptete');
+      if (!tete) return;
+      el.dataset.plxPret = '1';
+      const cle = onglet + ':' + el.dataset.plx;
+      const corps = document.createElement('div'); corps.className = 'plx-corps';
+      let n = tete.nextSibling; while (n) { const x = n.nextSibling; corps.appendChild(n); n = x; }
+      el.appendChild(corps);
+      tete.classList.add('plx-tete');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'plx-btn'; b.title = 'Déplier ou replier';
+      b.innerHTML = `<span class="plx-res">${esc(el.dataset.resume || '')}</span><span class="plx-fl" aria-hidden="true">▾</span>`;
+      tete.appendChild(b);
+      tete.addEventListener('click', e => {
+        if (e.target.closest('a, input, select, textarea, label, button:not(.plx-btn)')) return;
+        const ouvert = el.classList.contains('plx-ferme');
+        plxMettre(el, ouvert); plxSauve([cle], ouvert);
+      });
+      plxMettre(el, cle in E ? !!E[cle] : el.dataset.plxDef === '1');
+    });
+  }
+  function plToutPlier(onglet, ouvert) {
+    const cles = [];
+    $$('.content [data-plx]').forEach(el => { plxMettre(el, ouvert); cles.push(onglet + ':' + el.dataset.plx); });
+    $$('[data-pdjj]').forEach(tr => { tr.classList.toggle('pdj-plie', !ouvert); tr.querySelector('[data-pdjfl]')?.setAttribute('aria-expanded', String(ouvert)); cles.push('dujour:jj-' + tr.dataset.pdjj); });
+    plxSauve(cles, ouvert);
+    if (onglet === 'prevenir' && PL.pers.length) { plLire(); PL.pers.forEach(p => { p._fiche = ouvert; }); plDessiner(); }
+  }
+  /* ---------- paiement des commandes et clients en compte (Jean-Luc, 2026-12-02) ---------- */
+  const plPayeHtml = c => ({
+    paye: '<span class="pill d-accepte pl-paye">✅ Payée</span>',
+    compte: '<span class="pill d-envoye pl-paye" title="Client en compte : il paie sur facture, à 30 jours">💳 Client en compte</span>',
+    especes: `<span class="pill d-relance pl-paye">💶 ${euros(c.encaisserCents)} à encaisser à la livraison</span>`,
+    nonpaye: `<span class="pl-nonpaye">⛔ NON PAYÉE${c.resteCents ? ' · ' + euros(c.resteCents) : ''}<br><small>Encaisser avant de livrer</small></span>${c.compteBloque ? `<small class="vt-sub pl-sans">Compte bloqué : ${esc(c.compteBloque)}</small>` : ''}<a class="lnk sm" href="#/devis/${esc(c.devisId)}">Noter le paiement</a>`,
+  })[c.etatPaiement] || '';
+  function plComptes(d) {
+    if (!d) return '';
+    const auj = new Date().toISOString().slice(0, 10);
+    const carte = g => `<article class="pl-cpt${g.bloque ? ' bloque' : ''}" data-plx="e-${esc(g.entrepriseId || g.nom)}" data-resume="${euros(g.encoursCents)} dehors${g.bloque ? ' · ⛔ bloqué' : ''}"><div class="pl-cpt-h"><div><h3>🏢 ${g.entrepriseId ? `<a href="#/clients/entreprises/${esc(g.entrepriseId)}">${esc(g.nom)}</a>` : esc(g.nom)}</h3><small class="muted">${g.siret ? 'SIRET ' + esc(g.siret) : '<span class="pl-sans">SIRET manquant</span>'} · ${g.clients.map(c => `<a href="#/clients/${esc(c.id)}">${esc(c.nom)}</a> (${c.commandes} commandes payées)`).join(', ')}</small></div>
+      <div class="pl-cpt-m"><b>${euros(g.encoursCents)}</b><small>dehors sur ${euros(g.plafondCents || d.plafondCents)}</small>${g.cautionCents ? `<small>🔒 caution ${euros(g.cautionCents)}</small>` : '<small class="pl-sans">pas de caution notée</small>'}</div></div>
+      <div class="pl-jauge${g.encoursCents > (g.plafondCents || d.plafondCents) ? ' plein' : ''}"><span style="width:${Math.min(100, Math.round(g.encoursCents / (g.plafondCents || d.plafondCents) * 100))}%"></span></div>
+      ${g.bloque ? `<p class="pl-sans"><b>⛔ Compte bloqué</b> : ${esc(g.clients.filter(c => c.bloque).map(c => c.raison).join(' ; '))}. Ses nouvelles commandes repassent en paiement immédiat.</p>` : ''}
+      ${g.clients.flatMap(c => c.impayes).length ? `<table class="pl-cpt-t"><thead><tr><th>Commande</th><th>Livraison</th><th>Facture</th><th class="n">Reste dû</th></tr></thead><tbody>${g.clients.flatMap(c => c.impayes.map(i => ({ ...i, retard: c.retard }))).map(i => `<tr${i.factures.some(f => i.retard.includes(f.numero)) ? ' class="pl-retard"' : ''}><td><a href="#/devis/${esc(i.devisId)}">${esc(i.numero)}</a></td><td>${esc(i.date ? dateFr(i.date, { day: 'numeric', month: 'short', year: 'numeric' }) : '')}</td><td>${i.factures.map(f => `<a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.echeance ? ` · à payer le ${esc(dateFr(f.echeance, { day: 'numeric', month: 'short' }))}${f.echeance < auj ? ' <b class="pl-sans">en retard</b>' : ''}` : ''}`).join('<br>') || '<span class="muted">pas encore facturée</span>'}</td><td class="n">${euros(i.resteCents)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">Rien à encaisser : tout est réglé.</p>'}</article>`;
+    return `<section class="box hl pl-cpt-tot"><div><p class="rk-eye">Notre argent dehors</p><h2>${euros(d.totalCents)}</h2><p class="muted sm">Commandes livrées ou à livrer, pas encore réglées, des clients en compte${d.retardCents ? ` · <b class="pl-sans">dont ${euros(d.retardCents)} en retard</b>` : ''}.</p></div><div class="pl-cpt-n"><b>${d.entreprises.length}</b><small>entreprise${d.entreprises.length > 1 ? 's' : ''} en compte</small></div></section>
+      <section class="box" data-plx="entreprises" data-resume="${d.entreprises.length} entreprise${d.entreprises.length > 1 ? 's' : ''} · ${euros(d.totalCents)} dehors"><h2>💳 Entreprise par entreprise</h2><p class="muted sm">Les règles : entreprises seulement (SIRET), avec un chèque de caution non encaissé d’au moins ${euros(d.plafondCents)} (ou à partir de ${d.minimum} commandes payées), paiement à ${d.delaiJours} jours. <b>Plafond d’impayés = montant de la caution</b> (1 500 € de caution = 1 500 € de commandes ; sans caution : ${euros(d.plafondCents)}). Dès qu’une facture est en retard ou que le plafond est dépassé, le compte est bloqué tout seul et les commandes repassent en paiement immédiat. On met un client en compte sur sa fiche (case « Client en compte »).</p>
+      ${d.entreprises.length ? d.entreprises.map(carte).join('') : '<p class="muted">Aucun client en compte pour l’instant.</p>'}</section>`;
+  }
+  /* ---------- demandes d'ouverture de compte (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM ---------- */
+  const DC_ETAT = { envoyee: ['📨 Envoyée, en attente', 'd-envoye'], remplie: ['✍️ Signée : à valider', 'd-relance'], ouvert: ['✅ Compte ouvert', 'd-accepte'], refusee: ['⛔ Refusée', 'd-refuse'] };
+  const dcDate = x => x ? dateFr(x, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  function plOuvertures(D) {
+    if (!D) return '';
+    const L = D.demandes, aValider = L.filter(x => x.statut === 'remplie');
+    const ligne = x => {
+      const r = x.reponse, [et, cl] = DC_ETAT[x.statut] || ['', ''];
+      const env = (x.envois || []).slice(-1)[0];
+      return `<article class="dc-c${x.statut === 'remplie' ? ' avalider' : ''}" data-dc="${esc(x.id)}"><div class="dc-h"><div><h3>🏢 ${esc(r?.raisonSociale || x.entreprise)}</h3>
+        <small class="muted">${esc(r?.responsable || x.responsable)} · ${esc(r?.tel || x.tel || '')} · ${esc(r?.email || x.email)}${x.site ? ' · ' + esc(x.site) : ''}</small><br>
+        <small class="muted">Envoyée le ${esc(dcDate(x.createdAt))}${x.par ? ' par ' + esc(x.par) : ''}${(x.envois || []).length > 1 ? ` · renvoyée ${x.envois.length - 1} fois` : ''}${env?.test ? ' · <b>mode test</b>' : ''}${x.rempliLe ? ` · signée le ${esc(dcDate(x.rempliLe))}` : ''}</small></div>
+        <span class="pill ${cl}">${et}</span></div>
+        ${r ? `<div class="dc-r"><span><b>SIRET</b> ${esc(r.siret.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4'))}</span>${r.tva ? `<span><b>TVA</b> ${esc(r.tva)}</span>` : ''}<span><b>Forme</b> ${esc(r.forme)}</span><span><b>Factures</b> ${esc(r.emailFactures)}</span><span><b>Compta</b> ${esc(r.comptaNom)}${r.comptaTel ? ' · ' + esc(r.comptaTel) : ''}</span><span><b>Montant demandé</b> ${euros(r.plafondCents)} → caution ${euros(r.plafondCents)}</span>${r.bonCommande === 'Oui' ? '<span><b>⚠ Bon de commande</b> obligatoire sur les factures</span>' : ''}</div>` : ''}
+        ${x.statut === 'ouvert' ? `<p class="dc-ok">✅ Ouvert le ${esc(dcDate(x.ouverture?.at))}${x.ouverture?.par ? ' par ' + esc(x.ouverture.par) : ''} · caution ${euros(x.ouverture?.cautionCents)}${x.ouverture?.cheque ? ' (chèque n° ' + esc(x.ouverture.cheque) + ')' : ''} · <a href="#/clients/${esc(x.ouverture?.clientId)}">fiche client</a>${x.ouverture?.entrepriseId ? ` · <a href="#/clients/entreprises/${esc(x.ouverture.entrepriseId)}">fiche entreprise</a>` : ''}</p>` : ''}
+        ${x.statut === 'remplie' ? `<form class="dc-ouv" data-dcouv="${esc(x.id)}"><p><b>Quand le chèque de caution est arrivé</b>, notez-le : le compte s’ouvre, son plafond = la caution, et l’entreprise est prévenue par e-mail.</p>
+          <div class="g4"><label>Caution reçue (€)<input name="caution" inputmode="decimal" value="${Math.round(r.plafondCents / 100)}" required></label><label>N° du chèque<input name="cheque"></label><label>Banque<input name="banque"></label><label>Reçu le<input type="date" name="recueLe" value="${new Date().toLocaleDateString('sv-SE')}"></label></div>
+          <label class="chk"><input type="checkbox" name="prevenir" checked> Prévenir l’entreprise par e-mail que son compte est ouvert</label>
+          <button class="btn vt-or">💳 Ouvrir le compte</button></form>` : ''}
+        <div class="dc-a"><a class="btn ghost sm" href="${esc(x.lien)}" target="_blank" rel="noopener">${r ? '📄 Voir la demande signée' : '👁 Voir le formulaire'}</a>${x.statut === 'envoyee' ? `<button type="button" class="btn ghost sm" data-dcre="${esc(x.id)}">✉ Renvoyer l’e-mail</button><button type="button" class="btn ghost sm" data-dccopie="${esc(x.lien)}">🔗 Copier le lien</button>` : ''}${['envoyee', 'remplie'].includes(x.statut) ? `<button type="button" class="btn ghost sm" data-dcref="${esc(x.id)}">⛔ Refuser</button>` : ''}${x.statut === 'refusee' ? `<button type="button" class="btn ghost sm" data-dcref="${esc(x.id)}" data-annuler="1">↺ Annuler le refus</button>` : ''}${x.statut !== 'ouvert' ? `<button type="button" class="btn ghost sm" data-dcdel="${esc(x.id)}">🗑 Effacer</button>` : ''}</div></article>`;
+    };
+    const opts = D.montants.map(m => `<option value="${m}">${euros(m)} de commandes (caution ${euros(m)})</option>`).join('');
+    return `<section class="box hl dc-intro"><div><p class="rk-eye">Ouverture de compte client</p><h2>📝 Envoyer une demande d’ouverture de compte</h2>
+      <p class="muted sm">Remplissez ce que vous savez, puis « ✉ Envoyer le mail ». L’entreprise reçoit une lettre avec un bouton vers le formulaire en ligne : elle complète les mentions obligatoires (SIRET, TVA, adresse de facturation, contact comptabilité, mode de règlement…), choisit son montant, accepte les conditions (paiement à 30 jours, pénalités de retard, indemnité de 40 €, caution) et signe à l’écran. Sa réponse arrive ici, et vous êtes prévenu par e-mail et SMS.</p>
+      <p class="dc-regle">🔒 <b>Caution :</b> un chèque non encaissé, d’au moins ${euros(D.minimum)}, que l’on garde. <b>Son montant = le plafond du compte</b> : 1 000 € de caution = 1 000 € de commandes, 1 500 € = 1 500 €, 3 000 € = 3 000 € par mois.</p></div></section>
+      <section class="box" data-plx="dc-envoi" data-plx-def="1" data-resume="Entreprise, responsable, téléphone, e-mail, site"><h2>✉ Nouvelle demande</h2>
+      <form id="dcForm" class="dc-f"><div class="g2"><label>Nom de l’entreprise *<input name="entreprise" required autocomplete="off"></label><label>Nom du responsable *<input name="responsable" required placeholder="Prénom NOM" autocomplete="off"></label></div>
+      <div class="g2"><label>Téléphone<input name="tel" inputmode="tel" autocomplete="off"></label><label>E-mail *<input name="email" type="email" required autocomplete="off"></label></div>
+      <div class="g2"><label>Site internet<input name="site" placeholder="www…" autocomplete="off"></label><label>Montant de commandes proposé<select name="plafondCents">${opts}</select><small class="muted">L’entreprise peut le changer dans le formulaire.</small></label></div>
+      <details class="dc-let"><summary>✏ Modifier la lettre <small class="muted">(facultatif)</small></summary><textarea name="texte" rows="16">${esc(D.lettre)}</textarea><small class="muted">{prenom}, {entreprise} et {montant} sont remplacés à l’envoi. Le bouton « Remplir et signer la demande » est ajouté sous la lettre.</small></details>
+      <div class="row dc-b"><button type="button" class="btn ghost" data-dcap>👁 Voir l’e-mail</button><button class="btn vt-or">✉ Envoyer le mail</button></div>${D.brevo ? '' : '<p class="muted sm"><b>Mode test :</b> Brevo n’est pas branché ici, rien ne part vraiment.</p>'}</form></section>
+      ${aValider.length ? `<section class="box dc-av"><h2>✍️ À valider (${aValider.length})</h2>${aValider.map(ligne).join('')}</section>` : ''}
+      <section class="box" data-plx="dc-liste" data-resume="${L.length} demande${L.length > 1 ? 's' : ''}"><h2>📋 Toutes les demandes</h2>${L.filter(x => x.statut !== 'remplie').map(ligne).join('') || '<p class="muted">Aucune demande pour l’instant.</p>'}</section>`;
+  }
+  function plOuverturesBrancher() {
+    const f = $('#dcForm'); if (!f) return;
+    const corps = () => { const o = Object.fromEntries(new FormData(f)); o.plafondCents = +o.plafondCents; return o; };
+    $('[data-dcap]')?.addEventListener('click', async () => {
+      try { const r = await api(A + '/comptes-demandes', { method: 'POST', body: { ...corps(), apercu: true } });
+        const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+        m.innerHTML = `<div class="modal-in dc-ap"><div class="row"><b>Aperçu de l’e-mail</b><button type="button" class="btn ghost sm" data-x>Fermer</button></div><iframe title="Aperçu de l’e-mail"></iframe><p class="muted sm"><a href="/compte-client/apercu" target="_blank" rel="noopener">👁 Voir aussi le formulaire que remplira l’entreprise</a></p></div>`;
+        m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+        document.body.append(m); m.querySelector('iframe').srcdoc = r.html;
+      } catch (e) { toast(e.message, true); }
+    });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const b = f.querySelector('button.vt-or'); b.disabled = true; b.textContent = 'Envoi…';
+      try { const r = await api(A + '/comptes-demandes', { method: 'POST', body: corps() }); toast(`E-mail envoyé à ${r.demande.email}${r.demande.envois?.[0]?.test ? ' (mode test)' : ''}`); render(); }
+      catch (x) { toast(x.message, true); b.disabled = false; b.textContent = '✉ Envoyer le mail'; }
+    });
+    $$('[data-dcre]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/comptes-demandes/${encodeURIComponent(b.dataset.dcre)}/renvoyer`, { method: 'POST', body: {} }); toast('E-mail renvoyé.'); render(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
+    $$('[data-dccopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.dccopie); toast('Lien copié : collez-le dans un e-mail ou un SMS.'); } catch { prompt('Lien du formulaire :', b.dataset.dccopie); } }));
+    $$('[data-dcref]').forEach(b => b.addEventListener('click', async () => { if (!b.dataset.annuler && !(await confirmer('<p>Refuser cette demande d’ouverture de compte ? L’entreprise n’est pas prévenue.</p>', 'Refuser'))) return; try { await api(`${A}/comptes-demandes/${encodeURIComponent(b.dataset.dcref)}/refuser`, { method: 'POST', body: { annuler: !!b.dataset.annuler } }); render(); } catch (e) { toast(e.message, true); } }));
+    $$('[data-dcdel]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<p>Effacer cette demande ? Le lien du formulaire ne marchera plus.</p>', 'Effacer'))) return; try { await api(`${A}/comptes-demandes/${encodeURIComponent(b.dataset.dcdel)}`, { method: 'DELETE' }); render(); } catch (e) { toast(e.message, true); } }));
+    $$('[data-dcouv]').forEach(fo => fo.addEventListener('submit', async e => {
+      e.preventDefault(); const o = Object.fromEntries(new FormData(fo)), c = Math.round(parseFloat(String(o.caution).replace(/\s|€/g, '').replace(',', '.')) * 100);
+      if (!(c >= PL.dc.minimum)) return toast(`La caution est d’au moins ${euros(PL.dc.minimum)}.`, true);
+      if (!(await confirmer(`<p>Ouvrir le compte avec une caution de <b>${euros(c)}</b> ?</p><p class="muted sm">Plafond du compte : ${euros(c)} de commandes en cours. Paiement à 30 jours.</p>`, '💳 Ouvrir le compte'))) return;
+      try { const r = await api(`${A}/comptes-demandes/${encodeURIComponent(fo.dataset.dcouv)}/ouvrir`, { method: 'POST', body: { cautionCents: c, cheque: o.cheque, banque: o.banque, recueLe: o.recueLe, prevenir: !!o.prevenir } }); toast('Compte ouvert' + (r.prevenu ? ' : l’entreprise est prévenue.' : '.')); render(); }
+      catch (x) { toast(x.message, true); }
+    }));
+  }
+  /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : sa composition change d'un jour à l'autre ---------- */
+  const PDJ_COURT = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' };
+  const plMenuHtml = x => `<details class="pl-menu"${PL.ouvert === x.slug ? ' open' : ''}><summary>🍽 ${String(x.qte).replace('.', ',')} ${esc(x.nom)} <span>voir le contenu</span></summary><ul>${Object.keys(PDJ_COURT).filter(k => x.menu[k]).map(k => `<li><b>${PDJ_COURT[k]}</b> ${esc(x.menu[k])}</li>`).join('')}</ul><small class="muted">${x.menuFige ? '🔒 Composition du ' + esc(plJour(x.menu.date)) + ', gardée telle que commandée' : 'Composition prévue pour le ' + esc(plJour(x.menu.date) || 'jour de livraison') + ' (pas encore validée)'}</small></details>`;
+  function plDuJour(d) {
+    const P = d.plateauDuJour || { defaut: {}, jours: {}, champs: [] }, C = P.champs, auj = d.aujourdhui;
+    const nbJour = dt => d.commandes.filter(c => c.date === dt).reduce((t, c) => t + c.plateaux.filter(x => x.slug === P.slug).reduce((u, x) => u + x.qte, 0), 0);
+    const jours = []; for (let i = 0; i < 21; i++) { const x = new Date(auj + 'T12:00:00'); x.setDate(x.getDate() + i); jours.push(x.toLocaleDateString('sv-SE')); }
+    for (const k of Object.keys(P.jours || {}).sort()) if (!jours.includes(k)) jours.push(k);
+    const nSp = jours.filter(dt => Object.keys(P.jours[dt] || {}).length).length;
+    const resJour = j => { const k = Object.keys(PDJ_COURT).filter(x => j[x]); return k.length ? 'Change : ' + k.map(x => `${PDJ_COURT[x].toLowerCase()} ${j[x]}`).join(' ; ') : 'Composition habituelle'; };
+    const E = plxEtat();
+    return `<section class="box" data-plx="habituelle" data-resume="${esc(P.defaut.plat || '')}"><h2>🍽 La composition habituelle</h2>
+      <p class="muted sm">C’est la composition du plateau du jour quand rien n’est indiqué pour une date. Le site l’affiche, chaque commande garde la composition de <b>sa date de livraison</b> (figée dès qu’elle est validée), et elle part dans les SMS de la cuisine et du livreur.</p>
+      <div class="pdj-def">${C.map(([k, t]) => `<label>${esc(t)}<input data-pdjdef="${k}" value="${esc(P.defaut[k] || '')}"></label>`).join('')}</div></section>
+      <section class="box" data-plx="jours" data-plx-def="1" data-resume="${nSp ? `${nSp} jour${nSp > 1 ? 's' : ''} avec une composition particulière` : 'Composition habituelle tous les jours'}"><h2>🗓 Jour par jour</h2>
+      <p class="muted sm">Tapez seulement ce qui change ce jour-là : une case vide garde la composition habituelle (en gris). Les commandes déjà validées gardent la composition qu’elles avaient.</p>
+      <div class="table pdj-table"><table><thead><tr><th>Livraison</th>${C.map(([k]) => `<th>${PDJ_COURT[k]}</th>`).join('')}</tr></thead><tbody>${jours.map(dt => { const j = P.jours[dt] || {}, n = nbJour(dt); const ouv = !!E['dujour:jj-' + dt]; return `<tr data-pdjj="${esc(dt)}" class="${Object.keys(j).length ? 'pdj-sp' : ''}${ouv ? '' : ' pdj-plie'}"><td class="nw"><button type="button" class="pdj-fl" data-pdjfl aria-expanded="${ouv}" title="Déplier ou replier ce jour" aria-label="Déplier ou replier ce jour">▸</button><b>${esc(dateFr(dt, { weekday: 'short', day: 'numeric', month: 'short' }))}</b>${n ? `<small class="vt-sub">${String(n).replace('.', ',')} commandé${n > 1 ? 's' : ''}</small>` : ''}</td>${C.map(([k]) => `<td><input data-pdjk="${k}" value="${esc(j[k] || '')}" placeholder="${esc(P.defaut[k] || '')}" aria-label="${esc(PDJ_COURT[k])} du ${esc(dt)}"></td>`).join('')}<td class="pdj-res" colspan="${C.length}">${esc(resJour(j))}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="pl-cap-b"><button type="button" class="btn vt-or" data-pdjsave>💾 Enregistrer le plateau du jour</button></p></section>`;
   }
   /* ---------- livreurs (Jean-Luc, 2026-12-01) : un livreur par commande, prévenu par SMS et/ou e-mail ---------- */
   const plLivEtat = c => c.livreLe ? `<span class="pill d-accepte">✅ Livré · ${esc(dateFr(c.livreLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>`
@@ -724,7 +870,7 @@
   }
   function plCarteLiv(l, i) {
     const ap = PL.apercus['lv-' + l.id];
-    return `<article class="pl-pers${l.actif === false ? ' off' : ''}" data-li="${i}">
+    return `<article class="pl-pers${l.actif === false ? ' off' : ''}" data-li="${i}" data-plx="lv-${esc(l.id || 'n' + i)}"${l.id ? '' : ' data-plx-def="1"'} data-resume="${esc([l.tel, l.email].filter(Boolean).join(' · ') || 'coordonnées à compléter')}">
       <div class="pl-ptete"><span class="eq-av">🚚</span><b>${esc(l.nom || 'Nouveau livreur')}</b><label class="chk"><input type="checkbox" data-lk="actif"${l.actif !== false ? ' checked' : ''}> Disponible</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-lvessai title="Enregistre, puis envoie à ce livreur une livraison d’exemple : exactement ce qu’il recevra">🧪 Envoyer un essai</button><button type="button" class="lnk" data-lvdel>Retirer</button></div>
       <div class="g3"><label>Nom<input data-lk="nom" value="${esc(l.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
         <label>Portable (SMS)<input type="tel" data-lk="tel" value="${esc(l.tel || '')}" placeholder="06 12 34 56 78"></label>
@@ -738,15 +884,15 @@
     for (const c of d.commandes) if (c.statut === 'accepte' && c.date && c.date >= auj) { if (!J.has(c.date)) J.set(c.date, []); J.get(c.date).push(c); }
     const tournees = [...J].sort(([a], [b]) => a.localeCompare(b)).slice(0, 14).map(([date, L]) => {
       const parLiv = new Map(); for (const c of L) { const k = c.livreur?.nom || ''; if (!parLiv.has(k)) parLiv.set(k, []); parLiv.get(k).push(c); }
-      return `<article class="pl-jour pl-tour"><div class="pl-tour-h"><h3>${esc(plJour(date))}${date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3>${L.some(c => c.livreur) ? `<button type="button" class="btn ghost sm" data-lvtour="${esc(date)}" title="Chaque livreur reçoit à nouveau toutes ses livraisons de ce jour">📲 Envoyer la tournée</button>` : ''}</div>
+      return `<article class="pl-jour pl-tour" data-plx="t-${esc(date)}" data-resume="${L.length} livraison${L.length > 1 ? 's' : ''}${L.some(c => !c.livreur) ? ' · ⚠ sans livreur' : ''}"><div class="pl-tour-h"><h3>${esc(plJour(date))}${date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3>${L.some(c => c.livreur) ? `<button type="button" class="btn ghost sm" data-lvtour="${esc(date)}" title="Chaque livreur reçoit à nouveau toutes ses livraisons de ce jour">📲 Envoyer la tournée</button>` : ''}</div>
         ${[...parLiv].sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, 'fr')).map(([nom, cs]) => `<p class="pl-tour-l">${nom ? `🚚 <b>${esc(nom)}</b>` : '<b class="pl-sans">⚠ Sans livreur</b>'} · ${cs.length} livraison${cs.length > 1 ? 's' : ''}</p><ul>${cs.map(c => `<li>${c.livreLe ? '✅ ' : ''}<b>${esc(c.client.societe || c.client.nom)}</b> · ${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))} · ${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}${c.encaisserCents > 0 ? ` · 💶 ${euros(c.encaisserCents)} à encaisser` : ''}<div class="pl-tour-sel">${plCaseLivreur(c, d)}</div></li>`).join('')}</ul>`).join('')}</article>`;
     }).join('');
-    return `<section class="box"><h2>🚚 Les livreurs</h2>
+    return `<section class="box" data-plx="livreurs" data-plx-def="1" data-resume="${PL.liv.length} livreur${PL.liv.length > 1 ? 's' : ''}"><h2>🚚 Les livreurs</h2>
       <p class="muted sm">Choisissez ensuite le livreur de chaque commande (ici dans « Tournées à venir », ou dans l’onglet Commandes) : il est <b>prévenu aussitôt</b> par SMS, e-mail ou les deux, avec la date et le créneau, le client et son téléphone, l’adresse complète et l’accès, les plateaux et les boissons à livrer, le <b>montant à encaisser</b> s’il y en a un, et un lien vers sa fiche de livraison : <b>itinéraire Google Maps ou Waze</b>, appel du client en un geste, et bouton <b>« C’est livré »</b> qui le note ici.</p>
       <div class="pl-cherche"><label for="lvq">🔎 Ajouter un livreur : tapez son nom</label><input id="lvq" type="search" placeholder="Ex. Kevin, ou le nom d’un nouveau livreur…" autocomplete="off" enterkeyhint="go"><div id="lvsug" class="pl-sug" role="listbox" hidden></div><p class="muted sm">Choisissez une personne de l’équipe ou un prestataire ; s’il n’existe pas, cliquez sur « Créer » et indiquez son portable.</p></div>
       <div id="lvpers">${PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'}</div>
       <div class="row pl-btns"><span class="pc-sp"></span><button type="button" class="btn vt-or" data-lvsave>💾 Enregistrer les livreurs</button></div></section>
-      <section class="box"><h2>🗓 Tournées à venir</h2><p class="muted sm">Les commandes <b>validées</b> à livrer, jour par jour, avec leur livreur. Changer le livreur d’une commande prévient aussitôt le nouveau.</p>${tournees ? `<div class="pl-jours">${tournees}</div>` : '<p class="muted">Aucune livraison de plateaux à venir.</p>'}</section>`;
+      <section class="box" data-plx="tournees" data-resume="${J.size ? `${J.size} jour${J.size > 1 ? 's' : ''} de livraison` : 'Aucune livraison'}"><h2>🗓 Tournées à venir</h2><p class="muted sm">Les commandes <b>validées</b> à livrer, jour par jour, avec leur livreur. Changer le livreur d’une commande prévient aussitôt le nouveau.</p>${tournees ? `<div class="pl-jours">${tournees}</div>` : '<p class="muted">Aucune livraison de plateaux à venir.</p>'}</section>`;
   }
   const plLireLiv = () => {
     $$('#lvpers .pl-pers').forEach(el => {
@@ -755,7 +901,7 @@
     });
     return PL.liv;
   };
-  const plDessinerLiv = () => { const b = $('#lvpers'); if (b) b.innerHTML = PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'; };
+  const plDessinerLiv = () => { const b = $('#lvpers'); if (b) { b.innerHTML = PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'; plPliage('livreurs'); } };
   const plEnregistrerLiv = async silence => {
     const L = plLireLiv(), vide = L.find(l => l.actif !== false && !(l.canaux.includes('sms') && l.tel) && !(l.canaux.includes('email') && l.email));
     if (vide) { toast(`${vide.nom || 'Un livreur'} : indiquez ${vide.canaux.includes('sms') ? 'son portable' : 'son e-mail'}.`, true); return false; }
@@ -776,21 +922,26 @@
   function plCarte(p, i, d) {
     const tous = !p.choisir && !(p.plateaux || []).length;
     const ap = PL.apercus[p.id];
-    return `<article class="pl-pers${p.actif === false ? ' off' : ''}" data-pi="${i}">
-      <div class="pl-ptete"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
+    /* fiche repliée : une ligne Prénom NOM, la flèche déplie toute la fiche (Jean-Luc, 2026-12-02) */
+    return `<article class="pl-pers${p.actif === false ? ' off' : ''}${p._fiche ? ' ouverte' : ''}" data-pi="${i}">
+      <button type="button" class="pl-plie" data-plplie aria-expanded="${p._fiche ? 'true' : 'false'}"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b>${p.actif === false ? '<small class="muted">pas prévenue</small>' : ''}<span class="pl-fl" aria-hidden="true">${p._fiche ? '▴' : '▾'}</span></button>
+      <div class="pl-corps"${p._fiche ? '' : ' hidden'}>
+      <div class="pl-ptete"><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
       <div class="g3"><label>Nom<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
         <label>Portable (SMS)<input type="tel" data-pk="tel" value="${esc(p.tel || '')}" placeholder="06 12 34 56 78"></label>
         <label>E-mail<input type="email" data-pk="email" value="${esc(p.email || '')}" placeholder="prenom@magnoliatraiteur.fr"></label></div>
       <div class="g3"><label>Recevoir par<select data-pk="canal">${plOpts([['sms', '📱 SMS seulement'], ['email', '✉ E-mail seulement'], ['les2', '📱 SMS et ✉ e-mail']], (p.canaux || ['sms']).length === 2 ? 'les2' : (p.canaux || ['sms'])[0])}</select></label>
         <label>Ce qu’elle reçoit<select data-pk="contenu">${plOpts(d.contenus, p.contenu || 'tout')}</select></label>
         <label>Quels plateaux<select data-pk="tous">${plOpts([['1', 'Tous les plateaux'], ['0', 'Seulement certains plateaux…']], tous ? '1' : '0')}</select></label></div>
-      ${tous ? '' : `<div class="pl-choix">${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
+      ${tous ? '' : (() => { const L = d.plateaux.filter(x => (p.plateaux || []).includes(x.slug)); return p._ouvert ? '' : `<div class="pl-choisis"><span>${L.length ? `Plateaux suivis : ${L.map(x => `<b>${esc(x.nom)}</b>`).join(', ')}` : '<b class="pl-sans">Aucun plateau coché</b>'}</span><button type="button" class="lnk" data-plouvrir>✏ Modifier la liste</button></div>`; })()}
+      ${tous ? '' : `<div class="pl-choix"${p._ouvert ? '' : ' hidden'}>${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
       <label class="chk pl-recap"><input type="checkbox" data-pk="recap"${p.recap ? ' checked' : ''}> Recevoir aussi, la veille à ${esc(d.recapHeure.replace(':', ' h '))}, le récap de tous les plateaux du lendemain</label>
       ${ap ? `<div class="pl-ap"><p class="pl-apt">Aperçu du SMS <small>(commande imaginaire)</small></p><div class="pl-bulle">${esc(ap.sms).replace(/\n/g, '<br>')}</div></div>` : ''}
-    </article>`;
+    </div></article>`;
   }
   function plPrevenir(d) {
-    return `<section class="box"><h2>📲 Qui prévenir quand une commande est validée</h2>
+    const nA = PL.pers.filter(p => p.actif !== false).length;
+    return `<section class="box" data-plx="prevenir" data-plx-def="1" data-resume="${d.reglages.actif === false ? 'Alertes arrêtées' : `${nA} personne${nA > 1 ? 's' : ''} prévenue${nA > 1 ? 's' : ''}`}"><h2>📲 Qui prévenir quand une commande est validée</h2>
       <p class="muted sm">Pour chaque personne : comment elle est prévenue (SMS, e-mail ou les deux), <b>ce qu’elle reçoit</b> (tout le détail, seulement la partie cuisine pour les achats et la préparation, ou seulement la livraison) et <b>quels plateaux</b> la concernent. Chaque SMS se termine par un lien vers la fiche de la commande, imprimable, sans prix.</p>
       <label class="chk pl-actif"><input type="checkbox" id="plactif"${d.reglages.actif !== false ? ' checked' : ''}> Envoyer les alertes (décocher pour tout arrêter)</label>
       <div class="pl-cherche"><label for="plq">🔎 Ajouter une personne : tapez son nom</label><input id="plq" type="search" placeholder="Ex. Romain, Stéphanie, ou le nom d’une nouvelle personne…" autocomplete="off" enterkeyhint="go"><div id="plsug" class="pl-sug" role="listbox" hidden></div><p class="muted sm">Choisissez une personne de l’équipe ou un prestataire ; si elle n’existe pas, cliquez sur « Créer » et indiquez son portable.</p></div>
@@ -811,20 +962,39 @@
     return PL.pers;
   };
   const plDessiner = () => { const b = $('#plpers'); if (b) b.innerHTML = PL.pers.map((p, i) => plCarte(p, i, PL.d)).join('') || '<p class="muted">Personne pour l’instant.</p>'; };
-  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, ...p }) => p) });
+  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, _ouvert, _fiche, ...p }) => p) });
   const plEnregistrer = async (silence) => {
     const c = plCorps(), vide = c.personnes.find(p => p.actif !== false && !(p.canaux.includes('sms') ? p.tel : p.email) && !(p.canaux.includes('email') && p.email));
-    if (vide) { toast(`${vide.nom || 'Une personne'} : indiquez ${vide.canaux.includes('sms') ? 'un portable' : 'un e-mail'}.`, true); return false; }
+    if (vide) { const k = c.personnes.indexOf(vide); if (PL.pers[k]) { PL.pers[k]._fiche = true; plDessiner(); } toast(`${vide.nom || 'Une personne'} : indiquez ${vide.canaux.includes('sms') ? 'un portable' : 'un e-mail'}.`, true); return false; }
     const sansPl = c.personnes.find(p => p.choisir === true && !p.plateaux.length);
     if (sansPl) { toast(`${sansPl.nom} : cochez au moins un plateau, ou choisissez « Tous les plateaux ».`, true); return false; }
-    try { const r = await api(A + '/plateaux/reglages', { method: 'PUT', body: c }); PL.pers = r.reglages.personnes; PL.d.reglages = r.reglages; if (!silence) toast('Enregistré : les prochaines commandes validées partiront à ces personnes.'); return true; }
+    try { const r = await api(A + '/plateaux/reglages', { method: 'PUT', body: c }); PL.pers = r.reglages.personnes; PL.d.reglages = r.reglages; plDessiner(); /* listes de plateaux repliées une fois enregistré (Jean-Luc, 2026-12-02) */ if (!silence) toast('Enregistré : les prochaines commandes validées partiront à ces personnes.'); return true; }
     catch (e) { toast(e.message, true); return false; }
   };
-  const plApercu = async () => {
-    try { const r = await api(A + '/plateaux/apercu', { method: 'POST', body: { personnes: plCorps().personnes } }); PL.apercus = {}; const ids = plCorps().personnes.map(p => p.id); r.apercus.forEach((a, i) => { PL.apercus[ids[i] || a.id] = a; PL.pers[i].id ||= a.id; }); plDessiner(); }
+  const plApercu = async seul => {
+    try { const r = await api(A + '/plateaux/apercu', { method: 'POST', body: { personnes: plCorps().personnes } }); PL.apercus = {}; const ids = plCorps().personnes.map(p => p.id); r.apercus.forEach((a, i) => { PL.apercus[ids[i] || a.id] = a; PL.pers[i].id ||= a.id; }); PL.pers.forEach(p => { if (!seul || p.id === seul) p._fiche = true; }); plDessiner(); }
     catch (e) { toast(e.message, true); }
   };
   plateaux.after = onglet => {
+    plPliage(onglet || 'commandes');
+    if (onglet === 'ouvertures') plOuverturesBrancher();
+    $$('[data-plxtout]').forEach(b => b.addEventListener('click', () => plToutPlier(onglet || 'commandes', b.dataset.plxtout === '1')));
+    $$('[data-pdjfl]').forEach(b => b.addEventListener('click', () => { const tr = b.closest('tr'), ouvert = tr.classList.contains('pdj-plie'); tr.classList.toggle('pdj-plie', !ouvert); b.setAttribute('aria-expanded', String(ouvert)); plxSauve(['dujour:jj-' + tr.dataset.pdjj], ouvert); if (ouvert) tr.querySelector('[data-pdjk]')?.focus(); }));
+    $$('[data-plfac]').forEach(sel => sel.addEventListener('change', async () => {
+      const v = sel.value; if (!v) return;
+      const canaux = v === 'les2' ? ['email', 'sms'] : [v];
+      sel.disabled = true;
+      try { const r = await api(A + '/plateaux/' + encodeURIComponent(sel.dataset.plfac) + '/facture', { method: 'POST', body: { canaux } }); toast(`Facture envoyée au client (${canaux.map(k => k === 'sms' ? 'SMS' : 'e-mail').join(' + ')})${r.test ? ' · mode test, rien n’est vraiment parti' : ''}.`); render(); }
+      catch (e) { toast(e.message, true); sel.disabled = false; sel.value = ''; }
+    }));
+    $('[data-pdjsave]')?.addEventListener('click', async e => {
+      const defaut = {}, jours = {};
+      $$('[data-pdjdef]').forEach(i => { defaut[i.dataset.pdjdef] = i.value.trim(); });
+      $$('[data-pdjj]').forEach(tr => { const m = {}; tr.querySelectorAll('[data-pdjk]').forEach(i => { if (i.value.trim()) m[i.dataset.pdjk] = i.value.trim(); }); if (Object.keys(m).length) jours[tr.dataset.pdjj] = m; });
+      e.target.disabled = true;
+      try { const r = await api(A + '/plateaux/plateau-du-jour', { method: 'PUT', body: { defaut, jours } }); const n = Object.keys(r.plateauDuJour.jours).length; toast(`Plateau du jour enregistré${n ? ` : ${n} jour${n > 1 ? 's' : ''} avec une composition particulière` : ''}.`); render(); }
+      catch (err) { toast(err.message, true); e.target.disabled = false; }
+    });
     $$('[data-lvset]').forEach(sel => sel.addEventListener('change', () => plAttribuerLiv(sel.dataset.lvset, sel.value, sel.dataset.sig, sel)));
     $$('[data-lvre]').forEach(b => b.addEventListener('click', () => { b.disabled = true; plAttribuerLiv(b.dataset.lvre, b.dataset.lvid, '1'); }));
     $$('[data-lvtour]').forEach(b => b.addEventListener('click', async () => {
@@ -879,7 +1049,7 @@
     }
     const capFermes = () => [...(PL.d.capacite?.fermes || [])];
     const capSave = async fermes => {
-      try { const r = await api(A + '/plateaux/capacite', { method: 'PUT', body: { actif: $('#capon').checked, max: +$('#capmax').value, fermes } }); PL.d.capacite = r.capacite; toast(r.capacite.actif ? `Enregistré : ${r.capacite.max} plateaux au plus par jour.` : 'Enregistré : pas de limite par jour.'); render(); }
+      try { const r = await api(A + '/plateaux/capacite', { method: 'PUT', body: { actif: $('#capon').checked, max: +$('#capmax').value, fermes, parPlateau: Object.fromEntries($$('[data-capp]').filter(i => +i.value > 0).map(i => [i.dataset.capp, +i.value])) } }); PL.d.capacite = r.capacite; const np = Object.keys(r.capacite.parPlateau || {}).length; toast((r.capacite.actif ? `Enregistré : ${r.capacite.max} plateaux au plus par jour` : 'Enregistré : pas de limite globale par jour') + (np ? `, et une limite pour ${np} plateau${np > 1 ? 'x' : ''}.` : '.')); render(); }
       catch (e) { toast(e.message, true); }
     };
     $('[data-capsave]')?.addEventListener('click', () => capSave(capFermes()));
@@ -905,17 +1075,19 @@
     const box = $('#plpers'); if (!box) return;
     box.addEventListener('change', e => {
       const el = e.target.closest('.pl-pers'); if (!el) return;
-      if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') PL.pers[+el.dataset.pi].choisir = true; plDessiner(); }
+      if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') { PL.pers[+el.dataset.pi].choisir = true; PL.pers[+el.dataset.pi]._ouvert = true; } plDessiner(); }
     });
     box.addEventListener('click', async e => {
       const el = e.target.closest('.pl-pers');
+      if (e.target.closest('[data-plplie]') && el) { plLire(); const p = PL.pers[+el.dataset.pi]; p._fiche = !p._fiche; plDessiner(); return; }
+      if (e.target.closest('[data-plouvrir]') && el) { plLire(); PL.pers[+el.dataset.pi]._ouvert = true; plDessiner(); return; }
       if (e.target.closest('[data-pldel]') && el) { plLire(); PL.pers.splice(+el.dataset.pi, 1); plDessiner(); }
     });
     /* recherche par le nom (Jean-Luc, 2026-12-01) : équipe + prestataires ; sinon « Créer » une nouvelle personne */
     const q = $('#plq'), sug = $('#plsug'), sansAcc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     const ajouter = (x, nouveau) => {
       plLire();
-      PL.pers.push({ nom: x.nom, tel: x.tel || '', email: x.email || '', canaux: x.tel || !x.email ? ['sms'] : ['email'], contenu: 'tout', plateaux: [], recap: false, actif: true });
+      PL.pers.push({ nom: x.nom, tel: x.tel || '', email: x.email || '', canaux: x.tel || !x.email ? ['sms'] : ['email'], contenu: 'tout', plateaux: [], recap: false, actif: true, _fiche: true });
       q.value = ''; sug.hidden = true; plDessiner();
       const carte = $$('#plpers .pl-pers').pop(); carte?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       carte?.querySelector(nouveau || !x.tel ? '[data-pk="tel"]' : '[data-pk="contenu"]')?.focus({ preventScroll: true });
@@ -943,13 +1115,13 @@
     document.addEventListener('click', e => { if (sug && !e.target.closest('.pl-cherche')) sug.hidden = true; });
     $('[data-pladd]')?.addEventListener('click', () => { q.scrollIntoView({ block: 'center', behavior: 'smooth' }); q.focus({ preventScroll: true }); suggerer(); });
     $('[data-plsave]')?.addEventListener('click', () => plEnregistrer());
-    $('[data-plap]')?.addEventListener('click', plApercu);
+    $('[data-plap]')?.addEventListener('click', () => plApercu());
     $('.content').addEventListener('click', async e => {
       const b = e.target.closest('[data-plessai]'); if (!b) return;
       if (!(await plEnregistrer(true))) return;
       const pi = b.closest('.pl-pers')?.dataset.pi, id = pi != null ? PL.pers[+pi]?.id : '';
       b.disabled = true;
-      try { const r = await api(A + '/plateaux/essai', { method: 'POST', body: { id } }); const ok = r.envois.filter(x => x.ok); toast(ok.length ? `Essai envoyé : ${ok.map(x => `${x.nom} (${x.canal === 'sms' ? 'SMS' : 'e-mail'})`).join(', ')}${r.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : 'Aucun message envoyé : vérifiez le portable ou l’e-mail.', !ok.length); await plApercu(); }
+      try { const r = await api(A + '/plateaux/essai', { method: 'POST', body: { id } }); const ok = r.envois.filter(x => x.ok); toast(ok.length ? `Essai envoyé : ${ok.map(x => `${x.nom} (${x.canal === 'sms' ? 'SMS' : 'e-mail'})`).join(', ')}${r.brevo ? '' : ' · mode test, rien n’est vraiment parti'}.` : 'Aucun message envoyé : vérifiez le portable ou l’e-mail.', !ok.length); await plApercu(id); }
       catch (err) { toast(err.message, true); }
       b.disabled = false;
     });
@@ -4621,6 +4793,20 @@
         <div class="g2"><label>Pays <small class="muted">(si pas la France)</small><input name="pays" value="${esc(c.pays || '')}"></label><label class="check pf-npcc"><input type="checkbox" name="nePasContacter"${c.nePasContacter ? ' checked' : ''}> ⛔ NE PAS CONTACTER <small class="muted">(bloque aussi les e-mails et SMS d’information)</small></label></div></details>`;
   }
   /* lecture du formulaire de fiche client (page de la fiche et fenêtre « ✏ Modifier ») */
+  /* « en compte » seulement à partir de 10 commandes payées (Jean-Luc, 2026-12-02) : compteur affiché sous la case */
+  async function initEnCompte(root, id) {
+    const ck = root?.querySelector('[data-encompte]'), info = root?.querySelector('[data-encompte-info]'), cau = root?.querySelector('[data-caution]');
+    if (!ck || !id || id === 'nouveau') return;
+    try {
+      const r = await api(`${A}/clients/${encodeURIComponent(id)}/en-compte`);
+      const n = `${r.commandes} commande${r.commandes > 1 ? 's' : ''} payée${r.commandes > 1 ? 's' : ''} · ${r.plateaux} plateau${r.plateaux > 1 ? 'x' : ''} commandé${r.plateaux > 1 ? 's' : ''}`;
+      const regles = `Entreprises seulement (SIRET). Possible avec un chèque de caution non encaissé (au moins ${euros(r.cautionMinCents)}, plafond = caution), ou à partir de ${r.minimum} commandes, ou de ${r.minPlateaux} plateaux commandés en une ou plusieurs fois (plafond ${euros(r.cautionMinCents)}) · paiement à ${r.delaiJours} jours.`;
+      const majCase = () => { if (ck.checked) return; const v = Math.round((parseFloat(String(cau?.value || '').replace(/\s|€/g, '').replace(',', '.')) || 0) * 100); ck.disabled = !(r.possible || (r.siretOk && v >= r.cautionMinCents)); };
+      if (ck.checked) { ck.disabled = false; info.innerHTML = r.bloque ? `<b class="pl-sans">⛔ Compte bloqué : ${esc(r.raison)}.</b> Ses commandes repassent en paiement immédiat jusqu’au règlement.` : `✅ En compte · ${n} · encours ${euros(r.encoursCents)} sur ${euros(r.plafondCents)}.<br><small>${regles}</small>`; }
+      else { info.innerHTML = (r.possible ? `✅ ${n} : il peut passer en compte.` : !r.siretOk ? `${n}, mais ${esc(r.manque)}.` : `${n} : il pourra passer en compte avec un chèque de caution (tapez son montant ci-dessous), ou à ${r.minimum} commandes, ou à ${r.minPlateaux} plateaux.`) + `<br><small>${regles}</small>`; majCase(); cau?.addEventListener('input', majCase); }
+      if (r.demande) info.insertAdjacentHTML('beforeend', `<br><a class="lnk sm" href="/compte-client/${esc(r.demande.token)}" target="_blank" rel="noopener">📄 Demande d’ouverture de compte signée</a>`);
+    } catch { /* la case reste fermée */ }
+  }
   function lireFormClient(form, c0) {
     const fd = new FormData(form), f = Object.fromEntries(fd);
     f.metiers = fd.getAll('_metiers'); f.djStyles = fd.getAll('_djStyles'); delete f._metiers; delete f._djStyles;
@@ -4634,6 +4820,8 @@
     }
     if (f.nomFamille !== undefined) f.nom = [f.prenom, f.nomFamille].map(x => String(x || '').trim()).filter(Boolean).join(' ');
     for (const k of ['independant', 'permis', 'nePasContacter']) f[k] = !!f[k];
+    if (form.querySelector('[data-encompte]')) f.enCompte = !!f._enCompte; delete f._enCompte;
+    if ('_caution' in f) { const cc = Math.round((parseFloat(String(f._caution).replace(/\s|€/g, '').replace(',', '.')) || 0) * 100); f.compte = { ...(c0.compte || {}), cautionCents: cc, cheque: String(f._cautionCheque || '').trim(), banque: String(f._cautionBanque || '').trim() }; if (cc && !(c0.compte?.cautionCents)) f.compte.recueLe = new Date().toLocaleDateString('sv-SE'); delete f._caution; delete f._cautionCheque; delete f._cautionBanque; }
     const now = new Date().toISOString(), ds = c0.desinscrit || {}, cs = c0.consentement || {};
     if (f.nePasContacter && !c0.nePasContacter) { f._stopEmail = 'on'; f._stopSms = 'on'; }
     const stopE = !!f._stopEmail, stopS = !!f._stopSms, acc = !!f._accord; delete f._stopEmail; delete f._stopSms; delete f._accord;
@@ -4647,6 +4835,7 @@
     const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     m.innerHTML = `<div class="modal-in fc-in"><div class="bh"><h2>✏ Fiche de ${esc(c.nom || 'ce contact')}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div><form class="hc-form">${formClient(c)}<div class="row"><button class="btn">Enregistrer la fiche</button><button type="button" class="btn ghost" data-x>Annuler</button><a class="lnk" href="#/clients/${esc(id)}" target="_blank" rel="noopener">Ouvrir tout l’historique ↗</a></div></form></div>`;
     document.body.appendChild(m);
+    initEnCompte(m, id);
     const fermer = () => { m.remove(); document.removeEventListener('keydown', esc1); };
     const esc1 = e => { if (e.key === 'Escape') fermer(); };
     document.addEventListener('keydown', esc1);
@@ -4710,7 +4899,7 @@
     const a = adresseLivraison(c), l = c.livraison || {}, info = infosLivreurs(l), adr = [a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     return `<section class="box lv-box"><div class="hc-th"><h2>🚚 Livraison</h2><button type="button" class="lnk" data-hedit>✏ ${adr || a.horaire || info ? 'Modifier' : 'Ajouter'}</button></div>${adr || a.horaire || info ? `${adr ? `<p><b>${esc(adr)}</b>${l.identique ? ' <small class="muted">(même adresse que la facturation)</small>' : ''}</p>` : '<p class="muted sm">Adresse de livraison non renseignée.</p>'}${a.horaire ? `<p class="sm">🕐 ${esc(a.horaire)}</p>` : ''}${info ? `<p class="sm lv-info">📦 ${esc(info)}</p>` : ''}` : '<p class="muted sm">Adresse, horaire et infos pour les livreurs (étage, ascenseur, digicode, stationnement…) : « Ajouter ».</p>'}</section>`;
   }
-  const formClient = c => `${choixGenre(c)}<div class="g3 pf-id"><label>Civilité<select name="civilite"><option value="">—</option>${[['Mme', 'Madame'], ['M.', 'Monsieur']].map(([v, l]) => `<option value="${v}"${c.civilite === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${(p => `<label>Prénom<input name="prenom" value="${esc(p.prenom)}" data-prenom placeholder="ex. Jean-Luc" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(p.nomFamille)}" required data-nomfam placeholder="ex. BERNARD" autocomplete="off"></label>`)(partiesNomClient(c))}</div><div class="g2"><label>Société <small class="muted">(reliée à sa fiche entreprise)</small><input name="societe" value="${esc(c.societe || '')}" list="entL" autocomplete="off" data-soc><datalist id="entL"></datalist></label><label>Fonction <small class="muted">(dans l’entreprise)</small><input name="fonction" value="${esc(c.fonction || '')}" placeholder="ex. assistante de direction"></label></div>${c.entrepriseId && !c.id ? `<input type="hidden" name="entrepriseId" value="${esc(c.entrepriseId)}">` : ''}<div class="g2"><label>E-mail<input type="email" name="email" value="${esc(c.email || '')}"></label><label>Téléphone<input name="tel" value="${esc(c.tel || '')}" inputmode="tel"></label></div><div class="g2"><label>Date de naissance <small class="muted">(rappel de son anniversaire)</small><input type="date" name="naissance" value="${esc(c.naissance || '')}" max="${new Date().toISOString().slice(0, 10)}"></label></div><fieldset class="df-fs lv-fs"><legend>🧾 Adresse de facturation</legend><label>Adresse<textarea name="adresse" rows="2">${esc(c.adresse || '')}</textarea></label><div class="g2"><label>Code postal<input name="cp" value="${esc(c.cp || '')}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(c.ville || '')}"></label></div></fieldset>${formLivraison(c)}<label>🔒 Remarque <small class="muted">(visible seulement par l’équipe, jamais par le client)</small><textarea name="notes" rows="3">${esc(c.notes || '')}</textarea></label>${casesProfil(c)}<fieldset class="df-fs"><legend>E-mails et SMS d’information</legend><label class="check"><input type="checkbox" name="_accord"${c.consentement?.email ? ' checked' : ''}> A accepté de recevoir nos offres</label><label class="check"><input type="checkbox" name="_stopEmail"${c.desinscrit?.email ? ' checked' : ''}> Ne plus lui envoyer d’e-mails d’information</label><label class="check"><input type="checkbox" name="_stopSms"${c.desinscrit?.sms ? ' checked' : ''}> Ne plus lui envoyer de SMS d’information</label></fieldset>`;
+  const formClient = c => `${choixGenre(c)}<div class="g3 pf-id"><label>Civilité<select name="civilite"><option value="">—</option>${[['Mme', 'Madame'], ['M.', 'Monsieur']].map(([v, l]) => `<option value="${v}"${c.civilite === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${(p => `<label>Prénom<input name="prenom" value="${esc(p.prenom)}" data-prenom placeholder="ex. Jean-Luc" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(p.nomFamille)}" required data-nomfam placeholder="ex. BERNARD" autocomplete="off"></label>`)(partiesNomClient(c))}</div><div class="g2"><label>Société <small class="muted">(reliée à sa fiche entreprise)</small><input name="societe" value="${esc(c.societe || '')}" list="entL" autocomplete="off" data-soc><datalist id="entL"></datalist></label><label>Fonction <small class="muted">(dans l’entreprise)</small><input name="fonction" value="${esc(c.fonction || '')}" placeholder="ex. assistante de direction"></label></div>${c.entrepriseId && !c.id ? `<input type="hidden" name="entrepriseId" value="${esc(c.entrepriseId)}">` : ''}<div class="g2"><label>E-mail<input type="email" name="email" value="${esc(c.email || '')}"></label><label>Téléphone<input name="tel" value="${esc(c.tel || '')}" inputmode="tel"></label></div><div class="g2"><label>Date de naissance <small class="muted">(rappel de son anniversaire)</small><input type="date" name="naissance" value="${esc(c.naissance || '')}" max="${new Date().toISOString().slice(0, 10)}"></label></div><fieldset class="df-fs lv-fs"><legend>🧾 Adresse de facturation</legend><label>Adresse<textarea name="adresse" rows="2">${esc(c.adresse || '')}</textarea></label><div class="g2"><label>Code postal<input name="cp" value="${esc(c.cp || '')}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(c.ville || '')}"></label></div></fieldset>${formLivraison(c)}<label>🔒 Remarque <small class="muted">(visible seulement par l’équipe, jamais par le client)</small><textarea name="notes" rows="3">${esc(c.notes || '')}</textarea></label><fieldset class="df-fs pc-compte"><legend>💳 Client en compte</legend><label class="check"><input type="checkbox" name="_enCompte" data-encompte${c.enCompte ? ' checked' : ' disabled'}> En compte : il paie sur facture, on peut le livrer sans avoir encaissé</label><p class="muted sm" data-encompte-info>${c.enCompte ? 'Ce client est en compte.' : 'Possible avec un chèque de caution, ou à partir de 20 commandes ou 20 plateaux commandés.'}</p><div class="g3 pc-caution"><label>🔒 Caution reçue (€) <small class="muted">(chèque non encaissé = plafond du compte)</small><input name="_caution" inputmode="decimal" value="${c.compte?.cautionCents ? Math.round(c.compte.cautionCents / 100) : ''}" placeholder="ex. 1500" data-caution></label><label>N° du chèque<input name="_cautionCheque" value="${esc(c.compte?.cheque || '')}"></label><label>Banque<input name="_cautionBanque" value="${esc(c.compte?.banque || '')}"></label></div><p class="muted sm" data-codecompte>${c.compte?.code ? `Code « client en compte » à taper sur le site : <b>${esc(c.compte.code)}</b>` : ''}</p></fieldset>${casesProfil(c)}<fieldset class="df-fs"><legend>E-mails et SMS d’information</legend><label class="check"><input type="checkbox" name="_accord"${c.consentement?.email ? ' checked' : ''}> A accepté de recevoir nos offres</label><label class="check"><input type="checkbox" name="_stopEmail"${c.desinscrit?.email ? ' checked' : ''}> Ne plus lui envoyer d’e-mails d’information</label><label class="check"><input type="checkbox" name="_stopSms"${c.desinscrit?.sms ? ' checked' : ''}> Ne plus lui envoyer de SMS d’information</label></fieldset>`;
   client.after = id => {
     $('#cf').addEventListener('submit', async e => {
       e.preventDefault(); const f = lireFormClient(e.target, cache.client || {});
@@ -4725,6 +4914,7 @@
     const soc = $('[data-soc]');
     soc?.addEventListener('input', () => { clearTimeout(soc._t); const v = soc.value.trim(); if (v.length < 2) return; soc._t = setTimeout(async () => { try { const r = await api(`${A}/entreprises?par=8&q=${encodeURIComponent(v)}`); $('#entL').innerHTML = r.items.map(e => `<option value="${esc(e.nom)}">${esc([e.ville, e.nbContacts ? e.nbContacts + ' contact' + (e.nbContacts > 1 ? 's' : '') : ''].filter(Boolean).join(' · '))}</option>`).join(''); } catch { /* */ } }, 200); });
     if (id === 'nouveau') return;
+    initEnCompte($('#cf'), id);
     $('[data-rqsave]')?.addEventListener('click', async () => {
       const t = $('[data-rq]').value.trim(), ok = $('[data-rqok]');
       try { const cur = await api(A + '/clients/' + id); await api(`${A}/clients/${id}`, { method: 'PUT', body: { ...cur, notes: t } }); cache.client = { ...cache.client, notes: t }; const n = $('#cf textarea[name=notes]'); if (n) n.value = t; ok.textContent = '✓ Enregistrée'; setTimeout(() => { ok.textContent = ''; }, 2500); } catch (err) { toast(err.message, true); }

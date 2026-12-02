@@ -2287,6 +2287,45 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), indienDeuxBuffets: true });
   }
+  /* Buffet indien (Jean-Luc, 2026-12-02) : plus de « 2 choix maximum ». Chaque entrée, plat ou dessert choisi se prend
+     par 5 portions au moins ; le nombre de plats différents n'est plus limité que par les invités (1 pour 5 : 60 invités
+     → jusqu'à 12 plats différents). Même chose pour les accompagnements, qui passent de 2 riz à 6 choix
+     (riz jeera, riz mattar pulao, naan, chapati de la carte à l'unité). Une fois. */
+  const ACCOMP_INDIEN_PLUS = [/^riz jeera/, /^riz mattar pulao/, /^naan$/, /^tandoori roti/];
+  const RIm = await store.get('site/reglages');
+  if (RIm && !RIm.indienSansMax) {
+    const sans = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const tous = (await store.list('produits')).map(d => d.data).filter(Boolean);
+    const unites = tous.filter(x => x.sous === 'buffet-indien' && x.statut !== 'masque' && !(x.groupes || []).length && !/personne/.test(x.unite || ''));
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || p.sous !== 'buffet-indien' || !/personne/.test(p.unite || '') || !(p.groupes || []).length) continue;
+      let chg = false;
+      const groupes = p.groupes.map(g => {
+        if (g.libre || g.facultatif || g.compris || g.radio || (g.options || []).length < 2) return g;
+        const t = sans(g.titre + ' ' + (g.singulier || ''));
+        if (/sauce|boisson/.test(t)) return g;
+        const sg = /riz|accompagn/.test(t) ? 'accompagnement' : /dessert/.test(t) ? 'dessert' : /entree/.test(t) ? 'entrée' : /plat/.test(t) ? 'plat' : null;
+        if (!sg) return g;
+        chg = true;
+        let titre = String(g.titre || '').replace(/\s*·\s*\d+\s*choix\s*(maximum|max\.?)?\s*$/i, ''), options = g.options || [];
+        /* accompagnements (Jean-Luc, 2026-12-02) : 4 de plus, pris dans la carte indienne à l'unité */
+        if (sg === 'accompagnement') {
+          titre = titre.replace(/^Vos riz\b/i, 'Vos accompagnements');
+          for (const re of ACCOMP_INDIEN_PLUS) {
+            const u = unites.find(x => re.test(sans(x.titre)));
+            if (!u) continue;
+            const oid = slugify(u.titre);
+            if (options.some(o => o.id === oid || sans(o.label) === sans(u.titre))) continue;
+            options = [...options, { id: oid, label: u.titre, supCents: 0, min: null, supDevis: false, photos: !u.photoAmbiance && u.photos?.[0]?.src ? [u.photos[0].src] : [] }];
+          }
+        }
+        return { ...g, titre, options, mode: 'quantites', minParVariete: Math.max(5, +g.minParVariete || 0), singulier: sg, max: null, exact: false,
+          aide: `Une portion par personne, avec au moins 5 portions de chaque ${sg} choisi${sg === 'entrée' ? 'e' : ''}. Pas de limite de choix, sauf le nombre d’invités : ${sg === 'entrée' ? 'une entrée différente' : `un ${sg} différent`} au plus pour 5 invités.` };
+      });
+      if (chg) await store.set('produits/' + id, { ...p, groupes });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), indienSansMax: true });
+  }
   /* Buffet chinois (Jean-Luc, 2026-11-30) : plus que 2 buffets (Entrées + plat, Entrées + plat + dessert). L'« Assortiment
      9 pièces salées » est retiré (les entrées se prennent à l'unité ou en « Entrées en assortiment » dans le moteur) ;
      son adresse mène à la page Buffet chinois. Une fois. */

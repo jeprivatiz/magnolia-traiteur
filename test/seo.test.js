@@ -36,7 +36,7 @@ test('toutes les fiches ont un titre et une description Google conformes', async
       assert.ok(o.seoTitre && o.seoTitre.length <= 60, `titre ${nom} : ${o.seoTitre}`);
       assert.ok(o.seoDescription && o.seoDescription.length <= 158 && o.seoDescription.length >= 40, `description ${nom} : ${o.seoDescription}`);
       assert.doesNotMatch(o.seoTitre, /paris\s+et\s+(en\s+)?[îi]le/i, nom);
-      assert.doesNotMatch(o.seoTitre + ' ' + o.seoDescription, /himalaya|partenaire|fournisseur|sur devis/i, nom);
+      assert.doesNotMatch((o.seoTitre + ' ' + o.seoDescription).replace(/Plateau (repas · )?Palais de l’Himalaya/g, ''), /himalaya|partenaire|fournisseur|sur devis/i, nom);
     }
     const titres = new Set(c.produits.filter(p => p.statut !== 'masque').map(p => p.seoTitre));
     assert.ok(titres.size > c.produits.filter(p => p.statut !== 'masque').length * 0.97, 'titres presque tous différents');

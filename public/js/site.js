@@ -986,12 +986,16 @@
     const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
     const verifDispo = async () => {
       const box = $('[data-pl-dispo]'), d = form.date.value;
-      if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; return; }
+      const mbox = $('[data-pl-menu]');
+      if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; if (mbox) mbox.hidden = true; return; }
       try {
-        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}`).then(x => x.json());
+        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}&pl=${encodeURIComponent(sel.all().filter(l => /plateau/i.test(l.unite || '')).map(l => l.slug + ':' + (+l.qte || 0)).join(','))}`).then(x => x.json());
         if (form.date.value !== d) return;
         dispoKo = r.ok ? '' : r.message;
         if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
+        /* plateau du jour : sa composition change chaque jour → celle de la date choisie (Jean-Luc, 2026-12-01) */
+        const m = r.menuJour, duJour = sel.all().some(l => l.slug === 'plateau-repas-du-jour');
+        if (mbox) { mbox.hidden = !(m && duJour); if (m && duJour) { const N = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' }; mbox.innerHTML = '<b>🍽 Votre plateau du jour de ce jour-là</b><ul>' + Object.keys(N).filter(k => m[k]).map(k => `<li><span>${N[k]}</span> ${esc(m[k])}</li>`).join('') + '</ul>'; } }
       } catch { /* le serveur vérifie de toute façon à l'envoi */ }
     };
     form.date.addEventListener('change', verifDispo);
@@ -1432,7 +1436,9 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     const b = blocs.find(x => x.id === id);
     zone.classList.toggle('rubm-ouvert', !!b);
     blocs.forEach(x => x.classList.toggle('rubm-on', x === b));
-    if (defil) haut(b || tuiles);
+    /* une ancre hors des rubriques (ex. « Voir nos buffets » → #nos-buffets) : le navigateur y va seul,
+       on ne ramène surtout pas aux vignettes à l'unité (bug vu sur iPhone, Jean-Luc 2026-12-02) */
+    if (defil && (b || !id)) haut(b || tuiles);
   };
   zone.addEventListener('click', e => {
     const go = e.target.closest('[data-rubm-go]');
@@ -1572,4 +1578,28 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     ouvrir();
   };
   setTimeout(essai, attendre);
+})();
+
+/* Plateau du jour : la date sous le titre reste juste si la page reste ouverte après minuit (heure de Paris) */
+(() => {
+  const el = document.querySelector('[data-jour-paris]');
+  if (!el) return;
+  const maj = () => {
+    try {
+      const f = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+      el.textContent = `${f.weekday.charAt(0).toUpperCase()}${f.weekday.slice(1)} ${f.day === '1' ? '1er' : f.day} ${f.month} ${f.year}`;
+    } catch (e) { /* on garde la date du serveur */ }
+  };
+  maj(); setInterval(maj, 60000);
+  window.addEventListener('pageshow', maj);
+})();
+/* Paiement « client en compte » des plateaux repas (Jean-Luc, 2026-12-02) : la case du code s'ouvre seulement quand on le choisit */
+(() => {
+  const r = document.querySelector('[data-pl-cpt]'), w = document.querySelector('[data-pl-code]');
+  if (!r || !w) return;
+  const inp = w.querySelector('input'), form = r.form;
+  const maj = () => { w.hidden = !r.checked; inp.required = r.checked; if (r.checked) setTimeout(() => inp.focus(), 50); };
+  form?.addEventListener('change', e => { if (e.target.name === 'paiement') maj(); });
+  inp.addEventListener('input', () => { const p = inp.selectionStart; inp.value = inp.value.toUpperCase(); try { inp.setSelectionRange(p, p); } catch { /* */ } });
+  maj();
 })();

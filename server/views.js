@@ -103,7 +103,7 @@ ${image ? `<meta property="og:image" content="${esc(site + image)}">` : ''}
 <meta name="twitter:title" content="${esc(fullTitle)}">
 <meta name="twitter:description" content="${esc(partage || description)}">
 ${image ? `<meta name="twitter:image" content="${esc(site + image)}">` : ''}
-<meta name="theme-color" content="#1d3b2f">
+<meta name="theme-color" content="#1d3b2f"><meta name="color-scheme" content="light only">
 <link rel="icon" href="/brand/monogramme.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -861,6 +861,70 @@ const LANDINGS = {
     ],
     fin: 'Prêt à recevoir vos invités ?',
   },
+  /* La carte Magnolia en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : univers entier, présenté par sections
+     (entrées, plats, fromages, desserts, menus) juste sous le bandeau, puis avis, cuisine du chef, Instagram */
+  'carte-magnolia': {
+    surtitre: 'Cuisine française · par Magnolia Traiteur',
+    signature: 'Les grands classiques français, servis à votre table',
+    chapo: 'Entrées, plats, fromages et desserts de la tradition française, cuisinés dans notre laboratoire et commandés à la portion, dès 5 parts.',
+    sections: true, // les sections de la rubrique (sectionsRub) au lieu d'un seul bloc de formules
+    composer: 'specialite',
+    uniteApresBuffets: true,
+    uniteSurtitre: 'Notre carte',
+    uniteTitre: 'Composez votre repas : entrée, plat, dessert',
+    voir: 'Voir la carte',
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Cuisine française préparée à Villebon-sur-Yvette', 'Bœuf bourguignon, blanquette, magret, Saint-Jacques', 'À la portion, dès 5 parts', 'Livraison 7 j/7'],
+    /* avis du site qui parlent de repas, de mariages, de communions et de baptêmes (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_49389', 'mt_59324', 'mt_51843', 'mt_55207', 'mt_59255', 'mt_44855'],
+    avisTitre: 'Ils se sont mis à table avec nous',
+    equipe: {
+      photo: '/site/c/carte-magnolia-bandeau-chef.webp', format: 'paysage',
+      surtitre: 'Notre cuisine',
+      titre: 'Des plats de chef, prêts à servir',
+      texte: ['Carpaccios, foie gras aux figues, bœuf bourguignon, blanquette de veau, magret de canard, Paris-Brest : nos chefs cuisinent les grands classiques français dans notre laboratoire de Villebon-sur-Yvette.', 'Pour un déjeuner d’entreprise, un dîner de famille, une communion ou un mariage, nous livrons prêt à servir, ou nous dressons et servons à table avec notre personnel.'],
+      points: ['Livraison 7 j/7, prêt à servir', 'Service à table sur demande', 'Sans porc et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    insta: [
+      ['/site/c/carte-magnolia-photos/boeuf-bourguignon.webp.webp', 'Bœuf bourguignon de la carte Magnolia'],
+      ['/site/c/carte-magnolia-photos/entree-carpaccio-de-tomates-avec-burrata-et-basilic.webp.webp', 'Carpaccio de tomates et burrata'],
+      ['/site/c/carte-magnolia-photos/souris-dagneau-confite.webp.webp', 'Souris d’agneau confite'],
+      ['/site/c/carte-magnolia-photos/entree-foie-gras-douceur-de-figues.webp.webp', 'Foie gras et douceur de figues'],
+      ['/site/c/carte-magnolia-photos/magret-de-canard-et-sa-sauce.webp.webp', 'Magret de canard et sa sauce'],
+      ['/site/c/carte-magnolia-photos/dessert-paris-brest-praline.webp.webp', 'Paris-Brest praliné'],
+    ],
+    autre: ['/cocktails-buffets', 'Découvrir aussi nos cocktails et buffets'],
+    fin: 'Prêt à passer à table ?',
+  },
+  /* Plateaux de fruits de mer en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : sous le bandeau, la sélection
+     habituelle avec la photo FIXE du présentoir (plateau3dHtml, jamais de mouvement), puis avis, écailler, Instagram */
+  'grand-large': {
+    surtitre: 'Écailler traiteur · par Magnolia Traiteur',
+    signature: 'Ouvert le jour même, livré sur glace',
+    chapo: 'Huîtres, homard, langoustines, crevettes, tourteau et caviar : choisissez vos produits à l’unité, nous ouvrons et dressons votre plateau le jour même.',
+    p3: true, // la sélection avec la photo du présentoir (plateau3dHtml) remplace les vignettes
+    voir: 'Composer mon plateau',
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Ouvert et dressé le jour même', 'Huîtres Gillardeau, homard de Bretagne, caviar', 'Sur glace pilée, avec citrons et rince-doigts', 'Livraison 7 j/7'],
+    /* avis du site sur la fraîcheur et la qualité des produits (ids mt_ = data/avis-magnolia.json) ; 51843 cite les huîtres */
+    avis: ['mt_51843', 'mt_56173', 'mt_49389', 'mt_45281', 'mt_49904', 'mt_55207'],
+    avisTitre: 'Ils ont goûté notre fraîcheur',
+    equipe: {
+      photo: '/site/c/seafood30/homard.webp.webp', format: 'paysage',
+      surtitre: 'Notre écailler',
+      titre: 'Ouvert le jour même, livré prêt à poser',
+      texte: ['Huîtres Gillardeau, Utah Beach ou pleine mer, homard de Bretagne, langoustines, crevettes, bulots, praires et caviar : nous ouvrons et dressons votre plateau le jour même, pour garder tout l’iode et la fraîcheur.', 'Il arrive sur un lit de glace pilée, avec citrons et rince-doigts, emballé comme un grand paquet cadeau : en plateau à partager, en bar à huîtres ou en complément d’un buffet.'],
+      points: ['Dressage, glace, citrons et emballage compris', 'Livraison 7 j/7 en Île-de-France', 'Écailler sur place sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    insta: [
+      ['/site/c/seafood30/gillardeau.webp.webp', 'Huîtres Gillardeau sur glace'],
+      ['/site/c/seafood30/langoustines-nature-20261110.webp.webp', 'Langoustines cuites'],
+      ['/site/c/seafood30/caviar-nature-20261110.webp.webp', 'Caviar Impérial français'],
+      ['/site/c/seafood30/oursins.webp.webp', 'Oursins'],
+      ['/site/c/seafood30/demi-homard.webp.webp', 'Demi-homard de Bretagne'],
+      ['/site/c/seafood30/utah-beach.webp.webp', 'Huîtres Utah Beach'],
+    ],
+    autre: ['/carte-magnolia', 'Découvrir aussi la carte Magnolia'],
+    fin: 'Prêt à faire venir la mer ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -873,11 +937,11 @@ function pageLanding(c, r, x) {
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const tous = L.p3 ? [] : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
   const buffets = tous.find(b => b[0] === 'buffets');
-  const ancre = buffets ? '#nos-buffets' : '#prestations', voirTxt = rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
+  const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
   const blocs = tous.filter(b => b[0] !== 'buffets');
-  const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || '') : speChapo(x);
+  const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
   const gLogo = G_LOGO;
   const gBouton = (cls = '') => `<a class="g-badge ${cls}" href="${esc(gUrl)}" target="_blank" rel="noopener">${gLogo}<span class="g-n">${esc(G.note || '4,9')}</span><span class="g-s"><i aria-hidden="true">★★★★★</i><small>${G.nombre ? `${esc(G.nombre)} avis Google` : 'Avis Google'}</small></span><span class="g-go">Lire les avis ${icon.arrow}</span></a>`;
@@ -900,21 +964,21 @@ function pageLanding(c, r, x) {
   const E = L.equipe;
   const equipe = E ? `<section class="wrap lp-eq${E.format === 'paysage' ? ' paysage' : ''}"><div class="lp-eq-v">${E.video ? `<video src="${esc(E.video)}" poster="${esc(E.poster)}" muted loop playsinline autoplay preload="metadata" aria-hidden="true" data-autoplay></video>` : img(E.photo, E.titre)}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre || '')}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="row"><a class="btn btn-vert" href="${ancre}">${buffets ? 'Composer mon buffet' : 'Voir nos propositions'}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>` : '';
+    <div class="row"><a class="btn btn-vert" href="${ancre}">${L.voir || (buffets ? 'Composer mon buffet' : 'Voir nos propositions')}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>` : '';
   /* photos Instagram : liste choisie, sinon les premières vraies photos des fiches de la page (une par fiche, sans image d'attente) */
   const instaL = L.insta?.length ? L.insta : liste.map(p => [p.photos?.find(ph => ph?.src && /^\/site\//.test(ph.src) && !/photo-a-venir|\.svg/.test(ph.src))?.src, p.titre]).filter(([s]) => s).filter((v, i, a) => a.findIndex(w => w[0] === v[0]) === i).slice(0, 6);
   const insta = R.instagram && instaL.length >= 3 ? `<section class="wrap lp-ig"><a class="lp-ig-h" href="${esc(R.instagram)}" target="_blank" rel="noopener">${igCouleur('iglp')}<span><b>${esc(igCompte(R.instagram))}</b><small>Nos buffets, nos équipes, vos fêtes : suivez-nous sur Instagram</small></span><span class="btn btn-line">Suivre</span></a>
     <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}${L.anime ? ' kb-ig' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
   /* produits à l'unité (entrées, plats, accompagnements, desserts, divers) ; juste sous « Nos buffets » si L.uniteApresBuffets
      (page antillaise, Jean-Luc 2026-11-30), sinon après les avis, l'équipe et Instagram */
-  const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">À la carte</p><h2>Composez votre menu à l’unité</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
+  const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
-<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
+${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? avisHtml + equipe + alaCarte + insta : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
-<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
-  return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp' });
+<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
+  return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
@@ -923,14 +987,15 @@ ${require('./blog-pages').blocSpecialite(c, x)}
    appel final ; barre « Choisir mes plateaux / Appeler » en bas de l'écran sur téléphone. */
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
-  signature: 'Le déjeuner de bureau, fait maison et livré',
-  defile: ['★★★★★ 4,9/5 sur Google', 'Fait maison dans notre laboratoire de Villebon-sur-Yvette', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
+  signature: 'Le déjeuner de bureau, livré',
+  defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais, indien et libanais faits maison', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['🚚', 'Livraison offerte', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
     ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
     ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
-    ['❄️', 'Pas de réfrigérateur ?', 'Caisse réfrigérée Magnolia : 15 € pour 6 plateaux, bien frais jusqu’à la pause déjeuner.'],
+    /* Jean-Luc (2026-12-02) : à la place de la caisse réfrigérée, montrer qu'il n'y a pas que du français */
+    ['🌍', 'Le tour du monde à midi', 'Pas que du français : chinois, libanais, antillais, indien… Changez de saveurs chaque jour avec nos plateaux du monde.'],
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
@@ -951,7 +1016,8 @@ const LP_PLATEAUX = {
   faq: [
     ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 100 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
-    ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner. Pas de réfrigérateur ? Nous vous laissons une caisse réfrigérée (15 €, 6 plateaux), récupérée le lendemain ou le surlendemain.'],
+    ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde : chinois, indien, libanais, antillais, espagnol et japonais. Les plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
+    ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
     ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
@@ -961,7 +1027,7 @@ const LP_PLATEAUX = {
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
 };
 /* pavé « Plat à réchauffer » sur les vignettes (Jean-Luc, 2026-12-01) : Prestige, Soleil des îles, Jardin de Canton, Bistrot du chef, Palais de Jaipur */
-const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur']);
+const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence']);
 /* camionnettes de livraison Magnolia Traiteur, dessinées en SVG avec un effet 3D (Jean-Luc, 2026-12-01) : elles traversent
    le pavé « Zones de livraison » de la page Plateaux repas, l'une après l'autre, en boucle (styles « rz- » dans site.css) */
 function camionSvg(k) {
@@ -999,13 +1065,13 @@ function camionSvg(k) {
     ${roue(34)}${roue(124)}
     <g class="rz-fumee" fill="#b9b3a6"><circle cx="2" cy="50" r="2.6"/><circle cx="-4" cy="47" r="2"/></g></svg>`;
 }
+const PARTAGE_PLATEAUX = '/site/c/plateaux-repas/partage-plateaux-repas.jpg';
 function pagePlateaux(c, r) {
   const L = LP_PLATEAUX, R = c.reglages, PR = require('./plateaux-repas');
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = c.byRub.get(r.slug) || [];
   const sections = (sectionsRub(r, liste) || [['plateaux-repas', 'Nos plateaux repas', liste]]).slice();
   const ancre = '#' + (sections[0]?.[0] || 'prestations');
-  const prixMin = Math.min(...liste.filter(p => p.prixCents).map(p => p.prixCents));
   const B = { photo: r.bandeauPhoto || r.photo, video: r.bandeauVideo || '', poster: r.bandeauPoster || '', position: r.bandeauPosition || '' };
   const media = B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
@@ -1021,7 +1087,6 @@ function pagePlateaux(c, r) {
   void mediaK;
   const hero = `<section class="phero land lp-hero lpv">${mediaV}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
-    ${isFinite(prixMin) ? `<p class="lpp-prix">À partir de <b>${esc(euros(prixMin))}</b> TTC le plateau</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 100 €</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
@@ -1034,8 +1099,8 @@ function pagePlateaux(c, r) {
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
-    <div class="lpp-pr-t"><p class="eyebrow">Fait maison · livré le matin</p><h2>${esc(t)}</h2><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
-    <ul class="lpp-pr-l">${(p.sousPhoto || []).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
+    <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${esc(t)}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">(${esc(p.origine)})</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
+    <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
@@ -1055,7 +1120,7 @@ function pagePlateaux(c, r) {
     <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
-  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia en carton kraft')}</div>
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : volaille sauce crème, flan de légumes, tarte fine aux pommes et pain')}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
   const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
@@ -1072,17 +1137,13 @@ function pagePlateaux(c, r) {
       <p>Après 5 commandes de plateaux repas, nous installons <b>gratuitement</b> un micro-ondes dans vos locaux, si vous le souhaitez : pratique pour nos plats à réchauffer.</p>
       <p>Il reste chez vous tant que vous commandez. Sans commande pendant 3 mois, nous passons simplement le récupérer : chaque nouvelle commande repousse ce délai.</p>
       <ul class="ent-ok"><li>Prêt gratuit, sans engagement</li><li>Installé et repris par nos livreurs</li></ul>
-      <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article>
-    <article class="lpp-off lpp-off-c"><div class="lpp-off-v"><img src="${esc(PR.GROUPE_SAC.options[0].photos[0])}" alt="Caisses traiteur isothermes noires à glissières, l’une ouverte" loading="lazy" width="900" height="900"><span class="lpp-off-b">15 €</span></div>
-      <div class="lpp-off-t"><p class="eyebrow">Pas de réfrigérateur ?</p><h2>La caisse réfrigérée</h2>
-      <p>Nous vous laissons une caisse traiteur isotherme noire, avec plaques réfrigérantes : <b>jusqu’à 6 plateaux</b> restent bien au frais jusqu’au déjeuner.</p>
-      <p><b>15 € TTC la caisse</b>. Nous passons la récupérer le lendemain ou le surlendemain.</p>
-      <p class="lpp-off-a">Ajoutez-la en commandant, sur la fiche de votre plateau (« Gardez vos plateaux au frais ! »).</p></div></article></div>`;
+      <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article></div>`; /* caisse réfrigérée retirée de la page (Jean-Luc, 2026-12-02 : « ils le verront bien assez vite » ; elle reste proposée sur la fiche de chaque plateau) */
   const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison et conditions</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
   const blocsPlus = blocs.includes('<div class="spe-bloc" id="coffrets-a-partager">') ? blocs.replace('<div class="spe-bloc" id="coffrets-a-partager">', pavesPlus + '<div class="spe-bloc" id="coffrets-a-partager">') : blocs.replace(/<\/section>$/, pavesPlus + '</section>');
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
-  return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, image: r.bandeauPoster || r.photoAccueil || r.photo, bodyClass: 'page-lp page-lpp', schema,
+  return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, /* aperçu quand on envoie le lien (SMS, WhatsApp, e-mail) : photo de plateau 1200 × 630, ?v= pour que les applications reprennent la nouvelle image (Jean-Luc, 2026-12-01) */
+    image: logoExiste(PARTAGE_PLATEAUX) ? versionne(PARTAGE_PLATEAUX) : (r.bandeauPoster || r.photoAccueil || r.photo), bodyClass: 'page-lp page-lpp', schema,
     scripts: `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${V}" defer></script>` });
 }
 
@@ -1289,7 +1350,7 @@ function produit(c, p) {
       <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
-        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30.</p>` : `
+        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30, ${require('./commande-plateaux').duMonde(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
 <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
         <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
       </form>
@@ -1374,10 +1435,11 @@ function selection(c) {
       <p class="sel-rmk" data-sel-rmk-b hidden></p>
       <h2 data-ev>Votre événement</h2>
       <h2 data-pl hidden>Votre commande de plateaux repas</h2>
-      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain.</p>
+      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais).</p>
       <div class="f2"><label data-ev>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
       <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span><input type="date" name="date" required></label></div>
       <p class="pl-dispo" data-pl-dispo role="alert" hidden></p>
+      <div class="pl-menujour" data-pl-menu hidden></div>
       <div class="f2" data-ev><label>Nombre d’invités<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
       <label>Horaire de livraison<select name="horaire">${['Matin (8 h – 12 h)', 'Midi (11 h – 13 h)', 'Après-midi (13 h – 17 h)', 'Soir (17 h – 20 h)', 'À préciser avec l’équipe'].map(h => `<option>${h}</option>`).join('')}</select></label></div>
       <label data-pl hidden>Adresse de livraison <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>
@@ -1394,7 +1456,10 @@ function selection(c) {
       <div data-pl hidden><h2>Votre règlement</h2>
       <div class="pl-pay"><label class="check"><input type="radio" name="paiement" value="virement" checked required><span><b>Virement bancaire</b><br><small>Référence de commande et coordonnées bancaires sur votre commande, dès sa validation.</small></span></label>
       ${CMDP_V.moyens(R).carte ? `<label class="check"><input type="radio" name="paiement" value="carte"><span><b>Carte bancaire</b><br><small>Paiement sécurisé en ligne, juste après la commande.</small></span></label>` : `<label class="check pl-off"><input type="radio" name="paiement" value="carte" disabled><span><b>Carte bancaire</b><br><small>Bientôt disponible.</small></span></label>`}
-      ${CMDP_V.especesActif(R) ? `<label class="check"><input type="radio" name="paiement" value="especes"><span><b>Espèces à la livraison</b><br><small>Vous réglez le livreur à la remise des plateaux. Merci de prévoir l’appoint si possible.</small></span></label>` : ''}</div>
+      ${CMDP_V.especesActif(R) ? `<label class="check"><input type="radio" name="paiement" value="especes"><span><b>Espèces à la livraison</b><br><small>Vous réglez le livreur à la remise des plateaux. Merci de prévoir l’appoint si possible.</small></span></label>` : ''}
+      <div class="pl-cpt"><label class="check"><input type="radio" name="paiement" value="compte" data-pl-cpt><span><b>Paiement client en compte</b><br><small>Réservé à nos clients en compte : facture payable à 30 jours. Votre code vous est donné à l’ouverture du compte.</small></span></label>
+      <label class="pl-code" data-pl-code hidden>Votre code client en compte<input name="codeCompte" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Ex. : K7M2QX"></label>
+      <details class="pl-info"><summary><span aria-hidden="true">ℹ️</span> Comment devenir client en compte ?</summary><p>Être client en compte, c’est commander sans payer à la commande : vous recevez la facture, payable à 30 jours. Le compte est réservé aux entreprises, et il est ouvert :</p><ul>${CMDP_V.COMPTE_INFO.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Pour en faire la demande, appelez-nous${R.telephone ? ` au <a href="tel:${esc(String(R.telephone).replace(/\s/g, ''))}">${esc(R.telephone)}</a>` : ''} ou écrivez-nous${R.email ? ` à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''} : nous vous envoyons le formulaire d’ouverture de compte.</p></details></div></div>
       <label class="check"><input type="checkbox" name="cgv" value="1" required><span>J’accepte les <a href="/cgv" target="_blank">conditions générales de vente</a> et je passe une commande ferme.</span></label></div>
       <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).</span></label>
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>

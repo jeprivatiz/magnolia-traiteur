@@ -17,6 +17,7 @@ const { estLivraison, totaux } = require('./devis');
 const LC = require('./livraison-client');
 const { versGsm } = require('./diffusion');
 const PR = require('./plateaux-repas');
+const PDJ = require('./plateau-du-jour');
 
 const CONTENUS = [
   ['tout', 'Tout le détail de la commande'],
@@ -63,7 +64,7 @@ function choixDe(ligneDem, p) {
   return out;
 }
 
-function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map(), entreprise = null }) {
+function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map(), entreprise = null, menuJour = null }) {
   const e = devis.evenement || {}, a = client ? LC.adresseLivraison(client) : {}, liv = client?.livraison || {};
   const memeVille = !e.cp || !a.cp || a.cp === e.cp;
   const libres = [...(demande?.lignes || [])];
@@ -78,6 +79,8 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
       const i = libres.findIndex(x => x.slug === l.produit && Number(x.qte) === Number(l.qte));
       const ld = i >= 0 ? libres.splice(i, 1)[0] : null;
       dernier = { slug: p.slug, nom: nomPlateau(p.titre || l.designation), qte, choix: ld ? choixDe(ld, p) : [], detail: ld ? '' : s(l.detail, 400), note: s(ld?.note, 300), extras: [] };
+      /* plateau du jour : la composition de sa date de livraison (figée sur la ligne quand la commande est validée) */
+      if (p.slug === PDJ.DU_JOUR_SLUG && (l.menuJour || menuJour)) { dernier.menu = l.menuJour || menuJour; dernier.menuFige = !!(l.menuJour || menuJour?.fige); dernier.choix.unshift(PDJ.groupe(dernier.menu)); }
       plateaux.push(dernier);
     } else {
       dernier = null;
@@ -145,7 +148,7 @@ function sms(cmd, contenu, lien) {
   const t = smsTexte(cmd, contenu, lien);
   if (t.length <= 600) return t;
   /* sinon : libellés des choix raccourcis, puis sans les choix */
-  const abr = { ...cmd, plateaux: cmd.plateaux.map(x => ({ ...x, choix: x.choix.map(g => ({ ...g, items: g.items.map(i => ({ ...i, label: etiquette(i.label).replace(/\s+(et|avec|à la|au|aux)\s.*$/i, '').slice(0, 22).trim() })) })) })) };
+  const abr = { ...cmd, plateaux: cmd.plateaux.map(x => ({ ...x, choix: x.choix.map(g => ({ ...g, items: g.items.map(i => g.menu ? { ...i, label: i.label.split(',')[0].replace(/\s+(et|avec|sauce)\s.*$/i, '').slice(0, 40).trim() } : ({ ...i, label: etiquette(i.label).replace(/\s+(et|avec|à la|au|aux)\s.*$/i, '').slice(0, 22).trim() })) })) })) };
   const t2 = smsTexte(abr, contenu, lien);
   return t2.length <= 600 ? t2 : smsTexte(cmd, contenu, lien, { court: true });
 }
@@ -162,6 +165,7 @@ function corpsHtml(cmd, contenu = 'tout') {
   const totaux = tot.size > 1 ? `<p style="margin:14px 0 4px;font-weight:700">À prévoir au total</p><p style="margin:0;font-size:14px;line-height:1.6">${[...tot].map(([k, n]) => `<span style="display:inline-block;background:#f6f1e6;border-radius:6px;padding:2px 8px;margin:2px"><b>${n} ×</b> ${esc(k.split('|')[1])}</span>`).join(' ')}</p>` : '';
   return `<table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #eadfca;border-radius:8px">
     <tr><td colspan="2" style="padding:12px 10px;background:#1d3b2f;color:#fff"><b style="font-size:17px">🚚 Livraison ${esc(cmd.date ? jourLong(cmd.date) : 'date à fixer')}</b><br><span style="color:#e8d6a8">${esc(horaireDe(cmd))}</span></td></tr>
+    ${nonPaye(cmd) && coord ? `<tr><td colspan="2" style="padding:10px;background:#fdecea;border-bottom:1px solid #e8b4ae;font-size:16px;color:#8a1f17"><b>⛔ Commande NON PAYÉE</b><br><span style="font-size:13px">Encaisser avant de livrer (sauf accord de Magnolia).</span></td></tr>` : ''}
     ${cmd.especesCents && coord ? `<tr><td colspan="2" style="padding:10px;background:#fff4e5;border-bottom:1px solid #e3a04a;font-size:16px;color:#9a3412"><b>💵 À encaisser en espèces à la livraison : ${euros(cmd.especesCents)}</b><br><span style="font-size:13px">Le client a choisi de payer le livreur (appoint demandé).</span></td></tr>` : ''}
     ${coord ? `<tr><td colspan="2" style="padding:10px;border-bottom:1px solid #eadfca;font-size:14px;line-height:1.5"><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? ' · ' + esc(cmd.client.societe) : ''}${cmd.client.tel ? ` · <a href="tel:${esc(cmd.client.tel.replace(/\s/g, ''))}">${esc(cmd.client.tel)}</a>` : ''}<br>📍 ${esc(adresseTexte(cmd.adresse) || 'adresse à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}</td></tr>` : `<tr><td colspan="2" style="padding:10px;border-bottom:1px solid #eadfca;font-size:14px">Client : <b>${esc(cmd.client.societe || cmd.client.nom)}</b></td></tr>`}
     ${lignes}${contenu === 'livraison' ? '' : aut}
@@ -240,7 +244,10 @@ const boissonsDe = cmd => { const m = new Map(); for (const x of cmd.plateaux) f
 const adresseLivreur = a => [a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const mapsUrl = a => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(adresseLivreur(a));
 const wazeUrl = a => 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(adresseLivreur(a));
-function encaisserTexte(cmd) { return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
+/* paiement (Jean-Luc, 2026-12-02) : non payée → on n'encaisse pas au hasard, on ne livre pas sans l'accord de Magnolia ; client en compte → rien */
+const nonPaye = cmd => cmd.etatPaiement === 'nonpaye';
+const paiementHtml = cmd => nonPaye(cmd) ? `⛔ NON PAYÉE${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ')' : ''} : ne pas livrer sans l’accord de Magnolia` : cmd.etatPaiement === 'compte' ? '💳 Client en compte : rien à encaisser (facture)' : cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle || cmd.paye ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser';
+function encaisserTexte(cmd) { if (nonPaye(cmd)) return `NON PAYEE${cmd.resteCents ? ' (' + eurosTxt(cmd.resteCents) + ')' : ''} : NE PAS LIVRER sans l'accord de Magnolia`; if (cmd.etatPaiement === 'compte') return 'Client en compte : rien a encaisser'; return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
 function livreurSms(cmd, lien = '') {
   const b = boissonsDe(cmd);
   const L = [
@@ -252,11 +259,13 @@ function livreurSms(cmd, lien = '') {
     `A livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''} (${cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', ')})`,
     b.length ? 'Boissons : ' + b.map(x => `${x.n} ${etiquette(x.label)}`).join(', ') : '',
     cmd.autres.length ? 'Aussi : ' + cmd.autres.map(ligneAutre).join(', ') : '',
+    cmd.plateaux.filter(x => x.menu).map(x => `${x.nom} : ${PDJ.texte(x.menu)}`).join('\n'),
     encaisserTexte(cmd),
     lien ? 'Itineraire, appel du client et bouton Livre : ' + lien : '',
   ];
   let t = versGsm(L.filter(Boolean).join('\n'));
   if (t.length > 600) t = versGsm(L.filter((x, i) => x && i !== 4 && i !== 5 && i !== 7).join('\n'));
+  if (t.length > 600) t = versGsm(L.filter((x, i) => x && i !== 4 && i !== 5 && i !== 7 && i !== 9).join('\n'));
   return t;
 }
 function livreurEmailHtml(cmd, lien = '') {
@@ -267,7 +276,7 @@ function livreurEmailHtml(cmd, lien = '') {
       <tr><td style="padding:12px;background:#1d3b2f;color:#fff"><b style="font-size:17px">🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><br><span style="color:#e8d6a8">${esc(horaireDe(cmd))}</span></td></tr>
       <tr><td style="padding:12px;font-size:15px;line-height:1.6"><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? ' · ' + esc(cmd.client.societe) : ''}${cmd.client.tel ? `<br>📞 <a href="tel:${esc(cmd.client.tel.replace(/\s/g, ''))}">${esc(cmd.client.tel)}</a>` : ''}<br>📍 ${esc(adresseLivreur(a) || 'adresse à confirmer')}<br><a href="${esc(mapsUrl(a))}">Itinéraire Google Maps</a> · <a href="${esc(wazeUrl(a))}">Waze</a>${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}</td></tr>
       <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:15px"><b>À livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</b><ul style="margin:6px 0">${cmd.plateaux.map(x => `<li>${nb(x.qte)} × ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `Boissons : ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}` : ''}</td></tr>
-      <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:16px;${cmd.encaisserCents > 0 ? 'background:#fff4d6' : ''}"><b>${cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser'}</b></td></tr>
+      <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:16px;${nonPaye(cmd) ? 'background:#fdecea;color:#8a1f17' : cmd.encaisserCents > 0 ? 'background:#fff4d6' : ''}"><b>${paiementHtml(cmd)}</b></td></tr>
     </table>
     ${lien ? `<p style="margin-top:16px"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Ouvrir la fiche de livraison (itinéraire, appel, « Livré »)</a></p>` : ''}</div>`;
 }
@@ -275,13 +284,13 @@ function livreurEmailHtml(cmd, lien = '') {
 function livreurPageHtml(cmd, { token = '', livreLe = '', livreur = '' } = {}) {
   const a = cmd.adresse, b = boissonsDe(cmd), tel = (cmd.client.tel || '').replace(/\s/g, '');
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Livraison · ${esc(cmd.client.societe || cmd.client.nom)}</title>
-  <style>body{margin:0;background:#f6f1e6;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#1f2a24}main{max-width:560px;margin:0 auto;padding:14px 14px 40px}.h{background:#1d3b2f;color:#fff;border-radius:14px;padding:14px 16px}.h b{font-size:19px}.h span{color:#e8d6a8;display:block;margin-top:2px}.c{background:#fff;border:1px solid #eadfca;border-radius:14px;padding:14px 16px;margin-top:12px;font-size:16px;line-height:1.5}.c h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#7a6a4f;margin:0 0 6px}.bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.bt a,.bt button{flex:1 1 140px;text-align:center;text-decoration:none;border:0;border-radius:12px;padding:14px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}.g{background:#1d3b2f;color:#fff}.o{background:#b8913a;color:#fff}.w{background:#fff;color:#1d3b2f;border:1.5px solid #1d3b2f!important}.big{font-size:22px;font-weight:800;color:#1d3b2f}ul{margin:4px 0;padding-left:20px}.enc{background:#fff4d6;border-color:#e6c46a}.ok{background:#e6f2ea;border-color:#9cc8a9;color:#1d5b34;font-weight:700}.liv{width:100%;font-size:19px;padding:18px;margin-top:14px}</style></head>
+  <style>body{margin:0;background:#f6f1e6;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#1f2a24}main{max-width:560px;margin:0 auto;padding:14px 14px 40px}.h{background:#1d3b2f;color:#fff;border-radius:14px;padding:14px 16px}.h b{font-size:19px}.h span{color:#e8d6a8;display:block;margin-top:2px}.c{background:#fff;border:1px solid #eadfca;border-radius:14px;padding:14px 16px;margin-top:12px;font-size:16px;line-height:1.5}.c h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#7a6a4f;margin:0 0 6px}.bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.bt a,.bt button{flex:1 1 140px;text-align:center;text-decoration:none;border:0;border-radius:12px;padding:14px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}.g{background:#1d3b2f;color:#fff}.o{background:#b8913a;color:#fff}.w{background:#fff;color:#1d3b2f;border:1.5px solid #1d3b2f!important}.big{font-size:22px;font-weight:800;color:#1d3b2f}ul{margin:4px 0;padding-left:20px}.enc{background:#fff4d6;border-color:#e6c46a}.np{background:#fdecea;border-color:#e8b4ae;color:#8a1f17}.ok{background:#e6f2ea;border-color:#9cc8a9;color:#1d5b34;font-weight:700}.liv{width:100%;font-size:19px;padding:18px;margin-top:14px}</style></head>
   <body><main>
   <div class="h"><b>🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><span>${esc(horaireDe(cmd))}${cmd.numero ? ' · commande ' + esc(cmd.numero) : ''}</span></div>
   <div class="c"><h2>Client</h2><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? '<br>' + esc(cmd.client.societe) : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}${tel ? `<div class="bt"><a class="g" href="tel:${esc(tel)}">📞 Appeler ${esc(cmd.client.tel)}</a><a class="w" href="sms:${esc(tel)}">💬 SMS</a></div>` : ''}</div>
   <div class="c"><h2>Adresse</h2>📍 ${esc(adresseLivreur(a) || 'à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}<div class="bt"><a class="g" href="${esc(mapsUrl(a))}">🗺 Google Maps</a><a class="w" href="${esc(wazeUrl(a))}">🚗 Waze</a></div></div>
-  <div class="c"><h2>À livrer</h2><p class="big">${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
-  <div class="c ${cmd.encaisserCents > 0 ? 'enc' : ''}"><h2>Paiement</h2><b>${cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser'}</b></div>
+  <div class="c"><h2>À livrer</h2><p class="big">${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}${x.menu ? `<br><small style="color:#5d5444">${esc(PDJ.texte(x.menu))}</small>` : ''}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
+  <div class="c ${nonPaye(cmd) ? 'np' : cmd.encaisserCents > 0 ? 'enc' : ''}"><h2>Paiement</h2><b>${paiementHtml(cmd)}</b>${nonPaye(cmd) ? '<p style="margin:6px 0 0;font-size:14px">Appelez Magnolia avant de remettre les plateaux.</p>' : ''}</div>
   ${livreur ? `<p style="color:#7a6a4f;font-size:14px;margin:12px 4px 0">Livreur : ${esc(livreur)}</p>` : ''}
   <div id="etat">${livreLe ? `<div class="c ok">✅ Livré le ${esc(dateFr(livreLe, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</div>` : token ? `<div class="bt"><button class="o liv" id="livre">✅ C’est livré</button></div>` : ''}</div>
   ${token && !livreLe ? `<script>document.getElementById('livre').onclick=async function(){this.disabled=true;this.textContent='Envoi…';try{const r=await fetch('/api/livraison-plateaux/${esc(token)}/livre',{method:'POST',headers:{'x-mg':'1'}});if(!r.ok)throw 0;document.getElementById('etat').innerHTML='<div class="c ok">✅ Livré, merci ! C’est noté dans le back-office.</div>';}catch(e){this.disabled=false;this.textContent='✅ C’est livré';alert('Pas de réseau : réessayez.');}};</script>` : ''}

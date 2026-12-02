@@ -11,7 +11,7 @@ const HORAIRE = 'Livraison entre 9 h et 12 h';
 const ESPECES = 'Espèces à la livraison';
 const APPOINT = 'Merci de prévoir l’appoint si possible.';
 const PLAFOND_ESPECES_CENTS = 100000;
-const NOMS = { carte: 'carte bancaire', virement: 'virement', especes: 'espèces à la livraison' };
+const NOMS = { carte: 'carte bancaire', virement: 'virement', especes: 'espèces à la livraison', compte: 'client en compte (facture à 30 jours)' };
 const nomPaiement = k => NOMS[k] || NOMS.virement;
 /* interrupteur du back-office (CRM › Plateaux repas, Jean-Luc 2026-12-01) : réglage du site especesPlateaux, activé par défaut */
 const especesActif = (R = {}) => R.especesPlateaux !== false;
@@ -19,6 +19,23 @@ const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
 
 /* première date de livraison possible : demain si on commande avant midi (heure de Paris), sinon après-demain */
+/* Jours de livraison des plateaux repas (Jean-Luc, 2026-12-02) : pas de livraison le dimanche ; le samedi, seulement
+   les plateaux du monde (origine non française : chinois, indien, libanais, antillais, espagnol, japonais…).
+   L'origine vient du champ `origine` du plateau, sinon de la parenthèse à la fin de son nom. Origine inconnue = pas le samedi. */
+const JOURS_TEXTE = 'Livraison du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais).';
+const origineDe = p => String(p?.origine || (String(p?.titre || '').match(/\(([^)]*)\)\s*$/) || [])[1] || '').trim().toLowerCase();
+const duMonde = p => { const o = origineDe(p); return !!o && !/fran[cç]ais|france/.test(o); };
+const jourSemaine = date => /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? new Date(date + 'T12:00:00Z').getUTCDay() : -1;
+/* message d'erreur si ces plateaux ne peuvent pas être livrés ce jour-là ('' sinon) ; nomDe : nom affiché d'un plateau */
+function regleJour(date, plateaux = [], nomDe = p => p?.titre || '') {
+  const j = jourSemaine(date);
+  if (j === 0) return 'Nous ne livrons pas les plateaux repas le dimanche. Merci de choisir un autre jour de livraison (du lundi au samedi).';
+  if (j === 6) {
+    const fr = plateaux.filter(p => p && !duMonde(p));
+    if (fr.length) return `Le samedi, nous livrons seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais). ${fr.length > 1 ? 'Ces plateaux ne sont pas livrés' : 'Ce plateau n’est pas livré'} le samedi : ${[...new Set(fr.map(nomDe))].join(', ')}. Choisissez un autre jour de livraison, ou un plateau du monde.`;
+  }
+  return '';
+}
 function dateMin(now = Date.now()) {
   const h = +new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2);
   const jours = h < HEURE_LIMITE ? 1 : 2;
@@ -44,6 +61,8 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     vir: 'style="background:#fff;border:1px solid #e7e1d3;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.6"',
   } : { box: 'class="pay-box" id="bon"', h: 'class="pay-h"', btn: 'class="btn btn-or"', vir: 'class="virement"' };
   if (d.regle || c.payeLe) return `<div ${S.box}><p ${S.h}><b>✓ Commande réglée</b></p><p>Merci ! Votre règlement de ${euros(ttcCents)} est bien reçu.</p></div>`;
+  if (c.paiement === 'compte') return `<div ${S.box}><p ${S.h}><b>💳 Client en compte : ${euros(ttcCents)} TTC</b></p>
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}. Rien à régler maintenant : la facture vous est envoyée, payable à 30 jours.</p></div>`;
   if (c.paiement === 'especes') return `<div ${S.box}><p ${S.h}><b>💵 Paiement en espèces à la livraison : ${euros(ttcCents)} TTC</b></p>
     <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}. Vous réglez <b>${euros(ttcCents)}</b> en espèces au livreur, à la remise des plateaux. <b>${esc(APPOINT)}</b></p></div>`;
   const carte = c.paiement === 'carte' && M.carte;
@@ -55,4 +74,6 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 
-module.exports = { HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };
+/* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
+const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
+module.exports = { COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, dateMin, moyens, blocHtml };

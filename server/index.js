@@ -872,6 +872,9 @@ async function createApp(opts = {}) {
   await require('./coffrets-photos').initVraiesPhotos(store);
   await require('./coffrets-photos').initCadrage2(store);
   await require('./coffrets-photos').initCharcuteries3(store);
+  await require('./coffrets-photos').initCharcuteries4(store);
+  await require('./coffrets-photos').initCharcuteries5(store);
+  await require('./coffrets-photos').initSushis75(store);
   await require('./coffrets-photos').initBonbons79(store);
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
@@ -1375,13 +1378,14 @@ async function createApp(opts = {}) {
       if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
       if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
+      { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez le virement.' });
-      if (!['virement', 'carte', 'especes'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
       /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
       const nbCmd = lignesIn.filter(l => PCMD.estPlateau(c.bySlug.get(s(l.slug, 120)))).reduce((t, l) => t + Math.max(0, +l.qte || 0), 0);
-      const dispo = await pcDisponibilite(b.date, nbCmd);
+      const dispo = await pcDisponibilite(b.date, nbCmd, lignesIn.filter(l => PCMD.estPlateau(c.bySlug.get(s(l.slug, 120)))).map(l => ({ slug: s(l.slug, 120), qte: Math.max(0, +l.qte || 0) })));
       if (!dispo.ok) return res.status(409).json({ error: dispo.message, complet: true, restants: dispo.restants });
     }
     const lignes = lignesIn.map(l => {
@@ -1415,7 +1419,19 @@ async function createApp(opts = {}) {
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
     const zonePR = !!(lignes.length && lignes.every(l => +c.bySlug.get(l.slug)?.minCommandeCents > 0) && !LIVR.horsZone(b.cp) && LIVR.plateauxOfferts(km));
     const hz = LIVR.horsZone(b.cp), kmC = hz || livR || zonePR ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
-    const { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
+    /* paiement « client en compte » (Jean-Luc, 2026-12-02) : seulement avec le code du compte, compte non bloqué, plafond respecté */
+    let compteCl = null;
+    if (plat && b.paiement === 'compte') {
+      const code = String(b.codeCompte || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      if (!publicWrites('code|' + req.ip)) return res.status(429).json({ error: 'Trop d’essais de code. Réessayez plus tard ou appelez-nous.' });
+      compteCl = code.length >= 6 ? (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).find(x => x.enCompte && !x.supprime && x.compte?.code === code) : null;
+      if (!compteCl) return res.status(400).json({ error: 'Ce code « client en compte » n’est pas reconnu. Vérifiez-le, ou choisissez un autre moyen de paiement.', codeCompte: true });
+      const cp = await compteClient(compteCl.id), tot = sousTotal + km * kmC;
+      if (cp.bloque) return res.status(400).json({ error: `Votre compte est momentanément bloqué (${cp.raison.replace(/\(.*\)/, '').trim()}). Choisissez un autre moyen de paiement, ou appelez-nous.`, codeCompte: true });
+      if (cp.encoursCents + tot > cp.plafondCents) return res.status(400).json({ error: `Cette commande dépasse le montant autorisé de votre compte (${euros(cp.plafondCents)}, dont ${euros(Math.max(0, cp.plafondCents - cp.encoursCents))} disponibles). Réglez une facture en cours, ou choisissez un autre moyen de paiement.`, codeCompte: true });
+    }
+    let { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
+    if (compteCl) { clientId = compteCl.id; nouveau = false; } /* la commande va sur le compte de l'entreprise */
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
     const id = 'd_' + rid(8);
     const ref = await prochainNumero(store, 'demande');
@@ -2391,6 +2407,16 @@ async function createApp(opts = {}) {
     if (coll === 'clients') nomsClient(data, before);
     if (coll === 'clients' && 'naissance' in data) data.naissance = dateNaissance(data.naissance);
     if (coll === 'clients') ficheClientNette(data, before);
+    if (coll === 'clients') { /* caution du compte : jamais perdue par une fiche ouverte avant ; montant en centimes */
+      if (data.compte && typeof data.compte === 'object') { const cc = Math.max(0, Math.round(+data.compte.cautionCents || 0)); data.compte = { ...(before?.compte || {}), ...data.compte, cautionCents: cc, cheque: String(data.compte.cheque || '').slice(0, 40), banque: String(data.compte.banque || '').slice(0, 60) }; if (cc && cc < CPT.CAUTION_MIN_CENTS) return res.status(400).json({ error: `La caution est d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}.` }); }
+      else if (before?.compte) data.compte = before.compte;
+    }
+    if (coll === 'clients' && data.enCompte && !before?.enCompte) {
+      if (cautionDe(data) < CPT.CAUTION_MIN_CENTS && (await nbCommandesPayees(id)) < EN_COMPTE_MIN && (await nbPlateauxCommandes(id)) < EN_COMPTE_PLATEAUX) return res.status(400).json({ error: `Un client passe « en compte » avec une caution d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}, ou à partir de ${EN_COMPTE_MIN} commandes, ou de ${EN_COMPTE_PLATEAUX} plateaux commandés.` });
+      const sc = await siretClient(data);
+      if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
+    }
+    if (coll === 'clients' && data.enCompte && !data.compte?.code) data.compte = { ...(data.compte || {}), code: codeCompte() }; /* code à taper sur le site pour payer « en compte » */
     if (coll === 'clients') { await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
     if (coll === 'demandes' && typeof data.contact?.nom === 'string') data.contact = { ...data.contact, nom: nomPropre(data.contact.nom) };
     if (coll === 'clients') { if (before?.journal) data.journal = before.journal; else delete data.journal; } /* notes et appels de l'historique jamais effacés par une fiche ouverte avant */
@@ -2843,7 +2869,7 @@ async function createApp(opts = {}) {
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
       intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${CMDP.HORAIRE.toLowerCase()}, à l’adresse indiquée.`,
-      conditions: demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} Livraison entre 9 h et 12 h à l’adresse indiquée.` : 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
+      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. Livraison entre 9 h et 12 h à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} Livraison entre 9 h et 12 h à l’adresse indiquée.` : 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
     const pay = demande.commandePlateaux?.paiement || 'virement', esp = pay === 'especes';
@@ -2858,10 +2884,10 @@ async function createApp(opts = {}) {
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
       html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos plateaux repas seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(CMDP.HORAIRE.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
       text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} entre 9 h et 12 h.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
-    if (ct.tel) brevo.sendSms({ to: ct.tel, content: esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} entre 9 h et 12 h. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
+    if (ct.tel) brevo.sendSms({ to: ct.tel, content: pay === 'compte' ? `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Client en compte : facture a 30 jours. Details : ${lien}` : esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} entre 9 h et 12 h. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
     alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
-      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
-      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
+      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${pay === 'compte' ? ' (facture à 30 jours, rien à encaisser)' : esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
+      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'compte' ? 'client en compte' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
     return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
   }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
@@ -3051,6 +3077,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const numero = await prochainNumero(store, 'facture');
     const f = FAC.resume({ id, numero, token, type, devisId: d.id, devisNumero: d.numero, clientId: d.clientId, client: { nom: cl?.nom || d.clientNom || '', societe: cl?.societe || '', email: cl?.email || '', tel: cl?.tel || '', adresse: [cl?.adresse, [cl?.cp, cl?.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n') },
       objet: `${d.evenement?.type || 'Événement'} du ${dateFr(d.evenement?.date)}`, evenementDate: d.evenement?.date || '', commercial: d.commercial?.nom || '', date: new Date().toISOString().slice(0, 10), lignes, remiseCents, remisePct: remiseCents ? d.remisePct ?? null : null, dejaRegleCents, reglements: [], payee: false, createdAt: new Date().toISOString(), creePar: ctx.name });
+    if (cl?.enCompte && !f.echeance) f.echeance = new Date(Date.now() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10); /* client en compte : paiement à 30 jours */
     await store.set('factures/' + id, f);
     await store.set('_facturetoken/' + sha(token), { id });
     audit(ctx, 'facture créée', 'factures/' + id, numero);
@@ -4050,8 +4077,48 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(devisId);
     if (!x || !PCMD.estCommandePlateaux(x.devis, x.bySlug)) return null;
     const ent = x.client?.entrepriseId ? await store.get('entreprises/' + x.client.entrepriseId).catch(() => null) : null;
-    return { cmd: PCMD.commandeDepuis({ ...x, entreprise: ent }), R: x.R, devis: x.devis };
+    const cmd = PCMD.commandeDepuis({ ...x, entreprise: ent, menuJour: await pdjMenuCommande(x.devis) });
+    return { cmd: { ...cmd, clientId: x.devis.clientId || '', ...(await pcPaiement(x.devis, x.client, cmd)) }, R: x.R, devis: x.devis };
   }
+  /* paiement d'une commande de plateaux (Jean-Luc, 2026-12-02) : payée (règlements des factures du devis), client « en compte »
+     (paie sur facture), espèces à encaisser à la livraison, ou NON PAYÉE → à encaisser avant de livrer */
+  async function pcPaiement(devis, client, cmd) {
+    const fs0 = (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === devis.id && f.type !== 'avoir' && !f.annuleeParAvoir);
+    const regleCents = fs0.reduce((t, f) => t + FAC.etat(f).regleCents, 0), resteCents = Math.max(0, cmd.ttcCents - regleCents);
+    const factures = fs0.map(f => ({ id: f.id, numero: f.numero, envoyeeLe: f.envoyeeLe || '', payee: FAC.etat(f).payee }));
+    const paye = !!(devis.regle || devis.commandeDirecte?.payeLe) || (cmd.ttcCents > 0 && resteCents === 0) || fs0.some(f => FAC.etat(f).payee && f.type !== 'acompte');
+    const enCompte = !!client?.enCompte, cp = enCompte && !paye ? await compteClient(devis.clientId) : null;
+    const etatPaiement = paye ? 'paye' : enCompte && !cp.bloque ? 'compte' : cmd.encaisserCents > 0 ? 'especes' : 'nonpaye';
+    return { paye, enCompte, compteBloque: cp?.bloque ? cp.raison : '', etatPaiement, regleCents, resteCents: paye ? 0 : resteCents, factures };
+  }
+  /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : composition par date de livraison (server/plateau-du-jour.js) ----------
+     La commande garde la composition de sa date, figée dès qu'elle est validée (plateauxCommandes/<devisId>.menuJour). */
+  async function pdjMenuCommande(devis) {
+    if (!(devis.lignes || []).some(l => l.produit === PDJM.DU_JOUR_SLUG)) return null;
+    const date = devis.evenement?.date || '';
+    const f = await store.get('plateauxCommandes/' + devis.id);
+    if (f?.menuJour && f.menuJour.date === date) return { ...f.menuJour, fige: true };
+    const m = PDJM.menuPour(pdjDoc, date);
+    if (devis.statut === 'accepte') { const fiche = await pcFiche(devis.id); await store.set('plateauxCommandes/' + devis.id, { ...fiche, menuJour: { ...m, figeLe: new Date().toISOString() } }); return { ...m, fige: true }; }
+    return m;
+  }
+  const PDJM = require('./plateau-du-jour');
+  let pdjDoc = await PDJM.lire(store);
+  /* catalogue du site : le plateau du jour montre la composition du jour (et ce qui change les jours suivants) */
+  const pdjMemo = new WeakMap();
+  function pdjCatalogue(c) {
+    const p = c.bySlug?.get(PDJM.DU_JOUR_SLUG);
+    if (!p) return c;
+    const auj = aujourdhui(), cle = auj + JSON.stringify(pdjDoc), m0 = pdjMemo.get(c);
+    if (m0?.cle === cle) return m0.c;
+    const q = PDJM.appliquer(p, PDJM.menuPour(pdjDoc, auj), PDJM.prochains(pdjDoc));
+    const bySlug = new Map(c.bySlug); bySlug.set(q.slug, q);
+    const byRub = c.byRub ? new Map([...c.byRub].map(([k, L]) => [k, L.map(x => x === p ? q : x)])) : c.byRub;
+    const c2 = { ...c, bySlug, byRub, produits: c.produits.map(x => x === p ? q : x) };
+    pdjMemo.set(c, { cle, c: c2 });
+    return c2;
+  }
+  app.locals.pdjCatalogue = pdjCatalogue;
   async function pcFiche(devisId) {
     const f = (await store.get('plateauxCommandes/' + devisId)) || { devisId, token: rid(24), envois: [], creeLe: new Date().toISOString() };
     if (!f.token) f.token = rid(24);
@@ -4100,32 +4167,56 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* ---------- capacité de production par jour (Jean-Luc, 2026-12-01) ----------
      Réglages `plateauxCapacite/reglages` : { actif, max (plateaux par jour), fermes: ['AAAA-MM-JJ'] }.
      Compte les plateaux des commandes validées (devis « accepte ») à livrer ce jour-là ; au-delà, le site refuse la commande. */
-  async function pcCapacite() { return { actif: false, max: 50, fermes: [], ...((await store.get('plateauxCapacite/reglages')) || {}) }; }
-  async function pcParJour() {
+  /* + capacité PAR PLATEAU (Jean-Luc, 2026-12-02) : parPlateau { slug: max par jour } ; une fois atteinte, ce plateau n'est plus proposé ce jour-là */
+  async function pcCapacite() { const c = { actif: false, max: 50, fermes: [], parPlateau: {}, ...((await store.get('plateauxCapacite/reglages')) || {}) }; c.parPlateau ||= {}; return c; }
+  async function pcParJourPlateau() {
     const c = await cat.get(), m = new Map();
     for (const { data: d } of await store.list('devis')) {
       if (!d || d.statut !== 'accepte' || !d.evenement?.date) continue;
-      const n = (d.lignes || []).filter(l => PCMD.estPlateau(c.bySlug.get(l.produit))).reduce((t, l) => t + (Number(l.qte) || 0), 0);
-      if (n) m.set(d.evenement.date, (m.get(d.evenement.date) || 0) + n);
+      for (const l of d.lignes || []) {
+        if (!PCMD.estPlateau(c.bySlug.get(l.produit))) continue;
+        const n = Number(l.qte) || 0; if (!n) continue;
+        if (!m.has(d.evenement.date)) m.set(d.evenement.date, {});
+        const j = m.get(d.evenement.date); j[l.produit] = (j[l.produit] || 0) + n;
+      }
     }
     return m;
   }
-  async function pcDisponibilite(date, nb = 0) {
+  async function pcParJour() { const m = new Map(); for (const [d, j] of await pcParJourPlateau()) m.set(d, Object.values(j).reduce((t, n) => t + n, 0)); return m; }
+  async function pcDisponibilite(date, nb = 0, lignes = []) {
     const cap = await pcCapacite();
     const jour = dateFr(date, { weekday: 'long', day: 'numeric', month: 'long' });
+    /* pas de livraison le dimanche ; le samedi, seulement les plateaux du monde (Jean-Luc, 2026-12-02) */
+    { const c = await cat.get(), regle = CMDP.regleJour(date, lignes.map(l => c.bySlug.get(l.slug)).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return { ok: false, restants: 0, jour: true, message: regle }; }
+    /* plateaux complets ce jour-là (limite par plateau) */
+    let completsJour = [];
+    const lim = Object.entries(cap.parPlateau || {}).filter(([, m]) => m > 0);
+    if (lim.length && !(cap.fermes || []).includes(date)) {
+      const c = await cat.get(), deja = (await pcParJourPlateau()).get(date) || {};
+      const nom = slug => PCMD.nomPlateau(c.bySlug.get(slug)?.titre || slug);
+      completsJour = lim.filter(([sl, m]) => (deja[sl] || 0) >= m).map(([sl]) => sl);
+      const voulu = {}; for (const l of lignes) voulu[l.slug] = (voulu[l.slug] || 0) + l.qte;
+      for (const [sl, q] of Object.entries(voulu)) {
+        const m = cap.parPlateau[sl]; if (!(m > 0) || !q) continue;
+        const reste = Math.max(0, m - (deja[sl] || 0));
+        if (reste <= 0) return { ok: false, restants: 0, complets: completsJour, plateau: sl, message: `Le ${nom(sl)} n’est plus disponible pour le ${jour} : nous avons atteint notre capacité de production pour ce plateau. Choisissez un autre plateau ou une autre date de livraison.` };
+        if (q > reste) return { ok: false, restants: reste, complets: completsJour, plateau: sl, message: `Il ne nous reste que ${reste} ${nom(sl)} pour le ${jour} : nous ne pouvons pas en préparer ${q}. Réduisez la quantité, choisissez un autre plateau ou une autre date de livraison.` };
+      }
+    }
     const complet = `Nous sommes complets pour le ${jour} : nous ne pouvons plus prendre de commande de plateaux repas pour ce jour-là. Merci de choisir une autre date de livraison.`;
     if ((cap.fermes || []).includes(date)) return { ok: false, ferme: true, restants: 0, message: complet };
-    if (!cap.actif || !(cap.max > 0)) return { ok: true, restants: null };
+    if (!cap.actif || !(cap.max > 0)) return { ok: true, restants: null, complets: completsJour };
     const deja = (await pcParJour()).get(date) || 0, restants = Math.max(0, cap.max - deja);
     if (restants <= 0) return { ok: false, restants: 0, message: complet };
     if (nb > restants) return { ok: false, restants, message: `Il ne nous reste que ${restants} plateau${restants > 1 ? 'x' : ''} disponible${restants > 1 ? 's' : ''} pour le ${jour} : nous ne pouvons pas préparer vos ${nb} plateaux ce jour-là. Merci de choisir une autre date de livraison, ou de réduire votre commande.` };
-    return { ok: true, restants };
+    return { ok: true, restants, complets: completsJour };
   }
   /* pour le site : jours complets (60 prochains jours) et disponibilité d'une date */
   app.get('/api/plateaux/disponibilite', wrap(async (req, res) => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : '';
     const nb = Math.min(10000, Math.max(0, parseInt(req.query.nb, 10) || 0));
-    res.set('Cache-Control', 'no-store').json(date ? await pcDisponibilite(date, nb) : { ok: true });
+    const lignes = String(req.query.pl || '').split(',').slice(0, 40).map(x => { const [slug, q] = x.split(':'); return { slug: String(slug || '').slice(0, 120), qte: Math.max(0, Math.min(10000, +q || 0)) }; }).filter(l => l.slug);
+    res.set('Cache-Control', 'no-store').json(date ? { ...(await pcDisponibilite(date, nb, lignes)), menuJour: PDJM.menuPour(pdjDoc, date) } : { ok: true });
   }));
   /* plateaux affichés ou en rupture de stock (Jean-Luc, 2026-12-01) : un clic retire le plateau du site et des commandes */
   A.put('/plateaux/vitrine/:slug', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -4145,11 +4236,241 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement en espèces ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, especes: actif });
   }));
+  /* clients « en compte » (Jean-Luc, 2026-12-02) : seulement à partir de 10 commandes payées
+     (commandes du site/back-office réglées + commandes gagnées de l'ancien CRM) */
+  const EN_COMPTE_MIN = 20, EN_COMPTE_PLATEAUX = 20; /* Jean-Luc, 2026-12-02 : 20 commandes, ou 20 plateaux au total, ou une caution */
+  async function nbPlateauxCommandes(clientId) {
+    if (!clientId) return 0;
+    const c = await cat.get(), bySlug = new Map(c.produits.map(p => [p.slug, p]));
+    let n = 0;
+    for (const { data: d } of await store.list('devis')) {
+      if (!d || d.clientId !== clientId || d.statut !== 'accepte') continue;
+      for (const l of d.lignes || []) { const p = bySlug.get(l.produit || l.slug); if (p && PCMD.estPlateau(p)) n += Math.max(0, +l.qte || 0); }
+    }
+    return Math.round(n);
+  }
+  const codeCompte = () => { const A0 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let x = ''; for (const b of require('crypto').randomBytes(6)) x += A0[b % A0.length]; return x; };
+  async function nbCommandesPayees(clientId) {
+    if (!clientId) return 0;
+    const [dv, fac, aff] = await Promise.all(['devis', 'factures', 'affaires'].map(k => store.list(k)));
+    const F = fac.map(x => x.data).filter(f => f && f.clientId === clientId && f.type !== 'avoir' && !f.annuleeParAvoir);
+    let n = 0;
+    for (const { data: d } of dv) {
+      if (!d || d.clientId !== clientId || d.statut !== 'accepte') continue;
+      const fs1 = F.filter(f => f.devisId === d.id), regle = fs1.reduce((t, f) => t + FAC.etat(f).regleCents, 0);
+      if (d.regle || d.commandeDirecte?.payeLe || (fs1.length && regle >= totaux(d).ttcCents)) n++;
+    }
+    const anciens = aff.map(x => x.data).filter(a => a && a.clientId === clientId);
+    return n + (anciens.length ? HIST.resumeClient(anciens).commandes : 0);
+  }
+  /* règles validées par Jean-Luc (2026-12-02) : entreprises seulement (SIRET), plafond 1 000 € d'impayés, paiement à 30 jours,
+     blocage automatique (retour au paiement immédiat) dès qu'une facture est en retard ou que le plafond est dépassé */
+  const COMPTE_PLAFOND_CENTS = 100000, COMPTE_DELAI_JOURS = 30;
+  /* caution (Jean-Luc, 2026-12-02) : chèque non encaissé d'au moins 1 000 € ; le plafond du compte = le montant de la caution */
+  const CPT = require('./compte-client');
+  const cautionDe = c => Math.round(+c?.compte?.cautionCents || 0);
+  const plafondDe = c => cautionDe(c) >= CPT.CAUTION_MIN_CENTS ? cautionDe(c) : COMPTE_PLAFOND_CENTS;
+  async function siretClient(c) {
+    const e = c?.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
+    const siret = String(e?.siret || c?.siret || '').replace(/\s/g, '');
+    return { entreprise: !!(e || c?.societe), siret: /^\d{14}$/.test(siret) ? siret : '' };
+  }
+  /* encours (commandes validées pas encore réglées) et retard de paiement d'un client */
+  async function compteClient(clientId) {
+    const [dv, fac] = await Promise.all(['devis', 'factures'].map(k => store.list(k)));
+    const CL = await store.get('clients/' + clientId).catch(() => null), PLAF = plafondDe(CL);
+    const F = fac.map(x => x.data).filter(f => f && f.clientId === clientId && f.type !== 'avoir' && !f.annuleeParAvoir);
+    const auj = aujourdhui();
+    let encoursCents = 0;
+    const impayes = [];
+    for (const { data: d } of dv) {
+      if (!d || d.clientId !== clientId || d.statut !== 'accepte' || d.regle || d.commandeDirecte?.payeLe) continue;
+      const fs1 = F.filter(f => f.devisId === d.id), regle = fs1.reduce((t, f) => t + FAC.etat(f).regleCents, 0), reste = Math.max(0, totaux(d).ttcCents - regle);
+      if (!reste) continue;
+      encoursCents += reste;
+      impayes.push({ devisId: d.id, numero: d.numero || '', date: d.evenement?.date || '', resteCents: reste, factures: fs1.map(f => ({ id: f.id, numero: f.numero, echeance: f.echeance || '' })) });
+    }
+    const retard = F.filter(f => { const e = FAC.etat(f); if (e.payee || e.resteCents <= 0) return false; const ech = f.echeance || (f.date ? new Date(new Date(f.date + 'T12:00:00').getTime() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10) : ''); return ech && ech < auj; }).map(f => f.numero);
+    const raison = retard.length ? `facture en retard (${retard.join(', ')})` : encoursCents > PLAF ? `plafond de ${euros(PLAF)} d’impayés dépassé (${euros(encoursCents)})` : '';
+    return { encoursCents, plafondCents: PLAF, cautionCents: cautionDe(CL), retard, bloque: !!raison, raison, impayes: impayes.sort((a, b) => String(a.date).localeCompare(String(b.date))) };
+  }
+  /* récapitulatif de l'argent « dehors » : clients en compte, entreprise par entreprise (Jean-Luc, 2026-12-02) */
+  A.get('/plateaux/comptes', wrap(async (req, res) => {
+    const cls = (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).filter(c => c.enCompte && !c.supprime);
+    const G = new Map();
+    for (const c of cls) {
+      const e = c.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
+      const k = e ? 'e:' + c.entrepriseId : 's:' + (c.societe || c.nom);
+      if (!G.has(k)) G.set(k, { nom: e?.nom || c.societe || c.nom, entrepriseId: e ? c.entrepriseId : '', siret: e?.siret || '', clients: [] });
+      G.get(k).clients.push({ id: c.id, nom: c.nom, email: c.email || '', tel: c.tel || '', commandes: await nbCommandesPayees(c.id), ...(await compteClient(c.id)) });
+    }
+    const entreprises = [...G.values()].map(g => ({ ...g, encoursCents: g.clients.reduce((t, c) => t + c.encoursCents, 0), plafondCents: Math.max(...g.clients.map(c => c.plafondCents)), cautionCents: g.clients.reduce((t, c) => t + (c.cautionCents || 0), 0), retard: g.clients.flatMap(c => c.retard), bloque: g.clients.some(c => c.bloque) })).sort((a, b) => b.encoursCents - a.encoursCents);
+    res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, minimum: EN_COMPTE_MIN, entreprises });
+  }));
+  A.get('/clients/:id/en-compte', wrap(async (req, res) => {
+    const c = await store.get('clients/' + req.params.id);
+    const n = await nbCommandesPayees(req.params.id), sc = await siretClient(c), cp = await compteClient(req.params.id);
+    const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : n < EN_COMPTE_MIN ? '' : '';
+    const caution = cautionDe(c) >= CPT.CAUTION_MIN_CENTS, np = await nbPlateauxCommandes(req.params.id);
+    res.json({ commandes: n, plateaux: np, minPlateaux: EN_COMPTE_PLATEAUX, minimum: EN_COMPTE_MIN, possible: (n >= EN_COMPTE_MIN || np >= EN_COMPTE_PLATEAUX || caution) && !manque, siretOk: !!(sc.entreprise && sc.siret), manque, ...cp, delaiJours: COMPTE_DELAI_JOURS, cautionMinCents: CPT.CAUTION_MIN_CENTS, demande: await demandeCompteDe(req.params.id) });
+  }));
+  /* ---------- demandes d'ouverture de compte (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM ---------- */
+  const DCPT = 'demandesCompte/';
+  const dcListe = async () => (await store.list('demandesCompte')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const dcParToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await dcListe()).find(d => d.token === t) || null : null;
+  async function demandeCompteDe(clientId) {
+    const d = (await dcListe()).find(x => x.ouverture?.clientId === clientId);
+    return d ? { id: d.id, token: d.token, statut: d.statut, rempliLe: d.rempliLe || '' } : null;
+  }
+  const dcPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/compte-client/' + d.token }; };
+  A.get('/comptes-demandes', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ demandes: (await dcListe()).map(dcPublic), lettre: CPT.LETTRE_DEFAUT, montants: CPT.MONTANTS, minimum: CPT.CAUTION_MIN_CENTS, statuts: CPT.STATUTS, brevo: !!brevo.live });
+  }));
+  async function dcEnvoyer(d, req) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
+    const lien = SITE + '/compte-client/' + d.token;
+    const html = CPT.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
+    const texte = CPT.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nRemplir et signer la demande : ' + lien;
+    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Ouverture de votre compte client Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
+    d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
+    await store.set(DCPT + d.id, d);
+    return { ok: true };
+  }
+  A.post('/comptes-demandes', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = CPT.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
+    const texte = String(b.texte || '').trim().slice(0, 6000) || CPT.LETTRE_DEFAUT;
+    if (b.apercu) { const R = (await cat.get()).reglages || {}; return res.json({ ok: true, html: CPT.emailHtml({ texte, d: e, R, lien: SITE + '/compte-client/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) }); }
+    if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
+    if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
+    if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
+    const now = new Date().toISOString();
+    const d = { id: 'dc_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(18).replace(/[^\w-]/g, 'x'), statut: 'envoyee', ...e, texte, par: req.ctx.name || '', parId: req.ctx.uid || '', parEmail: req.ctx.email || '', createdAt: now, envois: [] };
+    await store.set(DCPT + d.id, d);
+    const r = await dcEnvoyer(d, req);
+    audit(req.ctx, 'demande d’ouverture de compte envoyée', DCPT + d.id, `${d.entreprise} · ${d.email}`);
+    if (r.erreur) return res.status(502).json({ error: r.erreur + ' La demande est gardée : utilisez « Renvoyer ».', demande: dcPublic(d) });
+    res.json({ ok: true, demande: dcPublic(d) });
+  }));
+  A.post('/comptes-demandes/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (isEmail(req.body?.email)) d.email = String(req.body.email).trim().toLowerCase();
+    const r = await dcEnvoyer(d, req);
+    if (r.erreur) return res.status(502).json({ error: r.erreur });
+    res.json({ ok: true, demande: dcPublic(d) });
+  }));
+  A.post('/comptes-demandes/:id/refuser', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    d.statut = req.body?.annuler ? (d.reponse ? 'remplie' : 'envoyee') : 'refusee'; d.refus = req.body?.annuler ? null : { at: new Date().toISOString(), par: req.ctx.name || '' };
+    await store.set(DCPT + d.id, d);
+    res.json({ ok: true, demande: dcPublic(d) });
+  }));
+  A.delete('/comptes-demandes/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (d.statut === 'ouvert') return res.status(400).json({ error: 'Le compte est ouvert : la demande signée est gardée.' });
+    await store.delete(DCPT + d.id);
+    audit(req.ctx, 'demande d’ouverture de compte effacée', DCPT + d.id, d.entreprise);
+    res.json({ ok: true });
+  }));
+  /* ouvrir le compte à réception du chèque : fiche contact + entreprise (SIRET, TVA, adresse) mises à jour, plafond = caution */
+  A.post('/comptes-demandes/:id/ouvrir', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    const r = d.reponse;
+    if (!r) return res.status(400).json({ error: 'L’entreprise n’a pas encore rempli et signé le formulaire.' });
+    const b = req.body || {}, caution = Math.round(+b.cautionCents || 0);
+    if (!(caution >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Indiquez le montant du chèque de caution reçu (au moins ${euros(CPT.CAUTION_MIN_CENTS)}).` });
+    if (caution > CPT.CAUTION_MAX_CENTS) return res.status(400).json({ error: `Caution au-delà de ${euros(CPT.CAUTION_MAX_CENTS)} : vérifiez le montant.` });
+    const now = new Date().toISOString();
+    const { id: cid } = await upsertClient({ nom: nomPropre(r.responsable), email: r.email, tel: r.tel, societe: r.raisonSociale });
+    const before = await store.get('clients/' + cid);
+    const cl = { ...before, societe: before.societe || r.raisonSociale, fonction: before.fonction || r.fonction, tel: before.tel || r.tel };
+    if (!cl.adresse) { const fa = r.factIdentique ? [r.siegeAdresse, r.siegeCp, r.siegeVille] : [r.factAdresse, r.factCp, r.factVille]; cl.adresse = fa[0]; cl.cp = fa[1]; cl.ville = fa[2]; }
+    await ENT.avantClient(cl, before);
+    if (cl.entrepriseId) {
+      const e = (await store.get('entreprises/' + cl.entrepriseId)) || {};
+      const rempl = (k, v) => { if (v && !e[k]) e[k] = v; };
+      e.siret = r.siret; rempl('tva', r.tva); rempl('adresse', r.siegeAdresse); rempl('cp', r.siegeCp); rempl('ville', r.siegeVille); rempl('tel', r.standard); rempl('email', r.emailFactures); rempl('site', r.siteWeb);
+      e.compte = { formeJuridique: r.forme, ape: r.ape, emailFactures: r.emailFactures, compta: { nom: r.comptaNom, tel: r.comptaTel, email: r.comptaEmail }, reglement: r.reglement, bonCommande: r.bonCommande === 'Oui', demandeId: d.id };
+      e.updatedAt = now;
+      await store.set('entreprises/' + cl.entrepriseId, e);
+    } else cl.siret = r.siret;
+    cl.enCompte = true;
+    cl.compte = { ...(before.compte || {}), code: before.compte?.code || codeCompte(), cautionCents: caution, cheque: String(b.cheque || '').slice(0, 40), banque: String(b.banque || '').slice(0, 60), recueLe: String(b.recueLe || now.slice(0, 10)).slice(0, 10), demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' };
+    cl.journal = [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: `💳 Compte client ouvert : caution de ${euros(caution)} reçue (chèque non encaissé${b.cheque ? ' n° ' + String(b.cheque).slice(0, 40) : ''}), ${euros(caution)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours.`, par: req.ctx.name || '' }];
+    cl.updatedAt = now;
+    await store.set('clients/' + cid, cl);
+    profilsCache = null;
+    d.statut = 'ouvert'; d.ouverture = { at: now, par: req.ctx.name || '', clientId: cid, entrepriseId: cl.entrepriseId || '', cautionCents: caution, cheque: cl.compte.cheque, banque: cl.compte.banque, recueLe: cl.compte.recueLe };
+    await store.set(DCPT + d.id, d);
+    audit(req.ctx, 'compte client ouvert', 'clients/' + cid, `${r.raisonSociale} · caution ${euros(caution)}`);
+    let prevenu = false;
+    if (b.prevenir !== false) {
+      const R = (await cat.get()).reglages || {}, M = R.entreprise || {};
+      const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(caution)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\nNous conservons votre chèque de caution sans l’encaisser.\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
+      const x = await brevo.sendEmail({ to: r.email, name: r.responsable, replyTo: req.ctx.email || M.email || R.email, subject: `Votre compte client Magnolia Traiteur est ouvert`, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px;font-size:15px;line-height:1.55">${esc(txt).replace(/\n/g, '<br>')}<p><a href="${esc(SITE + '/compte-client/' + d.token)}">Revoir votre demande signée</a></p></div>`, text: txt }).catch(e => ({ error: e.message }));
+      prevenu = !x?.error && !x?.skipped;
+    }
+    res.json({ ok: true, clientId: cid, entrepriseId: cl.entrepriseId || '', prevenu, demande: dcPublic(d) });
+  }));
+  /* le formulaire en ligne (sans connexion) : l'entreprise le remplit et signe ; ensuite, il montre le document signé */
+  app.get('/compte-client/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(CPT.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }));
+    const d = await dcParToken(req.params.token);
+    if (!d) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(CPT.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/compte-client/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await dcParToken(req.params.token);
+    if (!d) return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (d.reponse) return res.status(409).json({ error: 'Cette demande est déjà signée.' });
+    const x = CPT.lireReponse(req.body || {});
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    x.reponse.responsable = nomPropre(x.reponse.responsable);
+    d.reponse = x.reponse; d.statut = 'remplie'; d.rempliLe = new Date().toISOString(); d.rempliIp = req.ip || '';
+    await store.set(DCPT + d.id, d);
+    log.log?.(`[compte client] demande signée : ${x.reponse.raisonSociale}`);
+    /* l'équipe est prévenue (commercial qui a envoyé la demande + alertes de l'équipe) */
+    const lien = SITE + '/admin#/plateaux/ouvertures', sms = CPT.alerteTexte(d);
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/compte-client/' + d.token)}">Voir la demande signée</a></p>`;
+    const sujet = `Demande d’ouverture de compte signée : ${x.reponse.raisonSociale}`;
+    try {
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+      await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+    res.json({ ok: true });
+  }));
+  /* envoyer la facture de la commande au client (e-mail et/ou SMS) : créée si besoin */
+  A.post('/plateaux/:id/facture', sameSite, json, wrap(async (req, res) => {
+    if (!req.ctx.droits.factures) return refus(res, 'factures');
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Commande introuvable.' });
+    if (d.statut !== 'accepte') return res.status(400).json({ error: 'La commande n’est pas encore validée : pas de facture pour l’instant.' });
+    const ex = (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+    const f = ex || await creerFacture(d, 'totale', req.ctx);
+    return envoiFacture({ ...req, params: { id: f.id }, body: { canaux: req.body?.canaux } }, res, false);
+  }));
+  A.put('/plateaux/plateau-du-jour', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const doc = { ...PDJM.nettoyer(req.body || {}, aujourdhui()), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
+    await store.set('plateauDuJour/menus', doc);
+    pdjDoc = await PDJM.lire(store);
+    audit(req.ctx, 'plateaux repas : plateau du jour', 'plateauDuJour/menus', `${Object.keys(doc.jours).length} jour(s) particulier(s)`);
+    res.json({ ok: true, plateauDuJour: pdjDoc });
+  }));
   A.put('/plateaux/capacite', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {}, auj = aujourdhui();
-    const cap = { actif: !!b.actif, max: Math.min(5000, Math.max(1, parseInt(b.max, 10) || 50)), fermes: [...new Set((Array.isArray(b.fermes) ? b.fermes : []).map(String).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= auj))].sort().slice(0, 200), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
+    const cP = await cat.get(), parPlateau = {};
+    for (const [sl, m] of Object.entries(b.parPlateau || {}).slice(0, 200)) { const n = parseInt(m, 10); if (n > 0 && PCMD.estPlateau(cP.bySlug.get(sl))) parPlateau[sl] = Math.min(5000, n); }
+    const cap = { actif: !!b.actif, max: Math.min(5000, Math.max(1, parseInt(b.max, 10) || 50)), parPlateau, fermes: [...new Set((Array.isArray(b.fermes) ? b.fermes : []).map(String).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= auj))].sort().slice(0, 200), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
     await store.set('plateauxCapacite/reglages', cap);
-    audit(req.ctx, 'plateaux repas : capacité', 'plateauxCapacite/reglages', `${cap.actif ? cap.max + ' par jour' : 'sans limite'} · ${cap.fermes.length} jour(s) fermé(s)`);
+    audit(req.ctx, 'plateaux repas : capacité', 'plateauxCapacite/reglages', `${cap.actif ? cap.max + ' par jour' : 'sans limite'} · ${Object.keys(parPlateau).length} plateau(x) limité(s) · ${cap.fermes.length} jour(s) fermé(s)`);
     res.json({ ok: true, capacite: cap });
   }));
   /* tour régulier : rattrape tout devis de plateaux validé (signature, accord, acompte, modification à la main…) et envoie le récap de la veille */
@@ -4210,12 +4531,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
       aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages),
-      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre) })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
       commandes: L.map(({ cmd, fiche, demandeId }) => ({ ...cmd, demandeId, lien: fiche?.token ? pcLien(fiche.token) : '', lienLivreur: fiche?.token ? plLienLivreur(fiche.token) : '', alerteLe: fiche?.alerteLe || '', envois: (fiche?.envois || []).slice(-20), livreur: fiche?.livreur || null, livreurEnvois: (fiche?.livreurEnvois || []).slice(-10), livreLe: fiche?.livreLe || '' })),
       livreurs: await plLivreurs(),
+      plateauDuJour: { ...pdjDoc, champs: PDJM.CHAMPS, slug: PDJM.DU_JOUR_SLUG },
     });
   }));
   A.put('/plateaux/reglages', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -4322,7 +4644,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = f && await pcCommande(f.devisId);
     if (!x) return res.status(404).json({ error: 'Livraison introuvable.' });
     if (!f.livreLe) {
-      const fiche = { ...f, livreLe: new Date().toISOString(), livrePar: f.livreur?.nom || 'livreur' };
+      const fiche = { ...((await store.get('plateauxCommandes/' + f.devisId)) || f), livreLe: new Date().toISOString(), livrePar: f.livreur?.nom || 'livreur' };
       await store.set('plateauxCommandes/' + f.devisId, fiche);
       log.log?.(`[plateaux repas] ${x.cmd.numero} livré (${fiche.livrePar})`);
     }
@@ -4775,7 +5097,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.get(['/admin', '/connexion'], (req, res) => res.set('Cache-Control', 'no-store').type('html').send(adminHtml()));
 
   /* ---------- pages du site ---------- */
-  const page = fn => wrap(async (req, res, next) => { const c = await cat.get(); let html = await fn(c, req, res, next); if (html) { if (apercu(req)) { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store'); html = bandeauApercu(html, req._masque); } res.send(html); } });
+  const page = fn => wrap(async (req, res, next) => { const c = app.locals.pdjCatalogue ? app.locals.pdjCatalogue(await cat.get()) : await cat.get(); let html = await fn(c, req, res, next); if (html) { if (apercu(req)) { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store'); html = bandeauApercu(html, req._masque); } res.send(html); } });
   /* « Voir la présentation sur le site » depuis le back-office : l'équipe connectée voit la page comme un client, même masquée */
   const apercu = req => 'apercu' in req.query && (req.ctx.role === 'manager' || req.ctx.role === 'collab');
   const bandeauApercu = (html, masque) => html.replace(/(<body[^>]*>)/, `$1<div class="apercu-bo" role="status"><span><b>Aperçu de l’équipe</b> · ${masque ? `cette page est <em>masquée</em> : les clients ne la voient pas encore` : 'voici la page telle que vos clients la voient'}</span><button type="button" onclick="window.close()">Fermer l’aperçu</button></div>`);
