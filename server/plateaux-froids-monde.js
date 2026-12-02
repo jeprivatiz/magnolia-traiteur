@@ -13,7 +13,7 @@
 const FT = require('./fiches-techniques');
 
 const SLUG = 'plateaux-repas';
-const EMBALLAGE = 150; /* plateau kraft à couvercle, ramequins, couverts, serviette : 1,50 € HT (estimation) */
+const EMBALLAGE = FT.EMBALLAGE_PLATEAU; /* plateau 4,00 € HT + couverts 0,60 € HT (Jean-Luc, 2026-12-02 ; avant : 1,50 € estimé) */
 const MO_MIN = 8, TAUX = 2000; /* 8 minutes d'assemblage à 20 € HT de l'heure chargée (estimation) */
 const ESTIMEE = 'Grammages et prix d’achat HT estimés le 2 décembre 2026 d’après les prix des grossistes (DS Distribution, Transgourmet, Metro) : à vérifier avec vos factures et vos pesées.';
 const PAIN = ['Pain', 'Petit pain individuel', 50, [['Petit pain individuel', 1, 'pièce', 25]], 'Sortir du congélateur la veille ou cuire le matin ; en sachet individuel.'];
@@ -141,11 +141,11 @@ const SLUGS = PLATEAUX.map(p => p.slug);
 
 const g = n => n >= 1000 ? `${String(Math.round(n / 10) / 100).replace('.', ',')} kg` : `${n} g`;
 /* fiche technique complète d'un plateau */
-function ficheTechnique(d) {
+function ficheTechnique(d, emballage = EMBALLAGE) {
   return {
     elements: d.elements.map(([titre, nom, grammes, ingr, preparation]) => ({ titre, nom, grammes, preparation,
       ingredients: ingr.map(([n, qte, unite, prixCents]) => ({ nom: n, qte, unite, prixCents })) })),
-    emballageCents: EMBALLAGE, moMinutes: MO_MIN, tauxHoraireCents: TAUX, tempsPrepa: '8 min par plateau (hors cuisson des féculents)',
+    emballageCents: emballage, moMinutes: MO_MIN, tauxHoraireCents: TAUX, tempsPrepa: '8 min par plateau (hors cuisson des féculents)',
     conservation: 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison. À consommer le jour de la livraison.',
     assemblage: [
       'Travailler sur un plan de travail propre et désinfecté, avec gants et charlotte ; sortir les produits de la chambre froide au dernier moment.',
@@ -158,7 +158,7 @@ function ficheTechnique(d) {
   };
 }
 /* coût matière + emballage, en centimes HT */
-const coutHt = d => { const c = FT.calculs(ficheTechnique(d), { prixCents: d.prix, tva: 10 }); return c.matiere + c.emballage; };
+const coutHt = (d, emballage = EMBALLAGE) => { const c = FT.calculs(ficheTechnique(d, emballage), { prixCents: d.prix, tva: 10 }); return c.matiere + c.emballage; };
 const titre = d => `${d.nom} (${d.origine})`;
 const lignes = d => d.elements.map(([t, nom, grammes]) => `- **${t}** : ${nom.charAt(0).toLowerCase() + nom.slice(1)} (${g(grammes)})`);
 
