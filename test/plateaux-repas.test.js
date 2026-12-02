@@ -329,7 +329,7 @@ test('fiches Brouilly, Jarras, Pink Flamingo mises en place dans La cave et sur 
   const b = await store.get('produits/brouilly-vin-rouge');
   assert.equal(b.statut, 'visible'); assert.equal(b.prixCents, 1590); assert.equal(b.rangement, 'vins-rouges');
   const o = (await store.get('produits/plateau-repas-x')).groupes.find(g => g.id === 'alcool').options;
-  assert.deepEqual(o.map(x => x.label), ['Vin rouge Brouilly (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)']);
+  assert.deepEqual(o.map(x => x.label), ['Vin rouge Fernand Laroche Maison Aujoux Brouilly AOP (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)']);
 });
 
 test('Jarras et Pink Flamingo supprimés du catalogue : nouvelles fiches, et photo de bouteille du Brouilly (Jean-Luc, 2026-12-02)', async () => {
@@ -343,7 +343,7 @@ test('Jarras et Pink Flamingo supprimés du catalogue : nouvelles fiches, et pho
   assert.equal((await store.get('produits/pink-flamingo-gris-de-camargue-bio-vin-rose')).statut, 'visible');
   assert.equal((await store.get('produits/brouilly-vin-rouge')).photos[0].src, '/site/c/cave/rouge-brouilly.webp');
   const o = (await store.get('produits/plateau-repas-x')).groupes.find(g => g.id === 'alcool').options;
-  assert.deepEqual(o.map(x => x.label), ['Vin rouge Brouilly (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo, gris de Camargue bio (bouteille 75 cl)']);
+  assert.deepEqual(o.map(x => x.label), ['Vin rouge Fernand Laroche Maison Aujoux Brouilly AOP (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo, gris de Camargue bio (bouteille 75 cl)']);
   assert.equal(o[0].photos[0], '/site/c/cave/rouge-brouilly.webp');
   /* une ancienne fiche Brouilly avec la photo du verre reçoit la bouteille */
   const db2 = new Map(); const st2 = { ...store, get: async k => db2.get(k) ?? null, set: async (k, v) => { db2.set(k, v); }, list: async col => [...db2].filter(([k]) => k.startsWith(col + '/')).map(([k, data]) => ({ id: k.slice(col.length + 1), data })) };

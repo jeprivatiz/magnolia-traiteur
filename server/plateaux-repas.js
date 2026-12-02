@@ -234,6 +234,7 @@ async function initPlateauxRepas(store) {
   await plateauNepalaisPhotos(store);
   await vinsFichesCave(store);
   await vinsFichesCave2(store);
+  await brouillyAppellation(store);
   await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
@@ -1560,6 +1561,17 @@ async function vinsFichesCave2(store) {
   const b = await store.get('produits/brouilly-vin-rouge');
   if (b && !/rouge-brouilly/.test(b.photos?.[0]?.src || '')) await store.set('produits/brouilly-vin-rouge', { ...b, photos: [BROUILLY_PHOTO, ...(b.photos || []).filter(f => !/312080/.test(f.src || f))], updatedAt: new Date().toISOString() });
   await store.set('_migr/vinsFichesCave2', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02) : appellations de sa bouteille de Brouilly (libellé « Bourgogne » gardé tel qu'il l'a donné).
+   Seulement si la fiche porte encore le titre de départ. Une fois. */
+const BROUILLY = { titre: 'Fernand Laroche Maison Aujoux Brouilly AOP, vin rouge', extrait: 'Bourgogne · Brouilly AOP · Rouge · 75 cl.',
+  description: ['Fernand Laroche, Maison Aujoux : un Brouilly AOP fruité et souple, aux notes de fruits rouges, qui accompagne aussi bien un plateau repas qu’un buffet.',
+    'Bourgogne · Brouilly AOP · Rouge · 75 cl.', 'À consommer avec modération.'] };
+async function brouillyAppellation(store) {
+  if (await store.get('_migr/brouillyAppellation')) return;
+  const b = await store.get('produits/brouilly-vin-rouge');
+  if (b && b.titre === 'Brouilly, vin rouge') await store.set('produits/brouilly-vin-rouge', { ...b, ...BROUILLY, updatedAt: new Date().toISOString() });
+  await store.set('_migr/brouillyAppellation', { at: new Date().toISOString() });
 }
 async function vinsPlateaux(store) {
   /* pas une migration unique : relancé au démarrage et à chaque enregistrement d'une boisson, pour que le prix corrigé
