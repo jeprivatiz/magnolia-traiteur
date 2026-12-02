@@ -270,10 +270,10 @@ test('plateau népalais : drapeau, photo, ouvert à la commande (entrée, plat, 
     const f = await (await fetch(base + '/plateaux-repas/plateau-repas-saveurs-de-katmandou')).text();
     assert.ok(!f.includes('class="bientot"') && f.includes('momos-vapeur.webp'));
     for (const ph of p.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', ph.src)), ph.src);
-    /* la page Spécialités népalaises : plats sortis du Buffet indien, prix carte −15 % puis +45 % HT */
+    /* la page Spécialités népalaises : plats sortis du Buffet indien, prix carte −15 %, marge de 45 % du prix de vente */
     const nep = c.produits.filter(x => x.sous === 'specialites-nepalaises');
     assert.equal(nep.length, 13);
-    assert.equal(c.bySlug.get('momos-indien').prixCents, 1240);
+    assert.equal(c.bySlug.get('momos-indien').prixCents, 1550);
     assert.ok(c.bySlug.get('halwa-maison-indien').autresSous.includes('specialites-nepalaises'));
     const sp = await (await fetch(base + '/saveurs-du-monde/specialites-nepalaises')).text();
     assert.ok(sp.includes('Spécialités népalaises') && sp.includes('Bhutuwa') && sp.includes('Halwa maison'));

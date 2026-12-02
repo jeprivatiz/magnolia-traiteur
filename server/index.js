@@ -446,6 +446,22 @@ async function createApp(opts = {}) {
   }
   /* Spécialités népalaises (Jean-Luc, 2026-12-02) : server/nepalais.js. Une fois. */
   await require('./nepalais').initNepalais(store);
+  /* une seule fois (Jean-Luc, 2026-12-02, remplace le « + 45 % sur l'achat ») : marge de 45 % DU PRIX DE VENTE sur tout le Buffet indien
+     et les Spécialités népalaises (même fournisseur). Prix d'achat inchangé (carte TTC − 15 %) ; vente HT = achat HT ÷ 0,55 ;
+     vente TTC arrondie aux 10 centimes du dessus. Ex. : achat 5,03 € HT → 9,14 € HT → 10,06 € TTC → 10,10 €. Fiches sans prix d'achat : non touchées. */
+  if (!(await store.get('_migr/indienMarge45'))) {
+    let n = 0; const ex = [], sansAchat = [];
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || !['buffet-indien', 'specialites-nepalaises'].includes(p.sous) || p.prixCents == null) continue;
+      if (!(p.coutCents > 0)) { sansAchat.push(p.slug || id); continue; }
+      const prix = Math.ceil(Math.round(p.coutCents / 1.1 / 0.55 * 1.1) / 10) * 10;
+      ex.push([p.slug || id, p.prixCents, prix, p.coutCents]);
+      if (prix !== p.prixCents) { await store.set('produits/' + id, { ...p, prixCents: prix, updatedAt: new Date().toISOString() }); n++; }
+    }
+    cat.invalidate?.();
+    await store.set('_migr/indienMarge45', { at: new Date().toISOString(), fiches: n, exemples: ex, sansAchat });
+    if (n) console.log(`[demarrage] Buffet indien + népalais : ${n} fiches à 45 % de marge sur la vente, ${sansAchat.length} sans prix d'achat`);
+  }
   cat.invalidate?.();
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
      photo verre à vin + flûte (Pexels 19408256, Luis Felipe Pérez), casiers de 36, location dès 36 verres (1 casier). Prix inchangé, adresse inchangée
