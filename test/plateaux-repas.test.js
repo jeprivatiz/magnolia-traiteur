@@ -237,7 +237,7 @@ test('plateau de fruits de mer pour 2 : fiche, prix, section, livré le samedi',
   try {
     const c = await app.locals.catalogue.get();
     const p = c.bySlug.get('plateau-fruits-de-mer-pour-2');
-    assert.equal(p.prixCents, 5900); assert.equal(p.coutCents, 4000); assert.equal(p.minCommandeCents, 5900); assert.equal(p.rangement, 'plateaux-mer');
+    assert.equal(p.prixCents, 6900); assert.equal(p.coutCents, 4000); assert.equal(p.photos[0].src, '/site/c/plateaux-repas/fruits-de-mer/dome-cristal.webp'); assert.ok(!p.photos.some(ph => /fruits-de-mer\/plateau\.webp/.test(ph.src))); assert.equal(p.minCommandeCents, 6900); assert.equal(p.rangement, 'plateaux-mer');
     assert.equal(p.titre, 'Plateau de fruits de mer pour 2 (français)'); assert.equal(p.samedi, true);
     assert.ok(!p.sousPhoto.some(l => /[Hh]omard|[Bb]igorneaux|[Pp]alourdes/.test(l)) && p.sousPhoto.some(l => /12 huîtres de pleine mer/.test(l)) && !p.sousPhoto.some(l => /[Ll]angoustines|[Cc]revettes roses/.test(l)) && p.sousPhoto.some(l => /crevettes grises/.test(l)) && p.sousPhoto.some(l => /bulots/.test(l)));
     assert.ok(p.sousPhoto.some(l => /rince-doigts/.test(l)) && p.sousPhoto.some(l => /caisse isotherme/.test(l)));

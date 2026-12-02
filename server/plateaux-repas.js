@@ -223,6 +223,7 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer(store);
   await plateauFruitsDeMer2(store);
   await plateauFruitsDeMer3(store);
+  await plateauFruitsDeMer4(store);
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
@@ -319,6 +320,20 @@ async function plateauFruitsDeMer3(store) {
   if (r && t && MER_TEXTE_AVANT.test(t)) await store.set('rubriques/' + SLUG, { ...r,
     textesSections: { ...r.textesSections, 'plateaux-mer': t.replace(MER_TEXTE_AVANT, 'huîtres, crevettes grises et bulots') } });
   await store.set('_migr/plateauFruitsDeMer3', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 4e version) : « c'est de la livraison à domicile » → le dôme cristal devient la photo principale, à la
+   place du présentoir (retiré) ; prix 69 € TTC le plateau (au lieu de 59 €, seulement s'il est encore à 59 €). Une fois. */
+const MER_DOME = '/site/c/plateaux-repas/fruits-de-mer/dome-cristal.webp';
+async function plateauFruitsDeMer4(store) {
+  if (await store.get('_migr/plateauFruitsDeMer4')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    const L = (p.photos || []).filter(ph => (ph?.src || ph) !== '/site/c/plateaux-repas/fruits-de-mer/plateau.webp');
+    const dome = L.find(ph => (ph?.src || ph) === MER_DOME) || { src: MER_DOME, alt: 'Le plateau de fruits de mer livré sous son dôme transparent' };
+    const photos = [dome, ...L.filter(ph => ph !== dome)];
+    await store.set('produits/' + MER_SLUG, { ...p, photos, ...(p.prixCents === 5900 ? { prixCents: 6900 } : {}), ...(p.minCommandeCents === 5900 ? { minCommandeCents: 6900 } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer4', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
