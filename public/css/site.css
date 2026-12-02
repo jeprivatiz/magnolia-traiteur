@@ -2510,3 +2510,13 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-menujour ul { margin: 6px 0 0; padding-left: 0; list-style: none; }
 .pl-menujour li span { display: inline-block; min-width: 70px; color: #8a7448; font-weight: 600; }
 .lpp-pr-t h2 .lpp-pr-o { font-size: .6em; color: var(--or-2); white-space: nowrap; }
+/* paiement client en compte (plateaux repas, 2026-12-02) */
+.pl-cpt { display: grid; gap: 8px; }
+.pl-code { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1.5px solid #c9a24a; border-radius: 12px; background: #fffaf0; font-weight: 600; font-size: .95rem; }
+.pl-code input { font-family: ui-monospace, Menlo, monospace; letter-spacing: .18em; text-transform: uppercase; font-size: 1.1rem; }
+.pl-info { border: 1px dashed #c9a24a; border-radius: 12px; background: #fffdf7; padding: 0 12px; }
+.pl-info summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: #1d3b2f; list-style: none; }
+.pl-info summary::-webkit-details-marker { display: none; }
+.pl-info[open] summary { border-bottom: 1px solid #efe4c8; margin-bottom: 8px; }
+.pl-info p, .pl-info ul { font-size: .93rem; line-height: 1.5; margin: 0 0 8px; }
+.pl-info ul { padding-left: 20px; }

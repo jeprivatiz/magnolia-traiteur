@@ -1593,3 +1593,13 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   maj(); setInterval(maj, 60000);
   window.addEventListener('pageshow', maj);
 })();
+/* Paiement « client en compte » des plateaux repas (Jean-Luc, 2026-12-02) : la case du code s'ouvre seulement quand on le choisit */
+(() => {
+  const r = document.querySelector('[data-pl-cpt]'), w = document.querySelector('[data-pl-code]');
+  if (!r || !w) return;
+  const inp = w.querySelector('input'), form = r.form;
+  const maj = () => { w.hidden = !r.checked; inp.required = r.checked; if (r.checked) setTimeout(() => inp.focus(), 50); };
+  form?.addEventListener('change', e => { if (e.target.name === 'paiement') maj(); });
+  inp.addEventListener('input', () => { const p = inp.selectionStart; inp.value = inp.value.toUpperCase(); try { inp.setSelectionRange(p, p); } catch { /* */ } });
+  maj();
+})();

@@ -1380,7 +1380,7 @@ async function createApp(opts = {}) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
       { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez le virement.' });
-      if (!['virement', 'carte', 'especes'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
       /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
@@ -1419,7 +1419,19 @@ async function createApp(opts = {}) {
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
     const zonePR = !!(lignes.length && lignes.every(l => +c.bySlug.get(l.slug)?.minCommandeCents > 0) && !LIVR.horsZone(b.cp) && LIVR.plateauxOfferts(km));
     const hz = LIVR.horsZone(b.cp), kmC = hz || livR || zonePR ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
-    const { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
+    /* paiement « client en compte » (Jean-Luc, 2026-12-02) : seulement avec le code du compte, compte non bloqué, plafond respecté */
+    let compteCl = null;
+    if (plat && b.paiement === 'compte') {
+      const code = String(b.codeCompte || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      if (!publicWrites('code|' + req.ip)) return res.status(429).json({ error: 'Trop d’essais de code. Réessayez plus tard ou appelez-nous.' });
+      compteCl = code.length >= 6 ? (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).find(x => x.enCompte && !x.supprime && x.compte?.code === code) : null;
+      if (!compteCl) return res.status(400).json({ error: 'Ce code « client en compte » n’est pas reconnu. Vérifiez-le, ou choisissez un autre moyen de paiement.', codeCompte: true });
+      const cp = await compteClient(compteCl.id), tot = sousTotal + km * kmC;
+      if (cp.bloque) return res.status(400).json({ error: `Votre compte est momentanément bloqué (${cp.raison.replace(/\(.*\)/, '').trim()}). Choisissez un autre moyen de paiement, ou appelez-nous.`, codeCompte: true });
+      if (cp.encoursCents + tot > cp.plafondCents) return res.status(400).json({ error: `Cette commande dépasse le montant autorisé de votre compte (${euros(cp.plafondCents)}, dont ${euros(Math.max(0, cp.plafondCents - cp.encoursCents))} disponibles). Réglez une facture en cours, ou choisissez un autre moyen de paiement.`, codeCompte: true });
+    }
+    let { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
+    if (compteCl) { clientId = compteCl.id; nouveau = false; } /* la commande va sur le compte de l'entreprise */
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
     const id = 'd_' + rid(8);
     const ref = await prochainNumero(store, 'demande');
@@ -2395,11 +2407,16 @@ async function createApp(opts = {}) {
     if (coll === 'clients') nomsClient(data, before);
     if (coll === 'clients' && 'naissance' in data) data.naissance = dateNaissance(data.naissance);
     if (coll === 'clients') ficheClientNette(data, before);
+    if (coll === 'clients') { /* caution du compte : jamais perdue par une fiche ouverte avant ; montant en centimes */
+      if (data.compte && typeof data.compte === 'object') { const cc = Math.max(0, Math.round(+data.compte.cautionCents || 0)); data.compte = { ...(before?.compte || {}), ...data.compte, cautionCents: cc, cheque: String(data.compte.cheque || '').slice(0, 40), banque: String(data.compte.banque || '').slice(0, 60) }; if (cc && cc < CPT.CAUTION_MIN_CENTS) return res.status(400).json({ error: `La caution est d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}.` }); }
+      else if (before?.compte) data.compte = before.compte;
+    }
     if (coll === 'clients' && data.enCompte && !before?.enCompte) {
-      if ((await nbCommandesPayees(id)) < EN_COMPTE_MIN) return res.status(400).json({ error: `Un client passe « en compte » seulement à partir de ${EN_COMPTE_MIN} commandes payées.` });
+      if (cautionDe(data) < CPT.CAUTION_MIN_CENTS && (await nbCommandesPayees(id)) < EN_COMPTE_MIN && (await nbPlateauxCommandes(id)) < EN_COMPTE_PLATEAUX) return res.status(400).json({ error: `Un client passe « en compte » avec une caution d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}, ou à partir de ${EN_COMPTE_MIN} commandes, ou de ${EN_COMPTE_PLATEAUX} plateaux commandés.` });
       const sc = await siretClient(data);
       if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
     }
+    if (coll === 'clients' && data.enCompte && !data.compte?.code) data.compte = { ...(data.compte || {}), code: codeCompte() }; /* code à taper sur le site pour payer « en compte » */
     if (coll === 'clients') { await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
     if (coll === 'demandes' && typeof data.contact?.nom === 'string') data.contact = { ...data.contact, nom: nomPropre(data.contact.nom) };
     if (coll === 'clients') { if (before?.journal) data.journal = before.journal; else delete data.journal; } /* notes et appels de l'historique jamais effacés par une fiche ouverte avant */
@@ -2852,7 +2869,7 @@ async function createApp(opts = {}) {
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
       intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${CMDP.HORAIRE.toLowerCase()}, à l’adresse indiquée.`,
-      conditions: demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} Livraison entre 9 h et 12 h à l’adresse indiquée.` : 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
+      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. Livraison entre 9 h et 12 h à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} Livraison entre 9 h et 12 h à l’adresse indiquée.` : 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
     const pay = demande.commandePlateaux?.paiement || 'virement', esp = pay === 'especes';
@@ -2867,10 +2884,10 @@ async function createApp(opts = {}) {
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
       html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos plateaux repas seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(CMDP.HORAIRE.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
       text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} entre 9 h et 12 h.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
-    if (ct.tel) brevo.sendSms({ to: ct.tel, content: esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} entre 9 h et 12 h. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
+    if (ct.tel) brevo.sendSms({ to: ct.tel, content: pay === 'compte' ? `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Client en compte : facture a 30 jours. Details : ${lien}` : esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} entre 9 h et 12 h. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
     alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
-      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
-      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
+      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${pay === 'compte' ? ' (facture à 30 jours, rien à encaisser)' : esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
+      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'compte' ? 'client en compte' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
     return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
   }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
@@ -4221,7 +4238,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* clients « en compte » (Jean-Luc, 2026-12-02) : seulement à partir de 10 commandes payées
      (commandes du site/back-office réglées + commandes gagnées de l'ancien CRM) */
-  const EN_COMPTE_MIN = 10;
+  const EN_COMPTE_MIN = 20, EN_COMPTE_PLATEAUX = 20; /* Jean-Luc, 2026-12-02 : 20 commandes, ou 20 plateaux au total, ou une caution */
+  async function nbPlateauxCommandes(clientId) {
+    if (!clientId) return 0;
+    const c = await cat.get(), bySlug = new Map(c.produits.map(p => [p.slug, p]));
+    let n = 0;
+    for (const { data: d } of await store.list('devis')) {
+      if (!d || d.clientId !== clientId || d.statut !== 'accepte') continue;
+      for (const l of d.lignes || []) { const p = bySlug.get(l.produit || l.slug); if (p && PCMD.estPlateau(p)) n += Math.max(0, +l.qte || 0); }
+    }
+    return Math.round(n);
+  }
+  const codeCompte = () => { const A0 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let x = ''; for (const b of require('crypto').randomBytes(6)) x += A0[b % A0.length]; return x; };
   async function nbCommandesPayees(clientId) {
     if (!clientId) return 0;
     const [dv, fac, aff] = await Promise.all(['devis', 'factures', 'affaires'].map(k => store.list(k)));
@@ -4238,6 +4266,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* règles validées par Jean-Luc (2026-12-02) : entreprises seulement (SIRET), plafond 1 000 € d'impayés, paiement à 30 jours,
      blocage automatique (retour au paiement immédiat) dès qu'une facture est en retard ou que le plafond est dépassé */
   const COMPTE_PLAFOND_CENTS = 100000, COMPTE_DELAI_JOURS = 30;
+  /* caution (Jean-Luc, 2026-12-02) : chèque non encaissé d'au moins 1 000 € ; le plafond du compte = le montant de la caution */
+  const CPT = require('./compte-client');
+  const cautionDe = c => Math.round(+c?.compte?.cautionCents || 0);
+  const plafondDe = c => cautionDe(c) >= CPT.CAUTION_MIN_CENTS ? cautionDe(c) : COMPTE_PLAFOND_CENTS;
   async function siretClient(c) {
     const e = c?.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
     const siret = String(e?.siret || c?.siret || '').replace(/\s/g, '');
@@ -4246,6 +4278,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* encours (commandes validées pas encore réglées) et retard de paiement d'un client */
   async function compteClient(clientId) {
     const [dv, fac] = await Promise.all(['devis', 'factures'].map(k => store.list(k)));
+    const CL = await store.get('clients/' + clientId).catch(() => null), PLAF = plafondDe(CL);
     const F = fac.map(x => x.data).filter(f => f && f.clientId === clientId && f.type !== 'avoir' && !f.annuleeParAvoir);
     const auj = aujourdhui();
     let encoursCents = 0;
@@ -4258,8 +4291,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       impayes.push({ devisId: d.id, numero: d.numero || '', date: d.evenement?.date || '', resteCents: reste, factures: fs1.map(f => ({ id: f.id, numero: f.numero, echeance: f.echeance || '' })) });
     }
     const retard = F.filter(f => { const e = FAC.etat(f); if (e.payee || e.resteCents <= 0) return false; const ech = f.echeance || (f.date ? new Date(new Date(f.date + 'T12:00:00').getTime() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10) : ''); return ech && ech < auj; }).map(f => f.numero);
-    const raison = retard.length ? `facture en retard (${retard.join(', ')})` : encoursCents > COMPTE_PLAFOND_CENTS ? `plafond de ${euros(COMPTE_PLAFOND_CENTS)} d’impayés dépassé (${euros(encoursCents)})` : '';
-    return { encoursCents, plafondCents: COMPTE_PLAFOND_CENTS, retard, bloque: !!raison, raison, impayes: impayes.sort((a, b) => String(a.date).localeCompare(String(b.date))) };
+    const raison = retard.length ? `facture en retard (${retard.join(', ')})` : encoursCents > PLAF ? `plafond de ${euros(PLAF)} d’impayés dépassé (${euros(encoursCents)})` : '';
+    return { encoursCents, plafondCents: PLAF, cautionCents: cautionDe(CL), retard, bloque: !!raison, raison, impayes: impayes.sort((a, b) => String(a.date).localeCompare(String(b.date))) };
   }
   /* récapitulatif de l'argent « dehors » : clients en compte, entreprise par entreprise (Jean-Luc, 2026-12-02) */
   A.get('/plateaux/comptes', wrap(async (req, res) => {
@@ -4271,14 +4304,148 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (!G.has(k)) G.set(k, { nom: e?.nom || c.societe || c.nom, entrepriseId: e ? c.entrepriseId : '', siret: e?.siret || '', clients: [] });
       G.get(k).clients.push({ id: c.id, nom: c.nom, email: c.email || '', tel: c.tel || '', commandes: await nbCommandesPayees(c.id), ...(await compteClient(c.id)) });
     }
-    const entreprises = [...G.values()].map(g => ({ ...g, encoursCents: g.clients.reduce((t, c) => t + c.encoursCents, 0), retard: g.clients.flatMap(c => c.retard), bloque: g.clients.some(c => c.bloque) })).sort((a, b) => b.encoursCents - a.encoursCents);
+    const entreprises = [...G.values()].map(g => ({ ...g, encoursCents: g.clients.reduce((t, c) => t + c.encoursCents, 0), plafondCents: Math.max(...g.clients.map(c => c.plafondCents)), cautionCents: g.clients.reduce((t, c) => t + (c.cautionCents || 0), 0), retard: g.clients.flatMap(c => c.retard), bloque: g.clients.some(c => c.bloque) })).sort((a, b) => b.encoursCents - a.encoursCents);
     res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, minimum: EN_COMPTE_MIN, entreprises });
   }));
   A.get('/clients/:id/en-compte', wrap(async (req, res) => {
     const c = await store.get('clients/' + req.params.id);
     const n = await nbCommandesPayees(req.params.id), sc = await siretClient(c), cp = await compteClient(req.params.id);
     const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : n < EN_COMPTE_MIN ? '' : '';
-    res.json({ commandes: n, minimum: EN_COMPTE_MIN, possible: n >= EN_COMPTE_MIN && !manque, manque, ...cp, delaiJours: COMPTE_DELAI_JOURS });
+    const caution = cautionDe(c) >= CPT.CAUTION_MIN_CENTS, np = await nbPlateauxCommandes(req.params.id);
+    res.json({ commandes: n, plateaux: np, minPlateaux: EN_COMPTE_PLATEAUX, minimum: EN_COMPTE_MIN, possible: (n >= EN_COMPTE_MIN || np >= EN_COMPTE_PLATEAUX || caution) && !manque, siretOk: !!(sc.entreprise && sc.siret), manque, ...cp, delaiJours: COMPTE_DELAI_JOURS, cautionMinCents: CPT.CAUTION_MIN_CENTS, demande: await demandeCompteDe(req.params.id) });
+  }));
+  /* ---------- demandes d'ouverture de compte (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM ---------- */
+  const DCPT = 'demandesCompte/';
+  const dcListe = async () => (await store.list('demandesCompte')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const dcParToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await dcListe()).find(d => d.token === t) || null : null;
+  async function demandeCompteDe(clientId) {
+    const d = (await dcListe()).find(x => x.ouverture?.clientId === clientId);
+    return d ? { id: d.id, token: d.token, statut: d.statut, rempliLe: d.rempliLe || '' } : null;
+  }
+  const dcPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/compte-client/' + d.token }; };
+  A.get('/comptes-demandes', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ demandes: (await dcListe()).map(dcPublic), lettre: CPT.LETTRE_DEFAUT, montants: CPT.MONTANTS, minimum: CPT.CAUTION_MIN_CENTS, statuts: CPT.STATUTS, brevo: !!brevo.live });
+  }));
+  async function dcEnvoyer(d, req) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
+    const lien = SITE + '/compte-client/' + d.token;
+    const html = CPT.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
+    const texte = CPT.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nRemplir et signer la demande : ' + lien;
+    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Ouverture de votre compte client Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
+    d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
+    await store.set(DCPT + d.id, d);
+    return { ok: true };
+  }
+  A.post('/comptes-demandes', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = CPT.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
+    const texte = String(b.texte || '').trim().slice(0, 6000) || CPT.LETTRE_DEFAUT;
+    if (b.apercu) { const R = (await cat.get()).reglages || {}; return res.json({ ok: true, html: CPT.emailHtml({ texte, d: e, R, lien: SITE + '/compte-client/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) }); }
+    if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
+    if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
+    if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
+    const now = new Date().toISOString();
+    const d = { id: 'dc_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(18).replace(/[^\w-]/g, 'x'), statut: 'envoyee', ...e, texte, par: req.ctx.name || '', parId: req.ctx.uid || '', parEmail: req.ctx.email || '', createdAt: now, envois: [] };
+    await store.set(DCPT + d.id, d);
+    const r = await dcEnvoyer(d, req);
+    audit(req.ctx, 'demande d’ouverture de compte envoyée', DCPT + d.id, `${d.entreprise} · ${d.email}`);
+    if (r.erreur) return res.status(502).json({ error: r.erreur + ' La demande est gardée : utilisez « Renvoyer ».', demande: dcPublic(d) });
+    res.json({ ok: true, demande: dcPublic(d) });
+  }));
+  A.post('/comptes-demandes/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (isEmail(req.body?.email)) d.email = String(req.body.email).trim().toLowerCase();
+    const r = await dcEnvoyer(d, req);
+    if (r.erreur) return res.status(502).json({ error: r.erreur });
+    res.json({ ok: true, demande: dcPublic(d) });
+  }));
+  A.post('/comptes-demandes/:id/refuser', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    d.statut = req.body?.annuler ? (d.reponse ? 'remplie' : 'envoyee') : 'refusee'; d.refus = req.body?.annuler ? null : { at: new Date().toISOString(), par: req.ctx.name || '' };
+    await store.set(DCPT + d.id, d);
+    res.json({ ok: true, demande: dcPublic(d) });
+  }));
+  A.delete('/comptes-demandes/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (d.statut === 'ouvert') return res.status(400).json({ error: 'Le compte est ouvert : la demande signée est gardée.' });
+    await store.delete(DCPT + d.id);
+    audit(req.ctx, 'demande d’ouverture de compte effacée', DCPT + d.id, d.entreprise);
+    res.json({ ok: true });
+  }));
+  /* ouvrir le compte à réception du chèque : fiche contact + entreprise (SIRET, TVA, adresse) mises à jour, plafond = caution */
+  A.post('/comptes-demandes/:id/ouvrir', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DCPT + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    const r = d.reponse;
+    if (!r) return res.status(400).json({ error: 'L’entreprise n’a pas encore rempli et signé le formulaire.' });
+    const b = req.body || {}, caution = Math.round(+b.cautionCents || 0);
+    if (!(caution >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Indiquez le montant du chèque de caution reçu (au moins ${euros(CPT.CAUTION_MIN_CENTS)}).` });
+    if (caution > CPT.CAUTION_MAX_CENTS) return res.status(400).json({ error: `Caution au-delà de ${euros(CPT.CAUTION_MAX_CENTS)} : vérifiez le montant.` });
+    const now = new Date().toISOString();
+    const { id: cid } = await upsertClient({ nom: nomPropre(r.responsable), email: r.email, tel: r.tel, societe: r.raisonSociale });
+    const before = await store.get('clients/' + cid);
+    const cl = { ...before, societe: before.societe || r.raisonSociale, fonction: before.fonction || r.fonction, tel: before.tel || r.tel };
+    if (!cl.adresse) { const fa = r.factIdentique ? [r.siegeAdresse, r.siegeCp, r.siegeVille] : [r.factAdresse, r.factCp, r.factVille]; cl.adresse = fa[0]; cl.cp = fa[1]; cl.ville = fa[2]; }
+    await ENT.avantClient(cl, before);
+    if (cl.entrepriseId) {
+      const e = (await store.get('entreprises/' + cl.entrepriseId)) || {};
+      const rempl = (k, v) => { if (v && !e[k]) e[k] = v; };
+      e.siret = r.siret; rempl('tva', r.tva); rempl('adresse', r.siegeAdresse); rempl('cp', r.siegeCp); rempl('ville', r.siegeVille); rempl('tel', r.standard); rempl('email', r.emailFactures); rempl('site', r.siteWeb);
+      e.compte = { formeJuridique: r.forme, ape: r.ape, emailFactures: r.emailFactures, compta: { nom: r.comptaNom, tel: r.comptaTel, email: r.comptaEmail }, reglement: r.reglement, bonCommande: r.bonCommande === 'Oui', demandeId: d.id };
+      e.updatedAt = now;
+      await store.set('entreprises/' + cl.entrepriseId, e);
+    } else cl.siret = r.siret;
+    cl.enCompte = true;
+    cl.compte = { ...(before.compte || {}), code: before.compte?.code || codeCompte(), cautionCents: caution, cheque: String(b.cheque || '').slice(0, 40), banque: String(b.banque || '').slice(0, 60), recueLe: String(b.recueLe || now.slice(0, 10)).slice(0, 10), demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' };
+    cl.journal = [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: `💳 Compte client ouvert : caution de ${euros(caution)} reçue (chèque non encaissé${b.cheque ? ' n° ' + String(b.cheque).slice(0, 40) : ''}), ${euros(caution)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours.`, par: req.ctx.name || '' }];
+    cl.updatedAt = now;
+    await store.set('clients/' + cid, cl);
+    profilsCache = null;
+    d.statut = 'ouvert'; d.ouverture = { at: now, par: req.ctx.name || '', clientId: cid, entrepriseId: cl.entrepriseId || '', cautionCents: caution, cheque: cl.compte.cheque, banque: cl.compte.banque, recueLe: cl.compte.recueLe };
+    await store.set(DCPT + d.id, d);
+    audit(req.ctx, 'compte client ouvert', 'clients/' + cid, `${r.raisonSociale} · caution ${euros(caution)}`);
+    let prevenu = false;
+    if (b.prevenir !== false) {
+      const R = (await cat.get()).reglages || {}, M = R.entreprise || {};
+      const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(caution)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\nNous conservons votre chèque de caution sans l’encaisser.\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
+      const x = await brevo.sendEmail({ to: r.email, name: r.responsable, replyTo: req.ctx.email || M.email || R.email, subject: `Votre compte client Magnolia Traiteur est ouvert`, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px;font-size:15px;line-height:1.55">${esc(txt).replace(/\n/g, '<br>')}<p><a href="${esc(SITE + '/compte-client/' + d.token)}">Revoir votre demande signée</a></p></div>`, text: txt }).catch(e => ({ error: e.message }));
+      prevenu = !x?.error && !x?.skipped;
+    }
+    res.json({ ok: true, clientId: cid, entrepriseId: cl.entrepriseId || '', prevenu, demande: dcPublic(d) });
+  }));
+  /* le formulaire en ligne (sans connexion) : l'entreprise le remplit et signe ; ensuite, il montre le document signé */
+  app.get('/compte-client/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(CPT.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }));
+    const d = await dcParToken(req.params.token);
+    if (!d) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(CPT.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/compte-client/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await dcParToken(req.params.token);
+    if (!d) return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (d.reponse) return res.status(409).json({ error: 'Cette demande est déjà signée.' });
+    const x = CPT.lireReponse(req.body || {});
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    x.reponse.responsable = nomPropre(x.reponse.responsable);
+    d.reponse = x.reponse; d.statut = 'remplie'; d.rempliLe = new Date().toISOString(); d.rempliIp = req.ip || '';
+    await store.set(DCPT + d.id, d);
+    log.log?.(`[compte client] demande signée : ${x.reponse.raisonSociale}`);
+    /* l'équipe est prévenue (commercial qui a envoyé la demande + alertes de l'équipe) */
+    const lien = SITE + '/admin#/plateaux/ouvertures', sms = CPT.alerteTexte(d);
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/compte-client/' + d.token)}">Voir la demande signée</a></p>`;
+    const sujet = `Demande d’ouverture de compte signée : ${x.reponse.raisonSociale}`;
+    try {
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+      await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+    res.json({ ok: true });
   }));
   /* envoyer la facture de la commande au client (e-mail et/ou SMS) : créée si besoin */
   A.post('/plateaux/:id/facture', sameSite, json, wrap(async (req, res) => {
