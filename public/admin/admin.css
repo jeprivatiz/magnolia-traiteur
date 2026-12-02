@@ -3203,3 +3203,25 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-cpt-t { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .9rem; }
 .pl-cpt-t th, .pl-cpt-t td { padding: 6px 8px; border-bottom: 1px solid #eee6d6; text-align: left; } .pl-cpt-t .n { text-align: right; }
 .pl-cpt-t tr.pl-retard td { background: #fdecea; }
+
+/* blocs repliables des Plateaux repas (Jean-Luc, 2026-12-02) */
+.plx-tout { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.plx-tete { cursor: pointer; }
+.box > .plx-tete, .pl-jour > .plx-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.box > h2.plx-tete, .pl-jour > h3.plx-tete { margin-bottom: 0; }
+.plx-ferme { padding-bottom: 12px; }
+.plx-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 2px; cursor: pointer; font: inherit; font-size: .88rem; font-weight: 500; color: #7a6a4f; text-align: right; }
+.plx-res { display: none; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plx-ferme > .plx-tete .plx-res { display: inline; }
+.plx-fl { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f3ecdc; color: #1F3D36; font-size: 1rem; transition: transform .2s; }
+.plx-ferme > .plx-tete .plx-fl { transform: rotate(-90deg); }
+.plx-corps { margin-top: 10px; }
+.plx-corps[hidden] { display: none !important; }
+.pl-cpt-h.plx-tete { align-items: center; }
+.pdj-fl { background: #f3ecdc; border: 0; border-radius: 50%; width: 26px; height: 26px; margin-right: 8px; cursor: pointer; color: #1F3D36; transition: transform .2s; transform: rotate(90deg); vertical-align: middle; }
+.pdj-plie .pdj-fl { transform: none; }
+.pdj-table tr.pdj-plie td:not(:first-child):not(.pdj-res) { display: none; }
+.pdj-table tr:not(.pdj-plie) td.pdj-res { display: none; }
+.pdj-res { color: #7a6a4f; font-size: .88rem; }
+.pdj-sp .pdj-res { color: #a5812f; font-weight: 600; }
+@media (max-width: 700px) { .plx-res { max-width: 32ch; } .plx-tout { margin-left: 0; width: 100%; } }
