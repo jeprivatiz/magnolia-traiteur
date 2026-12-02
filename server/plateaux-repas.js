@@ -236,6 +236,8 @@ async function initPlateauxRepas(store) {
   await vinsFichesCave2(store);
   await brouillyAppellation(store);
   await demiRougeRavatys(store);
+  /* Jean-Luc (2026-12-02) : dix plateaux froids + plateau chaud ou froid */
+  { const M = require('./plateaux-froids-monde'); await M.creerPlateauxFroidsMonde(store); await M.temperatures(store); }
   await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par

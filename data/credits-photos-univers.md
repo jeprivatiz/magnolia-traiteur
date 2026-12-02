@@ -353,3 +353,15 @@ Photos regardées une à une (vraies photos, sans texte ni logo), licence Pexels
 | Plateau Saveurs de Katmandou (népalais), momos vapeur et sauce tomate épicée · /site/c/plateaux-repas/nepalais/momos-vapeur.webp | https://www.pexels.com/photo/41076505/ (Jahra Tasfia Reza) | 02/12/2026 (demande de Jean-Luc) |
 | Fiche « brouilly-vin-rouge » (bouteille de Brouilly) | photo envoyée par Jean-Luc | 02/12/2026 |
 | Fiche « demi-bouteille-vin-rouge-37-5-cl » (bouteille Brouilly Château des Ravatys) | capture du site du fournisseur envoyée par Jean-Luc | 02/12/2026 |
+| Plateau Fjord (norvégien) · /site/c/plateaux-repas/froids/fjord.webp | https://www.pexels.com/photo/9275172/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Dolce Vita (italien) · /site/c/plateaux-repas/froids/dolce-vita.webp | https://www.pexels.com/photo/7474109/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Santorin (grec) · /site/c/plateaux-repas/froids/santorin.webp | https://www.pexels.com/photo/7474082/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Santorin (grec), photo 2 · /site/c/plateaux-repas/froids/santorin-salade.webp | https://www.pexels.com/photo/1211887/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Manhattan (américain) · /site/c/plateaux-repas/froids/manhattan.webp | https://www.pexels.com/photo/40103780/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Bangkok (thaïlandais) · /site/c/plateaux-repas/froids/bangkok.webp | https://www.pexels.com/photo/2059153/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Marrakech (marocain) · /site/c/plateaux-repas/froids/marrakech.webp | https://www.pexels.com/photo/11115860/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Byblos (libanais) · /site/c/plateaux-repas/froids/byblos.webp | https://www.pexels.com/photo/11842140/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Séville (espagnol) · /site/c/plateaux-repas/froids/seville.webp | https://www.pexels.com/photo/33389174/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Séville (espagnol), photo 2 · /site/c/plateaux-repas/froids/seville-tortilla.webp | https://www.pexels.com/photo/4765652/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Terroir (français), recadrée sans étiquette · /site/c/plateaux-repas/froids/terroir.webp | https://www.pexels.com/photo/7491909/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Rive Gauche (français) · /site/c/plateaux-repas/froids/rive-gauche.webp | https://www.pexels.com/photo/299348/ | 02/12/2026 (demande de Jean-Luc) |
