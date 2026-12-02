@@ -64,6 +64,8 @@ const PUCE = /^[-•]\s+/;
 /* pluriel d'une unité : « 3 plateaux », « 5 gâteaux », « 4 pièces » ; « lot de 6 » et mots déjà au pluriel inchangés */
 const plurUnite = (u, n) => { u = String(u || ''); if (!(n > 1) || !u || / de /.test(u)) return u; const m = /^(\S+)(.*)$/.exec(u); const w = m[1];
   return /[sxz]$/i.test(w) ? u : (/(au|eu)$/i.test(w) && !/^(bleu|pneu)$/i.test(w) ? w + 'x' : w + 's') + m[2]; };
+/* contenu de portion qui n'est qu'un poids (« 250 g ») : « par portion de 250 g » après le prix ; sinon entre parenthèses */
+const poidsSeul = t => /^\d+(,\d+)?\s*(g|kg|gr|cl|l)$/i.test(String(t || '').trim());
 function sousPhotoHtml(lignes) {
   const fort = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*\*/g, '');
   let h = '', puces = [];
@@ -1351,7 +1353,7 @@ function apercuProduit(c, p) {
   ${photos.length > 1 ? `<div class="apz-th">${photos.map((ph, i) => `<button type="button" data-apz-go="${esc(ph.src)}"${i ? '' : ' class="on"'} aria-label="Photo ${i + 1}"><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
   <div class="apz-txt">
     <h2 id="apz-titre">${titreHtml(p.titre)}</h2>${regimeTag(p, 'regime-fiche')}
-    <p class="fiche-prix"><b>${esc(prix)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` (${esc(p.contenuPortion)})` : ''}</span>` : ''}${p.min > 1 ? `<span class="min"> · dès ${p.min} ${esc(p.unite || '')}</span>` : ''}</p>
+    <p class="fiche-prix"><b>${esc(prix)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` de ${esc(p.contenuPortion)}` : ` (${esc(p.contenuPortion)})`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min"> · dès ${p.min} ${esc(p.unite || '')}</span>` : ''}</p>
     ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
     ${(p.sousPhoto || []).length ? `<div class="sous-photo"><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div></div>` : ''}
     ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
@@ -1387,7 +1389,7 @@ function produit(c, p) {
     <div class="fiche-info">
       <p class="eyebrow"><a href="/${esc(r.slug)}">${esc(r.nom)}</a></p>
       <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
-      <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` <strong class="portion">(${esc(p.contenuPortion)})</strong>` : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
+      <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
       ${p.bientot ? `<div class="bientot"><p><b>Bientôt disponible.</b> Ce plateau est en cours de préparation : sa composition et son prix arrivent très bientôt.</p><p>Envie d’en savoir plus ou d’être prévenu dès sa sortie ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>${R.email ? ` ou écrivez-nous à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''}.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : `<form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>

@@ -2477,6 +2477,22 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), mezzesPortion100g: true });
   }
 
+  /* Grammage des portions, buffets indien, népalais et chinois (Jean-Luc, 2026-12-02) : plats = 250 g la portion,
+     accompagnements = 300 g la portion ; entrées indiennes et népalaises (gambas tandoori…) = 250 g aussi. Affiché juste après le prix :
+     « 30,20 € TTC par portion de 250 g ». Entrées chinoises (potages, nems…) non touchées.
+     Fiches à la pièce (naans, bouchées…) non touchées. Une fois ; modifiable ensuite au back-office. */
+  const RGr = await store.get('site/reglages');
+  if (RGr && !RGr.grammagesAsie) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || !['buffet-indien', 'specialites-nepalaises', 'buffet-chinois'].includes(p.sous) || (p.groupes || []).length || p.unite !== 'portion') continue;
+      const r = rangementDe(p);
+      const g = r === 'plats' || (r === 'entrees' && p.sous !== 'buffet-chinois') ? '250 g' : r === 'accompagnements' ? '300 g' : null;
+      if (!g || /pi[eè]ce/i.test(p.contenuPortion || '')) continue;
+      await store.set('produits/' + id, { ...p, contenuPortion: g });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), grammagesAsie: true });
+  }
+
   /* Mini pâtés antillais (morue, bœuf, porc) : 2,90 € TTC la pièce, et non 3,90 € la portion (Jean-Luc, 2026-11-25).
      Vendus à la pièce, minimum 5 (règle des produits à l'unité) ; plus aucune mention de portion dans la fiche. Une fois. */
   const RMp = await store.get('site/reglages');
