@@ -2461,6 +2461,22 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), houmous100g: true });
   }
 
+  /* Mezzés froids libanais (Jean-Luc, 2026-12-02) : 9,80 € / 10,40 € était le prix de 5 portions (assiette de restaurant).
+     Prix affiché = UNE portion de 100 g = prix ÷ 5, arrondi au-dessus à ,x9 (9,80 → 1,99 € ; 10,40 → 2,09 €), minimum 5 portions,
+     chaque portion en plus ajoute ce prix. Prix d'achat ÷ 5. Une fois ; modifiable ensuite au back-office. */
+  const RMz = await store.get('site/reglages');
+  if (RMz && !RMz.mezzesPortion100g) {
+    const MEZZES = ['taboule-libanais', 'moutabal-libanais', 'caviar-d-aubergine-libanais', 'salade-de-boulgour-libanais', 'salade-fattouche-libanais'];
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || !(MEZZES.includes(id) || (p.sous === 'buffet-libanais' && /^moussak/i.test(p.titre || ''))) || p.prixCents == null || p.prixCents < 500) continue;
+      const c = Math.ceil(p.prixCents / 5);
+      const seo = p.seoAuto ? { seoAuto: null, ...(p.seoTitre === p.seoAuto.titre ? { seoTitre: '' } : {}), ...(p.seoDescription === p.seoAuto.description ? { seoDescription: '' } : {}) } : {};
+      await store.set('produits/' + id, { ...p, ...seo, prixCents: Math.ceil((c - 9) / 10) * 10 + 9, prixTexte: null, unite: 'portion', contenuPortion: p.contenuPortion || '100 g',
+        min: Math.max(5, p.min || 0), minimumTexte: 'Minimum de commande : 5 portions (500 g)', ...(p.coutCents != null ? { coutCents: Math.round(p.coutCents / 5) } : {}) });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), mezzesPortion100g: true });
+  }
+
   /* Mini pâtés antillais (morue, bœuf, porc) : 2,90 € TTC la pièce, et non 3,90 € la portion (Jean-Luc, 2026-11-25).
      Vendus à la pièce, minimum 5 (règle des produits à l'unité) ; plus aucune mention de portion dans la fiche. Une fois. */
   const RMp = await store.get('site/reglages');
