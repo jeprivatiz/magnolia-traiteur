@@ -39,6 +39,23 @@ const igLien = (R, cls, contenu, label = true) => R.instagram ? `<a class="${cls
 const rubHref = r => '/' + r.slug;
 const prodHref = p => '/' + p.rubrique + '/' + p.slug;
 /* effet « vidéo » (zoom lent) sur les photos des grands bandeaux ; 3 mouvements différents selon la page. Réglage : Photos & textes du site */
+/* Jean-Luc (2026-12-02) : petit drapeau du pays à droite de l'origine, dans la parenthèse du nom des plateaux
+   (« Plateau Fiesta de Valence (espagnol 🇪🇸) »). Dessinés en SVG : les drapeaux emoji ne s'affichent pas sur Windows.
+   Antillais : drapeau français (Antilles françaises). */
+const DRAP = (() => {
+  const b = (x, y, w, h, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+  const fr = b(0, 0, 1, 2, '#002395') + b(1, 0, 1, 2, '#fff') + b(2, 0, 1, 2, '#ED2939');
+  return {
+    français: fr, antillais: fr,
+    espagnol: b(0, 0, 3, 2, '#AA151B') + b(0, .5, 3, 1, '#F1BF00'),
+    japonais: b(0, 0, 3, 2, '#fff') + '<circle cx="1.5" cy="1" r=".6" fill="#BC002D"/>',
+    chinois: b(0, 0, 3, 2, '#DE2910') + '<path d="M.5 .25l.12.37h.38l-.31.23.12.37-.31-.23-.31.23.12-.37-.31-.23h.38z" fill="#FFDE00"/>',
+    indien: b(0, 0, 3, .67, '#FF9933') + b(0, .67, 3, .66, '#fff') + b(0, 1.33, 3, .67, '#138808') + '<circle cx="1.5" cy="1" r=".2" fill="none" stroke="#000080" stroke-width=".05"/>',
+    libanais: b(0, 0, 3, 2, '#ED1C24') + b(0, .5, 3, 1, '#fff') + '<path d="M1.5 .62l.32.55h-.2l.26.3H1.14l.26-.3h-.2z" fill="#00A651"/>',
+  };
+})();
+const drapeau = o => DRAP[o] ? ` <svg class="drap" viewBox="0 0 3 2" width="18" height="12" role="img" aria-label="drapeau ${esc(o)}"><title>${esc(o)}</title>${DRAP[o]}</svg>` : '';
+const avecDrapeau = html => String(html).replace(/\((français|antillais|espagnol|japonais|chinois|indien|libanais)\)/g, (m, o) => `<span class="orig">(${o}${drapeau(o)})</span>`);
 const kb = (c, photo, cle = '') => photo && c.reglages?.effetBandeaux !== false ? ` kb kb${[...String(cle)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3 + 1}` : '';
 /* « Description sous la photo » : **gras**, lignes « - … » = puces (groupées en une liste), ligne vide = petit espace */
 const PUCE = /^[-•]\s+/;
@@ -264,7 +281,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '' }
   </a>`;
   return `<a class="card" href="${prodHref(p)}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
     <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}</div>
-    <div class="card-b"><h3>${titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
+    <div class="card-b"><h3>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
 }
@@ -1099,7 +1116,7 @@ function pagePlateaux(c, r) {
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
-    <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${esc(t)}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">(${esc(p.origine)})</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
+    <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${avecDrapeau(esc(t))}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">${avecDrapeau(`(${esc(p.origine)})`)}</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
@@ -1343,7 +1360,7 @@ function produit(c, p) {
     <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${p.rubrique === 'plateaux-repas' ? require('./plateaux-repas').matinHtml() : ''}</div>
     <div class="fiche-info">
       <p class="eyebrow"><a href="/${esc(r.slug)}">${esc(r.nom)}</a></p>
-      <h1>${titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
+      <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
       <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` <strong class="portion">(${esc(p.contenuPortion)})</strong>` : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
