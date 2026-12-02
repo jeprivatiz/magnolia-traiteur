@@ -351,7 +351,7 @@ const RANGEMENTS = [['buffets', 'Nos buffets'], ['mezzes-froids', 'Nos mezzés f
   ['musique-live', 'Musique & DJ'], ['son-lumiere', 'Son, lumière & écrans'], ['spectacles', 'Artistes & spectacles'], ['jeux', 'Jeux & animations'], ['enfants', 'Pour les enfants'], ['souvenirs', 'Photos & souvenirs'],
   ['arts-table', 'Vaisselle & verres'], ['mobilier', 'Tables, chaises & nappes'], ['materiel', 'Matériel de cuisine'],
   /* Plateaux repas (server/plateaux-repas.js, 2026-11-30) */
-  ['plateaux-prestige', 'Notre plateau Prestige'], ['plateaux-froids', 'Nos plateaux froids'], ['plateaux-jour', 'Les plateaux du jour'], ['plateaux-repas', 'Nos plateaux repas complets'],
+  ['plateaux-prestige', 'Notre plateau Prestige'], ['plateaux-froids', 'Nos plateaux froids'], ['plateaux-jour', 'Les plateaux du jour'], ['plateaux-repas', 'Nos plateaux repas complets'], ['plateaux-mer', 'Notre plateau de fruits de mer'],
   /* Produits végétariens et véganes, rangés par spécialité (server/vegetarien.js, 2026-11-29) */
   ...require('./vegetarien').SECTIONS];
 /* « Riz oriental : + 1,50 € HT/personne. » → « Riz oriental » (supplément d'un menu, pas un nom de plat) */

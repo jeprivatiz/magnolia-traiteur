@@ -220,6 +220,55 @@ async function initPlateauxRepas(store) {
   await japonaisCouverts(store);
   await boissonsAlcoolisees(store);
   await himalayaGalerie(store);
+  await plateauFruitsDeMer(store);
+}
+/* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
+   Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
+   « 150 100 g » lu comme 100 g corrigé). Français (drapeau), mais livré le samedi (Jean-Luc : « si, il peut être livré le samedi ») : champ `samedi: true`.
+   Minimum de commande = un plateau (59 €), pour qu'un couple puisse commander seul. Photo principale = présentoir de
+   Jean-Luc ; galerie : son dôme cristal (emballage de livraison) puis les produits sur fond blanc. Une fois. */
+const MER_SLUG = 'plateau-fruits-de-mer-pour-2';
+const MER_BLANC = n => `/site/c/seafood30/blanc/${n}.webp`;
+async function plateauFruitsDeMer(store) {
+  if (await store.get('_migr/plateauFruitsDeMer')) return;
+  if (!(await store.get('produits/' + MER_SLUG))) {
+    const f = fiche(['fruits-de-mer', 'fruits de mer', 5900, '', [], ['Crustacés', 'Mollusques', 'Sulfites'], '', true], 50);
+    const extrait = 'Pour 2 personnes : ½ homard, 6 huîtres de pleine mer, 6 langoustines, crevettes roses et grises, bulots, bigorneaux et coquillages, par personne.';
+    await store.set('produits/' + MER_SLUG, { ...f, id: MER_SLUG, slug: MER_SLUG, titre: 'Plateau de fruits de mer pour 2 (français)', origine: 'français', samedi: true,
+      rangement: 'plateaux-mer', moisPlateau: [], prixCents: 5900, coutCents: 4000, minCommandeCents: 5900, extrait, description: [extrait],
+      sousPhoto: ['Un vrai plateau de fruits de mer, en plat principal pour deux. Pour chaque personne :', '',
+        '- **Homard** : ½ homard cuit (un homard entier pour le plateau)',
+        '- **Huîtres** : 6 huîtres de pleine mer (12 pour le plateau)',
+        '- **Langoustines** : 6 langoustines cuites (12 pour le plateau)',
+        '- **Crevettes roses** : 100 g de crevettes roses cuites, environ 8 à 12 pièces selon le calibre',
+        '- **Crevettes grises** : 150 g de crevettes grises cuites',
+        '- **Bulots** : 250 g de bulots cuits, environ 8 à 10 pièces',
+        '- **Bigorneaux** : 150 g de bigorneaux cuits',
+        '- **Coquillages** : 3 palourdes, praires ou amandes de mer, selon la saison', '',
+        'Livré avec rince-doigts, vinaigre à l’échalote, serviettes, un bac et un petit coffret en plastique pour les coquilles.',
+        'Livré à bonne température, dans une caisse isotherme de traiteur.',
+        'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès un plateau.'],
+      photos: [
+        { src: '/site/c/plateaux-repas/fruits-de-mer/plateau.webp', alt: 'Plateau de fruits de mer Magnolia : huîtres, homard, tourteau, langoustines, crevettes et bulots' },
+        { src: '/site/c/plateaux-repas/fruits-de-mer/dome-cristal.webp', alt: 'Le plateau de fruits de mer livré sous son dôme transparent' },
+        { src: MER_BLANC('demi-homard'), alt: 'Demi-homard cuit' }, { src: MER_BLANC('pleine-mer'), alt: 'Huîtres de pleine mer' },
+        { src: MER_BLANC('langoustines-v2'), alt: 'Langoustines cuites' }, { src: MER_BLANC('crevettes-roses-v3'), alt: 'Crevettes roses cuites' },
+        { src: MER_BLANC('crevettes-grises'), alt: 'Crevettes grises' }, { src: MER_BLANC('bulots'), alt: 'Bulots cuits' }],
+      photosOrigine: [], groupes: [] });
+    /* boissons au choix, comme sur les autres plateaux (vin blanc, champagne…) : groupes et lignes repris du plateau Riviera */
+    const ref = await store.get('produits/plateau-repas-riviera'), m = await store.get('produits/' + MER_SLUG);
+    if (ref && m) {
+      const groupes = (ref.groupes || []).filter(g => ['boisson', 'alcool'].includes(g.id));
+      const lignes = (ref.sousPhoto || []).filter(l => /^- \*\*Boissons|abus d’alcool/.test(l));
+      const sp = m.sousPhoto.slice(), i = sp.findIndex(l => /^Livré avec rince-doigts/.test(l));
+      sp.splice(i, 0, ...lignes, '');
+      await store.set('produits/' + MER_SLUG, { ...m, groupes, sousPhoto: sp });
+    }
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r,
+    textesSections: { ...(r.textesSections || {}), 'plateaux-mer': (r.textesSections || {})['plateaux-mer'] || 'Le plaisir d’un plateau de fruits de mer à la maison : huîtres, homard, langoustines, crevettes et coquillages pour deux, livrés à bonne température avec tout le nécessaire pour la dégustation.' } });
+  await store.set('_migr/plateauFruitsDeMer', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et ses photos (plats du
    restaurant) s'ajoutent à la galerie en dessous. Doublon du tikka retiré ; façade non mise (enseigne lisible) ; sur la photo du
@@ -244,6 +293,7 @@ async function himalayaGalerie(store) {
    (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
    champ `origine`. Un nouveau plateau : mettre son origine dans le titre au back-office. Une fois. */
 const ORIGINES = {
+  'plateau-fruits-de-mer-pour-2': 'français',
   'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
   'plateau-repas-saveurs-de-beyrouth': 'libanais', 'plateau-repas-fiesta-de-valence': 'espagnol', 'plateau-repas-fleur-de-kyoto': 'japonais',
   'plateau-repas-bistrot-du-chef': 'français', 'plateau-repas-du-jour': 'français', 'plateau-repas-prestige': 'français',
