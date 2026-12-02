@@ -28,6 +28,7 @@ const PAR_SPECIALITE = {
   'buffet-chinois': ['Gluten', 'Soja', 'Sésame'],
   'specialites-japonaises': ['Gluten', 'Soja', 'Sésame', 'Poissons'],
   'buffet-indien': ['Lait', 'Moutarde'],
+  'specialites-nepalaises': ['Moutarde'],
   'buffet-libanais': ['Sésame'],
 };
 const ORDRE = ['Gluten', 'Crustacés', 'Œufs', 'Poissons', 'Arachides', 'Soja', 'Lait', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sésame', 'Sulfites', 'Lupin', 'Mollusques'];

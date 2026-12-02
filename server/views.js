@@ -552,11 +552,12 @@ const PHRASES_GLOBE = {
   italie: 'L’Italie gourmande : antipasti, pâtes fraîches, charcuteries fines, mozzarella et tiramisu.',
   antilles: 'Le goût des Antilles : accras, colombo, boudin créole, poulet boucané et douceurs coco.',
   inde: 'Les mille épices de l’Inde : currys, tandoori, biryanis, naans et samoussas.',
+  nepal: 'La cuisine du Népal : momos vapeur, chow chow, daal bhaat et agneau aux épices des montagnes.',
   japon: 'L’élégance japonaise : sushis, makis, sashimis et bouchées délicates, préparés avec précision.',
   france: 'L’art de recevoir à la française : petits fours, verrines, pièces cocktail, fromages affinés et buffets raffinés.',
 };
 /* ordre des pavés du globe (Jean-Luc, 2026-11-23) : les autres pays suivent, la France ferme la liste */
-const ORDRE_GLOBE = ['antilles', 'espagne', 'chine', 'maghreb', 'inde', 'liban', 'afrique', 'italie', 'japon'];
+const ORDRE_GLOBE = ['antilles', 'espagne', 'chine', 'maghreb', 'inde', 'nepal', 'liban', 'afrique', 'italie', 'japon'];
 const CENTRES_GLOBE = { france: [2.4, 46.6], antilles: [-61.3, 15.4], afrique: [17, 4], maghreb: [2, 31.5], reunion: [55.5, -21.1], polynesie: [-149.4, -17.6] };
 /* Saveurs du monde : globe 3D interactif (Jean-Luc, 2026-11-22) — pavés des spécialités à gauche, flèche vers le pays, image du pays en fond */
 function pageGlobe(c, r) {
@@ -837,6 +838,26 @@ const LANDINGS = {
       points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
     },
     fin: 'Prêt à faire voyager vos invités ?',
+  },
+  /* Spécialités népalaises (Jean-Luc, 2026-12-02) : plats à l'unité (pas de formule buffet), desserts indiens aussi affichés.
+     Le plateau repas népalais « Saveurs de Katmandou » est en lien en bas de page. */
+  'specialites-nepalaises': {
+    surtitre: 'Traiteur népalais · par Magnolia Traiteur',
+    signature: 'Les saveurs du Népal à votre table',
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur népalais sur Paris et l’Île-de-France', 'Momos, chow chow et daal bhaat', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    avis: ['mt_49756', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169'],
+    avisTitre: 'Ce que nos clients disent de nous',
+    equipe: {
+      photo: '/site/c/plateaux-repas/himalaya-hd/thali-curries-naan.webp',
+      surtitre: 'Parfumé, généreux, réconfortant',
+      titre: 'Un voyage au Népal, sans quitter la table',
+      texte: ['Momos vapeur, chicken 65, côtelettes d’agneau grillées, bhutuwa et chow chow : des plats à partager, à marier avec nos currys indiens pour un grand buffet.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    uniteApresBuffets: true, // pas de formule : les plats tout de suite sous la présentation
+    uniteSurtitre: 'À la carte',
+    fin: 'Prêt à faire voyager vos invités ?',
+    autre: ['/plateaux-repas/plateau-repas-saveurs-de-katmandou', 'Bientôt : notre plateau repas népalais'],
   },
   'specialites-japonaises': {
     surtitre: 'Traiteur japonais · par Magnolia Traiteur',
