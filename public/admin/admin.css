@@ -3435,3 +3435,5 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 @media (max-width: 700px) { .pl-dd-p { position: static; min-width: 0; box-shadow: none; } }
 .pl-dd-o .pl-ck { margin: 0; }
 @media (min-width: 701px) { .pl-dd-p { left: auto; width: 440px; } }
+
+.ft-est { background: #fff4dc; border: 1px solid #e6c27a; border-radius: 10px; padding: 8px 12px; color: #6b4a12; font-size: .88rem; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }

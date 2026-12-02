@@ -127,6 +127,7 @@ function nette(b = {}) {
     tempsPrepa: texte(b.tempsPrepa, 120), conservation: texte(b.conservation, 600),
     assemblage: (Array.isArray(b.assemblage) ? b.assemblage : String(b.assemblage || '').split('\n')).map(x => texte(x, 600)).filter(Boolean).slice(0, 30),
     remarques: texte(b.remarques, 3000),
+    estimee: texte(b.estimee, 400), /* chiffres estimés (moyennes du marché) tant que l'équipe ne les a pas vérifiés */
   };
 }
 
@@ -162,7 +163,7 @@ function documentHtml({ p, f, R = {}, cuisine = false }) {
   </div>`;
   const allerg = (p.allergenes || []).length ? p.allergenes.map(esc).join(' · ') : 'aucun indiqué';
 
-  const compo = `<table class="cp"><thead><tr><th>Élément</th><th>Composition</th><th class="n">Grammage</th></tr></thead><tbody>${els.map((e, i) => `<tr><td><b>${esc(e.titre || '—')}</b></td><td>${esc(e.nom || '')}</td><td class="n">${e.grammes != null ? gTxt(e.grammes) : C.elements[i].poids ? `<span class="mu">${gTxt(C.elements[i].poids)}</span>` : '<span class="vd">à compléter</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const compo = `<table class="cp"><thead><tr><th>Élément</th><th>Composition</th><th class="n">Grammage</th></tr></thead><tbody>${els.map((e, i) => `<tr><td><b>${esc(e.titre || '—')}</b></td><td>${esc(e.nom || '')}</td><td class="n">${e.grammes != null ? gTxt(e.grammes) : C.elements[i].poids ? `<span class="mu">${gTxt(C.elements[i].poids)}</span>` : (e.ingredients || []).some(x => x.nom) && (e.ingredients || []).filter(x => x.nom).every(x => x.unite === 'pièce') ? '—' : '<span class="vd">à compléter</span>'}</td></tr>`).join('')}</tbody></table>`;
   const ingr = `<table class="ig"><thead><tr><th>Ingrédient</th><th class="n">Quantité</th><th class="n">Prix d’achat HT</th><th class="n">Coût HT</th></tr></thead><tbody>${els.map((e, ei) => {
     const L = (e.ingredients || []).filter(i => i.nom);
     if (!L.length) return '';
@@ -174,7 +175,8 @@ function documentHtml({ p, f, R = {}, cuisine = false }) {
     <tr class="tot2"><td colspan="3">Main d’œuvre${f.moMinutes != null && f.tauxHoraireCents != null ? ` (${nb(f.moMinutes)} min à ${eu(f.tauxHoraireCents)} / h)` : ''}</td><td class="n">${f.moMinutes != null && f.tauxHoraireCents != null ? eu(C.mo) : '<span class="vd">à compléter</span>'}</td></tr>
     <tr class="tot"><td colspan="3">Prix de revient du plateau</td><td class="n">${eu(C.revient)}</td></tr></tbody></table>`;
 
-  const page1 = `<section class="pg">${tete('Fiche technique · coûts')}
+  const avert = f.estimee ? `<p class="est">⚠ <b>Estimation à vérifier.</b> ${esc(f.estimee)}</p>` : '';
+  const page1 = `<section class="pg">${tete('Fiche technique · coûts')}${avert}
     <div class="haut"><div class="ph">${photo ? `<img src="${esc(photo)}" alt="">` : '<span class="ph0">Pas de photo</span>'}</div>
       <div class="info">${chiffres}<p class="al"><b>Allergènes :</b> ${allerg}</p>${f.tempsPrepa ? `<p class="al"><b>Temps de préparation :</b> ${esc(f.tempsPrepa)}</p>` : ''}</div></div>
     <h2>Composition et grammages</h2>${compo}
@@ -184,7 +186,7 @@ function documentHtml({ p, f, R = {}, cuisine = false }) {
   const prep = els.filter(e => e.preparation || (e.ingredients || []).some(i => i.nom)).map(e => `<article class="el"><h3>${esc(e.titre ? e.titre + ' · ' : '')}${esc(e.nom || '')}${e.grammes != null ? ` <span>${gTxt(e.grammes)}</span>` : ''}</h3>
     <p class="li">${(e.ingredients || []).filter(i => i.nom).map(i => `<span><b>${i.qte == null ? '…' : `${nb(i.qte)} ${esc(i.unite === 'pièce' ? '×' : i.unite)}`}</b> ${esc(i.nom)}</span>`).join('')}</p>
     ${e.preparation ? `<div class="pr">${lignesTxt(e.preparation)}</div>` : '<p class="pr vd">Préparation à compléter.</p>'}</article>`).join('');
-  const page2 = `<section class="pg">${tete('Fiche cuisine · préparation')}
+  const page2 = `<section class="pg">${tete('Fiche cuisine · préparation')}${avert}
     <div class="bandeau">${photo ? `<img src="${esc(photo)}" alt="">` : ''}<div><p><b>Pour 1 plateau</b>${C.poidsTotal ? ` · poids total ${gTxt(C.poidsTotal)}` : ''}${f.tempsPrepa ? ` · ${esc(f.tempsPrepa)}` : ''}</p><p><b>Allergènes :</b> ${allerg}</p>${f.conservation ? `<p><b>Conservation :</b> ${esc(f.conservation)}</p>` : ''}</div></div>
     <h2>Préparation de chaque élément</h2>${prep || '<p class="vd">Aucune préparation saisie.</p>'}
     ${(f.assemblage || []).length ? `<h2>Assemblage du plateau</h2><ol class="as">${f.assemblage.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
@@ -235,6 +237,7 @@ td { padding: 1.1mm 2mm; border-bottom: .25mm solid #eee7d8; vertical-align: top
 .ig tr.tot td { font-weight: 600; background: #f3eee3; color: #1d3b2f; }
 .ig tr.tot:last-child td { background: #1d3b2f; color: #f2d79f; font-size: 1.05em; }
 .ig tr.tot2 td { color: #4a564f; }
+.est { margin: 0 0 3mm; background: #fff4dc; border: .3mm solid #e6c27a; border-radius: 2mm; padding: 1.8mm 3mm; font-size: .88em; color: #6b4a12; }
 .vd { color: #b07a1f; font-style: italic; font-weight: 400; }
 .mu { color: #6b746e; }
 .bandeau { display: flex; gap: 4mm; align-items: center; background: #f7f3ea; border-radius: 2.5mm; padding: 2.5mm; }

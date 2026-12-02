@@ -880,6 +880,8 @@ async function createApp(opts = {}) {
   await require('./noel').initNoel(store);
   /* Plateaux repas (Jean-Luc, 2026-11-30) : rubrique + dix fiches créées une fois (server/plateaux-repas.js) */
   await require('./plateaux-repas').initPlateauxRepas(store);
+  /* fiches techniques des plateaux : grammages et prix moyens d'Île-de-France estimés, une fois (Jean-Luc, 2026-12-02) */
+  { const f = await require('./fiches-estimations').appliquer(store); if (f.length) log.log?.('[demarrage] Fiches techniques estimées : ' + f.length + ' plateaux'); }
   /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
      suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
      dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */
@@ -4894,7 +4896,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     for (const p of produits.filter(FT.estPlateau).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
       const f = await ficheTechDe(p), C = FT.calculs(f, p);
       L.push({ id: p.id || p.slug, slug: p.slug, titre: p.titre, photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, statut: p.statut || 'visible', rangement: p.rangement || '',
-        enregistree: !f.prerempli, majLe: f.majLe || '', elements: f.elements.length, ingredients: C.nbIngredients, manquants: C.manquants, revientCents: C.revient || null, margePct: C.margeRevient?.pct ?? null, margeAchatPct: C.margeAchat?.pct ?? null });
+        enregistree: !f.prerempli, estimee: !!f.estimee, majLe: f.majLe || '', elements: f.elements.length, ingredients: C.nbIngredients, manquants: C.manquants, revientCents: C.revient || null, margePct: C.margeRevient?.pct ?? null, margeAchatPct: C.margeAchat?.pct ?? null });
     }
     res.set('Cache-Control', 'no-store').json({ plateaux: L });
   }));
