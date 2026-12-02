@@ -883,6 +883,8 @@ async function createApp(opts = {}) {
   /* fiches techniques des plateaux : grammages et prix moyens d'Île-de-France estimés, une fois (Jean-Luc, 2026-12-02) */
   { const f = await require('./fiches-estimations').appliquer(store); if (f.length) log.log?.('[demarrage] Fiches techniques estimées : ' + f.length + ' plateaux'); }
   { const f = await require('./fiches-estimations').emballagePlateau(store); if (f.length) log.log?.('[demarrage] Fiches techniques : emballage plateau + couverts 4,60 € HT sur ' + f.length + ' plateaux'); }
+  /* plateaux trop légers remontés à 550-600 g (Jean-Luc, 2026-12-02), une fois */
+  { const f = await require('./plateaux-froids-monde').poids550(store); if (f.length) log.log?.('[demarrage] Plateaux remontés à 550-600 g : ' + f.join(', ')); }
   /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
      suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
      dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */
@@ -4917,7 +4919,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const L = [];
     for (const p of produits.filter(FT.estPlateau).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
       const f = await ficheTechDe(p), C = FT.calculs(f, p);
-      L.push({ id: p.id || p.slug, slug: p.slug, titre: p.titre, photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, statut: p.statut || 'visible', rangement: p.rangement || '',
+      L.push({ id: p.id || p.slug, slug: p.slug, titre: p.titre, photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, statut: p.statut || 'visible', rangement: p.rangement || '', temperature: require('./plateaux-froids-monde').temperatureDe(p),
         enregistree: !f.prerempli, estimee: !!f.estimee, majLe: f.majLe || '', elements: f.elements.length, ingredients: C.nbIngredients, manquants: C.manquants, revientCents: C.revient || null, margePct: C.margeRevient?.pct ?? null, margeAchatPct: C.margeAchat?.pct ?? null });
     }
     res.set('Cache-Control', 'no-store').json({ plateaux: L });

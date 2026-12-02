@@ -151,7 +151,11 @@ function pagesFiche({ p, f, R = {}, cuisine = false }) {
   const ref = 'FT-' + String(p.slug || p.id || '').replace(/^plateau-repas-/, '').toUpperCase().slice(0, 24);
   const els = f.elements || [];
   const logo = E.logo ? `<img src="${esc(E.logo)}" alt="">` : '<img src="/brand/monogramme.svg" alt="">';
-  const tete = (sous) => `<header class="tt"><div class="logo">${logo}</div><div class="tx"><p class="eye">${esc(sous)}</p><h1>${esc(titre)}</h1></div><div class="rf"><span>Réf. ${esc(ref)}</span><span>Édité le ${esc(jour)}</span></div></header>`;
+  /* à réchauffer ou froid (Jean-Luc, 2026-12-02) : rien n'est livré chaud ; « à réchauffer » = livré froid, le client réchauffe le plat */
+  const chaud = estPlateau(p) && require('./plateaux-froids-monde').temperatureDe(p) === 'chaud';
+  const tempTag = estPlateau(p) ? (chaud ? '<span class="tp ch">🔥 À réchauffer</span>' : '<span class="tp fr">❄ Froid</span>') : '';
+  const tempTxt = !estPlateau(p) ? '' : chaud ? '<p class="tpx ch"><b>🔥 Plateau à réchauffer :</b> livré froid (0 à +3 °C), le client réchauffe le plat 2 min au micro-ondes. Plat en barquette qui passe au micro-ondes.</p>' : '<p class="tpx fr"><b>❄ Plateau froid :</b> livré froid (0 à +3 °C), prêt à déguster, rien à réchauffer.</p>';
+  const tete = (sous) => `<header class="tt"><div class="logo">${logo}</div><div class="tx"><p class="eye">${esc(sous)}</p><h1>${esc(titre)} ${tempTag}</h1></div><div class="rf"><span>Réf. ${esc(ref)}</span><span>Édité le ${esc(jour)}</span></div></header>`;
   const pied = (n) => `<footer class="pd"><span>Document interne · confidentiel · ${esc(nomM)}</span><span>${n === 1 ? 'Fiche technique · coûts' : 'Fiche cuisine · sans prix'}</span></footer>`;
 
   const kpi = (lab, val, cls = '') => `<div class="k ${cls}"><span>${lab}</span><b>${val}</b></div>`;
@@ -180,7 +184,7 @@ function pagesFiche({ p, f, R = {}, cuisine = false }) {
     <tr class="tot"><td colspan="3">Prix de revient du plateau</td><td class="n">${eu(C.revient)}</td></tr></tbody></table>`;
 
   const avert = f.estimee ? `<p class="est">⚠ <b>Estimation à vérifier.</b> ${esc(f.estimee)}</p>` : '';
-  const page1 = `<section class="pg">${tete('Fiche technique · coûts')}${avert}
+  const page1 = `<section class="pg">${tete('Fiche technique · coûts')}${avert}${tempTxt}
     <div class="haut"><div class="ph">${photo ? `<img src="${esc(photo)}" alt="">` : '<span class="ph0">Pas de photo</span>'}</div>
       <div class="info">${chiffres}<p class="al"><b>Allergènes :</b> ${allerg}</p>${f.tempsPrepa ? `<p class="al"><b>Temps de préparation :</b> ${esc(f.tempsPrepa)}</p>` : ''}</div></div>
     <h2>Composition et grammages</h2>${compo}
@@ -190,7 +194,7 @@ function pagesFiche({ p, f, R = {}, cuisine = false }) {
   const prep = els.filter(e => e.preparation || (e.ingredients || []).some(i => i.nom)).map(e => `<article class="el"><h3>${esc(e.titre ? e.titre + ' · ' : '')}${esc(e.nom || '')}${e.grammes != null ? ` <span>${gTxt(e.grammes)}</span>` : ''}</h3>
     <p class="li">${(e.ingredients || []).filter(i => i.nom).map(i => `<span><b>${i.qte == null ? '…' : `${nb(i.qte)} ${esc(i.unite === 'pièce' ? '×' : i.unite)}`}</b> ${esc(i.nom)}</span>`).join('')}</p>
     ${e.preparation ? `<div class="pr">${lignesTxt(e.preparation)}</div>` : '<p class="pr vd">Préparation à compléter.</p>'}</article>`).join('');
-  const page2 = `<section class="pg">${tete('Fiche cuisine · préparation')}${avert}
+  const page2 = `<section class="pg">${tete('Fiche cuisine · préparation')}${avert}${tempTxt}
     <div class="bandeau">${photo ? `<img src="${esc(photo)}" alt="">` : ''}<div><p><b>Pour 1 plateau</b>${C.poidsTotal ? ` · poids total ${gTxt(C.poidsTotal)}` : ''}${f.tempsPrepa ? ` · ${esc(f.tempsPrepa)}` : ''}</p><p><b>Allergènes :</b> ${allerg}</p>${f.conservation ? `<p><b>Conservation :</b> ${esc(f.conservation)}</p>` : ''}</div></div>
     <h2>Préparation de chaque élément</h2>${prep || '<p class="vd">Aucune préparation saisie.</p>'}
     ${(f.assemblage || []).length ? `<h2>Assemblage du plateau</h2><ol class="as">${f.assemblage.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
@@ -254,6 +258,12 @@ td { padding: 1.1mm 2mm; border-bottom: .25mm solid #eee7d8; vertical-align: top
 .ig tr.tot td { font-weight: 600; background: #f3eee3; color: #1d3b2f; }
 .ig tr.tot:last-child td { background: #1d3b2f; color: #f2d79f; font-size: 1.05em; }
 .ig tr.tot2 td { color: #4a564f; }
+.tp { display: inline-block; vertical-align: middle; font-size: .42em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .9mm 2.4mm; border-radius: 9mm; margin-left: 1.5mm; white-space: nowrap; }
+.tp.ch { background: #fde3d3; color: #9a3412; border: .3mm solid #f0a77f; }
+.tp.fr { background: #dcecf7; color: #1e4f72; border: .3mm solid #9cc3de; }
+.tpx { margin: 0 0 3mm; border-radius: 2mm; padding: 1.6mm 3mm; font-size: .88em; }
+.tpx.ch { background: #fff1e8; border: .3mm solid #f0a77f; color: #7c2d12; }
+.tpx.fr { background: #eef6fc; border: .3mm solid #9cc3de; color: #1e4f72; }
 .est { margin: 0 0 3mm; background: #fff4dc; border: .3mm solid #e6c27a; border-radius: 2mm; padding: 1.8mm 3mm; font-size: .88em; color: #6b4a12; }
 .vd { color: #b07a1f; font-style: italic; font-weight: 400; }
 .mu { color: #6b746e; }

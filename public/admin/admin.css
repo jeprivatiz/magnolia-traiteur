@@ -3480,6 +3480,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
   .table.dvl td.k4c .k4 .ttc b { font-size: 14.5px; color: var(--bo-green); }
   .table.dvl td.k4c .k4.vide { display: block; background: none; box-shadow: none; padding: 0; min-height: 0; border-radius: 0; text-align: left; }
   .table.dvl td.dv-pied { grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--bo-soft); margin-top: 2px; }
+}
 /* 🖼 Photos sous le devis (2026-12-02) */
 .dph-box { border-color: #e2cfa8; background: linear-gradient(180deg, #faf4e8, transparent 70%), var(--carte); }
 .dph-box .bh { align-items: flex-start; gap: 12px; }
@@ -3517,3 +3518,9 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ftc-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; } .ftc-h h2 { margin: 0; }
 .ftc-tout { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 640px) { .ftc-tout .btn { flex: 1 1 100%; justify-content: center; font-size: .85rem; } }
+
+/* à réchauffer ou froid (Jean-Luc, 2026-12-02) : pastille sur les fiches techniques */
+.ftc-tp { position: absolute; top: 10px; left: 10px; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: 4px 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.ftc-tp.ch { background: #fde3d3; color: #9a3412; border: 1px solid #f0a77f; }
+.ftc-tp.fr { background: #dcecf7; color: #1e4f72; border: 1px solid #9cc3de; }
+.ftc-tp.ft-tp { position: static; display: inline-block; vertical-align: middle; box-shadow: none; margin-left: 6px; }
