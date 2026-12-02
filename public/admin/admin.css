@@ -3355,3 +3355,14 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
   .ft-eh .ft-en { grid-column: 1 / -1; }
   .ft-edel { padding: 6px; min-width: 0; }
 }
+/* limiter une spécialité : liste déroulante + nombre (Jean-Luc, 2026-12-02) */
+.pl-capp h3, .pl-cap-h3 { margin: 4px 0 6px; font-size: 1rem; color: #1F3D36; }
+.pl-cap-h3 { margin-top: 14px; }
+.pl-capp-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 12px; }
+.pl-capp-add select { min-width: 260px; width: auto; }
+.pl-capp-nb { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; font-size: .9rem; }
+.pl-capp-nb input { width: 90px; padding: 6px 8px; }
+.pl-capp-l { grid-template-columns: 1fr; }
+.pl-capp-i { flex-wrap: wrap; }
+.pl-capp-i > span { min-width: 200px; }
+@media (max-width: 700px) { .pl-capp-i > span { flex-basis: 100%; } }
