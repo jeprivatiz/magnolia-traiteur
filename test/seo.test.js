@@ -13,6 +13,7 @@ async function demarrer(dir, iaAsk) {
   const { createApp } = require('../server/index');
   const app = await createApp({ env: envDe(dir), noTimers: true, log: silence, iaAsk });
   const srv = app.listen(0);
+  srv.keepAliveTimeout = 60000; /* la tâche IA peut durer plus de 5 s : sans ça, la connexion gardée ouverte est coupée (ECONNRESET) */
   const base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => {

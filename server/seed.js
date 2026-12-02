@@ -1422,6 +1422,16 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), blinis25: true });
   }
 
+  /* Homard européen de Bretagne à 49 € TTC au lieu de 59 € (Jean-Luc, 2026-12-02), page Plateaux de fruits de mer.
+     Seulement s'il est encore à 59 € ; le plateau de fruits de mer pour 2 garde ses 59 €. Une fois. */
+  if (!(await store.get('_migr/homardBretagne49'))) {
+    for (const { id, data: p } of await store.list('produits')) {
+      if (p.slug !== 'homard-europeen-de-bretagne' || p.prixCents !== 5900) continue;
+      await store.set('produits/' + id, { ...p, prixCents: 4900, ...(p.prixTexte ? { prixTexte: '49,00 € TTC' } : {}), updatedAt: new Date().toISOString() });
+    }
+    await store.set('_migr/homardBretagne49', { at: new Date().toISOString() });
+  }
+
   /* Escape game (Jean-Luc, 2026-11-28) : escape game mobile installé sur le lieu de l'événement, 70 € TTC par personne,
      15 personnes minimum (prix d'achat 50 € par personne, jamais montré au client). Présentation dans la description sous le prix,
      détail en puces dans la description sous la photo ; plus de « Sur devis ». Le personnel de service et les packs vaisselle

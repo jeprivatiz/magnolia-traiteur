@@ -221,6 +221,7 @@ async function initPlateauxRepas(store) {
   await boissonsAlcoolisees(store);
   await himalayaGalerie(store);
   await plateauFruitsDeMer(store);
+  await plateauFruitsDeMer2(store);
   await biereIndienne(store);
   await plateauNepalais(store);
 }
@@ -269,8 +270,33 @@ async function plateauFruitsDeMer(store) {
   }
   const r = await store.get('rubriques/' + SLUG);
   if (r) await store.set('rubriques/' + SLUG, { ...r,
-    textesSections: { ...(r.textesSections || {}), 'plateaux-mer': (r.textesSections || {})['plateaux-mer'] || 'Le plaisir d’un plateau de fruits de mer à la maison : huîtres, homard, langoustines, crevettes et coquillages pour deux, livrés à bonne température avec tout le nécessaire pour la dégustation.' } });
+    textesSections: { ...(r.textesSections || {}), 'plateaux-mer': (r.textesSections || {})['plateaux-mer'] || 'Le plaisir d’un plateau de fruits de mer à la maison : huîtres, langoustines, crevettes et coquillages pour deux, livrés à bonne température avec tout le nécessaire pour la dégustation.' } });
   await store.set('_migr/plateauFruitsDeMer', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 2e version) : plateau de fruits de mer pour 2 sans homard, sans bigorneaux ni palourdes ;
+   12 huîtres de pleine mer et 6 langoustines pour le plateau ; crevettes roses, crevettes grises et bulots inchangés.
+   Prix gardé à 59 € en attendant que Jean-Luc le fixe. Composition, extrait, photos (demi-homard retiré). Une fois. */
+const MER_COMPO_2 = [
+  '- **Huîtres** : 12 huîtres de pleine mer pour le plateau (6 par personne)',
+  '- **Langoustines** : 6 langoustines cuites pour le plateau (3 par personne)',
+  '- **Crevettes roses** : 100 g de crevettes roses cuites par personne, environ 8 à 12 pièces selon le calibre',
+  '- **Crevettes grises** : 150 g de crevettes grises cuites par personne',
+  '- **Bulots** : 250 g de bulots cuits par personne, environ 8 à 10 pièces'];
+const MER_EXTRAIT_2 = 'Pour 2 personnes : 12 huîtres de pleine mer, 6 langoustines, crevettes roses, crevettes grises et bulots.';
+async function plateauFruitsDeMer2(store) {
+  if (await store.get('_migr/plateauFruitsDeMer2')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    const sp = (p.sousPhoto || []).slice();
+    const i = sp.findIndex(l => /^- \*\*Homard\*\*/.test(l)), j = sp.findIndex(l => /^- \*\*Coquillages\*\*/.test(l));
+    if (i >= 0 && j >= i) sp.splice(i, j - i + 1, ...MER_COMPO_2);
+    const k = sp.findIndex(l => /^Un vrai plateau de fruits de mer, en plat principal pour deux\. Pour chaque personne :$/.test(l));
+    if (k >= 0) sp[k] = 'Un vrai plateau de fruits de mer, en plat principal pour deux :';
+    const ext = /½ homard/.test(p.extrait || '') ? MER_EXTRAIT_2 : p.extrait;
+    const photos = (p.photos || []).filter(ph => !/demi-homard/.test(ph?.src || ph)).map(ph => ph?.src === '/site/c/plateaux-repas/fruits-de-mer/plateau.webp' && /homard/.test(ph.alt || '') ? { ...ph, alt: 'Plateau de fruits de mer Magnolia : huîtres, langoustines, crevettes et bulots' } : ph);
+    await store.set('produits/' + MER_SLUG, { ...p, sousPhoto: sp, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), photos, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer2', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
