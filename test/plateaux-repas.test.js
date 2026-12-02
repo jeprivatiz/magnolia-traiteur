@@ -237,9 +237,10 @@ test('plateau de fruits de mer pour 2 : fiche, prix, section, livré le samedi',
   try {
     const c = await app.locals.catalogue.get();
     const p = c.bySlug.get('plateau-fruits-de-mer-pour-2');
-    assert.equal(p.prixCents, 5900); assert.equal(p.coutCents, 4000); assert.equal(p.minCommandeCents, 5900); assert.equal(p.rangement, 'plateaux-mer');
+    assert.equal(p.prixCents, 9500); assert.equal(p.coutCents, 5300); assert.ok(p.sousPhoto.some(l => /6 crevettes roses/.test(l)) && p.sousPhoto.some(l => /300 g de bulots/.test(l)) && p.sousPhoto.some(l => /90 g/.test(l)) && p.sousPhoto.some(l => /pain de seigle/.test(l)));
+    { const ps = c.bySlug.get('pain-de-seigle'); assert.equal(ps.prixCents, 400); assert.equal(ps.coutCents, 200); assert.equal(ps.rubrique, 'grand-large'); } assert.ok(p.sousPhoto.some(l => /tarama au saumon/.test(l)) && p.sousPhoto.some(l => /beurre salé/.test(l)) && /tarama/.test(p.extrait)); assert.equal(p.photos[0].src, '/site/c/plateaux-repas/fruits-de-mer/dome-cristal.webp'); assert.ok(!p.photos.some(ph => /fruits-de-mer\/plateau\.webp/.test(ph.src))); assert.equal(p.minCommandeCents, 9500); assert.equal(p.rangement, 'plateaux-mer');
     assert.equal(p.titre, 'Plateau de fruits de mer pour 2 (français)'); assert.equal(p.samedi, true);
-    assert.ok(!p.sousPhoto.some(l => /[Hh]omard|[Bb]igorneaux|[Pp]alourdes/.test(l)) && p.sousPhoto.some(l => /12 huîtres de pleine mer/.test(l)) && !p.sousPhoto.some(l => /[Ll]angoustines|[Cc]revettes roses/.test(l)) && p.sousPhoto.some(l => /crevettes grises/.test(l)) && p.sousPhoto.some(l => /bulots/.test(l)));
+    assert.ok(!p.sousPhoto.some(l => /[Hh]omard|[Bb]igorneaux|[Pp]alourdes/.test(l)) && p.sousPhoto.some(l => /12 huîtres de pleine mer/.test(l)) && !p.sousPhoto.some(l => /[Ll]angoustines/.test(l)) && p.sousPhoto.some(l => /crevettes grises/.test(l)) && p.sousPhoto.some(l => /bulots/.test(l)));
     assert.ok(p.sousPhoto.some(l => /rince-doigts/.test(l)) && p.sousPhoto.some(l => /caisse isotherme/.test(l)));
     const CMDP = require('../server/commande-plateaux');
     assert.equal(CMDP.regleJour('2026-12-05', [p]), '', 'samedi : livré');

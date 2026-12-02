@@ -223,6 +223,10 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer(store);
   await plateauFruitsDeMer2(store);
   await plateauFruitsDeMer3(store);
+  await plateauFruitsDeMer4(store);
+  await plateauFruitsDeMer5(store);
+  await plateauFruitsDeMer6(store);
+  await plateauFruitsDeMer7(store);
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
@@ -319,6 +323,72 @@ async function plateauFruitsDeMer3(store) {
   if (r && t && MER_TEXTE_AVANT.test(t)) await store.set('rubriques/' + SLUG, { ...r,
     textesSections: { ...r.textesSections, 'plateaux-mer': t.replace(MER_TEXTE_AVANT, 'huîtres, crevettes grises et bulots') } });
   await store.set('_migr/plateauFruitsDeMer3', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 4e version) : « c'est de la livraison à domicile » → le dôme cristal devient la photo principale, à la
+   place du présentoir (retiré) ; prix 69 € TTC le plateau (au lieu de 59 €, seulement s'il est encore à 59 €). Une fois. */
+const MER_DOME = '/site/c/plateaux-repas/fruits-de-mer/dome-cristal.webp';
+async function plateauFruitsDeMer4(store) {
+  if (await store.get('_migr/plateauFruitsDeMer4')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    const L = (p.photos || []).filter(ph => (ph?.src || ph) !== '/site/c/plateaux-repas/fruits-de-mer/plateau.webp');
+    const dome = L.find(ph => (ph?.src || ph) === MER_DOME) || { src: MER_DOME, alt: 'Le plateau de fruits de mer livré sous son dôme transparent' };
+    const photos = [dome, ...L.filter(ph => ph !== dome)];
+    await store.set('produits/' + MER_SLUG, { ...p, photos, ...(p.prixCents === 5900 ? { prixCents: 6900 } : {}), ...(p.minCommandeCents === 5900 ? { minCommandeCents: 6900 } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer4', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 5e version) : 79,90 € TTC le plateau ; achat 43 € = 40 € + 3 € pour le dôme. Livraison non comptée
+   (livreur payé au mois), rince-doigts et vinaigre offerts par le poissonnier. Seulement si encore à 69 € / 40 €. Une fois. */
+async function plateauFruitsDeMer5(store) {
+  if (await store.get('_migr/plateauFruitsDeMer5')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) await store.set('produits/' + MER_SLUG, { ...p, ...(p.prixCents === 6900 ? { prixCents: 7990 } : {}), ...(p.minCommandeCents === 6900 ? { minCommandeCents: 7990 } : {}),
+    ...(p.coutCents === 4000 ? { coutCents: 4300 } : {}), updatedAt: new Date().toISOString() });
+  await store.set('_migr/plateauFruitsDeMer5', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 6e version) : on ajoute un pot de tarama au saumon (achat 3 € → achat du plateau 43 € + 3 € = 46 €),
+   2 mini-plaquettes de beurre salé et du pain coupé en tranches (pas de prix d'achat donné : non comptés). Composition,
+   accroche sous le prix, allergènes et photo du tarama. Une fois. */
+const MER_EXTRAIT_6 = 'Pour 2 personnes : 12 huîtres de pleine mer, crevettes grises, bulots et un pot de tarama au saumon, avec pain en tranches et beurre salé.';
+async function plateauFruitsDeMer6(store) {
+  if (await store.get('_migr/plateauFruitsDeMer6')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    const sp = (p.sousPhoto || []).slice();
+    if (!sp.some(l => /tarama/i.test(l))) {
+      const i = sp.findIndex(l => /^- \*\*Bulots\*\*/.test(l));
+      sp.splice(i >= 0 ? i + 1 : sp.length, 0, '- **Tarama** : un pot de tarama au saumon', '- **Pain et beurre** : pain coupé en tranches et 2 mini-plaquettes de beurre salé');
+    }
+    const ext = p.extrait === MER_EXTRAIT_3 ? MER_EXTRAIT_6 : p.extrait;
+    const photos = (p.photos || []).some(ph => /tarama/.test(ph?.src || ph)) ? p.photos : [...(p.photos || []), { src: MER_BLANC('tarama-v2'), alt: 'Tarama' }];
+    const allergenes = [...new Set([...(p.allergenes || []), 'Poissons', 'Œufs', 'Gluten', 'Lait'])];
+    await store.set('produits/' + MER_SLUG, { ...p, sousPhoto: sp, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), photos, allergenes,
+      ...(p.coutCents === 4300 ? { coutCents: 4600 } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer6', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 7e version) : + 6 crevettes roses (achat 5 €), pain de seigle en tranches (achat 2 €), bulots 300 g
+   pour le plateau (au lieu de 250 g par personne), pot de tarama au saumon de 90 g. Achat 46 € → 53 €. Prix de vente 79,90 € → 95 € TTC
+   (Jean-Luc), minimum de commande = 1 plateau. Une fois. */
+const MER_EXTRAIT_7 = 'Pour 2 personnes : 12 huîtres de pleine mer, 6 crevettes roses, crevettes grises, bulots et tarama au saumon, avec pain de seigle et beurre salé.';
+async function plateauFruitsDeMer7(store) {
+  if (await store.get('_migr/plateauFruitsDeMer7')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    let sp = (p.sousPhoto || []).map(l => /^- \*\*Bulots\*\* : 250 g/.test(l) ? '- **Bulots** : 300 g de bulots cuits pour le plateau'
+      : l === '- **Tarama** : un pot de tarama au saumon' ? '- **Tarama** : un pot de tarama au saumon (90 g)'
+      : l === '- **Pain et beurre** : pain coupé en tranches et 2 mini-plaquettes de beurre salé' ? '- **Pain et beurre** : pain de seigle coupé en tranches et 2 mini-plaquettes de beurre salé' : l);
+    if (!sp.some(l => /^- \*\*Crevettes roses\*\*/.test(l))) {
+      const i = sp.findIndex(l => /^- \*\*Crevettes grises\*\*/.test(l));
+      sp.splice(i >= 0 ? i : sp.length, 0, '- **Crevettes roses** : 6 crevettes roses cuites pour le plateau');
+    }
+    const ext = p.extrait === MER_EXTRAIT_6 ? MER_EXTRAIT_7 : p.extrait;
+    const photos = (p.photos || []).some(ph => /crevettes-roses/.test(ph?.src || ph)) ? p.photos : (() => { const L = (p.photos || []).slice(), i = L.findIndex(ph => /crevettes-grises/.test(ph?.src || ph)); L.splice(i >= 0 ? i : L.length, 0, { src: MER_BLANC('crevettes-roses-v3'), alt: 'Crevettes roses cuites' }); return L; })();
+    await store.set('produits/' + MER_SLUG, { ...p, sousPhoto: sp, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), photos,
+      ...(p.coutCents === 4600 ? { coutCents: 5300 } : {}), ...(p.prixCents === 7990 ? { prixCents: 9500 } : {}), ...(p.minCommandeCents === 7990 ? { minCommandeCents: 9500 } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer7', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
@@ -1761,4 +1831,4 @@ async function plateauNepalaisOuvert(store) {
   await store.set('_migr/plateauNepalaisOuvert', { at: new Date().toISOString() });
 }
 
-module.exports = { vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
