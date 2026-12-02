@@ -13,7 +13,8 @@ const TYPES = ['Soirée d’entreprise', 'Séminaire', 'Convention', 'Lancement 
   'Nouveau produit', 'Nouveau fournisseur', 'Nouveau département', 'Nouvel équipement', 'Coulisses de la maison', 'Vie de la maison'];
 const MAX_PHOTOS = 40;
 const RAPPEL_DEFAUT = { actif: true, jours: 3, heure: 9 };
-const INTERDIT = /himalaya|palais de l|fournisseur|sur devis|non contractuel/i;
+/* le nom du plateau indien « Palais de l’Himalaya » est permis (choix de Jean-Luc, 2026-12-02) ; le reste du nom du fournisseur reste interdit */
+const INTERDIT = { re: /himalaya|palais de l|fournisseur|sur devis|non contractuel/i, test(t) { return this.re.test(String(t ?? '').replace(/Plateau (repas · )?Palais de l[’']Himalaya/gi, '')); } };
 
 const str = (v, n = 300) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, n));
 const para = (v, n = 4000) => String(v ?? '').split(/\n+/).map(x => x.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, n);

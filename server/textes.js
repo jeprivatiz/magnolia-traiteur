@@ -7,7 +7,8 @@
  * pas de prix (affiché à côté), pas de « sur devis », pas de « à Paris et en Île-de-France ».
  */
 
-const INTERDIT = /himalaya|palais de|partenaire|fournisseur|restaurant|sur devis|non contractuel/i;
+/* le nom du plateau indien « Palais de l’Himalaya » est permis (choix de Jean-Luc, 2026-12-02) ; le reste du nom du fournisseur reste interdit */
+const INTERDIT = { re: /himalaya|palais de|partenaire|fournisseur|restaurant|sur devis|non contractuel/i, test(t) { return this.re.test(String(t ?? '').replace(/Plateau (repas · )?Palais de l[’']Himalaya/gi, '')); } };
 const espaces = s => String(s || '').replace(/\s+/g, ' ').trim();
 const texte = (v, n) => espaces(Array.isArray(v) ? v.join(' ') : v).slice(0, n);
 
