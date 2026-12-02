@@ -1900,6 +1900,10 @@ small.cl-src { display: block; }
 .vt-frow select { flex: 1 1 320px; }
 .vt-note { margin-top: 10px; }
 .vt-new { margin-top: 14px; padding: 16px; border: 1px dashed var(--or); border-radius: var(--r); background: color-mix(in srgb, var(--or) 7%, var(--carte)); }
+.vt-rech { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 8px; }
+.vt-rech input { flex: 1 1 320px; max-width: 520px; font: 500 1rem var(--sans); padding: 12px 16px; border: 2px solid var(--or); border-radius: 999px; background: #fff; color: inherit; }
+.vt-rech input:focus { outline: none; box-shadow: 0 0 0 3px rgba(201,165,107,.3); }
+.vt-p[hidden], .vt-sec[hidden], .vt-comp tr[hidden] { display: none; }
 .vt-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .vt-bar #vtNb { margin-right: auto; }
 .vt-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 8px; }

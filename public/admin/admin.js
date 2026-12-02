@@ -1958,15 +1958,30 @@
       ${notes.length ? `<p class="muted sm vt-note">Noté sur les fiches produits (Catalogue) : ${notes.map(n => `<button type="button" class="lnk" data-vtnote="${esc(n)}">${esc(n)}</button>`).join(', ')} — cliquez pour créer sa fiche.</p>` : ''}
       <div id="vtNew" hidden><form id="vtNf" class="vt-new"><p class="muted sm">La fiche est enregistrée une fois pour toutes : vous la retrouverez pour les autres spécialités.</p>${formFournisseur({}, L.profils)}<div class="row"><button class="btn">Enregistrer la fiche</button><button type="button" class="btn ghost" data-vtnfx>Annuler</button></div></form></div>`;
   }
+  /* Recherche d'un produit par son nom (Jean-Luc, 2026-12-02) : filtre en direct la liste des produits de la grille et le comparatif ;
+     les titres de rubrique sans produit trouvé sont masqués. */
+  const vtNorm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const vtRecherche = (placeholder) => `<div class="vt-rech"><input type="search" data-vtq placeholder="${placeholder}" aria-label="Rechercher un produit par son nom" autocomplete="off"><span data-vtqn class="muted sm"></span></div>`;
+  function vtFiltrer(lignes, sections, nomDe) {
+    const q = $('[data-vtq]'); if (!q) return;
+    const go = () => {
+      const mots = vtNorm(q.value).split(' ').filter(Boolean); let n = 0;
+      lignes().forEach(el => { const ok = mots.every(m => vtNorm(nomDe(el)).includes(m)); el.hidden = !ok; if (ok) n++; });
+      sections().forEach(h => { let x = h.nextElementSibling, vu = false; while (x && !x.matches(h.dataset.vtsecsel)) { if (!x.hidden) { vu = true; break; } x = x.nextElementSibling; } h.hidden = !!mots.length && !vu; });
+      const out = $('[data-vtqn]'); if (out) out.textContent = mots.length ? (n ? `${n} produit${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}` : 'Aucun produit ne porte ce nom.') : '';
+    };
+    q.addEventListener('input', go);
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') { q.value = ''; go(); } });
+  }
   const vtEu = c => c ? (c / 100).toFixed(2).replace('.', ',') : '';
   const vtCents = v => Math.round(parseFloat(String(v).replace(/\s/g, '').replace(',', '.')) * 100);
   function vtBlocProduits() {
     const D = VT.data; if (!D) return '<p class="muted">Aucune spécialité.</p>';
     let sec = null;
-    const rows = D.produits.map(p => { const h = p.sectionNom && p.sectionNom !== sec ? `<li class="vt-sec">${esc(p.sectionNom)}</li>` : ''; sec = p.sectionNom; return h + `<li class="vt-p${p.retire ? ' off' : ''}"><label class="vt-ck"><input type="checkbox" data-vtck="${esc(p.slug)}"${p.retire ? '' : ' checked'} aria-label="Garder ${esc(p.titre)} sur le document"></label>${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="vt-noph"></span>'}<span class="vt-t">${esc(p.titre)}</span><span class="vt-px"><label class="vt-q">Tarif client habituel<span class="vt-eu"><input data-vthab="${esc(p.slug)}" value="${vtEu(p.habituelCents)}" inputmode="decimal" placeholder="vide" maxlength="9"> €</span></label><label class="vt-q vt-acc">Tarif préférentiel accordé<span class="vt-eu"><input data-vtacc="${esc(p.slug)}" value="${vtEu(p.accordeCents)}" inputmode="decimal" placeholder="à saisir" maxlength="9"> €</span></label></span></li>`; }).join('');
+    const rows = D.produits.map(p => { const h = p.sectionNom && p.sectionNom !== sec ? `<li class="vt-sec" data-vtsecsel=".vt-sec">${esc(p.sectionNom)}</li>` : ''; sec = p.sectionNom; return h + `<li class="vt-p${p.retire ? ' off' : ''}"><label class="vt-ck"><input type="checkbox" data-vtck="${esc(p.slug)}"${p.retire ? '' : ' checked'} aria-label="Garder ${esc(p.titre)} sur le document"></label>${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="vt-noph"></span>'}<span class="vt-t">${esc(p.titre)}</span><span class="vt-px"><label class="vt-q">Tarif client habituel<span class="vt-eu"><input data-vthab="${esc(p.slug)}" value="${vtEu(p.habituelCents)}" inputmode="decimal" placeholder="vide" maxlength="9"> €</span></label><label class="vt-q vt-acc">Tarif préférentiel accordé<span class="vt-eu"><input data-vtacc="${esc(p.slug)}" value="${vtEu(p.accordeCents)}" inputmode="decimal" placeholder="à saisir" maxlength="9"> €</span></label></span></li>`; }).join('');
     return `<h2><span class="vt-n">3</span> Produits du tableau</h2><p class="muted sm">Décochez les produits à retirer avant d’imprimer. Les colonnes Quantité, Tarif préférentiel et Observation restent vides sur le document : le restaurateur ou le traiteur les remplit. <b>Quand vous recevez le document signé</b>, saisissez ici ses « Tarifs préférentiels accordés » : ils alimentent le comparatif.</p>
       <details class="vt-imp"><summary>📋 Remplir « Tarif client habituel » depuis une liste de prix</summary><p class="muted sm">Collez la carte du fournisseur : une ligne par produit, le nom puis le prix TTC (ex. « Chicken Tikka ; 12,50 »). Chaque ligne est rapprochée du produit qui porte le même nom. La case reste vide sur le document si aucun prix n’est trouvé.</p><textarea data-vtimp rows="6" placeholder="Collez la liste ici, ou glissez-déposez le fichier dans ce cadre.&#10;Samossa poulet ; 6,50&#10;Chicken Tandoori ; 14,90"></textarea><div class="row"><label class="btn ghost sm vt-fic">📄 Ouvrir un fichier (.txt, .csv)<input type="file" data-vtimpf hidden></label><button type="button" class="btn sm" data-vtimpgo>Remplir les prix</button><button type="button" class="btn ghost sm" data-vthabx>Vider tous les tarifs habituels</button></div><div data-vtimpres></div></details>
-      <div class="vt-bar"><span id="vtNb"></span><button type="button" class="btn ghost sm" data-vttout="1">Tout cocher</button><button type="button" class="btn ghost sm" data-vttout="0">Tout décocher</button></div><ul class="vt-list">${rows}</ul>`;
+      ${vtRecherche('🔍 Rechercher un produit par son nom (ex. samossa, tikka…)')}<div class="vt-bar"><span id="vtNb"></span><button type="button" class="btn ghost sm" data-vttout="1">Tout cocher</button><button type="button" class="btn ghost sm" data-vttout="0">Tout décocher</button></div><ul class="vt-list">${rows}</ul>`;
   }
   tarifs.after = (id, sub) => {
     if (id === 'f') return ficheFournisseurTarifs.after(sub);
@@ -1985,6 +2000,7 @@
     compte();
     $('[data-vtspe]').addEventListener('change', e => { VT.spe = e.target.value; mem.set('mg_vt_spe', VT.spe); render(); });
     $$('[data-vtck]').forEach(c => c.addEventListener('change', () => { c.closest('.vt-p').classList.toggle('off', !c.checked); compte(); sauver(); }));
+    vtFiltrer(() => $$('.vt-list .vt-p'), () => $$('.vt-list .vt-sec'), el => el.querySelector('.vt-t')?.textContent);
     $$('[data-vttout]').forEach(b => b.addEventListener('click', () => { $$('[data-vtck]').forEach(c => { c.checked = b.dataset.vttout === '1'; c.closest('.vt-p').classList.toggle('off', !c.checked); }); compte(); sauver(); }));
     $$('[data-vtq]').forEach(i => i.addEventListener('input', () => sauver()));
     $('[data-vtduree]').addEventListener('change', () => sauver());
@@ -2089,16 +2105,17 @@
     const parF = new Map(F.map(f => [f.id, f]));
     const gagne = new Map(); for (const l of L) gagne.set(l.meilleur.id, (gagne.get(l.meilleur.id) || 0) + 1);
     let sec = null;
-    const lignes = L.map(l => { const h = !spe && l.speNom !== sec ? `<tr class="vt-csec"><td colspan="${F.length + 2}">${esc(l.speNom)}</td></tr>` : ''; sec = l.speNom; const t = l.meilleur.type; return h + `<tr><td class="vt-cp">${l.photo ? `<img src="${esc(l.photo)}" alt="" loading="lazy">` : '<span class="vt-noph"></span>'}<b>${esc(l.titre)}</b></td>${F.map(f => { const p = l.prix[f.id]; if (!p) return '<td class="n muted">—</td>'; const best = f.id === l.meilleur.id && Object.keys(l.prix).length > 1; return `<td class="n${best ? ' vt-best' : ''}">${p.acc ? `<b>${euros(p.acc)}</b>` : '<span class="muted sm">non accordé</span>'}${p.hab ? `<small>habituel ${euros(p.hab)}</small>` : ''}</td>`; }).join('')}<td class="vt-cm"><b>${euros(l.meilleur.cents)}</b><small>${esc(parF.get(l.meilleur.id)?.libelle || '')}${t === 'hab' ? ' · tarif habituel' : ''}${l.ecart ? ` · ${euros(l.ecart)} de moins` : ''}</small></td></tr>`; }).join('');
+    const lignes = L.map(l => { const h = !spe && l.speNom !== sec ? `<tr class="vt-csec" data-vtsecsel=".vt-csec"><td colspan="${F.length + 2}">${esc(l.speNom)}</td></tr>` : ''; sec = l.speNom; const t = l.meilleur.type; return h + `<tr><td class="vt-cp">${l.photo ? `<img src="${esc(l.photo)}" alt="" loading="lazy">` : '<span class="vt-noph"></span>'}<b>${esc(l.titre)}</b></td>${F.map(f => { const p = l.prix[f.id]; if (!p) return '<td class="n muted">—</td>'; const best = f.id === l.meilleur.id && Object.keys(l.prix).length > 1; return `<td class="n${best ? ' vt-best' : ''}">${p.acc ? `<b>${euros(p.acc)}</b>` : '<span class="muted sm">non accordé</span>'}${p.hab ? `<small>habituel ${euros(p.hab)}</small>` : ''}</td>`; }).join('')}<td class="vt-cm"><b>${euros(l.meilleur.cents)}</b><small>${esc(parF.get(l.meilleur.id)?.libelle || '')}${t === 'hab' ? ' · tarif habituel' : ''}${l.ecart ? ` · ${euros(l.ecart)} de moins` : ''}</small></td></tr>`; }).join('');
     const opt = `<select data-vtcs aria-label="Spécialité"><option value="">Toutes les spécialités (${C.lignes.length} produits)</option>${C.specialites.map(s => `<option value="${esc(s.cle)}"${s.cle === spe ? ' selected' : ''}>${esc(s.nom)} (${C.lignes.filter(l => l.spe === s.cle).length})</option>`).join('')}</select>`;
     return page('⚖ Comparatif des tarifs fournisseurs', `<button type="button" class="btn ghost" data-vtcprint>🖨 Imprimer</button><a class="btn ghost" href="#/tarifs">← Mes fournisseurs</a>`, `
       <p class="muted vt-intro">Pour chaque produit, les tarifs de chaque fournisseur côte à côte. <b>En vert, le moins cher</b> : on compare le tarif préférentiel accordé (saisi une fois le document signé reçu) ; s’il n’y en a encore aucun pour ce produit, le tarif client habituel. Interne : jamais visible sur le site.</p>
       <section class="box vt-box"><div class="vt-cbar">${opt}${F.length ? `<span class="vt-cres">${F.map(f => `<span class="pill">${esc(f.libelle)} : <b>${gagne.get(f.id) || 0}</b> meilleur${(gagne.get(f.id) || 0) > 1 ? 's' : ''} tarif${(gagne.get(f.id) || 0) > 1 ? 's' : ''}</span>`).join('')}</span>` : ''}</div>
-      ${L.length ? `<div class="table vt-comp"><table><thead><tr><th>Produit</th>${F.map(f => `<th class="n">${esc(f.libelle)}</th>`).join('')}<th>Meilleur tarif</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="muted">Aucun tarif saisi pour le moment. Dans Tarif partenaire, choisissez la spécialité et le fournisseur, puis remplissez « Tarif préférentiel accordé » (ou « Tarif client habituel ») : le comparatif se remplit tout seul.</p>'}</section>`);
+      ${L.length ? `${vtRecherche('🔍 Rechercher un produit par son nom')}<div class="table vt-comp"><table><thead><tr><th>Produit</th>${F.map(f => `<th class="n">${esc(f.libelle)}</th>`).join('')}<th>Meilleur tarif</th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="muted">Aucun tarif saisi pour le moment. Dans Tarif partenaire, choisissez la spécialité et le fournisseur, puis remplissez « Tarif préférentiel accordé » (ou « Tarif client habituel ») : le comparatif se remplit tout seul.</p>'}</section>`);
   }
   comparatifTarifs.after = () => {
     $('[data-vtcs]')?.addEventListener('change', e => { VT.compSpe = e.target.value; render(); });
     $('[data-vtcprint]')?.addEventListener('click', () => print());
+    vtFiltrer(() => $$('.vt-comp tbody tr:not(.vt-csec)'), () => $$('.vt-comp tbody tr.vt-csec'), el => el.querySelector('.vt-cp b')?.textContent);
   };
 
   /* fiche fournisseur + son dossier : les documents signés scannés (PDF ou photo), datés, à voir ou télécharger */
