@@ -214,6 +214,7 @@ async function initPlateauxRepas(store) {
   await japonais18(store);
   await origines(store);
   await japonaisCouverts(store);
+  await boissonsAlcoolisees(store);
 }
 /* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
    (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
@@ -1190,6 +1191,72 @@ async function japonaisCouverts(store) {
     await store.set('produits/' + JAPONAIS_SLUG, { ...p, groupes: G, sousPhoto, updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauJaponaisCouverts', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : sur tous les plateaux, deux blocs de boissons séparés : « Boissons sans alcool » (softs, 1 €) et
+   « Boissons alcoolisées » : les bières (Heineken, Tsingtao sur le chinois, Asahi sur le japonais) + 4 bouteilles de 75 cl à
+   partager prises dans La cave de Magnolia (vin rouge, blanc, rosé, champagne André Diligent), au prix et au coût de la cave,
+   TVA 20 %, avec « L’abus d’alcool est dangereux pour la santé ». Le Prestige (boisson incluse) ne change pas. Une fois. */
+const MODERATION = 'L’abus d’alcool est dangereux pour la santé, à consommer avec modération.';
+const BOUTEILLES_PLATEAUX = [
+  ['bouteille-vin-rouge', 'jean-des-valanges-pinot-noir-rouge', 'Vin rouge', 1590],
+  ['bouteille-vin-blanc', 'jean-des-valanges-chardonnay-blanc', 'Vin blanc', 1590],
+  ['bouteille-vin-rose', 'batti-batti-2024-rose', 'Vin rosé', 1590],
+  ['bouteille-champagne-andre-diligent', 'champagne-andre-diligent', 'Champagne André Diligent', 2850],
+];
+/* Jean-Luc (2026-12-02) : paquet de glaçons 1 kg à 2 € TTC (achat 0,50 €) dans les boissons alcoolisées, et sa fiche dans
+   La cave de Magnolia (accessoires), photo des glaçons de la cave. */
+const GLACONS_SLUG = 'paquet-de-glacons-1-kg';
+const GLACONS_PHOTO = { src: 'https://images.pexels.com/photos/11931271/pexels-photo-11931271.jpeg?auto=compress&cs=tinysrgb&w=1600', alt: 'Glaçons' };
+const OPTION_GLACONS = { id: 'paquet-glacons-1-kg', label: 'Paquet de glaçons (1 kg)', supCents: 200, coutCents: 50, unite: 'paquet', ligne: 'Paquet de glaçons (1 kg)', photos: [GLACONS_PHOTO.src] };
+async function ficheGlacons(store) {
+  if (await store.get('produits/' + GLACONS_SLUG)) return;
+  const extrait = 'Un paquet de 1 kg de glaçons, livré avec votre commande pour garder vos boissons bien fraîches.';
+  await store.set('produits/' + GLACONS_SLUG, { id: GLACONS_SLUG, slug: GLACONS_SLUG, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'accessoires',
+    titre: 'Paquet de glaçons (1 kg)', prixCents: 200, coutCents: 50, prixTexte: null, unite: 'paquet', min: 1, minimumTexte: null, extrait,
+    description: [extrait, 'Glaçons alimentaires en paquet fermé de 1 kg : de quoi rafraîchir environ une bouteille de vin, de champagne ou quelques boissons.', 'À garder au congélateur jusqu’au moment de servir.'],
+    sections: [], details: [], photos: [GLACONS_PHOTO], video: null, groupes: [], variantes: [], regles: {}, ordre: 95,
+    statut: 'visible', maison: false, tva: 10, allergenes: [], aCompleter: false, createdAt: new Date().toISOString() });
+}
+const euros = c => (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
+async function boissonsAlcoolisees(store) {
+  if (await store.get('_migr/plateauxAlcools')) return;
+  await ficheGlacons(store);
+  const bouteilles = [];
+  for (const [id, slug, nom, prix] of BOUTEILLES_PLATEAUX) {
+    const c = await store.get('produits/' + slug);
+    const vin = c && !/^Champagne/.test(nom) ? ' ' + String(c.titre || '').replace(/,\s*vin (rouge|blanc|rosé)$/i, '').replace(/\s*\(.*\)$/, '') : '';
+    const label = `${nom}${vin} (bouteille 75 cl)`;
+    bouteilles.push({ id, label, supCents: c?.prixCents || prix, coutCents: c?.coutCents ?? Math.round((c?.prixCents || prix) * 0.8), tva: 20, unite: 'bouteille', ligne: label,
+      ...(c?.photos?.[0] ? { photos: [c.photos[0].src || c.photos[0]] } : {}) });
+  }
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== SLUG) continue;
+    const G = p.groupes || [];
+    const ib = G.findIndex(g => g.id === 'boisson');
+    if (ib < 0 || !G[ib].libre || G.some(g => g.id === 'alcool')) continue;
+    const softs = (G[ib].options || []).filter(o => !/biere/.test(o.id));
+    const bieres = (G[ib].options || []).filter(o => /biere/.test(o.id));
+    const sansAlcool = { ...G[ib], titre: 'Boissons sans alcool', options: softs,
+      aide: 'Les boissons sans alcool sont en supplément : 1 € TTC. Indiquez combien de chaque, ou rien si vous n’en voulez pas.' };
+    const alcool = { id: 'alcool', titre: 'Boissons alcoolisées', singulier: 'boisson', unite: 'boisson', legende: 'en supplément', par: 'plateau', mode: 'quantites',
+      libre: true, facultatif: true, minParVariete: 1, max: null, exact: false,
+      aide: 'Bières et bouteilles de 75 cl à partager, en supplément. Indiquez combien de chaque, ou rien. ' + MODERATION,
+      options: [...bieres, ...bouteilles, { ...OPTION_GLACONS }] };
+    const groupes = [...G.slice(0, ib), sansAlcool, alcool, ...G.slice(ib + 1)];
+    const ligneSoft = '- **Boissons sans alcool en supplément** : 1 € TTC (' + softs.map(o => o.label.replace(/^(Eau|Jus)/, m => m.toLowerCase())).join(', ') + ')';
+    const ligneAlcool = '- **Boissons alcoolisées en supplément** : ' + bieres.map(o => o.label.replace(/^Bière /, 'bière ') + ' ' + euros(o.supCents) + ' TTC').join(', ')
+      + (bieres.length ? ' ; ' : '') + 'bouteilles de 75 cl à partager : ' + bouteilles.map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ') + ' TTC ; paquet de glaçons 1 kg 2 € TTC';
+    const sousPhoto = [];
+    let fait = false;
+    for (const l of p.sousPhoto || []) {
+      if (/^- \*\*Boisson(s)? (en supplément|au choix)/.test(l) && !fait) { sousPhoto.push(ligneSoft, ligneAlcool, '*' + MODERATION + '*'); fait = true; }
+      else sousPhoto.push(l);
+    }
+    if (!fait) { const iL = sousPhoto.findIndex(l => /^Livré dans/.test(l)); sousPhoto.splice(iL >= 0 ? iL : sousPhoto.length, 0, ligneSoft, ligneAlcool, '*' + MODERATION + '*', ''); }
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxAlcools', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
