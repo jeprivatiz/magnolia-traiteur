@@ -66,7 +66,12 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     for (const s of INC) { const x = c.bySlug.get(s); assert.equal(x.statut, 'visible'); assert.ok(!x.redirigeVers); assert.equal(x.rangement, 'plateaux-jour'); assert.match(x.titre, /^Plateau [A-Z]/); assert.doesNotMatch(x.titre, /Plateau repas/); assert.equal(x.prixCents, { 'plateau-repas-bistrot-du-chef': 2290, 'plateau-repas-palais-de-jaipur': 2490, 'plateau-repas-saveurs-de-beyrouth': 2790, 'plateau-repas-fiesta-de-valence': 2490, 'plateau-repas-fleur-de-kyoto': 2790 }[x.slug] || 1990); }
     assert.equal(c.bySlug.get('plateau-repas-tradition-francaise').statut, 'masque');
     for (const sl of INC.filter(x => x !== 'plateau-repas-fleur-de-kyoto')) assert.ok(c.bySlug.get(sl).sousPhoto.some(l => l.includes(PRm.MENTION_MICRO_ONDES)), 'mention micro-ondes : ' + sl);
-    for (const x of TOUS) { const g = x.groupes.find(y => y.id === (x.slug === 'plateau-repas-prestige' ? 'boisson' : 'alcool')); assert.ok(g.options.some(o => /Heineken/.test(o.label)), 'bière au choix : ' + x.slug); }
+    for (const x of TOUS) { const g = x.groupes.find(y => y.id === (x.slug === 'plateau-repas-prestige' ? 'boisson' : 'alcool')); assert.ok(g.options.some(o => (x.slug === 'plateau-repas-palais-de-jaipur' ? /Kingfisher/ : /Heineken/).test(o.label)), 'bière au choix : ' + x.slug); }
+    /* plateau indien : bière indienne Kingfisher 3 € (achat 1,50 €) à la place de la Heineken (Jean-Luc, 2026-12-02) */
+    { const a = c.bySlug.get('plateau-repas-palais-de-jaipur').groupes.find(y => y.id === 'alcool'); assert.ok(!a.options.some(o => /Heineken/.test(o.label)));
+      const k = a.options.find(o => /Kingfisher/.test(o.label)); assert.equal(k.supCents, 300); assert.equal(k.coutCents, 150);
+      assert.ok(c.bySlug.get('plateau-repas-palais-de-jaipur').sousPhoto.some(l => /Kingfisher \(33 cl\) 3 € TTC/.test(l)) && !c.bySlug.get('plateau-repas-palais-de-jaipur').sousPhoto.some(l => /Heineken/.test(l)));
+      const f = c.bySlug.get('biere-indienne-kingfisher-33-cl'); assert.equal(f.rubrique, 'boissons'); assert.equal(f.prixCents, 300); assert.equal(f.coutCents, 150); }
     /* boissons alcoolisées séparées (Jean-Luc, 2026-12-02) : bières + 4 bouteilles 75 cl + glaçons, mention abus d'alcool */
     for (const x of TOUS.filter(p => p.slug !== 'plateau-repas-prestige')) { const s = x.groupes.find(y => y.id === 'boisson'), a = x.groupes.find(y => y.id === 'alcool');
       assert.equal(s.titre, 'Boissons sans alcool'); assert.ok(!s.options.some(o => /biere/.test(o.id)), x.slug); assert.equal(a.titre, 'Boissons alcoolisées'); assert.match(a.aide, /abus d’alcool est dangereux/);

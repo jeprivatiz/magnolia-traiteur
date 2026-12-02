@@ -221,6 +221,7 @@ async function initPlateauxRepas(store) {
   await boissonsAlcoolisees(store);
   await himalayaGalerie(store);
   await plateauFruitsDeMer(store);
+  await biereIndienne(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -270,24 +271,23 @@ async function plateauFruitsDeMer(store) {
     textesSections: { ...(r.textesSections || {}), 'plateaux-mer': (r.textesSections || {})['plateaux-mer'] || 'Le plaisir d’un plateau de fruits de mer à la maison : huîtres, homard, langoustines, crevettes et coquillages pour deux, livrés à bonne température avec tout le nécessaire pour la dégustation.' } });
   await store.set('_migr/plateauFruitsDeMer', { at: new Date().toISOString() });
 }
-/* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et ses photos (plats du
-   restaurant) s'ajoutent à la galerie en dessous. Doublon du tikka retiré ; façade non mise (enseigne lisible) ; sur la photo du
-   bar, logo de la machine à café et boîtes floutés. Ajoutées à la suite des photos déjà là, sans doublon. Une fois. */
+/* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
+   prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
+   /plateaux-repas/himalaya/, retirées). Ajoutées à la suite des photos déjà là, sans doublon. Une fois. */
 const HIMALAYA_GALERIE = [
-  ['curry-creme', 'Curry indien à la sauce crémeuse, servi en cassolette'], ['poulet-tikka', 'Poulet tikka grillé, oignons et citron'],
-  ['curry-epice', 'Curry épicé et naan'], ['momos', 'Momos, raviolis vapeur, et leur sauce'], ['samossas', 'Samossas et crudités'],
-  ['assortiment-sauces', 'Plats indiens en cassolettes'], ['dal-chutneys', 'Dal et chutneys'], ['nouilles-sautees', 'Nouilles sautées aux légumes'],
-  ['entree-papadum', 'Entrée indienne et papadum'], ['desserts-kheer-gulab', 'Kheer, gulab jamun et halwa'], ['gulab-jamun', 'Gulab jamun'],
-  ['halwa-physalis', 'Halwa et physalis'], ['salle-bar', 'Décor népalais et indien'],
-].map(([n, alt]) => ({ src: `/site/c/plateaux-repas/himalaya/${n}.webp`, alt }));
+  ['thali-curries-naan', 'Curries indiens, riz au safran et naans'], ['curry-poulet', 'Curry de poulet aux piments'],
+  ['curries-riz-naan', 'Curries, riz basmati et naan'], ['biryani', 'Biryani au poulet'], ['biryani-cassolette', 'Biryani en cassolette'],
+  ['biryani-agneau', 'Biryani d’agneau et crudités'], ['samossas-tikka-ardoise', 'Samossas, poulet tikka et dessert sur ardoise'],
+].map(([n, alt]) => ({ src: `/site/c/plateaux-repas/himalaya-hd/${n}.webp`, alt }));
 async function himalayaGalerie(store) {
-  if (await store.get('_migr/plateauHimalayaGalerie')) return;
+  if (await store.get('_migr/plateauHimalayaGalerieHD')) return;
   const p = await store.get('produits/' + INDIEN_SLUG);
   if (p) {
-    const deja = new Set((p.photos || []).map(ph => ph?.src || ph));
-    await store.set('produits/' + INDIEN_SLUG, { ...p, photos: [...(p.photos || []), ...HIMALAYA_GALERIE.filter(ph => !deja.has(ph.src))], updatedAt: new Date().toISOString() });
+    const gardees = (p.photos || []).filter(ph => !String(ph?.src || ph).includes('/plateaux-repas/himalaya/'));
+    const deja = new Set(gardees.map(ph => ph?.src || ph));
+    await store.set('produits/' + INDIEN_SLUG, { ...p, photos: [...gardees, ...HIMALAYA_GALERIE.filter(ph => !deja.has(ph.src))], updatedAt: new Date().toISOString() });
   }
-  await store.set('_migr/plateauHimalayaGalerie', { at: new Date().toISOString() });
+  await store.set('_migr/plateauHimalayaGalerieHD', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
    (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
@@ -1331,6 +1331,29 @@ async function boissonsAlcoolisees(store) {
     await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauxAlcools', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : sur le plateau indien, la bière indienne Kingfisher (33 cl) remplace la Heineken : 3 € TTC,
+   achat 1,50 €. Sa fiche est créée dans La cave de Magnolia (Bières), même photo sans marque que la Tsingtao. Une fois. */
+const KINGFISHER_SLUG = 'biere-indienne-kingfisher-33-cl';
+const OPTION_KINGFISHER = { id: 'biere-indienne-kingfisher-33-cl', label: 'Bière indienne Kingfisher (33 cl)', supCents: 300, coutCents: 150, unite: 'bière' };
+async function biereIndienne(store) {
+  if (await store.get('_migr/plateauIndienKingfisher')) return;
+  if (!(await store.get('produits/' + KINGFISHER_SLUG))) await store.set('produits/' + KINGFISHER_SLUG, {
+    id: KINGFISHER_SLUG, slug: KINGFISHER_SLUG, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'bieres', titre: 'Bière indienne Kingfisher · 33 cl',
+    prixCents: 300, coutCents: 150, prixTexte: null, unite: 'bouteille', min: 1, minimumTexte: null,
+    extrait: 'La bière blonde indienne Kingfisher, légère et désaltérante, en 33 cl. Parfaite avec un repas indien. À consommer avec modération.',
+    description: ['La bière blonde indienne Kingfisher, légère et désaltérante, en 33 cl : l’accord naturel des currys et des plats épicés.', MODERATION],
+    sections: [], details: [], photos: [{ src: '/site/c/cave/biere-blonde-verre.webp', alt: 'Verre de bière blonde bien fraîche' }], video: null, groupes: [], variantes: [], regles: {}, ordre: 52,
+    statut: 'visible', tva: 20, allergenes: ['Gluten (orge)'], aCompleter: false, createdAt: new Date().toISOString() });
+  const p = await store.get('produits/' + INDIEN_SLUG);
+  if (p) {
+    const groupes = (p.groupes || []).map(g => g.id !== 'alcool' && g.id !== 'boisson' ? g
+      : { ...g, options: (g.options || []).flatMap(o => o.id === OPTION_BIERE.id ? (g.options.some(x => x.id === OPTION_KINGFISHER.id) ? [] : [{ ...OPTION_KINGFISHER }]) : [o]) });
+    const sousPhoto = (p.sousPhoto || []).map(l => l.replace(/bière Heineken \((canette )?33 cl\) 1 € TTC/, 'bière indienne Kingfisher (33 cl) 3 € TTC'));
+    await store.set('produits/' + INDIEN_SLUG, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauIndienKingfisher', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
