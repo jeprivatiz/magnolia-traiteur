@@ -673,7 +673,7 @@
     PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
     const tab = ['prevenir', 'livreurs', 'dujour', 'comptes'].includes(onglet) ? onglet : 'commandes';
     if (tab === 'comptes') PL.comptes = await api(A + '/plateaux/comptes');
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a></nav>`;
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
@@ -681,11 +681,11 @@
     return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
-  const plVitrine = d => `<section class="box pl-vit"><h2>🍱 Plateaux en vente sur le site</h2>
+  const plVitrine = d => `<section class="box pl-vit" data-plx="vitrine" data-resume="${(() => { const v = d.vitrine || [], k = v.filter(p => p.rupture).length; return `${v.length - k} en vente${k ? ` · ${k} retiré${k > 1 ? 's' : ''}` : ''}`; })()}"><h2>🍱 Plateaux en vente sur le site</h2>
       <p class="muted sm">Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas et ne peut plus être commandé. Recochez-le pour le remettre en vente.</p>
       <div class="pl-vit-l">${(d.vitrine || []).map(p => `<label class="pl-vit-i${p.rupture ? ' off' : ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}<span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) : ''} · <span data-vitetat>${p.rupture ? '⛔ Retiré (rupture)' : '✅ En vente'}</span></small></span><input type="checkbox" data-vit="${esc(p.slug)}"${p.rupture ? '' : ' checked'}></label>`).join('') || '<p class="muted">Aucun plateau.</p>'}</div></section>`;
   /* paiement en espèces à la livraison, proposé ou non sur le site (Jean-Luc, 2026-12-01) */
-  const plEspeces = d => `<section class="box pl-esp"><h2>💵 Paiement en espèces à la livraison</h2>
+  const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${d.especes ? 'Activé' : 'Désactivé'}"><h2>💵 Paiement en espèces à la livraison</h2>
       <p class="muted sm">Quand c’est activé, le client peut choisir de payer le livreur en espèces (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC. Désactivé : le choix disparaît du site, il reste le virement (et la carte quand elle sera branchée).</p>
       <label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>Proposer le paiement en espèces sur le site</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span></section>`;
   function plCommandes(d) {
@@ -694,13 +694,15 @@
     const cap = d.capacite || { actif: false, max: 50, fermes: [] };
     const plein = dt => (cap.fermes || []).includes(dt) || (cap.actif && (d.parJour?.[dt] || 0) >= cap.max);
     const jauge = dt => { const n = d.parJour?.[dt] || 0; if ((cap.fermes || []).includes(dt)) return '<span class="pill d-refuse">🔒 Jour fermé</span>'; if (!cap.actif) return ''; const pc = Math.min(100, Math.round(n / cap.max * 100)); return `<div class="pl-jauge${plein(dt) ? ' plein' : ''}" title="${n} / ${cap.max}"><span style="width:${pc}%"></span></div><small class="pl-jl">${plein(dt) ? '⛔ Complet : le site refuse les nouvelles commandes' : `${n} / ${cap.max} · encore ${cap.max - n} possibles`}</small>`; };
-    const capBox = `<section class="box pl-cap"><h2>🏭 Capacité de production</h2>
+    const nf = (cap.fermes || []).length;
+    const capBox = `<section class="box pl-cap" data-plx="capacite" data-resume="${cap.actif ? `Limité à ${cap.max} plateaux par jour` : 'Pas de limite'}${nf ? ` · ${nf} jour${nf > 1 ? 's' : ''} fermé${nf > 1 ? 's' : ''}` : ''}"><h2>🏭 Capacité de production</h2>
       <p class="muted sm">Quand un jour est plein, le site refuse les nouvelles commandes de plateaux pour ce jour-là et affiche : <i>« Nous sommes complets pour le … : nous ne pouvons plus prendre de commande de plateaux repas pour ce jour-là. Merci de choisir une autre date de livraison. »</i></p>
       <div class="pl-cap-l"><label class="chk pl-cap-on"><input type="checkbox" id="capon"${cap.actif ? ' checked' : ''}> Limiter à</label><select id="capmax">${[...new Set([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, cap.max])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === cap.max ? ' selected' : ''}>${n} plateaux</option>`).join('')}</select><span>par jour</span></div>
       <div class="pl-cap-l"><span><b>Fermer un jour</b> (plus aucune commande ce jour-là) :</span><input type="date" id="capjour" min="${esc(auj)}"><button type="button" class="btn ghost sm" data-capadd>🔒 Fermer ce jour</button></div>
       <div class="pl-fermes">${(cap.fermes || []).map(f => `<span class="pl-ferme">🔒 ${esc(plJour(f))} <button type="button" class="lnk" data-capdel="${esc(f)}" title="Rouvrir ce jour">Rouvrir</button></span>`).join('') || '<span class="muted sm">Aucun jour fermé.</span>'}</div>
       <p class="pl-cap-b"><button type="button" class="btn vt-or" data-capsave>💾 Enregistrer la capacité</button></p></section>`;
-    const recap = d.recap.length ? `<section class="box"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p>${jauge(r.date)}<ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
+    const totR = d.recap.reduce((t, r) => t + r.plateaux, 0);
+    const recap = d.recap.length ? `<section class="box" data-plx="recap" data-resume="${d.recap.length} jour${d.recap.length > 1 ? 's' : ''} · ${String(totR).replace('.', ',')} plateau${totR > 1 ? 'x' : ''}"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour" data-plx="j-${esc(r.date)}" data-resume="${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''} · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p>${jauge(r.date)}<ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
     const etatAl = c => c.statut !== 'accepte' ? '<span class="pill d-relance">⏳ Pas encore signée</span>' : c.alerteLe ? `<span class="pill d-accepte" title="${esc((c.envois || []).map(e => `${e.nom} · ${e.canal === 'sms' ? 'SMS' : 'e-mail'}${e.ok ? '' : ' (échec)'}`).join('\n'))}">✓ Équipe prévenue · ${esc(dateFr(c.alerteLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : '<span class="pill d-refuse">Équipe pas encore prévenue</span>';
     const qui = c => { const n = [...new Set((c.envois || []).filter(e => e.ok).map(e => e.nom))]; return n.length ? `<small class="vt-sub">→ ${esc(n.join(', '))}</small>` : ''; };
     const rows = L.map(c => `<tr${c.statut === 'accepte' && c.etatPaiement === 'nonpaye' ? ' class="pl-np"' : ''}><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
@@ -711,8 +713,48 @@
       <td class="pl-lv">${plCaseLivreur(c, d)}</td>
       <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button>${c.statut === 'accepte' ? `<select class="pl-facsel" data-plfac="${esc(c.devisId)}" aria-label="Envoyer la facture"><option value="">🧾 ${c.factures?.some(f => f.envoyeeLe) ? 'Renvoyer la facture' : 'Envoyer la facture'}…</option><option value="email"${c.client.email ? '' : ' disabled'}>par e-mail</option><option value="sms"${c.client.tel ? '' : ' disabled'}>par SMS</option><option value="les2"${c.client.email && c.client.tel ? '' : ' disabled'}>par e-mail et SMS</option></select>${(c.factures || []).map(f => `<small class="vt-sub"><a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.envoyeeLe ? ' · envoyée le ' + esc(dateFr(f.envoyeeLe, { day: 'numeric', month: 'short' })) : ' · pas encore envoyée'}</small>`).join('')}` : ''}</td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
-    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
+    const nNp = L.filter(c => c.statut === 'accepte' && c.etatPaiement === 'nonpaye').length;
+    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box" data-plx="commandes" data-plx-def="1" data-resume="${L.length} commande${L.length > 1 ? 's' : ''}${nNp ? ` · ⛔ ${nNp} non payée${nNp > 1 ? 's' : ''}` : ''}"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
       ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
+  }
+  /* ---------- blocs repliables (Jean-Luc, 2026-12-02) : chaque bloc de Plateaux repas se replie sur son titre + un court résumé ;
+     la flèche (ou un clic sur le titre) le déplie. État mémorisé sur cet appareil. ---------- */
+  const plxEtat = () => { try { return JSON.parse(localStorage.getItem('mg_plplie') || '{}') || {}; } catch { return {}; } };
+  const plxSauve = (cles, ouvert) => { const E = plxEtat(); for (const k of cles) E[k] = ouvert; try { localStorage.setItem('mg_plplie', JSON.stringify(E)); } catch {} };
+  const plxMettre = (el, ouvert) => {
+    el.classList.toggle('plx-ferme', !ouvert);
+    const c = el.querySelector(':scope > .plx-corps'); if (c) c.hidden = !ouvert;
+    el.querySelector(':scope > .plx-tete .plx-btn')?.setAttribute('aria-expanded', String(ouvert));
+  };
+  function plPliage(onglet) {
+    const E = plxEtat();
+    $$('.content [data-plx]').forEach(el => {
+      if (el.dataset.plxPret) return;
+      const tete = el.querySelector(':scope > .pl-tete, :scope > h2, :scope > h3, :scope > .pl-tour-h, :scope > .pl-cpt-h, :scope > .pl-ptete');
+      if (!tete) return;
+      el.dataset.plxPret = '1';
+      const cle = onglet + ':' + el.dataset.plx;
+      const corps = document.createElement('div'); corps.className = 'plx-corps';
+      let n = tete.nextSibling; while (n) { const x = n.nextSibling; corps.appendChild(n); n = x; }
+      el.appendChild(corps);
+      tete.classList.add('plx-tete');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'plx-btn'; b.title = 'Déplier ou replier';
+      b.innerHTML = `<span class="plx-res">${esc(el.dataset.resume || '')}</span><span class="plx-fl" aria-hidden="true">▾</span>`;
+      tete.appendChild(b);
+      tete.addEventListener('click', e => {
+        if (e.target.closest('a, input, select, textarea, label, button:not(.plx-btn)')) return;
+        const ouvert = el.classList.contains('plx-ferme');
+        plxMettre(el, ouvert); plxSauve([cle], ouvert);
+      });
+      plxMettre(el, cle in E ? !!E[cle] : el.dataset.plxDef === '1');
+    });
+  }
+  function plToutPlier(onglet, ouvert) {
+    const cles = [];
+    $$('.content [data-plx]').forEach(el => { plxMettre(el, ouvert); cles.push(onglet + ':' + el.dataset.plx); });
+    $$('[data-pdjj]').forEach(tr => { tr.classList.toggle('pdj-plie', !ouvert); tr.querySelector('[data-pdjfl]')?.setAttribute('aria-expanded', String(ouvert)); cles.push('dujour:jj-' + tr.dataset.pdjj); });
+    plxSauve(cles, ouvert);
+    if (onglet === 'prevenir' && PL.pers.length) { plLire(); PL.pers.forEach(p => { p._fiche = ouvert; }); plDessiner(); }
   }
   /* ---------- paiement des commandes et clients en compte (Jean-Luc, 2026-12-02) ---------- */
   const plPayeHtml = c => ({
@@ -724,13 +766,13 @@
   function plComptes(d) {
     if (!d) return '';
     const auj = new Date().toISOString().slice(0, 10);
-    const carte = g => `<article class="pl-cpt${g.bloque ? ' bloque' : ''}"><div class="pl-cpt-h"><div><h3>🏢 ${g.entrepriseId ? `<a href="#/clients/entreprises/${esc(g.entrepriseId)}">${esc(g.nom)}</a>` : esc(g.nom)}</h3><small class="muted">${g.siret ? 'SIRET ' + esc(g.siret) : '<span class="pl-sans">SIRET manquant</span>'} · ${g.clients.map(c => `<a href="#/clients/${esc(c.id)}">${esc(c.nom)}</a> (${c.commandes} commandes payées)`).join(', ')}</small></div>
+    const carte = g => `<article class="pl-cpt${g.bloque ? ' bloque' : ''}" data-plx="e-${esc(g.entrepriseId || g.nom)}" data-resume="${euros(g.encoursCents)} dehors${g.bloque ? ' · ⛔ bloqué' : ''}"><div class="pl-cpt-h"><div><h3>🏢 ${g.entrepriseId ? `<a href="#/clients/entreprises/${esc(g.entrepriseId)}">${esc(g.nom)}</a>` : esc(g.nom)}</h3><small class="muted">${g.siret ? 'SIRET ' + esc(g.siret) : '<span class="pl-sans">SIRET manquant</span>'} · ${g.clients.map(c => `<a href="#/clients/${esc(c.id)}">${esc(c.nom)}</a> (${c.commandes} commandes payées)`).join(', ')}</small></div>
       <div class="pl-cpt-m"><b>${euros(g.encoursCents)}</b><small>dehors sur ${euros(d.plafondCents)}</small></div></div>
       <div class="pl-jauge${g.encoursCents > d.plafondCents ? ' plein' : ''}"><span style="width:${Math.min(100, Math.round(g.encoursCents / d.plafondCents * 100))}%"></span></div>
       ${g.bloque ? `<p class="pl-sans"><b>⛔ Compte bloqué</b> : ${esc(g.clients.filter(c => c.bloque).map(c => c.raison).join(' ; '))}. Ses nouvelles commandes repassent en paiement immédiat.</p>` : ''}
       ${g.clients.flatMap(c => c.impayes).length ? `<table class="pl-cpt-t"><thead><tr><th>Commande</th><th>Livraison</th><th>Facture</th><th class="n">Reste dû</th></tr></thead><tbody>${g.clients.flatMap(c => c.impayes.map(i => ({ ...i, retard: c.retard }))).map(i => `<tr${i.factures.some(f => i.retard.includes(f.numero)) ? ' class="pl-retard"' : ''}><td><a href="#/devis/${esc(i.devisId)}">${esc(i.numero)}</a></td><td>${esc(i.date ? dateFr(i.date, { day: 'numeric', month: 'short', year: 'numeric' }) : '')}</td><td>${i.factures.map(f => `<a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.echeance ? ` · à payer le ${esc(dateFr(f.echeance, { day: 'numeric', month: 'short' }))}${f.echeance < auj ? ' <b class="pl-sans">en retard</b>' : ''}` : ''}`).join('<br>') || '<span class="muted">pas encore facturée</span>'}</td><td class="n">${euros(i.resteCents)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">Rien à encaisser : tout est réglé.</p>'}</article>`;
     return `<section class="box hl pl-cpt-tot"><div><p class="rk-eye">Notre argent dehors</p><h2>${euros(d.totalCents)}</h2><p class="muted sm">Commandes livrées ou à livrer, pas encore réglées, des clients en compte${d.retardCents ? ` · <b class="pl-sans">dont ${euros(d.retardCents)} en retard</b>` : ''}.</p></div><div class="pl-cpt-n"><b>${d.entreprises.length}</b><small>entreprise${d.entreprises.length > 1 ? 's' : ''} en compte</small></div></section>
-      <section class="box"><h2>💳 Entreprise par entreprise</h2><p class="muted sm">Les règles : entreprises seulement (SIRET), à partir de ${d.minimum} commandes payées, paiement à ${d.delaiJours} jours, plafond de ${euros(d.plafondCents)} d’impayés. Dès qu’une facture est en retard ou que le plafond est dépassé, le compte est bloqué tout seul et les commandes repassent en paiement immédiat. On met un client en compte sur sa fiche (case « Client en compte »).</p>
+      <section class="box" data-plx="entreprises" data-resume="${d.entreprises.length} entreprise${d.entreprises.length > 1 ? 's' : ''} · ${euros(d.totalCents)} dehors"><h2>💳 Entreprise par entreprise</h2><p class="muted sm">Les règles : entreprises seulement (SIRET), à partir de ${d.minimum} commandes payées, paiement à ${d.delaiJours} jours, plafond de ${euros(d.plafondCents)} d’impayés. Dès qu’une facture est en retard ou que le plafond est dépassé, le compte est bloqué tout seul et les commandes repassent en paiement immédiat. On met un client en compte sur sa fiche (case « Client en compte »).</p>
       ${d.entreprises.length ? d.entreprises.map(carte).join('') : '<p class="muted">Aucun client en compte pour l’instant.</p>'}</section>`;
   }
   /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : sa composition change d'un jour à l'autre ---------- */
@@ -741,12 +783,15 @@
     const nbJour = dt => d.commandes.filter(c => c.date === dt).reduce((t, c) => t + c.plateaux.filter(x => x.slug === P.slug).reduce((u, x) => u + x.qte, 0), 0);
     const jours = []; for (let i = 0; i < 21; i++) { const x = new Date(auj + 'T12:00:00'); x.setDate(x.getDate() + i); jours.push(x.toLocaleDateString('sv-SE')); }
     for (const k of Object.keys(P.jours || {}).sort()) if (!jours.includes(k)) jours.push(k);
-    return `<section class="box"><h2>🍽 La composition habituelle</h2>
+    const nSp = jours.filter(dt => Object.keys(P.jours[dt] || {}).length).length;
+    const resJour = j => { const k = Object.keys(PDJ_COURT).filter(x => j[x]); return k.length ? 'Change : ' + k.map(x => `${PDJ_COURT[x].toLowerCase()} ${j[x]}`).join(' ; ') : 'Composition habituelle'; };
+    const E = plxEtat();
+    return `<section class="box" data-plx="habituelle" data-resume="${esc(P.defaut.plat || '')}"><h2>🍽 La composition habituelle</h2>
       <p class="muted sm">C’est la composition du plateau du jour quand rien n’est indiqué pour une date. Le site l’affiche, chaque commande garde la composition de <b>sa date de livraison</b> (figée dès qu’elle est validée), et elle part dans les SMS de la cuisine et du livreur.</p>
       <div class="pdj-def">${C.map(([k, t]) => `<label>${esc(t)}<input data-pdjdef="${k}" value="${esc(P.defaut[k] || '')}"></label>`).join('')}</div></section>
-      <section class="box"><h2>🗓 Jour par jour</h2>
+      <section class="box" data-plx="jours" data-plx-def="1" data-resume="${nSp ? `${nSp} jour${nSp > 1 ? 's' : ''} avec une composition particulière` : 'Composition habituelle tous les jours'}"><h2>🗓 Jour par jour</h2>
       <p class="muted sm">Tapez seulement ce qui change ce jour-là : une case vide garde la composition habituelle (en gris). Les commandes déjà validées gardent la composition qu’elles avaient.</p>
-      <div class="table pdj-table"><table><thead><tr><th>Livraison</th>${C.map(([k]) => `<th>${PDJ_COURT[k]}</th>`).join('')}</tr></thead><tbody>${jours.map(dt => { const j = P.jours[dt] || {}, n = nbJour(dt); return `<tr data-pdjj="${esc(dt)}"${Object.keys(j).length ? ' class="pdj-sp"' : ''}><td class="nw"><b>${esc(dateFr(dt, { weekday: 'short', day: 'numeric', month: 'short' }))}</b>${n ? `<small class="vt-sub">${String(n).replace('.', ',')} commandé${n > 1 ? 's' : ''}</small>` : ''}</td>${C.map(([k]) => `<td><input data-pdjk="${k}" value="${esc(j[k] || '')}" placeholder="${esc(P.defaut[k] || '')}" aria-label="${esc(PDJ_COURT[k])} du ${esc(dt)}"></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
+      <div class="table pdj-table"><table><thead><tr><th>Livraison</th>${C.map(([k]) => `<th>${PDJ_COURT[k]}</th>`).join('')}</tr></thead><tbody>${jours.map(dt => { const j = P.jours[dt] || {}, n = nbJour(dt); const ouv = !!E['dujour:jj-' + dt]; return `<tr data-pdjj="${esc(dt)}" class="${Object.keys(j).length ? 'pdj-sp' : ''}${ouv ? '' : ' pdj-plie'}"><td class="nw"><button type="button" class="pdj-fl" data-pdjfl aria-expanded="${ouv}" title="Déplier ou replier ce jour" aria-label="Déplier ou replier ce jour">▸</button><b>${esc(dateFr(dt, { weekday: 'short', day: 'numeric', month: 'short' }))}</b>${n ? `<small class="vt-sub">${String(n).replace('.', ',')} commandé${n > 1 ? 's' : ''}</small>` : ''}</td>${C.map(([k]) => `<td><input data-pdjk="${k}" value="${esc(j[k] || '')}" placeholder="${esc(P.defaut[k] || '')}" aria-label="${esc(PDJ_COURT[k])} du ${esc(dt)}"></td>`).join('')}<td class="pdj-res" colspan="${C.length}">${esc(resJour(j))}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="pl-cap-b"><button type="button" class="btn vt-or" data-pdjsave>💾 Enregistrer le plateau du jour</button></p></section>`;
   }
   /* ---------- livreurs (Jean-Luc, 2026-12-01) : un livreur par commande, prévenu par SMS et/ou e-mail ---------- */
@@ -760,7 +805,7 @@
   }
   function plCarteLiv(l, i) {
     const ap = PL.apercus['lv-' + l.id];
-    return `<article class="pl-pers${l.actif === false ? ' off' : ''}" data-li="${i}">
+    return `<article class="pl-pers${l.actif === false ? ' off' : ''}" data-li="${i}" data-plx="lv-${esc(l.id || 'n' + i)}"${l.id ? '' : ' data-plx-def="1"'} data-resume="${esc([l.tel, l.email].filter(Boolean).join(' · ') || 'coordonnées à compléter')}">
       <div class="pl-ptete"><span class="eq-av">🚚</span><b>${esc(l.nom || 'Nouveau livreur')}</b><label class="chk"><input type="checkbox" data-lk="actif"${l.actif !== false ? ' checked' : ''}> Disponible</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-lvessai title="Enregistre, puis envoie à ce livreur une livraison d’exemple : exactement ce qu’il recevra">🧪 Envoyer un essai</button><button type="button" class="lnk" data-lvdel>Retirer</button></div>
       <div class="g3"><label>Nom<input data-lk="nom" value="${esc(l.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
         <label>Portable (SMS)<input type="tel" data-lk="tel" value="${esc(l.tel || '')}" placeholder="06 12 34 56 78"></label>
@@ -774,15 +819,15 @@
     for (const c of d.commandes) if (c.statut === 'accepte' && c.date && c.date >= auj) { if (!J.has(c.date)) J.set(c.date, []); J.get(c.date).push(c); }
     const tournees = [...J].sort(([a], [b]) => a.localeCompare(b)).slice(0, 14).map(([date, L]) => {
       const parLiv = new Map(); for (const c of L) { const k = c.livreur?.nom || ''; if (!parLiv.has(k)) parLiv.set(k, []); parLiv.get(k).push(c); }
-      return `<article class="pl-jour pl-tour"><div class="pl-tour-h"><h3>${esc(plJour(date))}${date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3>${L.some(c => c.livreur) ? `<button type="button" class="btn ghost sm" data-lvtour="${esc(date)}" title="Chaque livreur reçoit à nouveau toutes ses livraisons de ce jour">📲 Envoyer la tournée</button>` : ''}</div>
+      return `<article class="pl-jour pl-tour" data-plx="t-${esc(date)}" data-resume="${L.length} livraison${L.length > 1 ? 's' : ''}${L.some(c => !c.livreur) ? ' · ⚠ sans livreur' : ''}"><div class="pl-tour-h"><h3>${esc(plJour(date))}${date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3>${L.some(c => c.livreur) ? `<button type="button" class="btn ghost sm" data-lvtour="${esc(date)}" title="Chaque livreur reçoit à nouveau toutes ses livraisons de ce jour">📲 Envoyer la tournée</button>` : ''}</div>
         ${[...parLiv].sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, 'fr')).map(([nom, cs]) => `<p class="pl-tour-l">${nom ? `🚚 <b>${esc(nom)}</b>` : '<b class="pl-sans">⚠ Sans livreur</b>'} · ${cs.length} livraison${cs.length > 1 ? 's' : ''}</p><ul>${cs.map(c => `<li>${c.livreLe ? '✅ ' : ''}<b>${esc(c.client.societe || c.client.nom)}</b> · ${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))} · ${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}${c.encaisserCents > 0 ? ` · 💶 ${euros(c.encaisserCents)} à encaisser` : ''}<div class="pl-tour-sel">${plCaseLivreur(c, d)}</div></li>`).join('')}</ul>`).join('')}</article>`;
     }).join('');
-    return `<section class="box"><h2>🚚 Les livreurs</h2>
+    return `<section class="box" data-plx="livreurs" data-plx-def="1" data-resume="${PL.liv.length} livreur${PL.liv.length > 1 ? 's' : ''}"><h2>🚚 Les livreurs</h2>
       <p class="muted sm">Choisissez ensuite le livreur de chaque commande (ici dans « Tournées à venir », ou dans l’onglet Commandes) : il est <b>prévenu aussitôt</b> par SMS, e-mail ou les deux, avec la date et le créneau, le client et son téléphone, l’adresse complète et l’accès, les plateaux et les boissons à livrer, le <b>montant à encaisser</b> s’il y en a un, et un lien vers sa fiche de livraison : <b>itinéraire Google Maps ou Waze</b>, appel du client en un geste, et bouton <b>« C’est livré »</b> qui le note ici.</p>
       <div class="pl-cherche"><label for="lvq">🔎 Ajouter un livreur : tapez son nom</label><input id="lvq" type="search" placeholder="Ex. Kevin, ou le nom d’un nouveau livreur…" autocomplete="off" enterkeyhint="go"><div id="lvsug" class="pl-sug" role="listbox" hidden></div><p class="muted sm">Choisissez une personne de l’équipe ou un prestataire ; s’il n’existe pas, cliquez sur « Créer » et indiquez son portable.</p></div>
       <div id="lvpers">${PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'}</div>
       <div class="row pl-btns"><span class="pc-sp"></span><button type="button" class="btn vt-or" data-lvsave>💾 Enregistrer les livreurs</button></div></section>
-      <section class="box"><h2>🗓 Tournées à venir</h2><p class="muted sm">Les commandes <b>validées</b> à livrer, jour par jour, avec leur livreur. Changer le livreur d’une commande prévient aussitôt le nouveau.</p>${tournees ? `<div class="pl-jours">${tournees}</div>` : '<p class="muted">Aucune livraison de plateaux à venir.</p>'}</section>`;
+      <section class="box" data-plx="tournees" data-resume="${J.size ? `${J.size} jour${J.size > 1 ? 's' : ''} de livraison` : 'Aucune livraison'}"><h2>🗓 Tournées à venir</h2><p class="muted sm">Les commandes <b>validées</b> à livrer, jour par jour, avec leur livreur. Changer le livreur d’une commande prévient aussitôt le nouveau.</p>${tournees ? `<div class="pl-jours">${tournees}</div>` : '<p class="muted">Aucune livraison de plateaux à venir.</p>'}</section>`;
   }
   const plLireLiv = () => {
     $$('#lvpers .pl-pers').forEach(el => {
@@ -791,7 +836,7 @@
     });
     return PL.liv;
   };
-  const plDessinerLiv = () => { const b = $('#lvpers'); if (b) b.innerHTML = PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'; };
+  const plDessinerLiv = () => { const b = $('#lvpers'); if (b) { b.innerHTML = PL.liv.map(plCarteLiv).join('') || '<p class="muted">Aucun livreur pour l’instant.</p>'; plPliage('livreurs'); } };
   const plEnregistrerLiv = async silence => {
     const L = plLireLiv(), vide = L.find(l => l.actif !== false && !(l.canaux.includes('sms') && l.tel) && !(l.canaux.includes('email') && l.email));
     if (vide) { toast(`${vide.nom || 'Un livreur'} : indiquez ${vide.canaux.includes('sms') ? 'son portable' : 'son e-mail'}.`, true); return false; }
@@ -830,7 +875,8 @@
     </div></article>`;
   }
   function plPrevenir(d) {
-    return `<section class="box"><h2>📲 Qui prévenir quand une commande est validée</h2>
+    const nA = PL.pers.filter(p => p.actif !== false).length;
+    return `<section class="box" data-plx="prevenir" data-plx-def="1" data-resume="${d.reglages.actif === false ? 'Alertes arrêtées' : `${nA} personne${nA > 1 ? 's' : ''} prévenue${nA > 1 ? 's' : ''}`}"><h2>📲 Qui prévenir quand une commande est validée</h2>
       <p class="muted sm">Pour chaque personne : comment elle est prévenue (SMS, e-mail ou les deux), <b>ce qu’elle reçoit</b> (tout le détail, seulement la partie cuisine pour les achats et la préparation, ou seulement la livraison) et <b>quels plateaux</b> la concernent. Chaque SMS se termine par un lien vers la fiche de la commande, imprimable, sans prix.</p>
       <label class="chk pl-actif"><input type="checkbox" id="plactif"${d.reglages.actif !== false ? ' checked' : ''}> Envoyer les alertes (décocher pour tout arrêter)</label>
       <div class="pl-cherche"><label for="plq">🔎 Ajouter une personne : tapez son nom</label><input id="plq" type="search" placeholder="Ex. Romain, Stéphanie, ou le nom d’une nouvelle personne…" autocomplete="off" enterkeyhint="go"><div id="plsug" class="pl-sug" role="listbox" hidden></div><p class="muted sm">Choisissez une personne de l’équipe ou un prestataire ; si elle n’existe pas, cliquez sur « Créer » et indiquez son portable.</p></div>
@@ -865,6 +911,9 @@
     catch (e) { toast(e.message, true); }
   };
   plateaux.after = onglet => {
+    plPliage(onglet || 'commandes');
+    $$('[data-plxtout]').forEach(b => b.addEventListener('click', () => plToutPlier(onglet || 'commandes', b.dataset.plxtout === '1')));
+    $$('[data-pdjfl]').forEach(b => b.addEventListener('click', () => { const tr = b.closest('tr'), ouvert = tr.classList.contains('pdj-plie'); tr.classList.toggle('pdj-plie', !ouvert); b.setAttribute('aria-expanded', String(ouvert)); plxSauve(['dujour:jj-' + tr.dataset.pdjj], ouvert); if (ouvert) tr.querySelector('[data-pdjk]')?.focus(); }));
     $$('[data-plfac]').forEach(sel => sel.addEventListener('change', async () => {
       const v = sel.value; if (!v) return;
       const canaux = v === 'les2' ? ['email', 'sms'] : [v];
