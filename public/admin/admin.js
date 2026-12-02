@@ -3465,6 +3465,9 @@
       <section class="box"><div class="bh"><h2>Lignes du devis</h2><div class="row"><div class="dv-pq"><input type="search" data-dvpq placeholder="🔍 Tapez un produit (ex. agneau)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><ul class="dv-pq-r" data-dvpqr role="listbox" hidden></ul></div><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide"><option value="">+ Ajouter une prestation du catalogue…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button></div></div>
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
+      <section class="box dph-box" id="dph"><div class="bh"><div><h2>🖼 Photos sous le devis</h2><p class="muted sm">Une grande photo et deux petites, juste après le total, sur la page du devis, le PDF et l’e-mail. Choisies automatiquement d’après les produits du devis ; cliquez sur une photo pour la changer.</p></div><label class="chk dph-on"><input type="checkbox" data-dphon ${d.photosDevis?.masque ? '' : 'checked'}${lock ? ' disabled' : ''}> Afficher les photos</label></div>
+        <div class="dph-zone"><div class="dph-slide" data-dphslide></div><div class="dph-side"><p class="sm" data-dphmode></p>${lock ? '' : '<button type="button" class="btn ghost sm" data-dphauto>↺ Revenir au choix automatique</button>'}</div></div>
+        <div class="dph-pick" data-dphpick hidden></div></section>
       <section class="box"><label>Conditions particulières<textarea name="conditions" rows="2">${esc(d.conditions || '')}</textarea></label></section>
       <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button><span class="muted" id="dirty"></span></div>
       </form>
@@ -3547,7 +3550,7 @@
       $('#totaux').innerHTML = `${t.remise ? `<div><dt>Sous-total</dt><dd>${euros(t.brut)}</dd></div><div><dt>Remise${form.remiseMode.value === 'pct' ? ' ' + String(nombre(form.remise.value)).replace('.', ',') + ' %' : ''}</dt><dd>− ${euros(t.remise)}</dd></div>` : ''}${Object.entries(t.tva).map(([k, v]) => `<div class="sm"><dt>dont TVA ${String(k).replace('.', ',')} %</dt><dd>${euros(v)}</dd></div>`).join('')}<div class="sm"><dt>Total HT</dt><dd>${euros(t.ht)}</dd></div><div class="big"><dt>Total TTC</dt><dd>${euros(t.ttc)}</dd></div>${(() => { const a = regleAcompte(t.ttc, { acomptePct: form.acomptePct.value, evenement: { date: form.ev_date.value }, signature: d.signature }, cache.R?.tarifs); return `<div class="sm"><dt>${a.total ? `À payer à la signature (totalité${a.raison === 'proche' ? ', événement dans moins de ' + a.delai + ' jours' : ''})` : `Acompte ${a.pct} %`}</dt><dd>${euros(a.cents)}</dd></div>`; })()}`;
     };
     draw();
-    const dirty = () => { $('#dirty').textContent = 'Modifications non enregistrées'; clearTimeout(dirty._t); dirty._t = setTimeout(() => majComp?.(), 600); };
+    const dirty = () => { $('#dirty').textContent = 'Modifications non enregistrées'; clearTimeout(dirty._t); dirty._t = setTimeout(() => { majComp?.(); majPhotos?.(); }, 600); };
     body.addEventListener('input', e => {
       const tr = e.target.closest('[data-i]'); const l = lignes[+tr.dataset.i]; const f = e.target.dataset.f;
       if (!f) return;
@@ -3767,10 +3770,52 @@
       $('[data-iam]').addEventListener('click', proposer);
       iamT.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); proposer(); } });
     }
+    /* 🖼 Photos sous le devis (Jean-Luc, 2026-12-02) : aperçu de la diapo, choix automatique, changement d'une photo, masquer */
+    let phD = { masque: !!d.photosDevis?.masque, choix: [...(d.photosDevis?.choix || [])] }, phR = { auto: [], candidats: [], montrees: [] }, phSlot = -1;
+    const phBox = $('#dph');
+    const sansAcc = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const phDraw = () => {
+      if (!phBox) return;
+      const L = phR.montrees, verrou = form.classList.contains('lock');
+      phBox.classList.toggle('off', phD.masque);
+      const sl = $('[data-dphslide]');
+      sl.className = 'dph-slide n' + L.length;
+      sl.innerHTML = L.length ? L.map((x, i) => `<button type="button" class="dph-ph${i ? '' : ' g'}${phSlot === i ? ' sel' : ''}" data-dphslot="${i}"${verrou ? ' disabled' : ''}><img src="${esc(x.src)}" alt=""><span>${esc(x.titre || '')}</span><em>✎ Changer</em></button>`).join('')
+        : '<p class="muted sm dph-vide">Ajoutez des produits du catalogue au devis : leurs photos apparaîtront ici.</p>';
+      $('[data-dphmode]').innerHTML = phD.masque ? '🚫 <b>Pas de photos</b> sur ce devis.' : phD.choix.length ? '✋ <b>Photos choisies</b> par vous.' : '✨ <b>Choix automatique</b> : les plats du devis d’abord, les lignes les plus importantes en premier.';
+      const ra = $('[data-dphauto]'); if (ra) ra.hidden = !phD.choix.length || phD.masque;
+      $$('[data-dphslot]').forEach(b => b.addEventListener('click', () => { phSlot = phSlot === +b.dataset.dphslot ? -1 : +b.dataset.dphslot; phDraw(); phPick(); }));
+    };
+    const phPick = (q = '') => {
+      const box = $('[data-dphpick]'); if (!box) return;
+      if (phSlot < 0 || phD.masque) { box.hidden = true; box.innerHTML = ''; return; }
+      const qn = sansAcc(q).trim(), vus = new Set();
+      const L = qn.length >= 2 ? (cache.produits || []).filter(p => p.statut !== 'masque' && sansAcc(titreTexte(p.titre)).includes(qn)).flatMap(p => (p.photos || []).map(ph => ({ src: ph?.src, titre: titreTexte(p.titre) }))).filter(x => x.src && !/photo-a-venir|\.svg|\/media\/capture|logo/i.test(x.src) && !vus.has(x.src) && vus.add(x.src)).slice(0, 48) : phR.candidats;
+      const cur = phR.montrees[phSlot]?.src;
+      box.hidden = false;
+      box.innerHTML = `<div class="dph-ph-h"><b>Choisir la ${phSlot ? (phSlot === 1 ? '1re petite' : '2e petite') : 'grande'} photo</b><input type="search" data-dphq placeholder="🔍 Chercher dans tout le catalogue (ex. huîtres, champagne)" value="${esc(q)}" autocomplete="off"><button type="button" class="btn ghost sm" data-dphclose>Fermer</button></div>
+        <p class="muted sm">${qn.length >= 2 ? `${L.length} photo${L.length > 1 ? 's' : ''} trouvée${L.length > 1 ? 's' : ''} dans le catalogue` : 'Photos des produits de ce devis'} :</p>
+        <div class="dph-grid">${L.map(x => `<button type="button" class="dph-c${x.src === cur ? ' sel' : ''}" data-dphsrc="${esc(x.src)}" title="${esc(x.titre)}"><img src="${esc(x.src)}" alt="" loading="lazy"><span>${esc(x.titre)}</span></button>`).join('') || '<p class="muted sm">Aucune photo : cherchez un produit du catalogue ci-dessus.</p>'}</div>`;
+      const qi = $('[data-dphq]');
+      qi.addEventListener('input', () => { clearTimeout(qi._t); qi._t = setTimeout(() => { phPick(qi.value); const n = $('[data-dphq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); });
+      $('[data-dphclose]').addEventListener('click', () => { phSlot = -1; phDraw(); phPick(); });
+      $$('[data-dphsrc]').forEach(b => b.addEventListener('click', async () => {
+        const choix = phR.montrees.map(x => x.src); choix[phSlot] = b.dataset.dphsrc;
+        phD.choix = [...new Set(choix.filter(Boolean))].slice(0, 3); phSlot = -1; dirty(); await majPhotos(); phPick();
+      }));
+    };
+    const majPhotos = async () => {
+      if (!phBox) return;
+      try { phR = await api(A + '/devis-photos', { method: 'POST', body: { lignes, choix: phD.choix } }); } catch (e) { return; }
+      phDraw();
+    };
+    $('[data-dphon]')?.addEventListener('change', e => { phD.masque = !e.target.checked; phSlot = -1; phDraw(); phPick(); dirty(); });
+    $('[data-dphauto]')?.addEventListener('click', async () => { phD.choix = []; phSlot = -1; dirty(); await majPhotos(); phPick(); });
+    majPhotos();
     const enregistrer = async () => {
       const f = Object.fromEntries(new FormData(form));
       const cl = cache.clients.find(c => c.id === f.clientId);
-      const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...(cache.R?.alertes?.personnes || []), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes };
+      const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...(cache.R?.alertes?.personnes || []), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true } : phD.choix.length ? { choix: phD.choix } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes };
       await api(`${A}/devis/${id}`, { method: 'PUT', body: next }); cache.devis = next; $('#dirty').textContent = '';
     };
     form.addEventListener('submit', async e => {
