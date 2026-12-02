@@ -2531,3 +2531,4 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .lpp-a p { color: var(--gris); }
   .lpp-rz a, .lpp-rz a:hover { background: #22281f; }
 }
+.lpp-pr-t h2 .lpp-pr-o { font-size: .6em; color: var(--or-2); white-space: nowrap; }
