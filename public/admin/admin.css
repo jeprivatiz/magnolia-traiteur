@@ -3169,3 +3169,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pdj-table input { min-width: 150px; font-size: .88rem; padding: 6px 8px; }
 .pdj-table input::placeholder { color: #a99d86; }
 .pdj-table tr.pdj-sp td:first-child b { color: #a5812f; }
+
+/* liste des plateaux suivis, repliée après Enregistrer (Jean-Luc, 2026-12-02) */
+.pl-choisis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; }
+.pl-choix[hidden] { display: none !important; }

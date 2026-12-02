@@ -800,7 +800,8 @@
       <div class="g3"><label>Recevoir par<select data-pk="canal">${plOpts([['sms', '📱 SMS seulement'], ['email', '✉ E-mail seulement'], ['les2', '📱 SMS et ✉ e-mail']], (p.canaux || ['sms']).length === 2 ? 'les2' : (p.canaux || ['sms'])[0])}</select></label>
         <label>Ce qu’elle reçoit<select data-pk="contenu">${plOpts(d.contenus, p.contenu || 'tout')}</select></label>
         <label>Quels plateaux<select data-pk="tous">${plOpts([['1', 'Tous les plateaux'], ['0', 'Seulement certains plateaux…']], tous ? '1' : '0')}</select></label></div>
-      ${tous ? '' : `<div class="pl-choix">${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
+      ${tous ? '' : (() => { const L = d.plateaux.filter(x => (p.plateaux || []).includes(x.slug)); return p._ouvert ? '' : `<div class="pl-choisis"><span>${L.length ? `Plateaux suivis : ${L.map(x => `<b>${esc(x.nom)}</b>`).join(', ')}` : '<b class="pl-sans">Aucun plateau coché</b>'}</span><button type="button" class="lnk" data-plouvrir>✏ Modifier la liste</button></div>`; })()}
+      ${tous ? '' : `<div class="pl-choix"${p._ouvert ? '' : ' hidden'}>${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
       <label class="chk pl-recap"><input type="checkbox" data-pk="recap"${p.recap ? ' checked' : ''}> Recevoir aussi, la veille à ${esc(d.recapHeure.replace(':', ' h '))}, le récap de tous les plateaux du lendemain</label>
       ${ap ? `<div class="pl-ap"><p class="pl-apt">Aperçu du SMS <small>(commande imaginaire)</small></p><div class="pl-bulle">${esc(ap.sms).replace(/\n/g, '<br>')}</div></div>` : ''}
     </article>`;
@@ -827,13 +828,13 @@
     return PL.pers;
   };
   const plDessiner = () => { const b = $('#plpers'); if (b) b.innerHTML = PL.pers.map((p, i) => plCarte(p, i, PL.d)).join('') || '<p class="muted">Personne pour l’instant.</p>'; };
-  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, ...p }) => p) });
+  const plCorps = () => ({ actif: $('#plactif')?.checked !== false, personnes: plLire().map(({ libre, choisir, _ouvert, ...p }) => p) });
   const plEnregistrer = async (silence) => {
     const c = plCorps(), vide = c.personnes.find(p => p.actif !== false && !(p.canaux.includes('sms') ? p.tel : p.email) && !(p.canaux.includes('email') && p.email));
     if (vide) { toast(`${vide.nom || 'Une personne'} : indiquez ${vide.canaux.includes('sms') ? 'un portable' : 'un e-mail'}.`, true); return false; }
     const sansPl = c.personnes.find(p => p.choisir === true && !p.plateaux.length);
     if (sansPl) { toast(`${sansPl.nom} : cochez au moins un plateau, ou choisissez « Tous les plateaux ».`, true); return false; }
-    try { const r = await api(A + '/plateaux/reglages', { method: 'PUT', body: c }); PL.pers = r.reglages.personnes; PL.d.reglages = r.reglages; if (!silence) toast('Enregistré : les prochaines commandes validées partiront à ces personnes.'); return true; }
+    try { const r = await api(A + '/plateaux/reglages', { method: 'PUT', body: c }); PL.pers = r.reglages.personnes; PL.d.reglages = r.reglages; plDessiner(); /* listes de plateaux repliées une fois enregistré (Jean-Luc, 2026-12-02) */ if (!silence) toast('Enregistré : les prochaines commandes validées partiront à ces personnes.'); return true; }
     catch (e) { toast(e.message, true); return false; }
   };
   const plApercu = async () => {
@@ -929,10 +930,11 @@
     const box = $('#plpers'); if (!box) return;
     box.addEventListener('change', e => {
       const el = e.target.closest('.pl-pers'); if (!el) return;
-      if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') PL.pers[+el.dataset.pi].choisir = true; plDessiner(); }
+      if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') { PL.pers[+el.dataset.pi].choisir = true; PL.pers[+el.dataset.pi]._ouvert = true; } plDessiner(); }
     });
     box.addEventListener('click', async e => {
       const el = e.target.closest('.pl-pers');
+      if (e.target.closest('[data-plouvrir]') && el) { plLire(); PL.pers[+el.dataset.pi]._ouvert = true; plDessiner(); return; }
       if (e.target.closest('[data-pldel]') && el) { plLire(); PL.pers.splice(+el.dataset.pi, 1); plDessiner(); }
     });
     /* recherche par le nom (Jean-Luc, 2026-12-01) : équipe + prestataires ; sinon « Créer » une nouvelle personne */
