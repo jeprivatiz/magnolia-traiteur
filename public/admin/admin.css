@@ -3410,6 +3410,8 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
   .spe-comp { padding: 8px 10px; }
   .spe-comp summary small { display: block; }
   .spe-comp table { min-width: 0; font-size: .85rem; }
-  .spe-comp th:nth-child(3), .spe-comp td:nth-child(3), .spe-comp th:nth-child(6), .spe-comp td:nth-child(6), .spe-bar { display: none; }
+  .spe-comp th:nth-child(4), .spe-comp td:nth-child(4), .spe-comp th:nth-child(6), .spe-comp td:nth-child(6), .spe-bar { display: none; }
   .spe-comp th, .spe-comp td { padding: 7px 6px; white-space: normal; }
 }
+.spe-rub { margin: 0 0 14px; }
+#spestat[hidden] { display: none; }
