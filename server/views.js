@@ -53,11 +53,18 @@ const DRAP = (() => {
     indien: b(0, 0, 3, .67, '#FF9933') + b(0, .67, 3, .66, '#fff') + b(0, 1.33, 3, .67, '#138808') + '<circle cx="1.5" cy="1" r=".2" fill="none" stroke="#000080" stroke-width=".05"/>',
     /* Népal : drapeau à deux pointes (seul drapeau non rectangulaire), centré, avec la lune et le soleil blancs */
     népalais: '<path d="M.8 .08 2.22 .98H1.36L2.22 1.92H.8z" fill="#DC143C" stroke="#003893" stroke-width=".1" stroke-linejoin="round"/><circle cx="1.12" cy=".62" r=".14" fill="#fff"/><circle cx="1.14" cy="1.5" r=".17" fill="#fff"/>',
+    /* plateaux froids du monde (Jean-Luc, 2026-12-02) */
+    italien: b(0, 0, 1, 2, '#009246') + b(1, 0, 1, 2, '#fff') + b(2, 0, 1, 2, '#CE2B37'),
+    grec: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => b(0, i * 2 / 9, 3, 2 / 9, i % 2 ? '#fff' : '#0D5EAF')).join('') + b(0, 0, 10 / 9, 10 / 9, '#0D5EAF') + b(4 / 9, 0, 2 / 9, 10 / 9, '#fff') + b(0, 4 / 9, 10 / 9, 2 / 9, '#fff'),
+    américain: [0, 1, 2, 3, 4, 5, 6].map(i => b(0, i * 4 / 13, 3, 2 / 13, '#B22234')).join('') + [0, 1, 2, 3, 4, 5].map(i => b(0, (i * 4 + 2) / 13, 3, 2 / 13, '#fff')).join('') + b(0, 0, 1.2, 14 / 13, '#3C3B6E'),
+    thaïlandais: b(0, 0, 3, 2, '#A51931') + b(0, 1 / 3, 3, 4 / 3, '#F4F5F8') + b(0, 2 / 3, 3, 2 / 3, '#2D2A4A'),
+    marocain: b(0, 0, 3, 2, '#C1272D') + '<path d="M1.5 .55l.26.8-.68-.5h.84l-.68.5z" fill="none" stroke="#006233" stroke-width=".07" stroke-linejoin="round"/>',
+    norvégien: b(0, 0, 3, 2, '#BA0C2F') + b(.75, 0, .5, 2, '#fff') + b(0, .75, 3, .5, '#fff') + b(.875, 0, .25, 2, '#00205B') + b(0, .875, 3, .25, '#00205B'),
     libanais: b(0, 0, 3, 2, '#ED1C24') + b(0, .5, 3, 1, '#fff') + '<path d="M1.5 .62l.32.55h-.2l.26.3H1.14l.26-.3h-.2z" fill="#00A651"/>',
   };
 })();
 const drapeau = o => DRAP[o] ? ` <svg class="drap${o === 'népalais' ? ' drap-np' : ''}" viewBox="${o === 'népalais' ? '.72 0 1.58 2' : '0 0 3 2'}" width="${o === 'népalais' ? 10 : 18}" height="12" role="img" aria-label="drapeau ${esc(o)}"><title>${esc(o)}</title>${DRAP[o]}</svg>` : '';
-const avecDrapeau = html => String(html).replace(/\((français|antillais|espagnol|japonais|chinois|indien|libanais|népalais)\)/g, (m, o) => `<span class="orig">(${o}${drapeau(o)})</span>`);
+const avecDrapeau = html => String(html).replace(/\((français|antillais|espagnol|japonais|chinois|indien|libanais|népalais|italien|grec|américain|thaïlandais|marocain|norvégien)\)/g, (m, o) => `<span class="orig">(${o}${drapeau(o)})</span>`);
 const kb = (c, photo, cle = '') => photo && c.reglages?.effetBandeaux !== false ? ` kb kb${[...String(cle)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3 + 1}` : '';
 /* « Description sous la photo » : **gras**, lignes « - … » = puces (groupées en une liste), ligne vide = petit espace */
 const PUCE = /^[-•]\s+/;
@@ -1142,7 +1149,7 @@ function pagePlateaux(c, r) {
     <p class="center"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a></p></div></section>`;
   const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
-  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"><div class="lpp-pr">
+  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige" data-temp="${require('./plateaux-froids-monde').temperatureDe(p)}"><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${avecDrapeau(esc(t))}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">${avecDrapeau(`(${esc(p.origine)})`)}</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
@@ -1153,11 +1160,20 @@ function pagePlateaux(c, r) {
   /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),
      les plateaux du mois à la suite, sans leur titre ni leur texte d'intro. Le pavé « Plateau froid » reste sur ces plateaux. */
   const iJ = sections.findIndex(x => x[0] === 'plateaux-jour'), iF = sections.findIndex(x => x[0] === 'plateaux-froids');
-  const froids = new Set(iF >= 0 ? sections[iF][2].map(p => p.slug) : []);
   if (iJ >= 0 && iF >= 0) { sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', [...sections[iJ][2], ...sections[iF][2]], ' ']; sections.splice(iF, 1); }
   else if (iJ >= 0) sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', sections[iJ][2], ' '];
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => card(p, c, { rubNom: false, diapo: true, pave: PAVE_CHAUD.has(p.slug) || p.chaud ? 'Plat à réchauffer' : k === 'plateaux-froids' || froids.has(p.slug) ? 'Plateau froid' : '' })).join('')}</div></div>`).join('')}</section>`;
+  /* Plateaux chauds / plateaux froids (Jean-Luc, 2026-12-02) : le client choisit ; champ `temperature` de chaque plateau
+     (back-office), tri sur la page sans recharger (bloc « Chauds / froids » de public/js/site.js). Lien direct : ?plateaux=froids */
+  const temp = require('./plateaux-froids-monde').temperatureDe;
+  const tousPl = sections.filter(x => x[0] !== 'coffrets-a-partager').flatMap(x => x[2]);
+  const nbT = t => tousPl.filter(p => temp(p) === t).length;
+  const barreTemp = nbT('chaud') && nbT('froid') ? `<div class="lpp-temp" role="group" aria-label="Plateaux chauds ou froids" data-temp-barre>
+    <button type="button" class="on" aria-pressed="true" data-temp-choix="">Tous nos plateaux <small>${tousPl.length}</small></button>
+    <button type="button" aria-pressed="false" data-temp-choix="chaud"><span aria-hidden="true">🔥</span> Plateaux chauds <small>${nbT('chaud')}</small></button>
+    <button type="button" aria-pressed="false" data-temp-choix="froid"><span aria-hidden="true">❄️</span> Plateaux froids <small>${nbT('froid')}</small></button>
+    <p class="lpp-temp-x" data-temp-x>Chauds : un plat à réchauffer 2 minutes au micro-ondes. Froids : prêts à déguster, rien à réchauffer.</p></div>` : '';
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${barreTemp}${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => k === 'coffrets-a-partager' ? card(p, c, { rubNom: false, diapo: true }) : card(p, c, { rubNom: false, diapo: true, pave: temp(p) === 'chaud' ? 'Plat à réchauffer' : 'Plateau froid' }).replace(' data-card', ` data-card data-temp="${temp(p)}"`)).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1481,7 +1497,7 @@ function selection(c) {
       <p class="sel-rmk" data-sel-rmk-b hidden></p>
       <h2 data-ev>Votre événement</h2>
       <h2 data-pl hidden>Votre commande de plateaux repas</h2>
-      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais) et notre plateau de fruits de mer.</p>
+      <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais, italien, grec…) et notre plateau de fruits de mer.</p>
       <div class="f2"><label data-ev>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
       <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span><input type="date" name="date" required></label></div>
       <p class="pl-dispo" data-pl-dispo role="alert" hidden></p>

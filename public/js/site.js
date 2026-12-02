@@ -1613,3 +1613,26 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   inp.addEventListener('input', () => { const p = inp.selectionStart; inp.value = inp.value.toUpperCase(); try { inp.setSelectionRange(p, p); } catch { /* */ } });
   maj();
 })();
+
+/* Plateaux chauds / plateaux froids (Jean-Luc, 2026-12-02) : page Plateaux repas, boutons au-dessus des plateaux.
+   Masque les plateaux de l'autre sorte (vignettes et plateau du jour) et les blocs devenus vides ; ?plateaux=chauds|froids au chargement. */
+(() => {
+  const barre = document.querySelector('[data-temp-barre]');
+  if (!barre) return;
+  const zone = barre.closest('#prestations') || document;
+  const appliquer = (t, defile) => {
+    for (const b of barre.querySelectorAll('[data-temp-choix]')) { const on = b.dataset.tempChoix === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    for (const el of zone.querySelectorAll('[data-temp]')) el.hidden = !!t && el.dataset.temp !== t;
+    for (const bloc of zone.querySelectorAll('.spe-bloc')) {
+      const cartes = bloc.querySelectorAll('[data-temp]');
+      if (!cartes.length || bloc.matches('[data-temp]')) continue;
+      bloc.hidden = [...cartes].every(x => x.hidden);
+    }
+    for (const m of zone.querySelectorAll('.lpp-mo')) m.style.display = t === 'froid' ? 'none' : '';
+    if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
+  barre.addEventListener('click', e => { const b = e.target.closest('[data-temp-choix]'); if (b) appliquer(b.dataset.tempChoix, false); });
+  const q = new URLSearchParams(location.search).get('plateaux') || '';
+  const t = /^chaud/.test(q) ? 'chaud' : /^froid/.test(q) ? 'froid' : '';
+  if (t) appliquer(t, true);
+})();
