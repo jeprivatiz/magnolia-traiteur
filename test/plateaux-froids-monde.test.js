@@ -56,6 +56,7 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     const ft = (await call('/api/admin/fiches-techniques/plateau-repas-fjord')).j;
     assert.equal(ft.fiche.prerempli, false);
     assert.match(ft.fiche.remarques, /ESTIMATIONS/);
+    assert.match(ft.fiche.estimee, /à vérifier/);
     assert.equal(ft.fiche.elements.find(e => e.titre === 'Plat').ingredients[0].qte, 90);
     const p = (await call('/api/admin/produits/plateau-repas-fjord')).j;
     assert.equal(p.coutCents, Math.round(M.coutHt(M.PLATEAUX[0]) * 1.1));
