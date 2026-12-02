@@ -4,7 +4,7 @@
    et passent ici, avec leur adresse, leurs photos à nous et leur historique. Les desserts indiens restent dans
    le Buffet indien et s'affichent aussi ici (champ autresSous).
    Prix (même règle que le Buffet indien, PR #709) : C = prix de la carte TTC ; achat TTC = C × 0,85 (−15 % négociés) ;
-   vente HT = achat HT × 1,45 ; vente TTC arrondie aux 10 centimes du dessus. Minimum 5 portions.
+   marge de 45 % du prix de vente (Jean-Luc, 2026-12-02) : vente HT = achat HT ÷ 0,55 ; vente TTC arrondie aux 10 centimes du dessus. Minimum 5 portions.
    Photos : vraies photos déjà dans le site (momos du plateau népalais, nouilles sautées, thali, agneau et riz,
    poulet sauté aux poivrons) ; une photo choisie à la main dans le back-office n'est jamais remplacée. Une fois. */
 
@@ -53,7 +53,7 @@ const ATTENTE = /\/site\/c\/indien-menus\/(menu-client-\d|plat-seul-client-\d)\.
 /* prix de vente TTC et prix d'achat TTC (centimes) depuis le prix carte TTC (euros) */
 function prixNepalais(carteEuros) {
   const achatTtc = carteEuros * 100 * 0.85;
-  const venteTtc = Math.round(achatTtc / 1.1 * 1.45 * 1.1);
+  const venteTtc = Math.round(achatTtc / 1.1 / 0.55 * 1.1);
   return { prixCents: Math.ceil(venteTtc / 10) * 10, coutCents: Math.round(achatTtc) };
 }
 
