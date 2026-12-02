@@ -63,7 +63,7 @@ const REGLAGES_DEFAUT = {
       { valeur: '1 seule', label: 'demande pour tout votre événement' },
     ],
     photoMaisonIntro: PHOTO_MAISON_INTRO,
-    bandeau: ['Saveurs du monde', 'Antillais', 'Chinois', 'Indien', 'Paëlla', 'Libanais', 'Italien', 'Africain', 'Couscous', 'Japonais', 'Plateaux de fruits de mer'],
+    bandeau: ['Saveurs du monde', 'Antillais', 'Chinois', 'Indien', 'Népalais', 'Paëlla', 'Libanais', 'Italien', 'Africain', 'Couscous', 'Japonais', 'Plateaux de fruits de mer'],
     suggestions: SUGGESTIONS_ACCUEIL,
     incontournables: ['grand-cocktail-magnolia', 'paella-royale', 'buffet-antillais-entree-plat-dessert', 'buffet-chinois-entrees-plat-dessert', 'buffet-indien-entree-plat-dessert', 'buffet-libanais-6-mezzes-1-plat', 'bar-a-burrata', 'couscous-royal'],
     photoMaison: '/site/c/antilles-menus/buffet-equipe-colombo-20261103-sans-logo-20261106.webp.webp',
