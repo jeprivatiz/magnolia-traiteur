@@ -163,7 +163,8 @@ function documentHtml({ p, f, R = {}, cuisine = false }) {
   </div>`;
   const allerg = (p.allergenes || []).length ? p.allergenes.map(esc).join(' · ') : 'aucun indiqué';
 
-  const compo = `<table class="cp"><thead><tr><th>Élément</th><th>Composition</th><th class="n">Grammage</th></tr></thead><tbody>${els.map((e, i) => `<tr><td><b>${esc(e.titre || '—')}</b></td><td>${esc(e.nom || '')}</td><td class="n">${e.grammes != null ? gTxt(e.grammes) : C.elements[i].poids ? `<span class="mu">${gTxt(C.elements[i].poids)}</span>` : (e.ingredients || []).some(x => x.nom) && (e.ingredients || []).filter(x => x.nom).every(x => x.unite === 'pièce') ? '—' : '<span class="vd">à compléter</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const compo = `<table class="cp"><thead><tr><th>Élément</th><th>Composition</th><th class="n">Grammage</th></tr></thead><tbody>${els.map((e, i) => `<tr><td><b>${esc(e.titre || '—')}</b></td><td>${esc(e.nom || '')}</td><td class="n">${e.grammes != null ? gTxt(e.grammes) : C.elements[i].poids ? `<span class="mu">${gTxt(C.elements[i].poids)}</span>` : (e.ingredients || []).some(x => x.nom) && (e.ingredients || []).filter(x => x.nom).every(x => x.unite === 'pièce') ? '—' : '<span class="vd">à compléter</span>'}</td></tr>`).join('')}
+    <tr class="ptot"><td colspan="2">Poids total du plateau${C.auChoix ? ' <small>(un seul choix compté pour chaque élément au choix, le plus lourd)</small>' : ''}</td><td class="n">${C.poidsTotal ? gTxt(C.poidsTotal) : '<span class="vd">à compléter</span>'}</td></tr></tbody></table>`;
   const ingr = `<table class="ig"><thead><tr><th>Ingrédient</th><th class="n">Quantité</th><th class="n">Prix d’achat HT</th><th class="n">Coût HT</th></tr></thead><tbody>${els.map((e, ei) => {
     const L = (e.ingredients || []).filter(i => i.nom);
     if (!L.length) return '';
@@ -233,6 +234,7 @@ td { padding: 1.1mm 2mm; border-bottom: .25mm solid #eee7d8; vertical-align: top
 .n { text-align: right; white-space: nowrap; }
 .cp td:first-child { width: 30mm; } .cp td.n { width: 24mm; }
 .ig tr.gr td { background: #faf7f0; font-weight: 600; color: #1d3b2f; border-top: .3mm solid #e4dccb; }
+.cp tr.ptot td { background: #1d3b2f; color: #f2d79f; font-weight: 600; font-size: 1.05em; } .cp tr.ptot small { color: #e7dcc4; font-weight: 400; font-size: .8em; }
 .ig tr.gr small { font-weight: 400; color: #8a6a35; } .ig tr.gr.nc td { color: #7d847f; }
 .ig tr.tot td { font-weight: 600; background: #f3eee3; color: #1d3b2f; }
 .ig tr.tot:last-child td { background: #1d3b2f; color: #f2d79f; font-size: 1.05em; }
