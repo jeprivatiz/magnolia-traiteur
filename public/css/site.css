@@ -9,20 +9,13 @@
   --serif: 'EB Garamond', Georgia, serif;
   --sans: 'Jost', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --max: 1240px;
-  color-scheme: light;
+  color-scheme: light only;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --vert: #8fc1a6; --vert-2: #a8d2bb; --vert-3: #1d2b25;
-    --or: #d4b07a; --or-2: #e2c495;
-    --creme: #1a1f1c; --creme-2: #222924;
-    --encre: #ece8e0; --gris: #a8aea9; --ligne: #333b36;
-    --fond: #121614; --carte: #1a201d; --ombre: 0 10px 30px rgba(0, 0, 0, .35);
-    color-scheme: dark;
-  }
-}
+/* Site toujours dans ses couleurs de jour, même si l'iPhone est en mode nuit : en mode sombre, des encadrés
+   à fond clair recevaient un texte clair et devenaient illisibles (Jean-Luc, 2026-12-02). Ne pas remettre de
+   règles « mode sombre » sur le site public. */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; }
+html { color-scheme: light only; -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; }
 body { margin: 0; font-family: var(--sans); font-weight: 400; color: var(--encre); background: var(--fond); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 body.noscroll { overflow: hidden; }
 img, video { max-width: 100%; display: block; }
@@ -47,7 +40,6 @@ small { font-size: .82em; }
 .row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
 section { margin: clamp(56px, 8vw, 110px) auto; }
 .band-vert { background: var(--vert); color: #f4efe6; }
-@media (prefers-color-scheme: dark) { .band-vert { background: #173126; } }
 .band-creme { background: var(--creme); }
 :focus-visible { outline: 2px solid var(--or); outline-offset: 2px; }
 
@@ -76,7 +68,6 @@ section { margin: clamp(56px, 8vw, 110px) auto; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; flex-shrink: 0; }
 .mono { width: 40px; height: auto; }
 .home .top:not(.scrolled) .mono, .band-vert .mono, .foot .mono { filter: brightness(0) invert(1); }
-@media (prefers-color-scheme: dark) { .mono { filter: brightness(0) invert(.92); } }
 .brand-txt { font-family: var(--sans); font-weight: 500; letter-spacing: .28em; text-transform: uppercase; font-size: 1.05rem; line-height: 1.05; margin: 0; }
 .brand-txt small { display: block; font-size: .52rem; letter-spacing: .32em; opacity: .8; font-weight: 400; margin-top: 3px; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 4px; }
@@ -345,7 +336,6 @@ img[src*="/seafood30/blanc/"] { object-fit: contain !important; background: #fff
 .logos .marquee-t { gap: 0; }
 .logos img { height: 34px; width: auto; margin: 0 34px; }
 .logos .marquee-t .logo-nom { font-family: var(--sans); font-style: normal; font-weight: 500; font-size: 1.05rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); padding: 0 34px; gap: 0; }
-@media (prefers-color-scheme: dark) { .logos img { background: #fff; padding: 6px 12px; border-radius: 8px; box-sizing: content-box; } }
 @media (max-width: 860px) { .avis-in, .avis-l { grid-template-columns: 1fr; } .quote.big { grid-row: auto; } }
 .cta { text-align: center; }
 .cta .row { justify-content: center; }
@@ -595,7 +585,6 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .dl-atouts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 0; margin: 0 0 12px; }
 .dl-atouts li { background: var(--carte); border: 1px solid var(--ligne); border-radius: 999px; padding: 4px 12px; font-size: .82rem; }
 .dl-atouts li:first-child { background: var(--vert); border-color: var(--vert); color: #fff; }
-@media (prefers-color-scheme: dark) { .dl-atouts li:first-child { color: #121614; } }
 @media (max-width: 640px) {
   .dl-mos { aspect-ratio: auto; grid-template-columns: 1fr 1fr; grid-template-rows: 220px 110px; }
   .dl-n3 .dl-g { grid-row: auto; grid-column: 1 / 3; }
@@ -622,7 +611,6 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .partage svg { width: 19px; height: 19px; color: #c9a46a; }
 .partage:hover { background: #2b5242; transform: translateY(-2px); }
 .partage:active { transform: scale(.96); }
-@media (prefers-color-scheme: dark) { .partage { background: #173126; border-color: #d4b07a; box-shadow: 0 8px 22px rgba(0, 0, 0, .55); } .partage svg { color: #d4b07a; } }
 @media (max-width: 860px) { .partage { height: 42px; padding: 0 14px 0 12px; font-size: .84rem; } body:has(.stickybar.on) .partage { bottom: calc(86px + env(safe-area-inset-bottom)); } }
 @media (max-width: 860px) { body:has(.toast.on) .partage { opacity: 0; pointer-events: none; } }
 body.noscroll .partage { display: none; }
@@ -636,7 +624,6 @@ body.noscroll .partage { display: none; }
   body:has(.stickybar.on) .retour { bottom: calc(86px + env(safe-area-inset-bottom)); }
   body:has(.toast.on) .retour, body.noscroll .retour { opacity: 0; pointer-events: none; }
 }
-@media (max-width: 860px) and (prefers-color-scheme: dark) { .retour { background: #173126; border-color: #d4b07a; box-shadow: 0 8px 22px rgba(0, 0, 0, .55); } .retour svg { color: #d4b07a; } }
 @media print { .retour { display: none !important; } }
 .consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 95; max-width: 560px; margin: 0 auto; background: var(--carte, #fff); color: inherit; border: 1px solid rgba(0, 0, 0, .1); border-radius: 14px; padding: 16px 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, .25); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .92rem; }
 .consent p { margin: 0; flex: 1 1 240px; }
@@ -918,7 +905,6 @@ body.noscroll .partage { display: none; }
 .zl-tarifs .row { margin-top: 14px; }
 
 .zl-flotte { margin: 72px 0 0; padding: 72px 0; background: #1d3b2f; color: #f6f1e8; }
-@media (prefers-color-scheme: dark) { .zl-flotte { background: #173126; } }
 .zl-flotte .eyebrow { color: #e2c495; }
 .zl-flotte h2 { color: #fff; font-size: clamp(2rem, 3.6vw, 2.9rem); }
 .zl-flotte-h { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: end; }
@@ -1207,7 +1193,6 @@ body.noscroll .partage { display: none; }
   .p3-pied .btn { padding: 10px 16px; font-size: .8rem; }
 }
 
-@media (prefers-color-scheme: dark) { .p3-pied { background: #173126; } }
 
 /* ---------- page Lieux : recherche multicritère ---------- */
 .lsearch { display: grid; grid-template-columns: 1.25fr 1.15fr 1.05fr .7fr 1.15fr auto; gap: 12px; align-items: end; background: var(--creme); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 18px 20px 20px; margin: 0 0 26px; box-shadow: var(--ombre); }
@@ -1643,7 +1628,6 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 .page-ent .ent-chiffres { margin-top: clamp(48px, 7vw, 80px); }
 .ent-form { scroll-margin-top: 80px; }
 .ent-form-in { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(24px, 4vw, 56px); align-items: start; background: var(--vert); color: #f4efe6; border-radius: calc(var(--rayon) + 6px); padding: clamp(24px, 4.5vw, 56px); }
-@media (prefers-color-scheme: dark) { .ent-form-in { background: #173126; } }
 .ent-form-t h2 { color: #fff; font-size: clamp(2rem, 3.6vw, 2.9rem); }
 .ent-form-t .eyebrow { color: var(--or-2); }
 .ent-form-t .lead { color: rgba(244, 239, 230, .86); }
@@ -2525,9 +2509,3 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-menujour { margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; line-height: 1.45; }
 .pl-menujour ul { margin: 6px 0 0; padding-left: 0; list-style: none; }
 .pl-menujour li span { display: inline-block; min-width: 70px; color: #8a7448; font-weight: 600; }
-/* page Plateaux repas en mode sombre (iPhone) : les pavés gardaient un fond blanc avec des titres clairs, illisibles (2026-12-02) */
-@media (prefers-color-scheme: dark) {
-  .lpp-a { background: var(--carte); border-color: var(--ligne); }
-  .lpp-a p { color: var(--gris); }
-  .lpp-rz a, .lpp-rz a:hover { background: #22281f; }
-}
