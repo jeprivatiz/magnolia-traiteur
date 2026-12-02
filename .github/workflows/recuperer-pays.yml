@@ -32,6 +32,7 @@ jobs:
           dl inde-a 18722577;    dl inde-b 30638768
           dl japon-a 4336279;    dl japon-b 31418358
           dl nepal-b 11974400
+          dl chef-nepal-a 15963714; dl chef-nepal-b 14853538
           ls -la
       - name: Enregistrer dans le dépôt
         run: |
