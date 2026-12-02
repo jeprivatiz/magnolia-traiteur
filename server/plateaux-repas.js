@@ -222,6 +222,7 @@ async function initPlateauxRepas(store) {
   await himalayaGalerie(store);
   await plateauFruitsDeMer(store);
   await biereIndienne(store);
+  await plateauNepalais(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -1615,4 +1616,24 @@ async function titreTraiteur(store) {
   await store.set('_migr/plateauxTitreTraiteur', { at: new Date().toISOString() });
 }
 
-module.exports = { HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-12-02) : « rajoute-moi spécialité népalaise avec une photo d'un plat népalais, on mettra le contenu après ».
+   Plateau du monde (origine « népalais », drapeau du Népal) en attendant sa composition et son prix : champ `bientot` = carte et
+   fiche « Bientôt disponible », pas de prix, pas de commande possible (refusée aussi par le serveur). Pour l'ouvrir : Back-office ›
+   Catalogue › la fiche › décocher « Bientôt disponible », avec prix et composition. Photo : momos vapeur et sauce tomate épicée,
+   Pexels 41076505 (Jahra Tasfia Reza, licence Pexels). Livrable le samedi comme tous les plateaux du monde. Une fois. */
+const NEPALAIS_SLUG = 'plateau-repas-saveurs-de-katmandou';
+const PHOTO_NEPALAIS = { src: '/site/c/plateaux-repas/nepalais/momos-vapeur.webp', alt: 'Momos népalais cuits à la vapeur, sauce tomate épicée, sur un plateau en osier' };
+async function plateauNepalais(store) {
+  if (await store.get('_migr/plateauNepalais')) return;
+  if (!(await store.get('produits/' + NEPALAIS_SLUG))) {
+    const f = fiche(['saveurs-de-katmandou', 'Saveurs de Katmandou', 0, '', [], [], '', false], 5);
+    const extrait = 'Bientôt sur notre carte : un plateau aux saveurs du Népal, avec ses momos, ces raviolis vapeur servis avec une sauce tomate épicée.';
+    await store.set('produits/' + NEPALAIS_SLUG, { ...f, id: NEPALAIS_SLUG, slug: NEPALAIS_SLUG, titre: 'Plateau Saveurs de Katmandou (népalais)', origine: 'népalais',
+      rangement: 'plateaux-jour', moisPlateau: [], bientot: true, prixCents: null, coutCents: null, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux saveurs du Népal, en cours de préparation par notre chef.', '', 'Sa composition et son prix arrivent très bientôt. Une envie de momos d’ici là ? Appelez-nous, nous vous dirons quand il sera disponible.'],
+      photos: [{ ...PHOTO_NEPALAIS }], photosOrigine: [], allergenes: [], allergenesAuto: false });
+  }
+  await store.set('_migr/plateauNepalais', { at: new Date().toISOString() });
+}
+
+module.exports = { NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

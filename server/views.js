@@ -51,11 +51,13 @@ const DRAP = (() => {
     japonais: b(0, 0, 3, 2, '#fff') + '<circle cx="1.5" cy="1" r=".6" fill="#BC002D"/>',
     chinois: b(0, 0, 3, 2, '#DE2910') + '<path d="M.5 .25l.12.37h.38l-.31.23.12.37-.31-.23-.31.23.12-.37-.31-.23h.38z" fill="#FFDE00"/>',
     indien: b(0, 0, 3, .67, '#FF9933') + b(0, .67, 3, .66, '#fff') + b(0, 1.33, 3, .67, '#138808') + '<circle cx="1.5" cy="1" r=".2" fill="none" stroke="#000080" stroke-width=".05"/>',
+    /* Népal : drapeau à deux pointes (seul drapeau non rectangulaire), centré, avec la lune et le soleil blancs */
+    népalais: '<path d="M.8 .08 2.22 .98H1.36L2.22 1.92H.8z" fill="#DC143C" stroke="#003893" stroke-width=".1" stroke-linejoin="round"/><circle cx="1.12" cy=".62" r=".14" fill="#fff"/><circle cx="1.14" cy="1.5" r=".17" fill="#fff"/>',
     libanais: b(0, 0, 3, 2, '#ED1C24') + b(0, .5, 3, 1, '#fff') + '<path d="M1.5 .62l.32.55h-.2l.26.3H1.14l.26-.3h-.2z" fill="#00A651"/>',
   };
 })();
-const drapeau = o => DRAP[o] ? ` <svg class="drap" viewBox="0 0 3 2" width="18" height="12" role="img" aria-label="drapeau ${esc(o)}"><title>${esc(o)}</title>${DRAP[o]}</svg>` : '';
-const avecDrapeau = html => String(html).replace(/\((français|antillais|espagnol|japonais|chinois|indien|libanais)\)/g, (m, o) => `<span class="orig">(${o}${drapeau(o)})</span>`);
+const drapeau = o => DRAP[o] ? ` <svg class="drap${o === 'népalais' ? ' drap-np' : ''}" viewBox="${o === 'népalais' ? '.72 0 1.58 2' : '0 0 3 2'}" width="${o === 'népalais' ? 10 : 18}" height="12" role="img" aria-label="drapeau ${esc(o)}"><title>${esc(o)}</title>${DRAP[o]}</svg>` : '';
+const avecDrapeau = html => String(html).replace(/\((français|antillais|espagnol|japonais|chinois|indien|libanais|népalais)\)/g, (m, o) => `<span class="orig">(${o}${drapeau(o)})</span>`);
 const kb = (c, photo, cle = '') => photo && c.reglages?.effetBandeaux !== false ? ` kb kb${[...String(cle)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3 + 1}` : '';
 /* « Description sous la photo » : **gras**, lignes « - … » = puces (groupées en une liste), ligne vide = petit espace */
 const PUCE = /^[-•]\s+/;
@@ -271,7 +273,8 @@ ${choixSpe.map((v, i) => `
 }
 function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '' } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
-  const { prix, unite } = prixCourt(p, euros);
+  /* plateau « bientôt disponible » (champ `bientot`, ex. le plateau népalais en attendant sa carte) : pas de prix */
+  const { prix, unite } = p.bientot ? { prix: 'Bientôt disponible', unite: '' } : prixCourt(p, euros);
   const ph = p.photos?.[0];
   /* carte « en vedette » (notre champagne André Diligent sur La cave de Magnolia) : grande photo et texte complet */
   if (vedette) return `<a class="card card-vedette" href="${prodHref(p)}" data-card data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
@@ -1338,7 +1341,7 @@ function produit(c, p) {
   const R = c.reglages, T = R.tarifs || {};
   const photos = p.photos || [];
   const proches = (c.byRub.get(p.rubrique) || []).filter(x => x.slug !== p.slug).slice(0, 8);
-  const prixTxt = p.prixCents == null ? (p.prixAffiche || 'Sur devis') : euros(p.prixCents);
+  const prixTxt = p.bientot ? 'Bientôt disponible' : p.prixCents == null ? (p.prixAffiche || 'Sur devis') : euros(p.prixCents);
   /* prix selon la contenance (corbeilles) : fourchette « 78,00 € – 156,00 € » */
   const gR = (p.groupes || []).find(g => g.radio && (g.options || []).length > 1);
   const prixMax = gR && p.prixCents != null ? p.prixCents + Math.max(...gR.options.map(o => o.supCents || 0)) : null;
@@ -1364,13 +1367,13 @@ function produit(c, p) {
       <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? ` <strong class="portion">(${esc(p.contenuPortion)})</strong>` : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
-      <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
+      ${p.bientot ? `<div class="bientot"><p><b>Bientôt disponible.</b> Ce plateau est en cours de préparation : sa composition et son prix arrivent très bientôt.</p><p>Envie d’en savoir plus ou d’être prévenu dès sa sortie ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>${R.email ? ` ou écrivez-nous à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''}.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : `<form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
         ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30, ${require('./commande-plateaux').livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
 <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
         <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
-      </form>
+      </form>`}
       ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
       ${allergenesHtml(p)}
       <p class="aide">${icon.phone} Une question ? <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a></p>
@@ -1379,7 +1382,7 @@ function produit(c, p) {
   ${sections ? `<div class="compos">${sections}</div>` : ''}
 </section>
 ${proches.length ? `<section class="wrap"><div class="sec-h"><h2>Dans la même rubrique</h2><a class="lnk" href="/${esc(r.slug)}">${esc(r.nom)} ${icon.arrow}</a></div><div class="cards scroller">${proches.map(x => card(x, c, { rubNom: false })).join('')}</div></section>` : ''}
-<div class="stickybar" data-sticky><span><b>${esc(prixTxt)}</b>${p.unite && p.prixCents != null ? ' / ' + esc(p.unite) : ''}</span><button class="btn btn-vert" type="button" data-scroll-conf>Choisir</button></div>`;
+${p.bientot ? '' : `<div class="stickybar" data-sticky><span><b>${esc(prixTxt)}</b>${p.unite && p.prixCents != null ? ' / ' + esc(p.unite) : ''}</span><button class="btn btn-vert" type="button" data-scroll-conf>Choisir</button></div>`}`;
   const site = (process.env.SITE_URL || 'https://www.magnoliatraiteur.fr').replace(/\/$/, '');
   const schema = { '@context': 'https://schema.org', '@type': 'Product', name: titreTexte(p.titre), description: p.extrait, category: r.nom, image: photos.map(x => site + x.src), brand: { '@type': 'Brand', name: R.nom }, ...(p.prixCents != null ? { offers: { '@type': 'Offer', price: (p.prixCents / 100).toFixed(2), priceCurrency: 'EUR', availability: 'https://schema.org/InStock', eligibleQuantity: { '@type': 'QuantitativeValue', minValue: p.min || 1 } } } : {}) };
   return layout(c, { title: p.seoTitre || titreTexte(p.titre), description: p.seoDescription || p.extrait, body, path: prodHref(p), schema, image: photos[0]?.src, bodyClass: 'p-fiche' });

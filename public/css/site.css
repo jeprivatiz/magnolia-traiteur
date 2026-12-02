@@ -2523,3 +2523,9 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 /* petit drapeau du pays dans la parenthèse du nom des plateaux (Jean-Luc, 2026-12-02) */
 .drap { display: inline-block; width: .95em; height: auto; aspect-ratio: 3 / 2; vertical-align: -.02em; margin-left: .12em; border-radius: 2px; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .25); }
 .orig { white-space: nowrap; }
+/* drapeau du Népal : pas de cadre rectangulaire (drapeau à deux pointes) */
+.drap.drap-np { box-shadow: none; border-radius: 0; aspect-ratio: 1.58 / 2; width: .62em; }
+/* fiche « Bientôt disponible » (plateau pas encore en vente, champ bientot) */
+.bientot { margin: 22px 0; padding: 18px 20px; border: 1px solid var(--ligne); border-left: 4px solid var(--or, #c9a46a); border-radius: 10px; background: #fbf8f1; }
+.bientot p { margin: 0 0 10px; line-height: 1.55; }
+.bientot .btn { margin-top: 6px; }
