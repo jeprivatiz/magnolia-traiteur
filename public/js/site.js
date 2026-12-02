@@ -989,7 +989,7 @@
       const mbox = $('[data-pl-menu]');
       if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; if (mbox) mbox.hidden = true; return; }
       try {
-        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}`).then(x => x.json());
+        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}&pl=${encodeURIComponent(sel.all().filter(l => /plateau/i.test(l.unite || '')).map(l => l.slug + ':' + (+l.qte || 0)).join(','))}`).then(x => x.json());
         if (form.date.value !== d) return;
         dispoKo = r.ok ? '' : r.message;
         if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
