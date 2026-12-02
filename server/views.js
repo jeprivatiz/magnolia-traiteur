@@ -827,6 +827,7 @@ const LANDINGS = {
     surtitre: 'Traiteur indien · par Magnolia Traiteur',
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les épices de l’Inde à votre table',
+    minCommande: 'Sans minimum par plat · commande minimum 150 € TTC', // Jean-Luc 2026-12-02 : comme le népalais
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur indien sur Paris et l’Île-de-France', 'Tandoori, tikka massala, naans et biryani', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     avis: ['mt_49756', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169'],
     avisTitre: 'Ce que nos clients disent de nous',
