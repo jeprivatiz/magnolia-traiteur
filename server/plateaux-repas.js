@@ -212,6 +212,27 @@ async function initPlateauxRepas(store) {
   await plateauJaponais(store);
   await himalaya(store);
   await japonais18(store);
+  await origines(store);
+}
+/* Jean-Luc (2026-12-02) : l'origine entre parenthèses à côté du nom de CHAQUE plateau, « pour aider le client à choisir »
+   (ex. « Plateau Palais de l’Himalaya (indien) »). Posée dans le titre (page, fiche, sélection, devis, back-office) et dans le
+   champ `origine`. Un nouveau plateau : mettre son origine dans le titre au back-office. Une fois. */
+const ORIGINES = {
+  'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
+  'plateau-repas-saveurs-de-beyrouth': 'libanais', 'plateau-repas-fiesta-de-valence': 'espagnol', 'plateau-repas-fleur-de-kyoto': 'japonais',
+  'plateau-repas-bistrot-du-chef': 'français', 'plateau-repas-du-jour': 'français', 'plateau-repas-prestige': 'français',
+  'plateau-repas-riviera': 'français', 'plateau-repas-escale-oceane': 'français', 'plateau-repas-jardin-potager': 'français',
+  'plateau-repas-tradition-francaise': 'français',
+};
+async function origines(store) {
+  if (await store.get('_migr/plateauxOrigines')) return;
+  for (const [slug, o] of Object.entries(ORIGINES)) {
+    const p = await store.get('produits/' + slug);
+    if (!p || !p.titre) continue;
+    const titre = /\([^)]*\)\s*$/.test(p.titre) ? p.titre : `${p.titre} (${o})`;
+    await store.set('produits/' + slug, { ...p, titre, origine: o, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauxOrigines', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-01/02, confirmé en connaissance de cause) : le plateau indien s'appelle « Palais de l’Himalaya » (au lieu de
    « Palais de Jaipur »). Exception voulue à la règle « nom du fournisseur jamais visible », pour CE plateau seulement (NOM_PLATEAU_INDIEN,
@@ -1401,4 +1422,4 @@ async function bandeauCadre(store) {
   await store.set('_migr/plateauxRepasBandeauCadre', { at: new Date().toISOString() });
 }
 
-module.exports = { sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

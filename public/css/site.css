@@ -2509,3 +2509,4 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-menujour { margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; line-height: 1.45; }
 .pl-menujour ul { margin: 6px 0 0; padding-left: 0; list-style: none; }
 .pl-menujour li span { display: inline-block; min-width: 70px; color: #8a7448; font-weight: 600; }
+.lpp-pr-t h2 .lpp-pr-o { font-size: .6em; color: var(--or-2); white-space: nowrap; }
