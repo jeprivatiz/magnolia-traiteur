@@ -12,6 +12,7 @@ const { regleAcompte } = require('./devis');
 const PAY = require('./paiement-devis');
 const FAC = require('./factures');
 const PROMOS = require('./promos');
+const DPH = require('./devis-photos');
 
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36); /* change à chaque mise en ligne : force le rechargement du CSS et du JS */
 const MONO = '<img class="mono" src="/brand/monogramme.svg" alt="" width="40" height="34">';
@@ -2082,6 +2083,15 @@ function devisLieuxHtml(c, d) {
   return `<section class="dl-lieux" aria-label="Votre lieu de réception"><p class="eyebrow">${L.length > 1 ? 'Vos lieux de réception' : 'Votre lieu de réception'}</p>${L.map(carte).join('')}</section>`;
 }
 
+/* « diapo » de photos sous le devis (Jean-Luc, 2026-12-02) : une grande photo + deux petites, juste après les totaux */
+function devisPhotosHtml(c, d) {
+  const L = DPH.photosDuDevis(c, d);
+  if (!L.length) return '';
+  const g = DPH.legende(d);
+  return `<section class="dp" aria-label="${esc(g.sur + ' ' + g.titre.toLowerCase())}"><div class="dp-slide dp-n${L.length}">${L.map((x, i) => i ? `<figure class="dp-ph"><img src="${esc(x.src)}" alt="${esc(x.titre || 'Magnolia Traiteur')}" loading="lazy" decoding="async">${x.titre ? `<figcaption>${esc(x.titre)}</figcaption>` : ''}</figure>`
+    : `<figure class="dp-ph dp-g"><img src="${esc(x.src)}" alt="${esc(x.titre || g.titre)}" decoding="async"><figcaption><span>${esc(g.sur)}</span><b>${esc(g.titre)}</b><i>${x.titre ? esc(x.titre) + ' · ' : ''}Magnolia Traiteur</i></figcaption></figure>`).join('')}</div></section>`;
+}
+
 function devisPage(c, d0, t, { client, demande, apercu = false }) {
   const R = c.reglages;
   /* aperçu équipe : le devis tel que le client le recevra, sans rien envoyer ni signer */
@@ -2108,6 +2118,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   ${devisLieuxHtml(c, d)}
   ${devisLignesHtml(d)}
   ${totauxHtml(t)}
+  ${devisPhotosHtml(c, d)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
   ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}
