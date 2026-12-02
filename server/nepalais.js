@@ -11,7 +11,7 @@
 const SLUG = 'specialites-nepalaises';
 const SOUS = {
   slug: SLUG, nom: 'Spécialités népalaises', pays: 'Népal', photo: '/site/c/plateaux-repas/nepalais/momos-vapeur.webp', video: '',
-  statut: 'visible', parSections: true, titresSections: {}, bandeauPhoto: '/site/c/plateaux-repas/nepalais/momos-vapeur.webp', bandeauVideo: '',
+  statut: 'visible', parSections: true, titresSections: {}, bandeauPhoto: '/site/pays/nepal.jpg', bandeauVideo: '',
   titrePage: 'Spécialités népalaises',
   chapo: 'Momos vapeur, chow chow, daal bhaat et agneau bhutuwa : la cuisine du Népal pour vos réceptions, livrée prête à servir.',
   seoTitre: 'Traiteur népalais, momos et chow chow | Magnolia Traiteur',
@@ -57,7 +57,23 @@ function prixNepalais(carteEuros) {
   return { prixCents: Math.ceil(venteTtc / 10) * 10, coutCents: Math.round(achatTtc) };
 }
 
-async function initNepalais(store, { log = console } = {}) {
+/* Jean-Luc (2026-12-02) : en haut de la page, un monument du Népal (stupa de Boudhanath, Pexels 11974400, voir
+   data/credits-photos.md) au lieu des momos et de leur petit bol de sauce rouge. Seulement si le bandeau est encore celui
+   d'origine. Une fois. */
+async function bandeauNepal(store) {
+  if (await store.get('_migr/nepalaisBandeau')) return;
+  const R = await store.get('rubriques/saveurs-du-monde');
+  if (R && (R.sous || []).some(x => x.slug === SLUG && /momos-vapeur/.test(x.bandeauPhoto || ''))) {
+    await store.set('rubriques/saveurs-du-monde', { ...R, sous: R.sous.map(x => x.slug === SLUG && /momos-vapeur/.test(x.bandeauPhoto || '') ? { ...x, bandeauPhoto: '/site/pays/nepal.jpg' } : x) });
+  }
+  await store.set('_migr/nepalaisBandeau', { at: new Date().toISOString() });
+}
+
+async function initNepalais(store, opts = {}) {
+  await initNepalais1(store, opts);
+  await bandeauNepal(store);
+}
+async function initNepalais1(store, { log = console } = {}) {
   if (await store.get('_migr/nepalais1')) return;
   const R = await store.get('rubriques/saveurs-du-monde');
   if (!R) return;

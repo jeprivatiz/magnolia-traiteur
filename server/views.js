@@ -541,7 +541,7 @@ function introHtml(titre, texte) {
 }
 /* centre des lieux dont les pays sont trop petits ou trop nombreux pour un calcul automatique [lon, lat] */
 /* photo d'ambiance du pays derrière le globe (Pexels, licence libre, voir data/credits-photos.md) */
-const PHOTOS_PAYS = { france: 1, afrique: 1, antilles: 1, chine: 1, espagne: 1, inde: 1, italie: 1, japon: 1, liban: 1, maghreb: 1 };
+const PHOTOS_PAYS = { france: 1, afrique: 1, antilles: 1, chine: 1, espagne: 1, inde: 1, italie: 1, japon: 1, liban: 1, maghreb: 1, nepal: 1 };
 /* phrase de présentation de chaque cuisine, sous le nom du pays (modifiable par spécialité : champ phraseGlobe) */
 const PHRASES_GLOBE = {
   espagne: 'Le soleil de l’Espagne à votre table : paëlla mijotée devant vos invités, safran, fruits de mer et chorizo.',

@@ -30,6 +30,7 @@ Toutes issues de Pexels (licence Pexels : usage commercial gratuit, sans attribu
 | liban.jpg | Rochers de la Grotte aux Pigeons, Beyrouth | https://www.pexels.com/photo/drone-shot-of-pigeon-rocks-in-lebanon-12259278/ |
 | france.jpg | Tour Eiffel et la Seine, Paris (ajoutée le 2026-11-28) | https://www.pexels.com/photo/2082103/ |
 | maghreb.jpg | Chefchaouen, Maroc | https://www.pexels.com/photo/chafchaoune-from-above-22717147/ |
+| nepal.jpg | Stupa de Boudhanath, Katmandou (recadrée ; ajoutée le 2026-12-02, demande de Jean-Luc : un monument, pas de nourriture) | https://www.pexels.com/photo/buddha-temple-in-kathmandu-11974400/ (Tshiring Dorje Sherpa) |
 - Lune du globe : https://www.pexels.com/photo/full-moon-596134/ (licence Pexels), détourée et passée en noir et blanc → public/site/lune/lune.png
 - /site/c/entreprises/soiree-champagne.webp : Pexels 6405756 (soirée, collègues qui trinquent au champagne), licence Pexels, page Entreprises (cadre du formulaire).
 - /site/c/entreprises/mange-debout.webp : Pexels 16985199 (mange-debout et tabourets sous verrière), licence Pexels, page Entreprises (vignette Mobilier & matériel).
