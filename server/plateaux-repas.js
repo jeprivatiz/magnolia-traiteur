@@ -225,6 +225,7 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer3(store);
   await plateauFruitsDeMer4(store);
   await plateauFruitsDeMer5(store);
+  await plateauFruitsDeMer6(store);
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
@@ -344,6 +345,27 @@ async function plateauFruitsDeMer5(store) {
   if (p) await store.set('produits/' + MER_SLUG, { ...p, ...(p.prixCents === 6900 ? { prixCents: 7990 } : {}), ...(p.minCommandeCents === 6900 ? { minCommandeCents: 7990 } : {}),
     ...(p.coutCents === 4000 ? { coutCents: 4300 } : {}), updatedAt: new Date().toISOString() });
   await store.set('_migr/plateauFruitsDeMer5', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02, 6e version) : on ajoute un pot de tarama au saumon (achat 3 € → achat du plateau 43 € + 3 € = 46 €),
+   2 mini-plaquettes de beurre salé et du pain coupé en tranches (pas de prix d'achat donné : non comptés). Composition,
+   accroche sous le prix, allergènes et photo du tarama. Une fois. */
+const MER_EXTRAIT_6 = 'Pour 2 personnes : 12 huîtres de pleine mer, crevettes grises, bulots et un pot de tarama au saumon, avec pain en tranches et beurre salé.';
+async function plateauFruitsDeMer6(store) {
+  if (await store.get('_migr/plateauFruitsDeMer6')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) {
+    const sp = (p.sousPhoto || []).slice();
+    if (!sp.some(l => /tarama/i.test(l))) {
+      const i = sp.findIndex(l => /^- \*\*Bulots\*\*/.test(l));
+      sp.splice(i >= 0 ? i + 1 : sp.length, 0, '- **Tarama** : un pot de tarama au saumon', '- **Pain et beurre** : pain coupé en tranches et 2 mini-plaquettes de beurre salé');
+    }
+    const ext = p.extrait === MER_EXTRAIT_3 ? MER_EXTRAIT_6 : p.extrait;
+    const photos = (p.photos || []).some(ph => /tarama/.test(ph?.src || ph)) ? p.photos : [...(p.photos || []), { src: MER_BLANC('tarama-v2'), alt: 'Tarama' }];
+    const allergenes = [...new Set([...(p.allergenes || []), 'Poissons', 'Œufs', 'Gluten', 'Lait'])];
+    await store.set('produits/' + MER_SLUG, { ...p, sousPhoto: sp, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), photos, allergenes,
+      ...(p.coutCents === 4300 ? { coutCents: 4600 } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauFruitsDeMer6', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
