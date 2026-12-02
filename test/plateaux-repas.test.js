@@ -44,8 +44,10 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.deepEqual(TOUS.map(p => p.slug).filter(s => !INC.includes(s) && s !== 'plateau-repas-du-jour'), ['plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-escale-oceane', 'plateau-repas-jardin-potager'], 'Prestige puis les 3 plateaux froids');
     assert.equal(TOUS.length, 12, 'les 2 incontournables rétablis + Bistrot du chef + Palais de Jaipur + Saveurs de Beyrouth + Fiesta de Valence + Fleur de Kyoto');
     { const x = c.bySlug.get('plateau-repas-fleur-de-kyoto'); assert.equal(x.titre, 'Plateau Fleur de Kyoto (japonais)'); assert.equal(x.statut, 'visible'); assert.equal(x.rangement, 'plateaux-jour'); assert.equal(x.prixCents, 2790); assert.equal(x.coutCents, 1790);
-      assert.deepEqual(x.groupes.map(g => g.id), ['entree', 'dessert', 'boisson', 'sac']); assert.deepEqual(x.groupes.slice(0, 2).map(g => g.options.length), [2, 3]);
-      const b = x.groupes[2]; assert.ok(b.libre && b.facultatif); assert.ok(b.options.some(o => /Asahi/.test(o.label) && o.supCents === 300)); assert.ok(!b.options.some(o => /Tsingtao/.test(o.label)));
+      assert.deepEqual(x.groupes.map(g => g.id), ['entree', 'dessert', 'couverts', 'boisson', 'sac']); assert.deepEqual(x.groupes.slice(0, 3).map(g => g.options.length), [2, 3, 2]);
+      assert.ok(x.groupes[2].options.some(o => o.label === 'Baguettes') && !x.groupes[2].libre && x.groupes[2].par === 'plateau'); assert.ok(x.sousPhoto.some(l => /^- \*\*Couverts au choix/.test(l)));
+      for (const s of INC.filter(y => y !== 'plateau-repas-fleur-de-kyoto')) assert.ok(!(c.bySlug.get(s).groupes || []).some(g => g.id === 'couverts'), 'baguettes seulement sur le japonais : ' + s);
+      const b = x.groupes[3]; assert.ok(b.libre && b.facultatif); assert.ok(b.options.some(o => /Asahi/.test(o.label) && o.supCents === 300)); assert.ok(!b.options.some(o => /Tsingtao/.test(o.label)));
       assert.ok(x.sousPhoto.some(l => /18 pièces : 6 sushis saumon, 6 California rolls en assortiment et 6 makis en assortiment, avec wasabi, sauce soja salée et sauce soja sucrée/.test(l)) && x.sousPhoto.some(l => /Asahi 33 cl 3 €/.test(l)));
       assert.match(x.extrait, /^18 pièces : 6 sushis saumon, 6 California rolls et 6 makis/); assert.equal(x.description[0], x.extrait); assert.ok(x.sousPhoto.some(l => /^Livré.*sauce soja sucrée/.test(l))); assert.ok(!x.sousPhoto.concat(x.extrait).some(l => /fait maison/i.test(l)));
       assert.equal(x.photos[0].src, '/site/c/plateaux-repas/tradition-francaise-v3.webp'); }
