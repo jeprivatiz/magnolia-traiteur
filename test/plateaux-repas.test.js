@@ -307,4 +307,27 @@ test('vins des plateaux repris de La cave : Brouilly, Jarras, Pink Flamingo, au 
   p = await store.get('produits/plateau-repas-x'); o = p.groupes[0].options;
   assert.equal(o[1].label, 'Vin rouge Brouilly AOC (bouteille 75 cl)'); assert.equal(o[1].coutCents, 1592); assert.equal(o[3].label, 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)'); assert.equal(o[3].supCents, 1750);
   assert.equal(o[2].supCents, 1890); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC 19,90 €/);
+  /* prix corrigé ensuite dans La cave : reporté sur les plateaux */
+  await store.set('produits/brouilly-aoc', { ...(await store.get('produits/brouilly-aoc')), prixCents: 2190 });
+  await PR.vinsPlateaux(store);
+  p = await store.get('produits/plateau-repas-x');
+  assert.equal(p.groupes[0].options[1].supCents, 2190); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC 21,90 €/);
+});
+
+test('fiches Brouilly, Jarras, Pink Flamingo mises en place dans La cave et sur les plateaux (Jean-Luc, 2026-12-02)', async () => {
+  const PR = require('../server/plateaux-repas');
+  const db = new Map();
+  const store = { get: async k => db.get(k) ?? null, set: async (k, v) => { db.set(k, v); }, list: async col => [...db].filter(([k]) => k.startsWith(col + '/')).map(([k, data]) => ({ id: k.slice(col.length + 1), data })) };
+  await store.set('produits/chardonnay-bio-du-domaine-royal-de-jarras', { slug: 'chardonnay-bio-du-domaine-royal-de-jarras', rubrique: 'boissons', titre: 'Chardonnay bio du Domaine Royal de Jarras', prixCents: null, prixTexte: 'Sur devis', statut: 'masque', masqueCave: true });
+  await store.set('produits/pink-flamingo-origine-gris-de-camargue-bio', { slug: 'pink-flamingo-origine-gris-de-camargue-bio', rubrique: 'boissons', titre: 'Pink Flamingo Origine, gris de Camargue bio', prixCents: null, statut: 'masque' });
+  await store.set('produits/jean-des-valanges-chardonnay-blanc', { slug: 'jean-des-valanges-chardonnay-blanc', rubrique: 'boissons', titre: 'Jean des Valanges Chardonnay, vin blanc', prixCents: 1590, coutCents: 1000 });
+  await store.set('produits/plateau-repas-x', { slug: 'plateau-repas-x', rubrique: 'plateaux-repas', groupes: [{ id: 'alcool', options: [
+    { id: 'bouteille-vin-rouge', label: 'Vin rouge X (bouteille 75 cl)', supCents: 1590 }, { id: 'bouteille-vin-blanc', label: 'Vin blanc Jean des Valanges Chardonnay (bouteille 75 cl)', supCents: 1590 }, { id: 'bouteille-vin-rose', label: 'Vin rosé Z (bouteille 75 cl)', supCents: 1590 }] }] });
+  await PR.initPlateauxRepas(store);
+  const j = await store.get('produits/chardonnay-bio-du-domaine-royal-de-jarras');
+  assert.equal(j.statut, 'visible'); assert.equal(j.prixCents, 1590); assert.equal(j.coutCents, 1000); assert.equal(j.prixTexte, null); assert.equal(j.rangement, 'vins-blancs');
+  const b = await store.get('produits/brouilly-vin-rouge');
+  assert.equal(b.statut, 'visible'); assert.equal(b.prixCents, 1590); assert.equal(b.rangement, 'vins-rouges');
+  const o = (await store.get('produits/plateau-repas-x')).groupes.find(g => g.id === 'alcool').options;
+  assert.deepEqual(o.map(x => x.label), ['Vin rouge Brouilly (bouteille 75 cl)', 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)', 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)']);
 });

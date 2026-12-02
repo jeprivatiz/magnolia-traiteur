@@ -231,6 +231,7 @@ async function initPlateauxRepas(store) {
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
   await plateauNepalaisPhotos(store);
+  await vinsFichesCave(store);
   await vinsPlateaux(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
@@ -1487,13 +1488,44 @@ const VINS_PLATEAUX = [
   ['bouteille-vin-rose', 'Vin rosé', /flamingo/i],
 ];
 const titreVin = t => String(t || '').replace(/,\s*vin (rouge|blanc|rosé)$/i, '').replace(/\s*\(.*\)$/, '').trim();
+/* Jean-Luc (2026-12-02, redemandé) : Brouilly, Chardonnay bio du Domaine Royal de Jarras et Pink Flamingo tout de suite sur les
+   plateaux. Fiche Brouilly créée dans La cave ; Jarras et Pink Flamingo (anciennes fiches masquées « Sur devis ») rendues
+   visibles. Prix provisoire = celui des vins des plateaux jusqu'ici (15,90 € TTC, achat repris de l'ancien vin) :
+   Jean-Luc le corrige dans La cave de Magnolia, et vinsPlateaux reporte le nouveau prix sur les plateaux. Une fois. */
+const VINS_FICHES = [
+  { re: /brouilly/i, slug: 'brouilly-vin-rouge', ancien: 'jean-des-valanges-pinot-noir-rouge', rangement: 'vins-rouges', titre: 'Brouilly, vin rouge',
+    extrait: 'Un beaujolais cru, fruité et souple, bouteille de 75 cl.',
+    description: ['Un cru du Beaujolais, fruité et souple, aux notes de fruits rouges : il accompagne aussi bien un plateau repas qu’un buffet.', 'Bouteille de 75 cl. À consommer avec modération.'],
+    photo: ['https://images.pexels.com/photos/312080/pexels-photo-312080.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Vin rouge versé dans un verre'] },
+  { re: /jarras/i, slug: 'chardonnay-bio-du-domaine-royal-de-jarras', ancien: 'jean-des-valanges-chardonnay-blanc', rangement: 'vins-blancs' },
+  { re: /flamingo/i, slug: 'pink-flamingo-origine-gris-de-camargue-bio', ancien: 'batti-batti-2024-rose', rangement: 'vins-roses' },
+];
+async function vinsFichesCave(store) {
+  if (await store.get('_migr/vinsFichesCave')) return;
+  const produits = (await store.list('produits')).map(x => x.data).filter(Boolean);
+  for (const v of VINS_FICHES) {
+    const a = await store.get('produits/' + v.ancien);
+    const prixCents = 1590, coutCents = a?.coutCents ?? Math.round(prixCents * 0.8);
+    const x = produits.find(p => p.slug === v.slug) || produits.find(p => p.rubrique === 'boissons' && v.re.test((p.titre || '') + ' ' + (p.slug || '')));
+    if (x) {
+      if (x.prixCents > 0 && x.statut !== 'masque') continue;
+      await store.set('produits/' + x.slug, { ...x, rubrique: 'boissons', rangement: v.rangement, masqueCave: false, statut: 'visible', prixCents: x.prixCents > 0 ? x.prixCents : prixCents,
+        coutCents: x.coutCents ?? coutCents, prixTexte: null, unite: 'bouteille', min: 1, tva: 20, updatedAt: new Date().toISOString() });
+    } else if (v.titre) {
+      await store.set('produits/' + v.slug, { id: v.slug, slug: v.slug, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: v.rangement, titre: v.titre,
+        prixCents, coutCents, prixTexte: null, unite: 'bouteille', min: 1, minimumTexte: null, extrait: v.extrait, description: v.description, sections: [], details: [],
+        photos: [{ src: v.photo[0], alt: v.photo[1] }], video: null, groupes: [], variantes: [], regles: {}, ordre: 5, statut: 'visible', maison: false, tva: 20,
+        allergenes: ['Sulfites'], aCompleter: false, createdAt: new Date().toISOString() });
+    }
+  }
+  await store.set('_migr/vinsFichesCave', { at: new Date().toISOString() });
+}
 async function vinsPlateaux(store) {
-  const fait = (await store.get('_migr/plateauxVinsCave')) || {};
-  if (VINS_PLATEAUX.every(([id]) => fait[id])) return;
+  /* pas une migration unique : relancé au démarrage et à chaque enregistrement d'une boisson, pour que le prix corrigé
+     dans La cave de Magnolia arrive aussi sur les plateaux (rien n'est réécrit si rien n'a changé) */
   const cave = (await store.list('produits')).map(x => x.data).filter(p => p && p.rubrique === 'boissons' && p.prixCents > 0 && !/demi-bouteille/.test(p.slug || ''));
   const nouv = {};
   for (const [id, nom, re] of VINS_PLATEAUX) {
-    if (fait[id]) continue;
     const c = cave.filter(p => re.test((p.titre || '') + ' ' + (p.slug || ''))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque'))[0];
     if (!c) continue;
     const label = `${nom} ${titreVin(c.titre)} (bouteille 75 cl)`;
@@ -1507,9 +1539,9 @@ async function vinsPlateaux(store) {
     const a = groupes.find(g => g.id === 'alcool');
     const liste = a.options.filter(o => /^bouteille-/.test(o.id)).map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ');
     const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boissons alcoolisées en supplément/.test(l) ? l.replace(/bouteilles de 75 cl à partager : .*? TTC/, 'bouteilles de 75 cl à partager : ' + liste + ' TTC') : l);
+    if (JSON.stringify(groupes) === JSON.stringify(p.groupes) && JSON.stringify(sousPhoto) === JSON.stringify(p.sousPhoto || [])) continue;
     await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
   }
-  await store.set('_migr/plateauxVinsCave', { ...fait, ...Object.fromEntries(Object.keys(nouv).map(k => [k, new Date().toISOString()])) });
 }
 
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
