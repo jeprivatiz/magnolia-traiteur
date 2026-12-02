@@ -1,0 +1,21 @@
+name: Aperçu photos (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-2rjxva]
+    paths: [.github/workflows/apercu-photos.yml]
+permissions:
+  contents: write
+jobs:
+  apercu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p apercu-photos && cd apercu-photos
+          dl() { curl -fsSL -A "Mozilla/5.0" -o "$1-$2.jpg" "https://images.pexels.com/photos/$2/pexels-photo-$2.jpeg?auto=compress&cs=tinysrgb&w=$3" || echo "échec $1 $2"; }
+          for x in fjord:8148261 fjord:9275172 fjord:6169448 fjord:9691647 italie:7474109 italie:8775043 italie:5876 grec:38299607 grec:7474082 grec:1211887 ny:40103780 ny:19712196 ny:20031868 thai:2059153 thai:34699471 thai:10563266 thai:4985536 maroc:1618952 maroc:1618955 liban:5944 liban:21856018 seville:33389174 seville:4871277 seville:4765652 terroir:13084371 terroir:13728915 terroir:26838688 rive:8935365 rive:6545671 rive:299348; do dl "${x%%:*}" "${x##*:}" 2000; done
+          ls -la
+      - run: |
+          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add apercu-photos; git commit -m "Aperçu photos (temporaire)" && git push
