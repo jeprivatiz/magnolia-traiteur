@@ -3264,3 +3264,94 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .dc-ap .row { justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .pc-caution { margin-top: 8px; }
 @media (max-width: 700px) { .dc-ouv .g4 { grid-template-columns: 1fr 1fr; } }
+
+/* Fiches techniques des plateaux repas (Jean-Luc, 2026-12-02) : cadre de la fiche produit + onglet Plateaux repas › Fiches techniques */
+.ft { border: 2px solid var(--or-2); background: linear-gradient(180deg, #fbf7ee, var(--carte) 120px); }
+.ft .bh { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.ft .bh h2 { margin: 0; }
+.ft input, .ft select, .ft textarea { background: #fffdf8; border: 1.5px solid #d9cdb2; border-radius: 8px; color: var(--texte); }
+.ft input:focus, .ft select:focus, .ft textarea:focus { border-color: var(--or); outline: 2px solid rgba(176, 138, 79, .25); }
+.ft input[readonly], .ft select:disabled, .ft textarea[readonly] { background: var(--doux); }
+.ft-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.ft-els { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ft-el { border: 1px solid #e3d8bf; border-left: 4px solid var(--or); border-radius: 12px; padding: 10px 12px; background: #fffcf5; }
+.ft-eh { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px auto; gap: 8px; align-items: end; }
+.ft-eh label { font-size: .8rem; color: var(--gris); display: flex; flex-direction: column; gap: 3px; margin: 0; }
+.ft-eh input { width: 100%; padding: 7px 9px; font: inherit; font-size: .95rem; }
+.ft-et input { font-weight: 600; color: var(--vert); }
+.ft-u { display: flex; align-items: center; gap: 5px; } .ft-u small { color: var(--gris); white-space: nowrap; }
+.ft-tw { overflow-x: auto; margin-top: 8px; }
+.ft-ig { width: 100%; border-collapse: collapse; min-width: 560px; }
+.ft-ig th { text-align: left; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: #6a5530; background: #f3ecdc; padding: 5px 6px; font-weight: 600; }
+.ft-ig th.n, .ft-ig td.n { text-align: right; white-space: nowrap; }
+.ft-ig td { padding: 4px 6px; border-bottom: 1px solid #eee5d2; vertical-align: middle; }
+.ft-ig input, .ft-ig select { width: 100%; padding: 6px 8px; font: inherit; font-size: .92rem; }
+.ft-ig input.num { width: 84px; text-align: right; }
+.ft-ig td:nth-child(3) select { width: 82px; }
+.ft-px { display: flex; align-items: center; gap: 4px; } .ft-px small { color: var(--gris); white-space: nowrap; font-size: .78rem; }
+.ft-x { border: 0; background: #f6e3df; color: var(--rouge); width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 1.05rem; line-height: 1; }
+.ft-ef { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; font-size: .85rem; color: var(--gris); }
+.ft-ef b { color: var(--texte); }
+.ft-manq { color: var(--orange); }
+.ft-prep { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; margin: 4px 0 0; }
+.ft-prep textarea { width: 100%; padding: 7px 9px; font: inherit; font-size: .92rem; }
+.ft-eadd { align-self: flex-start; border-style: dashed; }
+.ft-som { position: sticky; top: 70px; background: #1d3b2f; color: #f4efe3; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ft-som h3 { color: #f2d79f; margin: 0 0 2px; } .ft-som h3 small { color: #cfc6b0; font-weight: 400; }
+.ft-som p { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; }
+.ft-som p span small { display: block; color: #cfc6b0; font-size: .75rem; }
+.ft-som p b { white-space: nowrap; }
+.ft-som b.pos { color: #9fe0b3; } .ft-som b.neg { color: #ff9c8f; } .ft-som .muted { color: #cfc6b0; }
+.ft-som .ft-manq { color: #f6c27a; display: block; }
+.ft-som label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: #e7dcc4; margin: 0; }
+.ft-som input { width: 100%; padding: 6px 8px; text-align: right; font: inherit; background: #fffdf8; color: #1f2a24; }
+.ft-som .ft-u small { color: #cfc6b0; }
+.ft-mo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ft-rv { border-top: 1px solid rgba(242, 215, 159, .35); border-bottom: 1px solid rgba(242, 215, 159, .35); padding: 7px 0; font-size: 1.05rem !important; }
+.ft-rv b { color: #f2d79f; }
+.ft-bas { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ft-bas label { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; }
+.ft-bas input, .ft-bas textarea { width: 100%; padding: 7px 9px; font: inherit; font-size: .92rem; }
+.ft-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+@media (max-width: 900px) {
+  .ft-grid { grid-template-columns: 1fr; }
+  .ft-som { position: static; }
+  .ft-eh { grid-template-columns: 1fr 1fr; }
+  .ft-eh .ft-en { grid-column: 1 / -1; order: -1; }
+}
+/* onglet : les photos des plateaux, « 📋 Fiche technique » dessus */
+.ftc-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 10px; }
+.ftc { border: 1px solid #e3d8bf; border-radius: 14px; overflow: hidden; background: #fffcf5; display: flex; flex-direction: column; }
+.ftc.masq { opacity: .75; }
+.ftc-ph { position: relative; display: block; aspect-ratio: 4 / 3; background: #efe7d6; }
+.ftc-ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+.ftc-ph:hover img { transform: scale(1.04); }
+.ftc-btn { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); white-space: nowrap; background: linear-gradient(135deg, #c9a56b, #b08a4f); color: #1d3b2f; font-weight: 600; border-radius: 999px; padding: 8px 16px; box-shadow: 0 4px 14px rgba(0, 0, 0, .28); text-decoration: none; }
+.ftc-tx { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+.ftc-tx small { color: var(--gris); }
+.ftc-ch { min-height: 1em; }
+.ftc-m { margin-top: 14px; } .ftc-m summary { cursor: pointer; font-weight: 600; color: var(--gris); }
+@media (prefers-color-scheme: dark) {
+  .ft { background: var(--carte); }
+  .ft-el, .ftc { background: #1d2723; border-color: #3a4740; }
+  .ft input, .ft select, .ft textarea { background: #fffdf8; color: #1f2a24; }
+  .ft-ig th { background: #2a342f; color: #e0c48f; }
+  .ft-ig td { border-color: #33403a; }
+}
+/* fiche technique sur téléphone : chaque ingrédient en petite carte (plus de tableau qui défile de côté) */
+@media (max-width: 640px) {
+  .ft-tw { overflow: visible; }
+  .ft-ig { min-width: 0; }
+  .ft-ig thead { display: none; }
+  .ft-ig, .ft-ig tbody { display: block; }
+  .ft-ig tr { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; padding: 8px 0; border-bottom: 1px solid #eee5d2; position: relative; }
+  .ft-ig td { display: block; border: 0; padding: 0; }
+  .ft-ig td:first-child { grid-column: 1 / -1; padding-right: 36px; }
+  .ft-ig td:last-child { position: absolute; top: 10px; right: 0; }
+  .ft-ig td:nth-child(5) { grid-column: 1 / -1; text-align: left; font-size: .85rem; color: var(--gris); }
+  .ft-ig td:nth-child(5)::before { content: 'Coût : '; }
+  .ft-ig input.num, .ft-ig td:nth-child(3) select { width: 100%; }
+  .ft-eh { grid-template-columns: 1fr 100px 44px; }
+  .ft-eh .ft-en { grid-column: 1 / -1; }
+  .ft-edel { padding: 6px; min-width: 0; }
+}

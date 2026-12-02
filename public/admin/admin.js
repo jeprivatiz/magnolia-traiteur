@@ -671,15 +671,16 @@
     const d = PL.d = await api(A + '/plateaux');
     PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
     PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
-    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures'].includes(onglet) ? onglet : 'commandes';
+    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures', 'fiches'].includes(onglet) ? onglet : 'commandes';
+    if (tab === 'fiches') PL.fiches = (await api(A + '/fiches-techniques')).plateaux;
     if (tab === 'comptes') PL.comptes = await api(A + '/plateaux/comptes');
     if (tab === 'ouvertures') PL.dc = await api(A + '/comptes-demandes');
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
-    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : plCommandes(d)));
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : tab === 'fiches' ? plFiches(PL.fiches) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
   const plVitrine = d => `<section class="box pl-vit" data-plx="vitrine" data-resume="${(() => { const v = d.vitrine || [], k = v.filter(p => p.rupture).length; return `${v.length - k} en vente${k ? ` · ${k} retiré${k > 1 ? 's' : ''}` : ''}`; })()}"><h2>🍱 Plateaux en vente sur le site</h2>
@@ -977,6 +978,7 @@
   };
   plateaux.after = onglet => {
     plPliage(onglet || 'commandes');
+    $$('[data-ftgo]').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem('mg_ft_go', a.dataset.ftgo); } catch { /* rien */ } }));
     if (onglet === 'ouvertures') plOuverturesBrancher();
     $$('[data-plxtout]').forEach(b => b.addEventListener('click', () => plToutPlier(onglet || 'commandes', b.dataset.plxtout === '1')));
     $$('[data-pdjfl]').forEach(b => b.addEventListener('click', () => { const tr = b.closest('tr'), ouvert = tr.classList.contains('pdj-plie'); tr.classList.toggle('pdj-plie', !ouvert); b.setAttribute('aria-expanded', String(ouvert)); plxSauve(['dujour:jj-' + tr.dataset.pdjj], ouvert); if (ouvert) tr.querySelector('[data-pdjk]')?.focus(); }));
@@ -5605,11 +5607,140 @@
   }
 
 
+  /* ---------- Fiches techniques des plateaux repas (Jean-Luc, 2026-12-02) : server/fiches-techniques.js ----------
+     INTERNE. Sur la fiche produit d'un plateau : composition, grammages, ingrédients (quantité, unité, prix d'achat HT), préparation
+     pour le cuisinier, emballage, main d'œuvre → coût matière, prix de revient et marge, en direct. Bouton « 📋 Fiche technique » =
+     document A4 (coûts + fiche cuisine sans prix), PDF sur iPhone. Onglet Plateaux repas › Fiches techniques : toutes les photos. */
+  const FT_RUB = 'plateaux-repas', FT_UNITES = ['g', 'kg', 'ml', 'cl', 'l', 'pièce'];
+  const FT_BASE = { g: ['kg', 1 / 1000], kg: ['kg', 1], ml: ['l', 1 / 1000], cl: ['l', 1 / 100], l: ['l', 1], 'pièce': ['pièce', 1] };
+  const FT_G = { g: 1, kg: 1000, ml: 1, cl: 10, l: 1000 };
+  const ftEstPlateau = p => !!p && (p.rubrique === FT_RUB || (p.autresRubriques || []).includes(FT_RUB)) && /plateau/i.test(p.unite || '');
+  const ftDoc = id => `${A}/fiches-techniques/${encodeURIComponent(id)}/document`;
+  const ftNb = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
+  const ftAff = n => n == null ? '' : String(Math.round(n * 1000) / 1000).replace('.', ',');
+  const ftCoutI = i => { const q = ftNb(i.qte); return q == null || i.prixCents == null ? null : Math.round(q * (FT_BASE[i.unite] || FT_BASE['pièce'])[1] * i.prixCents); };
+  const ftPoids = g => g >= 1000 ? ftAff(Math.round(g / 10) / 100) + ' kg' : ftAff(Math.round(g)) + ' g';
+  /* mêmes calculs que le serveur : éléments « au choix » (même titre) → le plus cher est compté */
+  function ftCalculs(F, { venteTtc, achatTtcC, tva }) {
+    const k = 1 + (+tva || 10) / 100;
+    const E = F.elements.map(e => { const L = e.ingredients.filter(i => i.nom); const c = L.map(ftCoutI); return { cout: c.reduce((t, x) => t + (x || 0), 0), manq: c.filter(x => x == null).length, poids: Math.round(L.reduce((t, i) => t + (ftNb(i.qte) || 0) * (FT_G[i.unite] || 0), 0)), grammes: ftNb(e.grammes) }; });
+    const grp = new Map(); F.elements.forEach((e, i) => { const key = /choix/i.test(e.titre || '') ? 'c:' + e.titre.toLowerCase() : 'e:' + i; if (!grp.has(key)) grp.set(key, []); grp.get(key).push(E[i]); });
+    const G = [...grp.values()];
+    E.forEach(e => { const g = G.find(x => x.includes(e)); e.auChoix = g.length > 1; e.compte = !e.auChoix || e === g.reduce((m, x) => x.cout > m.cout ? x : m, g[0]); });
+    const matiere = G.reduce((t, g) => t + Math.max(...g.map(e => e.cout)), 0);
+    const emb = F.emballageCents || 0, mo = ftNb(F.moMinutes) != null && F.tauxHoraireCents != null ? Math.round(ftNb(F.moMinutes) / 60 * F.tauxHoraireCents) : 0;
+    const revient = matiere + emb + mo, venteHt = venteTtc == null ? null : Math.round(venteTtc / k), achat = achatTtcC == null ? null : Math.round(achatTtcC / k);
+    const marge = b => venteHt == null || !b ? null : { e: venteHt - b, pc: venteHt ? Math.round(1000 * (venteHt - b) / venteHt) / 10 : 0 };
+    return { E, matiere, manq: E.reduce((t, e) => t + (e.compte ? e.manq : 0), 0), emb, mo, revient, venteTtc, venteHt, achat, mR: revient ? marge(revient) : null, mA: achat != null ? marge(achat) : null, poids: G.reduce((t, g) => t + Math.max(...g.map(e => e.grammes ?? e.poids ?? 0)), 0), auChoix: E.some(e => e.auChoix) };
+  }
+  const ftIngVide = () => ({ nom: '', qte: null, unite: 'g', prixCents: null });
+  function ftMonter(id, p, form) {
+    const box = $('[data-ft]'); if (!box) return;
+    const lecture = !peut('produits');
+    let F = null, sale = false;
+    const marque = v => { sale = v; const s = $('[data-ftetat]', box); if (s) s.textContent = v ? 'Modifications non enregistrées' : F?.majLe ? `✓ Enregistrée le ${new Date(F.majLe).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${F.majPar ? ' par ' + F.majPar : ''}` : F?.prerempli ? 'Pré-remplie d’après la composition : à compléter puis enregistrer' : ''; };
+    const prixActuels = () => ({ venteTtc: toCents(form.prix.value), achatTtcC: achatTtc(toCents(form.cout.value), form.tva.value), tva: form.tva.value });
+    const ro = lecture ? ' readonly' : '';
+    const ligneIng = (i, j) => `<tr data-i="${j}"><td><input data-ik="nom" value="${esc(i.nom)}" placeholder="Ex. filet de poulet"${ro}></td><td><input data-ik="qte" class="num" value="${esc(ftAff(i.qte))}" inputmode="decimal" placeholder="?"${ro}></td>
+      <td><select data-ik="unite"${lecture ? ' disabled' : ''}>${FT_UNITES.map(u => `<option${u === i.unite ? ' selected' : ''}>${u}</option>`).join('')}</select></td>
+      <td><span class="ft-px"><input data-ik="prix" class="num" value="${esc(fromCents(i.prixCents))}" inputmode="decimal" placeholder="?"${ro}><small data-par>€ / ${FT_BASE[i.unite]?.[0] || 'pièce'}</small></span></td>
+      <td class="n" data-cout></td><td>${lecture ? '' : '<button type="button" class="ft-x" data-idel title="Retirer cet ingrédient" aria-label="Retirer cet ingrédient">×</button>'}</td></tr>`;
+    const elHtml = (e, i) => `<article class="ft-el" data-e="${i}"><div class="ft-eh">
+        <label class="ft-et">Élément<input data-k="titre" value="${esc(e.titre)}" placeholder="Entrée, Plat…" list="ft-titres"${ro}></label>
+        <label class="ft-en">Composition<input data-k="nom" value="${esc(e.nom)}" placeholder="Ex. Colombo de poulet et son riz"${ro}></label>
+        <label class="ft-eg">Grammage<span class="ft-u"><input data-k="grammes" class="num" value="${esc(ftAff(e.grammes))}" inputmode="decimal" placeholder="?"${ro}><small>g</small></span></label>
+        ${lecture ? '' : '<button type="button" class="btn ghost sm ft-edel" data-edel title="Retirer cet élément">🗑</button>'}</div>
+      <div class="ft-tw"><table class="ft-ig"><thead><tr><th>Ingrédient</th><th>Quantité</th><th>Unité</th><th>Prix d’achat HT</th><th class="n">Coût HT</th><th></th></tr></thead><tbody>${e.ingredients.map(ligneIng).join('')}</tbody></table></div>
+      <div class="ft-ef">${lecture ? '' : '<button type="button" class="btn ghost sm" data-iadd>+ Ajouter un ingrédient</button>'}<span class="ft-es" data-es></span></div>
+      <label class="ft-prep">Préparation pour le cuisinier <small class="muted">(étapes, cuisson, température, dressage de cet élément)</small><textarea data-k="preparation" rows="3" placeholder="Ex. 1. Faire revenir le poulet… 2. Cuire 25 min à feu doux…"${ro}>${esc(e.preparation || '')}</textarea></label></article>`;
+    const draw = () => {
+      box.innerHTML = `<div class="bh"><h2>📋 Fiche technique <small class="muted">interne · jamais visible sur le site</small></h2><a class="btn vt-or" data-ftdoc href="${ftDoc(id)}" target="_blank" rel="noopener">📋 Voir / imprimer la fiche technique</a></div>
+        <p class="muted sm">Pour <b>un plateau</b> : chaque élément avec son grammage, ses ingrédients (quantité, unité et prix d’achat HT au kilo, au litre ou à la pièce) et la préparation pour le cuisinier. Le coût matière, le prix de revient et la marge se calculent tout seuls. Ce qui est inconnu reste vide : complétez au fur et à mesure.${F.prerempli ? ' <b>Pré-remplie d’après la composition du plateau</b> : vérifiez, complétez, puis enregistrez.' : ''}</p>
+        <datalist id="ft-titres">${['Entrée', 'Plat', 'Accompagnement', 'Fromage', 'Pain', 'Dessert', 'Boisson', 'Entrée (au choix)', 'Plat (au choix)', 'Dessert (au choix)', 'Sauce', 'Condiments'].map(x => `<option value="${x}">`).join('')}</datalist>
+        <div class="ft-grid"><div class="ft-els">${F.elements.map(elHtml).join('')}${lecture ? '' : '<button type="button" class="btn ghost ft-eadd" data-eadd>+ Ajouter un élément (entrée, plat, sauce…)</button>'}</div>
+        <aside class="ft-som" data-som></aside></div>
+        <div class="ft-bas"><div class="g2"><label>Temps de préparation <small class="muted">(ex. 12 min par plateau)</small><input data-g="tempsPrepa" value="${esc(F.tempsPrepa || '')}"${ro}></label>
+          <label>Conservation<input data-g="conservation" value="${esc(F.conservation || '')}"${ro}></label></div>
+          <label>Assemblage du plateau <small class="muted">(une étape par ligne)</small><textarea data-g="assemblage" rows="5"${ro}>${esc((F.assemblage || []).join('\n'))}</textarea></label>
+          <label>Remarques pour la cuisine<textarea data-g="remarques" rows="2"${ro}>${esc(F.remarques || '')}</textarea></label></div>
+        <div class="ft-act">${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier la fiche technique.</p>' : '<button type="button" class="btn vt-or" data-ftsave>💾 Enregistrer la fiche technique</button><button type="button" class="btn ghost" data-ftreset>↺ Repartir de la composition du plateau</button>'}<span class="muted sm" data-ftetat></span></div>`;
+      calc(); marque(sale);
+    };
+    const calc = () => {
+      const C = ftCalculs(F, prixActuels());
+      $$('.ft-el', box).forEach((el, i) => {
+        const e = F.elements[i], c = C.E[i];
+        $$('tbody tr', el).forEach((tr, j) => { const v = ftCoutI(e.ingredients[j]); $('[data-cout]', tr).innerHTML = v == null ? '<span class="ft-manq">—</span>' : euros(v); $('[data-par]', tr).textContent = '€ / ' + (FT_BASE[e.ingredients[j].unite]?.[0] || 'pièce'); });
+        $('[data-es]', el).innerHTML = `Coût de l’élément : <b>${euros(c.cout)}</b>${c.manq ? ` · <span class="ft-manq">${c.manq} prix ou quantité manquant${c.manq > 1 ? 's' : ''}</span>` : ''}${c.poids ? ` · ingrédients pesés : ${ftPoids(c.poids)}` : ''}${c.auChoix ? (c.compte ? ' · <b>✓ compté</b> (choix le plus cher)' : ' · non compté (un autre choix coûte plus)') : ''}`;
+      });
+      const mg = m => m ? `<b class="${m.e < 0 ? 'neg' : 'pos'}">${euros(m.e)} · ${String(m.pc).replace('.', ',')} %</b>` : '<span class="muted">—</span>';
+      $('[data-som]', box).innerHTML = `<h3>💰 Coûts d’un plateau <small>HT</small></h3>
+        <p><span>Coût matière${C.auChoix ? ' <small>(le choix le plus cher)</small>' : ''}</span><b>${euros(C.matiere)}</b></p>${C.manq ? `<p class="ft-manq sm">⚠ ${C.manq} ingrédient${C.manq > 1 ? 's' : ''} sans prix ou sans quantité : coût partiel.</p>` : ''}
+        <label>Emballage, couverts, serviette <span class="ft-u"><input data-g="emballage" class="num" value="${esc(fromCents(F.emballageCents))}" inputmode="decimal" placeholder="?"${ro}><small>€ HT</small></span></label>
+        <div class="ft-mo"><label>Main d’œuvre <span class="ft-u"><input data-g="moMinutes" class="num" value="${esc(ftAff(F.moMinutes))}" inputmode="decimal" placeholder="?"${ro}><small>min</small></span></label><label>à <span class="ft-u"><input data-g="taux" class="num" value="${esc(fromCents(F.tauxHoraireCents))}" inputmode="decimal" placeholder="?"${ro}><small>€ HT / h</small></span></label></div>
+        <p class="ft-rv"><span>Prix de revient</span><b>${C.revient ? euros(C.revient) : '—'}</b></p>
+        <p><span>Prix de vente TTC</span><b>${euros(C.venteTtc)}</b></p><p><span>Prix de vente HT</span><b>${euros(C.venteHt)}</b></p>
+        <p><span>Marge sur le prix de revient</span>${mg(C.mR)}</p>
+        <p><span>Prix d’achat HT <small>(fiche produit, si acheté tout prêt)</small></span><b>${C.achat == null ? '—' : euros(C.achat)}</b></p>
+        <p><span>Marge sur le prix d’achat</span>${mg(C.mA)}</p>
+        <p><span>Poids du plateau</span><b>${C.poids ? ftPoids(C.poids) : '—'}</b></p>`;
+    };
+    const lireElement = (el, k, v) => { const e = F.elements[+el.dataset.e]; e[k] = k === 'grammes' ? ftNb(v) : v; };
+    box.addEventListener('input', e => {
+      if (lecture) return;
+      const t = e.target, el = t.closest('.ft-el');
+      if (t.dataset.ik) { const i = F.elements[+el.dataset.e].ingredients[+t.closest('tr').dataset.i]; i[t.dataset.ik === 'prix' ? 'prixCents' : t.dataset.ik] = t.dataset.ik === 'prix' ? toCents(t.value) : t.dataset.ik === 'qte' ? ftNb(t.value) : t.value; }
+      else if (t.dataset.k && el) lireElement(el, t.dataset.k, t.value);
+      else if (t.dataset.g) { const g = t.dataset.g; if (g === 'emballage') F.emballageCents = toCents(t.value); else if (g === 'taux') F.tauxHoraireCents = toCents(t.value); else if (g === 'moMinutes') F.moMinutes = ftNb(t.value); else if (g === 'assemblage') F.assemblage = t.value.split('\n'); else F[g] = t.value; }
+      else return;
+      if (!t.closest('[data-som]')) calc(); else { const keep = t.dataset.g, pos = t.selectionStart; calc(); const n = $(`[data-som] [data-g="${keep}"]`, box); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* rien */ } } }
+      marque(true);
+    });
+    box.addEventListener('change', e => { if (e.target.dataset.ik === 'unite') { const el = e.target.closest('.ft-el'); F.elements[+el.dataset.e].ingredients[+e.target.closest('tr').dataset.i].unite = e.target.value; calc(); marque(true); } });
+    const sauver = async () => {
+      const body = { ...F, assemblage: (F.assemblage || []).map(x => String(x).trim()).filter(Boolean) };
+      const r = await api(`${A}/fiches-techniques/${encodeURIComponent(id)}`, { method: 'PUT', body });
+      F = { ...r.fiche, elements: r.fiche.elements.map(x => ({ ...x, ingredients: x.ingredients.length ? x.ingredients : [ftIngVide()] })) }; sale = false;
+    };
+    box.addEventListener('click', async e => {
+      const t = e.target.closest('button, a'); if (!t) return;
+      const el = t.closest('.ft-el');
+      if (t.matches('[data-iadd]')) { F.elements[+el.dataset.e].ingredients.push(ftIngVide()); draw(); marque(true); $$(`.ft-el[data-e="${el.dataset.e}"] [data-ik="nom"]`, box).pop()?.focus(); }
+      else if (t.matches('[data-idel]')) { const L = F.elements[+el.dataset.e].ingredients; L.splice(+t.closest('tr').dataset.i, 1); if (!L.length) L.push(ftIngVide()); draw(); marque(true); }
+      else if (t.matches('[data-edel]')) { const x = F.elements[+el.dataset.e]; if ((x.nom || x.ingredients.some(i => i.nom)) && !confirm(`Retirer l’élément « ${x.titre || x.nom || 'sans nom'} » de la fiche technique ?`)) return; F.elements.splice(+el.dataset.e, 1); draw(); marque(true); }
+      else if (t.matches('[data-eadd]')) { F.elements.push({ titre: '', nom: '', grammes: null, preparation: '', ingredients: [ftIngVide()] }); draw(); marque(true); $$('.ft-el [data-k="titre"]', box).pop()?.focus(); }
+      else if (t.matches('[data-ftsave]')) { t.disabled = true; try { await sauver(); draw(); toast('Fiche technique enregistrée.'); } catch (err) { toast(err.message, true); } t.disabled = false; }
+      else if (t.matches('[data-ftreset]')) { if (!confirm('Repartir de la composition du plateau ? Ce que vous avez saisi dans la fiche technique sera remplacé (rien n’est enregistré tant que vous ne cliquez pas sur « Enregistrer »).')) return; try { const r = await api(`${A}/fiches-techniques/${encodeURIComponent(id)}?composition=1`); F = r.fiche; draw(); marque(true); } catch (err) { toast(err.message, true); } }
+      else if (t.matches('[data-ftdoc]') && !lecture && (sale || F.prerempli)) {
+        /* la fiche imprimée = ce qui est à l'écran : on enregistre d'abord */
+        e.preventDefault(); const w = window.open('about:blank', '_blank');
+        try { await sauver(); draw(); if (w) w.location = ftDoc(id) + '?t=' + Date.now(); else location.href = ftDoc(id); } catch (err) { w?.close(); toast(err.message, true); }
+      }
+    });
+    ['prix', 'cout'].forEach(n => form[n]?.addEventListener('input', () => F && calc())); form.tva?.addEventListener('change', () => F && calc());
+    api(`${A}/fiches-techniques/${encodeURIComponent(id)}`).then(r => { F = r.fiche; draw(); if (sessionStorage.getItem('mg_ft_go') === id) { sessionStorage.removeItem('mg_ft_go'); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })
+      .catch(err => { box.innerHTML = `<p class="err">Fiche technique indisponible : ${esc(err.message)}</p>`; });
+    window.addEventListener('beforeunload', ev => { if (sale) { ev.preventDefault(); ev.returnValue = ''; } });
+  }
+  /* onglet Plateaux repas › Fiches techniques : la photo de chaque plateau, « 📋 Fiche technique » dessus */
+  function plFiches(L) {
+    const pc = v => v == null ? '' : String(v).replace('.', ',') + ' %';
+    const carte = x => `<article class="ftc${x.statut === 'masque' ? ' masq' : ''}"><a class="ftc-ph" href="${ftDoc(x.id)}" target="_blank" rel="noopener" title="Ouvrir la fiche technique (A4, imprimable)">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="ftc-btn">📋 Fiche technique</span></a>
+      <div class="ftc-tx"><b>${esc(String(x.titre || '').replace(/^Plateau (?:repas )?· /, ''))}</b><small>${x.prixCents != null ? euros(x.prixCents) + ' TTC' : 'Sans prix'}${x.statut === 'masque' ? ' · masqué sur le site' : ''}</small>
+      <span class="pill ${x.enregistree ? (x.manquants ? 'd-relance' : 'd-accepte') : 'd-refuse'}">${x.enregistree ? (x.manquants ? `✏ ${x.manquants} prix à compléter` : '✓ Complète') : 'À compléter'}</span>
+      <small class="ftc-ch">${x.revientCents ? `Prix de revient ${euros(x.revientCents)} HT · marge ${pc(x.margePct)}` : x.margeAchatPct != null ? `Marge sur prix d’achat ${pc(x.margeAchatPct)}` : ''}</small>
+      <a class="btn ghost sm" href="#/catalogue/${esc(x.id)}" data-ftgo="${esc(x.id)}">✏ Compléter la fiche</a></div></article>`;
+    const v = L.filter(x => x.statut !== 'masque'), m = L.filter(x => x.statut === 'masque');
+    return `<section class="box"><h2>📋 Fiches techniques des plateaux</h2><p class="muted sm">Touchez la photo d’un plateau pour sortir sa fiche technique (A4 : page 1 = composition, grammages, ingrédients, coûts, prix de revient et marge ; page 2 = fiche cuisine <b>sans les prix</b>, pour le cuisinier). Sur iPhone, elle s’ouvre en PDF. « Compléter la fiche » ouvre la fiche du plateau au cadre « Fiche technique ». Interne : rien n’apparaît sur le site.</p>
+      <div class="ftc-l">${v.map(carte).join('') || '<p class="muted">Aucun plateau.</p>'}</div>
+      ${m.length ? `<details class="ftc-m"><summary>Plateaux masqués sur le site (${m.length})</summary><div class="ftc-l">${m.map(carte).join('')}</div></details>` : ''}</section>`;
+  }
+
   async function produit(id) {
     const [p, rubs, prods] = await Promise.all([api(A + '/produits/' + id), cache.rubriques || api(A + '/rubriques'), cache.produits || api(A + '/produits').catch(() => [])]);
     cache.rubriques = rubs; cache.p = p; cache.produits = prods;
     const sec = s => `${s.titre || ''}\n${(s.items || []).join('\n')}${(s.paragraphes || []).length ? '\n' + s.paragraphes.map(x => '> ' + x).join('\n') : ''}${s.note ? '\n# ' + s.note : ''}${s.apres ? '\n## ' + s.apres : ''}`;
-    return page(titreHtml(p.titre), `<a class="btn ghost" href="#/catalogue?r=${esc(p.rubrique)}">← Catalogue</a><a class="btn voir-site" href="/${esc(p.rubrique)}/${esc(p.slug)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${peut('produits') ? `<button type="button" class="btn ghost psdelfiche" data-psdelfiche="${esc(p.id || p.slug)}">🗑 Supprimer ce produit</button>` : ''}`, `
+    return page(titreHtml(p.titre), `<a class="btn ghost" href="#/catalogue?r=${esc(p.rubrique)}">← Catalogue</a><a class="btn voir-site" href="/${esc(p.rubrique)}/${esc(p.slug)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>${ftEstPlateau(p) ? `<a class="btn vt-or" href="${ftDoc(p.id || p.slug)}" target="_blank" rel="noopener" data-fthaut>📋 Fiche technique</a>` : ''}${peut('produits') ? `<button type="button" class="btn ghost psdelfiche" data-psdelfiche="${esc(p.id || p.slug)}">🗑 Supprimer ce produit</button>` : ''}`, `
       <form id="pf">
       <div class="cols c21">
         <section class="box"><h2>Informations</h2>
@@ -5665,10 +5796,11 @@
         <div class="fg-wrap"><table class="fg"><thead><tr><th>Groupe</th>${p.variantes.map(v => `<th>${esc(v)}</th>`).join('')}</tr></thead><tbody>${p.groupes.map(g => `<tr><td>${esc(g.titre || '')}</td>${p.variantes.map(v => `<td><input type="checkbox" name="fg" value="${esc(JSON.stringify([g.titre || '', v]))}" ${!(g.variantes || []).length || g.variantes.includes(v) ? 'checked' : ''} aria-label="${esc((g.titre || '') + ' : ' + v)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>
       <section class="box"><h2>Allergènes</h2><p class="muted sm">Cochez les allergènes présents : ils s’affichent sur la fiche du site, dans un encadré « Allergènes » sous le bouton de devis.</p>${p.allergenesAuto ? '<p class="sm" style="color:#8a5a00">Cochés automatiquement d’après le nom et la composition du plat : à vérifier avec la cuisine. Enregistrez la fiche pour confirmer.</p>' : ''}<div class="allerg">${ALLERGENES.map(a => `<label class="chk"><input type="checkbox" name="al" value="${a}" ${(p.allergenes || []).includes(a) ? 'checked' : ''}> ${a}</label>`).join('')}</div><label class="chk" style="margin-top:10px;font-weight:600"><input type="checkbox" name="sansAl" value="1" ${p.sansAllergene && !(p.allergenes || []).length ? 'checked' : ''}> Aucun des 14 allergènes dans la recette (affiché tel quel sur le site)</label></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div>
-      </form>`);
+      </form>${ftEstPlateau(p) ? '<section class="box ft" id="ft" data-ft><p class="muted">Chargement de la fiche technique…</p></section>' : ''}`);
   }
   produit.after = id => {
     const p = cache.p, form = $('#pf');
+    if (ftEstPlateau(p)) ftMonter(id, p, form);
     /* marge de la fiche, en direct (HT, interne) */
     const pfMarge = () => {
       const el = $('[data-pfmarge]'); if (!el) return;

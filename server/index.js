@@ -4880,6 +4880,43 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     audit(req.ctx, 'bon de préparation envoyé', 'prepas/' + req.params.id, `${faits.join(', ')} (${canaux.join(' + ')})`);
     res.json({ ok: true, lien, a: faits, envois });
   }));
+  /* ---------- Fiches techniques des plateaux repas (Jean-Luc, 2026-12-02) : server/fiches-techniques.js ----------
+     Interne : rangées dans « fichesTechniques/<id du produit> », jamais lues par le site. Pré-remplies d'après la composition tant
+     qu'elles ne sont pas enregistrées. Document A4 (coûts + fiche cuisine sans prix), PDF sur iPhone. */
+  const FT = require('./fiches-techniques');
+  const idFiche = id => /^[A-Za-z0-9_-]{1,120}$/.test(String(id || '')) ? String(id) : null;
+  const ficheTechDe = async p => { const f = await store.get('fichesTechniques/' + (p.id || p.slug)); return f ? { ...FT.nette(f), majLe: f.majLe || '', majPar: f.majPar || '', prerempli: false } : FT.preRemplir(p); };
+  A.get('/fiches-techniques', wrap(async (req, res) => {
+    const { produits } = await catalogueBrut();
+    const L = [];
+    for (const p of produits.filter(FT.estPlateau).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
+      const f = await ficheTechDe(p), C = FT.calculs(f, p);
+      L.push({ id: p.id || p.slug, slug: p.slug, titre: p.titre, photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, statut: p.statut || 'visible', rangement: p.rangement || '',
+        enregistree: !f.prerempli, majLe: f.majLe || '', elements: f.elements.length, ingredients: C.nbIngredients, manquants: C.manquants, revientCents: C.revient || null, margePct: C.margeRevient?.pct ?? null, margeAchatPct: C.margeAchat?.pct ?? null });
+    }
+    res.set('Cache-Control', 'no-store').json({ plateaux: L });
+  }));
+  A.get('/fiches-techniques/:id', wrap(async (req, res) => {
+    const id = idFiche(req.params.id), p = id && await store.get('produits/' + id);
+    if (!p) return res.status(404).json({ error: 'Produit introuvable.' });
+    const f = req.query.composition ? FT.preRemplir(p) : await ficheTechDe({ ...p, id });
+    res.set('Cache-Control', 'no-store').json({ fiche: f, calculs: FT.calculs(f, p), unites: FT.UNITES });
+  }));
+  A.put('/fiches-techniques/:id', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const id = idFiche(req.params.id), p = id && await store.get('produits/' + id);
+    if (!p) return res.status(404).json({ error: 'Produit introuvable.' });
+    const f = { ...FT.nette(req.body || {}), id, majLe: new Date().toISOString(), majPar: req.ctx.name || req.ctx.email || '' };
+    await store.set('fichesTechniques/' + id, f);
+    audit(req.ctx, 'fiche technique enregistrée', 'fichesTechniques/' + id, titreTexte(p.titre || ''));
+    res.json({ ok: true, fiche: { ...f, prerempli: false }, calculs: FT.calculs(f, p) });
+  }));
+  A.get('/fiches-techniques/:id/document', wrap(async (req, res) => {
+    const id = idFiche(req.params.id), p = id && await store.get('produits/' + id);
+    if (!p) return res.status(404).send('Produit introuvable.');
+    const f = await ficheTechDe({ ...p, id });
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(FT.documentHtml({ p: { ...p, id }, f, R: (await store.get('site/reglages')) || {}, cuisine: !!req.query.cuisine }));
+  }));
+
   /* ---------- Validation tarifs (Jean-Luc, 2026-11-26) : fiches fournisseurs, document A4 à faire signer, scans signés ----------
      Tout est interne : rien de cela n'est lu par les pages du site. Droit « Modifier les prix » (comme les prix d'achat). */
   const priveDir = path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive'), 'tarifs');
