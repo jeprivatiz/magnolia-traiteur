@@ -66,3 +66,22 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card data-temp="chaud"/);
   } finally { srv.close(); }
 });
+
+test('emballage de chaque plateau = plateau 4 € + couverts 0,60 € HT, remplace l’ancien chiffre une fois', async () => {
+  const FE = require('../server/fiches-estimations'), FT = require('../server/fiches-techniques');
+  assert.equal(FT.EMBALLAGE_PLATEAU, 460);
+  const d = M.PLATEAUX[0], db = new Map();
+  const store = { get: async k => db.get(k), set: async (k, v) => { db.set(k, v); }, list: async c => [...db].filter(([k]) => k.startsWith(c + '/')).map(([k, data]) => ({ id: k.slice(c.length + 1), data })) };
+  db.set('produits/' + d.slug, { slug: d.slug, rubrique: 'plateaux-repas', unite: 'plateau', coutCents: Math.round(M.coutHt(d, 150) * 1.1) });
+  db.set('fichesTechniques/' + d.slug, { ...M.ficheTechnique(d, 150) });
+  db.set('produits/plateau-repas-prestige', { slug: 'plateau-repas-prestige', rubrique: 'plateaux-repas', unite: 'plateau', coutCents: 2700 });
+  db.set('fichesTechniques/plateau-repas-prestige', { elements: [], emballageCents: 160 });
+  db.set('produits/glacons', { slug: 'glacons', rubrique: 'boissons', unite: 'paquet' });
+  assert.deepEqual((await FE.emballagePlateau(store)).sort(), [d.slug, 'plateau-repas-prestige'].sort());
+  assert.equal(db.get('fichesTechniques/' + d.slug).emballageCents, 460);
+  assert.equal(db.get('fichesTechniques/plateau-repas-prestige').emballageCents, 460);
+  assert.equal(db.get('produits/' + d.slug).coutCents, Math.round(M.coutHt(d) * 1.1), 'prix d’achat recalculé');
+  assert.equal(db.get('produits/plateau-repas-prestige').coutCents, 2700, 'prix d’achat des autres plateaux inchangé');
+  db.get('fichesTechniques/' + d.slug).emballageCents = 300;
+  assert.deepEqual(await FE.emballagePlateau(store), [], 'une seule fois');
+});

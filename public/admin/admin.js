@@ -5766,7 +5766,7 @@
       const mg = m => m ? `<b class="${m.e < 0 ? 'neg' : 'pos'}">${euros(m.e)} · ${String(m.pc).replace('.', ',')} %</b>` : '<span class="muted">—</span>';
       $('[data-som]', box).innerHTML = `<h3>💰 Coûts d’un plateau <small>HT</small></h3>
         <p><span>Coût matière${C.auChoix ? ' <small>(le choix le plus cher)</small>' : ''}</span><b>${euros(C.matiere)}</b></p>${C.manq ? `<p class="ft-manq sm">⚠ ${C.manq} ingrédient${C.manq > 1 ? 's' : ''} sans prix ou sans quantité : coût partiel.</p>` : ''}
-        <label>Emballage, couverts, serviette <span class="ft-u"><input data-g="emballage" class="num" value="${esc(fromCents(F.emballageCents))}" inputmode="decimal" placeholder="?"${ro}><small>€ HT</small></span></label>
+        <label>Emballage : plateau (4,00 €) + couverts (0,60 €) <span class="ft-u"><input data-g="emballage" class="num" value="${esc(fromCents(F.emballageCents))}" inputmode="decimal" placeholder="?"${ro}><small>€ HT</small></span></label>
         <div class="ft-mo"><label>Main d’œuvre <span class="ft-u"><input data-g="moMinutes" class="num" value="${esc(ftAff(F.moMinutes))}" inputmode="decimal" placeholder="?"${ro}><small>min</small></span></label><label>à <span class="ft-u"><input data-g="taux" class="num" value="${esc(fromCents(F.tauxHoraireCents))}" inputmode="decimal" placeholder="?"${ro}><small>€ HT / h</small></span></label></div>
         <p class="ft-rv"><span>Prix de revient</span><b>${C.revient ? euros(C.revient) : '—'}</b></p>
         <p><span>Prix de vente TTC</span><b>${euros(C.venteTtc)}</b></p><p><span>Prix de vente HT</span><b>${euros(C.venteHt)}</b></p>

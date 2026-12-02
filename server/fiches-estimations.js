@@ -175,7 +175,7 @@ function ficheEstimee(slug) {
   const x = E[slug]; if (!x) return null;
   return {
     elements: x.el.map(([titre, nom, grammes, ingr]) => ({ titre, nom, grammes, preparation: '', ingredients: ingr.map(([n, q, u, pr]) => ({ nom: n, qte: q, unite: u, prixCents: Math.round(pr * 100) })) })),
-    emballageCents: Math.round((x.emb ?? 1.1) * 100), moMinutes: x.mo, tauxHoraireCents: TAUX * 100, tempsPrepa: x.temps || '', conservation: 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison.', assemblage: require('./fiches-techniques').preRemplir({}).assemblage,
+    emballageCents: require('./fiches-techniques').EMBALLAGE_PLATEAU, /* plateau 4 € + couverts 0,60 € HT (Jean-Luc, 2026-12-02) */ moMinutes: x.mo, tauxHoraireCents: TAUX * 100, tempsPrepa: x.temps || '', conservation: 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison.', assemblage: require('./fiches-techniques').preRemplir({}).assemblage,
     estimee: NOTE,
   };
 }
@@ -194,4 +194,21 @@ async function appliquer(store, { nette } = require('./fiches-techniques')) {
   await store.set('_migr/fichesEstimees1', { at: new Date().toISOString(), faits });
   return faits;
 }
-module.exports = { ficheEstimee, appliquer, SLUGS, NOTE, TAUX };
+/* Jean-Luc (2026-12-02) : « on a oublié sur le prix de revient de chaque plateau le prix du plateau, 4 € HT, et des couverts, 0,60 € HT ».
+   L'emballage de TOUTES les fiches techniques de plateaux passe à 4,60 € HT (il REMPLACE l'ancien chiffre, sans le doubler).
+   Les 10 plateaux froids du 2026-12-02 : leur prix d'achat (matière + emballage) est recalculé s'il n'a pas été changé à la main. Une fois. */
+async function emballagePlateau(store) {
+  if (await store.get('_migr/fichesEmballage460')) return [];
+  const FT = require('./fiches-techniques'), M = require('./plateaux-froids-monde');
+  const faits = [];
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!FT.estPlateau(p)) continue;
+    const f = await store.get('fichesTechniques/' + id);
+    if (f && f.emballageCents !== FT.EMBALLAGE_PLATEAU) { await store.set('fichesTechniques/' + id, { ...f, emballageCents: FT.EMBALLAGE_PLATEAU }); faits.push(id); }
+    const d = M.PLATEAUX.find(x => x.slug === id);
+    if (d && p.coutCents === Math.round(M.coutHt(d, 150) * 1.1)) await store.set('produits/' + id, { ...p, coutCents: Math.round(M.coutHt(d) * 1.1), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/fichesEmballage460', { at: new Date().toISOString(), faits });
+  return faits;
+}
+module.exports = { emballagePlateau, ficheEstimee, appliquer, SLUGS, NOTE, TAUX };

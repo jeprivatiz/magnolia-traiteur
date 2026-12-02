@@ -882,6 +882,7 @@ async function createApp(opts = {}) {
   await require('./plateaux-repas').initPlateauxRepas(store);
   /* fiches techniques des plateaux : grammages et prix moyens d'Île-de-France estimés, une fois (Jean-Luc, 2026-12-02) */
   { const f = await require('./fiches-estimations').appliquer(store); if (f.length) log.log?.('[demarrage] Fiches techniques estimées : ' + f.length + ' plateaux'); }
+  { const f = await require('./fiches-estimations').emballagePlateau(store); if (f.length) log.log?.('[demarrage] Fiches techniques : emballage plateau + couverts 4,60 € HT sur ' + f.length + ' plateaux'); }
   /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
      suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
      dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */
