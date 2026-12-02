@@ -227,6 +227,7 @@ async function initPlateauxRepas(store) {
   await plateauFruitsDeMer5(store);
   await plateauFruitsDeMer6(store);
   await plateauFruitsDeMer7(store);
+  await plateauFruitsDeMer8(store);
   await biereIndienne(store);
   await plateauNepalais(store);
   await plateauNepalaisOuvert(store);
@@ -390,6 +391,14 @@ async function plateauFruitsDeMer7(store) {
       ...(p.coutCents === 4600 ? { coutCents: 5300 } : {}), ...(p.prixCents === 7990 ? { prixCents: 9500 } : {}), ...(p.minCommandeCents === 7990 ? { minCommandeCents: 9500 } : {}), updatedAt: new Date().toISOString() });
   }
   await store.set('_migr/plateauFruitsDeMer7', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-02) : « pour le plateau », ça sert à rien → retiré des lignes crevettes roses et bulots. Une fois. */
+async function plateauFruitsDeMer8(store) {
+  if (await store.get('_migr/plateauFruitsDeMer8')) return;
+  const p = await store.get('produits/' + MER_SLUG);
+  if (p) await store.set('produits/' + MER_SLUG, { ...p, sousPhoto: (p.sousPhoto || []).map(l => l === '- **Crevettes roses** : 6 crevettes roses cuites pour le plateau' ? '- **Crevettes roses** : 6 crevettes roses cuites'
+    : l === '- **Bulots** : 300 g de bulots cuits pour le plateau' ? '- **Bulots** : 300 g de bulots cuits' : l), updatedAt: new Date().toISOString() });
+  await store.set('_migr/plateauFruitsDeMer8', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : sur le plateau Palais de l’Himalaya seulement, la photo principale reste et la galerie en dessous
    prend ses 7 photos HD (curries, biryanis, samossas). Elles remplacent les 13 petites photos floues mises avant (dossier
