@@ -211,6 +211,7 @@ async function initPlateauxRepas(store) {
   await photoDuJourRemise(store);
   await plateauJaponais(store);
   await himalaya(store);
+  await japonais18(store);
 }
 /* Jean-Luc (2026-12-01/02, confirmé en connaissance de cause) : le plateau indien s'appelle « Palais de l’Himalaya » (au lieu de
    « Palais de Jaipur »). Exception voulue à la règle « nom du fournisseur jamais visible », pour CE plateau seulement (NOM_PLATEAU_INDIEN,
@@ -1131,6 +1132,23 @@ async function plateauJaponais(store) {
   if (T && T.includes('les Saveurs de Beyrouth et la Fiesta de Valence')) await store.set('rubriques/' + SLUG, { ...r,
     textesSections: { ...r.textesSections, 'plateaux-jour': T.replace('les Saveurs de Beyrouth et la Fiesta de Valence', 'les Saveurs de Beyrouth, la Fiesta de Valence et la Fleur de Kyoto') } });
   await store.set('_migr/plateauJaponais', { at: new Date().toISOString() });
+}
+
+/* Jean-Luc (2026-12-02) : le Fleur de Kyoto passe à 18 pièces : 6 sushis saumon, 6 California rolls et 6 makis en
+   assortiment, avec wasabi, sauce soja salée et sauce soja sucrée. Composition écrite sur la carte du plateau (extrait)
+   et sur la fiche. Prix inchangé. Seulement si les textes sont encore ceux d'origine. Une fois. */
+const JAPONAIS_EXTRAIT_18 = '18 pièces : 6 sushis saumon, 6 California rolls et 6 makis en assortiment · Soupe miso ou salade de chou · Dessert au choix.';
+const JAPONAIS_PLAT_18 = '- **Plat** : assortiment de 18 pièces : 6 sushis saumon, 6 California rolls en assortiment et 6 makis en assortiment, avec wasabi, sauce soja salée et sauce soja sucrée';
+const JAPONAIS_LIVRE_18 = 'Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette, wasabi, sauce soja salée, sauce soja sucrée et gingembre.';
+async function japonais18(store) {
+  if (await store.get('_migr/plateauJaponais18')) return;
+  const p = await store.get('produits/' + JAPONAIS_SLUG);
+  if (p) {
+    const ext = /8 sushis et makis/.test(p.extrait || '') ? JAPONAIS_EXTRAIT_18 : p.extrait;
+    const sousPhoto = (p.sousPhoto || []).map(l => l === '- **Plat** : assortiment de 8 pièces, sushis et makis' ? JAPONAIS_PLAT_18 : /^Livré dans un plateau individuel fermé, avec baguettes, couverts, serviette, sauce soja, wasabi et gingembre\.$/.test(l) ? JAPONAIS_LIVRE_18 : l);
+    await store.set('produits/' + JAPONAIS_SLUG, { ...p, extrait: ext, description: (p.description || []).map(d => d === p.extrait ? ext : d), sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauJaponais18', { at: new Date().toISOString() });
 }
 
 /* Jean-Luc (2026-11-30) : demi-bouteilles (37,5 cl) de vin rouge, blanc et rosé créées dans La cave de Magnolia,
