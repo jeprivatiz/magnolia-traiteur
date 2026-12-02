@@ -1395,7 +1395,9 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     const b = blocs.find(x => x.id === id);
     zone.classList.toggle('rubm-ouvert', !!b);
     blocs.forEach(x => x.classList.toggle('rubm-on', x === b));
-    if (defil) haut(b || tuiles);
+    /* une ancre hors des rubriques (ex. « Voir nos buffets » → #nos-buffets) : le navigateur y va seul,
+       on ne ramène surtout pas aux vignettes à l'unité (bug vu sur iPhone, Jean-Luc 2026-12-02) */
+    if (defil && (b || !id)) haut(b || tuiles);
   };
   zone.addEventListener('click', e => {
     const go = e.target.closest('[data-rubm-go]');
