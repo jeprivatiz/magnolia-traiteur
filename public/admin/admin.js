@@ -5762,7 +5762,7 @@
         $$('tbody tr', el).forEach((tr, j) => { const v = ftCoutI(e.ingredients[j]); $('[data-cout]', tr).innerHTML = v == null ? '<span class="ft-manq">—</span>' : euros(v); $('[data-par]', tr).textContent = '€ / ' + (FT_BASE[e.ingredients[j].unite]?.[0] || 'pièce'); });
         $('[data-es]', el).innerHTML = `Coût de l’élément : <b>${euros(c.cout)}</b>${c.manq ? ` · <span class="ft-manq">${c.manq} prix ou quantité manquant${c.manq > 1 ? 's' : ''}</span>` : ''}${c.poids ? ` · ingrédients pesés : ${ftPoids(c.poids)}` : ''}${c.auChoix ? (c.compte ? ' · <b>✓ compté</b> (choix le plus cher)' : ' · non compté (un autre choix coûte plus)') : ''}`;
       });
-      $('[data-ptot]', box).innerHTML = `⚖ Poids total du plateau : <b>${C.poids ? ftPoids(C.poids) : '—'}</b>${C.auChoix ? ' <small>(un seul choix compté pour chaque élément au choix, le plus lourd)</small>' : ''}<small>somme des grammages de tous les éléments, recalculée à chaque saisie</small>`;
+      $('[data-ptot]', box).innerHTML = `⚖ Poids total du plateau : <b>${C.poids ? ftPoids(C.poids) : '—'}</b><small>Somme des grammages de tous les éléments${C.auChoix ? ' (pour un élément au choix, le plus lourd)' : ''}.</small>`;
       const mg = m => m ? `<b class="${m.e < 0 ? 'neg' : 'pos'}">${euros(m.e)} · ${String(m.pc).replace('.', ',')} %</b>` : '<span class="muted">—</span>';
       $('[data-som]', box).innerHTML = `<h3>💰 Coûts d’un plateau <small>HT</small></h3>
         <p><span>Coût matière${C.auChoix ? ' <small>(le choix le plus cher)</small>' : ''}</span><b>${euros(C.matiere)}</b></p>${C.manq ? `<p class="ft-manq sm">⚠ ${C.manq} ingrédient${C.manq > 1 ? 's' : ''} sans prix ou sans quantité : coût partiel.</p>` : ''}

@@ -3307,7 +3307,7 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ft-som input { width: 100%; padding: 6px 8px; text-align: right; font: inherit; background: #fffdf8; color: #1f2a24; }
 .ft-som .ft-u small { color: #cfc6b0; }
 .ft-mo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.ft-rv { border-top: 1px solid rgba(242, 215, 159, .35); border-bottom: 1px solid rgba(242, 215, 159, .35); padding: 7px 0; font-size: 1.05rem !important; }
+.ft-rv { border-top: 1px solid rgba(242, 215, 159, .35); border-bottom: 1px solid rgba(242, 215, 159, .35); padding: 7px 0; font-size: .98rem !important; }
 .ft-rv b { color: #f2d79f; }
 .ft-bas { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .ft-bas label { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; }
@@ -3437,5 +3437,17 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 @media (min-width: 701px) { .pl-dd-p { left: auto; width: 440px; } }
 
 .ft-est { background: #fff4dc; border: 1px solid #e6c27a; border-radius: 10px; padding: 8px 12px; color: #6b4a12; font-size: .88rem; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.ft-ptot { margin: 0; background: #1d3b2f; color: #f4efe3; border-radius: 12px; padding: 10px 14px; font-size: 1.05rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-.ft-ptot b { color: #f2d79f; font-size: 1.2rem; } .ft-ptot small { color: #cfc6b0; flex-basis: 100%; font-size: .78rem; }
+.ft-ptot { margin: 0; background: #1d3b2f; color: #f4efe3; border-radius: 12px; padding: 8px 12px; font-size: .92rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ft-ptot b { color: #f2d79f; font-size: 1rem; } .ft-ptot small { color: #cfc6b0; flex-basis: 100%; font-size: .75rem; }
+/* fiche technique sur téléphone : textes plus petits (Jean-Luc, 2026-12-02 : « un peu trop gros ») */
+@media (max-width: 640px) {
+  .ft { font-size: .9rem; }
+  .ft .bh h2 { font-size: .95rem; } .ft .bh .btn { font-size: .85rem; padding: 7px 12px; }
+  .ft-eh label, .ft-prep, .ft-bas label { font-size: .78rem; }
+  .ft-eh input, .ft-ig input, .ft-ig select, .ft-prep textarea, .ft-bas input, .ft-bas textarea { font-size: .88rem; padding: 6px 8px; }
+  .ft-ef { font-size: .8rem; }
+  .ft-ptot { font-size: .85rem; } .ft-ptot b { font-size: .95rem; } .ft-ptot small { font-size: .72rem; }
+  .ft-som { padding: 12px; gap: 6px; } .ft-som h3 { font-size: .9rem; } .ft-som p { font-size: .84rem; } .ft-som label { font-size: .78rem; } .ft-som input { font-size: .88rem; padding: 5px 8px; }
+  .ft-rv { font-size: .92rem !important; }
+  .ft-est { font-size: .8rem; }
+}

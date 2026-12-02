@@ -201,7 +201,8 @@ function documentHtml({ p, f, R = {}, cuisine = false }) {
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 * { box-sizing: border-box; }
-html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* iPhone : sans ceci, Safari grossit tout seul certains textes de la feuille réduite (« text autosizing ») et ils se chevauchent */
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: #e9e4d8; font-family: Jost, 'Helvetica Neue', Arial, sans-serif; color: #1d2a24; }
 .barre { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 16px; background: #1d3b2f; color: #f4efe3; font-size: 14px; }
 .barre button { font: 600 15px Jost, sans-serif; border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer; background: #c9a56b; color: #1d3b2f; }
@@ -257,7 +258,7 @@ td { padding: 1.1mm 2mm; border-bottom: .25mm solid #eee7d8; vertical-align: top
 @page { size: A4; margin: 0; }
 @media print { body { background: #fff; } .barre { display: none; } .pg { margin: 0; box-shadow: none; min-height: 0; } tr, .el { break-inside: avoid; } h2 { break-after: avoid; } }
 body.pdf .pg { margin: 0; box-shadow: none; zoom: 1; }
-@media screen and (max-width: 820px) { .pg { zoom: .45; } }
+@media screen and (max-width: 820px) { .pg { zoom: .45; } .barre { position: static; gap: 6px; padding: 8px 10px; font-size: 12px; } .barre > span { flex-basis: 100%; text-align: center; } .barre button, .barre .lk { font-size: 13px; padding: 7px 12px; } .barre small { font-size: 11px; } }
 </style></head><body>
 <div class="barre"><span>${cuisine ? 'Fiche cuisine A4 · sans les prix' : 'Fiche technique A4 · coûts, puis fiche cuisine'}</span>${cuisine ? '<a class="lk" href="?">📋 Fiche complète avec les coûts</a>' : '<a class="lk" href="?cuisine=1">🍳 Fiche cuisine seule (sans prix)</a>'}<button type="button" onclick="telechargerPdf(this)">⬇ Télécharger le PDF (A4)</button><button type="button" class="g" onclick="imprimer(this)">🖨 Imprimer</button><button type="button" class="g" onclick="fermer()">← Retour au back-office</button><small id="aideIos" hidden>Sur iPhone, le PDF s’ouvre : touchez Partager ⬆ puis « Imprimer ».</small></div>
 ${cuisine ? '' : page1}
