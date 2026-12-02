@@ -41,7 +41,7 @@ function nettoyerReglages(b = {}, plateaux = []) {
     return {
       id: s(p?.id, 20) || 'p' + rid(6), nom: nomPropre(s(p?.nom, 80)), tel: s(p?.tel, 30), email: s(p?.email, 160).toLowerCase(),
       canaux: canaux.length ? canaux : ['sms'], contenu: CONTENUS.some(([k]) => k === p?.contenu) ? p.contenu : 'tout',
-      plateaux: [...new Set((Array.isArray(p?.plateaux) ? p.plateaux : []).map(x => s(x, 120)).filter(x => !slugs.size || slugs.has(x)))],
+      plateaux: (() => { const L = [...new Set((Array.isArray(p?.plateaux) ? p.plateaux : []).map(x => s(x, 120)).filter(Boolean))], ok = L.filter(x => !slugs.size || slugs.has(x)); return ok.length ? ok : L; })(),
       recap: !!p?.recap, actif: p?.actif !== false,
     };
   }).filter(p => p.nom || p.tel || p.email);

@@ -922,6 +922,25 @@
     } catch (e) { toast(e.message, true); }
   };
   const plOpts = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  /* « Quels plateaux » : menu déroulant à cases (Jean-Luc, 2026-12-02) : Tous les plateaux, ou une ou plusieurs spécialités, ou plateau par plateau */
+  const PL_ORIG = { 'français': '🇫🇷 Français', chinois: '🇨🇳 Chinois', indien: '🇮🇳 Indien', 'népalais': '🇳🇵 Népalais', libanais: '🇱🇧 Libanais', antillais: '🌴 Antillais', espagnol: '🇪🇸 Espagnol', japonais: '🇯🇵 Japonais' };
+  const plOrigNom = o => PL_ORIG[o] || (o === 'autre' ? 'Autres' : o[0].toUpperCase() + o.slice(1));
+  const plOrigines = d => { const m = new Map(); for (const x of d.plateaux) { if (!m.has(x.origine)) m.set(x.origine, []); m.get(x.origine).push(x); } return [...m].sort(([a], [b]) => (a === 'français' ? -1 : b === 'français' ? 1 : plOrigNom(a).localeCompare(plOrigNom(b), 'fr'))); };
+  const plResumePl = (slugs, d) => { if (!slugs.length) return 'Tous les plateaux'; const parO = plOrigines(d).filter(([, L]) => L.every(x => slugs.includes(x.slug))).map(([o]) => o); const reste = d.plateaux.filter(x => slugs.includes(x.slug) && !parO.includes(x.origine)); const t = [...parO.map(o => plOrigNom(o).replace(/^\S+ /, '')), ...reste.map(x => x.nom.replace(/^(Le |Plateau )/, ''))]; return `${slugs.length} plateau${slugs.length > 1 ? 'x' : ''} : ${t.join(', ')}`; };
+  function plMenuPlateaux(p, d) {
+    const sel = p.plateaux || [], tous = !p.choisir && !sel.length;
+    return `<details class="pl-dd"${p._ouvert ? ' open' : ''}><summary><span data-plres>${esc(tous ? 'Tous les plateaux' : sel.length ? plResumePl(sel, d) : 'Choisir les plateaux…')}</span></summary><div class="pl-dd-p">
+      <label class="pl-dd-tous"><input type="checkbox" data-pk="tous"${tous ? ' checked' : ''}> <b>Tous les plateaux</b> <small class="muted">(y compris les nouveaux)</small></label>
+      <p class="pl-dd-t">Par spécialité</p><div class="pl-dd-o">${plOrigines(d).map(([o, L]) => `<label class="pl-ck${L.every(x => sel.includes(x.slug)) ? ' on' : ''}"><input type="checkbox" data-plorig="${esc(o)}"${L.every(x => sel.includes(x.slug)) ? ' checked' : ''}> ${esc(plOrigNom(o))} <small>(${L.length})</small></label>`).join('')}</div>
+      <p class="pl-dd-t">Ou plateau par plateau</p><div class="pl-dd-l">${plOrigines(d).flatMap(([, L]) => L).map(x => `<label class="pl-dd-i${sel.includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl data-o="${esc(x.origine)}" value="${esc(x.slug)}"${sel.includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>
+      <p class="pl-dd-b"><button type="button" class="btn sm" data-plddok>✓ Valider</button></p></div></details>`;
+  }
+  function plMenuMaj(menu, d) {
+    const sel = [...menu.querySelectorAll('[data-plpl]:checked')].map(x => x.value), tous = menu.querySelector('[data-pk="tous"]').checked;
+    menu.querySelectorAll('[data-plorig]').forEach(c => { const L = [...menu.querySelectorAll(`[data-plpl][data-o="${CSS.escape(c.dataset.plorig)}"]`)]; c.checked = L.length && L.every(x => x.checked); c.closest('.pl-ck').classList.toggle('on', c.checked); });
+    menu.querySelectorAll('[data-plpl]').forEach(x => x.closest('.pl-dd-i').classList.toggle('on', x.checked));
+    menu.querySelector('[data-plres]').textContent = tous ? 'Tous les plateaux' : sel.length ? plResumePl(sel, d) : '⚠ Cochez au moins un plateau';
+  }
   function plCarte(p, i, d) {
     const tous = !p.choisir && !(p.plateaux || []).length;
     const ap = PL.apercus[p.id];
@@ -935,9 +954,7 @@
         <label>E-mail<input type="email" data-pk="email" value="${esc(p.email || '')}" placeholder="prenom@magnoliatraiteur.fr"></label></div>
       <div class="g3"><label>Recevoir par<select data-pk="canal">${plOpts([['sms', '📱 SMS seulement'], ['email', '✉ E-mail seulement'], ['les2', '📱 SMS et ✉ e-mail']], (p.canaux || ['sms']).length === 2 ? 'les2' : (p.canaux || ['sms'])[0])}</select></label>
         <label>Ce qu’elle reçoit<select data-pk="contenu">${plOpts(d.contenus, p.contenu || 'tout')}</select></label>
-        <label>Quels plateaux<select data-pk="tous">${plOpts([['1', 'Tous les plateaux'], ['0', 'Seulement certains plateaux…']], tous ? '1' : '0')}</select></label></div>
-      ${tous ? '' : (() => { const L = d.plateaux.filter(x => (p.plateaux || []).includes(x.slug)); return p._ouvert ? '' : `<div class="pl-choisis"><span>${L.length ? `Plateaux suivis : ${L.map(x => `<b>${esc(x.nom)}</b>`).join(', ')}` : '<b class="pl-sans">Aucun plateau coché</b>'}</span><button type="button" class="lnk" data-plouvrir>✏ Modifier la liste</button></div>`; })()}
-      ${tous ? '' : `<div class="pl-choix"${p._ouvert ? '' : ' hidden'}>${d.plateaux.map(x => `<label class="pl-ck${(p.plateaux || []).includes(x.slug) ? ' on' : ''}"><input type="checkbox" data-plpl value="${esc(x.slug)}"${(p.plateaux || []).includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}</label>`).join('')}</div>`}
+        <div class="pl-qp"><span class="pl-qpl">Quels plateaux <small class="muted">(plusieurs choix possibles)</small></span>${plMenuPlateaux(p, d)}</div></div>
       <label class="chk pl-recap"><input type="checkbox" data-pk="recap"${p.recap ? ' checked' : ''}> Recevoir aussi, la veille à ${esc(d.recapHeure.replace(':', ' h '))}, le récap de tous les plateaux du lendemain</label>
       ${ap ? `<div class="pl-ap"><p class="pl-apt">Aperçu du SMS <small>(commande imaginaire)</small></p><div class="pl-bulle">${esc(ap.sms).replace(/\n/g, '<br>')}</div></div>` : ''}
     </div></article>`;
@@ -957,7 +974,7 @@
       el.querySelectorAll('[data-pk]').forEach(inp => {
         const k = inp.dataset.pk;
         if (k === 'canal') p.canaux = inp.value === 'les2' ? ['sms', 'email'] : [inp.value];
-        else if (k === 'tous') { if (inp.value === '1') p.plateaux = []; else p.plateaux = [...el.querySelectorAll('[data-plpl]:checked')].map(x => x.value); p.choisir = inp.value === '0'; }
+        else if (k === 'tous') { if (inp.checked) { p.plateaux = []; p.choisir = false; } else { p.plateaux = [...el.querySelectorAll('[data-plpl]:checked')].map(x => x.value); p.choisir = true; } }
         else if (inp.type === 'checkbox') p[k] = inp.checked;
         else p[k] = inp.value.trim();
       });
@@ -1087,12 +1104,21 @@
     const box = $('#plpers'); if (!box) return;
     box.addEventListener('change', e => {
       const el = e.target.closest('.pl-pers'); if (!el) return;
-      if (e.target.matches('[data-pk="tous"], [data-pk="actif"], [data-plpl]')) { plLire(); if (e.target.matches('[data-pk="tous"]') && e.target.value === '0') { PL.pers[+el.dataset.pi].choisir = true; PL.pers[+el.dataset.pi]._ouvert = true; } plDessiner(); }
+      /* menu « Quels plateaux » : mis à jour sur place, il reste ouvert pendant qu'on coche (Jean-Luc, 2026-12-02) */
+      if (e.target.matches('[data-pk="tous"], [data-plorig], [data-plpl]')) {
+        const menu = e.target.closest('.pl-dd'), tousB = menu.querySelector('[data-pk="tous"]');
+        if (e.target === tousB) { if (tousB.checked) menu.querySelectorAll('[data-plpl]').forEach(x => { x.checked = false; }); }
+        else if (e.target.matches('[data-plorig]')) menu.querySelectorAll(`[data-plpl][data-o="${CSS.escape(e.target.dataset.plorig)}"]`).forEach(x => { x.checked = e.target.checked; });
+        if (!e.target.matches('[data-pk="tous"]')) tousB.checked = !menu.querySelector('[data-plpl]:checked');
+        plMenuMaj(menu, PL.d);
+        return;
+      }
+      if (e.target.matches('[data-pk="actif"]')) { plLire(); plDessiner(); }
     });
     box.addEventListener('click', async e => {
       const el = e.target.closest('.pl-pers');
       if (e.target.closest('[data-plplie]') && el) { plLire(); const p = PL.pers[+el.dataset.pi]; p._fiche = !p._fiche; plDessiner(); return; }
-      if (e.target.closest('[data-plouvrir]') && el) { plLire(); PL.pers[+el.dataset.pi]._ouvert = true; plDessiner(); return; }
+      if (e.target.closest('[data-plddok]') && el) { const m = e.target.closest('.pl-dd'); m.open = false; return; }
       if (e.target.closest('[data-pldel]') && el) { plLire(); PL.pers.splice(+el.dataset.pi, 1); plDessiner(); }
     });
     /* recherche par le nom (Jean-Luc, 2026-12-01) : équipe + prestataires ; sinon « Créer » une nouvelle personne */
