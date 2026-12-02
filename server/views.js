@@ -861,6 +861,40 @@ const LANDINGS = {
     ],
     fin: 'Prêt à recevoir vos invités ?',
   },
+  /* La carte Magnolia en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : univers entier, présenté par sections
+     (entrées, plats, fromages, desserts, menus) juste sous le bandeau, puis avis, cuisine du chef, Instagram */
+  'carte-magnolia': {
+    surtitre: 'Cuisine française · par Magnolia Traiteur',
+    signature: 'Les grands classiques français, servis à votre table',
+    chapo: 'Entrées, plats, fromages et desserts de la tradition française, cuisinés dans notre laboratoire et commandés à la portion, dès 5 parts.',
+    sections: true, // les sections de la rubrique (sectionsRub) au lieu d'un seul bloc de formules
+    composer: 'specialite',
+    uniteApresBuffets: true,
+    uniteSurtitre: 'Notre carte',
+    uniteTitre: 'Composez votre repas : entrée, plat, dessert',
+    voir: 'Voir la carte',
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Cuisine française préparée à Villebon-sur-Yvette', 'Bœuf bourguignon, blanquette, magret, Saint-Jacques', 'À la portion, dès 5 parts', 'Livraison 7 j/7'],
+    /* avis du site qui parlent de repas, de mariages, de communions et de baptêmes (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_49389', 'mt_59324', 'mt_51843', 'mt_55207', 'mt_59255', 'mt_44855'],
+    avisTitre: 'Ils se sont mis à table avec nous',
+    equipe: {
+      photo: '/site/c/carte-magnolia-bandeau-chef.webp', format: 'paysage',
+      surtitre: 'Notre cuisine',
+      titre: 'Des plats de chef, prêts à servir',
+      texte: ['Carpaccios, foie gras aux figues, bœuf bourguignon, blanquette de veau, magret de canard, Paris-Brest : nos chefs cuisinent les grands classiques français dans notre laboratoire de Villebon-sur-Yvette.', 'Pour un déjeuner d’entreprise, un dîner de famille, une communion ou un mariage, nous livrons prêt à servir, ou nous dressons et servons à table avec notre personnel.'],
+      points: ['Livraison 7 j/7, prêt à servir', 'Service à table sur demande', 'Sans porc et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    insta: [
+      ['/site/c/carte-magnolia-photos/boeuf-bourguignon.webp.webp', 'Bœuf bourguignon de la carte Magnolia'],
+      ['/site/c/carte-magnolia-photos/entree-carpaccio-de-tomates-avec-burrata-et-basilic.webp.webp', 'Carpaccio de tomates et burrata'],
+      ['/site/c/carte-magnolia-photos/souris-dagneau-confite.webp.webp', 'Souris d’agneau confite'],
+      ['/site/c/carte-magnolia-photos/entree-foie-gras-douceur-de-figues.webp.webp', 'Foie gras et douceur de figues'],
+      ['/site/c/carte-magnolia-photos/magret-de-canard-et-sa-sauce.webp.webp', 'Magret de canard et sa sauce'],
+      ['/site/c/carte-magnolia-photos/dessert-paris-brest-praline.webp.webp', 'Paris-Brest praliné'],
+    ],
+    autre: ['/cocktails-buffets', 'Découvrir aussi nos cocktails et buffets'],
+    fin: 'Prêt à passer à table ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -873,11 +907,11 @@ function pageLanding(c, r, x) {
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const tous = rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
   const buffets = tous.find(b => b[0] === 'buffets');
-  const ancre = buffets ? '#nos-buffets' : '#prestations', voirTxt = rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
+  const ancre = buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
   const blocs = tous.filter(b => b[0] !== 'buffets');
-  const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || '') : speChapo(x);
+  const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
   const gLogo = G_LOGO;
   const gBouton = (cls = '') => `<a class="g-badge ${cls}" href="${esc(gUrl)}" target="_blank" rel="noopener">${gLogo}<span class="g-n">${esc(G.note || '4,9')}</span><span class="g-s"><i aria-hidden="true">★★★★★</i><small>${G.nombre ? `${esc(G.nombre)} avis Google` : 'Avis Google'}</small></span><span class="g-go">Lire les avis ${icon.arrow}</span></a>`;
@@ -900,20 +934,20 @@ function pageLanding(c, r, x) {
   const E = L.equipe;
   const equipe = E ? `<section class="wrap lp-eq${E.format === 'paysage' ? ' paysage' : ''}"><div class="lp-eq-v">${E.video ? `<video src="${esc(E.video)}" poster="${esc(E.poster)}" muted loop playsinline autoplay preload="metadata" aria-hidden="true" data-autoplay></video>` : img(E.photo, E.titre)}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre || '')}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="row"><a class="btn btn-vert" href="${ancre}">${buffets ? 'Composer mon buffet' : 'Voir nos propositions'}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>` : '';
+    <div class="row"><a class="btn btn-vert" href="${ancre}">${L.voir || (buffets ? 'Composer mon buffet' : 'Voir nos propositions')}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>` : '';
   /* photos Instagram : liste choisie, sinon les premières vraies photos des fiches de la page (une par fiche, sans image d'attente) */
   const instaL = L.insta?.length ? L.insta : liste.map(p => [p.photos?.find(ph => ph?.src && /^\/site\//.test(ph.src) && !/photo-a-venir|\.svg/.test(ph.src))?.src, p.titre]).filter(([s]) => s).filter((v, i, a) => a.findIndex(w => w[0] === v[0]) === i).slice(0, 6);
   const insta = R.instagram && instaL.length >= 3 ? `<section class="wrap lp-ig"><a class="lp-ig-h" href="${esc(R.instagram)}" target="_blank" rel="noopener">${igCouleur('iglp')}<span><b>${esc(igCompte(R.instagram))}</b><small>Nos buffets, nos équipes, vos fêtes : suivez-nous sur Instagram</small></span><span class="btn btn-line">Suivre</span></a>
     <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}${L.anime ? ' kb-ig' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
   /* produits à l'unité (entrées, plats, accompagnements, desserts, divers) ; juste sous « Nos buffets » si L.uniteApresBuffets
      (page antillaise, Jean-Luc 2026-11-30), sinon après les avis, l'équipe et Instagram */
-  const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">À la carte</p><h2>Composez votre menu à l’unité</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
+  const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
 <section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>
 ${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? avisHtml + equipe + alaCarte + insta : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
-<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
+<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp' });
 }
 
