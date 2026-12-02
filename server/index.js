@@ -2394,6 +2394,11 @@ async function createApp(opts = {}) {
     if (coll === 'clients') nomsClient(data, before);
     if (coll === 'clients' && 'naissance' in data) data.naissance = dateNaissance(data.naissance);
     if (coll === 'clients') ficheClientNette(data, before);
+    if (coll === 'clients' && data.enCompte && !before?.enCompte) {
+      if ((await nbCommandesPayees(id)) < EN_COMPTE_MIN) return res.status(400).json({ error: `Un client passe « en compte » seulement à partir de ${EN_COMPTE_MIN} commandes payées.` });
+      const sc = await siretClient(data);
+      if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
+    }
     if (coll === 'clients') { await ENT.avantClient(data, before); profilsCache = null; } /* envois groupés : la fiche corrigée se voit tout de suite */
     if (coll === 'demandes' && typeof data.contact?.nom === 'string') data.contact = { ...data.contact, nom: nomPropre(data.contact.nom) };
     if (coll === 'clients') { if (before?.journal) data.journal = before.journal; else delete data.journal; } /* notes et appels de l'historique jamais effacés par une fiche ouverte avant */
@@ -3054,6 +3059,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const numero = await prochainNumero(store, 'facture');
     const f = FAC.resume({ id, numero, token, type, devisId: d.id, devisNumero: d.numero, clientId: d.clientId, client: { nom: cl?.nom || d.clientNom || '', societe: cl?.societe || '', email: cl?.email || '', tel: cl?.tel || '', adresse: [cl?.adresse, [cl?.cp, cl?.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n') },
       objet: `${d.evenement?.type || 'Événement'} du ${dateFr(d.evenement?.date)}`, evenementDate: d.evenement?.date || '', commercial: d.commercial?.nom || '', date: new Date().toISOString().slice(0, 10), lignes, remiseCents, remisePct: remiseCents ? d.remisePct ?? null : null, dejaRegleCents, reglements: [], payee: false, createdAt: new Date().toISOString(), creePar: ctx.name });
+    if (cl?.enCompte && !f.echeance) f.echeance = new Date(Date.now() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10); /* client en compte : paiement à 30 jours */
     await store.set('factures/' + id, f);
     await store.set('_facturetoken/' + sha(token), { id });
     audit(ctx, 'facture créée', 'factures/' + id, numero);
@@ -4053,7 +4059,19 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(devisId);
     if (!x || !PCMD.estCommandePlateaux(x.devis, x.bySlug)) return null;
     const ent = x.client?.entrepriseId ? await store.get('entreprises/' + x.client.entrepriseId).catch(() => null) : null;
-    return { cmd: PCMD.commandeDepuis({ ...x, entreprise: ent, menuJour: await pdjMenuCommande(x.devis) }), R: x.R, devis: x.devis };
+    const cmd = PCMD.commandeDepuis({ ...x, entreprise: ent, menuJour: await pdjMenuCommande(x.devis) });
+    return { cmd: { ...cmd, clientId: x.devis.clientId || '', ...(await pcPaiement(x.devis, x.client, cmd)) }, R: x.R, devis: x.devis };
+  }
+  /* paiement d'une commande de plateaux (Jean-Luc, 2026-12-02) : payée (règlements des factures du devis), client « en compte »
+     (paie sur facture), espèces à encaisser à la livraison, ou NON PAYÉE → à encaisser avant de livrer */
+  async function pcPaiement(devis, client, cmd) {
+    const fs0 = (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === devis.id && f.type !== 'avoir' && !f.annuleeParAvoir);
+    const regleCents = fs0.reduce((t, f) => t + FAC.etat(f).regleCents, 0), resteCents = Math.max(0, cmd.ttcCents - regleCents);
+    const factures = fs0.map(f => ({ id: f.id, numero: f.numero, envoyeeLe: f.envoyeeLe || '', payee: FAC.etat(f).payee }));
+    const paye = !!(devis.regle || devis.commandeDirecte?.payeLe) || (cmd.ttcCents > 0 && resteCents === 0) || fs0.some(f => FAC.etat(f).payee && f.type !== 'acompte');
+    const enCompte = !!client?.enCompte, cp = enCompte && !paye ? await compteClient(devis.clientId) : null;
+    const etatPaiement = paye ? 'paye' : enCompte && !cp.bloque ? 'compte' : cmd.encaisserCents > 0 ? 'especes' : 'nonpaye';
+    return { paye, enCompte, compteBloque: cp?.bloque ? cp.raison : '', etatPaiement, regleCents, resteCents: paye ? 0 : resteCents, factures };
   }
   /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : composition par date de livraison (server/plateau-du-jour.js) ----------
      La commande garde la composition de sa date, figée dès qu'elle est validée (plateauxCommandes/<devisId>.menuJour). */
@@ -4175,6 +4193,77 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     await store.set('site/reglages', { ...before, especesPlateaux: actif, updatedAt: new Date().toISOString() });
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement en espèces ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, especes: actif });
+  }));
+  /* clients « en compte » (Jean-Luc, 2026-12-02) : seulement à partir de 10 commandes payées
+     (commandes du site/back-office réglées + commandes gagnées de l'ancien CRM) */
+  const EN_COMPTE_MIN = 10;
+  async function nbCommandesPayees(clientId) {
+    if (!clientId) return 0;
+    const [dv, fac, aff] = await Promise.all(['devis', 'factures', 'affaires'].map(k => store.list(k)));
+    const F = fac.map(x => x.data).filter(f => f && f.clientId === clientId && f.type !== 'avoir' && !f.annuleeParAvoir);
+    let n = 0;
+    for (const { data: d } of dv) {
+      if (!d || d.clientId !== clientId || d.statut !== 'accepte') continue;
+      const fs1 = F.filter(f => f.devisId === d.id), regle = fs1.reduce((t, f) => t + FAC.etat(f).regleCents, 0);
+      if (d.regle || d.commandeDirecte?.payeLe || (fs1.length && regle >= totaux(d).ttcCents)) n++;
+    }
+    const anciens = aff.map(x => x.data).filter(a => a && a.clientId === clientId);
+    return n + (anciens.length ? HIST.resumeClient(anciens).commandes : 0);
+  }
+  /* règles validées par Jean-Luc (2026-12-02) : entreprises seulement (SIRET), plafond 1 000 € d'impayés, paiement à 30 jours,
+     blocage automatique (retour au paiement immédiat) dès qu'une facture est en retard ou que le plafond est dépassé */
+  const COMPTE_PLAFOND_CENTS = 100000, COMPTE_DELAI_JOURS = 30;
+  async function siretClient(c) {
+    const e = c?.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
+    const siret = String(e?.siret || c?.siret || '').replace(/\s/g, '');
+    return { entreprise: !!(e || c?.societe), siret: /^\d{14}$/.test(siret) ? siret : '' };
+  }
+  /* encours (commandes validées pas encore réglées) et retard de paiement d'un client */
+  async function compteClient(clientId) {
+    const [dv, fac] = await Promise.all(['devis', 'factures'].map(k => store.list(k)));
+    const F = fac.map(x => x.data).filter(f => f && f.clientId === clientId && f.type !== 'avoir' && !f.annuleeParAvoir);
+    const auj = aujourdhui();
+    let encoursCents = 0;
+    const impayes = [];
+    for (const { data: d } of dv) {
+      if (!d || d.clientId !== clientId || d.statut !== 'accepte' || d.regle || d.commandeDirecte?.payeLe) continue;
+      const fs1 = F.filter(f => f.devisId === d.id), regle = fs1.reduce((t, f) => t + FAC.etat(f).regleCents, 0), reste = Math.max(0, totaux(d).ttcCents - regle);
+      if (!reste) continue;
+      encoursCents += reste;
+      impayes.push({ devisId: d.id, numero: d.numero || '', date: d.evenement?.date || '', resteCents: reste, factures: fs1.map(f => ({ id: f.id, numero: f.numero, echeance: f.echeance || '' })) });
+    }
+    const retard = F.filter(f => { const e = FAC.etat(f); if (e.payee || e.resteCents <= 0) return false; const ech = f.echeance || (f.date ? new Date(new Date(f.date + 'T12:00:00').getTime() + COMPTE_DELAI_JOURS * 864e5).toISOString().slice(0, 10) : ''); return ech && ech < auj; }).map(f => f.numero);
+    const raison = retard.length ? `facture en retard (${retard.join(', ')})` : encoursCents > COMPTE_PLAFOND_CENTS ? `plafond de ${euros(COMPTE_PLAFOND_CENTS)} d’impayés dépassé (${euros(encoursCents)})` : '';
+    return { encoursCents, plafondCents: COMPTE_PLAFOND_CENTS, retard, bloque: !!raison, raison, impayes: impayes.sort((a, b) => String(a.date).localeCompare(String(b.date))) };
+  }
+  /* récapitulatif de l'argent « dehors » : clients en compte, entreprise par entreprise (Jean-Luc, 2026-12-02) */
+  A.get('/plateaux/comptes', wrap(async (req, res) => {
+    const cls = (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).filter(c => c.enCompte && !c.supprime);
+    const G = new Map();
+    for (const c of cls) {
+      const e = c.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
+      const k = e ? 'e:' + c.entrepriseId : 's:' + (c.societe || c.nom);
+      if (!G.has(k)) G.set(k, { nom: e?.nom || c.societe || c.nom, entrepriseId: e ? c.entrepriseId : '', siret: e?.siret || '', clients: [] });
+      G.get(k).clients.push({ id: c.id, nom: c.nom, email: c.email || '', tel: c.tel || '', commandes: await nbCommandesPayees(c.id), ...(await compteClient(c.id)) });
+    }
+    const entreprises = [...G.values()].map(g => ({ ...g, encoursCents: g.clients.reduce((t, c) => t + c.encoursCents, 0), retard: g.clients.flatMap(c => c.retard), bloque: g.clients.some(c => c.bloque) })).sort((a, b) => b.encoursCents - a.encoursCents);
+    res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, minimum: EN_COMPTE_MIN, entreprises });
+  }));
+  A.get('/clients/:id/en-compte', wrap(async (req, res) => {
+    const c = await store.get('clients/' + req.params.id);
+    const n = await nbCommandesPayees(req.params.id), sc = await siretClient(c), cp = await compteClient(req.params.id);
+    const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : n < EN_COMPTE_MIN ? '' : '';
+    res.json({ commandes: n, minimum: EN_COMPTE_MIN, possible: n >= EN_COMPTE_MIN && !manque, manque, ...cp, delaiJours: COMPTE_DELAI_JOURS });
+  }));
+  /* envoyer la facture de la commande au client (e-mail et/ou SMS) : créée si besoin */
+  A.post('/plateaux/:id/facture', sameSite, json, wrap(async (req, res) => {
+    if (!req.ctx.droits.factures) return refus(res, 'factures');
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Commande introuvable.' });
+    if (d.statut !== 'accepte') return res.status(400).json({ error: 'La commande n’est pas encore validée : pas de facture pour l’instant.' });
+    const ex = (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+    const f = ex || await creerFacture(d, 'totale', req.ctx);
+    return envoiFacture({ ...req, params: { id: f.id }, body: { canaux: req.body?.canaux } }, res, false);
   }));
   A.put('/plateaux/plateau-du-jour', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const doc = { ...PDJM.nettoyer(req.body || {}, aujourdhui()), majLe: new Date().toISOString(), majPar: req.ctx.name || '' };

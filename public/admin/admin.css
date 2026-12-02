@@ -3181,3 +3181,25 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pl-fl { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #f3efe3; border: 1px solid #e3d6b4; color: #1F3D36; font-size: 1.1rem; }
 .pl-pers.ouverte .pl-plie { margin-bottom: 8px; }
 .pl-corps[hidden] { display: none !important; }
+
+/* paiement des plateaux et clients en compte (Jean-Luc, 2026-12-02) */
+.pl-table tr.pl-np td { background: #fdf3f2; }
+.pl-table tr.pl-np td:first-child { box-shadow: inset 4px 0 0 #b3261e; }
+.pl-nonpaye { display: inline-block; margin-top: 6px; padding: 5px 10px; border-radius: 8px; background: #b3261e; color: #fff; font-weight: 700; font-size: .82rem; line-height: 1.3; text-align: left; animation: plClign 1.2s ease-in-out infinite; }
+.pl-nonpaye small { font-weight: 500; color: #fff !important; opacity: .95; }
+@keyframes plClign { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pl-nonpaye { animation: none; } }
+.pl-paye { display: inline-block; margin-top: 6px; }
+.pl-facsel { display: block; margin-top: 6px; width: auto; max-width: 220px; font-size: .85rem; padding: 6px 8px; }
+.pl-ct { font-size: .8rem; }
+.pl-cpt-tot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pl-cpt-tot h2 { font-size: 2rem; margin: 2px 0; }
+.pl-cpt-n { text-align: center; } .pl-cpt-n b { display: block; font-size: 1.6rem; }
+.pl-cpt { border: 1px solid #e6dfcf; border-radius: 12px; padding: 14px; margin: 12px 0; background: #fffdf8; }
+.pl-cpt.bloque { border-color: #e8b4ae; background: #fdf3f2; }
+.pl-cpt-h { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pl-cpt-h h3 { margin: 0 0 4px; }
+.pl-cpt-m { text-align: right; } .pl-cpt-m b { display: block; font-size: 1.4rem; } .pl-cpt-m small { color: #7a6a4f; }
+.pl-cpt-t { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .9rem; }
+.pl-cpt-t th, .pl-cpt-t td { padding: 6px 8px; border-bottom: 1px solid #eee6d6; text-align: left; } .pl-cpt-t .n { text-align: right; }
+.pl-cpt-t tr.pl-retard td { background: #fdecea; }
