@@ -1071,7 +1071,7 @@ const LP_PLATEAUX = {
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol et japonais) et notre plateau de fruits de mer. Les autres plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
-    ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
+    ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, en barquette prévue pour.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
@@ -1169,11 +1169,11 @@ function pagePlateaux(c, r) {
   const temp = require('./plateaux-froids-monde').temperatureDe;
   const tousPl = sections.filter(x => x[0] !== 'coffrets-a-partager').flatMap(x => x[2]);
   const nbT = t => tousPl.filter(p => temp(p) === t).length;
-  const barreTemp = nbT('chaud') && nbT('froid') ? `<div class="lpp-temp" role="group" aria-label="Plateaux chauds ou froids" data-temp-barre>
+  const barreTemp = nbT('chaud') && nbT('froid') ? `<div class="lpp-temp" role="group" aria-label="Plateaux à réchauffer ou froids" data-temp-barre>
     <button type="button" class="on" aria-pressed="true" data-temp-choix="">Tous nos plateaux <small>${tousPl.length}</small></button>
-    <button type="button" aria-pressed="false" data-temp-choix="chaud"><span aria-hidden="true">🔥</span> Plateaux chauds <small>${nbT('chaud')}</small></button>
+    <button type="button" aria-pressed="false" data-temp-choix="chaud"><span aria-hidden="true">🔥</span> Plateaux à réchauffer <small>${nbT('chaud')}</small></button>
     <button type="button" aria-pressed="false" data-temp-choix="froid"><span aria-hidden="true">❄️</span> Plateaux froids <small>${nbT('froid')}</small></button>
-    <p class="lpp-temp-x" data-temp-x>Chauds : un plat à réchauffer 2 minutes au micro-ondes. Froids : prêts à déguster, rien à réchauffer.</p></div>` : '';
+    <p class="lpp-temp-x" data-temp-x>Tous nos plateaux sont livrés froids. À réchauffer : un plat à réchauffer 2 minutes au micro-ondes. Froids : prêts à déguster, rien à réchauffer.</p></div>` : '';
   const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${barreTemp}${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => k === 'coffrets-a-partager' ? card(p, c, { rubNom: false, diapo: true }) : card(p, c, { rubNom: false, diapo: true, pave: temp(p) === 'chaud' ? 'Plat à réchauffer' : 'Plateau froid' }).replace(' data-card', ` data-card data-temp="${temp(p)}"`)).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };

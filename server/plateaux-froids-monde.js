@@ -27,8 +27,8 @@ const PLATEAUX = [
     elements: [
       ['Entrée', 'Salade de pommes de terre ratte, concombre et aneth', 150, [['Pommes de terre ratte cuites sous vide', 100, 'g', 350], ['Concombre', 35, 'g', 180], ['Sauce crème-aneth', 15, 'g', 600]],
         'Couper les rattes en rondelles, le concombre en demi-lunes. Mélanger avec la sauce au dernier moment.'],
-      ['Plat', 'Saumon fumé de Norvège (90 g), 2 blinis, crème à la ciboulette, jeunes pousses et citron', 200, [['Saumon fumé tranché', 90, 'g', 3000], ['Blinis', 2, 'pièce', 15], ['Crème fraîche épaisse', 30, 'g', 400], ['Ciboulette', 3, 'g', 2500], ['Jeunes pousses', 25, 'g', 1000], ['Citron (quartier)', 0.25, 'pièce', 30]],
-        'Plier les tranches de saumon en rosace. Crème + ciboulette ciselée en ramequin fermé. Blinis à côté, jeunes pousses, quartier de citron.'],
+      ['Plat', 'Saumon fumé de Norvège (90 g), 2 blinis, crème à la ciboulette, salade de quinoa au citron, jeunes pousses et citron', 300, [['Saumon fumé tranché', 90, 'g', 3000], ['Blinis', 2, 'pièce', 15], ['Crème fraîche épaisse', 30, 'g', 400], ['Ciboulette', 3, 'g', 2500], ['Jeunes pousses', 25, 'g', 1000], ['Citron (quartier)', 0.25, 'pièce', 30], ['Quinoa (poids sec)', 35, 'g', 450], ['Radis et fenouil émincés', 15, 'g', 300], ['Huile d’olive et jus de citron', 5, 'ml', 900]],
+        'Plier les tranches de saumon en rosace. Crème + ciboulette ciselée en ramequin fermé. Blinis à côté, jeunes pousses, quartier de citron. Quinoa cuit la veille, refroidi, mélangé au radis, au fenouil, à l’huile d’olive et au citron.'],
       ['Dessert', 'Tartelette aux framboises', 75, [['Tartelette framboise surgelée', 1, 'pièce', 120]], 'Décongeler la veille au réfrigérateur, dans sa caissette.'],
       ['Pain', 'Pain de seigle', 50, [['Pain de seigle (2 tranches)', 1, 'pièce', 30]], 'En sachet individuel.'],
     ] },
@@ -39,7 +39,7 @@ const PLATEAUX = [
     elements: [
       ['Entrée', 'Mozzarella di bufala, tomates cerises, basilic et huile d’olive', 130, [['Mozzarella di bufala', 60, 'g', 1300], ['Tomates cerises', 60, 'g', 500], ['Basilic frais', 3, 'g', 2500], ['Huile d’olive vierge extra', 8, 'ml', 900]],
         'Mozzarella en morceaux, tomates coupées en deux, basilic ciselé ; huile d’olive en ramequin.'],
-      ['Plat', 'Vitello tonnato (veau rôti, sauce au thon et câpres), salade de penne au pesto et légumes grillés', 260, [['Rôti de veau cuit tranché (poche sous vide)', 100, 'g', 2200], ['Sauce tonnato', 40, 'g', 700], ['Câpres', 5, 'g', 1200], ['Penne (poids sec)', 40, 'g', 150], ['Pesto au basilic', 15, 'g', 1000], ['Légumes grillés surgelés', 50, 'g', 600]],
+      ['Plat', 'Vitello tonnato (veau rôti, sauce au thon et câpres), salade de penne au pesto et légumes grillés', 300, [['Rôti de veau cuit tranché (poche sous vide)', 100, 'g', 2200], ['Sauce tonnato', 40, 'g', 700], ['Câpres', 5, 'g', 1200], ['Penne (poids sec)', 55, 'g', 150], ['Pesto au basilic', 20, 'g', 1000], ['Légumes grillés surgelés', 50, 'g', 600]],
         'Cuire les penne al dente, refroidir, mélanger au pesto et aux légumes grillés décongelés. Veau en éventail, sauce tonnato par-dessus, câpres.'],
       ['Dessert', 'Tiramisu', 90, [['Tiramisu portion surgelée', 1, 'pièce', 110]], 'Décongeler la veille au réfrigérateur.'],
       ['Pain', 'Mini focaccia', 50, [['Mini focaccia', 1, 'pièce', 50]], 'En sachet individuel.'],
@@ -73,9 +73,9 @@ const PLATEAUX = [
     allergenes: ['Arachides', 'Poissons', 'Soja', 'Gluten'],
     photo: ['bangkok', 'Salade thaïe au bœuf, herbes fraîches et légumes croquants'],
     elements: [
-      ['Entrée', 'Salade de vermicelles de riz, carottes, concombre, menthe et coriandre', 130, [['Vermicelles de riz (poids sec)', 30, 'g', 500], ['Carottes', 30, 'g', 120], ['Concombre', 30, 'g', 180], ['Menthe et coriandre', 5, 'g', 2500], ['Sauce nuoc-mâm et citron vert', 20, 'ml', 600]],
+      ['Entrée', 'Salade de vermicelles de riz, carottes, concombre, menthe et coriandre', 150, [['Vermicelles de riz (poids sec)', 35, 'g', 500], ['Carottes', 40, 'g', 120], ['Concombre', 30, 'g', 180], ['Menthe et coriandre', 5, 'g', 2500], ['Sauce nuoc-mâm et citron vert', 20, 'ml', 600]],
         'Réhydrater les vermicelles, rincer à froid. Carottes et concombre en julienne, herbes ; sauce en ramequin.'],
-      ['Plat', 'Salade de bœuf thaïe (110 g) à la citronnelle et aux cacahuètes, riz jasmin', 280, [['Rôti de bœuf cuit tranché (poche sous vide)', 110, 'g', 2200], ['Oignon rouge et citronnelle', 15, 'g', 600], ['Sauce soja et citron vert', 20, 'ml', 600], ['Cacahuètes grillées', 8, 'g', 700], ['Riz jasmin (poids sec)', 45, 'g', 220]],
+      ['Plat', 'Salade de bœuf thaïe (110 g) à la citronnelle et aux cacahuètes, riz jasmin', 300, [['Rôti de bœuf cuit tranché (poche sous vide)', 110, 'g', 2200], ['Oignon rouge et citronnelle', 15, 'g', 600], ['Sauce soja et citron vert', 20, 'ml', 600], ['Cacahuètes grillées', 8, 'g', 700], ['Riz jasmin (poids sec)', 55, 'g', 220]],
         'Cuire le riz, refroidir. Bœuf en lanières, oignon rouge émincé, citronnelle ; cacahuètes concassées dessus, sauce en ramequin.'],
       ['Dessert', 'Salade de mangue et ananas au lait de coco', 120, [['Mangue en dés surgelée', 60, 'g', 500], ['Ananas en dés', 50, 'g', 350], ['Lait de coco', 20, 'ml', 300]], 'En pot fermé.'],
     ] },
@@ -85,9 +85,9 @@ const PLATEAUX = [
     photo: ['marrakech', 'Salade de semoule aux légumes et au citron'],
     elements: [
       ['Entrée', 'Salade de carottes au cumin, à l’orange et à la coriandre', 130, [['Carottes', 100, 'g', 120], ['Orange', 30, 'g', 200], ['Cumin et coriandre', 2, 'g', 2500], ['Huile d’olive', 8, 'ml', 900]], 'Carottes râpées, segments d’orange, cumin et coriandre ; mélanger la veille.'],
-      ['Plat', 'Poulet rôti au citron confit et aux olives (120 g), semoule aux légumes et raisins secs', 260, [['Émincé de poulet rôti (poche sous vide)', 120, 'g', 1100], ['Citron confit', 10, 'g', 1000], ['Olives vertes', 10, 'g', 700], ['Semoule moyenne (poids sec)', 50, 'g', 150], ['Poivron et courgette grillés surgelés', 50, 'g', 300], ['Raisins secs', 8, 'g', 600]],
+      ['Plat', 'Poulet rôti au citron confit et aux olives (120 g), semoule aux légumes et raisins secs', 300, [['Émincé de poulet rôti (poche sous vide)', 120, 'g', 1100], ['Citron confit', 10, 'g', 1000], ['Olives vertes', 10, 'g', 700], ['Semoule moyenne (poids sec)', 60, 'g', 150], ['Poivron et courgette grillés surgelés', 70, 'g', 300], ['Raisins secs', 8, 'g', 600]],
         'Gonfler la semoule, refroidir, ajouter légumes et raisins. Poulet tranché, citron confit et olives dessus.'],
-      ['Dessert', '2 cornes de gazelle', 60, [['Cornes de gazelle', 2, 'pièce', 60]], 'En caissettes.'],
+      ['Dessert', '3 cornes de gazelle', 90, [['Cornes de gazelle', 3, 'pièce', 60]], 'En caissettes.'],
       ['Pain', 'Petit pain individuel', 50, [['Petit pain individuel', 1, 'pièce', 25]], 'En sachet individuel.'],
     ] },
   { slug: 'plateau-repas-byblos', nom: 'Plateau Byblos', origine: 'libanais', prix: 2290, regime: 'vegetarien',
@@ -96,7 +96,7 @@ const PLATEAUX = [
     photo: ['byblos', 'Houmous et pain pita'],
     elements: [
       ['Entrée', 'Houmous et moutabal (caviar d’aubergine au tahiné)', 140, [['Houmous', 80, 'g', 600], ['Moutabal', 60, 'g', 800]], 'En deux ramequins fermés, filet d’huile d’olive.'],
-      ['Plat', 'Taboulé libanais, 4 falafels, sauce tahiné et crudités', 250, [['Taboulé libanais (traiteur)', 120, 'g', 700], ['Falafels surgelés', 4, 'pièce', 15], ['Sauce tahiné', 30, 'g', 800], ['Crudités (tomate, concombre, radis)', 50, 'g', 250]],
+      ['Plat', 'Taboulé libanais, 4 falafels, sauce tahiné et crudités', 320, [['Taboulé libanais (traiteur)', 170, 'g', 700], ['Falafels surgelés', 4, 'pièce', 15], ['Sauce tahiné', 30, 'g', 800], ['Crudités (tomate, concombre, radis)', 70, 'g', 250]],
         'Falafels cuits au four le matin, refroidis. Taboulé, falafels, crudités ; sauce tahiné en ramequin.'],
       ['Dessert', '2 baklawas', 50, [['Baklawas', 2, 'pièce', 55]], 'En caissettes.'],
       ['Pain', 'Pain pita', 60, [['Pain pita', 1, 'pièce', 30]], 'En sachet individuel.'],
@@ -204,6 +204,33 @@ async function bandeauEstimation(store) {
   await store.set('_migr/plateauxFroidsMondeEstimee', { at: new Date().toISOString() });
 }
 
+/* Plateaux trop légers (Jean-Luc, 2026-12-02 : « Un plateau à 500 grammes, donc c'est pas bon. ») : tous les plateaux repas à
+   550-600 g, surtout plus d'accompagnement dans le plat. Fjord, Dolce Vita, Bangkok, Marrakech et Byblos remontés dans PLATEAUX ;
+   appliqué une fois aux données en ligne : fiche technique (si personne ne l'a enregistrée à la main), lignes de grammage et accroche
+   de la page produit (si inchangées), prix d'achat (s'il venait encore de la fiche). */
+const POIDS_550 = ['plateau-repas-fjord', 'plateau-repas-dolce-vita', 'plateau-repas-bangkok', 'plateau-repas-marrakech', 'plateau-repas-byblos'];
+const ligneEl = e => `- **${e.titre}** : ${e.nom.charAt(0).toLowerCase() + e.nom.slice(1)} (${g(e.grammes)})`;
+const extraitEls = els => els.filter(e => e.titre !== 'Pain').map(e => e.nom.replace(/\s*\([^)]*\)/g, '')).join(' · ') + '.';
+async function poids550(store) {
+  if (await store.get('_migr/plateauxPoids550')) return [];
+  const faits = [], now = new Date().toISOString();
+  for (const slug of POIDS_550) {
+    const d = PLATEAUX.find(x => x.slug === slug), f = await store.get('fichesTechniques/' + slug), p = await store.get('produits/' + slug);
+    if (!d || !f || !p || f.majPar !== 'Claude (estimations)') continue;
+    const neuf = ficheTechnique(d, f.emballageCents ?? EMBALLAGE), ancien = f.elements || [];
+    const coutAvant = (() => { const c = FT.calculs(f, p); return Math.round((c.matiere + c.emballage) * 1.1); })();
+    await store.set('fichesTechniques/' + slug, { ...f, elements: neuf.elements, majLe: now });
+    const sp = (p.sousPhoto || []).map(l => { const i = ancien.findIndex(e => ligneEl(e) === l); return i >= 0 && neuf.elements[i] ? ligneEl(neuf.elements[i]) : l; });
+    const ext = p.extrait === extraitEls(ancien) ? extraitEls(neuf.elements) : p.extrait;
+    const desc = (p.description || []).map(x => x === p.extrait ? ext : x);
+    const cout = p.coutCents === coutAvant ? Math.round(coutHt(d, neuf.emballageCents) * 1.1) : p.coutCents;
+    await store.set('produits/' + slug, { ...p, sousPhoto: sp, extrait: ext, description: desc, coutCents: cout, updatedAt: now });
+    faits.push(slug);
+  }
+  await store.set('_migr/plateauxPoids550', { at: now, faits });
+  return faits;
+}
+
 /* Plateau chaud ou froid (Jean-Luc, 2026-12-02) : chaque plateau porte `temperature` ('chaud' = plat à réchauffer au micro-ondes,
    'froid' = rien à réchauffer), modifiable au back-office (fiche produit). Le site propose « Plateaux chauds / Plateaux froids ».
    Réglé une fois sur les plateaux déjà en ligne. */
@@ -221,4 +248,4 @@ async function temperatures(store) {
 /* chaud ou froid : le champ du back-office d'abord, sinon l'ancien repère `chaud` */
 const temperatureDe = p => p?.temperature === 'chaud' || p?.temperature === 'froid' ? p.temperature : p?.chaud === true || CHAUDS.includes(p?.slug) ? 'chaud' : 'froid';
 
-module.exports = { bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
+module.exports = { poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
