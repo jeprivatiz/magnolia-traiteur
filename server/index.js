@@ -887,9 +887,16 @@ async function createApp(opts = {}) {
       if (p.sous !== 'buffet-indien' || (p.groupes || []).length) continue;
       await store.set('produits/' + id, { ...p, min: 1, minimumTexte: null, minCommandeSpeCents: 15000, minCommandeSpeNom: 'le buffet indien', updatedAt: now });
     }
-    const pl = await store.get('produits/plateau-repas-palais-de-jaipur');
-    if (pl && !(pl.minCommandeCents > 15000)) await store.set('produits/plateau-repas-palais-de-jaipur', { ...pl, min: 1, minCommandeCents: 15000, updatedAt: now });
     await store.set('_migr/indienMin150', { at: now });
+  }
+  /* Jean-Luc (2026-12-02) : finalement, les plateaux repas indien et népalais démarrent à 100 € de commande comme les autres
+     (« on verra si on monte ») ; seuls les plats à l'unité indiens/népalais gardent leurs 150 €. Une fois. */
+  if (!(await store.get('_migr/plateauxIndNep100'))) {
+    for (const id of ['plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-katmandou']) {
+      const pl = await store.get('produits/' + id);
+      if (pl && pl.minCommandeCents === 15000) await store.set('produits/' + id, { ...pl, minCommandeCents: 10000, updatedAt: new Date().toISOString() });
+    }
+    await store.set('_migr/plateauxIndNep100', { at: new Date().toISOString() });
   }
   /* une seule fois (Jean-Luc, 2026-11-28) : la photo des sandwichs club colorés (mini-clubs) est remplacée PARTOUT
      (fiches, rubriques, réglages du site) par sa photo du coffret bois 9 cases, recadrée sans le logo */

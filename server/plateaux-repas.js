@@ -1739,7 +1739,7 @@ async function plateauNepalaisOuvert(store) {
     const lignesBoisson = (ind?.sousPhoto || []).filter(l => /^- \*\*Boissons? .*en supplément|abus d’alcool/.test(l));
     if (!lignesBoisson.length) lignesBoisson.push(LIGNE_BOISSON_SUP.replace(' ; bière chinoise Tsingtao 2 € TTC', ''));
     const extrait = 'À composer : entrée, plat et dessert au choix · Momos, chicken 65 ou soupe de tomates · Daal bhaat, bhutuwa, chicken chilli ou chow chow.';
-    await store.set('produits/' + NEPALAIS_SLUG, { ...p, bientot: false, prixCents: 2490, coutCents: achat(2490), minCommandeCents: 15000 /* népalais : 150 € (Jean-Luc 2026-12-02) */, extrait, description: [extrait],
+    await store.set('produits/' + NEPALAIS_SLUG, { ...p, bientot: false, prixCents: 2490, coutCents: achat(2490), minCommandeCents: MIN_CMD, extrait, description: [extrait],
       sousPhoto: ['Un repas complet aux saveurs du Népal, composé à votre goût pour chaque plateau :', '',
         '**🔥 ' + MENTION_MICRO_ONDES + '.**', '',
         '- **Entrée au choix** : momos (raviolis népalais à la viande, cuits à la vapeur, sauce tomate relevée), chicken 65 (poulet mariné au gingembre et à l’ail, frit et relevé) ou tamatar ko soupe (soupe de tomates aux épices et à la coriandre)',
