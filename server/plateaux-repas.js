@@ -210,6 +210,20 @@ async function initPlateauxRepas(store) {
   await plateauEspagnol(store);
   await photoDuJourRemise(store);
   await plateauJaponais(store);
+  await himalaya(store);
+}
+/* Jean-Luc (2026-12-01/02, confirmé en connaissance de cause) : le plateau indien s'appelle « Palais de l’Himalaya » (au lieu de
+   « Palais de Jaipur »). Exception voulue à la règle « nom du fournisseur jamais visible », pour CE plateau seulement (NOM_PLATEAU_INDIEN,
+   retiré avant les contrôles INTERDIT de seo.js / textes.js / blog.js). L'adresse (plateau-repas-palais-de-jaipur) ne change pas,
+   pour ne casser ni les commandes ni les liens. Textes enregistrés (fiche et rubrique). Une fois. */
+const versHimalaya = v => typeof v === 'string' ? v.replace(/Palais de Jaipur/g, 'Palais de l’Himalaya') : Array.isArray(v) ? v.map(versHimalaya) : (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, versHimalaya(x)])) : v);
+async function himalaya(store) {
+  if (await store.get('_migr/plateauHimalaya')) return;
+  const p = await store.get('produits/' + INDIEN_SLUG);
+  if (p) await store.set('produits/' + INDIEN_SLUG, versHimalaya({ ...p, updatedAt: new Date().toISOString() }));
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) await store.set('rubriques/' + SLUG, { ...r, textesSections: versHimalaya(r.textesSections || {}), chapo: versHimalaya(r.chapo), introTexte: versHimalaya(r.introTexte) });
+  await store.set('_migr/plateauHimalaya', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-01) : le plateau du jour reprend sa photo d'avant (plateau noir : volaille sauce crème, flan, tarte aux pommes). Une fois. */
 async function photoDuJourRemise(store) {

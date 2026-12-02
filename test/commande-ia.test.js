@@ -41,7 +41,7 @@ test('commande avec l’IA : fiche → prestations → demande + devis', async (
     const pr = await call('/api/admin/ia/produits', { method: 'POST', body: { fiche: f.j.fiche, texte: 'buffet' } });
     assert.equal(pr.status, 200, JSON.stringify(pr.j));
     assert.ok(/min \d+/.test(prompts[1]) && /TTC/.test(prompts[1]), 'catalogue avec prix TTC et minimums envoyé à l’IA');
-    assert.ok(!/coutCents|Palais de l/i.test(prompts[1]), 'ni coût ni fournisseur dans le prompt');
+    assert.ok(!/coutCents|Palais de l/i.test(prompts[1].replace(/Plateau (repas · )?Palais de l’Himalaya/g, '')), 'ni coût ni fournisseur dans le prompt (sauf le nom du plateau indien, choix de Jean-Luc)');
     assert.equal(pr.j.articles.length, 1, 'prestation inconnue et doublon écartés');
     assert.equal(pr.j.articles[0].qte, produit.min, 'quantité remontée au minimum');
 

@@ -2525,3 +2525,9 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-menujour { margin: -4px 0 12px; padding: 10px 12px; border-radius: 8px; background: #f3efe3; border: 1px solid #e3d6b4; font-size: .92rem; line-height: 1.45; }
 .pl-menujour ul { margin: 6px 0 0; padding-left: 0; list-style: none; }
 .pl-menujour li span { display: inline-block; min-width: 70px; color: #8a7448; font-weight: 600; }
+/* page Plateaux repas en mode sombre (iPhone) : les pavés gardaient un fond blanc avec des titres clairs, illisibles (2026-12-02) */
+@media (prefers-color-scheme: dark) {
+  .lpp-a { background: var(--carte); border-color: var(--ligne); }
+  .lpp-a p { color: var(--gris); }
+  .lpp-rz a, .lpp-rz a:hover { background: #22281f; }
+}

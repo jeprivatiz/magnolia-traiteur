@@ -54,7 +54,8 @@ const MOT_SOUS = {
   'specialites-japonaises': 'traiteur japonais',
 };
 
-const INTERDIT = /himalaya|palais de|partenaire|fournisseur|restaurant|sur devis|non contractuel/i;
+/* le nom du plateau indien « Palais de l’Himalaya » est permis (choix de Jean-Luc, 2026-12-02) ; le reste du nom du fournisseur reste interdit */
+const INTERDIT = { re: /himalaya|palais de|partenaire|fournisseur|restaurant|sur devis|non contractuel/i, test(t) { return this.re.test(String(t ?? '').replace(/Plateau (repas · )?Palais de l[’']Himalaya/gi, '')); } };
 const IDF_TITRE = /paris\s+et\s+(en\s+)?(l['’]\s*)?[îi]le/i;
 
 const sansAccent = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

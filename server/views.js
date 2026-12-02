@@ -930,7 +930,8 @@ const LP_PLATEAUX = {
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
     ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
     ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
-    ['❄️', 'Pas de réfrigérateur ?', 'Caisse réfrigérée Magnolia : 15 € pour 6 plateaux, bien frais jusqu’à la pause déjeuner.'],
+    /* Jean-Luc (2026-12-02) : à la place de la caisse réfrigérée, montrer qu'il n'y a pas que du français */
+    ['🌍', 'Le tour du monde à midi', 'Pas que du français : chinois, libanais, antillais, indien… Changez de saveurs chaque jour avec nos plateaux du monde.'],
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
@@ -951,7 +952,7 @@ const LP_PLATEAUX = {
   faq: [
     ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 100 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
-    ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner. Pas de réfrigérateur ? Nous vous laissons une caisse réfrigérée (15 €, 6 plateaux), récupérée le lendemain ou le surlendemain.'],
+    ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
     ['Les plateaux sont-ils servis froids ?', 'Oui : nos plateaux sont 100 % froids, prêts à déguster, sans rien à réchauffer. Ils sont livrés le matin, au frais, en caisses frigorifiques.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
@@ -1054,7 +1055,7 @@ function pagePlateaux(c, r) {
     <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
-  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : quiche et melon, feuilleté sur salade, fromages et dessert')}</div>
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : volaille sauce crème, flan de légumes, tarte fine aux pommes et pain')}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
   const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
@@ -1071,12 +1072,7 @@ function pagePlateaux(c, r) {
       <p>Après 5 commandes de plateaux repas, nous installons <b>gratuitement</b> un micro-ondes dans vos locaux, si vous le souhaitez : pratique pour nos plats à réchauffer.</p>
       <p>Il reste chez vous tant que vous commandez. Sans commande pendant 3 mois, nous passons simplement le récupérer : chaque nouvelle commande repousse ce délai.</p>
       <ul class="ent-ok"><li>Prêt gratuit, sans engagement</li><li>Installé et repris par nos livreurs</li></ul>
-      <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article>
-    <article class="lpp-off lpp-off-c"><div class="lpp-off-v"><img src="${esc(PR.GROUPE_SAC.options[0].photos[0])}" alt="Caisses traiteur isothermes noires à glissières, l’une ouverte" loading="lazy" width="900" height="900"><span class="lpp-off-b">15 €</span></div>
-      <div class="lpp-off-t"><p class="eyebrow">Pas de réfrigérateur ?</p><h2>La caisse réfrigérée</h2>
-      <p>Nous vous laissons une caisse traiteur isotherme noire, avec plaques réfrigérantes : <b>jusqu’à 6 plateaux</b> restent bien au frais jusqu’au déjeuner.</p>
-      <p><b>15 € TTC la caisse</b>. Nous passons la récupérer le lendemain ou le surlendemain.</p>
-      <p class="lpp-off-a">Ajoutez-la en commandant, sur la fiche de votre plateau (« Gardez vos plateaux au frais ! »).</p></div></article></div>`;
+      <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article></div>`; /* caisse réfrigérée retirée de la page (Jean-Luc, 2026-12-02 : « ils le verront bien assez vite » ; elle reste proposée sur la fiche de chaque plateau) */
   const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison et conditions</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
   const blocsPlus = blocs.includes('<div class="spe-bloc" id="coffrets-a-partager">') ? blocs.replace('<div class="spe-bloc" id="coffrets-a-partager">', pavesPlus + '<div class="spe-bloc" id="coffrets-a-partager">') : blocs.replace(/<\/section>$/, pavesPlus + '</section>');
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
