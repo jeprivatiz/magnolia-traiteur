@@ -3565,3 +3565,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 /* « 🖨 Imprimer le bon de commande » sur chaque commande de plateaux (Jean-Luc, 2026-12-03) */
 .pl-bonw { margin-top: 6px; }
 .pl-bon { white-space: nowrap; }
+.ppr-selbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px 0 4px; }
+.ppr-sel { width: 20px; height: 20px; vertical-align: -4px; margin-right: 4px; accent-color: #1d3b2f; cursor: pointer; }
+.ppr-selret:not(:disabled) { color: #b3261e; border-color: #e8b4ae; }

@@ -94,7 +94,11 @@ test('back-office : restaurateur, dépôt avec livreur, commande validée dédui
     const cpt = D.partenaires[0].mouvements.find(m => m.type === 'comptage');
     assert.equal((await call(`/api/admin/plateaux/prets/${id}/mouvements/${cpt.id}`, { method: 'DELETE' })).status, 200);
     assert.equal((await call('/api/admin/plateaux/prets')).j.partenaires[0].etat.solde, 28);
-    assert.equal((await call(`/api/admin/plateaux/prets/${id}`, { method: 'DELETE' })).status, 200);
+    /* plusieurs d'un coup ; doublon de nom refusé aussi en renommant */
+    const id2 = (await call('/api/admin/plateaux/prets', { method: 'POST', body: { nom: 'Autre Resto' } })).j.partenaire.id;
+    assert.equal((await call('/api/admin/plateaux/prets', { method: 'POST', body: { id: id2, nom: 'RESTAURANT ESSAI' } })).status, 400);
+    const ret = await call('/api/admin/plateaux/prets/retirer', { method: 'POST', body: { ids: [id, id2, 'inconnu'] } });
+    assert.equal(ret.j.retires, 2);
     assert.deepEqual((await call('/api/admin/plateaux/prets')).j.partenaires, []);
   } finally { srv.close(); }
 });

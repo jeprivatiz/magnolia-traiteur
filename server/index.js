@@ -4856,10 +4856,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (id && !avant) return res.status(404).json({ error: 'Restaurateur introuvable.' });
     const p = PPR.nettoyerPartenaire(req.body || {}, avant || {});
     if (!p.nom) return res.status(400).json({ error: 'Indiquez le nom du restaurateur.' });
-    if (!avant && (await pprListe()).some(x => PPR.norm(x.nom) === PPR.norm(p.nom))) return res.status(400).json({ error: `${p.nom} est déjà dans la liste.` });
+    if ((await pprListe()).some(x => x.id !== p.id && PPR.norm(x.nom) === PPR.norm(p.nom))) return res.status(400).json({ error: `${p.nom} est déjà dans la liste.` });
     await store.set('plateauxPrets/' + p.id, { ...p, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
     audit(req.ctx, avant ? 'plateaux prêtés : fiche modifiée' : 'plateaux prêtés : restaurateur ajouté', 'plateauxPrets/' + p.id, p.nom);
     res.json({ ok: true, partenaire: p });
+  }));
+  /* retirer plusieurs restaurateurs d'un coup (Jean-Luc, 2026-12-03) : seulement de ce suivi des plateaux, les fiches contacts / fournisseurs restent */
+  A.post('/plateaux/prets/retirer', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].slice(0, 200);
+    const noms = [];
+    for (const id of ids) { const p = await store.get('plateauxPrets/' + id); if (!p) continue; await store.delete('plateauxPrets/' + id); noms.push(p.nom); }
+    if (noms.length) audit(req.ctx, 'plateaux prêtés : restaurateurs retirés', 'plateauxPrets', noms.join(', '));
+    res.json({ ok: true, retires: noms.length });
   }));
   A.delete('/plateaux/prets/:id', sameSite, peut('equipe'), wrap(async (req, res) => {
     const p = await store.get('plateauxPrets/' + req.params.id);
