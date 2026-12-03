@@ -2224,6 +2224,28 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), entreprise: { raisonSociale: 'Magnolia Traiteur', siren: '992 979 856', tva: 'FR31992979856', rcs: 'Évry', tribunal: 'tribunal de commerce d’Évry', site: 'magnoliatraiteur.fr', ...(REn.entreprise || {}) }, cgvEntreprise: true });
   }
+  /* CGV, article 4 « Conditions de paiement » (Jean-Luc, 2026-12-03) : carte, virement, espèces et facture à 30 jours
+     (clients en compte). Une fois, dans le texte en ligne : seules les anciennes phrases encore intactes sont remplacées ;
+     si l'article 4 a été retouché au back-office, la liste des moyens de paiement est ajoutée juste avant l'article 5. */
+  const RPa = await store.get('site/reglages');
+  if (RPa && !RPa.cgvPaiement4) {
+    const pid = slugify('/cgv'), pg = await store.get('pages/' + pid);
+    if (pg?.texte && !/Paiement sur facture à 30 jours/.test(pg.texte)) {
+      const neuf = fs.readFileSync(require('path').join(__dirname, '..', 'data', 'cgv-traiteur.txt'), 'utf8');
+      const lignes = neuf.split('\n'), i4 = lignes.findIndex(l => /^Article 4 /.test(l)), i5 = lignes.findIndex(l => /^Article 5 /.test(l));
+      const bloc = lignes.slice(lignes.findIndex(l => /^Magnolia Traiteur accepte quatre/.test(l)), i5).join('\n');
+      const art2 = lignes.find(l => /^Chaque prestation fait l'objet/.test(l));
+      let t = pg.texte;
+      const vieux = "Les paiements se font par carte bancaire (lien de paiement sécurisé), virement ou tout autre moyen accepté par Magnolia Traiteur. La date n'est réservée qu'à réception du paiement demandé à la signature.";
+      if (t.includes(vieux)) t = t.replace(vieux, bloc);
+      else if (/^Article 5 /m.test(t)) t = t.replace(/^(Article 5 )/m, bloc + '\n$1');
+      else t = t.trimEnd() + '\n' + lignes[i4] + '\n' + bloc;
+      t = t.replace(/^Article 4 · Paiement$/m, lignes[i4]);
+      t = t.replace("et que le paiement prévu à l'article 4 est reçu. La signature", art2.slice(art2.indexOf("et que le paiement")).replace(/ La signature du devis.*$/, ' La signature'));
+      await store.set('pages/' + pid, { ...pg, texte: t, texteAvantPaiement4: pg.texte });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvPaiement4: true });
+  }
   /* recherche multicritère de la page Lieux (Jean-Luc, 2026-11-23) : type de lieu, département et événements repris
      des fiches du brouillon. Une fois, sans écraser ce qui a été saisi au back-office (Back-office > Lieux). */
   const RLx = await store.get('site/reglages');
