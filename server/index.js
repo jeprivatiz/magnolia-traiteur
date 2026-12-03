@@ -1710,7 +1710,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -5420,6 +5420,49 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const avant = await store.get('kits/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Pack introuvable.' });
     await store.delete('kits/' + req.params.id); audit(req.ctx, 'pack d’organisation supprimé', 'kits/' + req.params.id, avant.nom); res.json({ ok: true });
   }));
+  /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
+     Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux
+     cochés et les pièces par personne (« metroFormules/<slug> ») ; le bon de préparation donne le nombre de plateaux à sortir. */
+  const PM = require('./plateaux-metro');
+  const metroListe = async () => { const d = await store.get('metro/plateaux'); return d ? d.plateaux || [] : PM.listeDepart(); };
+  const metroFormule = async p => { const f = await store.get('metroFormules/' + p.slug); return f ? { ...PM.nette(f), enregistree: true, majLe: f.majLe || '', majPar: f.majPar || '' } : PM.depart(p); };
+  /* grilles des formules d'un bon (par slug), pour le calcul du nombre de plateaux */
+  async function metroGrilles(lignes = [], bySlug = new Map()) {
+    const L = await metroListe(), g = {};
+    for (const l of lignes || []) {
+      if (!l?.produit || g[l.produit]) continue;
+      const p = bySlug.get(l.produit); if (!p) continue;
+      const f = await store.get('metroFormules/' + l.produit);
+      if (!f && !PM.estFormule(p)) continue;
+      const gr = PM.grille(f ? PM.nette(f) : PM.depart(p), L);
+      if (gr.plateaux.length) g[l.produit] = gr;
+    }
+    return g;
+  }
+  const metroBon = async (lignes, bySlug) => PM.pourBon(lignes, await metroGrilles(lignes, bySlug));
+  A.get('/metro', wrap(async (req, res) => {
+    const prod = (await store.list('produits')).map(d => d.data).filter(Boolean);
+    const enr = new Set((await store.list('metroFormules')).map(d => d.id));
+    const F = [];
+    for (const p of prod.filter(p => p.slug && (PM.estFormule(p) || enr.has(p.slug))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || String(a.rubrique).localeCompare(String(b.rubrique)) || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
+      F.push({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre || '').replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p), compo: await metroFormule(p) });
+    }
+    const liste = await metroListe();
+    res.set('Cache-Control', 'no-store').json({ plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.map(x => x.fournisseur).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+  }));
+  A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
+    let n = 0;
+    if (Array.isArray(b.plateaux)) { await store.set('metro/plateaux', { plateaux: PM.netteListe(b.plateaux), majLe: at, majPar: qui }); n++; }
+    const ids = new Set((await metroListe()).map(x => x.id));
+    for (const [slug, f] of Object.entries(b.formules || {}).slice(0, 200)) {
+      if (!/^[\w-]{1,160}$/.test(slug)) continue;
+      const c = PM.nette(f); c.plateaux = c.plateaux.filter(x => ids.has(x.id));
+      await store.set('metroFormules/' + slug, { ...c, majLe: at, majPar: qui }); n++;
+    }
+    audit(req.ctx, 'plateaux des cocktails et buffets enregistrés', 'metro/plateaux', `${n} enregistrement${n > 1 ? 's' : ''}`);
+    res.json({ ok: true });
+  }));
   A.get('/prepa', wrap(async (req, res) => {
     const [dv, fa, dem, bons, vis, ret] = await Promise.all([store.list('devis'), store.list('factures'), store.list('demandes'), store.list('prepas'), visibles(req), store.list('prepasRetires')]);
     const retire = new Set(ret.map(x => x.id)), etats = new Map((await store.list('prepasEtat')).map(x => [x.id, x.data || {}]));
@@ -5443,7 +5486,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const neuf = PREP.bonDepuis(x);
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
-    res.set('Cache-Control', 'no-store').json({ bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || '') });
+    const metroG = await metroGrilles(bon.lignes, x.bySlug);
+    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || '') });
   }));
   A.put('/prepa/:id', sameSite, json, wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
@@ -5480,6 +5524,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(req.params.id);
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
+    bon.metro = await metroBon(bon.lignes, x.bySlug);
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */

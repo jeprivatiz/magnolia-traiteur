@@ -1884,10 +1884,11 @@
   const pcRoles = () => [...(PC.x?.roles || []), ...(PC.x?.roleRecup ? [PC.x.roleRecup] : [])];
   async function prepa(id, sub) {
     if (id === 'packs') return prepaPacks(sub);
+    if (id === 'plateaux') return prepaMetro();
     if (id) return prepaEdit(id);
     const L = await api(A + '/prepa'); PC.liste = L;
     return page('📋 Prépa de commande', '', `
-      <p class="pc-kitlien"><a class="btn ghost sm" href="#/prepa/packs">🧰 Packs d’organisation (matériel et consommables des stands)</a></p>
+      <p class="pc-kitlien"><a class="btn ghost sm" href="#/prepa/packs">🧰 Packs d’organisation (matériel et consommables des stands)</a> <a class="btn ghost sm" href="#/prepa/plateaux">🧺 Plateaux des cocktails et buffets (Metro, DS Distribution…)</a></p>
       <p class="muted pc-intro">Choisissez l’événement : le bon de préparation se remplit tout seul avec le devis, la facture et la fiche du client. Vous le complétez (horaires, équipe, quantités), puis vous l’imprimez ou l’envoyez à la cuisine. <b>Aucun prix n’apparaît sur le bon.</b></p>
       <section class="box pc-box"><div class="pc-lbar"><input type="search" data-pcq placeholder="🔍 Rechercher un client, un n° de devis, une ville…" aria-label="Rechercher" value="${esc(PC.q)}">
         <div class="pc-seg" role="group" aria-label="Période">${[['avenir', 'À venir'], ['passes', 'Passés'], ['tout', 'Tous']].map(([k, l]) => `<button type="button" data-pcvue="${k}" class="${PC.vue === k ? 'on' : ''}" aria-pressed="${PC.vue === k}">${l}</button>`).join('')}</div>
@@ -1957,6 +1958,7 @@
   }
   prepa.after = (id, sub) => {
     if (id === 'packs') return prepaPacks.after(sub);
+    if (id === 'plateaux') return prepaMetro.after();
     if (id) return prepaEdit.after(id);
     const selMaj = () => { const ok = new Set(PC.liste.devis.filter(d => !d.retire).map(d => d.devisId)); [...PC.sel].forEach(i => { if (!ok.has(i)) PC.sel.delete(i); }); const n = PC.sel.size, bar = $('[data-pcsel]'); bar.hidden = !n; $('[data-pcseln]').textContent = n + (n > 1 ? ' lignes cochées' : ' ligne cochée'); $('[data-pceffsel]').textContent = n > 1 ? `🗑 Effacer les ${n} lignes` : '🗑 Effacer cette ligne'; $('[data-pceffsel]').disabled = !n; const vis = $$('[data-pcsl]'), t = $('[data-pctout]'); if (t) { t.checked = vis.length > 0 && vis.every(c => c.checked); t.indeterminate = !t.checked && vis.some(c => c.checked); } };
     const effacer = async ids => {
@@ -2064,6 +2066,93 @@
       ${P.length ? `<div class="pc-kitp"><span class="sm">Proposés pour cette commande :</span>${P.map(k => `<button type="button" class="pc-kitc${k.recup ? ' r' : ''}" data-pckitadd="${esc(k.id)}">➕ ${esc(k.nom)} <small>${k.composants.length} élément${k.composants.length > 1 ? 's' : ''}${k.recup ? ' · ♻ à récupérer' : ''}</small></button>`).join('')}</div>` : ''}
       <select data-pckit aria-label="Ajouter un pack d’organisation"><option value="">🔍 Ajouter un autre pack d’organisation…</option>${(PC.x.kits || []).filter(k => !deja.has(k.id)).map(k => `<option value="${esc(k.id)}">${esc(k.nom)}</option>`).join('')}</select>`;
   }
+  /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
+     « Rentrer tous les plateaux une fois, et pour chaque produit cocher les plateaux utilisés » : une liste des plateaux achetés
+     (nom, fournisseur, pièces par plateau), puis pour chaque formule les plateaux cochés et les pièces par personne (case vide =
+     le reste des pièces de la formule réparti entre les plateaux). Pour N personnes : plateaux = pièces nécessaires ÷ pièces par
+     plateau, arrondi au plateau supérieur. Le bon de préparation affiche le total à sortir, par fournisseur. Mêmes calculs que le serveur. */
+  const pmNb = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+  const pmAff = v => v == null ? '' : String(v).replace('.', ',');
+  function pmVentiler(g, n) {
+    const L = (g.plateaux || []).filter(x => x.nom);
+    const fixes = L.reduce((t, x) => t + (pmNb(x.parPers) || 0), 0), vides = L.filter(x => pmNb(x.parPers) == null).length, tot = pmNb(g.piecesParPers);
+    const reste = tot != null && vides ? Math.max(0, tot - fixes) / vides : null;
+    return L.map(x => { const pp = pmNb(x.parPers) ?? (reste ? Math.round(reste * 100) / 100 : null), pc = pmNb(x.pieces); const besoin = pp != null ? Math.ceil(n * pp - 1e-9) : null; return { ...x, parPersEff: pp, reparti: pmNb(x.parPers) == null, besoin, plateaux: besoin != null && pc ? Math.ceil(besoin / pc - 1e-9) : null }; });
+  }
+  /* cadre « Plateaux à préparer » de Prépa de commande : total par fournisseur, puis le détail par formule */
+  function pmBonHtml(lignes, grilles) {
+    const F = new Map();
+    for (const l of lignes || []) { if (l.type === 'titre' || !grilles[l.produit]) continue; const n = +String(l.qteDevis ?? '').replace(',', '.') || 0; if (!n) continue; if (!F.has(l.produit)) F.set(l.produit, { nom: String(l.designation || '').replace(/\*\*/g, ''), n: 0, g: grilles[l.produit] }); F.get(l.produit).n += n; }
+    if (!F.size) return '<p class="muted sm">Aucune formule de cocktail ou de buffet avec des plateaux cochés dans cette commande.</p>';
+    const fo = [...F.values()].map(f => ({ ...f, L: pmVentiler(f.g, f.n) })), T = new Map();
+    for (const f of fo) for (const x of f.L) { const k = `${(x.fournisseur || '').toLowerCase()}|${x.nom.toLowerCase()}|${x.pieces || ''}`; if (!T.has(k)) T.set(k, { ...x, besoin: 0, manque: false }); const t = T.get(k); if (x.besoin == null) t.manque = true; else t.besoin += x.besoin; }
+    const parF = new Map(); for (const t of T.values()) { t.nb = !t.manque && pmNb(t.pieces) ? Math.ceil(t.besoin / t.pieces - 1e-9) : null; const k = t.fournisseur || 'Fournisseur à préciser'; if (!parF.has(k)) parF.set(k, []); parF.get(k).push(t); }
+    const verif = fo.some(f => f.g.aVerifier);
+    return `${verif ? '<p class="pm-ver">⚠ Le nombre de pièces de certains plateaux est encore <b>à vérifier</b>.</p>' : ''}<div class="pm-tot">${[...parF].map(([k, L]) => `<div><h4>${esc(k)}</h4><ul>${L.map(t => `<li><b class="pm-n">${t.nb ?? '…'}</b> plateau${t.nb > 1 ? 'x' : ''} <b>${esc(t.nom)}</b> <small class="muted">${t.pieces ? `${pmAff(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'}` : 'nombre de pièces du plateau à compléter'}</small></li>`).join('')}</ul></div>`).join('')}</div>
+      ${fo.map(f => `<p class="sm pm-det"><b>${esc(f.nom)}</b> pour ${pmAff(f.n)} personne${f.n > 1 ? 's' : ''} : ${f.L.map(x => `${x.plateaux ?? '…'} × ${esc(x.nom)}${x.parPersEff != null ? ` (${pmAff(x.parPersEff)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}
+      <p class="muted sm">Arrondi au plateau supérieur. Le nombre de personnes est la quantité du devis. <a href="#/prepa/plateaux">Modifier les plateaux et les formules</a> · aussi sur le bon A4.</p>`;
+  }
+  const PMX = { essai: 45, ouvert: new Set() };
+  const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
+  document.addEventListener('click', e => { const a = e.target.closest?.('[data-pmgo]'); if (a) { PMX.ouvert.add(a.dataset.pmgo); PMX.go = a.dataset.pmgo; } });
+  try { const e = +mem.get('mg_pm_essai'); if (e > 0) PMX.essai = e; } catch { /* */ }
+  async function prepaMetro() {
+    const r = await api(A + '/metro'); PMX.d = r; PMX.sale = false;
+    const lecture = !peut('produits');
+    return page('🧺 Plateaux des cocktails et buffets', `<a class="btn ghost" href="#/prepa">← Prépa de commande</a>${lecture ? '' : '<button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button>'}`, `
+      <p class="muted pc-intro">1. Rentrez <b>une seule fois</b> les plateaux que vous achetez (nom, fournisseur, nombre de pièces). 2. Dans chaque formule, <b>cochez les plateaux utilisés</b> et, si vous le savez, le nombre de pièces par personne : une case vide = le reste des pièces de la formule réparti à parts égales. 3. Le bon de préparation donne ensuite le nombre de plateaux à sortir pour le nombre de personnes du devis (arrondi au plateau supérieur). <b>Interne : rien n’apparaît sur le site.</b></p>
+      ${r.depart ? '<p class="pm-ver">⚠ Liste de départ proposée d’après vos exemples (Mini wraps, Saveurs des régions…). <b>Le nombre de pièces de chaque plateau est à vérifier</b> : corrigez-le, décochez « À vérifier », puis enregistrez.</p>' : ''}
+      ${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier.</p>' : ''}
+      <section class="box pc-box"><h2>🧺 Vos plateaux <small class="muted pc-nb" data-pmnb></small></h2><div class="table"><table class="pm-lt"><thead><tr><th>Nom du plateau</th><th>Fournisseur</th><th class="n">Pièces par plateau</th><th>À vérifier</th><th></th></tr></thead><tbody data-pmlist></tbody></table></div>
+        <datalist id="pm-fourn">${(r.fournisseurs || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+        ${lecture ? '' : '<div class="row"><button type="button" class="btn ghost sm" data-pmadd>➕ Ajouter un plateau</button></div>'}</section>
+      <section class="box pc-box"><h2>🍽 Vos formules <small class="muted pc-nb">${r.formules.length} cocktails et buffets</small></h2>
+        <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
+        <div data-pmform></div></section>`);
+  }
+  prepaMetro.after = () => {
+    const d = PMX.d, lecture = !peut('produits'), ro = lecture ? ' disabled' : '';
+    const marque = () => { PMX.sale = true; };
+    const ligneP = (x, i) => `<tr data-i="${i}"><td><input data-pk="nom" value="${esc(x.nom)}" placeholder="Ex. Saveurs des régions"${ro}></td><td><input data-pk="fournisseur" list="pm-fourn" value="${esc(x.fournisseur || '')}" placeholder="Metro, DS Distribution…"${ro}></td><td class="n"><input data-pk="pieces" class="num" inputmode="decimal" value="${esc(pmAff(x.pieces))}" placeholder="?"${ro}></td><td><label class="pm-av${x.aVerifier ? ' on' : ''}"><input type="checkbox" data-pk="aVerifier"${x.aVerifier ? ' checked' : ''}${ro}> ⚠ À vérifier</label></td><td>${lecture ? '' : `<button type="button" class="pc-itx" data-pmdel="${i}" title="Retirer ce plateau" aria-label="Retirer ce plateau">×</button>`}</td></tr>`;
+    const dessinerListe = () => { $('[data-pmlist]').innerHTML = d.plateaux.map(ligneP).join('') || '<tr><td colspan="5" class="muted">Aucun plateau : « Ajouter un plateau ».</td></tr>'; $('[data-pmnb]').textContent = `${d.plateaux.length} plateau${d.plateaux.length > 1 ? 'x' : ''}`; };
+    const grilleDe = f => ({ piecesParPers: f.compo.piecesParPers, plateaux: f.compo.plateaux.map(c => ({ ...d.plateaux.find(x => x.id === c.id), parPers: c.parPers })).filter(x => x.nom) });
+    const resume = f => {
+      const L = pmVentiler(grilleDe(f), PMX.essai), somme = L.reduce((t, x) => t + (x.parPersEff || 0), 0), tot = pmNb(f.compo.piecesParPers);
+      const ecart = tot != null && L.length && Math.abs(somme - tot) > 0.01;
+      return L.length ? `<p class="pm-res">Pour <b>${PMX.essai} personnes</b> : ${L.map(x => `<span><b>${x.plateaux ?? '…'}</b> × ${esc(x.nom)}</span>`).join('')}</p>${ecart ? `<p class="pm-ver sm">⚠ Les pièces par personne des plateaux font ${pmAff(Math.round(somme * 100) / 100)}, la formule en compte ${pmAff(tot)}.</p>` : ''}` : '<p class="muted sm">Aucun plateau coché.</p>';
+    };
+    const corps = (f, j) => {
+      const coches = new Map(f.compo.plateaux.map(c => [c.id, c])), V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x]));
+      return `<label class="pm-tpp">Pièces par personne de la formule <input data-fk="piecesParPers" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesParPers))}" placeholder="${f.piecesTitre || '?'}"${ro}></label>
+        <div class="table"><table class="pm-ft"><thead><tr><th>Utilisé</th><th>Plateau</th><th class="n">Pièces par personne</th><th class="n">Pour ${PMX.essai} pers.</th></tr></thead><tbody>${d.plateaux.map(x => { const c = coches.get(x.id), v = V.get(x.id); return `<tr class="${c ? 'on' : ''}" data-pid="${esc(x.id)}"><td><input type="checkbox" data-fck aria-label="Utilisé : ${esc(x.nom)}"${c ? ' checked' : ''}${ro}></td><td><b>${esc(x.nom || 'Sans nom')}</b> <small class="muted">${esc(x.fournisseur || '')}${x.pieces ? ` · ${pmAff(x.pieces)} pièces` : ' · pièces ?'}${x.aVerifier ? ' · ⚠ à vérifier' : ''}</small></td><td class="n">${c ? `<input data-fpp class="num" inputmode="decimal" value="${esc(pmAff(c.parPers))}" placeholder="${v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'}"${ro}>` : ''}</td><td class="n" data-fres>${c ? `<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+        <div data-fsum>${resume(f)}</div>`;
+    };
+    const tete = f => `${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="pm-ti"><b>${esc(f.titre)}</b><small class="muted">${f.compo.plateaux.length ? `${f.compo.plateaux.length} plateau${f.compo.plateaux.length > 1 ? 'x' : ''} coché${f.compo.plateaux.length > 1 ? 's' : ''}` : 'aucun plateau coché'}${f.statut === 'masque' ? ' · masquée sur le site' : ''}${f.compo.prerempli && f.compo.plateaux.length ? ' · proposition à vérifier' : ''}</small></span>`;
+    const dessinerFormules = () => { $('[data-pmform]').innerHTML = d.formules.map((f, j) => `<details class="pm-f" data-j="${j}"${PMX.ouvert.has(f.slug) ? ' open' : ''}><summary>${tete(f)}</summary><div class="pm-fb">${corps(f, j)}</div></details>`).join('') || '<p class="muted">Aucune formule.</p>'; };
+    const redessinerF = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; $('summary', el).innerHTML = tete(f); $('.pm-fb', el).innerHTML = corps(f, j); };
+    const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j], V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); };
+    dessinerListe(); dessinerFormules();
+    if (PMX.go) { const j = d.formules.findIndex(f => f.slug === PMX.go); PMX.go = null; if (j >= 0) setTimeout(() => $(`.pm-f[data-j="${j}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+    $('[data-pmform]').addEventListener('toggle', e => { const el = e.target.closest?.('.pm-f'); if (!el) return; const sl = d.formules[+el.dataset.j].slug; if (el.open) PMX.ouvert.add(sl); else PMX.ouvert.delete(sl); }, true);
+    $('[data-pmlist]').addEventListener('input', e => { const t = e.target, i = +t.closest('tr')?.dataset.i, x = d.plateaux[i]; if (!x || !t.dataset.pk) return; x[t.dataset.pk] = t.type === 'checkbox' ? t.checked : t.dataset.pk === 'pieces' ? pmNb(t.value) : t.value; if (t.type === 'checkbox') t.closest('label').classList.toggle('on', t.checked); marque(); });
+    $('[data-pmlist]').addEventListener('change', () => dessinerFormules());
+    $('[data-pmlist]').addEventListener('click', e => { const b = e.target.closest('[data-pmdel]'); if (!b) return; const x = d.plateaux[+b.dataset.pmdel]; const n = d.formules.filter(f => f.compo.plateaux.some(c => c.id === x.id)).length; if (!confirm(`Retirer le plateau « ${x.nom || 'sans nom'} » de la liste ?${n ? `\n\nIl est coché dans ${n} formule${n > 1 ? 's' : ''} : il en sera retiré.` : ''}`)) return; d.plateaux.splice(+b.dataset.pmdel, 1); d.formules.forEach(f => { f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== x.id); }); dessinerListe(); dessinerFormules(); marque(); });
+    $('[data-pmadd]')?.addEventListener('click', () => { d.plateaux.push({ id: 'p' + Math.random().toString(36).slice(2, 9), nom: '', fournisseur: d.plateaux[d.plateaux.length - 1]?.fournisseur || 'Metro', pieces: null, aVerifier: false }); dessinerListe(); dessinerFormules(); marque(); $$('[data-pmlist] [data-pk="nom"]').pop()?.focus(); });
+    $('[data-pmessai]').addEventListener('input', e => { const n = Math.round(+e.target.value); if (!(n > 0)) return; PMX.essai = n; mem.set('mg_pm_essai', String(n)); d.formules.forEach((f, j) => { if (PMX.ouvert.has(f.slug)) redessinerF(j); }); });
+    $('[data-pmform]').addEventListener('input', e => {
+      const t = e.target, el = t.closest('.pm-f'); if (!el) return; const j = +el.dataset.j, f = d.formules[j]; f.dirty = true; marque();
+      if (t.dataset.fk === 'piecesParPers') { f.compo.piecesParPers = pmNb(t.value); majResultats(j); return; }
+      const id = t.closest('tr')?.dataset.pid;
+      if (t.matches('[data-fck]')) { if (t.checked) f.compo.plateaux.push({ id, parPers: null }); else f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== id); redessinerF(j); return; }
+      if (t.matches('[data-fpp]')) { const c = f.compo.plateaux.find(x => x.id === id); if (c) c.parPers = pmNb(t.value); majResultats(j); }
+    });
+    const sauver = async () => {
+      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, plateaux: f.compo.plateaux }; });
+      await api(A + '/metro', { method: 'PUT', body: { plateaux: d.plateaux, formules } });
+      d.depart = false; d.formules.forEach(f => { f.dirty = false; f.compo.prerempli = false; }); PMX.sale = false;
+    };
+    $$('[data-pmsave]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await sauver(); toast('Plateaux et formules enregistrés.'); render(); } catch (err) { toast(err.message, true); } b.disabled = false; }));
+  };
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
     PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
@@ -2112,6 +2201,7 @@
         <div class="pc-lignes" data-pclignes>${pcLignesHtml(b)}</div>
         <div class="row pc-addl"><button type="button" class="btn ghost sm" data-pcadd="produit">➕ Ajouter un produit</button><button type="button" class="btn ghost sm" data-pcadd="titre">➕ Ajouter un intertitre</button><button type="button" class="btn ghost sm" data-pcadd="materiel">➕ Matériel traiteur</button><button type="button" class="btn ghost sm" data-pcadd="softs">➕ Pack softs</button><button type="button" class="btn ghost sm" data-pcadd="nappes">➕ Nappes</button><button type="button" class="btn ghost sm" data-pcrep>↻ Reprendre les lignes du devis</button></div>
       </section>
+      <section class="box pc-box pc-metro" data-pcmetro${Object.keys(x.metro || {}).length ? '' : ' hidden'}><h2>🧺 Plateaux à préparer <small class="muted pc-nb">cocktails et buffets</small></h2><div data-pcmetroc></div></section>
       <section class="box pc-box"><h2>📝 Remarque pour la préparation</h2><textarea data-f="remarques" rows="3" placeholder="Tout ce que la préparation doit savoir : présentation, vaisselle, ordre de sortie…">${esc(b.remarques)}</textarea></section>
       <section class="box pc-box pc-recupbox"><h2>♻ Bon de récupération <small class="muted pc-nb" data-pcnbr2></small></h2>
         <p class="muted sm">Ce que le livreur doit reprendre après l’événement : les lignes cochées <b>♻ À récupérer</b> dans « À préparer ». Indiquez le jour, l’heure, le lieu et qui récupère.</p>
@@ -2170,7 +2260,10 @@
     const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
     $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
     const nb = () => { const n = b().lignes.filter(l => l.type !== 'titre').length; $('[data-pcnb]').textContent = `${n} produit${n > 1 ? 's' : ''}`; };
-    const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
+    const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
+    const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
+    majMetro();
+    f.addEventListener('input', e => { if (e.target.dataset.lf === 'qteDevis') { pcLire(); majMetro(); } });
     { const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); }
     nb();
     f.addEventListener('input', () => { PC.sale = true; });
@@ -6406,7 +6499,7 @@
         <div class="fg-wrap"><table class="fg"><thead><tr><th>Groupe</th>${p.variantes.map(v => `<th>${esc(v)}</th>`).join('')}</tr></thead><tbody>${p.groupes.map(g => `<tr><td>${esc(g.titre || '')}</td>${p.variantes.map(v => `<td><input type="checkbox" name="fg" value="${esc(JSON.stringify([g.titre || '', v]))}" ${!(g.variantes || []).length || g.variantes.includes(v) ? 'checked' : ''} aria-label="${esc((g.titre || '') + ' : ' + v)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>
       <section class="box"><h2>Allergènes</h2><p class="muted sm">Cochez les allergènes présents : ils s’affichent sur la fiche du site, dans un encadré « Allergènes » sous le bouton de devis.</p>${p.allergenesAuto ? '<p class="sm" style="color:#8a5a00">Cochés automatiquement d’après le nom et la composition du plat : à vérifier avec la cuisine. Enregistrez la fiche pour confirmer.</p>' : ''}<div class="allerg">${ALLERGENES.map(a => `<label class="chk"><input type="checkbox" name="al" value="${a}" ${(p.allergenes || []).includes(a) ? 'checked' : ''}> ${a}</label>`).join('')}</div><label class="chk" style="margin-top:10px;font-weight:600"><input type="checkbox" name="sansAl" value="1" ${p.sansAllergene && !(p.allergenes || []).length ? 'checked' : ''}> Aucun des 14 allergènes dans la recette (affiché tel quel sur le site)</label></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div>
-      </form>${ftEstPlateau(p) ? '<section class="box ft" id="ft" data-ft><p class="muted">Chargement de la fiche technique…</p></section>' : ''}`);
+      </form>${pmEstFormule(p) ? `<section class="box pm-fiche"><h2>🧺 Plateaux de cette formule <small class="muted">interne · jamais visible sur le site</small></h2><p class="muted sm">Les plateaux achetés (Metro, DS Distribution…) qui composent cette formule et leurs pièces par personne : le bon de préparation en déduit le nombre de plateaux à sortir.</p><a class="btn vt-or" href="#/prepa/plateaux" data-pmgo="${esc(p.slug)}">🧺 Cocher les plateaux de cette formule</a></section>` : ''}${ftEstPlateau(p) ? '<section class="box ft" id="ft" data-ft><p class="muted">Chargement de la fiche technique…</p></section>' : ''}`);
   }
   produit.after = id => {
     const p = cache.p, form = $('#pf');
