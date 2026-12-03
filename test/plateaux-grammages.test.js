@@ -40,6 +40,11 @@ test('plateaux : composition, choix, fiches techniques, page produit', async () 
     const fc = await store.get('fichesTechniques/plateau-repas-jardin-de-canton');
     assert.ok(fc.elements.filter(e => /^accomp/i.test(e.titre)).every(e => e.grammes === 300));
     assert.ok(fc.elements.filter(e => /^plat/i.test(e.titre)).every(e => e.grammes === 200));
+    const ind = await store.get('produits/plateau-repas-palais-de-jaipur');
+    assert.deepEqual(ind.groupes.find(g => g.id === 'accompagnement').options.map(o => o.label), ['Riz au safran', 'Riz pulao (riz aux petits pois)', 'Cheese naan']);
+    assert.ok(ind.sousPhoto.includes('- **Accompagnement au choix** : riz au safran (300 g), riz pulao, riz aux petits pois (300 g) ou cheese naan (pain au fromage)'));
+    assert.equal((await store.get('fichesTechniques/plateau-repas-palais-de-jaipur')).elements.find(e => /pulao/i.test(e.nom)).grammes, 300);
+    assert.equal(await G.rizPulao(store), false);
     /* deuxième démarrage : rien ne change */
     assert.equal(await G.plateauxGrammages(store), false);
     const c = await app.locals.catalogue.get();

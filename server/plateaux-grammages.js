@@ -165,3 +165,39 @@ async function plateauxGrammages(store) {
 }
 
 module.exports = { plateauxGrammages, produitAvecPoids, ficheAvecPoids, ligneAvecPoids, platDe };
+
+/* Plateau Palais de l'Himalaya (indien) : riz pulao, riz aux petits pois, ajouté aux accompagnements au choix (Jean-Luc, 2026-12-03).
+   « Pulao » = riz basmati cuit avec épices entières ; aux petits pois, on dit aussi « matar pulao ». 300 g comme tout accompagnement.
+   Le cheese naan reste. Choix, composition, accroche et fiche technique (estimée, à vérifier). Une fois. */
+const INDIEN_SLUG = 'plateau-repas-palais-de-jaipur';
+const PULAO = { id: 'riz-pulao', label: 'Riz pulao (riz aux petits pois)', supCents: 0 };
+async function rizPulao(store) {
+  if (await store.get('_migr/plateauRizPulao')) return false;
+  const p = await store.get('produits/' + INDIEN_SLUG);
+  if (p) {
+    const groupes = (p.groupes || []).map(g => {
+      if (groupeType(g) !== 'acc' || (g.options || []).some(o => o.id === PULAO.id)) return g;
+      const o = g.options.slice(), k = o.findIndex(x => /safran/i.test(x.label || ''));
+      o.splice(k >= 0 ? k + 1 : 0, 0, { ...PULAO });
+      return { ...g, options: o };
+    });
+    const sousPhoto = (p.sousPhoto || []).map(l => /^[-•]\s*\*\*accompagnement/i.test(String(l).trim()) && !/pulao/i.test(l)
+      ? String(l).replace(/(riz au safran(?: \(\d+ g\))?)/i, `$1, riz pulao, riz aux petits pois (${ACC} g),`).replace(/,\s+ou\s+/, ' ou ').replace(/\),\s*ou /, ') ou ')
+      : l);
+    const extrait = String(p.extrait || '').replace(/Riz au safran ou cheese naan/, 'Riz au safran, riz pulao ou cheese naan');
+    await store.set('produits/' + INDIEN_SLUG, { ...p, groupes, sousPhoto, extrait, updatedAt: new Date().toISOString() });
+  }
+  const f = await store.get('fichesTechniques/' + INDIEN_SLUG);
+  if (f && Array.isArray(f.elements) && !f.elements.some(e => /pulao/i.test(e.nom || ''))) {
+    const el = { titre: 'Accompagnement (au choix)', nom: 'Riz pulao (riz aux petits pois)', grammes: ACC,
+      preparation: 'Faire revenir l’oignon dans le ghee avec les épices entières, ajouter le riz rincé puis les petits pois, couvrir d’eau (1,5 volume), cuire à couvert 12 min, laisser reposer 5 min et égrener.',
+      ingredients: [['Riz basmati (cru)', 100, 'g', 240], ['Petits pois surgelés', 60, 'g', 220], ['Oignon', 15, 'g', 150], ['Ghee ou beurre clarifié', 8, 'g', 1200], ['Épices entières (cumin, cardamome, cannelle, laurier)', 1, 'g', 4000]]
+        .map(([nom, qte, unite, prixCents]) => ({ nom, qte, unite, prixCents })) };
+    const els = f.elements.slice(), k = els.map(e => /^accompagnement/i.test(e.titre || '')).lastIndexOf(true);
+    els.splice(k >= 0 ? k + 1 : els.length, 0, el);
+    await store.set('fichesTechniques/' + INDIEN_SLUG, { ...f, elements: els, estimee: f.estimee || 'Riz pulao ajouté le 3 décembre 2026 : quantités et prix estimés, à vérifier.', majLe: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauRizPulao', { at: new Date().toISOString() });
+  return true;
+}
+module.exports.rizPulao = rizPulao;
