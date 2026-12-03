@@ -684,9 +684,45 @@
     return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : tab === 'fiches' ? plFiches(PL.fiches) : tab === 'prets' ? plPrets(PL.prets) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
-  const plVitrine = d => `<section class="box pl-vit" data-plx="vitrine" data-resume="${(() => { const v = d.vitrine || [], k = v.filter(p => p.rupture).length; return `${v.length - k} en vente${k ? ` · ${k} retiré${k > 1 ? 's' : ''}` : ''}`; })()}"><h2>🍱 Plateaux en vente sur le site</h2>
-      <p class="muted sm">Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas et ne peut plus être commandé. Recochez-le pour le remettre en vente.</p>
-      <div class="pl-vit-l">${(d.vitrine || []).map(p => `<label class="pl-vit-i${p.rupture ? ' off' : ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}<span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) : ''} · <span data-vitetat>${p.rupture ? '⛔ Retiré (rupture)' : '✅ En vente'}</span></small></span><input type="checkbox" data-vit="${esc(p.slug)}"${p.rupture ? '' : ' checked'}></label>`).join('') || '<p class="muted">Aucun plateau.</p>'}</div></section>`;
+  const plVitrine = d => { const G = d.gestion || [], nV = G.filter(p => p.etat === 'vente').length, nR = G.filter(p => p.etat === 'rupture').length, nM = G.filter(p => p.etat === 'masque').length;
+    return `<section class="box pl-vit" data-plx="vitrine" data-resume="${nV} en vente${nR ? ` · ${nR} retiré${nR > 1 ? 's' : ''}` : ''}${nM ? ` · ${nM} masqué${nM > 1 ? 's' : ''}` : ''}"><h2>🍱 Plateaux en vente sur le site</h2>
+      <p class="muted sm">Cliquez sur les bulles pour trier vos plateaux (elles se combinent : ex. <b>Halal</b> + <b>🔥 À réchauffer</b>). Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas ; recochez-le pour le remettre en vente. Les étiquettes Halal, Casher, Végétarien et Végan se changent d’un clic sur la carte du plateau.</p>
+      ${peut('produits') ? '<p class="pl-g-new"><button type="button" class="btn vt-or" data-plgnew>+ Nouveau plateau</button><small class="muted">Créé masqué : complétez sa fiche (photos, prix, composition), puis « Remettre sur le site ».</small></p>' : ''}
+      <div data-plg></div></section>`; };
+  /* bulles de filtres + cartes des plateaux (Jean-Luc, 2026-12-03) : état gardé tant que la page reste ouverte */
+  const PLG_ETATS = [['site', 'Sur le site', p => p.etat !== 'masque'], ['vente', '✅ En vente', p => p.etat === 'vente'], ['rupture', '⛔ En rupture', p => p.etat === 'rupture'], ['masque', '🙈 Masqués', p => p.etat === 'masque'], ['tous', 'Tous', () => true]];
+  const PLG_REG = [['vege', '🌿 Végétarien', p => p.regime === 'vegetarien' || p.regime === 'vegan'], ['vegan', '🌱 Végan', p => p.regime === 'vegan'], ['halal', '☪️ Halal', p => p.halal], ['casher', '✡️ Casher', p => p.casher]];
+  const PLG_TEMP = [['chaud', '🔥 À réchauffer'], ['froid', '🥗 Prêt à déguster']];
+  const plgF = () => (PL.gf = PL.gf || { etat: 'site', reg: [], temp: '', spe: '', q: '' });
+  const plgMaj = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+  const plgSans = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function plGestRendre() {
+    const box = $('[data-plg]'); if (!box) return;
+    const G = PL.d?.gestion || [], F = plgF(), ed = peut('produits');
+    const fE = (PLG_ETATS.find(x => x[0] === F.etat) || PLG_ETATS[0])[2];
+    const passe = (p, sauf) => (sauf === 'etat' || fE(p)) && (sauf === 'reg' || F.reg.every(k => PLG_REG.find(x => x[0] === k)[2](p))) && (sauf === 'temp' || !F.temp || p.temp === F.temp) && (sauf === 'spe' || !F.spe || p.specialite === F.spe) && (!F.q || plgSans(p.nom).includes(plgSans(F.q)));
+    const nb = (sauf, f) => G.filter(p => passe(p, sauf) && f(p)).length;
+    const bulle = (attr, k, t, on, n) => `<button type="button" class="pl-b${on ? ' on' : ''}${n ? '' : ' vide'}" aria-pressed="${on}" data-${attr}="${esc(k)}">${esc(t)} <small>${n}</small></button>`;
+    const spes = [...new Set(G.map(p => p.specialite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const L = G.filter(p => passe(p)).sort((a, b) => ({ vente: 0, rupture: 1, masque: 2 }[a.etat] - { vente: 0, rupture: 1, masque: 2 }[b.etat]));
+    const actifs = F.etat !== 'site' || F.reg.length || F.temp || F.spe || F.q;
+    const chip = (p, k, t, on) => ed ? `<button type="button" class="pl-tag${on ? ' on' : ''}" data-plgtag="${k}" title="${on ? 'Retirer' : 'Ajouter'} l’étiquette « ${esc(t.replace(/^\S+ /, ''))} »">${esc(t)}</button>` : on ? `<span class="pl-tag on">${esc(t)}</span>` : '';
+    const carte = p => `<div class="pl-vit-i${p.etat !== 'vente' ? ' off' : ''}${p.etat === 'masque' ? ' masque' : ''}" data-plgs="${esc(p.slug)}">
+        ${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}
+        <span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) + ' · ' : ''}<span data-vitetat>${p.etat === 'vente' ? '✅ En vente' : p.etat === 'rupture' ? '⛔ Retiré (rupture)' : '🙈 Masqué (pas sur le site)'}</span>${p.temp === 'chaud' ? ' · 🔥' : ' · 🥗'}</small>
+        <span class="pl-tags">${chip(p, 'vege', '🌿 Végétarien', p.regime === 'vegetarien' || p.regime === 'vegan')}${chip(p, 'vegan', '🌱 Végan', p.regime === 'vegan')}${chip(p, 'halal', '☪️ Halal', p.halal)}${chip(p, 'casher', '✡️ Casher', p.casher)}</span>
+        <span class="pl-g-act"><a class="lnk" href="#/catalogue/${esc(p.id)}">✏ Fiche</a>${ed ? p.etat === 'masque' ? '<button type="button" class="lnk" data-plgaff="1">👁 Remettre sur le site</button>' : '<button type="button" class="lnk pl-g-masq" data-plgaff="0" title="Le plateau quitte le site (pas seulement une rupture) : il reste dans « Masqués »">Masquer</button>' : ''}</span></span>
+        ${p.etat !== 'masque' ? `<input type="checkbox" data-vit="${esc(p.slug)}"${p.etat === 'vente' ? ' checked' : ''} title="Coché = en vente ; décoché = rupture de stock" aria-label="En vente">` : ''}</div>`;
+    box.innerHTML = `<div class="pl-filt">
+        <div class="plg-l"><span class="plg-t">Sur le site</span>${PLG_ETATS.map(([k, t, f]) => bulle('plge', k, t, F.etat === k, nb('etat', f))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Régime</span>${PLG_REG.map(([k, t, f]) => bulle('plgr', k, t, F.reg.includes(k), nb('reg', f))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Service</span>${PLG_TEMP.map(([k, t]) => bulle('plgt', k, t, F.temp === k, nb('temp', p => p.temp === k))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Spécialité</span>${spes.map(k => bulle('plgsp', k, plgMaj(k), F.spe === k, nb('spe', p => p.specialite === k))).join('')}</div>
+        <div class="plg-l plg-q"><input type="search" data-plgq value="${esc(F.q)}" placeholder="🔍 Chercher un plateau par son nom" aria-label="Chercher un plateau"><b class="plg-n">${L.length} plateau${L.length > 1 ? 'x' : ''}</b>${actifs ? '<button type="button" class="lnk" data-plgraz>Effacer les filtres</button>' : ''}</div></div>
+      <div class="pl-vit-l">${L.map(carte).join('') || `<p class="muted">Aucun plateau ne correspond à ce choix.${F.reg.includes('casher') && !G.some(p => p.casher) ? ' Aucun plateau n’est encore casher : ouvrez la fiche d’un plateau certifié (ou créez-le avec « + Nouveau plateau ») et cochez « Casher ».' : ''}</p>`}</div>`;
+    const q = $('[data-plgq]', box);
+    if (PL.gfFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); PL.gfFocus = false; }
+  }
   /* moyens de paiement proposés sur le site pour les plateaux : espèces (Jean-Luc, 2026-12-01) et virement (2026-12-03) */
   const plPayEtat = d => [d.carte ? 'Carte' : '', d.virement ? 'Virement' : '', d.especes ? 'Espèces' : ''].filter(Boolean).join(' + ') || 'Client en compte seulement';
   const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${plPayEtat(d)}"><h2>💳 Moyens de paiement proposés sur le site</h2>
@@ -1143,7 +1179,7 @@
     const ap = PL.apercus[p.id];
     /* fiche repliée : une ligne Prénom NOM, la flèche déplie toute la fiche (Jean-Luc, 2026-12-02) */
     return `<article class="pl-pers${p.actif === false ? ' off' : ''}${p._fiche ? ' ouverte' : ''}" data-pi="${i}">
-      <button type="button" class="pl-plie" data-plplie aria-expanded="${p._fiche ? 'true' : 'false'}"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b>${p.actif === false ? '<small class="muted">pas prévenue</small>' : ''}<span class="pl-fl" aria-hidden="true">${p._fiche ? '▴' : '▾'}</span></button>
+      <button type="button" class="pl-plie" data-plplie aria-expanded="${p._fiche ? 'true' : 'false'}"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b>${p.actif === false ? '<small class="muted">pas prévenue</small>' : ''}<span class="plg-l" aria-hidden="true">${p._fiche ? '▴' : '▾'}</span></button>
       <div class="pl-corps"${p._fiche ? '' : ' hidden'}>
       <div class="pl-ptete"><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
       <div class="g3"><label>Nom<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
@@ -1280,11 +1316,51 @@
       capSave(capFermes());
     });
     $$('[data-cappdel]').forEach(b => b.addEventListener('click', () => { const r = b.closest('[data-cappr]'); r.parentNode.removeChild(r); capSave(capFermes()); }));
-    $$('[data-vit]').forEach(i => i.addEventListener('change', async () => {
-      const on = i.checked, l = i.closest('.pl-vit-i');
-      try { await api(A + '/plateaux/vitrine/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: { affiche: on } }); l.classList.toggle('off', !on); l.querySelector('[data-vitetat]').textContent = on ? '✅ En vente' : '⛔ Retiré (rupture)'; const v = (PL.d.vitrine || []).find(x => x.slug === i.dataset.vit); if (v) v.rupture = !on; toast(on ? 'Plateau remis en vente sur le site.' : 'Plateau retiré du site : il ne peut plus être commandé.'); }
-      catch (err) { i.checked = !on; toast(err.message, true); }
-    }));
+    /* plateaux : bulles de filtres, étiquettes d'un clic, en vente / rupture / masqué, nouveau plateau (Jean-Luc, 2026-12-03) */
+    const plg = $('.pl-vit');
+    if (plg && !plg.dataset.plgPret) {
+      plg.dataset.plgPret = '1'; plGestRendre();
+      const G = () => PL.d.gestion || [], gp = sl => G().find(x => x.slug === sl);
+      const maj = async (sl, body, msg) => { await api(A + '/plateaux/gestion/' + encodeURIComponent(sl), { method: 'PUT', body }); toast(msg); };
+      plg.addEventListener('input', e => { if (!e.target.matches('[data-plgq]')) return; plgF().q = e.target.value; PL.gfFocus = true; plGestRendre(); });
+      plg.addEventListener('change', async e => {
+        const i = e.target.closest('[data-vit]'); if (!i) return;
+        const on = i.checked, p = gp(i.dataset.vit);
+        try { await api(A + '/plateaux/vitrine/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: { affiche: on } }); if (p) p.etat = on ? 'vente' : 'rupture'; const v = (PL.d.vitrine || []).find(x => x.slug === i.dataset.vit); if (v) v.rupture = !on; toast(on ? 'Plateau remis en vente sur le site.' : 'Plateau retiré du site : il ne peut plus être commandé.'); plGestRendre(); }
+        catch (err) { i.checked = !on; toast(err.message, true); }
+      });
+      plg.addEventListener('click', async e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const F = plgF(), d = b.dataset;
+        if (d.plge) { F.etat = d.plge; return plGestRendre(); }
+        if (d.plgr) { F.reg = F.reg.includes(d.plgr) ? F.reg.filter(k => k !== d.plgr) : [...F.reg, d.plgr]; return plGestRendre(); }
+        if (d.plgt) { F.temp = F.temp === d.plgt ? '' : d.plgt; return plGestRendre(); }
+        if (d.plgsp) { F.spe = F.spe === d.plgsp ? '' : d.plgsp; return plGestRendre(); }
+        if (b.hasAttribute('data-plgraz')) { PL.gf = null; return plGestRendre(); }
+        const sl = b.closest('[data-plgs]')?.dataset.plgs, p = sl && gp(sl);
+        try {
+          if (p && d.plgtag) {
+            const k = d.plgtag;
+            if (k === 'halal' || k === 'casher') { const v = !p[k]; await maj(sl, { [k]: v }, `${p.nom} : ${v ? 'étiquette « ' + (k === 'halal' ? 'Halal' : 'Casher') + ' » ajoutée' : 'étiquette retirée'}.`); p[k] = v; }
+            else { const vegeOn = p.regime === 'vegetarien' || p.regime === 'vegan', r = k === 'vegan' ? (p.regime === 'vegan' ? 'vegetarien' : 'vegan') : (vegeOn ? '' : 'vegetarien'); await maj(sl, { regime: r }, `${p.nom} : ${r === 'vegan' ? '🌱 végan (donc aussi végétarien)' : r === 'vegetarien' ? '🌿 végétarien' : 'ni végétarien ni végan'}.`); p.regime = r; }
+            return plGestRendre();
+          }
+          if (p && d.plgaff) {
+            const v = d.plgaff === '1';
+            if (!v && !confirm(`Masquer « ${p.nom} » ? Il quitte le site (il reste dans « 🙈 Masqués », d’où vous pourrez le remettre). Pour une simple rupture de stock, décochez plutôt la case.`)) return;
+            await maj(sl, { afficher: v }, v ? `${p.nom} est de nouveau sur le site.` : `${p.nom} est masqué.`); p.etat = v ? 'vente' : 'masque';
+            return plGestRendre();
+          }
+          if (b.hasAttribute('data-plgnew')) {
+            const nom = (prompt('Nom du nouveau plateau ? (ex. Plateau Jérusalem)') || '').trim(); if (!nom) return;
+            const spe = (prompt('Sa spécialité, affichée entre parenthèses ? (ex. casher, libanais, français)') || '').trim().toLowerCase();
+            const titre = (/^plateau/i.test(nom) ? nom : 'Plateau ' + nom) + (spe ? ` (${spe})` : '');
+            const r = await api(A + '/produits', { method: 'POST', body: { titre, rubrique: 'plateaux-repas', rangement: 'plateaux-jour', origine: spe, prixCents: null, unite: 'plateau', min: 1, statut: 'masque', tva: 10, regime: F.reg.includes('vegan') ? 'vegan' : F.reg.includes('vege') ? 'vegetarien' : '', halal: F.reg.includes('halal'), casher: F.reg.includes('casher') || /^(casher|cacher|kasher)$/.test(spe), temperature: 'froid', minCommandeCents: 10000, delaiCommande: 'la veille avant midi pour le lendemain' } });
+            toast('Plateau créé (masqué tant que vous ne le remettez pas sur le site).'); location.hash = '#/catalogue/' + r.id;
+          }
+        } catch (err) { toast(err.message, true); }
+      });
+    }
     $('#plcarte')?.addEventListener('change', async e => {
       const on = e.target.checked;
       try { const r = await api(A + '/plateaux/carte', { method: 'PUT', body: { actif: on } }); PL.d.carte = r.carte; const t = $('#plcarteetat'); if (t) { t.textContent = r.carte ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.carte ? 'd-accepte' : 'd-refuse'); } toast(r.carte ? 'Paiement par carte bancaire proposé sur le site.' : 'Paiement par carte bancaire retiré du site.'); }
@@ -6096,7 +6172,7 @@
           <label>Nom<input name="titre" value="${esc(p.titre)}" required><small class="muted">Formule de buffet : écrivez « Buffet antillais — Entrée + plat ». Sur le site, la formule s’affiche à la ligne sous le nom, sans le tiret.</small></label>
           <div class="g3"><label>Rubrique<select name="rubrique">${rubs.map(r => `<option value="${r.slug}"${r.slug === p.rubrique ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></label>
           <label>Statut<select name="statut"><option value="visible">Visible sur le site</option><option value="masque"${p.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label>
-          <label>Régime alimentaire <small>(étiquette sur le site)</small><select name="regime"><option value="">Aucune étiquette</option><option value="vegetarien"${p.regime === 'vegetarien' ? ' selected' : ''}>🌿 Végétarien (lait, œufs, fromage…)</option><option value="vegan"${p.regime === 'vegan' ? ' selected' : ''}>🌱 Végan (aucun produit animal)</option></select></label>${ftEstPlateau(p) ? `<label>À réchauffer ou froid <small>(toujours livré froid ; bouton « À réchauffer / Froids » sur le site et fiche technique)</small><select name="temperature"><option value="froid">❄️ Froid (rien à réchauffer)</option><option value="chaud"${(p.temperature || (p.chaud ? 'chaud' : '')) === 'chaud' ? ' selected' : ''}>🔥 À réchauffer (plat à réchauffer au micro-ondes)</option></select></label><label>Halal <small>(filtre « Halal » de la page Plateaux repas : à cocher seulement si toute la viande est certifiée halal, sans porc ni alcool)</small><select name="halal"><option value="">Non</option><option value="1"${p.halal === true ? ' selected' : ''}>✅ Oui, plateau halal</option></select></label>` : ''}
+          <label>Régime alimentaire <small>(étiquette sur le site)</small><select name="regime"><option value="">Aucune étiquette</option><option value="vegetarien"${p.regime === 'vegetarien' ? ' selected' : ''}>🌿 Végétarien (lait, œufs, fromage…)</option><option value="vegan"${p.regime === 'vegan' ? ' selected' : ''}>🌱 Végan (aucun produit animal)</option></select></label>${ftEstPlateau(p) ? `<label>À réchauffer ou froid <small>(toujours livré froid ; bouton « À réchauffer / Froids » sur le site et fiche technique)</small><select name="temperature"><option value="froid">❄️ Froid (rien à réchauffer)</option><option value="chaud"${(p.temperature || (p.chaud ? 'chaud' : '')) === 'chaud' ? ' selected' : ''}>🔥 À réchauffer (plat à réchauffer au micro-ondes)</option></select></label><label>Halal <small>(filtre « Halal » de la page Plateaux repas : à cocher seulement si toute la viande est certifiée halal, sans porc ni alcool)</small><select name="halal"><option value="">Non</option><option value="1"${p.halal === true ? ' selected' : ''}>✅ Oui, plateau halal</option></select></label><label>Casher <small>(filtre « Casher » : à cocher seulement pour un plateau certifié casher)</small><select name="casher"><option value="">Non</option><option value="1"${p.casher === true ? ' selected' : ''}>✡️ Oui, plateau casher</option></select></label>` : ''}
           <label>Ordre sur le site <small>(visible seulement par l’équipe)</small><select name="maison"><option value="1">En premier</option><option value=""${!p.maison ? ' selected' : ''}>Normal</option></select></label></div>
           <fieldset class="span3 aussi"><legend>Aussi dans ces rubriques <small class="muted">(un seul produit, affiché dans plusieurs rubriques : ex. une table dans « Les indispensables » et dans « Mobilier et matériel à la location »)</small></legend>${rubs.filter(r => r.slug !== p.rubrique && r.slug !== 'lieux').map(r => `<label class="chk"><input type="checkbox" name="autresRubriques" value="${esc(r.slug)}"${(p.autresRubriques || []).includes(r.slug) ? ' checked' : ''}> ${esc(r.nom)}</label>`).join(' ')}</fieldset>
           ${(rubs.find(r => r.slug === p.rubrique)?.sous || []).length ? `<label>Spécialité (dans « ${esc(rubs.find(r => r.slug === p.rubrique).nom)} »)<select name="sous"><option value="">Aucune (seulement dans « Tout »)</option>${[...rubs.find(r => r.slug === p.rubrique).sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<option value="${esc(x.slug)}"${x.slug === p.sous ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label><fieldset class="span3 aussi"><legend>Aussi affichée dans <small class="muted">(un seul produit, plusieurs spécialités : pas de doublon dans la boutique)</small></legend>${[...rubs.find(r => r.slug === p.rubrique).sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<label class="chk"><input type="checkbox" name="autresSous" value="${esc(x.slug)}"${(p.autresSous || []).includes(x.slug) ? ' checked' : ''}> ${esc(String(x.nom).split(' · ')[0])}</label>`).join(' ')}</fieldset>` : ''}
@@ -6420,7 +6496,7 @@
         const gv = !vars.length ? null : fg.length ? vars.filter(v => !fg.some(x => x[1] === v && !x[2])) : (old.variantes || null);
         return { ...old, variantes: gv && gv.length && gv.length < vars.length ? gv : null, id: old.id || 'g' + gi, titre, max: +max || null, exact: mode === 'exact', /* « une pièce de chaque » (buffet chinois) : le nombre de pièces par personne suit le nombre de choix */ ...(old.exact && old.parPersonne && +old.parPersonne === +old.max && mode === 'exact' && +max ? { parPersonne: +max } : {}), compris: mode === 'compris' || undefined, facultatif: fac === 'facultatif', options: b.slice(1).map((o, oi) => { const [label, sup, achat] = o.split('|').map(x => x.trim()); const oo = (old.options || []).find(x => x.label === label) || {}; return { ...oo, id: oo.id || 'o' + oi + '-' + label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').slice(0, 30), label, supCents: toCents(sup) || 0, coutCents: achat ? toCents(achat) : null }; }) };
       });
-      const next = { ...p, titre: f.get('titre'), rubrique: f.get('rubrique'), sous: f.get('rubrique') === p.rubrique ? (f.get('sous') ?? p.sous ?? '') : '', autresSous: f.get('rubrique') === p.rubrique ? f.getAll('autresSous').filter(x => x !== f.get('sous')) : [], autresRubriques: f.getAll('autresRubriques').filter(x => x !== f.get('rubrique')), rangement: f.get('rangement') ?? p.rangement ?? '', statut: f.get('statut'), regime: f.get('regime') ?? p.regime ?? '', ...(f.get('temperature') ? { temperature: f.get('temperature') } : {}), ...(f.get('halal') !== null ? { halal: f.get('halal') === '1' } : {}), maison: !!f.get('maison'), extrait: f.get('extrait'), seoTitre: String(f.get('seoTitre') || '').trim(), seoDescription: String(f.get('seoDescription') || '').replace(/\s+/g, ' ').trim(), description: lignesNettes(f.get('description')), sousPhoto: lignesSousPhoto(f.get('sousPhoto')),
+      const next = { ...p, titre: f.get('titre'), rubrique: f.get('rubrique'), sous: f.get('rubrique') === p.rubrique ? (f.get('sous') ?? p.sous ?? '') : '', autresSous: f.get('rubrique') === p.rubrique ? f.getAll('autresSous').filter(x => x !== f.get('sous')) : [], autresRubriques: f.getAll('autresRubriques').filter(x => x !== f.get('rubrique')), rangement: f.get('rangement') ?? p.rangement ?? '', statut: f.get('statut'), regime: f.get('regime') ?? p.regime ?? '', ...(f.get('temperature') ? { temperature: f.get('temperature') } : {}), ...(f.get('halal') !== null ? { halal: f.get('halal') === '1' } : {}), ...(f.get('casher') !== null ? { casher: f.get('casher') === '1' } : {}), maison: !!f.get('maison'), extrait: f.get('extrait'), seoTitre: String(f.get('seoTitre') || '').trim(), seoDescription: String(f.get('seoDescription') || '').replace(/\s+/g, ' ').trim(), description: lignesNettes(f.get('description')), sousPhoto: lignesSousPhoto(f.get('sousPhoto')),
         prixCents: toCents(f.get('prix')), unite: f.get('unite'), contenuPortion: String(f.get('contenuPortion') || '').trim(), min: +f.get('min') || 1, minimumTexte: '', prixTexte: '', coutCents: achatTtc(toCents(f.get('cout')), +f.get('tva')), fournisseurs: fourn.slice(), fournisseur: undefined, tva: +f.get('tva'),
         regles: { ...(p.regles || {}), personnel: f.get('r_personnel') ? (p.regles?.personnel || 'service') : null, packs: !!f.get('r_packs') }, bientot: !!f.get('bientot'),
         propositions: props.map(b => ({ titre: String(b.titre || '').trim(), slugs: b.slugs.slice() })).filter(b => b.slugs.length),
