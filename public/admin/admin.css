@@ -3553,3 +3553,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ppr-chk { display: block; margin-top: 8px; font-size: .9rem; }
 .ppr-sms { color: #1d3b2f; } .ppr-sms .lnk { font-size: inherit; }
 .ppr-ech { list-style: none; padding: 0; margin: 8px 0; } .ppr-ech li { background: #fff; border: 1px solid #e6dfcf; border-radius: 10px; padding: 8px 10px; margin: 6px 0; } .ppr-ech p { margin: 4px 0 0; }
+.ppr-stock { font-weight: 600; color: #1d3b2f; white-space: nowrap; } .ppr-stock.zero { color: #b3261e; }
+.ppr.plx-ferme { padding: 10px 14px; } .ppr.plx-ferme .pl-cpt-h small, .ppr.plx-ferme .pl-cpt-h .pill { display: none; } .ppr.plx-ferme .pl-cpt-h h3 { margin: 0; }
+.ppr.plx-ferme .pl-cpt-h { align-items: center; flex-wrap: nowrap; } .ppr.plx-ferme .pl-cpt-h > div { flex: 1; min-width: 0; }
