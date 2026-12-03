@@ -4,6 +4,7 @@
    carte (lien SumUp / Stripe…), virement (coordonnées bancaires de Mon entreprise), espèces à la livraison.
    La demande est gardée sur le devis (champ `paiementDemande`) : page du devis, e-mail, SMS, historique client, bon de livraison. */
 const { esc, euros, dateFr } = require('./util');
+const PC = require('./paiement-carte');
 
 const PLAFOND_ESPECES_CENTS = 100000; /* paiement en espèces à un professionnel : 1 000 € au plus (art. D112-3 du Code monétaire et financier) */
 const PHRASE_ESPECES = 'Sans règlement remis au livreur à la livraison, la marchandise ne pourra pas être livrée.';
@@ -45,7 +46,12 @@ function demande(b = {}, d = {}, R = {}, ttcCents = 0) {
 const listeMoyens = p => ['carte', 'virement', 'especes'].filter(k => p[k]).map(k => NOMS[k]);
 
 /* bloc de paiement (page du devis et e-mail) ; style « mail » = styles en ligne */
-function blocHtml(p, d, R, { mail = false } = {}) {
+/* bouton carte : Stripe Checkout (montant rempli) ou lien libre complété ; dans un e-mail, adresse complète du site */
+function lienCarte(base, d, email, mail) {
+  const l = PC.lien({ base, type: 'devis', token: d.token, ref: d.numero, email });
+  return l.startsWith('/') && mail ? PC.site() + l : l;
+}
+function blocHtml(p, d, R, { mail = false, email = '' } = {}) {
   if (!p) return '';
   const dispo = moyensDispo(d, R), V = dispo.virement;
   const S = mail ? {
@@ -58,7 +64,7 @@ function blocHtml(p, d, R, { mail = false } = {}) {
   const parts = [];
   if (p.montantCents) {
     parts.push(`<p ${S.h}><b>${p.montantCents >= (p.ttcCents || Infinity) ? 'Règlement de la totalité' : 'Acompte à régler'} : ${euros(p.montantCents)}</b></p><p>Pour confirmer votre commande, ${p.carte && p.virement ? 'réglez par carte ou par virement' : p.carte ? 'réglez par carte' : 'réglez par virement'}${d.statut !== 'accepte' && !mail ? ', puis signez le devis ci-dessous' : ''}.</p>`);
-    if (p.carte && dispo.carte) parts.push(`<p><a ${S.btn} href="${esc(dispo.carte)}" rel="noopener">💳 Payer ${euros(p.montantCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}`);
+    if (p.carte && dispo.carte) parts.push(`${mail ? '' : PC.rappelMontant(p.montantCents)}<p><a ${S.btn} href="${esc(lienCarte(dispo.carte, d, email, mail))}" rel="noopener">💳 Payer ${euros(p.montantCents)} par carte</a></p>${mail ? PC.rappelMontant(p.montantCents, { mail: true }) : ''}`);
     if (p.virement && V) parts.push(`<div ${S.vir}><p style="margin:0 0 4px"><b>${p.carte ? 'Ou par virement' : 'Par virement bancaire'}</b></p>Titulaire : <b>${esc(V.titulaire)}</b><br>${V.banque ? `Banque : ${esc(V.banque)}<br>` : ''}IBAN : <b style="font-family:monospace">${esc(V.iban)}</b>${V.bic ? `<br>BIC : <b style="font-family:monospace">${esc(V.bic)}</b>` : ''}<br>Montant : <b>${euros(p.montantCents)}</b><br>Référence à indiquer : <b>${esc(d.numero || '')}</b></div>`);
   }
   if (p.especes && p.especesCents) parts.push(`<div ${S.esp}><p style="margin:0"><b>💵 ${total ? 'Paiement en espèces à la livraison' : 'Solde en espèces à la livraison'} : ${euros(p.especesCents)}</b></p><p style="margin:4px 0 0">${total ? 'Vous réglez la totalité' : 'Vous réglez le solde'} en espèces au livreur, à la remise de la commande. Merci de prévoir l’appoint.</p><p ${S.warn}>⚠ ${esc(PHRASE_ESPECES)}</p><p ${S.warn}>🔒 ${esc(phraseCaution(p))}</p></div>`);
@@ -70,11 +76,12 @@ function mail(cl = {}, d = {}, R = {}, p, { message = '', ttcCents = 0, lien = '
   const ev = d.evenement || {};
   const intro = message ? `<p>${esc(message).replace(/\n/g, '<br>')}</p>`
     : `<p>Suite à notre échange téléphonique, voici votre devis ${esc(d.numero || '')} pour votre ${esc(String(ev.type || 'événement').toLowerCase())}${ev.date ? ' du ' + esc(dateFr(ev.date)) : ''} : <b>${euros(ttcCents)} TTC</b>.</p>`;
-  const html = `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${prenom},</p>${intro}${blocHtml({ ...p, ttcCents }, d, R, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${d.statut === 'accepte' ? 'Voir mon devis' : 'Consulter et signer mon devis'}</a></p>${d.validiteJusquau && d.statut !== 'accepte' ? `<p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>` : ''}<p>Merci pour votre confiance,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`;
+  const html = `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${prenom},</p>${intro}${blocHtml({ ...p, ttcCents }, d, R, { mail: true, email: cl.email })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${d.statut === 'accepte' ? 'Voir mon devis' : 'Consulter et signer mon devis'}</a></p>${d.validiteJusquau && d.statut !== 'accepte' ? `<p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p>` : ''}<p>Merci pour votre confiance,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`;
   const V = moyensDispo(d, R).virement;
   const text = [`Bonjour,`, message || `Voici votre devis ${d.numero} : ${euros(ttcCents)} TTC.`,
     p.montantCents ? `À régler : ${euros(p.montantCents)} (${listeMoyens({ ...p, especes: false }).join(' ou ')}).` : '',
-    p.carte ? 'Paiement par carte : ' + moyensDispo(d, R).carte : '',
+    p.carte ? 'Paiement par carte : ' + lienCarte(moyensDispo(d, R).carte, d, cl.email, true) : '',
+    p.carte ? PC.texteMontant(p.montantCents) : '',
     p.virement && V ? `Virement : ${V.titulaire} · IBAN ${V.iban}${V.bic ? ' · BIC ' + V.bic : ''} · référence ${d.numero}` : '',
     p.especesCents ? `Espèces à la livraison : ${euros(p.especesCents)}. ${PHRASE_ESPECES} ${phraseCaution(p)}` : '', `Votre devis : ${lien}`].filter(Boolean).join('\n');
   const quoi = p.montantCents ? `Reglement de ${euros(p.montantCents)} par ${listeMoyens({ ...p, especes: false }).join(' ou ')}` : `Paiement de ${euros(p.especesCents)} en especes a la livraison`;

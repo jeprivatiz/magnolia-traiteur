@@ -10,6 +10,7 @@ const _euros = euros;
 const { prixCourt } = require('./catalogue');
 const { regleAcompte } = require('./devis');
 const PAY = require('./paiement-devis');
+const PC = require('./paiement-carte');
 const FAC = require('./factures');
 const PROMOS = require('./promos');
 const DPH = require('./devis-photos');
@@ -2034,7 +2035,7 @@ function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse
     return `<article class="esp-carte"><header><div><p class="eyebrow">${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero || '')}${f.devisNumero ? ' · devis ' + esc(f.devisNumero) : ''}</p><h3>${esc(f.objet || (avoir ? 'Avoir' : 'Facture'))}</h3></div><span class="pill p-${k}">${l}</span></header>
     <div class="esp-montant"><b>${avoir ? '− ' : ''}${esc(euros(avoir ? e.ttcCents - (f.dejaRegleCents || 0) : e.dueCents))}</b> <span>TTC</span></div>
     <p class="small">Du ${esc(dateFr(f.date))}${!avoir && !f.annuleeParAvoir && e.regleCents && e.resteCents ? ` · déjà réglé ${esc(euros(e.regleCents))} · <b>reste ${esc(euros(e.resteCents))}</b>` : ''}</p>
-    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(R.paiement.lien)}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}?imprimer=1">Télécharger (PDF)</a></div></article>`;
+    <div class="row esp-btns">${!avoir && !f.annuleeParAvoir && e.resteCents && payer ? `<a class="btn btn-or" href="${esc(PC.lien({ base: R.paiement.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${esc(euros(e.resteCents))} par carte</a>` : ''}<a class="btn btn-line" href="/facture/${esc(f.token)}">Voir ${avoir ? 'l’avoir' : 'la facture'}</a><a class="lnk" href="/facture/${esc(f.token)}?imprimer=1">Télécharger (PDF)</a></div></article>`;
   }).join('') : vide('Aucune facture pour le moment.');
 
   const cInfos = `<div class="esp-infos"><article class="esp-carte"><h3>Mes coordonnées</h3><dl class="esp-dl"><div><dt>Nom</dt><dd>${esc(client.nom || '')}</dd></div>${client.societe ? `<div><dt>Société</dt><dd>${esc(client.societe)}</dd></div>` : ''}<div><dt>E-mail</dt><dd>${esc(client.email || '')}</dd></div>${client.tel ? `<div><dt>Téléphone</dt><dd>${esc(client.tel)}</dd></div>` : ''}</dl>
@@ -2123,7 +2124,7 @@ function devisPhotosHtml(c, d) {
     : `<figure class="dp-ph dp-g"><img src="${esc(x.src)}" alt="${esc(x.titre || g.titre)}" decoding="async"><figcaption><span>${esc(g.sur)}</span><b>${esc(g.titre)}</b><i>${x.titre ? esc(x.titre) + ' · ' : ''}Magnolia Traiteur</i></figcaption></figure>`).join('')}</div></section>`;
 }
 
-function devisPage(c, d0, t, { client, demande, apercu = false }) {
+function devisPage(c, d0, t, { client, demande, apercu = false, merci = false }) {
   const R = c.reglages;
   /* aperçu équipe : le devis tel que le client le recevra, sans rien envoyer ni signer */
   const d = apercu && d0.statut === 'brouillon' ? { ...d0, statut: 'envoye', envoyeLe: d0.envoyeLe || new Date().toISOString() } : d0;
@@ -2137,8 +2138,8 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
   const payer = https(d.lienPaiement) || https(R.paiement?.lien);
   /* paiement demandé par le commercial (« Renvoyer le devis avec lien de paiement ») : montant et moyens choisis */
-  const PD = d.commandeDirecte ? require('./commande-plateaux').blocHtml(d, R, t.ttcCents) /* commande directe de plateaux repas (2026-12-01) */
-    : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R) : '';
+  const PD = d.commandeDirecte ? require('./commande-plateaux').blocHtml(d, R, t.ttcCents, { email: client?.email }) /* commande directe de plateaux repas (2026-12-01) */
+    : d.paiementDemande && !expire && d.statut !== 'refuse' ? PAY.blocHtml({ ...d.paiementDemande, ttcCents: t.ttcCents }, d, R, { email: client?.email }) : '';
   const body = `${apercu ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu du devis</b> · exactement ce que le client recevra.${d0.statut === 'brouillon' ? ' Rien n’a été envoyé.' : ''}</p><button class="btn btn-line" type="button" onclick="window.close()">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${entrepriseInfos(R).logo}<p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${d.commandeDirecte ? 'Commande' : 'Devis'} ${esc(d.numero)}</h1>${d.titre ? `<p class="doc-titre"><b>${esc(d.titre)}</b></p>` : ''}<p>Émis le ${esc(dateFr(d.envoyeLe || d.createdAt))}${d.validiteJusquau && !d.commandeDirecte ? `<br>Valable jusqu’au ${esc(dateFr(d.validiteJusquau))}` : ''}</p><span class="pill p-${esc(d.statut)}">${esc({ envoye: 'À signer', accepte: d.commandeDirecte ? 'Commande validée' : 'Signé', refuse: 'Refusé', brouillon: 'Brouillon' }[d.statut] || '')}</span></div></header>
@@ -2152,8 +2153,9 @@ function devisPage(c, d0, t, { client, demande, apercu = false }) {
   ${devisPhotosHtml(c, d)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
+  ${merci ? '<p class="ok">✓ Merci ! Votre paiement par carte est bien reçu.</p>' : ''}
   ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}
-     ${PD || `${payer ? `<p>${quoi} pour réserver votre date :</p><p><a class="btn btn-or" href="${esc(payer)}" rel="noopener">${ac.total ? 'Régler par carte' : 'Régler l’acompte par carte'}</a></p>` : ''}
+     ${PD || `${payer ? `<p>${quoi} pour réserver votre date :</p>${PC.rappelMontant(acompte)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: payer, type: 'devis', token: d.token, ref: d.numero, email: client?.email }))}" rel="noopener">${ac.total ? 'Régler' : 'Régler l’acompte de'} ${euros(acompte)} par carte</a></p>` : ''}
      ${R.paiement?.iban ? `<div class="virement"><p class="eyebrow">${payer ? 'Ou par virement' : `${ac.total ? 'Règlement' : 'Acompte'} de ${euros(acompte)} par virement`}</p><p>Titulaire : <b>${esc(R.paiement.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(R.paiement.iban)}</b>${R.paiement.bic ? `<br>BIC : <b class="mono">${esc(R.paiement.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(d.numero)}</b></p></div>` : ''}
      ${!payer && !R.paiement?.iban ? `<p>L’équipe vous envoie le lien de paiement ${ac.total ? 'de la totalité' : 'de l’acompte'} (${euros(acompte)}).</p>` : ''}`}`
     : d.statut === 'refuse' ? '<p>Ce devis a été clôturé. Appelez-nous pour en établir un nouveau.</p>'
@@ -2183,7 +2185,7 @@ function facturePage(c, f, t, { apercu = false } = {}) {
     ${regs.map(r => `<div><dt>${esc(r.libelle)} versé le ${esc(dateFr(r.date))} <small>(${esc(r.moyen)})</small></dt><dd>− ${euros(r.montantCents)}</dd></div>`).join('')}
     <div class="tot"><dt>${e.resteCents ? 'Solde restant dû' : 'Solde'}</dt><dd>${e.resteCents ? euros(e.resteCents) : '0,00 €'}</dd></div></dl>
     ${e.resteCents ? '' : `<p class="ok">✓ Facture entièrement réglée${regs.length ? ' le ' + esc(dateFr(regs[regs.length - 1].date)) : ''}. Merci !</p>`}` : '';
-  const payer = !avoir && !f.annuleeParAvoir && e.resteCents ? `<div class="virement"><p class="eyebrow">Règlement du solde${ech ? ' · au plus tard le ' + esc(dateFr(ech)) : ''}</p>${/^https:\/\//.test(P.lien || '') ? `<p><a class="btn btn-or" href="${esc(P.lien)}" rel="noopener">Régler par carte</a></p>` : ''}${P.iban ? `<p>Par virement · Titulaire : <b>${esc(P.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(P.iban)}</b>${P.bic ? `<br>BIC : <b class="mono">${esc(P.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(f.numero)}</b></p>` : ''}${!/^https:\/\//.test(P.lien || '') && !P.iban ? `<p>Pour régler le solde de <b>${euros(e.resteCents)}</b>, appelez-nous au ${esc(R.telephone || '')} : nous vous envoyons le lien de paiement.</p>` : ''}</div>` : '';
+  const payer = !avoir && !f.annuleeParAvoir && e.resteCents ? `<div class="virement"><p class="eyebrow">Règlement du solde${ech ? ' · au plus tard le ' + esc(dateFr(ech)) : ''}</p>${/^https:\/\//.test(P.lien || '') ? `${PC.rappelMontant(e.resteCents)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: P.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email }))}" rel="noopener">Régler ${euros(e.resteCents)} par carte</a></p>` : ''}${P.iban ? `<p>Par virement · Titulaire : <b>${esc(P.titulaire || 'Magnolia Traiteur')}</b><br>IBAN : <b class="mono">${esc(P.iban)}</b>${P.bic ? `<br>BIC : <b class="mono">${esc(P.bic)}</b>` : ''}<br>Référence à indiquer : <b>${esc(f.numero)}</b></p>` : ''}${!/^https:\/\//.test(P.lien || '') && !P.iban ? `<p>Pour régler le solde de <b>${euros(e.resteCents)}</b>, appelez-nous au ${esc(R.telephone || '')} : nous vous envoyons le lien de paiement.</p>` : ''}</div>` : '';
   const body = `${apercu ? `<div class="apercu-bar noprint"><p><b>👁 Aperçu de la facture</b> · exactement ce que le client verra.</p><button class="btn btn-line" type="button" onclick="window.close()">Fermer l’aperçu</button></div>` : ''}<section class="wrap doc">
   <header class="doc-h"><div>${I.logo}<p class="small">${esc(R.adresse)}<br>${esc(R.telephone)} · ${esc(R.email)}</p></div>
   <div class="doc-ref"><h1>${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)}</h1><p>Émis${avoir ? '' : 'e'} le ${esc(dateFr(f.date))}${f.devisNumero ? `<br>Devis ${esc(f.devisNumero)}` : ''}${avoir ? `<br>Annule la facture ${esc(f.factureNumero || '')}` : ''}${!avoir && ech && e.resteCents ? `<br>Échéance du solde : ${esc(dateFr(ech))}` : ''}</p><span class="pill p-${etiquette[0]}">${etiquette[1]}</span></div></header>

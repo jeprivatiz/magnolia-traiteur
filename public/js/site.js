@@ -97,6 +97,13 @@
     const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0';
     document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; } ta.remove(); return ok;
   };
+  /* « Montant à saisir » sur la page de paiement par carte : bouton Copier (2026-12-03) */
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copier]'); if (!b) return;
+    const ok = await copier(b.dataset.copier);
+    const avant = b.textContent; b.textContent = ok ? 'Copié ✓' : 'Copie impossible'; setTimeout(() => { b.textContent = avant; }, 2500);
+    if (ok) toast('Montant copié : collez-le dans la case « montant » de la page de paiement.');
+  });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-partage]'); if (!b) return;
     const url = location.href.split('#')[0];
