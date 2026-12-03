@@ -4353,8 +4353,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const factures = fs0.map(f => ({ id: f.id, numero: f.numero, envoyeeLe: f.envoyeeLe || '', payee: FAC.etat(f).payee }));
     const paye = !!(devis.regle || devis.commandeDirecte?.payeLe) || (cmd.ttcCents > 0 && resteCents === 0) || fs0.some(f => FAC.etat(f).payee && f.type !== 'acompte');
     const enCompte = !!client?.enCompte, cp = enCompte && !paye ? await compteClient(devis.clientId) : null;
-    const etatPaiement = paye ? 'paye' : enCompte && !cp.bloque ? 'compte' : cmd.encaisserCents > 0 ? 'especes' : 'nonpaye';
-    return { paye, enCompte, compteBloque: cp?.bloque ? cp.raison : '', etatPaiement, regleCents, resteCents: paye ? 0 : resteCents, factures };
+    /* « 🧾 Paiement après la livraison » (Jean-Luc, 2026-12-03) : client qui règle après coup (virement, chèque…), sans être en compte → on livre, la facture suit */
+    const etatPaiement = paye ? 'paye' : enCompte && !cp.bloque ? 'compte' : devis.payeApres ? 'apres' : cmd.encaisserCents > 0 ? 'especes' : 'nonpaye';
+    return { paye, enCompte, compteBloque: cp?.bloque ? cp.raison : '', etatPaiement, payeApres: devis.payeApres || null, regleCents, resteCents: paye ? 0 : resteCents, factures };
   }
   /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : composition par date de livraison (server/plateau-du-jour.js) ----------
      La commande garde la composition de sa date, figée dès qu'elle est validée (plateauxCommandes/<devisId>.menuJour). */
@@ -5163,6 +5164,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const envois = await pcEnvoyer(cmd, { R: c.reglages, personnes: P.map(p => ({ ...p, plateaux: [] })), par: req.ctx.name });
     res.json({ ok: true, envois, brevo: !!brevo.live });
   }));
+  /* « 🧾 Paiement après la livraison » (Jean-Luc, 2026-12-03) : la commande non payée devient « à régler après la livraison » (ou l'inverse) */
+  A.post('/plateaux/:id/paye-apres', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id); if (!d) return res.status(404).json({ error: 'Commande introuvable.' });
+    const on = !!req.body?.on;
+    await store.set('devis/' + d.id, { ...d, payeApres: on ? { at: new Date().toISOString(), par: req.ctx.name || '' } : null });
+    audit(req.ctx, on ? 'plateaux : paiement après la livraison' : 'plateaux : paiement après la livraison annulé', 'devis/' + d.id, d.numero || '');
+    res.json({ ok: true });
+  }));
   /* « 🖨 Imprimer le bon de commande » (Jean-Luc, 2026-12-03) : bon A4 de la commande, signée ou pas encore ; ?imprimer=0 = sans lancer l'impression */
   A.get('/plateaux/:id/bon', wrap(async (req, res) => {
     const x = await pcCommande(req.params.id);
@@ -5414,14 +5423,16 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   A.get('/prepa', wrap(async (req, res) => {
     const [dv, fa, dem, bons, vis, ret] = await Promise.all([store.list('devis'), store.list('factures'), store.list('demandes'), store.list('prepas'), visibles(req), store.list('prepasRetires')]);
     const retire = new Set(ret.map(x => x.id)), etats = new Map((await store.list('prepasEtat')).map(x => [x.id, x.data || {}]));
-    const facDe = new Map(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) facDe.set(f.devisId, f.numero);
+    const facDe = new Map(), regDe = new Map(), payeeDe = new Set(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) { facDe.set(f.devisId, f.numero); const e = FAC.etat(f); regDe.set(f.devisId, (regDe.get(f.devisId) || 0) + (e.regleCents || 0)); if (e.payee && f.type !== 'acompte') payeeDe.add(f.devisId); }
+    /* « Payé » / « À régler » (Jean-Luc, 2026-12-03) : le paiement ne décide pas de l'arrivée dans la liste, il est seulement affiché */
+    const paiementPrepa = d => { const ttc = totaux(d).ttcCents, reste = Math.max(0, ttc - (regDe.get(d.id) || 0)); return d.regle || d.commandeDirecte?.payeLe || payeeDe.has(d.id) || (ttc > 0 && reste === 0) ? { paye: true } : { paye: false, resteCents: reste, partiel: reste < ttc }; };
     const demSt = new Map(dem.map(x => [x.data?.id || x.id, x.data?.statut]));
     const bonDe = new Map(bons.map(b => [b.id, b.data]));
     const L = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(d => !vis || vis.devis.has(d.id)).filter(d => d.statut !== 'refuse').map(d => {
       const b = bonDe.get(d.id), st = demSt.get(d.demandeId);
       const confirme = d.statut === 'accepte' || facDe.has(d.id) || ['accord', 'reserve', 'termine'].includes(st);
       const env = (b?.envois || []).slice(-1)[0];
-      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, retire: retire.has(d.id), etat: etats.get(d.id) || {}, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
+      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
     });
     res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
   }));

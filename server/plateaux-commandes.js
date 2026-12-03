@@ -274,8 +274,8 @@ const mapsUrl = a => 'https://www.google.com/maps/dir/?api=1&destination=' + enc
 const wazeUrl = a => 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(adresseLivreur(a));
 /* paiement (Jean-Luc, 2026-12-02) : non payée → on n'encaisse pas au hasard, on ne livre pas sans l'accord de Magnolia ; client en compte → rien */
 const nonPaye = cmd => cmd.etatPaiement === 'nonpaye';
-const paiementHtml = cmd => nonPaye(cmd) ? `⛔ NON PAYÉE${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ')' : ''} : ne pas livrer sans l’accord de Magnolia` : cmd.etatPaiement === 'compte' ? '💳 Client en compte : rien à encaisser (facture)' : cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle || cmd.paye ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser';
-function encaisserTexte(cmd) { if (nonPaye(cmd)) return `NON PAYEE${cmd.resteCents ? ' (' + eurosTxt(cmd.resteCents) + ')' : ''} : NE PAS LIVRER sans l'accord de Magnolia`; if (cmd.etatPaiement === 'compte') return 'Client en compte : rien a encaisser'; return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
+const paiementHtml = cmd => nonPaye(cmd) ? `⛔ NON PAYÉE${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ')' : ''} : ne pas livrer sans l’accord de Magnolia` : cmd.etatPaiement === 'compte' ? '💳 Client en compte : rien à encaisser (facture)' : cmd.etatPaiement === 'apres' ? `🧾 À régler après la livraison${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ' TTC)' : ''} : rien à encaisser, livrer normalement` : cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle || cmd.paye ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser';
+function encaisserTexte(cmd) { if (nonPaye(cmd)) return `NON PAYEE${cmd.resteCents ? ' (' + eurosTxt(cmd.resteCents) + ')' : ''} : NE PAS LIVRER sans l'accord de Magnolia`; if (cmd.etatPaiement === 'compte') return 'Client en compte : rien a encaisser'; if (cmd.etatPaiement === 'apres') return 'A regler apres la livraison : rien a encaisser'; return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
 function livreurSms(cmd, lien = '') {
   const b = boissonsDe(cmd);
   const L = [
@@ -330,7 +330,7 @@ function livreurPageHtml(cmd, { token = '', livreLe = '', livreur = '' } = {}) {
    adresse, paiement, à encaisser, récupération), puis chaque plateau avec une case à cocher par élément (entrée, plat, dessert,
    couverts, chaque boisson sur sa ligne), puis « À prévoir au total » ligne par ligne, avec une case. Une commande de 1 à 3 plateaux
    tient sur une page A4. S'ouvre et lance l'impression (iPhone : feuille Imprimer). ---------- */
-const PAIEMENT_MODES = { especes: '💵 Espèces à la livraison', virement: '🏦 Virement', carte: '💳 Carte bancaire', compte: '💳 Client en compte' };
+const PAIEMENT_MODES = { especes: '💵 Espèces à la livraison', virement: '🏦 Virement', carte: '💳 Carte bancaire', compte: '💳 Client en compte', apres: '🧾 Paiement après la livraison' };
 const court = (t, n = 46) => t.length > n ? t.slice(0, n - 1).replace(/[\s,:;]+\S*$/, '') + '…' : t;
 const estCaisse = t => /caisse|sac isotherme/i.test(t || '');
 function lignesPlateau(x) {
@@ -370,9 +370,9 @@ function bonHtml(cmd, { R = {}, devis = {}, livreur = null, livreLe = '', auto =
   const caisses = [...cmd.plateaux.flatMap(x => x.choix.flatMap(g => g.items.filter(i => estCaisse(i.label)).map(i => i.n || 1))), ...cmd.plateaux.flatMap(x => (x.extras || []).filter(z => estCaisse(z.nom)).map(z => z.qte)), ...cmd.autres.filter(a => estCaisse(a.nom)).map(a => a.qte)].reduce((t, n) => t + n, 0);
   /* paiement */
   const paye = cmd.etatPaiement === 'paye' || cmd.paye || cmd.regle;
-  const mode = cmd.etatPaiement === 'compte' ? PAIEMENT_MODES.compte : PAIEMENT_MODES[cmd.paiement] || (cmd.especesCents ? PAIEMENT_MODES.especes : 'Non précisé');
-  const etat = paye ? ['✅ Payée', 'ok'] : cmd.etatPaiement === 'compte' ? ['Paiement sur facture', 'info'] : cmd.etatPaiement === 'especes' || cmd.encaisserCents > 0 ? ['Payé au livreur', 'enc'] : signee ? ['⛔ NON PAYÉE : encaisser avant de livrer', 'np'] : ['⏳ Pas encore signée', 'att'];
-  const encCents = paye || cmd.etatPaiement === 'compte' ? 0 : cmd.encaisserCents > 0 ? cmd.encaisserCents : signee ? (cmd.resteCents || 0) : 0;
+  const mode = cmd.etatPaiement === 'compte' ? PAIEMENT_MODES.compte : cmd.etatPaiement === 'apres' ? PAIEMENT_MODES.apres : PAIEMENT_MODES[cmd.paiement] || (cmd.especesCents ? PAIEMENT_MODES.especes : 'Non précisé');
+  const etat = paye ? ['✅ Payée', 'ok'] : cmd.etatPaiement === 'compte' ? ['Paiement sur facture', 'info'] : cmd.etatPaiement === 'apres' ? [`À régler après la livraison${cmd.resteCents && prix ? ' : ' + eurosTxt(cmd.resteCents) + ' TTC' : ''}`, 'info'] : cmd.etatPaiement === 'especes' || cmd.encaisserCents > 0 ? ['Payé au livreur', 'enc'] : signee ? ['⛔ NON PAYÉE : encaisser avant de livrer', 'np'] : ['⏳ Pas encore signée', 'att'];
+  const encCents = paye || cmd.etatPaiement === 'compte' || cmd.etatPaiement === 'apres' ? 0 : cmd.encaisserCents > 0 ? cmd.encaisserCents : signee ? (cmd.resteCents || 0) : 0;
   const encTuile = encCents && (prix || cmd.encaisserCents > 0) ? `<b class="xl">${px(encCents)}</b><span>${cmd.encaisserCents > 0 ? 'en espèces · appoint demandé' : 'avant de remettre les plateaux'}</span>` : encCents ? '<b class="lg">Montant à encaisser</b><span>voir avec Magnolia</span>' : '<b class="lg">Rien à encaisser</b>';
   const encCls = encCents ? (cmd.encaisserCents > 0 ? 'enc' : 'np') : 'ok';
   const a = cmd.adresse;
