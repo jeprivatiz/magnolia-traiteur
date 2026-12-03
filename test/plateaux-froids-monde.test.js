@@ -30,7 +30,7 @@ test('dix plateaux froids : prix dans le marché, coût sous le prix, grammages,
 test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques pré-remplies', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
-  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence });
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 (2026-12-03) annulée pour tester toutes les fiches */
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';

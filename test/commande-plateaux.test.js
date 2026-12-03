@@ -26,6 +26,10 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
   try {
     const c = await app.locals.catalogue.get();
     const p = c.bySlug.get('plateau-repas-riviera');
+    /* gamme de 8 plateaux (Jean-Luc, 2026-12-03) : les autres masqués, fruits de mer inchangé */
+    const vis = c.produits.filter(x => x.rubrique === 'plateaux-repas' && x.statut !== 'masque' && x.rangement !== 'plateaux-mer').map(x => x.slug).sort();
+    assert.deepEqual(vis, ['plateau-repas-bistrot-du-chef', 'plateau-repas-du-jour', 'plateau-repas-jardin-de-canton', 'plateau-repas-jardin-potager', 'plateau-repas-palais-de-jaipur', 'plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-soleil-des-iles']);
+    assert.equal(c.bySlug.get('plateau-repas-fjord').redirigeVers, '/plateaux-repas'); assert.notEqual(c.bySlug.get('plateau-fruits-de-mer-pour-2').statut, 'masque');
     assert.equal(p.minCommandeCents, 10000, 'minimum 100 €');
     const date = CMDP.dateMin();
     const ligne = { slug: p.slug, titre: p.titre, qte: 6, choix: {}, unite: 'plateau' };
