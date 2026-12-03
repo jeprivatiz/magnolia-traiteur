@@ -1044,7 +1044,7 @@ ${require('./blog-pages').blocSpecialite(c, x)}
    appel final ; barre « Choisir mes plateaux / Appeler » en bas de l'écran sur téléphone. */
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
-  signature: 'Le déjeuner de bureau, livré',
+  signature: 'Le déjeuner de bureau, livré et à déguster', /* Jean-Luc, 2026-12-03 */
   defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais, indien et libanais faits maison', 'Livraison offerte à 8 km dès 3 plateaux', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 10 h et 12 h', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['🚚', 'Livraison offerte', 'Dès 3 plateaux ou 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
