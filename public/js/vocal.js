@@ -151,8 +151,11 @@
     finally { occupe = false; btn.classList.remove('pense'); btn.textContent = '🎤'; }
   }
 
-  const saisieHtml = () => '<form class="mv-l mv-saisie"><input name="t" placeholder="Ou écrivez : ajoute 4 Maharani" aria-label="Votre demande" autocomplete="off"><button>OK</button></form>';
-  const lierSaisie = () => { const f = bulle && bulle.querySelector('.mv-saisie'); if (f) f.onsubmit = e => { e.preventDefault(); envoyer(f.t.value); }; };
+  const saisieHtml = () => '<form class="mv-l mv-saisie"><input name="t" placeholder="Ou écrivez : ajoute 4 Maharani" aria-label="Votre demande" autocomplete="off"><button>OK</button></form><p class="mv-dit" style="margin:8px 0 0;font-size:13px"><a href="#" class="mv-off">Retirer le micro de cet appareil</a></p>';
+  const lierSaisie = () => {
+    const f = bulle && bulle.querySelector('.mv-saisie'); if (f) f.onsubmit = e => { e.preventDefault(); envoyer(f.t.value); };
+    const o = bulle && bulle.querySelector('.mv-off'); if (o) o.onclick = e => { e.preventDefault(); ecrire(K, null); ecrire('mg_vocal_off', 1); retirerMicro(); montrerBulle('<p class="mv-rep">Micro retiré de cet appareil. Pour le remettre : ajoutez ?vocal à l’adresse.</p>'); };
+  };
 
   let reco = null;
   function ecouter() {
@@ -188,11 +191,15 @@
 
   /* ---------- démarrage ---------- */
   const go = async () => {
-    const vocalUrl = new URLSearchParams(location.search).has('vocal');
+    const pv = new URLSearchParams(location.search).get('vocal');
+    /* ?vocal=off : retire le micro de cet appareil (même connecté au back-office), jusqu'au prochain ?vocal */
+    if (pv === 'off') { ecrire(K, null); ecrire('mg_vocal_off', 1); montrerBulle('<p class="mv-rep">Micro retiré de cet appareil.</p>'); return; }
+    const vocalUrl = pv !== null;
+    if (vocalUrl) ecrire('mg_vocal_off', null);
     if (acces()) afficherMicro();
     else {
       let equipe = false;
-      if (vocalUrl || localStorage.getItem('mg_vocal_equipe') === '1') {
+      if (vocalUrl || (localStorage.getItem('mg_vocal_equipe') === '1' && !lire('mg_vocal_off', null))) {
         try { const s = await fetch('/api/session', { headers: { 'x-mg': '1' } }).then(r => r.json()); equipe = !!s.connecte; } catch { /* */ }
         if (equipe) { ecrire(K, { equipe: true }); afficherMicro(); }
       }
