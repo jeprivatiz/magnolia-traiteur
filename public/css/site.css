@@ -2539,6 +2539,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 /* paiement client en compte (plateaux repas, 2026-12-02) */
 .pl-cpt { display: grid; gap: 8px; }
 .pl-code { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1.5px solid #c9a24a; border-radius: 12px; background: #fffaf0; font-weight: 600; font-size: .95rem; }
+.pl-code[hidden] { display: none; }
 .pl-code input { font-family: ui-monospace, Menlo, monospace; letter-spacing: .18em; text-transform: uppercase; font-size: 1.1rem; }
 .pl-info { border: 1px dashed #c9a24a; border-radius: 12px; background: #fffdf7; padding: 0 12px; }
 .pl-info summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: #1d3b2f; list-style: none; }
@@ -2568,3 +2569,19 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-temp button.on small { background: var(--or-2, #d8b45e); color: var(--vert); }
 .lpp-temp-x { flex-basis: 100%; margin: 2px 0 0; text-align: center; color: #5b6660; font-size: .92rem; }
 @media (max-width: 560px) { .lpp-temp { gap: 8px; } .lpp-temp button { flex: 1 1 100%; justify-content: center; padding: 8px 16px; font-size: .95rem; } }
+
+/* cases obligatoires (Jean-Luc, 2026-12-03) : petite étoile, et case oubliée entourée de rouge avec une phrase */
+.req { color: #b3261e; font-weight: 700; margin-left: 3px; }
+.req-leg { color: var(--gris, #6b6b6b); margin: 10px 0 8px; }
+.card-form label.manque { color: #b3261e; }
+.card-form .manque input:not([type=checkbox]):not([type=radio]), .card-form .manque select, .card-form .manque textarea { border-color: #c62828 !important; box-shadow: 0 0 0 3px rgba(198,40,40,.18) !important; background-color: #fff8f7; }
+.card-form .check.manque input[type=checkbox] { border-color: #c62828 !important; box-shadow: 0 0 0 3px rgba(198,40,40,.22) !important; }
+.card-form .check.manque { border-bottom: 2px solid #c62828; }
+.card-form .pl-pay.manque { outline: 2px solid #c62828; outline-offset: 6px; border-radius: 10px; }
+.manque-msg { display: block; color: #b3261e; font-size: .86rem; font-weight: 600; margin: 6px 0 2px; line-height: 1.35; }
+.manque-msg::before { content: "⚠ "; }
+/* message en bas de l'écran du portable : plus haut, pour ne jamais être caché par la barre de Safari (Jean-Luc, 2026-12-03) */
+@media (max-width: 860px) {
+  .toast, .p-fiche .toast { bottom: calc(16vh + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: calc(100vw - 32px); text-align: center; font-size: 1rem; line-height: 1.45; padding: 16px 20px; }
+  .toast.on { transform: translate(-50%, 0); }
+}

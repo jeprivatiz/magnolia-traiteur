@@ -915,6 +915,48 @@
   }
   $$('[data-calc]').forEach(el => villes(el));
 
+  /* ---------- cases obligatoires oubliées (Jean-Luc, 2026-12-03) ----------
+     au lieu de la petite bulle du navigateur (en anglais, à peine visible sur iPhone) : chaque case manquante est
+     entourée de rouge avec une phrase en dessous, la page remonte sur la première et un message dit combien il en reste. */
+  const MANQUE_TXT = {
+    cgv: 'Cochez cette case pour accepter les conditions générales de vente.',
+    rgpd: 'Cochez cette case pour que nous puissions traiter votre commande.',
+    paiement: 'Choisissez votre moyen de paiement.',
+    adresse: 'Indiquez l’adresse de livraison (numéro et rue).',
+    tel: 'Indiquez votre numéro de téléphone, pour que le livreur puisse vous joindre.',
+    nom: 'Indiquez votre prénom et votre nom.',
+    email: 'Indiquez votre adresse e-mail.',
+    date: 'Choisissez la date de livraison.',
+    cp: 'Indiquez le code postal (5 chiffres).',
+    ville: 'Choisissez la ville.',
+    codeCompte: 'Indiquez votre code client en compte.',
+    invites: 'Indiquez le nombre d’invités.'
+  };
+  const caseDe = el => el.type === 'radio' ? (el.closest('[data-pl-pay]') || el.closest('label')) : (el.closest('label') || el);
+  const effaceManque = c => { c.classList.remove('manque'); $$('[data-manque-msg]', c).forEach(m => m.parentNode.removeChild(m)); };
+  function signalerManques(f) {
+    $$('.manque', f).forEach(effaceManque);
+    const vus = new Set(), cases = [];
+    for (const el of f.elements) {
+      if (!el.willValidate || el.checkValidity() || !el.getClientRects().length) continue;
+      if (el.name && vus.has(el.name)) continue; vus.add(el.name);
+      const c = caseDe(el), v = el.validity;
+      const txt = el.type === 'email' && v.typeMismatch ? 'Adresse e-mail incomplète (exemple : nom@societe.fr).'
+        : MANQUE_TXT[el.name] || (v.valueMissing ? 'Cette case est obligatoire.' : 'Vérifiez cette case.');
+      c.classList.add('manque');
+      const m = document.createElement('p'); m.className = 'manque-msg'; m.dataset.manqueMsg = ''; m.setAttribute('role', 'alert'); m.textContent = txt;
+      ((c.matches('.check') && c.querySelector(':scope > span')) || c).appendChild(m); cases.push({ el, c });
+    }
+    if (!cases.length) { f.reportValidity(); return; }
+    const [p] = cases, reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    p.c.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'center' });
+    if (!/^(select|radio|checkbox|date)/.test(p.el.type)) setTimeout(() => { try { p.el.focus({ preventScroll: true }); } catch { /* */ } }, reduit ? 0 : 450);
+    toast(cases.length > 1 ? `Il reste ${cases.length} cases à compléter, entourées en rouge.` : 'Il reste une case à compléter, entourée en rouge.');
+  }
+  const verifManque = e => { const el = e.target; if (!el.form) return; const c = caseDe(el); if (c.classList && c.classList.contains('manque') && el.checkValidity()) effaceManque(c); };
+  document.addEventListener('input', verifManque, true);
+  document.addEventListener('change', verifManque, true);
+
   /* ---------- page Ma sélection ---------- */
   const selPage = $('[data-selection]');
   if (selPage) {
@@ -1093,7 +1135,7 @@
       if (mc) { toast(`Livraison des plateaux repas dès ${euros(mc.min)} de commande : il manque ${euros(mc.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-      if (!form.checkValidity()) { form.reportValidity(); return; }
+      if (!form.checkValidity()) { signalerManques(form); return; }
       if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(form));
