@@ -37,15 +37,23 @@ function piecesDuProduit(p) {
 
 /* liste de départ des plateaux Metro (exemples donnés par Jean-Luc : Mini wraps, Saveurs des régions, Saveurs végétariennes…).
    Le nombre de pièces des plateaux Metro est INCONNU : valeurs proposées par Claude, marquées « à vérifier ». */
+/* type salé / sucré (Jean-Luc, 2026-12-03 : « une rubrique plateau sucré, une rubrique plateau salé ») ; les 2 plateaux sucrés de test
+   (gamme de petits fours en boîte de 48) sont des exemples : nom, pièces et prix à vérifier chez Metro */
 const DEPART = [
-  ['saveurs-regions', 'Saveurs des régions (canapés)', 40],
-  ['saveurs-vegetariennes', 'Saveurs végétariennes (canapés)', 40],
-  ['mini-wraps', 'Mini wraps', 48],
-  ['mini-clubs', 'Mini clubs', 48],
-  ['pain-surprise', 'Pain surprise', 48],
-  ['petits-fours', 'Petits fours sucrés', 48],
+  ['saveurs-regions', 'Saveurs des régions (canapés)', 40, 'sale'],
+  ['saveurs-vegetariennes', 'Saveurs végétariennes (canapés)', 40, 'sale'],
+  ['mini-wraps', 'Mini wraps', 48, 'sale'],
+  ['mini-clubs', 'Mini clubs', 48, 'sale'],
+  ['pain-surprise', 'Pain surprise', 48, 'sale'],
+  ['petits-fours', 'Petits fours sucrés', 48, 'sucre'],
+  ['petits-fours-elegance', 'Petits fours « Élégance »', 48, 'sucre'],
+  ['petits-fours-chocolat', 'Petits fours chocolat', 48, 'sucre'],
 ];
-const listeDepart = () => DEPART.map(([id, nom, pieces]) => ({ id, nom, pieces, offres: [{ fournisseur: 'Metro', prixCents: null, pieces: null }], retenu: null, aVerifier: true }));
+const TYPES = ['sale', 'sucre'];
+const SUCRE = /petits?[ -]fours?|sucr|macaron|chocolat|mignardise|dessert|patiss|pâtiss|tartelette|chou|éclair|eclair|verrine sucr/i;
+const typeDe = x => TYPES.includes(x?.type) ? x.type : SUCRE.test(x?.nom || '') ? 'sucre' : 'sale';
+const DEPART_SUCRES = () => DEPART.filter(d => d[3] === 'sucre' && d[0] !== 'petits-fours').map(([id, nom, pieces, type]) => ({ id, nom, pieces, type, offres: [{ fournisseur: 'Metro', prixCents: null, pieces: null }], retenu: null, aVerifier: true }));
+const listeDepart = () => DEPART.map(([id, nom, pieces, type]) => ({ id, nom, pieces, type, offres: [{ fournisseur: 'Metro', prixCents: null, pieces: null }], retenu: null, aVerifier: true }));
 /* plusieurs fournisseurs par plateau (Jean-Luc, 2026-12-03 : « Saveurs des régions chez Metro, mais aussi chez Transgourmet… »,
    « le tarif de chaque fournisseur, qu'on puisse savoir quels sont les meilleurs tarifs ») : offres [{ fournisseur, prixCents (achat HT
    du plateau, comme les prix d'achat du catalogue), pieces (si différent) }] ; retenu = n° de l'offre choisie, sinon la moins chère à la pièce */
@@ -64,10 +72,11 @@ function offreRetenue(x) {
 /* fournisseurs proposés (Jean-Luc, 2026-12-03 : « on n'a pas que du Metro ») ; on peut en taper un autre */
 const FOURNISSEURS = ['Metro', 'DS Distribution', 'Gourmanding', 'Transgourmet'];
 /* Petit cocktail Magnolia : 18 pièces = 14 salées (canapés, mini clubs, mini wraps, pain surprise) + 4 sucrées */
+const SALEES_DEPART = { 'petit-cocktail-magnolia': 14 };
 const FORMULES_DEPART = { 'petit-cocktail-magnolia': [['saveurs-regions', 4], ['saveurs-vegetariennes', 3], ['mini-wraps', 3], ['mini-clubs', 2], ['pain-surprise', 2], ['petits-fours', 4]] };
 function depart(p) {
   const cle = Object.keys(FORMULES_DEPART).find(k => String(p?.slug || '').startsWith(k));
-  return { piecesParPers: piecesDuProduit(p), plateaux: cle ? FORMULES_DEPART[cle].map(([id, parPers]) => ({ id, parPers })) : [], prerempli: true };
+  return { piecesParPers: piecesDuProduit(p), piecesSalees: cle ? SALEES_DEPART[cle] ?? null : null, plateaux: cle ? FORMULES_DEPART[cle].map(([id, parPers]) => ({ id, parPers })) : [], prerempli: true };
 }
 
 const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
@@ -78,7 +87,7 @@ function netteListe(L) {
   /* ancienne forme (un seul « fournisseur ») reprise comme une offre */
   const offres = x => (Array.isArray(x?.offres) ? x.offres : x?.fournisseur ? [{ fournisseur: x.fournisseur }] : []).slice(0, 12)
     .map(o => ({ fournisseur: texte(o?.fournisseur, 60), prixCents: centimes(o?.prixCents), pieces: nombre(o?.pieces) })).filter(o => o.fournisseur || o.prixCents != null);
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(x?.archive ? { archive: true } : {}) }))
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(x?.archive ? { archive: true } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
@@ -86,7 +95,7 @@ function nette(b = {}) {
   const vus = new Set();
   const plateaux = (Array.isArray(b.plateaux) ? b.plateaux : []).slice(0, MAX_PLATEAUX)
     .map(x => ({ id: String(x?.id || '').slice(0, 40), parPers: nombre(x?.parPers) })).filter(x => x.id && !vus.has(x.id) && vus.add(x.id));
-  return { piecesParPers: nombre(b.piecesParPers), plateaux };
+  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre(b.piecesSalees), plateaux };
 }
 /* formule + liste → grille complète (nom et pièces de chaque plateau coché) */
 function grille(f, liste = []) {
@@ -94,17 +103,23 @@ function grille(f, liste = []) {
   /* plateau archivé (Jean-Luc, 2026-12-03) : plus proposé ni compté, mais gardé coché dans la formule s'il revient */
   const plateaux = (f?.plateaux || []).map(x => ({ ...parId.get(x.id), parPers: x.parPers })).filter(x => x.nom && !x.archive)
     .map(x => { const o = offreRetenue(x); return { ...x, fournisseur: o?.fournisseur || x.fournisseur || '', pieces: piecesOffre(x, o) }; });
-  return { piecesParPers: f?.piecesParPers ?? null, plateaux, aVerifier: plateaux.some(x => x.aVerifier) };
+  return { piecesParPers: f?.piecesParPers ?? null, piecesSalees: f?.piecesSalees ?? null, plateaux, aVerifier: plateaux.some(x => x.aVerifier) };
 }
 
 /* pièces par personne de chaque plateau : celles tapées, puis le reste de la formule réparti entre les cases vides */
+/* salé / sucré (Jean-Luc, 2026-12-03 : « sur les 22 pièces, 16 pièces salées et le reste en sucré ») : si les pièces salées sont
+   données, le reste des pièces salées se répartit entre les plateaux salés, et (total − salées) entre les plateaux sucrés */
 function parPersonne(g) {
   const L = (g?.plateaux || []).filter(x => x.nom);
-  const fixes = L.reduce((t, x) => t + (nombre(x.parPers) || 0), 0);
-  const vides = L.filter(x => nombre(x.parPers) == null).length;
-  const total = nombre(g?.piecesParPers);
-  const reste = total != null && vides ? Math.max(0, total - fixes) / vides : null;
-  return L.map(x => ({ ...x, pieces: nombre(x.pieces), parPersEff: nombre(x.parPers) ?? (reste ? Math.round(reste * 100) / 100 : null), reparti: nombre(x.parPers) == null }));
+  const total = nombre(g?.piecesParPers), salees = nombre(g?.piecesSalees);
+  const groupes = salees != null && total != null ? [['sale', salees], ['sucre', Math.max(0, total - salees)]] : [[null, total]];
+  const reste = new Map();
+  for (const [t, tot] of groupes) {
+    const G = L.filter(x => t == null || typeDe(x) === t);
+    const fixes = G.reduce((s2, x) => s2 + (nombre(x.parPers) || 0), 0), vides = G.filter(x => nombre(x.parPers) == null).length;
+    reste.set(t, tot != null && vides ? Math.max(0, tot - fixes) / vides : null);
+  }
+  return L.map(x => { const r = reste.get(groupes.length > 1 ? typeDe(x) : null); return { ...x, type: typeDe(x), pieces: nombre(x.pieces), parPersEff: nombre(x.parPers) ?? (r ? Math.round(r * 100) / 100 : null), reparti: nombre(x.parPers) == null }; });
 }
 
 /* pour N personnes : pièces nécessaires et nombre de plateaux (arrondi au plateau supérieur) */
@@ -158,4 +173,4 @@ ${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personn
 }
 const CSS_DOC = `.metro h3 { margin-bottom: 4px; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
 
-module.exports = { REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
