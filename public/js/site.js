@@ -867,8 +867,8 @@
       }
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
       if (unParUn) dernier = { slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
-      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
-      r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
+      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
       else toast(r.props.length ? `Ajouté à votre sélection, avec ${r.props.length > 1 ? r.props.length + ' propositions' : '1 proposition'}.` : 'Ajouté à votre sélection.', ['Voir ma sélection', '/ma-selection']);
@@ -1004,7 +1004,8 @@
     const minCmdManque = items => {
       let min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
       /* 3 plateaux OU 100 € suffisent (Jean-Luc, 2026-12-03) */
-      const nbPl = items.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0), MP = (window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3;
+      /* les coffrets pris avec les plateaux (avecPlateaux) comptent dans les 100 €, pas dans les 3 plateaux (Jean-Luc, 2026-12-03) */
+      const nbPl = items.filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0), MP = (window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3;
       if (nbPl >= MP && !(zonePl && !zonePl.devis && zonePl.minCents > min)) return null;
       if (zonePl && !zonePl.devis && zonePl.minCents > min) min = zonePl.minCents; /* minimum propre à une zone (aucun pour le moment) */
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
@@ -1022,8 +1023,9 @@
     const dateMinPl = () => { const h = +new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2); return new Date(Date.now() + (h < 12 ? 1 : 2) * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
     const modePlateaux = items => {
       const v = !!(items.length && items.every(l => +l.minCmd > 0));
-      const nb = items.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
-      const n = $('[data-pl-nb]'); if (n) n.textContent = `${nb} plateau${nb > 1 ? 'x' : ''} repas`;
+      const nb = items.filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
+      const nc = items.filter(l => l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
+      const n = $('[data-pl-nb]'); if (n) n.textContent = [nb ? `${nb} plateau${nb > 1 ? 'x' : ''} repas` : '', nc ? `${nc} coffret${nc > 1 ? 's' : ''} à partager` : ''].filter(Boolean).join(' et ');
       if (v === pl && document.body.dataset.plMode) return;
       pl = v; document.body.dataset.plMode = v ? '1' : '0';
       $$('[data-ev]').forEach(el => { el.hidden = v; $$('input,select,textarea', el).forEach(i => { i.disabled = v; }); });
@@ -1035,13 +1037,13 @@
     };
     /* jour complet (capacité de production, CRM › Plateaux repas) : message sous la date et commande bloquée (Jean-Luc, 2026-12-01) */
     let dispoKo = '';
-    const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+    const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
     const verifDispo = async () => {
       const box = $('[data-pl-dispo]'), d = form.date.value;
       const mbox = $('[data-pl-menu]');
       if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; if (mbox) mbox.hidden = true; return; }
       try {
-        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}&pl=${encodeURIComponent(sel.all().filter(l => /plateau/i.test(l.unite || '')).map(l => l.slug + ':' + (+l.qte || 0)).join(','))}`).then(x => x.json());
+        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}&pl=${encodeURIComponent(sel.all().filter(l => /plateau/i.test(l.unite || '') || l.avecPlateaux).map(l => l.slug + ':' + (+l.qte || 0)).join(','))}`).then(x => x.json());
         if (form.date.value !== d) return;
         dispoKo = r.ok ? '' : r.message;
         if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
