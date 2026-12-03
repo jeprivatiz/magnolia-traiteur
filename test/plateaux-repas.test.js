@@ -299,19 +299,19 @@ test('vins des plateaux repris de La cave : Brouilly, Jarras, Pink Flamingo, au 
   let o = p.groupes[0].options;
   assert.equal(o[2].label, 'Vin blanc Chardonnay bio du Domaine Royal de Jarras (bouteille 75 cl)'); assert.equal(o[2].supCents, 1890); assert.equal(o[2].coutCents, 1200); assert.equal(o[2].tva, 20);
   assert.equal(o[1].label, 'Vin rouge X (bouteille 75 cl)', 'pas de Brouilly : rouge inchangé'); assert.equal(o[3].supCents, 1590, 'Flamingo sans prix : rosé inchangé');
-  assert.match(p.sousPhoto[0], /vin blanc Chardonnay bio du Domaine Royal de Jarras 18,90 €, vin rosé Z 15,90 €, Champagne André Diligent 28,50 € TTC ; paquet de glaçons/);
+  assert.match(p.sousPhoto[0], /bouteilles à partager : vin rouge X \(75 cl\) 15,90 €, vin blanc Chardonnay bio du Domaine Royal de Jarras \(75 cl\) 18,90 €, vin rosé Z \(75 cl\) 15,90 €, Champagne André Diligent \(75 cl\) 28,50 € TTC ; paquet de glaçons/);
   /* le Brouilly créé plus tard au back-office, le Flamingo reçoit son prix : remplacés au démarrage suivant */
   await store.set('produits/brouilly-aoc', { slug: 'brouilly-aoc', rubrique: 'boissons', titre: 'Brouilly AOC, vin rouge', prixCents: 1990, statut: 'visible' });
   await store.set('produits/pink-flamingo-origine-gris-de-camargue-bio', { ...(await store.get('produits/pink-flamingo-origine-gris-de-camargue-bio')), prixCents: 1750 });
   await PR.vinsPlateaux(store);
   p = await store.get('produits/plateau-repas-x'); o = p.groupes[0].options;
   assert.equal(o[1].label, 'Vin rouge Brouilly AOC (bouteille 75 cl)'); assert.equal(o[1].coutCents, 1592); assert.equal(o[3].label, 'Vin rosé Pink Flamingo Origine, gris de Camargue bio (bouteille 75 cl)'); assert.equal(o[3].supCents, 1750);
-  assert.equal(o[2].supCents, 1890); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC 19,90 €/);
+  assert.equal(o[2].supCents, 1890); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC \(75 cl\) 19,90 €/);
   /* prix corrigé ensuite dans La cave : reporté sur les plateaux */
   await store.set('produits/brouilly-aoc', { ...(await store.get('produits/brouilly-aoc')), prixCents: 2190 });
   await PR.vinsPlateaux(store);
   p = await store.get('produits/plateau-repas-x');
-  assert.equal(p.groupes[0].options[1].supCents, 2190); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC 21,90 €/);
+  assert.equal(p.groupes[0].options[1].supCents, 2190); assert.match(p.sousPhoto[0], /vin rouge Brouilly AOC \(75 cl\) 21,90 €/);
 });
 
 test('fiches Brouilly, Jarras, Pink Flamingo mises en place dans La cave et sur les plateaux (Jean-Luc, 2026-12-02)', async () => {

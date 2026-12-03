@@ -1455,7 +1455,7 @@ async function boissonsAlcoolisees(store) {
     const groupes = [...G.slice(0, ib), sansAlcool, alcool, ...G.slice(ib + 1)];
     const ligneSoft = '- **Boissons sans alcool en supplément** : 1 € TTC (' + softs.map(o => o.label.replace(/^(Eau|Jus)/, m => m.toLowerCase())).join(', ') + ')';
     const ligneAlcool = '- **Boissons alcoolisées en supplément** : ' + bieres.map(o => o.label.replace(/^Bière /, 'bière ') + ' ' + euros(o.supCents) + ' TTC').join(', ')
-      + (bieres.length ? ' ; ' : '') + 'bouteilles de 75 cl à partager : ' + bouteilles.map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ') + ' TTC ; paquet de glaçons 1 kg 2 € TTC';
+      + (bieres.length ? ' ; ' : '') + 'bouteilles à partager : ' + bouteilles.map(o => o.label.replace(/ \(bouteille 75 cl\)$/, ' (75 cl)').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ') + ' TTC ; paquet de glaçons 1 kg 2 € TTC';
     const sousPhoto = [];
     let fait = false;
     for (const l of p.sousPhoto || []) {
@@ -1609,8 +1609,9 @@ async function vinsPlateaux(store) {
     if (!p || p.rubrique !== SLUG || !(p.groupes || []).some(g => g.id === 'alcool')) continue;
     const groupes = p.groupes.map(g => g.id !== 'alcool' ? g : { ...g, options: (g.options || []).map(o => nouv[o.id] ? { ...nouv[o.id] } : o) });
     const a = groupes.find(g => g.id === 'alcool');
-    const liste = a.options.filter(o => /^bouteille-/.test(o.id)).map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ');
-    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boissons alcoolisées en supplément/.test(l) ? l.replace(/bouteilles de 75 cl à partager : .*? TTC/, 'bouteilles de 75 cl à partager : ' + liste + ' TTC') : l);
+    /* Jean-Luc (2026-12-03) : « 75 cl » écrit à côté de chaque bouteille dans la description, pas seulement dans le choix */
+    const liste = a.options.filter(o => /^bouteille-/.test(o.id)).map(o => o.label.replace(/ \(bouteille 75 cl\)$/, ' (75 cl)').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ');
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boissons alcoolisées en supplément/.test(l) ? l.replace(/bouteilles (de 75 cl )?à partager : .*? TTC/, 'bouteilles à partager : ' + liste + ' TTC') : l);
     if (JSON.stringify(groupes) === JSON.stringify(p.groupes) && JSON.stringify(sousPhoto) === JSON.stringify(p.sousPhoto || [])) continue;
     await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
   }
