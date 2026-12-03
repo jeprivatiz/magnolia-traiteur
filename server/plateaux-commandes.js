@@ -24,7 +24,7 @@ const CONTENUS = [
   ['cuisine', 'Achats et préparation (sans les coordonnées du client)'],
   ['livraison', 'Livraison (jour, heure, adresse, contact)'],
 ];
-const HORAIRE_DEFAUT = 'entre 9 h 30 et 12 h 30';
+const HORAIRE_DEFAUT = 'entre 10 h et 12 h';
 const RECAP_HEURE = '14:15';
 
 const s = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -116,7 +116,7 @@ function pourPersonne(cmd, pers = {}) {
 const nb = n => String(n).replace('.', ',');
 const jourCourt = d => dateFr(d, { weekday: 'short', day: 'numeric', month: 'short' });
 const jourLong = d => dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const horaireDe = cmd => cmd.horaire || HORAIRE_DEFAUT;
+const horaireDe = cmd => String(cmd.horaire || HORAIRE_DEFAUT).replace(/^Livraison /i, '');
 const adresseTexte = a => [a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const choixTexte = x => [...x.choix.map(g => g.items.map(i => (i.n ? i.n + ' x ' : '') + etiquette(i.label)).join(', ')), x.detail, x.note ? 'Note : ' + x.note : ''].filter(Boolean).join(' ; ');
 const ligneAutre = x => `${nb(x.qte)} ${x.unite && !/forfait/i.test(x.unite) ? x.unite + ' ' : 'x '}${x.nom}`.replace(/\s+/g, ' ');

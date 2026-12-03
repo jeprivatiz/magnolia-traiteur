@@ -6,7 +6,10 @@
    Plus tard : « client en compte » (paiement sur facture), quand il y aura des clients en compte. */
 const { esc, euros, dateFr } = require('./util');
 
-const HORAIRE = 'Livraison entre 9 h et 12 h';
+/* Créneaux de livraison des plateaux (Jean-Luc, 2026-12-03) : le client choisit 10 h – 11 h ou 11 h – 12 h */
+const CRENEAUX = ['Livraison entre 10 h et 11 h', 'Livraison entre 11 h et 12 h'];
+const HORAIRE = 'Livraison entre 10 h et 12 h';
+const creneau = v => CRENEAUX.includes(v) ? v : HORAIRE;
 /* espèces à la livraison (Jean-Luc, 2026-12-01) : le livreur encaisse ; 1 000 € au plus (paiement en espèces à un professionnel) */
 const ESPECES = 'Espèces à la livraison';
 const APPOINT = 'Merci de prévoir l’appoint si possible.';
@@ -66,18 +69,18 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
   } : { box: 'class="pay-box" id="bon"', h: 'class="pay-h"', btn: 'class="btn btn-or"', vir: 'class="virement"' };
   if (d.regle || c.payeLe) return `<div ${S.box}><p ${S.h}><b>✓ Commande réglée</b></p><p>Merci ! Votre règlement de ${euros(ttcCents)} est bien reçu.</p></div>`;
   if (c.paiement === 'compte') return `<div ${S.box}><p ${S.h}><b>💳 Client en compte : ${euros(ttcCents)} TTC</b></p>
-    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}. Rien à régler maintenant : la facture vous est envoyée, payable à 30 jours.</p></div>`;
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc((d.evenement?.horaire || HORAIRE).toLowerCase())}. Rien à régler maintenant : la facture vous est envoyée, payable à 30 jours.</p></div>`;
   if (c.paiement === 'especes') return `<div ${S.box}><p ${S.h}><b>💵 Paiement en espèces à la livraison : ${euros(ttcCents)} TTC</b></p>
-    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}. Vous réglez <b>${euros(ttcCents)}</b> en espèces au livreur, à la remise des plateaux. <b>${esc(APPOINT)}</b></p></div>`;
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc((d.evenement?.horaire || HORAIRE).toLowerCase())}. Vous réglez <b>${euros(ttcCents)}</b> en espèces au livreur, à la remise des plateaux. <b>${esc(APPOINT)}</b></p></div>`;
   const carte = c.paiement === 'carte' && M.carte;
   const virement = `<div ${S.vir}><p style="margin:0 0 4px"><b>${carte ? 'Ou par virement bancaire' : 'Par virement bancaire'}</b></p>${V.iban
     ? `Titulaire : <b>${esc(V.titulaire)}</b><br>${V.banque ? `Banque : ${esc(V.banque)}<br>` : ''}IBAN : <b style="font-family:monospace">${esc(V.iban)}</b><br>${V.bic ? `BIC : <b>${esc(V.bic)}</b><br>` : ''}`
     : 'Nos coordonnées bancaires vous sont envoyées par e-mail par notre équipe.<br>'}Référence à indiquer : <b>${esc(d.numero || '')}</b></div>`;
   return `<div ${S.box}><p ${S.h}><b>Règlement de votre commande : ${euros(ttcCents)} TTC</b></p>
-    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}.${carte ? ' Réglez-la par carte bancaire ou par virement.' : ' Réglez-la par virement, avec la référence ci-dessous, avant la livraison.'}</p>
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc((d.evenement?.horaire || HORAIRE).toLowerCase())}.${carte ? ' Réglez-la par carte bancaire ou par virement.' : ' Réglez-la par virement, avec la référence ci-dessous, avant la livraison.'}</p>
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
 const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, dateMin, moyens, blocHtml };
+module.exports = { CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, dateMin, moyens, blocHtml };

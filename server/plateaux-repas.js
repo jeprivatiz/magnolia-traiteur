@@ -730,7 +730,7 @@ async function veille150(store) {
 /* Section « Zone de livraison de nos plateaux repas » (Jean-Luc, 2026-11-30) : carte du laboratoire + cercle de 8 km,
    case « Vérifier mon adresse » (public/js/zone-plateaux.js). Placée sous les plateaux sur la page de la rubrique. */
 /* Jean-Luc (2026-11-30) : bien faire comprendre qu'on ne livre pas tout le monde à midi (texte à lui, gras comme sur sa capture) */
-const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕤 Livraison le matin, entre 9 h 30 et 12 h 30</p><p>Nous vous rappelons que vos plateaux repas seront livrés le matin (sans rendez-vous) entre 9 h 30 et 12 h 30. <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
+const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕙 Livraison le matin, entre 10 h et 12 h</p><p>Vous choisissez votre créneau à la commande : <b>entre 10 h et 11 h</b>, ou <b>entre 11 h et 12 h</b> (sans rendez-vous). <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
 function zoneHtml() {
   const min = (MIN_CMD / 100).toLocaleString('fr-FR') + ' €';
   return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
@@ -740,14 +740,14 @@ function zoneHtml() {
     <h2>Zone de livraison de nos plateaux repas</h2>
     <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès ${min} de commande.</p>
     ${matinHtml()}
-    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li>Livraison offerte dans le cercle, dès ${min}</li><li>Au-delà, nous consulter : nos frais de livraison habituels s’appliquent, ou faites-nous une demande</li></ul>
+    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li><b>Moins de 8 km</b> (cercle vert) : livraison <b>offerte</b>, dès ${min} de commande</li><li><b>De 8 à 15 km</b> : livraison <b>15 € TTC</b>, offerte dès 250 €</li><li><b>De 15 à 25 km</b> : livraison <b>29 € TTC</b>, dès 200 € de commande, offerte dès 400 €</li><li><b>Au-delà de 25 km</b> : sur devis, faites-nous une demande</li></ul>
     <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
       <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
       <ul class="zp-sugg" data-zp-sugg role="listbox" hidden></ul></div>
     <p class="zp-res" data-zp-res aria-live="polite" hidden></p>
-    <p class="small">Au-delà de 8 km, nous consulter. <a href="/zone-de-livraison">Nos frais de livraison</a> · <a href="/contact">Nous faire une demande</a></p>
+    <p class="small">Distances à vol d’oiseau depuis notre laboratoire (cercles en pointillés sur la carte). <a href="/contact">Nous faire une demande</a></p>
   </div>
-  <div class="zp-map" data-zp-map role="img" aria-label="Carte : notre laboratoire de Villebon-sur-Yvette et le cercle de 8 km de livraison offerte"></div>
+  <div class="zp-map" data-zp-map role="img" aria-label="Carte : notre laboratoire de Villebon-sur-Yvette, le cercle de 8 km de livraison offerte et les zones de 15 et 25 km"></div>
 </section>`;
 }
 
@@ -1950,4 +1950,23 @@ async function plateauNepalaisOuvert(store) {
   await store.set('_migr/plateauNepalaisOuvert', { at: new Date().toISOString() });
 }
 
-module.exports = { PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Nouveaux prix des plateaux repas (Jean-Luc, 2026-12-03) : plus aucun plateau sous 23,90 € TTC (le contenant coûte 4 €, la livraison
+   est offerte à 8 km) ; les autres prennent 1 €, sans dépasser 29,90 € (prix moyen du marché, ~27 € HT). Prestige (45 €) et plateaux
+   de fruits de mer inchangés. Prix d'achat inchangés. Avant/après gardés dans _migr/plateauxPrix2390. Une fois. */
+const PRIX_PLANCHER = 2390, PRIX_PLAFOND = 2990;
+const nouveauPrix = c => !(c > 0) || c >= 4500 ? c : c < PRIX_PLANCHER ? PRIX_PLANCHER : Math.min(c + 100, Math.max(c, PRIX_PLAFOND));
+async function prixEchelle(store) {
+  if (await store.get('_migr/plateauxPrix2390')) return [];
+  const now = new Date().toISOString(), L = [];
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG || !/plateau/i.test(p.unite || '') || p.rangement === 'plateaux-mer') continue;
+    const n = nouveauPrix(+p.prixCents);
+    if (!n || n === p.prixCents) continue;
+    L.push({ id, titre: p.titre, avant: p.prixCents, apres: n, coutCents: p.coutCents ?? null, statut: p.statut || 'visible' });
+    await store.set('produits/' + id, { ...p, prixCents: n, updatedAt: now });
+  }
+  await store.set('_migr/plateauxPrix2390', { at: now, changes: L });
+  return L;
+}
+
+module.exports = { prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

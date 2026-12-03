@@ -35,11 +35,11 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'carte', cgv: true })).status, 400, 'pas de carte sans lien de paiement');
     const veille = new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     assert.equal((await post('/api/demandes', { ...base0, date: veille, adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: true })).status, 400, 'pas de livraison le jour même');
-    const r = await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true });
+    const r = await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true, creneau: 'Livraison entre 11 h et 12 h' });
     assert.equal(r.status, 200, JSON.stringify(r.j)); assert.ok(r.j.commande); assert.match(r.j.lien, /^\/devis\//);
     const dv = (await store.list('devis')).map(x => x.data).find(d => d.commandeDirecte);
     assert.equal(dv.statut, 'accepte'); assert.equal(dv.evenement.type, 'Plateau repas'); assert.equal(dv.evenement.invites, 6);
-    assert.equal(dv.evenement.horaire, 'Livraison entre 9 h et 12 h'); assert.match(dv.evenement.adresse, /Baltique · Bâtiment B/);
+    assert.equal(dv.evenement.horaire, 'Livraison entre 11 h et 12 h', 'créneau choisi (Jean-Luc, 2026-12-03)'); assert.match(dv.conditions, /entre 11 h et 12 h/); assert.match(dv.evenement.adresse, /Baltique · Bâtiment B/);
     assert.ok(dv.lignes.some(l => l.livraison && l.puCents === 0), 'livraison offerte dans les 8 km');
     const page = await (await fetch(base + r.j.lien)).text();
     assert.match(page, /Commande validée/); assert.match(page, /Règlement de votre commande/); assert.match(page, /Référence à indiquer/); assert.doesNotMatch(page, /Signer le devis/);
@@ -56,6 +56,17 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     const page2 = await (await fetch(base + r2.j.lien)).text();
     assert.match(page2, /Paiement en espèces à la livraison/); assert.match(page2, /appoint/); assert.doesNotMatch(page2, /Référence à indiquer/);
     assert.ok(envois.some(e => e.k === 'sms' && /especes au livreur/.test(e.content) && /appoint/.test(e.content)), 'SMS au client');
+    /* frais fixes par zone (Jean-Luc, 2026-12-03) : 8-15 km 15 €, 15-25 km 29 € (min 200 €), au-delà sur devis */
+    const liv = async rep => (await store.list('devis')).map(x => x.data).find(d => d.numero === rep.j.numero)?.lignes.find(l => l.livraison);
+    const z1 = await post('/api/demandes', { ...base0, email: 'z1@example.test', km: 30, adresse: '1 rue Z1', paiement: 'virement', cgv: true });
+    assert.equal(z1.status, 200, JSON.stringify(z1.j));
+    const l1 = await liv(z1); assert.equal(l1.puCents, 1500); assert.equal(l1.qte, 1); assert.equal(l1.unite, 'livraison'); assert.doesNotMatch(l1.detail + l1.designation, /forfait/i); assert.match(l1.detail, /de 8 à 15 km/);
+    const z2a = await post('/api/demandes', { ...base0, email: 'z2@example.test', km: 50, adresse: '1 rue Z2', paiement: 'virement', cgv: true });
+    assert.equal(z2a.status, 400, 'minimum 200 € de 15 à 25 km'); assert.match(z2a.j.error, /200 €/);
+    const z2 = await post('/api/demandes', { ...base0, email: 'z2@example.test', km: 50, lignes: [{ ...ligne, qte: 9 }], adresse: '1 rue Z2', paiement: 'virement', cgv: true });
+    assert.equal(z2.status, 200, JSON.stringify(z2.j)); assert.equal((await liv(z2)).puCents, 2900);
+    const z3 = await post('/api/demandes', { ...base0, email: 'z3@example.test', km: 70, adresse: '1 rue Z3', paiement: 'virement', cgv: true });
+    assert.equal(z3.status, 400, 'au-delà de 25 km : sur devis'); assert.match(z3.j.error, /sur devis/);
     const PCMD = require('../server/plateaux-commandes');
     const cmd = PCMD.commandeDepuis({ devis: d2, bySlug: c.bySlug });
     /* interrupteur du back-office : espèces désactivées → le choix disparaît et le site refuse */
