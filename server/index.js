@@ -1864,6 +1864,41 @@ async function createApp(opts = {}) {
     audit({ uid: r.userId, name: u.name }, 'mot de passe réinitialisé', '');
     res.json({ ok: true });
   }));
+  /* ---------- assistant vocal de démonstration (Jean-Luc, 2026-12-03, server/vocal.js + public/js/vocal.js) ----------
+     Réservé à Jean-Luc : session back-office OU code secret (Mon entreprise › Assistant vocal), revérifié à chaque phrase. */
+  const VOC = require('./vocal');
+  const vocalEssais = limiter(8, 10 * 60e3), vocalPhrases = limiter(60, 10 * 60e3);
+  async function codeVocal() {
+    const R = (await store.get('site/reglages')) || {};
+    if (VOC.codeValide(R.vocalCode)) return String(R.vocalCode);
+    const code = VOC.nouveauCode();
+    await store.set('site/reglages', { ...R, vocalCode: code });
+    cat.invalidate();
+    return code;
+  }
+  const memeCode = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && require('crypto').timingSafeEqual(x, y); };
+  const vocalOk = async req => isTeam(req) || (VOC.codeValide(req.get('x-vocal')) && memeCode(req.get('x-vocal'), await codeVocal()));
+  app.post('/api/vocal/code', sameSite, json, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (isTeam(req)) return res.json({ ok: true, equipe: true });
+    if (!vocalEssais(req.ip)) return res.status(429).json({ error: 'Trop d’essais : réessayez dans 10 minutes.' });
+    const code = String(req.body?.code || '').replace(/\s/g, '');
+    if (!VOC.codeValide(code) || !memeCode(code, await codeVocal())) return res.status(403).json({ error: 'Code incorrect.' });
+    res.json({ ok: true });
+  }));
+  app.post('/api/vocal', sameSite, json, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!(await vocalOk(req))) return res.status(403).json({ error: 'Assistant vocal réservé : code demandé.', code: true });
+    if (!vocalPhrases(req.ip)) return res.status(429).json({ error: 'Trop de demandes : attendez un instant.' });
+    const phrase = s(req.body?.phrase, 500);
+    if (phrase.length < 2) return res.status(400).json({ error: 'Je n’ai rien entendu.' });
+    const c = await cat.get(), liste = VOC.plateauxVocal(c);
+    const panier = (Array.isArray(req.body?.panier) ? req.body.panier : []).slice(0, 60).map(l => ({ slug: s(l?.slug, 120), qte: Math.max(0, Math.round(+l?.qte || 0)) })).filter(l => l.slug);
+    try {
+      const rep = IA.json(await ia.demander(VOC.prompt({ phrase, page: s(req.body?.page, 200), panier, liste }), { effort: 'low', maxTokens: 3000 }));
+      res.json(VOC.nettoyer(rep, liste));
+    } catch (e) { iaErreur(res, e); }
+  }));
   app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {} }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
@@ -1988,13 +2023,14 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').json({ ...STATS.statistiques({ rubriques: rub.map(d => d.data).filter(Boolean), produits: prod.map(d => d.data).filter(Boolean), lieux: li.map(d => d.data).filter(Boolean), devis }), sources, historique: historiqueStats, siennes: !!vis });
   }));
 
-  A.get('/site', wrap(async (req, res) => res.json((await store.get('site/reglages')) || {})));
+  A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
-  const GARDE_SITE = { tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
+  const GARDE_SITE = { vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
   A.put('/site', sameSite, json, wrap(async (req, res) => {
     const before = (await store.get('site/reglages')) || {};
     const body = { ...(req.body || {}) }; delete body.updatedAt;
+    if ('vocalCode' in body) { body.vocalCode = String(body.vocalCode || '').replace(/\s/g, ''); if (!VOC.codeValide(body.vocalCode)) return res.status(400).json({ error: 'Le code de l’assistant vocal doit faire de 4 à 8 chiffres.' }); }
     if (body.alertes && typeof body.alertes === 'object') body.alertes = { ...body.alertes, regles: ROUT.nettes(body.alertes.regles ?? before.alertes?.regles), defaut: ROUT.defautNet(body.alertes.defaut ?? before.alertes?.defaut) };
     const changes = Object.keys(body).filter(k => stable(body[k]) !== stable(before[k]));
     const refuses = changes.filter(k => !req.ctx.droits[GARDE_SITE[k] || 'site']);
