@@ -5781,13 +5781,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const docs = new Map((await store.list('produits')).filter(d => d.data?.slug).map(d => [d.data.slug, d]));
     const lignes = [], sansTarif = [];
     for (const x of L) {
-      if ((g.exclus || []).includes(x.slug)) continue;
-      const h = hab[x.slug]; if (!(h > 0)) { sansTarif.push(x.titre); continue; }
+      const h = hab[x.slug]; if (!(h > 0)) { if (!(g.exclus || []).includes(x.slug)) sansTarif.push(x.titre); continue; } /* un tarif tapé compte, même produit décoché */
       const d = docs.get(x.slug); if (!d) continue;
       const achat = Math.round(h * (1 - remise / 100)), vente = Math.ceil(Math.round(achat * (1 + marge / 100)) / 10) * 10;
       lignes.push({ slug: x.slug, titre: x.titre, unite: d.data.unite || '', habituel: h, achatAvant: d.data.coutCents ?? null, venteAvant: d.data.prixCents ?? null, achat, vente, id: d.id });
     }
-    const out = lignes.map(({ id, ...l }) => l);
+    /* avant / après : un produit déjà recalculé garde son « avant » d'origine */
+    const avantDe = new Map(((g.calcul || {}).lignes || []).map(l => [l.slug, l]));
+    const out = lignes.map(({ id, ...l }) => { const a = avantDe.get(l.slug); return a ? { ...l, achatAvant: a.achatAvant, venteAvant: a.venteAvant } : l; });
     if (appliquer) {
       const maintenant = new Date().toISOString();
       for (const l of lignes) { const p = (await store.get('produits/' + l.id)) || docs.get(l.slug).data; await store.set('produits/' + l.id, { ...p, coutCents: l.achat, prixCents: l.vente, updatedAt: maintenant }); }
@@ -5810,16 +5811,20 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* une seule fois (Jean-Luc, 2026-12-03) : Spécialité chinoise, tarifs clients TTC saisis dans la grille du restaurateur partenaire.
      Tarif accordé (= notre achat TTC) = tarif client − 20 % ; vente TTC = achat + 50 %, arrondie aux 10 c du dessus. On prend la grille qui a le plus de tarifs clients.
      L'avant / après est gardé dans la grille (calcul.lignes) et affiché dans Tarifs partenaires. */
-  if (!(await store.get('_migr/chinoisTarifClient'))) {
-    const CLE = 'saveurs-du-monde--buffet-chinois';
-    const c0 = await store.get('tarifsSpecialites/' + CLE);
-    const G = Object.entries(c0?.grilles || {}).map(([k, g]) => [k, Object.keys(g.habituels || {}).length]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
-    if (G.length) {
-      const r = await calculerPrix({ cle: CLE, fid: G[0][0] === '_' ? '' : G[0][0], remise: 20, marge: 50, appliquer: true, par: 'Claude (à la demande de Jean-Luc)' });
-      await store.set('_migr/chinoisTarifClient', { at: new Date().toISOString(), fiches: r?.lignes.length || 0 });
-      if (r) console.log(`[demarrage] Spécialité chinoise : ${r.lignes.length} fiches calculées depuis le tarif client (−20 %, +50 %)`);
+  /* Jean-Luc (2026-12-03, 2e passage) : les tarifs tapés après le 1er calcul (et ceux des produits décochés) sont recalculés aussi.
+     Toutes les grilles « chinois » (Saveurs du monde › Buffet chinois et toute autre spécialité chinoise), chacune avec sa grille la plus remplie. */
+  if (!(await store.get('_migr/chinoisTarifClient2'))) {
+    let n = 0;
+    for (const { id: cle, data: c0 } of await store.list('tarifsSpecialites')) {
+      if (!/chinois/.test(cle)) continue;
+      const G = Object.entries(c0?.grilles || {}).map(([k, g]) => [k, Object.keys(g.habituels || {}).length]).filter(([, x]) => x > 0).sort((x, y) => y[1] - x[1]);
+      if (!G.length) continue;
+      const r = await calculerPrix({ cle, fid: G[0][0] === '_' ? '' : G[0][0], remise: 20, marge: 50, appliquer: true, par: 'Claude (à la demande de Jean-Luc)' });
+      n += r?.lignes.length || 0;
     }
+    if (n) { await store.set('_migr/chinoisTarifClient2', { at: new Date().toISOString(), fiches: n }); console.log(`[demarrage] Spécialité chinoise : ${n} fiches recalculées depuis le tarif client (−20 %, +50 %)`); }
   }
+
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */
   A.get('/tarifs/comparatif', peut('prix'), wrap(async (req, res) => {
