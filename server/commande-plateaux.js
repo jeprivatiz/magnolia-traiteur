@@ -103,6 +103,7 @@ const minCmdLigne = (l, p) => +p?.minCommandeCents > 0 ? +p.minCommandeCents : (
 /* « 3 plateaux repas et 2 coffrets à partager » */
 const quoiCommande = (nbPl, nbAutres) => [nbPl ? `${nbPl} plateau${nbPl > 1 ? 'x' : ''} repas` : '', nbAutres ? `${nbAutres} coffret${nbAutres > 1 ? 's' : ''} à partager` : ''].filter(Boolean).join(' et ') || 'votre commande';
 
-/* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
-const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
+/* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-03 : les règles « 20 commandes » et « 20 plateaux » sont supprimées),
+   affiché au règlement des plateaux */
+const COMPTE_INFO = ['en signant un mandat de prélèvement SEPA : vos factures sont prélevées automatiquement à leur échéance, sans chèque à déposer,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
 module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };

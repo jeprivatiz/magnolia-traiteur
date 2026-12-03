@@ -45,9 +45,13 @@ Vous souhaitez ouvrir un compte client chez Magnolia Traiteur pour {entreprise} 
 
 Pour l'ouvrir, il suffit de remplir notre formulaire en ligne (environ 5 minutes) avec le bouton ci-dessous. Nous avons déjà indiqué ce que nous connaissons : vérifiez-le, complétez le reste (SIRET, adresse de facturation, contact comptabilité…) et signez en bas de la page.
 
-Comme pour tous nos clients en compte, nous demandons une caution : un chèque à l'ordre de Magnolia Traiteur, que nous n'encaissons pas et que nous conservons. Son montant fixe le montant de commandes que vous pouvez avoir en cours : 1 000 € de caution (minimum) pour 1 000 € de commandes, 1 500 € pour 1 500 €, 3 000 € pour 3 000 € de commandes par mois. Pour vous, nous avons prévu {montant} : vous pourrez le changer dans le formulaire. Le chèque vous est rendu à la fermeture du compte, une fois toutes les factures réglées.
+Le compte est garanti, à votre choix, de l'une de ces deux façons :
+- un mandat de prélèvement SEPA, signé en ligne juste après le formulaire : vos factures sont prélevées automatiquement à leur échéance, et aucun chèque n'est demandé ;
+- ou un chèque de caution à l'ordre de Magnolia Traiteur, déposé à notre service comptabilité, que nous n'encaissons pas : nous le conservons et vous le rendons à la fermeture du compte.
 
-Votre compte est ouvert dès réception du formulaire signé et du chèque de caution.
+Le montant du compte fixe le montant de commandes que vous pouvez avoir en cours (1 000 € au minimum ; avec la caution, le chèque est du même montant). Pour vous, nous avons prévu {montant} : vous pourrez le changer dans le formulaire.
+
+Votre compte est ouvert dès réception du formulaire signé et, selon votre choix, du mandat SEPA signé ou du chèque de caution.
 
 Je reste à votre disposition pour toute question.
 
@@ -73,12 +77,12 @@ function coordMagnolia(R = {}, siteUrl = '') {
 }
 
 /* l'e-mail : lettre à en-tête + gros bouton vers le formulaire */
-function emailHtml({ texte = '', d = {}, R = {}, lien = '', expediteur = '', siteUrl = '', maintenant = new Date() }) {
+function emailHtml({ texte = '', d = {}, R = {}, lien = '', expediteur = '', siteUrl = '', maintenant = new Date(), objet = 'ouverture d’un compte client', bouton = '📝 Remplir et signer la demande d’ouverture de compte', encadre = '', lettre = lettreTexte }) {
   const M = coordMagnolia(R, siteUrl);
   const www = /^www\./.test(M.site) ? M.site : 'www.' + M.site;
   const date = maintenant.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
   const villeM = (String(M.adr).match(/\d{5}\s+([^,]+)$/) || [])[1] || 'Villebon-sur-Yvette';
-  const corps = lettreTexte(texte, d).trim().split(/\n{2,}/).map(p => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  const corps = lettre(texte, d).trim().split(/\n{2,}/).map(p => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   const dest = [d.entreprise, d.responsable ? 'À l’attention de ' + d.responsable : ''].filter(Boolean);
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#efe9dc;font-family:Jost,Poppins,Helvetica,Arial,sans-serif;color:#22312a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9dc;padding:24px 10px"><tr><td align="center">
@@ -90,11 +94,11 @@ function emailHtml({ texte = '', d = {}, R = {}, lien = '', expediteur = '', sit
   <td valign="middle" align="right" style="font-size:12px;line-height:1.55;color:#55605a">${[M.adr && esc(M.adr), M.tel && esc(M.tel), M.mail && `<a href="mailto:${esc(M.mail)}" style="color:#55605a">${esc(M.mail)}</a>`, M.site && `<a href="https://${esc(www)}" style="color:#1d3b2f;font-weight:600">${esc(www)}</a>`].filter(Boolean).join('<br>')}</td>
   </tr></table></td></tr>
 <tr><td style="padding:22px 34px 6px;font-size:13px;color:#55605a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="line-height:1.5">${dest.map((x, i) => i ? esc(x) : `<b style="color:#22312a">${esc(x)}</b>`).join('<br>')}</td><td valign="top" align="right">${esc(villeM)}, le ${esc(date)}</td></tr></table></td></tr>
-<tr><td style="padding:10px 34px 0;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#b08a4f;font-weight:600">Objet : ouverture d’un compte client</td></tr>
+<tr><td style="padding:10px 34px 0;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#b08a4f;font-weight:600">Objet : ${esc(objet)}</td></tr>
 <tr><td style="padding:14px 34px 8px;font-size:15px;line-height:1.6">${corps}
 <p style="margin:18px 0 0"><b>${esc(expediteur || M.nomM)}</b><br><span style="color:#55605a">${esc(M.nomM)}${M.tel ? ' · ' + esc(M.tel) : ''}</span></p></td></tr>
-<tr><td style="padding:18px 34px 8px" align="center"><a href="${esc(lien || '#')}" style="background:#1d3b2f;color:#fff;padding:15px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">📝 Remplir et signer la demande d’ouverture de compte</a></td></tr>
-<tr><td style="padding:12px 34px 26px"><div style="border:1px dashed #b08a4f;border-radius:6px;padding:10px 14px;font-size:13px;color:#55605a;background:#fbf6ea;line-height:1.55"><b style="color:#22312a">À préparer :</b> le SIRET de votre entreprise, votre n° de TVA intracommunautaire, l’adresse de facturation et l’e-mail de votre service comptabilité.<br><b style="color:#22312a">À nous faire parvenir ensuite :</b> le chèque de caution (non encaissé) et un extrait Kbis de moins de 3 mois.</div></td></tr>
+<tr><td style="padding:18px 34px 8px" align="center"><a href="${esc(lien || '#')}" style="background:#1d3b2f;color:#fff;padding:15px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">${esc(bouton)}</a></td></tr>
+<tr><td style="padding:12px 34px 26px"><div style="border:1px dashed #b08a4f;border-radius:6px;padding:10px 14px;font-size:13px;color:#55605a;background:#fbf6ea;line-height:1.55">${encadre || '<b style="color:#22312a">À préparer :</b> le SIRET de votre entreprise, votre n° de TVA intracommunautaire, l’adresse de facturation et l’e-mail de votre service comptabilité. Si vous choisissez le prélèvement SEPA : l’IBAN et le BIC du compte à prélever.<br><b style="color:#22312a">À nous faire parvenir ensuite :</b> un extrait Kbis de moins de 3 mois et, si vous choisissez la caution, le chèque de caution (non encaissé).'}</div></td></tr>
 </table>
 <p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(M.nomM)}${M.adr ? ' · ' + esc(M.adr) : ''}</p>
 </td></tr></table></body></html>`;
@@ -105,13 +109,13 @@ function conditions(R = {}) {
   const nomM = (R.entreprise || {}).raisonSociale || 'Magnolia Traiteur';
   return [
     ['Qui peut ouvrir un compte', `Le compte est réservé aux entreprises, associations et administrations immatriculées (n° SIRET). ${nomM} reste libre d’accepter ou de refuser l’ouverture.`],
-    ['La caution', `Le compte est garanti par un chèque de caution à l’ordre de ${nomM}, d’au moins ${montantFr(CAUTION_MIN_CENTS)}. Ce chèque n’est pas encaissé : il est conservé par ${nomM} pendant toute la durée du compte et rendu à sa fermeture, une fois toutes les factures réglées.`],
-    ['Le montant de commandes autorisé', `Le montant des commandes livrées et pas encore réglées ne peut pas dépasser le montant de la caution : ${montantFr(100000)} de caution permettent ${montantFr(100000)} de commandes, ${montantFr(150000)} permettent ${montantFr(150000)}, ${montantFr(300000)} permettent ${montantFr(300000)} de commandes par mois. Pour l’augmenter, il suffit de remplacer le chèque par un chèque du nouveau montant.`],
-    ['Factures et délai de paiement', `Chaque commande est facturée. Les factures sont payables à ${DELAI_JOURS} jours à compter de leur date d’émission, par virement ou par chèque, sans escompte en cas de paiement anticipé.`],
+    ['La garantie du compte', `Le compte est garanti, au choix de l’entreprise, soit par un mandat de prélèvement SEPA signé au profit de ${nomM} (les factures sont alors prélevées à leur échéance), soit par un chèque de caution à l’ordre de ${nomM}, d’au moins ${montantFr(CAUTION_MIN_CENTS)}, déposé à son service comptabilité. Ce chèque n’est pas encaissé : il est conservé par ${nomM} pendant toute la durée du compte et rendu à sa fermeture, une fois toutes les factures réglées.`],
+    ['Le montant de commandes autorisé', `Le montant des commandes livrées et pas encore réglées ne peut pas dépasser le montant du compte choisi dans ce formulaire (au moins ${montantFr(CAUTION_MIN_CENTS)}). Avec la caution, il est égal au montant du chèque : ${montantFr(100000)} de caution permettent ${montantFr(100000)} de commandes, ${montantFr(300000)} permettent ${montantFr(300000)} ; pour l’augmenter, il suffit de remplacer le chèque. Avec le prélèvement SEPA, il peut être revu sur simple demande.`],
+    ['Factures et délai de paiement', `Chaque commande est facturée. Les factures sont payables à ${DELAI_JOURS} jours à compter de leur date d’émission, par prélèvement SEPA à l’échéance pour les entreprises ayant signé un mandat, sinon par virement ou par chèque, sans escompte en cas de paiement anticipé.`],
     ['Retard de paiement', `Tout retard entraîne, de plein droit et sans rappel, des pénalités au taux de trois fois le taux d’intérêt légal, ainsi qu’une indemnité forfaitaire pour frais de recouvrement de ${INDEMNITE_EUROS} € par facture (articles L441-10 et D441-5 du Code de commerce), sans préjudice d’une indemnisation complémentaire si les frais réels sont supérieurs.`],
-    ['Blocage du compte', `Dès qu’une facture est en retard ou que le montant autorisé est atteint, les nouvelles commandes sont payables à la commande jusqu’au règlement. Si une facture reste impayée 8 jours après une mise en demeure restée sans effet, ${nomM} peut encaisser le chèque de caution à hauteur des sommes dues.`],
+    ['Blocage du compte', `Dès qu’une facture est en retard ou que le montant autorisé est atteint, les nouvelles commandes sont payables à la commande jusqu’au règlement. Si une facture reste impayée 8 jours après une mise en demeure restée sans effet, ${nomM} peut encaisser le chèque de caution à hauteur des sommes dues. Un prélèvement rejeté bloque aussi le compte jusqu’au règlement.`],
     ['Commandes', `Les commandes de plateaux repas se passent la veille avant 14 h. Les conditions générales de vente de ${nomM}, consultables sur son site internet, s’appliquent à toutes les commandes.`],
-    ['Durée et fermeture', `Le compte est ouvert sans limite de durée. Chacun peut le fermer à tout moment par écrit ; ${nomM} rend alors le chèque de caution une fois toutes les factures réglées. Tout changement (adresse, dirigeant, contact comptabilité) doit nous être signalé.`],
+    ['Durée et fermeture', `Le compte est ouvert sans limite de durée. Chacun peut le fermer à tout moment par écrit ; ${nomM} rend alors le chèque de caution (s’il y en a un) une fois toutes les factures réglées. La révocation du mandat SEPA, sans autre garantie, ferme le compte. Tout changement (adresse, dirigeant, contact comptabilité) doit nous être signalé.`],
     ['Vos données', `Les informations de ce formulaire servent uniquement à gérer votre compte et vos factures. Vous pouvez y accéder ou les faire corriger en écrivant à ${nomM}.`],
   ];
 }
@@ -162,7 +166,7 @@ const SIGNATURE = [
 ];
 
 /* contrôle de la réponse du client */
-function lireReponse(b = {}) {
+function lireReponse(b = {}, { sepa = false } = {}) {
   const r = {}, erreurs = [];
   for (const [, , champs] of SECTIONS) for (const c of [...champs]) r[c.k] = c.type === 'check' ? !!b[c.k] : net(b[c.k], c.large ? 300 : 160);
   for (const c of SIGNATURE) r[c.k] = net(b[c.k], 120);
@@ -181,7 +185,8 @@ function lireReponse(b = {}) {
   for (const k of ['email', 'emailFactures', 'comptaEmail']) if (!isEmail(r[k])) return { erreur: 'Une adresse e-mail n’est pas valide : vérifiez-la.' };
   if (!/^\d{5}$/.test(r.siegeCp)) return { erreur: 'Le code postal du siège doit compter 5 chiffres.' };
   const p = b.plafond === 'autre' ? Math.round(parseFloat(String(b.plafondAutre || '').replace(/\s|€/g, '').replace(',', '.')) * 100) : +b.plafond;
-  if (!(p >= CAUTION_MIN_CENTS)) return { erreur: `Le montant de la caution est d’au moins ${montantFr(CAUTION_MIN_CENTS)}.` };
+  r.garantie = sepa && b.garantie === 'sepa' ? 'sepa' : 'caution';
+  if (!(p >= CAUTION_MIN_CENTS)) return { erreur: `Le montant du compte est d’au moins ${montantFr(CAUTION_MIN_CENTS)}.` };
   if (p > CAUTION_MAX_CENTS) return { erreur: `Au-delà de ${montantFr(CAUTION_MAX_CENTS)}, appelez-nous : nous verrons ensemble.` };
   r.plafondCents = Math.round(p / 100) * 100;
   if (!b.accepte) return { erreur: 'Cochez la case d’acceptation des conditions du compte.' };
@@ -213,10 +218,15 @@ function pageHtml({ d = {}, R = {}, token = '', siteUrl = '', equipe = false }) 
     return `<section class="c"><h2>${titre}</h2><div class="g">${champs.map(c => c.k === '_fi' ? `<div class="f l"><span>Adresse de facturation</span><b>Celle du siège</b></div>` : champ(c)).join('')}</div></section>`;
   };
   const choixP = d.plafondCents || CAUTION_MIN_CENTS, autreP = !MONTANTS.includes(choixP);
+  /* deux garanties (Jean-Luc, 2026-12-03) : mandat SEPA (si Magnolia a son identifiant créancier) ou chèque de caution */
+  const sepaOk = !!String((R.entreprise || {}).ics || '').trim(), sepaR = lecture && r.garantie === 'sepa';
+  const garantie = lecture ? '' : sepaOk ? `<h3 class="h3">1. Comment garantir votre compte ?</h3><div class="ga">
+      <label class="gc"><input type="radio" name="garantie" value="sepa" checked><span><b>🏦 Prélèvement SEPA</b><small>Vos factures sont prélevées à leur échéance. Pas de chèque. Le mandat se signe en ligne juste après ce formulaire (préparez votre RIB).</small></span></label>
+      <label class="gc"><input type="radio" name="garantie" value="caution"><span><b>🧾 Chèque de caution</b><small>Un chèque du montant du compte, déposé à notre service comptabilité. Il n’est pas encaissé et vous est rendu à la fermeture du compte.</small></span></label></div><h3 class="h3">2. Le montant du compte</h3>` : '';
   const caution = lecture
-    ? `<section class="c gold"><h2>💳 Montant du compte et caution</h2><p class="big">${montantFr(r.plafondCents)}</p><p>de commandes en cours au maximum, garanties par un chèque de caution de <b>${montantFr(r.plafondCents)}</b> à l’ordre de ${esc(M.nomM)}, non encaissé.</p></section>`
-    : `<section class="c gold"><h2>💳 Montant du compte et caution</h2><p>Choisissez le montant de commandes que vous souhaitez pouvoir avoir en cours. <b>Le chèque de caution est du même montant</b> : il n’est pas encaissé, nous le conservons et vous le rendons à la fermeture du compte.</p>
-      <div class="mt">${MONTANTS.map(m => `<label class="mo"><input type="radio" name="plafond" value="${m}"${!autreP && m === choixP ? ' checked' : ''}><span><b>${montantFr(m)}</b><small>caution ${montantFr(m)}</small></span></label>`).join('')}<label class="mo"><input type="radio" name="plafond" value="autre"${autreP ? ' checked' : ''}><span><b>Autre</b><small>au moins ${montantFr(CAUTION_MIN_CENTS)}</small></span></label></div>
+    ? `<section class="c gold"><h2>💳 Montant du compte et garantie</h2><p class="big">${montantFr(r.plafondCents)}</p><p>de commandes en cours au maximum, ${sepaR ? `garanties par un <b>mandat de prélèvement SEPA</b> au profit de ${esc(M.nomM)} (factures prélevées à leur échéance).` : `garanties par un chèque de caution de <b>${montantFr(r.plafondCents)}</b> à l’ordre de ${esc(M.nomM)}, non encaissé.`}</p></section>`
+    : `<section class="c gold"><h2>💳 Garantie et montant du compte</h2>${garantie}<p>Choisissez le montant de commandes que vous souhaitez pouvoir avoir en cours.${sepaOk ? ' Avec la caution, <b>le chèque est du même montant</b>.' : ' <b>Le chèque de caution est du même montant</b> : il n’est pas encaissé, nous le conservons et vous le rendons à la fermeture du compte.'}</p>
+      <div class="mt">${MONTANTS.map(m => `<label class="mo"><input type="radio" name="plafond" value="${m}"${!autreP && m === choixP ? ' checked' : ''}><span><b>${montantFr(m)}</b><small${sepaOk ? ' data-cau' : ''}>caution ${montantFr(m)}</small></span></label>`).join('')}<label class="mo"><input type="radio" name="plafond" value="autre"${autreP ? ' checked' : ''}><span><b>Autre</b><small>au moins ${montantFr(CAUTION_MIN_CENTS)}</small></span></label></div>
       <div class="f" id="autreW"${autreP ? '' : ' hidden'}><label for="f-autre">Autre montant (€)</label><input id="f-autre" name="plafondAutre" inputmode="decimal" value="${autreP ? Math.round(choixP / 100) : ''}"></div>
       <p class="ex" id="exP"></p></section>`;
   const conds = `<section class="c"><h2>📜 Conditions du compte</h2><ol class="cd">${conditions(R).map(([t, x]) => `<li><b>${esc(t)}.</b> ${esc(x)}</li>`).join('')}</ol></section>`;
@@ -232,8 +242,10 @@ function pageHtml({ d = {}, R = {}, token = '', siteUrl = '', equipe = false }) 
       <div class="pad"><canvas id="pad" width="600" height="190" aria-label="Cadre de signature"></canvas><button type="button" id="padX" class="lnk">Effacer</button></div></section>
       <p id="err" class="err" role="alert" hidden></p>
       <button type="submit" class="bt" id="go">✍️ Signer et envoyer ma demande</button>
-      <p class="mu c2">Après l’envoi, faites-nous parvenir le chèque de caution et un extrait Kbis de moins de 3 mois${M.adr ? ` : ${esc(M.nomM)}, ${esc(M.adr)}` : ''}.</p>`;
-  const apres = lecture ? `<section class="c ${d.statut === 'ouvert' ? 'okc' : 'gold'}">${d.statut === 'ouvert' ? `<h2>✅ Compte ouvert</h2><p>Le compte est ouvert depuis le ${esc(new Date(d.ouverture?.at || Date.now()).toLocaleDateString('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }))}, pour ${montantFr(d.ouverture?.cautionCents || r.plafondCents)} de commandes.</p>` : d.statut === 'refusee' ? '<h2>Demande non retenue</h2>' : `<h2>📬 Et maintenant ?</h2><p>Votre demande est bien arrivée chez ${esc(M.nomM)}. Faites-nous parvenir le <b>chèque de caution de ${montantFr(r.plafondCents)}</b> à l’ordre de ${esc(M.nomM)} (il ne sera pas encaissé) et un <b>extrait Kbis de moins de 3 mois</b>${M.adr ? `, à l’adresse : ${esc(M.adr)}` : ''}. Votre compte est ouvert dès réception : nous vous prévenons par e-mail.</p>`}</section>` : '';
+      <p class="mu c2" id="apresEnvoi">Après l’envoi, faites-nous parvenir le chèque de caution et un extrait Kbis de moins de 3 mois${M.adr ? ` : ${esc(M.nomM)}, ${esc(M.adr)}` : ''}.</p>`;
+  const mandatLien = d.mandat?.token ? '/mandat-sepa/' + d.mandat.token : '';
+  const etapeSepa = !sepaR ? '' : d.mandat?.signe ? `<p>✅ <b>Mandat de prélèvement SEPA signé</b>${d.mandat.rum ? ` (référence ${esc(d.mandat.rum)})` : ''}.</p>` : mandatLien ? `<p><b>Dernière étape : signez le mandat de prélèvement SEPA</b> (2 minutes, préparez votre RIB).</p><p><a class="bt" style="text-align:center;text-decoration:none" href="${esc(mandatLien)}">🏦 Signer le mandat de prélèvement</a></p>` : '';
+  const apres = lecture ? `<section class="c ${d.statut === 'ouvert' ? 'okc' : 'gold'}">${d.statut === 'ouvert' ? `<h2>✅ Compte ouvert</h2><p>Le compte est ouvert depuis le ${esc(new Date(d.ouverture?.at || Date.now()).toLocaleDateString('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }))}, pour ${montantFr(d.ouverture?.plafondCents || d.ouverture?.cautionCents || r.plafondCents)} de commandes.</p>` : d.statut === 'refusee' ? '<h2>Demande non retenue</h2>' : sepaR ? `<h2>📬 Et maintenant ?</h2><p>Votre demande est bien arrivée chez ${esc(M.nomM)}.</p>${etapeSepa}<p>Envoyez-nous aussi un <b>extrait Kbis de moins de 3 mois</b> (par e-mail${M.mail ? ` à ${esc(M.mail)}` : ''}). Votre compte est ouvert dès que tout est reçu : nous vous prévenons par e-mail.</p>` : `<h2>📬 Et maintenant ?</h2><p>Votre demande est bien arrivée chez ${esc(M.nomM)}. Déposez ou envoyez à notre service comptabilité le <b>chèque de caution de ${montantFr(r.plafondCents)}</b> à l’ordre de ${esc(M.nomM)} (il ne sera pas encaissé) et un <b>extrait Kbis de moins de 3 mois</b>${M.adr ? `, à l’adresse : ${esc(M.adr)}` : ''}. Votre compte est ouvert dès réception : nous vous prévenons par e-mail.</p>`}</section>` : '';
   const titre = lecture ? 'Demande d’ouverture de compte signée' : 'Demande d’ouverture de compte client';
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(titre)} · ${esc(M.nomM)}</title>
 <style>
@@ -254,7 +266,7 @@ input:focus,select:focus{outline:none;border-color:#1d3b2f;box-shadow:0 0 0 3px 
 .mt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.mo{position:relative;cursor:pointer}.mo input{position:absolute;opacity:0}
 .mo span{display:flex;flex-direction:column;align-items:center;border:1.5px solid #d8c9a6;border-radius:12px;padding:11px 6px;background:#fff;text-align:center}.mo b{font-size:17px;color:#1d3b2f}.mo small{font-size:12px;color:#7a6a4f}
 .mo input:checked+span{background:#1d3b2f;border-color:#1d3b2f}.mo input:checked+span b,.mo input:checked+span small{color:#fff}.mo input:focus-visible+span{box-shadow:0 0 0 3px rgba(176,138,79,.5)}
-.ex{margin:6px 0 0;color:#5d5444}.big{font-size:30px;font-weight:700;color:#1d3b2f;margin:0}
+.ex{margin:6px 0 0;color:#5d5444}.h3{font-size:15px;margin:4px 0 10px;color:#1d3b2f}.ga{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}.gc{position:relative;cursor:pointer}.gc input{position:absolute;opacity:0}.gc span{display:flex;flex-direction:column;gap:4px;height:100%;border:1.5px solid #d8c9a6;border-radius:12px;padding:12px 14px;background:#fff}.gc b{font-size:16px;color:#1d3b2f}.gc small{font-size:13px;color:#5d5444;line-height:1.4}.gc input:checked+span{border-color:#1d3b2f;box-shadow:0 0 0 2px #1d3b2f;background:#f3f8f4}.gc input:focus-visible+span{box-shadow:0 0 0 3px rgba(176,138,79,.5)}.big{font-size:30px;font-weight:700;color:#1d3b2f;margin:0}
 .cd{margin:0;padding-left:20px;line-height:1.55;font-size:14.5px}.cd li{margin:0 0 8px}
 .pad{position:relative;border:1.5px dashed #b08a4f;border-radius:12px;background:#fff;touch-action:none}.pad canvas{display:block;width:100%;height:190px;border-radius:12px;cursor:crosshair}
 .lnk{position:absolute;right:8px;top:8px;background:#fff;border:1px solid #d8c9a6;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
@@ -262,7 +274,7 @@ input:focus,select:focus{outline:none;border-color:#1d3b2f;box-shadow:0 0 0 3px 
 .err{background:#fdecea;border:1px solid #e8b4ae;color:#8a1f17;border-radius:10px;padding:12px 14px;margin:14px 0 0;font-weight:600}
 .mu{color:#6d736c;font-size:14px}.c2{text-align:center;margin-top:10px}.ok{color:#1d5b34;font-weight:600}.sig{max-width:320px;width:100%;border-bottom:1px solid #cdbf9f;display:block;margin-top:6px}
 .pr{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.pr button{font:inherit;border:1.5px solid #1d3b2f;background:#fff;color:#1d3b2f;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
-@media (max-width:640px){.g{grid-template-columns:1fr}.mt{grid-template-columns:repeat(2,1fr)}.hd h1{font-size:22px}.c{padding:16px 14px}}
+@media (max-width:640px){.g{grid-template-columns:1fr}.ga{grid-template-columns:1fr}.mt{grid-template-columns:repeat(2,1fr)}.hd h1{font-size:22px}.c{padding:16px 14px}}
 @media print{body{background:#fff}.pr,.c2{display:none}.c{break-inside:avoid;border-color:#ccc}.hd{background:#fff;color:#1d3b2f;border:2px solid #1d3b2f}.hd p{color:#8a6a2f}}
 </style></head><body><main>
 <header class="hd"><img src="${esc(M.logo)}" alt=""><div><h1>${esc(titre)}</h1><p>${esc(M.nomM)} · plateaux repas livrés, réglés sur facture à ${DELAI_JOURS} jours</p></div></header>
@@ -283,7 +295,9 @@ var eur=function(c){return Math.round(c/100).toLocaleString('fr-FR')+' €';};
 /* montant choisi : exemple en clair */
 var autreW=document.getElementById('autreW'),fa=document.getElementById('f-autre'),ex=document.getElementById('exP');
 function montant(){var r=fm.querySelector('input[name=plafond]:checked');if(!r)return 0;if(r.value==='autre'){autreW.hidden=false;var v=parseFloat(String(fa.value).replace(/\\s|€/g,'').replace(',','.'));return isNaN(v)?0:Math.round(v*100);}autreW.hidden=true;return +r.value;}
-function majEx(){var m=montant();ex.innerHTML=m>=${CAUTION_MIN_CENTS}?'Vous pourrez avoir jusqu’à <b>'+eur(m)+'</b> de commandes en cours, avec un chèque de caution de <b>'+eur(m)+'</b> (non encaissé).':'Le montant est d’au moins ${montantFr(CAUTION_MIN_CENTS).replace(/'/g, '')}.';}
+function sepa(){var g=fm.querySelector('input[name=garantie]:checked');return !!(g&&g.value==='sepa');}
+var apE=document.getElementById('apresEnvoi'),apC=apE?apE.innerHTML:'';
+function majEx(){var m=montant(),s=sepa();[].forEach.call(fm.querySelectorAll('[data-cau]'),function(x){x.hidden=s;});if(apE)apE.innerHTML=s?'Après l’envoi, vous signez le mandat de prélèvement SEPA (préparez votre RIB), puis vous nous envoyez un extrait Kbis de moins de 3 mois.':apC;ex.innerHTML=m>=${CAUTION_MIN_CENTS}?'Vous pourrez avoir jusqu’à <b>'+eur(m)+'</b> de commandes en cours, '+(s?'avec vos factures prélevées à leur échéance (pas de chèque).':'avec un chèque de caution de <b>'+eur(m)+'</b> (non encaissé).'):'Le montant est d’au moins ${montantFr(CAUTION_MIN_CENTS).replace(/'/g, '')}.';}
 fm.addEventListener('change',majEx);fa.addEventListener('input',majEx);majEx();
 /* adresse de facturation = siège */
 var fi=document.getElementById('f-factIdentique');function majFact(){document.querySelectorAll('.fact').forEach(function(x){x.hidden=fi.checked;});}fi.addEventListener('change',majFact);majFact();
@@ -306,7 +320,7 @@ fm.addEventListener('submit',async function(e){e.preventDefault();err.hidden=tru
   var o={};new FormData(fm).forEach(function(v,k){o[k]=v;});o.factIdentique=fi.checked;o.accepte=!!fm.accepte.checked;o.habilite=!!fm.habilite.checked;o.signature=cv.toDataURL('image/png');
   go.disabled=true;go.textContent='Envoi…';
   try{var r=await fetch('/api/compte-client/${esc(token)}',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify(o)});var j=await r.json().catch(function(){return{};});
-    if(!r.ok)throw new Error(j.error||'Envoi impossible : réessayez.');location.reload();}
+    if(!r.ok)throw new Error(j.error||'Envoi impossible : réessayez.');if(j.mandat){location.href=j.mandat;return;}location.reload();}
   catch(x){go.disabled=false;go.textContent='✍️ Signer et envoyer ma demande';montre(x.message||'Pas de réseau : réessayez.');}
 });
 })();
@@ -317,7 +331,7 @@ fm.addEventListener('submit',async function(e){e.preventDefault();err.hidden=tru
 /* alerte à l'équipe quand le client a signé */
 function alerteTexte(d) {
   const r = d.reponse || {};
-  return `Demande d'ouverture de compte signee : ${r.raisonSociale || d.entreprise} (${r.responsable}, ${r.tel}), ${montantFr(r.plafondCents).replace(/ | /g, ' ')} de commandes. A valider dans le CRM > Plateaux repas > Ouvertures de compte, a reception du cheque de caution.`;
+  return `Demande d'ouverture de compte signee : ${r.raisonSociale || d.entreprise} (${r.responsable}, ${r.tel}), ${montantFr(r.plafondCents).replace(/ | /g, ' ')} de commandes. A valider dans le CRM > Plateaux repas > Ouvertures de compte, ${r.garantie === 'sepa' ? 'des que le mandat SEPA est signe' : 'a reception du cheque de caution'}.`;
 }
 
 module.exports = { CAUTION_MIN_CENTS, CAUTION_MAX_CENTS, DELAI_JOURS, MONTANTS, FORMES, LETTRE_DEFAUT, STATUTS, SECTIONS, siretValide, siretJoli, coordMagnolia, nettoyerEnvoi, lettreTexte, emailHtml, conditions, lireReponse, pageHtml, alerteTexte };
