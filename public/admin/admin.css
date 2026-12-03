@@ -3749,3 +3749,49 @@ span.pl-tag { cursor: default; }
 .pc-catb small { color: #8a7d68; }
 .pc-catb span { margin-left: auto; font-weight: 600; color: #2f6b4f; white-space: nowrap; }
 .pc-l.pc-neuf { outline: 2px solid #2f6b4f; outline-offset: 2px; border-radius: 10px; }
+
+/* Prépa de commande : liste en cartes (Jean-Luc, 2026-12-03 : « trop de blanc, on se mélange ») */
+.pc-cartes { display: flex; flex-direction: column; gap: 14px; }
+.pc-tout { display: inline-flex; align-items: center; gap: 10px; padding: 4px 6px; font-weight: 600; cursor: pointer; }
+.pc-carte { --bd: #c9a56b; --bg: #fff8ec; position: relative; background: var(--carte); border: 1.5px solid #d8cfbd; border-left: 8px solid var(--bd); border-radius: 14px; box-shadow: 0 2px 6px rgba(40, 30, 10, .08); cursor: pointer; transition: box-shadow .15s, border-color .15s, transform .15s; overflow: hidden; }
+.pc-carte:hover { border-color: var(--bd); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd) 35%, transparent), 0 6px 16px rgba(40, 30, 10, .14); }
+.pc-st-aprep { --bd: #d08a1e; --bg: #fdf1dc; }
+.pc-st-aprep .pc-st .pill { color: #9a5d06; background: #fbe2b8; }
+.pc-st-enreg { --bd: #3b6aa0; --bg: #e8f0fa; }
+.pc-st-envoye { --bd: #7a4f9c; --bg: #f1e9f7; }
+.pc-st-fait { --bd: #2f8a4c; --bg: #e3f2e7; }
+.pc-st-retire { --bd: #9a9a92; --bg: #efefec; opacity: .85; }
+.pc-ch { display: grid; grid-template-columns: 34px 92px minmax(180px, 1.6fr) minmax(170px, 1fr) minmax(170px, 1fr) auto; align-items: center; gap: 16px; padding: 12px 16px 12px 10px; background: var(--bg); border-bottom: 1.5px solid color-mix(in srgb, var(--bd) 30%, transparent); }
+.pc-carte .pc-cbc { width: auto; display: grid; place-items: center; align-self: stretch; cursor: pointer; }
+.pc-carte .pc-cbc input { width: 22px; height: 22px; }
+.pc-date { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 4px; background: #fff; border: 1.5px solid var(--bd); border-radius: 10px; line-height: 1.05; text-align: center; }
+.pc-dj { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--bd); }
+.pc-dn { font-size: 1.7rem; font-weight: 700; color: var(--texte); }
+.pc-dm { font-size: .74rem; color: var(--gris); text-transform: capitalize; }
+.pc-qui { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pc-nom { font-size: 1.18rem; color: var(--vert); line-height: 1.2; }
+.pc-evt { font-size: .92rem; }
+.pc-ou { color: var(--gris); font-size: .82rem; }
+.pc-dv { font-size: .9rem; line-height: 1.35; }
+.pc-dv .vt-sub { display: block; }
+.pc-st { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pc-st .pill { font-size: .82rem; padding: 4px 12px; }
+.pc-pfait { color: #fff !important; background: #2f8a4c !important; }
+.pc-go .btn { min-width: 120px; }
+.pc-cpied.pc-etc { width: auto; min-width: 0; }
+.pc-cpied { padding: 10px 16px 12px 60px; background: var(--carte); cursor: default; }
+.pc-cpied .pc-et { background: #fff; }
+.pc-cpied .pc-et.on { background: #e7f5ea; }
+.pc-carte.pc-st-fait .pc-cpied { background: #f3faf5; }
+@media (max-width: 1180px) {
+  .pc-ch { grid-template-columns: 34px 84px 1fr 1fr; grid-template-areas: "cb da qui go" "cb da dv st"; row-gap: 8px; }
+  .pc-ch > .pc-cbc { grid-area: cb; } .pc-date { grid-area: da; } .pc-qui { grid-area: qui; } .pc-dv { grid-area: dv; } .pc-st { grid-area: st; } .pc-go { grid-area: go; justify-self: end; }
+  .pc-cpied { padding-left: 16px; }
+}
+@media (max-width: 640px) {
+  .pc-ch { grid-template-columns: 30px 70px 1fr; grid-template-areas: "cb da qui" "cb da st" "dv dv dv" "go go go"; }
+  .pc-go { justify-self: stretch; } .pc-go .btn { width: 100%; }
+  .pc-dn { font-size: 1.4rem; }
+  .pc-cpied .btn { flex: 1 1 100%; }
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pc-carte { --bg: color-mix(in srgb, var(--bd) 18%, var(--carte)); border-color: var(--ligne); } :root:not([data-theme="light"]) .pc-date, :root:not([data-theme="light"]) .pc-cpied .pc-et { background: var(--carte); } }
