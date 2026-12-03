@@ -3808,3 +3808,9 @@ span.pl-tag { cursor: default; }
 .pm-ppl { font-size: .78rem; color: #6b6153; }
 .pm-ppv { display: inline-block; min-width: 92px; padding: 6px 10px; border-radius: 9px; background: #2f6b4f; color: #fff; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .pm-ppv.vide { background: #ece5d8; color: #8a7d68; text-align: center; }
+/* coût d'achat HT de la formule (Jean-Luc, 2026-12-03) */
+.pm-cout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: #f6f1e6; }
+.pm-cout .pm-cl { font-weight: 700; width: 100%; }
+.pm-cout label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.pm-total.pm-ct { background: #1f3d33; } .pm-total.pm-cp { background: #5b4a2e; }
+.pm-cout .pm-total { white-space: nowrap; width: auto; min-width: 0; }
