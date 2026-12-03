@@ -46,6 +46,10 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     assert.match(page, /<div class="lpp-mo-l"><p class="lpp-mo">[^]*?<div class="lpp-filtre"[^>]*data-temp-barre>/);
     for (const [k, t] of [['', 'Tous'], ['chaud', 'À réchauffer'], ['froid', 'Prêt à déguster'], ['halal', 'Halal'], ['vege', 'Végétarien']]) assert.match(page, new RegExp(`data-f="${k}">(<span aria-hidden="true">[^<]*</span> )?${t}</button>`), t);
     assert.doesNotMatch(page, /Plateau froid<\/span>|Plateaux froids/);
+    /* bulles Coffrets à partager / Plateaux à partager (2026-12-03) */
+    assert.match(page, /data-f="coffret"><span aria-hidden="true">📦<\/span> Coffrets à partager<\/button><button type="button" aria-pressed="false" data-f="plateau"><span aria-hidden="true">🧺<\/span> Plateaux à partager<\/button>/);
+    assert.match(page, /coffret-italien-mamma-mia" data-card data-partage="coffret"/);
+    assert.match(page, /plateau-de-48-mini-wraps" data-card data-partage="plateau"/);
     assert.match(page, /<span class="card-pave">Prêt à déguster<\/span>/);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-jardin-potager" data-card data-temp="froid"( data-halal="1")? data-vege="1"/);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-soleil-accras" data-card data-temp="chaud" data-halal="1"/);
