@@ -59,7 +59,7 @@ const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
 /* liste des plateaux Metro (ce que le back-office envoie) */
 function netteListe(L) {
   const vus = new Set();
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), fournisseur: texte(x?.fournisseur, 60), pieces: nombre(x?.pieces), aVerifier: !!x?.aVerifier }))
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), fournisseur: texte(x?.fournisseur, 60), pieces: nombre(x?.pieces), aVerifier: !!x?.aVerifier, ...(x?.archive ? { archive: true } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
@@ -72,7 +72,8 @@ function nette(b = {}) {
 /* formule + liste → grille complète (nom et pièces de chaque plateau coché) */
 function grille(f, liste = []) {
   const parId = new Map(liste.map(x => [x.id, x]));
-  const plateaux = (f?.plateaux || []).map(x => ({ ...parId.get(x.id), parPers: x.parPers })).filter(x => x.nom);
+  /* plateau archivé (Jean-Luc, 2026-12-03) : plus proposé ni compté, mais gardé coché dans la formule s'il revient */
+  const plateaux = (f?.plateaux || []).map(x => ({ ...parId.get(x.id), parPers: x.parPers })).filter(x => x.nom && !x.archive);
   return { piecesParPers: f?.piecesParPers ?? null, plateaux, aVerifier: plateaux.some(x => x.aVerifier) };
 }
 

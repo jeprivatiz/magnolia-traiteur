@@ -3689,3 +3689,9 @@ span.pl-tag { cursor: default; }
   .pm-ft .num { width: 70px; }
   .pm-tpp { flex-wrap: wrap; }
 }
+/* plateaux archivés (Jean-Luc, 2026-12-03) */
+.pm-ar.on { color: var(--gris); }
+.pm-arc { margin: 12px 0 4px; border: 1px dashed var(--ligne); border-radius: 12px; padding: 8px 12px; background: var(--doux); }
+.pm-arc summary { cursor: pointer; font-weight: 600; }
+.pm-arc tr { opacity: .8; }
+@media (max-width: 640px) { .pm-lt tr { grid-template-columns: 1fr 1fr auto; align-items: center; } .pm-lt td:nth-child(3) { grid-column: 2 / 4; } }
