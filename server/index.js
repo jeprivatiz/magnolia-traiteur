@@ -1477,7 +1477,7 @@ async function createApp(opts = {}) {
       { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (b.paiement === 'virement' && !CMDP.virementActif(c.reglages)) return res.status(400).json({ error: 'Le paiement par virement n’est plus proposé : choisissez un autre moyen de paiement.' });
-      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
       /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
@@ -4366,6 +4366,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement en espèces ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, especes: actif });
   }));
+  /* paiement par carte bancaire proposé ou non sur le site (Jean-Luc, 2026-12-03), comme le virement et les espèces */
+  A.put('/plateaux/carte', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...before, cartePlateaux: actif, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement par carte ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
+    res.json({ ok: true, carte: actif });
+  }));
   /* paiement par virement proposé ou non sur le site (Jean-Luc, 2026-12-03), comme les espèces */
   A.put('/plateaux/virement', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
@@ -4667,7 +4674,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages),
+      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte,
       vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), origine: CMDP.origineDe(p) || 'autre' })),
       personnesProposees: await personnesPrepa(),
