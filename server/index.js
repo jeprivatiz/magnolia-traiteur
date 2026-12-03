@@ -4712,6 +4712,15 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const envois = await pcEnvoyer(cmd, { R: c.reglages, personnes: P.map(p => ({ ...p, plateaux: [] })), par: req.ctx.name });
     res.json({ ok: true, envois, brevo: !!brevo.live });
   }));
+  /* « 🖨 Imprimer le bon de commande » (Jean-Luc, 2026-12-03) : bon A4 de la commande, signée ou pas encore ; ?imprimer=0 = sans lancer l'impression */
+  A.get('/plateaux/:id/bon', wrap(async (req, res) => {
+    const x = await pcCommande(req.params.id);
+    if (!x) return res.status(404).type('text').send('Commande de plateaux introuvable.');
+    const f = await store.get('plateauxCommandes/' + x.devis.id);
+    let livreur = f?.livreur || null;
+    if (livreur) { const l = (await plLivreurs()).find(z => z.id === livreur.id); livreur = { nom: l?.nom || livreur.nom, tel: l?.tel || '' }; }
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PCMD.bonHtml(x.cmd, { R: x.R, devis: x.devis, livreur, livreLe: f?.livreLe || '', auto: req.query.imprimer !== '0' }));
+  }));
   A.post('/plateaux/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
     const envois = await alerterPlateaux(req.params.id, { force: true, par: req.ctx.name });
     if (!envois) return res.status(404).json({ error: 'Commande de plateaux introuvable.' });
