@@ -3735,3 +3735,6 @@ span.pl-tag { cursor: default; }
 .pm-etats select { min-height: 32px; padding: 2px 8px; font-size: .86rem; width: auto; }
 .pm-ss { margin-top: -2px; }
 @media (max-width: 640px) { .pm-lt tr.pm-grp, .pm-ft tr.pm-grp { display: block; } }
+.pm-ss [data-fsuc] { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pm-total.pm-sa { background: #2f6b4f; } .pm-total.pm-su { background: #b08a4f; }
+.pm-ssb { white-space: normal; }

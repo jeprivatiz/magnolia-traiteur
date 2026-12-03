@@ -109,4 +109,10 @@ test('salé / sucré : 22 pièces dont 16 salées, réparties dans chaque rubriq
   const g = PM.grille({ piecesParPers: 22, piecesSalees: 16, plateaux: [{ id: 'saveurs-regions' }, { id: 'mini-wraps', parPers: 6 }, { id: 'petits-fours-elegance' }, { id: 'petits-fours-chocolat' }] }, L);
   assert.deepEqual(PM.ventiler(g, 50).map(x => [x.parPers, x.besoin, x.plateaux]), [[10, 500, 13], [6, 300, 7], [3, 150, 4], [3, 150, 4]]);
   assert.equal(PM.nette({ piecesParPers: 22, piecesSalees: '16' }).piecesSalees, 16);
+  // totaux salés / sucrés pour vérifier (Jean-Luc, 2026-12-03)
+  const B = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 50 }], { x: g });
+  assert.deepEqual([B.formules[0].retenu, B.formules[0].salees, B.formules[0].sucrees], [1100, 800, 300]);
+  assert.match(PM.docHtml(B), /1100 pièces dont 800 salées et 300 sucrées/);
+  const B2 = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
+  assert.deepEqual([B2.formules[0].salees, B2.formules[0].sucrees], [1440, 540]);
 });
