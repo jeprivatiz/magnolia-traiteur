@@ -3562,3 +3562,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 @keyframes pprPulse { 50% { opacity: .6; } }
 .ppr-manque input, .ppr-manque select { border: 2px solid #b3261e !important; background: #fdecea !important; } .ppr-manque { color: #b3261e; }
 .ppr-recap { margin-top: 8px; border-color: #c9a56b; }
+/* « 🖨 Imprimer le bon de commande » sur chaque commande de plateaux (Jean-Luc, 2026-12-03) */
+.pl-bonw { margin-top: 6px; }
+.pl-bon { white-space: nowrap; }
