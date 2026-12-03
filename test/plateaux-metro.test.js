@@ -80,6 +80,16 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     assert.equal(ad.j.ligne.produit, pcm.slug); assert.equal(ad.j.ligne.qteDevis, 45);
     assert.ok(ad.j.metro[pcm.slug]);
     assert.equal((await call('/api/admin/prepa/' + id + '/ligne', { method: 'POST', body: { produit: 'nexiste-pas' } })).status, 400);
+    // formule manquante (Jean-Luc, 2026-12-03) : une fiche du catalogue ajoutée à « Vos formules », ou une nouvelle fiche créée
+    const M3 = (await call('/api/admin/metro')).j;
+    const autre = M3.autres.find(x => !/cocktail|buffet/i.test(x.titre));
+    assert.ok(autre && !M3.formules.some(f => f.slug === autre.slug));
+    assert.equal((await call('/api/admin/metro', { method: 'PUT', body: { formules: { [autre.slug]: { piecesParPers: 20, plateaux: [{ id: 'mini-wraps' }] } } } })).status, 200);
+    const cree = await call('/api/admin/produits', { method: 'POST', body: { titre: 'Formule Élégance', rubrique: 'cocktails-buffets', prixCents: null, unite: 'personne', min: 10, statut: 'masque', tva: 10 } });
+    assert.equal(cree.status, 200);
+    const M4 = (await call('/api/admin/metro')).j;
+    assert.ok(M4.formules.some(f => f.slug === autre.slug) && !M4.autres.some(x => x.slug === autre.slug));
+    assert.ok(M4.formules.some(f => f.titre === 'Formule Élégance' && f.statut === 'masque'));
   } finally { srv.close(); }
 });
 

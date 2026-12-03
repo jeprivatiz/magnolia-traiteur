@@ -2141,6 +2141,8 @@
         ${lecture ? '' : '<div class="row"><button type="button" class="btn vt-or" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn ghost" data-pmsave>💾 Enregistrer</button></div>'}</section>
       <section class="box pc-box"><h2>🍽 Vos formules <small class="muted pc-nb">${r.formules.length} cocktails et buffets</small></h2>
         <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
+        ${lecture ? '' : `<div class="pc-cat pm-fadd"><label class="pc-catl">➕ Une formule manque ? Cherchez-la dans le catalogue<input data-pmfq type="search" placeholder="Tapez son nom : Élégance, buffet…" autocomplete="off"></label><div class="pc-catr" data-pmfr></div>
+          <p class="sm muted pm-fnew">Elle n’existe pas encore dans le catalogue ? <input data-pmfnom placeholder="Nom de la nouvelle formule" maxlength="120"> <button type="button" class="btn ghost sm" data-pmfcree>➕ Créer la formule</button><br>Elle est créée dans Catalogue › Cocktails &amp; buffets, <b>masquée du site</b> tant que vous n’avez pas mis sa photo et son prix (bouton « ✏ Fiche catalogue » de la formule).</p></div>`}
         <div data-pmform></div></section>`);
   }
   prepaMetro.after = () => {
@@ -2186,9 +2188,41 @@
       return `<div class="pm-tpp"><label>Pièces par personne de la formule <input data-fk="piecesParPers" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesParPers))}" placeholder="${f.piecesTitre || '?'}"${ro}></label><span class="pm-x">× ${PMX.essai} personnes =</span><label>Pièces totales <output class="pm-total" data-ftot>${pmTotal(f)}</output></label><span data-ftotr>${pmTotalRed(f)}</span></div>
         <div class="pm-tpp pm-ss"><label>dont <b>salées</b> par personne <input data-fk="piecesSalees" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesSalees))}" placeholder="?"${ro}></label><span data-fsuc>${pmSucTxt(f)}</span></div>
         <div class="table"><table class="pm-ft"><thead><tr><th>Utilisé</th><th>Plateau</th><th class="n">Pièces par personne</th><th class="n">Répartition pour ${PMX.essai} pers.</th></tr></thead><tbody>${[['sale', '🥪 Plateaux salés'], ['sucre', '🍰 Plateaux sucrés']].map(([ty, lab]) => `<tr class="pm-grp"><td colspan="4"><b>${lab}</b></td></tr>` + actifs().map(pmEff).filter(x => pmType(x) === ty).map(x => { const c = coches.get(x.id), v = V.get(x.id); return `<tr class="${c ? 'on' : ''}" data-pid="${esc(x.id)}"><td><input type="checkbox" data-fck aria-label="Utilisé : ${esc(x.nom)}"${c ? ' checked' : ''}${ro}></td><td><b>${esc(x.nom || 'Sans nom')}</b> <small class="muted">${esc(x.fournisseur || '')}${x.pieces ? ` · ${pmAff(x.pieces)} pièces` : ' · pièces ?'}${x.aVerifier ? ' · ⚠ à vérifier' : ''}</small></td><td class="n">${c ? `<input data-fpp class="num" inputmode="decimal" value="${esc(pmAff(c.parPers))}" placeholder="${v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'}"${ro}>` : ''}</td><td class="n" data-fres>${c ? `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}` : ''}</td></tr>`; }).join('')).join('')}</tbody></table></div>
-        <div data-fsum>${resume(f)}</div>`;
+        <div data-fsum>${resume(f)}</div>
+        <p class="pm-fcat"><a class="btn ghost sm" href="#/catalogue/${esc(f.id)}">✏ Fiche catalogue (photo, prix, description)</a></p>`;
     };
     const tete = f => `${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="pm-ti"><b>${esc(f.titre)}</b><small class="muted">${nbCoches(f) ? `${nbCoches(f)} plateau${nbCoches(f) > 1 ? 'x' : ''} coché${nbCoches(f) > 1 ? 's' : ''}` : 'aucun plateau coché'}${f.statut === 'masque' ? ' · masquée sur le site' : ''}${f.compo.prerempli && nbCoches(f) ? ' · proposition à vérifier' : ''}</small></span>`;
+    /* ajouter une formule à la liste (Jean-Luc, 2026-12-03) : une fiche du catalogue, ou une nouvelle fiche créée dans le catalogue */
+    const fq = $('[data-pmfq]'), fr = $('[data-pmfr]');
+    if (fq && fr) {
+      const sa = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ');
+      fq.addEventListener('input', () => {
+        const m = sa(fq.value).split(/\s+/).filter(Boolean); if (!m.length) { fr.innerHTML = ''; return; }
+        const L = (d.autres || []).filter(x => m.every(w => sa(x.titre).includes(w))).slice(0, 12);
+        fr.innerHTML = L.length ? L.map(x => `<button type="button" class="pc-catb" data-pmfadd="${esc(x.slug)}"><b>${esc(x.titre)}</b>${x.statut === 'masque' ? '<small>masquée sur le site</small>' : ''}<span>➕ Ajouter à mes formules</span></button>`).join('') : '<p class="muted sm">Aucune fiche du catalogue ne porte ce nom : créez-la juste en dessous.</p>';
+      });
+      fr.addEventListener('click', e => {
+        const bt = e.target.closest('[data-pmfadd]'); if (!bt) return;
+        const i = d.autres.findIndex(x => x.slug === bt.dataset.pmfadd); if (i < 0) return;
+        const [x] = d.autres.splice(i, 1);
+        d.formules.unshift({ ...x, compo: { piecesParPers: x.piecesTitre ?? null, piecesSalees: null, plateaux: [] }, dirty: true });
+        PMX.ouvert.add(x.slug); fq.value = ''; fr.innerHTML = ''; marque(); dessinerFormules();
+        $(`.pm-f[data-j="0"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast(`« ${x.titre} » ajoutée en haut de vos formules : cochez ses plateaux puis « Enregistrer ».`);
+      });
+      $('[data-pmfcree]')?.addEventListener('click', async e => {
+        const nom = ($('[data-pmfnom]').value || '').trim(); if (!nom) { $('[data-pmfnom]').focus(); return toast('Tapez le nom de la formule.', true); }
+        e.target.disabled = true;
+        try {
+          const r = await api(A + '/produits', { method: 'POST', body: { titre: nom, rubrique: 'cocktails-buffets', prixCents: null, unite: 'personne', min: 10, statut: 'masque', tva: 10 } });
+          const n = await api(A + '/metro'); const f = n.formules.find(x => x.id === r.id || x.titre === nom);
+          if (f && !d.formules.some(x => x.slug === f.slug)) { d.formules.unshift({ ...f, dirty: true }); PMX.ouvert.add(f.slug); }
+          d.autres = n.autres; $('[data-pmfnom]').value = ''; marque(); dessinerFormules();
+          $(`.pm-f[data-j="0"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          toast(`« ${nom} » créée dans le catalogue (masquée du site) et ajoutée à vos formules : cochez ses plateaux puis « Enregistrer ».`);
+        } catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
+      });
+    }
     const dessinerFormules = () => { $('[data-pmform]').innerHTML = d.formules.map((f, j) => `<details class="pm-f" data-j="${j}"${PMX.ouvert.has(f.slug) ? ' open' : ''}><summary>${tete(f)}</summary><div class="pm-fb">${corps(f, j)}</div></details>`).join('') || '<p class="muted">Aucune formule.</p>'; };
     const redessinerF = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; $('summary', el).innerHTML = tete(f); $('.pm-fb', el).innerHTML = corps(f, j); };
     const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j], V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); const tt = $('[data-ftot]', el); if (tt) tt.textContent = pmTotal(f); const sc = $('[data-fsuc]', el); if (sc) sc.innerHTML = pmSucTxt(f); const tr2 = $('[data-ftotr]', el); if (tr2) tr2.innerHTML = pmTotalRed(f); };
