@@ -73,6 +73,13 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     assert.match(doc, /Plateaux à préparer/);
     assert.match(doc, /<b>5<\/b> plateaux <b>Saveurs des régions \(canapés\)<\/b>/);
     assert.match(doc, /<b>14<\/b> plateaux <b>Mini wraps<\/b>/);
+    // ajouter un produit du catalogue au bon (Jean-Luc, 2026-12-03) : la ligne arrive avec ses plateaux, quantité = invités
+    assert.ok(g2.catalogue.some(x => x.s === pcm.slug));
+    const ad = await call('/api/admin/prepa/' + id + '/ligne', { method: 'POST', body: { produit: pcm.slug, qte: 45 } });
+    assert.equal(ad.status, 200);
+    assert.equal(ad.j.ligne.produit, pcm.slug); assert.equal(ad.j.ligne.qteDevis, 45);
+    assert.ok(ad.j.metro[pcm.slug]);
+    assert.equal((await call('/api/admin/prepa/' + id + '/ligne', { method: 'POST', body: { produit: 'nexiste-pas' } })).status, 400);
   } finally { srv.close(); }
 });
 

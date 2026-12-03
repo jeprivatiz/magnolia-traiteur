@@ -3738,3 +3738,14 @@ span.pl-tag { cursor: default; }
 .pm-ss [data-fsuc] { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .pm-total.pm-sa { background: #2f6b4f; } .pm-total.pm-su { background: #b08a4f; }
 .pm-ssb { white-space: normal; }
+/* ajouter un produit du catalogue au bon (Jean-Luc, 2026-12-03) */
+.pc-cat { margin: 14px 0 6px; padding: 12px 14px; border: 2px solid #b08a4f; border-radius: 14px; background: #fbf7ef; }
+.pc-catl { display: grid; gap: 6px; font-weight: 600; }
+.pc-catl input { font-size: 1rem; width: 100%; max-width: 640px; }
+.pc-catr { display: grid; gap: 6px; margin-top: 8px; }
+.pc-catr:empty { display: none; }
+.pc-catb { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-align: left; padding: 8px 12px; border: 1px solid #e3d8c3; border-radius: 10px; background: #fff; cursor: pointer; font: inherit; }
+.pc-catb:hover { border-color: #b08a4f; }
+.pc-catb small { color: #8a7d68; }
+.pc-catb span { margin-left: auto; font-weight: 600; color: #2f6b4f; white-space: nowrap; }
+.pc-l.pc-neuf { outline: 2px solid #2f6b4f; outline-offset: 2px; border-radius: 10px; }
