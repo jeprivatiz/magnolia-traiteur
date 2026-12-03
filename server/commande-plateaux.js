@@ -11,7 +11,7 @@ const HORAIRE = 'Livraison entre 9 h et 12 h';
 const ESPECES = 'Espèces à la livraison';
 const APPOINT = 'Merci de prévoir l’appoint si possible.';
 const PLAFOND_ESPECES_CENTS = 100000;
-const NOMS = { carte: 'carte bancaire', virement: 'virement', especes: 'espèces à la livraison', compte: 'client en compte (facture à 30 jours)' };
+const NOMS = { carte: 'carte bancaire', virement: 'virement instantané', especes: 'espèces à la livraison', compte: 'client en compte (facture à 30 jours)' };
 const nomPaiement = k => NOMS[k] || NOMS.virement;
 /* interrupteur du back-office (CRM › Plateaux repas, Jean-Luc 2026-12-01) : réglage du site especesPlateaux, activé par défaut */
 const especesActif = (R = {}) => R.especesPlateaux !== false;
@@ -70,11 +70,11 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
   if (c.paiement === 'especes') return `<div ${S.box}><p ${S.h}><b>💵 Paiement en espèces à la livraison : ${euros(ttcCents)} TTC</b></p>
     <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}. Vous réglez <b>${euros(ttcCents)}</b> en espèces au livreur, à la remise des plateaux. <b>${esc(APPOINT)}</b></p></div>`;
   const carte = c.paiement === 'carte' && M.carte;
-  const virement = `<div ${S.vir}><p style="margin:0 0 4px"><b>${carte ? 'Ou par virement bancaire' : 'Par virement bancaire'}</b></p>${V.iban
+  const virement = `<div ${S.vir}><p style="margin:0 0 4px"><b>${carte ? 'Ou par virement instantané' : 'Par virement instantané (paiement immédiat)'}</b></p>${V.iban
     ? `Titulaire : <b>${esc(V.titulaire)}</b><br>${V.banque ? `Banque : ${esc(V.banque)}<br>` : ''}IBAN : <b style="font-family:monospace">${esc(V.iban)}</b><br>${V.bic ? `BIC : <b>${esc(V.bic)}</b><br>` : ''}`
     : 'Nos coordonnées bancaires vous sont envoyées par e-mail par notre équipe.<br>'}Référence à indiquer : <b>${esc(d.numero || '')}</b></div>`;
   return `<div ${S.box}><p ${S.h}><b>Règlement de votre commande : ${euros(ttcCents)} TTC</b></p>
-    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}.${carte ? ' Réglez-la par carte bancaire ou par virement.' : ' Réglez-la par virement, avec la référence ci-dessous, avant la livraison.'}</p>
+    <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc(HORAIRE.toLowerCase())}.${carte ? ' Réglez-la dès maintenant par carte bancaire ou par virement instantané.' : ' Réglez-la dès maintenant par <b>virement instantané</b> depuis votre banque, avec la référence ci-dessous.'}</p>
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 

@@ -2246,6 +2246,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     }
     await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvPaiement4: true });
   }
+  /* CGV : virement instantané pour les plateaux repas (Jean-Luc, 2026-12-03). Une fois, dans le texte en ligne, à la suite
+     de la phrase « Virement bancaire : … » si elle est encore intacte (sinon rien : texte retouché au back-office). */
+  const RVi = await store.get('site/reglages');
+  if (RVi && !RVi.cgvVirementInstantane) {
+    const pid = slugify('/cgv'), pg = await store.get('pages/' + pid);
+    const L = "Le paiement est pris en compte à réception des fonds.", plus = ' Pour les plateaux repas commandés en ligne, le virement est un virement instantané, effectué dès la commande (paiement immédiat).';
+    if (pg?.texte && !/virement instantané/.test(pg.texte) && pg.texte.includes(L)) await store.set('pages/' + pid, { ...pg, texte: pg.texte.replace(L, L + plus) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvVirementInstantane: true });
+  }
   /* recherche multicritère de la page Lieux (Jean-Luc, 2026-11-23) : type de lieu, département et événements repris
      des fiches du brouillon. Une fois, sans écraser ce qui a été saisi au back-office (Back-office > Lieux). */
   const RLx = await store.get('site/reglages');
