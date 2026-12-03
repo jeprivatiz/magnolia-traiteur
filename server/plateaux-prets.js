@@ -115,4 +115,15 @@ function etat(part, commandes = [], { slugs = [], aujourdhui = '' } = {}) {
   };
 }
 
-module.exports = { TYPES, PRIX_DEFAUT_CENTS, nettoyerPartenaire, nettoyerMouvement, plateauxAuto, etat, norm };
+/* SMS au restaurateur à chaque mouvement (Jean-Luc, 2026-12-03) : une trace datée de ce qu'il a reçu, compté ou rendu.
+   m : le mouvement ; tel : portable du livreur ; attendu : plateaux qui devraient être chez lui juste après ; ecart : au comptage */
+const jourTxt = d => estDate(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+function smsTexte(m, { tel = '', attendu = null, ecart = null } = {}) {
+  const qui = m.livreur ? `${m.livreur}${tel ? ' (' + tel + ')' : ''}` : '';
+  const n = x => `${x} plateau${Math.abs(x) > 1 ? 'x' : ''}`;
+  if (m.type === 'livraison') return `Magnolia Traiteur : le ${jourTxt(m.date)}, vous avez reçu ${n(m.nombre)} repas vides${qui ? `, livrés par ${qui}` : ''}. Ils sont réservés aux commandes Magnolia.${attendu != null ? ` Vous devez en avoir ${attendu} en stock.` : ''} Merci !`;
+  if (m.type === 'reprise') return `Magnolia Traiteur : le ${jourTxt(m.date)}, nous avons repris ${n(m.nombre)} repas vides chez vous${qui ? ` (${qui})` : ''}.${attendu != null ? ` Il doit vous en rester ${attendu}.` : ''} Merci !`;
+  return `Magnolia Traiteur : le ${jourTxt(m.date)}, ${n(m.nombre)} repas vides comptés chez vous${qui ? ` par ${qui}` : ''}.${ecart > 0 ? ` Nous en attendions ${m.nombre + ecart} : il en manque ${ecart}. Merci de nous rappeler.` : ecart < 0 ? ` Nous en attendions ${m.nombre + ecart}.` : ecart === 0 ? ' Le compte est bon, merci !' : ''}`;
+}
+
+module.exports = { smsTexte, TYPES, PRIX_DEFAUT_CENTS, nettoyerPartenaire, nettoyerMouvement, plateauxAuto, etat, norm };
