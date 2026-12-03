@@ -904,6 +904,7 @@ async function createApp(opts = {}) {
   if (await require('./plateaux-repas').antillaisRougail(store)) log.log?.('[demarrage] Plateau Marché créole (rougail saucisse) créé');
   { const f = await require('./plateaux-repas').sansGateauEntier(store); if (f.length) log.log?.('[demarrage] Gâteau entier retiré des photos : ' + f.join(', ')); }
   if (await require('./plateaux-repas').caseCreole2Boudins(store)) log.log?.('[demarrage] Case créole : photo de 2 boudins');
+  { const f = await require('./plateaux-repas').caseCreolePhotos3(store); if (f.length) log.log?.('[demarrage] Case créole : photos retirées : ' + f.join(', ')); }
   /* vignette du Soleil des îles : fondant au chocolat retiré, accras en premier (Jean-Luc, 2026-12-03), une fois */
   /* filtre Halal de la page Plateaux repas : cases pré-cochées une fois, à vérifier (Jean-Luc, 2026-12-03) */
   { const f = await require('./plateaux-froids-monde').halalPlateaux(store); if (f.length) log.log?.('[demarrage] Plateaux halal (à vérifier) : ' + f.join(', ')); }
