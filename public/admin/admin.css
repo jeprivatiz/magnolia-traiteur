@@ -3695,3 +3695,8 @@ span.pl-tag { cursor: default; }
 .pm-arc summary { cursor: pointer; font-weight: 600; }
 .pm-arc tr { opacity: .8; }
 @media (max-width: 640px) { .pm-lt tr { grid-template-columns: 1fr 1fr auto; align-items: center; } .pm-lt td:nth-child(3) { grid-column: 2 / 4; } }
+.pm-go { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 10px; }
+.pm-addh { margin: 0 0 8px; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+.pm-tot li .pm-mod { float: right; margin-left: 8px; }
+.pm-lt td.nw { white-space: nowrap; }
+.pm-lt tr.pm-vise td { background: rgba(176, 138, 79, .18); transition: background .3s; }
