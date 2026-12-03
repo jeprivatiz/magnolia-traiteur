@@ -849,14 +849,51 @@
         <li>À chaque <b>dépôt de plateaux vides</b> chez un restaurateur, enregistrez la date, le nombre et le livreur.</li>
         <li>Chaque commande validée de <b>ses plateaux</b> (à partir du premier dépôt) est déduite toute seule, le jour de la livraison.</li>
         <li>De temps en temps, <b>comptez les plateaux vides</b> chez lui et enregistrez « Comptage sur place » : s’il en manque par rapport au chiffre attendu, ils ont servi à autre chose que nos commandes.</li></ol></section>
+      ${P.length ? `<section class="box ppr-dic"><h2>🎤 Dicter un dépôt</h2><p class="muted sm">Appuyez sur 🎤 et dites par exemple : <i>« Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard »</i>. Vous pouvez aussi l’écrire, ou utiliser le micro du clavier de l’iPhone. Vous vérifiez, puis un clic enregistre et envoie le SMS.</p>
+        <div class="ppr-dic-l"><textarea id="ppr-dic" rows="2" placeholder="Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard"></textarea><div class="ppr-dic-b"><button type="button" class="btn vt-or ppr-mic" id="ppr-mic" title="Dicter">🎤</button><button type="button" class="btn ghost sm" id="ppr-lire">Analyser ›</button></div></div><p id="ppr-dicmsg" class="sm"></p><div id="ppr-dicres"></div></section>` : ''}
       <section class="box" data-plx="ppr-liste" data-plx-def="1" data-resume="${P.length} restaurateur${P.length > 1 ? 's' : ''}"><h2>🤝 Restaurateur par restaurateur</h2>
         <form class="ppr-add" data-ppradd><label for="ppr-nom">Ajouter un restaurateur : tapez son nom</label><div class="row"><input id="ppr-nom" name="nom" list="ppr-props" placeholder="Nom du restaurant ou du traiteur" autocomplete="off" required><button type="submit" class="btn vt-or">➕ Ajouter</button></div>
         ${D.propositions.length ? `<p class="muted sm">Déjà connus : ${D.propositions.slice(0, 12).map(x => `<button type="button" class="lnk" data-pprprop="${esc(x.nom)}">${esc(x.nom)}</button>`).join(' · ')}</p>` : ''}</form>
         ${P.length ? P.map(carte).join('') : '<p class="muted">Aucun restaurateur pour l’instant : ajoutez celui chez qui vous déposez des plateaux.</p>'}</section>
       <datalist id="ppr-livreurs">${D.livreurs.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="ppr-props">${D.propositions.map(x => `<option value="${esc(x.nom)}">${esc(x.source)}</option>`).join('')}</datalist>`;
   }
+  /* dictée : la phrase lue par le serveur → récapitulatif à vérifier (champs manquants en rouge) → enregistrer + SMS */
+  function pprDictee(D) {
+    const ta = $('#ppr-dic'), res = $('#ppr-dicres'), msg = $('#ppr-dicmsg'); if (!ta) return;
+    const lire = async () => {
+      const texte = ta.value.trim(); if (!texte) return;
+      let x; try { x = await api(A + '/plateaux/prets/dicter', { method: 'POST', body: { texte } }); } catch (e) { toast(e.message, true); return; }
+      const P = D.partenaires.find(p => p.id === x.partenaireId);
+      const manque = k => !x[k] && x[k] !== 0 ? ' ppr-manque' : '';
+      res.innerHTML = `<form class="ppr-f ppr-recap" id="ppr-recap"><h4>✅ Vérifiez avant d’enregistrer</h4><div class="ppr-fl">
+        <label class="${manque('partenaireId')}">Restaurateur<select name="partenaire"><option value="">— Choisir —</option>${D.partenaires.map(p => `<option value="${esc(p.id)}"${p.id === x.partenaireId ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label>
+        <label>Quoi<select name="type">${D.types.map(([k, l]) => `<option value="${esc(k)}"${k === x.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label class="${x.date > D.aujourdhui ? ' ppr-manque' : ''}">Date<input type="date" name="date" value="${esc(x.date)}" max="${esc(D.aujourdhui)}" required></label>
+        <label class="${manque('nombre')}">Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${x.nombre ?? ''}" required></label>
+        <label class="${manque('livreur')}">Livreur<input name="livreur" list="ppr-livreurs" value="${esc(x.livreur)}" autocomplete="off"></label></div>
+        ${x.date > D.aujourdhui ? '<p class="pl-sans sm">⚠ Cette date est dans le futur : corrigez-la.</p>' : ''}
+        <label class="chk ppr-chk"><input type="checkbox" name="sms" checked> 📲 Envoyer aussitôt le SMS au restaurateur</label>
+        <div class="row pl-btns"><button type="button" class="btn ghost sm" id="ppr-recapx">Annuler</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer${P?.tel ? ' et envoyer le SMS' : ''}</button></div></form>`;
+      const f = $('#ppr-recap');
+      $('#ppr-recapx').onclick = () => { res.innerHTML = ''; };
+      f.onsubmit = async e => {
+        e.preventDefault();
+        if (!f.partenaire.value) { toast('Choisissez le restaurateur.', true); return; }
+        const b = f.querySelector('button[type=submit]'); b.disabled = true;
+        try {
+          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.partenaire.value) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: '🎤 ' + texte.slice(0, 280), sms: !!f.sms.checked } });
+          const s = r.sms?.echange;
+          toast(`Enregistré pour ${D.partenaires.find(p => p.id === f.partenaire.value)?.nom || 'le restaurateur'}.` + (s ? (s.ok ? ` SMS envoyé${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : r.sms?.erreur ? ' Pas de SMS : son portable n’est pas dans sa fiche.' : ''), !!s && !s.ok);
+          render();
+        } catch (err) { toast(err.message, true); b.disabled = false; }
+      };
+    };
+    $('#ppr-lire').onclick = lire;
+    micPour($('#ppr-mic'), ta, msg, lire);
+  }
   function plPretsBrancher() {
     const D = PL.prets; if (!D) return;
+    pprDictee(D);
     const ajouter = async nom => {
       const pr = D.propositions.find(x => x.nom.toLowerCase() === nom.trim().toLowerCase()) || {};
       try { await api(A + '/plateaux/prets', { method: 'POST', body: { nom, contact: pr.contact || '', tel: pr.tel || '', email: pr.email || '', plateaux: pr.plateaux || [] } }); toast(`${nom} ajouté : enregistrez maintenant le premier dépôt de plateaux.`); render(); }

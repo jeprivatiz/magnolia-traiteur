@@ -3557,3 +3557,8 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ppr.plx-ferme { padding: 10px 14px; } .ppr.plx-ferme .pl-cpt-h small, .ppr.plx-ferme .pl-cpt-h .pill { display: none; } .ppr.plx-ferme .pl-cpt-h h3 { margin: 0; }
 .ppr.plx-ferme .pl-cpt-h { align-items: center; flex-wrap: nowrap; } .ppr.plx-ferme .pl-cpt-h > div { flex: 1; min-width: 0; }
 .ppr-corr { color: #8a5a00; } .ppr-act { white-space: nowrap; } .ppr-mod { margin: 4px 0 8px; background: #fffaf0; }
+.ppr-dic-l { display: flex; gap: 8px; align-items: stretch; } .ppr-dic-l textarea { flex: 1; min-width: 0; background: #fff; border: 1px solid #cfc3a6; border-radius: 10px; padding: 9px 11px; font-size: 1rem; resize: vertical; }
+.ppr-dic-b { display: flex; flex-direction: column; gap: 6px; } .ppr-mic { font-size: 1.5rem; min-width: 60px; } .ppr-mic.on { background: #b3261e; color: #fff; animation: pprPulse 1s infinite; }
+@keyframes pprPulse { 50% { opacity: .6; } }
+.ppr-manque input, .ppr-manque select { border: 2px solid #b3261e !important; background: #fdecea !important; } .ppr-manque { color: #b3261e; }
+.ppr-recap { margin-top: 8px; border-color: #c9a56b; }
