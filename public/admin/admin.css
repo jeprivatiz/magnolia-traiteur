@@ -3795,3 +3795,6 @@ span.pl-tag { cursor: default; }
   .pc-cpied .btn { flex: 1 1 100%; }
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pc-carte { --bg: color-mix(in srgb, var(--bd) 18%, var(--carte)); border-color: var(--ligne); } :root:not([data-theme="light"]) .pc-date, :root:not([data-theme="light"]) .pc-cpied .pc-et { background: var(--carte); } }
+.pm-fadd { margin: 4px 0 14px; }
+.pm-fnew { margin: 10px 0 0; line-height: 1.9; }
+.pm-fnew input { width: auto; min-width: 220px; display: inline-block; }
