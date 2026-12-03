@@ -5156,8 +5156,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   A.post('/plateaux/apercu', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), P = PCMD.nettoyerReglages({ personnes: req.body?.personnes || [] }, c.produits.filter(p => PCMD.estPlateau(p))).personnes;
     const demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
-    const cmd = PCMD.exemple(pcPlateauxCatalogue(c), demain);
-    res.json({ apercus: P.map(p => { const k = PCMD.pourPersonne(cmd, p.plateaux.length ? { plateaux: [...p.plateaux] } : p); const kk = k.plateaux.length ? k : { ...cmd, plateaux: cmd.plateaux.slice(0, 1), nbPlateaux: cmd.plateaux[0]?.qte || 0 }; return { id: p.id, sms: PCMD.sms(kk, p.contenu, `${SITE}/plateaux-commande/exemple`), sujet: PCMD.sujet(kk, p.contenu) }; }) });
+    const L = pcPlateauxCatalogue(c);
+    /* commande imaginaire propre à chaque personne : tous SES plateaux (ex. les 3 chinois), sinon le menu type */
+    res.json({ apercus: P.map(p => { const cmd = PCMD.exemple(L, demain, p.plateaux), k = PCMD.pourPersonne(cmd, p); const kk = k.plateaux.length ? k : { ...cmd, plateaux: cmd.plateaux.slice(0, 1), nbPlateaux: cmd.plateaux[0]?.qte || 0 }; return { id: p.id, sms: PCMD.sms(kk, p.contenu, `${SITE}/plateaux-commande/exemple`), sujet: PCMD.sujet(kk, p.contenu) }; }) });
   }));
   /* essai : commande imaginaire envoyée aux personnes (toutes, ou une seule) */
   A.post('/plateaux/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -5165,8 +5166,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const P = reg.personnes.filter(p => !req.body?.id || p.id === req.body.id);
     if (!P.length) return res.status(400).json({ error: 'Ajoutez d’abord une personne, puis enregistrez.' });
     const demain = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
-    const cmd = PCMD.exemple(pcPlateauxCatalogue(c), demain);
-    const envois = await pcEnvoyer(cmd, { R: c.reglages, personnes: P.map(p => ({ ...p, plateaux: [] })), par: req.ctx.name });
+    const L = pcPlateauxCatalogue(c), envois = [];
+    /* chacun reçoit une commande d'essai avec TOUS les plateaux qu'il a cochés (avant : le même menu type de 2 plateaux
+       pour tout le monde, d'où « un seul plateau chinois » pour Frank CHANG, Jean-Luc 2026-12-03) */
+    for (const p of P) {
+      const cmd = PCMD.exemple(L, demain, p.plateaux);
+      envois.push(...await pcEnvoyer(cmd, { R: c.reglages, personnes: [{ ...p, plateaux: cmd.plateaux.some(x => p.plateaux.includes(x.slug)) ? p.plateaux : [] }], par: req.ctx.name }));
+    }
     res.json({ ok: true, envois, brevo: !!brevo.live });
   }));
   /* « 🧾 Paiement après la livraison » (Jean-Luc, 2026-12-03) : la commande non payée devient « à régler après la livraison » (ou l'inverse) */

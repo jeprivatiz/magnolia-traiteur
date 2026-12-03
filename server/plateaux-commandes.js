@@ -238,18 +238,21 @@ function recapSms(date, cmds, contenu = 'tout', lien = '') {
 }
 
 /* commande imaginaire (menu type) pour les essais et l'aperçu : deux plateaux, avec tous leurs choix (entrée, plat, dessert, boissons) */
-function exemple(plateaux = [], date = '') {
+function exemple(plateaux = [], date = '', choisis = []) {
   const nbG = p => (p.groupes || []).filter(g => (g.options || []).length && (!g.facultatif || g.id === 'boisson')).length;
-  /* un plateau « à composer » (entrée, plat, dessert, boisson) + un plateau simple (boisson au choix) */
+  /* une personne qui ne reçoit que certains plateaux (ex. les 3 plateaux chinois) : l'essai contient TOUS ses plateaux,
+     pour qu'elle voie bien qu'elle est prévenue pour chacun (Jean-Luc, 2026-12-03) */
+  const siens = choisis.length ? plateaux.filter(p => choisis.includes(p.slug)) : [];
+  /* sinon : un plateau « à composer » (entrée, plat, dessert, boisson) + un plateau simple (boisson au choix) */
   const compose = [...plateaux].sort((a, b) => Math.abs(nbG(a) - 4) - Math.abs(nbG(b) - 4))[0];
   const simple = plateaux.find(p => p !== compose && nbG(p) <= 1) || plateaux.find(p => p !== compose);
-  const pick = [compose, simple].filter(Boolean);
+  const pick = siens.length ? siens : [compose, simple].filter(Boolean);
   if (!pick.length) pick.push({ slug: 'exemple', titre: 'Plateau repas · Tradition française', groupes: [] });
   return {
     essai: true, devisId: '', numero: '', statut: 'accepte', client: { nom: 'Claire MARTIN', societe: 'Société Exemple', tel: '06 00 00 00 00', email: '' },
     date, horaire: '', adresse: { adresse: '15 avenue de Norvège', cp: '91140', ville: 'Villebon-sur-Yvette' }, acces: 'Entreprise / bureaux · interphone', contactSurPlace: '', message: '',
     plateaux: pick.map((p, i) => {
-      const q = i ? 4 : 6;
+      const q = siens.length ? 2 + (i % 3) * 2 : i ? 4 : 6;
       const choix = (p.groupes || []).filter(g => (g.options || []).length && (!g.facultatif || g.id === 'boisson')).map(g => {
         const o = g.options;
         return { titre: titreGroupe(g), items: o.length >= 2 ? [{ label: o[0].label, n: q - 2 }, { label: o[1].label, n: 2 }] : [{ label: o[0].label, n: q }] };
