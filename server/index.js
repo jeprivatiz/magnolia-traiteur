@@ -36,6 +36,7 @@ const PROFIL = require('./profil-contact');
 const LC = require('./livraison-client');
 const FAC = require('./factures');
 const { creerEntreprises } = require('./entreprises');
+const { creerSiren } = require('./siren');
 const DR = require('./droits');
 const REM = require('./remuneration');
 const SRC = require('./sources');
@@ -2190,8 +2191,12 @@ async function createApp(opts = {}) {
   }
 
   /* ---------- entreprises : plusieurs contacts reliés à une même fiche entreprise (server/entreprises.js) ---------- */
-  const ENT = creerEntreprises({ store, log, totaux });
+  /* SIREN retrouvés dans l'annuaire officiel (server/siren.js, Jean-Luc 2026-12-03) ; nouvelles entreprises cherchées toutes seules */
+  const SIREN = creerSiren({ store, log, cleEntreprise: require('./entreprises').cleEntreprise, fetchImpl: opts.fetchSiren || globalThis.fetch });
+  const sirenAuto = !!opts.fetchSiren || (!opts.noTimers && env.JP_NO_TIMERS !== '1');
+  const ENT = creerEntreprises({ store, log, totaux, onNouvelle: id => { if (sirenAuto) SIREN.plusTard(id); } });
   ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
+  SIREN.routes(A, { sameSite, json, wrap, audit });
   ENT.synchro().catch(e => log.warn?.('Entreprises : reprise impossible', e.message));
   /* ---------- clients : recherche et pages côté serveur (le fichier importé compte ~60 000 fiches) ---------- */
   const sansAcc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
