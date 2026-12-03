@@ -1,0 +1,133 @@
+'use strict';
+/* Plateaux Metro des cocktails et buffets (Jean-Luc, 2026-12-03) — INTERNE, back-office seulement, jamais affiché sur le site.
+   « On constitue le petit cocktail avec différents plateaux qu'on achète chez Metro : Mini wraps, Saveurs des régions…
+   Une grille dans laquelle je pourrais rentrer le nom des plateaux avec le nombre de pièces, et après tu n'auras plus
+   qu'à les ventiler pour que ça corresponde au nombre de personnes. »
+   Puis (Jean-Luc, même jour) : « rentrer tous les plateaux une fois, et pour chaque produit cocher les plateaux utilisés ».
+   Donc : UNE liste des plateaux Metro (nom + pièces par plateau, document « metro/plateaux ») ; pour chaque formule
+   (rubrique Cocktails & buffets, cocktails et buffets végétariens) on coche ses plateaux et, si on le connaît, le nombre
+   de pièces par personne (« metroFormules/<slug> »). Une case vide
+   « par personne » = le reste des pièces de la formule réparti à parts égales entre ces plateaux.
+   Pour N personnes : pièces nécessaires = N × pièces par personne ; plateaux à prendre = arrondi au plateau supérieur.
+ Jamais écrasé par l'enregistrement de la fiche produit. */
+const { esc } = require('./util');
+
+const RUBRIQUES = ['cocktails-buffets'];
+const RUB_VEG = 'traiteur-vegetarien-vegan';
+const MAX_PLATEAUX = 40;
+
+const nombre = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+const texte = (v, max = 120) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const titreNet = t => String(t || '').replace(/\*\*/g, '').trim();
+
+/* les formules qui ont une grille : toute la rubrique Cocktails & buffets, et les cocktails / buffets végétariens */
+function estFormule(p) {
+  if (!p || p.fusionneDans) return false;
+  const r = [p.rubrique, ...(p.autresRubriques || [])];
+  if (r.some(x => RUBRIQUES.includes(x))) return !/sur mesure/i.test(p.titre || '');
+  return r.includes(RUB_VEG) && /cocktail|buffet/i.test(p.titre || '');
+}
+
+/* « Petit cocktail Magnolia (18 pièces salées et sucrées) » → 18 */
+function piecesDuProduit(p) {
+  const desc = [p?.titre, ...(Array.isArray(p?.description) ? p.description : [p?.description]), p?.sousPhoto].filter(Boolean).join(' ');
+  const m = /(\d{1,2})\s*pi[eè]ces/i.exec(String(desc).replace(/\*\*/g, ''));
+  return m ? +m[1] : null;
+}
+
+/* liste de départ des plateaux Metro (exemples donnés par Jean-Luc : Mini wraps, Saveurs des régions, Saveurs végétariennes…).
+   Le nombre de pièces des plateaux Metro est INCONNU : valeurs proposées par Claude, marquées « à vérifier ». */
+const DEPART = [
+  ['saveurs-regions', 'Saveurs des régions (canapés)', 40],
+  ['saveurs-vegetariennes', 'Saveurs végétariennes (canapés)', 40],
+  ['mini-wraps', 'Mini wraps', 48],
+  ['mini-clubs', 'Mini clubs', 48],
+  ['pain-surprise', 'Pain surprise', 48],
+  ['petits-fours', 'Petits fours sucrés', 48],
+];
+const listeDepart = () => DEPART.map(([id, nom, pieces]) => ({ id, nom, fournisseur: 'Metro', pieces, aVerifier: true }));
+/* fournisseurs proposés (Jean-Luc, 2026-12-03 : « on n'a pas que du Metro ») ; on peut en taper un autre */
+const FOURNISSEURS = ['Metro', 'DS Distribution', 'Gourmanding', 'Transgourmet'];
+/* Petit cocktail Magnolia : 18 pièces = 14 salées (canapés, mini clubs, mini wraps, pain surprise) + 4 sucrées */
+const FORMULES_DEPART = { 'petit-cocktail-magnolia': [['saveurs-regions', 4], ['saveurs-vegetariennes', 3], ['mini-wraps', 3], ['mini-clubs', 2], ['pain-surprise', 2], ['petits-fours', 4]] };
+function depart(p) {
+  const cle = Object.keys(FORMULES_DEPART).find(k => String(p?.slug || '').startsWith(k));
+  return { piecesParPers: piecesDuProduit(p), plateaux: cle ? FORMULES_DEPART[cle].map(([id, parPers]) => ({ id, parPers })) : [], prerempli: true };
+}
+
+const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
+/* liste des plateaux Metro (ce que le back-office envoie) */
+function netteListe(L) {
+  const vus = new Set();
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), fournisseur: texte(x?.fournisseur, 60), pieces: nombre(x?.pieces), aVerifier: !!x?.aVerifier }))
+    .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
+}
+/* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
+function nette(b = {}) {
+  const vus = new Set();
+  const plateaux = (Array.isArray(b.plateaux) ? b.plateaux : []).slice(0, MAX_PLATEAUX)
+    .map(x => ({ id: String(x?.id || '').slice(0, 40), parPers: nombre(x?.parPers) })).filter(x => x.id && !vus.has(x.id) && vus.add(x.id));
+  return { piecesParPers: nombre(b.piecesParPers), plateaux };
+}
+/* formule + liste → grille complète (nom et pièces de chaque plateau coché) */
+function grille(f, liste = []) {
+  const parId = new Map(liste.map(x => [x.id, x]));
+  const plateaux = (f?.plateaux || []).map(x => ({ ...parId.get(x.id), parPers: x.parPers })).filter(x => x.nom);
+  return { piecesParPers: f?.piecesParPers ?? null, plateaux, aVerifier: plateaux.some(x => x.aVerifier) };
+}
+
+/* pièces par personne de chaque plateau : celles tapées, puis le reste de la formule réparti entre les cases vides */
+function parPersonne(g) {
+  const L = (g?.plateaux || []).filter(x => x.nom);
+  const fixes = L.reduce((t, x) => t + (nombre(x.parPers) || 0), 0);
+  const vides = L.filter(x => nombre(x.parPers) == null).length;
+  const total = nombre(g?.piecesParPers);
+  const reste = total != null && vides ? Math.max(0, total - fixes) / vides : null;
+  return L.map(x => ({ ...x, pieces: nombre(x.pieces), parPersEff: nombre(x.parPers) ?? (reste ? Math.round(reste * 100) / 100 : null), reparti: nombre(x.parPers) == null }));
+}
+
+/* pour N personnes : pièces nécessaires et nombre de plateaux (arrondi au plateau supérieur) */
+function ventiler(g, n) {
+  n = Math.max(0, +n || 0);
+  return parPersonne(g).map(x => {
+    const besoin = x.parPersEff != null ? Math.ceil(n * x.parPersEff - 1e-9) : null;
+    const plateaux = besoin != null && x.pieces ? Math.ceil(besoin / x.pieces - 1e-9) : null;
+    return { nom: x.nom, fournisseur: x.fournisseur || '', pieces: x.pieces, parPers: x.parPersEff, reparti: x.reparti, besoin, plateaux, enTrop: plateaux != null ? plateaux * x.pieces - besoin : null };
+  });
+}
+
+/* bon de préparation : pour chaque formule de la commande (même formule sur deux lignes = additionnée), puis le total par plateau Metro
+   (deux formules qui prennent le même plateau = un seul total, arrondi une seule fois) */
+function pourBon(lignes = [], grilles = {}) {
+  const F = new Map();
+  for (const l of lignes || []) {
+    if (l?.type === 'titre' || !l?.produit) continue;
+    const g = grilles[l.produit]; if (!g || !(g.plateaux || []).some(x => x.nom)) continue;
+    const n = +String(l.qteDevis ?? '').replace(',', '.') || 0; if (!n) continue;
+    if (!F.has(l.produit)) F.set(l.produit, { produit: l.produit, nom: titreNet(l.designation), n: 0, g });
+    F.get(l.produit).n += n;
+  }
+  const formules = [...F.values()].map(f => ({ produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, lignes: ventiler(f.g, f.n) }));
+  const T = new Map();
+  for (const f of formules) for (const x of f.lignes) {
+    const k = (x.fournisseur || '').toLowerCase() + '|' + x.nom.toLowerCase() + '|' + (x.pieces || '');
+    if (!T.has(k)) T.set(k, { nom: x.nom, fournisseur: x.fournisseur || '', pieces: x.pieces, besoin: 0, manque: false });
+    const t = T.get(k); if (x.besoin == null) t.manque = true; else t.besoin += x.besoin;
+  }
+  const total = [...T.values()].map(t => ({ ...t, plateaux: !t.manque && t.pieces ? Math.ceil(t.besoin / t.pieces - 1e-9) : null }));
+  return { formules, total, aVerifier: formules.some(f => f.aVerifier) };
+}
+
+/* cadre du bon A4 : la liste des plateaux Metro à sortir, à cocher, puis le détail par formule */
+function docHtml(M) {
+  if (!M || !M.formules?.length) return '';
+  const q = v => String(v).replace('.', ',');
+  const F = new Map(); for (const t of M.total) { const k = t.fournisseur || 'Fournisseur à préciser'; if (!F.has(k)) F.set(k, []); F.get(k).push(t); }
+  const li = t => `<li><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${t.plateaux != null ? t.plateaux : '…'}</b> plateau${t.plateaux > 1 ? 'x' : ''} <b>${esc(t.nom)}</b>${t.pieces ? ` <small>(${q(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'})</small>` : ' <small>(nombre de pièces du plateau à compléter)</small>'}</li>`;
+  return `<div class="rq metro"><h3>🧺 Plateaux à préparer</h3>${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Prépa de commande › Plateaux des cocktails et buffets).</p>' : ''}
+${[...F].map(([f, L]) => `<p class="mf">${esc(f)}</p><ul class="mt">${L.map(li).join('')}</ul>`).join('')}
+${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personne${f.n > 1 ? 's' : ''} : ${f.lignes.map(x => `${x.plateaux != null ? x.plateaux : '…'} × ${esc(x.nom)}${x.parPers != null ? ` (${q(x.parPers)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}</div>`;
+}
+const CSS_DOC = `.metro h3 { margin-bottom: 4px; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
+
+module.exports = { FOURNISSEURS, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };

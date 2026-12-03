@@ -3622,3 +3622,46 @@ span.pl-tag { cursor: default; }
 .ms-besoin ol { margin: 10px 0 6px; padding-left: 22px; line-height: 1.55; }
 .ms-besoin li { margin: 0 0 6px; }
 .ms-type { background: #f8f4ea; border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; }
+
+/* Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : #/prepa/plateaux, cadre de Prépa de commande, fiche produit */
+.pm-ver { background: #fff6e0; border: 1px solid #e6c98a; color: #7a5410; border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
+.pm-lt input:not([type=checkbox]) { width: 100%; min-width: 120px; }
+.pm-lt .num, .pm-ft .num, .pm-tpp .num { width: 90px; min-width: 0; text-align: right; }
+.pm-av { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; color: var(--gris); }
+.pm-av.on { color: var(--orange); font-weight: 600; }
+.pm-essai { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--doux); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; }
+.pm-essai input { width: 90px; margin: 0 6px; font-weight: 600; }
+.pm-f { border: 1px solid var(--ligne); border-radius: 14px; margin: 0 0 10px; background: var(--carte); }
+.pm-f[open] { border-color: var(--or); }
+.pm-f summary { display: flex; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; list-style: none; }
+.pm-f summary::-webkit-details-marker { display: none; }
+.pm-f summary::after { content: '▾'; margin-left: auto; color: var(--or); }
+.pm-f[open] summary::after { content: '▴'; }
+.pm-f summary img, .pm-f summary .ph0 { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: var(--doux); }
+.pm-ti { display: flex; flex-direction: column; gap: 2px; }
+.pm-fb { padding: 0 12px 12px; }
+.pm-tpp { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; font-weight: 500; }
+.pm-ft tr.on { background: rgba(176, 138, 79, .1); }
+.pm-ft td.n, .pm-ft th.n { text-align: right; white-space: nowrap; }
+.pm-res { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; }
+.pm-res span { background: var(--doux); border-radius: 999px; padding: 3px 10px; }
+.pm-tot { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; margin: 0 0 8px; }
+.pm-tot h4 { margin: 0 0 4px; text-transform: uppercase; font-size: .78rem; letter-spacing: .05em; color: var(--or); }
+.pm-tot ul { list-style: none; margin: 0; padding: 0; }
+.pm-tot li { padding: 4px 0; border-bottom: 1px dashed var(--ligne); }
+.pm-tot li small { display: block; }
+.pm-n { display: inline-block; min-width: 30px; text-align: center; background: var(--vert); color: #fff; border-radius: 8px; padding: 1px 6px; margin-right: 4px; }
+.pm-det { margin: 4px 0; }
+.pm-fiche .btn { margin-top: 4px; }
+@media (max-width: 640px) { .pm-lt thead { display: none; } .pm-lt tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--ligne); } .pm-lt td { border: 0; padding: 0; } .pm-lt td:first-child { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .pm-ft thead { display: none; }
+  .pm-ft tr { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 8px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--ligne); }
+  .pm-ft td { border: 0; padding: 0; }
+  .pm-ft td:nth-child(2) { grid-column: 2 / 4; }
+  .pm-ft td:nth-child(3) { grid-column: 2; text-align: left; }
+  .pm-ft td:nth-child(3):not(:empty)::before { content: 'Par pers.'; color: var(--gris); font-size: .85rem; margin-right: 6px; }
+  .pm-ft td:nth-child(3):empty, .pm-ft td:nth-child(4):empty { display: none; }
+  .pm-ft .num { width: 70px; }
+  .pm-tpp { flex-wrap: wrap; }
+}
