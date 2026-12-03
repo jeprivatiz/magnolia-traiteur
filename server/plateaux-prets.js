@@ -118,7 +118,14 @@ function etat(part, commandes = [], { slugs = [], aujourdhui = '' } = {}) {
 /* SMS au restaurateur à chaque mouvement (Jean-Luc, 2026-12-03) : une trace datée de ce qu'il a reçu, compté ou rendu.
    m : le mouvement ; tel : portable du livreur ; attendu : plateaux qui devraient être chez lui juste après ; ecart : au comptage */
 const jourTxt = d => estDate(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
-function smsTexte(m, { tel = '', attendu = null, ecart = null } = {}) {
+function smsTexte(m, opts = {}) {
+  const t = smsBase(m, opts), c = (m.corrections || []).slice(-1)[0];
+  /* après une correction (Jean-Luc, 2026-12-03) : « CORRECTION … (et non 10) » */
+  if (!opts.correction || !c) return t;
+  const avant = c.avant?.nombre !== m.nombre ? ` (et non ${c.avant.nombre})` : '';
+  return t.replace(/^Magnolia Traiteur : /, 'Magnolia Traiteur, CORRECTION : ').replace(/(\d+ plateaux? repas vides)/, `$1${avant}`);
+}
+function smsBase(m, { tel = '', attendu = null, ecart = null } = {}) {
   const qui = m.livreur ? `${m.livreur}${tel ? ' (' + tel + ')' : ''}` : '';
   const n = x => `${x} plateau${Math.abs(x) > 1 ? 'x' : ''}`;
   if (m.type === 'livraison') return `Magnolia Traiteur : le ${jourTxt(m.date)}, vous avez reçu ${n(m.nombre)} repas vides${qui ? `, livrés par ${qui}` : ''}. Ils sont réservés aux commandes Magnolia.${attendu != null ? ` Vous devez en avoir ${attendu} en stock.` : ''} Merci !`;

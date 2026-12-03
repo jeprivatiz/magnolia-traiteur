@@ -98,3 +98,29 @@ test('back-office : restaurateur, dépôt avec livreur, commande validée dédui
     assert.deepEqual((await call('/api/admin/plateaux/prets')).j.partenaires, []);
   } finally { srv.close(); }
 });
+
+test('corriger une ligne : 10 livrés notés, en fait 5 → stock recalculé, trace avant/après, SMS rectificatif', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const envois = [];
+  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms(o) { envois.push(o); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, error() {}, warn() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const id = (await call('/api/admin/plateaux/prets', { method: 'POST', body: { nom: 'Resto Correction', tel: '0611223344' } })).j.partenaire.id;
+    const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const mid = (await call(`/api/admin/plateaux/prets/${id}/mouvements`, { method: 'POST', body: { type: 'livraison', date: auj, nombre: 10, livreur: 'Kevin', sms: false } })).j.mouvement.id;
+    assert.equal((await call(`/api/admin/plateaux/prets/${id}/mouvements/${mid}`, { method: 'PUT', body: { nombre: 10, date: auj, livreur: 'Kevin' } })).status, 400);
+    const r = await call(`/api/admin/plateaux/prets/${id}/mouvements/${mid}`, { method: 'PUT', body: { nombre: 5, date: auj, livreur: 'Kevin', motif: 'erreur de saisie', sms: true } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    const c = r.j.mouvement.corrections[0];
+    assert.deepEqual(c.avant, { nombre: 10 }); assert.deepEqual(c.apres, { nombre: 5 }); assert.equal(c.motif, 'erreur de saisie'); assert.ok(c.par);
+    assert.match(envois[0].content, /CORRECTION : .*vous avez reçu 5 plateaux repas vides \(et non 10\).*en avoir 5 en stock/);
+    const p = (await call('/api/admin/plateaux/prets')).j.partenaires[0];
+    assert.equal(p.etat.deposes, 5); assert.equal(p.etat.solde, 5);
+    assert.equal(p.etat.historique[0].corrections.length, 1);
+  } finally { srv.close(); }
+});

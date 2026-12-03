@@ -3556,3 +3556,4 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ppr-stock { font-weight: 600; color: #1d3b2f; white-space: nowrap; } .ppr-stock.zero { color: #b3261e; }
 .ppr.plx-ferme { padding: 10px 14px; } .ppr.plx-ferme .pl-cpt-h small, .ppr.plx-ferme .pl-cpt-h .pill { display: none; } .ppr.plx-ferme .pl-cpt-h h3 { margin: 0; }
 .ppr.plx-ferme .pl-cpt-h { align-items: center; flex-wrap: nowrap; } .ppr.plx-ferme .pl-cpt-h > div { flex: 1; min-width: 0; }
+.ppr-corr { color: #8a5a00; } .ppr-act { white-space: nowrap; } .ppr-mod { margin: 4px 0 8px; background: #fffaf0; }
