@@ -35,7 +35,7 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.ok(!c.bySlug.get('plateau-repas-case-creole').allergenes.includes('Poissons'));
     /* 2026-12-03 : plateau Marché créole (rougail saucisse) ; plateau à composer : « 2 samoussas » retiré, poulet boucané ajouté, photos des choix */
     assert.equal(c.bySlug.get('plateau-repas-marche-creole').prixCents, 2390);
-    for (const sl of ['plateau-repas-case-creole', 'plateau-repas-marche-creole']) assert.ok(!c.bySlug.get(sl).photos.some(x => /gateau-a-lananas/.test(x.src)), 'pas de gâteau entier : ' + sl);
+    for (const sl of ['plateau-repas-case-creole', 'plateau-repas-marche-creole']) assert.ok(!c.bySlug.get(sl).photos.some(x => /gateau-a-lananas/.test(x.src)), 'pas de gâteau entier : ' + sl); assert.equal(c.bySlug.get('plateau-repas-case-creole').photos[0].src, '/site/c/plateaux-repas/case-creole-2-boudins.webp');
     { const g = c.bySlug.get('plateau-repas-soleil-des-iles').groupes; const e = g.find(x => x.id === 'entree'), pl = g.find(x => x.id === 'plat');
       assert.ok(!e.options.some(o => o.label === '2 samoussas')); assert.ok(pl.options.some(o => o.label === 'Cuisse de poulet boucané et son riz'));
       for (const o of [...e.options, ...pl.options]) assert.ok(o.photos?.length && fs.existsSync(path.join(__dirname, '..', 'public', o.photos[0])), 'photo : ' + o.label); }

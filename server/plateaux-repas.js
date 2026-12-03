@@ -2173,6 +2173,21 @@ async function sansGateauEntier(store) {
   await store.set('_migr/antillaisSansGateauEntier', { at: new Date().toISOString(), faits });
   return faits;
 }
+/* Jean-Luc (2026-12-03) : sur la Case créole, une assiette avec seulement 2 boudins (ce que contient le plateau) au lieu de l'assiette
+   pleine. Retouche de SA photo du Buffet antillais (mêmes boudins, même assiette, même piment), sans IA. Une fois. */
+const PHOTO_2_BOUDINS = { src: '/site/c/plateaux-repas/case-creole-2-boudins.webp', alt: 'Deux boudins créoles sur une assiette' };
+async function caseCreole2Boudins(store) {
+  if (await store.get('_migr/caseCreole2Boudins')) return false;
+  const p = await store.get('produits/' + CASE_CREOLE_SLUG);
+  let fait = false;
+  if (p) {
+    const L = (p.photos || []).map(x => (x?.src || x) === PH_ANT.boudin.src ? { ...PHOTO_2_BOUDINS } : x);
+    if (!L.some(x => x?.src === PHOTO_2_BOUDINS.src)) L.unshift({ ...PHOTO_2_BOUDINS });
+    await store.set('produits/' + CASE_CREOLE_SLUG, { ...p, photos: L, updatedAt: new Date().toISOString() }); fait = true;
+  }
+  await store.set('_migr/caseCreole2Boudins', { at: new Date().toISOString() });
+  return fait;
+}
 async function antillaisAComposer2(store) {
   if (await store.get('_migr/antillaisAComposer2')) return false;
   const p = await store.get('produits/' + ANTILLAIS.slug), now = new Date().toISOString();
@@ -2200,4 +2215,4 @@ async function antillaisAComposer2(store) {
   return !!p;
 }
 
-module.exports = { sansGateauEntier, antillaisRougail, MARCHE_CREOLE_SLUG, antillaisAComposer2, minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { caseCreole2Boudins, sansGateauEntier, antillaisRougail, MARCHE_CREOLE_SLUG, antillaisAComposer2, minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
