@@ -838,6 +838,7 @@ const LANDINGS = {
   },
   'buffet-indien': {
     surtitre: 'Traiteur indien · par Magnolia Traiteur',
+    instaApresUnite: true, // bandeau Instagram après tous les produits à l'unité (après les desserts), pour arriver plus vite aux produits (Jean-Luc, 2026-12-03)
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les épices de l’Inde à votre table',
     minCommande: 'Sans minimum par plat · commande minimum 150 € TTC', // Jean-Luc 2026-12-02 : comme le népalais
