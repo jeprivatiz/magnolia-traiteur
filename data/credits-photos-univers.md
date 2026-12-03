@@ -365,3 +365,7 @@ Photos regardées une à une (vraies photos, sans texte ni logo), licence Pexels
 | Plateau Séville (espagnol), photo 2 · /site/c/plateaux-repas/froids/seville-tortilla.webp | https://www.pexels.com/photo/4765652/ | 02/12/2026 (demande de Jean-Luc) |
 | Plateau Terroir (français), recadrée sans étiquette · /site/c/plateaux-repas/froids/terroir.webp | https://www.pexels.com/photo/7491909/ | 02/12/2026 (demande de Jean-Luc) |
 | Plateau Rive Gauche (français) · /site/c/plateaux-repas/froids/rive-gauche.webp | https://www.pexels.com/photo/299348/ | 02/12/2026 (demande de Jean-Luc) |
+| Plateau Panier de Bambou (chinois, dim sum vapeur), har gow fumants, logo gravé sur le panier effacé · /site/c/plateaux-repas/dim-sum/har-gow-vapeur.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/raviolis-crevettes) | 03/12/2026 (demande de Jean-Luc) |
+| Plateau Panier de Bambou, siu mai · /site/c/plateaux-repas/dim-sum/siu-mai-panier.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/bouchees-porc) | 03/12/2026 (demande de Jean-Luc) |
+| Plateau Panier de Bambou, raviolis aux légumes · /site/c/plateaux-repas/dim-sum/raviolis-legumes-vapeur.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/raviolis-legumes) | 03/12/2026 (demande de Jean-Luc) |
+| Plateau Panier de Bambou, bouchées aux crevettes · /site/c/plateaux-repas/dim-sum/bouchees-crevettes-baguettes.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/bouchees-crevettes-sans-logo) | 03/12/2026 (demande de Jean-Luc) |
