@@ -823,7 +823,7 @@
         : e.statut === 'verifier' ? `<p class="ppr-info">🔍 ${e.dernierComptage ? `Dernier comptage il y a ${e.joursDepuisComptage} jours.` : 'Aucun comptage pour l’instant.'} Lors du prochain passage, comptez les plateaux vides chez lui et enregistrez « Comptage sur place » : l’écart avec les ${e.solde} attendus dira s’il les utilise pour ses propres clients.</p>` : '';
       const besoin = e.manque ? `<p class="ppr-alerte">📦 <b>Prévoir ${pprN(e.manque)} de plus</b> avant le ${esc(pprJour(e.manqueLe))} : nos commandes validées à venir en demandent ${e.aVenir}, il n’en reste que ${Math.max(0, e.solde)} chez lui.</p>` : '';
       const suivis = p.slugs.map(x => nomPl.get(x) || x);
-      return `<article class="pl-cpt ppr${e.statut === 'manque' || e.statut === 'negatif' ? ' bloque' : ''}" data-plx="r-${esc(p.id)}" data-resume=""><div class="pl-cpt-h"><div><h3>🤝 ${esc(p.nom)} <span class="ppr-stock${e.solde <= 0 ? ' zero' : ''}">${esc(stock)}</span></h3><small class="muted">${[p.contact, p.tel, p.email].filter(Boolean).map(esc).join(' · ') || 'Pas de coordonnées'}${e.debut ? ` · suivi depuis le ${esc(pprJour(e.debut))}` : ''}</small></div><span class="pill ${cl}">${et}</span></div>
+      return `<article class="pl-cpt ppr${e.statut === 'manque' || e.statut === 'negatif' ? ' bloque' : ''}" data-plx="r-${esc(p.id)}" data-resume=""><div class="pl-cpt-h"><div><h3><input type="checkbox" class="ppr-sel" data-pprsel="${esc(p.id)}" aria-label="Sélectionner ${esc(p.nom)}"> 🤝 ${esc(p.nom)} <span class="ppr-stock${e.solde <= 0 ? ' zero' : ''}">${esc(stock)}</span></h3><small class="muted">${[p.contact, p.tel, p.email].filter(Boolean).map(esc).join(' · ') || 'Pas de coordonnées'}${e.debut ? ` · suivi depuis le ${esc(pprJour(e.debut))}` : ''}</small></div><span class="pill ${cl}">${et}</span></div>
         <div class="ppr-k"><div><b>${e.deposes - e.repris}</b><small>déposés chez lui${e.repris ? ` (dont ${e.repris} repris)` : ''}</small></div><div><b>${e.utilises}</b><small>remplis pour nos commandes</small></div><div class="ppr-sol"><b>${e.solde}</b><small>devraient être chez lui</small></div><div><b>${e.aVenir}</b><small>pour nos commandes à venir</small></div>${e.disparus ? `<div class="ppr-dis"><b>${e.disparus}</b><small>disparus au total${p.prixCents ? ` · ≈ ${euros(e.disparus * p.prixCents)} HT` : ''}</small></div>` : ''}</div>
         ${alerte}${besoin}
         <p class="muted sm">Plateaux qu’il prépare pour nous : ${suivis.length ? `<b>${suivis.map(esc).join(', ')}</b>${p.auto ? ' <small>(trouvés d’après les fiches produits / Qui prévenir)</small>' : ''}` : '<b class="pl-sans">aucun choisi : cochez-les dans « Sa fiche » pour que nos commandes soient comptées</b>'}.</p>
@@ -855,6 +855,7 @@
       <section class="box" data-plx="ppr-liste" data-plx-def="1" data-resume="${P.length} restaurateur${P.length > 1 ? 's' : ''}"><h2>🤝 Restaurateur par restaurateur</h2>
         <form class="ppr-add" data-ppradd><label for="ppr-nom">Ajouter un restaurateur : tapez son nom</label><div class="row"><input id="ppr-nom" name="nom" list="ppr-props" placeholder="Nom du restaurant ou du traiteur" autocomplete="off" required><button type="submit" class="btn vt-or">➕ Ajouter</button></div>
         ${D.propositions.length ? `<p class="muted sm">Déjà connus : ${D.propositions.slice(0, 12).map(x => `<button type="button" class="lnk" data-pprprop="${esc(x.nom)}">${esc(x.nom)}</button>`).join(' · ')}</p>` : ''}</form>
+        ${P.length ? `<div class="ppr-selbar"><label class="chk"><input type="checkbox" id="ppr-tout"> Tout cocher</label><button type="button" class="btn ghost sm ppr-selret" id="ppr-retirer" disabled>🗑 Retirer la sélection</button></div>` : ''}
         ${P.length ? P.map(carte).join('') : '<p class="muted">Aucun restaurateur pour l’instant : ajoutez celui chez qui vous déposez des plateaux.</p>'}</section>
       <datalist id="ppr-livreurs">${D.livreurs.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="ppr-props">${D.propositions.map(x => `<option value="${esc(x.nom)}">${esc(x.source)}</option>`).join('')}</datalist>`;
   }
@@ -894,6 +895,19 @@
   }
   function plPretsBrancher() {
     const D = PL.prets; if (!D) return;
+    /* cases à cocher : retirer plusieurs restaurateurs d'un coup */
+    const cases = $$('[data-pprsel]'), btR = $('#ppr-retirer'), tout = $('#ppr-tout');
+    const majSel = () => { const n = cases.filter(c => c.checked).length; if (btR) { btR.disabled = !n; btR.textContent = n ? `🗑 Retirer la sélection (${n})` : '🗑 Retirer la sélection'; } if (tout) tout.checked = n > 0 && n === cases.length; };
+    cases.forEach(c => { c.addEventListener('change', majSel); c.addEventListener('click', e => e.stopPropagation()); });
+    tout?.addEventListener('change', () => { cases.forEach(c => { c.checked = tout.checked; }); majSel(); });
+    btR?.addEventListener('click', async () => {
+      const ids = cases.filter(c => c.checked).map(c => c.dataset.pprsel), L = D.partenaires.filter(p => ids.includes(p.id));
+      const enStock = L.filter(p => p.etat.solde > 0);
+      if (!confirm(`Retirer ${L.length > 1 ? `ces ${L.length} restaurateurs` : L[0]?.nom || 'ce restaurateur'} du suivi des plateaux, avec leur historique ?\n${L.map(p => '• ' + p.nom).join('\n')}${enStock.length ? `\n\n⚠ Attention, encore des plateaux en stock chez : ${enStock.map(p => `${p.nom} (${p.etat.solde})`).join(', ')}.` : ''}\n\nLeurs fiches contacts et fournisseurs ne sont pas touchées.`)) return;
+      btR.disabled = true;
+      try { const r = await api(A + '/plateaux/prets/retirer', { method: 'POST', body: { ids } }); toast(`${r.retires} restaurateur${r.retires > 1 ? 's' : ''} retiré${r.retires > 1 ? 's' : ''} du suivi.`); render(); }
+      catch (e) { toast(e.message, true); majSel(); }
+    });
     pprDictee(D);
     const ajouter = async nom => {
       const pr = D.propositions.find(x => x.nom.toLowerCase() === nom.trim().toLowerCase()) || {};
