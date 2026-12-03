@@ -898,6 +898,11 @@ async function createApp(opts = {}) {
   await require('./plateaux-repas').minimum3Plateaux(store);
   /* deux plateaux antillais tout composés (accras / boudin) au lieu d'un plateau à composer (Jean-Luc, 2026-12-03), une fois */
   { const f = await require('./plateaux-repas').antillaisDeux(store); if (f.length) log.log?.('[demarrage] Plateaux antillais tout composés : ' + f.join(', ')); }
+  /* plateau Soleil des îles à composer : « 2 samoussas » retiré, cuisse de poulet boucané ajoutée (Jean-Luc, 2026-12-03), une fois */
+  if (await require('./plateaux-repas').antillaisAComposer2(store)) log.log?.('[demarrage] Soleil des îles à composer : « 2 samoussas » retiré, poulet boucané ajouté');
+  /* troisième plateau antillais tout composé : rougail saucisse (Jean-Luc, 2026-12-03), une fois */
+  if (await require('./plateaux-repas').antillaisRougail(store)) log.log?.('[demarrage] Plateau Marché créole (rougail saucisse) créé');
+  { const f = await require('./plateaux-repas').sansGateauEntier(store); if (f.length) log.log?.('[demarrage] Gâteau entier retiré des photos : ' + f.join(', ')); }
   /* vignette du Soleil des îles : fondant au chocolat retiré, accras en premier (Jean-Luc, 2026-12-03), une fois */
   /* filtre Halal de la page Plateaux repas : cases pré-cochées une fois, à vérifier (Jean-Luc, 2026-12-03) */
   { const f = await require('./plateaux-froids-monde').halalPlateaux(store); if (f.length) log.log?.('[demarrage] Plateaux halal (à vérifier) : ' + f.join(', ')); }

@@ -841,8 +841,8 @@ const idOpt = label => label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, 
 const groupePlateau = (id, titre, singulier, aide, labels) => ({ id, titre, singulier, unite: singulier, par: 'plateau', mode: 'quantites', minParVariete: 1, facultatif: false,
   aide, options: labels.map(label => ({ id: idOpt(label), label, supCents: 0 })) });
 const ANTILLAIS_CHOIX = {
-  entree: ['4 accras de morue', '2 samoussas', '2 samoussas au poulet', '2 samoussas aux légumes', '1 boudin créole'], /* nombre en tête : pas de « 1 portion = … » ajouté */
-  plat: ['Colombo de poulet et son riz', 'Colombo de porc et son riz', 'Rougail saucisse et son riz'],
+  entree: ['4 accras de morue', '2 samoussas au poulet', '2 samoussas aux légumes', '1 boudin créole'], /* nombre en tête : pas de « 1 portion = … » ajouté */
+  plat: ['Colombo de poulet et son riz', 'Colombo de porc et son riz', 'Rougail saucisse et son riz', 'Cuisse de poulet boucané et son riz'],
   dessert: ['Fondant au chocolat', 'Salade de fruits exotiques', 'Gâteau à l’ananas fait maison'],
 };
 const GROUPES_ANTILLAIS = [
@@ -851,13 +851,13 @@ const GROUPES_ANTILLAIS = [
   groupePlateau('dessert', 'Votre dessert', 'dessert', 'Un dessert par plateau. Indiquez combien de chaque.', ANTILLAIS_CHOIX.dessert),
 ];
 const SOUS_PHOTO_ANTILLAIS = ['Un repas complet aux couleurs des Antilles, composé à votre goût pour chaque plateau :', '',
-  '- **Entrée au choix** : 4 accras de morue, 2 samoussas, 2 samoussas au poulet, 2 samoussas aux légumes ou 1 boudin créole',
-  '- **Plat au choix** : colombo de poulet, colombo de porc ou rougail saucisse, servi avec son riz',
+  '- **Entrée au choix** : 4 accras de morue, 2 samoussas au poulet, 2 samoussas aux légumes ou 1 boudin créole',
+  '- **Plat au choix** : colombo de poulet, colombo de porc, rougail saucisse ou cuisse de poulet boucané, servi avec son riz',
   '- **Pain** : petit pain individuel',
   '- **Dessert au choix** : fondant au chocolat, salade de fruits exotiques ou gâteau à l’ananas fait maison',
   '- **Boisson au choix** : Coca-Cola (canette), Coca-Cola Zéro (canette), eau Evian (50 cl), eau pétillante San Pellegrino (50 cl) ou jus d’orange (canette)', '',
   LIVRE, DELAI];
-const EXTRAIT_ANTILLAIS = 'À composer : entrée, plat, dessert et boisson au choix · Accras, samoussas ou boudin · Colombo ou rougail · Pain individuel.';
+const EXTRAIT_ANTILLAIS = 'À composer : entrée, plat, dessert et boisson au choix · Accras, samoussas ou boudin · Colombo, rougail ou poulet boucané · Pain individuel.';
 async function antillaisAuChoix(store) {
   if (await store.get('_migr/plateauAntillaisAuChoix')) return;
   const p = await store.get('produits/' + ANTILLAIS.slug);
@@ -2113,4 +2113,89 @@ async function minimum3Plateaux(store) {
   await store.set('_migr/plateauxMinimum3', { at: now });
 }
 
-module.exports = { minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-12-03) : coquille sur le plateau « Soleil des îles à composer » (masqué, gardé) : le choix « 2 samoussas », sans
+   précision, est retiré des entrées (restent accras, samoussas au poulet, samoussas aux légumes, boudin) ; « Cuisse de poulet boucané
+   et son riz » ajoutée aux plats au choix. Fiche produit, description et fiche technique (si elle n'a pas été saisie à la main). Une fois. */
+const BOUCANE = 'Cuisse de poulet boucané et son riz';
+const PHOTOS_CHOIX_ANT = {
+  '4 accras de morue': '/site/c/antilles-menus/accras-client-20261101.webp.webp',
+  '2 samoussas au poulet': '/site/c/antilles-site/samoussas-au-poulet-4-pieces-par-personne-1-20261101.webp.webp',
+  '2 samoussas aux légumes': '/site/c/antilles-site/samoussas-legumes-4-pieces-par-personne-1-20261101.webp.webp',
+  '1 boudin créole': '/site/c/antilles-site/boudin-antillais-40g-1-20261101.webp.webp',
+  'Colombo de poulet et son riz': '/site/c/antilles-site/colombo-de-poulet-1-20261101.webp.webp',
+  'Colombo de porc et son riz': '/site/c/antilles-site/colombo-de-porc-1-20261101.webp.webp',
+  'Rougail saucisse et son riz': '/site/c/antilles-site/rougail-saucisses-de-la-reunion-entree-plat-pour-minimum-6-personnes-1-20261101.webp.webp',
+  [BOUCANE]: '/site/c/antilles-menus/poulet-boucane.jpg.webp',
+  'Salade de fruits exotiques': '/site/c/antilles-site/salade-de-fruits-exotiques-1-20261101.webp.webp',
+  'Gâteau à l’ananas fait maison': '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp',
+};
+/* Jean-Luc (2026-12-03) : il manquait un plateau rougail saucisse parmi les plateaux antillais tout composés. Troisième plateau,
+   même modèle et même prix que le Soleil des îles (copie de sa fiche) : 5 accras de morue, rougail saucisse et son riz, pain, gâteau
+   à l'ananas. Fiche technique depuis fiches-estimations.js. Une fois. */
+const MARCHE_CREOLE_SLUG = 'plateau-repas-marche-creole';
+async function antillaisRougail(store) {
+  if (await store.get('_migr/plateauAntillaisRougail')) return false;
+  const ref = await store.get('produits/' + SOLEIL_ACCRAS_SLUG), now = new Date().toISOString();
+  let fait = false;
+  if (ref && !(await store.get('produits/' + MARCHE_CREOLE_SLUG))) {
+    const titre = 'Plateau Marché créole (antillais)';
+    const extrait = '5 accras de morue · Rougail saucisse et son riz · Gâteau à l’ananas fait maison.';
+    const seoTitre = `${titre} | Magnolia Traiteur`;
+    const seoDescription = 'Plateau repas antillais fait maison : 5 accras de morue, rougail saucisse et son riz, gâteau à l’ananas. Livré au bureau en Essonne.';
+    const sousPhoto = (ref.sousPhoto || []).map(l => /^- \*\*Plat/.test(l) ? '- **Plat, à réchauffer 2 minutes** : rougail saucisse, saucisses fumées mijotées à la tomate et aux épices, et son riz (340 g)'
+      : /^Vous préférez/.test(l) ? 'Vous préférez le colombo de poulet ? Choisissez notre plateau Soleil des îles (avec 5 accras) ou Case créole (avec 2 boudins créoles).' : l);
+    await store.set('produits/' + MARCHE_CREOLE_SLUG, { ...ref, id: MARCHE_CREOLE_SLUG, slug: MARCHE_CREOLE_SLUG, titre, ordre: -0.8, statut: 'visible', extrait, description: [extrait], sousPhoto,
+      photos: [PHOTOS_CHOIX_ANT['Rougail saucisse et son riz'], PHOTOS_CHOIX_ANT['4 accras de morue']].map((src, i) => ({ src, alt: ['Rougail saucisse et son riz', 'Accras de morue'][i] })), /* pas le gâteau entier : une seule part par plateau */
+      seoTitre, seoDescription, seoAuto: { titre: seoTitre, description: seoDescription }, creeLe: now, updatedAt: now });
+    if (!(await store.get('fichesTechniques/' + MARCHE_CREOLE_SLUG))) await store.set('fichesTechniques/' + MARCHE_CREOLE_SLUG, { ...require('./fiches-techniques').nette(require('./fiches-estimations').ficheEstimee(MARCHE_CREOLE_SLUG)), id: MARCHE_CREOLE_SLUG, majLe: now, majPar: 'Estimation (moyennes Île-de-France)' });
+    fait = true;
+  }
+  const r = await store.get('rubriques/' + SLUG), t = r?.textesSections?.['plateaux-jour'];
+  const A = 'Le Soleil des îles et la Case créole, nos deux plateaux antillais déjà composés';
+  if (fait && t && t.includes(A)) await store.set('rubriques/' + SLUG, { ...r, textesSections: { ...r.textesSections, 'plateaux-jour': t.replace(A, 'Le Soleil des îles, la Case créole et le Marché créole, nos trois plateaux antillais déjà composés') } });
+  await store.set('_migr/plateauAntillaisRougail', { at: now });
+  return fait;
+}
+/* Jean-Luc (2026-12-03) : le gâteau à l'ananas ENTIER ne doit pas être montré sur les plateaux tout composés (une seule part par plateau) :
+   photo retirée de la galerie du Soleil des îles et de la Case créole (en attendant une photo d'une seule part). Une fois. */
+const GATEAU_ENTIER = '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp';
+async function sansGateauEntier(store) {
+  if (await store.get('_migr/antillaisSansGateauEntier')) return [];
+  const faits = [];
+  for (const slug of [SOLEIL_ACCRAS_SLUG, CASE_CREOLE_SLUG, MARCHE_CREOLE_SLUG]) {
+    const p = await store.get('produits/' + slug);
+    if (!p || !(p.photos || []).some(x => (x?.src || x) === GATEAU_ENTIER) || p.photos.length < 2) continue;
+    await store.set('produits/' + slug, { ...p, photos: p.photos.filter(x => (x?.src || x) !== GATEAU_ENTIER), updatedAt: new Date().toISOString() });
+    faits.push(slug);
+  }
+  await store.set('_migr/antillaisSansGateauEntier', { at: new Date().toISOString(), faits });
+  return faits;
+}
+async function antillaisAComposer2(store) {
+  if (await store.get('_migr/antillaisAComposer2')) return false;
+  const p = await store.get('produits/' + ANTILLAIS.slug), now = new Date().toISOString();
+  if (p) {
+    const groupes = (p.groupes || []).map(g => g.id === 'entree' ? { ...g, options: g.options.filter(o => o.label !== '2 samoussas') }
+      : g.id === 'plat' && !g.options.some(o => o.label === BOUCANE) ? { ...g, options: [...g.options, { id: idOpt(BOUCANE), label: BOUCANE, supCents: 0 }] } : g)
+      /* une photo à côté de chaque choix (photos du Buffet antillais), si le choix n'en a pas déjà une */
+      .map(g => ['entree', 'plat', 'dessert'].includes(g.id) ? { ...g, options: g.options.map(o => !o.photos?.length && PHOTOS_CHOIX_ANT[o.label] ? { ...o, photos: [PHOTOS_CHOIX_ANT[o.label]] } : o) } : g);
+    const sousPhoto = (p.sousPhoto || []).map(l => l.replace(/^(- \*\*Entrée au choix\*\* : .*?), 2 samoussas, /, '$1, ')
+      .replace('colombo de poulet, colombo de porc ou rougail saucisse, servi avec son riz', 'colombo de poulet, colombo de porc, rougail saucisse ou cuisse de poulet boucané, servi avec son riz'));
+    const ext = t => typeof t === 'string' ? t.replace('Colombo ou rougail', 'Colombo, rougail ou poulet boucané') : t;
+    await store.set('produits/' + ANTILLAIS.slug, { ...p, groupes, sousPhoto, extrait: ext(p.extrait), description: (p.description || []).map(ext), updatedAt: now });
+  }
+  const f = await store.get('fichesTechniques/' + ANTILLAIS.slug);
+  if (f && /^Estimation|^Claude/.test(f.majPar || '')) {
+    const els = (f.elements || []).filter(e => !(/choix/i.test(e.titre || '') && e.nom === '2 samoussas'));
+    if (!els.some(e => e.nom === BOUCANE)) {
+      const i = els.map(e => /^Plat/i.test(e.titre || '')).lastIndexOf(true);
+      const n = require('./fiches-estimations').ficheEstimee(ANTILLAIS.slug).elements.find(e => e.nom === BOUCANE);
+      if (n) els.splice(i + 1, 0, n);
+    }
+    await store.set('fichesTechniques/' + ANTILLAIS.slug, { ...f, elements: els, majLe: now });
+  }
+  await store.set('_migr/antillaisAComposer2', { at: now });
+  return !!p;
+}
+
+module.exports = { sansGateauEntier, antillaisRougail, MARCHE_CREOLE_SLUG, antillaisAComposer2, minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
