@@ -4359,7 +4359,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const id = (await store.list('produits')).find(d => (d.data?.slug || d.id) === p.slug)?.id || p.slug, f = await store.get('produits/' + id);
     if (!f) return res.status(404).json({ error: 'Plateau introuvable.' });
     const rupture = req.body?.affiche === false;
-    await store.set('produits/' + id, { ...f, rupture, updatedAt: new Date().toISOString() });
+    /* plateau masqué (ex. gamme resserrée du 2026-12-03) recoché : remis en ligne, sans renvoi de son adresse (Jean-Luc, 2026-12-03) */
+    const n = { ...f, rupture, updatedAt: new Date().toISOString() };
+    if (!rupture && n.statut === 'masque') { n.statut = 'visible'; delete n.redirigeVers; delete n.avantGamme8; }
+    await store.set('produits/' + id, n);
     cat.invalidate(); audit(req.ctx, 'plateaux repas : ' + (rupture ? 'retiré (rupture)' : 'remis en vente'), 'produits/' + id, PCMD.nomPlateau(p.titre));
     res.json({ ok: true, slug: p.slug, rupture });
   }));
@@ -4679,7 +4682,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
       aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte,
-      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture, masque: p.statut === 'masque' && !p.enRupture })).sort((a, b) => (a.masque - b.masque) || (a.rupture - b.rupture)), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), origine: CMDP.origineDe(p) || 'autre' })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
