@@ -3814,3 +3814,6 @@ span.pl-tag { cursor: default; }
 .pm-cout label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .pm-total.pm-ct { background: #1f3d33; } .pm-total.pm-cp { background: #5b4a2e; }
 .pm-cout .pm-total { white-space: nowrap; width: auto; min-width: 0; }
+.pm-reprise { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #e3d8c3; border-radius: 14px; background: #fbf7ef; }
+.pm-reprise summary { cursor: pointer; font-weight: 700; }
+.pm-reprise ul { margin: 6px 0 0; padding-left: 20px; }
