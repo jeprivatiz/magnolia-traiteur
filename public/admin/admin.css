@@ -3596,3 +3596,23 @@ span.pl-tag { cursor: default; }
 .pl-g-ph img, .pl-g-ph .pl-vit-ph { display: block; }
 .pl-g-nom { color: inherit; text-decoration: none; }
 .pl-g-nom:hover b { text-decoration: underline; color: #1d3b2f; }
+/* micro-ondes prêtés (Jean-Luc, 2026-12-03) */
+.mo-h3 { margin: 16px 0 8px; font-size: 1rem; color: #1d3b2f; }
+.mo-app { display: flex; gap: 14px; align-items: flex-start; background: #fffaf0; border: 1px solid #e2c98f; border-radius: 12px; padding: 12px; }
+.mo-app-c { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.mo-photo { flex: 0 0 150px; height: 150px; border-radius: 10px; background: #fff; border: 1.5px dashed #cdbf9f; display: flex; align-items: center; justify-content: center; overflow: hidden; text-align: center; color: #7a6a4f; font-size: .9rem; padding: 6px; }
+.mo-photo img { width: 100%; height: 100%; object-fit: contain; }
+.mo-ph-b { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mo-ph-b input[type=url] { flex: 1; min-width: 220px; }
+.mo-t { display: flex; gap: 12px; align-items: flex-start; }
+.mo-t > img { width: 64px; height: 64px; object-fit: contain; background: #fff; border: 1px solid #e6dcc6; border-radius: 10px; flex: 0 0 64px; }
+.mo-ic { font-size: 2rem; line-height: 64px; width: 64px; text-align: center; background: #f6f1e6; border-radius: 10px; flex: 0 0 64px; }
+.mo-manque { color: #b3402f; font-weight: 600; }
+.mo-alerte { margin: 6px 0 0; color: #8a1f17; background: #fdecea; border: 1px solid #e8b4ae; border-radius: 8px; padding: 6px 10px; font-weight: 600; font-size: .9rem; }
+.mo-c.mo-rep { border-color: #e8b4ae; }
+.mo-det { margin: 10px 0 0; border: 1px dashed #cdbf9f; border-radius: 10px; padding: 8px 12px; background: #fffdf8; }
+.mo-det summary { cursor: pointer; font-weight: 600; }
+.mo-det form { margin-top: 10px; display: grid; gap: 8px; }
+.mo-det form > button { justify-self: start; }
+.mo-l2 { grid-column: span 2; }
+@media (max-width: 700px) { .mo-app { flex-direction: column; align-items: stretch; } .mo-photo { flex: none; width: 100%; height: 200px; } .mo-l2 { grid-column: 1 / -1; } }

@@ -4621,6 +4621,151 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     } catch (e) { log.error?.(e); }
     res.json({ ok: true });
   }));
+  /* ---------- prêt gratuit de micro-ondes (Jean-Luc, 2026-12-03) : contrat en ligne signé à distance, suivi pose / restitution ---------- */
+  const PMO = require('./pret-micro-ondes');
+  const DPMO = 'pretsMicroOndes/';
+  const pmoListe = async () => (await store.list('pretsMicroOndes')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const pmoParToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await pmoListe()).find(d => d.token === t) || null : null;
+  const pmoPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/pret-micro-ondes/' + d.token }; };
+  /* commandes de plateaux du client (retrouvé par son e-mail) : nombre et date de la dernière, pour la règle des 3 mois */
+  async function pmoCommandes(L) {
+    const cls = (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).filter(c => c && !c.supprime && c.email);
+    const parMail = new Map(cls.map(c => [String(c.email).toLowerCase(), c]));
+    const c = await cat.get(), bySlug = new Map(c.produits.map(p => [p.slug, p]));
+    const dv = (await store.list('devis')).map(x => x.data).filter(d => d && d.statut === 'accepte' && (d.lignes || []).some(l => { const p = bySlug.get(l.produit || l.slug); return p && PCMD.estPlateau(p); }));
+    const limite = new Date(Date.now() - PMO.MOIS_SANS_COMMANDE * 30.44 * 864e5).toISOString().slice(0, 10);
+    return L.map(d => {
+      const cl = d.clientId ? cls.find(x => x.id === d.clientId) : parMail.get(String(d.reponse?.email || d.email || '').toLowerCase());
+      if (!cl) return pmoPublic(d);
+      const mes = dv.filter(x => x.clientId === cl.id), dates = mes.map(x => x.evenement?.date || String(x.createdAt || '').slice(0, 10)).filter(Boolean).sort();
+      const derniere = dates[dates.length - 1] || '';
+      return { ...pmoPublic(d), client: { id: cl.id, nom: cl.nom, commandes: mes.length, derniere, aReprendre: d.statut === 'installe' && (!derniere || derniere < limite) && (d.pose?.date || '') < limite } };
+    });
+  }
+  A.get('/micro-ondes', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ prets: await pmoCommandes(await pmoListe()), lettre: PMO.LETTRE_DEFAUT, etats: PMO.ETATS, statuts: PMO.STATUTS, valeurDefautCents: PMO.VALEUR_DEFAUT_CENTS, commandesMin: PMO.COMMANDES_MIN, moisSansCommande: PMO.MOIS_SANS_COMMANDE, brevo: !!brevo.live });
+  }));
+  async function pmoEnvoyer(d, req) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
+    const lien = SITE + '/pret-micro-ondes/' + d.token;
+    const html = PMO.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
+    const texte = PMO.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nCompléter et signer le contrat de prêt : ' + lien;
+    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Votre micro-ondes prêté par Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
+    d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
+    await store.set(DPMO + d.id, d);
+    return { ok: true };
+  }
+  A.post('/micro-ondes', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = PMO.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
+    const texte = String(b.texte || '').trim().slice(0, 6000) || PMO.LETTRE_DEFAUT;
+    const R = (await cat.get()).reglages || {};
+    if (b.apercu === 'contrat') return res.json({ ok: true, html: PMO.pageHtml({ d: { ...e, entreprise: e.entreprise || 'Entreprise exemple', responsable: e.responsable || 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }) });
+    if (b.apercu) return res.json({ ok: true, html: PMO.emailHtml({ texte, d: e, R, lien: SITE + '/pret-micro-ondes/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) });
+    if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
+    if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
+    if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
+    const now = new Date().toISOString();
+    const d = { id: 'mo_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(18).replace(/[^\w-]/g, 'x'), statut: 'envoye', ...e, clientId: String(b.clientId || '').slice(0, 40), texte, par: req.ctx.name || '', parId: req.ctx.uid || '', parEmail: req.ctx.email || '', createdAt: now, envois: [] };
+    await store.set(DPMO + d.id, d);
+    const r = await pmoEnvoyer(d, req);
+    audit(req.ctx, 'contrat de prêt de micro-ondes envoyé', DPMO + d.id, `${d.entreprise} · ${d.email}`);
+    if (r.erreur) return res.status(502).json({ error: r.erreur + ' Le contrat est gardé : utilisez « Renvoyer ».', pret: pmoPublic(d) });
+    res.json({ ok: true, pret: pmoPublic(d) });
+  }));
+  A.post('/micro-ondes/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le contrat est déjà signé.' });
+    if (isEmail(req.body?.email)) d.email = String(req.body.email).trim().toLowerCase();
+    const r = await pmoEnvoyer(d, req);
+    if (r.erreur) return res.status(502).json({ error: r.erreur });
+    res.json({ ok: true, pret: pmoPublic(d) });
+  }));
+  /* l'appareil (marque, modèle, n° de série, valeur, photo) : libre avant la signature ; ensuite, seules les cases vides se complètent (à la pose) */
+  A.put('/micro-ondes/:id/appareil', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    const b = req.body || {}, avant = d.appareil || {};
+    if (b.photo && !PMO.photoOk(b.photo)) return res.status(400).json({ error: 'Photo refusée : envoyez une image ou collez l’adresse d’une image (https://…).' });
+    const neuf = PMO.nettoyerAppareil(b, avant), verrou = [];
+    if (d.reponse) {
+      const today = aujourdhui(); d.ajoutsPose = d.ajoutsPose || {};
+      for (const k of ['marque', 'modele', 'serie', 'photo', 'accessoires']) {
+        if (neuf[k] === avant[k]) continue;
+        if (avant[k]) { verrou.push(k); neuf[k] = avant[k]; } else { d.ajoutsPose[k] = today; }
+      }
+      if (neuf.valeurCents !== avant.valeurCents) { verrou.push('valeur'); neuf.valeurCents = avant.valeurCents; }
+      if (neuf.etat !== avant.etat) { d.ajoutsPose.etat = today; }
+      if (verrou.length && !Object.keys(neuf).some(k => neuf[k] !== avant[k])) return res.status(400).json({ error: 'Le contrat est signé : ce qui y figure ne peut plus changer. Seules les cases vides se complètent à la pose.' });
+    }
+    d.appareil = neuf; d.updatedAt = new Date().toISOString();
+    await store.set(DPMO + d.id, d);
+    audit(req.ctx, 'micro-ondes prêté : appareil', DPMO + d.id, `${d.entreprise} · ${PMO.nomAppareil(neuf)}${neuf.serie ? ' · ' + neuf.serie : ''}`);
+    res.json({ ok: true, pret: pmoPublic(d), verrou });
+  }));
+  /* pose chez le client, restitution (même appareil vérifié), annulation */
+  A.post('/micro-ondes/:id/etape', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    const b = req.body || {}, now = new Date().toISOString(), date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : aujourdhui();
+    const etat = PMO.ETATS.includes(b.etat) ? b.etat : String(b.etat || '').slice(0, 60), note = String(b.note || '').slice(0, 400);
+    if (b.etape === 'pose') {
+      if (!d.reponse) return res.status(400).json({ error: 'Le contrat n’est pas encore signé : faites-le signer avant la pose.' });
+      d.pose = { date, etat, note, par: req.ctx.name || '', at: now }; d.statut = 'installe';
+    } else if (b.etape === 'retour') {
+      if (d.statut !== 'installe') return res.status(400).json({ error: 'Le micro-ondes n’est pas noté comme installé.' });
+      if (!b.memeAppareil) return res.status(400).json({ error: 'Vérifiez que c’est bien le même appareil (n° de série) et cochez la case.' });
+      d.retour = { date, etat, note, memeAppareil: true, par: req.ctx.name || '', at: now }; d.statut = 'restitue';
+    } else if (b.etape === 'annuler') {
+      d.statut = 'annule'; d.annulation = { at: now, par: req.ctx.name || '' };
+    } else if (b.etape === 'reprendre') {
+      d.statut = d.retour ? 'restitue' : d.pose ? 'installe' : d.reponse ? 'signe' : 'envoye'; d.annulation = null;
+    } else return res.status(400).json({ error: 'Étape inconnue.' });
+    d.updatedAt = now;
+    await store.set(DPMO + d.id, d);
+    audit(req.ctx, 'micro-ondes prêté : ' + b.etape, DPMO + d.id, d.entreprise);
+    res.json({ ok: true, pret: pmoPublic(d) });
+  }));
+  A.delete('/micro-ondes/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le contrat est signé : il est gardé (utilisez « Annuler » si le prêt ne se fait pas).' });
+    await store.delete(DPMO + d.id);
+    audit(req.ctx, 'contrat de prêt de micro-ondes effacé', DPMO + d.id, d.entreprise);
+    res.json({ ok: true });
+  }));
+  /* le contrat en ligne (sans connexion) : l'entreprise le complète et signe ; ensuite, il montre le contrat signé */
+  app.get('/pret-micro-ondes/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(PMO.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM', appareil: PMO.nettoyerAppareil({}) }, R, token: 'apercu', siteUrl: SITE }));
+    const d = await pmoParToken(req.params.token);
+    if (!d) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(PMO.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/pret-micro-ondes/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await pmoParToken(req.params.token);
+    if (!d || d.statut === 'annule') return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (d.reponse) return res.status(409).json({ error: 'Ce contrat est déjà signé.' });
+    const x = PMO.lireReponse(req.body || {});
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    x.reponse.responsable = nomPropre(x.reponse.responsable);
+    x.reponse.appareil = { ...(d.appareil || {}) }; /* l'appareil tel qu'il figurait au moment de la signature */
+    d.reponse = x.reponse; d.statut = 'signe'; d.rempliLe = new Date().toISOString(); d.rempliIp = req.ip || '';
+    await store.set(DPMO + d.id, d);
+    log.log?.(`[micro-ondes] contrat signé : ${x.reponse.raisonSociale}`);
+    const lien = SITE + '/admin#/plateaux/microondes', sms = PMO.alerteTexte(d);
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/pret-micro-ondes/' + d.token)}">Voir le contrat signé</a></p>`;
+    const sujet = `Contrat de prêt de micro-ondes signé : ${x.reponse.raisonSociale}`;
+    try {
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+      await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+    res.json({ ok: true });
+  }));
   /* envoyer la facture de la commande au client (e-mail et/ou SMS) : créée si besoin */
   A.post('/plateaux/:id/facture', sameSite, json, wrap(async (req, res) => {
     if (!req.ctx.droits.factures) return refus(res, 'factures');
