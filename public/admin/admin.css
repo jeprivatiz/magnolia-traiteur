@@ -3616,3 +3616,9 @@ span.pl-tag { cursor: default; }
 .mo-det form > button { justify-self: start; }
 .mo-l2 { grid-column: span 2; }
 @media (max-width: 700px) { .mo-app { flex-direction: column; align-items: stretch; } .mo-photo { flex: none; width: 100%; height: 200px; } .mo-l2 { grid-column: 1 / -1; } }
+/* mandats de prélèvement SEPA (Plateaux repas › Mandats SEPA) */
+.ms-besoin { margin: 12px 0 0; background: #fff; border: 1px solid #e2c98f; border-radius: 10px; padding: 10px 14px; }
+.ms-besoin summary { cursor: pointer; font-weight: 600; color: #1d3b2f; }
+.ms-besoin ol { margin: 10px 0 6px; padding-left: 22px; line-height: 1.55; }
+.ms-besoin li { margin: 0 0 6px; }
+.ms-type { background: #f8f4ea; border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; }

@@ -2255,6 +2255,25 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (pg?.texte && !/virement instantané/.test(pg.texte) && pg.texte.includes(L)) await store.set('pages/' + pid, { ...pg, texte: pg.texte.replace(L, L + plus) });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvVirementInstantane: true });
   }
+  /* CGV : clients en compte par mandat SEPA ou chèque de caution (Jean-Luc, 2026-12-03) ; les règles « 20 commandes » et
+     « 20 plateaux » disparaissent. Une fois, dans le texte en ligne, seulement les phrases encore intactes. */
+  const RCgvSepa = await store.get('site/reglages');
+  if (RCgvSepa && !RCgvSepa.cgvSepa) {
+    const pid = slugify('/cgv'), pg = await store.get('pages/' + pid);
+    if (pg?.texte) {
+      const neuf = fs.readFileSync(require('path').join(__dirname, '..', 'data', 'cgv-traiteur.txt'), 'utf8');
+      const ligne = neuf.split('\n').find(l => /^Paiement sur facture à 30 jours/.test(l));
+      const avant = "(après 20 commandes, après 20 plateaux repas commandés, ou contre un chèque de caution non encaissé d'au moins 1 000 €)";
+      const apres = "(contre la signature d'un mandat de prélèvement SEPA, ou contre un chèque de caution non encaissé d'au moins 1 000 € déposé à notre service comptabilité)";
+      const payAvant = "La facture est payable par virement ou par chèque dans les 30 jours suivant sa date,";
+      const payApres = ligne.slice(ligne.indexOf('La facture est payable'), ligne.indexOf('sinon par virement ou par chèque,') + 'sinon par virement ou par chèque,'.length);
+      let t = pg.texte;
+      if (t.includes(avant)) t = t.replace(avant, apres);
+      if (t.includes(payAvant)) t = t.replace(payAvant, payApres);
+      if (t !== pg.texte) await store.set('pages/' + pid, { ...pg, texte: t, texteAvantSepa: pg.texte });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), cgvSepa: true });
+  }
   /* recherche multicritère de la page Lieux (Jean-Luc, 2026-11-23) : type de lieu, département et événements repris
      des fiches du brouillon. Une fois, sans écraser ce qui a été saisi au back-office (Back-office > Lieux). */
   const RLx = await store.get('site/reglages');

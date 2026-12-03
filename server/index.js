@@ -2564,7 +2564,7 @@ async function createApp(opts = {}) {
       else if (before?.compte) data.compte = before.compte;
     }
     if (coll === 'clients' && data.enCompte && !before?.enCompte) {
-      if (cautionDe(data) < CPT.CAUTION_MIN_CENTS && (await nbCommandesPayees(id)) < EN_COMPTE_MIN && (await nbPlateauxCommandes(id)) < EN_COMPTE_PLATEAUX) return res.status(400).json({ error: `Un client passe « en compte » avec une caution d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}, ou à partir de ${EN_COMPTE_MIN} commandes, ou de ${EN_COMPTE_PLATEAUX} plateaux commandés.` });
+      if (cautionDe(data) < CPT.CAUTION_MIN_CENTS && !(await sepaDe({ id, ...data }))) return res.status(400).json({ error: `Un client passe « en compte » avec un mandat de prélèvement SEPA signé, ou avec un chèque de caution d’au moins ${euros(CPT.CAUTION_MIN_CENTS)} (non encaissé).` });
       const sc = await siretClient(data);
       if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
     }
@@ -4453,18 +4453,15 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement par virement ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, virement: actif });
   }));
-  /* clients « en compte » (Jean-Luc, 2026-12-02) : seulement à partir de 10 commandes payées
-     (commandes du site/back-office réglées + commandes gagnées de l'ancien CRM) */
-  const EN_COMPTE_MIN = 20, EN_COMPTE_PLATEAUX = 20; /* Jean-Luc, 2026-12-02 : 20 commandes, ou 20 plateaux au total, ou une caution */
-  async function nbPlateauxCommandes(clientId) {
-    if (!clientId) return 0;
-    const c = await cat.get(), bySlug = new Map(c.produits.map(p => [p.slug, p]));
-    let n = 0;
-    for (const { data: d } of await store.list('devis')) {
-      if (!d || d.clientId !== clientId || d.statut !== 'accepte') continue;
-      for (const l of d.lignes || []) { const p = bySlug.get(l.produit || l.slug); if (p && PCMD.estPlateau(p)) n += Math.max(0, +l.qte || 0); }
-    }
-    return Math.round(n);
+  /* clients « en compte » (Jean-Luc, 2026-12-03) : deux façons d'ouvrir un compte, un mandat de prélèvement SEPA signé
+     ou un chèque de caution non encaissé (les anciennes règles « 20 commandes » et « 20 plateaux » sont supprimées) */
+  const DMSEPA = 'mandatsSepa/', SEPA = require('./mandat-sepa');
+  const msListe = async () => (await store.list('mandatsSepa')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  /* le mandat SEPA signé (en vigueur) d'un client : relié à sa fiche, sinon retrouvé par son e-mail */
+  async function sepaDe(c) {
+    if (!c) return null;
+    const mail = String(c.email || '').toLowerCase();
+    return (await msListe()).find(m => m.statut === 'signe' && (m.clientId ? m.clientId === c.id : mail && String(m.email || '').toLowerCase() === mail)) || null;
   }
   const codeCompte = () => { const A0 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let x = ''; for (const b of require('crypto').randomBytes(6)) x += A0[b % A0.length]; return x; };
   async function nbCommandesPayees(clientId) {
@@ -4486,7 +4483,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* caution (Jean-Luc, 2026-12-02) : chèque non encaissé d'au moins 1 000 € ; le plafond du compte = le montant de la caution */
   const CPT = require('./compte-client');
   const cautionDe = c => Math.round(+c?.compte?.cautionCents || 0);
-  const plafondDe = c => cautionDe(c) >= CPT.CAUTION_MIN_CENTS ? cautionDe(c) : COMPTE_PLAFOND_CENTS;
+  const plafondDe = c => cautionDe(c) >= CPT.CAUTION_MIN_CENTS ? cautionDe(c) : +c?.compte?.plafondCents >= CPT.CAUTION_MIN_CENTS ? Math.round(+c.compte.plafondCents) : COMPTE_PLAFOND_CENTS; /* mandat SEPA : montant choisi à l'ouverture */
   async function siretClient(c) {
     const e = c?.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
     const siret = String(e?.siret || c?.siret || '').replace(/\s/g, '');
@@ -4522,14 +4519,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       G.get(k).clients.push({ id: c.id, nom: c.nom, email: c.email || '', tel: c.tel || '', commandes: await nbCommandesPayees(c.id), ...(await compteClient(c.id)) });
     }
     const entreprises = [...G.values()].map(g => ({ ...g, encoursCents: g.clients.reduce((t, c) => t + c.encoursCents, 0), plafondCents: Math.max(...g.clients.map(c => c.plafondCents)), cautionCents: g.clients.reduce((t, c) => t + (c.cautionCents || 0), 0), retard: g.clients.flatMap(c => c.retard), bloque: g.clients.some(c => c.bloque) })).sort((a, b) => b.encoursCents - a.encoursCents);
-    res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, minimum: EN_COMPTE_MIN, entreprises });
+    res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, entreprises });
   }));
   A.get('/clients/:id/en-compte', wrap(async (req, res) => {
     const c = await store.get('clients/' + req.params.id);
     const n = await nbCommandesPayees(req.params.id), sc = await siretClient(c), cp = await compteClient(req.params.id);
-    const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : n < EN_COMPTE_MIN ? '' : '';
-    const caution = cautionDe(c) >= CPT.CAUTION_MIN_CENTS, np = await nbPlateauxCommandes(req.params.id);
-    res.json({ commandes: n, plateaux: np, minPlateaux: EN_COMPTE_PLATEAUX, minimum: EN_COMPTE_MIN, possible: (n >= EN_COMPTE_MIN || np >= EN_COMPTE_PLATEAUX || caution) && !manque, siretOk: !!(sc.entreprise && sc.siret), manque, ...cp, delaiJours: COMPTE_DELAI_JOURS, cautionMinCents: CPT.CAUTION_MIN_CENTS, demande: await demandeCompteDe(req.params.id) });
+    const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : '';
+    const caution = cautionDe(c) >= CPT.CAUTION_MIN_CENTS, ms = await sepaDe(c ? { id: req.params.id, ...c } : null);
+    res.json({ commandes: n, sepa: ms ? { rum: ms.rum, type: ms.type, signeLe: ms.signeLe, token: ms.token } : null, possible: (caution || !!ms) && !manque, siretOk: !!(sc.entreprise && sc.siret), manque, ...cp, delaiJours: COMPTE_DELAI_JOURS, cautionMinCents: CPT.CAUTION_MIN_CENTS, demande: await demandeCompteDe(req.params.id) });
   }));
   /* ---------- demandes d'ouverture de compte (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM ---------- */
   const DCPT = 'demandesCompte/';
@@ -4541,7 +4538,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }
   const dcPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/compte-client/' + d.token }; };
   A.get('/comptes-demandes', wrap(async (req, res) => {
-    res.set('Cache-Control', 'no-store').json({ demandes: (await dcListe()).map(dcPublic), lettre: CPT.LETTRE_DEFAUT, montants: CPT.MONTANTS, minimum: CPT.CAUTION_MIN_CENTS, statuts: CPT.STATUTS, brevo: !!brevo.live });
+    const L = await dcListe(), M = new Map((await msListe()).map(m => [m.id, m]));
+    for (const d of L) if (d.mandat?.id) { const m = M.get(d.mandat.id); d.mandat = { ...d.mandat, signe: m?.statut === 'signe', statut: m?.statut || 'efface' }; }
+    res.set('Cache-Control', 'no-store').json({ demandes: L.map(dcPublic), lettre: CPT.LETTRE_DEFAUT, montants: CPT.MONTANTS, minimum: CPT.CAUTION_MIN_CENTS, statuts: CPT.STATUTS, brevo: !!brevo.live });
   }));
   async function dcEnvoyer(d, req) {
     const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
@@ -4598,9 +4597,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
     const r = d.reponse;
     if (!r) return res.status(400).json({ error: 'L’entreprise n’a pas encore rempli et signé le formulaire.' });
-    const b = req.body || {}, caution = Math.round(+b.cautionCents || 0);
-    if (!(caution >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Indiquez le montant du chèque de caution reçu (au moins ${euros(CPT.CAUTION_MIN_CENTS)}).` });
-    if (caution > CPT.CAUTION_MAX_CENTS) return res.status(400).json({ error: `Caution au-delà de ${euros(CPT.CAUTION_MAX_CENTS)} : vérifiez le montant.` });
+    const b = req.body || {}, parSepa = b.garantie === 'sepa', caution = parSepa ? 0 : Math.round(+b.cautionCents || 0);
+    let ms = null, plafondSepa = 0;
+    if (parSepa) {
+      ms = d.mandat?.id ? await store.get(DMSEPA + d.mandat.id) : null;
+      if (!ms || ms.statut !== 'signe') return res.status(400).json({ error: 'Le mandat de prélèvement SEPA n’est pas encore signé par l’entreprise.' });
+      plafondSepa = Math.round(+b.plafondCents || r.plafondCents || 0);
+      if (!(plafondSepa >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Le montant du compte est d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}.` });
+    } else {
+      if (!(caution >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Indiquez le montant du chèque de caution reçu (au moins ${euros(CPT.CAUTION_MIN_CENTS)}).` });
+      if (caution > CPT.CAUTION_MAX_CENTS) return res.status(400).json({ error: `Caution au-delà de ${euros(CPT.CAUTION_MAX_CENTS)} : vérifiez le montant.` });
+    }
+    const plafond = parSepa ? plafondSepa : caution;
     const now = new Date().toISOString();
     const { id: cid } = await upsertClient({ nom: nomPropre(r.responsable), email: r.email, tel: r.tel, societe: r.raisonSociale });
     const before = await store.get('clients/' + cid);
@@ -4616,18 +4624,21 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       await store.set('entreprises/' + cl.entrepriseId, e);
     } else cl.siret = r.siret;
     cl.enCompte = true;
-    cl.compte = { ...(before.compte || {}), code: before.compte?.code || codeCompte(), cautionCents: caution, cheque: String(b.cheque || '').slice(0, 40), banque: String(b.banque || '').slice(0, 60), recueLe: String(b.recueLe || now.slice(0, 10)).slice(0, 10), demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' };
-    cl.journal = [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: `💳 Compte client ouvert : caution de ${euros(caution)} reçue (chèque non encaissé${b.cheque ? ' n° ' + String(b.cheque).slice(0, 40) : ''}), ${euros(caution)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours.`, par: req.ctx.name || '' }];
+    cl.compte = parSepa
+      ? { ...(before.compte || {}), code: before.compte?.code || codeCompte(), garantie: 'sepa', plafondCents: plafond, sepa: { mandatId: ms.id, rum: ms.rum, type: ms.type, signeLe: ms.signeLe }, demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' }
+      : { ...(before.compte || {}), code: before.compte?.code || codeCompte(), garantie: 'caution', cautionCents: caution, cheque: String(b.cheque || '').slice(0, 40), banque: String(b.banque || '').slice(0, 60), recueLe: String(b.recueLe || now.slice(0, 10)).slice(0, 10), demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' };
+    cl.journal = [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: parSepa ? `💳 Compte client ouvert : mandat de prélèvement SEPA signé (RUM ${ms.rum}), ${euros(plafond)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours par prélèvement.` : `💳 Compte client ouvert : caution de ${euros(caution)} reçue (chèque non encaissé${b.cheque ? ' n° ' + String(b.cheque).slice(0, 40) : ''}), ${euros(caution)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours.`, par: req.ctx.name || '' }];
     cl.updatedAt = now;
     await store.set('clients/' + cid, cl);
     profilsCache = null;
-    d.statut = 'ouvert'; d.ouverture = { at: now, par: req.ctx.name || '', clientId: cid, entrepriseId: cl.entrepriseId || '', cautionCents: caution, cheque: cl.compte.cheque, banque: cl.compte.banque, recueLe: cl.compte.recueLe };
+    d.statut = 'ouvert'; d.ouverture = { at: now, par: req.ctx.name || '', clientId: cid, entrepriseId: cl.entrepriseId || '', garantie: parSepa ? 'sepa' : 'caution', plafondCents: plafond, cautionCents: caution, cheque: cl.compte.cheque || '', banque: cl.compte.banque || '', recueLe: cl.compte.recueLe || '' };
     await store.set(DCPT + d.id, d);
-    audit(req.ctx, 'compte client ouvert', 'clients/' + cid, `${r.raisonSociale} · caution ${euros(caution)}`);
+    if (ms && !ms.clientId) { ms.clientId = cid; await store.set(DMSEPA + ms.id, ms); }
+    audit(req.ctx, 'compte client ouvert', 'clients/' + cid, `${r.raisonSociale} · ${parSepa ? 'mandat SEPA ' + ms.rum : 'caution ' + euros(caution)}`);
     let prevenu = false;
     if (b.prevenir !== false) {
       const R = (await cat.get()).reglages || {}, M = R.entreprise || {};
-      const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(caution)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\nNous conservons votre chèque de caution sans l’encaisser.\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
+      const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(plafond)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours${parSepa ? ', par prélèvement SEPA à son échéance' : ''}.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\n${parSepa ? `Vos factures seront prélevées à leur échéance (mandat ${ms.rum}) : vous recevez chaque facture avant son prélèvement.` : 'Nous conservons votre chèque de caution sans l’encaisser.'}\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
       const x = await brevo.sendEmail({ to: r.email, name: r.responsable, replyTo: req.ctx.email || M.email || R.email, subject: `Votre compte client Magnolia Traiteur est ouvert`, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px;font-size:15px;line-height:1.55">${esc(txt).replace(/\n/g, '<br>')}<p><a href="${esc(SITE + '/compte-client/' + d.token)}">Revoir votre demande signée</a></p></div>`, text: txt }).catch(e => ({ error: e.message }));
       prevenu = !x?.error && !x?.skipped;
     }
@@ -4639,6 +4650,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(CPT.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }));
     const d = await dcParToken(req.params.token);
     if (!d) return next();
+    if (d.mandat?.id) { const m = await store.get(DMSEPA + d.mandat.id); d.mandat = { ...d.mandat, signe: m?.statut === 'signe' }; }
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(CPT.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
   }));
   app.post('/api/compte-client/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
@@ -4646,10 +4658,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const d = await dcParToken(req.params.token);
     if (!d) return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
     if (d.reponse) return res.status(409).json({ error: 'Cette demande est déjà signée.' });
-    const x = CPT.lireReponse(req.body || {});
+    const R0 = (await cat.get()).reglages || {};
+    const x = CPT.lireReponse(req.body || {}, { sepa: !!SEPA.icsNet(R0.entreprise?.ics) });
     if (x.erreur) return res.status(400).json({ error: x.erreur });
     x.reponse.responsable = nomPropre(x.reponse.responsable);
     d.reponse = x.reponse; d.statut = 'remplie'; d.rempliLe = new Date().toISOString(); d.rempliIp = req.ip || '';
+    /* garantie « prélèvement SEPA » : le mandat est préparé avec ce que l'entreprise vient d'écrire, elle le signe dans la foulée */
+    let mandat = null;
+    if (x.reponse.garantie === 'sepa') {
+      const r = x.reponse, fa = r.factIdentique ? [r.siegeAdresse, r.siegeCp, r.siegeVille] : [r.factAdresse, r.factCp, r.factVille];
+      mandat = await msCreer({ entreprise: r.raisonSociale, responsable: r.responsable, tel: r.tel, email: r.email, adresse: fa[0], cp: fa[1], ville: fa[2], type: 'CORE' }, { name: d.par, uid: d.parId, email: d.parEmail }, { demandeId: d.id });
+      d.mandat = { id: mandat.id, token: mandat.token, rum: mandat.rum, signe: false };
+    }
     await store.set(DCPT + d.id, d);
     log.log?.(`[compte client] demande signée : ${x.reponse.raisonSociale}`);
     /* l'équipe est prévenue (commercial qui a envoyé la demande + alertes de l'équipe) */
@@ -4662,7 +4682,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
       await alerterEquipe(sujet, html, sms);
     } catch (e) { log.error?.(e); }
-    res.json({ ok: true });
+    res.json({ ok: true, ...(mandat ? { mandat: '/mandat-sepa/' + mandat.token } : {}) });
   }));
   /* ---------- prêt gratuit de micro-ondes (Jean-Luc, 2026-12-03) : contrat en ligne signé à distance, suivi pose / restitution ---------- */
   const PMO = require('./pret-micro-ondes');
@@ -4801,6 +4821,129 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const lien = SITE + '/admin#/plateaux/microondes', sms = PMO.alerteTexte(d);
     const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/pret-micro-ondes/' + d.token)}">Voir le contrat signé</a></p>`;
     const sujet = `Contrat de prêt de micro-ondes signé : ${x.reponse.raisonSociale}`;
+    try {
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+      await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+    res.json({ ok: true });
+  }));
+  /* ---------- mandats de prélèvement SEPA (Jean-Luc, 2026-12-03) : signés en ligne, prélèvements lancés depuis Qonto ---------- */
+  const msParToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await msListe()).find(d => d.token === t) || null : null;
+  const msPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/mandat-sepa/' + d.token }; };
+  async function msCreer(e, ctx = {}, extra = {}) {
+    const now = new Date().toISOString();
+    const d = { id: 'ms_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(18).replace(/[^\w-]/g, 'x'), rum: SEPA.rum(), statut: 'envoye', ...SEPA.nettoyerEnvoi(e), texte: e.texte || SEPA.LETTRE_DEFAUT, clientId: String(e.clientId || '').slice(0, 40), par: ctx.name || '', parId: ctx.uid || '', parEmail: ctx.email || '', createdAt: now, envois: [], ...extra };
+    d.responsable = nomPropre(d.responsable);
+    await store.set(DMSEPA + d.id, d);
+    return d;
+  }
+  async function msEnvoyer(d, req) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
+    const lien = SITE + '/mandat-sepa/' + d.token;
+    const html = SEPA.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
+    const texte = SEPA.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nRemplir et signer le mandat de prélèvement : ' + lien;
+    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Mandat de prélèvement SEPA · Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
+    d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
+    await store.set(DMSEPA + d.id, d);
+    return { ok: true };
+  }
+  A.get('/mandats-sepa', wrap(async (req, res) => {
+    const R = (await cat.get()).reglages || {}, C = SEPA.creancier(R);
+    res.set('Cache-Control', 'no-store').json({ mandats: (await msListe()).map(msPublic), lettre: SEPA.LETTRE_DEFAUT, types: SEPA.TYPES, statuts: SEPA.STATUTS, ics: C.ics, icsValide: !!C.ics && SEPA.icsValide(C.ics), brevo: !!brevo.live });
+  }));
+  /* export des mandats signés (CSV pour Excel ou pour la banque) */
+  A.get('/mandats-sepa.csv', wrap(async (req, res) => {
+    audit(req.ctx, 'mandats SEPA exportés', 'mandatsSepa');
+    res.set('Cache-Control', 'no-store').set('Content-Disposition', `attachment; filename="mandats-sepa-${aujourdhui()}.csv"`).type('text/csv; charset=utf-8').send(SEPA.csv(await msListe()));
+  }));
+  A.post('/mandats-sepa', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = SEPA.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
+    const texte = String(b.texte || '').trim().slice(0, 6000) || SEPA.LETTRE_DEFAUT;
+    const R = (await cat.get()).reglages || {};
+    const ex = { ...e, entreprise: e.entreprise || 'Entreprise exemple', responsable: e.responsable || 'Prénom NOM', rum: 'MAGNOLIA-AAAAMMJJ-XXXXX' };
+    if (b.apercu === 'mandat') return res.json({ ok: true, html: SEPA.pageHtml({ d: ex, R, token: 'apercu', siteUrl: SITE }) });
+    if (b.apercu) return res.json({ ok: true, html: SEPA.emailHtml({ texte, d: ex, R, lien: SITE + '/mandat-sepa/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) });
+    if (!SEPA.creancier(R).ics) return res.status(400).json({ error: 'Indiquez d’abord votre identifiant créancier SEPA (ICS) dans Mon entreprise › Banque et paiement : il doit figurer sur le mandat.' });
+    if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
+    if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
+    if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
+    let clientId = String(b.clientId || '').slice(0, 40);
+    if (!clientId) { const c = (await store.list('clients')).find(x => x.data && !x.data.supprime && String(x.data.email || '').toLowerCase() === e.email); if (c) clientId = c.id; }
+    const d = await msCreer({ ...e, texte, clientId }, req.ctx);
+    const r = await msEnvoyer(d, req);
+    audit(req.ctx, 'mandat de prélèvement SEPA envoyé', DMSEPA + d.id, `${d.entreprise} · ${d.email} · ${d.rum}`);
+    if (r.erreur) return res.status(502).json({ error: r.erreur + ' Le mandat est gardé : utilisez « Renvoyer ».', mandat: msPublic(d) });
+    res.json({ ok: true, mandat: msPublic(d) });
+  }));
+  A.post('/mandats-sepa/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DMSEPA + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Mandat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le mandat est déjà signé.' });
+    if (!SEPA.creancier((await cat.get()).reglages || {}).ics) return res.status(400).json({ error: 'Indiquez d’abord votre identifiant créancier SEPA (ICS) dans Mon entreprise.' });
+    if (isEmail(req.body?.email)) d.email = String(req.body.email).trim().toLowerCase();
+    const r = await msEnvoyer(d, req);
+    if (r.erreur) return res.status(502).json({ error: r.erreur });
+    res.json({ ok: true, mandat: msPublic(d) });
+  }));
+  /* suivi : enregistré dans Qonto (oui/non), révoqué par le client, annulé, repris */
+  A.post('/mandats-sepa/:id/etape', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DMSEPA + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Mandat introuvable.' });
+    const b = req.body || {}, now = new Date().toISOString();
+    if (b.etape === 'banque') {
+      if (!d.reponse) return res.status(400).json({ error: 'Le mandat n’est pas encore signé.' });
+      d.banque = b.fait === false ? null : { at: now, par: req.ctx.name || '' };
+    } else if (b.etape === 'revoquer') {
+      if (d.statut !== 'signe') return res.status(400).json({ error: 'Seul un mandat signé se révoque.' });
+      d.statut = 'revoque'; d.finLe = now; d.finPar = req.ctx.name || ''; d.finNote = String(b.note || '').slice(0, 300);
+    } else if (b.etape === 'annuler') {
+      if (d.reponse) return res.status(400).json({ error: 'Le mandat est signé : utilisez « Révoquer ».' });
+      d.statut = 'annule'; d.finLe = now; d.finPar = req.ctx.name || '';
+    } else if (b.etape === 'reprendre') {
+      d.statut = d.reponse ? 'signe' : 'envoye'; d.finLe = null;
+    } else return res.status(400).json({ error: 'Étape inconnue.' });
+    d.updatedAt = now;
+    await store.set(DMSEPA + d.id, d);
+    audit(req.ctx, 'mandat SEPA : ' + b.etape, DMSEPA + d.id, `${d.entreprise} · ${d.rum}`);
+    res.json({ ok: true, mandat: msPublic(d) });
+  }));
+  A.delete('/mandats-sepa/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get(DMSEPA + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Mandat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le mandat est signé : il est gardé (utilisez « Révoquer » s’il n’est plus valable).' });
+    await store.delete(DMSEPA + d.id);
+    audit(req.ctx, 'mandat SEPA effacé', DMSEPA + d.id, d.entreprise);
+    res.json({ ok: true });
+  }));
+  /* le mandat en ligne (sans connexion) : l'entreprise le complète et signe ; ensuite, il montre le mandat signé */
+  app.get('/mandat-sepa/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(SEPA.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM', rum: 'MAGNOLIA-AAAAMMJJ-XXXXX', type: req.query.type === 'B2B' ? 'B2B' : 'CORE' }, R, token: 'apercu', siteUrl: SITE }));
+    const d = await msParToken(req.params.token);
+    if (!d) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(SEPA.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/mandat-sepa/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await msParToken(req.params.token);
+    if (!d || d.statut === 'annule' || d.statut === 'revoque') return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (d.reponse) return res.status(409).json({ error: 'Ce mandat est déjà signé.' });
+    const R = (await cat.get()).reglages || {}, C = SEPA.creancier(R);
+    if (!C.ics) return res.status(409).json({ error: 'Ce mandat n’est pas encore prêt : appelez-nous.' });
+    const x = SEPA.lireReponse(req.body || {}, d);
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    x.reponse.creancier = C; /* le créancier tel qu'il figurait au moment de la signature */
+    d.reponse = x.reponse; d.statut = 'signe'; d.signeLe = new Date().toISOString(); d.signeIp = req.ip || '';
+    await store.set(DMSEPA + d.id, d);
+    if (d.demandeId) { const dc = await store.get(DCPT + d.demandeId); if (dc) { dc.mandat = { ...(dc.mandat || {}), id: d.id, token: d.token, rum: d.rum, signe: true }; await store.set(DCPT + dc.id, dc); } }
+    if (d.clientId) { const cl = await store.get('clients/' + d.clientId); if (cl) { cl.journal = [...(cl.journal || []), { id: rid(6), at: d.signeLe, type: 'note', texte: `🏦 Mandat de prélèvement SEPA signé en ligne (${d.type}, RUM ${d.rum}).`, par: '' }]; await store.set('clients/' + d.clientId, cl); } }
+    log.log?.(`[SEPA] mandat signé : ${x.reponse.raisonSociale}`);
+    const lien = SITE + '/admin#/plateaux/sepa', sms = SEPA.alerteTexte(d);
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/mandat-sepa/' + d.token)}">Voir le mandat signé</a></p>`;
+    const sujet = `Mandat de prélèvement SEPA signé : ${x.reponse.raisonSociale}`;
     try {
       if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
       const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;

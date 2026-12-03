@@ -90,14 +90,14 @@ test('demande envoyée → formulaire rempli et signé → compte ouvert (plafon
     assert.equal(ent.siret, siret); assert.equal(ent.compte.emailFactures, 'factures@acme.test');
     assert.ok(envois.some(e => e.to === 'claire@acme.test' && /est ouvert/.test(e.subject) && e.text.includes(cl.compte.code)), 'code envoyé au client');
     const ec = (await call(`/api/admin/clients/${ouv.j.clientId}/en-compte`)).j;
-    assert.equal(ec.plafondCents, 150000, 'plafond = caution'); assert.equal(ec.minimum, 20); assert.equal(ec.minPlateaux, 20);
+    assert.equal(ec.plafondCents, 150000, 'plafond = caution'); assert.equal(ec.minimum, undefined);
     assert.equal((await call('/api/admin/plateaux/comptes')).j.entreprises[0].plafondCents, 150000);
 
     /* le site : paiement client en compte avec le code */
     const c = await app.locals.catalogue.get();
     const p = c.produits.find(x => PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
     const sel = await call('/ma-selection', { anonyme: true });
-    assert.match(sel.j, /Paiement client en compte/); assert.match(sel.j, /Comment devenir client en compte/); assert.match(sel.j, /20 plateaux/);
+    assert.match(sel.j, /Paiement client en compte/); assert.match(sel.j, /Comment devenir client en compte/); assert.match(sel.j, /mandat de prélèvement SEPA/); assert.doesNotMatch(sel.j, /20 plateaux/);
     const date = jourOuvre(4);
     const cmd = (code, qte = 10, email = 'jean@acme.test') => call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'Jean Dupont', email, tel: '0612345678', societe: 'ACME Conseil', date, adresse: '1 rue de la Paix', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'compte', codeCompte: code, cgv: true, rgpd: 'on', lignes: [{ slug: p.slug, qte }] } });
     r = await cmd('ZZZZZZ'); assert.equal(r.status, 400); assert.match(r.j.error, /pas reconnu/);
@@ -109,6 +109,6 @@ test('demande envoyée → formulaire rempli et signé → compte ouvert (plafon
     const page = await call('/devis/' + dv.token, { anonyme: true });
     assert.match(page.j, /Client en compte/);
     const ec2 = (await call(`/api/admin/clients/${ouv.j.clientId}/en-compte`)).j;
-    assert.ok(ec2.encoursCents > 0); assert.equal(ec2.plateaux, 10);
+    assert.ok(ec2.encoursCents > 0); assert.equal(ec2.plateaux, undefined, 'plus de règle des 20 plateaux');
   } finally { srv.close(); }
 });
