@@ -45,7 +45,22 @@ const DEPART = [
   ['pain-surprise', 'Pain surprise', 48],
   ['petits-fours', 'Petits fours sucrés', 48],
 ];
-const listeDepart = () => DEPART.map(([id, nom, pieces]) => ({ id, nom, fournisseur: 'Metro', pieces, aVerifier: true }));
+const listeDepart = () => DEPART.map(([id, nom, pieces]) => ({ id, nom, pieces, offres: [{ fournisseur: 'Metro', prixCents: null, pieces: null }], retenu: null, aVerifier: true }));
+/* plusieurs fournisseurs par plateau (Jean-Luc, 2026-12-03 : « Saveurs des régions chez Metro, mais aussi chez Transgourmet… »,
+   « le tarif de chaque fournisseur, qu'on puisse savoir quels sont les meilleurs tarifs ») : offres [{ fournisseur, prixCents (achat HT
+   du plateau, comme les prix d'achat du catalogue), pieces (si différent) }] ; retenu = n° de l'offre choisie, sinon la moins chère à la pièce */
+const piecesOffre = (x, o) => nombre(o?.pieces) ?? nombre(x?.pieces);
+const prixPiece = (x, o) => { const p = piecesOffre(x, o); return o?.prixCents != null && p ? o.prixCents / p : null; };
+function meilleure(x) {
+  let best = -1, v = Infinity;
+  (x?.offres || []).forEach((o, i) => { const pp = prixPiece(x, o); if (pp != null && pp < v) { v = pp; best = i; } });
+  return best;
+}
+function offreRetenue(x) {
+  const L = x?.offres || [];
+  const i = Number.isInteger(x?.retenu) && L[x.retenu] ? x.retenu : meilleure(x) >= 0 ? meilleure(x) : 0;
+  return L[i] ? { ...L[i], index: i } : null;
+}
 /* fournisseurs proposés (Jean-Luc, 2026-12-03 : « on n'a pas que du Metro ») ; on peut en taper un autre */
 const FOURNISSEURS = ['Metro', 'DS Distribution', 'Gourmanding', 'Transgourmet'];
 /* Petit cocktail Magnolia : 18 pièces = 14 salées (canapés, mini clubs, mini wraps, pain surprise) + 4 sucrées */
@@ -59,7 +74,11 @@ const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
 /* liste des plateaux Metro (ce que le back-office envoie) */
 function netteListe(L) {
   const vus = new Set();
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), fournisseur: texte(x?.fournisseur, 60), pieces: nombre(x?.pieces), aVerifier: !!x?.aVerifier, ...(x?.archive ? { archive: true } : {}) }))
+  const centimes = v => { if (v === '' || v == null) return null; const n = Math.round(+v); return Number.isFinite(n) && n >= 0 ? n : null; };
+  /* ancienne forme (un seul « fournisseur ») reprise comme une offre */
+  const offres = x => (Array.isArray(x?.offres) ? x.offres : x?.fournisseur ? [{ fournisseur: x.fournisseur }] : []).slice(0, 12)
+    .map(o => ({ fournisseur: texte(o?.fournisseur, 60), prixCents: centimes(o?.prixCents), pieces: nombre(o?.pieces) })).filter(o => o.fournisseur || o.prixCents != null);
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(x?.archive ? { archive: true } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
@@ -73,7 +92,8 @@ function nette(b = {}) {
 function grille(f, liste = []) {
   const parId = new Map(liste.map(x => [x.id, x]));
   /* plateau archivé (Jean-Luc, 2026-12-03) : plus proposé ni compté, mais gardé coché dans la formule s'il revient */
-  const plateaux = (f?.plateaux || []).map(x => ({ ...parId.get(x.id), parPers: x.parPers })).filter(x => x.nom && !x.archive);
+  const plateaux = (f?.plateaux || []).map(x => ({ ...parId.get(x.id), parPers: x.parPers })).filter(x => x.nom && !x.archive)
+    .map(x => { const o = offreRetenue(x); return { ...x, fournisseur: o?.fournisseur || x.fournisseur || '', pieces: piecesOffre(x, o) }; });
   return { piecesParPers: f?.piecesParPers ?? null, plateaux, aVerifier: plateaux.some(x => x.aVerifier) };
 }
 
@@ -88,12 +108,18 @@ function parPersonne(g) {
 }
 
 /* pour N personnes : pièces nécessaires et nombre de plateaux (arrondi au plateau supérieur) */
+/* règle de Jean-Luc (2026-12-03) : à partir de 100 personnes, on retire 10 % des pièces (« le nombre normal était de 1000 pièces,
+   je vous ai mis 900 pièces ») */
+const REDUC_SEUIL = 100, REDUC = 0.10;
+const reduction = n => (+n || 0) >= REDUC_SEUIL ? REDUC : 0;
 function ventiler(g, n) {
   n = Math.max(0, +n || 0);
+  const k = 1 - reduction(n);
   return parPersonne(g).map(x => {
-    const besoin = x.parPersEff != null ? Math.ceil(n * x.parPersEff - 1e-9) : null;
+    const normal = x.parPersEff != null ? Math.ceil(n * x.parPersEff - 1e-9) : null;
+    const besoin = normal != null ? Math.ceil(normal * k - 1e-9) : null;
     const plateaux = besoin != null && x.pieces ? Math.ceil(besoin / x.pieces - 1e-9) : null;
-    return { nom: x.nom, fournisseur: x.fournisseur || '', pieces: x.pieces, parPers: x.parPersEff, reparti: x.reparti, besoin, plateaux, enTrop: plateaux != null ? plateaux * x.pieces - besoin : null };
+    return { nom: x.nom, fournisseur: x.fournisseur || '', pieces: x.pieces, parPers: x.parPersEff, reparti: x.reparti, normal, besoin, plateaux, enTrop: plateaux != null ? plateaux * x.pieces - besoin : null };
   });
 }
 
@@ -108,7 +134,8 @@ function pourBon(lignes = [], grilles = {}) {
     if (!F.has(l.produit)) F.set(l.produit, { produit: l.produit, nom: titreNet(l.designation), n: 0, g });
     F.get(l.produit).n += n;
   }
-  const formules = [...F.values()].map(f => ({ produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, lignes: ventiler(f.g, f.n) }));
+  const formules = [...F.values()].map(f => { const lignes = ventiler(f.g, f.n), ok = lignes.filter(x => x.besoin != null);
+    return { produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, lignes, reduction: reduction(f.n), normal: ok.reduce((t, x) => t + x.normal, 0), retenu: ok.reduce((t, x) => t + x.besoin, 0) }; });
   const T = new Map();
   for (const f of formules) for (const x of f.lignes) {
     const k = (x.fournisseur || '').toLowerCase() + '|' + x.nom.toLowerCase() + '|' + (x.pieces || '');
@@ -127,8 +154,8 @@ function docHtml(M) {
   const li = t => `<li><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${t.plateaux != null ? t.plateaux : '…'}</b> plateau${t.plateaux > 1 ? 'x' : ''} <b>${esc(t.nom)}</b>${t.pieces ? ` <small>(${q(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'})</small>` : ' <small>(nombre de pièces du plateau à compléter)</small>'}</li>`;
   return `<div class="rq metro"><h3>🧺 Plateaux à préparer</h3>${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Prépa de commande › Plateaux des cocktails et buffets).</p>' : ''}
 ${[...F].map(([f, L]) => `<p class="mf">${esc(f)}</p><ul class="mt">${L.map(li).join('')}</ul>`).join('')}
-${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personne${f.n > 1 ? 's' : ''} : ${f.lignes.map(x => `${x.plateaux != null ? x.plateaux : '…'} × ${esc(x.nom)}${x.parPers != null ? ` (${q(x.parPers)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}</div>`;
+${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personne${f.n > 1 ? 's' : ''}${f.reduction ? ` · <b>nombre normal ${f.normal} pièces, retenu ${f.retenu} pièces (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes)</b>` : ''} : ${f.lignes.map(x => `${x.plateaux != null ? x.plateaux : '…'} × ${esc(x.nom)}${x.parPers != null ? ` (${q(x.parPers)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}</div>`;
 }
 const CSS_DOC = `.metro h3 { margin-bottom: 4px; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
 
-module.exports = { FOURNISSEURS, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
