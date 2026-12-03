@@ -1162,7 +1162,7 @@ function pagePlateaux(c, r) {
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
-  const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.horsPlateaux !== true).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),
      les plateaux du mois à la suite, sans leur titre ni leur texte d'intro. Le pavé « Prêt à déguster » (ex « Plateau froid ») reste sur ces plateaux. */
   const iJ = sections.findIndex(x => x[0] === 'plateaux-jour'), iF = sections.findIndex(x => x[0] === 'plateaux-froids');

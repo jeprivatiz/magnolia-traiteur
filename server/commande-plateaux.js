@@ -91,8 +91,13 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
    Une ligne de « Ma sélection » ajoutée dans ce contexte porte avecPlateaux: true ; le serveur vérifie que la fiche y a droit. */
 const RUB_COFFRETS = 'coffrets-plateaux';
 const MIN_CMD_COFFRETS = 10000; /* même minimum que les plateaux : 100 € TTC de commande (ou 3 plateaux repas) */
-const coffretAvecPlateaux = p => !!p && !(+p.minCommandeCents > 0) && p.statut !== 'masque' && !p.fusionneDans && p.prixCents != null
-  && (p.rubrique === RUB_COFFRETS || (p.autresRubriques || []).includes(RUB_COFFRETS));
+/* coffret de la rubrique Coffrets & plateaux (qu'il soit proposé ou non avec les plateaux repas) */
+const estCoffret = p => !!p && !(+p.minCommandeCents > 0) && !p.fusionneDans && (p.rubrique === RUB_COFFRETS || (p.autresRubriques || []).includes(RUB_COFFRETS));
+/* Jean-Luc (2026-12-03) : case « Proposé avec les plateaux repas » (champ `horsPlateaux` = retiré de la page Plateaux repas
+   seulement ; il reste dans la rubrique Coffrets & plateaux et sur les devis). Géré depuis Back-office › Plateaux repas. */
+const coffretAvecPlateaux = p => estCoffret(p) && p.statut !== 'masque' && p.prixCents != null && p.horsPlateaux !== true;
+/* coffret ou plateau à partager (d'après l'unité, sinon le nom) */
+const partageDe = p => /coffret/i.test(p?.unite || '') || (!/plateau/i.test(p?.unite || '') && /^coffret/i.test(String(p?.titre || '').replace(/\*\*/g, ''))) ? 'coffret' : 'plateau';
 /* minimum de commande d'une ligne : celui de la fiche (plateaux), ou celui des plateaux pour un coffret pris avec les plateaux */
 const minCmdLigne = (l, p) => +p?.minCommandeCents > 0 ? +p.minCommandeCents : (l && (l.avecPlateaux === true || l.avecPl === true) && coffretAvecPlateaux(p) ? MIN_CMD_COFFRETS : 0);
 /* « 3 plateaux repas et 2 coffrets à partager » */
@@ -100,4 +105,4 @@ const quoiCommande = (nbPl, nbAutres) => [nbPl ? `${nbPl} plateau${nbPl > 1 ? 'x
 
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
 const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };
+module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };
