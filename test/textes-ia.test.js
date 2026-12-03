@@ -20,6 +20,7 @@ test('description sous la photo posée par l’IA sur les fiches vides, jamais s
   const { createApp } = require('../server/index');
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} }, iaAsk });
   const srv = app.listen(0);
+  srv.keepAliveTimeout = 60000; /* le passage de l'IA peut dépasser 5 s : sinon la connexion réutilisée est coupée (ECONNRESET) */
   const base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => {
