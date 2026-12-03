@@ -3700,3 +3700,32 @@ span.pl-tag { cursor: default; }
 .pm-tot li .pm-mod { float: right; margin-left: 8px; }
 .pm-lt td.nw { white-space: nowrap; }
 .pm-lt tr.pm-vise td { background: rgba(176, 138, 79, .18); transition: background .3s; }
+/* plusieurs fournisseurs par plateau (Jean-Luc, 2026-12-03) */
+.pm-lt td { vertical-align: top; }
+.pm-etats { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: .86rem; }
+.pm-ofs { min-width: 420px; }
+.pm-of { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; margin: 0 0 6px; border: 1px solid var(--ligne); border-radius: 10px; background: var(--carte); }
+.pm-of.ret { border-color: var(--vert); box-shadow: inset 3px 0 0 var(--vert); }
+.pm-of.best .pm-pp { color: var(--vert-ok); }
+.pm-of input[data-ok="fournisseur"] { flex: 1 1 140px; min-width: 120px; }
+.pm-of .num { width: 76px; }
+.pm-u { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pm-u small { color: var(--gris); }
+.pm-ret { display: inline-flex; align-items: center; gap: 4px; font-size: .84rem; color: var(--gris); white-space: nowrap; }
+.pm-of.ret .pm-ret { color: var(--vert); font-weight: 600; }
+.pm-pp { font-size: .84rem; color: var(--gris); white-space: nowrap; }
+.pm-star { background: #e6f3ea; color: var(--vert-ok); border-radius: 999px; padding: 1px 8px; font-weight: 600; }
+@media (max-width: 640px) { .pm-ofs { min-width: 0; } .pm-lt td.pm-ofs { grid-column: 1 / -1; } }
+.pm-tpp { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pm-tpp label { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; }
+.pm-x { color: var(--gris); }
+.pm-total { display: inline-block; min-width: 80px; padding: 8px 12px; border-radius: 10px; background: var(--vert); color: #fff; font-weight: 700; text-align: right; }
+.pm-pcs { color: var(--gris); }
+.pm-red { display: inline-block; background: #fff6e0; border: 1px solid #e6c98a; color: #7a5410; border-radius: 8px; padding: 2px 8px; font-size: .86rem; }
+.pm-of input[type=radio] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--vert); }
+.pm-of .num { flex: none; }
+.pm-lt input[data-pk="nom"] { min-width: 210px; }
+.pm-lt td.n input[data-pk="pieces"] { width: 80px; }
+.pm-lt .pm-of input[type=radio] { width: 18px; min-width: 0; }
+.pm-lt .pm-of .num { width: 80px; min-width: 0; }
+.pm-lt .pm-of input[data-ok="fournisseur"] { width: auto; flex: 1 1 140px; }

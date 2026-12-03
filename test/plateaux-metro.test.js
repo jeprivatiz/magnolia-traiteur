@@ -58,7 +58,7 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     assert.equal((await call('/api/admin/metro', { method: 'PUT', body: { plateaux, formules: { [pcm.slug]: { piecesParPers: 18, plateaux: [{ id: 'saveurs-regions', parPers: 4 }, { id: 'mini-wraps' }, { id: 'inconnu' }] } } } })).status, 200);
     const M2 = (await call('/api/admin/metro')).j;
     assert.equal(M2.depart, false);
-    const nav = M2.plateaux.find(x => x.nom === 'Navettes garnies'); assert.ok(nav && nav.id && nav.fournisseur === 'Transgourmet');
+    const nav = M2.plateaux.find(x => x.nom === 'Navettes garnies'); assert.ok(nav && nav.id && nav.offres[0].fournisseur === 'Transgourmet');
     const f2 = M2.formules.find(f => f.slug === pcm.slug).compo;
     assert.deepEqual(f2.plateaux.map(x => x.id), ['saveurs-regions', 'mini-wraps']);
     // bon de préparation : 45 personnes → 5 plateaux Saveurs des régions (180 pièces) ; mini wraps 14/pers. → 630 pièces → 14 plateaux de 48
@@ -74,4 +74,29 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     assert.match(doc, /<b>5<\/b> plateaux <b>Saveurs des régions \(canapés\)<\/b>/);
     assert.match(doc, /<b>14<\/b> plateaux <b>Mini wraps<\/b>/);
   } finally { srv.close(); }
+});
+
+test('plusieurs fournisseurs par plateau : le moins cher à la pièce, ou celui qu’on retient', () => {
+  const L = PM.netteListe([
+    { id: 'sr', nom: 'Saveurs des régions', pieces: 40, offres: [{ fournisseur: 'Metro', prixCents: 2400 }, { fournisseur: 'Transgourmet', prixCents: 2500, pieces: 48 }, { fournisseur: 'Gourmanding' }] },
+    { id: 'mw', nom: 'Mini wraps', fournisseur: 'DS Distribution', pieces: 48 }, // ancienne forme
+  ]);
+  assert.equal(L[1].offres[0].fournisseur, 'DS Distribution');
+  assert.equal(PM.meilleure(L[0]), 1); // 25 € / 48 = 0,52 € la pièce < 24 € / 40 = 0,60 €
+  let g = PM.grille({ plateaux: [{ id: 'sr', parPers: 4 }, { id: 'mw', parPers: 2 }] }, L);
+  assert.deepEqual(g.plateaux.map(x => [x.fournisseur, x.pieces]), [['Transgourmet', 48], ['DS Distribution', 48]]);
+  assert.equal(PM.ventiler(g, 45)[0].plateaux, 4); // 180 pièces ÷ 48
+  L[0].retenu = 0;
+  g = PM.grille({ plateaux: [{ id: 'sr', parPers: 4 }] }, PM.netteListe(L));
+  assert.deepEqual([g.plateaux[0].fournisseur, g.plateaux[0].pieces], ['Metro', 40]);
+});
+
+test('à partir de 100 personnes : 10 % de pièces en moins, nombre normal affiché', () => {
+  const L = PM.netteListe([{ id: 'sr', nom: 'Saveurs des régions', pieces: 40, offres: [{ fournisseur: 'Metro' }] }]);
+  const g = PM.grille({ piecesParPers: 10, plateaux: [{ id: 'sr' }] }, L);
+  assert.deepEqual([PM.ventiler(g, 99)[0].besoin, PM.ventiler(g, 99)[0].normal], [990, 990]);
+  const v = PM.ventiler(g, 100)[0];
+  assert.deepEqual([v.normal, v.besoin, v.plateaux], [1000, 900, 23]);
+  const B = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
+  assert.match(PM.docHtml(B), /nombre normal 1000 pièces, retenu 900 pièces \(−10 % à partir de 100 personnes\)/);
 });

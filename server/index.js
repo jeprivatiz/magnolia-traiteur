@@ -5429,7 +5429,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
      Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux
      cochés et les pièces par personne (« metroFormules/<slug> ») ; le bon de préparation donne le nombre de plateaux à sortir. */
   const PM = require('./plateaux-metro');
-  const metroListe = async () => { const d = await store.get('metro/plateaux'); return d ? d.plateaux || [] : PM.listeDepart(); };
+  const metroListe = async () => { const d = await store.get('metro/plateaux'); return d ? PM.netteListe(d.plateaux || []) : PM.listeDepart(); };
   const metroFormule = async p => { const f = await store.get('metroFormules/' + p.slug); return f ? { ...PM.nette(f), enregistree: true, majLe: f.majLe || '', majPar: f.majPar || '' } : PM.depart(p); };
   /* grilles des formules d'un bon (par slug), pour le calcul du nombre de plateaux */
   async function metroGrilles(lignes = [], bySlug = new Map()) {
@@ -5453,7 +5453,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       F.push({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre || '').replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p), compo: await metroFormule(p) });
     }
     const liste = await metroListe();
-    res.set('Cache-Control', 'no-store').json({ plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.map(x => x.fournisseur).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
