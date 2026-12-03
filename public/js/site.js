@@ -1676,6 +1676,9 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   const vide = zone.querySelector('[data-f-vide]');
   const S = { temp: '', halal: false, vege: false };
   const appliquer = defile => {
+    /* Jean-Luc (2026-12-03) : la page ne doit pas sauter. Le plateau du jour, au-dessus des boutons, peut être masqué et la grille
+       rétrécit : on remet les boutons exactement à la même place à l'écran après le filtrage. */
+    const avant = barre.getBoundingClientRect().top;
     const actif = { '': !S.temp && !S.halal && !S.vege, chaud: S.temp === 'chaud', froid: S.temp === 'froid', halal: S.halal, vege: S.vege };
     for (const b of barre.querySelectorAll('[data-f]')) { const on = !!actif[b.dataset.f]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     let n = 0;
@@ -1689,6 +1692,7 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
       bloc.hidden = [...cartes].every(x => x.hidden);
     }
     if (vide) vide.hidden = n > 0;
+    if (!defile) { const d = barre.getBoundingClientRect().top - avant; if (Math.abs(d) > 1) window.scrollBy({ top: d, left: 0, behavior: 'instant' }); }
     if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   };
   zone.addEventListener('click', e => {
