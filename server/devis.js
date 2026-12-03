@@ -186,6 +186,15 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
       out.push({ designation: 'Livraison hors Île-de-France (sur consultation)', detail: `${demande.evenement?.ville || ''} · environ ${demande.livraison.km} km aller-retour · tarif à préciser par l’équipe`, qte: 1, unite: 'forfait', puCents: 0, coutCents: null, tva: 20 });
       return out;
     }
+    /* plateaux repas : forfait de la zone (Jean-Luc, 2026-12-03) ; coût réel (km × coût du km) compté dans la marge */
+    const fz = demande.livraison.forfaitPlateaux;
+    if (fz) {
+      const zoneTxt = fz.zone === 0 ? 'moins de 8 km de notre laboratoire' : `zone de ${fz.de} à ${fz.a} km de notre laboratoire`;
+      out.push({ designation: fz.fraisCents ? 'Livraison des plateaux repas' : 'Livraison des plateaux repas (offerte)',
+        detail: `${demande.evenement?.ville || ''} · ${zoneTxt}`, qte: 1, unite: 'livraison', puCents: fz.fraisCents || 0,
+        coutCents: demande.livraison.km * LIVR.coutKmCents(tarifs), tva: 20, livraison: true });
+      return out;
+    }
     const pu = demande.livraison.kmCents ?? (demande.livraison.offerte ? 0 : LIVR.kmCents(tarifs, demande.sousTotalCents || 0));
     /* coût réel de la livraison pour Magnolia (Jean-Luc, 2026-11-25) : 1 € TTC du km (livreur + véhicule), compté dans la marge ;
        la ligne montre ce plein tarif avec la remise du palier (20, 50, 70 ou 100 %) au lieu de 0 €. */

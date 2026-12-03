@@ -968,7 +968,7 @@
     if (evt.invites) form.invites.value = evt.invites;
     form.date.min = new Date().toISOString().slice(0, 10);
     for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (contact[k]) form[k].value = contact[k];
-    let km = 0, hors = false;
+    let km = 0, hors = false, zonePl = null;
     /* ---------- remarketing (Back-office > CRM > Remarketing) ----------
        la sélection est gardée dès qu'un e-mail ou un portable est écrit, pour pouvoir la renvoyer au visiteur s'il part sans envoyer sa demande ;
        le lien d'une relance (/r/<code> → ?reprise=<code>) remet la sélection et l'offre éventuelle (remise ou livraison offerte) */
@@ -1002,7 +1002,8 @@
       return t;
     };
     const minCmdManque = items => {
-      const min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
+      let min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
+      if (zonePl && !zonePl.devis && zonePl.minCents > min) min = zonePl.minCents; /* zone de 15 à 25 km : 200 € minimum */
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
       return tot < min ? { min, manque: min - tot } : null;
     };
@@ -1078,16 +1079,20 @@
       hint.hidden = !mq; if (mq) hint.innerHTML = `🎁 Plus que <b>${euros(mq.cents)}</b> pour profiter de l’offre « ${esc(mq.p.titre)} ».`;
       /* paliers de livraison (Jean-Luc, 2026-11-25) : prix du km selon le total, et message à chaque palier suivant */
       /* plateaux repas seuls, livrés à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30) */
-      const zonePR = !!(window.MGLivr && !hors && items.length && items.every(l => +l.minCmd > 0) && window.MGLivr.plateauxOfferts(km));
-      const L = window.MGLivr, pu = hors || livR || zonePR ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && pu === 0;
-      const fl = km * pu;
+      /* plateaux repas seuls : frais fixes par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 € (min 200 €), au-delà sur devis */
+      const seulsPR = !!(window.MGLivr && window.MGLivr.fraisPlateaux && !hors && items.length && items.every(l => +l.minCmd > 0));
+      const fp = seulsPR ? window.MGLivr.fraisPlateaux(km, sub) : null, fpOk = fp && !fp.devis ? fp : null;
+      zonePl = fp;
+      const zonePR = !!(fpOk && fpOk.zone === 0);
+      const L = window.MGLivr, pu = hors || livR || fpOk ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && (fpOk ? fpOk.offerte || livR : pu === 0);
+      const fl = fpOk ? (livR ? 0 : fpOk.fraisCents) : km * pu;
       $('[data-sel-sub]').textContent = euros(brut);
-      $('[data-sel-livr]').textContent = hors ? 'Nous consulter' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
+      $('[data-sel-livr]').textContent = hors || (fp && fp.devis) ? 'Sur devis' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
       const rest = $('[data-sel-offerte]');
       if (rest) {
-        const msg = pl && !km ? '' : hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : zonePR ? '🎁 Livraison offerte : vous êtes dans notre zone des plateaux repas (8 km autour de notre laboratoire).' : livR ? '🎁 Livraison offerte grâce à votre offre.' : L ? L.message(T, sub) : '';
-        rest.innerHTML = msg ? `${hors || offerte || !L ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
-        rest.classList.toggle('proche', !!(L && !hors && !zonePR && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
+        const msg = pl && !km ? '' : hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : livR ? '🎁 Livraison offerte grâce à votre offre.' : fp ? L.messagePlateaux(fp) : L ? L.message(T, sub) : '';
+        rest.innerHTML = msg ? `${hors || offerte || !L || fp ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
+        rest.classList.toggle('proche', fp ? !!(fpOk && !fpOk.offerte && fpOk.manqueOfferteCents <= 10000) : !!(L && !hors && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
       /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
@@ -1136,6 +1141,7 @@
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { signalerManques(form); return; }
+      if (pl && zonePl && zonePl.devis) { toast(window.MGLivr.messagePlateaux(zonePl)); $('[data-sel-offerte]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(form));

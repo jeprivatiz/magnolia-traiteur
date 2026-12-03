@@ -1041,11 +1041,11 @@ ${require('./blog-pages').blocSpecialite(c, x)}
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
   signature: 'Le déjeuner de bureau, livré',
-  defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais, indien et libanais faits maison', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 9 h 30 et 12 h 30', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
+  defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais, indien et libanais faits maison', 'Livraison offerte à 8 km dès 100 €', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 10 h et 12 h', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['🚚', 'Livraison offerte', 'Dès 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
-    ['🕤', 'Livré entre 9 h 30 et 12 h 30', 'Livraison le matin, sans rendez-vous, en caisses frigorifiques pour garder la fraîcheur.'],
+    ['🕙', 'Livré entre 10 h et 12 h', 'Vous choisissez votre créneau : 10 h – 11 h ou 11 h – 12 h. Livraison en caisses frigorifiques pour garder la fraîcheur.'],
     ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
     /* Jean-Luc (2026-12-02) : à la place de la caisse réfrigérée, montrer qu'il n'y a pas que du français */
     ['🌍', 'Le tour du monde à midi', 'Pas que du français : chinois, libanais, antillais, indien… Changez de saveurs chaque jour avec nos plateaux du monde.'],
@@ -1054,7 +1054,7 @@ const LP_PLATEAUX = {
   etapes: [
     ['Choisissez vos plateaux', 'Le plateau du jour, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons en supplément : 1 €.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant midi pour le lendemain. Vous recevez aussitôt votre devis.'],
-    ['Nous livrons le matin', 'Vos plateaux arrivent entre 9 h 30 et 12 h 30, prêts à déguster, avec couverts, serviette et pain.'],
+    ['Nous livrons le matin', 'Vos plateaux arrivent dans le créneau choisi, entre 10 h et 11 h ou entre 11 h et 12 h, prêts à déguster, avec couverts, serviette et pain.'],
   ],
   /* avis du site qui parlent de déjeuners d'entreprise (ids mt_ = data/avis-magnolia.json) */
   avis: ['mt_45992', 'mt_28562', 'mt_26529', 'mt_41879', 'mt_24244', 'mt_41660'],
@@ -1067,10 +1067,10 @@ const LP_PLATEAUX = {
     points: ['Un plateau végétarien, le Jardin potager', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
-    ['Où livrez-vous vos plateaux repas ?', 'Partout en Essonne (91), à Paris et en Île-de-France. Autour de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dans un rayon de 8 km dès 100 € de commande. Au-delà, nos tarifs de livraison habituels s’appliquent selon la distance.'],
+    ['Où livrez-vous vos plateaux repas ?', 'Jusqu’à 25 km autour de notre laboratoire de Villebon-sur-Yvette. À moins de 8 km (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dès 100 € de commande. De 8 à 15 km : 15 € TTC, offerte dès 250 €. De 15 à 25 km : 29 € TTC, dès 200 € de commande, offerte dès 400 €. Au-delà de 25 km : sur devis, faites-nous une demande.'],
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol et japonais) et notre plateau de fruits de mer. Les autres plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
-    ['À quelle heure sont livrés les plateaux ?', 'Le matin, entre 9 h 30 et 12 h 30, sans rendez-vous. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
+    ['À quelle heure sont livrés les plateaux ?', 'Le matin, dans le créneau que vous choisissez à la commande : entre 10 h et 11 h, ou entre 11 h et 12 h. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
     ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, en barquette prévue pour.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
@@ -1138,10 +1138,12 @@ function pagePlateaux(c, r) {
   const V = '/site/v/plateaux-repas/bandeau-plateaux';
   const mediaV = `<video poster="${V}.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true" data-autoplay><source src="${V}-tel.mp4" type="video/mp4" media="(max-width: 700px)"><source src="${V}.mp4" type="video/mp4"></video>`;
   void mediaK;
+  /* « À partir de … le plateau » (Jean-Luc, 2026-12-03) : le plus petit prix des plateaux en vente sur la page */
+  const prixMin = Math.min(...liste.filter(p => /plateau/i.test(p.unite || '') && +p.prixCents > 0 && !p.rupture).map(p => +p.prixCents)); const prixMinOk = isFinite(prixMin) ? prixMin : 0;
   const hero = `<section class="phero land lp-hero lpv">${mediaV}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
-    <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 100 €</p></div></div></section>`;
+    <div class="lp-conf">${gBadge(c, 'clair')}${prixMinOk ? `<p class="lp-livr lp-prix">À partir de ${esc(euros(prixMinOk))} le plateau</p>` : ''}<p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette, dès 100 €</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
   const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas copieux, livrés à l’heure</h2>
     <div class="lpp-at">${L.atouts.map(([i, t, x]) => `<div class="lpp-a"><span class="lpp-i" aria-hidden="true">${i}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></section>`;
@@ -1200,7 +1202,7 @@ function pagePlateaux(c, r) {
       <p>Il reste chez vous tant que vous commandez. Sans commande pendant 3 mois, nous passons simplement le récupérer : chaque nouvelle commande repousse ce délai.</p>
       <ul class="ent-ok"><li>Prêt gratuit, sans engagement</li><li>Installé et repris par nos livreurs</li></ul>
       <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article></div>`; /* caisse réfrigérée retirée de la page (Jean-Luc, 2026-12-02 : « ils le verront bien assez vite » ; elle reste proposée sur la fiche de chaque plateau) */
-  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison et conditions</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Livraison offerte à 8 km dès 100 €. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
+  const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison et conditions</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Offerte à 8 km dès 100 € · 15 € de 8 à 15 km · 29 € de 15 à 25 km. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
   const blocsPlus = blocs.includes('<div class="spe-bloc" id="coffrets-a-partager">') ? blocs.replace('<div class="spe-bloc" id="coffrets-a-partager">', pavesPlus + '<div class="spe-bloc" id="coffrets-a-partager">') : blocs.replace(/<\/section>$/, pavesPlus + '</section>');
   const body = `${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
@@ -1413,7 +1415,7 @@ function produit(c, p) {
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
         ${p.minCommandeSpeCents ? `<p class="conf-minspe">Commande minimum <b>${esc(LIVR.eur(p.minCommandeSpeCents)).replace(',00', '')} TTC</b> pour ${esc(p.minCommandeSpeNom || 'cette spécialité')}, sans minimum par plat : prenez 1, 2 ou 10 portions, à votre goût.</p>` : ''}
-        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte dans un rayon de 8 km autour de notre laboratoire</a> ; au-delà, nos tarifs habituels selon la distance, ou faites-nous une demande. À commander la veille avant midi pour le lendemain, livré le matin entre 9 h 30 et 12 h 30, ${require('./commande-plateaux').livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
+        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC. Livraison dès ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte à moins de 8 km de notre laboratoire</a> ; 15 € de 8 à 15 km (offerte dès 250 €) ; 29 € de 15 à 25 km (dès 200 €, offerte dès 400 €) ; au-delà, sur devis. À commander la veille avant midi pour le lendemain, livré le matin entre 10 h et 11 h ou entre 11 h et 12 h (au choix), ${require('./commande-plateaux').livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
 <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
         <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
       </form>`}
@@ -1512,7 +1514,8 @@ function selection(c) {
       <label data-pl hidden>Complément d’adresse <small>(société, bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>
       <div class="f2"><label>Code postal<span data-ev> du lieu</span>${ET}<input name="cp" inputmode="numeric" maxlength="5" pattern="\\d{5}" required data-cp></label>
       <label>Ville${ET}<select name="ville" required data-ville><option value="">D’abord le code postal</option></select></label></div>
-      <p class="livr" data-pl hidden>🎁 Livraison offerte dans un rayon de 8 km autour de notre laboratoire de Villebon-sur-Yvette, dès 100 € de commande. Au-delà, frais de livraison selon la distance, calculés dès que vous indiquez votre ville.</p>
+      <label data-pl hidden>Créneau de livraison${ET}<select name="creneau" required><option value="">Choisissez votre créneau</option>${CMDP_V.CRENEAUX.map(h => `<option>${esc(h)}</option>`).join('')}</select></label>
+      <p class="livr" data-pl hidden>🎁 Livraison offerte à moins de 8 km de notre laboratoire de Villebon-sur-Yvette, dès 100 € de commande. De 8 à 15 km : 15 € TTC (offerte dès 250 €). De 15 à 25 km : 29 € TTC, dès 200 € de commande (offerte dès 400 €). Au-delà : sur devis. Les frais s’affichent dès que vous indiquez votre ville.</p>
       <p class="livr" data-livr data-ev>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
       <h2>Vos coordonnées</h2>
       <div class="f2"><label>Prénom et nom${ET}<input name="nom" autocomplete="name" required></label><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label></div>
