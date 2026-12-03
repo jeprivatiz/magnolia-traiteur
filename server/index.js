@@ -889,6 +889,8 @@ async function createApp(opts = {}) {
   { const f = await require('./plateaux-repas').prixEchelle(store); if (f.length) log.log?.('[demarrage] Prix des plateaux : ' + f.map(x => `${x.titre} ${x.avant / 100} → ${x.apres / 100}`).join(', ')); }
   /* gamme de 8 plateaux repas, les autres masqués (Jean-Luc, 2026-12-03), une fois */
   { const f = await require('./plateaux-repas').gamme8(store); if (f.length) log.log?.('[demarrage] Plateaux masqués (gamme de 8) : ' + f.join(', ')); }
+  /* deux plateaux antillais tout composés (accras / boudin) au lieu d'un plateau à composer (Jean-Luc, 2026-12-03), une fois */
+  { const f = await require('./plateaux-repas').antillaisDeux(store); if (f.length) log.log?.('[demarrage] Plateaux antillais tout composés : ' + f.join(', ')); }
   /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
      suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
      dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */

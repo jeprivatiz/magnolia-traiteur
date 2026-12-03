@@ -234,7 +234,7 @@ async function poids550(store) {
 /* Plateau chaud ou froid (Jean-Luc, 2026-12-02) : chaque plateau porte `temperature` ('chaud' = plat à réchauffer au micro-ondes,
    'froid' = rien à réchauffer), modifiable au back-office (fiche produit). Le site propose « Plateaux chauds / Plateaux froids ».
    Réglé une fois sur les plateaux déjà en ligne. */
-const CHAUDS = ['plateau-repas-du-jour', 'plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef',
+const CHAUDS = ['plateau-repas-du-jour', 'plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef',
   'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence', 'plateau-repas-saveurs-de-katmandou'];
 const FROIDS = ['plateau-repas-riviera', 'plateau-repas-escale-oceane', 'plateau-repas-jardin-potager', 'plateau-repas-fleur-de-kyoto', 'plateau-fruits-de-mer-pour-2', 'plateau-repas-tradition-francaise'];
 async function temperatures(store) {

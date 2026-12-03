@@ -1999,4 +1999,86 @@ async function annulerGamme8(store) {
   }
 }
 
-module.exports = { gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Jean-Luc (2026-12-03) : le plateau antillais « à composer » (entrée, plat, dessert au choix) était trop compliqué. Il devient
+   DEUX plateaux tout composés, sans aucun choix, au même prix (23,90 € TTC) : le client indique seulement combien de chaque.
+   - Soleil des îles (nouvelle fiche, plateau-repas-soleil-accras) : 5 accras de morue, colombo de poulet et riz, gâteau.
+   - Case créole (nouvelle fiche) : 2 boudins créoles, même colombo de poulet et riz, même gâteau. Le boudin seul sur ce plateau
+     (« tout le monde n'aime pas le boudin »).
+   L'ancien plateau à composer n'est PAS supprimé (Jean-Luc : « on s'en servira peut-être un jour ») : il est masqué (décoché),
+   renommé « Soleil des îles à composer » au back-office, et son ancienne adresse mène au nouveau Soleil des îles.
+   Pour le remettre : le recocher au back-office (ou annulerAntillaisDeux).
+   Les groupes entrée / plat / dessert sont retirés ; boissons, pain en plus et caisse réfrigérée restent en supplément.
+   Photos : les photos de Jean-Luc du Buffet antillais (accras ou boudin, colombo, gâteau à l'ananas). Fiches techniques
+   (590 g et 570 g) depuis fiches-estimations.js, posées si personne n'a enregistré la fiche à la main. Une fois. */
+const CASE_CREOLE_SLUG = 'plateau-repas-case-creole', SOLEIL_ACCRAS_SLUG = 'plateau-repas-soleil-accras';
+const PH_ANT = {
+  accras: { src: '/site/c/antilles-menus/accras-client-20261101.webp.webp', alt: 'Accras de morue croustillants' },
+  boudin: { src: '/site/c/antilles-site/boudin-antillais-40g-1-20261101.webp.webp', alt: 'Boudins créoles' },
+  colombo: { src: '/site/c/antilles-site/colombo-de-poulet-1-20261101.webp.webp', alt: 'Colombo de poulet et son riz' },
+  gateau: { src: '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp', alt: 'Gâteau à l’ananas fait maison' },
+};
+const ANTILLAIS_DEUX = [
+  { slug: SOLEIL_ACCRAS_SLUG, nom: 'Soleil des îles', ordre: -1, entree: '5 accras de morue croustillants (100 g)', court: '5 accras de morue', photo: 'accras',
+    autre: 'Vous préférez le boudin ? Choisissez notre plateau Case créole : 2 boudins créoles, le même colombo et le même dessert.',
+    allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'] },
+  { slug: CASE_CREOLE_SLUG, nom: 'Case créole', ordre: -0.9, entree: '2 boudins créoles (80 g)', court: '2 boudins créoles', photo: 'boudin',
+    autre: 'Vous préférez les accras ? Choisissez notre plateau Soleil des îles : 5 accras de morue, le même colombo et le même dessert.',
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Céleri', 'Moutarde'] },
+];
+const TEXTE_JOUR_AVANT = 'Le Soleil des îles, le Jardin de Canton';
+const TEXTE_JOUR_APRES = 'Le Soleil des îles et la Case créole, nos deux plateaux antillais déjà composés ; le Jardin de Canton';
+async function antillaisDeux(store) {
+  if (await store.get('_migr/plateauxAntillaisDeux')) return [];
+  const ref = await store.get('produits/' + ANTILLAIS.slug);
+  if (!ref) { await store.set('_migr/plateauxAntillaisDeux', { at: new Date().toISOString(), faits: [] }); return []; }
+  const now = new Date().toISOString(), FE = require('./fiches-estimations'), FT = require('./fiches-techniques'), faits = [];
+  const sp = ref.sousPhoto || [];
+  const chauffe = sp.find(l => l.includes(MENTION_MICRO_ONDES)) || `**🔥 ${MENTION_MICRO_ONDES}.**`;
+  const boissons = sp.filter(l => /^- \*\*Boissons|abus d’alcool/.test(l));
+  const fin = sp.filter(l => /^Livré dans|^À commander/.test(l));
+  const groupes = (ref.groupes || []).filter(g => !['entree', 'plat', 'dessert'].includes(g.id));
+  for (const d of ANTILLAIS_DEUX) {
+    if (await store.get('produits/' + d.slug)) continue; /* déjà créée */
+    const titre = `Plateau ${d.nom} (antillais)`;
+    const extrait = `${d.court} · Colombo de poulet et son riz · Gâteau à l’ananas fait maison.`;
+    const seoTitre = `${titre} | Magnolia Traiteur`;
+    const seoDescription = `Plateau repas antillais fait maison : ${d.court}, colombo de poulet et son riz, gâteau à l’ananas. Livré au bureau en Essonne.`; /* ≤ 158 caractères */
+    const base = { ...ref };
+    delete base.photosOrigine; delete base.redirigeVers; delete base.avantAntillaisDeux;
+    await store.set('produits/' + d.slug, {
+      ...base, id: d.slug, slug: d.slug, titre, origine: 'antillais', temperature: 'chaud', rangement: 'plateaux-jour', ordre: d.ordre, statut: 'visible',
+      prixCents: ref.prixCents, coutCents: ref.coutCents, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux couleurs des Antilles, déjà composé : il suffit d’indiquer le nombre de plateaux.', '', chauffe, '',
+        `- **Entrée** : ${d.entree}`,
+        '- **Plat, à réchauffer 2 minutes** : colombo de poulet mijoté aux épices créoles, et son riz (340 g)',
+        '- **Pain** : petit pain individuel',
+        '- **Dessert** : gâteau à l’ananas fait maison (100 g)',
+        ...boissons, '', d.autre, '', ...fin],
+      sousPhotoAuto: false, groupes,
+      photos: [PH_ANT[d.photo], PH_ANT.colombo, PH_ANT.gateau].map(x => ({ ...x })),
+      allergenes: d.allergenes, seoTitre, seoDescription, seoAuto: { titre: seoTitre, description: seoDescription },
+      creeLe: now, updatedAt: now,
+    });
+    const f = await store.get('fichesTechniques/' + d.slug);
+    if (!f || /^Estimation|^Claude/.test(f.majPar || '')) {
+      await store.set('fichesTechniques/' + d.slug, { ...FT.nette(FE.ficheEstimee(d.slug)), id: d.slug, majLe: now, majPar: 'Estimation (moyennes Île-de-France)' });
+    }
+    faits.push(d.slug);
+  }
+  /* l'ancien plateau à composer : gardé, masqué, renommé ; son adresse mène au nouveau Soleil des îles */
+  if (ref.statut !== 'masque') await store.set('produits/' + ref.slug, { ...ref, statut: 'masque', avantAntillaisDeux: ref.statut || 'visible',
+    titre: 'Plateau Soleil des îles à composer (antillais)', redirigeVers: `/${SLUG}/${SOLEIL_ACCRAS_SLUG}`, updatedAt: now });
+  const r = await store.get('rubriques/' + SLUG), t = r?.textesSections?.['plateaux-jour'];
+  if (t && t.startsWith(TEXTE_JOUR_AVANT)) await store.set('rubriques/' + SLUG, { ...r, textesSections: { ...r.textesSections, 'plateaux-jour': TEXTE_JOUR_APRES + t.slice(TEXTE_JOUR_AVANT.length) } });
+  await store.set('_migr/plateauxAntillaisDeux', { at: now, faits });
+  return faits;
+}
+/* remet en vente l'ancien plateau à composer (pour les tests, ou si Jean-Luc change d'avis) ; les deux nouveaux restent */
+async function annulerAntillaisDeux(store) {
+  const p = await store.get('produits/' + ANTILLAIS.slug);
+  if (!p || !p.avantAntillaisDeux) return;
+  const { avantAntillaisDeux, redirigeVers, ...q } = p; void redirigeVers;
+  await store.set('produits/' + ANTILLAIS.slug, { ...q, statut: avantAntillaisDeux, titre: 'Plateau Soleil des îles (antillais)', updatedAt: new Date().toISOString() });
+}
+
+module.exports = { antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
