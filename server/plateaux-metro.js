@@ -134,7 +134,7 @@ function ventiler(g, n) {
     const normal = x.parPersEff != null ? Math.ceil(n * x.parPersEff - 1e-9) : null;
     const besoin = normal != null ? Math.ceil(normal * k - 1e-9) : null;
     const plateaux = besoin != null && x.pieces ? Math.ceil(besoin / x.pieces - 1e-9) : null;
-    return { nom: x.nom, fournisseur: x.fournisseur || '', pieces: x.pieces, parPers: x.parPersEff, reparti: x.reparti, normal, besoin, plateaux, enTrop: plateaux != null ? plateaux * x.pieces - besoin : null };
+    return { nom: x.nom, type: x.type || typeDe(x), fournisseur: x.fournisseur || '', pieces: x.pieces, parPers: x.parPersEff, reparti: x.reparti, normal, besoin, plateaux, enTrop: plateaux != null ? plateaux * x.pieces - besoin : null };
   });
 }
 
@@ -150,7 +150,7 @@ function pourBon(lignes = [], grilles = {}) {
     F.get(l.produit).n += n;
   }
   const formules = [...F.values()].map(f => { const lignes = ventiler(f.g, f.n), ok = lignes.filter(x => x.besoin != null);
-    return { produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, lignes, reduction: reduction(f.n), normal: ok.reduce((t, x) => t + x.normal, 0), retenu: ok.reduce((t, x) => t + x.besoin, 0) }; });
+    return { produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, lignes, reduction: reduction(f.n), normal: ok.reduce((t, x) => t + x.normal, 0), retenu: ok.reduce((t, x) => t + x.besoin, 0), salees: ok.filter(x => x.type !== 'sucre').reduce((t, x) => t + x.besoin, 0), sucrees: ok.filter(x => x.type === 'sucre').reduce((t, x) => t + x.besoin, 0) }; });
   const T = new Map();
   for (const f of formules) for (const x of f.lignes) {
     const k = (x.fournisseur || '').toLowerCase() + '|' + x.nom.toLowerCase() + '|' + (x.pieces || '');
@@ -169,7 +169,7 @@ function docHtml(M) {
   const li = t => `<li><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${t.plateaux != null ? t.plateaux : '…'}</b> plateau${t.plateaux > 1 ? 'x' : ''} <b>${esc(t.nom)}</b>${t.pieces ? ` <small>(${q(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'})</small>` : ' <small>(nombre de pièces du plateau à compléter)</small>'}</li>`;
   return `<div class="rq metro"><h3>🧺 Plateaux à préparer</h3>${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Prépa de commande › Plateaux des cocktails et buffets).</p>' : ''}
 ${[...F].map(([f, L]) => `<p class="mf">${esc(f)}</p><ul class="mt">${L.map(li).join('')}</ul>`).join('')}
-${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personne${f.n > 1 ? 's' : ''}${f.reduction ? ` · <b>nombre normal ${f.normal} pièces, retenu ${f.retenu} pièces (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes)</b>` : ''} : ${f.lignes.map(x => `${x.plateaux != null ? x.plateaux : '…'} × ${esc(x.nom)}${x.parPers != null ? ` (${q(x.parPers)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}</div>`;
+${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personne${f.n > 1 ? 's' : ''}${f.retenu ? ` · <b>${f.retenu} pièces dont ${f.salees} salées et ${f.sucrees} sucrées</b>` : ''}${f.reduction ? ` · <b>nombre normal ${f.normal} pièces, retenu ${f.retenu} pièces (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes)</b>` : ''} : ${f.lignes.map(x => `${x.plateaux != null ? x.plateaux : '…'} × ${esc(x.nom)}${x.parPers != null ? ` (${q(x.parPers)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}</div>`;
 }
 const CSS_DOC = `.metro h3 { margin-bottom: 4px; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
 
