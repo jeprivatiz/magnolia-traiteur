@@ -28,14 +28,20 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     const p = c.bySlug.get('plateau-repas-riviera');
     /* gamme de 8 plateaux (Jean-Luc, 2026-12-03) : les autres masqués, fruits de mer inchangé ; + le Panier de Bambou (vapeur), créé après */
     const vis = c.produits.filter(x => x.rubrique === 'plateaux-repas' && x.statut !== 'masque' && x.rangement !== 'plateaux-mer').map(x => x.slug).sort();
-    assert.deepEqual(vis, ['plateau-repas-bistrot-du-chef', 'plateau-repas-du-jour', 'plateau-repas-jardin-de-canton', 'plateau-repas-jardin-potager', 'plateau-repas-palais-de-jaipur', 'plateau-repas-panier-de-bambou', 'plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', ...require('../server/plateaux-vegetariens').SLUGS].sort()); /* + 4 végétariens et 2 végans (2026-12-03) */
+    assert.deepEqual(vis, ['plateau-repas-bistrot-du-chef', 'plateau-repas-du-jour', 'plateau-repas-jardin-de-canton', 'plateau-repas-jardin-potager', 'plateau-repas-palais-de-jaipur', 'plateau-repas-panier-de-bambou', 'plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', 'plateau-repas-marche-creole', 'plateau-repas-pause-lotus', ...require('../server/plateaux-vegetariens').SLUGS].sort()); /* + 4 végétariens et 2 végans (2026-12-03) */
     /* deux plateaux antillais tout composés (2026-12-03) : l'ancien à composer masqué, gardé, son adresse mène au nouveau */
     assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').statut, 'masque'); assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').redirigeVers, '/plateaux-repas/plateau-repas-soleil-accras');
     for (const sl of ['plateau-repas-soleil-accras', 'plateau-repas-case-creole']) { const x = c.bySlug.get(sl); assert.equal(x.prixCents, 2390); assert.ok(!(x.groupes || []).some(g => ['entree', 'plat', 'dessert'].includes(g.id)), 'sans choix : ' + sl); }
     assert.ok(!c.bySlug.get('plateau-repas-case-creole').allergenes.includes('Poissons'));
+    /* 2026-12-03 : plateau Marché créole (rougail saucisse) ; plateau à composer : « 2 samoussas » retiré, poulet boucané ajouté, photos des choix */
+    assert.equal(c.bySlug.get('plateau-repas-marche-creole').prixCents, 2390);
+    for (const sl of ['plateau-repas-case-creole', 'plateau-repas-marche-creole']) assert.ok(!c.bySlug.get(sl).photos.some(x => /gateau-a-lananas/.test(x.src)), 'pas de gâteau entier : ' + sl);
+    { const g = c.bySlug.get('plateau-repas-soleil-des-iles').groupes; const e = g.find(x => x.id === 'entree'), pl = g.find(x => x.id === 'plat');
+      assert.ok(!e.options.some(o => o.label === '2 samoussas')); assert.ok(pl.options.some(o => o.label === 'Cuisse de poulet boucané et son riz'));
+      for (const o of [...e.options, ...pl.options]) assert.ok(o.photos?.length && fs.existsSync(path.join(__dirname, '..', 'public', o.photos[0])), 'photo : ' + o.label); }
     assert.equal(c.bySlug.get('plateau-repas-fjord').redirigeVers, '/plateaux-repas'); assert.notEqual(c.bySlug.get('plateau-fruits-de-mer-pour-2').statut, 'masque');
     assert.equal(p.minCommandeCents, 10000, 'minimum 100 €');
-    const date = CMDP.dateMin();
+    let date = CMDP.dateMin(); while ([0, 6].includes(CMDP.jourSemaine(date))) date = new Date(Date.parse(date + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10); /* plateaux français : pas livrés le samedi ni le dimanche */
     const ligne = { slug: p.slug, titre: p.titre, qte: 6, choix: {}, unite: 'plateau' };
     const base0 = { nom: 'marie dupont', email: 'marie@example.test', tel: '0611223344', societe: 'ACME', cp: '91140', ville: 'Villebon-sur-Yvette', km: 6, date, plateaux: true, lignes: [ligne] };
     assert.equal((await post('/api/demandes', { ...base0, adresse: '' , paiement: 'virement', cgv: true })).status, 400, 'adresse obligatoire');

@@ -49,13 +49,13 @@ const E = {
   /* ancien plateau antillais à composer : masqué le 2026-12-03, gardé (fiche technique inchangée) */
   'plateau-repas-soleil-des-iles': { mo: 9, temps: '9 min par plateau', el: [
     ['Entrée (au choix)', '4 accras de morue', 80, [['Accras de morue', 4, 'pièce', 0.18]]],
-    ['Entrée (au choix)', '2 samoussas', 70, [['Samoussas au bœuf', 2, 'pièce', 0.22]]],
     ['Entrée (au choix)', '2 samoussas au poulet', 70, [['Samoussas au poulet', 2, 'pièce', 0.22]]],
     ['Entrée (au choix)', '2 samoussas aux légumes', 70, [['Samoussas aux légumes', 2, 'pièce', 0.2]]],
     ['Entrée (au choix)', '1 boudin créole', 80, [['Boudin créole', 1, 'pièce', 0.85]]],
     ['Plat (au choix)', 'Colombo de poulet et son riz', 340, [['Haut de cuisse de poulet désossé', 150, 'g', 7.5], ['Poudre à colombo', 3, 'g', 18], ['Oignons, ail, légumes', 40, 'g', 2], ['Riz long grain (cru)', 70, 'g', 1.6]]],
     ['Plat (au choix)', 'Colombo de porc et son riz', 340, [['Échine de porc', 150, 'g', 7.9], ['Poudre à colombo', 3, 'g', 18], ['Oignons, ail, légumes', 40, 'g', 2], ['Riz long grain (cru)', 70, 'g', 1.6]]],
     ['Plat (au choix)', 'Rougail saucisse et son riz', 340, [['Saucisse fumée', 150, 'g', 8.5], ['Tomates', 60, 'g', 2.5], ['Oignons, ail, piment', 20, 'g', 2], ['Riz long grain (cru)', 70, 'g', 1.6]]],
+    ['Plat (au choix)', 'Cuisse de poulet boucané et son riz', 360, [['Cuisse de poulet entière', 220, 'g', 4.9], ['Marinade boucané (épices, citron vert, ail)', 10, 'g', 12], ['Riz long grain (cru)', 70, 'g', 1.6]]],
     PAIN,
     ['Dessert (au choix)', 'Fondant au chocolat', 90, [['Fondant au chocolat 90 g', 1, 'pièce', 0.85]]],
     ['Dessert (au choix)', 'Salade de fruits exotiques', 120, [['Fruits exotiques (mangue, ananas, papaye)', 120, 'g', 5.5]]],
@@ -66,6 +66,11 @@ const E = {
   'plateau-repas-soleil-accras': { mo: 8, temps: '8 min par plateau (plat en barquette à réchauffer)', el: [
     ['Entrée', '5 accras de morue', 100, [['Accras de morue', 5, 'pièce', 0.18]]],
     ...ANTILLAIS_SUITE] },
+
+  'plateau-repas-marche-creole': { mo: 8, temps: '8 min par plateau (plat en barquette à réchauffer)', el: [
+    ['Entrée', '5 accras de morue', 100, [['Accras de morue', 5, 'pièce', 0.18]]],
+    ['Plat, à réchauffer 2 min', 'Rougail saucisse et son riz', 340, [['Saucisse fumée', 150, 'g', 8.5], ['Tomates', 60, 'g', 2.5], ['Oignons, ail, piment', 20, 'g', 2], ['Riz long grain (cru)', 70, 'g', 1.6], ['Barquette passant au micro-ondes', 1, 'pièce', 0.18]]],
+    ANTILLAIS_SUITE[1], ANTILLAIS_SUITE[2]] },
 
   'plateau-repas-case-creole': { mo: 8, temps: '8 min par plateau (plat en barquette à réchauffer)', el: [
     ['Entrée', '2 boudins créoles', 80, [['Boudin créole (40 g)', 2, 'pièce', 0.43]]],
