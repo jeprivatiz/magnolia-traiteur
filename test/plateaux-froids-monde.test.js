@@ -42,8 +42,14 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
   };
   try {
     const page = (await call('/plateaux-repas')).j;
-    assert.match(page, /data-temp-choix="chaud"/);
-    assert.match(page, /data-temp-choix="froid"/);
+    /* filtre à droite de la mention micro-ondes (2026-12-03) : Tous / À réchauffer / Prêt à déguster / Halal / Végétarien */
+    assert.match(page, /<div class="lpp-mo-l"><p class="lpp-mo">[^]*?<div class="lpp-filtre"[^>]*data-temp-barre>/);
+    for (const [k, t] of [['', 'Tous'], ['chaud', 'À réchauffer'], ['froid', 'Prêt à déguster'], ['halal', 'Halal'], ['vege', 'Végétarien']]) assert.match(page, new RegExp(`data-f="${k}">(<span aria-hidden="true">[^<]*</span> )?${t}</button>`), t);
+    assert.doesNotMatch(page, /Plateau froid<\/span>|Plateaux froids/);
+    assert.match(page, /<span class="card-pave">Prêt à déguster<\/span>/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-jardin-potager" data-card data-temp="froid"( data-halal="1")? data-vege="1"/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-soleil-accras" data-card data-temp="chaud" data-halal="1"/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-case-creole" data-card data-temp="chaud" data-rub=/, 'boudin : pas halal');
     for (const d of M.PLATEAUX) assert.match(page, new RegExp(`href="/plateaux-repas/${d.slug}" data-card data-temp="froid"`), d.slug);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-bistrot-du-chef" data-card data-temp="chaud"/);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-fleur-de-kyoto" data-card data-temp="froid"/);
@@ -64,6 +70,13 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     /* le back-office peut passer un plateau en chaud */
     assert.equal((await call('/api/admin/produits/plateau-repas-fjord', { method: 'PUT', body: { ...p, temperature: 'chaud' } })).status, 200);
     assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card data-temp="chaud"/);
+    /* … et le cocher halal, puis le décocher */
+    const p2 = (await call('/api/admin/produits/plateau-repas-fjord')).j;
+    assert.equal((await call('/api/admin/produits/plateau-repas-fjord', { method: 'PUT', body: { ...p2, halal: true } })).status, 200);
+    assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card data-temp="chaud" data-halal="1"/);
+    const s = (await call('/api/admin/produits/plateau-repas-soleil-accras')).j;
+    assert.ok(!s.photos.some(x => /fondant|chocolat/i.test(x.src + x.alt)), 'pas de fondant sur le Soleil des îles');
+    assert.match(s.photos[0].src, /accras/);
   } finally { srv.close(); }
 });
 
@@ -84,4 +97,22 @@ test('emballage de chaque plateau = plateau 4 € + couverts 0,60 € HT, rempla
   assert.equal(db.get('produits/plateau-repas-prestige').coutCents, 2700, 'prix d’achat des autres plateaux inchangé');
   db.get('fichesTechniques/' + d.slug).emballageCents = 300;
   assert.deepEqual(await FE.emballagePlateau(store), [], 'une seule fois');
+});
+
+test('Soleil des îles : fondant au chocolat retiré, accras en premier ; halal pré-coché une fois (2026-12-03)', async () => {
+  const PR = require('../server/plateaux-repas'), db = new Map();
+  const store = { get: async k => db.get(k), set: async (k, v) => { db.set(k, v); } };
+  db.set('produits/plateau-repas-soleil-accras', { slug: 'plateau-repas-soleil-accras', photos: [
+    { src: '/site/c/antilles-site/colombo-de-poulet-1-20261101.webp.webp', alt: 'Colombo' }, { src: '/site/c/antilles-menus/accras-client-20261101.webp.webp', alt: 'Accras' },
+    { src: '/media/tempimagejr6rtp-nqwprps.jpg', alt: '' }, { src: '/media/tempimageipn2yd-ojlgzc.jpg', alt: '' }] });
+  assert.equal(await PR.soleilPhotos(store), true);
+  const L = db.get('produits/plateau-repas-soleil-accras').photos.map(x => x.src);
+  assert.ok(!L.some(x => /tempimagejr6rtp/.test(x)));
+  assert.match(L[0], /accras/); assert.ok(L.includes('/media/tempimageipn2yd-ojlgzc.jpg')); assert.ok(L.some(x => /gateau-a-lananas/.test(x)));
+  assert.equal(await PR.soleilPhotos(store), false, 'une seule fois');
+  db.set('produits/plateau-repas-case-creole', { slug: 'plateau-repas-case-creole' });
+  assert.deepEqual(await M.halalPlateaux(store), ['plateau-repas-soleil-accras']);
+  assert.equal(db.get('produits/plateau-repas-case-creole').halal, undefined);
+  db.set('produits/plateau-repas-soleil-accras', { ...db.get('produits/plateau-repas-soleil-accras'), halal: false });
+  assert.deepEqual(await M.halalPlateaux(store), [], 'jamais remis');
 });

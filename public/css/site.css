@@ -2561,15 +2561,20 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lp-min { display: inline-block; margin: 4px 0 18px; padding: 7px 14px; border-radius: 999px; background: rgba(201, 165, 107, .92); color: #1f2a22; font-weight: 600; font-size: 15px; }
 .conf-minspe { margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px; background: #fff4e0; border: 1px solid #e2b45c; color: #6b4a10; font-size: 14px; line-height: 1.45; }
 
-/* Plateaux chauds / plateaux froids (page Plateaux repas, Jean-Luc 2026-12-02) */
-.lpp-temp { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px auto 26px; scroll-margin-top: 150px; }
-.lpp-temp button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px; border: 2px solid var(--vert); background: #fff; color: var(--vert); font: inherit; font-weight: 600; font-size: 1rem; cursor: pointer; transition: background .2s, color .2s; }
-.lpp-temp button small { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: #f3ead6; color: var(--vert); font-size: .8rem; }
-.lpp-temp button:hover { background: #f7f1e3; }
-.lpp-temp button.on { background: var(--vert); color: #fff; }
-.lpp-temp button.on small { background: var(--or-2, #d8b45e); color: var(--vert); }
-.lpp-temp-x { flex-basis: 100%; margin: 2px 0 0; text-align: center; color: #5b6660; font-size: .92rem; }
-@media (max-width: 560px) { .lpp-temp { gap: 8px; } .lpp-temp button { flex: 1 1 100%; justify-content: center; padding: 8px 16px; font-size: .95rem; } }
+/* Filtre des plateaux (page Plateaux repas, Jean-Luc 2026-12-02 puis 2026-12-03) : à droite de la mention micro-ondes */
+.lpp-mo-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: -4px 0 18px; }
+.lpp-mo-l .lpp-mo { margin: 0; font-size: .9rem; padding: 7px 14px; }
+.lpp-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; scroll-margin-top: 150px; }
+.lpp-filtre button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--vert); background: #fff; color: var(--vert); font: inherit; font-weight: 600; font-size: .85rem; line-height: 1.2; cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
+.lpp-filtre button:hover { background: #f7f1e3; }
+.lpp-filtre button.on { background: var(--vert); color: #fff; }
+.lpp-f-vide { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; background: #fbf8f1; border: 1px solid var(--ligne, #e6dcc6); color: var(--vert); }
+.lpp-f-vide button { background: none; border: 0; padding: 0; color: var(--vert); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+@media (max-width: 700px) {
+  .lpp-mo-l .lpp-mo { font-size: .88rem; padding: 7px 12px; }
+  .lpp-filtre { width: 100%; gap: 6px; }
+  .lpp-filtre button { padding: 7px 11px; font-size: .86rem; }
+}
 
 /* cases obligatoires (Jean-Luc, 2026-12-03) : petite étoile, et case oubliée entourée de rouge avec une phrase */
 .req { color: #b3261e; font-weight: 700; margin-left: 3px; }

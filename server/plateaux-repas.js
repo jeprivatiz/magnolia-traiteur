@@ -2073,6 +2073,22 @@ async function antillaisDeux(store) {
   await store.set('_migr/plateauxAntillaisDeux', { at: now, faits });
   return faits;
 }
+/* Jean-Luc (2026-12-03) : la vignette du Soleil des îles montrait un fondant au chocolat (photo ajoutée au back-office, alors
+   que le dessert est un gâteau à l'ananas). On retire ce fondant et l'on met les accras en premier. Une fois. */
+async function soleilPhotos(store) {
+  if (await store.get('_migr/soleilAccrasPhotos')) return false;
+  const p = await store.get('produits/' + SOLEIL_ACCRAS_SLUG);
+  let fait = false;
+  if (p) {
+    const L = (p.photos || []).filter(x => x?.src && !/tempimagejr6rtp|fondant|chocolat/i.test(x.src + ' ' + (x.alt || '')));
+    if (!L.some(x => x.src === PH_ANT.accras.src)) L.unshift({ ...PH_ANT.accras });
+    L.sort((a, b) => (/accras/i.test(b.src + b.alt) ? 1 : 0) - (/accras/i.test(a.src + a.alt) ? 1 : 0));
+    if (!L.some(x => x.src === PH_ANT.gateau.src)) L.push({ ...PH_ANT.gateau });
+    if (JSON.stringify(L) !== JSON.stringify(p.photos)) { await store.set('produits/' + SOLEIL_ACCRAS_SLUG, { ...p, photos: L, updatedAt: new Date().toISOString() }); fait = true; }
+  }
+  await store.set('_migr/soleilAccrasPhotos', { at: new Date().toISOString(), fait });
+  return fait;
+}
 /* remet en vente l'ancien plateau à composer (pour les tests, ou si Jean-Luc change d'avis) ; les deux nouveaux restent */
 async function annulerAntillaisDeux(store) {
   const p = await store.get('produits/' + ANTILLAIS.slug);
@@ -2081,4 +2097,4 @@ async function annulerAntillaisDeux(store) {
   await store.set('produits/' + ANTILLAIS.slug, { ...q, statut: avantAntillaisDeux, titre: 'Plateau Soleil des îles (antillais)', updatedAt: new Date().toISOString() });
 }
 
-module.exports = { antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

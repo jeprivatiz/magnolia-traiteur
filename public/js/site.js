@@ -1662,25 +1662,41 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   maj();
 })();
 
-/* Plateaux chauds / plateaux froids (Jean-Luc, 2026-12-02) : page Plateaux repas, boutons au-dessus des plateaux.
-   Masque les plateaux de l'autre sorte (vignettes et plateau du jour) et les blocs devenus vides ; ?plateaux=chauds|froids au chargement. */
+/* Filtre des plateaux (Jean-Luc, 2026-12-02 puis 2026-12-03) : page Plateaux repas, petits boutons à droite de la mention
+   « barquettes micro-ondables ». À réchauffer / Prêt à déguster (l'un ou l'autre), Halal, Végétarien : combinables.
+   Masque les plateaux qui ne conviennent pas (vignettes et plateau du jour) et les blocs devenus vides ;
+   ?plateaux=chauds|froids|halal|vegetarien (plusieurs séparés par des virgules) au chargement. */
 (() => {
   const barre = document.querySelector('[data-temp-barre]');
   if (!barre) return;
   const zone = barre.closest('#prestations') || document;
-  const appliquer = (t, defile) => {
-    for (const b of barre.querySelectorAll('[data-temp-choix]')) { const on = b.dataset.tempChoix === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-    for (const el of zone.querySelectorAll('[data-temp]')) el.hidden = !!t && el.dataset.temp !== t;
+  const vide = zone.querySelector('[data-f-vide]');
+  const S = { temp: '', halal: false, vege: false };
+  const appliquer = defile => {
+    const actif = { '': !S.temp && !S.halal && !S.vege, chaud: S.temp === 'chaud', froid: S.temp === 'froid', halal: S.halal, vege: S.vege };
+    for (const b of barre.querySelectorAll('[data-f]')) { const on = !!actif[b.dataset.f]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    let n = 0;
+    for (const el of zone.querySelectorAll('[data-temp]')) {
+      const ok = (!S.temp || el.dataset.temp === S.temp) && (!S.halal || el.dataset.halal) && (!S.vege || el.dataset.vege);
+      el.hidden = !ok; if (ok) n++;
+    }
     for (const bloc of zone.querySelectorAll('.spe-bloc')) {
       const cartes = bloc.querySelectorAll('[data-temp]');
-      if (!cartes.length || bloc.matches('[data-temp]')) continue;
+      if (!cartes.length || bloc.matches('[data-temp]') || bloc.contains(barre)) continue;
       bloc.hidden = [...cartes].every(x => x.hidden);
     }
-    for (const m of zone.querySelectorAll('.lpp-mo')) m.style.display = t === 'froid' ? 'none' : '';
-    if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (vide) vide.hidden = n > 0;
+    if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   };
-  barre.addEventListener('click', e => { const b = e.target.closest('[data-temp-choix]'); if (b) appliquer(b.dataset.tempChoix, false); });
-  const q = new URLSearchParams(location.search).get('plateaux') || '';
-  const t = /^chaud/.test(q) ? 'chaud' : /^froid/.test(q) ? 'froid' : '';
-  if (t) appliquer(t, true);
+  zone.addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b || !(barre.contains(b) || vide?.contains(b))) return;
+    const f = b.dataset.f;
+    if (!f) Object.assign(S, { temp: '', halal: false, vege: false });
+    else if (f === 'chaud' || f === 'froid') S.temp = S.temp === f ? '' : f;
+    else S[f] = !S[f];
+    appliquer(false);
+  });
+  const q = (new URLSearchParams(location.search).get('plateaux') || '').toLowerCase().split(/[,\s]+/);
+  for (const x of q) { if (/^chaud/.test(x)) S.temp = 'chaud'; else if (/^froid|^pret/.test(x)) S.temp = 'froid'; else if (/^halal/.test(x)) S.halal = true; else if (/^veg/.test(x)) S.vege = true; }
+  if (S.temp || S.halal || S.vege) appliquer(true);
 })();
