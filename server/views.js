@@ -1056,7 +1056,7 @@ const LP_PLATEAUX = {
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
-    ['Choisissez vos plateaux', 'Le plateau du jour, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons en supplément : 1 €.'],
+    ['Choisissez vos plateaux', 'Le plateau de la semaine, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons en supplément : 1 €.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant midi pour le lendemain. Vous recevez aussitôt votre devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent dans le créneau choisi, entre 10 h et 11 h ou entre 11 h et 12 h, prêts à déguster, avec couverts, serviette et pain.'],
   ],
@@ -1160,11 +1160,11 @@ function pagePlateaux(c, r) {
   const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
   const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"${cuisineDe(p) ? ` data-cuisine="${esc(cuisineDe(p))}"` : ''}${(FM => ` data-temp="${FM.temperatureDe(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}${FM.veganDe(p) ? ' data-vegan="1"' : ''}${FM.casherDe(p) ? ' data-casher="1"' : ''}`)(require('./plateaux-froids-monde'))}><div class="lpp-pr">
-    <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
+    <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ De la semaine</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${avecDrapeau(esc(t))}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">${avecDrapeau(`(${esc(p.origine)})`)}</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
-    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau du jour</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
+    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau de la semaine</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.horsPlateaux !== true).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),

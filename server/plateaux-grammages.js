@@ -201,3 +201,17 @@ async function rizPulao(store) {
   return true;
 }
 module.exports.rizPulao = rizPulao;
+
+/* « Le plateau du jour » devient « Le plateau de la semaine » sur le site (Jean-Luc, 2026-12-03) ; la date sous le titre reste.
+   Nom, textes Google, photo et titre de section de la page Plateaux repas. Adresse de la fiche inchangée. Une fois. */
+async function plateauSemaine(store) {
+  if (await store.get('_migr/plateauSemaine')) return false;
+  const rem = x => JSON.parse(JSON.stringify(x).replace(/([Ll])e plateau du jour/g, (m, l) => l + 'e plateau de la semaine'));
+  const p = await store.get('produits/' + DU_JOUR_SLUG);
+  if (p) await store.set('produits/' + DU_JOUR_SLUG, { ...rem(p), updatedAt: new Date().toISOString() });
+  const r = await store.get('rubriques/' + RUBRIQUE);
+  if (r?.titresSections) await store.set('rubriques/' + RUBRIQUE, { ...r, titresSections: rem(r.titresSections) });
+  await store.set('_migr/plateauSemaine', { at: new Date().toISOString() });
+  return true;
+}
+module.exports.plateauSemaine = plateauSemaine;

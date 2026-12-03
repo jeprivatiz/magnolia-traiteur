@@ -170,7 +170,7 @@ test('capacité par jour : jour complet ou fermé → commande refusée avec un 
     const dim = prochain(0), sam = prochain(6);
     const cmdJ = (d, slug) => call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'Juliette', email: 'juliette@example.test', tel: '0612345678', date: d, adresse: '1 rue de Paris', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', lignes: [{ slug, qte: 10 }] } });
     const rd = await cmdJ(dim, 'plateau-repas-du-jour'); assert.equal(rd.status, 409); assert.match(rd.j.error, /pas les plateaux repas le dimanche/);
-    const rs = await cmdJ(sam, 'plateau-repas-du-jour'); assert.equal(rs.status, 409); assert.match(rs.j.error, /Le samedi, nous livrons seulement nos plateaux du monde.*plateau du jour/i);
+    const rs = await cmdJ(sam, 'plateau-repas-du-jour'); assert.equal(rs.status, 409); assert.match(rs.j.error, /Le samedi, nous livrons seulement nos plateaux du monde.*plateau de la semaine/i);
     assert.equal((await call(`/api/plateaux/disponibilite?date=${dim}`, { anonyme: true })).j.ok, false);
     assert.equal((await call(`/api/plateaux/disponibilite?date=${sam}&pl=plateau-repas-jardin-de-canton:10`, { anonyme: true })).j.ok, true);
     assert.equal((await call(`/api/plateaux/disponibilite?date=${sam}&pl=plateau-repas-bistrot-du-chef:10`, { anonyme: true })).j.ok, false);

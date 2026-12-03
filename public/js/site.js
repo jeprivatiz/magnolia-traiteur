@@ -1056,7 +1056,7 @@
         if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
         /* plateau du jour : sa composition change chaque jour → celle de la date choisie (Jean-Luc, 2026-12-01) */
         const m = r.menuJour, duJour = sel.all().some(l => l.slug === 'plateau-repas-du-jour');
-        if (mbox) { mbox.hidden = !(m && duJour); if (m && duJour) { const N = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' }; mbox.innerHTML = '<b>🍽 Votre plateau du jour de ce jour-là</b><ul>' + Object.keys(N).filter(k => m[k]).map(k => `<li><span>${N[k]}</span> ${esc(m[k])}</li>`).join('') + '</ul>'; } }
+        if (mbox) { mbox.hidden = !(m && duJour); if (m && duJour) { const N = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' }; mbox.innerHTML = '<b>🍽 Votre plateau de la semaine pour ce jour-là</b><ul>' + Object.keys(N).filter(k => m[k]).map(k => `<li><span>${N[k]}</span> ${esc(m[k])}</li>`).join('') + '</ul>'; } }
       } catch { /* le serveur vérifie de toute façon à l'envoi */ }
     };
     form.date.addEventListener('change', verifDispo);

@@ -914,6 +914,8 @@ async function createApp(opts = {}) {
   await require('./plateaux-grammages').plateauxGrammages(store);
   /* plateau indien : riz pulao (riz aux petits pois) ajouté aux accompagnements (Jean-Luc, 2026-12-03), une fois */
   await require('./plateaux-grammages').rizPulao(store);
+  /* « Le plateau de la semaine » à la place du « plateau du jour » (Jean-Luc, 2026-12-03), une fois */
+  await require('./plateaux-grammages').plateauSemaine(store);
   /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
      suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
      dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */
