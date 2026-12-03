@@ -320,4 +320,4 @@ function alerteTexte(d) {
   return `Demande d'ouverture de compte signee : ${r.raisonSociale || d.entreprise} (${r.responsable}, ${r.tel}), ${montantFr(r.plafondCents).replace(/ | /g, ' ')} de commandes. A valider dans le CRM > Plateaux repas > Ouvertures de compte, a reception du cheque de caution.`;
 }
 
-module.exports = { CAUTION_MIN_CENTS, CAUTION_MAX_CENTS, DELAI_JOURS, MONTANTS, FORMES, LETTRE_DEFAUT, STATUTS, SECTIONS, siretValide, siretJoli, nettoyerEnvoi, lettreTexte, emailHtml, conditions, lireReponse, pageHtml, alerteTexte };
+module.exports = { CAUTION_MIN_CENTS, CAUTION_MAX_CENTS, DELAI_JOURS, MONTANTS, FORMES, LETTRE_DEFAUT, STATUTS, SECTIONS, siretValide, siretJoli, coordMagnolia, nettoyerEnvoi, lettreTexte, emailHtml, conditions, lireReponse, pageHtml, alerteTexte };

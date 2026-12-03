@@ -671,17 +671,18 @@
     const d = PL.d = await api(A + '/plateaux');
     PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
     PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
-    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures', 'fiches', 'prets'].includes(onglet) ? onglet : 'commandes';
+    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures', 'fiches', 'prets', 'microondes'].includes(onglet) ? onglet : 'commandes';
     if (tab === 'prets') PL.prets = await api(A + '/plateaux/prets');
     if (tab === 'fiches') PL.fiches = (await api(A + '/fiches-techniques')).plateaux;
     if (tab === 'comptes') PL.comptes = await api(A + '/plateaux/comptes');
     if (tab === 'ouvertures') PL.dc = await api(A + '/comptes-demandes');
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prets' ? ' on' : ''}" href="#/plateaux/prets">🤝 Plateaux chez les restaurateurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
+    if (tab === 'microondes') PL.mo = await api(A + '/micro-ondes');
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prets' ? ' on' : ''}" href="#/plateaux/prets">🤝 Plateaux chez les restaurateurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><a class="df-tab${tab === 'microondes' ? ' on' : ''}" href="#/plateaux/microondes">🔌 Micro-ondes prêtés</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
-    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : tab === 'fiches' ? plFiches(PL.fiches) : tab === 'prets' ? plPrets(PL.prets) : plCommandes(d)));
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : tab === 'microondes' ? plMicroOndes(PL.mo) : tab === 'fiches' ? plFiches(PL.fiches) : tab === 'prets' ? plPrets(PL.prets) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
   const plVitrine = d => { const G = d.gestion || [], nV = G.filter(p => p.etat === 'vente').length, nR = G.filter(p => p.etat === 'rupture').length, nM = G.filter(p => p.etat === 'masque').length;
@@ -1077,6 +1078,97 @@
       catch (x) { toast(x.message, true); }
     }));
   }
+  /* ---------- micro-ondes prêtés (Jean-Luc, 2026-12-03) : contrat de prêt gratuit signé en ligne, pose et restitution ---------- */
+  const MO_ETAT = { envoye: ['📨 Envoyé, en attente', 'd-envoye'], signe: ['✍️ Signé : à installer', 'd-relance'], installe: ['✅ Installé', 'd-accepte'], restitue: ['↩️ Rendu', 'd-envoye'], annule: ['⛔ Annulé', 'd-refuse'] };
+  const moJour = () => new Date().toLocaleDateString('sv-SE');
+  const moChampsAppareil = (a = {}, D, signe = false) => {
+    const fige = k => signe && a[k] ? ' readonly title="Inscrit dans le contrat signé : ne peut plus changer"' : '';
+    return `<div class="mo-app"><div class="mo-photo" data-mophoto>${a.photo ? `<img src="${esc(a.photo)}" alt="Photo du micro-ondes">` : '<span>📷 Pas encore de photo</span>'}</div>
+      <div class="mo-app-c"><div class="g3"><label>Marque<input name="marque" value="${esc(a.marque || '')}" placeholder="ex. Samsung"${fige('marque')}></label><label>Modèle<input name="modele" value="${esc(a.modele || '')}" placeholder="ex. MS23K3513AW"${fige('modele')}></label><label>N° de série<input name="serie" value="${esc(a.serie || '')}" placeholder="sur l’étiquette au dos"${fige('serie')}></label></div>
+      <div class="g3"><label>Valeur de remplacement (€ TTC)<input name="valeur" inputmode="decimal" value="${Math.round((a.valeurCents || D.valeurDefautCents) / 100)}"${signe ? ' readonly title="Inscrite dans le contrat signé"' : ''}></label><label>État à la livraison<select name="etat">${D.etats.map(e => `<option${e === (a.etat || D.etats[0]) ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label>Fourni avec<input name="accessoires" value="${esc(a.accessoires || '')}" placeholder="ex. plateau tournant, notice"${fige('accessoires')}></label></div>
+      ${signe && a.photo ? '' : `<div class="mo-ph-b"><label class="btn ghost sm">💻 Envoyer une photo<input type="file" accept="image/*" hidden data-mofile></label><input name="photo" type="url" value="${esc(a.photo || '')}" placeholder="…ou collez ici l’adresse de la photo trouvée sur le net (clic droit › Copier l’adresse de l’image)" data-mourl></div>`}
+      ${signe && a.photo ? `<input type="hidden" name="photo" value="${esc(a.photo)}">` : ''}</div></div>`;
+  };
+  const moLireAppareil = f => { const o = Object.fromEntries(new FormData(f)); const v = parseFloat(String(o.valeur || '').replace(/\s|€/g, '').replace(',', '.')); return { marque: o.marque, modele: o.modele, serie: o.serie, etat: o.etat, accessoires: o.accessoires, photo: String(o.photo || '').trim(), valeurCents: Number.isFinite(v) ? Math.round(v * 100) : undefined }; };
+  function plMicroOndes(D) {
+    if (!D) return '';
+    const L = D.prets, dt = x => x ? dateFr(x, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const carte = x => {
+      const r = x.reponse, a = x.appareil || {}, [et, cl] = MO_ETAT[x.statut] || ['', ''], env = (x.envois || []).slice(-1)[0], c = x.client;
+      const adr = r ? `${r.adresse}, ${r.cp} ${r.ville}${r.emplacement ? ' · ' + r.emplacement : ''}` : [x.adresse, [x.cp, x.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      return `<article class="dc-c mo-c${x.statut === 'signe' ? ' avalider' : ''}${c?.aReprendre ? ' mo-rep' : ''}" data-mo="${esc(x.id)}"><div class="dc-h"><div class="mo-t">${a.photo ? `<img src="${esc(a.photo)}" alt="">` : '<span class="mo-ic">🔌</span>'}<div><h3>🏢 ${esc(r?.raisonSociale || x.entreprise)}</h3>
+        <small class="muted">${esc(r?.responsable || x.responsable)} · ${esc(r?.tel || x.tel || '')} · ${esc(r?.email || x.email)}</small><br>
+        <small><b>${esc([a.marque, a.modele].filter(Boolean).join(' ') || 'Appareil à préciser')}</b>${a.serie ? ' · n° ' + esc(a.serie) : ' · <span class="mo-manque">n° de série à noter</span>'} · valeur ${euros(a.valeurCents || D.valeurDefautCents)}</small><br>
+        ${adr ? `<small class="muted">📍 ${esc(adr)}</small><br>` : ''}
+        <small class="muted">Envoyé le ${esc(dt(x.createdAt))}${x.par ? ' par ' + esc(x.par) : ''}${(x.envois || []).length > 1 ? ` · renvoyé ${x.envois.length - 1} fois` : ''}${env?.test ? ' · <b>mode test</b>' : ''}${x.rempliLe ? ` · signé le ${esc(dt(x.rempliLe))}` : ''}${x.pose ? ` · posé le ${esc(dt(x.pose.date))}` : ''}${x.retour ? ` · rendu le ${esc(dt(x.retour.date))}` : ''}</small>
+        ${c ? `<br><small>${c.commandes} commande${c.commandes > 1 ? 's' : ''} de plateaux${c.derniere ? ` · dernière le ${esc(dt(c.derniere))}` : ''} · <a href="#/clients/${esc(c.id)}">fiche client</a></small>` : ''}
+        ${c?.aReprendre ? `<p class="mo-alerte">⚠ Plus de commande depuis ${D.moisSansCommande} mois : le contrat permet de reprendre le micro-ondes.</p>` : ''}</div></div>
+        <span class="pill ${cl}">${et}</span></div>
+        <details class="mo-det"${x.statut === 'envoye' && !a.marque ? ' open' : ''}><summary>✏ Le micro-ondes : marque, modèle, n° de série, photo</summary><form data-moapp="${esc(x.id)}">${moChampsAppareil(a, D, !!r)}${r ? '<p class="muted sm">🔒 Le contrat est signé : ce qui y figure ne change plus. Les cases encore vides (n° de série, photo…) se complètent à la pose.</p>' : ''}<button class="btn vt-or sm">💾 Enregistrer l’appareil</button></form></details>
+        ${x.statut === 'signe' ? `<form class="dc-ouv" data-moetape="pose" data-id="${esc(x.id)}"><p><b>Le jour de la pose</b>, notez-la : le contrat passe à « Installé ». Pensez à relever le n° de série s’il manque.</p>
+          <div class="g4"><label>Posé le<input type="date" name="date" value="${moJour()}"></label><label>État<select name="etat">${D.etats.map(e => `<option${e === a.etat ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label class="mo-l2">Remarque<input name="note" placeholder="ex. posé dans la cuisine du 3e"></label></div>
+          <button class="btn vt-or">✅ Micro-ondes installé</button></form>` : ''}
+        ${x.statut === 'installe' ? `<details class="mo-det"><summary>↩️ Reprendre le micro-ondes</summary><form class="dc-ouv" data-moetape="retour" data-id="${esc(x.id)}"><p>Vérifiez que c’est <b>le même appareil</b> : ${esc([a.marque, a.modele].filter(Boolean).join(' '))}${a.serie ? `, n° de série <b>${esc(a.serie)}</b>` : ''}.</p>
+          <div class="g4"><label>Repris le<input type="date" name="date" value="${moJour()}"></label><label>État au retour<input name="etat" placeholder="ex. bon état, propre"></label><label class="mo-l2">Remarque<input name="note"></label></div>
+          <label class="chk"><input type="checkbox" name="memeAppareil"> C’est bien le même micro-ondes (marque, modèle et n° de série vérifiés)</label>
+          <button class="btn vt-or">↩️ Micro-ondes rendu</button></form></details>` : ''}
+        <div class="dc-a"><a class="btn ghost sm" href="${esc(x.lien)}" target="_blank" rel="noopener">${r ? '📄 Voir le contrat signé' : '👁 Voir le contrat'}</a>${x.statut === 'envoye' ? `<button type="button" class="btn ghost sm" data-more="${esc(x.id)}">✉ Renvoyer l’e-mail</button><button type="button" class="btn ghost sm" data-dccopie="${esc(x.lien)}">🔗 Copier le lien</button>` : ''}${['envoye', 'signe'].includes(x.statut) ? `<button type="button" class="btn ghost sm" data-moet="annuler" data-id="${esc(x.id)}">⛔ Annuler</button>` : ''}${x.statut === 'annule' ? `<button type="button" class="btn ghost sm" data-moet="reprendre" data-id="${esc(x.id)}">↺ Annuler l’annulation</button>` : ''}${!r ? `<button type="button" class="btn ghost sm" data-model="${esc(x.id)}">🗑 Effacer</button>` : ''}</div></article>`;
+    };
+    const chez = L.filter(x => x.statut === 'installe'), aPoser = L.filter(x => x.statut === 'signe'), rep = L.filter(x => x.client?.aReprendre);
+    return `<section class="box hl dc-intro"><div><p class="rk-eye">Prêt gratuit de micro-ondes</p><h2>🔌 Micro-ondes prêtés à nos clients</h2>
+      <p class="muted sm">Le site promet : « Après ${D.commandesMin} commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après ${D.moisSansCommande} mois sans commande. » Remplissez l’entreprise et le micro-ondes (marque, modèle, n° de série, photo), puis « ✉ Envoyer le contrat ». L’entreprise reçoit une lettre avec la photo de l’appareil et un bouton vers le contrat en ligne : elle complète l’adresse d’installation, accepte les conditions et signe à l’écran. Vous êtes prévenu par e-mail et SMS.</p>
+      <p class="dc-regle">📦 <b>${chez.length}</b> micro-ondes chez nos clients · ✍️ <b>${aPoser.length}</b> à installer${rep.length ? ` · <b class="mo-manque">⚠ ${rep.length} à reprendre</b> (plus de commande depuis ${D.moisSansCommande} mois)` : ''}</p></div></section>
+      <section class="box" data-plx="mo-envoi" data-plx-def="1" data-resume="Entreprise, adresse, micro-ondes, photo"><h2>✉ Nouveau contrat de prêt</h2>
+      <form id="moForm" class="dc-f"><div class="g2"><label>Nom de l’entreprise *<input name="entreprise" required autocomplete="off"></label><label>Nom du responsable *<input name="responsable" required placeholder="Prénom NOM" autocomplete="off"></label></div>
+      <div class="g2"><label>Téléphone<input name="tel" inputmode="tel" autocomplete="off"></label><label>E-mail *<input name="email" type="email" required autocomplete="off"></label></div>
+      <div class="g3"><label>Adresse d’installation<input name="adresse" autocomplete="off"></label><label>Code postal<input name="cp" inputmode="numeric" autocomplete="off"></label><label>Ville<input name="ville" autocomplete="off"></label></div>
+      <h3 class="mo-h3">🔌 Le micro-ondes prêté</h3>${moChampsAppareil({}, D)}
+      <details class="dc-let"><summary>✏ Modifier la lettre <small class="muted">(facultatif)</small></summary><textarea name="texte" rows="14">${esc(D.lettre)}</textarea><small class="muted">{prenom}, {entreprise} et {appareil} sont remplacés à l’envoi. La photo du micro-ondes et le bouton « Compléter et signer le contrat » sont ajoutés sous la lettre.</small></details>
+      <div class="row dc-b"><button type="button" class="btn ghost" data-moap="email">👁 Voir l’e-mail</button><button type="button" class="btn ghost" data-moap="contrat">📄 Voir le contrat</button><button class="btn vt-or">✉ Envoyer le contrat</button></div>${D.brevo ? '' : '<p class="muted sm"><b>Mode test :</b> Brevo n’est pas branché ici, rien ne part vraiment.</p>'}</form></section>
+      ${aPoser.length ? `<section class="box dc-av"><h2>✍️ Signés, à installer (${aPoser.length})</h2>${aPoser.map(carte).join('')}</section>` : ''}
+      <section class="box" data-plx="mo-liste" data-resume="${L.length} contrat${L.length > 1 ? 's' : ''}"><h2>📋 Tous les contrats</h2>${L.filter(x => x.statut !== 'signe').map(carte).join('') || '<p class="muted">Aucun contrat pour l’instant.</p>'}</section>`;
+  }
+  function plMicroOndesBrancher() {
+    /* photo : envoyée depuis l'ordinateur / le téléphone, ou adresse collée depuis le net */
+    $$('[data-mofile]').forEach(inp => inp.addEventListener('change', async () => {
+      const f = inp.files[0]; if (!f) return; const app = inp.closest('.mo-app'), url = app.querySelector('[data-mourl]');
+      app.querySelector('[data-mophoto]').innerHTML = '<span>Envoi…</span>';
+      try { url.value = await uploadFile(f); url.dispatchEvent(new Event('input')); } catch (e) { toast(e.message, true); app.querySelector('[data-mophoto]').innerHTML = '<span>📷 Envoi impossible</span>'; }
+    }));
+    $$('[data-mourl]').forEach(u => u.addEventListener('input', () => { const v = u.value.trim(), ph = u.closest('.mo-app').querySelector('[data-mophoto]'); ph.innerHTML = /^(https:\/\/|\/media\/|\/site\/)/.test(v) ? `<img src="${esc(v)}" alt="Photo du micro-ondes">` : '<span>📷 Pas encore de photo</span>'; }));
+    const f = $('#moForm'); if (!f) return;
+    const corps = () => { const o = Object.fromEntries(new FormData(f)); return { entreprise: o.entreprise, responsable: o.responsable, tel: o.tel, email: o.email, adresse: o.adresse, cp: o.cp, ville: o.ville, texte: o.texte, appareil: moLireAppareil(f) }; };
+    $$('[data-moap]').forEach(b => b.addEventListener('click', async () => {
+      try { const r = await api(A + '/micro-ondes', { method: 'POST', body: { ...corps(), apercu: b.dataset.moap } });
+        const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+        m.innerHTML = `<div class="modal-in dc-ap"><div class="row"><b>${b.dataset.moap === 'contrat' ? 'Aperçu du contrat que signera l’entreprise' : 'Aperçu de l’e-mail'}</b><button type="button" class="btn ghost sm" data-x>Fermer</button></div><iframe title="Aperçu"></iframe></div>`;
+        m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+        document.body.append(m); m.querySelector('iframe').srcdoc = r.html;
+      } catch (e) { toast(e.message, true); }
+    }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const b = f.querySelector('button.vt-or'); b.disabled = true; b.textContent = 'Envoi…';
+      try { const r = await api(A + '/micro-ondes', { method: 'POST', body: corps() }); toast(`Contrat envoyé à ${r.pret.email}${r.pret.envois?.[0]?.test ? ' (mode test)' : ''}`); render(); }
+      catch (x) { toast(x.message, true); b.disabled = false; b.textContent = '✉ Envoyer le contrat'; }
+    });
+    $$('[data-moapp]').forEach(fo => fo.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { const r = await api(`${A}/micro-ondes/${encodeURIComponent(fo.dataset.moapp)}/appareil`, { method: 'PUT', body: moLireAppareil(fo) }); toast(r.verrou?.length ? 'Enregistré. Ce qui figure déjà dans le contrat signé n’a pas changé.' : 'Micro-ondes enregistré.'); render(); }
+      catch (x) { toast(x.message, true); }
+    }));
+    $$('[data-moetape]').forEach(fo => fo.addEventListener('submit', async e => {
+      e.preventDefault(); const o = Object.fromEntries(new FormData(fo));
+      try { await api(`${A}/micro-ondes/${encodeURIComponent(fo.dataset.id)}/etape`, { method: 'POST', body: { etape: fo.dataset.moetape, date: o.date, etat: o.etat, note: o.note, memeAppareil: !!o.memeAppareil } }); toast(fo.dataset.moetape === 'pose' ? 'Pose enregistrée : micro-ondes installé.' : 'Retour enregistré.'); render(); }
+      catch (x) { toast(x.message, true); }
+    }));
+    $$('[data-moet]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.moet === 'annuler' && !(await confirmer('<p>Annuler ce prêt de micro-ondes ? L’entreprise n’est pas prévenue et le lien du contrat ne marchera plus.</p>', 'Annuler le prêt'))) return;
+      try { await api(`${A}/micro-ondes/${encodeURIComponent(b.dataset.id)}/etape`, { method: 'POST', body: { etape: b.dataset.moet } }); render(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-more]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/micro-ondes/${encodeURIComponent(b.dataset.more)}/renvoyer`, { method: 'POST', body: {} }); toast('E-mail renvoyé.'); render(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
+    $$('[data-dccopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.dccopie); toast('Lien copié : collez-le dans un e-mail ou un SMS.'); } catch { prompt('Lien du contrat :', b.dataset.dccopie); } }));
+    $$('[data-model]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<p>Effacer ce contrat non signé ? Le lien ne marchera plus.</p>', 'Effacer'))) return; try { await api(`${A}/micro-ondes/${encodeURIComponent(b.dataset.model)}`, { method: 'DELETE' }); render(); } catch (e) { toast(e.message, true); } }));
+  }
   /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : sa composition change d'un jour à l'autre ---------- */
   const PDJ_COURT = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' };
   const plMenuHtml = x => `<details class="pl-menu"${PL.ouvert === x.slug ? ' open' : ''}><summary>🍽 ${String(x.qte).replace('.', ',')} ${esc(x.nom)} <span>voir le contenu</span></summary><ul>${Object.keys(PDJ_COURT).filter(k => x.menu[k]).map(k => `<li><b>${PDJ_COURT[k]}</b> ${esc(x.menu[k])}</li>`).join('')}</ul><small class="muted">${x.menuFige ? '🔒 Composition du ' + esc(plJour(x.menu.date)) + ', gardée telle que commandée' : 'Composition prévue pour le ' + esc(plJour(x.menu.date) || 'jour de livraison') + ' (pas encore validée)'}</small></details>`;
@@ -1233,6 +1325,7 @@
     plPliage(onglet || 'commandes');
     $$('[data-ftgo]').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem('mg_ft_go', a.dataset.ftgo); } catch { /* rien */ } }));
     if (onglet === 'ouvertures') plOuverturesBrancher();
+    if (onglet === 'microondes') plMicroOndesBrancher();
     if (onglet === 'prets') plPretsBrancher();
     $$('[data-plxtout]').forEach(b => b.addEventListener('click', () => plToutPlier(onglet || 'commandes', b.dataset.plxtout === '1')));
     $$('[data-pdjfl]').forEach(b => b.addEventListener('click', () => { const tr = b.closest('tr'), ouvert = tr.classList.contains('pdj-plie'); tr.classList.toggle('pdj-plie', !ouvert); b.setAttribute('aria-expanded', String(ouvert)); plxSauve(['dujour:jj-' + tr.dataset.pdjj], ouvert); if (ouvert) tr.querySelector('[data-pdjk]')?.focus(); }));
