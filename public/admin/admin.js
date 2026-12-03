@@ -174,6 +174,7 @@
     ['outils', 'Outils'],
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
+  mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
   function shell(inner, cur) {
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
@@ -7110,6 +7111,7 @@
       <section class="box"><h2>Numéros officiels</h2><div class="g3">${ch('siren', 'SIREN', E.siren ?? '992 979 856')}${ch('siret', 'SIRET <small>(14 chiffres)</small>', E.siret)}${ch('rcs', 'RCS <small>(ville du greffe)</small>', E.rcs ?? 'Évry')}${ch('ape', 'Code APE / NAF <small>(ex. 5621Z)</small>', E.ape)}${ch('tva', 'N° de TVA intracommunautaire', E.tva ?? 'FR31992979856')}${ch('tribunal', 'Tribunal compétent (clients pros)', E.tribunal ?? 'tribunal de commerce d’Évry')}</div></section>
       <section class="box"><h2>Assurance et médiation</h2><div class="g2">${ch('assurance', 'Assurance responsabilité civile pro <small>(compagnie et n° de contrat)</small>', E.assurance)}${ch('mediateur', 'Médiateur de la consommation <small>(nom, site internet)</small>', E.mediateur, 'placeholder="ex. CM2C, www.cm2c.net"')}</div></section>
       <section class="box"><h2>Banque et paiement</h2><p class="muted sm">Affichés au client dès qu’il a signé son devis. Un lien de paiement mis dans un devis passe avant le lien général.</p><div class="g2">${ch('pay_lien', 'Lien de paiement par carte (SumUp, Stripe…)', P.lien, 'placeholder="https://"')}${ch('banque', 'Banque', E.banque)}${ch('pay_tit', 'Titulaire du compte', P.titulaire)}${ch('pay_iban', 'IBAN', P.iban)}${ch('pay_bic', 'BIC', P.bic)}</div></section>
+      <section class="box"><h2>🎤 Assistant vocal (démonstration)</h2><p class="muted sm">Pour piloter le site à la voix pendant une démonstration (« ajoute 4 plateaux Maharani », « ouvre le panier »). Les clients ne voient jamais le micro. Pour l’activer sur un téléphone ou un ordinateur : ouvrez <b>magnoliatraiteur.fr/plateaux-repas?vocal</b> (ou appuyez 1 seconde sur le grand titre de la page Plateaux repas) et tapez ce code une fois : l’appareil s’en souvient. Connecté au back-office, le micro apparaît sans code.</p><div class="g2">${ch('vocalCode', 'Code secret <small>(4 à 8 chiffres)</small>', R.vocalCode, 'inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="off"')}</div></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div></form>`);
   }
   entreprise.after = () => {
@@ -7118,7 +7120,7 @@
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(form)), t = k => String(f[k] || '').trim();
-      const body = { adresse: t('adresse'), telephone: t('telephone'), email: t('email'),
+      const body = { adresse: t('adresse'), telephone: t('telephone'), email: t('email'), ...(t('vocalCode') ? { vocalCode: t('vocalCode').replace(/\s/g, '') } : {}),
         entreprise: { ...(cache.R.entreprise || {}), logo: t('logo'), raisonSociale: t('raisonSociale'), forme: t('forme'), capital: t('capital'), site: t('site'), siren: t('siren'), siret: t('siret'), rcs: t('rcs'), ape: t('ape').toUpperCase(), tva: t('tva').toUpperCase(), tribunal: t('tribunal'), assurance: t('assurance'), mediateur: t('mediateur'), banque: t('banque') },
         paiement: { ...(cache.R.paiement || {}), lien: t('pay_lien'), titulaire: t('pay_tit'), iban: t('pay_iban').toUpperCase().replace(/\s+/g, ' '), bic: t('pay_bic').toUpperCase() } };
       try { await api(A + '/site', { method: 'PUT', body }); cache.R = { ...cache.R, ...body }; $('#dirty').textContent = ''; toast('Enregistré : en ligne immédiatement.'); } catch (err) { toast(err.message, true); }
