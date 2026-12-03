@@ -281,7 +281,7 @@ ${choixSpe.map((v, i) => `
     <div class="compo-r" data-compo-r hidden></div>
   </details>`;
 }
-function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '' } = {}) {
+function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', href = '' } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   /* plateau « bientôt disponible » (champ `bientot`, ex. le plateau népalais en attendant sa carte) : pas de prix */
   const { prix, unite } = p.bientot ? { prix: 'Bientôt disponible', unite: '' } : prixCourt(p, euros);
@@ -292,7 +292,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '' }
     <div class="card-b"><p class="eyebrow">Notre champagne de récoltant</p><h3>${titreHtml(p.titre)}</h3>${(p.description || [p.extrait]).filter(Boolean).slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
-  return `<a class="card" href="${prodHref(p)}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
+  return `<a class="card" href="${esc(href || prodHref(p))}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
     <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}</div>
     <div class="card-b"><h3>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
@@ -1119,6 +1119,9 @@ function camionSvg(k) {
     <g class="rz-fumee" fill="#b9b3a6"><circle cx="2" cy="50" r="2.6"/><circle cx="-4" cy="47" r="2"/></g></svg>`;
 }
 const PARTAGE_PLATEAUX = '/site/c/plateaux-repas/partage-plateaux-repas.jpg';
+/* coffret à partager vu depuis la page Plateaux repas (Jean-Luc, 2026-12-03) : sa fiche s'ouvre à /plateaux-repas/<fiche>
+   et se commande comme les plateaux (server/commande-plateaux.js, coffretAvecPlateaux) ; adresse canonique inchangée */
+const hrefAvecPlateaux = p => require('./commande-plateaux').coffretAvecPlateaux(p) ? '/plateaux-repas/' + p.slug : prodHref(p);
 function pagePlateaux(c, r) {
   const L = LP_PLATEAUX, R = c.reglages, PR = require('./plateaux-repas');
   const tel = (R.telephone || '').replace(/\s/g, '');
@@ -1180,7 +1183,7 @@ function pagePlateaux(c, r) {
     <button type="button" class="on" aria-pressed="true" data-f="">Tous</button>${choixF.map(([k, i, t]) => `<button type="button" aria-pressed="false" data-f="${k}">${i ? `<span aria-hidden="true">${i}</span> ` : ''}${t}</button>`).join('')}</div>` : '';
   const filtreVide = filtre ? '<p class="lpp-f-vide" data-f-vide hidden>Aucun plateau ne correspond à ce choix. <button type="button" class="lnk" data-f="">Voir tous nos plateaux</button></p>' : '';
   const aJour = sections.some(x => x[0] === 'plateaux-jour');
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${aJour ? '' : filtre + filtreVide}${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<div class="lpp-mo-l"><p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>${filtre}</div>${filtreVide}` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => k === 'coffrets-a-partager' ? card(p, c, { rubNom: false, diapo: true }) : card(p, c, { rubNom: false, diapo: true, pave: temp(p) === 'chaud' ? 'Plat à réchauffer' : 'Prêt à déguster' }).replace(' data-card', ` data-card${fAttrs(p)}`)).join('')}</div></div>`).join('')}</section>`;
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${aJour ? '' : filtre + filtreVide}${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<div class="lpp-mo-l"><p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>${filtre}</div>${filtreVide}` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => k === 'coffrets-a-partager' ? card(p, c, { rubNom: false, diapo: true, href: hrefAvecPlateaux(p) }) : card(p, c, { rubNom: false, diapo: true, pave: temp(p) === 'chaud' ? 'Plat à réchauffer' : 'Prêt à déguster' }).replace(' data-card', ` data-card${fAttrs(p)}`)).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1356,12 +1359,15 @@ function fichesLiees(c, p) {
 /* Autres propositions (Jean-Luc, 2026-11-25) : encadrés choisis dans le back-office pour CE produit (ex. Bar à cocktail →
    « Mobilier pour bar à cocktail »). Le client coche les produits proposés et ils s'ajoutent à sa sélection, chacun sur sa ligne.
    Un produit proposé qui a des choix obligatoires (formules, options) renvoie vers sa fiche. Les produits masqués ne sont pas montrés. */
-function propositionsDe(c, p) {
+function propositionsDe(c, p, ctxPl = false) {
+  const CMDP = require('./commande-plateaux');
   return (p.propositions || []).map(b => ({
     titre: String(b.titre || '').trim() || 'Nous vous proposons aussi',
     items: (b.slugs || []).map(sl => c.produits.find(y => y.slug === sl && y.statut !== 'masque' && y.slug !== p.slug)).filter(Boolean).map(x => {
       const rr = c.rubriques.find(y => y.slug === x.rubrique) || { nom: '' };
       return { slug: x.slug, titre: x.titre, nom: titreTexte(x.titre), photo: x.photos?.[0]?.src || x.video?.poster || '', prixCents: x.prixCents ?? null, prixAffiche: x.prixAffiche || null, unite: x.unite || '', min: x.min || 1, contenuPortion: x.contenuPortion || '', rubrique: rr.nom, href: prodHref(x),
+        /* dans le parcours des plateaux repas, une proposition garde le même parcours (plateau, ou coffret pris avec les plateaux) */
+        ...(ctxPl && +x.minCommandeCents > 0 ? { minCmd: +x.minCommandeCents } : ctxPl && CMDP.coffretAvecPlateaux(x) ? { minCmd: CMDP.MIN_CMD_COFFRETS, avecPl: true, href: hrefAvecPlateaux(x) } : {}),
         choix: (x.variantes || []).length > 0 || (x.groupes || []).some(g => !g.facultatif && !g.compris && (g.options || []).length) };
     }),
   })).filter(b => b.items.length);
@@ -1384,11 +1390,17 @@ function apercuProduit(c, p) {
   </div>`;
 }
 
-function produit(c, p) {
+function produit(c, p, { avecPlateaux = false } = {}) {
+  const CMDP = require('./commande-plateaux');
+  avecPlateaux = !!(avecPlateaux && CMDP.coffretAvecPlateaux(p));
   const r = c.rubriques.find(x => x.slug === p.rubrique) || { nom: '', slug: p.rubrique };
+  /* coffret pris avec les plateaux repas : on reste dans la rubrique Plateaux repas (fil d'Ariane, retour, fiches voisines) */
+  const rPl = avecPlateaux ? (c.rubriques.find(x => x.slug === 'plateaux-repas') || { nom: 'Plateaux repas', slug: 'plateaux-repas' }) : null;
   const R = c.reglages, T = R.tarifs || {};
   const photos = p.photos || [];
-  const proches = (c.byRub.get(p.rubrique) || []).filter(x => x.slug !== p.slug).slice(0, 8);
+  const proches = avecPlateaux ? (c.byRub.get(CMDP.RUB_COFFRETS) || []).filter(x => x.slug !== p.slug && CMDP.coffretAvecPlateaux(x)).slice(0, 8)
+    : (c.byRub.get(p.rubrique) || []).filter(x => x.slug !== p.slug).slice(0, 8);
+  const ctxPl = avecPlateaux || p.rubrique === 'plateaux-repas'; /* parcours « commande directe » des plateaux repas */
   const prixTxt = p.bientot ? 'Bientôt disponible' : p.prixCents == null ? (p.prixAffiche || 'Sur devis') : euros(p.prixCents);
   /* prix selon la contenance (corbeilles) : fourchette « 78,00 € – 156,00 € » */
   const gR = (p.groupes || []).find(g => g.radio && (g.options || []).length > 1);
@@ -1403,14 +1415,14 @@ function produit(c, p) {
     ${photos.length + (p.video ? 1 : 0) > 1 ? `<div class="gal-th">${p.video ? `<button type="button" data-gal-go="0" class="on vid">${icon.play}</button>` : ''}${photos.map((ph, i) => `<button type="button" data-gal-go="${i + (p.video ? 1 : 0)}"${!i && !p.video ? ' class="on"' : ''}><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;
   const sections = (p.sections || []).map(s => `<section class="compo"><h2>${esc(s.titre || '')}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${(s.items || []).length ? `<ul class="items">${s.items.map(it => `<li>${esc(avecPortion(it))}</li>`).join('')}</ul>` : ''}${(s.paragraphes || []).map(t => `<p>${esc(t)}</p>`).join('')}${s.apres ? `<p class="note">${esc(s.apres)}</p>` : ''}</section>`).join('');
-  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, delai: p.delaiCommande || '', minCmd: p.minCommandeCents || 0, minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p) };
+  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
   const body = `
 <section class="wrap fiche">
-  ${crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
+  ${rPl ? crumbs([['La boutique', '/boutique'], [rPl.nom, '/' + rPl.slug + '#coffrets-a-partager'], [titreTexte(p.titre)]]) : crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
   <div class="fiche-g">
-    <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${p.rubrique === 'plateaux-repas' ? require('./plateaux-repas').matinHtml() : ''}</div>
+    <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${ctxPl ? require('./plateaux-repas').matinHtml() : ''}</div>
     <div class="fiche-info">
-      <p class="eyebrow"><a href="/${esc(r.slug)}">${esc(r.nom)}</a></p>
+      <p class="eyebrow">${rPl ? `<a href="/${esc(rPl.slug)}#coffrets-a-partager">${esc(rPl.nom)} · nos coffrets à partager</a>` : `<a href="/${esc(r.slug)}">${esc(r.nom)}</a>`}</p>
       <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
       <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
@@ -1419,9 +1431,9 @@ function produit(c, p) {
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
         ${p.minCommandeSpeCents ? `<p class="conf-minspe">Commande minimum <b>${esc(LIVR.eur(p.minCommandeSpeCents)).replace(',00', '')} TTC</b> pour ${esc(p.minCommandeSpeNom || 'cette spécialité')}, sans minimum par plat : prenez 1, 2 ou 10 portions, à votre goût.</p>` : ''}
-        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC.${p.unite === 'plateau' && p.rangement !== 'plateaux-mer' ? ` <b class="pr-min">Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux ou ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')}.</b>` : ''} Livraison dès ${p.unite === 'plateau' && p.rangement !== 'plateaux-mer' ? `${LIVR.MIN_PLATEAUX} plateaux ou ` : ''}${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte à moins de 8 km de notre laboratoire</a> ; 15 € de 8 à 15 km (offerte dès 250 €) ; 29 € de 15 à 25 km (offerte dès 400 €) ; au-delà, sur devis. À commander la veille avant midi pour le lendemain, livré le matin entre 10 h et 11 h ou entre 11 h et 12 h (au choix), ${require('./commande-plateaux').livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : `
+        ${p.rubrique === 'plateaux-repas' ? `<p class="small" data-livr-plateaux>TTC.${p.unite === 'plateau' && p.rangement !== 'plateaux-mer' ? ` <b class="pr-min">Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux ou ${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')}.</b>` : ''} Livraison dès ${p.unite === 'plateau' && p.rangement !== 'plateaux-mer' ? `${LIVR.MIN_PLATEAUX} plateaux ou ` : ''}${esc(LIVR.eur(p.minCommandeCents || 10000)).replace(',00', '')} de commande, <a href="/plateaux-repas#zone-de-livraison">offerte à moins de 8 km de notre laboratoire</a> ; 15 € de 8 à 15 km (offerte dès 250 €) ; 29 € de 15 à 25 km (offerte dès 400 €) ; au-delà, sur devis. À commander la veille avant midi pour le lendemain, livré le matin entre 10 h et 11 h ou entre 11 h et 12 h (au choix), ${require('./commande-plateaux').livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi (pas le week-end : le samedi, nous livrons seulement nos plateaux du monde)'}.</p>` : avecPlateaux ? `<p class="small" data-livr-plateaux>TTC. <b class="pr-min">Se commande avec nos plateaux repas, sans devis : vous payez à la commande.</b> Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux repas ou ${esc(LIVR.eur(CMDP.MIN_CMD_COFFRETS)).replace(',00', '')} de commande, coffrets compris. Livraison <a href="/plateaux-repas#zone-de-livraison">offerte à moins de 8 km de notre laboratoire</a> ; 15 € de 8 à 15 km (offerte dès 250 €) ; 29 € de 15 à 25 km (offerte dès 400 €) ; au-delà, sur devis. À commander la veille avant midi pour le lendemain, livré le matin entre 10 h et 11 h ou entre 11 h et 12 h (au choix), ${CMDP.livreSamedi(p) ? 'du lundi au samedi (pas le dimanche)' : 'du lundi au vendredi'}.</p>` : `
 <p class="small">TTC, hors livraison (de ${esc(LIVR.eur(LIVR.paliers(T)[0].kmCents))} à ${esc(LIVR.eur(Math.min(...LIVR.paliers(T).map(x => x.kmCents).filter(Boolean))))} TTC du km aller-retour selon le montant de la commande${LIVR.offerteDes(T) != null ? `, <a href="/zone-de-livraison">offerte au-delà de ${esc(LIVR.eur(LIVR.offerteDes(T)))} TTC</a>` : ''} ; hors Île-de-France : nous consulter).</p>`}
-        <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter et demander mon devis</button></div>
+        <div class="conf-act"><button class="btn btn-line" type="submit" name="go" value="add">Ajouter à ma sélection</button><button class="btn btn-vert" type="submit" name="go" value="devis">${ctxPl ? 'Ajouter et passer commande' : 'Ajouter et demander mon devis'}</button></div>
       </form>`}
       ${(p.details || []).length ? `<ul class="details">${p.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
       ${allergenesHtml(p)}
@@ -1430,7 +1442,7 @@ function produit(c, p) {
   </div>
   ${sections ? `<div class="compos">${sections}</div>` : ''}
 </section>
-${proches.length ? `<section class="wrap"><div class="sec-h"><h2>Dans la même rubrique</h2><a class="lnk" href="/${esc(r.slug)}">${esc(r.nom)} ${icon.arrow}</a></div><div class="cards scroller">${proches.map(x => card(x, c, { rubNom: false })).join('')}</div></section>` : ''}
+${proches.length ? `<section class="wrap"><div class="sec-h"><h2>${rPl ? 'Nos autres coffrets à partager' : 'Dans la même rubrique'}</h2><a class="lnk" href="/${esc(rPl ? rPl.slug + '#coffrets-a-partager' : r.slug)}">${esc(rPl ? rPl.nom : r.nom)} ${icon.arrow}</a></div><div class="cards scroller">${proches.map(x => card(x, c, { rubNom: false, ...(rPl ? { href: hrefAvecPlateaux(x) } : {}) })).join('')}</div></section>` : ''}
 ${p.bientot ? '' : `<div class="stickybar" data-sticky><span><b>${esc(prixTxt)}</b>${p.unite && p.prixCents != null ? ' / ' + esc(p.unite) : ''}</span><button class="btn btn-vert" type="button" data-scroll-conf>Choisir</button></div>`}`;
   const site = (process.env.SITE_URL || 'https://www.magnoliatraiteur.fr').replace(/\/$/, '');
   const schema = { '@context': 'https://schema.org', '@type': 'Product', name: titreTexte(p.titre), description: p.extrait, category: r.nom, image: photos.map(x => site + x.src), brand: { '@type': 'Brand', name: R.nom }, ...(p.prixCents != null ? { offers: { '@type': 'Offer', price: (p.prixCents / 100).toFixed(2), priceCurrency: 'EUR', availability: 'https://schema.org/InStock', eligibleQuantity: { '@type': 'QuantitativeValue', minValue: p.min || 1 } } } : {}) };

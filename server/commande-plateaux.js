@@ -33,7 +33,9 @@ const JOURS_TEXTE = 'Livraison du lundi au samedi, pas le dimanche. Le samedi, s
 const origineDe = p => String(p?.origine || (String(p?.titre || '').match(/\(([^)]*)\)\s*$/) || [])[1] || '').trim().toLowerCase();
 const duMonde = p => { const o = origineDe(p); return !!o && !/fran[cç]ais|france/.test(o); };
 /* livré le samedi : plateaux du monde, et les plateaux marqués `samedi: true` (plateau de fruits de mer pour 2, Jean-Luc 2026-12-02) */
-const livreSamedi = p => p?.samedi === true || duMonde(p);
+/* coffret à partager du monde (antillais, italien, libanais, chinois, sushis…, d'après son nom) : livré aussi le samedi (2026-12-03) */
+const COFFRET_MONDE = /antillais|cr[ée]ole|bokit|italien|libanais|chinois|japonais|sushi|mexicain|indien|n[ée]palais|espagnol|grec|oriental|asiatique|tha[iï]/i;
+const livreSamedi = p => p?.samedi === true || duMonde(p) || (!!p && (p.rubrique === 'coffrets-plateaux' || (p.autresRubriques || []).includes('coffrets-plateaux')) && COFFRET_MONDE.test(String(p.titre || '')));
 const jourSemaine = date => /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? new Date(date + 'T12:00:00Z').getUTCDay() : -1;
 /* message d'erreur si ces plateaux ne peuvent pas être livrés ce jour-là ('' sinon) ; nomDe : nom affiché d'un plateau */
 function regleJour(date, plateaux = [], nomDe = p => p?.titre || '') {
@@ -83,6 +85,19 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
 }
 
+/* Coffrets et plateaux à partager vendus avec les plateaux repas (Jean-Luc, 2026-12-03) : vus depuis la page Plateaux repas
+   (adresse /plateaux-repas/<fiche>), ils se commandent comme les plateaux : même panier, paiement immédiat, même commande,
+   même bon de commande, pas de devis. Ailleurs sur le site (rubrique Coffrets & plateaux), ils restent dans le parcours devis.
+   Une ligne de « Ma sélection » ajoutée dans ce contexte porte avecPlateaux: true ; le serveur vérifie que la fiche y a droit. */
+const RUB_COFFRETS = 'coffrets-plateaux';
+const MIN_CMD_COFFRETS = 10000; /* même minimum que les plateaux : 100 € TTC de commande (ou 3 plateaux repas) */
+const coffretAvecPlateaux = p => !!p && !(+p.minCommandeCents > 0) && p.statut !== 'masque' && !p.fusionneDans && p.prixCents != null
+  && (p.rubrique === RUB_COFFRETS || (p.autresRubriques || []).includes(RUB_COFFRETS));
+/* minimum de commande d'une ligne : celui de la fiche (plateaux), ou celui des plateaux pour un coffret pris avec les plateaux */
+const minCmdLigne = (l, p) => +p?.minCommandeCents > 0 ? +p.minCommandeCents : (l && (l.avecPlateaux === true || l.avecPl === true) && coffretAvecPlateaux(p) ? MIN_CMD_COFFRETS : 0);
+/* « 3 plateaux repas et 2 coffrets à partager » */
+const quoiCommande = (nbPl, nbAutres) => [nbPl ? `${nbPl} plateau${nbPl > 1 ? 'x' : ''} repas` : '', nbAutres ? `${nbAutres} coffret${nbAutres > 1 ? 's' : ''} à partager` : ''].filter(Boolean).join(' et ') || 'votre commande';
+
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
 const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };
+module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };

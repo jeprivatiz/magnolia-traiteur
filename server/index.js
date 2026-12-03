@@ -1474,11 +1474,12 @@ async function createApp(opts = {}) {
     /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : pas de devis à étudier, commande ferme + paiement (server/commande-plateaux.js) */
     const plat = !ent && !anniv && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
     if (plat) {
-      if (!lignesIn.every(l => +c.bySlug.get(s(l.slug, 120))?.minCommandeCents > 0)) return res.status(400).json({ error: 'Votre sélection contient d’autres prestations que des plateaux repas : envoyez plutôt une demande de devis.' });
+      /* plateaux repas, et coffrets à partager pris depuis la page Plateaux repas (Jean-Luc, 2026-12-03) */
+      if (!lignesIn.every(l => CMDP.minCmdLigne(l, c.bySlug.get(s(l.slug, 120))) > 0)) return res.status(400).json({ error: 'Votre sélection contient d’autres prestations que des plateaux repas : envoyez plutôt une demande de devis.' });
       if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
       if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
-      { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
+      { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p) || CMDP.coffretAvecPlateaux(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (b.paiement === 'virement' && !CMDP.virementActif(c.reglages)) return res.status(400).json({ error: 'Le paiement par virement n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
@@ -1498,6 +1499,7 @@ async function createApp(opts = {}) {
         slug: p ? p.slug : s(l.slug, 120), titre: p ? p.titre : s(l.titre, 160), rubrique: p?.rubrique || s(l.rubrique, 60), unite: p?.unite || s(l.unite, 40),
         qte: est.qte, prixCents: p?.prixCents ?? null, supCents: est.supCents, supplements: est.supplements, totalCents: est.totalCents, surDevis: est.surDevis,
         variante: (p?.variantes || []).includes(l.variante) ? l.variante : '', choix, resume: s(l.resume, 400), note: s(l.note, 500),
+        ...(l.avecPlateaux === true && CMDP.coffretAvecPlateaux(p) ? { avecPlateaux: true } : {}), /* coffret pris avec les plateaux repas */
         personnel: l.personnel?.nb ? { nb: Math.min(50, Math.max(1, +l.personnel.nb | 0)), heures: Math.min(24, Math.max(T.personnel?.minHeures || 4, +l.personnel.heures | 0)) } : null,
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
@@ -1519,7 +1521,7 @@ async function createApp(opts = {}) {
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
     /* plateaux repas seuls : frais FIXES par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 €, au-delà sur devis */
-    const seulsPR = !!(lignes.length && lignes.every(l => +c.bySlug.get(l.slug)?.minCommandeCents > 0) && !LIVR.horsZone(b.cp));
+    const seulsPR = !!(lignes.length && lignes.every(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)) > 0) && !LIVR.horsZone(b.cp));
     const fpRaw = seulsPR ? LIVR.fraisPlateaux(km, sousTotal) : null, fp = fpRaw && !fpRaw.devis ? fpRaw : null;
     if (plat && fpRaw?.devis) return res.status(400).json({ error: `Votre adresse est à plus de ${fpRaw.de} km de notre laboratoire : la livraison des plateaux repas s’y fait sur devis. Faites-nous une demande, ou appelez-nous.` });
     if (plat && fp && fp.minCents && sousTotal < fp.minCents) return res.status(400).json({ error: `À cette distance (de ${fp.de} à ${fp.a} km de notre laboratoire), les plateaux repas sont livrés dès ${euros(fp.minCents).replace(',00', '')} de commande : il manque ${euros(fp.minCents - sousTotal)}.` });
@@ -1544,7 +1546,7 @@ async function createApp(opts = {}) {
     const ref = await prochainNumero(store, 'demande');
     const demande = {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
-      evenement: plat ? { type: 'Plateau repas', date: b.date, invites: lignes.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0) || lignes.reduce((t, l) => t + (+l.qte || 0), 0),
+      evenement: plat ? { type: 'Plateau repas', date: b.date, invites: lignes.filter(l => PCMD.estPlateau(c.bySlug.get(l.slug)) && /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0),
           adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: CMDP.creneau(b.creneau) }
         : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
       livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
@@ -1558,9 +1560,10 @@ async function createApp(opts = {}) {
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
     { const ps = lignes.map(l => c.bySlug.get(l.slug)).filter(p => +p?.minCommandeSpeCents > 0).sort((a, b) => b.minCommandeSpeCents - a.minCommandeSpeCents)[0];
       if (!plat && ps && sousTotal < ps.minCommandeSpeCents) return res.status(400).json({ error: `Commande minimum ${euros(ps.minCommandeSpeCents).replace(',00', '')} TTC pour ${ps.minCommandeSpeNom || 'cette spécialité'} : il manque ${euros(ps.minCommandeSpeCents - sousTotal)}.` }); }
-    /* minimum : 3 plateaux OU 100 € de commande (Jean-Luc, 2026-12-03) */
-    { const minC = Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0)), nbPl = lignes.filter(l => /plateau/i.test(c.bySlug.get(l.slug)?.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
-      if (plat && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande.` }); }
+    /* minimum : 3 plateaux OU 100 € de commande (Jean-Luc, 2026-12-03) ; les coffrets pris avec les plateaux comptent dans les 100 €,
+       pas dans les 3 plateaux (seuls les vrais plateaux repas comptent) */
+    { const minC = Math.max(0, ...lignes.map(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)))), nbPl = lignes.filter(l => PCMD.estPlateau(c.bySlug.get(l.slug)) && /plateau/i.test(c.bySlug.get(l.slug)?.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+      if (plat && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande${lignes.some(l => l.avecPlateaux) ? ' (coffrets compris)' : ''} : il manque ${euros(minC - sousTotal)}.` }); }
     if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
     if (plat) return res.json(await commanderPlateaux(demande, b));
@@ -3002,9 +3005,11 @@ async function createApp(opts = {}) {
     const c = await cat.get(), R = c.reglages, now = new Date().toISOString();
     await store.set('demandes/' + demande.id, { ...demande, priseEnCharge: { at: now, par: '', quoi: 'commande de plateaux repas en ligne' } });
     const horCmd = demande.evenement?.horaire || CMDP.HORAIRE; /* créneau choisi : « Livraison entre 10 h et 11 h » ou « … 11 h et 12 h » */
+    /* « 3 plateaux repas et 2 coffrets à partager » (coffrets pris avec les plateaux, Jean-Luc 2026-12-03) */
+    const quoi = CMDP.quoiCommande(+demande.evenement?.invites || 0, (demande.lignes || []).filter(l => l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0));
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
-      intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${horCmd.toLowerCase()}, à l’adresse indiquée.`,
+      intro: `Merci pour votre commande de ${quoi}, livrée le ${dateFr(demande.evenement.date)}, ${horCmd.toLowerCase()}, à l’adresse indiquée.`,
       conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} ${horCmd} à l’adresse indiquée.` : `Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement instantané (paiement immédiat). ${horCmd} à l’adresse indiquée.`,
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
@@ -3018,12 +3023,12 @@ async function createApp(opts = {}) {
     const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
     const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
-      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos plateaux repas seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(horCmd.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos ${esc(quoi)} seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(horCmd.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
       text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
     if (ct.tel) brevo.sendSms({ to: ct.tel, content: pay === 'compte' ? `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. Client en compte : facture a 30 jours. Details : ${lien}` : esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. Reglement et details : ${lien}` }).catch(() => {});
     alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
-      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(horCmd)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${pay === 'compte' ? ' (facture à 30 jours, rien à encaisser)' : esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
-      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'compte' ? 'client en compte' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
+      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${esc(quoi)} · le ${esc(dateFr(e.date))} · ${esc(horCmd)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${pay === 'compte' ? ' (facture à 30 jours, rien à encaisser)' : esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
+      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${quoi} le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'compte' ? 'client en compte' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
     return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
   }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
@@ -4323,7 +4328,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const cap = await pcCapacite();
     const jour = dateFr(date, { weekday: 'long', day: 'numeric', month: 'long' });
     /* pas de livraison le dimanche ; le samedi, seulement les plateaux du monde (Jean-Luc, 2026-12-02) */
-    { const c = await cat.get(), regle = CMDP.regleJour(date, lignes.map(l => c.bySlug.get(l.slug)).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return { ok: false, restants: 0, jour: true, message: regle }; }
+    { const c = await cat.get(), regle = CMDP.regleJour(date, lignes.map(l => c.bySlug.get(l.slug)).filter(p => PCMD.estPlateau(p) || CMDP.coffretAvecPlateaux(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return { ok: false, restants: 0, jour: true, message: regle }; }
     /* plateaux complets ce jour-là (limite par plateau) */
     let completsJour = [];
     const lim = Object.entries(cap.parPlateau || {}).filter(([, m]) => m > 0);
@@ -5602,6 +5607,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     if (p && p.statut === 'masque' && p.redirigeVers && !apercu(req)) { res.redirect(301, p.redirigeVers); return; } /* fiche retirée : son ancienne adresse mène à la page choisie */
     if (!p || (p.statut === 'masque' && !apercu(req))) return next();
     req._masque = p.statut === 'masque';
+    /* coffret à partager ouvert depuis la page Plateaux repas : se commande comme les plateaux (Jean-Luc, 2026-12-03) */
+    if (req.params.rub === 'plateaux-repas' && p.rubrique !== 'plateaux-repas' && CMDP.coffretAvecPlateaux(p)) return views.produit(c, p, { avecPlateaux: true });
     if (p.rubrique !== req.params.rub && !(p.autresRubriques || []).includes(req.params.rub)) { res.redirect(301, `/${p.rubrique}/${p.slug}`); return; }
     return views.produit(c, p);
   }));
