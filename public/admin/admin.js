@@ -688,10 +688,11 @@
       <p class="muted sm">Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas et ne peut plus être commandé. Recochez-le pour le remettre en vente.</p>
       <div class="pl-vit-l">${(d.vitrine || []).map(p => `<label class="pl-vit-i${p.rupture ? ' off' : ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}<span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) : ''} · <span data-vitetat>${p.rupture ? '⛔ Retiré (rupture)' : '✅ En vente'}</span></small></span><input type="checkbox" data-vit="${esc(p.slug)}"${p.rupture ? '' : ' checked'}></label>`).join('') || '<p class="muted">Aucun plateau.</p>'}</div></section>`;
   /* moyens de paiement proposés sur le site pour les plateaux : espèces (Jean-Luc, 2026-12-01) et virement (2026-12-03) */
-  const plPayEtat = d => [d.virement ? 'Virement' : '', d.especes ? 'Espèces' : ''].filter(Boolean).join(' + ') || 'Ni virement ni espèces';
+  const plPayEtat = d => [d.carte ? 'Carte' : '', d.virement ? 'Virement' : '', d.especes ? 'Espèces' : ''].filter(Boolean).join(' + ') || 'Client en compte seulement';
   const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${plPayEtat(d)}"><h2>💳 Moyens de paiement proposés sur le site</h2>
-      <p class="muted sm">Cochez ou décochez : le choix apparaît ou disparaît aussitôt de la commande de plateaux sur le site. La carte bancaire s’affiche toute seule dès qu’un lien de paiement est enregistré dans Mon entreprise ; le paiement « client en compte » reste toujours proposé.</p>
-      <p><label class="chk"><input type="checkbox" id="plvir"${d.virement ? ' checked' : ''}> <b>🏦 Proposer le paiement par virement</b></label> <span class="pill ${d.virement ? 'd-accepte' : 'd-refuse'}" id="plviretat">${d.virement ? 'Activé' : 'Désactivé'}</span></p>
+      <p class="muted sm">Cochez ou décochez : le choix apparaît ou disparaît aussitôt de la commande de plateaux sur le site. Le paiement « client en compte » reste toujours proposé.</p>
+      <p><label class="chk"><input type="checkbox" id="plcarte"${d.carte ? ' checked' : ''}> <b>💳 Proposer le paiement par carte bancaire</b></label> <span class="pill ${d.carte ? 'd-accepte' : 'd-refuse'}" id="plcarteetat">${d.carte ? 'Activé' : 'Désactivé'}</span><br><small class="muted">${d.carteLien ? 'Le client paie par le lien de paiement enregistré dans Mon entreprise › Banque et paiement.' : '⚠ Aucun lien de paiement enregistré dans Mon entreprise › Banque et paiement : tant qu’il manque, la carte s’affiche « Bientôt disponible ».'}</small></p>
+      <p><label class="chk"><input type="checkbox" id="plvir"${d.virement ? ' checked' : ''}> <b>🏦 Proposer le paiement par virement instantané</b></label> <span class="pill ${d.virement ? 'd-accepte' : 'd-refuse'}" id="plviretat">${d.virement ? 'Activé' : 'Désactivé'}</span></p>
       <p><label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>💵 Proposer le paiement en espèces à la livraison</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span><br><small class="muted">Le client paie le livreur (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC.</small></p></section>`;
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
@@ -1270,6 +1271,11 @@
       try { await api(A + '/plateaux/vitrine/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: { affiche: on } }); l.classList.toggle('off', !on); l.querySelector('[data-vitetat]').textContent = on ? '✅ En vente' : '⛔ Retiré (rupture)'; const v = (PL.d.vitrine || []).find(x => x.slug === i.dataset.vit); if (v) v.rupture = !on; toast(on ? 'Plateau remis en vente sur le site.' : 'Plateau retiré du site : il ne peut plus être commandé.'); }
       catch (err) { i.checked = !on; toast(err.message, true); }
     }));
+    $('#plcarte')?.addEventListener('change', async e => {
+      const on = e.target.checked;
+      try { const r = await api(A + '/plateaux/carte', { method: 'PUT', body: { actif: on } }); PL.d.carte = r.carte; const t = $('#plcarteetat'); if (t) { t.textContent = r.carte ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.carte ? 'd-accepte' : 'd-refuse'); } toast(r.carte ? 'Paiement par carte bancaire proposé sur le site.' : 'Paiement par carte bancaire retiré du site.'); }
+      catch (err) { e.target.checked = !on; toast(err.message, true); }
+    });
     $('#plvir')?.addEventListener('change', async e => {
       const on = e.target.checked;
       try { const r = await api(A + '/plateaux/virement', { method: 'PUT', body: { actif: on } }); PL.d.virement = r.virement; const t = $('#plviretat'); if (t) { t.textContent = r.virement ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.virement ? 'd-accepte' : 'd-refuse'); } toast(r.virement ? 'Paiement par virement proposé sur le site.' : 'Paiement par virement retiré du site.'); }

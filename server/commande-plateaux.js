@@ -20,6 +20,8 @@ const nomPaiement = k => NOMS[k] || NOMS.virement;
 const especesActif = (R = {}) => R.especesPlateaux !== false;
 /* même interrupteur pour le virement (Jean-Luc, 2026-12-03) : réglage virementPlateaux, activé par défaut */
 const virementActif = (R = {}) => R.virementPlateaux !== false;
+/* carte bancaire (Jean-Luc, 2026-12-03) : interrupteur cartePlateaux, activé par défaut ; proposée seulement s'il y a aussi un lien de paiement */
+const carteActif = (R = {}) => R.cartePlateaux !== false;
 const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
 
@@ -83,4 +85,4 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
 
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-02), affiché au règlement des plateaux */
 const COMPTE_INFO = ['Après 20 commandes passées chez nous,', 'ou après avoir commandé 20 plateaux repas, en une ou plusieurs fois,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, dateMin, moyens, blocHtml };
+module.exports = { CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };

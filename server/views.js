@@ -1497,7 +1497,7 @@ const CMDP_V = require('./commande-plateaux');
 function selection(c) {
   const R = c.reglages;
   /* petite étoile = case obligatoire (Jean-Luc, 2026-12-03) ; paiement : le premier moyen proposé est coché d’office */
-  const ET = '<b class="req" aria-hidden="true">*</b>', VIR = CMDP_V.virementActif(R), CARTE = !!CMDP_V.moyens(R).carte, ESP = CMDP_V.especesActif(R);
+  const ET = '<b class="req" aria-hidden="true">*</b>', VIR = CMDP_V.virementActif(R), CARTE = CMDP_V.carteActif(R) && !!CMDP_V.moyens(R).carte, ESP = CMDP_V.especesActif(R);
   const coche = k => (VIR ? 'virement' : CARTE ? 'carte' : ESP ? 'especes' : 'compte') === k ? ' checked' : '';
   const body = `<section class="wrap page-h">${crumbs([['Ma sélection']])}<h1>Ma sélection</h1><p class="lead"><span data-ev>Ajustez les quantités, puis envoyez votre demande : l’équipe valide avec vous avant toute commande. Aucun paiement sur le site.</span><span data-pl hidden>Vérifiez vos plateaux, indiquez votre adresse de livraison et passez commande : pas de devis à attendre.</span></p></section>
 <section class="wrap sel" data-selection>
@@ -1529,7 +1529,7 @@ function selection(c) {
       <label>Votre message <small><span data-ev>(allergies, déroulé, accès…)</span><span data-pl hidden>(allergies, accès, personne à prévenir…)</span></small><textarea name="message" rows="3"></textarea></label>
       <div data-pl hidden><h2>Votre règlement${ET}</h2>
       <div class="pl-pay" data-pl-pay>${VIR ? `<label class="check"><input type="radio" name="paiement" value="virement"${coche('virement')} required><span><b>Virement instantané</b> <small>(paiement immédiat)</small><br><small>À faire tout de suite depuis votre banque, en virement instantané : coordonnées bancaires et référence affichées dès la validation de votre commande.</small></span></label>` : ''}
-      ${CARTE ? `<label class="check"><input type="radio" name="paiement" value="carte"${coche('carte')} required><span><b>Carte bancaire</b><br><small>Paiement sécurisé en ligne, juste après la commande.</small></span></label>` : `<label class="check pl-off"><input type="radio" name="paiement" value="carte" disabled><span><b>Carte bancaire</b><br><small>Bientôt disponible.</small></span></label>`}
+      ${CARTE ? `<label class="check"><input type="radio" name="paiement" value="carte"${coche('carte')} required><span><b>Carte bancaire</b><br><small>Paiement sécurisé en ligne, juste après la commande.</small></span></label>` : CMDP_V.carteActif(R) ? `<label class="check pl-off"><input type="radio" name="paiement" value="carte" disabled><span><b>Carte bancaire</b><br><small>Bientôt disponible.</small></span></label>` : ''}
       ${ESP ? `<label class="check"><input type="radio" name="paiement" value="especes"${coche('especes')} required><span><b>Espèces à la livraison</b><br><small>Vous réglez le livreur à la remise des plateaux. Merci de prévoir l’appoint si possible.</small></span></label>` : ''}
       <div class="pl-cpt"><label class="check"><input type="radio" name="paiement" value="compte"${coche('compte')} required data-pl-cpt><span><b>Paiement client en compte</b><br><small>Réservé à nos clients en compte : facture payable à 30 jours. Votre code vous est donné à l’ouverture du compte.</small></span></label>
       <label class="pl-code" data-pl-code hidden>Votre code client en compte${ET}<input name="codeCompte" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Ex. : K7M2QX"></label>
