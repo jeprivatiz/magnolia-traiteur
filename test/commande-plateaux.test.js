@@ -66,12 +66,16 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.ok(envois.some(e => e.k === 'sms' && /especes au livreur/.test(e.content) && /appoint/.test(e.content)), 'SMS au client');
     /* frais fixes par zone (Jean-Luc, 2026-12-03) : 8-15 km 15 €, 15-25 km 29 € (min 200 €), au-delà sur devis */
     const liv = async rep => (await store.list('devis')).map(x => x.data).find(d => d.numero === rep.j.numero)?.lignes.find(l => l.livraison);
+    /* minimum : 3 plateaux OU 100 € (Jean-Luc, 2026-12-03) : 3 plateaux à 71,70 € passent, 2 plateaux non */
+    const m2 = await post('/api/demandes', { ...base0, email: 'm2@example.test', lignes: [{ ...ligne, qte: 2 }], adresse: '1 rue M', paiement: 'virement', cgv: true });
+    assert.equal(m2.status, 400); assert.match(m2.j.error, /3 plateaux ou 100 €/);
+    const m3 = await post('/api/demandes', { ...base0, email: 'm3@example.test', lignes: [{ ...ligne, qte: 3 }], adresse: '1 rue M', paiement: 'virement', cgv: true });
+    assert.equal(m3.status, 200, JSON.stringify(m3.j));
     const z1 = await post('/api/demandes', { ...base0, email: 'z1@example.test', km: 30, adresse: '1 rue Z1', paiement: 'virement', cgv: true });
     assert.equal(z1.status, 200, JSON.stringify(z1.j));
     const l1 = await liv(z1); assert.equal(l1.puCents, 1500); assert.equal(l1.qte, 1); assert.equal(l1.unite, 'livraison'); assert.doesNotMatch(l1.detail + l1.designation, /forfait/i); assert.match(l1.detail, /de 8 à 15 km/);
-    const z2a = await post('/api/demandes', { ...base0, email: 'z2@example.test', km: 50, adresse: '1 rue Z2', paiement: 'virement', cgv: true });
-    assert.equal(z2a.status, 400, 'minimum 200 € de 15 à 25 km'); assert.match(z2a.j.error, /200 €/);
-    const z2 = await post('/api/demandes', { ...base0, email: 'z2@example.test', km: 50, lignes: [{ ...ligne, qte: 9 }], adresse: '1 rue Z2', paiement: 'virement', cgv: true });
+    /* minimum 100 € aussi de 15 à 25 km (Jean-Luc, 2026-12-03 : démarrage à 100 € partout) */
+    const z2 = await post('/api/demandes', { ...base0, email: 'z2@example.test', km: 50, lignes: [{ ...ligne, qte: 5 }], adresse: '1 rue Z2', paiement: 'virement', cgv: true });
     assert.equal(z2.status, 200, JSON.stringify(z2.j)); assert.equal((await liv(z2)).puCents, 2900);
     const z3 = await post('/api/demandes', { ...base0, email: 'z3@example.test', km: 70, adresse: '1 rue Z3', paiement: 'virement', cgv: true });
     assert.equal(z3.status, 400, 'au-delà de 25 km : sur devis'); assert.match(z3.j.error, /sur devis/);

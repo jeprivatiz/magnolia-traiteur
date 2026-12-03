@@ -889,6 +889,8 @@ async function createApp(opts = {}) {
   { const f = await require('./plateaux-repas').prixEchelle(store); if (f.length) log.log?.('[demarrage] Prix des plateaux : ' + f.map(x => `${x.titre} ${x.avant / 100} → ${x.apres / 100}`).join(', ')); }
   /* gamme de 8 plateaux repas, les autres masqués (Jean-Luc, 2026-12-03), une fois */
   { const f = await require('./plateaux-repas').gamme8(store); if (f.length) log.log?.('[demarrage] Plateaux masqués (gamme de 8) : ' + f.join(', ')); }
+  /* minimum des plateaux : 3 plateaux ou 100 € (Jean-Luc, 2026-12-03), textes des fiches, une fois */
+  await require('./plateaux-repas').minimum3Plateaux(store);
   /* deux plateaux antillais tout composés (accras / boudin) au lieu d'un plateau à composer (Jean-Luc, 2026-12-03), une fois */
   { const f = await require('./plateaux-repas').antillaisDeux(store); if (f.length) log.log?.('[demarrage] Plateaux antillais tout composés : ' + f.join(', ')); }
   /* vignette du Soleil des îles : fondant au chocolat retiré, accras en premier (Jean-Luc, 2026-12-03), une fois */
@@ -1514,7 +1516,7 @@ async function createApp(opts = {}) {
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
-    /* plateaux repas seuls : frais FIXES par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 € (min 200 €), au-delà sur devis */
+    /* plateaux repas seuls : frais FIXES par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 €, au-delà sur devis */
     const seulsPR = !!(lignes.length && lignes.every(l => +c.bySlug.get(l.slug)?.minCommandeCents > 0) && !LIVR.horsZone(b.cp));
     const fpRaw = seulsPR ? LIVR.fraisPlateaux(km, sousTotal) : null, fp = fpRaw && !fpRaw.devis ? fpRaw : null;
     if (plat && fpRaw?.devis) return res.status(400).json({ error: `Votre adresse est à plus de ${fpRaw.de} km de notre laboratoire : la livraison des plateaux repas s’y fait sur devis. Faites-nous une demande, ou appelez-nous.` });
@@ -1554,7 +1556,9 @@ async function createApp(opts = {}) {
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
     { const ps = lignes.map(l => c.bySlug.get(l.slug)).filter(p => +p?.minCommandeSpeCents > 0).sort((a, b) => b.minCommandeSpeCents - a.minCommandeSpeCents)[0];
       if (!plat && ps && sousTotal < ps.minCommandeSpeCents) return res.status(400).json({ error: `Commande minimum ${euros(ps.minCommandeSpeCents).replace(',00', '')} TTC pour ${ps.minCommandeSpeNom || 'cette spécialité'} : il manque ${euros(ps.minCommandeSpeCents - sousTotal)}.` }); }
-    if (plat && sousTotal < Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${euros(Math.max(...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))).replace(',00', '')} de commande.` });
+    /* minimum : 3 plateaux OU 100 € de commande (Jean-Luc, 2026-12-03) */
+    { const minC = Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0)), nbPl = lignes.filter(l => /plateau/i.test(c.bySlug.get(l.slug)?.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+      if (plat && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande.` }); }
     if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
     if (plat) return res.json(await commanderPlateaux(demande, b));

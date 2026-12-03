@@ -181,7 +181,7 @@ async function creerPlateauxFroidsMonde(store) {
         extrait, description: [extrait],
         sousPhoto: [d.accroche, '', ...lignes(d), ...boissons, '', 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.',
           'Livré dans un plateau individuel fermé, avec couverts, serviette et condiments.',
-          'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 100 € de commande.'],
+          'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 3 plateaux ou 100 € de commande.'],
         sousPhotoAuto: false,
         photos: [d.photo, d.photo2].filter(Boolean).map(([n, alt]) => ({ src: `/site/c/plateaux-repas/froids/${n}.webp`, alt })),
         video: null, sections: [], details: [], variantes: [], regles: {}, groupes,
