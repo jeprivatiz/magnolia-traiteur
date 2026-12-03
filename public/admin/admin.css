@@ -3550,3 +3550,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 @media (max-width: 600px) { .ppr-fl label { flex: 1 1 45%; } .ppr-fl input, .ppr-fl select { min-width: 0; width: 100%; box-sizing: border-box; } .ppr-k b { font-size: 1.2rem; } }
 .ppr-tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 @media (max-width: 600px) { .ppr-tw table { min-width: 560px; } .ppr-tw td:nth-child(2) { min-width: 220px; } }
+.ppr-chk { display: block; margin-top: 8px; font-size: .9rem; }
+.ppr-sms { color: #1d3b2f; } .ppr-sms .lnk { font-size: inherit; }
+.ppr-ech { list-style: none; padding: 0; margin: 8px 0; } .ppr-ech li { background: #fff; border: 1px solid #e6dfcf; border-radius: 10px; padding: 8px 10px; margin: 6px 0; } .ppr-ech p { margin: 4px 0 0; }

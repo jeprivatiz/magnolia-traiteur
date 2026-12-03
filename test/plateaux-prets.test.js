@@ -42,7 +42,8 @@ test('état : dépôts − nos commandes = attendu, comptage → plateaux dispar
 
 test('back-office : restaurateur, dépôt avec livreur, commande validée déduite, comptage', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
-  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms() { return { test: true }; } };
+  const envois = [];
+  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms(o) { envois.push(o); return { test: true }; } };
   const { createApp } = require('../server/index');
   const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, error() {}, warn() {}, info() {} } });
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
@@ -61,8 +62,25 @@ test('back-office : restaurateur, dépôt avec livreur, commande validée dédui
     const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     const hier = new Date(Date.now() - 3 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     assert.equal((await call(`/api/admin/plateaux/prets/${id}/mouvements`, { method: 'POST', body: { type: 'livraison', date: hier, nombre: '' } })).status, 400);
-    const mv = await call(`/api/admin/plateaux/prets/${id}/mouvements`, { method: 'POST', body: { type: 'livraison', date: hier, nombre: 40, livreur: 'Kevin MARTIN' } });
+    /* SMS automatique au restaurateur : il faut son portable */
+    await store.set('plateauxLivreurs/liste', { livreurs: [{ id: 'l1', nom: 'Kevin MARTIN', tel: '0699999999', canaux: ['sms'], actif: true }] });
+    assert.equal((await call('/api/admin/plateaux/prets', { method: 'POST', body: { id, tel: '0611223344' } })).status, 200);
+    envois.length = 0;
+    const mv = await call(`/api/admin/plateaux/prets/${id}/mouvements`, { method: 'POST', body: { type: 'livraison', date: hier, nombre: 40, livreur: 'Kevin MARTIN', sms: true } });
     assert.equal(mv.status, 200, JSON.stringify(mv.j));
+    assert.ok(mv.j.sms.echange.ok);
+    const sms = envois.find(e => e.to === '0611223344');
+    assert.match(sms.content, /vous avez reçu 40 plateaux repas vides, livrés par Kevin MARTIN \(0699999999\)/);
+    assert.match(sms.content, /Vous devez en avoir 40 en stock/); assert.match(sms.content, /magnoliatraiteur\.fr/);
+    /* case décochée : pas de SMS */
+    envois.length = 0;
+    const mv2 = await call(`/api/admin/plateaux/prets/${id}/mouvements`, { method: 'POST', body: { type: 'reprise', date: hier, nombre: 1, sms: false } });
+    assert.equal(envois.length, 0); assert.equal(mv2.j.sms, null);
+    /* renvoyer le SMS d'une ligne */
+    assert.equal((await call(`/api/admin/plateaux/prets/${id}/mouvements/${mv2.j.mouvement.id}/sms`, { method: 'POST' })).status, 200);
+    assert.match(envois[0].content, /nous avons repris 1 plateau repas vides/);
+    assert.equal((await call(`/api/admin/plateaux/prets/${id}/mouvements/${mv2.j.mouvement.id}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await store.get('plateauxPrets/' + id)).echanges.length, 2);
     /* une commande validée de ce plateau, livrée aujourd'hui (posée directement en base) */
     await store.set('devis/dv-essai', { id: 'dv-essai', numero: 'D-ESSAI', statut: 'accepte', accordManuel: { at: new Date().toISOString() }, evenement: { date: auj }, clientNom: 'Client Test', lignes: [{ produit: p.slug, designation: p.titre, qte: 12, puCents: p.prixCents || 1990 }] });
     await call(`/api/admin/plateaux/prets/${id}/mouvements`, { method: 'POST', body: { type: 'comptage', date: auj, nombre: 25, livreur: 'Romain' } });

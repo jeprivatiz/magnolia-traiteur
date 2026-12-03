@@ -4765,6 +4765,33 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
      Dépôts, reprises et comptages de plateaux vides par restaurateur, comparés aux plateaux qu'on lui fait remplir (server/plateaux-prets.js) */
   const PPR = require('./plateaux-prets');
   const pprListe = async () => (await store.list('plateauxPrets')).map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(x => x && x.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  /* état d'un restaurateur (pour le SMS envoyé juste après un mouvement) */
+  async function pprEtat(p) {
+    const c = await cat.get(), reg = await pcReglages(), tous = c.produits.filter(x => PCMD.estPlateau(x));
+    const slugs = (p.plateaux || []).length ? p.plateaux : PPR.plateauxAuto(p.nom, tous, reg.personnes || []);
+    return PPR.etat(p, (await pcListe()).map(x => x.cmd).filter(k => k.statut === 'accepte'), { slugs, aujourdhui: aujourdhui() });
+  }
+  /* portable du livreur : la liste des livreurs, sinon la fiche de l'équipe */
+  async function pprTelLivreur(nom) {
+    const n = PPR.norm(nom); if (!n) return '';
+    const l = (await plLivreurs()).find(x => PPR.norm(x.nom) === n);
+    if (l?.tel) return l.tel;
+    return (await personnesPrepa()).find(x => PPR.norm(x.nom) === n)?.tel || '';
+  }
+  /* envoie le SMS d'un mouvement au restaurateur et le garde dans ses échanges */
+  async function pprSms(id, mid, par = '') {
+    const p = await store.get('plateauxPrets/' + id);
+    const m = p && (p.mouvements || []).find(x => x.id === mid);
+    if (!m) return { erreur: 'Ligne introuvable.', code: 404 };
+    if (!p.tel) return { erreur: `Ajoutez le portable de ${p.nom} dans sa fiche pour lui envoyer le SMS.`, code: 400 };
+    const e = await pprEtat(p), h = e.historique.find(x => x.id === m.id);
+    const texte = PPR.smsTexte(m, { tel: await pprTelLivreur(m.livreur), attendu: h ? h.solde : null, ecart: h?.ecart ?? null });
+    const r = await brevo.sendSms({ to: p.tel, content: texte }).catch(err => ({ error: err.message }));
+    const ech = { id: 'sm' + rid(8), at: new Date().toISOString(), canal: 'sms', a: p.tel, texte, mouvementId: m.id, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', test: !brevo.live, par };
+    const p2 = (await store.get('plateauxPrets/' + id)) || p;
+    await store.set('plateauxPrets/' + id, { ...p2, echanges: [...(p2.echanges || []), ech].slice(-500) });
+    return { ok: true, echange: ech };
+  }
   A.get('/plateaux/prets', wrap(async (req, res) => {
     const c = await cat.get(), auj = aujourdhui();
     const tous = c.produits.filter(p => PCMD.estPlateau(p));
@@ -4816,7 +4843,15 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (m.erreur) return res.status(400).json({ error: m.erreur });
     await store.set('plateauxPrets/' + p.id, { ...p, mouvements: [...(p.mouvements || []), m].slice(-2000) });
     audit(req.ctx, 'plateaux prêtés : ' + m.type, 'plateauxPrets/' + p.id, `${p.nom} · ${m.date} · ${m.nombre}${m.livreur ? ' · ' + m.livreur : ''}`);
-    res.json({ ok: true, mouvement: m });
+    /* SMS automatique au restaurateur (sauf case décochée) : la trace de ce qu'il a reçu */
+    const sms = req.body?.sms === false ? null : p.tel ? await pprSms(p.id, m.id, req.ctx.name || '') : { erreur: 'pas de portable' };
+    res.json({ ok: true, mouvement: m, sms, brevo: !!brevo.live });
+  }));
+  A.post('/plateaux/prets/:id/mouvements/:mid/sms', sameSite, json, wrap(async (req, res) => {
+    const r = await pprSms(req.params.id, req.params.mid, req.ctx.name || '');
+    if (r.erreur) return res.status(r.code).json({ error: r.erreur });
+    audit(req.ctx, 'plateaux prêtés : SMS renvoyé', 'plateauxPrets/' + req.params.id, r.echange.texte.slice(0, 120));
+    res.json({ ...r, brevo: !!brevo.live });
   }));
   A.delete('/plateaux/prets/:id/mouvements/:mid', sameSite, wrap(async (req, res) => {
     const p = await store.get('plateauxPrets/' + req.params.id);
