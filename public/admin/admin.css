@@ -3803,3 +3803,8 @@ span.pl-tag { cursor: default; }
 .vt-calc .table { margin-top: 8px; }
 .vt-calc td small { font-size: 11px; }
 .vt-up, .vt-down { color: var(--or); }
+/* prix à la pièce bien visible (Jean-Luc, 2026-12-03) */
+.pm-of .pm-pp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pm-ppl { font-size: .78rem; color: #6b6153; }
+.pm-ppv { display: inline-block; min-width: 92px; padding: 6px 10px; border-radius: 9px; background: #2f6b4f; color: #fff; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pm-ppv.vide { background: #ece5d8; color: #8a7d68; text-align: center; }
