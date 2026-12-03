@@ -867,8 +867,8 @@
       }
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
       if (unParUn) dernier = { slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
-      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
-      r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
+      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
       else toast(r.props.length ? `Ajouté à votre sélection, avec ${r.props.length > 1 ? r.props.length + ' propositions' : '1 proposition'}.` : 'Ajouté à votre sélection.', ['Voir ma sélection', '/ma-selection']);
@@ -915,6 +915,48 @@
   }
   $$('[data-calc]').forEach(el => villes(el));
 
+  /* ---------- cases obligatoires oubliées (Jean-Luc, 2026-12-03) ----------
+     au lieu de la petite bulle du navigateur (en anglais, à peine visible sur iPhone) : chaque case manquante est
+     entourée de rouge avec une phrase en dessous, la page remonte sur la première et un message dit combien il en reste. */
+  const MANQUE_TXT = {
+    cgv: 'Cochez cette case pour accepter les conditions générales de vente.',
+    rgpd: 'Cochez cette case pour que nous puissions traiter votre commande.',
+    paiement: 'Choisissez votre moyen de paiement.',
+    adresse: 'Indiquez l’adresse de livraison (numéro et rue).',
+    tel: 'Indiquez votre numéro de téléphone, pour que le livreur puisse vous joindre.',
+    nom: 'Indiquez votre prénom et votre nom.',
+    email: 'Indiquez votre adresse e-mail.',
+    date: 'Choisissez la date de livraison.',
+    cp: 'Indiquez le code postal (5 chiffres).',
+    ville: 'Choisissez la ville.',
+    codeCompte: 'Indiquez votre code client en compte.',
+    invites: 'Indiquez le nombre d’invités.'
+  };
+  const caseDe = el => el.type === 'radio' ? (el.closest('[data-pl-pay]') || el.closest('label')) : (el.closest('label') || el);
+  const effaceManque = c => { c.classList.remove('manque'); $$('[data-manque-msg]', c).forEach(m => m.parentNode.removeChild(m)); };
+  function signalerManques(f) {
+    $$('.manque', f).forEach(effaceManque);
+    const vus = new Set(), cases = [];
+    for (const el of f.elements) {
+      if (!el.willValidate || el.checkValidity() || !el.getClientRects().length) continue;
+      if (el.name && vus.has(el.name)) continue; vus.add(el.name);
+      const c = caseDe(el), v = el.validity;
+      const txt = el.type === 'email' && v.typeMismatch ? 'Adresse e-mail incomplète (exemple : nom@societe.fr).'
+        : MANQUE_TXT[el.name] || (v.valueMissing ? 'Cette case est obligatoire.' : 'Vérifiez cette case.');
+      c.classList.add('manque');
+      const m = document.createElement('p'); m.className = 'manque-msg'; m.dataset.manqueMsg = ''; m.setAttribute('role', 'alert'); m.textContent = txt;
+      ((c.matches('.check') && c.querySelector(':scope > span')) || c).appendChild(m); cases.push({ el, c });
+    }
+    if (!cases.length) { f.reportValidity(); return; }
+    const [p] = cases, reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    p.c.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'center' });
+    if (!/^(select|radio|checkbox|date)/.test(p.el.type)) setTimeout(() => { try { p.el.focus({ preventScroll: true }); } catch { /* */ } }, reduit ? 0 : 450);
+    toast(cases.length > 1 ? `Il reste ${cases.length} cases à compléter, entourées en rouge.` : 'Il reste une case à compléter, entourée en rouge.');
+  }
+  const verifManque = e => { const el = e.target; if (!el.form) return; const c = caseDe(el); if (c.classList && c.classList.contains('manque') && el.checkValidity()) effaceManque(c); };
+  document.addEventListener('input', verifManque, true);
+  document.addEventListener('change', verifManque, true);
+
   /* ---------- page Ma sélection ---------- */
   const selPage = $('[data-selection]');
   if (selPage) {
@@ -926,7 +968,7 @@
     if (evt.invites) form.invites.value = evt.invites;
     form.date.min = new Date().toISOString().slice(0, 10);
     for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (contact[k]) form[k].value = contact[k];
-    let km = 0, hors = false;
+    let km = 0, hors = false, zonePl = null;
     /* ---------- remarketing (Back-office > CRM > Remarketing) ----------
        la sélection est gardée dès qu'un e-mail ou un portable est écrit, pour pouvoir la renvoyer au visiteur s'il part sans envoyer sa demande ;
        le lien d'une relance (/r/<code> → ?reprise=<code>) remet la sélection et l'offre éventuelle (remise ou livraison offerte) */
@@ -960,9 +1002,14 @@
       return t;
     };
     const minCmdManque = items => {
-      const min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
+      let min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
+      /* 3 plateaux OU 100 € suffisent (Jean-Luc, 2026-12-03) */
+      /* les coffrets pris avec les plateaux (avecPlateaux) comptent dans les 100 €, pas dans les 3 plateaux (Jean-Luc, 2026-12-03) */
+      const nbPl = items.filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0), MP = (window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3;
+      if (nbPl >= MP && !(zonePl && !zonePl.devis && zonePl.minCents > min)) return null;
+      if (zonePl && !zonePl.devis && zonePl.minCents > min) min = zonePl.minCents; /* minimum propre à une zone (aucun pour le moment) */
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
-      return tot < min ? { min, manque: min - tot } : null;
+      return tot < min ? { min, manque: min - tot, nbPl, manquePl: MP - nbPl } : null;
     };
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02) : sur le total de la sélection */
     const minSpeManque = items => {
@@ -976,8 +1023,9 @@
     const dateMinPl = () => { const h = +new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2); return new Date(Date.now() + (h < 12 ? 1 : 2) * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
     const modePlateaux = items => {
       const v = !!(items.length && items.every(l => +l.minCmd > 0));
-      const nb = items.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
-      const n = $('[data-pl-nb]'); if (n) n.textContent = `${nb} plateau${nb > 1 ? 'x' : ''} repas`;
+      const nb = items.filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
+      const nc = items.filter(l => l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
+      const n = $('[data-pl-nb]'); if (n) n.textContent = [nb ? `${nb} plateau${nb > 1 ? 'x' : ''} repas` : '', nc ? `${nc} coffret${nc > 1 ? 's' : ''} à partager` : ''].filter(Boolean).join(' et ');
       if (v === pl && document.body.dataset.plMode) return;
       pl = v; document.body.dataset.plMode = v ? '1' : '0';
       $$('[data-ev]').forEach(el => { el.hidden = v; $$('input,select,textarea', el).forEach(i => { i.disabled = v; }); });
@@ -989,13 +1037,13 @@
     };
     /* jour complet (capacité de production, CRM › Plateaux repas) : message sous la date et commande bloquée (Jean-Luc, 2026-12-01) */
     let dispoKo = '';
-    const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+    const nbPlateaux = () => sel.all().filter(l => /plateau/i.test(l.unite || '') && !l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0);
     const verifDispo = async () => {
       const box = $('[data-pl-dispo]'), d = form.date.value;
       const mbox = $('[data-pl-menu]');
       if (!pl || !d) { dispoKo = ''; if (box) box.hidden = true; if (mbox) mbox.hidden = true; return; }
       try {
-        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}&pl=${encodeURIComponent(sel.all().filter(l => /plateau/i.test(l.unite || '')).map(l => l.slug + ':' + (+l.qte || 0)).join(','))}`).then(x => x.json());
+        const r = await fetch(`/api/plateaux/disponibilite?date=${encodeURIComponent(d)}&nb=${nbPlateaux()}&pl=${encodeURIComponent(sel.all().filter(l => /plateau/i.test(l.unite || '') || l.avecPlateaux).map(l => l.slug + ':' + (+l.qte || 0)).join(','))}`).then(x => x.json());
         if (form.date.value !== d) return;
         dispoKo = r.ok ? '' : r.message;
         if (box) { box.hidden = r.ok; box.textContent = r.ok ? '' : '⚠ ' + r.message; }
@@ -1036,21 +1084,25 @@
       hint.hidden = !mq; if (mq) hint.innerHTML = `🎁 Plus que <b>${euros(mq.cents)}</b> pour profiter de l’offre « ${esc(mq.p.titre)} ».`;
       /* paliers de livraison (Jean-Luc, 2026-11-25) : prix du km selon le total, et message à chaque palier suivant */
       /* plateaux repas seuls, livrés à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30) */
-      const zonePR = !!(window.MGLivr && !hors && items.length && items.every(l => +l.minCmd > 0) && window.MGLivr.plateauxOfferts(km));
-      const L = window.MGLivr, pu = hors || livR || zonePR ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && pu === 0;
-      const fl = km * pu;
+      /* plateaux repas seuls : frais fixes par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 €, au-delà sur devis */
+      const seulsPR = !!(window.MGLivr && window.MGLivr.fraisPlateaux && !hors && items.length && items.every(l => +l.minCmd > 0));
+      const fp = seulsPR ? window.MGLivr.fraisPlateaux(km, sub) : null, fpOk = fp && !fp.devis ? fp : null;
+      zonePl = fp;
+      const zonePR = !!(fpOk && fpOk.zone === 0);
+      const L = window.MGLivr, pu = hors || livR || fpOk ? 0 : L ? L.kmCents(T, sub) : 100, offerte = km && !hors && (fpOk ? fpOk.offerte || livR : pu === 0);
+      const fl = fpOk ? (livR ? 0 : fpOk.fraisCents) : km * pu;
       $('[data-sel-sub]').textContent = euros(brut);
-      $('[data-sel-livr]').textContent = hors ? 'Nous consulter' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
+      $('[data-sel-livr]').textContent = hors || (fp && fp.devis) ? 'Sur devis' : km ? (offerte ? 'Offerte' : euros(fl)) : '—';
       const rest = $('[data-sel-offerte]');
       if (rest) {
-        const msg = pl && !km ? '' : hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : zonePR ? '🎁 Livraison offerte : vous êtes dans notre zone des plateaux repas (8 km autour de notre laboratoire).' : livR ? '🎁 Livraison offerte grâce à votre offre.' : L ? L.message(T, sub) : '';
-        rest.innerHTML = msg ? `${hors || offerte || !L ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
-        rest.classList.toggle('proche', !!(L && !hors && !zonePR && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
+        const msg = pl && !km ? '' : hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : livR ? '🎁 Livraison offerte grâce à votre offre.' : fp ? L.messagePlateaux(fp) : L ? L.message(T, sub) : '';
+        rest.innerHTML = msg ? `${hors || offerte || !L || fp ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
+        rest.classList.toggle('proche', fp ? !!(fpOk && !fpOk.offerte && fpOk.manqueOfferteCents <= 10000) : !!(L && !hors && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
       /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
       const ms = mc ? null : minSpeManque(items);
-      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${euros(mc.min).replace(',00', '')} de commande</b> au total. Il manque encore <b>${euros(mc.manque)}</b> : ajoutez des plateaux ou d’autres prestations.`;
+      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> d’autres prestations.`;
       else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       modePlateaux(items);
@@ -1090,10 +1142,11 @@
       const items = sel.all();
       if (!items.length) { toast('Ajoutez au moins une prestation.'); return; }
       const mc = minCmdManque(items);
-      if (mc) { toast(`Livraison des plateaux repas dès ${euros(mc.min)} de commande : il manque ${euros(mc.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (mc) { toast(`Livraison des plateaux repas dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min)} de commande : ajoutez encore ${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-      if (!form.checkValidity()) { form.reportValidity(); return; }
+      if (!form.checkValidity()) { signalerManques(form); return; }
+      if (pl && zonePl && zonePl.devis) { toast(window.MGLivr.messagePlateaux(zonePl)); $('[data-sel-offerte]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(form));
@@ -1614,25 +1667,65 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   maj();
 })();
 
-/* Plateaux chauds / plateaux froids (Jean-Luc, 2026-12-02) : page Plateaux repas, boutons au-dessus des plateaux.
-   Masque les plateaux de l'autre sorte (vignettes et plateau du jour) et les blocs devenus vides ; ?plateaux=chauds|froids au chargement. */
+/* Filtre des plateaux (Jean-Luc, 2026-12-02 puis 2026-12-03) : page Plateaux repas, petits boutons à droite de la mention
+   « barquettes micro-ondables ». À réchauffer / Prêt à déguster (l'un ou l'autre), Halal, Végétarien : combinables.
+   Masque les plateaux qui ne conviennent pas (vignettes et plateau du jour) et les blocs devenus vides ;
+   ?plateaux=chauds|froids|halal|casher|vegetarien|vegan (plusieurs séparés par des virgules) au chargement. */
 (() => {
   const barre = document.querySelector('[data-temp-barre]');
   if (!barre) return;
   const zone = barre.closest('#prestations') || document;
-  const appliquer = (t, defile) => {
-    for (const b of barre.querySelectorAll('[data-temp-choix]')) { const on = b.dataset.tempChoix === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-    for (const el of zone.querySelectorAll('[data-temp]')) el.hidden = !!t && el.dataset.temp !== t;
+  const vide = zone.querySelector('[data-f-vide]');
+  const S = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '', seuls: null };
+  /* assistant vocal (public/js/vocal.js) : « montre les plateaux indiens » → seulement ces plateaux (S.seuls, par identifiant) */
+  const slugDe = el => ((el.getAttribute('href') || el.querySelector('a[href]')?.getAttribute('href') || '').split(/[?#]/)[0].split('/').pop());
+  const garde = el => !S.seuls || S.seuls.has(slugDe(el));
+  const h2P = zone.querySelector('[data-t-coffret]');
+  const appliquer = defile => {
+    /* Jean-Luc (2026-12-03) : la page ne doit pas sauter. Le plateau du jour, au-dessus des boutons, peut être masqué et la grille
+       rétrécit : on remet les boutons exactement à la même place à l'écran après le filtrage. */
+    const avant = barre.getBoundingClientRect().top;
+    const actif = { '': !S.temp && !S.halal && !S.vege && !S.vegan && !S.casher && !S.partage, coffret: S.partage === 'coffret', plateau: S.partage === 'plateau', chaud: S.temp === 'chaud', froid: S.temp === 'froid', halal: S.halal, vege: S.vege, vegan: S.vegan, casher: S.casher };
+    for (const b of barre.querySelectorAll('[data-f]')) { const on = !!actif[b.dataset.f]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    let n = 0;
+    for (const el of zone.querySelectorAll('[data-temp]')) {
+      const ok = !S.partage && (!S.temp || el.dataset.temp === S.temp) && (!S.halal || el.dataset.halal) && (!S.vege || el.dataset.vege) && (!S.vegan || el.dataset.vegan) && (!S.casher || el.dataset.casher) && garde(el);
+      el.hidden = !ok; if (ok) n++;
+    }
+    /* coffrets / plateaux à partager : seulement ceux de la bulle choisie ; tous quand aucune bulle « à partager » n'est choisie */
+    for (const el of zone.querySelectorAll('[data-partage]')) { const ok = (!S.partage || el.dataset.partage === S.partage) && garde(el); el.hidden = !ok; if (ok && (S.partage || S.seuls)) n++; }
+    for (const el of zone.querySelectorAll('.lpp-plus')) el.hidden = !!S.partage || !!S.seuls;
+    if (h2P) h2P.textContent = S.partage === 'plateau' ? h2P.dataset.tPlateau : h2P.dataset.tCoffret;
     for (const bloc of zone.querySelectorAll('.spe-bloc')) {
-      const cartes = bloc.querySelectorAll('[data-temp]');
-      if (!cartes.length || bloc.matches('[data-temp]')) continue;
+      const cartes = bloc.querySelectorAll('[data-temp],[data-partage]');
+      if (!cartes.length || bloc.matches('[data-temp]') || bloc.contains(barre)) continue;
       bloc.hidden = [...cartes].every(x => x.hidden);
     }
-    for (const m of zone.querySelectorAll('.lpp-mo')) m.style.display = t === 'froid' ? 'none' : '';
-    if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (vide) vide.hidden = n > 0;
+    if (!defile) { const d = barre.getBoundingClientRect().top - avant; if (Math.abs(d) > 1) window.scrollBy({ top: d, left: 0, behavior: 'instant' }); }
+    if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   };
-  barre.addEventListener('click', e => { const b = e.target.closest('[data-temp-choix]'); if (b) appliquer(b.dataset.tempChoix, false); });
-  const q = new URLSearchParams(location.search).get('plateaux') || '';
-  const t = /^chaud/.test(q) ? 'chaud' : /^froid/.test(q) ? 'froid' : '';
-  if (t) appliquer(t, true);
+  zone.addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b || !(barre.contains(b) || vide?.contains(b))) return;
+    const f = b.dataset.f; S.seuls = null;
+    const rien = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '' };
+    if (!f) Object.assign(S, rien);
+    else if (f === 'coffret' || f === 'plateau') { const x = S.partage === f ? '' : f; Object.assign(S, rien, { partage: x }); }
+    else { S.partage = ''; if (f === 'chaud' || f === 'froid') S.temp = S.temp === f ? '' : f; else S[f] = !S[f]; }
+    appliquer(false);
+  });
+  const q = (new URLSearchParams(location.search).get('plateaux') || '').toLowerCase().split(/[,\s]+/);
+  for (const x of q) { if (/^chaud/.test(x)) S.temp = 'chaud'; else if (/^froid|^pret/.test(x)) S.temp = 'froid'; else if (/^halal/.test(x)) S.halal = true; else if (/^(casher|kasher|cacher)/.test(x)) S.casher = true; else if (/^vegan/.test(x)) S.vegan = true; else if (/^veg/.test(x)) S.vege = true; else if (/^coffret/.test(x)) S.partage = 'coffret'; else if (/^(plateaux?-a-partager|partage)/.test(x)) S.partage = 'plateau'; }
+  if (S.partage) Object.assign(S, { temp: '', halal: false, vege: false, vegan: false, casher: false });
+  if (S.temp || S.halal || S.vege || S.vegan || S.casher || S.partage) appliquer(true);
+  const RIEN = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '', seuls: null };
+  window.MGFiltres = {
+    filtrer(fs) {
+      Object.assign(S, RIEN);
+      for (const f of fs || []) { if (f === 'chaud' || f === 'froid') S.temp = f; else if (f === 'coffret' || f === 'plateau') S.partage = f; else if (f in S) S[f] = true; }
+      if (S.partage) Object.assign(S, RIEN, { partage: S.partage });
+      appliquer(true);
+    },
+    montrer(slugs) { Object.assign(S, RIEN, { seuls: slugs && slugs.length ? new Set(slugs) : null }); appliquer(true); },
+  };
 })();

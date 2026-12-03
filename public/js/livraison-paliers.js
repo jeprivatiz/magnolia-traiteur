@@ -65,5 +65,37 @@
      donc 8 km à vol d'oiseau ≈ 21 km aller-retour. */
   const ZONE_PLATEAUX = { rayonKm: 8, kmAR: Math.round(8 * 1.3 * 2) };
   function plateauxOfferts(km) { const k = +km || 0; return k > 0 && k <= ZONE_PLATEAUX.kmAR; }
-  return { DEFAUT, IDF, ZONE_PLATEAUX, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
+  /* Plateaux repas : frais FIXES par zone autour du laboratoire (Jean-Luc, 2026-12-03), à vol d'oiseau :
+     jusqu'à 8 km offerte (dès le minimum de commande) · de 8 à 15 km 15 € TTC, offerte dès 250 € ·
+     de 15 à 25 km 29 € TTC, offerte dès 400 € · au-delà de 25 km : sur devis (pas de commande directe). */
+  const ZONES_PLATEAUX = [
+    { jusquaKm: 8, fraisCents: 0, offerteDesCents: 0, minCents: 0 },
+    { jusquaKm: 15, fraisCents: 1500, offerteDesCents: 25000, minCents: 0 },
+    { jusquaKm: 25, fraisCents: 2900, offerteDesCents: 40000, minCents: 0 } /* minimum 100 € comme partout pour le démarrage (Jean-Luc, 2026-12-03) */,
+  ];
+  /* km aller-retour estimé (vol d'oiseau × 1,3 × 2) → zone ; -1 = au-delà de la dernière zone */
+  function zonePlateaux(kmAR) {
+    const k = +kmAR || 0; if (k <= 0) return null;
+    const i = ZONES_PLATEAUX.findIndex(z => k <= Math.round(z.jusquaKm * 1.3 * 2));
+    return i;
+  }
+  /* frais d'une commande de plateaux seuls : { zone, de, a, fraisCents, offerte, minCents, offerteDesCents, manqueOfferteCents, devis } ou null (pas de km) */
+  function fraisPlateaux(kmAR, totalCents) {
+    const i = zonePlateaux(kmAR); if (i == null) return null;
+    if (i < 0) return { zone: -1, de: ZONES_PLATEAUX[ZONES_PLATEAUX.length - 1].jusquaKm, a: null, fraisCents: 0, offerte: false, minCents: 0, devis: true };
+    const z = ZONES_PLATEAUX[i], t = Math.max(0, +totalCents || 0), offerte = t >= z.offerteDesCents;
+    return { zone: i, de: i ? ZONES_PLATEAUX[i - 1].jusquaKm : 0, a: z.jusquaKm, fraisCents: offerte ? 0 : z.fraisCents, plein: z.fraisCents, offerte, minCents: z.minCents,
+      offerteDesCents: z.offerteDesCents, manqueOfferteCents: offerte ? 0 : z.offerteDesCents - t, devis: false };
+  }
+  /* phrase courte pour le client */
+  function messagePlateaux(f) {
+    if (!f) return '';
+    if (f.devis) return `Au-delà de ${f.de} km de notre laboratoire, la livraison des plateaux repas se fait sur devis : faites-nous une demande.`;
+    if (f.zone === 0) return '🎁 Livraison offerte : vous êtes à moins de 8 km de notre laboratoire.';
+    if (f.offerte) return `🎁 Livraison offerte (zone de ${f.de} à ${f.a} km, dès ${eur(f.offerteDesCents)} de commande).`;
+    return `Zone de ${f.de} à ${f.a} km : livraison ${eur(f.plein)} TTC. Plus que ${eur(f.manqueOfferteCents)} de commande pour une livraison offerte.`;
+  }
+  /* minimum de commande des plateaux repas (Jean-Luc, 2026-12-03) : 3 plateaux OU 100 € de commande (l'un ou l'autre suffit) */
+  const MIN_PLATEAUX = 3;
+  return { MIN_PLATEAUX, DEFAUT, IDF, ZONE_PLATEAUX, ZONES_PLATEAUX, zonePlateaux, fraisPlateaux, messagePlateaux, plateauxOfferts, horsZone, coutKmCents, paliers, kmCents, frais, offerteDes, suivant, tranches, message, eur };
 });

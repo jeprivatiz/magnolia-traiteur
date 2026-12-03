@@ -32,7 +32,7 @@ const LIVRE_CH_BOIS = 'Livré dans un plateau et des contenants en bois, avec co
 const LIVRE_CH = 'Livré dans un plateau individuel fermé, avec couverts, serviette et baguettes.';
 const LIVRE = 'Livré dans un plateau individuel fermé, avec couverts, serviette, condiments et pain.';
 const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
-const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 100 € de commande.';
+const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 3 plateaux ou 100 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 10000; /* minimum de commande des plateaux : 100 € TTC pour le démarrage (Jean-Luc, 2026-12-01 ; avant 150 €) */
 const DELAI_CMD = 'la veille avant midi pour le lendemain';
@@ -239,6 +239,8 @@ async function initPlateauxRepas(store) {
   /* Jean-Luc (2026-12-02) : dix plateaux froids + plateau chaud ou froid */
   { const M = require('./plateaux-froids-monde'); await M.creerPlateauxFroidsMonde(store); await M.bandeauEstimation(store); await M.temperatures(store); }
   await vinsPlateaux(store);
+  /* Jean-Luc (2026-12-03) : plateau chinois 100 % vapeur « Panier de Bambou » (server/plateau-dim-sum.js), une fois */
+  await require('./plateau-dim-sum').creerPlateauDimSum(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -429,7 +431,7 @@ async function himalayaGalerie(store) {
    champ `origine`. Un nouveau plateau : mettre son origine dans le titre au back-office. Une fois. */
 const ORIGINES = {
   'plateau-fruits-de-mer-pour-2': 'français',
-  'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
+  'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-panier-de-bambou': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
   'plateau-repas-saveurs-de-beyrouth': 'libanais', 'plateau-repas-fiesta-de-valence': 'espagnol', 'plateau-repas-fleur-de-kyoto': 'japonais',
   'plateau-repas-bistrot-du-chef': 'français', 'plateau-repas-du-jour': 'français', 'plateau-repas-prestige': 'français',
   'plateau-repas-riviera': 'français', 'plateau-repas-escale-oceane': 'français', 'plateau-repas-jardin-potager': 'français',
@@ -730,7 +732,7 @@ async function veille150(store) {
 /* Section « Zone de livraison de nos plateaux repas » (Jean-Luc, 2026-11-30) : carte du laboratoire + cercle de 8 km,
    case « Vérifier mon adresse » (public/js/zone-plateaux.js). Placée sous les plateaux sur la page de la rubrique. */
 /* Jean-Luc (2026-11-30) : bien faire comprendre qu'on ne livre pas tout le monde à midi (texte à lui, gras comme sur sa capture) */
-const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕤 Livraison le matin, entre 9 h 30 et 12 h 30</p><p>Nous vous rappelons que vos plateaux repas seront livrés le matin (sans rendez-vous) entre 9 h 30 et 12 h 30. <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
+const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕙 Livraison le matin, entre 10 h et 12 h</p><p>Vous choisissez votre créneau à la commande : <b>entre 10 h et 11 h</b>, ou <b>entre 11 h et 12 h</b> (sans rendez-vous). <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
 function zoneHtml() {
   const min = (MIN_CMD / 100).toLocaleString('fr-FR') + ' €';
   return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
@@ -738,16 +740,16 @@ function zoneHtml() {
   <div class="zp-txt">
     <p class="eyebrow">Livraison</p>
     <h2>Zone de livraison de nos plateaux repas</h2>
-    <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès ${min} de commande.</p>
+    <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès 3 plateaux ou ${min} de commande.</p>
     ${matinHtml()}
-    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li>Livraison offerte dans le cercle, dès ${min}</li><li>Au-delà, nous consulter : nos frais de livraison habituels s’appliquent, ou faites-nous une demande</li></ul>
+    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li><b>Moins de 8 km</b> (cercle vert) : livraison <b>offerte</b>, dès 3 plateaux ou ${min} de commande</li><li><b>De 8 à 15 km</b> : livraison <b>15 € TTC</b>, offerte dès 250 €</li><li><b>De 15 à 25 km</b> : livraison <b>29 € TTC</b>, offerte dès 400 €</li><li><b>Au-delà de 25 km</b> : sur devis, faites-nous une demande</li></ul>
     <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
       <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
       <ul class="zp-sugg" data-zp-sugg role="listbox" hidden></ul></div>
     <p class="zp-res" data-zp-res aria-live="polite" hidden></p>
-    <p class="small">Au-delà de 8 km, nous consulter. <a href="/zone-de-livraison">Nos frais de livraison</a> · <a href="/contact">Nous faire une demande</a></p>
+    <p class="small">Distances à vol d’oiseau depuis notre laboratoire (cercles en pointillés sur la carte). <a href="/contact">Nous faire une demande</a></p>
   </div>
-  <div class="zp-map" data-zp-map role="img" aria-label="Carte : notre laboratoire de Villebon-sur-Yvette et le cercle de 8 km de livraison offerte"></div>
+  <div class="zp-map" data-zp-map role="img" aria-label="Carte : notre laboratoire de Villebon-sur-Yvette, le cercle de 8 km de livraison offerte et les zones de 15 et 25 km"></div>
 </section>`;
 }
 
@@ -1455,7 +1457,7 @@ async function boissonsAlcoolisees(store) {
     const groupes = [...G.slice(0, ib), sansAlcool, alcool, ...G.slice(ib + 1)];
     const ligneSoft = '- **Boissons sans alcool en supplément** : 1 € TTC (' + softs.map(o => o.label.replace(/^(Eau|Jus)/, m => m.toLowerCase())).join(', ') + ')';
     const ligneAlcool = '- **Boissons alcoolisées en supplément** : ' + bieres.map(o => o.label.replace(/^Bière /, 'bière ') + ' ' + euros(o.supCents) + ' TTC').join(', ')
-      + (bieres.length ? ' ; ' : '') + 'bouteilles de 75 cl à partager : ' + bouteilles.map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ') + ' TTC ; paquet de glaçons 1 kg 2 € TTC';
+      + (bieres.length ? ' ; ' : '') + 'bouteilles à partager : ' + bouteilles.map(o => o.label.replace(/ \(bouteille 75 cl\)$/, ' (75 cl)').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ') + ' TTC ; paquet de glaçons 1 kg 2 € TTC';
     const sousPhoto = [];
     let fait = false;
     for (const l of p.sousPhoto || []) {
@@ -1609,8 +1611,9 @@ async function vinsPlateaux(store) {
     if (!p || p.rubrique !== SLUG || !(p.groupes || []).some(g => g.id === 'alcool')) continue;
     const groupes = p.groupes.map(g => g.id !== 'alcool' ? g : { ...g, options: (g.options || []).map(o => nouv[o.id] ? { ...nouv[o.id] } : o) });
     const a = groupes.find(g => g.id === 'alcool');
-    const liste = a.options.filter(o => /^bouteille-/.test(o.id)).map(o => o.label.replace(/ \(bouteille 75 cl\)$/, '').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ');
-    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boissons alcoolisées en supplément/.test(l) ? l.replace(/bouteilles de 75 cl à partager : .*? TTC/, 'bouteilles de 75 cl à partager : ' + liste + ' TTC') : l);
+    /* Jean-Luc (2026-12-03) : « 75 cl » écrit à côté de chaque bouteille dans la description, pas seulement dans le choix */
+    const liste = a.options.filter(o => /^bouteille-/.test(o.id)).map(o => o.label.replace(/ \(bouteille 75 cl\)$/, ' (75 cl)').replace(/^Vin/, 'vin') + ' ' + euros(o.supCents)).join(', ');
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Boissons alcoolisées en supplément/.test(l) ? l.replace(/bouteilles (de 75 cl )?à partager : .*? TTC/, 'bouteilles à partager : ' + liste + ' TTC') : l);
     if (JSON.stringify(groupes) === JSON.stringify(p.groupes) && JSON.stringify(sousPhoto) === JSON.stringify(p.sousPhoto || [])) continue;
     await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
   }
@@ -1949,4 +1952,165 @@ async function plateauNepalaisOuvert(store) {
   await store.set('_migr/plateauNepalaisOuvert', { at: new Date().toISOString() });
 }
 
-module.exports = { PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Nouveaux prix des plateaux repas (Jean-Luc, 2026-12-03) : plus aucun plateau sous 23,90 € TTC (le contenant coûte 4 €, la livraison
+   est offerte à 8 km) ; les autres prennent 1 €, sans dépasser 29,90 € (prix moyen du marché, ~27 € HT). Prestige (45 €) et plateaux
+   de fruits de mer inchangés. Prix d'achat inchangés. Avant/après gardés dans _migr/plateauxPrix2390. Une fois. */
+const PRIX_PLANCHER = 2390, PRIX_PLAFOND = 2990;
+const nouveauPrix = c => !(c > 0) || c >= 4500 ? c : c < PRIX_PLANCHER ? PRIX_PLANCHER : Math.min(c + 100, Math.max(c, PRIX_PLAFOND));
+async function prixEchelle(store) {
+  if (await store.get('_migr/plateauxPrix2390')) return [];
+  const now = new Date().toISOString(), L = [];
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG || !/plateau/i.test(p.unite || '') || p.rangement === 'plateaux-mer') continue;
+    if (id === 'plateau-repas-panier-de-bambou') continue; /* créé au prix plancher après cette hausse (Jean-Luc, 2026-12-03) */
+    const n = nouveauPrix(+p.prixCents);
+    if (!n || n === p.prixCents) continue;
+    L.push({ id, titre: p.titre, avant: p.prixCents, apres: n, coutCents: p.coutCents ?? null, statut: p.statut || 'visible' });
+    await store.set('produits/' + id, { ...p, prixCents: n, updatedAt: now });
+  }
+  await store.set('_migr/plateauxPrix2390', { at: now, changes: L });
+  return L;
+}
+
+/* Gamme resserrée à 8 plateaux (Jean-Luc, 2026-12-03) : plateau du jour, Prestige, Soleil des îles, Jardin de Canton,
+   Palais de l'Himalaya, Bistrot du chef, Riviera, Jardin potager. Les autres sont MASQUÉS (pas supprimés, page → /plateaux-repas).
+   Liste fixe : un plateau créé plus tard (ex. chinois vapeur) n'est pas touché ; plateau de fruits de mer inchangé. Une fois. */
+const MASQUES_8 = ['escale-oceane', 'saveurs-de-beyrouth', 'fiesta-de-valence', 'fleur-de-kyoto', 'saveurs-de-katmandou', 'fjord', 'dolce-vita',
+  'santorin', 'manhattan', 'bangkok', 'marrakech', 'byblos', 'seville', 'terroir', 'rive-gauche'].map(s => 'plateau-repas-' + s);
+async function gamme8(store) {
+  if (await store.get('_migr/plateauxGamme8')) return [];
+  const now = new Date().toISOString(), L = [];
+  for (const id of MASQUES_8) {
+    const p = await store.get('produits/' + id);
+    if (!p || p.statut === 'masque') continue;
+    await store.set('produits/' + id, { ...p, statut: 'masque', redirigeVers: '/' + SLUG, avantGamme8: p.statut || 'visible', updatedAt: now });
+    L.push(id);
+  }
+  await store.set('_migr/plateauxGamme8', { at: now, masques: L });
+  return L;
+}
+/* remet en vente les plateaux masqués par gamme8 (pour les tests, ou si Jean-Luc change d'avis) */
+async function annulerGamme8(store) {
+  for (const id of MASQUES_8) {
+    const p = await store.get('produits/' + id);
+    if (!p || !p.avantGamme8) continue;
+    const { avantGamme8, redirigeVers, ...q } = p; void redirigeVers;
+    await store.set('produits/' + id, { ...q, statut: avantGamme8, updatedAt: new Date().toISOString() });
+  }
+}
+
+/* Jean-Luc (2026-12-03) : le plateau antillais « à composer » (entrée, plat, dessert au choix) était trop compliqué. Il devient
+   DEUX plateaux tout composés, sans aucun choix, au même prix (23,90 € TTC) : le client indique seulement combien de chaque.
+   - Soleil des îles (nouvelle fiche, plateau-repas-soleil-accras) : 5 accras de morue, colombo de poulet et riz, gâteau.
+   - Case créole (nouvelle fiche) : 2 boudins créoles, même colombo de poulet et riz, même gâteau. Le boudin seul sur ce plateau
+     (« tout le monde n'aime pas le boudin »).
+   L'ancien plateau à composer n'est PAS supprimé (Jean-Luc : « on s'en servira peut-être un jour ») : il est masqué (décoché),
+   renommé « Soleil des îles à composer » au back-office, et son ancienne adresse mène au nouveau Soleil des îles.
+   Pour le remettre : le recocher au back-office (ou annulerAntillaisDeux).
+   Les groupes entrée / plat / dessert sont retirés ; boissons, pain en plus et caisse réfrigérée restent en supplément.
+   Photos : les photos de Jean-Luc du Buffet antillais (accras ou boudin, colombo, gâteau à l'ananas). Fiches techniques
+   (590 g et 570 g) depuis fiches-estimations.js, posées si personne n'a enregistré la fiche à la main. Une fois. */
+const CASE_CREOLE_SLUG = 'plateau-repas-case-creole', SOLEIL_ACCRAS_SLUG = 'plateau-repas-soleil-accras';
+const PH_ANT = {
+  accras: { src: '/site/c/antilles-menus/accras-client-20261101.webp.webp', alt: 'Accras de morue croustillants' },
+  boudin: { src: '/site/c/antilles-site/boudin-antillais-40g-1-20261101.webp.webp', alt: 'Boudins créoles' },
+  colombo: { src: '/site/c/antilles-site/colombo-de-poulet-1-20261101.webp.webp', alt: 'Colombo de poulet et son riz' },
+  gateau: { src: '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp', alt: 'Gâteau à l’ananas fait maison' },
+};
+const ANTILLAIS_DEUX = [
+  { slug: SOLEIL_ACCRAS_SLUG, nom: 'Soleil des îles', ordre: -1, entree: '5 accras de morue croustillants (100 g)', court: '5 accras de morue', photo: 'accras',
+    autre: 'Vous préférez le boudin ? Choisissez notre plateau Case créole : 2 boudins créoles, le même colombo et le même dessert.',
+    allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'] },
+  { slug: CASE_CREOLE_SLUG, nom: 'Case créole', ordre: -0.9, entree: '2 boudins créoles (80 g)', court: '2 boudins créoles', photo: 'boudin',
+    autre: 'Vous préférez les accras ? Choisissez notre plateau Soleil des îles : 5 accras de morue, le même colombo et le même dessert.',
+    allergenes: ['Gluten', 'Œufs', 'Lait', 'Céleri', 'Moutarde'] },
+];
+const TEXTE_JOUR_AVANT = 'Le Soleil des îles, le Jardin de Canton';
+const TEXTE_JOUR_APRES = 'Le Soleil des îles et la Case créole, nos deux plateaux antillais déjà composés ; le Jardin de Canton';
+async function antillaisDeux(store) {
+  if (await store.get('_migr/plateauxAntillaisDeux')) return [];
+  const ref = await store.get('produits/' + ANTILLAIS.slug);
+  if (!ref) { await store.set('_migr/plateauxAntillaisDeux', { at: new Date().toISOString(), faits: [] }); return []; }
+  const now = new Date().toISOString(), FE = require('./fiches-estimations'), FT = require('./fiches-techniques'), faits = [];
+  const sp = ref.sousPhoto || [];
+  const chauffe = sp.find(l => l.includes(MENTION_MICRO_ONDES)) || `**🔥 ${MENTION_MICRO_ONDES}.**`;
+  const boissons = sp.filter(l => /^- \*\*Boissons|abus d’alcool/.test(l));
+  const fin = sp.filter(l => /^Livré dans|^À commander/.test(l));
+  const groupes = (ref.groupes || []).filter(g => !['entree', 'plat', 'dessert'].includes(g.id));
+  for (const d of ANTILLAIS_DEUX) {
+    if (await store.get('produits/' + d.slug)) continue; /* déjà créée */
+    const titre = `Plateau ${d.nom} (antillais)`;
+    const extrait = `${d.court} · Colombo de poulet et son riz · Gâteau à l’ananas fait maison.`;
+    const seoTitre = `${titre} | Magnolia Traiteur`;
+    const seoDescription = `Plateau repas antillais fait maison : ${d.court}, colombo de poulet et son riz, gâteau à l’ananas. Livré au bureau en Essonne.`; /* ≤ 158 caractères */
+    const base = { ...ref };
+    delete base.photosOrigine; delete base.redirigeVers; delete base.avantAntillaisDeux;
+    await store.set('produits/' + d.slug, {
+      ...base, id: d.slug, slug: d.slug, titre, origine: 'antillais', temperature: 'chaud', rangement: 'plateaux-jour', ordre: d.ordre, statut: 'visible',
+      prixCents: ref.prixCents, coutCents: ref.coutCents, extrait, description: [extrait],
+      sousPhoto: ['Un repas complet aux couleurs des Antilles, déjà composé : il suffit d’indiquer le nombre de plateaux.', '', chauffe, '',
+        `- **Entrée** : ${d.entree}`,
+        '- **Plat, à réchauffer 2 minutes** : colombo de poulet mijoté aux épices créoles, et son riz (340 g)',
+        '- **Pain** : petit pain individuel',
+        '- **Dessert** : gâteau à l’ananas fait maison (100 g)',
+        ...boissons, '', d.autre, '', ...fin],
+      sousPhotoAuto: false, groupes,
+      photos: [PH_ANT[d.photo], PH_ANT.colombo, PH_ANT.gateau].map(x => ({ ...x })),
+      allergenes: d.allergenes, seoTitre, seoDescription, seoAuto: { titre: seoTitre, description: seoDescription },
+      creeLe: now, updatedAt: now,
+    });
+    const f = await store.get('fichesTechniques/' + d.slug);
+    if (!f || /^Estimation|^Claude/.test(f.majPar || '')) {
+      await store.set('fichesTechniques/' + d.slug, { ...FT.nette(FE.ficheEstimee(d.slug)), id: d.slug, majLe: now, majPar: 'Estimation (moyennes Île-de-France)' });
+    }
+    faits.push(d.slug);
+  }
+  /* l'ancien plateau à composer : gardé, masqué, renommé ; son adresse mène au nouveau Soleil des îles */
+  if (ref.statut !== 'masque') await store.set('produits/' + ref.slug, { ...ref, statut: 'masque', avantAntillaisDeux: ref.statut || 'visible',
+    titre: 'Plateau Soleil des îles à composer (antillais)', redirigeVers: `/${SLUG}/${SOLEIL_ACCRAS_SLUG}`, updatedAt: now });
+  const r = await store.get('rubriques/' + SLUG), t = r?.textesSections?.['plateaux-jour'];
+  if (t && t.startsWith(TEXTE_JOUR_AVANT)) await store.set('rubriques/' + SLUG, { ...r, textesSections: { ...r.textesSections, 'plateaux-jour': TEXTE_JOUR_APRES + t.slice(TEXTE_JOUR_AVANT.length) } });
+  await store.set('_migr/plateauxAntillaisDeux', { at: now, faits });
+  return faits;
+}
+/* Jean-Luc (2026-12-03) : la vignette du Soleil des îles montrait un fondant au chocolat (photo ajoutée au back-office, alors
+   que le dessert est un gâteau à l'ananas). On retire ce fondant et l'on met les accras en premier. Une fois. */
+async function soleilPhotos(store) {
+  if (await store.get('_migr/soleilAccrasPhotos')) return false;
+  const p = await store.get('produits/' + SOLEIL_ACCRAS_SLUG);
+  let fait = false;
+  if (p) {
+    const L = (p.photos || []).filter(x => x?.src && !/tempimagejr6rtp|fondant|chocolat/i.test(x.src + ' ' + (x.alt || '')));
+    if (!L.some(x => x.src === PH_ANT.accras.src)) L.unshift({ ...PH_ANT.accras });
+    L.sort((a, b) => (/accras/i.test(b.src + b.alt) ? 1 : 0) - (/accras/i.test(a.src + a.alt) ? 1 : 0));
+    if (!L.some(x => x.src === PH_ANT.gateau.src)) L.push({ ...PH_ANT.gateau });
+    if (JSON.stringify(L) !== JSON.stringify(p.photos)) { await store.set('produits/' + SOLEIL_ACCRAS_SLUG, { ...p, photos: L, updatedAt: new Date().toISOString() }); fait = true; }
+  }
+  await store.set('_migr/soleilAccrasPhotos', { at: new Date().toISOString(), fait });
+  return fait;
+}
+/* remet en vente l'ancien plateau à composer (pour les tests, ou si Jean-Luc change d'avis) ; les deux nouveaux restent */
+async function annulerAntillaisDeux(store) {
+  const p = await store.get('produits/' + ANTILLAIS.slug);
+  if (!p || !p.avantAntillaisDeux) return;
+  const { avantAntillaisDeux, redirigeVers, ...q } = p; void redirigeVers;
+  await store.set('produits/' + ANTILLAIS.slug, { ...q, statut: avantAntillaisDeux, titre: 'Plateau Soleil des îles (antillais)', updatedAt: new Date().toISOString() });
+}
+
+/* Minimum de commande des plateaux = 3 plateaux OU 100 € (Jean-Luc, 2026-12-03) : textes des fiches et de la rubrique. Une fois. */
+const trois = t => typeof t !== 'string' || /3 plateaux ou/.test(t) ? t : t.replace(/dès 100 € de commande/g, 'dès 3 plateaux ou 100 € de commande').replace(/dès 100 €(?! de)/g, 'dès 3 plateaux ou 100 €');
+async function minimum3Plateaux(store) {
+  if (await store.get('_migr/plateauxMinimum3')) return;
+  const now = new Date().toISOString();
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG || p.rangement === 'plateaux-mer') continue;
+    const q = { ...p, sousPhoto: Array.isArray(p.sousPhoto) ? p.sousPhoto.map(trois) : trois(p.sousPhoto), extrait: trois(p.extrait), description: Array.isArray(p.description) ? p.description.map(trois) : p.description };
+    if (JSON.stringify(q) !== JSON.stringify(p)) await store.set('produits/' + id, { ...q, updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) { const T = {}; for (const [k, v] of Object.entries(r.textesSections || {})) T[k] = trois(v);
+    await store.set('rubriques/' + SLUG, { ...r, chapo: trois(r.chapo), textesSections: T }); }
+  await store.set('_migr/plateauxMinimum3', { at: now });
+}
+
+module.exports = { minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };

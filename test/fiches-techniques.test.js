@@ -46,7 +46,8 @@ test('fiche technique : pré-remplie, enregistrée, document A4, rien côté sit
     const L = (await call('/api/admin/fiches-techniques')).j.plateaux;
     assert.ok(L.length >= 5);
     assert.ok(L.every(x => !/glaçon|brouilly|sac/i.test(x.titre)), 'seulement les plateaux');
-    const antillais = L.find(x => /soleil des îles/i.test(x.titre));
+    const antillais = L.find(x => /soleil des îles à composer/i.test(x.titre)); /* l'ancien plateau à composer, masqué mais gardé (2026-12-03) */
+    { const n = L.find(x => /case créole/i.test(x.titre)); assert.ok(n && n.estimee, 'fiche technique du plateau Case créole'); }
     /* estimation Île-de-France posée au démarrage */
     const est = (await call('/api/admin/fiches-techniques/' + antillais.id)).j;
     assert.equal(est.fiche.prerempli, false);

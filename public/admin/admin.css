@@ -3524,3 +3524,101 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ftc-tp.ch { background: #fde3d3; color: #9a3412; border: 1px solid #f0a77f; }
 .ftc-tp.fr { background: #dcecf7; color: #1e4f72; border: 1px solid #9cc3de; }
 .ftc-tp.ft-tp { position: static; display: inline-block; vertical-align: middle; box-shadow: none; margin-left: 6px; }
+
+/* plateaux vides chez les restaurateurs (Jean-Luc, 2026-12-03) */
+.ppr-k { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; }
+.ppr-k > div { background: #fff; border: 1px solid #e6dfcf; border-radius: 10px; padding: 10px; text-align: center; }
+.ppr-k b { display: block; font-size: 1.5rem; color: #1d3b2f; }
+.ppr-k small { color: #7a6a4f; font-size: .82rem; }
+.ppr-k .ppr-sol { background: #f3efe3; border-color: #c9a56b; }
+.ppr-k .ppr-dis { background: #fdecea; border-color: #e8b4ae; } .ppr-k .ppr-dis b { color: #b3261e; }
+.ppr-alerte { background: #fdecea; border: 1px solid #e8b4ae; border-radius: 10px; padding: 10px 12px; color: #7d1d15; }
+.ppr-info { background: #fff8e6; border: 1px solid #ecd9a8; border-radius: 10px; padding: 10px 12px; }
+.ppr-f { background: #f7f4ec; border: 1px solid #e3d6b4; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.ppr-f h4 { margin: 0 0 6px; }
+.ppr-fl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.ppr-fl label, .ppr-note { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; color: #4d4535; }
+.ppr-fl input, .ppr-fl select, .ppr-note input { background: #fff; border: 1px solid #cfc3a6; border-radius: 8px; padding: 7px 9px; min-width: 150px; font-size: .95rem; }
+.ppr-fl input[type=number] { width: 110px; min-width: 0; }
+.ppr-note { margin-top: 8px; flex: 1 1 220px; } .ppr-note input { width: 100%; box-sizing: border-box; }
+.ppr-h, .ppr-fiche { margin-top: 10px; } .ppr-h summary, .ppr-fiche summary { cursor: pointer; font-weight: 600; color: #1d3b2f; }
+.ppr-pl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; margin: 6px 0; }
+.pl-cpt-t tr.ppr-cmd td { color: #4d4535; }
+.ppr-add .row { gap: 8px; flex-wrap: wrap; } .ppr-add input { flex: 1 1 240px; background: #fff; border: 1px solid #cfc3a6; border-radius: 8px; padding: 8px 10px; }
+.ppr-add label { font-weight: 600; display: block; margin-bottom: 4px; }
+.ppr-aide li { margin: 4px 0; }
+@media (max-width: 600px) { .ppr-fl label { flex: 1 1 45%; } .ppr-fl input, .ppr-fl select { min-width: 0; width: 100%; box-sizing: border-box; } .ppr-k b { font-size: 1.2rem; } }
+.ppr-tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 600px) { .ppr-tw table { min-width: 560px; } .ppr-tw td:nth-child(2) { min-width: 220px; } }
+.ppr-chk { display: block; margin-top: 8px; font-size: .9rem; }
+.ppr-sms { color: #1d3b2f; } .ppr-sms .lnk { font-size: inherit; }
+.ppr-ech { list-style: none; padding: 0; margin: 8px 0; } .ppr-ech li { background: #fff; border: 1px solid #e6dfcf; border-radius: 10px; padding: 8px 10px; margin: 6px 0; } .ppr-ech p { margin: 4px 0 0; }
+.ppr-stock { font-weight: 600; color: #1d3b2f; white-space: nowrap; } .ppr-stock.zero { color: #b3261e; }
+.ppr.plx-ferme { padding: 10px 14px; } .ppr.plx-ferme .pl-cpt-h small, .ppr.plx-ferme .pl-cpt-h .pill { display: none; } .ppr.plx-ferme .pl-cpt-h h3 { margin: 0; }
+.ppr.plx-ferme .pl-cpt-h { align-items: center; flex-wrap: nowrap; } .ppr.plx-ferme .pl-cpt-h > div { flex: 1; min-width: 0; }
+.ppr-corr { color: #8a5a00; } .ppr-act { white-space: nowrap; } .ppr-mod { margin: 4px 0 8px; background: #fffaf0; }
+.ppr-dic-l { display: flex; gap: 8px; align-items: stretch; } .ppr-dic-l textarea { flex: 1; min-width: 0; background: #fff; border: 1px solid #cfc3a6; border-radius: 10px; padding: 9px 11px; font-size: 1rem; resize: vertical; }
+.ppr-dic-b { display: flex; flex-direction: column; gap: 6px; } .ppr-mic { font-size: 1.5rem; min-width: 60px; } .ppr-mic.on { background: #b3261e; color: #fff; animation: pprPulse 1s infinite; }
+@keyframes pprPulse { 50% { opacity: .6; } }
+.ppr-manque input, .ppr-manque select { border: 2px solid #b3261e !important; background: #fdecea !important; } .ppr-manque { color: #b3261e; }
+.ppr-recap { margin-top: 8px; border-color: #c9a56b; }
+/* « 🖨 Imprimer le bon de commande » sur chaque commande de plateaux (Jean-Luc, 2026-12-03) */
+.pl-bonw { margin-top: 6px; }
+.pl-bon { white-space: nowrap; }
+.ppr-selbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px 0 4px; }
+.ppr-sel { width: 20px; height: 20px; vertical-align: -4px; margin-right: 4px; accent-color: #1d3b2f; cursor: pointer; }
+.ppr-selret:not(:disabled) { color: #b3261e; border-color: #e8b4ae; }
+/* Plateaux en vente : bulles de filtres, étiquettes d'un clic, masqués (Jean-Luc, 2026-12-03) */
+.pl-g-new { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.pl-filt { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; padding: 12px; background: #faf6ec; border: 1px solid #e4ddcc; border-radius: 12px; }
+.plg-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.plg-t { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #7a6a45; min-width: 92px; }
+.pl-b { font: inherit; font-size: .86rem; padding: 5px 12px; border-radius: 999px; border: 1px solid #d9cfb6; background: #fff; color: #1d3b2f; cursor: pointer; }
+.pl-b small { color: #8a8a8a; font-weight: 600; margin-left: 2px; }
+.pl-b:hover { border-color: #b8975a; }
+.pl-b.on { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
+.pl-b.on small { color: #e8d9b0; }
+.pl-b.vide:not(.on) { opacity: .55; }
+.plg-q input { flex: 1 1 240px; max-width: 360px; padding: 7px 12px; border: 1px solid #d9cfb6; border-radius: 999px; background: #fff; }
+.plg-n { color: #1d3b2f; }
+.pl-vit .pl-vit-i { align-items: flex-start; cursor: default; }
+.pl-vit .pl-vit-i input { margin-top: 4px; cursor: pointer; }
+.pl-vit-i.masque { background: #f3f1ec; border-style: dashed; }
+.pl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pl-tag { font: inherit; font-size: .7rem; line-height: 1.3; padding: 1px 7px; border-radius: 999px; border: 1px dashed #cfc5ab; background: transparent; color: #9a9a9a; cursor: pointer; }
+span.pl-tag { cursor: default; }
+.pl-tag.on { border-style: solid; border-color: #2f6b4f; background: #e7f2ec; color: #1d3b2f; font-weight: 600; }
+.pl-g-act { display: flex; flex-wrap: wrap; gap: 4px 12px; white-space: nowrap; margin-top: 4px; font-size: .8rem; }
+.pl-g-act .pl-g-masq { color: #9a6a5a; }
+@media (max-width: 600px) { .plg-t { min-width: 100%; } .pl-filt { padding: 10px; } }
+.pl-vit .pl-vit-l { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.pl-g-ph { flex: 0 0 54px; display: block; }
+.pl-g-ph img, .pl-g-ph .pl-vit-ph { display: block; }
+.pl-g-nom { color: inherit; text-decoration: none; }
+.pl-g-nom:hover b { text-decoration: underline; color: #1d3b2f; }
+/* micro-ondes prêtés (Jean-Luc, 2026-12-03) */
+.mo-h3 { margin: 16px 0 8px; font-size: 1rem; color: #1d3b2f; }
+.mo-app { display: flex; gap: 14px; align-items: flex-start; background: #fffaf0; border: 1px solid #e2c98f; border-radius: 12px; padding: 12px; }
+.mo-app-c { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.mo-photo { flex: 0 0 150px; height: 150px; border-radius: 10px; background: #fff; border: 1.5px dashed #cdbf9f; display: flex; align-items: center; justify-content: center; overflow: hidden; text-align: center; color: #7a6a4f; font-size: .9rem; padding: 6px; }
+.mo-photo img { width: 100%; height: 100%; object-fit: contain; }
+.mo-ph-b { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mo-ph-b input[type=url] { flex: 1; min-width: 220px; }
+.mo-t { display: flex; gap: 12px; align-items: flex-start; }
+.mo-t > img { width: 64px; height: 64px; object-fit: contain; background: #fff; border: 1px solid #e6dcc6; border-radius: 10px; flex: 0 0 64px; }
+.mo-ic { font-size: 2rem; line-height: 64px; width: 64px; text-align: center; background: #f6f1e6; border-radius: 10px; flex: 0 0 64px; }
+.mo-manque { color: #b3402f; font-weight: 600; }
+.mo-alerte { margin: 6px 0 0; color: #8a1f17; background: #fdecea; border: 1px solid #e8b4ae; border-radius: 8px; padding: 6px 10px; font-weight: 600; font-size: .9rem; }
+.mo-c.mo-rep { border-color: #e8b4ae; }
+.mo-det { margin: 10px 0 0; border: 1px dashed #cdbf9f; border-radius: 10px; padding: 8px 12px; background: #fffdf8; }
+.mo-det summary { cursor: pointer; font-weight: 600; }
+.mo-det form { margin-top: 10px; display: grid; gap: 8px; }
+.mo-det form > button { justify-self: start; }
+.mo-l2 { grid-column: span 2; }
+@media (max-width: 700px) { .mo-app { flex-direction: column; align-items: stretch; } .mo-photo { flex: none; width: 100%; height: 200px; } .mo-l2 { grid-column: 1 / -1; } }
+/* mandats de prélèvement SEPA (Plateaux repas › Mandats SEPA) */
+.ms-besoin { margin: 12px 0 0; background: #fff; border: 1px solid #e2c98f; border-radius: 10px; padding: 10px 14px; }
+.ms-besoin summary { cursor: pointer; font-weight: 600; color: #1d3b2f; }
+.ms-besoin ol { margin: 10px 0 6px; padding-left: 22px; line-height: 1.55; }
+.ms-besoin li { margin: 0 0 6px; }
+.ms-type { background: #f8f4ea; border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; }

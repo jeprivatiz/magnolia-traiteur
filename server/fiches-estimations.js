@@ -20,6 +20,13 @@ const DESSERTS_INDE = [
   ['Dessert (au choix)', 'Halwa maison', 100, [['Semoule fine', 30, 'g', 1.9], ['Ghee (beurre clarifié)', 15, 'g', 12], ['Sucre', 20, 'g', 1.1], ['Fruits secs (amandes, raisins)', 8, 'g', 14]]],
 ];
 
+/* plat, pain et dessert communs aux deux plateaux antillais (Soleil des îles, Case créole) : 550-600 g en tout */
+const ANTILLAIS_SUITE = [
+  ['Plat, à réchauffer 2 min', 'Colombo de poulet et son riz', 340, [['Haut de cuisse de poulet désossé', 150, 'g', 7.5], ['Poudre à colombo', 3, 'g', 18], ['Oignons, ail, légumes', 40, 'g', 2], ['Riz long grain (cru)', 70, 'g', 1.6], ['Barquette passant au micro-ondes', 1, 'pièce', 0.18]]],
+  PAIN,
+  ['Dessert', 'Gâteau à l’ananas fait maison', 100, [['Farine', 25, 'g', 0.9], ['Sucre', 20, 'g', 1.1], ['Œuf', 1, 'pièce', 0.18], ['Beurre', 15, 'g', 8], ['Ananas', 40, 'g', 3]]],
+];
+
 const E = {
   'plateau-repas-du-jour': { mo: 10, temps: '10 min par plateau (plat réchauffé à part)', el: [
     ['Entrée', 'Quiche lorraine individuelle et sa salade de jeunes pousses', 155, [['Quiche lorraine individuelle 120 g', 1, 'pièce', 0.95], ['Jeunes pousses (mesclun)', 25, 'g', 9.5], VINAIGRETTE(10)]],
@@ -39,6 +46,7 @@ const E = {
     ['Dessert', 'Tartelette du pâtissier aux fruits de saison', 90, [['Tartelette aux fruits 90 g', 1, 'pièce', 1.6]]],
     BOISSON] },
 
+  /* ancien plateau antillais à composer : masqué le 2026-12-03, gardé (fiche technique inchangée) */
   'plateau-repas-soleil-des-iles': { mo: 9, temps: '9 min par plateau', el: [
     ['Entrée (au choix)', '4 accras de morue', 80, [['Accras de morue', 4, 'pièce', 0.18]]],
     ['Entrée (au choix)', '2 samoussas', 70, [['Samoussas au bœuf', 2, 'pièce', 0.22]]],
@@ -53,6 +61,15 @@ const E = {
     ['Dessert (au choix)', 'Salade de fruits exotiques', 120, [['Fruits exotiques (mangue, ananas, papaye)', 120, 'g', 5.5]]],
     ['Dessert (au choix)', 'Gâteau à l’ananas fait maison', 100, [['Farine', 25, 'g', 0.9], ['Sucre', 20, 'g', 1.1], ['Œuf', 1, 'pièce', 0.18], ['Beurre', 15, 'g', 8], ['Ananas', 40, 'g', 3]]],
     BOISSON] },
+
+  /* Jean-Luc (2026-12-03) : deux plateaux antillais tout composés, sans choix (accras OU boudin), au lieu d'un plateau à composer */
+  'plateau-repas-soleil-accras': { mo: 8, temps: '8 min par plateau (plat en barquette à réchauffer)', el: [
+    ['Entrée', '5 accras de morue', 100, [['Accras de morue', 5, 'pièce', 0.18]]],
+    ...ANTILLAIS_SUITE] },
+
+  'plateau-repas-case-creole': { mo: 8, temps: '8 min par plateau (plat en barquette à réchauffer)', el: [
+    ['Entrée', '2 boudins créoles', 80, [['Boudin créole (40 g)', 2, 'pièce', 0.43]]],
+    ...ANTILLAIS_SUITE] },
 
   'plateau-repas-jardin-de-canton': { mo: 9, temps: '9 min par plateau', el: [
     ['Entrée (au choix)', '3 nems aux légumes', 90, [['Nems aux légumes', 3, 'pièce', 0.22], ['Sauce nems', 20, 'ml', 4]]],
