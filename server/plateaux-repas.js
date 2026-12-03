@@ -241,6 +241,8 @@ async function initPlateauxRepas(store) {
   await vinsPlateaux(store);
   /* Jean-Luc (2026-12-03) : plateau chinois 100 % vapeur « Panier de Bambou » (server/plateau-dim-sum.js), une fois */
   await require('./plateau-dim-sum').creerPlateauDimSum(store);
+  /* Jean-Luc (2026-12-03) : formule midi chinoise « Pause Lotus » (server/formule-midi-chinoise.js), une fois */
+  await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -1962,7 +1964,7 @@ async function prixEchelle(store) {
   const now = new Date().toISOString(), L = [];
   for (const { id, data: p } of await store.list('produits')) {
     if (p.rubrique !== SLUG || !/plateau/i.test(p.unite || '') || p.rangement === 'plateaux-mer') continue;
-    if (id === 'plateau-repas-panier-de-bambou') continue; /* créé au prix plancher après cette hausse (Jean-Luc, 2026-12-03) */
+    if (id === 'plateau-repas-panier-de-bambou' || id === 'plateau-repas-pause-lotus') continue; /* créés au prix plancher après cette hausse (Jean-Luc, 2026-12-03) */
     const n = nouveauPrix(+p.prixCents);
     if (!n || n === p.prixCents) continue;
     L.push({ id, titre: p.titre, avant: p.prixCents, apres: n, coutCents: p.coutCents ?? null, statut: p.statut || 'visible' });
