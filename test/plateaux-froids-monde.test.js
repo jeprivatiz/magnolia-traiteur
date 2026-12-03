@@ -49,14 +49,19 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     /* bulles Coffrets à partager / Plateaux à partager (2026-12-03) */
     assert.match(page, /data-f="coffret"><span aria-hidden="true">📦<\/span> Coffrets à partager<\/button><button type="button" aria-pressed="false" data-f="plateau"><span aria-hidden="true">🧺<\/span> Plateaux à partager<\/button>/);
     assert.match(page, /coffret-italien-mamma-mia" data-card data-partage="coffret"/);
+    /* bulle Cuisines (2026-12-03) : plusieurs cuisines à cocher, seulement celles qui ont un plateau */
+    assert.match(page, /data-cuis-btn>/);
+    assert.match(page, /<input type="checkbox" value="chinois" data-cuis> Chinoise <small>\d+<\/small>/);
+    assert.match(page, /<input type="checkbox" value="antillais" data-cuis> Antillaise/);
+    assert.match(page, /plateau-repas-soleil-accras" data-card data-cuisine="antillais" data-temp="chaud"/);
     assert.match(page, /plateau-de-48-mini-wraps" data-card data-partage="plateau"/);
     assert.match(page, /<span class="card-pave">Prêt à déguster<\/span>/);
-    assert.match(page, /href="\/plateaux-repas\/plateau-repas-jardin-potager" data-card data-temp="froid"( data-halal="1")? data-vege="1"/);
-    assert.match(page, /href="\/plateaux-repas\/plateau-repas-soleil-accras" data-card data-temp="chaud" data-halal="1"/);
-    assert.match(page, /href="\/plateaux-repas\/plateau-repas-case-creole" data-card data-temp="chaud" data-rub=/, 'boudin : pas halal');
-    for (const d of M.PLATEAUX) assert.match(page, new RegExp(`href="/plateaux-repas/${d.slug}" data-card data-temp="froid"`), d.slug);
-    assert.match(page, /href="\/plateaux-repas\/plateau-repas-bistrot-du-chef" data-card data-temp="chaud"/);
-    assert.match(page, /href="\/plateaux-repas\/plateau-repas-fleur-de-kyoto" data-card data-temp="froid"/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-jardin-potager" data-card( data-cuisine="[^"]+")? data-temp="froid"( data-halal="1")? data-vege="1"/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-soleil-accras" data-card( data-cuisine="[^"]+")? data-temp="chaud" data-halal="1"/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-case-creole" data-card( data-cuisine="[^"]+")? data-temp="chaud" data-rub=/, 'boudin : pas halal');
+    for (const d of M.PLATEAUX) assert.match(page, new RegExp(`href="/plateaux-repas/${d.slug}" data-card( data-cuisine="[^"]+")? data-temp="froid"`), d.slug);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-bistrot-du-chef" data-card( data-cuisine="[^"]+")? data-temp="chaud"/);
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-fleur-de-kyoto" data-card( data-cuisine="[^"]+")? data-temp="froid"/);
     assert.match(page, /aria-label="drapeau norvégien"/);
     assert.match(page, /aria-label="drapeau thaïlandais"/);
     const fiche = (await call('/plateaux-repas/plateau-repas-santorin')).j;
@@ -73,11 +78,17 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     assert.equal(p.temperature, 'froid');
     /* le back-office peut passer un plateau en chaud */
     assert.equal((await call('/api/admin/produits/plateau-repas-fjord', { method: 'PUT', body: { ...p, temperature: 'chaud' } })).status, 200);
-    assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card data-temp="chaud"/);
+    assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card( data-cuisine="[^"]+")? data-temp="chaud"/);
     /* … et le cocher halal, puis le décocher */
     const p2 = (await call('/api/admin/produits/plateau-repas-fjord')).j;
     assert.equal((await call('/api/admin/produits/plateau-repas-fjord', { method: 'PUT', body: { ...p2, halal: true } })).status, 200);
-    assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card data-temp="chaud" data-halal="1"/);
+    assert.match((await call('/plateaux-repas')).j, /href="\/plateaux-repas\/plateau-repas-fjord" data-card( data-cuisine="[^"]+")? data-temp="chaud" data-halal="1"/);
+    /* bulle Cuisines masquable au back-office (Catalogue › Plateaux repas) */
+    const rubs = (await call('/api/admin/rubriques')).j, rub = rubs.find(x => x.slug === 'plateaux-repas');
+    assert.equal((await call('/api/admin/rubriques/plateaux-repas', { method: 'PUT', body: { ...rub, filtreCuisines: 'non' } })).status, 200);
+    assert.doesNotMatch((await call('/plateaux-repas')).j, /data-cuis-btn/);
+    assert.equal((await call('/api/admin/rubriques/plateaux-repas', { method: 'PUT', body: { ...rub, filtreCuisines: 'oui' } })).status, 200);
+    assert.match((await call('/plateaux-repas')).j, /data-cuis-btn/);
     const s = (await call('/api/admin/produits/plateau-repas-soleil-accras')).j;
     assert.ok(!s.photos.some(x => /fondant|chocolat/i.test(x.src + x.alt)), 'pas de fondant sur le Soleil des îles');
     assert.match(s.photos[0].src, /accras/);

@@ -34,7 +34,7 @@ test('Panier de Bambou : en ligne, à réchauffer, drapeau chinois, Tsingtao, fi
   };
   try {
     const page = (await call('/plateaux-repas')).j;
-    assert.match(page, new RegExp(`href="/plateaux-repas/${D.SLUG}" data-card data-temp="chaud"`));
+    assert.match(page, new RegExp(`href="/plateaux-repas/${D.SLUG}" data-card( data-cuisine="[^"]+")? data-temp="chaud"`));
     const fiche = (await call('/plateaux-repas/' + D.SLUG)).j;
     assert.match(fiche, /Panier de Bambou/);
     assert.match(fiche, /12 dim sum vapeur/);

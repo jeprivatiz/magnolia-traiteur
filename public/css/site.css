@@ -2570,7 +2570,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .conf-minspe { margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px; background: #fff4e0; border: 1px solid #e2b45c; color: #6b4a10; font-size: 14px; line-height: 1.45; }
 
 /* Filtre des plateaux (page Plateaux repas, Jean-Luc 2026-12-02 puis 2026-12-03) : à droite de la mention micro-ondes */
-.lpp-mo-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: -4px 0 18px; }
+.lpp-mo-l { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 14px; margin: -4px 0 18px; }
 .lpp-mo-l .lpp-mo { margin: 0; font-size: .9rem; padding: 7px 14px; }
 .lpp-plateaux { overflow-anchor: none; }
 .lpp-plateaux [hidden] { display: none !important; }
@@ -2578,6 +2578,19 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-filtre button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--vert); background: #fff; color: var(--vert); font: inherit; font-weight: 600; font-size: .85rem; line-height: 1.2; cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
 .lpp-filtre button:hover { background: #f7f1e3; }
 .lpp-filtre button.on { background: var(--vert); color: #fff; }
+/* bulle « Cuisines » : plusieurs cuisines à cocher (Jean-Luc, 2026-12-03) */
+.lpp-filtre .lpp-cuis i { display: inline-block; width: 6px; height: 6px; margin: 0 2px 3px 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .2s; }
+.lpp-filtre .lpp-cuis[aria-expanded="true"] i { transform: rotate(225deg); margin-bottom: -2px; }
+.lpp-cuis-p { flex-basis: 100%; margin-top: 4px; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1.5px solid var(--vert); box-shadow: 0 10px 28px rgba(29, 59, 47, .12); }
+.lpp-cuis-h { margin: 0 0 10px; font-weight: 600; color: var(--vert); font-size: .92rem; }
+.lpp-cuis-l { display: flex; flex-wrap: wrap; gap: 8px; }
+.lpp-cuis-l label { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: #fbf8f1; border: 1px solid #e6dcc6; color: var(--vert); font-weight: 600; font-size: .9rem; cursor: pointer; }
+.lpp-cuis-l label:has(input:checked) { background: #f3ead6; border-color: var(--vert); }
+.lpp-cuis-l input { width: 18px; height: 18px; accent-color: var(--vert); margin: 0; }
+.lpp-cuis-l small { color: #8a7a55; font-weight: 600; }
+.lpp-cuis-a { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 12px; }
+.lpp-cuis-a .lnk { background: none; border: 0; color: var(--vert); font: inherit; text-decoration: underline; cursor: pointer; }
+.lpp-cuis-a .btn { padding: 9px 18px; font-size: .9rem; }
 .lpp-f-vide { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; background: #fbf8f1; border: 1px solid var(--ligne, #e6dcc6); color: var(--vert); }
 .lpp-f-vide button { background: none; border: 0; padding: 0; color: var(--vert); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @media (max-width: 700px) {
@@ -2608,3 +2621,4 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .nav-sel span:not(.badge) { display: none; }
   .nav-sel { padding: 10px 12px; }
 }
+.lpp-filtre .lpp-cuis-a .btn { background: var(--vert); color: #fff; border-color: var(--vert); }
