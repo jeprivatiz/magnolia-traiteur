@@ -3524,3 +3524,28 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ftc-tp.ch { background: #fde3d3; color: #9a3412; border: 1px solid #f0a77f; }
 .ftc-tp.fr { background: #dcecf7; color: #1e4f72; border: 1px solid #9cc3de; }
 .ftc-tp.ft-tp { position: static; display: inline-block; vertical-align: middle; box-shadow: none; margin-left: 6px; }
+
+/* SIREN des entreprises (2026-12-03) */
+.sn-box { border-left: 4px solid var(--or, #b8955a); }
+.sn-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.sn-top h2 { margin: 0 0 4px; }
+.sn-go small { font-weight: 400; opacity: .85; }
+.sn-dt { color: #a35a00; font-weight: 600; }
+.sn-c { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sn-bar { height: 12px; border-radius: 7px; background: #e6dfcf; border: 1px solid #d6cdb8; overflow: hidden; margin: 10px 0 6px; }
+.sn-bar span { display: block; height: 100%; min-width: 4px; background: #b8955a; transition: width .4s; }
+.sn-fin { margin: 8px 0 0; }
+.sn-rev { margin-top: 10px; border-top: 1px dashed var(--bo-line, #e2dccf); padding-top: 10px; }
+.sn-rev summary { cursor: pointer; }
+.sn-list { display: grid; gap: 12px; margin-top: 10px; }
+.sn-it { background: var(--carte, #fbf8f1); border: 1px solid var(--bo-line, #e2dccf); border-radius: 10px; padding: 12px; }
+.sn-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+.sn-cds { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 6px; }
+.sn-cd { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #fff; border: 1px solid var(--bo-line, #e2dccf); border-radius: 8px; padding: 8px 10px; }
+.sn-cd > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sn-cd small { color: #5f5a4f; }
+.sn-cd.ferme { opacity: .7; }
+.sn-f { font-size: .75em; background: #f3dcdc; color: #8a1f1f; border-radius: 6px; padding: 1px 6px; }
+.sn-fiche { margin: 4px 0 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.sn-fiche .sn-cds { width: 100%; }
+@media (max-width: 640px) { .sn-cd { flex-direction: column; align-items: stretch; } }

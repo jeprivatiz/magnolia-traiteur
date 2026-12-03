@@ -17,9 +17,9 @@ function cleEntreprise(nom) {
   return mots.join(' ');
 }
 const net = v => String(v ?? '').replace(/\s+/g, ' ').trim();
-const CHAMPS = ['nom', 'siret', 'tva', 'adresse', 'cp', 'ville', 'tel', 'email', 'site', 'secteur', 'notes'];
+const CHAMPS = ['nom', 'siren', 'siret', 'tva', 'adresse', 'cp', 'ville', 'tel', 'email', 'site', 'secteur', 'notes'];
 
-function creerEntreprises({ store, log = console, totaux }) {
+function creerEntreprises({ store, log = console, totaux, onNouvelle = () => {} }) {
   let verrou = null, versionVue = '', index = null;
 
   async function versions() { return (await Promise.all(['clients', 'entreprises'].map(k => store.version(k)))).join('|'); }
@@ -28,6 +28,7 @@ function creerEntreprises({ store, log = console, totaux }) {
     const id = 'e_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x');
     const data = { nom: net(nom), cle: cleEntreprise(nom), createdAt: new Date().toISOString(), ...extra };
     await store.set('entreprises/' + id, data);
+    try { onNouvelle(id); } catch { /* recherche du SIREN en arrière-plan : jamais bloquante */ }
     return { id, data };
   }
 
@@ -89,7 +90,7 @@ function creerEntreprises({ store, log = console, totaux }) {
       const last = [e.updatedAt, e.createdAt, ...l.map(c => c.derniereActivite)].filter(Boolean).map(String).sort().pop() || '';
       return { id, e: { ...e, id }, nb: l.length, last, importe: l.length > 0 && l.every(c => c.source === 'import CRM'),
         noms: l.slice(0, 3).map(c => c.nom).filter(Boolean),
-        hay: sansAcc([e.nom, e.siret, e.ville, e.cp, e.secteur, e.email, ...l.map(c => [c.nom, c.email, c.tel].join(' '))].join(' ')) };
+        hay: sansAcc([e.nom, e.siren, e.siret, e.ville, e.cp, e.secteur, e.email, ...l.map(c => [c.nom, c.email, c.tel].join(' '))].join(' ')) };
     });
     items.sort((a, b) => b.last.localeCompare(a.last) || String(a.e.nom).localeCompare(String(b.e.nom)));
     index = { v, items, contacts };
@@ -129,7 +130,7 @@ function creerEntreprises({ store, log = console, totaux }) {
         contacts: l.map(c => ({ id: c.id, nom: c.nom, fonction: c.fonction || '', email: c.email || '', tel: c.tel || '', ville: c.ville || '', derniereActivite: c.derniereActivite || '', source: c.source || '' })),
         devis, resume: { nbDevis: devis.length, nbSignes: signe.length, signeCents: signe.reduce((s, d) => s + (d.ttcCents || 0), 0) } });
     }));
-    const lire = b => { const o = {}; for (const k of CHAMPS) if (k in (b || {})) o[k] = k === 'notes' || k === 'adresse' ? String(b[k] ?? '').trim() : net(b[k]); if (o.cp) o.cp = o.cp.replace(/\s/g, ''); if (o.email) o.email = o.email.toLowerCase(); return o; };
+    const lire = b => { const o = {}; for (const k of CHAMPS) if (k in (b || {})) o[k] = k === 'notes' || k === 'adresse' ? String(b[k] ?? '').trim() : net(b[k]); if (o.cp) o.cp = o.cp.replace(/\s/g, ''); if (o.siren) o.siren = o.siren.replace(/\D/g, ''); if (o.siret) o.siret = o.siret.replace(/\D/g, ''); if (o.email) o.email = o.email.toLowerCase(); return o; };
     A.post('/entreprises', sameSite, json, wrap(async (req, res) => {
       const f = lire(req.body);
       if (!f.nom) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
