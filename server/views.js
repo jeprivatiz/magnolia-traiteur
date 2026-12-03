@@ -1073,14 +1073,14 @@ const LP_PLATEAUX = {
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, dans le créneau que vous choisissez à la commande : entre 10 h et 11 h, ou entre 11 h et 12 h. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
     ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, en barquette prévue pour.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 100 € de commande, soit environ 5 plateaux. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
-    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec le plateau chinois Jardin de Canton. Un petit pain de plus : 1 € TTC.'],
+    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec nos plateaux chinois (Jardin de Canton et Panier de Bambou). Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
     ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
   ],
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
 };
 /* pavé « Plat à réchauffer » sur les vignettes (Jean-Luc, 2026-12-01) : Prestige, Soleil des îles, Jardin de Canton, Bistrot du chef, Palais de Jaipur */
-const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence']);
+const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence', 'plateau-repas-panier-de-bambou']);
 /* camionnettes de livraison Magnolia Traiteur, dessinées en SVG avec un effet 3D (Jean-Luc, 2026-12-01) : elles traversent
    le pavé « Zones de livraison » de la page Plateaux repas, l'une après l'autre, en boucle (styles « rz- » dans site.css) */
 function camionSvg(k) {

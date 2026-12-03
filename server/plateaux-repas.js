@@ -239,6 +239,8 @@ async function initPlateauxRepas(store) {
   /* Jean-Luc (2026-12-02) : dix plateaux froids + plateau chaud ou froid */
   { const M = require('./plateaux-froids-monde'); await M.creerPlateauxFroidsMonde(store); await M.bandeauEstimation(store); await M.temperatures(store); }
   await vinsPlateaux(store);
+  /* Jean-Luc (2026-12-03) : plateau chinois 100 % vapeur « Panier de Bambou » (server/plateau-dim-sum.js), une fois */
+  await require('./plateau-dim-sum').creerPlateauDimSum(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
@@ -429,7 +431,7 @@ async function himalayaGalerie(store) {
    champ `origine`. Un nouveau plateau : mettre son origine dans le titre au back-office. Une fois. */
 const ORIGINES = {
   'plateau-fruits-de-mer-pour-2': 'français',
-  'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
+  'plateau-repas-palais-de-jaipur': 'indien', 'plateau-repas-jardin-de-canton': 'chinois', 'plateau-repas-panier-de-bambou': 'chinois', 'plateau-repas-soleil-des-iles': 'antillais',
   'plateau-repas-saveurs-de-beyrouth': 'libanais', 'plateau-repas-fiesta-de-valence': 'espagnol', 'plateau-repas-fleur-de-kyoto': 'japonais',
   'plateau-repas-bistrot-du-chef': 'français', 'plateau-repas-du-jour': 'français', 'plateau-repas-prestige': 'français',
   'plateau-repas-riviera': 'français', 'plateau-repas-escale-oceane': 'français', 'plateau-repas-jardin-potager': 'français',
@@ -1960,6 +1962,7 @@ async function prixEchelle(store) {
   const now = new Date().toISOString(), L = [];
   for (const { id, data: p } of await store.list('produits')) {
     if (p.rubrique !== SLUG || !/plateau/i.test(p.unite || '') || p.rangement === 'plateaux-mer') continue;
+    if (id === 'plateau-repas-panier-de-bambou') continue; /* créé au prix plancher après cette hausse (Jean-Luc, 2026-12-03) */
     const n = nouveauPrix(+p.prixCents);
     if (!n || n === p.prixCents) continue;
     L.push({ id, titre: p.titre, avant: p.prixCents, apres: n, coutCents: p.coutCents ?? null, statut: p.statut || 'visible' });
