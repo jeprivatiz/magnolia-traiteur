@@ -1969,4 +1969,31 @@ async function prixEchelle(store) {
   return L;
 }
 
-module.exports = { prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Gamme resserrée à 8 plateaux (Jean-Luc, 2026-12-03) : plateau du jour, Prestige, Soleil des îles, Jardin de Canton,
+   Palais de l'Himalaya, Bistrot du chef, Riviera, Jardin potager. Les autres sont MASQUÉS (pas supprimés, page → /plateaux-repas).
+   Liste fixe : un plateau créé plus tard (ex. chinois vapeur) n'est pas touché ; plateau de fruits de mer inchangé. Une fois. */
+const MASQUES_8 = ['escale-oceane', 'saveurs-de-beyrouth', 'fiesta-de-valence', 'fleur-de-kyoto', 'saveurs-de-katmandou', 'fjord', 'dolce-vita',
+  'santorin', 'manhattan', 'bangkok', 'marrakech', 'byblos', 'seville', 'terroir', 'rive-gauche'].map(s => 'plateau-repas-' + s);
+async function gamme8(store) {
+  if (await store.get('_migr/plateauxGamme8')) return [];
+  const now = new Date().toISOString(), L = [];
+  for (const id of MASQUES_8) {
+    const p = await store.get('produits/' + id);
+    if (!p || p.statut === 'masque') continue;
+    await store.set('produits/' + id, { ...p, statut: 'masque', redirigeVers: '/' + SLUG, avantGamme8: p.statut || 'visible', updatedAt: now });
+    L.push(id);
+  }
+  await store.set('_migr/plateauxGamme8', { at: now, masques: L });
+  return L;
+}
+/* remet en vente les plateaux masqués par gamme8 (pour les tests, ou si Jean-Luc change d'avis) */
+async function annulerGamme8(store) {
+  for (const id of MASQUES_8) {
+    const p = await store.get('produits/' + id);
+    if (!p || !p.avantGamme8) continue;
+    const { avantGamme8, redirigeVers, ...q } = p; void redirigeVers;
+    await store.set('produits/' + id, { ...q, statut: avantGamme8, updatedAt: new Date().toISOString() });
+  }
+}
+
+module.exports = { gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
