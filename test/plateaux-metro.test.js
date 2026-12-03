@@ -100,3 +100,13 @@ test('à partir de 100 personnes : 10 % de pièces en moins, nombre normal affic
   const B = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
   assert.match(PM.docHtml(B), /nombre normal 1000 pièces, retenu 900 pièces \(−10 % à partir de 100 personnes\)/);
 });
+
+test('salé / sucré : 22 pièces dont 16 salées, réparties dans chaque rubrique', () => {
+  const L = PM.listeDepart();
+  assert.equal(L.find(x => x.id === 'petits-fours').type, 'sucre');
+  assert.equal(L.find(x => x.id === 'mini-wraps').type, 'sale');
+  assert.equal(PM.netteListe([{ nom: 'Mini macarons', pieces: 48 }])[0].type, 'sucre'); // deviné d'après le nom
+  const g = PM.grille({ piecesParPers: 22, piecesSalees: 16, plateaux: [{ id: 'saveurs-regions' }, { id: 'mini-wraps', parPers: 6 }, { id: 'petits-fours-elegance' }, { id: 'petits-fours-chocolat' }] }, L);
+  assert.deepEqual(PM.ventiler(g, 50).map(x => [x.parPers, x.besoin, x.plateaux]), [[10, 500, 13], [6, 300, 7], [3, 150, 4], [3, 150, 4]]);
+  assert.equal(PM.nette({ piecesParPers: 22, piecesSalees: '16' }).piecesSalees, 16);
+});

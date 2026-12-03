@@ -5429,7 +5429,17 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
      Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux
      cochés et les pièces par personne (« metroFormules/<slug> ») ; le bon de préparation donne le nombre de plateaux à sortir. */
   const PM = require('./plateaux-metro');
-  const metroListe = async () => { const d = await store.get('metro/plateaux'); return d ? PM.netteListe(d.plateaux || []) : PM.listeDepart(); };
+  const metroListe = async () => {
+    const d = await store.get('metro/plateaux'); if (!d) return PM.listeDepart();
+    /* une seule fois (Jean-Luc, 2026-12-03) : plateaux classés salé / sucré, et 2 plateaux sucrés de test ajoutés s'il n'y en a aucun */
+    if (!d.sucres1) {
+      const L = PM.netteListe(d.plateaux || []);
+      if (!L.some(x => x.type === 'sucre')) L.push(...PM.DEPART_SUCRES().filter(x => !L.some(y => y.id === x.id)));
+      await store.set('metro/plateaux', { ...d, plateaux: L, sucres1: new Date().toISOString() });
+      return L;
+    }
+    return PM.netteListe(d.plateaux || []);
+  };
   const metroFormule = async p => { const f = await store.get('metroFormules/' + p.slug); return f ? { ...PM.nette(f), enregistree: true, majLe: f.majLe || '', majPar: f.majPar || '' } : PM.depart(p); };
   /* grilles des formules d'un bon (par slug), pour le calcul du nombre de plateaux */
   async function metroGrilles(lignes = [], bySlug = new Map()) {
@@ -5458,7 +5468,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
     let n = 0;
-    if (Array.isArray(b.plateaux)) { await store.set('metro/plateaux', { plateaux: PM.netteListe(b.plateaux), majLe: at, majPar: qui }); n++; }
+    if (Array.isArray(b.plateaux)) { await store.set('metro/plateaux', { plateaux: PM.netteListe(b.plateaux), majLe: at, majPar: qui, sucres1: at }); n++; }
     const ids = new Set((await metroListe()).map(x => x.id));
     for (const [slug, f] of Object.entries(b.formules || {}).slice(0, 200)) {
       if (!/^[\w-]{1,160}$/.test(slug)) continue;

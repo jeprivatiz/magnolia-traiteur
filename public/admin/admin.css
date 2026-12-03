@@ -3729,3 +3729,9 @@ span.pl-tag { cursor: default; }
 .pm-lt .pm-of input[type=radio] { width: 18px; min-width: 0; }
 .pm-lt .pm-of .num { width: 80px; min-width: 0; }
 .pm-lt .pm-of input[data-ok="fournisseur"] { width: auto; flex: 1 1 140px; }
+/* salé / sucré (Jean-Luc, 2026-12-03) */
+.pm-lt tr.pm-grp td, .pm-ft tr.pm-grp td { background: var(--doux); padding: 10px 12px; font-size: .95rem; }
+.pm-lt tr.pm-grp .btn { margin-left: 10px; }
+.pm-etats select { min-height: 32px; padding: 2px 8px; font-size: .86rem; width: auto; }
+.pm-ss { margin-top: -2px; }
+@media (max-width: 640px) { .pm-lt tr.pm-grp, .pm-ft tr.pm-grp { display: block; } }
