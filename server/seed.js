@@ -1587,6 +1587,58 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), mentaliste1: true });
   }
 
+  /* Tarot (Jean-Luc, 2026-12-03) : nouvelle fiche Musique & spectacles d'après la plaquette d'une tarologue partenaire
+     (artiste jamais nommée côté client ; fournisseur à noter dans le back-office, jamais dans ce dépôt public).
+     Prix de vente = tarif de la plaquette, affiché TTC : forfait 3 h 300 €, 4 h 400 €. Prix d'achat (TTC, jamais montrés au client) :
+     180 € (150 € HT), et 60 € de plus pour la 4e heure. Une fois ; modifiable ensuite dans Catalogue > fiche. */
+  const RTa = await store.get('site/reglages');
+  if (RTa && !RTa.tarot1) {
+    if (!(await store.get('produits/tarot'))) {
+      const voisine = await store.get('produits/diseuse-de-bonne-aventure-1-heure');
+      const formule = { id: 'duree', titre: 'Durée', radio: true, max: 1, exact: true, options: [
+        { id: '3h', label: 'Forfait 3 heures', supCents: 0, coutCents: 0 },
+        { id: '4h', label: '4 heures (forfait + 1 heure)', supCents: 10000, coutCents: 6000 },
+      ] };
+      await store.set('produits/tarot', {
+        id: 'tarot', slug: 'tarot', rubrique: 'musique-animations', autresRubriques: [], sous: '', autresSous: [], rangement: 'spectacles',
+        titre: 'Tarot', prixCents: 30000, coutCents: 18000, fournisseurs: [], prixTexte: null, unite: 'prestation', min: 1, minimumTexte: null,
+        extrait: 'Une tarologue s’installe à votre événement et propose à vos invités un tirage de cartes personnel, bienveillant et sans prédiction. Forfait 3 h : 300 € TTC.',
+        description: [
+          'Une animation qui intrigue et rassemble : notre tarologue reçoit vos invités un par un, autour d’une jolie table de cartes, pour un tirage personnel de quelques minutes.',
+          'Ici, pas de boule de cristal ni de prédiction : c’est un tarot « psychologique », qui aide chacun à voir plus clair sur une situation du moment et à repartir avec des pistes concrètes. Un moment doux, souvent émouvant, dont vos convives parlent longtemps après.',
+        ],
+        sousPhoto: [
+          '**L’ANIMATION**',
+          '- **Des tirages individuels** d’environ 7 à 12 minutes par invité : de 15 à 25 invités sur 3 heures.',
+          '- **Un tarot psychologique**, sans prédiction : un éclairage sur une situation en cours et des clés pour avancer.',
+          '- **En français ou en anglais**, idéal pour vos invités étrangers.',
+          '',
+          '**DURÉE ET TARIF**',
+          '- **Forfait 3 heures : 300 € TTC.**',
+          '- **4 heures : 400 € TTC** (une heure de plus, 4 heures au maximum).',
+          '',
+          '**AUSSI EN ATELIER**',
+          '- **Initiation à la lecture du tarot** : 1 h 45 pour un groupe de 10 à 30 personnes, découverte des 22 arcanes majeurs et de leurs symboles. 200 € TTC, à nous demander.',
+          '',
+          '**POUR QUELS ÉVÉNEMENTS ?**',
+          '- Cocktail, soirée d’entreprise, séminaire, anniversaire, enterrement de vie de jeune fille ou mariage.',
+          '- **À prévoir sur place** : une petite table et deux chaises, dans un coin un peu au calme.',
+        ],
+        sousPhotoAuto: false,
+        sections: [], details: [],
+        photos: [
+          { src: '/site/c/musique/tarot-tirage-cartes.webp', alt: 'Cartes de tarot illustrées posées sur un tapis de tirage' },
+          { src: '/site/c/musique/tarot-atelier-initiation.webp', alt: 'Atelier d’initiation au tarot en plein air' },
+        ],
+        video: null, groupes: [formule], variantes: [],
+        regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: null, packs: false, notePrix: null },
+        ordre: (voisine?.ordre ?? 900) + 0.5, statut: 'visible', maison: false, tva: 20, allergenes: [], aCompleter: false,
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      });
+    }
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), tarot1: true });
+  }
+
   /* Duo Flaming Soul (Jean-Luc, 2026-11-28) : 1 790 € TTC la prestation (prix d'achat 1 000 € TTC, jamais montré au client) ;
      la mention « Sur devis » disparaît. Une fois ; modifiable ensuite dans Catalogue > fiche. */
   const RFs = await store.get('site/reglages');
@@ -1626,7 +1678,7 @@ async function initSousRubriques(store, { log = console } = {}) {
           : /lumiere|ecran|projecteur|enceinte|sonorisation/.test(t) ? 'son-lumiere'
           : /dj|live band|saxo|pianiste|chanteu|guitare|jazz|flaming|musicien|violon/.test(t) ? 'musique-live'
           : /casino|blind test|karaoke|escape|puissance|taureau|baby|hockey|billard|ping|flechette|jeu/.test(t) ? 'jeux'
-          : /drag|magicien|faux serveur|mentaliste|caricatur|ventriloque|contorsion|bonne aventure|spectacle|artiste/.test(t) ? 'spectacles' : 'divers' },
+          : /drag|magicien|faux serveur|mentaliste|caricatur|ventriloque|contorsion|bonne aventure|tarot|spectacle|artiste/.test(t) ? 'spectacles' : 'divers' },
       'indispensables': { ordre: ['arts-table', 'mobilier', 'materiel', 'divers'], titres: { divers: 'Et aussi' },
         k: t => /vaisselle|verre|pack/.test(t) ? 'arts-table' : /table|nappe|nappage|chaise|mange-debout|tente/.test(t) ? 'mobilier'
           : /materiel|etuve|bain-marie|chafing|cuiseur|four|tireuse/.test(t) ? 'materiel' : 'divers' }
