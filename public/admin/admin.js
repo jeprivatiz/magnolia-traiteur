@@ -2259,7 +2259,8 @@
         <div class="pc-kits" data-pckits></div>
         <p class="muted sm">Toutes les lignes du devis (sans les prix, la livraison et le personnel). La colonne <b>Quantité à préparer</b> est prête pour les quantités détaillées de la cuisine.</p>
         <div class="pc-lignes" data-pclignes>${pcLignesHtml(b)}</div>
-        <div class="row pc-addl"><button type="button" class="btn ghost sm" data-pcadd="produit">➕ Ajouter un produit</button><button type="button" class="btn ghost sm" data-pcadd="titre">➕ Ajouter un intertitre</button><button type="button" class="btn ghost sm" data-pcadd="materiel">➕ Matériel traiteur</button><button type="button" class="btn ghost sm" data-pcadd="softs">➕ Pack softs</button><button type="button" class="btn ghost sm" data-pcadd="nappes">➕ Nappes</button><button type="button" class="btn ghost sm" data-pcrep>↻ Reprendre les lignes du devis</button></div>
+        <div class="pc-cat"><label class="pc-catl">🔍 Ajouter un produit du catalogue<input data-pccatq type="search" placeholder="Tapez un nom : accras, Grand Cocktail, tiramisu…" autocomplete="off"></label><div class="pc-catr" data-pccatr></div></div>
+        <div class="row pc-addl"><button type="button" class="btn ghost sm" data-pcadd="produit" title="Ligne écrite à la main, hors catalogue">➕ Ligne libre (hors catalogue)</button><button type="button" class="btn ghost sm" data-pcadd="titre">➕ Ajouter un intertitre</button><button type="button" class="btn ghost sm" data-pcadd="materiel">➕ Matériel traiteur</button><button type="button" class="btn ghost sm" data-pcadd="softs">➕ Pack softs</button><button type="button" class="btn ghost sm" data-pcadd="nappes">➕ Nappes</button><button type="button" class="btn ghost sm" data-pcrep>↻ Reprendre les lignes du devis</button></div>
       </section>
       <section class="box pc-box pc-metro" data-pcmetro${Object.keys(x.metro || {}).length ? '' : ' hidden'}><h2>🧺 Plateaux à préparer <small class="muted pc-nb">cocktails et buffets</small></h2><div data-pcmetroc></div></section>
       <section class="box pc-box"><h2>📝 Remarque pour la préparation</h2><textarea data-f="remarques" rows="3" placeholder="Tout ce que la préparation doit savoir : présentation, vaisselle, ordre de sortie…">${esc(b.remarques)}</textarea></section>
@@ -2323,6 +2324,33 @@
     const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
     const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
     majMetro();
+    /* ajouter un produit du catalogue (Jean-Luc, 2026-12-03) : recherche par nom, la ligne arrive comme si elle venait du devis
+       (choix de la fiche, allergènes, plateaux de la formule) ; quantité = nombre de personnes de l'événement */
+    const cq = $('[data-pccatq]'), cr = $('[data-pccatr]');
+    if (cq && cr) {
+      const sa = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ');
+      const C = (PC.x.catalogue || []).map(x => ({ ...x, k: sa(x.t) }));
+      const montrer = () => {
+        const m = sa(cq.value).split(/\s+/).filter(Boolean);
+        if (!m.length) { cr.innerHTML = ''; return; }
+        const L = C.filter(x => m.every(w => x.k.includes(w))).slice(0, 12);
+        cr.innerHTML = L.length ? L.map(x => `<button type="button" class="pc-catb" data-pccat="${esc(x.s)}"><b>${esc(x.t)}</b>${x.r ? `<small>${esc(x.r)}</small>` : ''}<span>➕ Ajouter</span></button>`).join('') : '<p class="muted sm">Aucun produit du catalogue ne correspond.</p>';
+      };
+      cq.addEventListener('input', montrer);
+      cr.addEventListener('click', async e => {
+        const bt = e.target.closest('[data-pccat]'); if (!bt) return;
+        bt.disabled = true;
+        try {
+          pcLire();
+          const r = await api(`/api/admin/prepa/${encodeURIComponent(PC.id)}/ligne`, { method: 'POST', body: { produit: bt.dataset.pccat, qte: b().evenement?.invites || '' } });
+          PC.x.choix = { ...(PC.x.choix || {}), ...(r.choix || {}) }; PC.x.metro = { ...(PC.x.metro || {}), ...(r.metro || {}) }; if (r.accomps) PC.x.accomps = r.accomps;
+          b().lignes.push(r.ligne); redessiner(); PC.sale = true;
+          cq.value = ''; cr.innerHTML = '';
+          const z = $$('[data-pclignes] .pc-l').pop(); z?.scrollIntoView({ behavior: 'smooth', block: 'center' }); z?.classList.add('pc-neuf');
+          toast(`« ${r.ligne.designation} » ajouté. Pensez à enregistrer.`);
+        } catch (err) { toast(err.message, true); bt.disabled = false; }
+      });
+    }
     f.addEventListener('input', e => { if (e.target.dataset.lf === 'qteDevis') { pcLire(); majMetro(); } });
     { const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); }
     nb();

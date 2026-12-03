@@ -177,6 +177,13 @@ function lignesDepuisDevis(devis, bySlug = new Map()) {
 }
 const personnelDuDevis = (devis, bySlug = new Map()) => (devis?.lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l) && estPersonnelL(l, bySlug)).map(l => `${String(l.designation || '').replace(/\*\*/g, '')}${l.qte ? ' × ' + String(l.qte).replace('.', ',') + (l.unite ? ' ' + nomUnite(l.qte, l.unite) : '') : ''}`.trim());
 
+/* produits proposés dans « Ajouter un produit du catalogue » (sans personnel, livraison ni lieux) */
+function catalogueAjout(produits = [], rubriques = []) {
+  const nomR = new Map((rubriques || []).map(r => [r.slug, r.nom]));
+  return produits.filter(p => p && p.slug && !p.fusionneDans && p.titre && p.rubrique !== RUB_PERSONNEL && p.rubrique !== 'lieux')
+    .map(p => ({ s: p.slug, t: String(p.titre).replace(/\*\*/g, '').trim(), r: nomR.get(p.rubrique) || '' }))
+    .sort((a, b) => a.t.localeCompare(b.t, 'fr'));
+}
 /* bon pré-rempli (rien n'est enregistré) */
 function bonDepuis({ devis, client = null, demande = null, facture = null, bySlug = new Map(), entreprise = null }) {
   const e = devis.evenement || {}, a = client ? LC.adresseLivraison(client) : {}, liv = client?.livraison || {};
@@ -476,4 +483,5 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
 module.exports = {
+  catalogueAjout,
   totauxDoc, itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };

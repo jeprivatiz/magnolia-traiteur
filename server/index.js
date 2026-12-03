@@ -5502,7 +5502,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
     const metroG = await metroGrilles(bon.lignes, x.bySlug);
-    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || '') });
+    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
+  }));
+  /* ajouter au bon un produit du catalogue (Jean-Luc, 2026-12-03) : même ligne que si elle venait du devis (fiche, choix, allergènes, plateaux) ; rien n'est enregistré */
+  A.post('/prepa/:id/ligne', sameSite, json, wrap(async (req, res) => {
+    const x = await contextePrepa(req.params.id);
+    if (!x) return res.status(404).json({ error: 'Devis introuvable.' });
+    const p = x.bySlug.get(String(req.body?.produit || ''));
+    if (!p || p.fusionneDans) return res.status(400).json({ error: 'Produit introuvable dans le catalogue.' });
+    const qte = Number(String(req.body?.qte ?? '').replace(',', '.')) || '';
+    const [ligne] = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug);
+    const lignes = [...((await store.get('prepas/' + req.params.id))?.lignes || []), ligne];
+    res.json({ ligne, choix: PREP.choixProduits([ligne], x.bySlug), metro: await metroGrilles([ligne], x.bySlug), accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
   }));
   A.put('/prepa/:id', sameSite, json, wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
