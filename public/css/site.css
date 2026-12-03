@@ -2568,6 +2568,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-mo-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: -4px 0 18px; }
 .lpp-mo-l .lpp-mo { margin: 0; font-size: .9rem; padding: 7px 14px; }
 .lpp-plateaux { overflow-anchor: none; }
+.lpp-plateaux [hidden] { display: none !important; }
 .lpp-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; scroll-margin-top: 150px; }
 .lpp-filtre button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--vert); background: #fff; color: var(--vert); font: inherit; font-weight: 600; font-size: .85rem; line-height: 1.2; cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
 .lpp-filtre button:hover { background: #f7f1e3; }
