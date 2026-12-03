@@ -23,6 +23,7 @@ const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
+const PC = require('./paiement-carte');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
@@ -104,6 +105,7 @@ async function createApp(opts = {}) {
   }
   const prod = env.NODE_ENV === 'production';
   const SITE = (env.SITE_URL || 'http://localhost:' + (env.PORT || 3000)).replace(/\/$/, '');
+  PC.configurer({ cle: env.STRIPE_SECRET_KEY, site: SITE }); /* paiement par carte au montant exact (server/paiement-carte.js) */
   const uploadDir = path.resolve(env.UPLOAD_DIR || path.join(ROOT, 'var', 'uploads'));
   fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -886,6 +888,20 @@ async function createApp(opts = {}) {
   { const f = await require('./fiches-estimations').emballagePlateau(store); if (f.length) log.log?.('[demarrage] Fiches techniques : emballage plateau + couverts 4,60 € HT sur ' + f.length + ' plateaux'); }
   /* plateaux trop légers remontés à 550-600 g (Jean-Luc, 2026-12-02), une fois */
   { const f = await require('./plateaux-froids-monde').poids550(store); if (f.length) log.log?.('[demarrage] Plateaux remontés à 550-600 g : ' + f.join(', ')); }
+  /* nouveaux prix des plateaux repas : 23,90 € minimum, +1 € pour les autres jusqu'à 29,90 € (Jean-Luc, 2026-12-03), une fois */
+  { const f = await require('./plateaux-repas').prixEchelle(store); if (f.length) log.log?.('[demarrage] Prix des plateaux : ' + f.map(x => `${x.titre} ${x.avant / 100} → ${x.apres / 100}`).join(', ')); }
+  /* gamme de 8 plateaux repas, les autres masqués (Jean-Luc, 2026-12-03), une fois */
+  { const f = await require('./plateaux-repas').gamme8(store); if (f.length) log.log?.('[demarrage] Plateaux masqués (gamme de 8) : ' + f.join(', ')); }
+  /* minimum des plateaux : 3 plateaux ou 100 € (Jean-Luc, 2026-12-03), textes des fiches, une fois */
+  await require('./plateaux-repas').minimum3Plateaux(store);
+  /* deux plateaux antillais tout composés (accras / boudin) au lieu d'un plateau à composer (Jean-Luc, 2026-12-03), une fois */
+  { const f = await require('./plateaux-repas').antillaisDeux(store); if (f.length) log.log?.('[demarrage] Plateaux antillais tout composés : ' + f.join(', ')); }
+  /* vignette du Soleil des îles : fondant au chocolat retiré, accras en premier (Jean-Luc, 2026-12-03), une fois */
+  /* filtre Halal de la page Plateaux repas : cases pré-cochées une fois, à vérifier (Jean-Luc, 2026-12-03) */
+  { const f = await require('./plateaux-froids-monde').halalPlateaux(store); if (f.length) log.log?.('[demarrage] Plateaux halal (à vérifier) : ' + f.join(', ')); }
+  /* quatre plateaux végétariens et deux végans, tout composés, avec fiche technique (Jean-Luc, 2026-12-03), une fois */
+  { const f = await require('./plateaux-vegetariens').creerPlateauxVegetariens(store); if (f.length) log.log?.('[demarrage] Plateaux végétariens / végans créés : ' + f.join(', ')); }
+  if (await require('./plateaux-repas').soleilPhotos(store)) log.log?.('[demarrage] Photos du Soleil des îles : accras en premier, fondant retiré');
   /* Jean-Luc (2026-12-02) : même règle que le népalais pour le Buffet indien : plus de minimum de 5 par plat à l'unité (1 portion
      suffit), commande minimum 150 € TTC affichée dès le haut de la page, sur chaque fiche et dans la sélection (bloquée en
      dessous). Les formules buffet gardent leur minimum de personnes. Plateau indien : livré dès 150 € de commande. Une fois. */
@@ -1461,13 +1477,15 @@ async function createApp(opts = {}) {
     /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : pas de devis à étudier, commande ferme + paiement (server/commande-plateaux.js) */
     const plat = !ent && !anniv && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
     if (plat) {
-      if (!lignesIn.every(l => +c.bySlug.get(s(l.slug, 120))?.minCommandeCents > 0)) return res.status(400).json({ error: 'Votre sélection contient d’autres prestations que des plateaux repas : envoyez plutôt une demande de devis.' });
+      /* plateaux repas, et coffrets à partager pris depuis la page Plateaux repas (Jean-Luc, 2026-12-03) */
+      if (!lignesIn.every(l => CMDP.minCmdLigne(l, c.bySlug.get(s(l.slug, 120))) > 0)) return res.status(400).json({ error: 'Votre sélection contient d’autres prestations que des plateaux repas : envoyez plutôt une demande de devis.' });
       if (!s(b.adresse, 200) || !/^\d{5}$/.test(s(b.cp, 5)) || !s(b.ville, 80)) return res.status(400).json({ error: 'Merci d’indiquer l’adresse complète de livraison (numéro, rue, code postal et ville).' });
       if (LIVR.horsZone(b.cp)) return res.status(400).json({ error: 'Nous ne livrons pas les plateaux repas hors Île-de-France. Appelez-nous, nous trouverons une solution.' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
-      { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
-      if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez le virement.' });
-      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !CMDP.moyens(c.reglages).carte)) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
+      { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p) || CMDP.coffretAvecPlateaux(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
+      if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez un autre moyen de paiement.' });
+      if (b.paiement === 'virement' && !CMDP.virementActif(c.reglages)) return res.status(400).json({ error: 'Le paiement par virement n’est plus proposé : choisissez un autre moyen de paiement.' });
+      if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
       /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
@@ -1484,6 +1502,7 @@ async function createApp(opts = {}) {
         slug: p ? p.slug : s(l.slug, 120), titre: p ? p.titre : s(l.titre, 160), rubrique: p?.rubrique || s(l.rubrique, 60), unite: p?.unite || s(l.unite, 40),
         qte: est.qte, prixCents: p?.prixCents ?? null, supCents: est.supCents, supplements: est.supplements, totalCents: est.totalCents, surDevis: est.surDevis,
         variante: (p?.variantes || []).includes(l.variante) ? l.variante : '', choix, resume: s(l.resume, 400), note: s(l.note, 500),
+        ...(l.avecPlateaux === true && CMDP.coffretAvecPlateaux(p) ? { avecPlateaux: true } : {}), /* coffret pris avec les plateaux repas */
         personnel: l.personnel?.nb ? { nb: Math.min(50, Math.max(1, +l.personnel.nb | 0)), heures: Math.min(24, Math.max(T.personnel?.minHeures || 4, +l.personnel.heures | 0)) } : null,
         pack: l.pack?.id && (T.packs || []).some(x => x.id === l.pack.id) ? { id: l.pack.id, nb: Math.max(1, +l.pack.nb | 0) } : null,
       };
@@ -1504,8 +1523,14 @@ async function createApp(opts = {}) {
     const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0) - promoMontants.reduce((t, m) => t + m.cents, 0);
     const livR = offreR?.type === 'livraison' && sousTotal >= (offreR.minCents || 0);
     /* plateaux repas seuls à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30, même règle que Ma sélection) */
-    const zonePR = !!(lignes.length && lignes.every(l => +c.bySlug.get(l.slug)?.minCommandeCents > 0) && !LIVR.horsZone(b.cp) && LIVR.plateauxOfferts(km));
-    const hz = LIVR.horsZone(b.cp), kmC = hz || livR || zonePR ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
+    /* plateaux repas seuls : frais FIXES par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 €, au-delà sur devis */
+    const seulsPR = !!(lignes.length && lignes.every(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)) > 0) && !LIVR.horsZone(b.cp));
+    const fpRaw = seulsPR ? LIVR.fraisPlateaux(km, sousTotal) : null, fp = fpRaw && !fpRaw.devis ? fpRaw : null;
+    if (plat && fpRaw?.devis) return res.status(400).json({ error: `Votre adresse est à plus de ${fpRaw.de} km de notre laboratoire : la livraison des plateaux repas s’y fait sur devis. Faites-nous une demande, ou appelez-nous.` });
+    if (plat && fp && fp.minCents && sousTotal < fp.minCents) return res.status(400).json({ error: `À cette distance (de ${fp.de} à ${fp.a} km de notre laboratoire), les plateaux repas sont livrés dès ${euros(fp.minCents).replace(',00', '')} de commande : il manque ${euros(fp.minCents - sousTotal)}.` });
+    const zonePR = !!(fp && fp.zone === 0);
+    const hz = LIVR.horsZone(b.cp), kmC = hz || livR || fp ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && (fp ? fp.offerte || livR : kmC === 0)); /* prix du km selon le palier ; hors Île-de-France = nous consulter */
+    const livC = fp ? (livR ? 0 : fp.fraisCents) : km * kmC;
     /* paiement « client en compte » (Jean-Luc, 2026-12-02) : seulement avec le code du compte, compte non bloqué, plafond respecté */
     let compteCl = null;
     if (plat && b.paiement === 'compte') {
@@ -1513,7 +1538,7 @@ async function createApp(opts = {}) {
       if (!publicWrites('code|' + req.ip)) return res.status(429).json({ error: 'Trop d’essais de code. Réessayez plus tard ou appelez-nous.' });
       compteCl = code.length >= 6 ? (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).find(x => x.enCompte && !x.supprime && x.compte?.code === code) : null;
       if (!compteCl) return res.status(400).json({ error: 'Ce code « client en compte » n’est pas reconnu. Vérifiez-le, ou choisissez un autre moyen de paiement.', codeCompte: true });
-      const cp = await compteClient(compteCl.id), tot = sousTotal + km * kmC;
+      const cp = await compteClient(compteCl.id), tot = sousTotal + livC;
       if (cp.bloque) return res.status(400).json({ error: `Votre compte est momentanément bloqué (${cp.raison.replace(/\(.*\)/, '').trim()}). Choisissez un autre moyen de paiement, ou appelez-nous.`, codeCompte: true });
       if (cp.encoursCents + tot > cp.plafondCents) return res.status(400).json({ error: `Cette commande dépasse le montant autorisé de votre compte (${euros(cp.plafondCents)}, dont ${euros(Math.max(0, cp.plafondCents - cp.encoursCents))} disponibles). Réglez une facture en cours, ou choisissez un autre moyen de paiement.`, codeCompte: true });
     }
@@ -1524,11 +1549,11 @@ async function createApp(opts = {}) {
     const ref = await prochainNumero(store, 'demande');
     const demande = {
       id, ref, type: b.type === 'contact' ? 'contact' : 'devis', clientId, contact,
-      evenement: plat ? { type: 'Plateau repas', date: b.date, invites: lignes.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0) || lignes.reduce((t, l) => t + (+l.qte || 0), 0),
-          adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: CMDP.HORAIRE }
+      evenement: plat ? { type: 'Plateau repas', date: b.date, invites: lignes.filter(l => PCMD.estPlateau(c.bySlug.get(l.slug)) && /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0),
+          adresse: [s(b.adresse, 200), s(b.complement, 200)].filter(Boolean).join(' · '), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: CMDP.creneau(b.creneau) }
         : { type: s(b.evenement, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', invites: Math.min(10000, Math.max(0, +b.invites | 0)), cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) },
-      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
-      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
+      livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
+      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + livC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
       ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : ''), statut: 'demande',
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
@@ -1538,7 +1563,10 @@ async function createApp(opts = {}) {
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
     { const ps = lignes.map(l => c.bySlug.get(l.slug)).filter(p => +p?.minCommandeSpeCents > 0).sort((a, b) => b.minCommandeSpeCents - a.minCommandeSpeCents)[0];
       if (!plat && ps && sousTotal < ps.minCommandeSpeCents) return res.status(400).json({ error: `Commande minimum ${euros(ps.minCommandeSpeCents).replace(',00', '')} TTC pour ${ps.minCommandeSpeNom || 'cette spécialité'} : il manque ${euros(ps.minCommandeSpeCents - sousTotal)}.` }); }
-    if (plat && sousTotal < Math.max(0, ...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${euros(Math.max(...lignes.map(l => +c.bySlug.get(l.slug)?.minCommandeCents || 0))).replace(',00', '')} de commande.` });
+    /* minimum : 3 plateaux OU 100 € de commande (Jean-Luc, 2026-12-03) ; les coffrets pris avec les plateaux comptent dans les 100 €,
+       pas dans les 3 plateaux (seuls les vrais plateaux repas comptent) */
+    { const minC = Math.max(0, ...lignes.map(l => CMDP.minCmdLigne(l, c.bySlug.get(l.slug)))), nbPl = lignes.filter(l => PCMD.estPlateau(c.bySlug.get(l.slug)) && /plateau/i.test(c.bySlug.get(l.slug)?.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0);
+      if (plat && sousTotal < minC && nbPl < LIVR.MIN_PLATEAUX) return res.status(400).json({ error: `Les plateaux repas sont livrés dès ${LIVR.MIN_PLATEAUX} plateaux ou ${euros(minC).replace(',00', '')} de commande${lignes.some(l => l.avecPlateaux) ? ' (coffrets compris)' : ''} : il manque ${euros(minC - sousTotal)}.` }); }
     if (plat && b.paiement === 'especes' && demande.totalEstimeCents > CMDP.PLAFOND_ESPECES_CENTS) return res.status(400).json({ error: `En espèces, le paiement est limité à ${euros(CMDP.PLAFOND_ESPECES_CENTS).replace(',00', '')} par la loi : choisissez le virement pour cette commande.` });
     await store.set('demandes/' + id, demande);
     if (plat) return res.json(await commanderPlateaux(demande, b));
@@ -1683,14 +1711,14 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
     if (!d || d.statut === 'brouillon') return next();
     const c = await cat.get();
     if (!d.vuLe) { await store.set('devis/' + d.id, { ...d, vuLe: new Date().toISOString() }); }
-    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1' }));
   }));
   app.post('/api/devis/:token/:action(accepter|refuser)', sameSite, json, wrap(async (req, res) => {
     const d = await devisParToken(req.params.token);
@@ -1752,6 +1780,91 @@ async function createApp(opts = {}) {
     const f = idx ? await store.get('factures/' + idx.id) : null;
     if (!f) return next();
     res.set('Cache-Control', 'no-store').send(views.facturePage(await cat.get(), f, totaux(f)));
+  }));
+
+  /* ---------- Paiement par carte au montant exact : Stripe Checkout (Jean-Luc, 2026-12-03, server/paiement-carte.js) ---------- */
+  const STRIPE_CTX = { uid: 'stripe', name: 'Client (paiement par carte en ligne)', email: '' };
+  async function facturesDuDevis(d) { return (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir); }
+  /* montant à payer par carte, calculé ici (jamais lu dans l'adresse) : déjà réglé déduit */
+  async function montantCarte(type, doc) {
+    if (type === 'facture') return doc.type === 'avoir' || doc.annuleeParAvoir ? 0 : FAC.etat(doc).resteCents || 0;
+    const d = doc, t = totaux(d);
+    if (d.regle || d.commandeDirecte?.payeLe || d.statut === 'refuse' || d.statut === 'brouillon') return 0;
+    let cible = 0;
+    if (d.commandeDirecte) cible = d.commandeDirecte.paiement === 'carte' ? t.ttcCents : 0;
+    else if (d.paiementDemande?.carte && d.paiementDemande.montantCents > 0) cible = d.paiementDemande.montantCents;
+    else if (d.statut === 'accepte') cible = regleAcompte(t.ttcCents, d, (await cat.get()).reglages.tarifs).cents;
+    const deja = (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
+    return Math.max(0, Math.min(cible - deja, t.ttcCents - deja));
+  }
+  async function docPaiement(type, token) {
+    if (type === 'devis') { const d = await devisParToken(token); return d && d.statut !== 'brouillon' ? d : null; }
+    const idx = await store.get('_facturetoken/' + sha(token));
+    return idx ? store.get('factures/' + idx.id) : null;
+  }
+  app.get('/payer/:type(devis|facture)/:token', wrap(async (req, res, next) => {
+    const { type, token } = req.params, doc = await docPaiement(type, token);
+    if (!doc) return next();
+    const page = `/${type}/${encodeURIComponent(token)}`;
+    const R = (await cat.get()).reglages;
+    const base = type === 'devis' ? (/^https:\/\//.test(doc.lienPaiement || '') ? doc.lienPaiement : R.paiement?.lien) : R.paiement?.lien;
+    const client = type === 'devis' ? await store.get('clients/' + doc.clientId) : doc.client;
+    const secours = PC.lienPrerempli(base, { ref: doc.numero, email: client?.email }) || page + '#bon';
+    if (!PC.actif()) return res.redirect(303, secours);
+    const montantCents = await montantCarte(type, doc);
+    if (!(montantCents > 0)) return res.redirect(303, page + '?paye=1#bon');
+    try {
+      const sess = await PC.creerSession({ montantCents, ref: doc.numero, email: client?.email, type, id: doc.id,
+        nom: `${type === 'facture' ? 'Facture' : doc.commandeDirecte ? 'Commande' : 'Devis'} ${doc.numero} · Magnolia Traiteur`,
+        retour: `${SITE}/payer/retour?session_id={CHECKOUT_SESSION_ID}`, annuler: `${SITE}${page}#bon` });
+      res.redirect(303, sess.url);
+    } catch (e) { log.error?.('[stripe]', e.message); res.redirect(303, secours); }
+  }));
+  /* enregistre un paiement Stripe une seule fois (retour du client ET webhook peuvent arriver ensemble) */
+  let stripeFile = Promise.resolve();
+  const paiementStripe = sess => (stripeFile = stripeFile.catch(() => {}).then(() => paiementStripe0(sess)));
+  async function paiementStripe0(sess) {
+    if (!sess || sess.payment_status !== 'paid') return null;
+    const deja = await store.get('_stripe/' + sess.id); if (deja) return deja;
+    const { type, id } = sess.metadata || {}, cents = Math.round(+sess.amount_total || 0);
+    if (!['devis', 'facture'].includes(type) || !id || !(cents > 0)) return null;
+    const now = new Date().toISOString(), note = 'Stripe ' + (sess.payment_intent || sess.id);
+    let numero = '', page = '';
+    if (type === 'devis') {
+      let d = await store.get('devis/' + id); if (!d) return null;
+      if (d.statut !== 'accepte') { d = { ...d, statut: 'accepte', accordManuel: { at: now, par: STRIPE_CTX.name, comment: 'Payé par carte en ligne' } }; await store.set('devis/' + d.id, d); }
+      const r = await reglementSurDevis(d, { montantCents: cents, moyen: 'Carte bancaire', note }, STRIPE_CTX, { statut: !d.commandeDirecte });
+      if (d.commandeDirecte && !r.resteCents) { const d2 = await store.get('devis/' + d.id); await store.set('devis/' + d.id, { ...d2, commandeDirecte: { ...d2.commandeDirecte, payeLe: now } }); }
+      numero = d.numero; page = '/devis/' + d.token;
+    } else {
+      const f = await store.get('factures/' + id); if (!f) return null;
+      await store.set('factures/' + f.id, FAC.resume({ ...f, reglements: [...(f.reglements || []), { ...FAC.nouveauReglement({ montantCents: cents, moyen: 'Carte bancaire', note }, STRIPE_CTX.name, rid), at: now }] }));
+      audit(STRIPE_CTX, 'règlement enregistré', 'factures/' + f.id, `${f.numero} · ${euros(cents)} · Carte bancaire (Stripe)`);
+      numero = f.numero; page = '/facture/' + f.token;
+    }
+    const trace = { at: now, type, id, numero, cents, page };
+    await store.set('_stripe/' + sess.id, trace);
+    alerterEquipe(`💳 Paiement par carte reçu : ${euros(cents)} · ${numero}`, `<p>Le client vient de régler <b>${euros(cents)}</b> par carte en ligne pour <b>${esc(numero)}</b>. Le règlement est enregistré automatiquement.</p><p><a href="${SITE}${page}">Voir le document</a></p>`, `Magnolia : paiement par carte recu ${euros(cents)} (${numero}).`).catch(e => log.error?.('[stripe alerte]', e.message));
+    return trace;
+  }
+  app.get('/payer/retour', wrap(async (req, res) => {
+    const sid = String(req.query.session_id || '');
+    if (!PC.actif() || !PC.sessionValide(sid)) return res.redirect(303, '/');
+    try {
+      const sess = await PC.lireSession(sid);
+      const t = await paiementStripe(sess);
+      const { type, id } = sess.metadata || {};
+      const doc = t ? null : type === 'devis' ? await store.get('devis/' + id) : type === 'facture' ? await store.get('factures/' + id) : null;
+      const page = t?.page || (doc ? `/${type}/${doc.token}` : '/');
+      res.redirect(303, page + (sess.payment_status === 'paid' ? '?paye=1' : '') + '#bon');
+    } catch (e) { log.error?.('[stripe retour]', e.message); res.redirect(303, '/'); }
+  }));
+  /* webhook Stripe (facultatif) : on ne croit pas le message, on redemande la session à Stripe avec la clé secrète */
+  app.post('/api/stripe/webhook', express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    const o = req.body?.data?.object || {};
+    if (!PC.actif() || !/^checkout\.session\.(completed|async_payment_succeeded)$/.test(req.body?.type || '') || !PC.sessionValide(o.id)) return res.json({ ok: true, ignore: true });
+    try { await paiementStripe(await PC.lireSession(o.id)); res.json({ ok: true }); }
+    catch (e) { log.error?.('[stripe webhook]', e.message); res.status(500).json({ error: 'Erreur' }); }
   }));
 
   async function changerStatut(demandeId, statut, par) {
@@ -1838,6 +1951,41 @@ async function createApp(opts = {}) {
     for (const d of await store.list('_sessions')) if (d.data?.userId === r.userId) await store.delete('_sessions/' + d.id);
     audit({ uid: r.userId, name: u.name }, 'mot de passe réinitialisé', '');
     res.json({ ok: true });
+  }));
+  /* ---------- assistant vocal de démonstration (Jean-Luc, 2026-12-03, server/vocal.js + public/js/vocal.js) ----------
+     Réservé à Jean-Luc : session back-office OU code secret (Mon entreprise › Assistant vocal), revérifié à chaque phrase. */
+  const VOC = require('./vocal');
+  const vocalEssais = limiter(8, 10 * 60e3), vocalPhrases = limiter(60, 10 * 60e3);
+  async function codeVocal() {
+    const R = (await store.get('site/reglages')) || {};
+    if (VOC.codeValide(R.vocalCode)) return String(R.vocalCode);
+    const code = VOC.nouveauCode();
+    await store.set('site/reglages', { ...R, vocalCode: code });
+    cat.invalidate();
+    return code;
+  }
+  const memeCode = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && require('crypto').timingSafeEqual(x, y); };
+  const vocalOk = async req => isTeam(req) || (VOC.codeValide(req.get('x-vocal')) && memeCode(req.get('x-vocal'), await codeVocal()));
+  app.post('/api/vocal/code', sameSite, json, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (isTeam(req)) return res.json({ ok: true, equipe: true });
+    if (!vocalEssais(req.ip)) return res.status(429).json({ error: 'Trop d’essais : réessayez dans 10 minutes.' });
+    const code = String(req.body?.code || '').replace(/\s/g, '');
+    if (!VOC.codeValide(code) || !memeCode(code, await codeVocal())) return res.status(403).json({ error: 'Code incorrect.' });
+    res.json({ ok: true });
+  }));
+  app.post('/api/vocal', sameSite, json, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!(await vocalOk(req))) return res.status(403).json({ error: 'Assistant vocal réservé : code demandé.', code: true });
+    if (!vocalPhrases(req.ip)) return res.status(429).json({ error: 'Trop de demandes : attendez un instant.' });
+    const phrase = s(req.body?.phrase, 500);
+    if (phrase.length < 2) return res.status(400).json({ error: 'Je n’ai rien entendu.' });
+    const c = await cat.get(), liste = VOC.plateauxVocal(c);
+    const panier = (Array.isArray(req.body?.panier) ? req.body.panier : []).slice(0, 60).map(l => ({ slug: s(l?.slug, 120), qte: Math.max(0, Math.round(+l?.qte || 0)) })).filter(l => l.slug);
+    try {
+      const rep = IA.json(await ia.demander(VOC.prompt({ phrase, page: s(req.body?.page, 200), panier, liste }), { effort: 'low', maxTokens: 3000 }));
+      res.json(VOC.nettoyer(rep, liste));
+    } catch (e) { iaErreur(res, e); }
   }));
   app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {} }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
@@ -1963,13 +2111,15 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').json({ ...STATS.statistiques({ rubriques: rub.map(d => d.data).filter(Boolean), produits: prod.map(d => d.data).filter(Boolean), lieux: li.map(d => d.data).filter(Boolean), devis }), sources, historique: historiqueStats, siennes: !!vis });
   }));
 
-  A.get('/site', wrap(async (req, res) => res.json((await store.get('site/reglages')) || {})));
+  A.get('/stripe-etat', wrap(async (req, res) => res.json({ actif: PC.actif(), test: /^(sk|rk)_test_/.test(String(env.STRIPE_SECRET_KEY || '').trim()) })));
+  A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
-  const GARDE_SITE = { tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
+  const GARDE_SITE = { vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
   A.put('/site', sameSite, json, wrap(async (req, res) => {
     const before = (await store.get('site/reglages')) || {};
     const body = { ...(req.body || {}) }; delete body.updatedAt;
+    if ('vocalCode' in body) { body.vocalCode = String(body.vocalCode || '').replace(/\s/g, ''); if (!VOC.codeValide(body.vocalCode)) return res.status(400).json({ error: 'Le code de l’assistant vocal doit faire de 4 à 8 chiffres.' }); }
     if (body.alertes && typeof body.alertes === 'object') body.alertes = { ...body.alertes, regles: ROUT.nettes(body.alertes.regles ?? before.alertes?.regles), defaut: ROUT.defautNet(body.alertes.defaut ?? before.alertes?.defaut) };
     const changes = Object.keys(body).filter(k => stable(body[k]) !== stable(before[k]));
     const refuses = changes.filter(k => !req.ctx.droits[GARDE_SITE[k] || 'site']);
@@ -2507,7 +2657,7 @@ async function createApp(opts = {}) {
       else if (before?.compte) data.compte = before.compte;
     }
     if (coll === 'clients' && data.enCompte && !before?.enCompte) {
-      if (cautionDe(data) < CPT.CAUTION_MIN_CENTS && (await nbCommandesPayees(id)) < EN_COMPTE_MIN && (await nbPlateauxCommandes(id)) < EN_COMPTE_PLATEAUX) return res.status(400).json({ error: `Un client passe « en compte » avec une caution d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}, ou à partir de ${EN_COMPTE_MIN} commandes, ou de ${EN_COMPTE_PLATEAUX} plateaux commandés.` });
+      if (cautionDe(data) < CPT.CAUTION_MIN_CENTS && !(await sepaDe({ id, ...data }))) return res.status(400).json({ error: `Un client passe « en compte » avec un mandat de prélèvement SEPA signé, ou avec un chèque de caution d’au moins ${euros(CPT.CAUTION_MIN_CENTS)} (non encaissé).` });
       const sc = await siretClient(data);
       if (!sc.entreprise || !sc.siret) return res.status(400).json({ error: 'Le compte est réservé aux entreprises : indiquez la société et son SIRET (fiche entreprise).' });
     }
@@ -2983,10 +3133,13 @@ async function createApp(opts = {}) {
   async function commanderPlateaux(demande, b = {}) {
     const c = await cat.get(), R = c.reglages, now = new Date().toISOString();
     await store.set('demandes/' + demande.id, { ...demande, priseEnCharge: { at: now, par: '', quoi: 'commande de plateaux repas en ligne' } });
+    const horCmd = demande.evenement?.horaire || CMDP.HORAIRE; /* créneau choisi : « Livraison entre 10 h et 11 h » ou « … 11 h et 12 h » */
+    /* « 3 plateaux repas et 2 coffrets à partager » (coffrets pris avec les plateaux, Jean-Luc 2026-12-03) */
+    const quoi = CMDP.quoiCommande(+demande.evenement?.invites || 0, (demande.lignes || []).filter(l => l.avecPlateaux).reduce((t, l) => t + (+l.qte || 0), 0));
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
-      intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${CMDP.HORAIRE.toLowerCase()}, à l’adresse indiquée.`,
-      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. Livraison entre 9 h et 12 h à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} Livraison entre 9 h et 12 h à l’adresse indiquée.` : 'Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. Livraison entre 9 h et 12 h à l’adresse indiquée.',
+      intro: `Merci pour votre commande de ${quoi}, livrée le ${dateFr(demande.evenement.date)}, ${horCmd.toLowerCase()}, à l’adresse indiquée.`,
+      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} ${horCmd} à l’adresse indiquée.` : `Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement instantané (paiement immédiat). ${horCmd} à l’adresse indiquée.`,
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
     const pay = demande.commandePlateaux?.paiement || 'virement', esp = pay === 'especes';
@@ -2999,12 +3152,12 @@ async function createApp(opts = {}) {
     const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
     const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
-      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos plateaux repas seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(CMDP.HORAIRE.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
-      text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} entre 9 h et 12 h.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
-    if (ct.tel) brevo.sendSms({ to: ct.tel, content: pay === 'compte' ? `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Client en compte : facture a 30 jours. Details : ${lien}` : esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} entre 9 h et 12 h. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} entre 9 h et 12 h. Reglement et details : ${lien}` }).catch(() => {});
+      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos ${esc(quoi)} seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(horCmd.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true, email: ct.email })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
+      text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
+    if (ct.tel) brevo.sendSms({ to: ct.tel, content: pay === 'compte' ? `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. Client en compte : facture a 30 jours. Details : ${lien}` : esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. Reglement et details : ${lien}` }).catch(() => {});
     alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
-      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${e.invites} plateaux · le ${esc(dateFr(e.date))} · ${esc(CMDP.HORAIRE)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${pay === 'compte' ? ' (facture à 30 jours, rien à encaisser)' : esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
-      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${e.invites} plateaux le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'compte' ? 'client en compte' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
+      `<p><b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · ${esc(ct.email)} · ${esc(ct.tel)}</p><p>${esc(quoi)} · le ${esc(dateFr(e.date))} · ${esc(horCmd)}<br>${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b> · paiement choisi : <b>${esc(CMDP.nomPaiement(pay))}</b>${pay === 'compte' ? ' (facture à 30 jours, rien à encaisser)' : esp ? ` : <b>${euros(ttcCents)} à encaisser par le livreur</b> (appoint demandé)` : ' (à vérifier à réception)'}</p><p><a href="${SITE}/admin#/devis/${id}">Ouvrir la commande</a></p>`,
+      `Magnolia : commande plateaux ${d.numero} de ${ct.nom}, ${quoi} le ${dateFr(e.date)}, ${euros(ttcCents)} (${esp ? 'especes a la livraison' : pay === 'compte' ? 'client en compte' : pay === 'carte' ? 'carte' : 'virement'}).`).catch(() => {});
     return { ok: true, ref: demande.ref, commande: true, numero: d.numero, totalEstimeCents: ttcCents, lien: '/devis/' + d.token };
   }
   const DEVIS_AUTO_SMS = '06 58 22 69 69';
@@ -3224,14 +3377,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* un règlement du client sur un devis signé : la facture du devis est créée (« à envoyer ») ou complétée */
   /* règlement du client sur un devis accepté : la facture « totale » du devis est créée (« à envoyer ») ou complétée, la fiche passe en « Réservé » */
-  async function reglementSurDevis(d, body, ctx) {
+  async function reglementSurDevis(d, body, ctx, { statut = true } = {}) {
     const r = FAC.nouveauReglement(body, ctx.name, rid);
     const ex = (await store.list('factures')).map(x => x.data).filter(f => f.devisId === d.id && f.type === 'totale' && !f.annuleeParAvoir).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
     const f = ex || await creerFacture(d, 'totale', ctx);
     r.at = new Date().toISOString(); /* après la création de la facture, pour l'historique */
     const next = FAC.resume({ ...f, reglements: [...(f.reglements || []), r] });
     await store.set('factures/' + f.id, next);
-    if (d.demandeId) await changerStatut(d.demandeId, 'reserve', ctx.name);
+    if (d.demandeId && statut) await changerStatut(d.demandeId, 'reserve', ctx.name);
     audit(ctx, 'règlement enregistré', 'factures/' + f.id, `${f.numero} · ${euros(r.montantCents)} · ${r.moyen}`);
     return { ok: true, id: f.id, numero: f.numero, cree: !ex, resteCents: next.resteCents, payee: next.payee, regleCents: next.regleCents, totalCents: next.totalCents };
   }
@@ -3311,7 +3464,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       : relance ? `<p>Sauf erreur de notre part, le solde de votre facture ${esc(f.numero)} (${esc(f.objet || '')}) n’a pas encore été réglé${ech ? ` ; il était attendu au plus tard le ${esc(dateFr(ech))}` : ''}.</p>`
       : `<p>Veuillez trouver votre facture ${esc(f.numero)} pour votre ${esc(String(f.objet || 'événement').toLowerCase())}.</p>`;
     const P = R.paiement || {};
-    const payer = e.resteCents && !avoir ? `${/^https:\/\//.test(P.lien || '') ? `<p><a href="${esc(P.lien)}" style="background:#b8913a;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Régler par carte</a></p>` : ''}${P.iban ? `<p style="font-size:14px">Par virement : ${esc(P.titulaire || 'Magnolia Traiteur')} · IBAN <b>${esc(P.iban)}</b>${P.bic ? ' · BIC ' + esc(P.bic) : ''} · référence <b>${esc(f.numero)}</b></p>` : ''}${ech && !relance ? `<p>Solde à régler au plus tard le <b>${esc(dateFr(ech))}</b>.</p>` : ''}` : '';
+    const payer = e.resteCents && !avoir ? `${/^https:\/\//.test(P.lien || '') ? `<p><a href="${esc((l => l.startsWith('/') ? SITE + l : l)(PC.lien({ base: P.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email })))}" style="background:#b8913a;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Régler ${euros(e.resteCents)} par carte</a></p>${PC.rappelMontant(e.resteCents, { mail: true })}` : ''}${P.iban ? `<p style="font-size:14px">Par virement : ${esc(P.titulaire || 'Magnolia Traiteur')} · IBAN <b>${esc(P.iban)}</b>${P.bic ? ' · BIC ' + esc(P.bic) : ''} · référence <b>${esc(f.numero)}</b></p>` : ''}${ech && !relance ? `<p>Solde à régler au plus tard le <b>${esc(dateFr(ech))}</b>.</p>` : ''}` : '';
     const html = `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${prenom},</p>${intro}${tableau}${payer}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${avoir ? 'Voir l’avoir' : 'Voir et imprimer la facture'}</a></p><p>${relance ? 'Si votre règlement est déjà parti, merci de ne pas tenir compte de ce message. ' : ''}Merci pour votre confiance,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`;
     const text = [`Bonjour,`, message || (relance ? `Le solde de votre facture ${f.numero} reste à régler.` : `Votre ${avoir ? 'avoir' : 'facture'} ${f.numero}.`), ...regs.map(r => `${r.libelle} versé le ${dateFr(r.date)} : ${euros(r.montantCents)}`), avoir ? '' : `Solde restant dû : ${euros(e.resteCents)}`, lien].filter(Boolean).join('\n');
     const sujet = relance ? `Rappel : solde de votre facture Magnolia Traiteur ${f.numero}` : `Votre ${avoir ? 'avoir' : 'facture'} Magnolia Traiteur ${f.numero}${!avoir && e.reglements.length && e.resteCents ? ' · solde ' + euros(e.resteCents) : ''}`;
@@ -4205,8 +4358,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const factures = fs0.map(f => ({ id: f.id, numero: f.numero, envoyeeLe: f.envoyeeLe || '', payee: FAC.etat(f).payee }));
     const paye = !!(devis.regle || devis.commandeDirecte?.payeLe) || (cmd.ttcCents > 0 && resteCents === 0) || fs0.some(f => FAC.etat(f).payee && f.type !== 'acompte');
     const enCompte = !!client?.enCompte, cp = enCompte && !paye ? await compteClient(devis.clientId) : null;
-    const etatPaiement = paye ? 'paye' : enCompte && !cp.bloque ? 'compte' : cmd.encaisserCents > 0 ? 'especes' : 'nonpaye';
-    return { paye, enCompte, compteBloque: cp?.bloque ? cp.raison : '', etatPaiement, regleCents, resteCents: paye ? 0 : resteCents, factures };
+    /* « 🧾 Paiement après la livraison » (Jean-Luc, 2026-12-03) : client qui règle après coup (virement, chèque…), sans être en compte → on livre, la facture suit */
+    const etatPaiement = paye ? 'paye' : enCompte && !cp.bloque ? 'compte' : devis.payeApres ? 'apres' : cmd.encaisserCents > 0 ? 'especes' : 'nonpaye';
+    return { paye, enCompte, compteBloque: cp?.bloque ? cp.raison : '', etatPaiement, payeApres: devis.payeApres || null, regleCents, resteCents: paye ? 0 : resteCents, factures };
   }
   /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : composition par date de livraison (server/plateau-du-jour.js) ----------
      La commande garde la composition de sa date, figée dès qu'elle est validée (plateauxCommandes/<devisId>.menuJour). */
@@ -4304,7 +4458,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const cap = await pcCapacite();
     const jour = dateFr(date, { weekday: 'long', day: 'numeric', month: 'long' });
     /* pas de livraison le dimanche ; le samedi, seulement les plateaux du monde (Jean-Luc, 2026-12-02) */
-    { const c = await cat.get(), regle = CMDP.regleJour(date, lignes.map(l => c.bySlug.get(l.slug)).filter(p => PCMD.estPlateau(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return { ok: false, restants: 0, jour: true, message: regle }; }
+    { const c = await cat.get(), regle = CMDP.regleJour(date, lignes.map(l => c.bySlug.get(l.slug)).filter(p => PCMD.estPlateau(p) || CMDP.coffretAvecPlateaux(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return { ok: false, restants: 0, jour: true, message: regle }; }
     /* plateaux complets ce jour-là (limite par plateau) */
     let completsJour = [];
     const lim = Object.entries(cap.parPlateau || {}).filter(([, m]) => m > 0);
@@ -4342,9 +4496,35 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const id = (await store.list('produits')).find(d => (d.data?.slug || d.id) === p.slug)?.id || p.slug, f = await store.get('produits/' + id);
     if (!f) return res.status(404).json({ error: 'Plateau introuvable.' });
     const rupture = req.body?.affiche === false;
-    await store.set('produits/' + id, { ...f, rupture, updatedAt: new Date().toISOString() });
+    /* plateau masqué (ex. gamme resserrée du 2026-12-03) recoché : remis en ligne, sans renvoi de son adresse (Jean-Luc, 2026-12-03) */
+    const n = { ...f, rupture, updatedAt: new Date().toISOString() };
+    if (!rupture && n.statut === 'masque') { n.statut = 'visible'; delete n.redirigeVers; delete n.avantGamme8; }
+    await store.set('produits/' + id, n);
     cat.invalidate(); audit(req.ctx, 'plateaux repas : ' + (rupture ? 'retiré (rupture)' : 'remis en vente'), 'produits/' + id, PCMD.nomPlateau(p.titre));
     res.json({ ok: true, slug: p.slug, rupture });
+  }));
+  /* gestion des plateaux depuis Plateaux repas (Jean-Luc, 2026-12-03) : remettre sur le site un plateau masqué, le masquer,
+     et changer ses étiquettes Halal / Casher / Végétarien / Végan sans ouvrir la fiche */
+  A.put('/plateaux/gestion/:slug', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const c = await cat.get(), p = c.bySlug.get(String(req.params.slug));
+    if (!p || !(PCMD.estPlateau(p) || CMDP.estCoffret(p))) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const id = (await store.list('produits')).find(d => (d.data?.slug || d.id) === p.slug)?.id || p.slug, f = await store.get('produits/' + id);
+    if (!f) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const b = req.body || {}, n = { ...f }, quoi = [];
+    /* coffret : proposé ou non avec les plateaux repas, sans toucher à la rubrique Coffrets & plateaux ni aux devis */
+    if (typeof b.avecPlateaux === 'boolean' && CMDP.estCoffret(p)) { n.horsPlateaux = !b.avecPlateaux; quoi.push(b.avecPlateaux ? 'proposé avec les plateaux repas' : 'retiré de la page Plateaux repas'); }
+    if (typeof b.halal === 'boolean') { n.halal = b.halal; quoi.push('halal ' + (b.halal ? 'oui' : 'non')); }
+    if (typeof b.casher === 'boolean') { n.casher = b.casher; quoi.push('casher ' + (b.casher ? 'oui' : 'non')); }
+    if (typeof b.regime === 'string' && ['', 'vegetarien', 'vegan'].includes(b.regime)) { n.regime = b.regime; quoi.push('régime ' + (b.regime || 'aucun')); }
+    if (typeof b.afficher === 'boolean') {
+      if (b.afficher) { n.statut = 'visible'; n.rupture = false; n.moisPlateau = (f.moisPlateau || []).filter(m => m !== 'aucun'); delete n.redirigeVers; delete n.avantGamme8; if (CMDP.estCoffret(p)) n.horsPlateaux = false; quoi.push('remis sur le site'); }
+      else { n.statut = 'masque'; quoi.push('masqué'); }
+    }
+    if (!quoi.length) return res.status(400).json({ error: 'Rien à changer.' });
+    n.updatedAt = new Date().toISOString();
+    await store.set('produits/' + id, n);
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : ' + quoi.join(', '), 'produits/' + id, PCMD.nomPlateau(p.titre));
+    res.json({ ok: true, slug: p.slug });
   }));
   /* paiement en espèces à la livraison proposé ou non sur le site (Jean-Luc, 2026-12-01) */
   A.put('/plateaux/especes', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -4353,18 +4533,29 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement en espèces ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, especes: actif });
   }));
-  /* clients « en compte » (Jean-Luc, 2026-12-02) : seulement à partir de 10 commandes payées
-     (commandes du site/back-office réglées + commandes gagnées de l'ancien CRM) */
-  const EN_COMPTE_MIN = 20, EN_COMPTE_PLATEAUX = 20; /* Jean-Luc, 2026-12-02 : 20 commandes, ou 20 plateaux au total, ou une caution */
-  async function nbPlateauxCommandes(clientId) {
-    if (!clientId) return 0;
-    const c = await cat.get(), bySlug = new Map(c.produits.map(p => [p.slug, p]));
-    let n = 0;
-    for (const { data: d } of await store.list('devis')) {
-      if (!d || d.clientId !== clientId || d.statut !== 'accepte') continue;
-      for (const l of d.lignes || []) { const p = bySlug.get(l.produit || l.slug); if (p && PCMD.estPlateau(p)) n += Math.max(0, +l.qte || 0); }
-    }
-    return Math.round(n);
+  /* paiement par carte bancaire proposé ou non sur le site (Jean-Luc, 2026-12-03), comme le virement et les espèces */
+  A.put('/plateaux/carte', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...before, cartePlateaux: actif, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement par carte ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
+    res.json({ ok: true, carte: actif });
+  }));
+  /* paiement par virement proposé ou non sur le site (Jean-Luc, 2026-12-03), comme les espèces */
+  A.put('/plateaux/virement', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...before, virementPlateaux: actif, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement par virement ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
+    res.json({ ok: true, virement: actif });
+  }));
+  /* clients « en compte » (Jean-Luc, 2026-12-03) : deux façons d'ouvrir un compte, un mandat de prélèvement SEPA signé
+     ou un chèque de caution non encaissé (les anciennes règles « 20 commandes » et « 20 plateaux » sont supprimées) */
+  const DMSEPA = 'mandatsSepa/', SEPA = require('./mandat-sepa');
+  const msListe = async () => (await store.list('mandatsSepa')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  /* le mandat SEPA signé (en vigueur) d'un client : relié à sa fiche, sinon retrouvé par son e-mail */
+  async function sepaDe(c) {
+    if (!c) return null;
+    const mail = String(c.email || '').toLowerCase();
+    return (await msListe()).find(m => m.statut === 'signe' && (m.clientId ? m.clientId === c.id : mail && String(m.email || '').toLowerCase() === mail)) || null;
   }
   const codeCompte = () => { const A0 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let x = ''; for (const b of require('crypto').randomBytes(6)) x += A0[b % A0.length]; return x; };
   async function nbCommandesPayees(clientId) {
@@ -4386,7 +4577,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* caution (Jean-Luc, 2026-12-02) : chèque non encaissé d'au moins 1 000 € ; le plafond du compte = le montant de la caution */
   const CPT = require('./compte-client');
   const cautionDe = c => Math.round(+c?.compte?.cautionCents || 0);
-  const plafondDe = c => cautionDe(c) >= CPT.CAUTION_MIN_CENTS ? cautionDe(c) : COMPTE_PLAFOND_CENTS;
+  const plafondDe = c => cautionDe(c) >= CPT.CAUTION_MIN_CENTS ? cautionDe(c) : +c?.compte?.plafondCents >= CPT.CAUTION_MIN_CENTS ? Math.round(+c.compte.plafondCents) : COMPTE_PLAFOND_CENTS; /* mandat SEPA : montant choisi à l'ouverture */
   async function siretClient(c) {
     const e = c?.entrepriseId ? await store.get('entreprises/' + c.entrepriseId).catch(() => null) : null;
     const siret = String(e?.siret || c?.siret || '').replace(/\s/g, '');
@@ -4422,14 +4613,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       G.get(k).clients.push({ id: c.id, nom: c.nom, email: c.email || '', tel: c.tel || '', commandes: await nbCommandesPayees(c.id), ...(await compteClient(c.id)) });
     }
     const entreprises = [...G.values()].map(g => ({ ...g, encoursCents: g.clients.reduce((t, c) => t + c.encoursCents, 0), plafondCents: Math.max(...g.clients.map(c => c.plafondCents)), cautionCents: g.clients.reduce((t, c) => t + (c.cautionCents || 0), 0), retard: g.clients.flatMap(c => c.retard), bloque: g.clients.some(c => c.bloque) })).sort((a, b) => b.encoursCents - a.encoursCents);
-    res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, minimum: EN_COMPTE_MIN, entreprises });
+    res.set('Cache-Control', 'no-store').json({ totalCents: entreprises.reduce((t, g) => t + g.encoursCents, 0), retardCents: entreprises.reduce((t, g) => t + g.clients.reduce((u, c) => u + c.impayes.filter(i => i.factures.some(f => c.retard.includes(f.numero))).reduce((v, i) => v + i.resteCents, 0), 0), 0), plafondCents: COMPTE_PLAFOND_CENTS, delaiJours: COMPTE_DELAI_JOURS, entreprises });
   }));
   A.get('/clients/:id/en-compte', wrap(async (req, res) => {
     const c = await store.get('clients/' + req.params.id);
     const n = await nbCommandesPayees(req.params.id), sc = await siretClient(c), cp = await compteClient(req.params.id);
-    const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : n < EN_COMPTE_MIN ? '' : '';
-    const caution = cautionDe(c) >= CPT.CAUTION_MIN_CENTS, np = await nbPlateauxCommandes(req.params.id);
-    res.json({ commandes: n, plateaux: np, minPlateaux: EN_COMPTE_PLATEAUX, minimum: EN_COMPTE_MIN, possible: (n >= EN_COMPTE_MIN || np >= EN_COMPTE_PLATEAUX || caution) && !manque, siretOk: !!(sc.entreprise && sc.siret), manque, ...cp, delaiJours: COMPTE_DELAI_JOURS, cautionMinCents: CPT.CAUTION_MIN_CENTS, demande: await demandeCompteDe(req.params.id) });
+    const manque = !sc.entreprise ? 'réservé aux entreprises (indiquez sa société)' : !sc.siret ? 'indiquez le SIRET de son entreprise (14 chiffres)' : '';
+    const caution = cautionDe(c) >= CPT.CAUTION_MIN_CENTS, ms = await sepaDe(c ? { id: req.params.id, ...c } : null);
+    res.json({ commandes: n, sepa: ms ? { rum: ms.rum, type: ms.type, signeLe: ms.signeLe, token: ms.token } : null, possible: (caution || !!ms) && !manque, siretOk: !!(sc.entreprise && sc.siret), manque, ...cp, delaiJours: COMPTE_DELAI_JOURS, cautionMinCents: CPT.CAUTION_MIN_CENTS, demande: await demandeCompteDe(req.params.id) });
   }));
   /* ---------- demandes d'ouverture de compte (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM ---------- */
   const DCPT = 'demandesCompte/';
@@ -4441,7 +4632,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }
   const dcPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/compte-client/' + d.token }; };
   A.get('/comptes-demandes', wrap(async (req, res) => {
-    res.set('Cache-Control', 'no-store').json({ demandes: (await dcListe()).map(dcPublic), lettre: CPT.LETTRE_DEFAUT, montants: CPT.MONTANTS, minimum: CPT.CAUTION_MIN_CENTS, statuts: CPT.STATUTS, brevo: !!brevo.live });
+    const L = await dcListe(), M = new Map((await msListe()).map(m => [m.id, m]));
+    for (const d of L) if (d.mandat?.id) { const m = M.get(d.mandat.id); d.mandat = { ...d.mandat, signe: m?.statut === 'signe', statut: m?.statut || 'efface' }; }
+    res.set('Cache-Control', 'no-store').json({ demandes: L.map(dcPublic), lettre: CPT.LETTRE_DEFAUT, montants: CPT.MONTANTS, minimum: CPT.CAUTION_MIN_CENTS, statuts: CPT.STATUTS, brevo: !!brevo.live });
   }));
   async function dcEnvoyer(d, req) {
     const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
@@ -4498,9 +4691,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
     const r = d.reponse;
     if (!r) return res.status(400).json({ error: 'L’entreprise n’a pas encore rempli et signé le formulaire.' });
-    const b = req.body || {}, caution = Math.round(+b.cautionCents || 0);
-    if (!(caution >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Indiquez le montant du chèque de caution reçu (au moins ${euros(CPT.CAUTION_MIN_CENTS)}).` });
-    if (caution > CPT.CAUTION_MAX_CENTS) return res.status(400).json({ error: `Caution au-delà de ${euros(CPT.CAUTION_MAX_CENTS)} : vérifiez le montant.` });
+    const b = req.body || {}, parSepa = b.garantie === 'sepa', caution = parSepa ? 0 : Math.round(+b.cautionCents || 0);
+    let ms = null, plafondSepa = 0;
+    if (parSepa) {
+      ms = d.mandat?.id ? await store.get(DMSEPA + d.mandat.id) : null;
+      if (!ms || ms.statut !== 'signe') return res.status(400).json({ error: 'Le mandat de prélèvement SEPA n’est pas encore signé par l’entreprise.' });
+      plafondSepa = Math.round(+b.plafondCents || r.plafondCents || 0);
+      if (!(plafondSepa >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Le montant du compte est d’au moins ${euros(CPT.CAUTION_MIN_CENTS)}.` });
+    } else {
+      if (!(caution >= CPT.CAUTION_MIN_CENTS)) return res.status(400).json({ error: `Indiquez le montant du chèque de caution reçu (au moins ${euros(CPT.CAUTION_MIN_CENTS)}).` });
+      if (caution > CPT.CAUTION_MAX_CENTS) return res.status(400).json({ error: `Caution au-delà de ${euros(CPT.CAUTION_MAX_CENTS)} : vérifiez le montant.` });
+    }
+    const plafond = parSepa ? plafondSepa : caution;
     const now = new Date().toISOString();
     const { id: cid } = await upsertClient({ nom: nomPropre(r.responsable), email: r.email, tel: r.tel, societe: r.raisonSociale });
     const before = await store.get('clients/' + cid);
@@ -4516,18 +4718,21 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       await store.set('entreprises/' + cl.entrepriseId, e);
     } else cl.siret = r.siret;
     cl.enCompte = true;
-    cl.compte = { ...(before.compte || {}), code: before.compte?.code || codeCompte(), cautionCents: caution, cheque: String(b.cheque || '').slice(0, 40), banque: String(b.banque || '').slice(0, 60), recueLe: String(b.recueLe || now.slice(0, 10)).slice(0, 10), demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' };
-    cl.journal = [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: `💳 Compte client ouvert : caution de ${euros(caution)} reçue (chèque non encaissé${b.cheque ? ' n° ' + String(b.cheque).slice(0, 40) : ''}), ${euros(caution)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours.`, par: req.ctx.name || '' }];
+    cl.compte = parSepa
+      ? { ...(before.compte || {}), code: before.compte?.code || codeCompte(), garantie: 'sepa', plafondCents: plafond, sepa: { mandatId: ms.id, rum: ms.rum, type: ms.type, signeLe: ms.signeLe }, demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' }
+      : { ...(before.compte || {}), code: before.compte?.code || codeCompte(), garantie: 'caution', cautionCents: caution, cheque: String(b.cheque || '').slice(0, 40), banque: String(b.banque || '').slice(0, 60), recueLe: String(b.recueLe || now.slice(0, 10)).slice(0, 10), demandeId: d.id, ouvertLe: now, ouvertPar: req.ctx.name || '' };
+    cl.journal = [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: parSepa ? `💳 Compte client ouvert : mandat de prélèvement SEPA signé (RUM ${ms.rum}), ${euros(plafond)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours par prélèvement.` : `💳 Compte client ouvert : caution de ${euros(caution)} reçue (chèque non encaissé${b.cheque ? ' n° ' + String(b.cheque).slice(0, 40) : ''}), ${euros(caution)} de commandes autorisées, paiement à ${COMPTE_DELAI_JOURS} jours.`, par: req.ctx.name || '' }];
     cl.updatedAt = now;
     await store.set('clients/' + cid, cl);
     profilsCache = null;
-    d.statut = 'ouvert'; d.ouverture = { at: now, par: req.ctx.name || '', clientId: cid, entrepriseId: cl.entrepriseId || '', cautionCents: caution, cheque: cl.compte.cheque, banque: cl.compte.banque, recueLe: cl.compte.recueLe };
+    d.statut = 'ouvert'; d.ouverture = { at: now, par: req.ctx.name || '', clientId: cid, entrepriseId: cl.entrepriseId || '', garantie: parSepa ? 'sepa' : 'caution', plafondCents: plafond, cautionCents: caution, cheque: cl.compte.cheque || '', banque: cl.compte.banque || '', recueLe: cl.compte.recueLe || '' };
     await store.set(DCPT + d.id, d);
-    audit(req.ctx, 'compte client ouvert', 'clients/' + cid, `${r.raisonSociale} · caution ${euros(caution)}`);
+    if (ms && !ms.clientId) { ms.clientId = cid; await store.set(DMSEPA + ms.id, ms); }
+    audit(req.ctx, 'compte client ouvert', 'clients/' + cid, `${r.raisonSociale} · ${parSepa ? 'mandat SEPA ' + ms.rum : 'caution ' + euros(caution)}`);
     let prevenu = false;
     if (b.prevenir !== false) {
       const R = (await cat.get()).reglages || {}, M = R.entreprise || {};
-      const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(caution)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\nNous conservons votre chèque de caution sans l’encaisser.\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
+      const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(plafond)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours${parSepa ? ', par prélèvement SEPA à son échéance' : ''}.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\n${parSepa ? `Vos factures seront prélevées à leur échéance (mandat ${ms.rum}) : vous recevez chaque facture avant son prélèvement.` : 'Nous conservons votre chèque de caution sans l’encaisser.'}\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
       const x = await brevo.sendEmail({ to: r.email, name: r.responsable, replyTo: req.ctx.email || M.email || R.email, subject: `Votre compte client Magnolia Traiteur est ouvert`, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px;font-size:15px;line-height:1.55">${esc(txt).replace(/\n/g, '<br>')}<p><a href="${esc(SITE + '/compte-client/' + d.token)}">Revoir votre demande signée</a></p></div>`, text: txt }).catch(e => ({ error: e.message }));
       prevenu = !x?.error && !x?.skipped;
     }
@@ -4539,6 +4744,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(CPT.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }));
     const d = await dcParToken(req.params.token);
     if (!d) return next();
+    if (d.mandat?.id) { const m = await store.get(DMSEPA + d.mandat.id); d.mandat = { ...d.mandat, signe: m?.statut === 'signe' }; }
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(CPT.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
   }));
   app.post('/api/compte-client/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
@@ -4546,16 +4752,292 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const d = await dcParToken(req.params.token);
     if (!d) return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
     if (d.reponse) return res.status(409).json({ error: 'Cette demande est déjà signée.' });
-    const x = CPT.lireReponse(req.body || {});
+    const R0 = (await cat.get()).reglages || {};
+    const x = CPT.lireReponse(req.body || {}, { sepa: !!SEPA.icsNet(R0.entreprise?.ics) });
     if (x.erreur) return res.status(400).json({ error: x.erreur });
     x.reponse.responsable = nomPropre(x.reponse.responsable);
     d.reponse = x.reponse; d.statut = 'remplie'; d.rempliLe = new Date().toISOString(); d.rempliIp = req.ip || '';
+    /* garantie « prélèvement SEPA » : le mandat est préparé avec ce que l'entreprise vient d'écrire, elle le signe dans la foulée */
+    let mandat = null;
+    if (x.reponse.garantie === 'sepa') {
+      const r = x.reponse, fa = r.factIdentique ? [r.siegeAdresse, r.siegeCp, r.siegeVille] : [r.factAdresse, r.factCp, r.factVille];
+      mandat = await msCreer({ entreprise: r.raisonSociale, responsable: r.responsable, tel: r.tel, email: r.email, adresse: fa[0], cp: fa[1], ville: fa[2], type: 'CORE' }, { name: d.par, uid: d.parId, email: d.parEmail }, { demandeId: d.id });
+      d.mandat = { id: mandat.id, token: mandat.token, rum: mandat.rum, signe: false };
+    }
     await store.set(DCPT + d.id, d);
     log.log?.(`[compte client] demande signée : ${x.reponse.raisonSociale}`);
     /* l'équipe est prévenue (commercial qui a envoyé la demande + alertes de l'équipe) */
     const lien = SITE + '/admin#/plateaux/ouvertures', sms = CPT.alerteTexte(d);
     const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/compte-client/' + d.token)}">Voir la demande signée</a></p>`;
     const sujet = `Demande d’ouverture de compte signée : ${x.reponse.raisonSociale}`;
+    try {
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+      await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+    res.json({ ok: true, ...(mandat ? { mandat: '/mandat-sepa/' + mandat.token } : {}) });
+  }));
+  /* ---------- prêt gratuit de micro-ondes (Jean-Luc, 2026-12-03) : contrat en ligne signé à distance, suivi pose / restitution ---------- */
+  const PMO = require('./pret-micro-ondes');
+  const DPMO = 'pretsMicroOndes/';
+  const pmoListe = async () => (await store.list('pretsMicroOndes')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const pmoParToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await pmoListe()).find(d => d.token === t) || null : null;
+  const pmoPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/pret-micro-ondes/' + d.token }; };
+  /* commandes de plateaux du client (retrouvé par son e-mail) : nombre et date de la dernière, pour la règle des 3 mois */
+  async function pmoCommandes(L) {
+    const cls = (await store.list('clients')).map(x => ({ id: x.id, ...x.data })).filter(c => c && !c.supprime && c.email);
+    const parMail = new Map(cls.map(c => [String(c.email).toLowerCase(), c]));
+    const c = await cat.get(), bySlug = new Map(c.produits.map(p => [p.slug, p]));
+    const dv = (await store.list('devis')).map(x => x.data).filter(d => d && d.statut === 'accepte' && (d.lignes || []).some(l => { const p = bySlug.get(l.produit || l.slug); return p && PCMD.estPlateau(p); }));
+    const limite = new Date(Date.now() - PMO.MOIS_SANS_COMMANDE * 30.44 * 864e5).toISOString().slice(0, 10);
+    return L.map(d => {
+      const cl = d.clientId ? cls.find(x => x.id === d.clientId) : parMail.get(String(d.reponse?.email || d.email || '').toLowerCase());
+      if (!cl) return pmoPublic(d);
+      const mes = dv.filter(x => x.clientId === cl.id), dates = mes.map(x => x.evenement?.date || String(x.createdAt || '').slice(0, 10)).filter(Boolean).sort();
+      const derniere = dates[dates.length - 1] || '';
+      return { ...pmoPublic(d), client: { id: cl.id, nom: cl.nom, commandes: mes.length, derniere, aReprendre: d.statut === 'installe' && (!derniere || derniere < limite) && (d.pose?.date || '') < limite } };
+    });
+  }
+  A.get('/micro-ondes', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ prets: await pmoCommandes(await pmoListe()), lettre: PMO.LETTRE_DEFAUT, etats: PMO.ETATS, statuts: PMO.STATUTS, valeurDefautCents: PMO.VALEUR_DEFAUT_CENTS, commandesMin: PMO.COMMANDES_MIN, moisSansCommande: PMO.MOIS_SANS_COMMANDE, brevo: !!brevo.live });
+  }));
+  async function pmoEnvoyer(d, req) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
+    const lien = SITE + '/pret-micro-ondes/' + d.token;
+    const html = PMO.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
+    const texte = PMO.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nCompléter et signer le contrat de prêt : ' + lien;
+    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Votre micro-ondes prêté par Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
+    d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
+    await store.set(DPMO + d.id, d);
+    return { ok: true };
+  }
+  A.post('/micro-ondes', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = PMO.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
+    const texte = String(b.texte || '').trim().slice(0, 6000) || PMO.LETTRE_DEFAUT;
+    const R = (await cat.get()).reglages || {};
+    if (b.apercu === 'contrat') return res.json({ ok: true, html: PMO.pageHtml({ d: { ...e, entreprise: e.entreprise || 'Entreprise exemple', responsable: e.responsable || 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }) });
+    if (b.apercu) return res.json({ ok: true, html: PMO.emailHtml({ texte, d: e, R, lien: SITE + '/pret-micro-ondes/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) });
+    if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
+    if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
+    if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
+    const now = new Date().toISOString();
+    const d = { id: 'mo_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(18).replace(/[^\w-]/g, 'x'), statut: 'envoye', ...e, clientId: String(b.clientId || '').slice(0, 40), texte, par: req.ctx.name || '', parId: req.ctx.uid || '', parEmail: req.ctx.email || '', createdAt: now, envois: [] };
+    await store.set(DPMO + d.id, d);
+    const r = await pmoEnvoyer(d, req);
+    audit(req.ctx, 'contrat de prêt de micro-ondes envoyé', DPMO + d.id, `${d.entreprise} · ${d.email}`);
+    if (r.erreur) return res.status(502).json({ error: r.erreur + ' Le contrat est gardé : utilisez « Renvoyer ».', pret: pmoPublic(d) });
+    res.json({ ok: true, pret: pmoPublic(d) });
+  }));
+  A.post('/micro-ondes/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le contrat est déjà signé.' });
+    if (isEmail(req.body?.email)) d.email = String(req.body.email).trim().toLowerCase();
+    const r = await pmoEnvoyer(d, req);
+    if (r.erreur) return res.status(502).json({ error: r.erreur });
+    res.json({ ok: true, pret: pmoPublic(d) });
+  }));
+  /* l'appareil (marque, modèle, n° de série, valeur, photo) : libre avant la signature ; ensuite, seules les cases vides se complètent (à la pose) */
+  A.put('/micro-ondes/:id/appareil', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    const b = req.body || {}, avant = d.appareil || {};
+    if (b.photo && !PMO.photoOk(b.photo)) return res.status(400).json({ error: 'Photo refusée : envoyez une image ou collez l’adresse d’une image (https://…).' });
+    const neuf = PMO.nettoyerAppareil(b, avant), verrou = [];
+    if (d.reponse) {
+      const today = aujourdhui(); d.ajoutsPose = d.ajoutsPose || {};
+      for (const k of ['marque', 'modele', 'serie', 'photo', 'accessoires']) {
+        if (neuf[k] === avant[k]) continue;
+        if (avant[k]) { verrou.push(k); neuf[k] = avant[k]; } else { d.ajoutsPose[k] = today; }
+      }
+      if (neuf.valeurCents !== avant.valeurCents) { verrou.push('valeur'); neuf.valeurCents = avant.valeurCents; }
+      if (neuf.etat !== avant.etat) { d.ajoutsPose.etat = today; }
+      if (verrou.length && !Object.keys(neuf).some(k => neuf[k] !== avant[k])) return res.status(400).json({ error: 'Le contrat est signé : ce qui y figure ne peut plus changer. Seules les cases vides se complètent à la pose.' });
+    }
+    d.appareil = neuf; d.updatedAt = new Date().toISOString();
+    await store.set(DPMO + d.id, d);
+    audit(req.ctx, 'micro-ondes prêté : appareil', DPMO + d.id, `${d.entreprise} · ${PMO.nomAppareil(neuf)}${neuf.serie ? ' · ' + neuf.serie : ''}`);
+    res.json({ ok: true, pret: pmoPublic(d), verrou });
+  }));
+  /* pose chez le client, restitution (même appareil vérifié), annulation */
+  A.post('/micro-ondes/:id/etape', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    const b = req.body || {}, now = new Date().toISOString(), date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : aujourdhui();
+    const etat = PMO.ETATS.includes(b.etat) ? b.etat : String(b.etat || '').slice(0, 60), note = String(b.note || '').slice(0, 400);
+    if (b.etape === 'pose') {
+      if (!d.reponse) return res.status(400).json({ error: 'Le contrat n’est pas encore signé : faites-le signer avant la pose.' });
+      d.pose = { date, etat, note, par: req.ctx.name || '', at: now }; d.statut = 'installe';
+    } else if (b.etape === 'retour') {
+      if (d.statut !== 'installe') return res.status(400).json({ error: 'Le micro-ondes n’est pas noté comme installé.' });
+      if (!b.memeAppareil) return res.status(400).json({ error: 'Vérifiez que c’est bien le même appareil (n° de série) et cochez la case.' });
+      d.retour = { date, etat, note, memeAppareil: true, par: req.ctx.name || '', at: now }; d.statut = 'restitue';
+    } else if (b.etape === 'annuler') {
+      d.statut = 'annule'; d.annulation = { at: now, par: req.ctx.name || '' };
+    } else if (b.etape === 'reprendre') {
+      d.statut = d.retour ? 'restitue' : d.pose ? 'installe' : d.reponse ? 'signe' : 'envoye'; d.annulation = null;
+    } else return res.status(400).json({ error: 'Étape inconnue.' });
+    d.updatedAt = now;
+    await store.set(DPMO + d.id, d);
+    audit(req.ctx, 'micro-ondes prêté : ' + b.etape, DPMO + d.id, d.entreprise);
+    res.json({ ok: true, pret: pmoPublic(d) });
+  }));
+  A.delete('/micro-ondes/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get(DPMO + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Contrat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le contrat est signé : il est gardé (utilisez « Annuler » si le prêt ne se fait pas).' });
+    await store.delete(DPMO + d.id);
+    audit(req.ctx, 'contrat de prêt de micro-ondes effacé', DPMO + d.id, d.entreprise);
+    res.json({ ok: true });
+  }));
+  /* le contrat en ligne (sans connexion) : l'entreprise le complète et signe ; ensuite, il montre le contrat signé */
+  app.get('/pret-micro-ondes/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(PMO.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM', appareil: PMO.nettoyerAppareil({}) }, R, token: 'apercu', siteUrl: SITE }));
+    const d = await pmoParToken(req.params.token);
+    if (!d) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(PMO.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/pret-micro-ondes/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await pmoParToken(req.params.token);
+    if (!d || d.statut === 'annule') return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (d.reponse) return res.status(409).json({ error: 'Ce contrat est déjà signé.' });
+    const x = PMO.lireReponse(req.body || {});
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    x.reponse.responsable = nomPropre(x.reponse.responsable);
+    x.reponse.appareil = { ...(d.appareil || {}) }; /* l'appareil tel qu'il figurait au moment de la signature */
+    d.reponse = x.reponse; d.statut = 'signe'; d.rempliLe = new Date().toISOString(); d.rempliIp = req.ip || '';
+    await store.set(DPMO + d.id, d);
+    log.log?.(`[micro-ondes] contrat signé : ${x.reponse.raisonSociale}`);
+    const lien = SITE + '/admin#/plateaux/microondes', sms = PMO.alerteTexte(d);
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/pret-micro-ondes/' + d.token)}">Voir le contrat signé</a></p>`;
+    const sujet = `Contrat de prêt de micro-ondes signé : ${x.reponse.raisonSociale}`;
+    try {
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+      await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+    res.json({ ok: true });
+  }));
+  /* ---------- mandats de prélèvement SEPA (Jean-Luc, 2026-12-03) : signés en ligne, prélèvements lancés depuis Qonto ---------- */
+  const msParToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await msListe()).find(d => d.token === t) || null : null;
+  const msPublic = d => { const { reponse, ...x } = d; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/mandat-sepa/' + d.token }; };
+  async function msCreer(e, ctx = {}, extra = {}) {
+    const now = new Date().toISOString();
+    const d = { id: 'ms_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(18).replace(/[^\w-]/g, 'x'), rum: SEPA.rum(), statut: 'envoye', ...SEPA.nettoyerEnvoi(e), texte: e.texte || SEPA.LETTRE_DEFAUT, clientId: String(e.clientId || '').slice(0, 40), par: ctx.name || '', parId: ctx.uid || '', parEmail: ctx.email || '', createdAt: now, envois: [], ...extra };
+    d.responsable = nomPropre(d.responsable);
+    await store.set(DMSEPA + d.id, d);
+    return d;
+  }
+  async function msEnvoyer(d, req) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {};
+    const lien = SITE + '/mandat-sepa/' + d.token;
+    const html = SEPA.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
+    const texte = SEPA.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nRemplir et signer le mandat de prélèvement : ' + lien;
+    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Mandat de prélèvement SEPA · Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
+    d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
+    await store.set(DMSEPA + d.id, d);
+    return { ok: true };
+  }
+  A.get('/mandats-sepa', wrap(async (req, res) => {
+    const R = (await cat.get()).reglages || {}, C = SEPA.creancier(R);
+    res.set('Cache-Control', 'no-store').json({ mandats: (await msListe()).map(msPublic), lettre: SEPA.LETTRE_DEFAUT, types: SEPA.TYPES, statuts: SEPA.STATUTS, ics: C.ics, icsValide: !!C.ics && SEPA.icsValide(C.ics), brevo: !!brevo.live });
+  }));
+  /* export des mandats signés (CSV pour Excel ou pour la banque) */
+  A.get('/mandats-sepa.csv', wrap(async (req, res) => {
+    audit(req.ctx, 'mandats SEPA exportés', 'mandatsSepa');
+    res.set('Cache-Control', 'no-store').set('Content-Disposition', `attachment; filename="mandats-sepa-${aujourdhui()}.csv"`).type('text/csv; charset=utf-8').send(SEPA.csv(await msListe()));
+  }));
+  A.post('/mandats-sepa', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = SEPA.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
+    const texte = String(b.texte || '').trim().slice(0, 6000) || SEPA.LETTRE_DEFAUT;
+    const R = (await cat.get()).reglages || {};
+    const ex = { ...e, entreprise: e.entreprise || 'Entreprise exemple', responsable: e.responsable || 'Prénom NOM', rum: 'MAGNOLIA-AAAAMMJJ-XXXXX' };
+    if (b.apercu === 'mandat') return res.json({ ok: true, html: SEPA.pageHtml({ d: ex, R, token: 'apercu', siteUrl: SITE }) });
+    if (b.apercu) return res.json({ ok: true, html: SEPA.emailHtml({ texte, d: ex, R, lien: SITE + '/mandat-sepa/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) });
+    if (!SEPA.creancier(R).ics) return res.status(400).json({ error: 'Indiquez d’abord votre identifiant créancier SEPA (ICS) dans Mon entreprise › Banque et paiement : il doit figurer sur le mandat.' });
+    if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
+    if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
+    if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
+    let clientId = String(b.clientId || '').slice(0, 40);
+    if (!clientId) { const c = (await store.list('clients')).find(x => x.data && !x.data.supprime && String(x.data.email || '').toLowerCase() === e.email); if (c) clientId = c.id; }
+    const d = await msCreer({ ...e, texte, clientId }, req.ctx);
+    const r = await msEnvoyer(d, req);
+    audit(req.ctx, 'mandat de prélèvement SEPA envoyé', DMSEPA + d.id, `${d.entreprise} · ${d.email} · ${d.rum}`);
+    if (r.erreur) return res.status(502).json({ error: r.erreur + ' Le mandat est gardé : utilisez « Renvoyer ».', mandat: msPublic(d) });
+    res.json({ ok: true, mandat: msPublic(d) });
+  }));
+  A.post('/mandats-sepa/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DMSEPA + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Mandat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le mandat est déjà signé.' });
+    if (!SEPA.creancier((await cat.get()).reglages || {}).ics) return res.status(400).json({ error: 'Indiquez d’abord votre identifiant créancier SEPA (ICS) dans Mon entreprise.' });
+    if (isEmail(req.body?.email)) d.email = String(req.body.email).trim().toLowerCase();
+    const r = await msEnvoyer(d, req);
+    if (r.erreur) return res.status(502).json({ error: r.erreur });
+    res.json({ ok: true, mandat: msPublic(d) });
+  }));
+  /* suivi : enregistré dans Qonto (oui/non), révoqué par le client, annulé, repris */
+  A.post('/mandats-sepa/:id/etape', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get(DMSEPA + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Mandat introuvable.' });
+    const b = req.body || {}, now = new Date().toISOString();
+    if (b.etape === 'banque') {
+      if (!d.reponse) return res.status(400).json({ error: 'Le mandat n’est pas encore signé.' });
+      d.banque = b.fait === false ? null : { at: now, par: req.ctx.name || '' };
+    } else if (b.etape === 'revoquer') {
+      if (d.statut !== 'signe') return res.status(400).json({ error: 'Seul un mandat signé se révoque.' });
+      d.statut = 'revoque'; d.finLe = now; d.finPar = req.ctx.name || ''; d.finNote = String(b.note || '').slice(0, 300);
+    } else if (b.etape === 'annuler') {
+      if (d.reponse) return res.status(400).json({ error: 'Le mandat est signé : utilisez « Révoquer ».' });
+      d.statut = 'annule'; d.finLe = now; d.finPar = req.ctx.name || '';
+    } else if (b.etape === 'reprendre') {
+      d.statut = d.reponse ? 'signe' : 'envoye'; d.finLe = null;
+    } else return res.status(400).json({ error: 'Étape inconnue.' });
+    d.updatedAt = now;
+    await store.set(DMSEPA + d.id, d);
+    audit(req.ctx, 'mandat SEPA : ' + b.etape, DMSEPA + d.id, `${d.entreprise} · ${d.rum}`);
+    res.json({ ok: true, mandat: msPublic(d) });
+  }));
+  A.delete('/mandats-sepa/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get(DMSEPA + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Mandat introuvable.' });
+    if (d.reponse) return res.status(400).json({ error: 'Le mandat est signé : il est gardé (utilisez « Révoquer » s’il n’est plus valable).' });
+    await store.delete(DMSEPA + d.id);
+    audit(req.ctx, 'mandat SEPA effacé', DMSEPA + d.id, d.entreprise);
+    res.json({ ok: true });
+  }));
+  /* le mandat en ligne (sans connexion) : l'entreprise le complète et signe ; ensuite, il montre le mandat signé */
+  app.get('/mandat-sepa/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(SEPA.pageHtml({ d: { entreprise: 'Entreprise exemple', responsable: 'Prénom NOM', rum: 'MAGNOLIA-AAAAMMJJ-XXXXX', type: req.query.type === 'B2B' ? 'B2B' : 'CORE' }, R, token: 'apercu', siteUrl: SITE }));
+    const d = await msParToken(req.params.token);
+    if (!d) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(SEPA.pageHtml({ d, R, token: d.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/mandat-sepa/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await msParToken(req.params.token);
+    if (!d || d.statut === 'annule' || d.statut === 'revoque') return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (d.reponse) return res.status(409).json({ error: 'Ce mandat est déjà signé.' });
+    const R = (await cat.get()).reglages || {}, C = SEPA.creancier(R);
+    if (!C.ics) return res.status(409).json({ error: 'Ce mandat n’est pas encore prêt : appelez-nous.' });
+    const x = SEPA.lireReponse(req.body || {}, d);
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    x.reponse.creancier = C; /* le créancier tel qu'il figurait au moment de la signature */
+    d.reponse = x.reponse; d.statut = 'signe'; d.signeLe = new Date().toISOString(); d.signeIp = req.ip || '';
+    await store.set(DMSEPA + d.id, d);
+    if (d.demandeId) { const dc = await store.get(DCPT + d.demandeId); if (dc) { dc.mandat = { ...(dc.mandat || {}), id: d.id, token: d.token, rum: d.rum, signe: true }; await store.set(DCPT + dc.id, dc); } }
+    if (d.clientId) { const cl = await store.get('clients/' + d.clientId); if (cl) { cl.journal = [...(cl.journal || []), { id: rid(6), at: d.signeLe, type: 'note', texte: `🏦 Mandat de prélèvement SEPA signé en ligne (${d.type}, RUM ${d.rum}).`, par: '' }]; await store.set('clients/' + d.clientId, cl); } }
+    log.log?.(`[SEPA] mandat signé : ${x.reponse.raisonSociale}`);
+    const lien = SITE + '/admin#/plateaux/sepa', sms = SEPA.alerteTexte(d);
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/mandat-sepa/' + d.token)}">Voir le mandat signé</a></p>`;
+    const sujet = `Mandat de prélèvement SEPA signé : ${x.reponse.raisonSociale}`;
     try {
       if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
       const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
@@ -4647,8 +5129,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages),
-      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && (p.statut !== 'masque' || p.enRupture) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture })), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte,
+      vitrine: c.produits.filter(p => PCMD.estPlateau(p) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture, masque: p.statut === 'masque' && !p.enRupture })).sort((a, b) => (a.masque - b.masque) || (a.rupture - b.rupture)),
+      /* tous les plateaux, en vente, retirés ou masqués, avec leurs étiquettes : bulles de filtres du back-office (Jean-Luc, 2026-12-03) */
+      gestion: (FM => c.produits.filter(p => PCMD.estPlateau(p) || CMDP.estCoffret(p)).map(p => ({ id: p.id || p.slug, slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null,
+        /* coffrets et plateaux à partager vendus avec les plateaux repas (Jean-Luc, 2026-12-03) : « rupture » = retiré de la page Plateaux repas seulement */
+        type: PCMD.estPlateau(p) ? 'plateau' : CMDP.partageDe(p) === 'coffret' ? 'coffret' : 'partage',
+        etat: p.enRupture ? 'rupture' : p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') ? 'masque' : !PCMD.estPlateau(p) && (p.horsPlateaux === true || p.prixCents == null) ? 'rupture' : 'vente', sansPrix: p.prixCents == null, regime: p.regime || '', halal: FM.halalDe(p), casher: FM.casherDe(p),
+        temp: FM.temperatureDe(p), specialite: FM.specialiteDe(p), mois: (p.moisPlateau || []).filter(m => m !== 'aucun') })))(require('./plateaux-froids-monde')), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), origine: CMDP.origineDe(p) || 'autre' })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),
@@ -4680,6 +5168,23 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const cmd = PCMD.exemple(pcPlateauxCatalogue(c), demain);
     const envois = await pcEnvoyer(cmd, { R: c.reglages, personnes: P.map(p => ({ ...p, plateaux: [] })), par: req.ctx.name });
     res.json({ ok: true, envois, brevo: !!brevo.live });
+  }));
+  /* « 🧾 Paiement après la livraison » (Jean-Luc, 2026-12-03) : la commande non payée devient « à régler après la livraison » (ou l'inverse) */
+  A.post('/plateaux/:id/paye-apres', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id); if (!d) return res.status(404).json({ error: 'Commande introuvable.' });
+    const on = !!req.body?.on;
+    await store.set('devis/' + d.id, { ...d, payeApres: on ? { at: new Date().toISOString(), par: req.ctx.name || '' } : null });
+    audit(req.ctx, on ? 'plateaux : paiement après la livraison' : 'plateaux : paiement après la livraison annulé', 'devis/' + d.id, d.numero || '');
+    res.json({ ok: true });
+  }));
+  /* « 🖨 Imprimer le bon de commande » (Jean-Luc, 2026-12-03) : bon A4 de la commande, signée ou pas encore ; ?imprimer=0 = sans lancer l'impression */
+  A.get('/plateaux/:id/bon', wrap(async (req, res) => {
+    const x = await pcCommande(req.params.id);
+    if (!x) return res.status(404).type('text').send('Commande de plateaux introuvable.');
+    const f = await store.get('plateauxCommandes/' + x.devis.id);
+    let livreur = f?.livreur || null;
+    if (livreur) { const l = (await plLivreurs()).find(z => z.id === livreur.id); livreur = { nom: l?.nom || livreur.nom, tel: l?.tel || '' }; }
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PCMD.bonHtml(x.cmd, { R: x.R, devis: x.devis, livreur, livreLe: f?.livreLe || '', auto: req.query.imprimer !== '0' }));
   }));
   A.post('/plateaux/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
     const envois = await alerterPlateaux(req.params.id, { force: true, par: req.ctx.name });
@@ -4749,6 +5254,136 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     audit(req.ctx, 'plateaux repas : tournée envoyée', 'plateauxCommandes', `${date} · ${L.length} livraison(s)`);
     res.json({ ok: true, livraisons: L.length, messages: n });
   }));
+  /* ---------- Mise à disposition de plateaux chez les restaurateurs (Jean-Luc, 2026-12-03) ----------
+     Dépôts, reprises et comptages de plateaux vides par restaurateur, comparés aux plateaux qu'on lui fait remplir (server/plateaux-prets.js) */
+  const PPR = require('./plateaux-prets');
+  const pprListe = async () => (await store.list('plateauxPrets')).map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(x => x && x.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  /* état d'un restaurateur (pour le SMS envoyé juste après un mouvement) */
+  async function pprEtat(p) {
+    const c = await cat.get(), reg = await pcReglages(), tous = c.produits.filter(x => PCMD.estPlateau(x));
+    const slugs = (p.plateaux || []).length ? p.plateaux : PPR.plateauxAuto(p.nom, tous, reg.personnes || []);
+    return PPR.etat(p, (await pcListe()).map(x => x.cmd).filter(k => k.statut === 'accepte'), { slugs, aujourdhui: aujourdhui() });
+  }
+  /* portable du livreur : la liste des livreurs, sinon la fiche de l'équipe */
+  async function pprTelLivreur(nom) {
+    const n = PPR.norm(nom); if (!n) return '';
+    const l = (await plLivreurs()).find(x => PPR.norm(x.nom) === n);
+    if (l?.tel) return l.tel;
+    return (await personnesPrepa()).find(x => PPR.norm(x.nom) === n)?.tel || '';
+  }
+  /* envoie le SMS d'un mouvement au restaurateur et le garde dans ses échanges */
+  async function pprSms(id, mid, par = '', { correction = false } = {}) {
+    const p = await store.get('plateauxPrets/' + id);
+    const m = p && (p.mouvements || []).find(x => x.id === mid);
+    if (!m) return { erreur: 'Ligne introuvable.', code: 404 };
+    if (!p.tel) return { erreur: `Ajoutez le portable de ${p.nom} dans sa fiche pour lui envoyer le SMS.`, code: 400 };
+    const e = await pprEtat(p), h = e.historique.find(x => x.id === m.id);
+    const texte = PPR.smsTexte(m, { tel: await pprTelLivreur(m.livreur), attendu: h ? h.solde : null, ecart: h?.ecart ?? null, correction });
+    const r = await brevo.sendSms({ to: p.tel, content: texte }).catch(err => ({ error: err.message }));
+    const ech = { id: 'sm' + rid(8), at: new Date().toISOString(), canal: 'sms', a: p.tel, texte, mouvementId: m.id, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', test: !brevo.live, par };
+    const p2 = (await store.get('plateauxPrets/' + id)) || p;
+    await store.set('plateauxPrets/' + id, { ...p2, echanges: [...(p2.echanges || []), ech].slice(-500) });
+    return { ok: true, echange: ech };
+  }
+  A.get('/plateaux/prets', wrap(async (req, res) => {
+    const c = await cat.get(), auj = aujourdhui();
+    const tous = c.produits.filter(p => PCMD.estPlateau(p));
+    const reg = await pcReglages();
+    const cmds = (await pcListe()).map(x => x.cmd).filter(k => k.statut === 'accepte');
+    const parts = await pprListe();
+    const nomsF = [...new Set(tous.flatMap(p => ACHATS.fournisseursDe(p)))];
+    const TF = (await store.list('tarifsFournisseurs')).map(x => x.data).filter(Boolean);
+    const propositions = [
+      ...nomsF.map(n => ({ nom: n, source: 'fiche produit' })),
+      ...TF.map(f => ({ nom: f.entreprise || [f.prenom, f.nom].filter(Boolean).join(' '), contact: [f.prenom, f.nom].filter(Boolean).join(' '), tel: f.portable || f.telephone || '', email: f.email || '', source: 'Validation tarifs' })),
+      ...(reg.personnes || []).filter(p => p.contenu === 'cuisine' || (p.plateaux || []).length).map(p => ({ nom: p.nom, tel: p.tel || '', email: p.email || '', source: 'Qui prévenir' })),
+    ].filter(x => x.nom && !parts.some(p => PPR.norm(p.nom) === PPR.norm(x.nom)))
+      .map(x => ({ ...x, plateaux: PPR.plateauxAuto(x.nom, tous, reg.personnes || []) }))
+      .filter((x, i, L) => L.findIndex(y => PPR.norm(y.nom) === PPR.norm(x.nom)) === i);
+    const livreurs = [...new Set([...(await plLivreurs()).map(l => l.nom), ...(await personnesPrepa()).filter(p => p.groupe !== 'Prestataires').map(p => p.nom)].filter(Boolean))];
+    res.set('Cache-Control', 'no-store').json({
+      aujourdhui: auj, types: PPR.TYPES, prixDefautCents: PPR.PRIX_DEFAUT_CENTS, livreurs, propositions,
+      plateaux: tous.map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), masque: p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') })).sort((a, b) => (a.masque - b.masque) || a.nom.localeCompare(b.nom, 'fr')),
+      partenaires: parts.map(p => {
+        const auto = PPR.plateauxAuto(p.nom, tous, reg.personnes || []);
+        const slugs = (p.plateaux || []).length ? p.plateaux : auto;
+        return { ...p, auto: !(p.plateaux || []).length, slugs, etat: PPR.etat(p, cmds, { slugs, aujourdhui: auj }) };
+      }),
+    });
+  }));
+  A.post('/plateaux/prets/dicter', sameSite, json, wrap(async (req, res) => {
+    const livreurs = [...new Set([...(await plLivreurs()).map(l => l.nom), ...(await personnesPrepa()).filter(p => p.groupe !== 'Prestataires').map(p => p.nom)].filter(Boolean))];
+    res.json(PPR.analyserDictee(String(req.body?.texte || ''), { partenaires: await pprListe(), livreurs, aujourdhui: aujourdhui() }));
+  }));
+  A.post('/plateaux/prets', sameSite, json, wrap(async (req, res) => {
+    const id = String(req.body?.id || '');
+    const avant = id ? await store.get('plateauxPrets/' + id) : null;
+    if (id && !avant) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    const p = PPR.nettoyerPartenaire(req.body || {}, avant || {});
+    if (!p.nom) return res.status(400).json({ error: 'Indiquez le nom du restaurateur.' });
+    if ((await pprListe()).some(x => x.id !== p.id && PPR.norm(x.nom) === PPR.norm(p.nom))) return res.status(400).json({ error: `${p.nom} est déjà dans la liste.` });
+    await store.set('plateauxPrets/' + p.id, { ...p, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
+    audit(req.ctx, avant ? 'plateaux prêtés : fiche modifiée' : 'plateaux prêtés : restaurateur ajouté', 'plateauxPrets/' + p.id, p.nom);
+    res.json({ ok: true, partenaire: p });
+  }));
+  /* retirer plusieurs restaurateurs d'un coup (Jean-Luc, 2026-12-03) : seulement de ce suivi des plateaux, les fiches contacts / fournisseurs restent */
+  A.post('/plateaux/prets/retirer', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].slice(0, 200);
+    const noms = [];
+    for (const id of ids) { const p = await store.get('plateauxPrets/' + id); if (!p) continue; await store.delete('plateauxPrets/' + id); noms.push(p.nom); }
+    if (noms.length) audit(req.ctx, 'plateaux prêtés : restaurateurs retirés', 'plateauxPrets', noms.join(', '));
+    res.json({ ok: true, retires: noms.length });
+  }));
+  A.delete('/plateaux/prets/:id', sameSite, peut('equipe'), wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    if (!p) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    await store.delete('plateauxPrets/' + req.params.id);
+    audit(req.ctx, 'plateaux prêtés : restaurateur retiré', 'plateauxPrets/' + req.params.id, p.nom);
+    res.json({ ok: true });
+  }));
+  A.post('/plateaux/prets/:id/mouvements', sameSite, json, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    if (!p) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    const m = PPR.nettoyerMouvement(req.body || {}, { par: req.ctx.name || '', aujourdhui: aujourdhui() });
+    if (m.erreur) return res.status(400).json({ error: m.erreur });
+    await store.set('plateauxPrets/' + p.id, { ...p, mouvements: [...(p.mouvements || []), m].slice(-2000) });
+    audit(req.ctx, 'plateaux prêtés : ' + m.type, 'plateauxPrets/' + p.id, `${p.nom} · ${m.date} · ${m.nombre}${m.livreur ? ' · ' + m.livreur : ''}`);
+    /* SMS automatique au restaurateur (sauf case décochée) : la trace de ce qu'il a reçu */
+    const sms = req.body?.sms === false ? null : p.tel ? await pprSms(p.id, m.id, req.ctx.name || '') : { erreur: 'pas de portable' };
+    res.json({ ok: true, mouvement: m, sms, brevo: !!brevo.live });
+  }));
+  A.post('/plateaux/prets/:id/mouvements/:mid/sms', sameSite, json, wrap(async (req, res) => {
+    const r = await pprSms(req.params.id, req.params.mid, req.ctx.name || '');
+    if (r.erreur) return res.status(r.code).json({ error: r.erreur });
+    audit(req.ctx, 'plateaux prêtés : SMS renvoyé', 'plateauxPrets/' + req.params.id, r.echange.texte.slice(0, 120));
+    res.json({ ...r, brevo: !!brevo.live });
+  }));
+  /* corriger une ligne déjà saisie (Jean-Luc, 2026-12-03 : « noté 10 livrés, en fait 5 ») : l'avant / après, qui, quand et pourquoi restent tracés */
+  A.put('/plateaux/prets/:id/mouvements/:mid', sameSite, json, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    const m = p && (p.mouvements || []).find(x => x.id === req.params.mid);
+    if (!m) return res.status(404).json({ error: 'Ligne introuvable.' });
+    const n = PPR.nettoyerMouvement({ ...m, ...req.body, type: m.type }, { aujourdhui: aujourdhui() });
+    if (n.erreur) return res.status(400).json({ error: n.erreur });
+    const champs = ['date', 'nombre', 'livreur', 'note'], avant = {}, apres = {};
+    for (const k of champs) if (String(m[k] ?? '') !== String(n[k] ?? '')) { avant[k] = m[k] ?? ''; apres[k] = n[k]; }
+    if (!Object.keys(apres).length) return res.status(400).json({ error: 'Rien n’a changé.' });
+    if (!avant.nombre && avant.nombre !== 0) avant.nombre = m.nombre;
+    const corr = { at: new Date().toISOString(), par: req.ctx.name || '', motif: String(req.body?.motif || '').replace(/\s+/g, ' ').trim().slice(0, 200), avant, apres };
+    const m2 = { ...m, ...Object.fromEntries(champs.map(k => [k, n[k]])), corrections: [...(m.corrections || []), corr].slice(-50) };
+    await store.set('plateauxPrets/' + p.id, { ...p, mouvements: p.mouvements.map(x => x.id === m.id ? m2 : x) });
+    audit(req.ctx, 'plateaux prêtés : ligne corrigée', 'plateauxPrets/' + p.id, `${p.nom} · ${m.type} · ${Object.keys(apres).map(k => `${k} ${avant[k]} → ${apres[k]}`).join(', ')}${corr.motif ? ' · ' + corr.motif : ''}`);
+    const sms = req.body?.sms && p.tel ? await pprSms(p.id, m.id, req.ctx.name || '', { correction: true }) : null;
+    res.json({ ok: true, mouvement: m2, sms, brevo: !!brevo.live });
+  }));
+  A.delete('/plateaux/prets/:id/mouvements/:mid', sameSite, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    const m = p && (p.mouvements || []).find(x => x.id === req.params.mid);
+    if (!m) return res.status(404).json({ error: 'Ligne introuvable.' });
+    await store.set('plateauxPrets/' + p.id, { ...p, mouvements: p.mouvements.filter(x => x.id !== m.id) });
+    audit(req.ctx, 'plateaux prêtés : ligne effacée', 'plateauxPrets/' + p.id, `${p.nom} · ${m.type} ${m.date} · ${m.nombre}`);
+    res.json({ ok: true });
+  }));
   const plFicheParToken = async token => /^[\w-]{16,40}$/.test(token) ? (await store.list('plateauxCommandes')).map(x => x.data).find(x => x?.token === token) : null;
   app.get('/livraison-plateaux/:token', wrap(async (req, res, next) => {
     const f = await plFicheParToken(req.params.token);
@@ -4790,17 +5425,62 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const avant = await store.get('kits/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Pack introuvable.' });
     await store.delete('kits/' + req.params.id); audit(req.ctx, 'pack d’organisation supprimé', 'kits/' + req.params.id, avant.nom); res.json({ ok: true });
   }));
+  /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
+     Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux
+     cochés et les pièces par personne (« metroFormules/<slug> ») ; le bon de préparation donne le nombre de plateaux à sortir. */
+  const PM = require('./plateaux-metro');
+  const metroListe = async () => { const d = await store.get('metro/plateaux'); return d ? d.plateaux || [] : PM.listeDepart(); };
+  const metroFormule = async p => { const f = await store.get('metroFormules/' + p.slug); return f ? { ...PM.nette(f), enregistree: true, majLe: f.majLe || '', majPar: f.majPar || '' } : PM.depart(p); };
+  /* grilles des formules d'un bon (par slug), pour le calcul du nombre de plateaux */
+  async function metroGrilles(lignes = [], bySlug = new Map()) {
+    const L = await metroListe(), g = {};
+    for (const l of lignes || []) {
+      if (!l?.produit || g[l.produit]) continue;
+      const p = bySlug.get(l.produit); if (!p) continue;
+      const f = await store.get('metroFormules/' + l.produit);
+      if (!f && !PM.estFormule(p)) continue;
+      const gr = PM.grille(f ? PM.nette(f) : PM.depart(p), L);
+      if (gr.plateaux.length) g[l.produit] = gr;
+    }
+    return g;
+  }
+  const metroBon = async (lignes, bySlug) => PM.pourBon(lignes, await metroGrilles(lignes, bySlug));
+  A.get('/metro', wrap(async (req, res) => {
+    const prod = (await store.list('produits')).map(d => d.data).filter(Boolean);
+    const enr = new Set((await store.list('metroFormules')).map(d => d.id));
+    const F = [];
+    for (const p of prod.filter(p => p.slug && (PM.estFormule(p) || enr.has(p.slug))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || String(a.rubrique).localeCompare(String(b.rubrique)) || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
+      F.push({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre || '').replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p), compo: await metroFormule(p) });
+    }
+    const liste = await metroListe();
+    res.set('Cache-Control', 'no-store').json({ plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.map(x => x.fournisseur).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+  }));
+  A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
+    let n = 0;
+    if (Array.isArray(b.plateaux)) { await store.set('metro/plateaux', { plateaux: PM.netteListe(b.plateaux), majLe: at, majPar: qui }); n++; }
+    const ids = new Set((await metroListe()).map(x => x.id));
+    for (const [slug, f] of Object.entries(b.formules || {}).slice(0, 200)) {
+      if (!/^[\w-]{1,160}$/.test(slug)) continue;
+      const c = PM.nette(f); c.plateaux = c.plateaux.filter(x => ids.has(x.id));
+      await store.set('metroFormules/' + slug, { ...c, majLe: at, majPar: qui }); n++;
+    }
+    audit(req.ctx, 'plateaux des cocktails et buffets enregistrés', 'metro/plateaux', `${n} enregistrement${n > 1 ? 's' : ''}`);
+    res.json({ ok: true });
+  }));
   A.get('/prepa', wrap(async (req, res) => {
     const [dv, fa, dem, bons, vis, ret] = await Promise.all([store.list('devis'), store.list('factures'), store.list('demandes'), store.list('prepas'), visibles(req), store.list('prepasRetires')]);
     const retire = new Set(ret.map(x => x.id)), etats = new Map((await store.list('prepasEtat')).map(x => [x.id, x.data || {}]));
-    const facDe = new Map(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) facDe.set(f.devisId, f.numero);
+    const facDe = new Map(), regDe = new Map(), payeeDe = new Set(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) { facDe.set(f.devisId, f.numero); const e = FAC.etat(f); regDe.set(f.devisId, (regDe.get(f.devisId) || 0) + (e.regleCents || 0)); if (e.payee && f.type !== 'acompte') payeeDe.add(f.devisId); }
+    /* « Payé » / « À régler » (Jean-Luc, 2026-12-03) : le paiement ne décide pas de l'arrivée dans la liste, il est seulement affiché */
+    const paiementPrepa = d => { const ttc = totaux(d).ttcCents, reste = Math.max(0, ttc - (regDe.get(d.id) || 0)); return d.regle || d.commandeDirecte?.payeLe || payeeDe.has(d.id) || (ttc > 0 && reste === 0) ? { paye: true } : { paye: false, resteCents: reste, partiel: reste < ttc }; };
     const demSt = new Map(dem.map(x => [x.data?.id || x.id, x.data?.statut]));
     const bonDe = new Map(bons.map(b => [b.id, b.data]));
     const L = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(d => !vis || vis.devis.has(d.id)).filter(d => d.statut !== 'refuse').map(d => {
       const b = bonDe.get(d.id), st = demSt.get(d.demandeId);
       const confirme = d.statut === 'accepte' || facDe.has(d.id) || ['accord', 'reserve', 'termine'].includes(st);
       const env = (b?.envois || []).slice(-1)[0];
-      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, retire: retire.has(d.id), etat: etats.get(d.id) || {}, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
+      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
     });
     res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
   }));
@@ -4811,7 +5491,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const neuf = PREP.bonDepuis(x);
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
-    res.set('Cache-Control', 'no-store').json({ bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || '') });
+    const metroG = await metroGrilles(bon.lignes, x.bySlug);
+    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || '') });
   }));
   A.put('/prepa/:id', sameSite, json, wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
@@ -4848,6 +5529,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const x = await contextePrepa(req.params.id);
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
+    bon.metro = await metroBon(bon.lignes, x.bySlug);
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
@@ -5402,6 +6084,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     if (p && p.statut === 'masque' && p.redirigeVers && !apercu(req)) { res.redirect(301, p.redirigeVers); return; } /* fiche retirée : son ancienne adresse mène à la page choisie */
     if (!p || (p.statut === 'masque' && !apercu(req))) return next();
     req._masque = p.statut === 'masque';
+    /* coffret à partager ouvert depuis la page Plateaux repas : se commande comme les plateaux (Jean-Luc, 2026-12-03) */
+    if (req.params.rub === 'plateaux-repas' && p.rubrique !== 'plateaux-repas' && CMDP.coffretAvecPlateaux(p)) return views.produit(c, p, { avecPlateaux: true });
     if (p.rubrique !== req.params.rub && !(p.autresRubriques || []).includes(req.params.rub)) { res.redirect(301, `/${p.rubrique}/${p.slug}`); return; }
     return views.produit(c, p);
   }));

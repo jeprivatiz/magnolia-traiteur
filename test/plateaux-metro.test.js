@@ -1,0 +1,73 @@
+'use strict';
+/* Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : une liste des plateaux achetés (nom, fournisseur, pièces),
+   on coche ceux de chaque formule, le bon de préparation donne le nombre de plateaux à sortir pour le nombre de personnes. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const PM = require('../server/plateaux-metro');
+
+test('ventilation : pièces par personne tapées ou réparties, arrondi au plateau supérieur', () => {
+  const L = [{ id: 'a', nom: 'Saveurs des régions', fournisseur: 'Metro', pieces: 40 }, { id: 'b', nom: 'Mini wraps', fournisseur: 'DS Distribution', pieces: 48 }, { id: 'c', nom: 'Mini clubs', fournisseur: 'Metro', pieces: 48 }];
+  const g = PM.grille({ piecesParPers: 10, plateaux: [{ id: 'a', parPers: 4 }, { id: 'b' }, { id: 'c' }] }, L);
+  const V = PM.ventiler(g, 45);
+  assert.deepEqual(V.map(x => [x.nom, x.parPers, x.besoin, x.plateaux]), [['Saveurs des régions', 4, 180, 5], ['Mini wraps', 3, 135, 3], ['Mini clubs', 3, 135, 3]]);
+  // deux formules qui prennent le même plateau : un seul total, arrondi une fois, rangé par fournisseur
+  const B = PM.pourBon([{ produit: 'x', designation: 'Petit cocktail', qteDevis: 45 }, { type: 'titre', designation: 'Dessert' }, { produit: 'y', designation: 'Grand cocktail', qteDevis: 5 }], { x: g, y: PM.grille({ piecesParPers: 2, plateaux: [{ id: 'a' }] }, L) });
+  assert.equal(B.total.find(t => t.nom === 'Saveurs des régions').plateaux, 5); // 180 + 10 = 190 pièces → 5 plateaux de 40
+  const h = PM.docHtml(B);
+  assert.match(h, /Plateaux à préparer/); assert.match(h, /DS Distribution/); assert.match(h, /<b>5<\/b> plateaux <b>Saveurs des régions<\/b>/);
+  assert.equal(PM.docHtml(PM.pourBon([], {})), '');
+  // départ du Petit cocktail Magnolia : 18 pièces réparties sur les plateaux d'exemple, marquées à vérifier
+  const d = PM.grille(PM.depart({ slug: 'petit-cocktail-magnolia-18-pieces-salees-et-sucrees', titre: 'Petit cocktail Magnolia (18 pièces salées et sucrées)' }), PM.listeDepart());
+  assert.equal(d.piecesParPers, 18); assert.equal(d.plateaux.reduce((t, x) => t + x.parPers, 0), 18); assert.ok(d.aVerifier);
+});
+
+test('back-office : liste des plateaux, formules cochées, bon de préparation', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  try {
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => x.prixCents >= 1000 && x.statut !== 'masque' && !(x.groupes || []).some(g => !g.facultatif));
+    assert.equal((await call('/api/demandes', { method: 'POST', body: { nom: 'Marcel Durand', email: 'marcel@example.test', tel: '06 12 34 56 78', evenement: 'Anniversaire', date: '2027-06-12', invites: 45, cp: '91140', ville: 'Villebon-sur-Yvette', lignes: [{ slug: p.slug, qte: Math.max(p.min || 1, 10) }] } })).status, 200);
+    assert.equal((await call('/api/admin/metro')).status, 401);
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+    const M = (await call('/api/admin/metro')).j;
+    assert.ok(M.depart && M.plateaux.length >= 5 && M.plateaux.every(x => x.aVerifier));
+    assert.ok(M.fournisseurs.includes('Transgourmet') && M.fournisseurs.includes('Gourmanding'));
+    const pcm = M.formules.find(f => /^petit-cocktail-magnolia/.test(f.slug));
+    assert.ok(pcm, 'le Petit cocktail Magnolia a sa grille');
+    assert.ok(M.formules.every(f => !/sur mesure/i.test(f.titre)));
+    // on corrige la liste (un plateau Transgourmet) et on coche les plateaux du petit cocktail
+    const plateaux = [...M.plateaux.map(x => ({ ...x, aVerifier: false })), { nom: 'Navettes garnies', fournisseur: 'Transgourmet', pieces: 30 }];
+    assert.equal((await call('/api/admin/metro', { method: 'PUT', body: { plateaux, formules: { [pcm.slug]: { piecesParPers: 18, plateaux: [{ id: 'saveurs-regions', parPers: 4 }, { id: 'mini-wraps' }, { id: 'inconnu' }] } } } })).status, 200);
+    const M2 = (await call('/api/admin/metro')).j;
+    assert.equal(M2.depart, false);
+    const nav = M2.plateaux.find(x => x.nom === 'Navettes garnies'); assert.ok(nav && nav.id && nav.fournisseur === 'Transgourmet');
+    const f2 = M2.formules.find(f => f.slug === pcm.slug).compo;
+    assert.deepEqual(f2.plateaux.map(x => x.id), ['saveurs-regions', 'mini-wraps']);
+    // bon de préparation : 45 personnes → 5 plateaux Saveurs des régions (180 pièces) ; mini wraps 14/pers. → 630 pièces → 14 plateaux de 48
+    const dem = (await call('/api/admin/demandes')).j.find(d => /Marcel/i.test(d.contact?.nom));
+    const id = (await call('/api/admin/actions/reserver/' + dem.id, { method: 'POST', body: { montantCents: 100000, moyen: 'Chèque' } })).j.devisId;
+    const g = (await call('/api/admin/prepa/' + id)).j;
+    const bon = { ...g.bon, lignes: [...g.bon.lignes, { type: 'produit', produit: pcm.slug, designation: pcm.titre, qteDevis: 45, unite: 'personne' }] };
+    assert.equal((await call('/api/admin/prepa/' + id, { method: 'PUT', body: bon })).status, 200);
+    const g2 = (await call('/api/admin/prepa/' + id)).j;
+    assert.ok(g2.metro[pcm.slug] && g2.metro[pcm.slug].plateaux.length === 2);
+    const doc = (await call('/api/admin/prepa/' + id + '/document')).j;
+    assert.match(doc, /Plateaux à préparer/);
+    assert.match(doc, /<b>5<\/b> plateaux <b>Saveurs des régions \(canapés\)<\/b>/);
+    assert.match(doc, /<b>14<\/b> plateaux <b>Mini wraps<\/b>/);
+  } finally { srv.close(); }
+});

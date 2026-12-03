@@ -39,6 +39,11 @@ test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans
     /* qui prévenir */
     const r0 = await call('/api/admin/plateaux');
     assert.equal(r0.status, 200); assert.ok(r0.j.plateaux.length >= 2); assert.deepEqual(r0.j.reglages.personnes, []);
+    /* plateaux masqués visibles dans « Plateaux en vente sur le site », recochés = réaffichés (Jean-Luc, 2026-12-03) */
+    { const fj = r0.j.vitrine.find(x => x.slug === 'plateau-repas-fjord'); assert.ok(fj && fj.masque, 'Fjord masqué listé');
+      assert.equal((await call('/api/admin/plateaux/vitrine/plateau-repas-fjord', { method: 'PUT', body: { affiche: true } })).status, 200);
+      const f2 = await app.locals.store.get('produits/plateau-repas-fjord'); assert.equal(f2.statut, 'visible'); assert.ok(!f2.redirigeVers); assert.ok(!f2.rupture);
+      assert.ok(!(await call('/api/admin/plateaux')).j.vitrine.find(x => x.slug === 'plateau-repas-fjord').masque); }
     const put = await call('/api/admin/plateaux/reglages', { method: 'PUT', body: { actif: true, personnes: [
       { nom: 'romain goujon', tel: '0611111111', email: 'romain@example.test', canaux: ['sms', 'email'], contenu: 'tout', recap: true },
       { nom: 'Cuisine Antilles', tel: '0622222222', canaux: ['sms'], contenu: 'cuisine', plateaux: [avecBoisson.slug] },
@@ -332,5 +337,41 @@ test('paiement : commande non payée signalée, facture envoyée au client, clie
     assert.ok(rc.totalCents > 100000); assert.equal(rc.entreprises[0].bloque, true);
     const L2 = (await call('/api/admin/plateaux')).j.commandes.filter(x => x.clientId === k.clientId && x.etatPaiement !== 'paye');
     assert.ok(L2.every(x => x.etatPaiement === 'nonpaye' && /plafond/.test(x.compteBloque)));
+  } finally { srv.close(); }
+});
+
+test('bon de commande imprimable : signée ou pas encore, A4, client, livraison, plateaux, montant, paiement, livreur', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms() { return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, error() {}, warn() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, anonyme } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  const store = app.locals.store;
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => PCMD.estPlateau(x) && x.statut !== 'masque' && x.prixCents >= 2000 && !(x.groupes || []).some(g => !g.facultatif));
+    const date = jourOuvre(4);
+    const r1 = await call('/api/demandes', { method: 'POST', anonyme: true, body: { plateaux: true, nom: 'paul durand', societe: 'Durand SA', email: 'paul@example.test', tel: '0612345678', date, adresse: '12 rue des Lilas', cp: '91140', ville: 'Villebon-sur-Yvette', km: 2, paiement: 'virement', cgv: true, rgpd: 'on', message: 'Sonner deux fois', lignes: [{ slug: p.slug, qte: 8 }] } });
+    assert.equal(r1.status, 200, JSON.stringify(r1.j));
+    const k = (await call('/api/admin/plateaux')).j.commandes.find(x => x.client.nom === 'Paul DURAND');
+    const put = await call('/api/admin/plateaux/livreurs', { method: 'PUT', body: { livreurs: [{ nom: 'kevin martin', tel: '0699999999', canaux: ['sms'] }] } });
+    await call(`/api/admin/plateaux/${k.devisId}/livreur`, { method: 'POST', body: { livreurId: put.j.livreurs[0].id } });
+    const b = await call(`/api/admin/plateaux/${k.devisId}/bon`);
+    assert.equal(b.status, 200);
+    for (const re of [/BON DE COMMANDE/, /size: A4/, new RegExp(k.numero), /Paul DURAND/, /Durand SA/, /12 rue des Lilas/, /91140 Villebon-sur-Yvette/, /Kevin MARTIN/, /À prévoir au total/, /class="cb"/, /0699999999/, /Montant TTC/, /Virement/, /Sonner deux fois/, /window\.print\(\)/, /Signée/])
+      assert.match(b.j, re);
+    assert.match(b.j, new RegExp(PCMD.nomPlateau(p.titre).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.ok(b.j.includes((k.ttcCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })));
+    /* pas encore signée : le bon s'imprime aussi */
+    const dv = await store.get('devis/' + k.devisId);
+    await store.set('devis/' + k.devisId, { ...dv, statut: 'envoye' });
+    const b2 = await call(`/api/admin/plateaux/${k.devisId}/bon?imprimer=0`);
+    assert.equal(b2.status, 200); assert.match(b2.j, /Pas encore signée/); assert.doesNotMatch(b2.j, /setTimeout\(function\(\)\{try\{window\.print/);
+    /* réservé à l'équipe connectée */
+    assert.notEqual((await call(`/api/admin/plateaux/${k.devisId}/bon`, { anonyme: true })).status, 200);
+    assert.equal((await call('/api/admin/plateaux/inconnu/bon')).status, 404);
   } finally { srv.close(); }
 });

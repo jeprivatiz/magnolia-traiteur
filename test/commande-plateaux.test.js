@@ -26,6 +26,14 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
   try {
     const c = await app.locals.catalogue.get();
     const p = c.bySlug.get('plateau-repas-riviera');
+    /* gamme de 8 plateaux (Jean-Luc, 2026-12-03) : les autres masqués, fruits de mer inchangé ; + le Panier de Bambou (vapeur), créé après */
+    const vis = c.produits.filter(x => x.rubrique === 'plateaux-repas' && x.statut !== 'masque' && x.rangement !== 'plateaux-mer').map(x => x.slug).sort();
+    assert.deepEqual(vis, ['plateau-repas-bistrot-du-chef', 'plateau-repas-du-jour', 'plateau-repas-jardin-de-canton', 'plateau-repas-jardin-potager', 'plateau-repas-palais-de-jaipur', 'plateau-repas-panier-de-bambou', 'plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', ...require('../server/plateaux-vegetariens').SLUGS].sort()); /* + 4 végétariens et 2 végans (2026-12-03) */
+    /* deux plateaux antillais tout composés (2026-12-03) : l'ancien à composer masqué, gardé, son adresse mène au nouveau */
+    assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').statut, 'masque'); assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').redirigeVers, '/plateaux-repas/plateau-repas-soleil-accras');
+    for (const sl of ['plateau-repas-soleil-accras', 'plateau-repas-case-creole']) { const x = c.bySlug.get(sl); assert.equal(x.prixCents, 2390); assert.ok(!(x.groupes || []).some(g => ['entree', 'plat', 'dessert'].includes(g.id)), 'sans choix : ' + sl); }
+    assert.ok(!c.bySlug.get('plateau-repas-case-creole').allergenes.includes('Poissons'));
+    assert.equal(c.bySlug.get('plateau-repas-fjord').redirigeVers, '/plateaux-repas'); assert.notEqual(c.bySlug.get('plateau-fruits-de-mer-pour-2').statut, 'masque');
     assert.equal(p.minCommandeCents, 10000, 'minimum 100 €');
     const date = CMDP.dateMin();
     const ligne = { slug: p.slug, titre: p.titre, qte: 6, choix: {}, unite: 'plateau' };
@@ -35,11 +43,11 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'carte', cgv: true })).status, 400, 'pas de carte sans lien de paiement');
     const veille = new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     assert.equal((await post('/api/demandes', { ...base0, date: veille, adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: true })).status, 400, 'pas de livraison le jour même');
-    const r = await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true });
+    const r = await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true, creneau: 'Livraison entre 11 h et 12 h' });
     assert.equal(r.status, 200, JSON.stringify(r.j)); assert.ok(r.j.commande); assert.match(r.j.lien, /^\/devis\//);
     const dv = (await store.list('devis')).map(x => x.data).find(d => d.commandeDirecte);
     assert.equal(dv.statut, 'accepte'); assert.equal(dv.evenement.type, 'Plateau repas'); assert.equal(dv.evenement.invites, 6);
-    assert.equal(dv.evenement.horaire, 'Livraison entre 9 h et 12 h'); assert.match(dv.evenement.adresse, /Baltique · Bâtiment B/);
+    assert.equal(dv.evenement.horaire, 'Livraison entre 11 h et 12 h', 'créneau choisi (Jean-Luc, 2026-12-03)'); assert.match(dv.conditions, /entre 11 h et 12 h/); assert.match(dv.evenement.adresse, /Baltique · Bâtiment B/);
     assert.ok(dv.lignes.some(l => l.livraison && l.puCents === 0), 'livraison offerte dans les 8 km');
     const page = await (await fetch(base + r.j.lien)).text();
     assert.match(page, /Commande validée/); assert.match(page, /Règlement de votre commande/); assert.match(page, /Référence à indiquer/); assert.doesNotMatch(page, /Signer le devis/);
@@ -56,6 +64,21 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     const page2 = await (await fetch(base + r2.j.lien)).text();
     assert.match(page2, /Paiement en espèces à la livraison/); assert.match(page2, /appoint/); assert.doesNotMatch(page2, /Référence à indiquer/);
     assert.ok(envois.some(e => e.k === 'sms' && /especes au livreur/.test(e.content) && /appoint/.test(e.content)), 'SMS au client');
+    /* frais fixes par zone (Jean-Luc, 2026-12-03) : 8-15 km 15 €, 15-25 km 29 € (min 200 €), au-delà sur devis */
+    const liv = async rep => (await store.list('devis')).map(x => x.data).find(d => d.numero === rep.j.numero)?.lignes.find(l => l.livraison);
+    /* minimum : 3 plateaux OU 100 € (Jean-Luc, 2026-12-03) : 3 plateaux à 71,70 € passent, 2 plateaux non */
+    const m2 = await post('/api/demandes', { ...base0, email: 'm2@example.test', lignes: [{ ...ligne, qte: 2 }], adresse: '1 rue M', paiement: 'virement', cgv: true });
+    assert.equal(m2.status, 400); assert.match(m2.j.error, /3 plateaux ou 100 €/);
+    const m3 = await post('/api/demandes', { ...base0, email: 'm3@example.test', lignes: [{ ...ligne, qte: 3 }], adresse: '1 rue M', paiement: 'virement', cgv: true });
+    assert.equal(m3.status, 200, JSON.stringify(m3.j));
+    const z1 = await post('/api/demandes', { ...base0, email: 'z1@example.test', km: 30, adresse: '1 rue Z1', paiement: 'virement', cgv: true });
+    assert.equal(z1.status, 200, JSON.stringify(z1.j));
+    const l1 = await liv(z1); assert.equal(l1.puCents, 1500); assert.equal(l1.qte, 1); assert.equal(l1.unite, 'livraison'); assert.doesNotMatch(l1.detail + l1.designation, /forfait/i); assert.match(l1.detail, /de 8 à 15 km/);
+    /* minimum 100 € aussi de 15 à 25 km (Jean-Luc, 2026-12-03 : démarrage à 100 € partout) */
+    const z2 = await post('/api/demandes', { ...base0, email: 'z2@example.test', km: 50, lignes: [{ ...ligne, qte: 5 }], adresse: '1 rue Z2', paiement: 'virement', cgv: true });
+    assert.equal(z2.status, 200, JSON.stringify(z2.j)); assert.equal((await liv(z2)).puCents, 2900);
+    const z3 = await post('/api/demandes', { ...base0, email: 'z3@example.test', km: 70, adresse: '1 rue Z3', paiement: 'virement', cgv: true });
+    assert.equal(z3.status, 400, 'au-delà de 25 km : sur devis'); assert.match(z3.j.error, /sur devis/);
     const PCMD = require('../server/plateaux-commandes');
     const cmd = PCMD.commandeDepuis({ devis: d2, bySlug: c.bySlug });
     /* interrupteur du back-office : espèces désactivées → le choix disparaît et le site refuse */

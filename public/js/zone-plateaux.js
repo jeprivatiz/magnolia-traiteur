@@ -1,6 +1,6 @@
 /* Zone de livraison des plateaux repas (Jean-Luc, 2026-11-30) : carte du laboratoire (Villebon-sur-Yvette) et cercle de 8 km,
    case « Vérifier mon adresse » (Base Adresse Nationale). Dans le cercle : livraison offerte dès le minimum de commande ;
-   au-delà : nos frais habituels par paliers (public/js/livraison-paliers.js), ou une demande. */
+   8-15 km : 15 €, 15-25 km : 29 € (zones ZONES_PLATEAUX de public/js/livraison-paliers.js), au-delà : sur devis. */
 (function () {
   'use strict';
   const root = document.querySelector('[data-zp]'); if (!root) return;
@@ -12,10 +12,10 @@
   const rad = x => x * Math.PI / 180;
   const dist = (a, b) => 2 * 6371 * Math.asin(Math.sqrt(Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2));
   /* cercle de RAYON km en polygone (128 points) */
-  const cercle = () => {
+  const cercle = (R = RAYON) => {
     const pts = [];
     for (let i = 0; i <= 128; i++) {
-      const t = i / 128 * 2 * Math.PI, dLat = RAYON / 111.32 * Math.cos(t), dLon = RAYON / (111.32 * Math.cos(rad(LABO.lat))) * Math.sin(t);
+      const t = i / 128 * 2 * Math.PI, dLat = R / 111.32 * Math.cos(t), dLon = R / (111.32 * Math.cos(rad(LABO.lat))) * Math.sin(t);
       pts.push([LABO.lon + dLon, LABO.lat + dLat]);
     }
     return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] }, properties: {} };
@@ -37,10 +37,16 @@
     });
     map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => {
+      /* zones à forfait (Jean-Luc, 2026-12-03) : 15 km (15 €) et 25 km (29 €), en pointillés dorés */
+      const ZP = (window.MGLivr && window.MGLivr.ZONES_PLATEAUX) || [];
+      ZP.slice(1).forEach((z, i) => {
+        map.addSource('zone' + (i + 2), { type: 'geojson', data: cercle(z.jusquaKm) });
+        map.addLayer({ id: 'zone' + (i + 2) + '-l', type: 'line', source: 'zone' + (i + 2), paint: { 'line-color': '#b08a4f', 'line-width': 2, 'line-dasharray': [1.5, 1.5] } });
+      });
       map.addSource('zone', { type: 'geojson', data: cercle() });
       map.addLayer({ id: 'zone-f', type: 'fill', source: 'zone', paint: { 'fill-color': '#1d3b2f', 'fill-opacity': .14 } });
       map.addLayer({ id: 'zone-l', type: 'line', source: 'zone', paint: { 'line-color': '#1d3b2f', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
-      const b = cercle().geometry.coordinates[0].reduce((bb, [x, y]) => [[Math.min(bb[0][0], x), Math.min(bb[0][1], y)], [Math.max(bb[1][0], x), Math.max(bb[1][1], y)]], [[180, 90], [-180, -90]]);
+      const b = cercle(ZP[1] ? ZP[1].jusquaKm : RAYON).geometry.coordinates[0].reduce((bb, [x, y]) => [[Math.min(bb[0][0], x), Math.min(bb[0][1], y)], [Math.max(bb[1][0], x), Math.max(bb[1][1], y)]], [[180, 90], [-180, -90]]);
       map.fitBounds(b, { padding: 28, duration: 0 });
     });
     const el = document.createElement('div'); el.className = 'zp-labo'; el.innerHTML = '<span>Notre laboratoire</span>';
@@ -89,14 +95,17 @@
     out.hidden = false;
     if (d <= RAYON) {
       out.className = 'zp-res ok';
-      out.innerHTML = `<b>✓ Bonne nouvelle : nous livrons vos plateaux repas à ${esc(ville)}.</b> Vous êtes à ${d.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km de notre laboratoire : <b>livraison offerte</b> dès ${euros(MIN)} de commande.`;
+      out.innerHTML = `<b>✓ Bonne nouvelle : nous livrons vos plateaux repas à ${esc(ville)}.</b> Vous êtes à ${d.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km de notre laboratoire : <b>livraison offerte</b> dès 3 plateaux ou ${euros(MIN)} de commande.`;
     } else if (L && L.horsZone(f.properties.postcode)) {
       out.className = 'zp-res loin';
       out.innerHTML = `<b>${esc(ville)} est hors Île-de-France.</b> Faites-nous une demande : nous vous dirons si nous pouvons vous livrer. <a class="btn btn-or" href="/contact">Faire une demande</a>`;
     } else {
-      out.className = 'zp-res loin';
-      const fr = L ? L.frais(T, MIN, kmAR) : null;
-      out.innerHTML = `<b>${esc(ville)} est à ${Math.round(d)} km de notre laboratoire, au-delà de notre zone de ${RAYON} km.</b> Nos frais de livraison habituels s’appliquent alors, selon le montant de la commande${fr != null ? ` : environ ${kmAR} km aller-retour, soit <b>${euros(fr)} TTC</b> pour ${euros(MIN)} de plateaux` : ''}. Le montant exact apparaît dans Ma sélection. Vous pouvez aussi nous faire une demande. <a class="btn btn-or" href="/contact">Faire une demande</a>`;
+      /* frais fixes par zone (Jean-Luc, 2026-12-03) : 8-15 km 15 € (offerte dès 250 €), 15-25 km 29 € (offerte dès 400 €), au-delà sur devis */
+      const fp = L && L.fraisPlateaux ? L.fraisPlateaux(Math.max(1, Math.round(d * 1.3 * 2)), 0) : null, km = Math.round(d);
+      out.className = !fp || fp.devis ? 'zp-res loin' : 'zp-res ok';
+      out.innerHTML = !fp || fp.devis
+        ? `<b>${esc(ville)} est à ${km} km de notre laboratoire.</b> Au-delà de 25 km, la livraison des plateaux repas se fait sur devis. <a class="btn btn-or" href="/contact">Faire une demande</a>`
+        : `<b>✓ Nous livrons vos plateaux repas à ${esc(ville)}</b> (${km} km de notre laboratoire). Livraison <b>${euros(fp.plein)} TTC</b>${fp.minCents > MIN ? `, dès ${euros(fp.minCents)} de commande` : ''}, <b>offerte dès ${euros(fp.offerteDesCents)}</b>.`;
     }
     if (map) {
       if (mk) mk.remove();

@@ -1732,6 +1732,10 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 .lp-conf { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px; }
 .lp-livr { margin: 0; font-size: .92rem; color: rgba(255, 255, 255, .92); }
 .lp-livr::before { content: '🚚 '; }
+.lp-prix::before { content: '🍽️ '; }
+.lp-cmdmin::before { content: '🧾 '; }
+.lp-cmdmin { font-weight: 600; }
+.pr-min { display: block; color: var(--vert, #1d3b2f); margin-bottom: 2px; }
 .g-badge { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px 9px 12px; border-radius: 999px; background: #fff; color: #202124; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); transition: transform .2s, box-shadow .2s; font-family: var(--sans); }
 .g-badge:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, .24); }
 .g-logo { width: 26px; height: 26px; flex: none; }
@@ -2036,6 +2040,11 @@ body.page-noel::before { content: ""; position: fixed; inset: -20px 0 0; z-index
 .pay-box { border: 2px solid #b8913a; border-radius: 14px; padding: 16px 18px; margin: 12px 0 18px; background: #fbf8f1; }
 .pay-box .pay-h { font-size: 1.15rem; color: #1d3b2f; margin: 0 0 6px; }
 .pay-box .virement { background: #fff; border: 1px solid #e7e1d3; }
+.pay-montant { background: #fff; border: 2px dashed #b8913a; border-radius: 12px; padding: 10px 14px; margin: 10px 0 12px; }
+.pay-montant p { margin: 0; }
+.pay-montant-l { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px !important; }
+.pay-montant-l b { font-size: 1.9rem; color: #1d3b2f; letter-spacing: .01em; }
+.pay-montant .pay-copier { padding: 8px 16px; font-size: .85rem; }
 .pay-esp { background: #fff4e5; border: 1px solid #e3a04a; border-radius: 12px; padding: 12px 16px; margin: 12px 0 0; }
 .pay-esp p { margin: 0 0 4px; }
 .pay-warn { color: #9a3412; font-weight: 700; }
@@ -2539,6 +2548,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 /* paiement client en compte (plateaux repas, 2026-12-02) */
 .pl-cpt { display: grid; gap: 8px; }
 .pl-code { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1.5px solid #c9a24a; border-radius: 12px; background: #fffaf0; font-weight: 600; font-size: .95rem; }
+.pl-code[hidden] { display: none; }
 .pl-code input { font-family: ui-monospace, Menlo, monospace; letter-spacing: .18em; text-transform: uppercase; font-size: 1.1rem; }
 .pl-info { border: 1px dashed #c9a24a; border-radius: 12px; background: #fffdf7; padding: 0 12px; }
 .pl-info summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: #1d3b2f; list-style: none; }
@@ -2559,12 +2569,42 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lp-min { display: inline-block; margin: 4px 0 18px; padding: 7px 14px; border-radius: 999px; background: rgba(201, 165, 107, .92); color: #1f2a22; font-weight: 600; font-size: 15px; }
 .conf-minspe { margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px; background: #fff4e0; border: 1px solid #e2b45c; color: #6b4a10; font-size: 14px; line-height: 1.45; }
 
-/* Plateaux chauds / plateaux froids (page Plateaux repas, Jean-Luc 2026-12-02) */
-.lpp-temp { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px auto 26px; scroll-margin-top: 150px; }
-.lpp-temp button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px; border: 2px solid var(--vert); background: #fff; color: var(--vert); font: inherit; font-weight: 600; font-size: 1rem; cursor: pointer; transition: background .2s, color .2s; }
-.lpp-temp button small { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: #f3ead6; color: var(--vert); font-size: .8rem; }
-.lpp-temp button:hover { background: #f7f1e3; }
-.lpp-temp button.on { background: var(--vert); color: #fff; }
-.lpp-temp button.on small { background: var(--or-2, #d8b45e); color: var(--vert); }
-.lpp-temp-x { flex-basis: 100%; margin: 2px 0 0; text-align: center; color: #5b6660; font-size: .92rem; }
-@media (max-width: 560px) { .lpp-temp { gap: 8px; } .lpp-temp button { flex: 1 1 100%; justify-content: center; padding: 8px 16px; font-size: .95rem; } }
+/* Filtre des plateaux (page Plateaux repas, Jean-Luc 2026-12-02 puis 2026-12-03) : à droite de la mention micro-ondes */
+.lpp-mo-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: -4px 0 18px; }
+.lpp-mo-l .lpp-mo { margin: 0; font-size: .9rem; padding: 7px 14px; }
+.lpp-plateaux { overflow-anchor: none; }
+.lpp-plateaux [hidden] { display: none !important; }
+.lpp-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; scroll-margin-top: 150px; }
+.lpp-filtre button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--vert); background: #fff; color: var(--vert); font: inherit; font-weight: 600; font-size: .85rem; line-height: 1.2; cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
+.lpp-filtre button:hover { background: #f7f1e3; }
+.lpp-filtre button.on { background: var(--vert); color: #fff; }
+.lpp-f-vide { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; background: #fbf8f1; border: 1px solid var(--ligne, #e6dcc6); color: var(--vert); }
+.lpp-f-vide button { background: none; border: 0; padding: 0; color: var(--vert); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+@media (max-width: 700px) {
+  .lpp-mo-l .lpp-mo { font-size: .88rem; padding: 7px 12px; }
+  .lpp-filtre { width: 100%; gap: 6px; }
+  .lpp-filtre button { padding: 7px 11px; font-size: .86rem; }
+}
+
+/* cases obligatoires (Jean-Luc, 2026-12-03) : petite étoile, et case oubliée entourée de rouge avec une phrase */
+.req { color: #b3261e; font-weight: 700; margin-left: 3px; }
+.req-leg { color: var(--gris, #6b6b6b); margin: 10px 0 8px; }
+.card-form label.manque { color: #b3261e; }
+.card-form .manque input:not([type=checkbox]):not([type=radio]), .card-form .manque select, .card-form .manque textarea { border-color: #c62828 !important; box-shadow: 0 0 0 3px rgba(198,40,40,.18) !important; background-color: #fff8f7; }
+.card-form .check.manque input[type=checkbox] { border-color: #c62828 !important; box-shadow: 0 0 0 3px rgba(198,40,40,.22) !important; }
+.card-form .check.manque { border-bottom: 2px solid #c62828; }
+.card-form .pl-pay.manque { outline: 2px solid #c62828; outline-offset: 6px; border-radius: 10px; }
+.manque-msg { display: block; color: #b3261e; font-size: .86rem; font-weight: 600; margin: 6px 0 2px; line-height: 1.35; }
+.manque-msg::before { content: "⚠ "; }
+/* message en bas de l'écran du portable : plus haut, pour ne jamais être caché par la barre de Safari (Jean-Luc, 2026-12-03) */
+@media (max-width: 860px) {
+  .toast, .p-fiche .toast { bottom: calc(16vh + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: calc(100vw - 32px); text-align: center; font-size: 1rem; line-height: 1.45; padding: 16px 20px; }
+  .toast.on { transform: translate(-50%, 0); }
+}
+/* lien « Plateaux repas » dans le menu du haut (ordinateur et iPad seulement, jamais dans le menu iPhone) : 7 liens, menu resserré */
+@media (min-width: 1681px) { .top-in { max-width: 1720px; } .nav-l { padding: 10px 10px; } }
+@media (max-width: 1360px) and (min-width: 1181px) {
+  .nav-l { padding: 10px 6px; letter-spacing: .06em; font-size: .7rem; }
+  .nav-sel span:not(.badge) { display: none; }
+  .nav-sel { padding: 10px 12px; }
+}

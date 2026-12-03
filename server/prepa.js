@@ -5,6 +5,7 @@
 const { esc, nomPropre } = require('./util');
 const LC = require('./livraison-client');
 const { estLivraison } = require('./devis');
+const PM = require('./plateaux-metro');
 
 const ROLES = [
   ['regisseurs', 'Régisseur(s)'],
@@ -364,6 +365,7 @@ th.nt, td.nt { width: 52mm; } td.nt { position: relative; font-size: 8.6pt; }
 .rq { margin-top: 3.4mm; border: .3mm solid #d9cfbb; border-radius: 2mm; padding: 2.2mm 3mm; break-inside: avoid; }
 .rq h3 { margin: 0 0 1mm; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .08em; color: #b08a4f; }
 .rq p { margin: 0; }
+${PM.CSS_DOC}
 .sig { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 3.4mm; break-inside: avoid; }
 .sig div { border: .3mm solid #b08a4f; border-radius: 2mm; padding: 1.8mm 3mm; height: 17mm; font-size: 8pt; color: #7a7d75; }
 .sig b { display: block; color: #1d3b2f; font-size: 8.6pt; }
@@ -386,7 +388,7 @@ ${recup ? `<div class="hor" style="grid-template-columns:1fr 1fr 2fr"><div><smal
 <div class="equipe${recup || liv ? ' eq2' : ''}">${roles.map(([k, lab]) => equipe(k, lab)).join('')}</div>
 <h2>${recup ? 'À RÉCUPÉRER' : liv ? 'LIVRÉ' : 'À PRÉPARER'} <span>${prod.length} produit${prod.length > 1 ? 's' : ''}${b.evenement.invites ? ' · ' + esc(b.evenement.invites) + ' invités' : ''}</span></h2>
 <table><thead><tr><th class="no">N°</th><th>☐ Produit et choix</th><th class="q">Quantité du devis</th><th class="q">${recup || liv ? 'Quantité livrée' : 'Quantité à préparer'}</th><th class="nt">${recup || liv ? 'Remarque' : 'Remarque pour la préparation'}</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${recup ? 'Rien à récupérer : cochez « À récupérer » sur les lignes du bon de préparation.' : 'Aucun produit.'}</td></tr>`}</tbody></table>
-${!recup && !liv ? totauxDoc(prod) : ''}${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
+${!recup && !liv ? totauxDoc(prod) + PM.docHtml(b.metro) : ''}${b.remarques && !recup && !liv ? `<div class="rq"><h3>Remarque pour la préparation</h3><p>${nl(b.remarques)}</p></div>` : ''}
 <div class="sig">${recup ? '<div><b>Récupéré par</b>Nom, date et heure</div><div><b>Contrôlé au retour au laboratoire par</b>Nom, date et heure</div>' : liv ? '<div><b>Livré par</b>Nom, date et heure</div><div><b>Reçu par le client</b>Nom, date, heure et signature</div>' : '<div><b>Préparé par</b>Nom, date et heure</div><div><b>Vérifié au départ par</b>Nom, date et heure</div>'}</div>
 <footer><span>${liv ? `${esc(nomM)} · bon de livraison · sans prix` : `Document interne · ${esc(nomM)} · ne pas remettre au client`}</span><span>${esc(b.client.nom)}${b.evenement.date ? ' · ' + esc(dateCourte(b.evenement.date)) : ''}</span></footer>
 </section>

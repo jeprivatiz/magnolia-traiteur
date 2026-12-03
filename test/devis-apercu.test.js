@@ -96,5 +96,5 @@ test('CGV de traiteur : matériel repris par Magnolia, 800 €, 10 jours, tribun
   assert.match(t, /récupère elle-même son matériel, ses vides et ses déchets/);
   assert.match(t, /inférieur à 800 € TTC/); assert.match(t, /dans les 10 jours qui suivent la signature/);
   assert.match(t, /\{\{tribunal\}\}/); assert.match(t, /\{\{identite\}\}/);
-  assert.doesNotMatch(t, /69 € HT|LIEU MAGNOLIA|caution/i);
+  assert.doesNotMatch(t, /69 € HT|LIEU MAGNOLIA|caution(?! non encaissé)/i);
 });

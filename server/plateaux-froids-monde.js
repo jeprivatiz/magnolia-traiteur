@@ -181,7 +181,7 @@ async function creerPlateauxFroidsMonde(store) {
         extrait, description: [extrait],
         sousPhoto: [d.accroche, '', ...lignes(d), ...boissons, '', 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.',
           'Livré dans un plateau individuel fermé, avec couverts, serviette et condiments.',
-          'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 100 € de commande.'],
+          'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 3 plateaux ou 100 € de commande.'],
         sousPhotoAuto: false,
         photos: [d.photo, d.photo2].filter(Boolean).map(([n, alt]) => ({ src: `/site/c/plateaux-repas/froids/${n}.webp`, alt })),
         video: null, sections: [], details: [], variantes: [], regles: {}, groupes,
@@ -234,7 +234,7 @@ async function poids550(store) {
 /* Plateau chaud ou froid (Jean-Luc, 2026-12-02) : chaque plateau porte `temperature` ('chaud' = plat à réchauffer au micro-ondes,
    'froid' = rien à réchauffer), modifiable au back-office (fiche produit). Le site propose « Plateaux chauds / Plateaux froids ».
    Réglé une fois sur les plateaux déjà en ligne. */
-const CHAUDS = ['plateau-repas-du-jour', 'plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef',
+const CHAUDS = ['plateau-repas-du-jour', 'plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef',
   'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence', 'plateau-repas-saveurs-de-katmandou'];
 const FROIDS = ['plateau-repas-riviera', 'plateau-repas-escale-oceane', 'plateau-repas-jardin-potager', 'plateau-repas-fleur-de-kyoto', 'plateau-fruits-de-mer-pour-2', 'plateau-repas-tradition-francaise'];
 async function temperatures(store) {
@@ -248,4 +248,27 @@ async function temperatures(store) {
 /* chaud ou froid : le champ du back-office d'abord, sinon l'ancien repère `chaud` */
 const temperatureDe = p => p?.temperature === 'chaud' || p?.temperature === 'froid' ? p.temperature : p?.chaud === true || CHAUDS.includes(p?.slug) ? 'chaud' : 'froid';
 
-module.exports = { poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
+/* Halal (Jean-Luc, 2026-12-03) : filtre « Halal » de la page Plateaux repas ; champ produit `halal` (case dans la fiche du
+   back-office). Pré-coché UNE fois sur les plateaux sans porc ni alcool d'après leur composition, À VÉRIFIER par Jean-Luc
+   (halal = engagement envers le client : viande certifiée). Jamais remis si décoché. */
+const HALAL_PROPOSES = ['plateau-repas-soleil-accras', 'plateau-repas-palais-de-jaipur', 'plateau-repas-jardin-potager'];
+async function halalPlateaux(store) {
+  if (await store.get('_migr/plateauxHalal')) return [];
+  const faits = [];
+  for (const slug of HALAL_PROPOSES) {
+    const p = await store.get('produits/' + slug);
+    if (p && p.halal === undefined) { await store.set('produits/' + slug, { ...p, halal: true, updatedAt: new Date().toISOString() }); faits.push(slug); }
+  }
+  await store.set('_migr/plateauxHalal', { at: new Date().toISOString(), faits });
+  return faits;
+}
+const halalDe = p => p?.halal === true;
+const vegeDe = p => p?.regime === 'vegetarien' || p?.regime === 'vegan';
+/* Végan et casher (Jean-Luc, 2026-12-03) : filtres du back-office (Plateaux repas › Plateaux en vente) et de la page publique.
+   Casher = case de la fiche (champ `casher`), à cocher seulement pour un plateau certifié (aucun par défaut). */
+const veganDe = p => p?.regime === 'vegan';
+const casherDe = p => p?.casher === true;
+/* spécialité d'un plateau : l'origine entre parenthèses à la fin du titre, sinon le champ `origine` */
+const specialiteDe = p => { const m = String(p?.titre || '').replace(/\*\*/g, '').match(/\(([^)]+)\)\s*$/); const o = m && !/pi[eè]ces?|portions?|\d/.test(m[1]) ? m[1] : p?.origine || ''; return String(o).trim().toLowerCase(); };
+
+module.exports = { HALAL_PROPOSES, halalPlateaux, halalDe, vegeDe, veganDe, casherDe, specialiteDe, poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };

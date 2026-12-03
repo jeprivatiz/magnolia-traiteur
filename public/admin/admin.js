@@ -174,6 +174,7 @@
     ['outils', 'Outils'],
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
+  mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
   function shell(inner, cur) {
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
@@ -671,25 +672,70 @@
     const d = PL.d = await api(A + '/plateaux');
     PL.pers = JSON.parse(JSON.stringify(d.reglages.personnes || []));
     PL.liv = JSON.parse(JSON.stringify(d.livreurs || []));
-    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures', 'fiches'].includes(onglet) ? onglet : 'commandes';
+    const tab = ['prevenir', 'livreurs', 'dujour', 'comptes', 'ouvertures', 'sepa', 'fiches', 'prets', 'microondes'].includes(onglet) ? onglet : 'commandes';
+    if (tab === 'prets') PL.prets = await api(A + '/plateaux/prets');
     if (tab === 'fiches') PL.fiches = (await api(A + '/fiches-techniques')).plateaux;
     if (tab === 'comptes') PL.comptes = await api(A + '/plateaux/comptes');
     if (tab === 'ouvertures') PL.dc = await api(A + '/comptes-demandes');
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
+    if (tab === 'microondes') PL.mo = await api(A + '/micro-ondes');
+    if (tab === 'sepa') PL.ms = await api(A + '/mandats-sepa');
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prets' ? ' on' : ''}" href="#/plateaux/prets">🤝 Plateaux chez les restaurateurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><a class="df-tab${tab === 'sepa' ? ' on' : ''}" href="#/plateaux/sepa">🏦 Mandats SEPA</a><a class="df-tab${tab === 'microondes' ? ' on' : ''}" href="#/plateaux/microondes">🔌 Micro-ondes prêtés</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
       ${tab === 'commandes' ? '<a class="btn vt-or" href="#/plateaux/prevenir">📲 Qui prévenir ›</a>' : ''}</section>`;
-    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : tab === 'fiches' ? plFiches(PL.fiches) : plCommandes(d)));
+    return page('🍱 Plateaux repas', '', etat + tabs + (tab === 'prevenir' ? plPrevenir(d) : tab === 'livreurs' ? plLivreurs(d) : tab === 'dujour' ? plDuJour(d) : tab === 'comptes' ? plComptes(PL.comptes) : tab === 'ouvertures' ? plOuvertures(PL.dc) : tab === 'microondes' ? plMicroOndes(PL.mo) : tab === 'sepa' ? plSepa(PL.ms) : tab === 'fiches' ? plFiches(PL.fiches) : tab === 'prets' ? plPrets(PL.prets) : plCommandes(d)));
   }
   /* plateaux affichés sur le site / en rupture de stock (Jean-Luc, 2026-12-01) */
-  const plVitrine = d => `<section class="box pl-vit" data-plx="vitrine" data-resume="${(() => { const v = d.vitrine || [], k = v.filter(p => p.rupture).length; return `${v.length - k} en vente${k ? ` · ${k} retiré${k > 1 ? 's' : ''}` : ''}`; })()}"><h2>🍱 Plateaux en vente sur le site</h2>
-      <p class="muted sm">Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas et ne peut plus être commandé. Recochez-le pour le remettre en vente.</p>
-      <div class="pl-vit-l">${(d.vitrine || []).map(p => `<label class="pl-vit-i${p.rupture ? ' off' : ''}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}<span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) : ''} · <span data-vitetat>${p.rupture ? '⛔ Retiré (rupture)' : '✅ En vente'}</span></small></span><input type="checkbox" data-vit="${esc(p.slug)}"${p.rupture ? '' : ' checked'}></label>`).join('') || '<p class="muted">Aucun plateau.</p>'}</div></section>`;
-  /* paiement en espèces à la livraison, proposé ou non sur le site (Jean-Luc, 2026-12-01) */
-  const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${d.especes ? 'Activé' : 'Désactivé'}"><h2>💵 Paiement en espèces à la livraison</h2>
-      <p class="muted sm">Quand c’est activé, le client peut choisir de payer le livreur en espèces (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC. Désactivé : le choix disparaît du site, il reste le virement (et la carte quand elle sera branchée).</p>
-      <label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>Proposer le paiement en espèces sur le site</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span></section>`;
+  const plVitrine = d => { const G = d.gestion || [], nV = G.filter(p => p.etat === 'vente').length, nR = G.filter(p => p.etat === 'rupture').length, nM = G.filter(p => p.etat === 'masque').length;
+    return `<section class="box pl-vit" data-plx="vitrine" data-resume="${nV} en vente${nR ? ` · ${nR} retiré${nR > 1 ? 's' : ''}` : ''}${nM ? ` · ${nM} masqué${nM > 1 ? 's' : ''}` : ''}"><h2>🍱 Plateaux et coffrets en vente sur le site</h2>
+      <p class="muted sm">Tous les produits de la page Plateaux repas : plateaux, coffrets et plateaux à partager. Cliquez sur les bulles pour trier (elles se combinent : ex. <b>Halal</b> + <b>🔥 À réchauffer</b>). Pour un coffret, décocher le retire seulement de la page Plateaux repas : il reste en devis. Décochez un plateau en rupture de stock : il disparaît aussitôt de la page Plateaux repas ; recochez-le pour le remettre en vente. Les étiquettes Halal, Casher, Végétarien et Végan se changent d’un clic sur la carte du plateau.</p>
+      ${peut('produits') ? '<p class="pl-g-new"><button type="button" class="btn vt-or" data-plgnew>+ Nouveau plateau</button><small class="muted">Créé masqué : complétez sa fiche (photos, prix, composition), puis « Remettre sur le site ».</small></p>' : ''}
+      <div data-plg></div></section>`; };
+  /* bulles de filtres + cartes des plateaux (Jean-Luc, 2026-12-03) : état gardé tant que la page reste ouverte */
+  const PLG_ETATS = [['site', 'Sur le site', p => p.etat !== 'masque'], ['vente', '✅ En vente', p => p.etat === 'vente'], ['rupture', '⛔ En rupture', p => p.etat === 'rupture'], ['masque', '🙈 Masqués', p => p.etat === 'masque'], ['tous', 'Tous', () => true]];
+  const PLG_REG = [['vege', '🌿 Végétarien', p => p.regime === 'vegetarien' || p.regime === 'vegan'], ['vegan', '🌱 Végan', p => p.regime === 'vegan'], ['halal', '☪️ Halal', p => p.halal], ['casher', '✡️ Casher', p => p.casher]];
+  const PLG_TEMP = [['chaud', '🔥 À réchauffer'], ['froid', '🥗 Prêt à déguster']];
+  const PLG_TYPES = [['plateau', '🍱 Plateaux repas'], ['coffret', '📦 Coffrets à partager'], ['partage', '🧺 Plateaux à partager']];
+  const plgF = () => (PL.gf = PL.gf || { etat: 'site', type: '', reg: [], temp: '', spe: '', q: '' });
+  const plgMaj = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+  const plgSans = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function plGestRendre() {
+    const box = $('[data-plg]'); if (!box) return;
+    const G = PL.d?.gestion || [], F = plgF(), ed = peut('produits');
+    const fE = (PLG_ETATS.find(x => x[0] === F.etat) || PLG_ETATS[0])[2];
+    const passe = (p, sauf) => (sauf === 'etat' || (F.q && F.etat === 'site') || fE(p)) && (sauf === 'reg' || F.reg.every(k => PLG_REG.find(x => x[0] === k)[2](p))) && (sauf === 'type' || !F.type || (p.type || 'plateau') === F.type) && (sauf === 'temp' || !F.temp || p.temp === F.temp) && (sauf === 'spe' || !F.spe || p.specialite === F.spe) && (!F.q || plgSans(p.nom).includes(plgSans(F.q)));
+    const nb = (sauf, f) => G.filter(p => passe(p, sauf) && f(p)).length;
+    const bulle = (attr, k, t, on, n) => `<button type="button" class="pl-b${on ? ' on' : ''}${n ? '' : ' vide'}" aria-pressed="${on}" data-${attr}="${esc(k)}">${esc(t)} <small>${n}</small></button>`;
+    const spes = [...new Set(G.map(p => p.specialite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const L = G.filter(p => passe(p)).sort((a, b) => ({ vente: 0, rupture: 1, masque: 2 }[a.etat] - { vente: 0, rupture: 1, masque: 2 }[b.etat]));
+    const actifs = F.etat !== 'site' || F.type || F.reg.length || F.temp || F.spe || F.q;
+    const chip = (p, k, t, on) => ed ? `<button type="button" class="pl-tag${on ? ' on' : ''}" data-plgtag="${k}" title="${on ? 'Retirer' : 'Ajouter'} l’étiquette « ${esc(t.replace(/^\S+ /, ''))} »">${esc(t)}</button>` : on ? `<span class="pl-tag on">${esc(t)}</span>` : '';
+    const carte = p => `<div class="pl-vit-i${p.etat !== 'vente' ? ' off' : ''}${p.etat === 'masque' ? ' masque' : ''}" data-plgs="${esc(p.slug)}">
+        <a class="pl-g-ph" href="#/catalogue/${esc(p.id)}" title="Ouvrir la fiche du plateau (contenu, photos, prix)">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}</a>
+        <span class="pl-vit-t"><a class="pl-g-nom" href="#/catalogue/${esc(p.id)}" title="Ouvrir la fiche du plateau (contenu, photos, prix)"><b>${esc(p.nom)}</b></a><small>${p.prixCents != null ? euros(p.prixCents) + ' · ' : ''}<span data-vitetat>${p.etat === 'vente' ? '✅ En vente' : p.etat === 'rupture' ? (p.type && p.type !== 'plateau' ? (p.sansPrix ? '⚠ Sans prix : pas proposé' : '⛔ Retiré des plateaux repas') : '⛔ Retiré (rupture)') : '🙈 Masqué (pas sur le site)'}</span>${p.type && p.type !== 'plateau' ? ` · ${p.type === 'coffret' ? '📦 Coffret' : '🧺 À partager'}` : p.temp === 'chaud' ? ' · 🔥' : ' · 🥗'}</small>
+        <span class="pl-tags">${chip(p, 'vege', '🌿 Végétarien', p.regime === 'vegetarien' || p.regime === 'vegan')}${chip(p, 'vegan', '🌱 Végan', p.regime === 'vegan')}${chip(p, 'halal', '☪️ Halal', p.halal)}${chip(p, 'casher', '✡️ Casher', p.casher)}</span>
+        <span class="pl-g-act"><a class="lnk" href="#/catalogue/${esc(p.id)}">✏ Modifier la fiche</a>${ed ? p.etat === 'masque' ? '<button type="button" class="lnk" data-plgaff="1">👁 Remettre sur le site</button>' : p.type && p.type !== 'plateau' ? '' : '<button type="button" class="lnk pl-g-masq" data-plgaff="0" title="Le plateau quitte le site (pas seulement une rupture) : il reste dans « Masqués »">Masquer</button>' : ''}</span></span>
+        <input type="checkbox" data-vit="${esc(p.slug)}"${p.etat === 'vente' ? ' checked' : ''} title="${p.etat === 'masque' ? 'Cochez pour le remettre sur le site' : p.type && p.type !== 'plateau' ? 'Coché = proposé avec les plateaux repas ; décoché = retiré de la page Plateaux repas (il reste en devis, rubrique Coffrets & plateaux)' : 'Coché = en vente ; décoché = rupture de stock'}" aria-label="En vente"${p.type && p.type !== 'plateau' ? ` data-vitc="1"` : ''}${p.sansPrix ? ' disabled' : ''}></div>`;
+    box.innerHTML = `<div class="pl-filt">
+        <div class="plg-l plg-q"><input type="search" data-plgq value="${esc(F.q)}" placeholder="🔍 Rechercher par nom (en vente ou masqué)" aria-label="Chercher un plateau"><b class="plg-n">${L.length} produit${L.length > 1 ? 's' : ''}</b>${actifs ? '<button type="button" class="lnk" data-plgraz>Effacer les filtres</button>' : ''}</div>
+        <div class="plg-l"><span class="plg-t">Produit</span>${PLG_TYPES.map(([k, t]) => bulle('plgty', k, t, F.type === k, nb('type', p => (p.type || 'plateau') === k))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Sur le site</span>${PLG_ETATS.map(([k, t, f]) => bulle('plge', k, t, F.etat === k, nb('etat', f))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Régime</span>${PLG_REG.map(([k, t, f]) => bulle('plgr', k, t, F.reg.includes(k), nb('reg', f))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Service</span>${PLG_TEMP.map(([k, t]) => bulle('plgt', k, t, F.temp === k, nb('temp', p => p.temp === k))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Spécialité</span>${spes.map(k => bulle('plgsp', k, plgMaj(k), F.spe === k, nb('spe', p => p.specialite === k))).join('')}</div>
+</div>
+      <div class="pl-vit-l">${L.map(carte).join('') || `<p class="muted">Aucun plateau ne correspond à ce choix.${F.reg.includes('casher') && !G.some(p => p.casher) ? ' Aucun plateau n’est encore casher : ouvrez la fiche d’un plateau certifié (ou créez-le avec « + Nouveau plateau ») et cochez « Casher ».' : ''}</p>`}</div>`;
+    const q = $('[data-plgq]', box);
+    if (PL.gfFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); PL.gfFocus = false; }
+  }
+  /* moyens de paiement proposés sur le site pour les plateaux : espèces (Jean-Luc, 2026-12-01) et virement (2026-12-03) */
+  const plPayEtat = d => [d.carte ? 'Carte' : '', d.virement ? 'Virement' : '', d.especes ? 'Espèces' : ''].filter(Boolean).join(' + ') || 'Client en compte seulement';
+  const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${plPayEtat(d)}"><h2>💳 Moyens de paiement proposés sur le site</h2>
+      <p class="muted sm">Cochez ou décochez : le choix apparaît ou disparaît aussitôt de la commande de plateaux sur le site. Le paiement « client en compte » reste toujours proposé.</p>
+      <p><label class="chk"><input type="checkbox" id="plcarte"${d.carte ? ' checked' : ''}> <b>💳 Proposer le paiement par carte bancaire</b></label> <span class="pill ${d.carte ? 'd-accepte' : 'd-refuse'}" id="plcarteetat">${d.carte ? 'Activé' : 'Désactivé'}</span><br><small class="muted">${d.carteLien ? 'Le client paie par le lien de paiement enregistré dans Mon entreprise › Banque et paiement.' : '⚠ Aucun lien de paiement enregistré dans Mon entreprise › Banque et paiement : tant qu’il manque, la carte s’affiche « Bientôt disponible ».'}</small></p>
+      <p><label class="chk"><input type="checkbox" id="plvir"${d.virement ? ' checked' : ''}> <b>🏦 Proposer le paiement par virement instantané</b></label> <span class="pill ${d.virement ? 'd-accepte' : 'd-refuse'}" id="plviretat">${d.virement ? 'Activé' : 'Désactivé'}</span></p>
+      <p><label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>💵 Proposer le paiement en espèces à la livraison</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span><br><small class="muted">Le client paie le livreur (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC.</small></p></section>`;
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
     const L = d.commandes.filter(c => F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
@@ -711,13 +757,13 @@
     const recap = d.recap.length ? `<section class="box" data-plx="recap" data-resume="${d.recap.length} jour${d.recap.length > 1 ? 's' : ''} · ${String(totR).replace('.', ',')} plateau${totR > 1 ? 'x' : ''}"><h2>🧺 À préparer, jour par jour</h2><p class="muted sm">Toutes les commandes <b>validées</b> à livrer, additionnées : pratique pour les achats.</p><div class="pl-jours">${d.recap.map(r => `<article class="pl-jour" data-plx="j-${esc(r.date)}" data-resume="${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''} · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}"><h3>${esc(plJour(r.date))}${r.date === auj ? ' <span class="pill d-envoye">aujourd’hui</span>' : ''}</h3><p class="pl-big">${String(r.plateaux).replace('.', ',')} plateau${r.plateaux > 1 ? 'x' : ''}<small> · ${r.commandes} commande${r.commandes > 1 ? 's' : ''}</small></p>${jauge(r.date)}<ul>${r.parPlateau.map(x => `<li><b>${String(x.n).replace('.', ',')}</b> ${esc(x.nom)}</li>`).join('')}</ul>${r.parChoix.length ? `<details><summary>Choix des clients (boissons, entrées…)</summary><ul>${r.parChoix.map(x => `<li><b>${x.n} ×</b> ${esc(x.nom)}</li>`).join('')}</ul></details>` : ''}</article>`).join('')}</div></section>` : '';
     const etatAl = c => c.statut !== 'accepte' ? '<span class="pill d-relance">⏳ Pas encore signée</span>' : c.alerteLe ? `<span class="pill d-accepte" title="${esc((c.envois || []).map(e => `${e.nom} · ${e.canal === 'sms' ? 'SMS' : 'e-mail'}${e.ok ? '' : ' (échec)'}`).join('\n'))}">✓ Équipe prévenue · ${esc(dateFr(c.alerteLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : '<span class="pill d-refuse">Équipe pas encore prévenue</span>';
     const qui = c => { const n = [...new Set((c.envois || []).filter(e => e.ok).map(e => e.nom))]; return n.length ? `<small class="vt-sub">→ ${esc(n.join(', '))}</small>` : ''; };
-    const rows = L.map(c => `<tr${c.statut === 'accepte' && c.etatPaiement === 'nonpaye' ? ' class="pl-np"' : ''}><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(c.horaire || 'matin, 9 h 30 – 12 h 30')}</small></td>
+    const rows = L.map(c => `<tr${c.statut === 'accepte' && c.etatPaiement === 'nonpaye' ? ' class="pl-np"' : ''}><td class="nw"><b>${c.date ? esc(dateFr(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b><small class="vt-sub">${esc(String(c.horaire || 'entre 10 h et 12 h').replace(/^Livraison /i, ''))}</small></td>
       <td><b>${esc(c.client.nom || '—')}</b>${c.client.societe ? `<small class="vt-sub">${esc(c.client.societe)}</small>` : ''}<small class="vt-sub">${esc([c.adresse.cp, c.adresse.ville].filter(Boolean).join(' '))}</small><small class="vt-sub pl-ct">${c.client.tel ? '📱 ' + esc(c.client.tel) : '<span class="pl-sans">📱 pas de portable</span>'} · ${c.client.email ? '✉ ' + esc(c.client.email) : '<span class="pl-sans">✉ pas d’e-mail</span>'}${c.clientId && (!c.client.tel || !c.client.email) ? ` <a class="lnk" href="#/clients/${esc(c.clientId)}?edit=1">Compléter</a>` : ''}</small></td>
       <td><b>${String(c.nbPlateaux).replace('.', ',')} plateau${c.nbPlateaux > 1 ? 'x' : ''}</b><small class="vt-sub">${c.plateaux.filter(x => !x.menu).map(x => `${String(x.qte).replace('.', ',')} ${esc(x.nom)}`).join(' · ')}</small>${c.plateaux.filter(x => x.menu).map(x => plMenuHtml(x)).join('')}</td>
       <td class="nw n">${euros(c.ttcCents)}<small class="vt-sub"><a href="#/devis/${esc(c.devisId)}">${esc(c.numero)}</a></small>${c.paiement === 'especes' || c.especesCents ? '<small class="vt-sub"><span class="pill d-relance" title="Le livreur encaisse le montant en espèces (appoint demandé)">💵 Espèces à la livraison</span></small>' : c.paiement === 'carte' ? '<small class="vt-sub">💳 Carte</small>' : c.paiement === 'virement' ? '<small class="vt-sub">🏦 Virement</small>' : ''}${c.statut === 'accepte' ? plPayeHtml(c) : ''}</td>
       <td>${etatAl(c)}${qui(c)}</td>
       <td class="pl-lv">${plCaseLivreur(c, d)}</td>
-      <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button>${c.statut === 'accepte' ? `<select class="pl-facsel" data-plfac="${esc(c.devisId)}" aria-label="Envoyer la facture"><option value="">🧾 ${c.factures?.some(f => f.envoyeeLe) ? 'Renvoyer la facture' : 'Envoyer la facture'}…</option><option value="email"${c.client.email ? '' : ' disabled'}>par e-mail</option><option value="sms"${c.client.tel ? '' : ' disabled'}>par SMS</option><option value="les2"${c.client.email && c.client.tel ? '' : ' disabled'}>par e-mail et SMS</option></select>${(c.factures || []).map(f => `<small class="vt-sub"><a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.envoyeeLe ? ' · envoyée le ' + esc(dateFr(f.envoyeeLe, { day: 'numeric', month: 'short' })) : ' · pas encore envoyée'}</small>`).join('')}` : ''}</td></tr>`).join('');
+      <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button><div class="pl-bonw"><a class="btn ghost sm pl-bon" target="_blank" rel="noopener" href="${A}/plateaux/${encodeURIComponent(c.devisId)}/bon" title="Ouvre le bon de commande A4 (client, livraison, plateaux, montant, paiement, livreur) et lance l’impression">🖨 Imprimer le bon de commande</a></div>${c.statut === 'accepte' ? `<select class="pl-facsel" data-plfac="${esc(c.devisId)}" aria-label="Envoyer la facture"><option value="">🧾 ${c.factures?.some(f => f.envoyeeLe) ? 'Renvoyer la facture' : 'Envoyer la facture'}…</option><option value="email"${c.client.email ? '' : ' disabled'}>par e-mail</option><option value="sms"${c.client.tel ? '' : ' disabled'}>par SMS</option><option value="les2"${c.client.email && c.client.tel ? '' : ' disabled'}>par e-mail et SMS</option></select>${(c.factures || []).map(f => `<small class="vt-sub"><a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.envoyeeLe ? ' · envoyée le ' + esc(dateFr(f.envoyeeLe, { day: 'numeric', month: 'short' })) : ' · pas encore envoyée'}</small>`).join('')}` : ''}</td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
     const nNp = L.filter(c => c.statut === 'accepte' && c.etatPaiement === 'nonpaye').length;
     return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box" data-plx="commandes" data-plx-def="1" data-resume="${L.length} commande${L.length > 1 ? 's' : ''}${nNp ? ` · ⛔ ${nNp} non payée${nNp > 1 ? 's' : ''}` : ''}"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
@@ -767,8 +813,202 @@
     paye: '<span class="pill d-accepte pl-paye">✅ Payée</span>',
     compte: '<span class="pill d-envoye pl-paye" title="Client en compte : il paie sur facture, à 30 jours">💳 Client en compte</span>',
     especes: `<span class="pill d-relance pl-paye">💶 ${euros(c.encaisserCents)} à encaisser à la livraison</span>`,
-    nonpaye: `<span class="pl-nonpaye">⛔ NON PAYÉE${c.resteCents ? ' · ' + euros(c.resteCents) : ''}<br><small>Encaisser avant de livrer</small></span>${c.compteBloque ? `<small class="vt-sub pl-sans">Compte bloqué : ${esc(c.compteBloque)}</small>` : ''}<a class="lnk sm" href="#/devis/${esc(c.devisId)}">Noter le paiement</a>`,
+    apres: `<span class="pill d-envoye pl-paye" title="Le client règle après la livraison (virement, chèque…) : on livre, la facture suit">🧾 À régler après la livraison${c.resteCents ? ' · ' + euros(c.resteCents) + ' TTC' : ''}</span><a class="lnk sm" href="#/devis/${esc(c.devisId)}">Noter le paiement</a> <button type="button" class="lnk sm" data-plapres="${esc(c.devisId)}" data-on="0">Annuler</button>`,
+    nonpaye: `<span class="pl-nonpaye">⛔ NON PAYÉE${c.resteCents ? ' · ' + euros(c.resteCents) : ''}<br><small>Encaisser avant de livrer</small></span>${c.compteBloque ? `<small class="vt-sub pl-sans">Compte bloqué : ${esc(c.compteBloque)}</small>` : ''}<a class="lnk sm" href="#/devis/${esc(c.devisId)}">Noter le paiement</a>${c.statut === 'accepte' ? `<button type="button" class="btn ghost sm" data-plapres="${esc(c.devisId)}" data-on="1" title="Le client règle après la livraison (virement, chèque…) : la commande reste dans les bons de commande, marquée « À régler », et le livreur livre normalement">🧾 Il paie après la livraison</button>` : ''}`,
   })[c.etatPaiement] || '';
+  /* ---------- Mise à disposition de plateaux chez les restaurateurs (Jean-Luc, 2026-12-03) ----------
+     Plateaux vides déposés chez chaque restaurateur (date, nombre, livreur), comptages sur place, reprises,
+     comparés aux plateaux qu'on lui a fait remplir pour nos commandes validées. */
+  const PPR_ETAT = {
+    ok: ['✅ Ça correspond', 'd-accepte'], verifier: ['🔍 À vérifier sur place', 'd-relance'], manque: ['⚠ Des plateaux manquent', 'd-refuse'],
+    negatif: ['⚠ Plus de plateaux remplis que déposés', 'd-refuse'], vide: ['Aucun dépôt enregistré', 'd-envoye'],
+  };
+  const pprJour = d => d ? dateFr(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const pprN = n => `${n} plateau${Math.abs(n) > 1 ? 'x' : ''}`;
+  /* SMS envoyés au restaurateur (Jean-Luc, 2026-12-03) : statut sur chaque ligne, et la liste des échanges */
+  const pprHeure = at => `${dateFr(at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} à ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  const pprSmsLigne = (p, l) => {
+    const s = (p.echanges || []).filter(x => x.mouvementId === l.id).pop();
+    const etat = s ? (s.ok ? `📲 SMS envoyé au restaurateur le ${esc(pprHeure(s.at))}${s.test ? ' (mode test)' : ''}` : `<span class="pl-sans">⚠ SMS non parti${s.erreur ? ' : ' + esc(s.erreur) : ''}</span>`) : '<span class="muted">Pas de SMS envoyé</span>';
+    return `<br><small class="ppr-sms">${etat} · <button type="button" class="lnk" data-pprsms="${esc(p.id)}|${esc(l.id)}">${s ? 'Renvoyer' : 'Envoyer'} le SMS</button></small>`;
+  };
+  const pprEchanges = p => (p.echanges || []).length ? `<details class="ppr-h"><summary>💬 Échanges avec le restaurateur (${p.echanges.length} SMS)</summary><ul class="ppr-ech">${p.echanges.slice().reverse().map(x => `<li><small class="muted">${esc(pprHeure(x.at))} · au ${esc(x.a)}${x.par ? ' · par ' + esc(x.par) : ''} · ${x.ok ? (x.test ? '✅ mode test, rien n’est vraiment parti' : '✅ envoyé') : `<span class="pl-sans">⚠ non parti${x.erreur ? ' : ' + esc(x.erreur) : ''}</span>`}</small><p>${esc(x.texte)}</p></li>`).join('')}</ul></details>` : '';
+  /* corrections d'une ligne : avant → après, qui, quand, pourquoi */
+  const PPR_CHAMP = { nombre: 'nombre', date: 'date', livreur: 'livreur', note: 'remarque' };
+  const pprCorrections = l => (l.corrections || []).map(c => `<br><small class="ppr-corr">✏ Corrigé le ${esc(pprHeure(c.at))}${c.par ? ' par ' + esc(c.par) : ''} : ${Object.keys(c.apres || {}).map(k => `${PPR_CHAMP[k] || k} ${esc(k === 'date' ? pprJour(c.avant[k]) : String(c.avant[k] ?? '') || '—')} → <b>${esc(k === 'date' ? pprJour(c.apres[k]) : String(c.apres[k] ?? '') || '—')}</b>`).join(', ')}${c.motif ? ` · « ${esc(c.motif)} »` : ''}</small>`).join('');
+  function plPrets(D) {
+    if (!D) return '';
+    const P = D.partenaires, nomPl = new Map(D.plateaux.map(x => [x.slug, x.nom]));
+    const tot = P.reduce((a, p) => ({ deposes: a.deposes + p.etat.deposes - p.etat.repris, utilises: a.utilises + p.etat.utilises, solde: a.solde + p.etat.solde, disparus: a.disparus + p.etat.disparus, valeur: a.valeur + p.etat.valeurDisparusCents }), { deposes: 0, utilises: 0, solde: 0, disparus: 0, valeur: 0 });
+    const optsType = D.types.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('');
+    const ligne = (p, l) => {
+      if (l.type === 'commande') return `<tr class="ppr-cmd"><td>${esc(pprJour(l.date))}</td><td>🍱 Notre commande ${l.devisId ? `<a href="#/devis/${esc(l.devisId)}">${esc(l.numero || 'devis')}</a>` : ''}${l.client ? ` · <small>${esc(l.client)}</small>` : ''}</td><td class="n">− ${l.nombre}</td><td class="n">${l.solde}</td><td></td></tr>`;
+      const quoi = l.type === 'livraison' ? `🚚 <b>Dépôt de plateaux vides</b>${l.livreur ? ` · livrés par <b>${esc(l.livreur)}</b>` : ''}`
+        : l.type === 'reprise' ? `↩ <b>Plateaux repris</b>${l.livreur ? ` par ${esc(l.livreur)}` : ''}`
+        : `🔍 <b>Comptage sur place</b> : ${pprN(l.nombre)} vides${l.livreur ? ` (compté par ${esc(l.livreur)})` : ''}<br><small class="${l.ecart > 0 ? 'pl-sans' : 'muted'}">${l.ecart > 0 ? `<b>⚠ Il en manque ${l.ecart}</b> : on en attendait ${l.attendu}. Utilisés pour d’autres clients ?` : l.ecart < 0 ? `${-l.ecart} de plus que prévu (on en attendait ${l.attendu}).` : `✅ Exactement le nombre attendu (${l.attendu}).`}</small>`;
+      const nb = l.type === 'livraison' ? '+ ' + l.nombre : l.type === 'reprise' ? '− ' + l.nombre : `= ${l.nombre}`;
+      return `<tr class="ppr-${esc(l.type)}${l.ecart > 0 ? ' pl-retard' : ''}"><td>${esc(pprJour(l.date))}</td><td>${quoi}${l.note ? `<br><small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.par ? `<br><small class="muted">Saisi par ${esc(l.par)}</small>` : ''}${pprCorrections(l)}${pprSmsLigne(p, l)}</td><td class="n">${nb}</td><td class="n">${l.solde}</td><td class="ppr-act"><button type="button" class="btn ghost sm" data-pprmod="${esc(p.id)}|${esc(l.id)}" title="Corriger cette ligne">✏</button> <button type="button" class="btn ghost sm" data-pprdelm="${esc(p.id)}|${esc(l.id)}" title="Effacer cette ligne">🗑</button></td></tr>
+        <tr class="ppr-modl" data-pprmodl="${esc(l.id)}" hidden><td colspan="5"><form class="ppr-f ppr-mod" data-pprmodf="${esc(p.id)}|${esc(l.id)}"><h4>✏ Corriger cette ligne</h4><div class="ppr-fl">
+          <label>Date<input type="date" name="date" value="${esc(l.date)}" max="${esc(D.aujourdhui)}" required></label>
+          <label>Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${l.nombre}" required></label>
+          <label>${l.type === 'comptage' ? 'Compté par' : l.type === 'reprise' ? 'Repris par' : 'Livreur'}<input name="livreur" list="ppr-livreurs" value="${esc(l.livreur || '')}" autocomplete="off"></label>
+          <label class="ppr-note">Pourquoi cette correction ?<input name="motif" maxlength="200" placeholder="Ex. erreur de saisie, il n’y en avait que 5"></label></div>
+          <input type="hidden" name="note" value="${esc(l.note || '')}">
+          <label class="chk ppr-chk"><input type="checkbox" name="sms"${p.tel ? ' checked' : ' disabled'}> 📲 Envoyer un SMS rectificatif au restaurateur${p.tel ? '' : ' (pas de portable dans sa fiche)'}</label>
+          <div class="row pl-btns"><button type="button" class="btn ghost sm" data-pprmodx="${esc(l.id)}">Annuler</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer la correction</button></div></form></td></tr>`;
+    };
+    const carte = p => {
+      const e = p.etat, [et, cl] = PPR_ETAT[e.statut] || ['', ''];
+      /* replié par défaut (Jean-Luc, 2026-12-03) : seulement le nom et « (N plateaux en stock) » */
+      const stock = `(${pprN(e.solde)} en stock)`;
+      const alerte = e.statut === 'manque' ? `<p class="ppr-alerte"><b>⚠ Au comptage du ${esc(pprJour(e.dernierComptage.date))}, il manquait ${pprN(e.dernierComptage.ecart)}</b> : on en attendait ${e.dernierComptage.attendu} (dépôts moins nos commandes), il y en avait ${e.dernierComptage.nombre}. Ils ont sans doute servi à d’autres clients que Magnolia.${p.prixCents ? ` Soit environ <b>${euros(e.dernierComptage.ecart * p.prixCents)} HT</b> de plateaux.` : ''}</p>`
+        : e.statut === 'negatif' ? `<p class="ppr-alerte">⚠ Nos commandes ont utilisé <b>${pprN(-e.solde)} de plus</b> que les plateaux déposés : un dépôt n’a peut-être pas été enregistré, ou le restaurateur a utilisé ses propres plateaux.</p>`
+        : e.statut === 'verifier' ? `<p class="ppr-info">🔍 ${e.dernierComptage ? `Dernier comptage il y a ${e.joursDepuisComptage} jours.` : 'Aucun comptage pour l’instant.'} Lors du prochain passage, comptez les plateaux vides chez lui et enregistrez « Comptage sur place » : l’écart avec les ${e.solde} attendus dira s’il les utilise pour ses propres clients.</p>` : '';
+      const besoin = e.manque ? `<p class="ppr-alerte">📦 <b>Prévoir ${pprN(e.manque)} de plus</b> avant le ${esc(pprJour(e.manqueLe))} : nos commandes validées à venir en demandent ${e.aVenir}, il n’en reste que ${Math.max(0, e.solde)} chez lui.</p>` : '';
+      const suivis = p.slugs.map(x => nomPl.get(x) || x);
+      return `<article class="pl-cpt ppr${e.statut === 'manque' || e.statut === 'negatif' ? ' bloque' : ''}" data-plx="r-${esc(p.id)}" data-resume=""><div class="pl-cpt-h"><div><h3><input type="checkbox" class="ppr-sel" data-pprsel="${esc(p.id)}" aria-label="Sélectionner ${esc(p.nom)}"> 🤝 ${esc(p.nom)} <span class="ppr-stock${e.solde <= 0 ? ' zero' : ''}">${esc(stock)}</span></h3><small class="muted">${[p.contact, p.tel, p.email].filter(Boolean).map(esc).join(' · ') || 'Pas de coordonnées'}${e.debut ? ` · suivi depuis le ${esc(pprJour(e.debut))}` : ''}</small></div><span class="pill ${cl}">${et}</span></div>
+        <div class="ppr-k"><div><b>${e.deposes - e.repris}</b><small>déposés chez lui${e.repris ? ` (dont ${e.repris} repris)` : ''}</small></div><div><b>${e.utilises}</b><small>remplis pour nos commandes</small></div><div class="ppr-sol"><b>${e.solde}</b><small>devraient être chez lui</small></div><div><b>${e.aVenir}</b><small>pour nos commandes à venir</small></div>${e.disparus ? `<div class="ppr-dis"><b>${e.disparus}</b><small>disparus au total${p.prixCents ? ` · ≈ ${euros(e.disparus * p.prixCents)} HT` : ''}</small></div>` : ''}</div>
+        ${alerte}${besoin}
+        <p class="muted sm">Plateaux qu’il prépare pour nous : ${suivis.length ? `<b>${suivis.map(esc).join(', ')}</b>${p.auto ? ' <small>(trouvés d’après les fiches produits / Qui prévenir)</small>' : ''}` : '<b class="pl-sans">aucun choisi : cochez-les dans « Sa fiche » pour que nos commandes soient comptées</b>'}.</p>
+        <form class="ppr-f" data-pprmv="${esc(p.id)}"><h4>➕ Enregistrer</h4><div class="ppr-fl">
+          <label>Quoi<select name="type">${optsType}</select></label>
+          <label>Date<input type="date" name="date" value="${esc(D.aujourdhui)}" max="${esc(D.aujourdhui)}" required></label>
+          <label>Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" placeholder="Ex. 50" required></label>
+          <label><span data-pprliv>Livreur (qui les a livrés)</span><input name="livreur" list="ppr-livreurs" placeholder="Tapez ou choisissez" autocomplete="off"></label>
+          <label class="ppr-note">Remarque<input name="note" maxlength="300" placeholder="Facultatif"></label>
+          <button type="submit" class="btn vt-or">💾 Enregistrer</button></div>
+          <label class="chk ppr-chk"><input type="checkbox" name="sms"${p.tel ? ' checked' : ' disabled'}> 📲 Envoyer aussitôt un SMS au restaurateur (nombre, date, livreur et son téléphone)${p.tel ? ` au <b>${esc(p.tel)}</b>` : ' : <span class="pl-sans">ajoutez son portable dans « Sa fiche »</span>'}</label></form>
+        <details class="ppr-h"${e.historique.length ? ' open' : ''}><summary>📜 Historique (${e.historique.length} ligne${e.historique.length > 1 ? 's' : ''})</summary>${e.historique.length ? `<div class="ppr-tw"><table class="pl-cpt-t"><thead><tr><th>Date</th><th>Quoi</th><th class="n">Plateaux</th><th class="n">Chez lui après</th><th></th></tr></thead><tbody>${e.historique.map(l => ligne(p, l)).join('')}</tbody></table></div>` : '<p class="muted">Rien pour l’instant : enregistrez le premier dépôt de plateaux.</p>'}
+          ${e.avenir.length ? `<p class="muted sm" style="margin-top:10px">À venir (commandes validées) : ${e.avenir.map(c => `${esc(pprJour(c.date))} · ${pprN(c.nombre)}${c.devisId ? ` (<a href="#/devis/${esc(c.devisId)}">${esc(c.numero || 'devis')}</a>)` : ''}`).join(' ; ')}</p>` : ''}</details>
+        ${pprEchanges(p)}
+        <details class="ppr-fiche"><summary>✏ Sa fiche (coordonnées, plateaux qu’il prépare, prix d’un plateau vide)</summary><form data-pprfiche="${esc(p.id)}">
+          <div class="ppr-fl"><label>Nom du restaurateur<input name="nom" value="${esc(p.nom)}" required></label><label>Contact<input name="contact" value="${esc(p.contact || '')}" placeholder="Prénom NOM"></label><label>Portable<input name="tel" value="${esc(p.tel || '')}" inputmode="tel"></label><label>E-mail<input name="email" type="email" value="${esc(p.email || '')}"></label><label>Prix d’un plateau vide (€ HT)<input name="prix" inputmode="decimal" value="${esc(((p.prixCents ?? D.prixDefautCents) / 100).toFixed(2).replace('.', ','))}"></label></div>
+          <p class="sm"><b>Plateaux qu’il remplit pour nous</b> <small class="muted">(seules nos commandes de ces plateaux sont comptées)</small></p>
+          <div class="ppr-pl">${D.plateaux.map(x => `<label class="chk"><input type="checkbox" name="pl" value="${esc(x.slug)}"${p.slugs.includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}${x.masque ? ' <small class="muted">(plus en vente)</small>' : ''}</label>`).join('')}</div>
+          <label class="ppr-note">Remarque<input name="note" value="${esc(p.note || '')}" maxlength="500"></label>
+          <div class="row pl-btns"><button type="button" class="btn ghost sm" data-pprdel="${esc(p.id)}">🗑 Retirer ce restaurateur</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer la fiche</button></div></form></details></article>`;
+    };
+    return `<section class="box hl pl-cpt-tot"><div><p class="rk-eye">Plateaux vides chez nos restaurateurs</p><h2>${pprN(tot.solde)}</h2><p class="muted sm">devraient être chez eux en ce moment : ${tot.deposes} déposés, ${tot.utilises} remplis pour nos commandes${tot.disparus ? ` · <b class="pl-sans">${tot.disparus} disparus aux comptages (≈ ${euros(tot.valeur)} HT)</b>` : ''}.</p></div><div class="pl-cpt-n"><b>${P.length}</b><small>restaurateur${P.length > 1 ? 's' : ''} suivi${P.length > 1 ? 's' : ''}</small></div></section>
+      <section class="box" data-plx="ppr-aide" data-resume="Comment ça marche"><h2>💡 Comment ça marche</h2><ol class="sm ppr-aide">
+        <li>À chaque <b>dépôt de plateaux vides</b> chez un restaurateur, enregistrez la date, le nombre et le livreur.</li>
+        <li>Chaque commande validée de <b>ses plateaux</b> (à partir du premier dépôt) est déduite toute seule, le jour de la livraison.</li>
+        <li>De temps en temps, <b>comptez les plateaux vides</b> chez lui et enregistrez « Comptage sur place » : s’il en manque par rapport au chiffre attendu, ils ont servi à autre chose que nos commandes.</li></ol></section>
+      ${P.length ? `<section class="box ppr-dic"><h2>🎤 Dicter un dépôt</h2><p class="muted sm">Appuyez sur 🎤 et dites par exemple : <i>« Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard »</i>. Vous pouvez aussi l’écrire, ou utiliser le micro du clavier de l’iPhone. Vous vérifiez, puis un clic enregistre et envoie le SMS.</p>
+        <div class="ppr-dic-l"><textarea id="ppr-dic" rows="2" placeholder="Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard"></textarea><div class="ppr-dic-b"><button type="button" class="btn vt-or ppr-mic" id="ppr-mic" title="Dicter">🎤</button><button type="button" class="btn ghost sm" id="ppr-lire">Analyser ›</button></div></div><p id="ppr-dicmsg" class="sm"></p><div id="ppr-dicres"></div></section>` : ''}
+      <section class="box" data-plx="ppr-liste" data-plx-def="1" data-resume="${P.length} restaurateur${P.length > 1 ? 's' : ''}"><h2>🤝 Restaurateur par restaurateur</h2>
+        <form class="ppr-add" data-ppradd><label for="ppr-nom">Ajouter un restaurateur : tapez son nom</label><div class="row"><input id="ppr-nom" name="nom" list="ppr-props" placeholder="Nom du restaurant ou du traiteur" autocomplete="off" required><button type="submit" class="btn vt-or">➕ Ajouter</button></div>
+        ${D.propositions.length ? `<p class="muted sm">Déjà connus : ${D.propositions.slice(0, 12).map(x => `<button type="button" class="lnk" data-pprprop="${esc(x.nom)}">${esc(x.nom)}</button>`).join(' · ')}</p>` : ''}</form>
+        ${P.length ? `<div class="ppr-selbar"><label class="chk"><input type="checkbox" id="ppr-tout"> Tout cocher</label><button type="button" class="btn ghost sm ppr-selret" id="ppr-retirer" disabled>🗑 Retirer la sélection</button></div>` : ''}
+        ${P.length ? P.map(carte).join('') : '<p class="muted">Aucun restaurateur pour l’instant : ajoutez celui chez qui vous déposez des plateaux.</p>'}</section>
+      <datalist id="ppr-livreurs">${D.livreurs.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="ppr-props">${D.propositions.map(x => `<option value="${esc(x.nom)}">${esc(x.source)}</option>`).join('')}</datalist>`;
+  }
+  /* dictée : la phrase lue par le serveur → récapitulatif à vérifier (champs manquants en rouge) → enregistrer + SMS */
+  function pprDictee(D) {
+    const ta = $('#ppr-dic'), res = $('#ppr-dicres'), msg = $('#ppr-dicmsg'); if (!ta) return;
+    const lire = async () => {
+      const texte = ta.value.trim(); if (!texte) return;
+      let x; try { x = await api(A + '/plateaux/prets/dicter', { method: 'POST', body: { texte } }); } catch (e) { toast(e.message, true); return; }
+      const P = D.partenaires.find(p => p.id === x.partenaireId);
+      const manque = k => !x[k] && x[k] !== 0 ? ' ppr-manque' : '';
+      res.innerHTML = `<form class="ppr-f ppr-recap" id="ppr-recap"><h4>✅ Vérifiez avant d’enregistrer</h4><div class="ppr-fl">
+        <label class="${manque('partenaireId')}">Restaurateur<select name="partenaire"><option value="">— Choisir —</option>${D.partenaires.map(p => `<option value="${esc(p.id)}"${p.id === x.partenaireId ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label>
+        <label>Quoi<select name="type">${D.types.map(([k, l]) => `<option value="${esc(k)}"${k === x.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label class="${x.date > D.aujourdhui ? ' ppr-manque' : ''}">Date<input type="date" name="date" value="${esc(x.date)}" max="${esc(D.aujourdhui)}" required></label>
+        <label class="${manque('nombre')}">Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${x.nombre ?? ''}" required></label>
+        <label class="${manque('livreur')}">Livreur<input name="livreur" list="ppr-livreurs" value="${esc(x.livreur)}" autocomplete="off"></label></div>
+        ${x.date > D.aujourdhui ? '<p class="pl-sans sm">⚠ Cette date est dans le futur : corrigez-la.</p>' : ''}
+        <label class="chk ppr-chk"><input type="checkbox" name="sms" checked> 📲 Envoyer aussitôt le SMS au restaurateur</label>
+        <div class="row pl-btns"><button type="button" class="btn ghost sm" id="ppr-recapx">Annuler</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer${P?.tel ? ' et envoyer le SMS' : ''}</button></div></form>`;
+      const f = $('#ppr-recap');
+      $('#ppr-recapx').onclick = () => { res.innerHTML = ''; };
+      f.onsubmit = async e => {
+        e.preventDefault();
+        if (!f.partenaire.value) { toast('Choisissez le restaurateur.', true); return; }
+        const b = f.querySelector('button[type=submit]'); b.disabled = true;
+        try {
+          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.partenaire.value) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: '🎤 ' + texte.slice(0, 280), sms: !!f.sms.checked } });
+          const s = r.sms?.echange;
+          toast(`Enregistré pour ${D.partenaires.find(p => p.id === f.partenaire.value)?.nom || 'le restaurateur'}.` + (s ? (s.ok ? ` SMS envoyé${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : r.sms?.erreur ? ' Pas de SMS : son portable n’est pas dans sa fiche.' : ''), !!s && !s.ok);
+          render();
+        } catch (err) { toast(err.message, true); b.disabled = false; }
+      };
+    };
+    $('#ppr-lire').onclick = lire;
+    micPour($('#ppr-mic'), ta, msg, lire);
+  }
+  function plPretsBrancher() {
+    const D = PL.prets; if (!D) return;
+    /* cases à cocher : retirer plusieurs restaurateurs d'un coup */
+    const cases = $$('[data-pprsel]'), btR = $('#ppr-retirer'), tout = $('#ppr-tout');
+    const majSel = () => { const n = cases.filter(c => c.checked).length; if (btR) { btR.disabled = !n; btR.textContent = n ? `🗑 Retirer la sélection (${n})` : '🗑 Retirer la sélection'; } if (tout) tout.checked = n > 0 && n === cases.length; };
+    cases.forEach(c => { c.addEventListener('change', majSel); c.addEventListener('click', e => e.stopPropagation()); });
+    tout?.addEventListener('change', () => { cases.forEach(c => { c.checked = tout.checked; }); majSel(); });
+    btR?.addEventListener('click', async () => {
+      const ids = cases.filter(c => c.checked).map(c => c.dataset.pprsel), L = D.partenaires.filter(p => ids.includes(p.id));
+      const enStock = L.filter(p => p.etat.solde > 0);
+      if (!confirm(`Retirer ${L.length > 1 ? `ces ${L.length} restaurateurs` : L[0]?.nom || 'ce restaurateur'} du suivi des plateaux, avec leur historique ?\n${L.map(p => '• ' + p.nom).join('\n')}${enStock.length ? `\n\n⚠ Attention, encore des plateaux en stock chez : ${enStock.map(p => `${p.nom} (${p.etat.solde})`).join(', ')}.` : ''}\n\nLeurs fiches contacts et fournisseurs ne sont pas touchées.`)) return;
+      btR.disabled = true;
+      try { const r = await api(A + '/plateaux/prets/retirer', { method: 'POST', body: { ids } }); toast(`${r.retires} restaurateur${r.retires > 1 ? 's' : ''} retiré${r.retires > 1 ? 's' : ''} du suivi.`); render(); }
+      catch (e) { toast(e.message, true); majSel(); }
+    });
+    pprDictee(D);
+    const ajouter = async nom => {
+      const pr = D.propositions.find(x => x.nom.toLowerCase() === nom.trim().toLowerCase()) || {};
+      try { await api(A + '/plateaux/prets', { method: 'POST', body: { nom, contact: pr.contact || '', tel: pr.tel || '', email: pr.email || '', plateaux: pr.plateaux || [] } }); toast(`${nom} ajouté : enregistrez maintenant le premier dépôt de plateaux.`); render(); }
+      catch (e) { toast(e.message, true); }
+    };
+    $('[data-ppradd]')?.addEventListener('submit', e => { e.preventDefault(); const v = e.target.nom.value.trim(); if (v) ajouter(v); });
+    $$('[data-pprprop]').forEach(b => b.addEventListener('click', () => ajouter(b.dataset.pprprop)));
+    $$('[data-pprmv]').forEach(f => {
+      const lib = f.querySelector('[data-pprliv]'), maj = () => { lib.textContent = { livraison: 'Livreur (qui les a livrés)', comptage: 'Compté par', reprise: 'Repris par' }[f.type.value]; };
+      f.type.addEventListener('change', maj);
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const b = f.querySelector('button[type=submit]'); b.disabled = true;
+        try {
+          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.dataset.pprmv) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: f.note.value.trim(), sms: !!f.sms.checked } });
+          const s = r.sms?.echange, smsTxt = s ? (s.ok ? ` SMS envoyé au restaurateur${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : '';
+          toast((f.type.value === 'livraison' ? `Dépôt de ${pprN(+f.nombre.value)} enregistré.` : f.type.value === 'comptage' ? 'Comptage enregistré : l’écart est calculé.' : 'Reprise enregistrée.') + smsTxt, !!s && !s.ok);
+          render();
+        } catch (err) { toast(err.message, true); b.disabled = false; }
+      });
+    });
+    $$('[data-pprfiche]').forEach(f => f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const prix = Math.round(parseFloat(String(f.prix.value).replace(',', '.')) * 100);
+      try {
+        await api(A + '/plateaux/prets', { method: 'POST', body: { id: f.dataset.pprfiche, nom: f.nom.value.trim(), contact: f.contact.value.trim(), tel: f.tel.value.trim(), email: f.email.value.trim(), prixCents: Number.isFinite(prix) ? prix : undefined, note: f.note.value.trim(), plateaux: [...f.querySelectorAll('[name=pl]:checked')].map(i => i.value) } });
+        toast('Fiche enregistrée.'); render();
+      } catch (err) { toast(err.message, true); }
+    }));
+    $$('[data-pprdel]').forEach(b => b.addEventListener('click', async () => {
+      const p = D.partenaires.find(x => x.id === b.dataset.pprdel);
+      if (!confirm(`Retirer ${p?.nom || 'ce restaurateur'} et tout son historique de plateaux ?`)) return;
+      try { await api(A + '/plateaux/prets/' + encodeURIComponent(b.dataset.pprdel), { method: 'DELETE' }); toast('Restaurateur retiré.'); render(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-pprsms]').forEach(b => b.addEventListener('click', async () => {
+      const [id, mid] = b.dataset.pprsms.split('|'); b.disabled = true;
+      try { const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}/sms`, { method: 'POST' }); toast(r.echange.ok ? `SMS envoyé au restaurateur${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : '⚠ Le SMS n’est pas parti.', !r.echange.ok); render(); }
+      catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+    $$('[data-pprmod]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmod.split('|')[1]}"]`); if (tr) { tr.hidden = !tr.hidden; if (!tr.hidden) tr.querySelector('[name=nombre]').focus(); } }));
+    $$('[data-pprmodx]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmodx}"]`); if (tr) tr.hidden = true; }));
+    $$('[data-pprmodf]').forEach(f => f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const [id, mid] = f.dataset.pprmodf.split('|'), b = f.querySelector('button[type=submit]'); b.disabled = true;
+      try {
+        const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}`, { method: 'PUT', body: { date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: f.note.value, motif: f.motif.value.trim(), sms: !!f.sms.checked } });
+        const s = r.sms?.echange;
+        toast('Correction enregistrée : le stock est recalculé.' + (s ? (s.ok ? ` SMS rectificatif envoyé${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : ''), !!s && !s.ok);
+        render();
+      } catch (err) { toast(err.message, true); b.disabled = false; }
+    }));
+    $$('[data-pprdelm]').forEach(b => b.addEventListener('click', async () => {
+      const [id, mid] = b.dataset.pprdelm.split('|');
+      if (!confirm('Effacer cette ligne ?')) return;
+      try { await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}`, { method: 'DELETE' }); toast('Ligne effacée.'); render(); } catch (e) { toast(e.message, true); }
+    }));
+  }
   function plComptes(d) {
     if (!d) return '';
     const auj = new Date().toISOString().slice(0, 10);
@@ -778,7 +1018,7 @@
       ${g.bloque ? `<p class="pl-sans"><b>⛔ Compte bloqué</b> : ${esc(g.clients.filter(c => c.bloque).map(c => c.raison).join(' ; '))}. Ses nouvelles commandes repassent en paiement immédiat.</p>` : ''}
       ${g.clients.flatMap(c => c.impayes).length ? `<table class="pl-cpt-t"><thead><tr><th>Commande</th><th>Livraison</th><th>Facture</th><th class="n">Reste dû</th></tr></thead><tbody>${g.clients.flatMap(c => c.impayes.map(i => ({ ...i, retard: c.retard }))).map(i => `<tr${i.factures.some(f => i.retard.includes(f.numero)) ? ' class="pl-retard"' : ''}><td><a href="#/devis/${esc(i.devisId)}">${esc(i.numero)}</a></td><td>${esc(i.date ? dateFr(i.date, { day: 'numeric', month: 'short', year: 'numeric' }) : '')}</td><td>${i.factures.map(f => `<a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.echeance ? ` · à payer le ${esc(dateFr(f.echeance, { day: 'numeric', month: 'short' }))}${f.echeance < auj ? ' <b class="pl-sans">en retard</b>' : ''}` : ''}`).join('<br>') || '<span class="muted">pas encore facturée</span>'}</td><td class="n">${euros(i.resteCents)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">Rien à encaisser : tout est réglé.</p>'}</article>`;
     return `<section class="box hl pl-cpt-tot"><div><p class="rk-eye">Notre argent dehors</p><h2>${euros(d.totalCents)}</h2><p class="muted sm">Commandes livrées ou à livrer, pas encore réglées, des clients en compte${d.retardCents ? ` · <b class="pl-sans">dont ${euros(d.retardCents)} en retard</b>` : ''}.</p></div><div class="pl-cpt-n"><b>${d.entreprises.length}</b><small>entreprise${d.entreprises.length > 1 ? 's' : ''} en compte</small></div></section>
-      <section class="box" data-plx="entreprises" data-resume="${d.entreprises.length} entreprise${d.entreprises.length > 1 ? 's' : ''} · ${euros(d.totalCents)} dehors"><h2>💳 Entreprise par entreprise</h2><p class="muted sm">Les règles : entreprises seulement (SIRET), avec un chèque de caution non encaissé d’au moins ${euros(d.plafondCents)} (ou à partir de ${d.minimum} commandes payées), paiement à ${d.delaiJours} jours. <b>Plafond d’impayés = montant de la caution</b> (1 500 € de caution = 1 500 € de commandes ; sans caution : ${euros(d.plafondCents)}). Dès qu’une facture est en retard ou que le plafond est dépassé, le compte est bloqué tout seul et les commandes repassent en paiement immédiat. On met un client en compte sur sa fiche (case « Client en compte »).</p>
+      <section class="box" data-plx="entreprises" data-resume="${d.entreprises.length} entreprise${d.entreprises.length > 1 ? 's' : ''} · ${euros(d.totalCents)} dehors"><h2>💳 Entreprise par entreprise</h2><p class="muted sm">Les règles : entreprises seulement (SIRET), avec <b>un mandat de prélèvement SEPA signé</b> ou <b>un chèque de caution non encaissé</b> d’au moins ${euros(d.plafondCents)}, paiement à ${d.delaiJours} jours. <b>Plafond d’impayés = montant de la caution</b> (1 500 € de caution = 1 500 € de commandes) ; avec un mandat SEPA : le montant choisi à l’ouverture (sinon ${euros(d.plafondCents)}). Dès qu’une facture est en retard ou que le plafond est dépassé, le compte est bloqué tout seul et les commandes repassent en paiement immédiat. On met un client en compte sur sa fiche (case « Client en compte »).</p>
       ${d.entreprises.length ? d.entreprises.map(carte).join('') : '<p class="muted">Aucun client en compte pour l’instant.</p>'}</section>`;
   }
   /* ---------- demandes d'ouverture de compte (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM ---------- */
@@ -794,9 +1034,14 @@
         <small class="muted">${esc(r?.responsable || x.responsable)} · ${esc(r?.tel || x.tel || '')} · ${esc(r?.email || x.email)}${x.site ? ' · ' + esc(x.site) : ''}</small><br>
         <small class="muted">Envoyée le ${esc(dcDate(x.createdAt))}${x.par ? ' par ' + esc(x.par) : ''}${(x.envois || []).length > 1 ? ` · renvoyée ${x.envois.length - 1} fois` : ''}${env?.test ? ' · <b>mode test</b>' : ''}${x.rempliLe ? ` · signée le ${esc(dcDate(x.rempliLe))}` : ''}</small></div>
         <span class="pill ${cl}">${et}</span></div>
-        ${r ? `<div class="dc-r"><span><b>SIRET</b> ${esc(r.siret.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4'))}</span>${r.tva ? `<span><b>TVA</b> ${esc(r.tva)}</span>` : ''}<span><b>Forme</b> ${esc(r.forme)}</span><span><b>Factures</b> ${esc(r.emailFactures)}</span><span><b>Compta</b> ${esc(r.comptaNom)}${r.comptaTel ? ' · ' + esc(r.comptaTel) : ''}</span><span><b>Montant demandé</b> ${euros(r.plafondCents)} → caution ${euros(r.plafondCents)}</span>${r.bonCommande === 'Oui' ? '<span><b>⚠ Bon de commande</b> obligatoire sur les factures</span>' : ''}</div>` : ''}
-        ${x.statut === 'ouvert' ? `<p class="dc-ok">✅ Ouvert le ${esc(dcDate(x.ouverture?.at))}${x.ouverture?.par ? ' par ' + esc(x.ouverture.par) : ''} · caution ${euros(x.ouverture?.cautionCents)}${x.ouverture?.cheque ? ' (chèque n° ' + esc(x.ouverture.cheque) + ')' : ''} · <a href="#/clients/${esc(x.ouverture?.clientId)}">fiche client</a>${x.ouverture?.entrepriseId ? ` · <a href="#/clients/entreprises/${esc(x.ouverture.entrepriseId)}">fiche entreprise</a>` : ''}</p>` : ''}
-        ${x.statut === 'remplie' ? `<form class="dc-ouv" data-dcouv="${esc(x.id)}"><p><b>Quand le chèque de caution est arrivé</b>, notez-le : le compte s’ouvre, son plafond = la caution, et l’entreprise est prévenue par e-mail.</p>
+        ${r ? `<div class="dc-r"><span><b>SIRET</b> ${esc(r.siret.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4'))}</span>${r.tva ? `<span><b>TVA</b> ${esc(r.tva)}</span>` : ''}<span><b>Forme</b> ${esc(r.forme)}</span><span><b>Factures</b> ${esc(r.emailFactures)}</span><span><b>Compta</b> ${esc(r.comptaNom)}${r.comptaTel ? ' · ' + esc(r.comptaTel) : ''}</span><span><b>Montant demandé</b> ${euros(r.plafondCents)}</span><span><b>Garantie</b> ${r.garantie === 'sepa' ? `🏦 prélèvement SEPA${x.mandat ? (x.mandat.signe ? ' · ✅ mandat signé' : ' · ⏳ mandat pas encore signé') : ''}` : `🧾 chèque de caution ${euros(r.plafondCents)}`}</span>${r.bonCommande === 'Oui' ? '<span><b>⚠ Bon de commande</b> obligatoire sur les factures</span>' : ''}</div>` : ''}
+        ${x.statut === 'ouvert' ? `<p class="dc-ok">✅ Ouvert le ${esc(dcDate(x.ouverture?.at))}${x.ouverture?.par ? ' par ' + esc(x.ouverture.par) : ''} · ${x.ouverture?.garantie === 'sepa' ? `mandat SEPA · ${euros(x.ouverture.plafondCents)} de commandes` : `caution ${euros(x.ouverture?.cautionCents)}${x.ouverture?.cheque ? ' (chèque n° ' + esc(x.ouverture.cheque) + ')' : ''}`} · <a href="#/clients/${esc(x.ouverture?.clientId)}">fiche client</a>${x.ouverture?.entrepriseId ? ` · <a href="#/clients/entreprises/${esc(x.ouverture.entrepriseId)}">fiche entreprise</a>` : ''}</p>` : ''}
+        ${x.statut === 'remplie' && r.garantie === 'sepa' ? `<form class="dc-ouv" data-dcouv="${esc(x.id)}" data-sepa="1"><p><b>Garantie par prélèvement SEPA.</b> ${x.mandat?.signe ? '✅ Le mandat est signé : vous pouvez ouvrir le compte (pensez à l’enregistrer dans Qonto, onglet « 🏦 Mandats SEPA »).' : '⏳ L’entreprise n’a pas encore signé son mandat : le compte s’ouvrira quand il sera signé.'}</p>
+          <div class="g4"><label>Montant du compte (€)<input name="plafond" inputmode="decimal" value="${Math.round(r.plafondCents / 100)}" required></label></div>
+          <label class="chk"><input type="checkbox" name="prevenir" checked> Prévenir l’entreprise par e-mail que son compte est ouvert</label>
+          ${x.mandat?.token ? `<p class="muted sm"><a class="lnk" href="/mandat-sepa/${esc(x.mandat.token)}" target="_blank" rel="noopener">🏦 ${x.mandat.signe ? 'Voir le mandat signé' : 'Voir le mandat à signer'}</a></p>` : ''}
+          <button class="btn vt-or"${x.mandat?.signe ? '' : ' disabled'}>💳 Ouvrir le compte</button></form>` : ''}
+        ${x.statut === 'remplie' && r.garantie !== 'sepa' ? `<form class="dc-ouv" data-dcouv="${esc(x.id)}"><p><b>Quand le chèque de caution est arrivé</b>, notez-le : le compte s’ouvre, son plafond = la caution, et l’entreprise est prévenue par e-mail.</p>
           <div class="g4"><label>Caution reçue (€)<input name="caution" inputmode="decimal" value="${Math.round(r.plafondCents / 100)}" required></label><label>N° du chèque<input name="cheque"></label><label>Banque<input name="banque"></label><label>Reçu le<input type="date" name="recueLe" value="${new Date().toLocaleDateString('sv-SE')}"></label></div>
           <label class="chk"><input type="checkbox" name="prevenir" checked> Prévenir l’entreprise par e-mail que son compte est ouvert</label>
           <button class="btn vt-or">💳 Ouvrir le compte</button></form>` : ''}
@@ -805,7 +1050,7 @@
     const opts = D.montants.map(m => `<option value="${m}">${euros(m)} de commandes (caution ${euros(m)})</option>`).join('');
     return `<section class="box hl dc-intro"><div><p class="rk-eye">Ouverture de compte client</p><h2>📝 Envoyer une demande d’ouverture de compte</h2>
       <p class="muted sm">Remplissez ce que vous savez, puis « ✉ Envoyer le mail ». L’entreprise reçoit une lettre avec un bouton vers le formulaire en ligne : elle complète les mentions obligatoires (SIRET, TVA, adresse de facturation, contact comptabilité, mode de règlement…), choisit son montant, accepte les conditions (paiement à 30 jours, pénalités de retard, indemnité de 40 €, caution) et signe à l’écran. Sa réponse arrive ici, et vous êtes prévenu par e-mail et SMS.</p>
-      <p class="dc-regle">🔒 <b>Caution :</b> un chèque non encaissé, d’au moins ${euros(D.minimum)}, que l’on garde. <b>Son montant = le plafond du compte</b> : 1 000 € de caution = 1 000 € de commandes, 1 500 € = 1 500 €, 3 000 € = 3 000 € par mois.</p></div></section>
+      <p class="dc-regle">🔒 <b>Deux garanties, au choix de l’entreprise :</b> 🏦 un <b>mandat de prélèvement SEPA</b> signé en ligne juste après le formulaire (factures prélevées à l’échéance, depuis Qonto), ou 🧾 un <b>chèque de caution</b> non encaissé, d’au moins ${euros(D.minimum)}, déposé au service comptabilité (son montant = le plafond du compte). Le choix SEPA n’apparaît sur le formulaire que lorsque votre identifiant créancier SEPA (ICS) est rempli dans Mon entreprise.</p></div></section>
       <section class="box" data-plx="dc-envoi" data-plx-def="1" data-resume="Entreprise, responsable, téléphone, e-mail, site"><h2>✉ Nouvelle demande</h2>
       <form id="dcForm" class="dc-f"><div class="g2"><label>Nom de l’entreprise *<input name="entreprise" required autocomplete="off"></label><label>Nom du responsable *<input name="responsable" required placeholder="Prénom NOM" autocomplete="off"></label></div>
       <div class="g2"><label>Téléphone<input name="tel" inputmode="tel" autocomplete="off"></label><label>E-mail *<input name="email" type="email" required autocomplete="off"></label></div>
@@ -836,12 +1081,175 @@
     $$('[data-dcref]').forEach(b => b.addEventListener('click', async () => { if (!b.dataset.annuler && !(await confirmer('<p>Refuser cette demande d’ouverture de compte ? L’entreprise n’est pas prévenue.</p>', 'Refuser'))) return; try { await api(`${A}/comptes-demandes/${encodeURIComponent(b.dataset.dcref)}/refuser`, { method: 'POST', body: { annuler: !!b.dataset.annuler } }); render(); } catch (e) { toast(e.message, true); } }));
     $$('[data-dcdel]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<p>Effacer cette demande ? Le lien du formulaire ne marchera plus.</p>', 'Effacer'))) return; try { await api(`${A}/comptes-demandes/${encodeURIComponent(b.dataset.dcdel)}`, { method: 'DELETE' }); render(); } catch (e) { toast(e.message, true); } }));
     $$('[data-dcouv]').forEach(fo => fo.addEventListener('submit', async e => {
-      e.preventDefault(); const o = Object.fromEntries(new FormData(fo)), c = Math.round(parseFloat(String(o.caution).replace(/\s|€/g, '').replace(',', '.')) * 100);
+      e.preventDefault(); const o = Object.fromEntries(new FormData(fo));
+      if (fo.dataset.sepa) { const pl = Math.round(parseFloat(String(o.plafond).replace(/\s|€/g, '').replace(',', '.')) * 100);
+        if (!(pl >= PL.dc.minimum)) return toast(`Le montant du compte est d’au moins ${euros(PL.dc.minimum)}.`, true);
+        if (!(await confirmer(`<p>Ouvrir le compte, garanti par le mandat de prélèvement SEPA, pour <b>${euros(pl)}</b> de commandes en cours ?</p><p class="muted sm">Paiement à 30 jours, prélevé à l’échéance depuis Qonto.</p>`, '💳 Ouvrir le compte'))) return;
+        try { const r = await api(`${A}/comptes-demandes/${encodeURIComponent(fo.dataset.dcouv)}/ouvrir`, { method: 'POST', body: { garantie: 'sepa', plafondCents: pl, prevenir: !!o.prevenir } }); toast('Compte ouvert' + (r.prevenu ? ' : l’entreprise est prévenue.' : '.')); render(); } catch (x) { toast(x.message, true); }
+        return; }
+      const c = Math.round(parseFloat(String(o.caution).replace(/\s|€/g, '').replace(',', '.')) * 100);
       if (!(c >= PL.dc.minimum)) return toast(`La caution est d’au moins ${euros(PL.dc.minimum)}.`, true);
       if (!(await confirmer(`<p>Ouvrir le compte avec une caution de <b>${euros(c)}</b> ?</p><p class="muted sm">Plafond du compte : ${euros(c)} de commandes en cours. Paiement à 30 jours.</p>`, '💳 Ouvrir le compte'))) return;
       try { const r = await api(`${A}/comptes-demandes/${encodeURIComponent(fo.dataset.dcouv)}/ouvrir`, { method: 'POST', body: { cautionCents: c, cheque: o.cheque, banque: o.banque, recueLe: o.recueLe, prevenir: !!o.prevenir } }); toast('Compte ouvert' + (r.prevenu ? ' : l’entreprise est prévenue.' : '.')); render(); }
       catch (x) { toast(x.message, true); }
     }));
+  }
+  /* ---------- mandats de prélèvement SEPA (Jean-Luc, 2026-12-03) : signés en ligne, prélèvements lancés depuis Qonto ---------- */
+  const MS_ETAT = { envoye: ['📨 Envoyé, en attente', 'd-envoye'], signe: ['✅ Signé', 'd-accepte'], revoque: ['⛔ Révoqué', 'd-refuse'], annule: ['⛔ Annulé', 'd-refuse'] };
+  function plSepa(D) {
+    if (!D) return '';
+    const L = D.mandats, dt = x => x ? dateFr(x, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const iban = s => String(s || '').replace(/(.{4})/g, '$1 ').trim();
+    const carte = x => {
+      const r = x.reponse, [et, cl] = MS_ETAT[x.statut] || ['', ''], env = (x.envois || []).slice(-1)[0];
+      return `<article class="dc-c${x.statut === 'signe' && !x.banque ? ' avalider' : ''}" data-ms="${esc(x.id)}"><div class="dc-h"><div><h3>🏢 ${esc(r?.raisonSociale || x.entreprise)}</h3>
+        <small class="muted">${esc(x.responsable)} · ${esc(x.tel || '')} · ${esc(x.email)}</small><br>
+        <small><b>RUM</b> ${esc(x.rum)} · <b>${esc(D.types[x.type]?.court || x.type)}</b> · récurrent</small><br>
+        <small class="muted">${x.demandeId ? 'Créé avec la demande d’ouverture de compte' : `Envoyé le ${esc(dt(x.createdAt))}${x.par ? ' par ' + esc(x.par) : ''}`}${(x.envois || []).length > 1 ? ` · renvoyé ${x.envois.length - 1} fois` : ''}${env?.test ? ' · <b>mode test</b>' : ''}${x.signeLe ? ` · signé le ${esc(dt(x.signeLe))}` : ''}${x.finLe ? ` · ${x.statut === 'revoque' ? 'révoqué' : 'annulé'} le ${esc(dt(x.finLe))}` : ''}</small>
+        ${x.clientId ? `<br><small><a href="#/clients/${esc(x.clientId)}">fiche client</a></small>` : ''}</div>
+        <span class="pill ${cl}">${et}</span></div>
+        ${r ? `<div class="dc-r"><span><b>Titulaire</b> ${esc(r.titulaire)}</span><span><b>IBAN</b> ${esc(iban(r.iban))}</span><span><b>BIC</b> ${esc(r.bic)}</span><span><b>Adresse</b> ${esc(r.adresse)}, ${esc(r.cp)} ${esc(r.ville)}</span><span><b>Signataire</b> ${esc(r.signNom)} (${esc(r.signQualite)}), à ${esc(r.lieu)}</span></div>` : ''}
+        ${x.statut === 'signe' ? `<p class="${x.banque ? 'dc-ok' : 'mo-alerte'}">${x.banque ? `✅ Enregistré dans Qonto le ${esc(dt(x.banque.at))}${x.banque.par ? ' par ' + esc(x.banque.par) : ''}` : '⚠ À enregistrer dans Qonto avant le premier prélèvement'}${x.type === 'B2B' ? ' · <b>B2B :</b> le client doit aussi le faire enregistrer par sa banque' : ''}</p>` : ''}
+        <div class="dc-a"><a class="btn ghost sm" href="${esc(x.lien)}" target="_blank" rel="noopener">${r ? '📄 Voir le mandat signé / PDF' : '👁 Voir le mandat'}</a>${x.statut === 'envoye' ? `<button type="button" class="btn ghost sm" data-msre="${esc(x.id)}">✉ Renvoyer l’e-mail</button><button type="button" class="btn ghost sm" data-dccopie="${esc(x.lien)}">🔗 Copier le lien</button><button type="button" class="btn ghost sm" data-mset="annuler" data-id="${esc(x.id)}">⛔ Annuler</button>` : ''}${x.statut === 'signe' ? `<button type="button" class="btn ghost sm" data-mset="banque" data-fait="${x.banque ? '0' : '1'}" data-id="${esc(x.id)}">${x.banque ? '↺ Pas encore dans Qonto' : '✅ Enregistré dans Qonto'}</button><button type="button" class="btn ghost sm" data-mset="revoquer" data-id="${esc(x.id)}">⛔ Révoquer</button>` : ''}${['revoque', 'annule'].includes(x.statut) ? `<button type="button" class="btn ghost sm" data-mset="reprendre" data-id="${esc(x.id)}">↺ Rétablir</button>` : ''}${!r ? `<button type="button" class="btn ghost sm" data-msdel="${esc(x.id)}">🗑 Effacer</button>` : ''}</div></article>`;
+    };
+    const signes = L.filter(x => x.statut === 'signe'), aBanque = signes.filter(x => !x.banque);
+    const besoin = `<details class="ms-besoin"${D.ics ? '' : ' open'}><summary>📋 Ce qu’il faut pour prélever vos clients ${D.ics ? '' : '<b class="mo-manque">(à faire)</b>'}</summary><ol>
+      <li><b>Activer les prélèvements entrants chez Qonto</b> : Compte › <i>Prélèvements entrants</i> › « Commencer » (propriétaire ou administrateur du compte, double authentification active). Qonto facture chaque prélèvement (de 0,10 € à 0,40 € HT selon l’offre) et 5 € HT un prélèvement rejeté.</li>
+      <li><b>Obtenir votre identifiant créancier SEPA (ICS)</b> : Qonto le demande pour vous à la Banque de France pendant l’activation (36,90 € HT, environ 2 jours ouvrés). ${D.ics ? `✅ Le vôtre est noté : <b>${esc(D.ics)}</b>${D.icsValide ? '' : ' <span class="mo-manque">(vérifiez-le : il ne ressemble pas à un ICS)</span>'}.` : '<b class="mo-manque">Recopiez-le ensuite dans <a class="lnk" href="#/entreprise">Mon entreprise › Banque et paiement</a> : sans lui, les mandats ne peuvent pas partir.</b>'}</li>
+      <li><b>Faire signer le mandat</b> à chaque client en compte : ici (« Envoyer le mandat »), ou automatiquement quand il choisit « Prélèvement SEPA » dans la demande d’ouverture de compte.</li>
+      <li><b>Enregistrer le mandat signé dans Qonto</b> (fiche du client › mandat, avec la RUM, la date de signature, l’IBAN), ou importer le fichier « ⬇ Exporter les mandats signés ». Puis cochez « ✅ Enregistré dans Qonto ».</li>
+      <li><b>Lancer les prélèvements depuis Qonto</b> à l’échéance de chaque facture (30 jours) : « Créer un prélèvement », ponctuel ou récurrent, au moins 3 jours ouvrés avant la date voulue ; maximum 10 000 € par prélèvement. Le site ne parle pas à la banque : rien ne part tout seul.</li>
+      </ol><p class="muted sm">⚠ Qonto n’accepte pour l’instant que le prélèvement <b>CORE</b> (standard), pas le <b>B2B</b>. Qonto propose aussi d’envoyer lui-même un lien de mandat à signer : si vous préférez, vous pouvez l’utiliser à la place, ce CRM sert alors seulement au suivi.</p></details>`;
+    return `<section class="box hl dc-intro"><div><p class="rk-eye">Prélèvement SEPA</p><h2>🏦 Mandats de prélèvement SEPA</h2>
+      <p class="muted sm">Pour devenir client en compte, une entreprise signe un mandat de prélèvement SEPA (ou dépose un chèque de caution). Remplissez l’entreprise et son responsable, puis « ✉ Envoyer le mandat » : il reçoit une lettre avec un bouton vers le mandat en ligne, où il indique son adresse, son IBAN et son BIC, et signe à l’écran. La RUM (référence unique du mandat) est créée toute seule. Vous êtes prévenu par e-mail et SMS, et le mandat signé s’imprime en PDF.</p>
+      <p class="dc-regle">✅ <b>${signes.length}</b> mandat${signes.length > 1 ? 's' : ''} signé${signes.length > 1 ? 's' : ''}${aBanque.length ? ` · <b class="mo-manque">⚠ ${aBanque.length} à enregistrer dans Qonto</b>` : ''} · ${D.ics ? `ICS <b>${esc(D.ics)}</b>` : '<b class="mo-manque">ICS pas encore renseigné</b>'}</p>${besoin}</div></section>
+      <section class="box" data-plx="ms-envoi" data-plx-def="1" data-resume="Entreprise, responsable, e-mail, type de prélèvement"><h2>✉ Nouveau mandat</h2>
+      <form id="msForm" class="dc-f"><div class="g2"><label>Nom de l’entreprise *<input name="entreprise" required autocomplete="off"></label><label>Nom du responsable *<input name="responsable" required placeholder="Prénom NOM" autocomplete="off"></label></div>
+      <div class="g2"><label>Téléphone<input name="tel" inputmode="tel" autocomplete="off"></label><label>E-mail *<input name="email" type="email" required autocomplete="off"></label></div>
+      <div class="g3"><label>Adresse<input name="adresse" autocomplete="off"></label><label>Code postal<input name="cp" inputmode="numeric" autocomplete="off"></label><label>Ville<input name="ville" autocomplete="off"></label></div>
+      <label>Type de prélèvement<select name="type">${Object.entries(D.types).map(([k, t]) => `<option value="${k}">${esc(t.nom)}${k === 'CORE' ? ' · recommandé, accepté par Qonto' : ' · pas encore accepté par Qonto'}</option>`).join('')}</select></label>
+      <p class="muted sm ms-type">${Object.entries(D.types).map(([k, t]) => `<b>${esc(t.court)} :</b> ${esc(t.aide)}`).join('<br>')}</p>
+      <details class="dc-let"><summary>✏ Modifier la lettre <small class="muted">(facultatif)</small></summary><textarea name="texte" rows="14">${esc(D.lettre)}</textarea><small class="muted">{prenom} et {entreprise} sont remplacés à l’envoi. Le bouton « Remplir et signer le mandat » est ajouté sous la lettre.</small></details>
+      <div class="row dc-b"><button type="button" class="btn ghost" data-msap="email">👁 Voir l’e-mail</button><button type="button" class="btn ghost" data-msap="mandat">📄 Voir le mandat</button><button class="btn vt-or"${D.ics ? '' : ' disabled title="Renseignez d’abord votre ICS dans Mon entreprise"'}>✉ Envoyer le mandat</button></div>${D.ics ? '' : '<p class="muted sm mo-manque">L’envoi s’ouvre dès que votre identifiant créancier SEPA (ICS) est rempli dans Mon entreprise. Les aperçus marchent déjà.</p>'}${D.brevo ? '' : '<p class="muted sm"><b>Mode test :</b> Brevo n’est pas branché ici, rien ne part vraiment.</p>'}</form></section>
+      ${aBanque.length ? `<section class="box dc-av"><h2>⚠ Signés, à enregistrer dans Qonto (${aBanque.length})</h2>${aBanque.map(carte).join('')}</section>` : ''}
+      <section class="box" data-plx="ms-liste" data-resume="${L.length} mandat${L.length > 1 ? 's' : ''}"><h2>📋 Tous les mandats</h2>${signes.length ? `<p><a class="btn ghost sm" href="${A}/mandats-sepa.csv">⬇ Exporter les mandats signés (Excel / CSV)</a></p>` : ''}${L.filter(x => !aBanque.includes(x)).map(carte).join('') || '<p class="muted">Aucun mandat pour l’instant.</p>'}</section>`;
+  }
+  function plSepaBrancher() {
+    const f = $('#msForm'); if (!f) return;
+    const corps = () => { const o = Object.fromEntries(new FormData(f)); return { entreprise: o.entreprise, responsable: o.responsable, tel: o.tel, email: o.email, adresse: o.adresse, cp: o.cp, ville: o.ville, type: o.type, texte: o.texte }; };
+    $$('[data-msap]').forEach(b => b.addEventListener('click', async () => {
+      try { const r = await api(A + '/mandats-sepa', { method: 'POST', body: { ...corps(), apercu: b.dataset.msap } });
+        const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+        m.innerHTML = `<div class="modal-in dc-ap"><div class="row"><b>${b.dataset.msap === 'mandat' ? 'Aperçu du mandat que signera l’entreprise' : 'Aperçu de l’e-mail'}</b><button type="button" class="btn ghost sm" data-x>Fermer</button></div><iframe title="Aperçu"></iframe></div>`;
+        m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+        document.body.append(m); m.querySelector('iframe').srcdoc = r.html;
+      } catch (e) { toast(e.message, true); }
+    }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const b = f.querySelector('button.vt-or'); b.disabled = true; b.textContent = 'Envoi…';
+      try { const r = await api(A + '/mandats-sepa', { method: 'POST', body: corps() }); toast(`Mandat envoyé à ${r.mandat.email}${r.mandat.envois?.[0]?.test ? ' (mode test)' : ''}`); render(); }
+      catch (x) { toast(x.message, true); b.disabled = false; b.textContent = '✉ Envoyer le mandat'; }
+    });
+    $$('[data-msre]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/mandats-sepa/${encodeURIComponent(b.dataset.msre)}/renvoyer`, { method: 'POST', body: {} }); toast('E-mail renvoyé.'); render(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
+    $$('[data-dccopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.dccopie); toast('Lien copié : collez-le dans un e-mail ou un SMS.'); } catch { prompt('Lien du mandat :', b.dataset.dccopie); } }));
+    $$('[data-mset]').forEach(b => b.addEventListener('click', async () => {
+      const et = b.dataset.mset;
+      if (et === 'revoquer' && !(await confirmer('<p>Révoquer ce mandat ? Plus aucun prélèvement ne doit être lancé avec lui (pensez à le révoquer aussi dans Qonto). S’il n’a pas d’autre garantie, le client ne peut plus rester en compte.</p>', 'Révoquer'))) return;
+      if (et === 'annuler' && !(await confirmer('<p>Annuler ce mandat non signé ? Le lien ne marchera plus.</p>', 'Annuler le mandat'))) return;
+      try { await api(`${A}/mandats-sepa/${encodeURIComponent(b.dataset.id)}/etape`, { method: 'POST', body: { etape: et, fait: b.dataset.fait !== '0' } }); render(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-msdel]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<p>Effacer ce mandat non signé ? Le lien ne marchera plus.</p>', 'Effacer'))) return; try { await api(`${A}/mandats-sepa/${encodeURIComponent(b.dataset.msdel)}`, { method: 'DELETE' }); render(); } catch (e) { toast(e.message, true); } }));
+  }
+  /* ---------- micro-ondes prêtés (Jean-Luc, 2026-12-03) : contrat de prêt gratuit signé en ligne, pose et restitution ---------- */
+  const MO_ETAT = { envoye: ['📨 Envoyé, en attente', 'd-envoye'], signe: ['✍️ Signé : à installer', 'd-relance'], installe: ['✅ Installé', 'd-accepte'], restitue: ['↩️ Rendu', 'd-envoye'], annule: ['⛔ Annulé', 'd-refuse'] };
+  const moJour = () => new Date().toLocaleDateString('sv-SE');
+  const moChampsAppareil = (a = {}, D, signe = false) => {
+    const fige = k => signe && a[k] ? ' readonly title="Inscrit dans le contrat signé : ne peut plus changer"' : '';
+    return `<div class="mo-app"><div class="mo-photo" data-mophoto>${a.photo ? `<img src="${esc(a.photo)}" alt="Photo du micro-ondes">` : '<span>📷 Pas encore de photo</span>'}</div>
+      <div class="mo-app-c"><div class="g3"><label>Marque<input name="marque" value="${esc(a.marque || '')}" placeholder="ex. Samsung"${fige('marque')}></label><label>Modèle<input name="modele" value="${esc(a.modele || '')}" placeholder="ex. MS23K3513AW"${fige('modele')}></label><label>N° de série<input name="serie" value="${esc(a.serie || '')}" placeholder="sur l’étiquette au dos"${fige('serie')}></label></div>
+      <div class="g3"><label>Valeur de remplacement (€ TTC)<input name="valeur" inputmode="decimal" value="${Math.round((a.valeurCents || D.valeurDefautCents) / 100)}"${signe ? ' readonly title="Inscrite dans le contrat signé"' : ''}></label><label>État à la livraison<select name="etat">${D.etats.map(e => `<option${e === (a.etat || D.etats[0]) ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label>Fourni avec<input name="accessoires" value="${esc(a.accessoires || '')}" placeholder="ex. plateau tournant, notice"${fige('accessoires')}></label></div>
+      ${signe && a.photo ? '' : `<div class="mo-ph-b"><label class="btn ghost sm">💻 Envoyer une photo<input type="file" accept="image/*" hidden data-mofile></label><input name="photo" type="url" value="${esc(a.photo || '')}" placeholder="…ou collez ici l’adresse de la photo trouvée sur le net (clic droit › Copier l’adresse de l’image)" data-mourl></div>`}
+      ${signe && a.photo ? `<input type="hidden" name="photo" value="${esc(a.photo)}">` : ''}</div></div>`;
+  };
+  const moLireAppareil = f => { const o = Object.fromEntries(new FormData(f)); const v = parseFloat(String(o.valeur || '').replace(/\s|€/g, '').replace(',', '.')); return { marque: o.marque, modele: o.modele, serie: o.serie, etat: o.etat, accessoires: o.accessoires, photo: String(o.photo || '').trim(), valeurCents: Number.isFinite(v) ? Math.round(v * 100) : undefined }; };
+  function plMicroOndes(D) {
+    if (!D) return '';
+    const L = D.prets, dt = x => x ? dateFr(x, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const carte = x => {
+      const r = x.reponse, a = x.appareil || {}, [et, cl] = MO_ETAT[x.statut] || ['', ''], env = (x.envois || []).slice(-1)[0], c = x.client;
+      const adr = r ? `${r.adresse}, ${r.cp} ${r.ville}${r.emplacement ? ' · ' + r.emplacement : ''}` : [x.adresse, [x.cp, x.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      return `<article class="dc-c mo-c${x.statut === 'signe' ? ' avalider' : ''}${c?.aReprendre ? ' mo-rep' : ''}" data-mo="${esc(x.id)}"><div class="dc-h"><div class="mo-t">${a.photo ? `<img src="${esc(a.photo)}" alt="">` : '<span class="mo-ic">🔌</span>'}<div><h3>🏢 ${esc(r?.raisonSociale || x.entreprise)}</h3>
+        <small class="muted">${esc(r?.responsable || x.responsable)} · ${esc(r?.tel || x.tel || '')} · ${esc(r?.email || x.email)}</small><br>
+        <small><b>${esc([a.marque, a.modele].filter(Boolean).join(' ') || 'Appareil à préciser')}</b>${a.serie ? ' · n° ' + esc(a.serie) : ' · <span class="mo-manque">n° de série à noter</span>'} · valeur ${euros(a.valeurCents || D.valeurDefautCents)}</small><br>
+        ${adr ? `<small class="muted">📍 ${esc(adr)}</small><br>` : ''}
+        <small class="muted">Envoyé le ${esc(dt(x.createdAt))}${x.par ? ' par ' + esc(x.par) : ''}${(x.envois || []).length > 1 ? ` · renvoyé ${x.envois.length - 1} fois` : ''}${env?.test ? ' · <b>mode test</b>' : ''}${x.rempliLe ? ` · signé le ${esc(dt(x.rempliLe))}` : ''}${x.pose ? ` · posé le ${esc(dt(x.pose.date))}` : ''}${x.retour ? ` · rendu le ${esc(dt(x.retour.date))}` : ''}</small>
+        ${c ? `<br><small>${c.commandes} commande${c.commandes > 1 ? 's' : ''} de plateaux${c.derniere ? ` · dernière le ${esc(dt(c.derniere))}` : ''} · <a href="#/clients/${esc(c.id)}">fiche client</a></small>` : ''}
+        ${c?.aReprendre ? `<p class="mo-alerte">⚠ Plus de commande depuis ${D.moisSansCommande} mois : le contrat permet de reprendre le micro-ondes.</p>` : ''}</div></div>
+        <span class="pill ${cl}">${et}</span></div>
+        <details class="mo-det"${x.statut === 'envoye' && !a.marque ? ' open' : ''}><summary>✏ Le micro-ondes : marque, modèle, n° de série, photo</summary><form data-moapp="${esc(x.id)}">${moChampsAppareil(a, D, !!r)}${r ? '<p class="muted sm">🔒 Le contrat est signé : ce qui y figure ne change plus. Les cases encore vides (n° de série, photo…) se complètent à la pose.</p>' : ''}<button class="btn vt-or sm">💾 Enregistrer l’appareil</button></form></details>
+        ${x.statut === 'signe' ? `<form class="dc-ouv" data-moetape="pose" data-id="${esc(x.id)}"><p><b>Le jour de la pose</b>, notez-la : le contrat passe à « Installé ». Pensez à relever le n° de série s’il manque.</p>
+          <div class="g4"><label>Posé le<input type="date" name="date" value="${moJour()}"></label><label>État<select name="etat">${D.etats.map(e => `<option${e === a.etat ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label class="mo-l2">Remarque<input name="note" placeholder="ex. posé dans la cuisine du 3e"></label></div>
+          <button class="btn vt-or">✅ Micro-ondes installé</button></form>` : ''}
+        ${x.statut === 'installe' ? `<details class="mo-det"><summary>↩️ Reprendre le micro-ondes</summary><form class="dc-ouv" data-moetape="retour" data-id="${esc(x.id)}"><p>Vérifiez que c’est <b>le même appareil</b> : ${esc([a.marque, a.modele].filter(Boolean).join(' '))}${a.serie ? `, n° de série <b>${esc(a.serie)}</b>` : ''}.</p>
+          <div class="g4"><label>Repris le<input type="date" name="date" value="${moJour()}"></label><label>État au retour<input name="etat" placeholder="ex. bon état, propre"></label><label class="mo-l2">Remarque<input name="note"></label></div>
+          <label class="chk"><input type="checkbox" name="memeAppareil"> C’est bien le même micro-ondes (marque, modèle et n° de série vérifiés)</label>
+          <button class="btn vt-or">↩️ Micro-ondes rendu</button></form></details>` : ''}
+        <div class="dc-a"><a class="btn ghost sm" href="${esc(x.lien)}" target="_blank" rel="noopener">${r ? '📄 Voir le contrat signé' : '👁 Voir le contrat'}</a>${x.statut === 'envoye' ? `<button type="button" class="btn ghost sm" data-more="${esc(x.id)}">✉ Renvoyer l’e-mail</button><button type="button" class="btn ghost sm" data-dccopie="${esc(x.lien)}">🔗 Copier le lien</button>` : ''}${['envoye', 'signe'].includes(x.statut) ? `<button type="button" class="btn ghost sm" data-moet="annuler" data-id="${esc(x.id)}">⛔ Annuler</button>` : ''}${x.statut === 'annule' ? `<button type="button" class="btn ghost sm" data-moet="reprendre" data-id="${esc(x.id)}">↺ Annuler l’annulation</button>` : ''}${!r ? `<button type="button" class="btn ghost sm" data-model="${esc(x.id)}">🗑 Effacer</button>` : ''}</div></article>`;
+    };
+    const chez = L.filter(x => x.statut === 'installe'), aPoser = L.filter(x => x.statut === 'signe'), rep = L.filter(x => x.client?.aReprendre);
+    return `<section class="box hl dc-intro"><div><p class="rk-eye">Prêt gratuit de micro-ondes</p><h2>🔌 Micro-ondes prêtés à nos clients</h2>
+      <p class="muted sm">Le site promet : « Après ${D.commandesMin} commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après ${D.moisSansCommande} mois sans commande. » Remplissez l’entreprise et le micro-ondes (marque, modèle, n° de série, photo), puis « ✉ Envoyer le contrat ». L’entreprise reçoit une lettre avec la photo de l’appareil et un bouton vers le contrat en ligne : elle complète l’adresse d’installation, accepte les conditions et signe à l’écran. Vous êtes prévenu par e-mail et SMS.</p>
+      <p class="dc-regle">📦 <b>${chez.length}</b> micro-ondes chez nos clients · ✍️ <b>${aPoser.length}</b> à installer${rep.length ? ` · <b class="mo-manque">⚠ ${rep.length} à reprendre</b> (plus de commande depuis ${D.moisSansCommande} mois)` : ''}</p></div></section>
+      <section class="box" data-plx="mo-envoi" data-plx-def="1" data-resume="Entreprise, adresse, micro-ondes, photo"><h2>✉ Nouveau contrat de prêt</h2>
+      <form id="moForm" class="dc-f"><div class="g2"><label>Nom de l’entreprise *<input name="entreprise" required autocomplete="off"></label><label>Nom du responsable *<input name="responsable" required placeholder="Prénom NOM" autocomplete="off"></label></div>
+      <div class="g2"><label>Téléphone<input name="tel" inputmode="tel" autocomplete="off"></label><label>E-mail *<input name="email" type="email" required autocomplete="off"></label></div>
+      <div class="g3"><label>Adresse d’installation<input name="adresse" autocomplete="off"></label><label>Code postal<input name="cp" inputmode="numeric" autocomplete="off"></label><label>Ville<input name="ville" autocomplete="off"></label></div>
+      <h3 class="mo-h3">🔌 Le micro-ondes prêté</h3>${moChampsAppareil({}, D)}
+      <details class="dc-let"><summary>✏ Modifier la lettre <small class="muted">(facultatif)</small></summary><textarea name="texte" rows="14">${esc(D.lettre)}</textarea><small class="muted">{prenom}, {entreprise} et {appareil} sont remplacés à l’envoi. La photo du micro-ondes et le bouton « Compléter et signer le contrat » sont ajoutés sous la lettre.</small></details>
+      <div class="row dc-b"><button type="button" class="btn ghost" data-moap="email">👁 Voir l’e-mail</button><button type="button" class="btn ghost" data-moap="contrat">📄 Voir le contrat</button><button class="btn vt-or">✉ Envoyer le contrat</button></div>${D.brevo ? '' : '<p class="muted sm"><b>Mode test :</b> Brevo n’est pas branché ici, rien ne part vraiment.</p>'}</form></section>
+      ${aPoser.length ? `<section class="box dc-av"><h2>✍️ Signés, à installer (${aPoser.length})</h2>${aPoser.map(carte).join('')}</section>` : ''}
+      <section class="box" data-plx="mo-liste" data-resume="${L.length} contrat${L.length > 1 ? 's' : ''}"><h2>📋 Tous les contrats</h2>${L.filter(x => x.statut !== 'signe').map(carte).join('') || '<p class="muted">Aucun contrat pour l’instant.</p>'}</section>`;
+  }
+  function plMicroOndesBrancher() {
+    /* photo : envoyée depuis l'ordinateur / le téléphone, ou adresse collée depuis le net */
+    $$('[data-mofile]').forEach(inp => inp.addEventListener('change', async () => {
+      const f = inp.files[0]; if (!f) return; const app = inp.closest('.mo-app'), url = app.querySelector('[data-mourl]');
+      app.querySelector('[data-mophoto]').innerHTML = '<span>Envoi…</span>';
+      try { url.value = await uploadFile(f); url.dispatchEvent(new Event('input')); } catch (e) { toast(e.message, true); app.querySelector('[data-mophoto]').innerHTML = '<span>📷 Envoi impossible</span>'; }
+    }));
+    $$('[data-mourl]').forEach(u => u.addEventListener('input', () => { const v = u.value.trim(), ph = u.closest('.mo-app').querySelector('[data-mophoto]'); ph.innerHTML = /^(https:\/\/|\/media\/|\/site\/)/.test(v) ? `<img src="${esc(v)}" alt="Photo du micro-ondes">` : '<span>📷 Pas encore de photo</span>'; }));
+    const f = $('#moForm'); if (!f) return;
+    const corps = () => { const o = Object.fromEntries(new FormData(f)); return { entreprise: o.entreprise, responsable: o.responsable, tel: o.tel, email: o.email, adresse: o.adresse, cp: o.cp, ville: o.ville, texte: o.texte, appareil: moLireAppareil(f) }; };
+    $$('[data-moap]').forEach(b => b.addEventListener('click', async () => {
+      try { const r = await api(A + '/micro-ondes', { method: 'POST', body: { ...corps(), apercu: b.dataset.moap } });
+        const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+        m.innerHTML = `<div class="modal-in dc-ap"><div class="row"><b>${b.dataset.moap === 'contrat' ? 'Aperçu du contrat que signera l’entreprise' : 'Aperçu de l’e-mail'}</b><button type="button" class="btn ghost sm" data-x>Fermer</button></div><iframe title="Aperçu"></iframe></div>`;
+        m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+        document.body.append(m); m.querySelector('iframe').srcdoc = r.html;
+      } catch (e) { toast(e.message, true); }
+    }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const b = f.querySelector('button.vt-or'); b.disabled = true; b.textContent = 'Envoi…';
+      try { const r = await api(A + '/micro-ondes', { method: 'POST', body: corps() }); toast(`Contrat envoyé à ${r.pret.email}${r.pret.envois?.[0]?.test ? ' (mode test)' : ''}`); render(); }
+      catch (x) { toast(x.message, true); b.disabled = false; b.textContent = '✉ Envoyer le contrat'; }
+    });
+    $$('[data-moapp]').forEach(fo => fo.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { const r = await api(`${A}/micro-ondes/${encodeURIComponent(fo.dataset.moapp)}/appareil`, { method: 'PUT', body: moLireAppareil(fo) }); toast(r.verrou?.length ? 'Enregistré. Ce qui figure déjà dans le contrat signé n’a pas changé.' : 'Micro-ondes enregistré.'); render(); }
+      catch (x) { toast(x.message, true); }
+    }));
+    $$('[data-moetape]').forEach(fo => fo.addEventListener('submit', async e => {
+      e.preventDefault(); const o = Object.fromEntries(new FormData(fo));
+      try { await api(`${A}/micro-ondes/${encodeURIComponent(fo.dataset.id)}/etape`, { method: 'POST', body: { etape: fo.dataset.moetape, date: o.date, etat: o.etat, note: o.note, memeAppareil: !!o.memeAppareil } }); toast(fo.dataset.moetape === 'pose' ? 'Pose enregistrée : micro-ondes installé.' : 'Retour enregistré.'); render(); }
+      catch (x) { toast(x.message, true); }
+    }));
+    $$('[data-moet]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.moet === 'annuler' && !(await confirmer('<p>Annuler ce prêt de micro-ondes ? L’entreprise n’est pas prévenue et le lien du contrat ne marchera plus.</p>', 'Annuler le prêt'))) return;
+      try { await api(`${A}/micro-ondes/${encodeURIComponent(b.dataset.id)}/etape`, { method: 'POST', body: { etape: b.dataset.moet } }); render(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-more]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/micro-ondes/${encodeURIComponent(b.dataset.more)}/renvoyer`, { method: 'POST', body: {} }); toast('E-mail renvoyé.'); render(); } catch (e) { toast(e.message, true); b.disabled = false; } }));
+    $$('[data-dccopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.dccopie); toast('Lien copié : collez-le dans un e-mail ou un SMS.'); } catch { prompt('Lien du contrat :', b.dataset.dccopie); } }));
+    $$('[data-model]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<p>Effacer ce contrat non signé ? Le lien ne marchera plus.</p>', 'Effacer'))) return; try { await api(`${A}/micro-ondes/${encodeURIComponent(b.dataset.model)}`, { method: 'DELETE' }); render(); } catch (e) { toast(e.message, true); } }));
   }
   /* ---------- plateau du jour (Jean-Luc, 2026-12-01) : sa composition change d'un jour à l'autre ---------- */
   const PDJ_COURT = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' };
@@ -946,7 +1354,7 @@
     const ap = PL.apercus[p.id];
     /* fiche repliée : une ligne Prénom NOM, la flèche déplie toute la fiche (Jean-Luc, 2026-12-02) */
     return `<article class="pl-pers${p.actif === false ? ' off' : ''}${p._fiche ? ' ouverte' : ''}" data-pi="${i}">
-      <button type="button" class="pl-plie" data-plplie aria-expanded="${p._fiche ? 'true' : 'false'}"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b>${p.actif === false ? '<small class="muted">pas prévenue</small>' : ''}<span class="pl-fl" aria-hidden="true">${p._fiche ? '▴' : '▾'}</span></button>
+      <button type="button" class="pl-plie" data-plplie aria-expanded="${p._fiche ? 'true' : 'false'}"><span class="eq-av">${esc(initiales(p.nom || '?'))}</span><b>${esc(p.nom || 'Nouvelle personne')}</b>${p.actif === false ? '<small class="muted">pas prévenue</small>' : ''}<span class="plg-l" aria-hidden="true">${p._fiche ? '▴' : '▾'}</span></button>
       <div class="pl-corps"${p._fiche ? '' : ' hidden'}>
       <div class="pl-ptete"><label class="chk"><input type="checkbox" data-pk="actif"${p.actif !== false ? ' checked' : ''}> Prévenue</label><span class="pc-sp"></span><button type="button" class="btn vt-or sm" data-plessai="${esc(p.id || '')}" title="Enregistre, puis envoie à cette personne une commande d’exemple (plateaux, choix, boissons) : exactement ce qu’elle recevra">🧪 Envoyer un SMS d’essai</button><button type="button" class="lnk" data-pldel>Retirer</button></div>
       <div class="g3"><label>Nom<input data-pk="nom" value="${esc(p.nom || '')}" placeholder="Prénom NOM" autocomplete="off"></label>
@@ -999,6 +1407,9 @@
     plPliage(onglet || 'commandes');
     $$('[data-ftgo]').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem('mg_ft_go', a.dataset.ftgo); } catch { /* rien */ } }));
     if (onglet === 'ouvertures') plOuverturesBrancher();
+    if (onglet === 'microondes') plMicroOndesBrancher();
+    if (onglet === 'sepa') plSepaBrancher();
+    if (onglet === 'prets') plPretsBrancher();
     $$('[data-plxtout]').forEach(b => b.addEventListener('click', () => plToutPlier(onglet || 'commandes', b.dataset.plxtout === '1')));
     $$('[data-pdjfl]').forEach(b => b.addEventListener('click', () => { const tr = b.closest('tr'), ouvert = tr.classList.contains('pdj-plie'); tr.classList.toggle('pdj-plie', !ouvert); b.setAttribute('aria-expanded', String(ouvert)); plxSauve(['dujour:jj-' + tr.dataset.pdjj], ouvert); if (ouvert) tr.querySelector('[data-pdjk]')?.focus(); }));
     $$('[data-plfac]').forEach(sel => sel.addEventListener('change', async () => {
@@ -1082,11 +1493,63 @@
       capSave(capFermes());
     });
     $$('[data-cappdel]').forEach(b => b.addEventListener('click', () => { const r = b.closest('[data-cappr]'); r.parentNode.removeChild(r); capSave(capFermes()); }));
-    $$('[data-vit]').forEach(i => i.addEventListener('change', async () => {
-      const on = i.checked, l = i.closest('.pl-vit-i');
-      try { await api(A + '/plateaux/vitrine/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: { affiche: on } }); l.classList.toggle('off', !on); l.querySelector('[data-vitetat]').textContent = on ? '✅ En vente' : '⛔ Retiré (rupture)'; const v = (PL.d.vitrine || []).find(x => x.slug === i.dataset.vit); if (v) v.rupture = !on; toast(on ? 'Plateau remis en vente sur le site.' : 'Plateau retiré du site : il ne peut plus être commandé.'); }
-      catch (err) { i.checked = !on; toast(err.message, true); }
-    }));
+    /* plateaux : bulles de filtres, étiquettes d'un clic, en vente / rupture / masqué, nouveau plateau (Jean-Luc, 2026-12-03) */
+    const plg = $('.pl-vit');
+    if (plg && !plg.dataset.plgPret) {
+      plg.dataset.plgPret = '1'; plGestRendre();
+      const G = () => PL.d.gestion || [], gp = sl => G().find(x => x.slug === sl);
+      const maj = async (sl, body, msg) => { await api(A + '/plateaux/gestion/' + encodeURIComponent(sl), { method: 'PUT', body }); toast(msg); };
+      plg.addEventListener('input', e => { if (!e.target.matches('[data-plgq]')) return; plgF().q = e.target.value; PL.gfFocus = true; plGestRendre(); });
+      plg.addEventListener('change', async e => {
+        const i = e.target.closest('[data-vit]'); if (!i) return;
+        const on = i.checked, p = gp(i.dataset.vit);
+        if (i.dataset.vitc) { try { await api(A + '/plateaux/gestion/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: p?.etat === 'masque' ? { afficher: true } : { avecPlateaux: on } }); if (p) p.etat = on ? 'vente' : 'rupture'; toast(on ? `${p?.nom || 'Coffret'} : proposé avec les plateaux repas.` : `${p?.nom || 'Coffret'} : retiré de la page Plateaux repas (il reste en devis, rubrique Coffrets & plateaux).`); plGestRendre(); } catch (err) { i.checked = !on; toast(err.message, true); } return; }
+        try { await api(A + '/plateaux/vitrine/' + encodeURIComponent(i.dataset.vit), { method: 'PUT', body: { affiche: on } }); if (p) p.etat = on ? 'vente' : 'rupture'; const v = (PL.d.vitrine || []).find(x => x.slug === i.dataset.vit); if (v) v.rupture = !on; toast(on ? 'Plateau remis en vente sur le site.' : 'Plateau retiré du site : il ne peut plus être commandé.'); plGestRendre(); }
+        catch (err) { i.checked = !on; toast(err.message, true); }
+      });
+      plg.addEventListener('click', async e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const F = plgF(), d = b.dataset;
+        if (d.plge) { F.etat = d.plge; return plGestRendre(); }
+        if (d.plgr) { F.reg = F.reg.includes(d.plgr) ? F.reg.filter(k => k !== d.plgr) : [...F.reg, d.plgr]; return plGestRendre(); }
+        if (d.plgty) { F.type = F.type === d.plgty ? '' : d.plgty; return plGestRendre(); }
+        if (d.plgt) { F.temp = F.temp === d.plgt ? '' : d.plgt; return plGestRendre(); }
+        if (d.plgsp) { F.spe = F.spe === d.plgsp ? '' : d.plgsp; return plGestRendre(); }
+        if (b.hasAttribute('data-plgraz')) { PL.gf = null; return plGestRendre(); }
+        const sl = b.closest('[data-plgs]')?.dataset.plgs, p = sl && gp(sl);
+        try {
+          if (p && d.plgtag) {
+            const k = d.plgtag;
+            if (k === 'halal' || k === 'casher') { const v = !p[k]; await maj(sl, { [k]: v }, `${p.nom} : ${v ? 'étiquette « ' + (k === 'halal' ? 'Halal' : 'Casher') + ' » ajoutée' : 'étiquette retirée'}.`); p[k] = v; }
+            else { const vegeOn = p.regime === 'vegetarien' || p.regime === 'vegan', r = k === 'vegan' ? (p.regime === 'vegan' ? 'vegetarien' : 'vegan') : (vegeOn ? '' : 'vegetarien'); await maj(sl, { regime: r }, `${p.nom} : ${r === 'vegan' ? '🌱 végan (donc aussi végétarien)' : r === 'vegetarien' ? '🌿 végétarien' : 'ni végétarien ni végan'}.`); p.regime = r; }
+            return plGestRendre();
+          }
+          if (p && d.plgaff) {
+            const v = d.plgaff === '1';
+            if (!v && !confirm(`Masquer « ${p.nom} » ? Il quitte le site (il reste dans « 🙈 Masqués », d’où vous pourrez le remettre). Pour une simple rupture de stock, décochez plutôt la case.`)) return;
+            await maj(sl, { afficher: v }, v ? `${p.nom} est de nouveau sur le site.` : `${p.nom} est masqué.`); p.etat = v ? 'vente' : 'masque';
+            return plGestRendre();
+          }
+          if (b.hasAttribute('data-plgnew')) {
+            const nom = (prompt('Nom du nouveau plateau ? (ex. Plateau Jérusalem)') || '').trim(); if (!nom) return;
+            const spe = (prompt('Sa spécialité, affichée entre parenthèses ? (ex. casher, libanais, français)') || '').trim().toLowerCase();
+            const titre = (/^plateau/i.test(nom) ? nom : 'Plateau ' + nom) + (spe ? ` (${spe})` : '');
+            const r = await api(A + '/produits', { method: 'POST', body: { titre, rubrique: 'plateaux-repas', rangement: 'plateaux-jour', origine: spe, prixCents: null, unite: 'plateau', min: 1, statut: 'masque', tva: 10, regime: F.reg.includes('vegan') ? 'vegan' : F.reg.includes('vege') ? 'vegetarien' : '', halal: F.reg.includes('halal'), casher: F.reg.includes('casher') || /^(casher|cacher|kasher)$/.test(spe), temperature: 'froid', minCommandeCents: 10000, delaiCommande: 'la veille avant midi pour le lendemain' } });
+            toast('Plateau créé (masqué tant que vous ne le remettez pas sur le site).'); location.hash = '#/catalogue/' + r.id;
+          }
+        } catch (err) { toast(err.message, true); }
+      });
+    }
+    $('#plcarte')?.addEventListener('change', async e => {
+      const on = e.target.checked;
+      try { const r = await api(A + '/plateaux/carte', { method: 'PUT', body: { actif: on } }); PL.d.carte = r.carte; const t = $('#plcarteetat'); if (t) { t.textContent = r.carte ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.carte ? 'd-accepte' : 'd-refuse'); } toast(r.carte ? 'Paiement par carte bancaire proposé sur le site.' : 'Paiement par carte bancaire retiré du site.'); }
+      catch (err) { e.target.checked = !on; toast(err.message, true); }
+    });
+    $('#plvir')?.addEventListener('change', async e => {
+      const on = e.target.checked;
+      try { const r = await api(A + '/plateaux/virement', { method: 'PUT', body: { actif: on } }); PL.d.virement = r.virement; const t = $('#plviretat'); if (t) { t.textContent = r.virement ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.virement ? 'd-accepte' : 'd-refuse'); } toast(r.virement ? 'Paiement par virement proposé sur le site.' : 'Paiement par virement retiré du site.'); }
+      catch (err) { e.target.checked = !on; toast(err.message, true); }
+    });
     $('#plesp')?.addEventListener('change', async e => {
       const on = e.target.checked;
       try { const r = await api(A + '/plateaux/especes', { method: 'PUT', body: { actif: on } }); PL.d.especes = r.especes; const t = $('#plespetat'); if (t) { t.textContent = r.especes ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.especes ? 'd-accepte' : 'd-refuse'); } toast(r.especes ? 'Paiement en espèces proposé sur le site.' : 'Paiement en espèces retiré du site.'); }
@@ -1095,6 +1558,12 @@
     $('[data-capadd]')?.addEventListener('click', () => { const v = $('#capjour').value; if (!v) return toast('Choisissez d’abord le jour à fermer.', true); capSave([...capFermes(), v]); });
     $$('[data-capdel]').forEach(b => b.addEventListener('click', () => capSave(capFermes().filter(x => x !== b.dataset.capdel))));
     $$('[data-plf]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); PL.filtre = b.dataset.plf; $('.content').innerHTML = page('🍱 Plateaux repas', '', $('.pl-etat').outerHTML + $('.df-tabs').outerHTML + plCommandes(PL.d)); plateaux.after(onglet); }));
+    /* « 🧾 Il paie après la livraison » (Jean-Luc, 2026-12-03) */
+    $$('[data-plapres]').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await api(A + '/plateaux/' + encodeURIComponent(b.dataset.plapres) + '/paye-apres', { method: 'POST', body: { on: b.dataset.on === '1' } }); toast(b.dataset.on === '1' ? 'Noté : à régler après la livraison. Le bon de commande l’indique, le livreur livre normalement.' : 'Paiement après la livraison annulé.'); render(); }
+      catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
     $$('[data-plenv]').forEach(b => b.addEventListener('click', async () => {
       if (b.dataset.sig !== '1' && !confirm('Ce devis n’est pas encore signé. Prévenir l’équipe quand même ?')) return;
       b.disabled = true;
@@ -1415,10 +1884,11 @@
   const pcRoles = () => [...(PC.x?.roles || []), ...(PC.x?.roleRecup ? [PC.x.roleRecup] : [])];
   async function prepa(id, sub) {
     if (id === 'packs') return prepaPacks(sub);
+    if (id === 'plateaux') return prepaMetro();
     if (id) return prepaEdit(id);
     const L = await api(A + '/prepa'); PC.liste = L;
     return page('📋 Prépa de commande', '', `
-      <p class="pc-kitlien"><a class="btn ghost sm" href="#/prepa/packs">🧰 Packs d’organisation (matériel et consommables des stands)</a></p>
+      <p class="pc-kitlien"><a class="btn ghost sm" href="#/prepa/packs">🧰 Packs d’organisation (matériel et consommables des stands)</a> <a class="btn ghost sm" href="#/prepa/plateaux">🧺 Plateaux des cocktails et buffets (Metro, DS Distribution…)</a></p>
       <p class="muted pc-intro">Choisissez l’événement : le bon de préparation se remplit tout seul avec le devis, la facture et la fiche du client. Vous le complétez (horaires, équipe, quantités), puis vous l’imprimez ou l’envoyez à la cuisine. <b>Aucun prix n’apparaît sur le bon.</b></p>
       <section class="box pc-box"><div class="pc-lbar"><input type="search" data-pcq placeholder="🔍 Rechercher un client, un n° de devis, une ville…" aria-label="Rechercher" value="${esc(PC.q)}">
         <div class="pc-seg" role="group" aria-label="Période">${[['avenir', 'À venir'], ['passes', 'Passés'], ['tout', 'Tous']].map(([k, l]) => `<button type="button" data-pcvue="${k}" class="${PC.vue === k ? 'on' : ''}" aria-pressed="${PC.vue === k}">${l}</button>`).join('')}</div>
@@ -1482,12 +1952,13 @@
     else l = l.filter(d => [d.client, d.numero, d.ville, d.lieu, d.type, d.facture].join(' ').toLowerCase().includes(q));
     if (PC.vue === 'passes' && !q) l = [...l].reverse();
     const etat = d => d.bon ? (d.bon.envoyeLe ? `<span class="pill d-accepte">✉ Envoyé${d.bon.envoyeA ? ' à ' + esc(d.bon.envoyeA) : ''} · ${dateFr(d.bon.envoyeLe, { day: 'numeric', month: 'short' })}</span>` : `<span class="pill d-envoye">💾 Bon enregistré · ${dateFr(d.bon.maj, { day: 'numeric', month: 'short' })}</span>`) + (d.bon.par ? `<small class="vt-sub pc-par">✍ Bon fait par <b>${esc(d.bon.par)}</b>${d.bon.majPar && d.bon.majPar !== d.bon.par ? ` · modifié par ${esc(d.bon.majPar)}` : ''}</small>` : '') : '<span class="pill d-brouillon">À préparer</span>';
-    const dv = d => `${esc(d.numero)}${d.statut === 'accepte' ? ' <span class="pc-ok" title="Devis signé">✓ signé</span>' : d.reserve ? ' <span class="pc-ok">✓ réservé</span>' : ` <span class="pc-ns">${esc(DSTAT[d.statut] || d.statut)}</span>`}${d.facture ? `<small class="vt-sub">Facture ${esc(d.facture)}</small>` : ''}`;
+    const dv = d => `${esc(d.numero)}${d.statut === 'accepte' ? ' <span class="pc-ok" title="Devis signé">✓ signé</span>' : d.reserve ? ' <span class="pc-ok">✓ réservé</span>' : ` <span class="pc-ns">${esc(DSTAT[d.statut] || d.statut)}</span>`}${d.facture ? `<small class="vt-sub">Facture ${esc(d.facture)}</small>` : ''}${d.paiement ? (d.paiement.paye ? '<small class="vt-sub"><span class="pc-ok">✅ Payé</span></small>' : `<small class="vt-sub"><span class="pc-ns" title="Pas encore réglé : la commande reste bien dans la liste, on prépare normalement">🧾 À régler${d.paiement.resteCents ? ' · ' + euros(d.paiement.resteCents) + ' TTC' : ''}${d.paiement.partiel ? ' (reste)' : ''}</span></small>`) : ''}`;
     return l.length ? `<div class="table pc-lt"><table><thead><tr><th class="pc-cbc"><input type="checkbox" class="pc-cbl" data-pctout aria-label="Tout cocher" title="Tout cocher"${PC.retires ? ' hidden' : ''}></th><th>Date</th><th>Client</th><th>Événement</th><th>Devis</th><th>Bon de préparation</th><th></th></tr></thead><tbody>${l.map(d => `<tr data-href="#/prepa/${esc(d.devisId)}"${!d.retire && (d.etat || {}).commande && (d.etat || {}).livraison ? ' class="pc-fait"' : ''}><td class="pc-cbc">${d.retire ? '' : `<input type="checkbox" class="pc-cbl" data-pcsl="${esc(d.devisId)}"${PC.sel.has(d.devisId) ? ' checked' : ''} aria-label="Cocher ${esc(d.client || '')}">`}</td><td class="nw"><b>${d.date ? esc(dateFr(d.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '<span class="muted">Date à fixer</span>'}</b></td><td><b>${esc(d.client || '—')}</b></td><td>${esc(d.type || '')}${d.invites ? ` · ${esc(d.invites)} pers.` : ''}<small class="vt-sub">${esc([d.lieu, d.ville].filter(Boolean).join(' · '))}</small></td><td class="nw">${dv(d)}</td><td>${d.retire ? '<span class="pill d-refuse">Retiré de la liste</span>' : etat(d)}</td><td class="n">${d.retire ? `<button type="button" class="btn ghost sm" data-pcremet="${esc(d.devisId)}">↩ Remettre dans la liste</button>` : `<a class="btn sm ${d.bon ? 'ghost' : 'vt-or'}" href="#/prepa/${esc(d.devisId)}">${d.bon ? 'Ouvrir ›' : '📋 Préparer ›'}</a><button type="button" class="btn ghost sm pc-eff1" data-pceff1="${esc(d.devisId)}" title="Effacer et retirer de la liste" aria-label="Effacer et retirer de la liste">🗑</button>`}</td></tr>${d.retire ? '' : `<tr class="pc-sous${(d.etat || {}).commande && (d.etat || {}).livraison ? ' pc-fait' : ''}"><td></td><td colspan="6" class="pc-etc"><div class="pc-etl">${pcEtat(d, 'commande') + pcEtat(d, 'livraison')}<span class="pc-sp"></span><a class="btn ghost sm" target="_blank" rel="noopener" href="${A}/prepa/${encodeURIComponent(d.devisId)}/document?imprimer=1">🖨 Imprimer le bon de commande</a><a class="btn ghost sm" target="_blank" rel="noopener" href="${A}/prepa/${encodeURIComponent(d.devisId)}/document?livraison=1&imprimer=1">🖨 Imprimer le bon de livraison</a></div></td></tr>`}`).join('')}</tbody></table></div>`
       : `<div class="vide"><p>${PC.du || PC.au ? `Aucun événement ${PC.du && PC.au ? `du ${esc(dateFr(PC.du, { day: 'numeric', month: 'long' }))} au ${esc(dateFr(PC.au, { day: 'numeric', month: 'long', year: 'numeric' }))}` : PC.du ? 'à partir du ' + esc(dateFr(PC.du, { day: 'numeric', month: 'long', year: 'numeric' })) : 'jusqu’au ' + esc(dateFr(PC.au, { day: 'numeric', month: 'long', year: 'numeric' }))}${q ? ' pour cette recherche' : ''}.` : PC.retires ? 'Aucun événement retiré.' : q ? 'Aucun événement ne correspond à cette recherche.' : PC.vue === 'avenir' ? 'Aucun événement signé à venir.' : 'Aucun événement.'}</p><p class="muted sm">${PC.tous ? '' : 'Seuls les devis signés, réservés ou facturés sont proposés : cochez « Montrer aussi les devis pas encore signés » pour voir les autres.'}</p></div>`;
   }
   prepa.after = (id, sub) => {
     if (id === 'packs') return prepaPacks.after(sub);
+    if (id === 'plateaux') return prepaMetro.after();
     if (id) return prepaEdit.after(id);
     const selMaj = () => { const ok = new Set(PC.liste.devis.filter(d => !d.retire).map(d => d.devisId)); [...PC.sel].forEach(i => { if (!ok.has(i)) PC.sel.delete(i); }); const n = PC.sel.size, bar = $('[data-pcsel]'); bar.hidden = !n; $('[data-pcseln]').textContent = n + (n > 1 ? ' lignes cochées' : ' ligne cochée'); $('[data-pceffsel]').textContent = n > 1 ? `🗑 Effacer les ${n} lignes` : '🗑 Effacer cette ligne'; $('[data-pceffsel]').disabled = !n; const vis = $$('[data-pcsl]'), t = $('[data-pctout]'); if (t) { t.checked = vis.length > 0 && vis.every(c => c.checked); t.indeterminate = !t.checked && vis.some(c => c.checked); } };
     const effacer = async ids => {
@@ -1595,6 +2066,93 @@
       ${P.length ? `<div class="pc-kitp"><span class="sm">Proposés pour cette commande :</span>${P.map(k => `<button type="button" class="pc-kitc${k.recup ? ' r' : ''}" data-pckitadd="${esc(k.id)}">➕ ${esc(k.nom)} <small>${k.composants.length} élément${k.composants.length > 1 ? 's' : ''}${k.recup ? ' · ♻ à récupérer' : ''}</small></button>`).join('')}</div>` : ''}
       <select data-pckit aria-label="Ajouter un pack d’organisation"><option value="">🔍 Ajouter un autre pack d’organisation…</option>${(PC.x.kits || []).filter(k => !deja.has(k.id)).map(k => `<option value="${esc(k.id)}">${esc(k.nom)}</option>`).join('')}</select>`;
   }
+  /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
+     « Rentrer tous les plateaux une fois, et pour chaque produit cocher les plateaux utilisés » : une liste des plateaux achetés
+     (nom, fournisseur, pièces par plateau), puis pour chaque formule les plateaux cochés et les pièces par personne (case vide =
+     le reste des pièces de la formule réparti entre les plateaux). Pour N personnes : plateaux = pièces nécessaires ÷ pièces par
+     plateau, arrondi au plateau supérieur. Le bon de préparation affiche le total à sortir, par fournisseur. Mêmes calculs que le serveur. */
+  const pmNb = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+  const pmAff = v => v == null ? '' : String(v).replace('.', ',');
+  function pmVentiler(g, n) {
+    const L = (g.plateaux || []).filter(x => x.nom);
+    const fixes = L.reduce((t, x) => t + (pmNb(x.parPers) || 0), 0), vides = L.filter(x => pmNb(x.parPers) == null).length, tot = pmNb(g.piecesParPers);
+    const reste = tot != null && vides ? Math.max(0, tot - fixes) / vides : null;
+    return L.map(x => { const pp = pmNb(x.parPers) ?? (reste ? Math.round(reste * 100) / 100 : null), pc = pmNb(x.pieces); const besoin = pp != null ? Math.ceil(n * pp - 1e-9) : null; return { ...x, parPersEff: pp, reparti: pmNb(x.parPers) == null, besoin, plateaux: besoin != null && pc ? Math.ceil(besoin / pc - 1e-9) : null }; });
+  }
+  /* cadre « Plateaux à préparer » de Prépa de commande : total par fournisseur, puis le détail par formule */
+  function pmBonHtml(lignes, grilles) {
+    const F = new Map();
+    for (const l of lignes || []) { if (l.type === 'titre' || !grilles[l.produit]) continue; const n = +String(l.qteDevis ?? '').replace(',', '.') || 0; if (!n) continue; if (!F.has(l.produit)) F.set(l.produit, { nom: String(l.designation || '').replace(/\*\*/g, ''), n: 0, g: grilles[l.produit] }); F.get(l.produit).n += n; }
+    if (!F.size) return '<p class="muted sm">Aucune formule de cocktail ou de buffet avec des plateaux cochés dans cette commande.</p>';
+    const fo = [...F.values()].map(f => ({ ...f, L: pmVentiler(f.g, f.n) })), T = new Map();
+    for (const f of fo) for (const x of f.L) { const k = `${(x.fournisseur || '').toLowerCase()}|${x.nom.toLowerCase()}|${x.pieces || ''}`; if (!T.has(k)) T.set(k, { ...x, besoin: 0, manque: false }); const t = T.get(k); if (x.besoin == null) t.manque = true; else t.besoin += x.besoin; }
+    const parF = new Map(); for (const t of T.values()) { t.nb = !t.manque && pmNb(t.pieces) ? Math.ceil(t.besoin / t.pieces - 1e-9) : null; const k = t.fournisseur || 'Fournisseur à préciser'; if (!parF.has(k)) parF.set(k, []); parF.get(k).push(t); }
+    const verif = fo.some(f => f.g.aVerifier);
+    return `${verif ? '<p class="pm-ver">⚠ Le nombre de pièces de certains plateaux est encore <b>à vérifier</b>.</p>' : ''}<div class="pm-tot">${[...parF].map(([k, L]) => `<div><h4>${esc(k)}</h4><ul>${L.map(t => `<li><b class="pm-n">${t.nb ?? '…'}</b> plateau${t.nb > 1 ? 'x' : ''} <b>${esc(t.nom)}</b> <small class="muted">${t.pieces ? `${pmAff(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'}` : 'nombre de pièces du plateau à compléter'}</small></li>`).join('')}</ul></div>`).join('')}</div>
+      ${fo.map(f => `<p class="sm pm-det"><b>${esc(f.nom)}</b> pour ${pmAff(f.n)} personne${f.n > 1 ? 's' : ''} : ${f.L.map(x => `${x.plateaux ?? '…'} × ${esc(x.nom)}${x.parPersEff != null ? ` (${pmAff(x.parPersEff)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}
+      <p class="muted sm">Arrondi au plateau supérieur. Le nombre de personnes est la quantité du devis. <a href="#/prepa/plateaux">Modifier les plateaux et les formules</a> · aussi sur le bon A4.</p>`;
+  }
+  const PMX = { essai: 45, ouvert: new Set() };
+  const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
+  document.addEventListener('click', e => { const a = e.target.closest?.('[data-pmgo]'); if (a) { PMX.ouvert.add(a.dataset.pmgo); PMX.go = a.dataset.pmgo; } });
+  try { const e = +mem.get('mg_pm_essai'); if (e > 0) PMX.essai = e; } catch { /* */ }
+  async function prepaMetro() {
+    const r = await api(A + '/metro'); PMX.d = r; PMX.sale = false;
+    const lecture = !peut('produits');
+    return page('🧺 Plateaux des cocktails et buffets', `<a class="btn ghost" href="#/prepa">← Prépa de commande</a>${lecture ? '' : '<button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button>'}`, `
+      <p class="muted pc-intro">1. Rentrez <b>une seule fois</b> les plateaux que vous achetez (nom, fournisseur, nombre de pièces). 2. Dans chaque formule, <b>cochez les plateaux utilisés</b> et, si vous le savez, le nombre de pièces par personne : une case vide = le reste des pièces de la formule réparti à parts égales. 3. Le bon de préparation donne ensuite le nombre de plateaux à sortir pour le nombre de personnes du devis (arrondi au plateau supérieur). <b>Interne : rien n’apparaît sur le site.</b></p>
+      ${r.depart ? '<p class="pm-ver">⚠ Liste de départ proposée d’après vos exemples (Mini wraps, Saveurs des régions…). <b>Le nombre de pièces de chaque plateau est à vérifier</b> : corrigez-le, décochez « À vérifier », puis enregistrez.</p>' : ''}
+      ${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier.</p>' : ''}
+      <section class="box pc-box"><h2>🧺 Vos plateaux <small class="muted pc-nb" data-pmnb></small></h2><div class="table"><table class="pm-lt"><thead><tr><th>Nom du plateau</th><th>Fournisseur</th><th class="n">Pièces par plateau</th><th>À vérifier</th><th></th></tr></thead><tbody data-pmlist></tbody></table></div>
+        <datalist id="pm-fourn">${(r.fournisseurs || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+        ${lecture ? '' : '<div class="row"><button type="button" class="btn ghost sm" data-pmadd>➕ Ajouter un plateau</button></div>'}</section>
+      <section class="box pc-box"><h2>🍽 Vos formules <small class="muted pc-nb">${r.formules.length} cocktails et buffets</small></h2>
+        <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
+        <div data-pmform></div></section>`);
+  }
+  prepaMetro.after = () => {
+    const d = PMX.d, lecture = !peut('produits'), ro = lecture ? ' disabled' : '';
+    const marque = () => { PMX.sale = true; };
+    const ligneP = (x, i) => `<tr data-i="${i}"><td><input data-pk="nom" value="${esc(x.nom)}" placeholder="Ex. Saveurs des régions"${ro}></td><td><input data-pk="fournisseur" list="pm-fourn" value="${esc(x.fournisseur || '')}" placeholder="Metro, DS Distribution…"${ro}></td><td class="n"><input data-pk="pieces" class="num" inputmode="decimal" value="${esc(pmAff(x.pieces))}" placeholder="?"${ro}></td><td><label class="pm-av${x.aVerifier ? ' on' : ''}"><input type="checkbox" data-pk="aVerifier"${x.aVerifier ? ' checked' : ''}${ro}> ⚠ À vérifier</label></td><td>${lecture ? '' : `<button type="button" class="pc-itx" data-pmdel="${i}" title="Retirer ce plateau" aria-label="Retirer ce plateau">×</button>`}</td></tr>`;
+    const dessinerListe = () => { $('[data-pmlist]').innerHTML = d.plateaux.map(ligneP).join('') || '<tr><td colspan="5" class="muted">Aucun plateau : « Ajouter un plateau ».</td></tr>'; $('[data-pmnb]').textContent = `${d.plateaux.length} plateau${d.plateaux.length > 1 ? 'x' : ''}`; };
+    const grilleDe = f => ({ piecesParPers: f.compo.piecesParPers, plateaux: f.compo.plateaux.map(c => ({ ...d.plateaux.find(x => x.id === c.id), parPers: c.parPers })).filter(x => x.nom) });
+    const resume = f => {
+      const L = pmVentiler(grilleDe(f), PMX.essai), somme = L.reduce((t, x) => t + (x.parPersEff || 0), 0), tot = pmNb(f.compo.piecesParPers);
+      const ecart = tot != null && L.length && Math.abs(somme - tot) > 0.01;
+      return L.length ? `<p class="pm-res">Pour <b>${PMX.essai} personnes</b> : ${L.map(x => `<span><b>${x.plateaux ?? '…'}</b> × ${esc(x.nom)}</span>`).join('')}</p>${ecart ? `<p class="pm-ver sm">⚠ Les pièces par personne des plateaux font ${pmAff(Math.round(somme * 100) / 100)}, la formule en compte ${pmAff(tot)}.</p>` : ''}` : '<p class="muted sm">Aucun plateau coché.</p>';
+    };
+    const corps = (f, j) => {
+      const coches = new Map(f.compo.plateaux.map(c => [c.id, c])), V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x]));
+      return `<label class="pm-tpp">Pièces par personne de la formule <input data-fk="piecesParPers" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesParPers))}" placeholder="${f.piecesTitre || '?'}"${ro}></label>
+        <div class="table"><table class="pm-ft"><thead><tr><th>Utilisé</th><th>Plateau</th><th class="n">Pièces par personne</th><th class="n">Pour ${PMX.essai} pers.</th></tr></thead><tbody>${d.plateaux.map(x => { const c = coches.get(x.id), v = V.get(x.id); return `<tr class="${c ? 'on' : ''}" data-pid="${esc(x.id)}"><td><input type="checkbox" data-fck aria-label="Utilisé : ${esc(x.nom)}"${c ? ' checked' : ''}${ro}></td><td><b>${esc(x.nom || 'Sans nom')}</b> <small class="muted">${esc(x.fournisseur || '')}${x.pieces ? ` · ${pmAff(x.pieces)} pièces` : ' · pièces ?'}${x.aVerifier ? ' · ⚠ à vérifier' : ''}</small></td><td class="n">${c ? `<input data-fpp class="num" inputmode="decimal" value="${esc(pmAff(c.parPers))}" placeholder="${v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'}"${ro}>` : ''}</td><td class="n" data-fres>${c ? `<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+        <div data-fsum>${resume(f)}</div>`;
+    };
+    const tete = f => `${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="pm-ti"><b>${esc(f.titre)}</b><small class="muted">${f.compo.plateaux.length ? `${f.compo.plateaux.length} plateau${f.compo.plateaux.length > 1 ? 'x' : ''} coché${f.compo.plateaux.length > 1 ? 's' : ''}` : 'aucun plateau coché'}${f.statut === 'masque' ? ' · masquée sur le site' : ''}${f.compo.prerempli && f.compo.plateaux.length ? ' · proposition à vérifier' : ''}</small></span>`;
+    const dessinerFormules = () => { $('[data-pmform]').innerHTML = d.formules.map((f, j) => `<details class="pm-f" data-j="${j}"${PMX.ouvert.has(f.slug) ? ' open' : ''}><summary>${tete(f)}</summary><div class="pm-fb">${corps(f, j)}</div></details>`).join('') || '<p class="muted">Aucune formule.</p>'; };
+    const redessinerF = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; $('summary', el).innerHTML = tete(f); $('.pm-fb', el).innerHTML = corps(f, j); };
+    const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j], V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); };
+    dessinerListe(); dessinerFormules();
+    if (PMX.go) { const j = d.formules.findIndex(f => f.slug === PMX.go); PMX.go = null; if (j >= 0) setTimeout(() => $(`.pm-f[data-j="${j}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+    $('[data-pmform]').addEventListener('toggle', e => { const el = e.target.closest?.('.pm-f'); if (!el) return; const sl = d.formules[+el.dataset.j].slug; if (el.open) PMX.ouvert.add(sl); else PMX.ouvert.delete(sl); }, true);
+    $('[data-pmlist]').addEventListener('input', e => { const t = e.target, i = +t.closest('tr')?.dataset.i, x = d.plateaux[i]; if (!x || !t.dataset.pk) return; x[t.dataset.pk] = t.type === 'checkbox' ? t.checked : t.dataset.pk === 'pieces' ? pmNb(t.value) : t.value; if (t.type === 'checkbox') t.closest('label').classList.toggle('on', t.checked); marque(); });
+    $('[data-pmlist]').addEventListener('change', () => dessinerFormules());
+    $('[data-pmlist]').addEventListener('click', e => { const b = e.target.closest('[data-pmdel]'); if (!b) return; const x = d.plateaux[+b.dataset.pmdel]; const n = d.formules.filter(f => f.compo.plateaux.some(c => c.id === x.id)).length; if (!confirm(`Retirer le plateau « ${x.nom || 'sans nom'} » de la liste ?${n ? `\n\nIl est coché dans ${n} formule${n > 1 ? 's' : ''} : il en sera retiré.` : ''}`)) return; d.plateaux.splice(+b.dataset.pmdel, 1); d.formules.forEach(f => { f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== x.id); }); dessinerListe(); dessinerFormules(); marque(); });
+    $('[data-pmadd]')?.addEventListener('click', () => { d.plateaux.push({ id: 'p' + Math.random().toString(36).slice(2, 9), nom: '', fournisseur: d.plateaux[d.plateaux.length - 1]?.fournisseur || 'Metro', pieces: null, aVerifier: false }); dessinerListe(); dessinerFormules(); marque(); $$('[data-pmlist] [data-pk="nom"]').pop()?.focus(); });
+    $('[data-pmessai]').addEventListener('input', e => { const n = Math.round(+e.target.value); if (!(n > 0)) return; PMX.essai = n; mem.set('mg_pm_essai', String(n)); d.formules.forEach((f, j) => { if (PMX.ouvert.has(f.slug)) redessinerF(j); }); });
+    $('[data-pmform]').addEventListener('input', e => {
+      const t = e.target, el = t.closest('.pm-f'); if (!el) return; const j = +el.dataset.j, f = d.formules[j]; f.dirty = true; marque();
+      if (t.dataset.fk === 'piecesParPers') { f.compo.piecesParPers = pmNb(t.value); majResultats(j); return; }
+      const id = t.closest('tr')?.dataset.pid;
+      if (t.matches('[data-fck]')) { if (t.checked) f.compo.plateaux.push({ id, parPers: null }); else f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== id); redessinerF(j); return; }
+      if (t.matches('[data-fpp]')) { const c = f.compo.plateaux.find(x => x.id === id); if (c) c.parPers = pmNb(t.value); majResultats(j); }
+    });
+    const sauver = async () => {
+      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, plateaux: f.compo.plateaux }; });
+      await api(A + '/metro', { method: 'PUT', body: { plateaux: d.plateaux, formules } });
+      d.depart = false; d.formules.forEach(f => { f.dirty = false; f.compo.prerempli = false; }); PMX.sale = false;
+    };
+    $$('[data-pmsave]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await sauver(); toast('Plateaux et formules enregistrés.'); render(); } catch (err) { toast(err.message, true); } b.disabled = false; }));
+  };
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
     PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
@@ -1643,6 +2201,7 @@
         <div class="pc-lignes" data-pclignes>${pcLignesHtml(b)}</div>
         <div class="row pc-addl"><button type="button" class="btn ghost sm" data-pcadd="produit">➕ Ajouter un produit</button><button type="button" class="btn ghost sm" data-pcadd="titre">➕ Ajouter un intertitre</button><button type="button" class="btn ghost sm" data-pcadd="materiel">➕ Matériel traiteur</button><button type="button" class="btn ghost sm" data-pcadd="softs">➕ Pack softs</button><button type="button" class="btn ghost sm" data-pcadd="nappes">➕ Nappes</button><button type="button" class="btn ghost sm" data-pcrep>↻ Reprendre les lignes du devis</button></div>
       </section>
+      <section class="box pc-box pc-metro" data-pcmetro${Object.keys(x.metro || {}).length ? '' : ' hidden'}><h2>🧺 Plateaux à préparer <small class="muted pc-nb">cocktails et buffets</small></h2><div data-pcmetroc></div></section>
       <section class="box pc-box"><h2>📝 Remarque pour la préparation</h2><textarea data-f="remarques" rows="3" placeholder="Tout ce que la préparation doit savoir : présentation, vaisselle, ordre de sortie…">${esc(b.remarques)}</textarea></section>
       <section class="box pc-box pc-recupbox"><h2>♻ Bon de récupération <small class="muted pc-nb" data-pcnbr2></small></h2>
         <p class="muted sm">Ce que le livreur doit reprendre après l’événement : les lignes cochées <b>♻ À récupérer</b> dans « À préparer ». Indiquez le jour, l’heure, le lieu et qui récupère.</p>
@@ -1701,14 +2260,17 @@
     const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
     $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
     const nb = () => { const n = b().lignes.filter(l => l.type !== 'titre').length; $('[data-pcnb]').textContent = `${n} produit${n > 1 ? 's' : ''}`; };
-    const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
+    const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
+    const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
+    majMetro();
+    f.addEventListener('input', e => { if (e.target.dataset.lf === 'qteDevis') { pcLire(); majMetro(); } });
     { const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); }
     nb();
     f.addEventListener('input', () => { PC.sale = true; });
     f.addEventListener('submit', e => e.preventDefault());
-    /* une personne n'est que dans un seul groupe (Jean-Luc, 2026-11-27 : un livreur n'apparaît jamais dans les régisseurs) */
-    const autreGroupe = (k, nom) => k === 'recuperateurs' ? null : (PC.x.roles || []).find(([r]) => r !== k && (b()[r] || []).some(x => x.nom.toLowerCase() === String(nom).toLowerCase()));
-    const ajouter = (k, p) => { if (!p.nom) return; const ag = autreGroupe(k, p.nom); if (ag) { toast(`${p.nom} est déjà dans « ${ag[1]} ». Retirez-le(la) d’abord de ce groupe.`, true); return; } const l = b()[k] = b()[k] || []; if (l.some(x => x.nom.toLowerCase() === p.nom.toLowerCase())) { toast(`${p.nom} est déjà dans la liste.`); return; } l.push(p); pcMajRole(k); PC.sale = true; };
+    /* une même personne peut être dans plusieurs groupes (Jean-Luc, 2026-12-03 : un régisseur fait souvent la livraison et reste sur l'événement) ;
+       seul un doublon dans le MÊME groupe est refusé */
+    const ajouter = (k, p) => { if (!p.nom) return; const l = b()[k] = b()[k] || []; if (l.some(x => x.nom.toLowerCase() === p.nom.toLowerCase())) { toast(`${p.nom} est déjà dans la liste.`); return; } l.push(p); pcMajRole(k); PC.sale = true; };
     /* une quantité tapée à la main n'est plus remplacée ; vidée, elle se remplit de nouveau d'après les choix */
     f.addEventListener('input', e => {
       const r = e.target.closest('[data-pclignes] .pc-l'); if (!r) return; const l = b().lignes[+r.dataset.i]; if (!l) return;
@@ -1740,7 +2302,7 @@
     const pcTrouves = {}; let pcMinut = 0, pcNo = 0;
     const sugg = (k, q) => {
       const box = $(`[data-sugg="${k}"]`), t = String(q || '').trim(), mots = motsP(t);
-      const deja = new Set((k === 'recuperateurs' ? [[k]] : PC.x.roles || []).flatMap(([r]) => (b()[r] || []).map(p => motsP(p.nom).join(' '))));
+      const deja = new Set([[k]].flatMap(([r]) => (b()[r] || []).map(p => motsP(p.nom).join(' '))));
       const libre = p => !deja.has(motsP(p.nom).join(' '));
       const loc = PC.x.personnes.filter(p => libre(p) && (!mots.length || vaP(mots, [p.nom, ...(p.metiers || [])].join(' '))));
       const dessine = (L, cherche) => {
@@ -4942,11 +5504,11 @@
     if (!ck || !id || id === 'nouveau') return;
     try {
       const r = await api(`${A}/clients/${encodeURIComponent(id)}/en-compte`);
-      const n = `${r.commandes} commande${r.commandes > 1 ? 's' : ''} payée${r.commandes > 1 ? 's' : ''} · ${r.plateaux} plateau${r.plateaux > 1 ? 'x' : ''} commandé${r.plateaux > 1 ? 's' : ''}`;
-      const regles = `Entreprises seulement (SIRET). Possible avec un chèque de caution non encaissé (au moins ${euros(r.cautionMinCents)}, plafond = caution), ou à partir de ${r.minimum} commandes, ou de ${r.minPlateaux} plateaux commandés en une ou plusieurs fois (plafond ${euros(r.cautionMinCents)}) · paiement à ${r.delaiJours} jours.`;
+      const n = `${r.commandes} commande${r.commandes > 1 ? 's' : ''} payée${r.commandes > 1 ? 's' : ''}${r.sepa ? ` · 🏦 mandat SEPA signé (${esc(r.sepa.rum)})` : ''}`;
+      const regles = `Entreprises seulement (SIRET). Deux façons : un mandat de prélèvement SEPA signé (Plateaux repas › Mandats SEPA ; plafond ${euros(r.cautionMinCents)} ou montant choisi à l’ouverture), ou un chèque de caution non encaissé d’au moins ${euros(r.cautionMinCents)} (plafond = caution) · paiement à ${r.delaiJours} jours.`;
       const majCase = () => { if (ck.checked) return; const v = Math.round((parseFloat(String(cau?.value || '').replace(/\s|€/g, '').replace(',', '.')) || 0) * 100); ck.disabled = !(r.possible || (r.siretOk && v >= r.cautionMinCents)); };
       if (ck.checked) { ck.disabled = false; info.innerHTML = r.bloque ? `<b class="pl-sans">⛔ Compte bloqué : ${esc(r.raison)}.</b> Ses commandes repassent en paiement immédiat jusqu’au règlement.` : `✅ En compte · ${n} · encours ${euros(r.encoursCents)} sur ${euros(r.plafondCents)}.<br><small>${regles}</small>`; }
-      else { info.innerHTML = (r.possible ? `✅ ${n} : il peut passer en compte.` : !r.siretOk ? `${n}, mais ${esc(r.manque)}.` : `${n} : il pourra passer en compte avec un chèque de caution (tapez son montant ci-dessous), ou à ${r.minimum} commandes, ou à ${r.minPlateaux} plateaux.`) + `<br><small>${regles}</small>`; majCase(); cau?.addEventListener('input', majCase); }
+      else { info.innerHTML = (r.possible ? `✅ ${n} : il peut passer en compte.` : !r.siretOk ? `${n}, mais ${esc(r.manque)}.` : `${n} : il pourra passer en compte dès qu’il aura signé un mandat SEPA (<a class="lnk" href="#/plateaux/sepa">envoyer le mandat</a>), ou avec un chèque de caution (tapez son montant ci-dessous).`) + `<br><small>${regles}</small>`; majCase(); cau?.addEventListener('input', majCase); }
       if (r.demande) info.insertAdjacentHTML('beforeend', `<br><a class="lnk sm" href="/compte-client/${esc(r.demande.token)}" target="_blank" rel="noopener">📄 Demande d’ouverture de compte signée</a>`);
     } catch { /* la case reste fermée */ }
   }
@@ -5042,7 +5604,7 @@
     const a = adresseLivraison(c), l = c.livraison || {}, info = infosLivreurs(l), adr = [a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     return `<section class="box lv-box"><div class="hc-th"><h2>🚚 Livraison</h2><button type="button" class="lnk" data-hedit>✏ ${adr || a.horaire || info ? 'Modifier' : 'Ajouter'}</button></div>${adr || a.horaire || info ? `${adr ? `<p><b>${esc(adr)}</b>${l.identique ? ' <small class="muted">(même adresse que la facturation)</small>' : ''}</p>` : '<p class="muted sm">Adresse de livraison non renseignée.</p>'}${a.horaire ? `<p class="sm">🕐 ${esc(a.horaire)}</p>` : ''}${info ? `<p class="sm lv-info">📦 ${esc(info)}</p>` : ''}` : '<p class="muted sm">Adresse, horaire et infos pour les livreurs (étage, ascenseur, digicode, stationnement…) : « Ajouter ».</p>'}</section>`;
   }
-  const formClient = c => `${choixGenre(c)}<div class="g3 pf-id"><label>Civilité<select name="civilite"><option value="">—</option>${[['Mme', 'Madame'], ['M.', 'Monsieur']].map(([v, l]) => `<option value="${v}"${c.civilite === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${(p => `<label>Prénom<input name="prenom" value="${esc(p.prenom)}" data-prenom placeholder="ex. Jean-Luc" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(p.nomFamille)}" required data-nomfam placeholder="ex. BERNARD" autocomplete="off"></label>`)(partiesNomClient(c))}</div><div class="g2"><label>Société <small class="muted">(reliée à sa fiche entreprise)</small><input name="societe" value="${esc(c.societe || '')}" list="entL" autocomplete="off" data-soc><datalist id="entL"></datalist></label><label>Fonction <small class="muted">(dans l’entreprise)</small><input name="fonction" value="${esc(c.fonction || '')}" placeholder="ex. assistante de direction"></label></div>${c.entrepriseId && !c.id ? `<input type="hidden" name="entrepriseId" value="${esc(c.entrepriseId)}">` : ''}<div class="g2"><label>E-mail<input type="email" name="email" value="${esc(c.email || '')}"></label><label>Téléphone<input name="tel" value="${esc(c.tel || '')}" inputmode="tel"></label></div><div class="g2"><label>Date de naissance <small class="muted">(rappel de son anniversaire)</small><input type="date" name="naissance" value="${esc(c.naissance || '')}" max="${new Date().toISOString().slice(0, 10)}"></label></div><fieldset class="df-fs lv-fs"><legend>🧾 Adresse de facturation</legend><label>Adresse<textarea name="adresse" rows="2">${esc(c.adresse || '')}</textarea></label><div class="g2"><label>Code postal<input name="cp" value="${esc(c.cp || '')}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(c.ville || '')}"></label></div></fieldset>${formLivraison(c)}<label>🔒 Remarque <small class="muted">(visible seulement par l’équipe, jamais par le client)</small><textarea name="notes" rows="3">${esc(c.notes || '')}</textarea></label><fieldset class="df-fs pc-compte"><legend>💳 Client en compte</legend><label class="check"><input type="checkbox" name="_enCompte" data-encompte${c.enCompte ? ' checked' : ' disabled'}> En compte : il paie sur facture, on peut le livrer sans avoir encaissé</label><p class="muted sm" data-encompte-info>${c.enCompte ? 'Ce client est en compte.' : 'Possible avec un chèque de caution, ou à partir de 20 commandes ou 20 plateaux commandés.'}</p><div class="g3 pc-caution"><label>🔒 Caution reçue (€) <small class="muted">(chèque non encaissé = plafond du compte)</small><input name="_caution" inputmode="decimal" value="${c.compte?.cautionCents ? Math.round(c.compte.cautionCents / 100) : ''}" placeholder="ex. 1500" data-caution></label><label>N° du chèque<input name="_cautionCheque" value="${esc(c.compte?.cheque || '')}"></label><label>Banque<input name="_cautionBanque" value="${esc(c.compte?.banque || '')}"></label></div><p class="muted sm" data-codecompte>${c.compte?.code ? `Code « client en compte » à taper sur le site : <b>${esc(c.compte.code)}</b>` : ''}</p></fieldset>${casesProfil(c)}<fieldset class="df-fs"><legend>E-mails et SMS d’information</legend><label class="check"><input type="checkbox" name="_accord"${c.consentement?.email ? ' checked' : ''}> A accepté de recevoir nos offres</label><label class="check"><input type="checkbox" name="_stopEmail"${c.desinscrit?.email ? ' checked' : ''}> Ne plus lui envoyer d’e-mails d’information</label><label class="check"><input type="checkbox" name="_stopSms"${c.desinscrit?.sms ? ' checked' : ''}> Ne plus lui envoyer de SMS d’information</label></fieldset>`;
+  const formClient = c => `${choixGenre(c)}<div class="g3 pf-id"><label>Civilité<select name="civilite"><option value="">—</option>${[['Mme', 'Madame'], ['M.', 'Monsieur']].map(([v, l]) => `<option value="${v}"${c.civilite === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${(p => `<label>Prénom<input name="prenom" value="${esc(p.prenom)}" data-prenom placeholder="ex. Jean-Luc" autocomplete="off"></label><label>Nom<input name="nomFamille" value="${esc(p.nomFamille)}" required data-nomfam placeholder="ex. BERNARD" autocomplete="off"></label>`)(partiesNomClient(c))}</div><div class="g2"><label>Société <small class="muted">(reliée à sa fiche entreprise)</small><input name="societe" value="${esc(c.societe || '')}" list="entL" autocomplete="off" data-soc><datalist id="entL"></datalist></label><label>Fonction <small class="muted">(dans l’entreprise)</small><input name="fonction" value="${esc(c.fonction || '')}" placeholder="ex. assistante de direction"></label></div>${c.entrepriseId && !c.id ? `<input type="hidden" name="entrepriseId" value="${esc(c.entrepriseId)}">` : ''}<div class="g2"><label>E-mail<input type="email" name="email" value="${esc(c.email || '')}"></label><label>Téléphone<input name="tel" value="${esc(c.tel || '')}" inputmode="tel"></label></div><div class="g2"><label>Date de naissance <small class="muted">(rappel de son anniversaire)</small><input type="date" name="naissance" value="${esc(c.naissance || '')}" max="${new Date().toISOString().slice(0, 10)}"></label></div><fieldset class="df-fs lv-fs"><legend>🧾 Adresse de facturation</legend><label>Adresse<textarea name="adresse" rows="2">${esc(c.adresse || '')}</textarea></label><div class="g2"><label>Code postal<input name="cp" value="${esc(c.cp || '')}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(c.ville || '')}"></label></div></fieldset>${formLivraison(c)}<label>🔒 Remarque <small class="muted">(visible seulement par l’équipe, jamais par le client)</small><textarea name="notes" rows="3">${esc(c.notes || '')}</textarea></label><fieldset class="df-fs pc-compte"><legend>💳 Client en compte</legend><label class="check"><input type="checkbox" name="_enCompte" data-encompte${c.enCompte ? ' checked' : ' disabled'}> En compte : il paie sur facture, on peut le livrer sans avoir encaissé</label><p class="muted sm" data-encompte-info>${c.enCompte ? 'Ce client est en compte.' : 'Possible avec un mandat de prélèvement SEPA signé, ou avec un chèque de caution non encaissé.'}</p><div class="g3 pc-caution"><label>🔒 Caution reçue (€) <small class="muted">(chèque non encaissé = plafond du compte)</small><input name="_caution" inputmode="decimal" value="${c.compte?.cautionCents ? Math.round(c.compte.cautionCents / 100) : ''}" placeholder="ex. 1500" data-caution></label><label>N° du chèque<input name="_cautionCheque" value="${esc(c.compte?.cheque || '')}"></label><label>Banque<input name="_cautionBanque" value="${esc(c.compte?.banque || '')}"></label></div><p class="muted sm" data-codecompte>${c.compte?.code ? `Code « client en compte » à taper sur le site : <b>${esc(c.compte.code)}</b>` : ''}</p></fieldset>${casesProfil(c)}<fieldset class="df-fs"><legend>E-mails et SMS d’information</legend><label class="check"><input type="checkbox" name="_accord"${c.consentement?.email ? ' checked' : ''}> A accepté de recevoir nos offres</label><label class="check"><input type="checkbox" name="_stopEmail"${c.desinscrit?.email ? ' checked' : ''}> Ne plus lui envoyer d’e-mails d’information</label><label class="check"><input type="checkbox" name="_stopSms"${c.desinscrit?.sms ? ' checked' : ''}> Ne plus lui envoyer de SMS d’information</label></fieldset>`;
   client.after = id => {
     $('#cf').addEventListener('submit', async e => {
       e.preventDefault(); const f = lireFormClient(e.target, cache.client || {});
@@ -5927,8 +6489,8 @@
         <section class="box"><h2>Informations</h2>
           <label>Nom<input name="titre" value="${esc(p.titre)}" required><small class="muted">Formule de buffet : écrivez « Buffet antillais — Entrée + plat ». Sur le site, la formule s’affiche à la ligne sous le nom, sans le tiret.</small></label>
           <div class="g3"><label>Rubrique<select name="rubrique">${rubs.map(r => `<option value="${r.slug}"${r.slug === p.rubrique ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></label>
-          <label>Statut<select name="statut"><option value="visible">Visible sur le site</option><option value="masque"${p.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label>
-          <label>Régime alimentaire <small>(étiquette sur le site)</small><select name="regime"><option value="">Aucune étiquette</option><option value="vegetarien"${p.regime === 'vegetarien' ? ' selected' : ''}>🌿 Végétarien (lait, œufs, fromage…)</option><option value="vegan"${p.regime === 'vegan' ? ' selected' : ''}>🌱 Végan (aucun produit animal)</option></select></label>${ftEstPlateau(p) ? `<label>À réchauffer ou froid <small>(toujours livré froid ; bouton « À réchauffer / Froids » sur le site et fiche technique)</small><select name="temperature"><option value="froid">❄️ Froid (rien à réchauffer)</option><option value="chaud"${(p.temperature || (p.chaud ? 'chaud' : '')) === 'chaud' ? ' selected' : ''}>🔥 À réchauffer (plat à réchauffer au micro-ondes)</option></select></label>` : ''}
+          <label>Statut<select name="statut"><option value="visible">Visible sur le site</option><option value="masque"${p.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label>${p.rubrique === 'coffrets-plateaux' || (p.autresRubriques || []).includes('coffrets-plateaux') ? `<label>Proposé avec les plateaux repas <small>(page Plateaux repas, commande sans devis ; il reste toujours dans Coffrets & plateaux et sur les devis)</small><select name="horsPlateaux"><option value="">✅ Oui</option><option value="1"${p.horsPlateaux === true ? ' selected' : ''}>Non, seulement en devis</option></select></label>` : ''}
+          <label>Régime alimentaire <small>(étiquette sur le site)</small><select name="regime"><option value="">Aucune étiquette</option><option value="vegetarien"${p.regime === 'vegetarien' ? ' selected' : ''}>🌿 Végétarien (lait, œufs, fromage…)</option><option value="vegan"${p.regime === 'vegan' ? ' selected' : ''}>🌱 Végan (aucun produit animal)</option></select></label>${ftEstPlateau(p) ? `<label>À réchauffer ou froid <small>(toujours livré froid ; bouton « À réchauffer / Froids » sur le site et fiche technique)</small><select name="temperature"><option value="froid">❄️ Froid (rien à réchauffer)</option><option value="chaud"${(p.temperature || (p.chaud ? 'chaud' : '')) === 'chaud' ? ' selected' : ''}>🔥 À réchauffer (plat à réchauffer au micro-ondes)</option></select></label><label>Halal <small>(filtre « Halal » de la page Plateaux repas : à cocher seulement si toute la viande est certifiée halal, sans porc ni alcool)</small><select name="halal"><option value="">Non</option><option value="1"${p.halal === true ? ' selected' : ''}>✅ Oui, plateau halal</option></select></label><label>Casher <small>(filtre « Casher » : à cocher seulement pour un plateau certifié casher)</small><select name="casher"><option value="">Non</option><option value="1"${p.casher === true ? ' selected' : ''}>✡️ Oui, plateau casher</option></select></label>` : ''}
           <label>Ordre sur le site <small>(visible seulement par l’équipe)</small><select name="maison"><option value="1">En premier</option><option value=""${!p.maison ? ' selected' : ''}>Normal</option></select></label></div>
           <fieldset class="span3 aussi"><legend>Aussi dans ces rubriques <small class="muted">(un seul produit, affiché dans plusieurs rubriques : ex. une table dans « Les indispensables » et dans « Mobilier et matériel à la location »)</small></legend>${rubs.filter(r => r.slug !== p.rubrique && r.slug !== 'lieux').map(r => `<label class="chk"><input type="checkbox" name="autresRubriques" value="${esc(r.slug)}"${(p.autresRubriques || []).includes(r.slug) ? ' checked' : ''}> ${esc(r.nom)}</label>`).join(' ')}</fieldset>
           ${(rubs.find(r => r.slug === p.rubrique)?.sous || []).length ? `<label>Spécialité (dans « ${esc(rubs.find(r => r.slug === p.rubrique).nom)} »)<select name="sous"><option value="">Aucune (seulement dans « Tout »)</option>${[...rubs.find(r => r.slug === p.rubrique).sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<option value="${esc(x.slug)}"${x.slug === p.sous ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label><fieldset class="span3 aussi"><legend>Aussi affichée dans <small class="muted">(un seul produit, plusieurs spécialités : pas de doublon dans la boutique)</small></legend>${[...rubs.find(r => r.slug === p.rubrique).sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<label class="chk"><input type="checkbox" name="autresSous" value="${esc(x.slug)}"${(p.autresSous || []).includes(x.slug) ? ' checked' : ''}> ${esc(String(x.nom).split(' · ')[0])}</label>`).join(' ')}</fieldset>` : ''}
@@ -5977,7 +6539,7 @@
         <div class="fg-wrap"><table class="fg"><thead><tr><th>Groupe</th>${p.variantes.map(v => `<th>${esc(v)}</th>`).join('')}</tr></thead><tbody>${p.groupes.map(g => `<tr><td>${esc(g.titre || '')}</td>${p.variantes.map(v => `<td><input type="checkbox" name="fg" value="${esc(JSON.stringify([g.titre || '', v]))}" ${!(g.variantes || []).length || g.variantes.includes(v) ? 'checked' : ''} aria-label="${esc((g.titre || '') + ' : ' + v)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>
       <section class="box"><h2>Allergènes</h2><p class="muted sm">Cochez les allergènes présents : ils s’affichent sur la fiche du site, dans un encadré « Allergènes » sous le bouton de devis.</p>${p.allergenesAuto ? '<p class="sm" style="color:#8a5a00">Cochés automatiquement d’après le nom et la composition du plat : à vérifier avec la cuisine. Enregistrez la fiche pour confirmer.</p>' : ''}<div class="allerg">${ALLERGENES.map(a => `<label class="chk"><input type="checkbox" name="al" value="${a}" ${(p.allergenes || []).includes(a) ? 'checked' : ''}> ${a}</label>`).join('')}</div><label class="chk" style="margin-top:10px;font-weight:600"><input type="checkbox" name="sansAl" value="1" ${p.sansAllergene && !(p.allergenes || []).length ? 'checked' : ''}> Aucun des 14 allergènes dans la recette (affiché tel quel sur le site)</label></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div>
-      </form>${ftEstPlateau(p) ? '<section class="box ft" id="ft" data-ft><p class="muted">Chargement de la fiche technique…</p></section>' : ''}`);
+      </form>${pmEstFormule(p) ? `<section class="box pm-fiche"><h2>🧺 Plateaux de cette formule <small class="muted">interne · jamais visible sur le site</small></h2><p class="muted sm">Les plateaux achetés (Metro, DS Distribution…) qui composent cette formule et leurs pièces par personne : le bon de préparation en déduit le nombre de plateaux à sortir.</p><a class="btn vt-or" href="#/prepa/plateaux" data-pmgo="${esc(p.slug)}">🧺 Cocher les plateaux de cette formule</a></section>` : ''}${ftEstPlateau(p) ? '<section class="box ft" id="ft" data-ft><p class="muted">Chargement de la fiche technique…</p></section>' : ''}`);
   }
   produit.after = id => {
     const p = cache.p, form = $('#pf');
@@ -6252,7 +6814,7 @@
         const gv = !vars.length ? null : fg.length ? vars.filter(v => !fg.some(x => x[1] === v && !x[2])) : (old.variantes || null);
         return { ...old, variantes: gv && gv.length && gv.length < vars.length ? gv : null, id: old.id || 'g' + gi, titre, max: +max || null, exact: mode === 'exact', /* « une pièce de chaque » (buffet chinois) : le nombre de pièces par personne suit le nombre de choix */ ...(old.exact && old.parPersonne && +old.parPersonne === +old.max && mode === 'exact' && +max ? { parPersonne: +max } : {}), compris: mode === 'compris' || undefined, facultatif: fac === 'facultatif', options: b.slice(1).map((o, oi) => { const [label, sup, achat] = o.split('|').map(x => x.trim()); const oo = (old.options || []).find(x => x.label === label) || {}; return { ...oo, id: oo.id || 'o' + oi + '-' + label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').slice(0, 30), label, supCents: toCents(sup) || 0, coutCents: achat ? toCents(achat) : null }; }) };
       });
-      const next = { ...p, titre: f.get('titre'), rubrique: f.get('rubrique'), sous: f.get('rubrique') === p.rubrique ? (f.get('sous') ?? p.sous ?? '') : '', autresSous: f.get('rubrique') === p.rubrique ? f.getAll('autresSous').filter(x => x !== f.get('sous')) : [], autresRubriques: f.getAll('autresRubriques').filter(x => x !== f.get('rubrique')), rangement: f.get('rangement') ?? p.rangement ?? '', statut: f.get('statut'), regime: f.get('regime') ?? p.regime ?? '', ...(f.get('temperature') ? { temperature: f.get('temperature') } : {}), maison: !!f.get('maison'), extrait: f.get('extrait'), seoTitre: String(f.get('seoTitre') || '').trim(), seoDescription: String(f.get('seoDescription') || '').replace(/\s+/g, ' ').trim(), description: lignesNettes(f.get('description')), sousPhoto: lignesSousPhoto(f.get('sousPhoto')),
+      const next = { ...p, titre: f.get('titre'), rubrique: f.get('rubrique'), sous: f.get('rubrique') === p.rubrique ? (f.get('sous') ?? p.sous ?? '') : '', autresSous: f.get('rubrique') === p.rubrique ? f.getAll('autresSous').filter(x => x !== f.get('sous')) : [], autresRubriques: f.getAll('autresRubriques').filter(x => x !== f.get('rubrique')), rangement: f.get('rangement') ?? p.rangement ?? '', statut: f.get('statut'), regime: f.get('regime') ?? p.regime ?? '', ...(f.get('temperature') ? { temperature: f.get('temperature') } : {}), ...(f.get('halal') !== null ? { halal: f.get('halal') === '1' } : {}), ...(f.get('casher') !== null ? { casher: f.get('casher') === '1' } : {}), ...(f.get('horsPlateaux') !== null ? { horsPlateaux: f.get('horsPlateaux') === '1' } : {}), maison: !!f.get('maison'), extrait: f.get('extrait'), seoTitre: String(f.get('seoTitre') || '').trim(), seoDescription: String(f.get('seoDescription') || '').replace(/\s+/g, ' ').trim(), description: lignesNettes(f.get('description')), sousPhoto: lignesSousPhoto(f.get('sousPhoto')),
         prixCents: toCents(f.get('prix')), unite: f.get('unite'), contenuPortion: String(f.get('contenuPortion') || '').trim(), min: +f.get('min') || 1, minimumTexte: '', prixTexte: '', coutCents: achatTtc(toCents(f.get('cout')), +f.get('tva')), fournisseurs: fourn.slice(), fournisseur: undefined, tva: +f.get('tva'),
         regles: { ...(p.regles || {}), personnel: f.get('r_personnel') ? (p.regles?.personnel || 'service') : null, packs: !!f.get('r_packs') }, bientot: !!f.get('bientot'),
         propositions: props.map(b => ({ titre: String(b.titre || '').trim(), slugs: b.slugs.slice() })).filter(b => b.slugs.length),
@@ -6760,6 +7322,7 @@
   async function entreprise() {
     const R = await api(A + '/site'); cache.R = R;
     const E = R.entreprise || {}, P = R.paiement || {};
+    const stripe = await api(A + '/stripe-etat').catch(() => ({})); /* Stripe relié (variable Railway STRIPE_SECRET_KEY) ? */
     const ch = (name, label, val, attrs = '') => `<label>${label}<input name="${name}" value="${esc(val || '')}" ${attrs}></label>`;
     return page('🏢 Mon entreprise', '<a class="btn ghost" href="/cgv" target="_blank">Voir les CGV ↗</a>', `<p class="muted">Ces informations apparaissent sur les devis, les factures et les conditions générales de vente. Une modification s’applique tout de suite, y compris aux devis déjà envoyés.</p><form id="ef">
       <section class="box"><h2>Identité</h2><div class="g2">${photoField('logo', E.logo || '', 'Logo sur les devis et factures (vide = logo Magnolia)')}<div>
@@ -6767,7 +7330,8 @@
       <section class="box"><h2>Coordonnées</h2><div class="g2">${ch('adresse', 'Adresse', R.adresse)}${ch('telephone', 'Téléphone', R.telephone)}${ch('email', 'E-mail', R.email, 'type="email"')}${ch('site', 'Site internet', E.site ?? 'magnoliatraiteur.fr')}</div><p class="muted sm">Aussi affichées sur tout le site (en-tête, pied de page, contact). Le site internet est ajouté à la fin de chaque SMS envoyé aux clients.</p></section>
       <section class="box"><h2>Numéros officiels</h2><div class="g3">${ch('siren', 'SIREN', E.siren ?? '992 979 856')}${ch('siret', 'SIRET <small>(14 chiffres)</small>', E.siret)}${ch('rcs', 'RCS <small>(ville du greffe)</small>', E.rcs ?? 'Évry')}${ch('ape', 'Code APE / NAF <small>(ex. 5621Z)</small>', E.ape)}${ch('tva', 'N° de TVA intracommunautaire', E.tva ?? 'FR31992979856')}${ch('tribunal', 'Tribunal compétent (clients pros)', E.tribunal ?? 'tribunal de commerce d’Évry')}</div></section>
       <section class="box"><h2>Assurance et médiation</h2><div class="g2">${ch('assurance', 'Assurance responsabilité civile pro <small>(compagnie et n° de contrat)</small>', E.assurance)}${ch('mediateur', 'Médiateur de la consommation <small>(nom, site internet)</small>', E.mediateur, 'placeholder="ex. CM2C, www.cm2c.net"')}</div></section>
-      <section class="box"><h2>Banque et paiement</h2><p class="muted sm">Affichés au client dès qu’il a signé son devis. Un lien de paiement mis dans un devis passe avant le lien général.</p><div class="g2">${ch('pay_lien', 'Lien de paiement par carte (SumUp, Stripe…)', P.lien, 'placeholder="https://"')}${ch('banque', 'Banque', E.banque)}${ch('pay_tit', 'Titulaire du compte', P.titulaire)}${ch('pay_iban', 'IBAN', P.iban)}${ch('pay_bic', 'BIC', P.bic)}</div></section>
+      <section class="box"><h2>Banque et paiement</h2><p class="muted sm">Affichés au client dès qu’il a signé son devis. Un lien de paiement mis dans un devis passe avant le lien général.</p>${stripe.actif ? `<p class="ok sm">✓ <b>Stripe est relié au site</b> (${stripe.test ? 'clé de TEST' : 'clé réelle'}) : le client arrive sur la page de paiement avec le montant déjà rempli, et le règlement s’enregistre tout seul sur le devis ou la facture.</p>` : `<p class="aq-info sm">💳 Stripe n’est pas encore relié : le client tape lui-même le montant sur la page de paiement (le site lui affiche « Montant à saisir » avec un bouton Copier). Pour que le montant soit rempli tout seul, ajoutez la variable <b>STRIPE_SECRET_KEY</b> dans Railway.</p>`}<div class="g2">${ch('pay_lien', 'Lien de paiement par carte (SumUp, Stripe…)', P.lien, 'placeholder="https://"')}${ch('banque', 'Banque', E.banque)}${ch('pay_tit', 'Titulaire du compte', P.titulaire)}${ch('pay_iban', 'IBAN', P.iban)}${ch('pay_bic', 'BIC', P.bic)}${ch('ics', 'Identifiant créancier SEPA (ICS) <small>(ex. FR12ZZZ123456)</small>', E.ics, 'autocomplete="off" spellcheck="false"')}</div><p class="muted sm">🏦 L’ICS figure sur les mandats de prélèvement SEPA que signent vos clients en compte. Il est attribué par la Banque de France à la demande de votre banque (chez Qonto : Compte › Prélèvements entrants › « Commencer », environ 2 jours). Tant qu’il est vide, les mandats ne peuvent pas être envoyés.</p></section>
+      <section class="box"><h2>🎤 Assistant vocal (démonstration)</h2><p class="muted sm">Pour piloter le site à la voix pendant une démonstration (« ajoute 4 plateaux Maharani », « ouvre le panier »). Les clients ne voient jamais le micro. Pour l’activer sur un téléphone ou un ordinateur : ouvrez <b>magnoliatraiteur.fr/plateaux-repas?vocal</b> (ou appuyez 1 seconde sur le grand titre de la page Plateaux repas) et tapez ce code une fois : l’appareil s’en souvient. Connecté au back-office, le micro apparaît sans code.</p><div class="g2">${ch('vocalCode', 'Code secret <small>(4 à 8 chiffres)</small>', R.vocalCode, 'inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="off"')}</div></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div></form>`);
   }
   entreprise.after = () => {
@@ -6776,8 +7340,8 @@
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(form)), t = k => String(f[k] || '').trim();
-      const body = { adresse: t('adresse'), telephone: t('telephone'), email: t('email'),
-        entreprise: { ...(cache.R.entreprise || {}), logo: t('logo'), raisonSociale: t('raisonSociale'), forme: t('forme'), capital: t('capital'), site: t('site'), siren: t('siren'), siret: t('siret'), rcs: t('rcs'), ape: t('ape').toUpperCase(), tva: t('tva').toUpperCase(), tribunal: t('tribunal'), assurance: t('assurance'), mediateur: t('mediateur'), banque: t('banque') },
+      const body = { adresse: t('adresse'), telephone: t('telephone'), email: t('email'), ...(t('vocalCode') ? { vocalCode: t('vocalCode').replace(/\s/g, '') } : {}),
+        entreprise: { ...(cache.R.entreprise || {}), logo: t('logo'), raisonSociale: t('raisonSociale'), forme: t('forme'), capital: t('capital'), site: t('site'), siren: t('siren'), siret: t('siret'), rcs: t('rcs'), ape: t('ape').toUpperCase(), tva: t('tva').toUpperCase(), tribunal: t('tribunal'), assurance: t('assurance'), mediateur: t('mediateur'), banque: t('banque'), ics: t('ics').toUpperCase().replace(/[\s.-]/g, '') },
         paiement: { ...(cache.R.paiement || {}), lien: t('pay_lien'), titulaire: t('pay_tit'), iban: t('pay_iban').toUpperCase().replace(/\s+/g, ' '), bic: t('pay_bic').toUpperCase() } };
       try { await api(A + '/site', { method: 'PUT', body }); cache.R = { ...cache.R, ...body }; $('#dirty').textContent = ''; toast('Enregistré : en ligne immédiatement.'); } catch (err) { toast(err.message, true); }
     });

@@ -24,7 +24,7 @@ const CONTENUS = [
   ['cuisine', 'Achats et préparation (sans les coordonnées du client)'],
   ['livraison', 'Livraison (jour, heure, adresse, contact)'],
 ];
-const HORAIRE_DEFAUT = 'entre 9 h 30 et 12 h 30';
+const HORAIRE_DEFAUT = 'entre 10 h et 12 h';
 const RECAP_HEURE = '14:15';
 
 const s = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -64,6 +64,28 @@ function choixDe(ligneDem, p) {
   return out;
 }
 
+/* composition fixe d'un plateau, lue dans « Description sous le prix » (lignes « - **Plat** : … » et « Livré dans …, avec … »),
+   pour le bon de commande : une ligne à cocher par élément (Jean-Luc, 2026-12-03). Les éléments au choix viennent des choix du client. */
+const motCle = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(votre choix de|votre|vos|le|la|les)\s+/, '').split(/[\s,(]+/)[0] || '';
+function compoFixe(p) {
+  const L = Array.isArray(p?.sousPhoto) ? p.sousPhoto : String(p?.sousPhoto || '').split('\n');
+  const groupes = new Set((p?.groupes || []).flatMap(g => [motCle(g.titre), motCle(g.singulier)]).filter(Boolean));
+  const out = [];
+  for (const raw of L) {
+    const l = String(raw || '').trim();
+    const m = l.match(/^[-•]\s*\*\*(.+?)\*\*\s*:?\s*(.*)$/);
+    if (m) {
+      const titre = m[1].replace(/\s*:$/, '').trim(), texte = m[2].replace(/\*\*/g, '').replace(/^:\s*/, '').trim();
+      if (!titre || /au choix|suppl[ée]ment|en option/i.test(titre) || groupes.has(motCle(titre))) continue;
+      out.push({ titre: titre[0].toUpperCase() + titre.slice(1), label: texte.length > 115 ? texte.slice(0, 112).replace(/\s+\S*$/, '') + '…' : texte });
+    } else if (/^Livr[ée]s? dans .*\bavec\b/i.test(l) && !out.some(x => x.couverts)) {
+      out.push({ titre: 'Couverts et accessoires', label: l.replace(/^.*?\bavec\s+/i, '').replace(/\.$/, ''), couverts: true });
+    }
+  }
+  if (out.length && !out.some(x => x.couverts)) out.push({ titre: 'Couverts et serviette', label: '', couverts: true });
+  return out.slice(0, 8);
+}
+
 function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map(), entreprise = null, menuJour = null }) {
   const e = devis.evenement || {}, a = client ? LC.adresseLivraison(client) : {}, liv = client?.livraison || {};
   const memeVille = !e.cp || !a.cp || a.cp === e.cp;
@@ -74,17 +96,17 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
     if (l.type === 'titre' || estLivraison(l) || l.personnel || l.promo || (l.puCents || 0) < 0) continue;
     const p = bySlug.get(l.produit);
     const qte = Math.round((Number(l.qte) || 0) * 100) / 100;
-    if (l.supplement && dernier) { if (!dernier.choix.length) dernier.extras.push({ nom: String(l.designation || '').replace(/\*\*/g, ''), qte }); continue; }
+    if (l.supplement && dernier) { if (!dernier.choix.length) dernier.extras.push({ nom: String(l.designation || '').replace(/\*\*/g, ''), qte, puCents: l.puCents || 0 }); else dernier.supCents = (dernier.supCents || 0) + Math.round((l.puCents || 0) * qte); continue; }
     if (estPlateau(p)) {
       const i = libres.findIndex(x => x.slug === l.produit && Number(x.qte) === Number(l.qte));
       const ld = i >= 0 ? libres.splice(i, 1)[0] : null;
-      dernier = { slug: p.slug, nom: nomPlateau(p.titre || l.designation), qte, choix: ld ? choixDe(ld, p) : [], detail: ld ? '' : s(l.detail, 400), note: s(ld?.note, 300), extras: [] };
+      dernier = { slug: p.slug, nom: nomPlateau(p.titre || l.designation), qte, choix: ld ? choixDe(ld, p) : [], detail: ld ? '' : s(l.detail, 400), note: s(ld?.note, 300), extras: [], puCents: l.puCents || 0, compo: compoFixe(p) };
       /* plateau du jour : la composition de sa date de livraison (figée sur la ligne quand la commande est validée) */
       if (p.slug === PDJ.DU_JOUR_SLUG && (l.menuJour || menuJour)) { dernier.menu = l.menuJour || menuJour; dernier.menuFige = !!(l.menuJour || menuJour?.fige); dernier.choix.unshift(PDJ.groupe(dernier.menu)); }
       plateaux.push(dernier);
     } else {
       dernier = null;
-      autres.push({ slug: l.produit || '', nom: titreTexte(String(l.designation || '').replace(/\*\*/g, '')), qte, unite: l.unite || '' });
+      autres.push({ slug: l.produit || '', nom: titreTexte(String(l.designation || '').replace(/\*\*/g, '')), qte, unite: l.unite || '', puCents: l.puCents || 0 });
     }
   }
   const adresse = { adresse: s(e.adresse || (memeVille ? a.adresse : '') || '', 200), cp: s(e.cp || a.cp || demande?.evenement?.cp || '', 5), ville: s(e.ville || a.ville || demande?.evenement?.ville || '', 80) };
@@ -102,7 +124,12 @@ function commandeDepuis({ devis, demande = null, client = null, bySlug = new Map
     encaisserCents: devis.regle || devis.commandeDirecte?.payeLe ? 0 : (devis.paiementDemande?.especesCents || (devis.commandeDirecte?.paiement === 'especes' ? totaux(devis).ttcCents : 0)),
   };
 }
-const estCommandePlateaux = (devis, bySlug) => (devis?.lignes || []).some(l => estPlateau(bySlug.get(l.produit)));
+/* commande de plateaux : au moins un plateau repas, ou commande passée en ligne dans le parcours des plateaux
+   (coffrets à partager seuls, Jean-Luc 2026-12-03) */
+/* « 3 plateaux », « 3 plateaux + 2 coffrets », ou « 2 coffrets » pour une commande de coffrets à partager seuls */
+const qteTxt = cmd => { const n = cmd.nbPlateaux || 0, a = (cmd.autres || []).filter(x => !/^livraison/i.test(x.nom || '')).reduce((t, x) => t + (+x.qte || 0), 0);
+  return n ? `${nb(n)} plateau${n > 1 ? 'x' : ''}` : `${nb(a)} article${a > 1 ? 's' : ''}`; };
+const estCommandePlateaux = (devis, bySlug) => !!devis?.commandeDirecte || (devis?.lignes || []).some(l => estPlateau(bySlug.get(l.produit)));
 
 /* ce que voit une personne : ses plateaux seulement si elle en a choisi */
 function pourPersonne(cmd, pers = {}) {
@@ -116,7 +143,7 @@ function pourPersonne(cmd, pers = {}) {
 const nb = n => String(n).replace('.', ',');
 const jourCourt = d => dateFr(d, { weekday: 'short', day: 'numeric', month: 'short' });
 const jourLong = d => dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const horaireDe = cmd => cmd.horaire || HORAIRE_DEFAUT;
+const horaireDe = cmd => String(cmd.horaire || HORAIRE_DEFAUT).replace(/^Livraison /i, '');
 const adresseTexte = a => [a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const choixTexte = x => [...x.choix.map(g => g.items.map(i => (i.n ? i.n + ' x ' : '') + etiquette(i.label)).join(', ')), x.detail, x.note ? 'Note : ' + x.note : ''].filter(Boolean).join(' ; ');
 const ligneAutre = x => `${nb(x.qte)} ${x.unite && !/forfait/i.test(x.unite) ? x.unite + ' ' : 'x '}${x.nom}`.replace(/\s+/g, ' ');
@@ -133,10 +160,10 @@ function smsTexte(cmd, contenu = 'tout', lien = '', { court = false } = {}) {
     const ad = adresseTexte(cmd.adresse); if (ad) L.push(ad);
     if (contenu === 'livraison' && cmd.acces && !court) L.push('Acces : ' + cmd.acces);
   }
-  if (contenu === 'livraison') L.push(`${nb(cmd.nbPlateaux)} plateaux : ` + cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', '));
+  if (contenu === 'livraison') { if (cmd.plateaux.length) L.push(`${nb(cmd.nbPlateaux)} plateaux : ` + cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', ')); }
   else {
     for (const x of cmd.plateaux) { const c = court ? '' : choixTexte(x); L.push(`- ${nb(x.qte)} x ${x.nom}${c ? ' (' + c + ')' : ''}`); }
-    L.push(`Total : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}`);
+    L.push(`Total : ${qteTxt(cmd)}`);
   }
   if (cmd.autres.length) L.push('+ ' + cmd.autres.map(ligneAutre).join(', '));
   if (cmd.especesCents && contenu !== 'cuisine') L.push(`A ENCAISSER EN ESPECES : ${euros(cmd.especesCents)}`);
@@ -152,7 +179,7 @@ function sms(cmd, contenu, lien) {
   const t2 = smsTexte(abr, contenu, lien);
   return t2.length <= 600 ? t2 : smsTexte(cmd, contenu, lien, { court: true });
 }
-const sujet = (cmd, contenu) => `${cmd.essai ? '[ESSAI] ' : ''}${contenu === 'livraison' ? 'Livraison' : 'Commande'} plateaux repas · ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''} · ${cmd.date ? jourLong(cmd.date) : 'date à fixer'}`;
+const sujet = (cmd, contenu) => `${cmd.essai ? '[ESSAI] ' : ''}${contenu === 'livraison' ? 'Livraison' : 'Commande'} plateaux repas · ${qteTxt(cmd)} · ${cmd.date ? jourLong(cmd.date) : 'date à fixer'}`;
 
 /* bloc commun e-mail / page */
 function corpsHtml(cmd, contenu = 'tout') {
@@ -169,7 +196,7 @@ function corpsHtml(cmd, contenu = 'tout') {
     ${cmd.especesCents && coord ? `<tr><td colspan="2" style="padding:10px;background:#fff4e5;border-bottom:1px solid #e3a04a;font-size:16px;color:#9a3412"><b>💵 À encaisser en espèces à la livraison : ${euros(cmd.especesCents)}</b><br><span style="font-size:13px">Le client a choisi de payer le livreur (appoint demandé).</span></td></tr>` : ''}
     ${coord ? `<tr><td colspan="2" style="padding:10px;border-bottom:1px solid #eadfca;font-size:14px;line-height:1.5"><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? ' · ' + esc(cmd.client.societe) : ''}${cmd.client.tel ? ` · <a href="tel:${esc(cmd.client.tel.replace(/\s/g, ''))}">${esc(cmd.client.tel)}</a>` : ''}<br>📍 ${esc(adresseTexte(cmd.adresse) || 'adresse à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}</td></tr>` : `<tr><td colspan="2" style="padding:10px;border-bottom:1px solid #eadfca;font-size:14px">Client : <b>${esc(cmd.client.societe || cmd.client.nom)}</b></td></tr>`}
     ${lignes}${contenu === 'livraison' ? '' : aut}
-    <tr><td colspan="2" style="padding:10px;font-size:16px"><b>Total : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</b>${cmd.filtre ? ' <span style="color:#7a6a4f;font-size:13px">(seulement les plateaux qui vous concernent)</span>' : ''}</td></tr>
+    <tr><td colspan="2" style="padding:10px;font-size:16px"><b>Total : ${qteTxt(cmd)}</b>${cmd.filtre ? ' <span style="color:#7a6a4f;font-size:13px">(seulement les plateaux qui vous concernent)</span>' : ''}</td></tr>
   </table>${totaux}${cmd.message && contenu !== 'livraison' ? `<p style="margin-top:12px;font-size:14px"><b>Message du client :</b> ${esc(cmd.message)}</p>` : ''}`;
 }
 function emailHtml(cmd, contenu, lien) {
@@ -181,6 +208,7 @@ function emailHtml(cmd, contenu, lien) {
 }
 /* fiche sans connexion (lien du SMS), imprimable */
 function pageHtml(cmd, contenu = 'tout', R = {}) {
+  if (contenu !== 'livraison') return bonHtml(cmd, { R, prix: false, contenu, auto: false, retour: '' }); /* même bon à cocher que le back-office, sans les prix (Jean-Luc, 2026-12-03) */
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Plateaux repas · ${esc(cmd.date ? jourLong(cmd.date) : '')}</title>
   <style>body{margin:0;background:#f6f1e6;font-family:Arial,sans-serif;color:#222}main{max-width:720px;margin:0 auto;padding:16px}h1{font-size:22px;color:#1d3b2f;margin:8px 0 4px}.sub{color:#7a6a4f;margin:0 0 14px}.bt{display:inline-block;margin-top:14px;background:#1d3b2f;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-size:15px;cursor:pointer}@media print{.bt{display:none}body{background:#fff}}</style></head>
   <body><main><h1>🍱 Commande de plateaux repas</h1><p class="sub">${esc((R.entreprise?.raisonSociale) || 'Magnolia Traiteur')}${cmd.numero ? ' · devis ' + esc(cmd.numero) : ''}${cmd.statut === 'accepte' ? ' · ✅ validée' : ' · ⏳ pas encore signée'}</p>
@@ -246,8 +274,8 @@ const mapsUrl = a => 'https://www.google.com/maps/dir/?api=1&destination=' + enc
 const wazeUrl = a => 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(adresseLivreur(a));
 /* paiement (Jean-Luc, 2026-12-02) : non payée → on n'encaisse pas au hasard, on ne livre pas sans l'accord de Magnolia ; client en compte → rien */
 const nonPaye = cmd => cmd.etatPaiement === 'nonpaye';
-const paiementHtml = cmd => nonPaye(cmd) ? `⛔ NON PAYÉE${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ')' : ''} : ne pas livrer sans l’accord de Magnolia` : cmd.etatPaiement === 'compte' ? '💳 Client en compte : rien à encaisser (facture)' : cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle || cmd.paye ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser';
-function encaisserTexte(cmd) { if (nonPaye(cmd)) return `NON PAYEE${cmd.resteCents ? ' (' + eurosTxt(cmd.resteCents) + ')' : ''} : NE PAS LIVRER sans l'accord de Magnolia`; if (cmd.etatPaiement === 'compte') return 'Client en compte : rien a encaisser'; return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
+const paiementHtml = cmd => nonPaye(cmd) ? `⛔ NON PAYÉE${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ')' : ''} : ne pas livrer sans l’accord de Magnolia` : cmd.etatPaiement === 'compte' ? '💳 Client en compte : rien à encaisser (facture)' : cmd.etatPaiement === 'apres' ? `🧾 À régler après la livraison${cmd.resteCents ? ' (' + esc(eurosTxt(cmd.resteCents)) + ' TTC)' : ''} : rien à encaisser, livrer normalement` : cmd.encaisserCents > 0 ? `💶 À encaisser : ${esc(eurosTxt(cmd.encaisserCents))} en espèces` : cmd.regle || cmd.paye ? '✓ Déjà réglé : rien à encaisser' : 'Rien à encaisser';
+function encaisserTexte(cmd) { if (nonPaye(cmd)) return `NON PAYEE${cmd.resteCents ? ' (' + eurosTxt(cmd.resteCents) + ')' : ''} : NE PAS LIVRER sans l'accord de Magnolia`; if (cmd.etatPaiement === 'compte') return 'Client en compte : rien a encaisser'; if (cmd.etatPaiement === 'apres') return 'A regler apres la livraison : rien a encaisser'; return cmd.encaisserCents > 0 ? `A ENCAISSER : ${eurosTxt(cmd.encaisserCents)} en especes` : cmd.regle ? 'Deja regle : rien a encaisser' : 'Rien a encaisser'; }
 function livreurSms(cmd, lien = '') {
   const b = boissonsDe(cmd);
   const L = [
@@ -256,7 +284,7 @@ function livreurSms(cmd, lien = '') {
     `Client : ${[cmd.client.nom, cmd.client.societe].filter(Boolean).join(' - ')}${cmd.client.tel ? ' - ' + cmd.client.tel : ''}`,
     `Adresse : ${adresseLivreur(cmd.adresse) || 'a confirmer'}`,
     cmd.acces ? 'Acces : ' + cmd.acces : '', cmd.contactSurPlace ? 'Sur place : ' + cmd.contactSurPlace : '',
-    `A livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''} (${cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', ')})`,
+    `A livrer : ${qteTxt(cmd)}${cmd.plateaux.length ? ` (${cmd.plateaux.map(x => `${nb(x.qte)} ${x.nom}`).join(', ')})` : ''}`,
     b.length ? 'Boissons : ' + b.map(x => `${x.n} ${etiquette(x.label)}`).join(', ') : '',
     cmd.autres.length ? 'Aussi : ' + cmd.autres.map(ligneAutre).join(', ') : '',
     cmd.plateaux.filter(x => x.menu).map(x => `${x.nom} : ${PDJ.texte(x.menu)}`).join('\n'),
@@ -275,7 +303,7 @@ function livreurEmailHtml(cmd, lien = '') {
     <table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #eadfca">
       <tr><td style="padding:12px;background:#1d3b2f;color:#fff"><b style="font-size:17px">🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><br><span style="color:#e8d6a8">${esc(horaireDe(cmd))}</span></td></tr>
       <tr><td style="padding:12px;font-size:15px;line-height:1.6"><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? ' · ' + esc(cmd.client.societe) : ''}${cmd.client.tel ? `<br>📞 <a href="tel:${esc(cmd.client.tel.replace(/\s/g, ''))}">${esc(cmd.client.tel)}</a>` : ''}<br>📍 ${esc(adresseLivreur(a) || 'adresse à confirmer')}<br><a href="${esc(mapsUrl(a))}">Itinéraire Google Maps</a> · <a href="${esc(wazeUrl(a))}">Waze</a>${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}</td></tr>
-      <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:15px"><b>À livrer : ${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</b><ul style="margin:6px 0">${cmd.plateaux.map(x => `<li>${nb(x.qte)} × ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `Boissons : ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}` : ''}</td></tr>
+      <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:15px"><b>À livrer : ${qteTxt(cmd)}</b><ul style="margin:6px 0">${cmd.plateaux.map(x => `<li>${nb(x.qte)} × ${esc(x.nom)}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `Boissons : ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}` : ''}</td></tr>
       <tr><td style="padding:12px;border-top:1px solid #eadfca;font-size:16px;${nonPaye(cmd) ? 'background:#fdecea;color:#8a1f17' : cmd.encaisserCents > 0 ? 'background:#fff4d6' : ''}"><b>${paiementHtml(cmd)}</b></td></tr>
     </table>
     ${lien ? `<p style="margin-top:16px"><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Ouvrir la fiche de livraison (itinéraire, appel, « Livré »)</a></p>` : ''}</div>`;
@@ -289,7 +317,7 @@ function livreurPageHtml(cmd, { token = '', livreLe = '', livreur = '' } = {}) {
   <div class="h"><b>🚚 ${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><span>${esc(horaireDe(cmd))}${cmd.numero ? ' · commande ' + esc(cmd.numero) : ''}</span></div>
   <div class="c"><h2>Client</h2><b>${esc(cmd.client.nom)}</b>${cmd.client.societe ? '<br>' + esc(cmd.client.societe) : ''}${cmd.contactSurPlace ? `<br>👤 Sur place : ${esc(cmd.contactSurPlace)}` : ''}${tel ? `<div class="bt"><a class="g" href="tel:${esc(tel)}">📞 Appeler ${esc(cmd.client.tel)}</a><a class="w" href="sms:${esc(tel)}">💬 SMS</a></div>` : ''}</div>
   <div class="c"><h2>Adresse</h2>📍 ${esc(adresseLivreur(a) || 'à confirmer')}${cmd.acces ? `<br>🔑 ${esc(cmd.acces)}` : ''}<div class="bt"><a class="g" href="${esc(mapsUrl(a))}">🗺 Google Maps</a><a class="w" href="${esc(wazeUrl(a))}">🚗 Waze</a></div></div>
-  <div class="c"><h2>À livrer</h2><p class="big">${nb(cmd.nbPlateaux)} plateau${cmd.nbPlateaux > 1 ? 'x' : ''}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}${x.menu ? `<br><small style="color:#5d5444">${esc(PDJ.texte(x.menu))}</small>` : ''}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
+  <div class="c"><h2>À livrer</h2><p class="big">${qteTxt(cmd)}</p><ul>${cmd.plateaux.map(x => `<li><b>${nb(x.qte)}</b> ${esc(x.nom)}${x.menu ? `<br><small style="color:#5d5444">${esc(PDJ.texte(x.menu))}</small>` : ''}</li>`).join('')}${cmd.autres.map(x => `<li>${esc(ligneAutre(x))}</li>`).join('')}</ul>${b.length ? `<p>🥤 ${b.map(x => `<b>${x.n}</b> ${esc(x.label)}`).join(' · ')}</p>` : ''}</div>
   <div class="c ${nonPaye(cmd) ? 'np' : cmd.encaisserCents > 0 ? 'enc' : ''}"><h2>Paiement</h2><b>${paiementHtml(cmd)}</b>${nonPaye(cmd) ? '<p style="margin:6px 0 0;font-size:14px">Appelez Magnolia avant de remettre les plateaux.</p>' : ''}</div>
   ${livreur ? `<p style="color:#7a6a4f;font-size:14px;margin:12px 4px 0">Livreur : ${esc(livreur)}</p>` : ''}
   <div id="etat">${livreLe ? `<div class="c ok">✅ Livré le ${esc(dateFr(livreLe, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</div>` : token ? `<div class="bt"><button class="o liv" id="livre">✅ C’est livré</button></div>` : ''}</div>
@@ -297,4 +325,172 @@ function livreurPageHtml(cmd, { token = '', livreLe = '', livreur = '' } = {}) {
   </main></body></html>`;
 }
 
-module.exports = { nettoyerLivreurs, livreurSms, livreurEmailHtml, livreurPageHtml, mapsUrl, CONTENUS, HORAIRE_DEFAUT, RECAP_HEURE, estPlateau, nomPlateau, nettoyerReglages, commandeDepuis, estCommandePlateaux, pourPersonne, sms, smsTexte, sujet, emailHtml, pageHtml, corpsHtml, recapJour, recapSms, exemple };
+/* ---------- bon de commande imprimable (Jean-Luc, 2026-12-03) : Back-office › Plateaux repas › « 🖨 Imprimer le bon de commande »,
+   et fiche ouverte depuis le SMS (sans les prix). À afficher au tableau de préparation : gros blocs lisibles de loin (livraison,
+   adresse, paiement, à encaisser, récupération), puis chaque plateau avec une case à cocher par élément (entrée, plat, dessert,
+   couverts, chaque boisson sur sa ligne), puis « À prévoir au total » ligne par ligne, avec une case. Une commande de 1 à 3 plateaux
+   tient sur une page A4. S'ouvre et lance l'impression (iPhone : feuille Imprimer). ---------- */
+const PAIEMENT_MODES = { especes: '💵 Espèces à la livraison', virement: '🏦 Virement', carte: '💳 Carte bancaire', compte: '💳 Client en compte', apres: '🧾 Paiement après la livraison' };
+const court = (t, n = 46) => t.length > n ? t.slice(0, n - 1).replace(/[\s,:;]+\S*$/, '') + '…' : t;
+const estCaisse = t => /caisse|sac isotherme/i.test(t || '');
+function lignesPlateau(x) {
+  const L = [];
+  for (const g of x.choix) for (const i of g.items) L.push({ k: g.menu ? '' : estCaisse(i.label) ? 'À récupérer' : g.titre, n: g.menu ? 0 : i.n, label: i.label, total: g.menu ? x.qte : (i.n || x.qte), cle: court(i.label) });
+  if (!x.menu) for (const c of x.compo || []) L.push({ k: c.titre, n: 0, label: c.label, total: x.qte, cle: c.couverts ? 'Couverts et accessoires' : court(`${c.titre} : ${c.label}`), couverts: c.couverts });
+  if (x.detail) for (const d of String(x.detail).split(/\n|\s·\s|;\s/).map(t => t.trim()).filter(Boolean)) L.push({ k: '', n: 0, label: d, total: x.qte, cle: court(d) });
+  for (const z of x.extras || []) L.push({ k: 'En plus', n: z.qte, label: z.nom, total: z.qte, cle: z.nom });
+  return L;
+}
+function bonHtml(cmd, { R = {}, devis = {}, livreur = null, livreLe = '', auto = true, retour = '/admin#/plateaux', prix = true, contenu = 'tout' } = {}) {
+  const E = R.entreprise || {};
+  const nomM = E.raisonSociale || 'Magnolia Traiteur';
+  const cuisine = contenu === 'cuisine';
+  const signee = cmd.statut === 'accepte';
+  const px = c => c ? esc(eurosTxt(c)) : '';
+  const cb = '<span class="cb" aria-hidden="true"></span>';
+  /* lignes du devis hors plateaux : livraison, personnel, remises (avec les prix seulement) */
+  const lignes = (devis.lignes || []).filter(l => l.type !== 'titre');
+  const frais = lignes.filter(l => estLivraison(l) || l.personnel || l.promo || (l.puCents || 0) < 0).map(l => ({ nom: titreTexte(String(l.designation || '').replace(/\*\*/g, '')), qte: Math.round((Number(l.qte) || 0) * 100) / 100, puCents: l.puCents || 0 }));
+  const T = devis.lignes ? totaux(devis) : { ttcCents: cmd.ttcCents, htCents: 0, tva: {} };
+  /* plateaux identiques regroupés (« 3 × ») */
+  const groupes = [];
+  for (const x of cmd.plateaux) {
+    const L = lignesPlateau(x), sig = x.slug + '|' + JSON.stringify(L.map(l => [l.k, l.label, l.n]));
+    const g = groupes.find(y => y.sig === sig && !L.some(l => l.n));
+    if (g) { g.qte += x.qte; g.totCents += Math.round((x.puCents || 0) * x.qte) + (x.supCents || 0); g.notes.push(x.note); }
+    else groupes.push({ sig, x, qte: x.qte, L, totCents: Math.round((x.puCents || 0) * x.qte) + (x.supCents || 0) + (x.extras || []).reduce((t, z) => t + Math.round((z.puCents || 0) * z.qte), 0), notes: [x.note] });
+  }
+  /* à prévoir au total : une ligne par élément */
+  const tot = new Map();
+  const ajoute = (cle, n) => tot.set(cle, (tot.get(cle) || 0) + n);
+  for (const g of groupes) for (const l of g.L) ajoute(l.cle, l.n ? l.n : (g.qte * l.total / (g.x.qte || 1)));
+  const autres = cuisine ? cmd.autres.filter(a => !estCaisse(a.nom)) : cmd.autres;
+  for (const a of autres) ajoute(`${a.nom}${a.unite && !/forfait|pièce|unité|bouteille/i.test(a.unite) ? ' (' + a.unite + ')' : ''}`, a.qte);
+  /* récupération : caisses réfrigérées laissées chez le client */
+  const caisses = [...cmd.plateaux.flatMap(x => x.choix.flatMap(g => g.items.filter(i => estCaisse(i.label)).map(i => i.n || 1))), ...cmd.plateaux.flatMap(x => (x.extras || []).filter(z => estCaisse(z.nom)).map(z => z.qte)), ...cmd.autres.filter(a => estCaisse(a.nom)).map(a => a.qte)].reduce((t, n) => t + n, 0);
+  /* paiement */
+  const paye = cmd.etatPaiement === 'paye' || cmd.paye || cmd.regle;
+  const mode = cmd.etatPaiement === 'compte' ? PAIEMENT_MODES.compte : cmd.etatPaiement === 'apres' ? PAIEMENT_MODES.apres : PAIEMENT_MODES[cmd.paiement] || (cmd.especesCents ? PAIEMENT_MODES.especes : 'Non précisé');
+  const etat = paye ? ['✅ Payée', 'ok'] : cmd.etatPaiement === 'compte' ? ['Paiement sur facture', 'info'] : cmd.etatPaiement === 'apres' ? [`À régler après la livraison${cmd.resteCents && prix ? ' : ' + eurosTxt(cmd.resteCents) + ' TTC' : ''}`, 'info'] : cmd.etatPaiement === 'especes' || cmd.encaisserCents > 0 ? ['Payé au livreur', 'enc'] : signee ? ['⛔ NON PAYÉE : encaisser avant de livrer', 'np'] : ['⏳ Pas encore signée', 'att'];
+  const encCents = paye || cmd.etatPaiement === 'compte' || cmd.etatPaiement === 'apres' ? 0 : cmd.encaisserCents > 0 ? cmd.encaisserCents : signee ? (cmd.resteCents || 0) : 0;
+  const encTuile = encCents && (prix || cmd.encaisserCents > 0) ? `<b class="xl">${px(encCents)}</b><span>${cmd.encaisserCents > 0 ? 'en espèces · appoint demandé' : 'avant de remettre les plateaux'}</span>` : encCents ? '<b class="lg">Montant à encaisser</b><span>voir avec Magnolia</span>' : '<b class="lg">Rien à encaisser</b>';
+  const encCls = encCents ? (cmd.encaisserCents > 0 ? 'enc' : 'np') : 'ok';
+  const a = cmd.adresse;
+  const tuiles = cuisine
+    ? `<div class="t t-date s2"><h3>📅 Livraison</h3><b class="xl">${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><span>🕙 ${esc(horaireDe(cmd))}</span></div>
+       <div class="t s2"><h3>👤 Client</h3><b class="lg">${esc(cmd.client.societe || cmd.client.nom || '—')}</b></div>`
+    : `<div class="t t-date s4"><h3>📅 Livraison</h3><b class="xl">${esc(cmd.date ? jourLong(cmd.date) : 'Date à fixer')}</b><span>🕙 ${esc(horaireDe(cmd))}</span></div>
+       <div class="t t-adr s4"><h3>📍 Adresse de livraison</h3><b class="lg">${esc(a.adresse || 'Adresse à confirmer')}</b><span>${esc([a.cp, a.ville].filter(Boolean).join(' '))}</span>${cmd.acces ? `<small>🔑 ${esc(cmd.acces)}</small>` : ''}${cmd.contactSurPlace ? `<small>👤 Sur place : ${esc(cmd.contactSurPlace)}</small>` : ''}</div>
+       <div class="t s4 t-cli"><h3>👤 Client</h3><b class="lg">${esc(cmd.client.nom || '—')}</b>${cmd.client.societe ? `<span>${esc(cmd.client.societe)}</span>` : ''}<span>${[cmd.client.tel ? '📱 ' + esc(cmd.client.tel) : '', cmd.client.email ? '✉ ' + esc(cmd.client.email) : ''].filter(Boolean).join(' · ')}</span></div>
+       <div class="t ${etat[1]}"><h3>💳 Paiement</h3><b class="lg">${esc(mode)}</b><span>${esc(etat[0])}</span></div>
+       <div class="t ${encCls}"><h3>💶 À encaisser à la livraison</h3>${encTuile}</div>
+       <div class="t ${caisses ? 'rec' : ''}"><h3>♻ Récupération</h3>${caisses ? `<b class="lg">${nb(caisses)} caisse${caisses > 1 ? 's' : ''} réfrigérée${caisses > 1 ? 's' : ''}</b><span>à reprendre le lendemain</span>` : '<b class="lg">Rien à récupérer</b>'}</div>
+       <div class="t"><h3>🚚 Livreur</h3>${livreur ? `<b class="lg">${esc(livreur.nom)}</b>${livreur.tel ? `<span>${esc(livreur.tel)}</span>` : ''}${livreLe ? `<span>✅ livré le ${esc(dateFr(livreLe, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}` : '<b class="lg">À choisir</b>'}</div>`;
+  const cartes = groupes.map(g => `<article class="pl">
+    <div class="plh">${cb}<b class="q">${nb(g.qte)} ×</b><b class="nm">${esc(g.x.nom)}</b>${prix && g.totCents ? `<span class="px">${px(g.totCents)}</span>` : ''}</div>
+    <ul>${g.L.map(l => `<li>${cb}<span>${l.k ? `<i>${esc(l.k)}${l.label ? ' :' : ''}</i> ` : ''}${l.n ? `<b>${nb(l.n)} ×</b> ` : ''}${esc(l.label)}</span></li>`).join('')}${g.notes.filter(Boolean).map(n => `<li class="nt">📝 ${esc(n)}</li>`).join('')}</ul></article>`).join('');
+  const totL = [...tot].filter(([, n]) => n > 0);
+  const totaux0 = prix ? `<div class="prix"><span>${frais.map(f => `${esc(f.nom)} : ${f.puCents ? px(Math.round(f.puCents * f.qte)) : 'offerte'}`).join(' · ')}</span><span>${T.htCents ? `HT ${px(T.htCents)} · ${Object.entries(T.tva || {}).filter(([, v]) => v).map(([t, v]) => `TVA ${String(t).replace('.', ',')} % ${px(v)}`).join(' · ')} · ` : ''}<b>Montant TTC ${esc(eurosTxt(cmd.ttcCents))}</b></span></div>` : '';
+  const notes = cmd.message ? [['Message du client', cmd.message]] : [];
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Bon de commande ${esc(cmd.numero || '')} · ${esc(cmd.client.societe || cmd.client.nom || '')}</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@page { size: A4 portrait; margin: 7mm 8mm 7mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #e9e4d8; font-family: Jost, 'Helvetica Neue', Arial, sans-serif; color: #1d2a24; font-size: 9pt; line-height: 1.22; }
+.barre { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 16px; background: #1d3b2f; color: #f4efe3; }
+.barre button, .barre a { font: 600 15px Jost, sans-serif; border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer; background: #c9a56b; color: #1d3b2f; text-decoration: none; }
+.barre a { background: transparent; color: #f4efe3; border: 1px solid rgba(244,239,227,.5); }
+.barre small { flex-basis: 100%; text-align: center; opacity: .8; font-size: 12px; }
+.feuille { width: 210mm; max-width: 100%; margin: 16px auto; background: #fff; padding: 9mm 10mm 10mm; box-shadow: 0 4px 24px rgba(0,0,0,.12); }
+.hd { display: flex; gap: 12px; align-items: center; background: #1d3b2f; color: #fff; border-radius: 10px; padding: 8px 12px; }
+.hd img { height: 13mm; width: auto; max-width: 26mm; object-fit: contain; display: block; background: #fff; border-radius: 6px; padding: 3px; }
+.hd .tx { flex: 1; min-width: 0; }
+.hd h1 { margin: 0; font-size: 17pt; letter-spacing: .05em; font-weight: 600; }
+.hd p { margin: 0; color: #e8d6a8; font-size: 8.5pt; }
+.hd .num { text-align: right; font-size: 8.5pt; color: #e8d6a8; }
+.hd .num b { display: block; font-size: 15pt; color: #fff; letter-spacing: .02em; }
+.etat { display: inline-block; margin-top: 2px; padding: 1px 9px; border-radius: 999px; font-size: 8.5pt; font-weight: 600; background: #d8ecdf; color: #1f6a3c; }
+.etat.att { background: #fbe3b0; color: #7a4d00; }
+.tuiles { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin: 6px 0; }
+.t { grid-column: span 3; }
+.t.s4 { grid-column: span 4; }
+.t { border: 1.5px solid #e2d6bd; border-radius: 10px; padding: 6px 9px; background: #fbf8f1; display: flex; flex-direction: column; gap: 1px; min-width: 0; break-inside: avoid; }
+.t.s2 { grid-column: span 6; }
+.t h3 { margin: 0 0 1px; font-size: 7.5pt; letter-spacing: .09em; text-transform: uppercase; color: #9a7b45; font-weight: 600; }
+.t .xl { font-size: 15pt; line-height: 1.1; color: #1d3b2f; font-weight: 700; }
+.t .lg { font-size: 11.5pt; line-height: 1.15; color: #1d3b2f; font-weight: 600; }
+.t small { font-size: 8.5pt; color: #4d4a41; }
+.t-date { background: #1d3b2f; border-color: #1d3b2f; } .t-date h3 { color: #e8d6a8; } .t-date .xl, .t-date span { color: #fff; }
+.t-date .xl { font-size: 14pt; } .t-date span { font-size: 11pt; font-weight: 600; }
+.t-adr .lg { font-size: 12.5pt; }
+.t.ok { background: #e7f3ea; border-color: #9fd0ae; } .t.ok .lg, .t.ok .xl { color: #1f6a3c; }
+.t.np { background: #fdecea; border-color: #d9776d; } .t.np .lg, .t.np .xl, .t.np span { color: #8a1f17; }
+.t.enc { background: #fff1dc; border-color: #e3a04a; } .t.enc .lg, .t.enc .xl, .t.enc span { color: #9a3412; }
+.t.info { background: #eef3fb; border-color: #a9bfe3; } .t.info .lg { color: #24467a; }
+.t.att { background: #fbf0d9; border-color: #e3c27a; }
+.t.rec { background: #eef6f6; border-color: #7fb7b5; } .t.rec .lg { color: #135e5b; }
+.big { display: flex; align-items: baseline; gap: 10px; margin: 5px 0 4px; border-bottom: 2px solid #1d3b2f; padding-bottom: 3px; }
+.big h2 { margin: 0; font-size: 13pt; color: #1d3b2f; }
+.big span { color: #6b5d43; font-size: 9pt; }
+.pls { columns: 2; column-gap: 6px; }
+.pl { display: inline-block; width: 100%; margin-bottom: 6px; border: 1.5px solid #e2d6bd; border-radius: 10px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+.plh { display: flex; align-items: center; gap: 7px; background: #f3ecdc; padding: 6px 9px; }
+.plh .q { font-size: 15pt; color: #1d3b2f; white-space: nowrap; }
+.plh .nm { font-size: 11pt; flex: 1; min-width: 0; color: #1d3b2f; }
+.plh .px { font-weight: 600; white-space: nowrap; color: #6b5d43; }
+.pl ul, .tot ul { list-style: none; margin: 0; padding: 4px 9px 6px; }
+.pl li, .tot li { display: flex; gap: 7px; align-items: flex-start; padding: 1.5px 0; border-bottom: 1px dotted #e6dcc6; cursor: pointer; }
+.pl li:last-child, .tot li:last-child { border-bottom: 0; }
+.pl li i { font-style: normal; color: #8a7650; }
+.pl li.nt { color: #9a5b00; cursor: default; }
+.cb { flex: none; width: 4.2mm; height: 4.2mm; border: 1.6px solid #1d3b2f; border-radius: 3px; background: #fff; margin-top: .3mm; display: inline-flex; align-items: center; justify-content: center; }
+.plh .cb { width: 5.2mm; height: 5.2mm; }
+.on > .cb::after, .plh.on .cb::after { content: '✓'; font-weight: 700; color: #1f6a3c; font-size: 10pt; line-height: 1; }
+.on { color: #8a8a80; }
+.tot { margin-top: 2px; border: 1.5px solid #1d3b2f; border-radius: 10px; break-inside: avoid; }
+.tot h2 { margin: 0; background: #1d3b2f; color: #fff; font-size: 10.5pt; padding: 5px 10px; border-radius: 8px 8px 0 0; }
+.tot ul { columns: 3; column-gap: 12px; }
+.tot li { break-inside: avoid; }
+.tot li b { min-width: 7mm; color: #1d3b2f; font-size: 10.5pt; }
+.prix { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 8.5pt; color: #4d4a41; }
+.prix b { font-size: 11pt; color: #1d3b2f; }
+.notes { margin-top: 6px; font-size: 9pt; break-inside: avoid; }
+.notes p { margin: 0 0 2px; }
+.pied { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 6px; margin-top: 5px; break-inside: avoid; }
+.pied div { border: 1px solid #e2d6bd; border-radius: 8px; height: 10mm; padding: 3px 8px; font-size: 7.5pt; letter-spacing: .09em; text-transform: uppercase; color: #9a7b45; font-weight: 600; }
+footer { margin-top: 6px; font-size: 7pt; color: #8a7d64; text-align: center; }
+@media screen and (max-width: 760px) {
+  body { font-size: 14px; background: #fff; }
+  .feuille { margin: 0; padding: 12px 12px 22px; box-shadow: none; width: 100%; }
+  .hd { flex-wrap: wrap; } .hd .num { text-align: left; width: 100%; } .hd h1 { font-size: 20px; }
+  .tuiles { grid-template-columns: 1fr 1fr; } .t, .t.s4 { grid-column: span 1; } .t.s2, .t-date, .t-adr, .t-cli { grid-column: span 2; }
+  .t .xl { font-size: 21px; } .t-date .xl { font-size: 23px; } .t .lg { font-size: 16px; } .t h3 { font-size: 10px; }
+  .pls { columns: 1; } .tot ul { columns: 1; }
+  .cb { width: 20px; height: 20px; } .plh .cb { width: 24px; height: 24px; } .plh .q { font-size: 21px; } .plh .nm { font-size: 16px; }
+  .pied { grid-template-columns: 1fr 1fr; } .pied div { height: 60px; font-size: 10px; }
+}
+@media print { body { background: #fff; font-size: 8.7pt; } .barre { display: none; } .feuille { margin: 0; padding: 0; box-shadow: none; width: auto; }
+  .tuiles { grid-template-columns: repeat(12, 1fr) !important; }  .tot ul { columns: 3 !important; } .pied { grid-template-columns: 2fr 1fr 1fr 1fr !important; } }
+</style></head><body>
+<div class="barre"><button type="button" onclick="window.print()">🖨 Imprimer le bon de commande</button>${retour ? `<a href="${esc(retour)}">← Retour au back-office</a>` : ''}<small>Touchez une ligne pour la cocher à l’écran.</small></div>
+<div class="feuille">
+<header class="hd"><img src="${esc(E.logo || '/brand/monogramme.svg')}" alt=""><div class="tx"><h1>BON DE COMMANDE</h1><p>${esc(nomM)} · Plateaux repas${R.telephone ? ' · ' + esc(R.telephone) : ''} · imprimé le ${esc(dateFr(new Date().toISOString(), { day: 'numeric', month: 'short', year: 'numeric' }))}</p></div>
+<div class="num">Devis<b>${esc(cmd.numero || '—')}</b>${signee ? `<span class="etat">✅ Signée${cmd.signeLe ? ' le ' + esc(dateFr(cmd.signeLe, { day: 'numeric', month: 'short' })) : ''}</span>` : '<span class="etat att">⏳ Pas encore signée</span>'}</div></header>
+<div class="tuiles">${tuiles}</div>
+<div class="big"><h2>🍱 ${qteTxt(cmd)} à préparer</h2><span>une case par élément : cochez au fur et à mesure</span></div>
+<section class="pls">${cartes}</section>
+${totL.length ? `<section class="tot"><h2>🧺 À prévoir au total</h2><ul>${totL.map(([k, n]) => `<li>${cb}<b>${nb(Math.round(n * 100) / 100)}</b><span>${esc(k)}</span></li>`).join('')}</ul></section>` : ''}
+${totaux0}
+${notes.length ? `<div class="notes">${notes.map(([t, v]) => `<p><b>📝 ${esc(t)} :</b> ${esc(v)}</p>`).join('')}</div>` : ''}
+<div class="pied"><div>Remarques</div><div>Préparé par</div><div>Livré par</div><div>Reçu par le client</div></div>
+
+</div>
+<script>document.querySelectorAll('.pl li:not(.nt),.tot li,.plh').forEach(function(l){l.addEventListener('click',function(){l.classList.toggle('on')})});</script>
+${auto ? `<script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},500)})</script>` : ''}
+</body></html>`;
+}
+
+module.exports = { bonHtml, compoFixe, nettoyerLivreurs, livreurSms, livreurEmailHtml, livreurPageHtml, mapsUrl, CONTENUS, HORAIRE_DEFAUT, RECAP_HEURE, estPlateau, nomPlateau, nettoyerReglages, commandeDepuis, estCommandePlateaux, pourPersonne, sms, smsTexte, sujet, emailHtml, pageHtml, corpsHtml, recapJour, recapSms, exemple };
