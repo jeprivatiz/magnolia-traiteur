@@ -1733,6 +1733,9 @@ h1 .formule { font-size: .5em; margin-top: .45em; }
 .lp-livr { margin: 0; font-size: .92rem; color: rgba(255, 255, 255, .92); }
 .lp-livr::before { content: '🚚 '; }
 .lp-prix::before { content: '🍽️ '; }
+.lp-cmdmin::before { content: '🧾 '; }
+.lp-cmdmin { font-weight: 600; }
+.pr-min { display: block; color: var(--vert, #1d3b2f); margin-bottom: 2px; }
 .g-badge { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px 9px 12px; border-radius: 999px; background: #fff; color: #202124; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); transition: transform .2s, box-shadow .2s; font-family: var(--sans); }
 .g-badge:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, .24); }
 .g-logo { width: 26px; height: 26px; flex: none; }

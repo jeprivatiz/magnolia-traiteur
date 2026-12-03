@@ -1003,9 +1003,12 @@
     };
     const minCmdManque = items => {
       let min = Math.max(0, ...items.map(l => +l.minCmd || 0)); if (!min) return null;
-      if (zonePl && !zonePl.devis && zonePl.minCents > min) min = zonePl.minCents; /* zone de 15 à 25 km : 200 € minimum */
+      /* 3 plateaux OU 100 € suffisent (Jean-Luc, 2026-12-03) */
+      const nbPl = items.filter(l => /plateau/i.test(l.unite || '')).reduce((t, l) => t + (+l.qte || 0), 0), MP = (window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3;
+      if (nbPl >= MP && !(zonePl && !zonePl.devis && zonePl.minCents > min)) return null;
+      if (zonePl && !zonePl.devis && zonePl.minCents > min) min = zonePl.minCents; /* minimum propre à une zone (aucun pour le moment) */
       const tot = items.reduce((s, l) => s + (lineTotal(l) || 0), 0);
-      return tot < min ? { min, manque: min - tot } : null;
+      return tot < min ? { min, manque: min - tot, nbPl, manquePl: MP - nbPl } : null;
     };
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02) : sur le total de la sélection */
     const minSpeManque = items => {
@@ -1079,7 +1082,7 @@
       hint.hidden = !mq; if (mq) hint.innerHTML = `🎁 Plus que <b>${euros(mq.cents)}</b> pour profiter de l’offre « ${esc(mq.p.titre)} ».`;
       /* paliers de livraison (Jean-Luc, 2026-11-25) : prix du km selon le total, et message à chaque palier suivant */
       /* plateaux repas seuls, livrés à moins de 8 km du laboratoire : livraison offerte (Jean-Luc, 2026-11-30) */
-      /* plateaux repas seuls : frais fixes par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 € (min 200 €), au-delà sur devis */
+      /* plateaux repas seuls : frais fixes par zone (Jean-Luc, 2026-12-03) : ≤ 8 km offerte, 8-15 km 15 €, 15-25 km 29 €, au-delà sur devis */
       const seulsPR = !!(window.MGLivr && window.MGLivr.fraisPlateaux && !hors && items.length && items.every(l => +l.minCmd > 0));
       const fp = seulsPR ? window.MGLivr.fraisPlateaux(km, sub) : null, fpOk = fp && !fp.devis ? fp : null;
       zonePl = fp;
@@ -1097,7 +1100,7 @@
       /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
       const ms = mc ? null : minSpeManque(items);
-      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${euros(mc.min).replace(',00', '')} de commande</b> au total. Il manque encore <b>${euros(mc.manque)}</b> : ajoutez des plateaux ou d’autres prestations.`;
+      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> d’autres prestations.`;
       else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       modePlateaux(items);
@@ -1137,7 +1140,7 @@
       const items = sel.all();
       if (!items.length) { toast('Ajoutez au moins une prestation.'); return; }
       const mc = minCmdManque(items);
-      if (mc) { toast(`Livraison des plateaux repas dès ${euros(mc.min)} de commande : il manque ${euros(mc.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (mc) { toast(`Livraison des plateaux repas dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min)} de commande : ajoutez encore ${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { signalerManques(form); return; }

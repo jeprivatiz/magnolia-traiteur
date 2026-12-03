@@ -142,7 +142,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.doesNotMatch(lp, /2 500/); }
     assert.match(fiche, /data-livr-plateaux/); assert.doesNotMatch(fiche, /2 500/, 'pas de « offerte au-delà de 2 500 € » sur les plateaux');
     assert.match(fiche, /foie gras/);
-    assert.doesNotMatch(fiche, /dès \d+ plateaux/); assert.match(fiche, /minCmd(&quot;|")?:10000/); assert.match(page, /100 € de commande/); assert.match(page, /Zone de livraison de nos plateaux repas/); assert.match(page, /data-zp-map/); assert.match(page, /zone-plateaux\.js/); assert.match(page, /Vérifier mon adresse/); assert.match(page, /Au-delà de 25 km<\/b> : sur devis/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
+    assert.match(fiche, /dès 3 plateaux ou 100 €/); /* 3 plateaux OU 100 € (Jean-Luc, 2026-12-03) */ assert.match(fiche, /minCmd(&quot;|")?:10000/); assert.match(page, /100 € de commande/); assert.match(page, /Zone de livraison de nos plateaux repas/); assert.match(page, /data-zp-map/); assert.match(page, /zone-plateaux\.js/); assert.match(page, /Vérifier mon adresse/); assert.match(page, /Au-delà de 25 km<\/b> : sur devis/); assert.match(fiche, /San Pellegrino/); assert.match(fiche, /Boisson/); assert.doesNotMatch(fiche + page, /plateaus/i, 'pluriel en x');
 
     /* interrupteur : masquée → plus de vignette, plus de page, plus de fiches ; réaffichée → tout revient */
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);

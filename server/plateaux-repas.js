@@ -32,7 +32,7 @@ const LIVRE_CH_BOIS = 'Livré dans un plateau et des contenants en bois, avec co
 const LIVRE_CH = 'Livré dans un plateau individuel fermé, avec couverts, serviette et baguettes.';
 const LIVRE = 'Livré dans un plateau individuel fermé, avec couverts, serviette, condiments et pain.';
 const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
-const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 100 € de commande.';
+const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 3 plateaux ou 100 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
 const MIN_CMD = 10000; /* minimum de commande des plateaux : 100 € TTC pour le démarrage (Jean-Luc, 2026-12-01 ; avant 150 €) */
 const DELAI_CMD = 'la veille avant midi pour le lendemain';
@@ -740,9 +740,9 @@ function zoneHtml() {
   <div class="zp-txt">
     <p class="eyebrow">Livraison</p>
     <h2>Zone de livraison de nos plateaux repas</h2>
-    <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès ${min} de commande.</p>
+    <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès 3 plateaux ou ${min} de commande.</p>
     ${matinHtml()}
-    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li><b>Moins de 8 km</b> (cercle vert) : livraison <b>offerte</b>, dès ${min} de commande</li><li><b>De 8 à 15 km</b> : livraison <b>15 € TTC</b>, offerte dès 250 €</li><li><b>De 15 à 25 km</b> : livraison <b>29 € TTC</b>, dès 200 € de commande, offerte dès 400 €</li><li><b>Au-delà de 25 km</b> : sur devis, faites-nous une demande</li></ul>
+    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li><b>Moins de 8 km</b> (cercle vert) : livraison <b>offerte</b>, dès 3 plateaux ou ${min} de commande</li><li><b>De 8 à 15 km</b> : livraison <b>15 € TTC</b>, offerte dès 250 €</li><li><b>De 15 à 25 km</b> : livraison <b>29 € TTC</b>, offerte dès 400 €</li><li><b>Au-delà de 25 km</b> : sur devis, faites-nous une demande</li></ul>
     <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
       <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
       <ul class="zp-sugg" data-zp-sugg role="listbox" hidden></ul></div>
@@ -2097,4 +2097,20 @@ async function annulerAntillaisDeux(store) {
   await store.set('produits/' + ANTILLAIS.slug, { ...q, statut: avantAntillaisDeux, titre: 'Plateau Soleil des îles (antillais)', updatedAt: new Date().toISOString() });
 }
 
-module.exports = { soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+/* Minimum de commande des plateaux = 3 plateaux OU 100 € (Jean-Luc, 2026-12-03) : textes des fiches et de la rubrique. Une fois. */
+const trois = t => typeof t !== 'string' || /3 plateaux ou/.test(t) ? t : t.replace(/dès 100 € de commande/g, 'dès 3 plateaux ou 100 € de commande').replace(/dès 100 €(?! de)/g, 'dès 3 plateaux ou 100 €');
+async function minimum3Plateaux(store) {
+  if (await store.get('_migr/plateauxMinimum3')) return;
+  const now = new Date().toISOString();
+  for (const { id, data: p } of await store.list('produits')) {
+    if (p.rubrique !== SLUG || p.rangement === 'plateaux-mer') continue;
+    const q = { ...p, sousPhoto: Array.isArray(p.sousPhoto) ? p.sousPhoto.map(trois) : trois(p.sousPhoto), extrait: trois(p.extrait), description: Array.isArray(p.description) ? p.description.map(trois) : p.description };
+    if (JSON.stringify(q) !== JSON.stringify(p)) await store.set('produits/' + id, { ...q, updatedAt: now });
+  }
+  const r = await store.get('rubriques/' + SLUG);
+  if (r) { const T = {}; for (const [k, v] of Object.entries(r.textesSections || {})) T[k] = trois(v);
+    await store.set('rubriques/' + SLUG, { ...r, chapo: trois(r.chapo), textesSections: T }); }
+  await store.set('_migr/plateauxMinimum3', { at: now });
+}
+
+module.exports = { minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
