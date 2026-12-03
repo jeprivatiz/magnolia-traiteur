@@ -369,3 +369,15 @@ Photos regardées une à une (vraies photos, sans texte ni logo), licence Pexels
 | Plateau Panier de Bambou, siu mai · /site/c/plateaux-repas/dim-sum/siu-mai-panier.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/bouchees-porc) | 03/12/2026 (demande de Jean-Luc) |
 | Plateau Panier de Bambou, raviolis aux légumes · /site/c/plateaux-repas/dim-sum/raviolis-legumes-vapeur.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/raviolis-legumes) | 03/12/2026 (demande de Jean-Luc) |
 | Plateau Panier de Bambou, bouchées aux crevettes · /site/c/plateaux-repas/dim-sum/bouchees-crevettes-baguettes.webp | Photo de Jean-Luc (brouillon, /site/c/chinois-menus/bouchees-crevettes-sans-logo) | 03/12/2026 (demande de Jean-Luc) |
+| Plateau Maharani (indien, végétarien) : palak paneer | https://www.pexels.com/photo/31249589/ | 03/12/2026 (demande directe : plateaux végétariens) |
+| Plateau Maharani : thali paneer, riz et naan | https://www.pexels.com/photo/29148133/ | 03/12/2026 |
+| Plateau Portofino (italien, végétarien) : tomates-mozzarella | https://www.pexels.com/photo/5639959/ | 03/12/2026 |
+| Plateau Portofino : salade de pâtes au pesto | https://www.pexels.com/photo/5150310/ | 03/12/2026 |
+| Plateau Madinina (antillais, végétarien) : bananes plantain et riz aux haricots rouges | https://www.pexels.com/photo/27556972/ | 03/12/2026 |
+| Plateau Madinina : colombo de légumes | https://www.pexels.com/photo/2116093/ | 03/12/2026 |
+| Plateau Luberon (français, végétarien) : quiche aux légumes | https://www.pexels.com/photo/568370/ | 03/12/2026 |
+| Plateau Luberon : part de quiche | https://www.pexels.com/photo/5419294/ | 03/12/2026 |
+| Plateau du Cèdre (libanais, végan) : falafels et houmous | https://www.pexels.com/photo/8286755/ | 03/12/2026 |
+| Plateau du Cèdre : assiette de falafels | https://www.pexels.com/photo/39976633/ | 03/12/2026 |
+| Plateau Fleur de Lotus (chinois, végan) : tofu sauté aux légumes | https://www.pexels.com/photo/5848482/ | 03/12/2026 |
+| Plateau Fleur de Lotus : rouleaux aux légumes | https://www.pexels.com/photo/15801053/ | 03/12/2026 |
