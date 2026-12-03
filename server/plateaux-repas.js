@@ -127,7 +127,7 @@ const SEO_DESC_FM = 'Plateaux repas faits maison livrés au bureau en Essonne : 
 const SEO_DESC = 'Plateaux repas livrés au bureau en Essonne : Villebon, Massy, Palaiseau, Saclay, Courtabœuf. Livraison offerte à 8 km dès 100 €.';
 const RUBRIQUE = {
   slug: SLUG, nom: 'Plateaux repas', titrePage: 'Les plateaux repas Magnolia Traiteur',
-  accroche: 'Le déjeuner de bureau, livré',
+  accroche: 'Le déjeuner de bureau, livré et à déguster',
   chapo: CHAPO,
   introTitre: 'Des plateaux repas complets, pour vos déjeuners de travail',
   introTexte: 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau individuel bien fermé, avec couverts, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.',
