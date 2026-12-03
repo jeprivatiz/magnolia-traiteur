@@ -243,6 +243,7 @@ async function initPlateauxRepas(store) {
   await require('./plateau-dim-sum').creerPlateauDimSum(store);
   /* Jean-Luc (2026-12-03) : formule midi chinoise « Pause Lotus » (server/formule-midi-chinoise.js), une fois */
   await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
+  await require('./formule-midi-chinoise').platAuChoix(store);
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :
