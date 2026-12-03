@@ -356,7 +356,7 @@ test('bon de commande imprimable : signée ou pas encore, A4, client, livraison,
     await call(`/api/admin/plateaux/${k.devisId}/livreur`, { method: 'POST', body: { livreurId: put.j.livreurs[0].id } });
     const b = await call(`/api/admin/plateaux/${k.devisId}/bon`);
     assert.equal(b.status, 200);
-    for (const re of [/BON DE COMMANDE/, /size: A4/, new RegExp(k.numero), /Paul DURAND/, /Durand SA/, /12 rue des Lilas, 91140 Villebon-sur-Yvette/, /Kevin MARTIN/, /0699999999/, /Montant TTC/, /Virement/, /Sonner deux fois/, /window\.print\(\)/, /Signée/])
+    for (const re of [/BON DE COMMANDE/, /size: A4/, new RegExp(k.numero), /Paul DURAND/, /Durand SA/, /12 rue des Lilas/, /91140 Villebon-sur-Yvette/, /Kevin MARTIN/, /À prévoir au total/, /class="cb"/, /0699999999/, /Montant TTC/, /Virement/, /Sonner deux fois/, /window\.print\(\)/, /Signée/])
       assert.match(b.j, re);
     assert.match(b.j, new RegExp(PCMD.nomPlateau(p.titre).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.ok(b.j.includes((k.ttcCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })));
