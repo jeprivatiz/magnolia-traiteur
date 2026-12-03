@@ -2175,9 +2175,9 @@
     nb();
     f.addEventListener('input', () => { PC.sale = true; });
     f.addEventListener('submit', e => e.preventDefault());
-    /* une personne n'est que dans un seul groupe (Jean-Luc, 2026-11-27 : un livreur n'apparaît jamais dans les régisseurs) */
-    const autreGroupe = (k, nom) => k === 'recuperateurs' ? null : (PC.x.roles || []).find(([r]) => r !== k && (b()[r] || []).some(x => x.nom.toLowerCase() === String(nom).toLowerCase()));
-    const ajouter = (k, p) => { if (!p.nom) return; const ag = autreGroupe(k, p.nom); if (ag) { toast(`${p.nom} est déjà dans « ${ag[1]} ». Retirez-le(la) d’abord de ce groupe.`, true); return; } const l = b()[k] = b()[k] || []; if (l.some(x => x.nom.toLowerCase() === p.nom.toLowerCase())) { toast(`${p.nom} est déjà dans la liste.`); return; } l.push(p); pcMajRole(k); PC.sale = true; };
+    /* une même personne peut être dans plusieurs groupes (Jean-Luc, 2026-12-03 : un régisseur fait souvent la livraison et reste sur l'événement) ;
+       seul un doublon dans le MÊME groupe est refusé */
+    const ajouter = (k, p) => { if (!p.nom) return; const l = b()[k] = b()[k] || []; if (l.some(x => x.nom.toLowerCase() === p.nom.toLowerCase())) { toast(`${p.nom} est déjà dans la liste.`); return; } l.push(p); pcMajRole(k); PC.sale = true; };
     /* une quantité tapée à la main n'est plus remplacée ; vidée, elle se remplit de nouveau d'après les choix */
     f.addEventListener('input', e => {
       const r = e.target.closest('[data-pclignes] .pc-l'); if (!r) return; const l = b().lignes[+r.dataset.i]; if (!l) return;
@@ -2209,7 +2209,7 @@
     const pcTrouves = {}; let pcMinut = 0, pcNo = 0;
     const sugg = (k, q) => {
       const box = $(`[data-sugg="${k}"]`), t = String(q || '').trim(), mots = motsP(t);
-      const deja = new Set((k === 'recuperateurs' ? [[k]] : PC.x.roles || []).flatMap(([r]) => (b()[r] || []).map(p => motsP(p.nom).join(' '))));
+      const deja = new Set([[k]].flatMap(([r]) => (b()[r] || []).map(p => motsP(p.nom).join(' '))));
       const libre = p => !deja.has(motsP(p.nom).join(' '));
       const loc = PC.x.personnes.filter(p => libre(p) && (!mots.length || vaP(mots, [p.nom, ...(p.metiers || [])].join(' '))));
       const dessine = (L, cherche) => {
