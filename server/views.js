@@ -155,6 +155,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
     <nav class="nav" aria-label="Principal">
       <button type="button" class="nav-l" data-open-search>${icon.search}<span>Rechercher</span></button>
       <a class="nav-l" href="/boutique">La boutique</a>
+      ${lienMasque(c, '/plateaux-repas') ? '' : '<a class="nav-l nav-pr" href="/plateaux-repas">Plateaux repas</a>'}
       <a class="nav-l" href="/entreprises">Entreprises</a>
       <a class="nav-l" href="/lieux">Lieux</a>
       <a class="nav-l" href="/maison">La maison</a>

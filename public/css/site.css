@@ -2596,3 +2596,10 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .toast, .p-fiche .toast { bottom: calc(16vh + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: calc(100vw - 32px); text-align: center; font-size: 1rem; line-height: 1.45; padding: 16px 20px; }
   .toast.on { transform: translate(-50%, 0); }
 }
+/* lien « Plateaux repas » dans le menu du haut (ordinateur et iPad seulement, jamais dans le menu iPhone) : 7 liens, menu resserré */
+@media (min-width: 1681px) { .top-in { max-width: 1720px; } .nav-l { padding: 10px 10px; } }
+@media (max-width: 1360px) and (min-width: 1181px) {
+  .nav-l { padding: 10px 6px; letter-spacing: .06em; font-size: .7rem; }
+  .nav-sel span:not(.badge) { display: none; }
+  .nav-sel { padding: 10px 12px; }
+}
