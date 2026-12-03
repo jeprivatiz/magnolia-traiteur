@@ -127,3 +127,69 @@ test('Validation tarifs : fiche fournisseur, choix, document, scan privé', asyn
     for (const u of ['/', '/boutique', '/saveurs-du-monde']) { const h = await (await fetch(base + u)).text(); assert.ok(!h.includes('Fournisseur Secret Essai'), u); }
   } finally { srv.close(); await app.locals.store?.close?.(); }
 });
+
+test('Calcul des prix depuis le tarif client habituel : remise puis marge, avant/après, appliquer', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const req = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch { /* */ } return { status: r.status, j, t }; };
+  try {
+    await req('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const L = (await req('/api/admin/tarifs')).j;
+    const spe = L.specialites.find(s => /chinois/.test(s.cle)) || L.specialites.find(s => s.n >= 3);
+    const d = (await req('/api/admin/tarifs/specialite/' + spe.cle)).j;
+    const f = (await req('/api/admin/tarifs/fournisseurs', { method: 'POST', body: { entreprise: 'Restaurant Essai' } })).j.fournisseur;
+    const [a, b, c] = d.produits;
+    await req('/api/admin/tarifs/specialite/' + spe.cle, { method: 'PUT', body: { fournisseurId: f.id, habituels: { [a.slug]: 1000, [b.slug]: 1290 } } });
+    const P = async slug => (await req('/api/admin/produits')).j.produits?.find(p => p.slug === slug);
+    assert.equal((await req('/api/admin/tarifs/specialite/' + spe.cle + '/calculer', { method: 'POST', body: { remise: '', marge: 50 } })).status, 400);
+    const v = (await req('/api/admin/tarifs/specialite/' + spe.cle + '/calculer', { method: 'POST', body: { remise: '20', marge: '50' } })).j;
+    assert.equal(v.appliques, false);
+    const la = v.lignes.find(l => l.slug === a.slug), lb = v.lignes.find(l => l.slug === b.slug);
+    assert.equal(la.achat, 800); assert.equal(la.vente, 1200, '10 € → achat 8 € → vente 12 €');
+    assert.equal(lb.achat, 1032); assert.equal(lb.vente, 1550, '12,90 € → 10,32 € → 15,48 € → 15,50 €');
+    assert.ok(v.sansTarif.includes(c.titre));
+    assert.ok(!(await req('/api/admin/tarifs/specialite/' + spe.cle)).j.produits.find(p => p.slug === a.slug).accordeCents, 'l’aperçu ne change rien');
+    const ap = (await req('/api/admin/tarifs/specialite/' + spe.cle + '/calculer', { method: 'POST', body: { remise: 20, marge: 50, appliquer: true } })).j;
+    assert.equal(ap.appliques, true);
+    const g = (await req('/api/admin/tarifs/specialite/' + spe.cle)).j;
+    assert.equal(g.produits.find(p => p.slug === a.slug).accordeCents, 800, 'tarif accordé posé sur la grille');
+    assert.equal(g.choix.calcul.remise, 20); assert.equal(g.choix.calcul.marge, 50);
+    const doc = await req('/api/admin/tarifs/document/' + spe.cle);
+    assert.match(doc.t, /8,00\s€/, 'le document à envoyer montre le tarif accordé');
+    await new Promise(r => setTimeout(r, 300));
+    const trouve = []; const marche = o => { if (o && typeof o === 'object') { if (o.slug === a.slug && 'prixCents' in o) trouve.push(o); Object.values(o).forEach(marche); } };
+    marche(JSON.parse(fs.readFileSync(env.DB_FILE, 'utf8')));
+    assert.ok(trouve.length, 'fiche retrouvée'); assert.equal(trouve[0].prixCents, 1200); assert.equal(trouve[0].coutCents, 800);
+    const site = await fetch(base + '/' + spe.cle.replace('--', '/')).then(r => r.text()).catch(() => '');
+    assert.ok(!/Restaurant Essai/.test(site), 'fournisseur jamais visible sur le site');
+  } finally { srv.close(); }
+});
+
+test('Spécialité chinoise : reprise unique depuis les tarifs clients de la grille (−20 %, +50 %)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const quiet = { log() {}, warn() {}, error() {}, info() {} };
+  const { createApp } = require('../server/index');
+  const { createStore } = require('../server/store');
+  await createApp({ env, noTimers: true, log: quiet });
+  await new Promise(r => setTimeout(r, 1200));
+  const st = createStore(env); await st.init?.();
+  assert.equal(await st.get('_migr/chinoisTarifClient'), null, 'rien à faire tant que la grille est vide');
+  const prods = (await st.list('produits')).map(d => d.data).filter(p => p?.sous === 'buffet-chinois' && p.statut !== 'masque');
+  assert.ok(prods.length > 2);
+  await st.set('tarifsSpecialites/saveurs-du-monde--buffet-chinois', { fournisseurId: 'f1', grilles: { f1: { habituels: { [prods[0].slug]: 1000, [prods[1].slug]: 85 } } } });
+  await st.flush();
+  await createApp({ env, noTimers: true, log: quiet });
+  await new Promise(r => setTimeout(r, 1200));
+  const st2 = createStore(env); await st2.init?.();
+  const g = (await st2.get('tarifsSpecialites/saveurs-du-monde--buffet-chinois')).grilles.f1;
+  assert.equal(g.accordes[prods[0].slug], 800); assert.equal(g.accordes[prods[1].slug], 68);
+  assert.equal(g.calcul.lignes.find(l => l.slug === prods[1].slug).vente, 110, '0,85 € → 0,68 € → 1,02 € → 1,10 €');
+  const p0 = (await st2.list('produits')).map(d => d.data).find(p => p?.slug === prods[0].slug);
+  assert.equal(p0.prixCents, 1200); assert.equal(p0.coutCents, 800);
+  assert.ok(await st2.get('_migr/chinoisTarifClient'));
+});
