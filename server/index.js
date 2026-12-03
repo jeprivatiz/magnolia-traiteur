@@ -4822,6 +4822,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       }),
     });
   }));
+  A.post('/plateaux/prets/dicter', sameSite, json, wrap(async (req, res) => {
+    const livreurs = [...new Set([...(await plLivreurs()).map(l => l.nom), ...(await personnesPrepa()).filter(p => p.groupe !== 'Prestataires').map(p => p.nom)].filter(Boolean))];
+    res.json(PPR.analyserDictee(String(req.body?.texte || ''), { partenaires: await pprListe(), livreurs, aujourdhui: aujourdhui() }));
+  }));
   A.post('/plateaux/prets', sameSite, json, wrap(async (req, res) => {
     const id = String(req.body?.id || '');
     const avant = id ? await store.get('plateauxPrets/' + id) : null;

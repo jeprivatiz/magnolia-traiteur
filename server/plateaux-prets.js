@@ -133,4 +133,64 @@ function smsBase(m, { tel = '', attendu = null, ecart = null } = {}) {
   return `Magnolia Traiteur : le ${jourTxt(m.date)}, ${n(m.nombre)} repas vides comptés chez vous${qui ? ` par ${qui}` : ''}.${ecart > 0 ? ` Nous en attendions ${m.nombre + ecart} : il en manque ${ecart}. Merci de nous rappeler.` : ecart < 0 ? ` Nous en attendions ${m.nombre + ecart}.` : ecart === 0 ? ' Le compte est bon, merci !' : ''}`;
 }
 
-module.exports = { smsTexte, TYPES, PRIX_DEFAUT_CENTS, nettoyerPartenaire, nettoyerMouvement, plateauxAuto, etat, norm };
+/* ---------- dictée (Jean-Luc, 2026-12-03) : « Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard » ----------
+   Lecture sans IA : restaurateur (nom le plus proche), date, nombre, type, livreur. Ce qui manque reste vide : l'équipe vérifie avant d'enregistrer. */
+const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, cent: 100 };
+const VIDES = new Set(['au', 'aux', 'a', 'le', 'la', 'les', 'l', 'de', 'du', 'des', 'chez', 'restaurant', 'traiteur', 'et', 'd']);
+const motsDe = t => norm(t).split(' ').filter(w => w && !VIDES.has(w));
+/* un nombre écrit en lettres simples (« vingt-cinq », « trente deux ») */
+function lettres(mots) {
+  let n = 0, vu = false;
+  for (const w of mots) { if (w in NOMBRES) { n += NOMBRES[w]; vu = true; } else if (vu) break; }
+  return vu ? n : null;
+}
+function analyserDictee(texte, { partenaires = [], livreurs = [], aujourdhui = '' } = {}) {
+  const t = norm(texte), auj = estDate(aujourdhui) ? aujourdhui : new Date().toISOString().slice(0, 10);
+  const out = { texte: String(texte || '').slice(0, 500), partenaireId: '', type: 'livraison', date: '', nombre: null, livreur: '' };
+  if (!t) return out;
+  /* type */
+  if (/\b(compt|inventaire|reste|il y en a)/.test(t)) out.type = 'comptage';
+  else if (/\b(repris|reprise|recupere|rendu|retour)/.test(t)) out.type = 'reprise';
+  /* date */
+  const an = Number(auj.slice(0, 4));
+  if (/\bavant hier\b/.test(t)) out.date = new Date(Date.parse(auj) - 2 * 864e5).toISOString().slice(0, 10);
+  else if (/\bhier\b/.test(t)) out.date = new Date(Date.parse(auj) - 864e5).toISOString().slice(0, 10);
+  else if (/\baujourd ?hui\b|\bce matin\b|\bcet apres midi\b/.test(t)) out.date = auj;
+  const dm = t.match(new RegExp(`\\b(1er|\\d{1,2}|premier)\\s+(${MOIS.join('|')})(?:\\s+(\\d{4}))?\\b`));
+  if (dm) {
+    const j = /^(1er|premier)$/.test(dm[1]) ? 1 : Number(dm[1]), m = MOIS.indexOf(dm[2]) + 1;
+    let a = dm[3] ? Number(dm[3]) : an;
+    let d = `${a}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
+    if (!dm[3] && d > auj) d = `${a - 1}${d.slice(4)}`; /* « le 30 décembre » dit en janvier = l'an passé */
+    out.date = d;
+  }
+  const num = t.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/);
+  if (!out.date && num) { const a = num[3] ? (num[3].length === 2 ? 2000 + Number(num[3]) : Number(num[3])) : an; out.date = `${a}-${num[2].padStart(2, '0')}-${num[1].padStart(2, '0')}`; }
+  if (!out.date) out.date = auj;
+  /* nombre : « 4 plateaux », « quatre plateaux », sinon un nombre seul qui n'est ni le jour ni l'année */
+  const sansDate = dm ? t.replace(dm[0], ' ') : t;
+  const nb = sansDate.match(/\b(\d{1,5})\s+(?:plateaux?|boites?|contenants?)\b/);
+  if (nb) out.nombre = Number(nb[1]);
+  else {
+    const mots = sansDate.split(' '), i = mots.findIndex(w => /^(plateaux?|boites?|contenants?)$/.test(w));
+    if (i > 0) { let k = i - 1; while (k > 0 && mots[k - 1] in NOMBRES) k--; out.nombre = lettres(mots.slice(k, i)); }
+    if (out.nombre == null) { const seul = sansDate.match(/\b(\d{1,5})\b/); if (seul) out.nombre = Number(seul[1]); }
+  }
+  /* livreur : après « par » (ou « livré par »), le plus proche dans la liste */
+  const par = texte && norm(texte).match(/\bpar\s+(.+)$/);
+  if (par) {
+    const dit = motsDe(par[1]).filter(w => !/^\d+$/.test(w)).slice(0, 4);
+    let best = null, score = 0;
+    for (const nom of livreurs) { const m = motsDe(nom), s = dit.filter(w => m.includes(w)).length; if (s > score) { score = s; best = nom; } }
+    out.livreur = best || dit.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  }
+  /* restaurateur : celui dont le plus de mots du nom sont dits */
+  let best = null, score = 0;
+  const tm = motsDe(par ? t.slice(0, t.lastIndexOf(' par ')) : t);
+  for (const p of partenaires) { const m = motsDe(p.nom); if (!m.length) continue; const s = m.filter(w => tm.includes(w)).length / m.length; if (s > score) { score = s; best = p; } }
+  if (best && score >= 0.5) out.partenaireId = best.id;
+  return out;
+}
+
+module.exports = { analyserDictee, smsTexte, TYPES, PRIX_DEFAUT_CENTS, nettoyerPartenaire, nettoyerMouvement, plateauxAuto, etat, norm };

@@ -124,3 +124,14 @@ test('corriger une ligne : 10 livrés notés, en fait 5 → stock recalculé, tr
     assert.equal(p.etat.historique[0].corrections.length, 1);
   } finally { srv.close(); }
 });
+
+test('dictée : « Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard » → formulaire pré-rempli', () => {
+  const parts = [{ id: 'a', nom: 'Au Grand Large' }, { id: 'b', nom: 'Saveurs de Canton' }], livreurs = ['Liam BERNARD', 'Kevin MARTIN'];
+  const lire = t => PPR.analyserDictee(t, { partenaires: parts, livreurs, aujourdhui: '2026-12-03' });
+  assert.deepEqual({ ...lire('Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard'), texte: '' }, { texte: '', partenaireId: 'a', type: 'livraison', date: '2026-12-03', nombre: 4, livreur: 'Liam BERNARD' });
+  const x = lire('Saveurs de Canton hier vingt-cinq plateaux comptés par Kevin');
+  assert.equal(x.partenaireId, 'b'); assert.equal(x.type, 'comptage'); assert.equal(x.date, '2026-12-02'); assert.equal(x.nombre, 25); assert.equal(x.livreur, 'Kevin MARTIN');
+  assert.equal(lire('le 30 décembre 10 plateaux grand large').date, '2025-12-30');
+  const y = lire('10 plateaux déposés');
+  assert.equal(y.partenaireId, ''); assert.equal(y.livreur, '');
+});
