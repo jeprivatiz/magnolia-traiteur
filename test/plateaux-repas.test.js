@@ -9,6 +9,8 @@ const path = require('path');
 const P = require('../server/plateaux-repas');
 
 const silence = { log() {}, warn() {}, error() {}, info() {} };
+/* deux plateaux antillais tout composés (2026-12-03) retirés, ancien plateau à composer remis : pour tester les fiches d'avant */
+async function sansAntillaisDeux(store) { const P = require('../server/plateaux-repas'); await P.annulerAntillaisDeux(store); for (const s of [P.SOLEIL_ACCRAS_SLUG, P.CASE_CREOLE_SLUG]) await store.delete('produits/' + s); }
 const envDe = dir => ({ DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' });
 
 test('prix d’achat = prix de vente − 40 %', () => {
@@ -20,7 +22,7 @@ test('prix d’achat = prix de vente − 40 %', () => {
 test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
-  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 (2026-12-03) annulée pour tester toutes les fiches */
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); await sansAntillaisDeux(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 et deux plateaux antillais (2026-12-03) annulés pour tester toutes les fiches */
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
@@ -207,7 +209,7 @@ test('plateaux du mois : 3 fixes, titre du mois, plateaux hors de leurs mois ret
   assert.ok(PR.horsDuMois({ moisPlateau: ['2026-12'] }, '2027-01')); assert.ok(!PR.horsDuMois({ moisPlateau: [] }, '2027-01')); assert.ok(!PR.horsDuMois({ moisPlateau: ['2027-01'] }, '2027-01'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
-  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 (2026-12-03) annulée pour tester toutes les fiches */
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); await sansAntillaisDeux(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 et deux plateaux antillais (2026-12-03) annulés pour tester toutes les fiches */
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
   try {
     const store = app.locals.store || require('../server/store');
@@ -257,7 +259,7 @@ test('plateau de fruits de mer pour 2 : fiche, prix, section, livré le samedi',
 test('plateau népalais : drapeau, photo, ouvert à la commande (entrée, plat, dessert au choix)', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
-  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 (2026-12-03) annulée pour tester toutes les fiches */
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence }); await require('../server/plateaux-repas').annulerGamme8(app.locals.store); await sansAntillaisDeux(app.locals.store); app.locals.catalogue.invalidate(); /* gamme de 8 et deux plateaux antillais (2026-12-03) annulés pour tester toutes les fiches */
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
   try {
     const c = await app.locals.catalogue.get();

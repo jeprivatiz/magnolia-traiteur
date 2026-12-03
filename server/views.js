@@ -1080,7 +1080,7 @@ const LP_PLATEAUX = {
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
 };
 /* pavé « Plat à réchauffer » sur les vignettes (Jean-Luc, 2026-12-01) : Prestige, Soleil des îles, Jardin de Canton, Bistrot du chef, Palais de Jaipur */
-const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence']);
+const PAVE_CHAUD = new Set(['plateau-repas-prestige', 'plateau-repas-soleil-des-iles', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-bistrot-du-chef', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-fiesta-de-valence']);
 /* camionnettes de livraison Magnolia Traiteur, dessinées en SVG avec un effet 3D (Jean-Luc, 2026-12-01) : elles traversent
    le pavé « Zones de livraison » de la page Plateaux repas, l'une après l'autre, en boucle (styles « rz- » dans site.css) */
 function camionSvg(k) {

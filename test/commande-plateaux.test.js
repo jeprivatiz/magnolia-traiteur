@@ -28,7 +28,11 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     const p = c.bySlug.get('plateau-repas-riviera');
     /* gamme de 8 plateaux (Jean-Luc, 2026-12-03) : les autres masqués, fruits de mer inchangé */
     const vis = c.produits.filter(x => x.rubrique === 'plateaux-repas' && x.statut !== 'masque' && x.rangement !== 'plateaux-mer').map(x => x.slug).sort();
-    assert.deepEqual(vis, ['plateau-repas-bistrot-du-chef', 'plateau-repas-du-jour', 'plateau-repas-jardin-de-canton', 'plateau-repas-jardin-potager', 'plateau-repas-palais-de-jaipur', 'plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-soleil-des-iles']);
+    assert.deepEqual(vis, ['plateau-repas-bistrot-du-chef', 'plateau-repas-du-jour', 'plateau-repas-jardin-de-canton', 'plateau-repas-jardin-potager', 'plateau-repas-palais-de-jaipur', 'plateau-repas-prestige', 'plateau-repas-riviera', 'plateau-repas-soleil-accras', 'plateau-repas-case-creole'].sort());
+    /* deux plateaux antillais tout composés (2026-12-03) : l'ancien à composer masqué, gardé, son adresse mène au nouveau */
+    assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').statut, 'masque'); assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').redirigeVers, '/plateaux-repas/plateau-repas-soleil-accras');
+    for (const sl of ['plateau-repas-soleil-accras', 'plateau-repas-case-creole']) { const x = c.bySlug.get(sl); assert.equal(x.prixCents, 2390); assert.ok(!(x.groupes || []).some(g => ['entree', 'plat', 'dessert'].includes(g.id)), 'sans choix : ' + sl); }
+    assert.ok(!c.bySlug.get('plateau-repas-case-creole').allergenes.includes('Poissons'));
     assert.equal(c.bySlug.get('plateau-repas-fjord').redirigeVers, '/plateaux-repas'); assert.notEqual(c.bySlug.get('plateau-fruits-de-mer-pour-2').statut, 'masque');
     assert.equal(p.minCommandeCents, 10000, 'minimum 100 €');
     const date = CMDP.dateMin();
