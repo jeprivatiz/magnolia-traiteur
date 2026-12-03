@@ -16,7 +16,7 @@ const COURT = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain
 /* composition d'origine de la fiche (server/plateaux-repas.js, plateauDuJour) */
 const DEFAUT = {
   entree: 'quiche lorraine individuelle et sa salade de jeunes pousses',
-  plat: 'suprême de volaille, sauce crème aux champignons, et son flan de légumes',
+  plat: 'suprême de volaille, sauce crème aux champignons (200 g), et son flan de légumes (300 g)', /* grammages : Jean-Luc, 2026-12-03 */
   fromage: 'brie de Meaux',
   pain: 'petit pain individuel',
   dessert: 'tarte fine aux pommes',
