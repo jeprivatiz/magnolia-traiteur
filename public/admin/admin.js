@@ -789,6 +789,9 @@
     return `<br><small class="ppr-sms">${etat} · <button type="button" class="lnk" data-pprsms="${esc(p.id)}|${esc(l.id)}">${s ? 'Renvoyer' : 'Envoyer'} le SMS</button></small>`;
   };
   const pprEchanges = p => (p.echanges || []).length ? `<details class="ppr-h"><summary>💬 Échanges avec le restaurateur (${p.echanges.length} SMS)</summary><ul class="ppr-ech">${p.echanges.slice().reverse().map(x => `<li><small class="muted">${esc(pprHeure(x.at))} · au ${esc(x.a)}${x.par ? ' · par ' + esc(x.par) : ''} · ${x.ok ? (x.test ? '✅ mode test, rien n’est vraiment parti' : '✅ envoyé') : `<span class="pl-sans">⚠ non parti${x.erreur ? ' : ' + esc(x.erreur) : ''}</span>`}</small><p>${esc(x.texte)}</p></li>`).join('')}</ul></details>` : '';
+  /* corrections d'une ligne : avant → après, qui, quand, pourquoi */
+  const PPR_CHAMP = { nombre: 'nombre', date: 'date', livreur: 'livreur', note: 'remarque' };
+  const pprCorrections = l => (l.corrections || []).map(c => `<br><small class="ppr-corr">✏ Corrigé le ${esc(pprHeure(c.at))}${c.par ? ' par ' + esc(c.par) : ''} : ${Object.keys(c.apres || {}).map(k => `${PPR_CHAMP[k] || k} ${esc(k === 'date' ? pprJour(c.avant[k]) : String(c.avant[k] ?? '') || '—')} → <b>${esc(k === 'date' ? pprJour(c.apres[k]) : String(c.apres[k] ?? '') || '—')}</b>`).join(', ')}${c.motif ? ` · « ${esc(c.motif)} »` : ''}</small>`).join('');
   function plPrets(D) {
     if (!D) return '';
     const P = D.partenaires, nomPl = new Map(D.plateaux.map(x => [x.slug, x.nom]));
@@ -800,7 +803,15 @@
         : l.type === 'reprise' ? `↩ <b>Plateaux repris</b>${l.livreur ? ` par ${esc(l.livreur)}` : ''}`
         : `🔍 <b>Comptage sur place</b> : ${pprN(l.nombre)} vides${l.livreur ? ` (compté par ${esc(l.livreur)})` : ''}<br><small class="${l.ecart > 0 ? 'pl-sans' : 'muted'}">${l.ecart > 0 ? `<b>⚠ Il en manque ${l.ecart}</b> : on en attendait ${l.attendu}. Utilisés pour d’autres clients ?` : l.ecart < 0 ? `${-l.ecart} de plus que prévu (on en attendait ${l.attendu}).` : `✅ Exactement le nombre attendu (${l.attendu}).`}</small>`;
       const nb = l.type === 'livraison' ? '+ ' + l.nombre : l.type === 'reprise' ? '− ' + l.nombre : `= ${l.nombre}`;
-      return `<tr class="ppr-${esc(l.type)}${l.ecart > 0 ? ' pl-retard' : ''}"><td>${esc(pprJour(l.date))}</td><td>${quoi}${l.note ? `<br><small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.par ? `<br><small class="muted">Saisi par ${esc(l.par)}</small>` : ''}${pprSmsLigne(p, l)}</td><td class="n">${nb}</td><td class="n">${l.solde}</td><td><button type="button" class="btn ghost sm" data-pprdelm="${esc(p.id)}|${esc(l.id)}" title="Effacer cette ligne">🗑</button></td></tr>`;
+      return `<tr class="ppr-${esc(l.type)}${l.ecart > 0 ? ' pl-retard' : ''}"><td>${esc(pprJour(l.date))}</td><td>${quoi}${l.note ? `<br><small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.par ? `<br><small class="muted">Saisi par ${esc(l.par)}</small>` : ''}${pprCorrections(l)}${pprSmsLigne(p, l)}</td><td class="n">${nb}</td><td class="n">${l.solde}</td><td class="ppr-act"><button type="button" class="btn ghost sm" data-pprmod="${esc(p.id)}|${esc(l.id)}" title="Corriger cette ligne">✏</button> <button type="button" class="btn ghost sm" data-pprdelm="${esc(p.id)}|${esc(l.id)}" title="Effacer cette ligne">🗑</button></td></tr>
+        <tr class="ppr-modl" data-pprmodl="${esc(l.id)}" hidden><td colspan="5"><form class="ppr-f ppr-mod" data-pprmodf="${esc(p.id)}|${esc(l.id)}"><h4>✏ Corriger cette ligne</h4><div class="ppr-fl">
+          <label>Date<input type="date" name="date" value="${esc(l.date)}" max="${esc(D.aujourdhui)}" required></label>
+          <label>Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${l.nombre}" required></label>
+          <label>${l.type === 'comptage' ? 'Compté par' : l.type === 'reprise' ? 'Repris par' : 'Livreur'}<input name="livreur" list="ppr-livreurs" value="${esc(l.livreur || '')}" autocomplete="off"></label>
+          <label class="ppr-note">Pourquoi cette correction ?<input name="motif" maxlength="200" placeholder="Ex. erreur de saisie, il n’y en avait que 5"></label></div>
+          <input type="hidden" name="note" value="${esc(l.note || '')}">
+          <label class="chk ppr-chk"><input type="checkbox" name="sms"${p.tel ? ' checked' : ' disabled'}> 📲 Envoyer un SMS rectificatif au restaurateur${p.tel ? '' : ' (pas de portable dans sa fiche)'}</label>
+          <div class="row pl-btns"><button type="button" class="btn ghost sm" data-pprmodx="${esc(l.id)}">Annuler</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer la correction</button></div></form></td></tr>`;
     };
     const carte = p => {
       const e = p.etat, [et, cl] = PPR_ETAT[e.statut] || ['', ''];
@@ -884,6 +895,18 @@
       const [id, mid] = b.dataset.pprsms.split('|'); b.disabled = true;
       try { const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}/sms`, { method: 'POST' }); toast(r.echange.ok ? `SMS envoyé au restaurateur${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : '⚠ Le SMS n’est pas parti.', !r.echange.ok); render(); }
       catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+    $$('[data-pprmod]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmod.split('|')[1]}"]`); if (tr) { tr.hidden = !tr.hidden; if (!tr.hidden) tr.querySelector('[name=nombre]').focus(); } }));
+    $$('[data-pprmodx]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmodx}"]`); if (tr) tr.hidden = true; }));
+    $$('[data-pprmodf]').forEach(f => f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const [id, mid] = f.dataset.pprmodf.split('|'), b = f.querySelector('button[type=submit]'); b.disabled = true;
+      try {
+        const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}`, { method: 'PUT', body: { date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: f.note.value, motif: f.motif.value.trim(), sms: !!f.sms.checked } });
+        const s = r.sms?.echange;
+        toast('Correction enregistrée : le stock est recalculé.' + (s ? (s.ok ? ` SMS rectificatif envoyé${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : ''), !!s && !s.ok);
+        render();
+      } catch (err) { toast(err.message, true); b.disabled = false; }
     }));
     $$('[data-pprdelm]').forEach(b => b.addEventListener('click', async () => {
       const [id, mid] = b.dataset.pprdelm.split('|');

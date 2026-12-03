@@ -4783,13 +4783,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     return (await personnesPrepa()).find(x => PPR.norm(x.nom) === n)?.tel || '';
   }
   /* envoie le SMS d'un mouvement au restaurateur et le garde dans ses échanges */
-  async function pprSms(id, mid, par = '') {
+  async function pprSms(id, mid, par = '', { correction = false } = {}) {
     const p = await store.get('plateauxPrets/' + id);
     const m = p && (p.mouvements || []).find(x => x.id === mid);
     if (!m) return { erreur: 'Ligne introuvable.', code: 404 };
     if (!p.tel) return { erreur: `Ajoutez le portable de ${p.nom} dans sa fiche pour lui envoyer le SMS.`, code: 400 };
     const e = await pprEtat(p), h = e.historique.find(x => x.id === m.id);
-    const texte = PPR.smsTexte(m, { tel: await pprTelLivreur(m.livreur), attendu: h ? h.solde : null, ecart: h?.ecart ?? null });
+    const texte = PPR.smsTexte(m, { tel: await pprTelLivreur(m.livreur), attendu: h ? h.solde : null, ecart: h?.ecart ?? null, correction });
     const r = await brevo.sendSms({ to: p.tel, content: texte }).catch(err => ({ error: err.message }));
     const ech = { id: 'sm' + rid(8), at: new Date().toISOString(), canal: 'sms', a: p.tel, texte, mouvementId: m.id, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', test: !brevo.live, par };
     const p2 = (await store.get('plateauxPrets/' + id)) || p;
@@ -4856,6 +4856,24 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (r.erreur) return res.status(r.code).json({ error: r.erreur });
     audit(req.ctx, 'plateaux prêtés : SMS renvoyé', 'plateauxPrets/' + req.params.id, r.echange.texte.slice(0, 120));
     res.json({ ...r, brevo: !!brevo.live });
+  }));
+  /* corriger une ligne déjà saisie (Jean-Luc, 2026-12-03 : « noté 10 livrés, en fait 5 ») : l'avant / après, qui, quand et pourquoi restent tracés */
+  A.put('/plateaux/prets/:id/mouvements/:mid', sameSite, json, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    const m = p && (p.mouvements || []).find(x => x.id === req.params.mid);
+    if (!m) return res.status(404).json({ error: 'Ligne introuvable.' });
+    const n = PPR.nettoyerMouvement({ ...m, ...req.body, type: m.type }, { aujourdhui: aujourdhui() });
+    if (n.erreur) return res.status(400).json({ error: n.erreur });
+    const champs = ['date', 'nombre', 'livreur', 'note'], avant = {}, apres = {};
+    for (const k of champs) if (String(m[k] ?? '') !== String(n[k] ?? '')) { avant[k] = m[k] ?? ''; apres[k] = n[k]; }
+    if (!Object.keys(apres).length) return res.status(400).json({ error: 'Rien n’a changé.' });
+    if (!avant.nombre && avant.nombre !== 0) avant.nombre = m.nombre;
+    const corr = { at: new Date().toISOString(), par: req.ctx.name || '', motif: String(req.body?.motif || '').replace(/\s+/g, ' ').trim().slice(0, 200), avant, apres };
+    const m2 = { ...m, ...Object.fromEntries(champs.map(k => [k, n[k]])), corrections: [...(m.corrections || []), corr].slice(-50) };
+    await store.set('plateauxPrets/' + p.id, { ...p, mouvements: p.mouvements.map(x => x.id === m.id ? m2 : x) });
+    audit(req.ctx, 'plateaux prêtés : ligne corrigée', 'plateauxPrets/' + p.id, `${p.nom} · ${m.type} · ${Object.keys(apres).map(k => `${k} ${avant[k]} → ${apres[k]}`).join(', ')}${corr.motif ? ' · ' + corr.motif : ''}`);
+    const sms = req.body?.sms && p.tel ? await pprSms(p.id, m.id, req.ctx.name || '', { correction: true }) : null;
+    res.json({ ok: true, mouvement: m2, sms, brevo: !!brevo.live });
   }));
   A.delete('/plateaux/prets/:id/mouvements/:mid', sameSite, wrap(async (req, res) => {
     const p = await store.get('plateauxPrets/' + req.params.id);
