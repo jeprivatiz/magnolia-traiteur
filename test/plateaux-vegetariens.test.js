@@ -43,7 +43,7 @@ test('page Plateaux repas : les 6 plateaux en vente, filtre Végétarien, fiche 
   };
   try {
     const page = (await call('/plateaux-repas')).j;
-    for (const d of M.PLATEAUX) assert.match(page, new RegExp(`href="/plateaux-repas/${d.slug}" data-card data-temp="${d.temperature}"${d.regime === 'vegan' ? ' data-halal="1"' : ''} data-vege="1"`), d.slug);
+    for (const d of M.PLATEAUX) assert.match(page, new RegExp(`href="/plateaux-repas/${d.slug}" data-card( data-cuisine="[^"]+")? data-temp="${d.temperature}"${d.regime === 'vegan' ? ' data-halal="1"' : ''} data-vege="1"`), d.slug);
     const fiche = (await call('/plateaux-repas/plateau-repas-cedre')).j;
     assert.match(fiche, /Plateau végan : aucun produit d’origine animale/);
     assert.match(fiche, /<strong>Plat<\/strong> : 4 falafels/);

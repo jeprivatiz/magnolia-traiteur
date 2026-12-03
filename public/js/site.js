@@ -1683,7 +1683,8 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   if (!barre) return;
   const zone = barre.closest('#prestations') || document;
   const vide = zone.querySelector('[data-f-vide]');
-  const S = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '', seuls: null };
+  const S = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '', seuls: null, cuisines: new Set() };
+  const btnC = barre.querySelector('[data-cuis-btn]'), panC = barre.querySelector('[data-cuis-p]');
   /* assistant vocal (public/js/vocal.js) : « montre les plateaux indiens » → seulement ces plateaux (S.seuls, par identifiant) */
   const slugDe = el => ((el.getAttribute('href') || el.querySelector('a[href]')?.getAttribute('href') || '').split(/[?#]/)[0].split('/').pop());
   const garde = el => !S.seuls || S.seuls.has(slugDe(el));
@@ -1692,11 +1693,16 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     /* Jean-Luc (2026-12-03) : la page ne doit pas sauter. Le plateau du jour, au-dessus des boutons, peut être masqué et la grille
        rétrécit : on remet les boutons exactement à la même place à l'écran après le filtrage. */
     const avant = barre.getBoundingClientRect().top;
-    const actif = { '': !S.temp && !S.halal && !S.vege && !S.vegan && !S.casher && !S.partage, coffret: S.partage === 'coffret', plateau: S.partage === 'plateau', chaud: S.temp === 'chaud', froid: S.temp === 'froid', halal: S.halal, vege: S.vege, vegan: S.vegan, casher: S.casher };
+    if (btnC) {
+      btnC.classList.toggle('on', S.cuisines.size > 0);
+      btnC.querySelector('[data-cuis-t]').textContent = S.cuisines.size ? `Cuisines (${S.cuisines.size})` : 'Cuisines';
+      for (const c of panC.querySelectorAll('[data-cuis]')) c.checked = S.cuisines.has(c.value);
+    }
+    const actif = { '': !S.temp && !S.halal && !S.vege && !S.vegan && !S.casher && !S.partage && !S.cuisines.size, coffret: S.partage === 'coffret', plateau: S.partage === 'plateau', chaud: S.temp === 'chaud', froid: S.temp === 'froid', halal: S.halal, vege: S.vege, vegan: S.vegan, casher: S.casher };
     for (const b of barre.querySelectorAll('[data-f]')) { const on = !!actif[b.dataset.f]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     let n = 0;
     for (const el of zone.querySelectorAll('[data-temp]')) {
-      const ok = !S.partage && (!S.temp || el.dataset.temp === S.temp) && (!S.halal || el.dataset.halal) && (!S.vege || el.dataset.vege) && (!S.vegan || el.dataset.vegan) && (!S.casher || el.dataset.casher) && garde(el);
+      const ok = !S.partage && (!S.temp || el.dataset.temp === S.temp) && (!S.halal || el.dataset.halal) && (!S.vege || el.dataset.vege) && (!S.vegan || el.dataset.vegan) && (!S.casher || el.dataset.casher) && (!S.cuisines.size || S.cuisines.has(el.dataset.cuisine)) && garde(el);
       el.hidden = !ok; if (ok) n++;
     }
     /* coffrets / plateaux à partager : seulement ceux de la bulle choisie ; tous quand aucune bulle « à partager » n'est choisie */
@@ -1715,24 +1721,34 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   zone.addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b || !(barre.contains(b) || vide?.contains(b))) return;
     const f = b.dataset.f; S.seuls = null;
-    const rien = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '' };
+    const rien = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '', cuisines: new Set() };
     if (!f) Object.assign(S, rien);
     else if (f === 'coffret' || f === 'plateau') { const x = S.partage === f ? '' : f; Object.assign(S, rien, { partage: x }); }
     else { S.partage = ''; if (f === 'chaud' || f === 'froid') S.temp = S.temp === f ? '' : f; else S[f] = !S[f]; }
     appliquer(false);
   });
+  /* liste « Cuisine » : se combine avec À réchauffer, Halal… ; retire les bulles « à partager » */
+  const ouvrirC = o => { if (!panC) return; panC.hidden = !o; btnC.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+  btnC?.addEventListener('click', () => ouvrirC(panC.hidden));
+  panC?.addEventListener('change', e => {
+    const c = e.target.closest('[data-cuis]'); if (!c) return;
+    S.seuls = null; S.partage = ''; S.cuisines = new Set([...panC.querySelectorAll('[data-cuis]:checked')].map(x => x.value)); appliquer(false);
+  });
+  panC?.querySelector('[data-cuis-effacer]')?.addEventListener('click', () => { S.cuisines = new Set(); appliquer(false); });
+  panC?.querySelector('[data-cuis-ok]')?.addEventListener('click', () => ouvrirC(false));
+  document.addEventListener('click', e => { if (panC && !panC.hidden && !panC.contains(e.target) && !btnC.contains(e.target)) ouvrirC(false); });
   const q = (new URLSearchParams(location.search).get('plateaux') || '').toLowerCase().split(/[,\s]+/);
-  for (const x of q) { if (/^chaud/.test(x)) S.temp = 'chaud'; else if (/^froid|^pret/.test(x)) S.temp = 'froid'; else if (/^halal/.test(x)) S.halal = true; else if (/^(casher|kasher|cacher)/.test(x)) S.casher = true; else if (/^vegan/.test(x)) S.vegan = true; else if (/^veg/.test(x)) S.vege = true; else if (/^coffret/.test(x)) S.partage = 'coffret'; else if (/^(plateaux?-a-partager|partage)/.test(x)) S.partage = 'plateau'; }
-  if (S.partage) Object.assign(S, { temp: '', halal: false, vege: false, vegan: false, casher: false });
-  if (S.temp || S.halal || S.vege || S.vegan || S.casher || S.partage) appliquer(true);
+  for (const x of q) { if (/^chaud/.test(x)) S.temp = 'chaud'; else if (/^froid|^pret/.test(x)) S.temp = 'froid'; else if (/^halal/.test(x)) S.halal = true; else if (/^(casher|kasher|cacher)/.test(x)) S.casher = true; else if (/^vegan/.test(x)) S.vegan = true; else if (/^veg/.test(x)) S.vege = true; else if (/^coffret/.test(x)) S.partage = 'coffret'; else if (/^(plateaux?-a-partager|partage)/.test(x)) S.partage = 'plateau'; else if (panC && [...panC.querySelectorAll('[data-cuis]')].some(o => o.value === x)) S.cuisines.add(x); }
+  if (S.partage) Object.assign(S, { temp: '', halal: false, vege: false, vegan: false, casher: false, cuisines: new Set() });
+  if (S.temp || S.halal || S.vege || S.vegan || S.casher || S.partage || S.cuisines.size) appliquer(true);
   const RIEN = { temp: '', halal: false, vege: false, vegan: false, casher: false, partage: '', seuls: null };
   window.MGFiltres = {
     filtrer(fs) {
-      Object.assign(S, RIEN);
+      Object.assign(S, RIEN, { cuisines: new Set() });
       for (const f of fs || []) { if (f === 'chaud' || f === 'froid') S.temp = f; else if (f === 'coffret' || f === 'plateau') S.partage = f; else if (f in S) S[f] = true; }
-      if (S.partage) Object.assign(S, RIEN, { partage: S.partage });
+      if (S.partage) Object.assign(S, RIEN, { partage: S.partage, cuisines: new Set() });
       appliquer(true);
     },
-    montrer(slugs) { Object.assign(S, RIEN, { seuls: slugs && slugs.length ? new Set(slugs) : null }); appliquer(true); },
+    montrer(slugs) { Object.assign(S, RIEN, { cuisines: new Set() }, { seuls: slugs && slugs.length ? new Set(slugs) : null }); appliquer(true); },
   };
 })();
