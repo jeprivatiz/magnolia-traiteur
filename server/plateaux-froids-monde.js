@@ -248,4 +248,21 @@ async function temperatures(store) {
 /* chaud ou froid : le champ du back-office d'abord, sinon l'ancien repère `chaud` */
 const temperatureDe = p => p?.temperature === 'chaud' || p?.temperature === 'froid' ? p.temperature : p?.chaud === true || CHAUDS.includes(p?.slug) ? 'chaud' : 'froid';
 
-module.exports = { poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
+/* Halal (Jean-Luc, 2026-12-03) : filtre « Halal » de la page Plateaux repas ; champ produit `halal` (case dans la fiche du
+   back-office). Pré-coché UNE fois sur les plateaux sans porc ni alcool d'après leur composition, À VÉRIFIER par Jean-Luc
+   (halal = engagement envers le client : viande certifiée). Jamais remis si décoché. */
+const HALAL_PROPOSES = ['plateau-repas-soleil-accras', 'plateau-repas-palais-de-jaipur', 'plateau-repas-jardin-potager'];
+async function halalPlateaux(store) {
+  if (await store.get('_migr/plateauxHalal')) return [];
+  const faits = [];
+  for (const slug of HALAL_PROPOSES) {
+    const p = await store.get('produits/' + slug);
+    if (p && p.halal === undefined) { await store.set('produits/' + slug, { ...p, halal: true, updatedAt: new Date().toISOString() }); faits.push(slug); }
+  }
+  await store.set('_migr/plateauxHalal', { at: new Date().toISOString(), faits });
+  return faits;
+}
+const halalDe = p => p?.halal === true;
+const vegeDe = p => p?.regime === 'vegetarien' || p?.regime === 'vegan';
+
+module.exports = { HALAL_PROPOSES, halalPlateaux, halalDe, vegeDe, poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };

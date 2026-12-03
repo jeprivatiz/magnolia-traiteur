@@ -1152,7 +1152,7 @@ function pagePlateaux(c, r) {
     <p class="center"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a></p></div></section>`;
   const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
-  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige" data-temp="${require('./plateaux-froids-monde').temperatureDe(p)}"><div class="lpp-pr">
+  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"${(FM => ` data-temp="${FM.temperatureDe(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}`)(require('./plateaux-froids-monde'))}><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${avecDrapeau(esc(t))}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">${avecDrapeau(`(${esc(p.origine)})`)}</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
@@ -1161,22 +1161,26 @@ function pagePlateaux(c, r) {
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque').slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
   /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),
-     les plateaux du mois à la suite, sans leur titre ni leur texte d'intro. Le pavé « Plateau froid » reste sur ces plateaux. */
+     les plateaux du mois à la suite, sans leur titre ni leur texte d'intro. Le pavé « Prêt à déguster » (ex « Plateau froid ») reste sur ces plateaux. */
   const iJ = sections.findIndex(x => x[0] === 'plateaux-jour'), iF = sections.findIndex(x => x[0] === 'plateaux-froids');
   if (iJ >= 0 && iF >= 0) { sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', [...sections[iJ][2], ...sections[iF][2]], ' ']; sections.splice(iF, 1); }
   else if (iJ >= 0) sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', sections[iJ][2], ' '];
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
-  /* Plateaux chauds / plateaux froids (Jean-Luc, 2026-12-02) : le client choisit ; champ `temperature` de chaque plateau
-     (back-office), tri sur la page sans recharger (bloc « Chauds / froids » de public/js/site.js). Lien direct : ?plateaux=froids */
-  const temp = require('./plateaux-froids-monde').temperatureDe;
+  /* Filtre des plateaux (Jean-Luc, 2026-12-02 puis 2026-12-03) : petits boutons à droite de la mention « barquettes micro-ondables » :
+     Tous / À réchauffer / Prêt à déguster / Halal / Végétarien, combinables (ex. À réchauffer + Halal). Champs `temperature`, `halal`
+     et `regime` de chaque plateau (back-office). Tri sur la page sans recharger (bloc « Filtre des plateaux » de public/js/site.js).
+     Lien direct : ?plateaux=froids, ?plateaux=chauds,halal… */
+  const FM = require('./plateaux-froids-monde'), temp = FM.temperatureDe;
+  const fAttrs = p => ` data-temp="${temp(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}`;
   const tousPl = sections.filter(x => x[0] !== 'coffrets-a-partager').flatMap(x => x[2]);
-  const nbT = t => tousPl.filter(p => temp(p) === t).length;
-  const barreTemp = nbT('chaud') && nbT('froid') ? `<div class="lpp-temp" role="group" aria-label="Plateaux à réchauffer ou froids" data-temp-barre>
-    <button type="button" class="on" aria-pressed="true" data-temp-choix="">Tous nos plateaux <small>${tousPl.length}</small></button>
-    <button type="button" aria-pressed="false" data-temp-choix="chaud"><span aria-hidden="true">🔥</span> Plateaux à réchauffer <small>${nbT('chaud')}</small></button>
-    <button type="button" aria-pressed="false" data-temp-choix="froid"><span aria-hidden="true">❄️</span> Plateaux froids <small>${nbT('froid')}</small></button>
-    <p class="lpp-temp-x" data-temp-x>Tous nos plateaux sont livrés froids. À réchauffer : un plat à réchauffer 2 minutes au micro-ondes. Froids : prêts à déguster, rien à réchauffer.</p></div>` : '';
-  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${barreTemp}${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => k === 'coffrets-a-partager' ? card(p, c, { rubNom: false, diapo: true }) : card(p, c, { rubNom: false, diapo: true, pave: temp(p) === 'chaud' ? 'Plat à réchauffer' : 'Plateau froid' }).replace(' data-card', ` data-card data-temp="${temp(p)}"`)).join('')}</div></div>`).join('')}</section>`;
+  const nbF = f => tousPl.filter(f).length;
+  const choixF = [['chaud', '🔥', 'À réchauffer', p => temp(p) === 'chaud'], ['froid', '🥗', 'Prêt à déguster', p => temp(p) === 'froid'],
+    ['halal', '', 'Halal', FM.halalDe], ['vege', '🌿', 'Végétarien', FM.vegeDe]].filter(([, , , f]) => nbF(f) > 0);
+  const filtre = choixF.length >= 2 ? `<div class="lpp-filtre" role="group" aria-label="Filtrer les plateaux" data-temp-barre>
+    <button type="button" class="on" aria-pressed="true" data-f="">Tous</button>${choixF.map(([k, i, t]) => `<button type="button" aria-pressed="false" data-f="${k}">${i ? `<span aria-hidden="true">${i}</span> ` : ''}${t}</button>`).join('')}</div>` : '';
+  const filtreVide = filtre ? '<p class="lpp-f-vide" data-f-vide hidden>Aucun plateau ne correspond à ce choix. <button type="button" class="lnk" data-f="">Voir tous nos plateaux</button></p>' : '';
+  const aJour = sections.some(x => x[0] === 'plateaux-jour');
+  const blocs = `<section class="wrap shop spe-sections lpp-plateaux" id="prestations">${aJour ? '' : filtre + filtreVide}${sections.map(([k, t, P, txt]) => k === 'plateaux-prestige' ? prestigeHtml(t, P) : `<div class="spe-bloc" id="${esc(k)}"><h2>${esc(t)}</h2>${k === 'plateaux-jour' ? `<div class="lpp-mo-l"><p class="lpp-mo"><span aria-hidden="true">🔥</span> ${esc(PR.MENTION_MICRO_ONDES)}</p>${filtre}</div>${filtreVide}` : ''}${(txt || (r.textesSections || {})[k] || '').trim() ? `<div class="bloc-intro">${String(String(txt || '').trim() || r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(moisT(l))}</p>`).join('')}</div>` : ''}<div class="cards grid kb-anim">${P.map(p => k === 'coffrets-a-partager' ? card(p, c, { rubNom: false, diapo: true }) : card(p, c, { rubNom: false, diapo: true, pave: temp(p) === 'chaud' ? 'Plat à réchauffer' : 'Prêt à déguster' }).replace(' data-card', ` data-card${fAttrs(p)}`)).join('')}</div></div>`).join('')}</section>`;
   const avis = L.avis.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
