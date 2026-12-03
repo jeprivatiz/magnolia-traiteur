@@ -2991,7 +2991,7 @@ async function createApp(opts = {}) {
     const id = await devisDepuisDemande({ ...demande, priseEnCharge: true }, SITE_CTX, { commercial: null, titre: 'Commande de plateaux repas', statut: 'accepte', envoyeLe: now, accepteLe: now,
       validiteJusquau: demande.evenement.date, acomptePct: 100,
       intro: `Merci pour votre commande de ${demande.evenement.invites} plateau${demande.evenement.invites > 1 ? 'x' : ''} repas, livrée le ${dateFr(demande.evenement.date)}, ${horCmd.toLowerCase()}, à l’adresse indiquée.`,
-      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} ${horCmd} à l’adresse indiquée.` : `Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement. ${horCmd} à l’adresse indiquée.`,
+      conditions: demande.commandePlateaux?.paiement === 'compte' ? `Commande ferme, passée en ligne par un client en compte. Facture payable à ${COMPTE_DELAI_JOURS} jours. ${horCmd} à l’adresse indiquée.` : demande.commandePlateaux?.paiement === 'especes' ? `Commande ferme, passée en ligne. Règlement de la totalité en espèces à la livraison, au livreur. ${CMDP.APPOINT} ${horCmd} à l’adresse indiquée.` : `Commande ferme, passée en ligne. Règlement de la totalité à la commande, par carte bancaire ou par virement instantané (paiement immédiat). ${horCmd} à l’adresse indiquée.`,
       commandeDirecte: { at: now, paiement: demande.commandePlateaux?.paiement || 'virement', cgv: true, ip: demande.ip || '' } });
     const d = await store.get('devis/' + id), ttcCents = totaux(d).ttcCents;
     const pay = demande.commandePlateaux?.paiement || 'virement', esp = pay === 'especes';
@@ -4760,6 +4760,71 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     for (const x of L) { const r = await plAttribuer(x.cmd.devisId, x.fiche.livreur.id, { par: req.ctx.name || '' }); n += r.envois?.length || 0; }
     audit(req.ctx, 'plateaux repas : tournée envoyée', 'plateauxCommandes', `${date} · ${L.length} livraison(s)`);
     res.json({ ok: true, livraisons: L.length, messages: n });
+  }));
+  /* ---------- Mise à disposition de plateaux chez les restaurateurs (Jean-Luc, 2026-12-03) ----------
+     Dépôts, reprises et comptages de plateaux vides par restaurateur, comparés aux plateaux qu'on lui fait remplir (server/plateaux-prets.js) */
+  const PPR = require('./plateaux-prets');
+  const pprListe = async () => (await store.list('plateauxPrets')).map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(x => x && x.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  A.get('/plateaux/prets', wrap(async (req, res) => {
+    const c = await cat.get(), auj = aujourdhui();
+    const tous = c.produits.filter(p => PCMD.estPlateau(p));
+    const reg = await pcReglages();
+    const cmds = (await pcListe()).map(x => x.cmd).filter(k => k.statut === 'accepte');
+    const parts = await pprListe();
+    const nomsF = [...new Set(tous.flatMap(p => ACHATS.fournisseursDe(p)))];
+    const TF = (await store.list('tarifsFournisseurs')).map(x => x.data).filter(Boolean);
+    const propositions = [
+      ...nomsF.map(n => ({ nom: n, source: 'fiche produit' })),
+      ...TF.map(f => ({ nom: f.entreprise || [f.prenom, f.nom].filter(Boolean).join(' '), contact: [f.prenom, f.nom].filter(Boolean).join(' '), tel: f.portable || f.telephone || '', email: f.email || '', source: 'Validation tarifs' })),
+      ...(reg.personnes || []).filter(p => p.contenu === 'cuisine' || (p.plateaux || []).length).map(p => ({ nom: p.nom, tel: p.tel || '', email: p.email || '', source: 'Qui prévenir' })),
+    ].filter(x => x.nom && !parts.some(p => PPR.norm(p.nom) === PPR.norm(x.nom)))
+      .map(x => ({ ...x, plateaux: PPR.plateauxAuto(x.nom, tous, reg.personnes || []) }))
+      .filter((x, i, L) => L.findIndex(y => PPR.norm(y.nom) === PPR.norm(x.nom)) === i);
+    const livreurs = [...new Set([...(await plLivreurs()).map(l => l.nom), ...(await personnesPrepa()).filter(p => p.groupe !== 'Prestataires').map(p => p.nom)].filter(Boolean))];
+    res.set('Cache-Control', 'no-store').json({
+      aujourdhui: auj, types: PPR.TYPES, prixDefautCents: PPR.PRIX_DEFAUT_CENTS, livreurs, propositions,
+      plateaux: tous.map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), masque: p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') })).sort((a, b) => (a.masque - b.masque) || a.nom.localeCompare(b.nom, 'fr')),
+      partenaires: parts.map(p => {
+        const auto = PPR.plateauxAuto(p.nom, tous, reg.personnes || []);
+        const slugs = (p.plateaux || []).length ? p.plateaux : auto;
+        return { ...p, auto: !(p.plateaux || []).length, slugs, etat: PPR.etat(p, cmds, { slugs, aujourdhui: auj }) };
+      }),
+    });
+  }));
+  A.post('/plateaux/prets', sameSite, json, wrap(async (req, res) => {
+    const id = String(req.body?.id || '');
+    const avant = id ? await store.get('plateauxPrets/' + id) : null;
+    if (id && !avant) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    const p = PPR.nettoyerPartenaire(req.body || {}, avant || {});
+    if (!p.nom) return res.status(400).json({ error: 'Indiquez le nom du restaurateur.' });
+    if (!avant && (await pprListe()).some(x => PPR.norm(x.nom) === PPR.norm(p.nom))) return res.status(400).json({ error: `${p.nom} est déjà dans la liste.` });
+    await store.set('plateauxPrets/' + p.id, { ...p, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
+    audit(req.ctx, avant ? 'plateaux prêtés : fiche modifiée' : 'plateaux prêtés : restaurateur ajouté', 'plateauxPrets/' + p.id, p.nom);
+    res.json({ ok: true, partenaire: p });
+  }));
+  A.delete('/plateaux/prets/:id', sameSite, peut('equipe'), wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    if (!p) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    await store.delete('plateauxPrets/' + req.params.id);
+    audit(req.ctx, 'plateaux prêtés : restaurateur retiré', 'plateauxPrets/' + req.params.id, p.nom);
+    res.json({ ok: true });
+  }));
+  A.post('/plateaux/prets/:id/mouvements', sameSite, json, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    if (!p) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    const m = PPR.nettoyerMouvement(req.body || {}, { par: req.ctx.name || '', aujourdhui: aujourdhui() });
+    if (m.erreur) return res.status(400).json({ error: m.erreur });
+    await store.set('plateauxPrets/' + p.id, { ...p, mouvements: [...(p.mouvements || []), m].slice(-2000) });
+    audit(req.ctx, 'plateaux prêtés : ' + m.type, 'plateauxPrets/' + p.id, `${p.nom} · ${m.date} · ${m.nombre}${m.livreur ? ' · ' + m.livreur : ''}`);
+    res.json({ ok: true, mouvement: m });
+  }));
+  A.delete('/plateaux/prets/:id/mouvements/:mid', sameSite, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    const m = p && (p.mouvements || []).find(x => x.id === req.params.mid);
+    if (!m) return res.status(404).json({ error: 'Ligne introuvable.' });
+    await store.set('plateauxPrets/' + p.id, { ...p, mouvements: p.mouvements.filter(x => x.id !== m.id) });
+    audit(req.ctx, 'plateaux prêtés : ligne effacée', 'plateauxPrets/' + p.id, `${p.nom} · ${m.type} ${m.date} · ${m.nombre}`);
+    res.json({ ok: true });
   }));
   const plFicheParToken = async token => /^[\w-]{16,40}$/.test(token) ? (await store.list('plateauxCommandes')).map(x => x.data).find(x => x?.token === token) : null;
   app.get('/livraison-plateaux/:token', wrap(async (req, res, next) => {
