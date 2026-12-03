@@ -5773,7 +5773,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* Calcul de nos prix depuis le « Tarif client habituel TTC » (Jean-Luc, 2026-12-03) : tarif accordé = habituel − remise % (c'est notre prix d'achat TTC),
      prix de vente TTC = achat + marge %, arrondi aux 10 centimes du dessus. Les pourcentages sont tapés à l'écran et gardés dans la grille (jamais dans le code).
      Sans « appliquer » : seulement l'avant / après. Avec : tarifs accordés posés sur la grille (le document à envoyer les montre) + prix d'achat et de vente des fiches. */
-  const calculerPrix = async ({ cle, fid, remise, marge, appliquer = false, par = '' }) => {
+  const calculerPrix = async ({ cle, fid, remise, marge, sur = 'achat', appliquer = false, par = '' }) => {
+    /* sur = 'achat' : vente = achat + marge % ; sur = 'vente' : la marge est un % du prix de vente (vente = achat ÷ (1 − marge %)) */
     const { rubriques, produits } = await catalogueBrut();
     const L = TAR.produitsDe(cle, rubriques, produits);
     if (!L) return null;
@@ -5783,7 +5784,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     for (const x of L) {
       const h = hab[x.slug]; if (!(h > 0)) { if (!(g.exclus || []).includes(x.slug)) sansTarif.push(x.titre); continue; } /* un tarif tapé compte, même produit décoché */
       const d = docs.get(x.slug); if (!d) continue;
-      const achat = Math.round(h * (1 - remise / 100)), vente = Math.ceil(Math.round(achat * (1 + marge / 100)) / 10) * 10;
+      const achat = Math.round(h * (1 - remise / 100)), vente = Math.ceil(Math.round(sur === 'vente' ? achat / (1 - marge / 100) : achat * (1 + marge / 100)) / 10) * 10;
       lignes.push({ slug: x.slug, titre: x.titre, unite: d.data.unite || '', habituel: h, achatAvant: d.data.coutCents ?? null, venteAvant: d.data.prixCents ?? null, achat, vente, id: d.id });
     }
     /* avant / après : un produit déjà recalculé garde son « avant » d'origine */
@@ -5794,16 +5795,17 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       for (const l of lignes) { const p = (await store.get('produits/' + l.id)) || docs.get(l.slug).data; await store.set('produits/' + l.id, { ...p, coutCents: l.achat, prixCents: l.vente, updatedAt: maintenant }); }
       cat.invalidate?.();
       const accordes = { ...(g.accordes || {}) }; for (const l of lignes) accordes[l.slug] = l.achat;
-      await store.set('tarifsSpecialites/' + cle, { ...c0, grilles: { ...(c0.grilles || {}), [k]: { ...g, accordes, calcul: { remise, marge, at: maintenant, par, lignes: out }, updatedAt: maintenant } }, updatedAt: maintenant });
+      await store.set('tarifsSpecialites/' + cle, { ...c0, grilles: { ...(c0.grilles || {}), [k]: { ...g, accordes, calcul: { remise, marge, sur, at: maintenant, par, lignes: out }, updatedAt: maintenant } }, updatedAt: maintenant });
     }
-    return { ok: true, appliques: !!appliquer, remise, marge, lignes: out, sansTarif };
+    return { ok: true, appliques: !!appliquer, remise, marge, sur, lignes: out, sansTarif };
   };
   A.post('/tarifs/specialite/:cle/calculer', sameSite, json, peut('prix'), wrap(async (req, res) => {
     if (!cleOk(req.params.cle)) return res.status(400).json({ error: 'Spécialité inconnue.' });
     const pc = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
     const remise = pc(req.body?.remise), marge = pc(req.body?.marge);
-    if (!(remise >= 0 && remise < 100) || !(marge >= 0 && marge <= 500)) return res.status(400).json({ error: 'Indiquez la remise (entre 0 et 99 %) et la marge (entre 0 et 500 %).' });
-    const r = await calculerPrix({ cle: req.params.cle, remise, marge, appliquer: !!req.body?.appliquer, par: req.ctx.name || '' });
+    const sur = req.body?.sur === 'vente' ? 'vente' : 'achat';
+    if (!(remise >= 0 && remise < 100) || !(marge >= 0 && marge <= (sur === 'vente' ? 90 : 500))) return res.status(400).json({ error: 'Indiquez la remise (entre 0 et 99 %) et la marge (jusqu’à 500 % sur l’achat, 90 % sur le prix de vente).' });
+    const r = await calculerPrix({ cle: req.params.cle, remise, marge, sur, appliquer: !!req.body?.appliquer, par: req.ctx.name || '' });
     if (!r) return res.status(404).json({ error: 'Spécialité introuvable.' });
     if (r.appliques) audit(req.ctx, 'prix calculés depuis le tarif client', 'tarifs/' + req.params.cle, r.lignes.length + ' produit(s)');
     res.json(r);
@@ -5823,6 +5825,17 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       n += r?.lignes.length || 0;
     }
     if (n) { await store.set('_migr/chinoisTarifClient2', { at: new Date().toISOString(), fiches: n }); console.log(`[demarrage] Spécialité chinoise : ${n} fiches recalculées depuis le tarif client (−20 %, +50 %)`); }
+  }  /* Jean-Luc (2026-12-03, choix « 45 % du prix de vente », comme l'indien) : vente TTC = achat TTC ÷ 0,55, arrondie aux 10 c du dessus. Une fois. */
+  if (!(await store.get('_migr/chinoisMarge45'))) {
+    let n = 0;
+    for (const { id: cle, data: c0 } of await store.list('tarifsSpecialites')) {
+      if (!/chinois/.test(cle)) continue;
+      const G = Object.entries(c0?.grilles || {}).map(([k, g]) => [k, Object.keys(g.habituels || {}).length]).filter(([, x]) => x > 0).sort((x, y) => y[1] - x[1]);
+      if (!G.length) continue;
+      const r = await calculerPrix({ cle, fid: G[0][0] === '_' ? '' : G[0][0], remise: 20, marge: 45, sur: 'vente', appliquer: true, par: 'Claude (à la demande de Jean-Luc)' });
+      n += r?.lignes.length || 0;
+    }
+    if (n) { await store.set('_migr/chinoisMarge45', { at: new Date().toISOString(), fiches: n }); console.log(`[demarrage] Spécialité chinoise : ${n} fiches recalculées depuis le tarif client (−20 %, 45 % de marge sur la vente)`); }
   }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.

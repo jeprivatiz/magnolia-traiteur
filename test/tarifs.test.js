@@ -147,6 +147,8 @@ test('Calcul des prix depuis le tarif client habituel : remise puis marge, avant
     const P = async slug => (await req('/api/admin/produits')).j.produits?.find(p => p.slug === slug);
     assert.equal((await req('/api/admin/tarifs/specialite/' + spe.cle + '/calculer', { method: 'POST', body: { remise: '', marge: 50 } })).status, 400);
     const v = (await req('/api/admin/tarifs/specialite/' + spe.cle + '/calculer', { method: 'POST', body: { remise: '20', marge: '50' } })).j;
+    const v45 = (await req('/api/admin/tarifs/specialite/' + spe.cle + '/calculer', { method: 'POST', body: { remise: 20, marge: 45, sur: 'vente' } })).j;
+    assert.equal(v45.lignes.find(l => l.slug === a.slug).vente, 1460);
     assert.equal(v.appliques, false);
     const la = v.lignes.find(l => l.slug === a.slug), lb = v.lignes.find(l => l.slug === b.slug);
     assert.equal(la.achat, 800); assert.equal(la.vente, 1200, '10 € → achat 8 € → vente 12 €');
@@ -188,8 +190,11 @@ test('Spécialité chinoise : reprise unique depuis les tarifs clients de la gri
   const st2 = createStore(env); await st2.init?.();
   const g = (await st2.get('tarifsSpecialites/saveurs-du-monde--buffet-chinois')).grilles.f1;
   assert.equal(g.accordes[prods[0].slug], 800); assert.equal(g.accordes[prods[1].slug], 68);
-  assert.equal(g.calcul.lignes.find(l => l.slug === prods[1].slug).vente, 110, '0,85 € → 0,68 € → 1,02 € → 1,10 €');
+  assert.equal(g.calcul.lignes.find(l => l.slug === prods[1].slug).vente, 130, '0,85 € → 0,68 € → 1,24 € → 1,30 €');
+  assert.equal(g.calcul.lignes.find(l => l.slug === prods[1].slug).venteAvant != null, true);
   const p0 = (await st2.list('produits')).map(d => d.data).find(p => p?.slug === prods[0].slug);
-  assert.equal(p0.prixCents, 1200); assert.equal(p0.coutCents, 800);
+  assert.equal(p0.coutCents, 800);
   assert.ok(await st2.get('_migr/chinoisTarifClient2'));
+  assert.ok(await st2.get('_migr/chinoisMarge45'));
+  assert.equal(p0.prixCents, 1460, '45 % du prix de vente : 8 € ÷ 0,55 = 14,55 → 14,60 €');
 });
