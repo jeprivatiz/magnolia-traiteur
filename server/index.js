@@ -23,6 +23,7 @@ const PROMOS = require('./promos');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
+const PC = require('./paiement-carte');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
@@ -103,6 +104,7 @@ async function createApp(opts = {}) {
   }
   const prod = env.NODE_ENV === 'production';
   const SITE = (env.SITE_URL || 'http://localhost:' + (env.PORT || 3000)).replace(/\/$/, '');
+  PC.configurer({ cle: env.STRIPE_SECRET_KEY, site: SITE }); /* paiement par carte au montant exact (server/paiement-carte.js) */
   const uploadDir = path.resolve(env.UPLOAD_DIR || path.join(ROOT, 'var', 'uploads'));
   fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -1715,7 +1717,7 @@ async function createApp(opts = {}) {
     if (!d || d.statut === 'brouillon') return next();
     const c = await cat.get();
     if (!d.vuLe) { await store.set('devis/' + d.id, { ...d, vuLe: new Date().toISOString() }); }
-    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+    res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null, merci: req.query.paye === '1' }));
   }));
   app.post('/api/devis/:token/:action(accepter|refuser)', sameSite, json, wrap(async (req, res) => {
     const d = await devisParToken(req.params.token);
@@ -1777,6 +1779,91 @@ async function createApp(opts = {}) {
     const f = idx ? await store.get('factures/' + idx.id) : null;
     if (!f) return next();
     res.set('Cache-Control', 'no-store').send(views.facturePage(await cat.get(), f, totaux(f)));
+  }));
+
+  /* ---------- Paiement par carte au montant exact : Stripe Checkout (Jean-Luc, 2026-12-03, server/paiement-carte.js) ---------- */
+  const STRIPE_CTX = { uid: 'stripe', name: 'Client (paiement par carte en ligne)', email: '' };
+  async function facturesDuDevis(d) { return (await store.list('factures')).map(x => x.data).filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir); }
+  /* montant à payer par carte, calculé ici (jamais lu dans l'adresse) : déjà réglé déduit */
+  async function montantCarte(type, doc) {
+    if (type === 'facture') return doc.type === 'avoir' || doc.annuleeParAvoir ? 0 : FAC.etat(doc).resteCents || 0;
+    const d = doc, t = totaux(d);
+    if (d.regle || d.commandeDirecte?.payeLe || d.statut === 'refuse' || d.statut === 'brouillon') return 0;
+    let cible = 0;
+    if (d.commandeDirecte) cible = d.commandeDirecte.paiement === 'carte' ? t.ttcCents : 0;
+    else if (d.paiementDemande?.carte && d.paiementDemande.montantCents > 0) cible = d.paiementDemande.montantCents;
+    else if (d.statut === 'accepte') cible = regleAcompte(t.ttcCents, d, (await cat.get()).reglages.tarifs).cents;
+    const deja = (await facturesDuDevis(d)).reduce((n, f) => n + (FAC.etat(f).regleCents || 0), 0);
+    return Math.max(0, Math.min(cible - deja, t.ttcCents - deja));
+  }
+  async function docPaiement(type, token) {
+    if (type === 'devis') { const d = await devisParToken(token); return d && d.statut !== 'brouillon' ? d : null; }
+    const idx = await store.get('_facturetoken/' + sha(token));
+    return idx ? store.get('factures/' + idx.id) : null;
+  }
+  app.get('/payer/:type(devis|facture)/:token', wrap(async (req, res, next) => {
+    const { type, token } = req.params, doc = await docPaiement(type, token);
+    if (!doc) return next();
+    const page = `/${type}/${encodeURIComponent(token)}`;
+    const R = (await cat.get()).reglages;
+    const base = type === 'devis' ? (/^https:\/\//.test(doc.lienPaiement || '') ? doc.lienPaiement : R.paiement?.lien) : R.paiement?.lien;
+    const client = type === 'devis' ? await store.get('clients/' + doc.clientId) : doc.client;
+    const secours = PC.lienPrerempli(base, { ref: doc.numero, email: client?.email }) || page + '#bon';
+    if (!PC.actif()) return res.redirect(303, secours);
+    const montantCents = await montantCarte(type, doc);
+    if (!(montantCents > 0)) return res.redirect(303, page + '?paye=1#bon');
+    try {
+      const sess = await PC.creerSession({ montantCents, ref: doc.numero, email: client?.email, type, id: doc.id,
+        nom: `${type === 'facture' ? 'Facture' : doc.commandeDirecte ? 'Commande' : 'Devis'} ${doc.numero} · Magnolia Traiteur`,
+        retour: `${SITE}/payer/retour?session_id={CHECKOUT_SESSION_ID}`, annuler: `${SITE}${page}#bon` });
+      res.redirect(303, sess.url);
+    } catch (e) { log.error?.('[stripe]', e.message); res.redirect(303, secours); }
+  }));
+  /* enregistre un paiement Stripe une seule fois (retour du client ET webhook peuvent arriver ensemble) */
+  let stripeFile = Promise.resolve();
+  const paiementStripe = sess => (stripeFile = stripeFile.catch(() => {}).then(() => paiementStripe0(sess)));
+  async function paiementStripe0(sess) {
+    if (!sess || sess.payment_status !== 'paid') return null;
+    const deja = await store.get('_stripe/' + sess.id); if (deja) return deja;
+    const { type, id } = sess.metadata || {}, cents = Math.round(+sess.amount_total || 0);
+    if (!['devis', 'facture'].includes(type) || !id || !(cents > 0)) return null;
+    const now = new Date().toISOString(), note = 'Stripe ' + (sess.payment_intent || sess.id);
+    let numero = '', page = '';
+    if (type === 'devis') {
+      let d = await store.get('devis/' + id); if (!d) return null;
+      if (d.statut !== 'accepte') { d = { ...d, statut: 'accepte', accordManuel: { at: now, par: STRIPE_CTX.name, comment: 'Payé par carte en ligne' } }; await store.set('devis/' + d.id, d); }
+      const r = await reglementSurDevis(d, { montantCents: cents, moyen: 'Carte bancaire', note }, STRIPE_CTX, { statut: !d.commandeDirecte });
+      if (d.commandeDirecte && !r.resteCents) { const d2 = await store.get('devis/' + d.id); await store.set('devis/' + d.id, { ...d2, commandeDirecte: { ...d2.commandeDirecte, payeLe: now } }); }
+      numero = d.numero; page = '/devis/' + d.token;
+    } else {
+      const f = await store.get('factures/' + id); if (!f) return null;
+      await store.set('factures/' + f.id, FAC.resume({ ...f, reglements: [...(f.reglements || []), { ...FAC.nouveauReglement({ montantCents: cents, moyen: 'Carte bancaire', note }, STRIPE_CTX.name, rid), at: now }] }));
+      audit(STRIPE_CTX, 'règlement enregistré', 'factures/' + f.id, `${f.numero} · ${euros(cents)} · Carte bancaire (Stripe)`);
+      numero = f.numero; page = '/facture/' + f.token;
+    }
+    const trace = { at: now, type, id, numero, cents, page };
+    await store.set('_stripe/' + sess.id, trace);
+    alerterEquipe(`💳 Paiement par carte reçu : ${euros(cents)} · ${numero}`, `<p>Le client vient de régler <b>${euros(cents)}</b> par carte en ligne pour <b>${esc(numero)}</b>. Le règlement est enregistré automatiquement.</p><p><a href="${SITE}${page}">Voir le document</a></p>`, `Magnolia : paiement par carte recu ${euros(cents)} (${numero}).`).catch(e => log.error?.('[stripe alerte]', e.message));
+    return trace;
+  }
+  app.get('/payer/retour', wrap(async (req, res) => {
+    const sid = String(req.query.session_id || '');
+    if (!PC.actif() || !PC.sessionValide(sid)) return res.redirect(303, '/');
+    try {
+      const sess = await PC.lireSession(sid);
+      const t = await paiementStripe(sess);
+      const { type, id } = sess.metadata || {};
+      const doc = t ? null : type === 'devis' ? await store.get('devis/' + id) : type === 'facture' ? await store.get('factures/' + id) : null;
+      const page = t?.page || (doc ? `/${type}/${doc.token}` : '/');
+      res.redirect(303, page + (sess.payment_status === 'paid' ? '?paye=1' : '') + '#bon');
+    } catch (e) { log.error?.('[stripe retour]', e.message); res.redirect(303, '/'); }
+  }));
+  /* webhook Stripe (facultatif) : on ne croit pas le message, on redemande la session à Stripe avec la clé secrète */
+  app.post('/api/stripe/webhook', express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    const o = req.body?.data?.object || {};
+    if (!PC.actif() || !/^checkout\.session\.(completed|async_payment_succeeded)$/.test(req.body?.type || '') || !PC.sessionValide(o.id)) return res.json({ ok: true, ignore: true });
+    try { await paiementStripe(await PC.lireSession(o.id)); res.json({ ok: true }); }
+    catch (e) { log.error?.('[stripe webhook]', e.message); res.status(500).json({ error: 'Erreur' }); }
   }));
 
   async function changerStatut(demandeId, statut, par) {
@@ -2023,6 +2110,7 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').json({ ...STATS.statistiques({ rubriques: rub.map(d => d.data).filter(Boolean), produits: prod.map(d => d.data).filter(Boolean), lieux: li.map(d => d.data).filter(Boolean), devis }), sources, historique: historiqueStats, siennes: !!vis });
   }));
 
+  A.get('/stripe-etat', wrap(async (req, res) => res.json({ actif: PC.actif(), test: /^(sk|rk)_test_/.test(String(env.STRIPE_SECRET_KEY || '').trim()) })));
   A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
   const GARDE_SITE = { vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
@@ -3059,7 +3147,7 @@ async function createApp(opts = {}) {
     const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
     const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
     brevo.sendEmail({ to: ct.email, name: ct.nom, replyTo: R.email, subject: `Magnolia Traiteur : votre commande de plateaux repas ${d.numero}`,
-      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos ${esc(quoi)} seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(horCmd.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${esc(String(ct.nom || '').split(' ')[0])},</p><p>Merci pour votre commande ! Vos ${esc(quoi)} seront livrés le <b>${esc(dateFr(e.date))}</b>, ${esc(horCmd.toLowerCase())}, au ${esc(e.adresse)}, ${esc(e.cp)} ${esc(e.ville)}.</p><ul>${recap}</ul><p>Total : <b>${euros(ttcCents)} TTC</b>.</p>${CMDP.blocHtml(d, R, ttcCents, { mail: true, email: ct.email })}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Voir ma commande</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`,
       text: `Merci pour votre commande ${d.numero} : ${euros(ttcCents)} TTC, livrée le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}.${esp ? ` Règlement en espèces au livreur. ${CMDP.APPOINT}` : ''} Votre commande${esp ? '' : ' et le règlement'} : ${lien}` }).catch(e2 => log.error?.(e2));
     if (ct.tel) brevo.sendSms({ to: ct.tel, content: pay === 'compte' ? `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. Client en compte : facture a 30 jours. Details : ${lien}` : esp ? `Magnolia Traiteur : merci pour votre commande ${d.numero}, livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. A regler en especes au livreur : ${euros(ttcCents)}. Merci de prevoir l'appoint si possible. Details : ${lien}` : `Magnolia Traiteur : merci pour votre commande ${d.numero} (${euros(ttcCents)} TTC), livree le ${dateFr(e.date)} ${horCmd.replace(/^Livraison /, '')}. Reglement et details : ${lien}` }).catch(() => {});
     alerterDemande(demande, { envoye: true, ttcCents }, `🍱 Commande de plateaux repas ${d.numero} : ${ct.nom}${ct.societe ? ' (' + ct.societe + ')' : ''}`,
@@ -3284,14 +3372,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* un règlement du client sur un devis signé : la facture du devis est créée (« à envoyer ») ou complétée */
   /* règlement du client sur un devis accepté : la facture « totale » du devis est créée (« à envoyer ») ou complétée, la fiche passe en « Réservé » */
-  async function reglementSurDevis(d, body, ctx) {
+  async function reglementSurDevis(d, body, ctx, { statut = true } = {}) {
     const r = FAC.nouveauReglement(body, ctx.name, rid);
     const ex = (await store.list('factures')).map(x => x.data).filter(f => f.devisId === d.id && f.type === 'totale' && !f.annuleeParAvoir).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
     const f = ex || await creerFacture(d, 'totale', ctx);
     r.at = new Date().toISOString(); /* après la création de la facture, pour l'historique */
     const next = FAC.resume({ ...f, reglements: [...(f.reglements || []), r] });
     await store.set('factures/' + f.id, next);
-    if (d.demandeId) await changerStatut(d.demandeId, 'reserve', ctx.name);
+    if (d.demandeId && statut) await changerStatut(d.demandeId, 'reserve', ctx.name);
     audit(ctx, 'règlement enregistré', 'factures/' + f.id, `${f.numero} · ${euros(r.montantCents)} · ${r.moyen}`);
     return { ok: true, id: f.id, numero: f.numero, cree: !ex, resteCents: next.resteCents, payee: next.payee, regleCents: next.regleCents, totalCents: next.totalCents };
   }
@@ -3371,7 +3459,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       : relance ? `<p>Sauf erreur de notre part, le solde de votre facture ${esc(f.numero)} (${esc(f.objet || '')}) n’a pas encore été réglé${ech ? ` ; il était attendu au plus tard le ${esc(dateFr(ech))}` : ''}.</p>`
       : `<p>Veuillez trouver votre facture ${esc(f.numero)} pour votre ${esc(String(f.objet || 'événement').toLowerCase())}.</p>`;
     const P = R.paiement || {};
-    const payer = e.resteCents && !avoir ? `${/^https:\/\//.test(P.lien || '') ? `<p><a href="${esc(P.lien)}" style="background:#b8913a;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Régler par carte</a></p>` : ''}${P.iban ? `<p style="font-size:14px">Par virement : ${esc(P.titulaire || 'Magnolia Traiteur')} · IBAN <b>${esc(P.iban)}</b>${P.bic ? ' · BIC ' + esc(P.bic) : ''} · référence <b>${esc(f.numero)}</b></p>` : ''}${ech && !relance ? `<p>Solde à régler au plus tard le <b>${esc(dateFr(ech))}</b>.</p>` : ''}` : '';
+    const payer = e.resteCents && !avoir ? `${/^https:\/\//.test(P.lien || '') ? `<p><a href="${esc((l => l.startsWith('/') ? SITE + l : l)(PC.lien({ base: P.lien, type: 'facture', token: f.token, ref: f.numero, email: f.client?.email })))}" style="background:#b8913a;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Régler ${euros(e.resteCents)} par carte</a></p>${PC.rappelMontant(e.resteCents, { mail: true })}` : ''}${P.iban ? `<p style="font-size:14px">Par virement : ${esc(P.titulaire || 'Magnolia Traiteur')} · IBAN <b>${esc(P.iban)}</b>${P.bic ? ' · BIC ' + esc(P.bic) : ''} · référence <b>${esc(f.numero)}</b></p>` : ''}${ech && !relance ? `<p>Solde à régler au plus tard le <b>${esc(dateFr(ech))}</b>.</p>` : ''}` : '';
     const html = `<div style="font-family:Arial,sans-serif;color:#1f2a24;line-height:1.5"><p>Bonjour ${prenom},</p>${intro}${tableau}${payer}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">${avoir ? 'Voir l’avoir' : 'Voir et imprimer la facture'}</a></p><p>${relance ? 'Si votre règlement est déjà parti, merci de ne pas tenir compte de ce message. ' : ''}Merci pour votre confiance,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p></div>`;
     const text = [`Bonjour,`, message || (relance ? `Le solde de votre facture ${f.numero} reste à régler.` : `Votre ${avoir ? 'avoir' : 'facture'} ${f.numero}.`), ...regs.map(r => `${r.libelle} versé le ${dateFr(r.date)} : ${euros(r.montantCents)}`), avoir ? '' : `Solde restant dû : ${euros(e.resteCents)}`, lien].filter(Boolean).join('\n');
     const sujet = relance ? `Rappel : solde de votre facture Magnolia Traiteur ${f.numero}` : `Votre ${avoir ? 'avoir' : 'facture'} Magnolia Traiteur ${f.numero}${!avoir && e.reglements.length && e.resteCents ? ' · solde ' + euros(e.resteCents) : ''}`;

@@ -63,7 +63,12 @@ function moyens(R = {}) {
 }
 
 /* bloc « Régler ma commande » (page de la commande et e-mail) */
-function blocHtml(d, R, ttcCents, { mail = false } = {}) {
+const PC = require('./paiement-carte');
+function lienCarte(base, d, email, mail) {
+  const l = PC.lien({ base, type: 'devis', token: d.token, ref: d.numero, email });
+  return l.startsWith('/') && mail ? PC.site() + l : l;
+}
+function blocHtml(d, R, ttcCents, { mail = false, email = '' } = {}) {
   const c = d.commandeDirecte; if (!c) return '';
   const M = moyens(R), V = M.virement;
   const S = mail ? {
@@ -82,7 +87,7 @@ function blocHtml(d, R, ttcCents, { mail = false } = {}) {
     : 'Nos coordonnées bancaires vous sont envoyées par e-mail par notre équipe.<br>'}Référence à indiquer : <b>${esc(d.numero || '')}</b></div>`;
   return `<div ${S.box}><p ${S.h}><b>Règlement de votre commande : ${euros(ttcCents)} TTC</b></p>
     <p>Votre commande est enregistrée pour le <b>${esc(dateFr(d.evenement?.date))}</b>, ${esc((d.evenement?.horaire || HORAIRE).toLowerCase())}.${carte ? ' Réglez-la dès maintenant par carte bancaire ou par virement instantané.' : ' Réglez-la dès maintenant par <b>virement instantané</b> depuis votre banque, avec la référence ci-dessous.'}</p>
-    ${carte ? `<p><a ${S.btn} href="${esc(M.carte)}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? '' : '<p class="small">Sur la page de paiement, saisissez le montant indiqué.</p>'}` : ''}${virement}</div>`;
+    ${carte ? `${mail ? '' : PC.rappelMontant(ttcCents)}<p><a ${S.btn} href="${esc(lienCarte(M.carte, d, email, mail))}" rel="noopener">💳 Payer ${euros(ttcCents)} par carte</a></p>${mail ? PC.rappelMontant(ttcCents, { mail: true }) : ''}` : ''}${virement}</div>`;
 }
 
 /* Coffrets et plateaux à partager vendus avec les plateaux repas (Jean-Luc, 2026-12-03) : vus depuis la page Plateaux repas
