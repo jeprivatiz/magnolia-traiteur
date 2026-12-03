@@ -39,6 +39,11 @@ test('commande de plateaux signée → SMS et e-mails à l’équipe, fiche sans
     /* qui prévenir */
     const r0 = await call('/api/admin/plateaux');
     assert.equal(r0.status, 200); assert.ok(r0.j.plateaux.length >= 2); assert.deepEqual(r0.j.reglages.personnes, []);
+    /* plateaux masqués visibles dans « Plateaux en vente sur le site », recochés = réaffichés (Jean-Luc, 2026-12-03) */
+    { const fj = r0.j.vitrine.find(x => x.slug === 'plateau-repas-fjord'); assert.ok(fj && fj.masque, 'Fjord masqué listé');
+      assert.equal((await call('/api/admin/plateaux/vitrine/plateau-repas-fjord', { method: 'PUT', body: { affiche: true } })).status, 200);
+      const f2 = await app.locals.store.get('produits/plateau-repas-fjord'); assert.equal(f2.statut, 'visible'); assert.ok(!f2.redirigeVers); assert.ok(!f2.rupture);
+      assert.ok(!(await call('/api/admin/plateaux')).j.vitrine.find(x => x.slug === 'plateau-repas-fjord').masque); }
     const put = await call('/api/admin/plateaux/reglages', { method: 'PUT', body: { actif: true, personnes: [
       { nom: 'romain goujon', tel: '0611111111', email: 'romain@example.test', canaux: ['sms', 'email'], contenu: 'tout', recap: true },
       { nom: 'Cuisine Antilles', tel: '0622222222', canaux: ['sms'], contenu: 'cuisine', plateaux: [avecBoisson.slug] },

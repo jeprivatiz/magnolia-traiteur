@@ -700,7 +700,7 @@
     const box = $('[data-plg]'); if (!box) return;
     const G = PL.d?.gestion || [], F = plgF(), ed = peut('produits');
     const fE = (PLG_ETATS.find(x => x[0] === F.etat) || PLG_ETATS[0])[2];
-    const passe = (p, sauf) => (sauf === 'etat' || fE(p)) && (sauf === 'reg' || F.reg.every(k => PLG_REG.find(x => x[0] === k)[2](p))) && (sauf === 'temp' || !F.temp || p.temp === F.temp) && (sauf === 'spe' || !F.spe || p.specialite === F.spe) && (!F.q || plgSans(p.nom).includes(plgSans(F.q)));
+    const passe = (p, sauf) => (sauf === 'etat' || (F.q && F.etat === 'site') || fE(p)) && (sauf === 'reg' || F.reg.every(k => PLG_REG.find(x => x[0] === k)[2](p))) && (sauf === 'temp' || !F.temp || p.temp === F.temp) && (sauf === 'spe' || !F.spe || p.specialite === F.spe) && (!F.q || plgSans(p.nom).includes(plgSans(F.q)));
     const nb = (sauf, f) => G.filter(p => passe(p, sauf) && f(p)).length;
     const bulle = (attr, k, t, on, n) => `<button type="button" class="pl-b${on ? ' on' : ''}${n ? '' : ' vide'}" aria-pressed="${on}" data-${attr}="${esc(k)}">${esc(t)} <small>${n}</small></button>`;
     const spes = [...new Set(G.map(p => p.specialite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -708,17 +708,18 @@
     const actifs = F.etat !== 'site' || F.reg.length || F.temp || F.spe || F.q;
     const chip = (p, k, t, on) => ed ? `<button type="button" class="pl-tag${on ? ' on' : ''}" data-plgtag="${k}" title="${on ? 'Retirer' : 'Ajouter'} l’étiquette « ${esc(t.replace(/^\S+ /, ''))} »">${esc(t)}</button>` : on ? `<span class="pl-tag on">${esc(t)}</span>` : '';
     const carte = p => `<div class="pl-vit-i${p.etat !== 'vente' ? ' off' : ''}${p.etat === 'masque' ? ' masque' : ''}" data-plgs="${esc(p.slug)}">
-        ${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}
-        <span class="pl-vit-t"><b>${esc(p.nom)}</b><small>${p.prixCents != null ? euros(p.prixCents) + ' · ' : ''}<span data-vitetat>${p.etat === 'vente' ? '✅ En vente' : p.etat === 'rupture' ? '⛔ Retiré (rupture)' : '🙈 Masqué (pas sur le site)'}</span>${p.temp === 'chaud' ? ' · 🔥' : ' · 🥗'}</small>
+        <a class="pl-g-ph" href="#/catalogue/${esc(p.id)}" title="Ouvrir la fiche du plateau (contenu, photos, prix)">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}</a>
+        <span class="pl-vit-t"><a class="pl-g-nom" href="#/catalogue/${esc(p.id)}" title="Ouvrir la fiche du plateau (contenu, photos, prix)"><b>${esc(p.nom)}</b></a><small>${p.prixCents != null ? euros(p.prixCents) + ' · ' : ''}<span data-vitetat>${p.etat === 'vente' ? '✅ En vente' : p.etat === 'rupture' ? '⛔ Retiré (rupture)' : '🙈 Masqué (pas sur le site)'}</span>${p.temp === 'chaud' ? ' · 🔥' : ' · 🥗'}</small>
         <span class="pl-tags">${chip(p, 'vege', '🌿 Végétarien', p.regime === 'vegetarien' || p.regime === 'vegan')}${chip(p, 'vegan', '🌱 Végan', p.regime === 'vegan')}${chip(p, 'halal', '☪️ Halal', p.halal)}${chip(p, 'casher', '✡️ Casher', p.casher)}</span>
-        <span class="pl-g-act"><a class="lnk" href="#/catalogue/${esc(p.id)}">✏ Fiche</a>${ed ? p.etat === 'masque' ? '<button type="button" class="lnk" data-plgaff="1">👁 Remettre sur le site</button>' : '<button type="button" class="lnk pl-g-masq" data-plgaff="0" title="Le plateau quitte le site (pas seulement une rupture) : il reste dans « Masqués »">Masquer</button>' : ''}</span></span>
-        ${p.etat !== 'masque' ? `<input type="checkbox" data-vit="${esc(p.slug)}"${p.etat === 'vente' ? ' checked' : ''} title="Coché = en vente ; décoché = rupture de stock" aria-label="En vente">` : ''}</div>`;
+        <span class="pl-g-act"><a class="lnk" href="#/catalogue/${esc(p.id)}">✏ Modifier le plateau</a>${ed ? p.etat === 'masque' ? '<button type="button" class="lnk" data-plgaff="1">👁 Remettre sur le site</button>' : '<button type="button" class="lnk pl-g-masq" data-plgaff="0" title="Le plateau quitte le site (pas seulement une rupture) : il reste dans « Masqués »">Masquer</button>' : ''}</span></span>
+        <input type="checkbox" data-vit="${esc(p.slug)}"${p.etat === 'vente' ? ' checked' : ''} title="${p.etat === 'masque' ? 'Cochez pour le remettre sur le site' : 'Coché = en vente ; décoché = rupture de stock'}" aria-label="En vente"></div>`;
     box.innerHTML = `<div class="pl-filt">
+        <div class="plg-l plg-q"><input type="search" data-plgq value="${esc(F.q)}" placeholder="🔍 Rechercher un plateau par son nom (en vente ou masqué)" aria-label="Chercher un plateau"><b class="plg-n">${L.length} plateau${L.length > 1 ? 'x' : ''}</b>${actifs ? '<button type="button" class="lnk" data-plgraz>Effacer les filtres</button>' : ''}</div>
         <div class="plg-l"><span class="plg-t">Sur le site</span>${PLG_ETATS.map(([k, t, f]) => bulle('plge', k, t, F.etat === k, nb('etat', f))).join('')}</div>
         <div class="plg-l"><span class="plg-t">Régime</span>${PLG_REG.map(([k, t, f]) => bulle('plgr', k, t, F.reg.includes(k), nb('reg', f))).join('')}</div>
         <div class="plg-l"><span class="plg-t">Service</span>${PLG_TEMP.map(([k, t]) => bulle('plgt', k, t, F.temp === k, nb('temp', p => p.temp === k))).join('')}</div>
         <div class="plg-l"><span class="plg-t">Spécialité</span>${spes.map(k => bulle('plgsp', k, plgMaj(k), F.spe === k, nb('spe', p => p.specialite === k))).join('')}</div>
-        <div class="plg-l plg-q"><input type="search" data-plgq value="${esc(F.q)}" placeholder="🔍 Chercher un plateau par son nom" aria-label="Chercher un plateau"><b class="plg-n">${L.length} plateau${L.length > 1 ? 'x' : ''}</b>${actifs ? '<button type="button" class="lnk" data-plgraz>Effacer les filtres</button>' : ''}</div></div>
+</div>
       <div class="pl-vit-l">${L.map(carte).join('') || `<p class="muted">Aucun plateau ne correspond à ce choix.${F.reg.includes('casher') && !G.some(p => p.casher) ? ' Aucun plateau n’est encore casher : ouvrez la fiche d’un plateau certifié (ou créez-le avec « + Nouveau plateau ») et cochez « Casher ».' : ''}</p>`}</div>`;
     const q = $('[data-plgq]', box);
     if (PL.gfFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); PL.gfFocus = false; }
