@@ -1152,7 +1152,7 @@ function pagePlateaux(c, r) {
     <p class="center"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a></p></div></section>`;
   const moisT = x => String(x).replace(/\{mois\}/g, PR.moisLibelle());
   /* plateau Prestige mis en avant (Jean-Luc, 2026-11-30) : grande photo, composition, prix, bouton vers sa fiche */
-  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"${(FM => ` data-temp="${FM.temperatureDe(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}`)(require('./plateaux-froids-monde'))}><div class="lpp-pr">
+  const prestigeHtml = (t, P) => P.map(p => `<div class="spe-bloc lpp-prestige" id="plateaux-prestige"${(FM => ` data-temp="${FM.temperatureDe(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}${FM.veganDe(p) ? ' data-vegan="1"' : ''}${FM.casherDe(p) ? ' data-casher="1"' : ''}`)(require('./plateaux-froids-monde'))}><div class="lpp-pr">
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ Du jour</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${avecDrapeau(esc(t))}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">${avecDrapeau(`(${esc(p.origine)})`)}</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
@@ -1171,11 +1171,11 @@ function pagePlateaux(c, r) {
      et `regime` de chaque plateau (back-office). Tri sur la page sans recharger (bloc « Filtre des plateaux » de public/js/site.js).
      Lien direct : ?plateaux=froids, ?plateaux=chauds,halal… */
   const FM = require('./plateaux-froids-monde'), temp = FM.temperatureDe;
-  const fAttrs = p => ` data-temp="${temp(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}`;
+  const fAttrs = p => ` data-temp="${temp(p)}"${FM.halalDe(p) ? ' data-halal="1"' : ''}${FM.vegeDe(p) ? ' data-vege="1"' : ''}${FM.veganDe(p) ? ' data-vegan="1"' : ''}${FM.casherDe(p) ? ' data-casher="1"' : ''}`;
   const tousPl = sections.filter(x => x[0] !== 'coffrets-a-partager').flatMap(x => x[2]);
   const nbF = f => tousPl.filter(f).length;
   const choixF = [['chaud', '🔥', 'À réchauffer', p => temp(p) === 'chaud'], ['froid', '🥗', 'Prêt à déguster', p => temp(p) === 'froid'],
-    ['halal', '', 'Halal', FM.halalDe], ['vege', '🌿', 'Végétarien', FM.vegeDe]].filter(([, , , f]) => nbF(f) > 0);
+    ['halal', '', 'Halal', FM.halalDe], ['casher', '', 'Casher', FM.casherDe], ['vege', '🌿', 'Végétarien', FM.vegeDe], ['vegan', '🌱', 'Végan', FM.veganDe]].filter(([, , , f]) => nbF(f) > 0);
   const filtre = choixF.length >= 2 ? `<div class="lpp-filtre" role="group" aria-label="Filtrer les plateaux" data-temp-barre>
     <button type="button" class="on" aria-pressed="true" data-f="">Tous</button>${choixF.map(([k, i, t]) => `<button type="button" aria-pressed="false" data-f="${k}">${i ? `<span aria-hidden="true">${i}</span> ` : ''}${t}</button>`).join('')}</div>` : '';
   const filtreVide = filtre ? '<p class="lpp-f-vide" data-f-vide hidden>Aucun plateau ne correspond à ce choix. <button type="button" class="lnk" data-f="">Voir tous nos plateaux</button></p>' : '';

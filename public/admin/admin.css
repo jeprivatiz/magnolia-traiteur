@@ -3568,3 +3568,31 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .ppr-selbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px 0 4px; }
 .ppr-sel { width: 20px; height: 20px; vertical-align: -4px; margin-right: 4px; accent-color: #1d3b2f; cursor: pointer; }
 .ppr-selret:not(:disabled) { color: #b3261e; border-color: #e8b4ae; }
+/* Plateaux en vente : bulles de filtres, étiquettes d'un clic, masqués (Jean-Luc, 2026-12-03) */
+.pl-g-new { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.pl-filt { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; padding: 12px; background: #faf6ec; border: 1px solid #e4ddcc; border-radius: 12px; }
+.plg-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.plg-t { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #7a6a45; min-width: 92px; }
+.pl-b { font: inherit; font-size: .86rem; padding: 5px 12px; border-radius: 999px; border: 1px solid #d9cfb6; background: #fff; color: #1d3b2f; cursor: pointer; }
+.pl-b small { color: #8a8a8a; font-weight: 600; margin-left: 2px; }
+.pl-b:hover { border-color: #b8975a; }
+.pl-b.on { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
+.pl-b.on small { color: #e8d9b0; }
+.pl-b.vide:not(.on) { opacity: .55; }
+.plg-q input { flex: 1 1 240px; max-width: 360px; padding: 7px 12px; border: 1px solid #d9cfb6; border-radius: 999px; background: #fff; }
+.plg-n { color: #1d3b2f; }
+.pl-vit .pl-vit-i { align-items: flex-start; cursor: default; }
+.pl-vit .pl-vit-i input { margin-top: 4px; cursor: pointer; }
+.pl-vit-i.masque { background: #f3f1ec; border-style: dashed; }
+.pl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pl-tag { font: inherit; font-size: .7rem; line-height: 1.3; padding: 1px 7px; border-radius: 999px; border: 1px dashed #cfc5ab; background: transparent; color: #9a9a9a; cursor: pointer; }
+span.pl-tag { cursor: default; }
+.pl-tag.on { border-style: solid; border-color: #2f6b4f; background: #e7f2ec; color: #1d3b2f; font-weight: 600; }
+.pl-g-act { display: flex; flex-wrap: wrap; gap: 4px 12px; white-space: nowrap; margin-top: 4px; font-size: .8rem; }
+.pl-g-act .pl-g-masq { color: #9a6a5a; }
+@media (max-width: 600px) { .plg-t { min-width: 100%; } .pl-filt { padding: 10px; } }
+.pl-vit .pl-vit-l { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.pl-g-ph { flex: 0 0 54px; display: block; }
+.pl-g-ph img, .pl-g-ph .pl-vit-ph { display: block; }
+.pl-g-nom { color: inherit; text-decoration: none; }
+.pl-g-nom:hover b { text-decoration: underline; color: #1d3b2f; }

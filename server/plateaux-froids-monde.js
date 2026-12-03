@@ -264,5 +264,11 @@ async function halalPlateaux(store) {
 }
 const halalDe = p => p?.halal === true;
 const vegeDe = p => p?.regime === 'vegetarien' || p?.regime === 'vegan';
+/* Végan et casher (Jean-Luc, 2026-12-03) : filtres du back-office (Plateaux repas › Plateaux en vente) et de la page publique.
+   Casher = case de la fiche (champ `casher`), à cocher seulement pour un plateau certifié (aucun par défaut). */
+const veganDe = p => p?.regime === 'vegan';
+const casherDe = p => p?.casher === true;
+/* spécialité d'un plateau : l'origine entre parenthèses à la fin du titre, sinon le champ `origine` */
+const specialiteDe = p => { const m = String(p?.titre || '').replace(/\*\*/g, '').match(/\(([^)]+)\)\s*$/); const o = m && !/pi[eè]ces?|portions?|\d/.test(m[1]) ? m[1] : p?.origine || ''; return String(o).trim().toLowerCase(); };
 
-module.exports = { HALAL_PROPOSES, halalPlateaux, halalDe, vegeDe, poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
+module.exports = { HALAL_PROPOSES, halalPlateaux, halalDe, vegeDe, veganDe, casherDe, specialiteDe, poids550, POIDS_550, bandeauEstimation, PLATEAUX, SLUGS, CHAUDS, FROIDS, ficheTechnique, coutHt, titre, creerPlateauxFroidsMonde, temperatures, temperatureDe };
