@@ -178,10 +178,10 @@ test('Spécialité chinoise : reprise unique depuis les tarifs clients de la gri
   await createApp({ env, noTimers: true, log: quiet });
   await new Promise(r => setTimeout(r, 1200));
   const st = createStore(env); await st.init?.();
-  assert.equal(await st.get('_migr/chinoisTarifClient'), null, 'rien à faire tant que la grille est vide');
+  assert.equal(await st.get('_migr/chinoisTarifClient2'), null, 'rien à faire tant que la grille est vide');
   const prods = (await st.list('produits')).map(d => d.data).filter(p => p?.sous === 'buffet-chinois' && p.statut !== 'masque');
   assert.ok(prods.length > 2);
-  await st.set('tarifsSpecialites/saveurs-du-monde--buffet-chinois', { fournisseurId: 'f1', grilles: { f1: { habituels: { [prods[0].slug]: 1000, [prods[1].slug]: 85 } } } });
+  await st.set('tarifsSpecialites/saveurs-du-monde--buffet-chinois', { fournisseurId: 'f1', grilles: { f1: { exclus: [prods[1].slug], habituels: { [prods[0].slug]: 1000, [prods[1].slug]: 85 } } } });
   await st.flush();
   await createApp({ env, noTimers: true, log: quiet });
   await new Promise(r => setTimeout(r, 1200));
@@ -191,5 +191,5 @@ test('Spécialité chinoise : reprise unique depuis les tarifs clients de la gri
   assert.equal(g.calcul.lignes.find(l => l.slug === prods[1].slug).vente, 110, '0,85 € → 0,68 € → 1,02 € → 1,10 €');
   const p0 = (await st2.list('produits')).map(d => d.data).find(p => p?.slug === prods[0].slug);
   assert.equal(p0.prixCents, 1200); assert.equal(p0.coutCents, 800);
-  assert.ok(await st2.get('_migr/chinoisTarifClient'));
+  assert.ok(await st2.get('_migr/chinoisTarifClient2'));
 });
