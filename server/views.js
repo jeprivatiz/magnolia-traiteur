@@ -1490,6 +1490,9 @@ function lieu(c, l) {
 const CMDP_V = require('./commande-plateaux');
 function selection(c) {
   const R = c.reglages;
+  /* petite étoile = case obligatoire (Jean-Luc, 2026-12-03) ; paiement : le premier moyen proposé est coché d’office */
+  const ET = '<b class="req" aria-hidden="true">*</b>', VIR = CMDP_V.virementActif(R), CARTE = !!CMDP_V.moyens(R).carte, ESP = CMDP_V.especesActif(R);
+  const coche = k => (VIR ? 'virement' : CARTE ? 'carte' : ESP ? 'especes' : 'compte') === k ? ' checked' : '';
   const body = `<section class="wrap page-h">${crumbs([['Ma sélection']])}<h1>Ma sélection</h1><p class="lead"><span data-ev>Ajustez les quantités, puis envoyez votre demande : l’équipe valide avec vous avant toute commande. Aucun paiement sur le site.</span><span data-pl hidden>Vérifiez vos plateaux, indiquez votre adresse de livraison et passez commande : pas de devis à attendre.</span></p></section>
 <section class="wrap sel" data-selection>
   <div class="sel-l" data-sel-list></div>
@@ -1499,34 +1502,35 @@ function selection(c) {
       <h2 data-ev>Votre événement</h2>
       <h2 data-pl hidden>Votre commande de plateaux repas</h2>
       <p class="pl-info" data-pl hidden>🍱 <b data-pl-nb></b>, livrés <b>entre 9 h et midi</b> à votre adresse. Commande la veille avant midi pour le lendemain. <b>Pas de livraison le dimanche</b> ; le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol, japonais, italien, grec…) et notre plateau de fruits de mer.</p>
-      <div class="f2"><label data-ev>Type d’événement<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
-      <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span><input type="date" name="date" required></label></div>
+      <div class="f2"><label data-ev>Type d’événement${ET}<select name="evenement" required>${(R.evenements || []).map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
+      <label><span data-ev>Date</span><span data-pl hidden>Date de livraison</span>${ET}<input type="date" name="date" required></label></div>
       <p class="pl-dispo" data-pl-dispo role="alert" hidden></p>
       <div class="pl-menujour" data-pl-menu hidden></div>
-      <div class="f2" data-ev><label>Nombre d’invités<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
+      <div class="f2" data-ev><label>Nombre d’invités${ET}<input type="number" name="invites" inputmode="numeric" pattern="[0-9]*" min="1" max="10000" step="1" placeholder="Ex. : 35" required></label>
       <label>Horaire de livraison<select name="horaire">${['Matin (8 h – 12 h)', 'Midi (11 h – 13 h)', 'Après-midi (13 h – 17 h)', 'Soir (17 h – 20 h)', 'À préciser avec l’équipe'].map(h => `<option>${h}</option>`).join('')}</select></label></div>
-      <label data-pl hidden>Adresse de livraison <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>
+      <label data-pl hidden>Adresse de livraison${ET} <small>(numéro et rue)</small><input name="adresse" autocomplete="street-address" maxlength="200" placeholder="Ex. : 12 avenue de la Baltique" required></label>
       <label data-pl hidden>Complément d’adresse <small>(société, bâtiment, étage, digicode)</small><input name="complement" maxlength="200"></label>
-      <div class="f2"><label>Code postal<span data-ev> du lieu</span><input name="cp" inputmode="numeric" maxlength="5" pattern="\\d{5}" required data-cp></label>
-      <label>Ville<select name="ville" required data-ville><option value="">D’abord le code postal</option></select></label></div>
+      <div class="f2"><label>Code postal<span data-ev> du lieu</span>${ET}<input name="cp" inputmode="numeric" maxlength="5" pattern="\\d{5}" required data-cp></label>
+      <label>Ville${ET}<select name="ville" required data-ville><option value="">D’abord le code postal</option></select></label></div>
       <p class="livr" data-pl hidden>🎁 Livraison offerte dans un rayon de 8 km autour de notre laboratoire de Villebon-sur-Yvette, dès 100 € de commande. Au-delà, frais de livraison selon la distance, calculés dès que vous indiquez votre ville.</p>
       <p class="livr" data-livr data-ev>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
       <h2>Vos coordonnées</h2>
-      <div class="f2"><label>Prénom et nom<input name="nom" autocomplete="name" required></label><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label></div>
-      <div class="f2"><label>E-mail<input type="email" name="email" autocomplete="email" required></label><label>Téléphone<input type="tel" name="tel" autocomplete="tel" required></label></div>
+      <div class="f2"><label>Prénom et nom${ET}<input name="nom" autocomplete="name" required></label><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label></div>
+      <div class="f2"><label>E-mail${ET}<input type="email" name="email" autocomplete="email" required></label><label>Téléphone${ET}<input type="tel" name="tel" autocomplete="tel" required></label></div>
       <p class="small sel-garde">Votre sélection est gardée dès que vous écrivez votre e-mail ou votre téléphone, pour pouvoir vous la renvoyer si vous n’avez pas le temps de terminer. Vous pouvez refuser en un clic dans chaque message (<a href="/confidentialite">confidentialité</a>).</p>
       <label>Votre message <small><span data-ev>(allergies, déroulé, accès…)</span><span data-pl hidden>(allergies, accès, personne à prévenir…)</span></small><textarea name="message" rows="3"></textarea></label>
-      <div data-pl hidden><h2>Votre règlement</h2>
-      <div class="pl-pay"><label class="check"><input type="radio" name="paiement" value="virement" checked required><span><b>Virement bancaire</b><br><small>Référence de commande et coordonnées bancaires sur votre commande, dès sa validation.</small></span></label>
-      ${CMDP_V.moyens(R).carte ? `<label class="check"><input type="radio" name="paiement" value="carte"><span><b>Carte bancaire</b><br><small>Paiement sécurisé en ligne, juste après la commande.</small></span></label>` : `<label class="check pl-off"><input type="radio" name="paiement" value="carte" disabled><span><b>Carte bancaire</b><br><small>Bientôt disponible.</small></span></label>`}
-      ${CMDP_V.especesActif(R) ? `<label class="check"><input type="radio" name="paiement" value="especes"><span><b>Espèces à la livraison</b><br><small>Vous réglez le livreur à la remise des plateaux. Merci de prévoir l’appoint si possible.</small></span></label>` : ''}
-      <div class="pl-cpt"><label class="check"><input type="radio" name="paiement" value="compte" data-pl-cpt><span><b>Paiement client en compte</b><br><small>Réservé à nos clients en compte : facture payable à 30 jours. Votre code vous est donné à l’ouverture du compte.</small></span></label>
-      <label class="pl-code" data-pl-code hidden>Votre code client en compte<input name="codeCompte" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Ex. : K7M2QX"></label>
+      <div data-pl hidden><h2>Votre règlement${ET}</h2>
+      <div class="pl-pay" data-pl-pay>${VIR ? `<label class="check"><input type="radio" name="paiement" value="virement"${coche('virement')} required><span><b>Virement bancaire</b><br><small>Référence de commande et coordonnées bancaires sur votre commande, dès sa validation.</small></span></label>` : ''}
+      ${CARTE ? `<label class="check"><input type="radio" name="paiement" value="carte"${coche('carte')} required><span><b>Carte bancaire</b><br><small>Paiement sécurisé en ligne, juste après la commande.</small></span></label>` : `<label class="check pl-off"><input type="radio" name="paiement" value="carte" disabled><span><b>Carte bancaire</b><br><small>Bientôt disponible.</small></span></label>`}
+      ${ESP ? `<label class="check"><input type="radio" name="paiement" value="especes"${coche('especes')} required><span><b>Espèces à la livraison</b><br><small>Vous réglez le livreur à la remise des plateaux. Merci de prévoir l’appoint si possible.</small></span></label>` : ''}
+      <div class="pl-cpt"><label class="check"><input type="radio" name="paiement" value="compte"${coche('compte')} required data-pl-cpt><span><b>Paiement client en compte</b><br><small>Réservé à nos clients en compte : facture payable à 30 jours. Votre code vous est donné à l’ouverture du compte.</small></span></label>
+      <label class="pl-code" data-pl-code hidden>Votre code client en compte${ET}<input name="codeCompte" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Ex. : K7M2QX"></label>
       <details class="pl-info"><summary><span aria-hidden="true">ℹ️</span> Comment devenir client en compte ?</summary><p>Être client en compte, c’est commander sans payer à la commande : vous recevez la facture, payable à 30 jours. Le compte est réservé aux entreprises, et il est ouvert :</p><ul>${CMDP_V.COMPTE_INFO.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Pour en faire la demande, appelez-nous${R.telephone ? ` au <a href="tel:${esc(String(R.telephone).replace(/\s/g, ''))}">${esc(R.telephone)}</a>` : ''} ou écrivez-nous${R.email ? ` à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''} : nous vous envoyons le formulaire d’ouverture de compte.</p></details></div></div>
-      <label class="check"><input type="checkbox" name="cgv" value="1" required><span>J’accepte les <a href="/cgv" target="_blank">conditions générales de vente</a> et je passe une commande ferme.</span></label></div>
-      <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).</span></label>
+      <label class="check"><input type="checkbox" name="cgv" value="1" required><span>J’accepte les <a href="/cgv" target="_blank">conditions générales de vente</a> et je passe une commande ferme.${ET}</span></label></div>
+      <label class="check"><input type="checkbox" name="rgpd" required><span>J’accepte que Magnolia Traiteur utilise ces informations pour répondre à ma demande (<a href="/confidentialite">confidentialité</a>).${ET}</span></label>
       <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
       <div class="sel-tot"><div><span>Sélection</span><b data-sel-sub>0 €</b></div><div class="sel-promo" data-sel-promo hidden><span>🎁 Offre promo</span><b data-sel-promo-v></b></div><div class="sel-promo" data-sel-rmk hidden><span>🎁 Votre offre</span><b data-sel-rmk-v></b></div><div><span>Livraison estimée</span><b data-sel-livr>—</b></div><div class="tot"><span>Total estimé TTC</span><b data-sel-total>0 €</b></div></div><p class="small sel-offerte" data-sel-offerte></p>
+      <p class="small req-leg"><b class="req" aria-hidden="true">*</b> Champ obligatoire</p>
       <button class="btn btn-vert wide" data-send>Envoyer ma demande de devis</button>
       <p class="small center" data-ev>Votre envoi est une demande à étudier, pas une commande. Réponse rapide, du lundi au samedi.</p>
       <p class="small center" data-pl hidden>Votre commande est enregistrée tout de suite : vous recevez aussitôt sa confirmation et le moyen de la régler.</p>
