@@ -50,6 +50,21 @@ test('gestion des plateaux : liste, étiquettes, remise sur le site, filtres pub
     const html = await (await fetch(base + '/plateaux-repas')).text();
     assert.match(html, /data-f="casher"/); assert.match(html, /data-f="vegan"/);
     assert.match(html, /data-casher="1"/);
+    /* coffrets à partager (Jean-Luc, 2026-12-03) : listés, retirés de la page Plateaux repas seulement */
+    const cof = d.gestion.find(x => x.type === 'coffret' && x.etat === 'vente');
+    assert.ok(cof, 'un coffret proposé avec les plateaux');
+    assert.ok(d.gestion.some(x => x.type === 'partage'), 'des plateaux à partager');
+    const avant = await (await fetch(base + '/plateaux-repas')).text();
+    assert.ok(avant.includes('/plateaux-repas/' + cof.slug));
+    assert.equal((await call('/api/admin/plateaux/gestion/' + cof.slug, { method: 'PUT', body: { avecPlateaux: false } })).status, 200);
+    const apres = await (await fetch(base + '/plateaux-repas')).text();
+    assert.ok(!apres.includes('/plateaux-repas/' + cof.slug), 'retiré de la page Plateaux repas');
+    const cp = await (await fetch(base + '/coffrets-plateaux')).text();
+    assert.ok(cp.includes(cof.slug), 'toujours dans Coffrets & plateaux');
+    d = (await call('/api/admin/plateaux')).j;
+    assert.equal(g(cof.slug).etat, 'rupture');
+    assert.equal((await call('/api/admin/plateaux/gestion/' + cof.slug, { method: 'PUT', body: { avecPlateaux: true } })).status, 200);
+    assert.ok((await (await fetch(base + '/plateaux-repas')).text()).includes('/plateaux-repas/' + cof.slug));
     /* masquer de nouveau */
     assert.equal((await call('/api/admin/plateaux/gestion/plateau-repas-fjord', { method: 'PUT', body: { afficher: false } })).status, 200);
     d = (await call('/api/admin/plateaux')).j;
