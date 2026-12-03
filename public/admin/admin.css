@@ -3798,3 +3798,8 @@ span.pl-tag { cursor: default; }
 .pm-fadd { margin: 4px 0 14px; }
 .pm-fnew { margin: 10px 0 0; line-height: 1.9; }
 .pm-fnew input { width: auto; min-width: 220px; display: inline-block; }
+/* Calcul des prix depuis le tarif client habituel (Validation tarifs) */
+.vt-calc .row { align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.vt-calc .table { margin-top: 8px; }
+.vt-calc td small { font-size: 11px; }
+.vt-up, .vt-down { color: var(--or); }

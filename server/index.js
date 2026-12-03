@@ -5734,7 +5734,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* fournisseurs déjà notés sur les fiches produits de cette spécialité (Catalogue) : proposés pour remplir la fiche */
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const notes = [...new Set(L.flatMap(x => ACHATS.fournisseursDe(bySlug.get(x.slug) || {})))];
-    res.set('Cache-Control', 'no-store').json({ spe, produits: L.map(x => ({ ...x, quantite: (c.quantites || {})[x.slug] || x.quantite, quantiteDefaut: x.quantite, habituelCents: (c.habituels || {})[x.slug] ?? null, accordeCents: (c.accordes || {})[x.slug] ?? null, retire: (c.exclus || []).includes(x.slug) })), grilles, choix: { fournisseurId: c0.fournisseurId || '', duree: c.duree || TAR.DUREE_DEFAUT, imprimeLe: c.imprimeLe || '' }, fournisseursFiches: notes });
+    res.set('Cache-Control', 'no-store').json({ spe, produits: L.map(x => ({ ...x, quantite: (c.quantites || {})[x.slug] || x.quantite, quantiteDefaut: x.quantite, habituelCents: (c.habituels || {})[x.slug] ?? null, accordeCents: (c.accordes || {})[x.slug] ?? null, retire: (c.exclus || []).includes(x.slug) })), grilles, choix: { fournisseurId: c0.fournisseurId || '', duree: c.duree || TAR.DUREE_DEFAUT, imprimeLe: c.imprimeLe || '', calcul: c.calcul || null }, fournisseursFiches: notes });
   }));
   const choixSpe = async (cle, b = {}) => {
     const avant = (await store.get('tarifsSpecialites/' + cle)) || { grilles: {} };
@@ -5770,6 +5770,56 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     audit(req.ctx, 'tarifs clients habituels importés', 'tarifs/' + req.params.cle, Object.keys(r.prix).length + ' produit(s)');
     res.json({ ok: true, ...r, sansPrix: L.filter(x => !(x.slug in r.prix) && !(avant.habituels || {})[x.slug]).map(x => x.titre) });
   }));
+  /* Calcul de nos prix depuis le « Tarif client habituel TTC » (Jean-Luc, 2026-12-03) : tarif accordé = habituel − remise % (c'est notre prix d'achat TTC),
+     prix de vente TTC = achat + marge %, arrondi aux 10 centimes du dessus. Les pourcentages sont tapés à l'écran et gardés dans la grille (jamais dans le code).
+     Sans « appliquer » : seulement l'avant / après. Avec : tarifs accordés posés sur la grille (le document à envoyer les montre) + prix d'achat et de vente des fiches. */
+  const calculerPrix = async ({ cle, fid, remise, marge, appliquer = false, par = '' }) => {
+    const { rubriques, produits } = await catalogueBrut();
+    const L = TAR.produitsDe(cle, rubriques, produits);
+    if (!L) return null;
+    const c0 = (await store.get('tarifsSpecialites/' + cle)) || {}, k = (fid ?? c0.fournisseurId) || '_', g = (c0.grilles || {})[k] || {}, hab = g.habituels || {};
+    const docs = new Map((await store.list('produits')).filter(d => d.data?.slug).map(d => [d.data.slug, d]));
+    const lignes = [], sansTarif = [];
+    for (const x of L) {
+      if ((g.exclus || []).includes(x.slug)) continue;
+      const h = hab[x.slug]; if (!(h > 0)) { sansTarif.push(x.titre); continue; }
+      const d = docs.get(x.slug); if (!d) continue;
+      const achat = Math.round(h * (1 - remise / 100)), vente = Math.ceil(Math.round(achat * (1 + marge / 100)) / 10) * 10;
+      lignes.push({ slug: x.slug, titre: x.titre, unite: d.data.unite || '', habituel: h, achatAvant: d.data.coutCents ?? null, venteAvant: d.data.prixCents ?? null, achat, vente, id: d.id });
+    }
+    const out = lignes.map(({ id, ...l }) => l);
+    if (appliquer) {
+      const maintenant = new Date().toISOString();
+      for (const l of lignes) { const p = (await store.get('produits/' + l.id)) || docs.get(l.slug).data; await store.set('produits/' + l.id, { ...p, coutCents: l.achat, prixCents: l.vente, updatedAt: maintenant }); }
+      cat.invalidate?.();
+      const accordes = { ...(g.accordes || {}) }; for (const l of lignes) accordes[l.slug] = l.achat;
+      await store.set('tarifsSpecialites/' + cle, { ...c0, grilles: { ...(c0.grilles || {}), [k]: { ...g, accordes, calcul: { remise, marge, at: maintenant, par, lignes: out }, updatedAt: maintenant } }, updatedAt: maintenant });
+    }
+    return { ok: true, appliques: !!appliquer, remise, marge, lignes: out, sansTarif };
+  };
+  A.post('/tarifs/specialite/:cle/calculer', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    if (!cleOk(req.params.cle)) return res.status(400).json({ error: 'Spécialité inconnue.' });
+    const pc = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
+    const remise = pc(req.body?.remise), marge = pc(req.body?.marge);
+    if (!(remise >= 0 && remise < 100) || !(marge >= 0 && marge <= 500)) return res.status(400).json({ error: 'Indiquez la remise (entre 0 et 99 %) et la marge (entre 0 et 500 %).' });
+    const r = await calculerPrix({ cle: req.params.cle, remise, marge, appliquer: !!req.body?.appliquer, par: req.ctx.name || '' });
+    if (!r) return res.status(404).json({ error: 'Spécialité introuvable.' });
+    if (r.appliques) audit(req.ctx, 'prix calculés depuis le tarif client', 'tarifs/' + req.params.cle, r.lignes.length + ' produit(s)');
+    res.json(r);
+  }));
+  /* une seule fois (Jean-Luc, 2026-12-03) : Spécialité chinoise, tarifs clients TTC saisis dans la grille du restaurateur partenaire.
+     Tarif accordé (= notre achat TTC) = tarif client − 20 % ; vente TTC = achat + 50 %, arrondie aux 10 c du dessus. On prend la grille qui a le plus de tarifs clients.
+     L'avant / après est gardé dans la grille (calcul.lignes) et affiché dans Tarifs partenaires. */
+  if (!(await store.get('_migr/chinoisTarifClient'))) {
+    const CLE = 'saveurs-du-monde--buffet-chinois';
+    const c0 = await store.get('tarifsSpecialites/' + CLE);
+    const G = Object.entries(c0?.grilles || {}).map(([k, g]) => [k, Object.keys(g.habituels || {}).length]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
+    if (G.length) {
+      const r = await calculerPrix({ cle: CLE, fid: G[0][0] === '_' ? '' : G[0][0], remise: 20, marge: 50, appliquer: true, par: 'Claude (à la demande de Jean-Luc)' });
+      await store.set('_migr/chinoisTarifClient', { at: new Date().toISOString(), fiches: r?.lignes.length || 0 });
+      if (r) console.log(`[demarrage] Spécialité chinoise : ${r.lignes.length} fiches calculées depuis le tarif client (−20 %, +50 %)`);
+    }
+  }
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */
   A.get('/tarifs/comparatif', peut('prix'), wrap(async (req, res) => {
@@ -5843,7 +5893,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!L) return res.status(404).send('Spécialité introuvable.');
     const c0 = (await store.get('tarifsSpecialites/' + spe.cle)) || {}, c = grilleDe(c0);
     const f = c0.fournisseurId ? await store.get('tarifsFournisseurs/' + c0.fournisseurId) : null;
-    const lignes = L.filter(x => !(c.exclus || []).includes(x.slug)).map(x => ({ ...x, quantite: (c.quantites || {})[x.slug] || x.quantite, habituelCents: (c.habituels || {})[x.slug] || null }));
+    const lignes = L.filter(x => !(c.exclus || []).includes(x.slug)).map(x => ({ ...x, quantite: (c.quantites || {})[x.slug] || x.quantite, habituelCents: (c.habituels || {})[x.slug] || null, accordeCents: (c.accordes || {})[x.slug] || null }));
     await store.set('tarifsSpecialites/' + spe.cle, { ...c0, grilles: { ...(c0.grilles || {}), [c0.fournisseurId || '_']: { ...c, imprimeLe: new Date().toISOString() } } });
     audit(req.ctx, 'document tarifs préparé', 'tarifs/' + spe.cle, lignes.length + ' produit(s)');
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(TAR.documentHtml({ spe, lignes, fournisseur: f || {}, R: (await store.get('site/reglages')) || {}, duree: c.duree || TAR.DUREE_DEFAUT, prepareur: req.ctx.name || '' }));
