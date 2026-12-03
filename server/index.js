@@ -5486,7 +5486,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const liste = await metroListe(), deja = new Set(F.map(f => f.slug));
     /* autres fiches du catalogue qu'on peut ajouter à « Vos formules » (Jean-Luc, 2026-12-03 : formule Élégance) */
     const autres = prod.filter(p => p.slug && p.titre && !p.fusionneDans && !deja.has(p.slug)).map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p) })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
-    res.set('Cache-Control', 'no-store').json({ autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
@@ -5851,6 +5851,23 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       n += r?.lignes.length || 0;
     }
     if (n) { await store.set('_migr/chinoisMarge45', { at: new Date().toISOString(), fiches: n }); console.log(`[demarrage] Spécialité chinoise : ${n} fiches recalculées depuis le tarif client (−20 %, 45 % de marge sur la vente)`); }
+  }
+
+  /* plateaux repris des descriptions des cocktails et buffets (Jean-Luc, 2026-12-03), une seule fois : plateaux manquants créés
+     « à vérifier » et cochés dans les formules qui les citent ; le récap est montré en haut de Gestion des plateaux */
+  if (!(await store.get('_migr/plateauxDescriptions1'))) {
+    try {
+      const prod = (await store.list('produits')).map(d => d.data).filter(Boolean);
+      const formules = Object.fromEntries((await store.list('metroFormules')).map(d => [d.id, d.data]));
+      const r = require('./plateaux-descriptions').depuisDescriptions(prod, await metroListe(), formules);
+      const at = new Date().toISOString(), par = 'Claude (à la demande de Jean-Luc)';
+      const avant = (await store.get('metro/plateaux')) || {};
+      if (r.crees.length || !avant.plateaux) await store.set('metro/plateaux', { ...avant, plateaux: r.liste, majLe: at, majPar: par, sucres1: avant.sucres1 || at });
+      for (const [slug, c] of Object.entries(r.formules)) await store.set('metroFormules/' + slug, { ...(formules[slug] || {}), ...c, majLe: at, majPar: par });
+      await store.set('metro/repriseDescriptions', { at, crees: r.crees, coches: r.coches });
+      await store.set('_migr/plateauxDescriptions1', { at, crees: r.crees.length, formules: r.coches.length });
+      console.log(`[demarrage] Plateaux repris des descriptions : ${r.crees.length} créés, ${r.coches.length} formules cochées`);
+    } catch (e) { console.error('[demarrage] plateaux des descriptions', e); }
   }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.

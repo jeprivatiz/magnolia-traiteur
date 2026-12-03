@@ -48,7 +48,7 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     assert.equal((await call('/api/admin/metro')).status, 401);
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
     const M = (await call('/api/admin/metro')).j;
-    assert.ok(M.depart && M.plateaux.length >= 5 && M.plateaux.every(x => x.aVerifier));
+    assert.ok(M.plateaux.length >= 5 && M.plateaux.every(x => x.aVerifier));
     assert.ok(M.fournisseurs.includes('Transgourmet') && M.fournisseurs.includes('Gourmanding'));
     const pcm = M.formules.find(f => /^petit-cocktail-magnolia/.test(f.slug));
     assert.ok(pcm, 'le Petit cocktail Magnolia a sa grille');
@@ -132,4 +132,19 @@ test('salé / sucré : 22 pièces dont 16 salées, réparties dans chaque rubriq
   assert.match(PM.docHtml(B), /1100 pièces dont 800 salées et 300 sucrées/);
   const B2 = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
   assert.deepEqual([B2.formules[0].salees, B2.formules[0].sucrees], [1440, 540]);
+});
+
+test('plateaux repris des descriptions des formules : créés une fois, cochés, sans doublon ni retrait', () => {
+  const D = require('../server/plateaux-descriptions');
+  const prod = [{ slug: 'petit-cocktail-festif', rubrique: 'cocktails-buffets', titre: 'Petit Cocktail Festif', description: 'Canapés Saveurs végétariennes, Mini clubs, Mini wraps, Mini bagels', sousPhoto: '- Assortiment de macarons' },
+    { slug: 'corporate', rubrique: 'cocktails-buffets', titre: 'Cocktail Corporate', description: 'Mini brochettes, financier à la tomate' }];
+  const r = D.depuisDescriptions(prod, PM.listeDepart(), { corporate: { piecesParPers: 15, plateaux: [{ id: 'mini-wraps', parPers: 5 }] } });
+  assert.deepEqual(r.crees.sort(), ['Assortiment de macarons', 'Mini bagels', 'Mini brochettes']);
+  assert.equal(r.liste.find(x => x.nom === 'Assortiment de macarons').type, 'sucre');
+  assert.ok(r.liste.filter(x => x.nom === 'Mini wraps').length === 1);
+  assert.deepEqual(r.formules.corporate.plateaux.map(x => x.id).slice(0, 1), ['mini-wraps']); // déjà coché, gardé
+  assert.equal(r.formules.corporate.plateaux.length, 2);
+  assert.equal(r.formules['petit-cocktail-festif'].plateaux.length, 5);
+  const r2 = D.depuisDescriptions(prod, r.liste, r.formules);
+  assert.equal(r2.crees.length + r2.coches.length, 0);
 });
