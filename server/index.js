@@ -468,6 +468,8 @@ async function createApp(opts = {}) {
   /* Prix ramenés dans la moyenne du marché IDF, achat = vente − 35 % (Jean-Luc, 2026-12-02) : server/prix-moyenne.js. Une fois. */
   await require('./prix-moyenne').prixMoyenne(store);
   cat.invalidate?.();
+  /* Buffet chinois : plats 200 g, accompagnements 300 g dans la case Contenu (Jean-Luc, 2026-12-03). Une fois. */
+  if (await require('./grammages-chinois').grammagesChinois(store)) cat.invalidate?.();
   /* une seule fois (Jean-Luc, 2026-11-25) : Magnolia loue des FLÛTES à champagne, pas des coupes. La fiche devient « Verres à vin et flûtes à champagne »,
      photo verre à vin + flûte (Pexels 19408256, Luis Felipe Pérez), casiers de 36, location dès 36 verres (1 casier). Prix inchangé, adresse inchangée
      (la fiche Open bar y renvoie). Les textes Google sont vidés pour être réécrits avec le nouveau nom. */
