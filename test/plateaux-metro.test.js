@@ -19,6 +19,10 @@ test('ventilation : pièces par personne tapées ou réparties, arrondi au plate
   const h = PM.docHtml(B);
   assert.match(h, /Plateaux à préparer/); assert.match(h, /DS Distribution/); assert.match(h, /<b>5<\/b> plateaux <b>Saveurs des régions<\/b>/);
   assert.equal(PM.docHtml(PM.pourBon([], {})), '');
+  // plateau archivé : plus compté, mais gardé dans la liste et dans la formule
+  const La = PM.netteListe([{ ...L[0], archive: true }, L[1]]);
+  assert.equal(La[0].archive, true); assert.equal(La[1].archive, undefined);
+  assert.deepEqual(PM.grille({ piecesParPers: 10, plateaux: La.map(x => ({ id: x.id })) }, La).plateaux.map(x => x.nom), ['Mini wraps']);
   // départ du Petit cocktail Magnolia : 18 pièces réparties sur les plateaux d'exemple, marquées à vérifier
   const d = PM.grille(PM.depart({ slug: 'petit-cocktail-magnolia-18-pieces-salees-et-sucrees', titre: 'Petit cocktail Magnolia (18 pièces salées et sucrées)' }), PM.listeDepart());
   assert.equal(d.piecesParPers, 18); assert.equal(d.plateaux.reduce((t, x) => t + x.parPers, 0), 18); assert.ok(d.aVerifier);
