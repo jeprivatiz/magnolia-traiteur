@@ -2568,3 +2568,10 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-temp button.on small { background: var(--or-2, #d8b45e); color: var(--vert); }
 .lpp-temp-x { flex-basis: 100%; margin: 2px 0 0; text-align: center; color: #5b6660; font-size: .92rem; }
 @media (max-width: 560px) { .lpp-temp { gap: 8px; } .lpp-temp button { flex: 1 1 100%; justify-content: center; padding: 8px 16px; font-size: .95rem; } }
+/* lien « Plateaux repas » dans le menu du haut (ordinateur et iPad seulement, jamais dans le menu iPhone) : 7 liens, menu resserré */
+@media (min-width: 1681px) { .top-in { max-width: 1720px; } .nav-l { padding: 10px 10px; } }
+@media (max-width: 1360px) and (min-width: 1181px) {
+  .nav-l { padding: 10px 6px; letter-spacing: .06em; font-size: .7rem; }
+  .nav-sel span:not(.badge) { display: none; }
+  .nav-sel { padding: 10px 12px; }
+}

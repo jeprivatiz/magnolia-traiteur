@@ -32,6 +32,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
   try {
     const accueil = await (await fetch(base + '/')).text();
     assert.match(accueil, /href="\/plateaux-repas"/);
+    assert.match(accueil, /class="nav-l nav-pr" href="\/plateaux-repas">Plateaux repas</, 'lien du menu du haut (ordinateur et iPad)');
     const c = await app.locals.catalogue.get();
     const rubs = c.rubriques.filter(r => !r.discret).map(r => r.slug);
     assert.equal(rubs.indexOf('plateaux-repas'), rubs.indexOf('coffrets-plateaux') + 1, 'juste après Coffrets & plateaux');
