@@ -2159,12 +2159,12 @@ async function antillaisRougail(store) {
   return fait;
 }
 /* Jean-Luc (2026-12-03) : le gâteau à l'ananas ENTIER ne doit pas être montré sur les plateaux tout composés (une seule part par plateau) :
-   photo retirée de la galerie du Soleil des îles et de la Case créole (en attendant une photo d'une seule part). Une fois. */
+   photo retirée de la galerie de la Case créole (en attendant une photo d'une seule part). Une fois. */
 const GATEAU_ENTIER = '/site/c/antilles-site/gateau-a-lananas-fait-maison-1-20261101.webp.webp';
 async function sansGateauEntier(store) {
   if (await store.get('_migr/antillaisSansGateauEntier')) return [];
   const faits = [];
-  for (const slug of [SOLEIL_ACCRAS_SLUG, CASE_CREOLE_SLUG, MARCHE_CREOLE_SLUG]) {
+  for (const slug of [CASE_CREOLE_SLUG]) { /* demandé pour la Case créole ; le Soleil des îles garde sa photo (soleilPhotos) */
     const p = await store.get('produits/' + slug);
     if (!p || !(p.photos || []).some(x => (x?.src || x) === GATEAU_ENTIER) || p.photos.length < 2) continue;
     await store.set('produits/' + slug, { ...p, photos: p.photos.filter(x => (x?.src || x) !== GATEAU_ENTIER), updatedAt: new Date().toISOString() });
