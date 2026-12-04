@@ -231,10 +231,58 @@
       const html = await fn(id, sub);
       $('.content').innerHTML = html;
       fn.after && fn.after(id, sub);
+      plisPartout();
     } catch (e) { $('.content').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
     scrollTo(0, 0);
   }
   addEventListener('hashchange', render);
+
+  /* ---------- cadres repliables sur toutes les pages (Jean-Luc, 2026-12-04 : « je suis obligé de tout descendre pour arriver à celle que je veux ») ----------
+     Chaque cadre (.box) dont le titre (h2) est en tête reçoit le gros rond vert de Gestion des plateaux : ▾ ouvert, ▸ fermé (clic sur le titre).
+     Boutons « Tout déplier / Tout replier » en haut de la page. L'état est gardé sur cet appareil, par page et par titre de cadre.
+     Pages longues (BP_FERMEES) : cadres fermés au premier passage. Un cadre fermé garde ses champs : les enregistrements ne changent pas,
+     et un champ obligatoire vide rouvre son cadre. Les cadres qui ont déjà leur propre flèche (Catalogue, Prépa, Plateaux…) ne sont pas touchés. */
+  const BP_FERMEES = ['site', 'entreprise', 'outils'];
+  const bpRoute = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'accueil';
+  const bpLire = () => { try { return JSON.parse(mem.get('mg_bp_' + bpRoute()) || '{}'); } catch { return {}; } };
+  const bpCle = h2 => (h2.firstChild?.textContent || h2.textContent || '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const bpCadres = () => $$('.content .box.bp-box');
+  function bpMettre(box, ferme, garder = true) {
+    box.classList.toggle('bp-plie', ferme);
+    const h2 = $(':scope > h2.bp-h', box); if (h2) h2.setAttribute('aria-expanded', String(!ferme));
+    if (garder) { const e = bpLire(); e[box.dataset.bp] = ferme ? 1 : 0; mem.set('mg_bp_' + bpRoute(), JSON.stringify(e)); }
+  }
+  function plisPartout() {
+    const ct = $('.content'); if (!ct) return;
+    const etat = bpLire(), defaut = BP_FERMEES.includes(bpRoute());
+    $$('.box', ct).forEach(box => {
+      const h2 = box.firstElementChild;
+      if (!h2 || h2.tagName !== 'H2' || h2.querySelector('.bp-chev')) return;
+      if (box.parentElement.closest('.box') || box.matches('.pc-box, .pliable, [data-pli], details') || h2.matches('.pc-plih, .plx-tete') || box.querySelector('[data-plibtn], .pc-chev, .plx-btn')) return;
+      const cle = bpCle(h2); if (!cle) return;
+      box.classList.add('bp-box'); box.dataset.bp = cle;
+      h2.classList.add('bp-h'); h2.setAttribute('role', 'button'); h2.tabIndex = 0; h2.title = 'Ouvrir ou fermer ce cadre';
+      h2.insertAdjacentHTML('beforeend', '<span class="bp-chev" aria-hidden="true">▾</span>');
+      bpMettre(box, cle in etat ? !!etat[cle] : defaut, false);
+    });
+    if (bpCadres().length >= 2 && !$('.bp-tout', ct)) {
+      const barre = document.createElement('div'); barre.className = 'bp-tout';
+      barre.innerHTML = '<span class="muted sm">Cadres :</span><button type="button" class="btn ghost sm" data-bptout="0">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-bptout="1">▸ Tout replier</button><span class="muted sm bp-aide">· cliquez sur le titre d’un cadre pour l’ouvrir ou le fermer</span>';
+      const ph = $(':scope > .ph', ct); if (ph) ph.after(barre); else ct.prepend(barre);
+    }
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-bptout]');
+    if (t) { const ferme = t.dataset.bptout === '1'; bpCadres().forEach(b => bpMettre(b, ferme)); return; }
+    const h2 = e.target.closest('h2.bp-h'); if (!h2 || (e.target.closest('button, a, input, select, textarea, label') && !e.target.closest('.bp-chev'))) return;
+    bpMettre(h2.parentElement, !h2.parentElement.classList.contains('bp-plie'));
+  });
+  document.addEventListener('keydown', e => { const h2 = e.target.closest?.('h2.bp-h'); if (h2 && e.target === h2 && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); bpMettre(h2.parentElement, !h2.parentElement.classList.contains('bp-plie')); } });
+  /* champ obligatoire vide dans un cadre fermé : on rouvre le cadre pour que le navigateur puisse le montrer */
+  document.addEventListener('invalid', e => { const b = e.target.closest?.('.bp-plie'); if (b) bpMettre(b, false); }, true);
+  /* écrans redessinés sans changer d'adresse (onglets, listes rechargées…) : les nouveaux cadres reçoivent aussi leur flèche */
+  let bpAttente = false;
+  new MutationObserver(() => { if (bpAttente) return; bpAttente = true; requestAnimationFrame(() => { bpAttente = false; plisPartout(); }); }).observe(document.body, { childList: true, subtree: true });
   function bindShell() {
     $('[data-monmdp]')?.addEventListener('click', monMotDePasse);
     $('[data-logout]')?.addEventListener('click', async () => { await api('/api/auth/logout', { method: 'POST' }); repereEquipe(false); session = null; render(); });
