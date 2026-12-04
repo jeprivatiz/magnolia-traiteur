@@ -4053,3 +4053,9 @@ span.pl-tag { cursor: default; }
 .pm-flt select { min-height: 38px; background: #fff; max-width: 100%; }
 .pm-flt .pm-fv input { width: 20px; height: 20px; accent-color: var(--vert, #1f3b2f); }
 @media (max-width: 700px) { .pm-flt label { width: 100%; justify-content: space-between; } .pm-flt select { flex: 1; } }
+/* composition d'un plateau (Jean-Luc, 2026-12-04) */
+.pm-compo { margin-top: 8px; }
+.pm-compo > summary { cursor: pointer; font-weight: 700; font-size: .88rem; color: #1f3b2f; display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid #e3dccb; border-radius: 999px; background: #fff; list-style: none; }
+.pm-compo > summary::-webkit-details-marker { display: none; }
+.pm-compo[open] > summary { background: #eef4ef; border-color: #1f3b2f; }
+.pm-compo textarea { display: block; width: 100%; min-width: 240px; margin-top: 6px; font: inherit; font-size: .9rem; line-height: 1.4; background: #fffdf8; border: 1px solid #d9cfb8; border-radius: 10px; padding: 8px 10px; resize: vertical; }
