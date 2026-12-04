@@ -3823,3 +3823,9 @@ span.pl-tag { cursor: default; }
 .pm-ht td.n, .pm-ht th.n { text-align: right; white-space: nowrap; }
 .pm-hup { color: #b3261e; font-weight: 700; } .pm-hdn { color: #2f6b4f; font-weight: 700; } .pm-hn { color: #8a7d68; font-size: .85rem; }
 @media (max-width: 640px) { .pm-ht thead { display: none; } .pm-ht tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid #eee3cf; } .pm-ht td { padding: 2px 0; border: 0; } .pm-ht td.n { text-align: left; } }
+/* colonne Tarif et montant total de la sélection (Jean-Luc, 2026-12-04) */
+.pm-ft td[data-ftar] { white-space: nowrap; }
+.pm-tar { color: #1f3d33; }
+.pm-mt { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; margin-left: auto; }
+.pm-mt .pm-total { width: auto; white-space: nowrap; }
+@media (max-width: 640px) { .pm-mt { margin-left: 0; } .pm-ft td:nth-child(5) { grid-column: 2 / 4; text-align: left; } .pm-ft td:nth-child(5):empty { display: none; } .pm-ft td:nth-child(5):not(:empty)::before { content: 'Tarif HT'; color: var(--gris); font-size: .85rem; margin-right: 6px; } }
