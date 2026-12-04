@@ -4078,3 +4078,4 @@ span.pl-tag { cursor: default; }
 .pm-cmxt td { vertical-align: top; }
 .pm-cmx-non td { background: #f7f2e6; }
 .pm-cmx-dt { color: #a05a00; font-weight: 700; }
+@media (max-width: 700px) { .pm-cmxt thead { display: none; } .pm-cmxt tr, .pm-cmxt td { display: block; width: auto; } .pm-cmx select { width: 100%; } }
