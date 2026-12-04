@@ -2125,7 +2125,7 @@
       ${fo.map(f => `<p class="sm pm-det"><b>${esc(f.nom)}</b> pour ${pmAff(f.n)} personne${f.n > 1 ? 's' : ''}${pmSSTxt(f.L)}${pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) ? ' · ' + pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) : ''} : ${f.L.map(x => `${x.plateaux ?? '…'} × ${esc(x.nom)}${x.parPersEff != null ? ` (${pmAff(x.parPersEff)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}
       <p class="muted sm">Arrondi au plateau supérieur. Le nombre de personnes est la quantité du devis. <a href="#/prepa/plateaux">Modifier les plateaux et les formules</a> · aussi sur le bon A4.</p>`;
   }
-  const PMX = { essai: 45, ouvert: new Set(), q: { sale: '', sucre: '' } };
+  const PMX = { essai: 45, ouvert: new Set(), q: { sale: '', sucre: '' }, sel: new Set(), voirM: false };
   function gplateaux() { return prepaMetro(); }
   gplateaux.after = () => prepaMetro.after();
   const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
@@ -2150,7 +2150,8 @@
         <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
         ${lecture ? '' : `<div class="pc-cat pm-fadd"><label class="pc-catl">➕ Une formule manque ? Cherchez-la dans le catalogue<input data-pmfq type="search" placeholder="Tapez son nom : Élégance, buffet…" autocomplete="off"></label><div class="pc-catr" data-pmfr></div>
           <p class="sm muted pm-fnew">Elle n’existe pas encore dans le catalogue ? <input data-pmfnom placeholder="Nom de la nouvelle formule" maxlength="120"> <button type="button" class="btn ghost sm" data-pmfcree>➕ Créer la formule</button><br>Elle est créée dans Catalogue › Cocktails &amp; buffets, <b>masquée du site</b> tant que vous n’avez pas mis sa photo et son prix (bouton « ✏ Fiche catalogue » de la formule).</p></div>`}
-        <div data-pmform></div></section>
+        ${lecture ? '' : `<div class="pm-fsel" data-fselbar hidden><b data-fseln></b><button type="button" class="btn ghost sm" data-fact="masquer">🙈 Masquer</button><button type="button" class="btn ghost sm" data-fact="afficher" hidden>👁 Réafficher</button><button type="button" class="btn ghost sm pm-del" data-fact="effacer">🗑 Effacer</button><button type="button" class="btn ghost sm" data-fact="aucun">Tout décocher</button></div>`}
+        <div data-pmform></div><p class="pm-voirm" data-pmvoirm></p></section>
       <section class="box pc-box pm-hist"><h2>🕘 Historique des prix <small class="muted pc-nb">${(r.historique || []).length ? `${r.historique.length} changement${r.historique.length > 1 ? 's' : ''}` : 'aucun changement pour l’instant'}</small></h2>
         <p class="muted sm">Chaque prix d’achat HT tapé ou modifié dans « Vos plateaux » est noté ici à l’enregistrement : ancien prix, nouveau prix, date et personne. Les prix déjà en place le 4 décembre 2026 sont notés « déjà en place », avec la personne et la date du dernier enregistrement de la liste.</p>
         ${(r.historique || []).length ? `<input type="search" data-pmhq placeholder="🔍 Filtrer : plateau, fournisseur, personne…" autocomplete="off">
@@ -2252,7 +2253,7 @@
         <div data-fsum>${resume(f)}</div>
         <p class="pm-fcat"><a class="btn ghost sm" href="#/catalogue/${esc(f.id)}">✏ Fiche catalogue (photo, prix, description)</a></p>`;
     };
-    const tete = f => `${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="pm-ti"><b>${esc(f.titre)}</b><small class="muted">${nbCoches(f) ? `${nbCoches(f)} plateau${nbCoches(f) > 1 ? 'x' : ''} coché${nbCoches(f) > 1 ? 's' : ''}` : 'aucun plateau coché'}${f.statut === 'masque' ? ' · masquée sur le site' : ''}${f.compo.prerempli && nbCoches(f) ? ' · proposition à vérifier' : ''}</small></span>`;
+    const tete = f => `${lecture ? '' : `<input type="checkbox" class="pm-fsc" data-fsel="${esc(f.slug)}" aria-label="Choisir la formule ${esc(f.titre)}"${PMX.sel.has(f.slug) ? ' checked' : ''}>`}${f.compo.masque ? '<span class="pm-mtag">🙈 masquée</span>' : ''}${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="pm-ti"><b>${esc(f.titre)}</b><small class="muted">${nbCoches(f) ? `${nbCoches(f)} plateau${nbCoches(f) > 1 ? 'x' : ''} coché${nbCoches(f) > 1 ? 's' : ''}` : 'aucun plateau coché'}${f.statut === 'masque' ? ' · masquée sur le site' : ''}${f.compo.prerempli && nbCoches(f) ? ' · proposition à vérifier' : ''}</small></span>`;
     /* ajouter une formule à la liste (Jean-Luc, 2026-12-03) : une fiche du catalogue, ou une nouvelle fiche créée dans le catalogue */
     const fq = $('[data-pmfq]'), fr = $('[data-pmfr]');
     if (fq && fr) {
@@ -2284,7 +2285,20 @@
         } catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
       });
     }
-    const dessinerFormules = () => { $('[data-pmform]').innerHTML = d.formules.map((f, j) => `<details class="pm-f" data-j="${j}"${PMX.ouvert.has(f.slug) ? ' open' : ''}><summary>${tete(f)}</summary><div class="pm-fb">${corps(f, j)}</div></details>`).join('') || '<p class="muted">Aucune formule.</p>'; };
+    /* formules masquées : cachées sauf si on demande à les voir (Jean-Luc, 2026-12-04) */
+    const majSel = () => {
+      const bar = $('[data-fselbar]'); if (!bar) return;
+      [...PMX.sel].forEach(s => { if (!d.formules.some(f => f.slug === s)) PMX.sel.delete(s); });
+      const S = d.formules.filter(f => PMX.sel.has(f.slug)), n = S.length;
+      bar.hidden = !n; $('[data-fseln]', bar).textContent = `${n} formule${n > 1 ? 's' : ''} cochée${n > 1 ? 's' : ''} :`;
+      $('[data-fact="masquer"]', bar).hidden = !S.some(f => !f.compo.masque); $('[data-fact="afficher"]', bar).hidden = !S.some(f => f.compo.masque);
+    };
+    const dessinerFormules = () => {
+      const nm = d.formules.filter(f => f.compo.masque).length;
+      $('[data-pmform]').innerHTML = d.formules.map((f, j) => `<details class="pm-f${f.compo.masque ? ' pm-fm' : ''}" data-j="${j}"${PMX.ouvert.has(f.slug) ? ' open' : ''}${f.compo.masque && !PMX.voirM ? ' hidden' : ''}><summary>${tete(f)}</summary><div class="pm-fb">${corps(f, j)}</div></details>`).join('') || '<p class="muted">Aucune formule.</p>';
+      $('[data-pmvoirm]').innerHTML = nm ? `<button type="button" class="btn ghost sm" data-pmvm>${PMX.voirM ? `🙈 Cacher les formules masquées` : `👁 Voir les ${nm} formule${nm > 1 ? 's' : ''} masquée${nm > 1 ? 's' : ''}`}</button>` : '';
+      majSel();
+    };
     const redessinerF = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; $('summary', el).innerHTML = tete(f); $('.pm-fb', el).innerHTML = corps(f, j); };
     const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; masquerTypes(el, f); const V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); const tt = $('[data-ftot]', el); if (tt) tt.textContent = pmTotal(f); const sc = $('[data-fsuc]', el); if (sc) sc.innerHTML = pmSucTxt(f); const mt = $('[data-fmt]', el); if (mt) mt.textContent = pmMontantTxt(f); const mg = $('[data-fmarge]', el); if (mg) mg.innerHTML = pmMargeTxt(f); $$('tr[data-pid]', el).forEach(tr => { const z = $('[data-ftar]', tr); if (z) z.innerHTML = f.compo.plateaux.some(c => c.id === tr.dataset.pid) ? pmTarifTxt(V.get(tr.dataset.pid)) : ''; }); const tr2 = $('[data-ftotr]', el); if (tr2) tr2.innerHTML = pmTotalRed(f); };
     dessinerListe(); dessinerFormules();
@@ -2311,6 +2325,25 @@
     };
     $('[data-pmform]').addEventListener('click', e => { const z = e.target.closest('[data-fpxok]')?.closest('[data-fpx]'); if (z) prixFormule(z); });
     $('[data-pmform]').addEventListener('keydown', e => { const z = e.target.closest('[data-fpx]'); if (z && e.key === 'Enter') { e.preventDefault(); prixFormule(z); } });
+    /* case devant chaque formule : un clic coche sans ouvrir la formule */
+    $('[data-pmform]').addEventListener('click', e => { const c = e.target.closest('[data-fsel]'); if (!c) return; e.preventDefault(); setTimeout(() => { c.checked = !PMX.sel.has(c.dataset.fsel); if (c.checked) PMX.sel.add(c.dataset.fsel); else PMX.sel.delete(c.dataset.fsel); majSel(); }); });
+    $('[data-pmvoirm]').addEventListener('click', e => { if (!e.target.closest('[data-pmvm]')) return; PMX.voirM = !PMX.voirM; dessinerFormules(); });
+    $('[data-fselbar]')?.addEventListener('click', async e => {
+      const b = e.target.closest('[data-fact]'); if (!b) return;
+      const a = b.dataset.fact, S = d.formules.filter(f => PMX.sel.has(f.slug));
+      if (a === 'aucun' || !S.length) { PMX.sel.clear(); return dessinerFormules(); }
+      const noms = S.map(f => '• ' + f.titre).join('\n');
+      if (a === 'effacer' && !confirm(`Effacer ${S.length > 1 ? `ces ${S.length} formules` : 'cette formule'} de « Vos formules » ?\n\n${noms}\n\nLes plateaux cochés seront perdus. La fiche du catalogue et le site ne changent pas : vous pourrez la remettre avec « Une formule manque ? ».\n\nPour seulement la cacher sans rien perdre, choisissez plutôt « Masquer ».`)) return;
+      b.disabled = true;
+      try {
+        await api(A + '/metro/formules', { method: 'POST', body: { action: a, slugs: S.map(f => f.slug) } });
+        if (a === 'effacer') { d.formules = d.formules.filter(f => !PMX.sel.has(f.slug)); d.autres = [...(d.autres || []), ...S.map(f => ({ slug: f.slug, id: f.id, titre: f.titre, photo: f.photo, rubrique: f.rubrique, statut: f.statut, min: f.min, piecesTitre: f.piecesTitre }))].sort((x, y) => x.titre.localeCompare(y.titre, 'fr')); }
+        else S.forEach(f => { if (a === 'masquer') f.compo.masque = true; else delete f.compo.masque; });
+        PMX.sel.clear(); dessinerFormules();
+        toast(a === 'effacer' ? `${S.length} formule${S.length > 1 ? 's' : ''} effacée${S.length > 1 ? 's' : ''}.` : a === 'masquer' ? `${S.length} formule${S.length > 1 ? 's' : ''} masquée${S.length > 1 ? 's' : ''} : « Voir les formules masquées » en bas de la liste pour la retrouver.` : 'Formule réaffichée.');
+      } catch (err) { toast(err.message, true); }
+      b.disabled = false;
+    });
     $('[data-pmform]').addEventListener('toggle', e => { const el = e.target.closest?.('.pm-f'); if (!el) return; const sl = d.formules[+el.dataset.j].slug; if (el.open) PMX.ouvert.add(sl); else PMX.ouvert.delete(sl); }, true);
     const surListes = (ev, fn) => ['[data-pmlist]', '[data-pmarcl]'].forEach(q => $(q).addEventListener(ev, fn));
     $('[data-pmlist]').addEventListener('input', e => { const t = e.target.dataset?.pmq; if (!t) return; e.stopPropagation(); PMX.q[t] = e.target.value; filtrerP(t); });
@@ -2338,7 +2371,7 @@
       if (t.matches('[data-fpp]')) { const c = f.compo.plateaux.find(x => x.id === id); if (c) c.parPers = pmNb(t.value); majResultats(j); }
     });
     const sauver = async () => {
-      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, piecesSalees: f.compo.piecesSalees ?? null, plateaux: f.compo.plateaux }; });
+      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, piecesSalees: f.compo.piecesSalees ?? null, plateaux: f.compo.plateaux, masque: !!f.compo.masque }; });
       await api(A + '/metro', { method: 'PUT', body: { plateaux: d.plateaux, formules } });
       d.depart = false; d.formules.forEach(f => { f.dirty = false; f.compo.prerempli = false; }); PMX.sale = false;
     };

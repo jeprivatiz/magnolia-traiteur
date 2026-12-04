@@ -4012,3 +4012,11 @@ span.pl-tag { cursor: default; }
 .pm-reprise[open] summary::after { transform: none; }
 /* plateaux masqués quand la formule a 0 pièce salée ou sucrée (Jean-Luc, 2026-12-04) : aussi sur téléphone */
 .pm-ft tr[hidden] { display: none !important; }
+/* case devant chaque formule, masquer / effacer (Jean-Luc, 2026-12-04) */
+.pm-fsc { width: 24px; height: 24px; flex: none; accent-color: var(--vert, #1f3b2f); cursor: pointer; margin: 0; }
+.pm-fsel { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; margin: 0 0 12px; border: 2px solid var(--or, #b8955a); border-radius: 12px; background: #fbf6ea; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+.pm-fsel[hidden] { display: none; }
+.pm-fsel .pm-del { color: #b3261e; border-color: #e5a7a2; }
+.pm-f.pm-fm { opacity: .7; border-style: dashed; }
+.pm-mtag { flex: none; padding: 2px 8px; border-radius: 999px; background: #ece6d8; color: #6b6153; font-size: .78rem; font-weight: 700; }
+.pm-voirm { margin: 10px 0 0; }
