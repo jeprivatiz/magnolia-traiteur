@@ -4010,3 +4010,5 @@ span.pl-tag { cursor: default; }
 .pm-reprise summary::-webkit-details-marker { display: none; }
 .pm-reprise summary::after { content: '▾'; margin-left: auto; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--vert, #1f3b2f); color: #fff; font-size: 1.5rem; transform: rotate(-90deg); transition: transform .2s; }
 .pm-reprise[open] summary::after { transform: none; }
+/* plateaux masqués quand la formule a 0 pièce salée ou sucrée (Jean-Luc, 2026-12-04) : aussi sur téléphone */
+.pm-ft tr[hidden] { display: none !important; }
