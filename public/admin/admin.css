@@ -3829,3 +3829,8 @@ span.pl-tag { cursor: default; }
 .pm-mt { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; margin-left: auto; }
 .pm-mt .pm-total { width: auto; white-space: nowrap; }
 @media (max-width: 640px) { .pm-mt { margin-left: 0; } .pm-ft td:nth-child(5) { grid-column: 2 / 4; text-align: left; } .pm-ft td:nth-child(5):empty { display: none; } .pm-ft td:nth-child(5):not(:empty)::before { content: 'Tarif HT'; color: var(--gris); font-size: .85rem; margin-right: 6px; } }
+/* barre Enregistrer collante de Gestion des plateaux (Jean-Luc, 2026-12-04) */
+.pm-sbar { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; }
+@media (max-width: 640px) { .pm-sbar .pm-etat { font-size: .8rem; line-height: 1.2; } }
+.pm-etat { font-size: .9rem; color: #2f6b4f; font-weight: 600; }
+.pm-etat.sale { color: #b3261e; }

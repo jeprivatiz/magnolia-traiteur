@@ -2151,7 +2151,8 @@
       <section class="box pc-box pm-hist"><h2>🕘 Historique des prix <small class="muted pc-nb">${(r.historique || []).length ? `${r.historique.length} changement${r.historique.length > 1 ? 's' : ''}` : 'aucun changement pour l’instant'}</small></h2>
         <p class="muted sm">Chaque prix d’achat HT tapé ou modifié dans « Vos plateaux » est noté ici à l’enregistrement : ancien prix, nouveau prix, date et personne. Les prix déjà en place le 4 décembre 2026 sont notés « déjà en place », avec la personne et la date du dernier enregistrement de la liste.</p>
         ${(r.historique || []).length ? `<input type="search" data-pmhq placeholder="🔍 Filtrer : plateau, fournisseur, personne…" autocomplete="off">
-        <div class="table"><table class="pm-ht"><thead><tr><th>Date</th><th>Plateau</th><th>Fournisseur</th><th class="n">Ancien prix</th><th class="n">Nouveau prix</th><th class="n">Écart</th><th>Par</th></tr></thead><tbody data-pmhl>${r.historique.map(pmHistLigne).join('')}</tbody></table></div>` : ''}</section>`);
+        <div class="table"><table class="pm-ht"><thead><tr><th>Date</th><th>Plateau</th><th>Fournisseur</th><th class="n">Ancien prix</th><th class="n">Nouveau prix</th><th class="n">Écart</th><th>Par</th></tr></thead><tbody data-pmhl>${r.historique.map(pmHistLigne).join('')}</tbody></table></div>` : ''}</section>
+      ${lecture ? '' : '<div class="actions sticky pm-sbar"><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button><span class="pm-etat" data-pmetat>✓ Tout est enregistré</span></div>'}`);
   }
   /* une ligne de l'historique des prix (Jean-Luc, 2026-12-04) */
   function pmHistLigne(h) {
@@ -2166,7 +2167,8 @@
     /* déplier / replier les cadres, comme ailleurs (Jean-Luc, 2026-12-04) ; « Tout … » ouvre ou ferme aussi chaque formule et le récap */
     pcRepliables('mg_gplateaux_plis', '.content .pc-box', ferme => { $$('.pm-f, .pm-reprise').forEach(x => { x.open = !ferme; }); });
     const d = PMX.d, lecture = !peut('produits'), ro = lecture ? ' disabled' : '';
-    const marque = () => { PMX.sale = true; };
+    /* barre « Enregistrer » toujours visible en bas de l'écran (Jean-Luc, 2026-12-04 : « il faut remonter tout en haut ») */
+    const marque = () => { PMX.sale = true; const e = $('[data-pmetat]'); if (e) { e.textContent = '● Modifications non enregistrées'; e.classList.add('sale'); } };
     /* plusieurs fournisseurs par plateau, chacun avec son prix d'achat HT (Jean-Luc, 2026-12-03) : le moins cher à la pièce = ★ ;
        « Retenu » = celui qui sert pour les bons de préparation (sinon le moins cher) */
     const pmPPTxt = pp => `<span class="pm-ppl">Prix à la pièce</span> <b class="pm-ppv${pp == null ? ' vide' : ''}">${pp != null ? (pp / 100).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' € HT' : '—'}</b>`;
