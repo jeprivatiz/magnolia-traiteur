@@ -5606,7 +5606,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const enr = new Set((await store.list('metroFormules')).map(d => d.id));
     const F = [];
     for (const p of prod.filter(p => p.slug && (PM.estFormule(p) || enr.has(p.slug))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || String(a.rubrique).localeCompare(String(b.rubrique)) || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
-      F.push({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre || '').replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p), compo: await metroFormule(p) });
+      F.push({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre || '').replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p), prixCents: p.prixCents ?? null, tva: p.tva ?? 10, unite: p.unite || '', compo: await metroFormule(p) });
     }
     const liste = await metroListe(), deja = new Set(F.map(f => f.slug));
     /* autres fiches du catalogue qu'on peut ajouter à « Vos formules » (Jean-Luc, 2026-12-03 : formule Élégance) */
