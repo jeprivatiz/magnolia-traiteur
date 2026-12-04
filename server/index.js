@@ -48,6 +48,7 @@ const TAR = require('./tarifs');
 const BLOG = require('./blog');
 const BLOGV = require('./blog-pages');
 const ROUT = require('./routage-alertes');
+const GA = require('./gestion-alertes');
 
 const ROOT = path.join(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -1454,17 +1455,70 @@ async function createApp(opts = {}) {
   }
 
   /* nouvelle demande de devis : les règles « Qui prévenir selon la demande » (server/routage-alertes.js) choisissent qui reçoit l'alerte et par quel canal */
-  async function alerterDemande(demande, auto, sujet, html, sms) {
+  /* ---------- Gestion des alertes (Jean-Luc, 2026-12-04) : server/gestion-alertes.js ---------- */
+  const gaConf = async () => GA.confNette(await store.get('alertesauto/config'));
+  async function gaNoms() {
+    const c = await cat.get(), noms = {};
+    for (const r of c.rubriques || []) { noms[r.slug] = r.nom; for (const x of r.sous || []) noms[r.slug + '/' + x.slug] = x.nom; }
+    return noms;
+  }
+  /* la règle qui s'applique à cette demande (null : aucune) ; jamais pour une commande de plateaux repas (elle a son propre « Qui prévenir ») */
+  async function gaChoix(demande, auto) {
+    if (demande?.commandePlateaux) return null;
+    const conf = await store.get('alertesauto/config');
+    if (!conf) return null; /* rien n'est réglé tant que la page n'a pas été enregistrée une fois */
+    return GA.choisir(conf, GA.profil(demande, auto, await cat.get()), await gaNoms());
+  }
+  async function gaNoter(L) {
+    if (!L.length) return;
+    const h = (await store.get('alertesauto/historique')) || { items: [] };
+    await store.set('alertesauto/historique', { items: [...L, ...(h.items || [])].slice(0, 500) });
+  }
+  const etatEnvoi = r => r?.error ? { statut: 'erreur', erreur: String(r.error).slice(0, 200) } : r?.skipped ? { statut: 'erreur', erreur: r.skipped } : r?.test ? { statut: 'test' } : { statut: 'envoye' };
+  /* envois de la règle : au client (sauf si son devis est déjà parti tout seul) et à l'équipe ; rend les personnes prévenues */
+  async function gaEnvoyer(demande, auto, choix, { lien = '' } = {}) {
+    const prevenus = [];
+    if (!choix?.regle) return prevenus;
+    const R = (await cat.get()).reglages, C = choix.conf, rg = choix.regle;
+    const lienDemande = `${SITE}/admin#/demandes/${demande.id}`;
+    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDemande, R, montantCents: auto?.ttcCents });
+    const ct = demande.contact || {}, at = new Date().toISOString(), base = { at, regle: rg.nom, defaut: !!choix.parDefaut, ref: demande.ref || '', demandeId: demande.id, client: ct.nom || '' };
+    const notes = [];
+    if (!auto?.envoye) {
+      const me = C.modeles.emails.find(m => m.id === rg.client.email), ms = C.modeles.sms.find(m => m.id === rg.client.sms);
+      if (me && isEmail(ct.email)) { const m = GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }); const r = await brevo.sendEmail({ to: ct.email, name: ct.nom, subject: m.objet, html: m.html, text: m.text, replyTo: R.email }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'email', a: ct.email, modele: me.nom, ...etatEnvoi(r) }); }
+      if (ms && ct.tel) { const r = await brevo.sendSms({ to: ct.tel, content: GA.remplir(ms.texte, v).trim() }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'sms', a: ct.tel, modele: ms.nom, ...etatEnvoi(r) }); }
+    }
+    const e = rg.equipe;
+    if (e.message) {
+      const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
+      const texte = GA.remplir(e.message, v).trim();
+      for (const x of GA.destinataires(e, ROUT.annuaire(R, users))) {
+        if (x.tel) { const r = await brevo.sendSms({ to: x.tel, content: `${texte} ${lienDemande}`, lien: false }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'sms', a: x.tel, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'sms:' + GA.cleTel(x.tel), nom: x.nom, tel: x.tel }); }
+        if (x.email) { const r = await brevo.sendEmail({ to: x.email, name: x.nom, subject: texte.slice(0, 150), html: `<p>${esc(texte)}</p><p><a href="${lienDemande}">Ouvrir la demande dans le back-office</a></p><p style="color:#7a6a4f;font-size:12px">Alerte de la règle « ${esc(rg.nom)} » (Back-office › Gestion des alertes).</p>`, text: texte + '\n' + lienDemande }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'email', a: x.email, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'email:' + x.email.toLowerCase(), nom: x.nom }); }
+      }
+    }
+    await gaNoter(notes).catch(er => log.error?.('[gestion des alertes]', er));
+    return prevenus;
+  }
+
+  async function alerterDemande(demande, auto, sujet, html, sms, opts = {}) {
     const R = (await cat.get()).reglages;
     const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
     const r = ROUT.router(R, users, ROUT.profil(demande, auto));
+    /* Gestion des alertes : la règle qui correspond envoie ses messages ; ses personnes ne reçoivent pas en plus l'alerte habituelle (même canal) */
+    const prevenus = await gaEnvoyer(demande, auto, await gaChoix(demande, auto).catch(() => null), opts).catch(e => { log.error?.('[gestion des alertes]', e); return []; });
+    const deja = new Set(prevenus.map(x => x.cle));
     const lienBo = `${SITE}/admin#/demandes/${demande.id}`;
     const smsTxt = `${sms || sujet} ${lienBo}`;
     for (const x of r.destinataires) {
+      if (deja.has('sms:' + GA.cleTel(x.tel))) x.canaux = x.canaux.filter(c => c !== 'sms');
+      if (x.email && deja.has('email:' + x.email.toLowerCase())) x.canaux = x.canaux.filter(c => c !== 'email');
       const pq = `<p style="color:#7a6a4f;font-size:12px">Vous recevez cette alerte au titre de : ${esc(x.regles.join(', '))} (Équipe &amp; activité › Qui prévenir selon la demande).</p>`;
       if (x.canaux.includes('email') && isEmail(x.email)) await brevo.sendEmail({ to: x.email, name: x.nom, subject: sujet, html: html + pq, text: html.replace(/<[^>]+>/g, ' ') }).catch(e => log.error?.(e));
       if (x.canaux.includes('sms') && x.tel) await brevo.sendSms({ to: x.tel, content: smsTxt, lien: false }).catch(e => log.error?.(e));
     }
+    for (const p of prevenus) if (p.tel) r.destinataires.push({ nom: p.nom, tel: p.tel, email: '', canaux: ['sms'], regles: ['Gestion des alertes'], manque: [] });
     return r;
   }
 
@@ -1597,11 +1651,13 @@ async function createApp(opts = {}) {
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
     }
     if (auto?.envoye) return res.json({ ok: true, ref, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
+    /* Gestion des alertes : si la règle qui correspond a un e-mail pour le client, il remplace cet accusé de réception */
+    const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
     const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
-    brevo.sendEmail({ to: contact.email, name: contact.nom, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
+    if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
       html: `<p>Bonjour ${esc(contact.nom.split(' ')[0])},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
-    alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`).catch(() => {});
+    alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */
     res.json({ ok: true, ref, totalEstimeCents: demande.totalEstimeCents, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
   }));
@@ -4013,6 +4069,75 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* essai d'envoi : un e-mail à la personne connectée, et un SMS si un numéro est donné */
   /* « Simuler une demande » : qui serait prévenu, avec les règles affichées à l'écran (même pas encore enregistrées) */
+  /* ---------- Gestion des alertes (Back-office › Gestion des alertes, Jean-Luc 2026-12-04) ---------- */
+  const GA_EXEMPLE = Object.fromEntries(GA.VARIABLES.map(([k, , ex]) => [k, ex]));
+  A.get('/alertes-auto', peut('equipe'), wrap(async (req, res) => {
+    const c = await cat.get(), R = c.reglages;
+    const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
+    const spe = [];
+    for (const r of c.rubriques || []) { if (r.statut === 'masque' || r.slug === 'lieux') continue; spe.push({ v: r.slug, nom: r.nom }); for (const x of r.sous || []) if (x.statut !== 'masque') spe.push({ v: r.slug + '/' + x.slug, nom: x.nom, dans: r.nom }); }
+    const evenements = [...new Set([...(R.evenements || []), ...(views.EVTS_ENT || [])])];
+    res.set('Cache-Control', 'no-store').json({
+      conf: await gaConf(), enregistre: !!(await store.get('alertesauto/config')), brevo: brevo.live,
+      choix: { evenements, specialites: spe, origines: GA.ORIGINES, situations: GA.SITUATIONS, types: GA.TYPES, personnes: [...ROUT.annuaire(R, users).values()].map(x => ({ nom: x.nom, tel: x.tel, email: x.email })) },
+      variables: GA.VARIABLES.map(([k, d, ex]) => ({ k, d, ex })), lienSms: await lienSms().catch(() => ''),
+      historique: ((await store.get('alertesauto/historique'))?.items || []).slice(0, 300),
+    });
+  }));
+  A.put('/alertes-auto', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const conf = GA.confNette(req.body?.conf || req.body);
+    await store.set('alertesauto/config', { ...conf, updatedAt: new Date().toISOString() });
+    audit(req.ctx, 'gestion des alertes modifiée', 'alertesauto/config', `${conf.regles.filter(r => r.actif).length} règle(s) allumée(s)`);
+    res.json({ ok: true, conf });
+  }));
+  /* « Tester » : une demande imaginaire, la règle qui part et les messages tels qu'ils seraient envoyés ; rien n'est envoyé */
+  A.post('/alertes-auto/tester', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const t = req.body?.test || {}, conf = GA.confNette(req.body?.conf || (await store.get('alertesauto/config')));
+    const c = await cat.get(), R = c.reglages;
+    const montant = Math.round((parseFloat(String(t.montant || 0).replace(/\s/g, '').replace(',', '.')) || 0) * 100);
+    const sp = String(t.specialite || '');
+    const demande = { id: 'essai', ref: 'DEM-ESSAI', type: t.type === 'contact' ? 'contact' : 'devis', canal: t.origine === 'entreprises' ? 'Site · page Entreprises' : t.origine === 'anniversaire' ? 'Site · page Anniversaire' : 'Site',
+      contact: { nom: nomPropre(s(t.nom, 80) || 'Marie Dupont'), tel: s(t.tel, 30) || '06 12 34 56 78', email: 'marie.dupont@exemple.fr', societe: t.origine === 'entreprises' ? 'Société Exemple' : '' },
+      evenement: { type: s(t.evenement, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? t.date : '', invites: Math.max(0, +t.invites | 0), ville: 'Massy' },
+      totalEstimeCents: montant, lignes: sp ? [{ slug: '', rubrique: sp.split('/')[0] }] : [] };
+    const p = GA.profil(demande, t.situation === 'auto' ? { envoye: true, ttcCents: montant } : { envoye: false }, c);
+    if (sp.includes('/') && !p.specialites.includes(sp)) p.specialites.push(sp, 'saveurs-du-monde/' + sp.split('/')[1]);
+    const ch = GA.choisir(conf, p, await gaNoms());
+    const v = GA.valeurs(demande, { lien: SITE + '/espace-client', lienDemande: SITE + '/admin#/demandes/…', R });
+    const out = { profil: p, detail: ch.detail, parDefaut: ch.parDefaut, regle: ch.regle ? { id: ch.regle.id, nom: ch.regle.nom } : null };
+    if (ch.regle) {
+      const rg = ch.regle, me = ch.conf.modeles.emails.find(m => m.id === rg.client.email), ms = ch.conf.modeles.sms.find(m => m.id === rg.client.sms);
+      out.clientBloque = p.situation === 'auto';
+      out.email = me ? { modele: me.nom, ...GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }) } : null;
+      if (ms) { const texte = DIF.avecLien(GA.remplir(ms.texte, v).trim(), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]); out.sms = { modele: ms.nom, texte, ...DIF.comptage(texte) }; }
+      const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
+      out.equipe = rg.equipe.message ? { texte: GA.remplir(rg.equipe.message, v).trim(), canal: rg.equipe.canal, destinataires: GA.destinataires(rg.equipe, ROUT.annuaire(R, users)) } : null;
+    }
+    res.json(out);
+  }));
+  /* aperçu d'un modèle avec des valeurs d'exemple (Marie DUPONT, mariage…) */
+  A.post('/alertes-auto/apercu', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client' };
+    if (b.type === 'sms') { const texte = b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : DIF.avecLien(GA.remplir(s(b.texte, 612), v).trim(), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]); return res.json({ texte, ...DIF.comptage(texte), lien: await lienSms().catch(() => '') }); }
+    const m = GA.modeleNet(b.modele, 'email', 0);
+    res.json(GA.emailClient({ modele: m, v, corpsHtml: DIF.corpsHtml, site: SITE }));
+  }));
+  /* essai : le modèle part pour de vrai, avec les valeurs d'exemple, au portable / à l'e-mail tapé */
+  A.post('/alertes-auto/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client' };
+    if (b.type === 'sms') {
+      if (!s(b.tel, 30)) return res.status(400).json({ error: 'Tapez le portable qui recevra l’essai.' });
+      const r = await brevo.sendSms({ to: s(b.tel, 30), content: GA.remplir(s(b.texte, 612), v).trim(), ...(b.equipe ? { lien: false } : {}) });
+      if (r?.error || r?.skipped) return res.status(400).json({ error: 'SMS non parti : ' + (r.error || r.skipped) });
+      return res.json({ ok: true, test: !!r?.test });
+    }
+    const to = s(b.email, 160) || (await store.get('_users/' + req.ctx.uid))?.email;
+    if (!isEmail(to)) return res.status(400).json({ error: 'Tapez l’e-mail qui recevra l’essai.' });
+    const m = GA.emailClient({ modele: GA.modeleNet(b.modele, 'email', 0), v, corpsHtml: DIF.corpsHtml, site: SITE });
+    const r = await brevo.sendEmail({ to, subject: '[Essai] ' + m.objet, html: m.html, text: m.text, replyTo: R.email });
+    if (r?.error || r?.skipped) return res.status(400).json({ error: 'E-mail non parti : ' + (r.error || r.skipped) });
+    res.json({ ok: true, test: !!r?.test, to });
+  }));
   A.post('/actions/alertes-simuler', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {}, t = b.test || {};
     const R0 = (await cat.get()).reglages;
