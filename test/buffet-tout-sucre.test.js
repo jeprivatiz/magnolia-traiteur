@@ -55,3 +55,14 @@ test('Buffet tout sucré : la fiche vide créée par « Créer la formule » est
   await B.creerBuffetToutSucre(s2);
   assert.equal(s2.m.get('produits/' + B.SLUG).prixCents, 1990);
 });
+
+test('Buffet tout sucré : animateur à ajouter, proposé et coché, prix dans la description', async () => {
+  const m = new Map(), st = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  await st.set('produits/' + B.ANIMATEUR, { slug: B.ANIMATEUR, prixCents: 3990, min: 4 });
+  await B.creerBuffetToutSucre(st);
+  await B.animateurBuffetToutSucre(st);
+  const f = m.get('produits/' + B.SLUG);
+  assert.ok(f.sousPhoto.some(l => /39,90 € TTC de l’heure, 4 heures minimum/.test(l)));
+  assert.ok(!f.sousPhoto.some(l => /Animateur et livraison/.test(l)));
+  assert.deepEqual(f.propositions.map(b => [b.slugs[0], b.coche]), [[B.ANIMATEUR, true]]);
+});

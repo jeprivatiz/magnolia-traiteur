@@ -1382,6 +1382,7 @@ function propositionsDe(c, p, ctxPl = false) {
   const CMDP = require('./commande-plateaux');
   return (p.propositions || []).map(b => ({
     titre: String(b.titre || '').trim() || 'Nous vous proposons aussi',
+    ...(b.coche ? { coche: true } : {}), /* proposition déjà cochée (animateur du Buffet tout sucré) */
     items: (b.slugs || []).map(sl => c.produits.find(y => y.slug === sl && y.statut !== 'masque' && y.slug !== p.slug)).filter(Boolean).map(x => {
       const rr = c.rubriques.find(y => y.slug === x.rubrique) || { nom: '' };
       return { slug: x.slug, titre: x.titre, nom: titreTexte(x.titre), photo: x.photos?.[0]?.src || x.video?.poster || '', prixCents: x.prixCents ?? null, prixAffiche: x.prixAffiche || null, unite: x.unite || '', min: x.min || 1, contenuPortion: x.contenuPortion || '', rubrique: rr.nom, href: prodHref(x),
