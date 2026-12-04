@@ -176,3 +176,10 @@ test('animations sucrées de la formule : gardées et affichées sur le bon', ()
   assert.deepEqual(M.formules[0].animations, ['Crêpes à volonté', 'Stand de churros']);
   assert.match(PM.docHtml(M), /Crêpes à volonté · Stand de churros/);
 });
+
+test('composition d’un plateau : gardée, une pièce par ligne', () => {
+  const PM = require('../server/plateaux-metro');
+  const [x] = PM.netteListe([{ id: 'p1', nom: 'Mini wraps', composition: '  Wrap poulet \r\n\r\nWrap  saumon\n' }]);
+  assert.equal(x.composition, 'Wrap poulet\nWrap saumon');
+  assert.equal(PM.netteListe([{ id: 'p2', nom: 'Vide' }])[0].composition, undefined);
+});

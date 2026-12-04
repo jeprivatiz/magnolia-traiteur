@@ -82,6 +82,8 @@ function depart(p) {
 }
 
 const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
+/* composition d'un plateau (Jean-Luc, 2026-12-04 : « en cas de rupture de stock, trouver des pièces similaires ») : texte libre, une pièce par ligne */
+const composition = v => String(v ?? '').replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[\t ]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, 4000);
 /* liste des plateaux Metro (ce que le back-office envoie) */
 function netteListe(L) {
   const vus = new Set();
@@ -89,7 +91,7 @@ function netteListe(L) {
   /* ancienne forme (un seul « fournisseur ») reprise comme une offre */
   const offres = x => (Array.isArray(x?.offres) ? x.offres : x?.fournisseur ? [{ fournisseur: x.fournisseur }] : []).slice(0, 12)
     .map(o => ({ fournisseur: texte(o?.fournisseur, 60), prixCents: centimes(o?.prixCents), pieces: nombre(o?.pieces) })).filter(o => o.fournisseur || o.prixCents != null);
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(x?.archive ? { archive: true } : {}) }))
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...(x?.archive ? { archive: true } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
