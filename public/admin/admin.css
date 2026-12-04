@@ -4020,3 +4020,16 @@ span.pl-tag { cursor: default; }
 .pm-f.pm-fm { opacity: .7; border-style: dashed; }
 .pm-mtag { flex: none; padding: 2px 8px; border-radius: 999px; background: #ece6d8; color: #6b6153; font-size: .78rem; font-weight: 700; }
 .pm-voirm { margin: 10px 0 0; }
+/* animations sucrées à cocher dans une formule (Jean-Luc, 2026-12-04) */
+.pm-anim { margin: 14px 0 4px; }
+.pm-anim > summary { list-style: none; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 700; }
+.pm-anim > summary::-webkit-details-marker { display: none; }
+.pm-anim > summary::after { content: '▾'; font-size: 1.2rem; transform: rotate(-90deg); transition: transform .2s; }
+.pm-anim[open] > summary::after { transform: none; }
+.pm-anb { padding: 2px 10px; border-radius: 999px; background: #f1ead9; color: #6b4e1e; font-size: .82rem; }
+.pm-anl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+.pm-an { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #e3dccb; border-radius: 12px; background: #fff; cursor: pointer; }
+.pm-an.on { border-color: var(--vert, #1f3b2f); background: #eef4ef; }
+.pm-an input { width: 22px; height: 22px; flex: none; accent-color: var(--vert, #1f3b2f); margin: 0; }
+.pm-an img, .pm-an .ph0 { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; background: var(--doux, #f4efe4); }
+.pm-an span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

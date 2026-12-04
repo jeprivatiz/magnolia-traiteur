@@ -5596,7 +5596,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       const f = await store.get('metroFormules/' + l.produit);
       if (!f && !PM.estFormule(p)) continue;
       const gr = PM.grille(f ? PM.nette(f) : PM.depart(p), L);
-      if (gr.plateaux.length) g[l.produit] = gr;
+      /* animations sucrées cochées dans la formule (Jean-Luc, 2026-12-04) : affichées sur la prépa et le bon à préparer */
+      gr.animations = (f?.efface ? [] : PM.nette(f || {}).animations || []).map(s => bySlug.get(s)).filter(Boolean).map(a => String(a.titre || '').replace(/\*\*/g, ''));
+      if (gr.plateaux.length || gr.animations.length) g[l.produit] = gr;
     }
     return g;
   }
@@ -5611,7 +5613,11 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const liste = await metroListe(), deja = new Set(F.map(f => f.slug));
     /* autres fiches du catalogue qu'on peut ajouter à « Vos formules » (Jean-Luc, 2026-12-03 : formule Élégance) */
     const autres = prod.filter(p => p.slug && p.titre && !p.fusionneDans && !deja.has(p.slug)).map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p) })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
-    res.set('Cache-Control', 'no-store').json({ historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    /* toutes les animations sucrées du catalogue (rubrique Animations sucrées, section « Nos animations »), à cocher dans une formule */
+    const animations = prod.filter(p => p.slug && p.titre && !p.fusionneDans && (p.rubrique === 'douceurs' || (p.autresRubriques || []).includes('douceurs')) && p.rangement === 'animations' && !PM.estFormule(p))
+      .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
+      .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
+    res.set('Cache-Control', 'no-store').json({ animations, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
      effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */

@@ -168,3 +168,11 @@ test('formule toute sucrée : 0 pièce salée est gardé', () => {
   assert.equal(L.find(x => x.type === 'sale').plateaux ?? 0, 0);
   assert.equal(L.find(x => x.type === 'sucre').besoin, 200);
 });
+
+test('animations sucrées de la formule : gardées et affichées sur le bon', () => {
+  const PM = require('../server/plateaux-metro');
+  assert.deepEqual(PM.nette({ animations: ['crepes-a-volonte', 'crepes-a-volonte', 'x y'] }).animations, ['crepes-a-volonte']);
+  const M = PM.pourBon([{ produit: 'buffet-tout-sucre', designation: 'Buffet tout sucré', qteDevis: 30 }], { 'buffet-tout-sucre': { piecesParPers: null, plateaux: [], animations: ['Crêpes à volonté', 'Stand de churros'] } });
+  assert.deepEqual(M.formules[0].animations, ['Crêpes à volonté', 'Stand de churros']);
+  assert.match(PM.docHtml(M), /Crêpes à volonté · Stand de churros/);
+});

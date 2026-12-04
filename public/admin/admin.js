@@ -2122,10 +2122,10 @@
     const parF = new Map(); for (const t of T.values()) { t.nb = !t.manque && pmNb(t.pieces) ? Math.ceil(t.besoin / t.pieces - 1e-9) : null; const k = t.fournisseur || 'Fournisseur à préciser'; if (!parF.has(k)) parF.set(k, []); parF.get(k).push(t); }
     const verif = fo.some(f => f.g.aVerifier);
     return `<p class="pm-go"><a class="btn vt-or" href="#/prepa/plateaux">➕ Ajouter ou modifier des plateaux</a><span class="muted sm">la liste des plateaux et les formules se gèrent sur cette page</span></p>${verif ? '<p class="pm-ver">⚠ Le nombre de pièces de certains plateaux est encore <b>à vérifier</b> : corrigez-le avec le bouton ci-dessus.</p>' : ''}<div class="pm-tot">${[...parF].map(([k, L]) => `<div><h4>${esc(k)}</h4><ul>${L.map(t => `<li><a class="btn ghost sm pm-mod" href="#/prepa/plateaux" data-pmedit="${esc(t.id || '')}" title="Corriger le nom, le fournisseur ou le nombre de pièces">✏ Modifier</a><b class="pm-n">${t.nb ?? '…'}</b> plateau${t.nb > 1 ? 'x' : ''} <b>${esc(t.nom)}</b> <small class="muted">${t.pieces ? `${pmAff(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'}` : 'nombre de pièces du plateau à compléter'}</small></li>`).join('')}</ul></div>`).join('')}</div>
-      ${fo.map(f => `<p class="sm pm-det"><b>${esc(f.nom)}</b> pour ${pmAff(f.n)} personne${f.n > 1 ? 's' : ''}${pmSSTxt(f.L)}${pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) ? ' · ' + pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) : ''} : ${f.L.map(x => `${x.plateaux ?? '…'} × ${esc(x.nom)}${x.parPersEff != null ? ` (${pmAff(x.parPersEff)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}
+      ${fo.map(f => (f.g.animations?.length ? `<p class="sm pm-det pm-detan">🍫 <b>${esc(f.nom)}</b> : animations sucrées de la formule : <b>${f.g.animations.map(esc).join(' · ')}</b></p>` : '') + `<p class="sm pm-det"><b>${esc(f.nom)}</b> pour ${pmAff(f.n)} personne${f.n > 1 ? 's' : ''}${pmSSTxt(f.L)}${pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) ? ' · ' + pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) : ''} : ${f.L.map(x => `${x.plateaux ?? '…'} × ${esc(x.nom)}${x.parPersEff != null ? ` (${pmAff(x.parPersEff)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}
       <p class="muted sm">Arrondi au plateau supérieur. Le nombre de personnes est la quantité du devis. <a href="#/prepa/plateaux">Modifier les plateaux et les formules</a> · aussi sur le bon A4.</p>`;
   }
-  const PMX = { essai: 45, ouvert: new Set(), q: { sale: '', sucre: '' }, sel: new Set(), voirM: false };
+  const PMX = { essai: 45, ouvert: new Set(), q: { sale: '', sucre: '' }, sel: new Set(), voirM: false, anim: new Set() };
   function gplateaux() { return prepaMetro(); }
   gplateaux.after = () => prepaMetro.after();
   const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
@@ -2134,7 +2134,7 @@
   async function prepaMetro() {
     const r = await api(A + '/metro'); PMX.d = r; PMX.sale = false;
     const lecture = !peut('produits');
-    return page('🧺 Plateaux des cocktails et buffets', `<a class="btn ghost" href="#/prepa">← Prépa de commande</a>${lecture ? '' : '<button type="button" class="btn" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button>'}`, `
+    return page('🧺 Plateaux des cocktails et buffets', `<a class="btn ghost" href="#/prepa">← Prépa de commande</a>${lecture ? '' : '<button type="button" class="btn" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn ghost" data-pmannul>✖ Annuler</button><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button>'}`, `
       <p class="muted pc-intro">1. Rentrez <b>une seule fois</b> les plateaux que vous achetez (nom, fournisseur, nombre de pièces). 2. Dans chaque formule, <b>cochez les plateaux utilisés</b> et, si vous le savez, le nombre de pièces par personne : une case vide = le reste des pièces de la formule réparti à parts égales. 3. Le bon de préparation donne ensuite le nombre de plateaux à sortir pour le nombre de personnes du devis (arrondi au plateau supérieur). <b>Interne : rien n’apparaît sur le site.</b></p>
       ${r.depart ? '<p class="pm-ver">⚠ Liste de départ proposée d’après vos exemples (Mini wraps, Saveurs des régions…). <b>Le nombre de pièces de chaque plateau est à vérifier</b> : corrigez-le, décochez « À vérifier », puis enregistrez.</p>' : ''}
       ${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier.</p>' : ''}
@@ -2145,7 +2145,7 @@
       <section class="box pc-box"><h2>🧺 Vos plateaux <small class="muted pc-nb" data-pmnb></small></h2>${lecture ? '' : '<div class="row pm-addh"><button type="button" class="btn vt-or" data-pmadd>➕ Ajouter un plateau</button><span class="muted sm">une ligne vide apparaît en bas de la liste : tapez le nom, le fournisseur et le nombre de pièces, puis « Enregistrer »</span></div>'}<div class="table"><table class="pm-lt"><thead><tr><th>Nom du plateau</th><th class="n">Pièces par plateau</th><th>Fournisseurs · prix d’achat HT du plateau entier · prix à la pièce <small class="muted">(★ = le moins cher à la pièce)</small></th><th></th></tr></thead><tbody data-pmlist></tbody></table></div>
         <details class="pm-arc" data-pmarc hidden><summary>📦 Plateaux archivés (<span data-pmarcn></span>) <small class="muted">plus proposés dans les formules ni comptés · décochez « Archivé » pour les remettre</small></summary><div class="table"><table class="pm-lt"><tbody data-pmarcl></tbody></table></div></details>
         <datalist id="pm-fourn">${(r.fournisseurs || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist>
-        ${lecture ? '' : '<div class="row"><button type="button" class="btn vt-or" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn ghost" data-pmsave>💾 Enregistrer</button></div>'}</section>
+        ${lecture ? '' : '<div class="row"><button type="button" class="btn vt-or" data-pmadd>➕ Ajouter un plateau</button><button type="button" class="btn ghost" data-pmannul>✖ Annuler</button><button type="button" class="btn ghost" data-pmsave>💾 Enregistrer</button></div>'}</section>
       <section class="box pc-box"><h2>🍽 Vos formules <small class="muted pc-nb">${r.formules.length} cocktails et buffets</small></h2>
         <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
         ${lecture ? '' : `<div class="pc-cat pm-fadd"><label class="pc-catl">➕ Une formule manque ? Cherchez-la dans le catalogue<input data-pmfq type="search" placeholder="Tapez son nom : Élégance, buffet…" autocomplete="off"></label><div class="pc-catr" data-pmfr></div>
@@ -2156,7 +2156,7 @@
         <p class="muted sm">Chaque prix d’achat HT tapé ou modifié dans « Vos plateaux » est noté ici à l’enregistrement : ancien prix, nouveau prix, date et personne. Les prix déjà en place le 4 décembre 2026 sont notés « déjà en place », avec la personne et la date du dernier enregistrement de la liste.</p>
         ${(r.historique || []).length ? `<input type="search" data-pmhq placeholder="🔍 Filtrer : plateau, fournisseur, personne…" autocomplete="off">
         <div class="table"><table class="pm-ht"><thead><tr><th>Date</th><th>Plateau</th><th>Fournisseur</th><th class="n">Ancien prix</th><th class="n">Nouveau prix</th><th class="n">Écart</th><th>Par</th></tr></thead><tbody data-pmhl>${r.historique.map(pmHistLigne).join('')}</tbody></table></div>` : ''}</section>
-      ${lecture ? '' : '<div class="actions sticky pm-sbar"><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button><span class="pm-etat" data-pmetat>✓ Tout est enregistré</span></div>'}`);
+      ${lecture ? '' : '<div class="actions sticky pm-sbar"><button type="button" class="btn ghost" data-pmannul>✖ Annuler</button><button type="button" class="btn vt-or" data-pmsave>💾 Enregistrer</button><span class="pm-etat" data-pmetat>✓ Tout est enregistré</span></div>'}`);
   }
   /* une ligne de l'historique des prix (Jean-Luc, 2026-12-04) */
   function pmHistLigne(h) {
@@ -2244,6 +2244,15 @@
       const coutHtml = L.length ? `<div class="pm-cout"><span class="pm-cl">💶 Coût d’achat HT pour ${PMX.essai} personnes</span>${cs ? `<label>Salé <output class="pm-total pm-sa">${eu(cs)}</output></label>` : ''}${cu ? `<label>Sucré <output class="pm-total pm-su">${eu(cu)}</output></label>` : ''}<label>Total <output class="pm-total pm-ct">${tt ? eu(tt) : '—'}</output></label>${tt ? `<label>Par personne <output class="pm-total pm-cp">${eu(tt / PMX.essai)}</output></label>` : ''}</div>${sansPrix.length ? `<p class="pm-ver sm">⚠ Prix du plateau manquant pour : ${sansPrix.map(esc).join(', ')}${tt ? ' (total incomplet)' : ''}. Cliquez sur le ⚠ rouge « Prix ? » en face du plateau pour le taper.</p>` : ''}` : '';
       return L.length ? `<p class="pm-res">Pour <b>${PMX.essai} personnes</b> : ${C.map(({ x, c }) => `<span><b>${x.plateaux ?? '…'}</b> × ${esc(x.nom)}${c != null ? ` <small class="muted">${eu(c)}</small>` : ''}</span>`).join('')}</p>${coutHtml}${manqueG.length ? `<p class="pm-ver sm">⚠ Aucun plateau ${manqueG.join(' ni ')} coché pour ces pièces.</p>` : ''}${ecart && !manqueG.length ? `<p class="pm-ver sm">⚠ Les pièces par personne des plateaux font ${pmAff(Math.round(somme * 100) / 100)}, la formule en compte ${pmAff(tot)}.</p>` : ''}` : '<p class="muted sm">Aucun plateau coché.</p>';
     };
+    /* animations sucrées de la formule (Jean-Luc, 2026-12-04) : un bouton ouvre toutes les animations sucrées du catalogue, à cocher */
+    const pmAnimHtml = f => {
+      const A2 = d.animations || [], on = new Set(f.compo.animations || []), n = A2.filter(a => on.has(a.slug)).length;
+      if (!A2.length) return '';
+      const prix = a => a.prixCents != null ? `${(a.prixCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € TTC${a.unite ? ' / ' + esc(a.unite) : ''}` : 'prix à voir';
+      return `<details class="pm-anim"${PMX.anim.has(f.slug) ? ' open' : ''}><summary class="btn ghost">🍫 Animations sucrées <b class="pm-anb">${n ? `${n} cochée${n > 1 ? 's' : ''}` : 'aucune cochée'}</b></summary>
+        <p class="muted sm">Cochez les animations comprises ou au choix dans cette formule (par exemple « 4 animations au choix »).</p>
+        <div class="pm-anl">${A2.map(a => `<label class="pm-an${on.has(a.slug) ? ' on' : ''}"><input type="checkbox" data-fan="${esc(a.slug)}"${on.has(a.slug) ? ' checked' : ''}${ro}>${a.photo ? `<img src="${esc(a.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${esc(a.titre)}</b><small class="muted">${prix(a)}${a.statut === 'masque' ? ' · masquée sur le site' : ''}</small></span></label>`).join('')}</div></details>`;
+    };
     const corps = (f, j) => {
       const coches = new Map(f.compo.plateaux.map(c => [c.id, c])), V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x]));
       return `<div class="pm-tpp"><label>Pièces par personne de la formule <input data-fk="piecesParPers" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesParPers))}" placeholder="${f.piecesTitre || '?'}"${ro}></label><span class="pm-x">× ${PMX.essai} personnes =</span><label>Pièces totales <output class="pm-total" data-ftot>${pmTotal(f)}</output></label><span data-ftotr>${pmTotalRed(f)}</span></div>
@@ -2251,6 +2260,7 @@
         <div class="pm-tpp pm-marge" data-fmarge>${pmMargeTxt(f)}</div>
         <div class="table"><table class="pm-ft"><thead><tr><th>Utilisé</th><th>Plateau</th><th class="n">Pièces par personne</th><th class="n">Répartition pour ${PMX.essai} pers.</th><th class="n">Tarif HT</th></tr></thead><tbody>${[['sale', '🥪 Plateaux salés'], ['sucre', '🍰 Plateaux sucrés']].map(([ty, lab]) => `<tr class="pm-grp" data-fgrp="${ty}"><td colspan="5"><b>${lab}</b> <small class="muted" data-fmasq${pmMasque(f, ty) ? '' : ' style="display:none"'}>masqués : 0 pièce ${ty === 'sale' ? 'salée' : 'sucrée'} dans cette formule</small></td></tr>` + actifs().map(pmEff).filter(x => pmType(x) === ty).map(x => { const c = coches.get(x.id), v = V.get(x.id); return `<tr class="${c ? 'on' : ''}" data-pid="${esc(x.id)}" data-fty="${ty}"${pmMasque(f, ty) ? ' hidden' : ''}><td><input type="checkbox" data-fck aria-label="Utilisé : ${esc(x.nom)}"${c ? ' checked' : ''}${ro}></td><td><b>${esc(x.nom || 'Sans nom')}</b> <small class="muted">${esc(x.fournisseur || '')}${x.pieces ? ` · ${pmAff(x.pieces)} pièces` : ' · pièces ?'}${x.aVerifier ? ' · ⚠ à vérifier' : ''}</small></td><td class="n">${c ? `<input data-fpp class="num" inputmode="decimal" value="${esc(pmAff(c.parPers))}" placeholder="${v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'}"${ro}>` : ''}</td><td class="n" data-fres>${c ? `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}` : ''}</td><td class="n" data-ftar>${c ? pmTarifTxt(v) : ''}</td></tr>`; }).join('')).join('')}</tbody></table></div>
         <div data-fsum>${resume(f)}</div>
+        ${pmAnimHtml(f)}
         <p class="pm-fcat"><a class="btn ghost sm" href="#/catalogue/${esc(f.id)}">✏ Fiche catalogue (photo, prix, description)</a></p>`;
     };
     const tete = f => `${lecture ? '' : `<input type="checkbox" class="pm-fsc" data-fsel="${esc(f.slug)}" aria-label="Choisir la formule ${esc(f.titre)}"${PMX.sel.has(f.slug) ? ' checked' : ''}>`}${f.compo.masque ? '<span class="pm-mtag">🙈 masquée</span>' : ''}${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="pm-ti"><b>${esc(f.titre)}</b><small class="muted">${nbCoches(f) ? `${nbCoches(f)} plateau${nbCoches(f) > 1 ? 'x' : ''} coché${nbCoches(f) > 1 ? 's' : ''}` : 'aucun plateau coché'}${f.statut === 'masque' ? ' · masquée sur le site' : ''}${f.compo.prerempli && nbCoches(f) ? ' · proposition à vérifier' : ''}</small></span>`;
@@ -2344,6 +2354,7 @@
       } catch (err) { toast(err.message, true); }
       b.disabled = false;
     });
+    $('[data-pmform]').addEventListener('toggle', e => { const a = e.target.closest?.('.pm-anim'); if (!a || e.target !== a) return; const sl = d.formules[+a.closest('.pm-f').dataset.j].slug; if (a.open) PMX.anim.add(sl); else PMX.anim.delete(sl); }, true);
     $('[data-pmform]').addEventListener('toggle', e => { const el = e.target.closest?.('.pm-f'); if (!el) return; const sl = d.formules[+el.dataset.j].slug; if (el.open) PMX.ouvert.add(sl); else PMX.ouvert.delete(sl); }, true);
     const surListes = (ev, fn) => ['[data-pmlist]', '[data-pmarcl]'].forEach(q => $(q).addEventListener(ev, fn));
     $('[data-pmlist]').addEventListener('input', e => { const t = e.target.dataset?.pmq; if (!t) return; e.stopPropagation(); PMX.q[t] = e.target.value; filtrerP(t); });
@@ -2366,15 +2377,22 @@
     $('[data-pmform]').addEventListener('input', e => {
       const t = e.target, el = t.closest('.pm-f'); if (!el) return; const j = +el.dataset.j, f = d.formules[j]; f.dirty = true; marque();
       if (t.dataset.fk === 'piecesParPers' || t.dataset.fk === 'piecesSalees') { f.compo[t.dataset.fk] = t.dataset.fk === 'piecesSalees' ? pmNb0(t.value) : pmNb(t.value); majResultats(j); return; }
+      if (t.matches('[data-fan]')) { const s = t.dataset.fan, L = new Set(f.compo.animations || []); if (t.checked) L.add(s); else L.delete(s); f.compo.animations = (d.animations || []).map(a => a.slug).filter(x => L.has(x)); t.closest('.pm-an').classList.toggle('on', t.checked); const nb = f.compo.animations.length, bb = $('.pm-anb', el); if (bb) bb.textContent = nb ? `${nb} cochée${nb > 1 ? 's' : ''}` : 'aucune cochée'; return; }
       const id = t.closest('tr')?.dataset.pid;
       if (t.matches('[data-fck]')) { if (t.checked) f.compo.plateaux.push({ id, parPers: null }); else f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== id); redessinerF(j); return; }
       if (t.matches('[data-fpp]')) { const c = f.compo.plateaux.find(x => x.id === id); if (c) c.parPers = pmNb(t.value); majResultats(j); }
     });
     const sauver = async () => {
-      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, piecesSalees: f.compo.piecesSalees ?? null, plateaux: f.compo.plateaux, masque: !!f.compo.masque }; });
+      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, piecesSalees: f.compo.piecesSalees ?? null, plateaux: f.compo.plateaux, animations: f.compo.animations || [], masque: !!f.compo.masque }; });
       await api(A + '/metro', { method: 'PUT', body: { plateaux: d.plateaux, formules } });
       d.depart = false; d.formules.forEach(f => { f.dirty = false; f.compo.prerempli = false; }); PMX.sale = false;
     };
+    /* « Annuler » (Jean-Luc, 2026-12-04 : « j'ai fait des tests, je veux ressortir sans enregistrer ») : on oublie les changements et on quitte la page */
+    $$('[data-pmannul]').forEach(b => b.addEventListener('click', () => {
+      if (PMX.sale && !confirm('Quitter sans enregistrer ?\n\nLes changements faits depuis le dernier enregistrement seront perdus.')) return;
+      PMX.sale = false; PMX.sel.clear();
+      if (history.length > 1) history.back(); else location.hash = '#/';
+    }));
     $$('[data-pmsave]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await sauver(); toast('Plateaux et formules enregistrés.'); render(); } catch (err) { toast(err.message, true); } b.disabled = false; }));
   };
   /* cadres repliables (Jean-Luc, 2026-11-27 : « trop de choses à aller chercher ») ; l'état est gardé sur cet ordinateur.
