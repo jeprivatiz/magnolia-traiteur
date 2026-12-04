@@ -3979,7 +3979,8 @@ span.pl-tag { cursor: default; }
 .pm-ft td[data-ftar] { white-space: nowrap; }
 .pm-tar { color: #1f3d33; }
 .pm-mt { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; margin-left: auto; }
-.pm-mt .pm-total { width: auto; white-space: nowrap; }
+.pm-mt .pm-total { width: auto; white-space: normal; max-width: 100%; }
+@media (max-width: 640px) { .pm-mt { flex-wrap: wrap; } }
 @media (max-width: 640px) { .pm-mt { margin-left: 0; } .pm-ft td:nth-child(5) { grid-column: 2 / 4; text-align: left; } .pm-ft td:nth-child(5):empty { display: none; } .pm-ft td:nth-child(5):not(:empty)::before { content: 'Tarif HT'; color: var(--gris); font-size: .85rem; margin-right: 6px; } }
 /* barre Enregistrer collante de Gestion des plateaux (Jean-Luc, 2026-12-04) */
 .pm-sbar { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; }
@@ -3992,3 +3993,8 @@ span.pl-tag { cursor: default; }
 .pm-fpx { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .pm-fpx input { width: 90px; min-height: 34px; }
 .pm-fpx small { color: #6b6153; font-size: .78rem; }
+/* prix de vente et marge de la formule (Jean-Luc, 2026-12-04) */
+.pm-marge { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.pm-marge label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.pm-marge .pm-total { width: auto; white-space: nowrap; }
+.pm-total.pm-cv { background: #3d5a80; } .pm-total.pm-mg { background: #2f6b4f; } .pm-total.pm-mn { background: #b3261e; }
