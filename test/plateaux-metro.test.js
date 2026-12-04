@@ -73,6 +73,17 @@ test('back-office : liste des plateaux, formules cochées, bon de préparation',
     assert.match(doc, /Plateaux à préparer/);
     assert.match(doc, /<b>5<\/b> plateaux <b>Saveurs des régions \(canapés\)<\/b>/);
     assert.match(doc, /<b>14<\/b> plateaux <b>Mini wraps<\/b>/);
+    // historique des prix (Jean-Luc, 2026-12-04) : qui a mis ou changé chaque prix, et quand
+    const P1 = (await call('/api/admin/metro')).j.plateaux;
+    const sr = P1.find(x => x.id === 'saveurs-regions');
+    sr.offres[0].prixCents = 3700;
+    assert.equal((await call('/api/admin/metro', { method: 'PUT', body: { plateaux: P1 } })).status, 200);
+    sr.offres[0].prixCents = 3800;
+    assert.equal((await call('/api/admin/metro', { method: 'PUT', body: { plateaux: P1 } })).status, 200);
+    assert.equal((await call('/api/admin/metro', { method: 'PUT', body: { plateaux: P1 } })).status, 200); // rien de changé : rien de noté
+    const H = (await call('/api/admin/metro')).j.historique.filter(h => h.plateauId === 'saveurs-regions');
+    assert.deepEqual(H.map(h => [h.avant, h.apres, h.fournisseur]), [[3700, 3800, 'Metro'], [null, 3700, 'Metro']]);
+    assert.ok(H.every(h => h.par && h.at));
     // ajouter un produit du catalogue au bon (Jean-Luc, 2026-12-03) : la ligne arrive avec ses plateaux, quantité = invités
     assert.ok(g2.catalogue.some(x => x.s === pcm.slug));
     const ad = await call('/api/admin/prepa/' + id + '/ligne', { method: 'POST', body: { produit: pcm.slug, qte: 45 } });
