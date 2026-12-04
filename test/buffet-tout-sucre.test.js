@@ -78,3 +78,17 @@ test('Buffet tout sucré : fiche déjà en ligne renommée, vidéo churros en pr
   assert.deepEqual(f.photos.map(x => x.src), ['/a.webp', '/site/c/douceurs/pyramide-macarons-2.webp', '/b.webp']);
   assert.ok(f.seoTitre.length <= 60);
 });
+
+test('Buffet tout sucré : fiche réécrite au back-office, on remet photos, vidéo, liste, animateur sans toucher ses textes', async () => {
+  const m = new Map(), st = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  await st.set('produits/' + B.ANIMATEUR, { slug: B.ANIMATEUR, prixCents: 3990, min: 4 });
+  const sp = ['Son texte', '- Barbe à papa'];
+  await st.set('produits/' + B.SLUG, { slug: B.SLUG, titre: 'Buffet tout sucré avec une animation ', extrait: 'Son extrait', prixCents: 2390, photos: [], video: null, groupes: [], sousPhoto: sp });
+  await B.completerBuffetToutSucre(st);
+  const f = m.get('produits/' + B.SLUG);
+  assert.equal(f.extrait, 'Son extrait'); assert.equal(f.titre, 'Buffet tout sucré avec une animation ');
+  assert.deepEqual(f.sousPhoto.slice(0, 2), sp); assert.match(f.sousPhoto.at(-1), /39,90 €/);
+  assert.ok(f.photos.length >= 6); assert.equal(f.video.src, '/site/v/animations/churros.mp4');
+  assert.equal(f.groupes[0].id, 'animation'); assert.equal(f.groupes[0].liste, true);
+  assert.equal(f.propositions[0].coche, true);
+});

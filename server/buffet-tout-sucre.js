@@ -133,4 +133,26 @@ async function videoBuffetToutSucre(store) {
   return true;
 }
 
-module.exports = { VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
+/* 5e passage (2026-12-04) : Jean-Luc a réécrit la fiche dans le back-office (ses textes, son nom) et l'enregistrement a vidé
+   photos, vidéo, liste des animations et animateur. On remet seulement ce qui manque ; ses textes ne sont jamais touchés. */
+async function completerBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre5')) return false;
+  const p = await store.get('produits/' + SLUG), a = await store.get('produits/' + ANIMATEUR);
+  if (p) {
+    const q = { ...p };
+    if (!(q.photos || []).length) {
+      const photosAnim = [];
+      for (const [, , slug, secours, alt] of ANIMATIONS) { const x = await store.get('produits/' + slug); photosAnim.push({ src: x?.photos?.[0]?.src || secours, alt }); }
+      q.photos = [...PHOTOS_DEBUT, ...photosAnim].map(x => ({ ...x }));
+    }
+    if (!q.video?.src) q.video = { ...VIDEO };
+    if (!(q.groupes || []).some(g => g.id === 'animation')) q.groupes = [fiche([], '').groupes[0], ...(q.groupes || [])];
+    if (!(q.propositions || []).some(b => (b.slugs || []).includes(ANIMATEUR))) q.propositions = [...(q.propositions || []), { ...PROPOSITION, slugs: [...PROPOSITION.slugs] }];
+    if (!(q.sousPhoto || []).some(l => /animateur/i.test(l))) q.sousPhoto = [...(q.sousPhoto || []), '', ligneAnimateur(a)];
+    await store.set('produits/' + SLUG, { ...q, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/buffetToutSucre5', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
