@@ -705,6 +705,7 @@ const LANDINGS = {
   /* même présentation pour le chinois et le libanais (Jean-Luc, 2026-11-28) ; fournisseurs jamais nommés */
   'buffet-chinois': {
     surtitre: 'Traiteur chinois · par Magnolia Traiteur',
+    instaApresUnite: true, // bandeau Instagram (6 photos) après tous les produits à l'unité, après les desserts : moins de texte avant les produits (Jean-Luc, 2026-12-04)
     composer: 'specialite', // même compositeur que le Buffet antillais, sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les saveurs de la Chine à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur chinois sur Paris et l’Île-de-France', 'Nems, bouchées vapeur, wok parfumé', 'Livraison 7 j/7', 'Anniversaires · baptêmes · séminaires · Nouvel An chinois'],
