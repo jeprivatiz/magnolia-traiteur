@@ -6010,6 +6010,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     } catch (e) { console.error('[demarrage] historique des prix', e); }
   }
 
+  /* Buffet tout sucré (Jean-Luc, 2026-12-04) : fiche créée une fois (server/buffet-tout-sucre.js) */
+  try { await require('./buffet-tout-sucre').creerBuffetToutSucre(store); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
+
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */
   A.get('/tarifs/comparatif', peut('prix'), wrap(async (req, res) => {

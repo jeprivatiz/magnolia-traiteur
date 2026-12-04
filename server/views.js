@@ -1424,7 +1424,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
   /* prix selon la contenance (corbeilles) : fourchette « 78,00 € – 156,00 € » */
   const gR = (p.groupes || []).find(g => g.radio && (g.options || []).length > 1);
   const prixMax = gR && p.prixCents != null ? p.prixCents + Math.max(...gR.options.map(o => o.supCents || 0)) : null;
-  const prixHaut = prixMax ? `${euros(p.prixCents)} – ${euros(prixMax)}` : prixTxt;
+  const prixHaut = prixMax && prixMax !== p.prixCents ? `${euros(p.prixCents)} – ${euros(prixMax)}` : prixTxt;
   const media = `
   <div class="gal${GAL_ANIMEE.includes(p.rubrique) ? ' gal-kb' : ''}" data-gal${GAL_ANIMEE.includes(p.rubrique) && photos.length + (p.video ? 1 : 0) > 1 ? ' data-gal-auto' : ''}>
     <div class="gal-main">${p.video ? `<video src="${esc(p.video.src)}" poster="${esc(p.video.poster || '')}" muted loop playsinline autoplay preload="metadata" data-gal-item></video>` : ''}
