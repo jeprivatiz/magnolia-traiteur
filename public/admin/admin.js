@@ -138,7 +138,7 @@
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */ };
+  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */ };
   const voitEcran = r => { const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
@@ -162,6 +162,7 @@
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
     ['agenda', 'Agenda'],
+    ['alertes', 'Gestion des alertes'], /* messages automatiques aux clients + alertes à l'équipe (Jean-Luc, 2026-12-04) */
     ['-'],
     ['catalogue', 'Catalogue'],
     ['lieux', 'Lieux'],
@@ -212,7 +213,7 @@
     }
     if (!session) return login();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, statistiques, tarifs, prepa, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils };
+    const views = { '': dashboard, statistiques, tarifs, prepa, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils, alertes };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -5972,13 +5973,13 @@
           <p class="muted sm">Par exemple tout le Buffet indien d’un coup. Le fournisseur est ajouté en premier (principal) sur chaque fiche ; les autres fournisseurs de la fiche sont gardés. 🔒 Jamais montré au client.</p>
           <div class="fcat-row"><label>Catégorie<select data-fccat>${fcatOptions(rubs, prods)}</select></label>
           <label>Fournisseur<select data-fcf>${smfOptions('')}</select><input data-fcfnew placeholder="Nom du nouveau fournisseur" hidden></label>
-          <label>Prix d’achat des fiches qui n’en ont pas <small>(facultatif)</small><span class="fcat-pct">= prix de vente ÷ (1 + <input data-fcpct inputmode="decimal" placeholder="30" aria-label="Pourcentage ajouté par Magnolia"> %)</span></label></div>
+          <label>Prix d’achat des fiches qui n’en ont pas <small>(facultatif)</small><span class="fcat-pct">= prix de vente ÷ (1 + <input data-fcpct inputmode="decimal" aria-label="Pourcentage ajouté par Magnolia"> %)</span></label></div>
           <p class="muted sm">Laissez le pourcentage vide pour ne toucher à aucun prix d’achat. Avec 30 %, une fiche vendue 13 € reçoit un prix d’achat de 10 € (même TVA des deux côtés, donc le calcul vaut en HT comme en TTC). Les prix d’achat déjà tapés ne changent jamais.</p>
           <button type="button" class="btn" data-fcok>Appliquer à la catégorie</button></details>
         <details class="fcat"><summary>🧮 Calculer le prix d’achat de toute une catégorie</summary>
           <p class="muted sm">Le prix d’achat est calculé à partir du prix de vente de chaque fiche. Les prix de vente ne changent pas. 🔒 Jamais montré au client.</p>
           <div class="fcat-row"><label>Catégorie<select data-accat>${fcatOptions(rubs, prods)}</select></label>
-          <label>Calcul<span class="fcat-pct">Prix d’achat HT = prix de vente HT − <input data-acpct inputmode="decimal" placeholder="40" aria-label="Pourcentage retiré"> %</span></label></div>
+          <label>Calcul<span class="fcat-pct">Prix d’achat HT = prix de vente HT − <input data-acpct inputmode="decimal" aria-label="Pourcentage retiré"> %</span></label></div>
           <label class="chk"><input type="checkbox" data-acrempl checked> Remplacer aussi les prix d’achat déjà tapés dans ces fiches</label>
           <p class="muted sm">Exemple avec 40 % : une fiche vendue 22,00 € TTC (20,00 € HT) reçoit un prix d’achat de 12,00 € HT.</p>
           <button type="button" class="btn" data-acok>Calculer sur la catégorie</button></details></section>` : ''}
@@ -7783,6 +7784,264 @@
     $('[data-hssms1]')?.addEventListener('click', async e => { const sel = $('[data-hsqui1]'), uid = sel.value; if (!uid) return; const nom = sel.selectedOptions[0].textContent.split(' · ')[0]; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/lien/' + uid, { method: 'POST', body: { sms: true } }); toast(x.live ? `Lien envoyé par SMS à ${nom}.` : `Mode test : le SMS pour ${nom} est noté dans « E-mails et SMS envoyés », rien n’est parti.`); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
     $('[data-hssmsall]')?.addEventListener('click', async e => { if (!confirm('Envoyer à chaque personne de l’équipe son lien personnel par SMS ?')) return; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/liens-sms', { method: 'POST', body: {} }); toast(`${x.envoyes.length} SMS ${x.live ? 'envoyé(s)' : 'noté(s) en mode test'}${x.rates.length ? ` · pas envoyé à : ${x.rates.map(y => y.nom + ' (' + y.raison + ')').join(', ')}` : ''}.`, !!x.rates.length); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
   }
+  /* ---------- Gestion des alertes (Jean-Luc, 2026-12-04) : #/alertes/<onglet> ----------
+     Règles lues de haut en bas, la première qui correspond s'applique (sinon la règle par défaut) ;
+     chaque règle : e-mail et/ou SMS au client (modèles modifiables) + alerte à l'équipe au texte choisi (server/gestion-alertes.js). */
+  const GAS = { d: null, onglet: 'regles', modele: { email: null, sms: null }, filtre: 'tout', pour: '', test: null, res: null };
+  const GA_ONGLETS = [['regles', '🔀 Règles automatiques'], ['emails', '✉️ Modèles d’e-mails'], ['sms', '💬 Modèles de SMS'], ['tester', '🧪 Tester'], ['historique', '📜 Historique des envois']];
+  const gaEur = v => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €';
+  const gaDate = d => d ? d.split('-').reverse().join('/') : '';
+  const gaNomSpe = v => { const x = (GAS.d.choix.specialites || []).find(s => s.v === v); return x ? x.nom : v; };
+  function gaChips(r) {
+    const k = r.criteres || {}, L = [];
+    if (k.type === 'contact') L.push('Simple question (Contact)'); else if (k.type === 'tous') L.push('Devis ou question');
+    if (k.evenements?.length) L.push('Événement : ' + k.evenements.join(' ou '));
+    if (k.montant?.op) L.push(`Montant ${k.montant.op === 'min' ? '≥' : '<'} ${gaEur(k.montant.val)} TTC`);
+    if (k.invites?.op) L.push(`Invités ${k.invites.op === 'min' ? '≥' : '<'} ${k.invites.val}`);
+    if (k.delai?.op) L.push(`Dans ${k.delai.op === 'moins' ? 'moins' : 'plus'} de ${k.delai.jours} j`);
+    if (k.du || k.au) L.push(k.du && k.au ? `Du ${gaDate(k.du)} au ${gaDate(k.au)}` : k.du ? `À partir du ${gaDate(k.du)}` : `Jusqu’au ${gaDate(k.au)}`);
+    if (k.specialites?.length) L.push('Spécialité : ' + k.specialites.map(gaNomSpe).join(' ou '));
+    if (k.origines?.length) L.push('Origine : ' + k.origines.map(o => GAS.d.choix.origines[o]).join(' ou '));
+    if (k.situation) L.push(GAS.d.choix.situations[k.situation]);
+    return L;
+  }
+  const gaModNom = (type, id) => (GAS.d.conf.modeles[type === 'sms' ? 'sms' : 'emails'].find(m => m.id === id) || {}).nom || '';
+  const gaCanal = c => c === 'email' ? 'e-mail' : c === 'les2' ? 'SMS + e-mail' : 'SMS';
+  function gaEquipeResume(e) {
+    const n = (e.qui || []).length + (e.tels ? e.tels.split(',').length : 0) + (e.emails ? e.emails.split(',').length : 0);
+    return !e.message ? '' : n ? `📣 Équipe : ${esc([...(e.qui || []), ...(e.tels ? e.tels.split(/,\s*/) : []), ...(e.emails ? e.emails.split(/,\s*/) : [])].join(', '))} · ${gaCanal(e.canal)}` : '<span class="ga-manque">📣 Équipe : aucune personne choisie</span>';
+  }
+  function gaCarte(r, i, n, defaut) {
+    const ch = defaut ? [] : gaChips(r);
+    const me = gaModNom('email', r.client.email), ms = gaModNom('sms', r.client.sms);
+    return `<li class="ga-r${r.actif ? '' : ' off'}${defaut ? ' def' : ''}" data-gar="${defaut ? 'defaut' : i}"${defaut ? '' : ' draggable="true"'}>
+      ${defaut ? '<span class="ga-poig" aria-hidden="true">★</span>' : '<span class="ga-poig" title="Glisser pour changer l’ordre" aria-hidden="true">⠿</span>'}<span class="ga-n">${defaut ? '' : '#' + (i + 1)}</span>
+      <div class="ga-rc"><b class="ga-rn">${esc(r.nom || 'Règle sans nom')}</b>${defaut ? ' <span class="pill">par défaut · sans critère</span>' : ''}
+        <div class="ga-chips">${defaut ? '<span class="ga-chip neutre">Quand aucune règle au-dessus ne correspond (demandes de devis)</span>' : ch.length ? ch.map(c => `<span class="ga-chip">${esc(c)}</span>`).join('') : '<span class="ga-chip neutre">Toutes les demandes de devis</span>'}</div>
+        <div class="ga-env"><span>✉️ ${me ? 'E-mail client : ' + esc(me) : '<i>e-mail habituel « demande bien reçue »</i>'}</span><span>💬 ${ms ? 'SMS client : ' + esc(ms) : '<i>pas de SMS au client</i>'}</span>${gaEquipeResume(r.equipe) ? `<span>${gaEquipeResume(r.equipe)}</span>` : '<span><i>pas d’alerte spéciale à l’équipe</i></span>'}</div></div>
+      <div class="ga-ra">${defaut ? '' : `<button type="button" class="ga-ic" data-gamonte="${i}" ${i ? '' : 'disabled'} title="Monter" aria-label="Monter">↑</button><button type="button" class="ga-ic" data-gadescend="${i}" ${i < n - 1 ? '' : 'disabled'} title="Descendre" aria-label="Descendre">↓</button>`}
+        <label class="ga-sw" title="${r.actif ? 'Allumée' : 'Éteinte'}"><input type="checkbox" data-gaactif="${defaut ? 'defaut' : i}" ${r.actif ? 'checked' : ''}><span></span></label>
+        <button type="button" class="ga-ic" data-gaedit="${defaut ? 'defaut' : i}" title="Modifier" aria-label="Modifier">✏️</button>${defaut ? '' : `<button type="button" class="ga-ic" data-gadup="${i}" title="Dupliquer" aria-label="Dupliquer">⧉</button><button type="button" class="ga-ic ga-del" data-gadel="${i}" title="Supprimer" aria-label="Supprimer">🗑</button>`}</div></li>`;
+  }
+  function gaPage(onglet) {
+    const d = GAS.d, C = d.conf, o = GA_ONGLETS.some(x => x[0] === onglet) ? onglet : 'regles';
+    GAS.onglet = o;
+    const allumees = C.regles.filter(r => r.actif).length + (C.defaut.actif ? 1 : 0);
+    const tete = `<section class="box ga-tete"><div class="ga-ti"><span class="ga-cloche" aria-hidden="true">🔔</span><div><h2>Messages automatiques aux clients et alertes à l’équipe</h2>
+      <p class="muted sm">À chaque nouvelle demande du site, les règles sont lues <b>de haut en bas</b> et <b>seule la première qui correspond</b> s’applique (glissez les règles pour changer l’ordre). Si aucune ne correspond, c’est la règle <b>par défaut</b>, en bas. Chaque règle peut envoyer un <b>e-mail et/ou un SMS au client</b>, et un <b>SMS et/ou un e-mail à l’équipe</b>. Montants en euros TTC.</p>
+      <p class="muted sm">Quand le devis part tout seul (demande complète), le client a déjà son devis par e-mail et SMS : la règle ne lui envoie rien de plus, mais l’alerte à l’équipe part. Les personnes prévenues par une règle ne reçoivent pas en plus l’alerte habituelle de <a href="#/equipe/alertes">Équipe &amp; activité › Qui prévenir</a>.</p></div></div>
+      <div class="ga-etat"><label class="ga-sw grand"><input type="checkbox" data-gageneral ${C.actif ? 'checked' : ''}><span></span></label><div><b>${C.actif ? 'Gestion des alertes allumée' : 'Gestion des alertes arrêtée'}</b><small>${C.actif ? `${allumees} règle${allumees > 1 ? 's' : ''} allumée${allumees > 1 ? 's' : ''}` : 'aucun message automatique ne part'}${d.brevo ? '' : ' · mode test : Brevo non branché'}</small></div></div>
+      ${!d.enregistre ? `<p class="ga-info">👋 <b>Règles et modèles prêts à l’emploi</b> (mariage, anniversaire, entreprise, gros devis, standard), <b>tous éteints</b> pour l’instant : relisez les textes, choisissez qui prévenir dans l’équipe, puis allumez les règles une par une.</p>` : ''}</section>`;
+    const tabs = `<nav class="df-tabs ga-tabs">${GA_ONGLETS.map(([k, l]) => `<a class="df-tab${k === o ? ' on' : ''}" href="#/alertes/${k}">${l}${k === 'regles' ? ` <small>${C.regles.length + 1}</small>` : k === 'emails' ? ` <small>${C.modeles.emails.length}</small>` : k === 'sms' ? ` <small>${C.modeles.sms.length}</small>` : ''}</a>`).join('')}</nav>`;
+    let corps = '';
+    if (o === 'regles') corps = `<section class="box"><div class="ga-th"><h2>Mes règles · ${C.regles.length}</h2><button type="button" class="btn" data-ganouv>+ Nouvelle règle</button></div>
+      <ul class="ga-liste" data-galiste>${C.regles.map((r, i) => gaCarte(r, i, C.regles.length)).join('')}</ul>
+      <ul class="ga-liste">${gaCarte(C.defaut, 0, 0, true)}</ul></section>`;
+    else if (o === 'emails' || o === 'sms') corps = gaModelesHtml(o === 'sms' ? 'sms' : 'email');
+    else if (o === 'tester') corps = gaTesterHtml();
+    else corps = gaHistoHtml();
+    return page('Gestion des alertes', '', tete + tabs + corps);
+  }
+  async function alertes(onglet) { GAS.d = await api(A + '/alertes-auto'); return gaPage(onglet); }
+  const gaMaj = () => { const y = scrollY; $('.content').innerHTML = gaPage(GAS.onglet); alertes.after(GAS.onglet); scrollTo(0, y); };
+  async function gaSauver(msg) {
+    try { const r = await api(A + '/alertes-auto', { method: 'PUT', body: { conf: GAS.d.conf } }); GAS.d.conf = r.conf; GAS.d.enregistre = true; toast(msg || 'Enregistré.'); gaMaj(); return true; }
+    catch (e) { toast(e.message, true); return false; }
+  }
+  /* ---------- fenêtre « Modifier la règle » ---------- */
+  const GA_VIDE = () => ({ id: '', nom: '', actif: true, criteres: { evenements: [], montant: { op: '', val: null }, invites: { op: '', val: null }, delai: { op: '', jours: null }, du: '', au: '', specialites: [], origines: [], situation: '', type: 'devis' }, client: { email: '', sms: '' }, equipe: { qui: [], tels: '', emails: '', canal: 'sms', message: '⚠ Demande {evenement} reçue : {nom}, {invites} pers. le {date} ({montant}). Appelez au {telephone}.' } });
+  const gaVarsHtml = (cible, quoi) => `<div class="ga-vars" data-gavars="${cible}"><span class="muted sm">Insérer :</span>${GAS.d.variables.filter(v => quoi === 'equipe' || v.k !== 'lienDemande').map(v => `<button type="button" class="ga-var" data-var="${v.k}" title="${esc(v.d)}">{${v.k}}</button>`).join('')}</div>`;
+  function gaRegleForm(r, defaut) {
+    const k = r.criteres, C = GAS.d.conf, ch = GAS.d.choix;
+    const opSel = (name, x, lab) => `<select data-gk="${name}.op"><option value="">Peu importe</option><option value="min"${x.op === 'min' ? ' selected' : ''}>${lab[0]}</option><option value="max"${x.op === 'max' ? ' selected' : ''}>${lab[1]}</option></select>`;
+    const evs = [...new Set([...ch.evenements, ...k.evenements])];
+    const spes = ch.specialites;
+    const crit = defaut ? '<p class="ga-info">La règle par défaut n’a pas de critère : elle sert pour toutes les demandes de devis qu’aucune règle au-dessus ne prend.</p>' : `
+      <h3 class="ga-h3">🔎 Quand s’applique-t-elle ? <small class="muted">(tous les critères remplis doivent correspondre ; laissez vide = peu importe)</small></h3>
+      <div class="g2"><label>Type de demande<select data-gk="type">${Object.entries(ch.types).map(([v, l]) => `<option value="${v}"${k.type === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>Situation<select data-gk="situation">${Object.entries(ch.situations).map(([v, l]) => `<option value="${v}"${k.situation === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+      <div class="ga-champ"><span class="ga-lab">Type d’événement <small>(une case ou plusieurs ; « Anniversaire » compte aussi « Anniversaire 50 ans » ; « Entreprise » compte toute demande de la page Entreprises)</small></span><div class="ga-cases">${evs.map(e => `<label class="ga-case${k.evenements.includes(e) ? ' on' : ''}"><input type="checkbox" data-gev value="${esc(e)}" ${k.evenements.includes(e) ? 'checked' : ''}>${esc(e)}</label>`).join('')}</div></div>
+      <div class="g2"><label>Montant estimé TTC<span class="ga-pair">${opSel('montant', k.montant, ['d’au moins', 'de moins de'])}<input data-gk="montant.val" inputmode="decimal" value="${k.montant.val ?? ''}"><span>€</span></span></label>
+        <label>Nombre d’invités<span class="ga-pair">${opSel('invites', k.invites, ['au moins', 'moins de'])}<input data-gk="invites.val" inputmode="numeric" value="${k.invites.val ?? ''}" placeholder="40"><span>pers.</span></span></label>
+        <label>Date de l’événement dans…<span class="ga-pair"><select data-gk="delai.op"><option value="">Peu importe</option><option value="moins"${k.delai.op === 'moins' ? ' selected' : ''}>moins de</option><option value="plus"${k.delai.op === 'plus' ? ' selected' : ''}>plus de</option></select><input data-gk="delai.jours" inputmode="numeric" value="${k.delai.jours ?? ''}" placeholder="30"><span>jours</span></span></label>
+        <label>Date de l’événement entre<span class="ga-pair"><input type="date" data-gk="du" value="${esc(k.du)}"><span>et</span><input type="date" data-gk="au" value="${esc(k.au)}"></span></label></div>
+      <div class="ga-champ"><span class="ga-lab">Spécialité dans la sélection <small>(au moins une)</small></span><details class="ga-dd"><summary data-gasperes>${k.specialites.length ? esc(k.specialites.map(gaNomSpe).join(', ')) : 'Peu importe'}</summary><div class="ga-ddl">${spes.map(s => `<label class="ga-ddi${s.dans ? ' sous' : ''}"><input type="checkbox" data-gspe value="${esc(s.v)}" ${k.specialites.includes(s.v) ? 'checked' : ''}> ${esc(s.nom)}${s.dans ? ` <small class="muted">${esc(s.dans)}</small>` : ''}</label>`).join('')}</div></details></div>
+      <div class="ga-champ"><span class="ga-lab">Origine de la demande</span><div class="ga-cases">${Object.entries(ch.origines).map(([v, l]) => `<label class="ga-case${k.origines.includes(v) ? ' on' : ''}"><input type="checkbox" data-gor value="${v}" ${k.origines.includes(v) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div></div>
+      <p class="ga-phrase" data-gaphrase></p>`;
+    const optMod = (L, cur, aucun) => `<option value="">${aucun}</option>${L.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.nom)}</option>`).join('')}`;
+    const qui = new Set(r.equipe.qui);
+    const pers = [...ch.personnes]; for (const n of r.equipe.qui) if (!pers.some(p => p.nom === n)) pers.push({ nom: n, tel: '', email: '' });
+    return `<div class="g2"><label>Nom de la règle<input data-gk="nom" value="${esc(r.nom)}" placeholder="ex. Mariage de plus de 100 personnes" maxlength="100"></label>
+        <label class="ga-actif"><span>Règle allumée</span><span class="ga-sw"><input type="checkbox" data-gk="actif" ${r.actif ? 'checked' : ''}><span></span></span></label></div>
+      ${crit}
+      <h3 class="ga-h3">📩 Au client <small class="muted">(envoyé aussitôt la demande reçue, sauf si son devis est déjà parti tout seul)</small></h3>
+      <div class="g2"><label>E-mail<select data-gk="client.email">${optMod(C.modeles.emails, r.client.email, '— E-mail habituel « demande bien reçue » —')}</select><small class="muted">Le modèle choisi remplace l’e-mail habituel. <a href="#/alertes/emails" data-gaallermod="email">Voir / modifier les modèles</a></small></label>
+        <label>SMS<select data-gk="client.sms">${optMod(C.modeles.sms, r.client.sms, '— Pas de SMS au client —')}</select><small class="muted">Finit toujours par l’adresse du site. <a href="#/alertes/sms" data-gaallermod="sms">Voir / modifier les modèles</a></small></label></div>
+      <h3 class="ga-h3">📣 À l’équipe <small class="muted">(alerte interne)</small></h3>
+      <div class="ga-champ"><span class="ga-lab">Qui prévenir</span><div class="ga-cases">${pers.map(p => `<label class="ga-case${qui.has(p.nom) ? ' on' : ''}"><input type="checkbox" data-gqui value="${esc(p.nom)}" ${qui.has(p.nom) ? 'checked' : ''}>${esc(p.nom)}<small>${p.tel ? '📱' : '<span class="ga-manque" title="Pas de portable">📱?</span>'} ${p.email ? '✉️' : ''}</small></label>`).join('') || '<span class="muted sm">Ajoutez d’abord des personnes dans Équipe &amp; activité › Alertes.</span>'}</div></div>
+      <div class="g2"><label>Autres portables <small>(séparés par des virgules)</small><input data-gk="equipe.tels" value="${esc(r.equipe.tels)}" placeholder="06 12 34 56 78"></label><label>Autres e-mails<input data-gk="equipe.emails" value="${esc(r.equipe.emails)}" placeholder="prenom@magnoliatraiteur.fr"></label></div>
+      <div class="ga-canaux">${[['sms', '💬 SMS seul', 'Un SMS sur le portable'], ['email', '✉️ E-mail seul', 'Un e-mail'], ['les2', '💬 + ✉️ Les deux', 'SMS et e-mail en même temps']].map(([v, t, s]) => `<label class="ga-canal${r.equipe.canal === v ? ' on' : ''}"><input type="radio" name="gacanal" data-gk="equipe.canal" value="${v}" ${r.equipe.canal === v ? 'checked' : ''}><b>${t}</b><small>${s}</small></label>`).join('')}</div>
+      <div class="df-smsz ga-smsz"><div><label>Message à l’équipe<textarea data-gk="equipe.message" id="gaMsgEq" rows="4" maxlength="600" placeholder="⚠ Demande mariage reçue : {nom}… (vide = pas d’alerte spéciale)">${esc(r.equipe.message)}</textarea></label>${gaVarsHtml('gaMsgEq', 'equipe')}<p class="df-cpt" data-gacpteq></p><p class="muted sm">Le lien de la demande dans le back-office est ajouté à la fin du SMS. Laissez vide pour ne pas envoyer d’alerte spéciale (l’alerte habituelle de « Qui prévenir » part alors).</p></div>
+        <div class="df-mini"><div class="df-mini-h"><b>Magnolia</b>SMS à l’équipe</div><div class="df-mini-b" data-gamini></div></div></div>`;
+  }
+  function gaLireRegle(f, r) {
+    const v = k => f.querySelector(`[data-gk="${k}"]`);
+    const val = k => v(k)?.value ?? '';
+    r.nom = val('nom').trim(); r.actif = !!v('actif')?.checked;
+    if (v('type')) {
+      const k = r.criteres;
+      k.type = val('type'); k.situation = val('situation');
+      k.evenements = [...f.querySelectorAll('[data-gev]:checked')].map(x => x.value);
+      k.montant = { op: val('montant.op'), val: val('montant.val') === '' ? null : parseFloat(val('montant.val').replace(/\s/g, '').replace(',', '.')) };
+      k.invites = { op: val('invites.op'), val: val('invites.val') === '' ? null : parseInt(val('invites.val'), 10) };
+      k.delai = { op: val('delai.op'), jours: val('delai.jours') === '' ? null : parseInt(val('delai.jours'), 10) };
+      k.du = val('du'); k.au = val('au');
+      k.specialites = [...f.querySelectorAll('[data-gspe]:checked')].map(x => x.value);
+      k.origines = [...f.querySelectorAll('[data-gor]:checked')].map(x => x.value);
+    }
+    r.client = { email: val('client.email'), sms: val('client.sms') };
+    r.equipe = { qui: [...f.querySelectorAll('[data-gqui]:checked')].map(x => x.value), tels: val('equipe.tels'), emails: val('equipe.emails'), canal: f.querySelector('[data-gk="equipe.canal"]:checked')?.value || 'sms', message: val('equipe.message') };
+    return r;
+  }
+  function gaInserer(ta, txt) { const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + txt + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + txt.length; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+  function gaOuvrirRegle(i) {
+    const C = GAS.d.conf, defaut = i === 'defaut';
+    const r = JSON.parse(JSON.stringify(defaut ? C.defaut : i === 'nouvelle' ? GA_VIDE() : C.regles[+i]));
+    const m = document.createElement('div'); m.className = 'modal ga-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="modal-in ga-mi"><div class="bh ga-mh"><h2>${i === 'nouvelle' ? 'Nouvelle règle' : 'Modifier · ' + esc(r.nom || 'règle')}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div><form class="ga-form" novalidate>${gaRegleForm(r, defaut)}</form>
+      <div class="ga-mf"><button type="button" class="btn ghost" data-x>Annuler</button><button type="button" class="btn" data-gaok>💾 Enregistrer la règle</button></div></div>`;
+    document.body.append(m); document.body.style.overflow = 'hidden';
+    const f = $('form', m), fermer = () => { m.remove(); document.body.style.overflow = ''; };
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) fermer(); });
+    addEventListener('hashchange', fermer, { once: true });
+    const phrase = () => { const p = $('[data-gaphrase]', f); if (!p) return; const ch = gaChips(gaLireRegle(f, JSON.parse(JSON.stringify(r)))); p.innerHTML = ch.length ? 'Cette règle s’applique aux demandes : <b>' + ch.map(esc).join(' · ') + '</b>.' : 'Sans critère : cette règle prend <b>toutes les demandes de devis</b> (mettez-la en bas de la liste).'; const sm = $('[data-gasperes]', f); if (sm) { const L = [...f.querySelectorAll('[data-gspe]:checked')].map(x => gaNomSpe(x.value)); sm.textContent = L.length ? L.join(', ') : 'Peu importe'; } };
+    let t = 0, n = 0;
+    const mini = () => { clearTimeout(t); t = setTimeout(async () => { const k = ++n; const txt = $('[data-gk="equipe.message"]', f).value; try { const r2 = await api(A + '/alertes-auto/apercu', { method: 'POST', body: { type: 'sms', equipe: true, texte: txt } }); if (k !== n) return; $('[data-gamini]', f).textContent = txt.trim() ? r2.texte + ' https://…/admin#/demandes/…' : ''; $('[data-gacpteq]', f).textContent = txt.trim() ? `${r2.car} caractères · environ ${r2.sms + 1} SMS avec le lien de la demande` : 'Pas d’alerte spéciale : l’alerte habituelle part.'; } catch { /* */ } }, 300); };
+    f.addEventListener('input', e => { if (e.target.matches('[data-gev],[data-gor],[data-gqui],[name=gacanal]')) { e.target.closest('.ga-case,.ga-canal') && (e.target.type === 'radio' ? f.querySelectorAll('.ga-canal').forEach(c => c.classList.toggle('on', c.contains(f.querySelector('[name=gacanal]:checked')))) : e.target.closest('.ga-case').classList.toggle('on', e.target.checked)); } phrase(); if (e.target.matches('[data-gk="equipe.message"]')) mini(); });
+    f.addEventListener('change', () => phrase());
+    f.addEventListener('click', e => { const b = e.target.closest('[data-var]'); if (b) gaInserer($('#' + b.closest('[data-gavars]').dataset.gavars, f), '{' + b.dataset.var + '}'); const al = e.target.closest('[data-gaallermod]'); if (al) fermer(); });
+    phrase(); mini();
+    $('[data-gaok]', m).addEventListener('click', async () => {
+      gaLireRegle(f, r);
+      if (!r.nom && !defaut) { toast('Donnez un nom à la règle.', true); $('[data-gk=nom]', f).focus(); return; }
+      if (r.actif && !r.client.email && !r.client.sms && !(r.equipe.message && (r.equipe.qui.length || r.equipe.tels || r.equipe.emails))) toast('Attention : cette règle n’envoie rien (ni au client, ni à l’équipe).', true);
+      if (defaut) C.defaut = r; else if (i === 'nouvelle') C.regles.push(r); else C.regles[+i] = r;
+      if (await gaSauver(i === 'nouvelle' ? 'Règle ajoutée (en bas de la liste : glissez-la à sa place).' : 'Règle enregistrée.')) fermer();
+    });
+    setTimeout(() => $('[data-gk=nom]', f)?.focus(), 50);
+  }
+  /* ---------- modèles d'e-mails et de SMS ---------- */
+  function gaModelesHtml(type) {
+    const C = GAS.d.conf, L = type === 'sms' ? C.modeles.sms : C.modeles.emails;
+    const cur = L.find(m => m.id === GAS.modele[type]) || null;
+    const util = id => [...C.regles, C.defaut].filter(r => r.client.email === id || r.client.sms === id).map(r => r.nom || 'Règle');
+    const ligne = m => { const u = util(m.id); return `<li class="ga-m${cur?.id === m.id ? ' on' : ''}" data-gamod="${esc(m.id)}" tabindex="0"><span class="ga-mi-ic" aria-hidden="true">${type === 'sms' ? '💬' : '✉️'}</span><div><b>${esc(m.nom)}</b><small>${esc((type === 'sms' ? m.texte : m.objet).replace(/\s+/g, ' ').slice(0, 160))}</small>${type === 'sms' ? `<small class="ga-cpt" data-gacptl="${esc(m.id)}"></small>` : ''}</div><span class="pill ${u.length ? 'd-accepte' : ''}">${u.length ? 'utilisé par ' + u.length + ' règle' + (u.length > 1 ? 's' : '') : 'pas utilisé'}</span></li>`; };
+    const vars = `<p class="muted sm">Variables : ${GAS.d.variables.filter(v => v.k !== 'lienDemande').map(v => `<code title="${esc(v.d)}">{${v.k}}</code>`).join(' ')} · remplacées par les infos de la demande.</p>`;
+    const ed = !cur ? `<section class="box"><p class="muted">Choisissez un modèle dans la liste pour le lire et le modifier, ou créez-en un nouveau.</p></section>` : `<section class="box ga-ed" data-gaed="${esc(cur.id)}"><div class="ga-th"><h2>${esc(cur.nom)}</h2><span class="muted sm">${util(cur.id).length ? 'Utilisé par : ' + esc(util(cur.id).join(', ')) : 'Pas encore utilisé par une règle'}</span></div>
+      <label>Nom du modèle<input data-gm="nom" value="${esc(cur.nom)}" maxlength="80"></label>
+      ${type === 'sms' ? `<div class="df-smsz"><div><label>Texte du SMS<textarea data-gm="texte" id="gaTxt" rows="7" maxlength="612">${esc(cur.texte)}</textarea></label>${gaVarsHtml('gaTxt', 'client')}<p class="df-cpt" data-gacpt></p><p class="muted sm">L’adresse du site (${esc(GAS.d.lienSms || 'magnoliatraiteur.fr')}) est ajoutée à la fin si le texte n’en a pas. Les variables comptent avec leur vraie longueur (ex. {date} = « samedi 12 juin 2027 »).</p></div>
+          <div class="df-mini"><div class="df-mini-h"><b>Magnolia</b>Aperçu avec Marie DUPONT</div><div class="df-mini-b" data-gamini></div></div></div>`
+        : `<label>Objet<input data-gm="objet" value="${esc(cur.objet)}" maxlength="200"></label>
+        <div class="ga-edcols"><div><label>Texte de l’e-mail<textarea data-gm="corps" id="gaTxt" rows="16" maxlength="8000">${esc(cur.corps)}</textarea></label><div class="ga-vars"><button type="button" class="ga-var gras" data-gagras title="Mettre en gras le texte sélectionné">G</button></div>${gaVarsHtml('gaTxt', 'client')}<p class="muted sm">Une ligne vide = nouveau paragraphe. <b>**texte**</b> = gras. Lignes commençant par « - » = liste à puces. Les liens (https://…) deviennent cliquables.</p></div>
+          <div class="ga-apm"><p class="muted sm">Aperçu avec Marie DUPONT, mariage du samedi 12 juin 2027 :</p><div class="ga-objet" data-gaobj></div><iframe title="Aperçu de l’e-mail" data-gaifr sandbox="allow-same-origin"></iframe></div></div>`}
+      <div class="ga-essai"><input ${type === 'sms' ? 'type="tel" data-gaessai placeholder="Votre portable pour un essai"' : 'type="email" data-gaessai placeholder="Votre e-mail pour un essai (sinon celui du compte)"'}><button type="button" class="btn ghost sm" data-gaenvessai>📨 M’envoyer un essai</button></div>
+      <div class="ga-mf"><button type="button" class="btn ghost danger sm" data-gamsuppr>🗑 Supprimer</button><button type="button" class="btn ghost sm" data-gamdup>⧉ Dupliquer</button><button type="button" class="btn" data-gamsave>💾 Enregistrer le modèle</button></div>${vars}</section>`;
+    return `<div class="ga-mods"><section class="box"><div class="ga-th"><h2>${type === 'sms' ? 'Modèles de SMS' : 'Modèles d’e-mails'} (${L.length})</h2><button type="button" class="btn sm" data-ganouvmod>+ Nouveau</button></div><ul class="ga-mliste">${L.map(ligne).join('')}</ul></section>${ed}</div>`;
+  }
+  function gaLireModele(type) {
+    const ed = $('[data-gaed]'); if (!ed) return null;
+    const L = GAS.d.conf.modeles[type === 'sms' ? 'sms' : 'emails'], m = L.find(x => x.id === ed.dataset.gaed);
+    $$('[data-gm]', ed).forEach(x => { m[x.dataset.gm] = x.value; });
+    return m;
+  }
+  function gaBindModeles(type) {
+    const C = GAS.d.conf, L = C.modeles[type === 'sms' ? 'sms' : 'emails'];
+    $$('[data-gamod]').forEach(li => { const ouvrir = () => { if ($('[data-gaed]')) gaLireModele(type); GAS.modele[type] = li.dataset.gamod; gaMaj(); $('[data-gaed]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; li.addEventListener('click', ouvrir); li.addEventListener('keydown', e => { if (e.key === 'Enter') ouvrir(); }); });
+    $('[data-ganouvmod]')?.addEventListener('click', () => { const id = (type === 'sms' ? 's-' : 'e-') + Date.now().toString(36); L.push(type === 'sms' ? { id, nom: 'Nouveau SMS', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date}. Magnolia Traiteur {telMagnolia}' } : { id, nom: 'Nouvel e-mail', objet: 'Votre demande {ref} est bien reçue', corps: 'Bonjour {prenom},\n\nMerci pour votre demande pour le **{date}**.\n\nSuivi de votre demande : {lien}\n\nÀ très vite,\nL’équipe Magnolia Traiteur\n**{telMagnolia}**' }); GAS.modele[type] = id; gaSauver('Modèle créé : modifiez-le ci-dessous.'); });
+    if (type === 'sms') L.forEach(m => { api(A + '/alertes-auto/apercu', { method: 'POST', body: { type: 'sms', texte: m.texte } }).then(r => { const x = $(`[data-gacptl="${CSS.escape(m.id)}"]`); if (x) x.innerHTML = `${r.car} caractères · <b class="${r.sms > 2 ? 'ga-manque' : ''}">${r.sms} SMS</b>${r.unicode ? ' (caractère spécial)' : ''}`; }).catch(() => {}); });
+    const ed = $('[data-gaed]'); if (!ed) return;
+    let t = 0, n = 0;
+    const apercu = () => { clearTimeout(t); t = setTimeout(async () => { const k = ++n; const m = { ...gaLireModele(type) }; try {
+      if (type === 'sms') { const r = await api(A + '/alertes-auto/apercu', { method: 'POST', body: { type: 'sms', texte: m.texte } }); if (k !== n) return; $('[data-gamini]').textContent = r.texte; $('[data-gacpt]').innerHTML = `${r.car} caractères · <b>${r.sms} SMS par client</b>${r.unicode ? ' · un caractère spécial (’ « » ê â ô î ç, émoji…) fait passer le SMS à 70 caractères' : ''}`; }
+      else { const r = await api(A + '/alertes-auto/apercu', { method: 'POST', body: { type: 'email', modele: m } }); if (k !== n) return; $('[data-gaobj]').textContent = 'Objet : ' + r.objet; $('[data-gaifr]').srcdoc = r.html; }
+    } catch { /* */ } }, 350); };
+    ed.addEventListener('input', apercu); apercu();
+    ed.addEventListener('click', e => { const b = e.target.closest('[data-var]'); if (b) gaInserer($('#gaTxt'), '{' + b.dataset.var + '}'); if (e.target.closest('[data-gagras]')) { const ta = $('#gaTxt'), a = ta.selectionStart, z = ta.selectionEnd; if (a === z) return toast('Sélectionnez d’abord le texte à mettre en gras.', true); ta.value = ta.value.slice(0, a) + '**' + ta.value.slice(a, z) + '**' + ta.value.slice(z); ta.dispatchEvent(new Event('input', { bubbles: true })); } });
+    $('[data-gamsave]').addEventListener('click', () => { gaLireModele(type); gaSauver('Modèle enregistré.'); });
+    $('[data-gamdup]').addEventListener('click', () => { const m = gaLireModele(type), id = (type === 'sms' ? 's-' : 'e-') + Date.now().toString(36); L.push({ ...m, id, nom: m.nom + ' (copie)' }); GAS.modele[type] = id; gaSauver('Modèle dupliqué.'); });
+    $('[data-gamsuppr]').addEventListener('click', () => { const id = ed.dataset.gaed, u = [...C.regles, C.defaut].filter(r => r.client.email === id || r.client.sms === id); if (u.length) return toast('Ce modèle est utilisé par : ' + u.map(r => r.nom).join(', ') + '. Choisissez un autre modèle dans ces règles avant de le supprimer.', true); if (!confirm('Supprimer ce modèle ?')) return; L.splice(L.findIndex(x => x.id === id), 1); GAS.modele[type] = null; gaSauver('Modèle supprimé.'); });
+    $('[data-gaenvessai]').addEventListener('click', async () => { const m = gaLireModele(type), dest = $('[data-gaessai]').value.trim(); try { const r = await api(A + '/alertes-auto/essai', { method: 'POST', body: type === 'sms' ? { type: 'sms', texte: m.texte, tel: dest } : { type: 'email', modele: m, email: dest } }); toast(r.test ? 'Mode test : l’essai est noté, rien n’est vraiment parti (Brevo non branché).' : type === 'sms' ? 'SMS d’essai envoyé.' : 'E-mail d’essai envoyé à ' + r.to + '.'); } catch (e) { toast(e.message, true); } });
+  }
+  /* ---------- Tester ---------- */
+  function gaTesterHtml() {
+    const ch = GAS.d.choix, t = GAS.test || { type: 'devis', evenement: 'Mariage', montant: '6 000', invites: 120, date: new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10), specialite: '', origine: 'site', situation: 'incomplete', nom: 'Marie Dupont' };
+    GAS.test = t;
+    return `<section class="box"><h2>🧪 Tester une demande imaginaire</h2><p class="muted sm">Remplissez une demande comme si elle venait du site : vous voyez quelle règle part, et les messages exacts que recevraient le client et l’équipe. <b>Rien n’est envoyé.</b></p>
+      <div class="ga-testf"><label>Type de demande<select data-gt="type"><option value="devis">Demande de devis</option><option value="contact"${t.type === 'contact' ? ' selected' : ''}>Simple question</option></select></label>
+        <label>Événement<select data-gt="evenement">${ch.evenements.map(e => `<option${e === t.evenement ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
+        <label>Montant estimé TTC<span class="ga-pair"><input data-gt="montant" inputmode="decimal" value="${esc(t.montant)}"><span>€</span></span></label>
+        <label>Nombre d’invités<input data-gt="invites" inputmode="numeric" value="${esc(t.invites)}"></label>
+        <label>Date de l’événement<input type="date" data-gt="date" value="${esc(t.date)}"></label>
+        <label>Spécialité<select data-gt="specialite"><option value="">Aucune en particulier</option>${ch.specialites.map(s => `<option value="${esc(s.v)}"${s.v === t.specialite ? ' selected' : ''}>${s.dans ? '— ' : ''}${esc(s.nom)}</option>`).join('')}</select></label>
+        <label>Origine<select data-gt="origine">${Object.entries(ch.origines).map(([v, l]) => `<option value="${v}"${v === t.origine ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>Situation<select data-gt="situation"><option value="incomplete">Devis à préparer à la main</option><option value="auto"${t.situation === 'auto' ? ' selected' : ''}>Devis parti tout seul</option></select></label>
+        <label>Prénom et nom du client<input data-gt="nom" value="${esc(t.nom)}"></label></div>
+      <div class="row"><button type="button" class="btn" data-gatester>🧪 Voir ce qui partirait</button></div></section><div data-gares aria-live="polite">${GAS.res ? gaResHtml(GAS.res) : ''}</div>`;
+  }
+  function gaResHtml(r) {
+    const st = { ok: ['✅', 'correspond : elle s’applique'], non: ['✗', 'ne correspond pas'], sautee: ['·', 'pas lue : une règle au-dessus s’applique déjà'], inactive: ['○', 'éteinte'], arret: ['○', 'gestion des alertes arrêtée'] };
+    const det = `<ol class="ga-det">${r.detail.map(x => `<li class="${x.statut}"><b>${st[x.statut][0]} ${esc(x.nom)}</b> <small class="muted">${st[x.statut][1]}</small>${x.conditions.length ? `<ul>${x.conditions.map(c => `<li class="${c.ok ? 'ok' : 'non'}">${c.ok ? '✓' : '✗'} ${esc(c.txt)}</li>`).join('')}</ul>` : ''}</li>`).join('')}${r.parDefaut ? '<li class="ok"><b>✅ Règle par défaut</b> <small class="muted">aucune règle au-dessus ne correspond</small></li>' : ''}</ol>`;
+    if (!r.regle) return `<section class="box ga-resb"><h2>Résultat : aucune règle ne s’applique</h2><p class="muted sm">Le client reçoit l’e-mail habituel « demande bien reçue », et l’équipe l’alerte habituelle de « Qui prévenir ».</p>${det}</section>`;
+    return `<section class="box ga-resb hl"><h2>Résultat : la règle « ${esc(r.regle.nom)} » s’applique</h2>${det}</section>
+      <div class="ga-rescols"><section class="box"><h2>📩 Au client</h2>${r.clientBloque ? '<p class="ga-info">Le devis est parti tout seul : le client a déjà son devis par e-mail et SMS, la règle ne lui envoie rien de plus.</p>' : ''}
+        ${r.sms ? `<p class="muted sm">SMS « ${esc(r.sms.modele)} » · ${r.sms.car} caractères · ${r.sms.sms} SMS</p><div class="df-mini ga-mini-c"><div class="df-mini-h"><b>Magnolia</b>SMS</div><div class="df-mini-b">${esc(r.sms.texte)}</div></div>` : '<p class="muted sm">Pas de SMS au client.</p>'}
+        ${r.email ? `<p class="muted sm">E-mail « ${esc(r.email.modele)} » · Objet : <b>${esc(r.email.objet)}</b></p><iframe class="ga-resifr" title="Aperçu de l’e-mail" data-gasrc="email" sandbox="allow-same-origin"></iframe>` : '<p class="muted sm">E-mail habituel « demande bien reçue ».</p>'}</section>
+        <section class="box"><h2>📣 À l’équipe</h2>${r.equipe ? `<p class="muted sm">${gaCanal(r.equipe.canal)} à :</p><ul class="ga-dest">${r.equipe.destinataires.map(x => `<li><b>${esc(x.nom)}</b> <small>${esc([x.tel, x.email].filter(Boolean).join(' · '))}</small>${x.manque.length ? ` <span class="pill d-refuse">⚠ pas de ${x.manque.join(' ni d’')}</span>` : ''}</li>`).join('') || '<li class="ga-manque">Personne : choisissez qui prévenir dans la règle.</li>'}</ul><div class="df-mini ga-mini-c"><div class="df-mini-h"><b>Magnolia</b>SMS à l’équipe</div><div class="df-mini-b">${esc(r.equipe.texte)} https://…/admin#/demandes/…</div></div>` : '<p class="muted sm">Pas d’alerte spéciale : l’alerte habituelle de « Qui prévenir » part.</p>'}</section></div>`;
+  }
+  /* ---------- Historique ---------- */
+  function gaHistoHtml() {
+    const H = GAS.d.historique || [];
+    const nb = f => H.filter(f).length;
+    const F = { tout: () => true, envoye: x => x.statut === 'envoye', erreur: x => x.statut === 'erreur', test: x => x.statut === 'test' };
+    const L = H.filter(F[GAS.filtre] || F.tout).filter(x => !GAS.pour || x.pour === GAS.pour);
+    const quand = at => new Date(at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return `<section class="box"><div class="ga-th"><h2>📜 Historique des envois · ${H.length}</h2><div class="ga-filtres">${[['tout', 'Tout'], ['envoye', 'Envoyé'], ['erreur', 'Erreur'], ['test', 'Mode test']].map(([k, l]) => `<button type="button" class="ga-f${GAS.filtre === k ? ' on' : ''}" data-gaf="${k}">${l} <small>${nb(F[k])}</small></button>`).join('')}<select data-gapour><option value="">Client et équipe</option><option value="client"${GAS.pour === 'client' ? ' selected' : ''}>Au client</option><option value="equipe"${GAS.pour === 'equipe' ? ' selected' : ''}>À l’équipe</option></select></div></div>
+      ${L.length ? `<ul class="ga-histo">${L.map(x => `<li class="${x.statut}"><span class="ga-hst" title="${x.statut === 'envoye' ? 'Envoyé' : x.statut === 'erreur' ? 'Erreur' : 'Mode test'}">${x.statut === 'envoye' ? '✓' : x.statut === 'erreur' ? '!' : '○'}</span><div><b>${esc(x.regle)}</b> <span class="pill">${x.canal === 'sms' ? '💬 SMS' : '✉️ e-mail'}</span> <span class="pill ${x.pour === 'client' ? 'd-accepte' : 'd-envoye'}">${x.pour === 'client' ? 'au client' : 'à l’équipe'}</span> → <span class="mono">${esc(x.a)}</span>${x.nom && x.nom !== x.a ? ' · ' + esc(x.nom) : ''}
+        <small class="muted">${quand(x.at)} · ${x.demandeId ? `<a href="#/demandes/${esc(x.demandeId)}">demande ${esc(x.ref)}</a>` : esc(x.ref)} · ${esc(x.client)}${x.modele ? ' · modèle « ' + esc(x.modele) + ' »' : ''}</small>${x.erreur ? `<small class="err">${esc(x.erreur)}</small>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">Aucun envoi pour l’instant. Ils apparaîtront ici dès qu’une règle allumée enverra un message.</p>'}</section>`;
+  }
+  alertes.after = onglet => {
+    const C = GAS.d.conf, o = GAS.onglet;
+    $('[data-gageneral]')?.addEventListener('change', e => { C.actif = e.target.checked; gaSauver(C.actif ? 'Gestion des alertes allumée.' : 'Gestion des alertes arrêtée : aucun message automatique ne part.'); });
+    if (o === 'regles') {
+      $('[data-ganouv]')?.addEventListener('click', () => gaOuvrirRegle('nouvelle'));
+      $$('[data-gaedit]').forEach(b => b.addEventListener('click', () => gaOuvrirRegle(b.dataset.gaedit)));
+      $$('.ga-r .ga-rc').forEach(x => x.addEventListener('dblclick', () => gaOuvrirRegle(x.closest('[data-gar]').dataset.gar)));
+      $$('[data-gaactif]').forEach(b => b.addEventListener('change', () => { const r = b.dataset.gaactif === 'defaut' ? C.defaut : C.regles[+b.dataset.gaactif]; r.actif = b.checked; gaSauver(`« ${r.nom} » ${r.actif ? 'allumée' : 'éteinte'}.`); }));
+      $$('[data-gadel]').forEach(b => b.addEventListener('click', () => { const r = C.regles[+b.dataset.gadel]; if (!confirm(`Supprimer la règle « ${r.nom} » ?`)) return; C.regles.splice(+b.dataset.gadel, 1); gaSauver('Règle supprimée.'); }));
+      $$('[data-gadup]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.gadup, r = JSON.parse(JSON.stringify(C.regles[i])); r.id = 'r' + Date.now().toString(36); r.nom += ' (copie)'; r.actif = false; C.regles.splice(i + 1, 0, r); gaSauver('Règle dupliquée (éteinte).'); }));
+      const bouger = (i, j) => { const [r] = C.regles.splice(i, 1); C.regles.splice(j, 0, r); gaSauver('Ordre enregistré.'); };
+      $$('[data-gamonte]').forEach(b => b.addEventListener('click', () => bouger(+b.dataset.gamonte, +b.dataset.gamonte - 1)));
+      $$('[data-gadescend]').forEach(b => b.addEventListener('click', () => bouger(+b.dataset.gadescend, +b.dataset.gadescend + 1)));
+      let de = null;
+      $$('[data-galiste] .ga-r').forEach(li => {
+        li.addEventListener('dragstart', e => { de = +li.dataset.gar; li.classList.add('glisse'); e.dataTransfer.effectAllowed = 'move'; });
+        li.addEventListener('dragend', () => { li.classList.remove('glisse'); $$('.ga-r.vise').forEach(x => x.classList.remove('vise')); });
+        li.addEventListener('dragover', e => { e.preventDefault(); $$('.ga-r.vise').forEach(x => x.classList.remove('vise')); li.classList.add('vise'); });
+        li.addEventListener('drop', e => { e.preventDefault(); const a = +li.dataset.gar; if (de != null && de !== a) bouger(de, a); de = null; });
+      });
+    }
+    if (o === 'emails' || o === 'sms') gaBindModeles(o === 'sms' ? 'sms' : 'email');
+    if (o === 'tester') {
+      const lire = () => { $$('[data-gt]').forEach(x => { GAS.test[x.dataset.gt] = x.value; }); };
+      const montrer = r => { GAS.res = r; $('[data-gares]').innerHTML = gaResHtml(r); const f = $('[data-gasrc=email]'); if (f && r.email) f.srcdoc = r.email.html; };
+      $('[data-gatester]').addEventListener('click', async () => { lire(); try { montrer(await api(A + '/alertes-auto/tester', { method: 'POST', body: { test: GAS.test } })); $('[data-gares]').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { toast(e.message, true); } });
+      if (GAS.res) montrer(GAS.res);
+    }
+    if (o === 'historique') {
+      $$('[data-gaf]').forEach(b => b.addEventListener('click', () => { GAS.filtre = b.dataset.gaf; gaMaj(); }));
+      $('[data-gapour]')?.addEventListener('change', e => { GAS.pour = e.target.value; gaMaj(); });
+    }
+  };
   /* Équipe & activité : menu de sous-pages (#/equipe/comptes, /heures, /alertes, /journal, /remuneration, /envois), Jean-Luc 2026-11-27.
      Toute la page est construite une fois ; le menu montre une sous-page à la fois (adresse propre : retour arrière et rechargement OK). */
   const EQ_ONGLETS = [
@@ -7844,7 +8103,7 @@
       <div data-eqp="heures"><section class="box hs" id="heures-sup"><h2>⏱ Heures supplémentaires</h2><p class="muted">Chargement…</p></section></div>
       ${gere ? `<div data-eqp="journal"><section class="box pli${plie('journal') ? ' ferme' : ''}" data-pli="journal"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('journal')}"><span class="pli-fl" aria-hidden="true">▼</span>Journal d’activité <span class="pill ${j.intact ? 'd-accepte' : 'd-refuse'}">${j.intact ? 'intact' : 'ALTÉRÉ'}</span><small class="pli-nb">${j.total} action${j.total > 1 ? 's' : ''}</small></button></h2><div class="pli-corps"><p class="muted sm">Chaque action est enregistrée et chaînée : une modification du journal se verrait. Les filtres ne font que trier l’affichage, ils ne changent rien au journal.</p>${journalFiltres(j)}<div id="jrnRes">${journalRes(j)}</div></div></section></div>` : ''}
       ${gere ? `<div data-eqp="remuneration"><section class="box pli${plie('remun') ? ' ferme' : ''}" data-pli="remun"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('remun')}"><span class="pli-fl" aria-hidden="true">▼</span>💶 Rémunération par action</button></h2><div class="pli-corps"><p class="muted sm">Chaque action d’un membre de l’équipe (créer une fiche, envoyer un devis…) lui rapporte le montant fixé dans le barème ci-dessous. Choisissez la période, puis touchez une personne pour voir le détail.</p><div id="remBloc">${remBloc(rem)}</div></div></section></div>` : ''}
-      ${gere ? `<div data-eqp="alertes"><section class="box" id="alertes"><h2>Alertes de l’équipe</h2><p class="muted sm">Le carnet des personnes à prévenir. Elles reçoivent le récapitulatif des dossiers sans action depuis 24 h, les avis et les devis signés. Pour les <b>nouvelles demandes de devis</b>, c’est le cadre « Qui prévenir selon la demande » juste en dessous qui décide.</p><div id="alp"></div><div class="row"><button type="button" class="btn ghost sm" data-addal>+ Ajouter une personne à prévenir</button><button type="button" class="btn ghost sm" data-addtous hidden>+ Ajouter toute l’équipe</button><button type="button" class="btn sm" data-saveal>Enregistrer les alertes</button></div></section>
+      ${gere ? `<div data-eqp="alertes"><section class="box" id="alertes"><h2>Alertes de l’équipe</h2><p class="muted sm">Le carnet des personnes à prévenir. Elles reçoivent le récapitulatif des dossiers sans action depuis 24 h, les avis et les devis signés. Pour les <b>nouvelles demandes de devis</b>, c’est le cadre « Qui prévenir selon la demande » juste en dessous qui décide. Messages automatiques aux clients et alertes au texte choisi (mariage, gros devis…) : <a href="#/alertes">Gestion des alertes</a>.</p><div id="alp"></div><div class="row"><button type="button" class="btn ghost sm" data-addal>+ Ajouter une personne à prévenir</button><button type="button" class="btn ghost sm" data-addtous hidden>+ Ajouter toute l’équipe</button><button type="button" class="btn sm" data-saveal>Enregistrer les alertes</button></div></section>
       <section class="box ra" id="regles-alertes"><h2>🔀 Qui prévenir selon la demande</h2><p class="muted sm">À chaque nouvelle demande de devis, les règles sont lues dans l’ordre (1, 2, 3…). <b>Chaque règle qui correspond prévient ses personnes, et elles s’additionnent.</b> Cochez « S’arrêter là » pour ne pas lire les suivantes. Si aucune règle ne correspond, c’est la règle par défaut. Montants en euros TTC.</p>
         <div id="alr"></div>
         <div class="ra-ajout"><span class="muted sm">Règles toutes prêtes (montant et jours modifiables ensuite) :</span><button type="button" class="chip-mod" data-addr="gros">💶 Gros budget (5 000 € et plus)</button><button type="button" class="chip-mod" data-addr="urgent">⏰ Urgente (moins de 7 jours)</button><button type="button" class="chip-mod" data-addr="incomplet">⚠ Demande incomplète</button></div><div class="row"><button type="button" class="btn" data-addr="">+ Créer une règle</button></div>
