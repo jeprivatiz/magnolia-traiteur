@@ -1,0 +1,82 @@
+'use strict';
+/* Buffet tout sucré (Jean-Luc, 2026-12-04) : « que des mini-pièces sucrées, avec une animation au choix : fontaine à chocolat,
+   barbe à papa, churros ou gaufres ; 8 pièces sucrées par personne ; 23,90 € par personne » (et non 19,90 €).
+   - Rubrique Cocktails & buffets français, et aussi dans Animations sucrées & desserts (section Animations).
+   - 10 personnes minimum (règle des buffets). L'animation se choisit dans une liste déroulante (groupe radio + liste).
+   - Photos : seulement des photos déjà sur le site (assortiment de mignardises, buffet de desserts, puis la photo actuelle
+     de chaque fiche animation), vraies photos sans texte ni logo.
+   - La formule de Gestion des plateaux n'est PAS créée : Jean-Luc la fait lui-même.
+   - dessertSeul : jamais proposé comme repas par le compositeur « Nous composons votre cocktail ou buffet ».
+   Créé une fois (_migr/buffetToutSucre) ; une fiche déjà présente n'est jamais réécrite. */
+
+const SLUG = 'buffet-tout-sucre';
+const NOM = 'Buffet tout sucré';
+const PRIX = 2390;
+const PIECES = 8;
+const MIN = 10;
+
+/* [id, libellé, fiche animation dont on reprend la photo, photo de secours, texte de la photo] */
+const ANIMATIONS = [
+  ['fontaine-chocolat', 'Fontaine à chocolat', 'animation-fontaine-a-chocolat', 'https://images.pexels.com/photos/38431059/pexels-photo-38431059.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Fontaine à chocolat'],
+  ['barbe-a-papa', 'Barbe à papa', 'animation-barbe-a-papa-a-volonte', 'https://images.pexels.com/photos/30808951/pexels-photo-30808951.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Barbe à papa qui se forme dans la machine'],
+  ['churros', 'Churros', 'stand-de-churros', 'https://images.pexels.com/photos/36361401/pexels-photo-36361401.jpeg?auto=compress&cs=tinysrgb&w=1600', 'Churros et sauce chocolat'],
+  ['gaufres', 'Gaufres', 'animation-de-gaufre', '/site/c/gaufres-20261101.webp.webp', 'Gaufres préparées devant les invités'],
+];
+const PHOTOS_DEBUT = [
+  { src: '/site/c/cocktail7-photos/assortiment-sucre.webp.webp', alt: 'Assortiment de mini-pièces sucrées : éclairs, tartelettes, opéras et entremets' },
+  { src: '/site/c/desserts-bandeau.webp', alt: 'Buffet de desserts sur présentoirs argentés' },
+];
+
+const EXTRAIT = `${PIECES} mini-pièces sucrées par personne et une animation sucrée au choix : fontaine à chocolat, barbe à papa, churros ou gaufres.`;
+const SOUS_PHOTO = [
+  'Un buffet 100 % sucré pour finir la fête en beauté, ou pour un goûter, un anniversaire ou une pause gourmande.',
+  '',
+  '**CE QUI EST COMPRIS**',
+  `- **${PIECES} mini-pièces sucrées par personne** : éclairs, tartelettes, opéras, entremets et petits fours variés.`,
+  '- **Une animation sucrée au choix** : fontaine à chocolat, barbe à papa, churros ou gaufres.',
+  '',
+  '**INFOS CLÉS**',
+  `- **Tarif** : 23,90 € TTC par personne, ${MIN} personnes minimum.`,
+  '- **Animateur et livraison** : en supplément (personnel de service à ajouter ci-dessous).',
+];
+
+function fiche(photosAnim, now) {
+  return {
+    id: SLUG, slug: SLUG, rubrique: 'cocktails-buffets', autresRubriques: ['douceurs'], rangements: { douceurs: 'animations' }, rangement: 'animations',
+    titre: NOM, prixCents: PRIX, coutCents: null, prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
+    extrait: EXTRAIT, description: [EXTRAIT],
+    seoTitre: 'Buffet tout sucré – mignardises et animation | Magnolia',
+    seoDescription: 'Buffet tout sucré : 8 mini-pièces sucrées par personne + une animation au choix. 23,90 € TTC/pers., dès 10 personnes, livré en Île-de-France.', sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
+    photos: [...PHOTOS_DEBUT, ...photosAnim].map(p => ({ ...p })), video: null,
+    groupes: [
+      { id: 'animation', titre: 'Votre animation sucrée', radio: true, liste: true, max: 1, exact: true, facultatif: false,
+        aide: 'Une animation au choix, comprise dans le prix.',
+        options: ANIMATIONS.map(([id, label]) => ({ id, label, supCents: 0, coutCents: null })) },
+      { id: 'compris', titre: 'Compris dans la formule', max: null, exact: false, facultatif: false, compris: true,
+        options: [{ id: 'mini-pieces', label: `${PIECES} mini-pièces sucrées par personne`, supCents: 0, coutCents: null },
+          { id: 'animation', label: 'Une animation sucrée au choix', supCents: 0, coutCents: null }] },
+    ],
+    variantes: [], sections: [], details: [],
+    regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: 'service', packs: true, notePrix: null },
+    dessertSeul: true, ordre: 10.5, statut: 'visible', maison: true, tva: 10,
+    allergenes: ['Gluten', 'Œufs', 'Soja', 'Lait', 'Fruits à coque'], allergenesAuto: false, regime: '', aCompleter: false,
+    creeLe: now, updatedAt: now,
+  };
+}
+
+async function creerBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre')) return false;
+  const now = new Date().toISOString();
+  if (!(await store.get('produits/' + SLUG))) {
+    const photosAnim = [];
+    for (const [, , slug, secours, alt] of ANIMATIONS) {
+      const p = await store.get('produits/' + slug);
+      photosAnim.push({ src: p?.photos?.[0]?.src || secours, alt });
+    }
+    await store.set('produits/' + SLUG, fiche(photosAnim, now));
+  }
+  await store.set('_migr/buffetToutSucre', { at: now });
+  return true;
+}
+
+module.exports = { SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };

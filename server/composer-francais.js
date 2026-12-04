@@ -173,7 +173,8 @@ const complete = p => { const t = p.titre || ''; return /entr[ée]e|mezz[ée]/i.
 function formules(c, type, moment = '', spe = '') {
   /* spécialité : ses formules buffet par personne, de la plus complète (la plus chère) à la plus simple */
   if (spe) return produitsSpe(c, spe).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || '') && rangementDe(p) === 'buffets').sort((a, b) => complete(b) - complete(a) || b.prixCents - a.prixCents);
-  const L = (c.byRub.get(RUB_FOOD) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || ''));
+  /* dessertSeul (Buffet tout sucré) : un buffet de desserts ne remplace jamais le repas */
+  const L = (c.byRub.get(RUB_FOOD) || []).filter(p => p.statut !== 'masque' && p.prixCents > 0 && /personne/i.test(p.unite || '') && !p.dessertSeul);
   let t = L.filter(p => (type === 'buffet' ? /buffet/i : /cocktail/i).test(p.titre || ''));
   if (type !== 'buffet' && moment) {
     const m = t.filter(p => { const n = pieces(p); return moment === 'aperitif' ? n != null && n < DINATOIRE_MIN_PIECES : n == null || n >= DINATOIRE_MIN_PIECES; });
