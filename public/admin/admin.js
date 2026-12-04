@@ -2219,14 +2219,25 @@
     const pmTarif = v => { const o = (v?.offres || [])[pmRet(v)]; return o?.prixCents != null && v?.plateaux != null ? v.plateaux * o.prixCents : null; };
     const pmEu = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     const pmTarifTxt = v => { const c = pmTarif(v); return c != null ? `<b class="pm-tar">${pmEu(c)}</b>` : v?.plateaux ? (lecture ? '<small class="pm-hn">prix à saisir</small>' : `<button type="button" class="pm-warn" data-fprix="${esc(v.id)}" title="Prix du plateau manquant : cliquez pour le taper">⚠ Prix ?</button>`) : '…'; };
-    const pmMontantTxt = f => { const L = pmVentiler(grilleDe(f), PMX.essai); const t = L.reduce((a, v) => a + (pmTarif(v) || 0), 0), manque = L.some(v => v.plateaux && pmTarif(v) == null); return t ? pmEu(t) + (manque ? ' (incomplet : prix manquant)' : '') : '—'; };
+    /* coût d'achat des animations sucrées de la formule (Jean-Luc, 2026-12-04) : seulement celles au prix par personne ; « au choix » = on compte
+       les plus chères, autant que le client en retient (1 par défaut) ; un forfait n'est pas compté */
+    const pmAnimPP = a => /pers/i.test(a?.unite || '');
+    const pmAnimCout = f => {
+      const on = new Set(f.compo.animations || []), C = d.animCouts || {};
+      const L = (d.animations || []).filter(a => on.has(a.slug) && pmAnimPP(a));
+      const prix = L.map(a => C[a.slug]).filter(c => c != null).sort((x, y) => y - x);
+      const k = Math.max(1, +f.compo.animChoix || 1), pris = prix.slice(0, k);
+      return { cents: pris.reduce((a, c) => a + c, 0) * PMX.essai, n: L.length, manque: L.length > 0 && prix.length < Math.min(k, L.length) };
+    };
+    const pmCoutTotal = f => { const L = pmVentiler(grilleDe(f), PMX.essai), an = pmAnimCout(f); return { t: L.reduce((a, v) => a + (pmTarif(v) || 0), 0) + an.cents, an: an.cents, manque: L.some(v => v.plateaux && pmTarif(v) == null) || an.manque }; };
+    const pmMontantTxt = f => { const { t, an, manque } = pmCoutTotal(f); return t ? pmEu(t) + (an ? ` dont animations ${pmEu(an)}` : '') + (manque ? ' (incomplet : prix manquant)' : '') : '—'; };
     /* prix de vente HT de la formule et marge sur les plateaux (Jean-Luc, 2026-12-04) : prix du site (TTC) ramené en HT × personnes de l'essai,
        marge = vente HT − coût d'achat HT des plateaux cochés */
     const pmMargeTxt = f => {
       if (f.prixCents == null) return `<span class="muted sm">Pas de prix de vente sur la fiche catalogue : <a href="#/catalogue/${esc(f.id)}">ajoutez-le</a> pour voir la marge.</span>`;
       if (f.unite && !/pers/i.test(f.unite)) return `<span class="muted sm">Prix de la fiche « par ${esc(f.unite)} » : marge par personne non calculée.</span>`;
       const pu = Math.round(f.prixCents / (1 + (f.tva ?? 10) / 100)), vente = pu * PMX.essai;
-      const L = pmVentiler(grilleDe(f), PMX.essai), cout = L.reduce((a, v) => a + (pmTarif(v) || 0), 0), manque = L.some(v => v.plateaux && pmTarif(v) == null);
+      const { t: cout, manque } = pmCoutTotal(f);
       const m = vente - cout, pc = vente ? Math.round(m / vente * 1000) / 10 : null;
       return `<label>Prix de vente HT <small class="muted">(${pmEu(pu)} × ${PMX.essai} pers.)</small> <output class="pm-total pm-cv">${pmEu(vente)}</output></label>${cout ? `<label>Marge HT <output class="pm-total ${m >= 0 ? 'pm-mg' : 'pm-mn'}">${pmEu(m)}</output></label><label>Marge <output class="pm-total ${m >= 0 ? 'pm-mg' : 'pm-mn'}">${pc.toLocaleString('fr-FR')} %</output></label>${manque ? '<span class="pm-hn">(coût incomplet : prix manquant)</span>' : ''}` : '<span class="muted sm">Marge : tapez les prix des plateaux.</span>'}`;
     };
@@ -2251,7 +2262,8 @@
       const prix = a => a.prixCents != null ? `${(a.prixCents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € TTC${a.unite ? ' / ' + esc(a.unite) : ''}` : 'prix à voir';
       return `<details class="pm-anim"${PMX.anim.has(f.slug) ? ' open' : ''}><summary class="btn ghost">🍫 Animations sucrées <b class="pm-anb">${n ? `${n} cochée${n > 1 ? 's' : ''}` : 'aucune cochée'}</b></summary>
         <p class="muted sm">Cochez les animations comprises ou au choix dans cette formule (par exemple « 4 animations au choix »).</p>
-        <div class="pm-anl">${A2.map(a => `<label class="pm-an${on.has(a.slug) ? ' on' : ''}"><input type="checkbox" data-fan="${esc(a.slug)}"${on.has(a.slug) ? ' checked' : ''}${ro}>${a.photo ? `<img src="${esc(a.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${esc(a.titre)}</b><small class="muted">${prix(a)}${a.statut === 'masque' ? ' · masquée sur le site' : ''}</small></span></label>`).join('')}</div></details>`;
+        <p class="pm-anch">Le client en retient <input class="num" data-fachoix inputmode="numeric" value="${esc(String(f.compo.animChoix || 1))}"${ro}> <span class="muted sm">: pour le coût, on compte la ou les plus chères par personne parmi celles cochées. Un forfait n'est pas compté.</span> <b class="pm-anc" data-fancout>${pmEu(pmAnimCout(f).cents)} HT pour ${PMX.essai} pers.</b></p>
+        <div class="pm-anl">${A2.map(a => `<div class="pm-an${on.has(a.slug) ? ' on' : ''}"><label><input type="checkbox" data-fan="${esc(a.slug)}"${on.has(a.slug) ? ' checked' : ''}${ro}>${a.photo ? `<img src="${esc(a.photo)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${esc(a.titre)}</b><small class="muted">vente ${prix(a)}${a.statut === 'masque' ? ' · masquée sur le site' : ''}</small></span></label>${pmAnimPP(a) ? `<span class="pm-anp">Coût d'achat HT <input class="num" data-facout="${esc(a.slug)}" inputmode="decimal" placeholder="?" value="${(d.animCouts || {})[a.slug] != null ? esc(((d.animCouts || {})[a.slug] / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })) : ''}"${ro}> € / pers.</span>` : '<span class="pm-anp muted">forfait : non compté dans le coût</span>'}</div>`).join('')}</div></details>`;
     };
     const corps = (f, j) => {
       const coches = new Map(f.compo.plateaux.map(c => [c.id, c])), V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x]));
@@ -2310,7 +2322,7 @@
       majSel();
     };
     const redessinerF = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; $('summary', el).innerHTML = tete(f); $('.pm-fb', el).innerHTML = corps(f, j); };
-    const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; masquerTypes(el, f); const V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); const tt = $('[data-ftot]', el); if (tt) tt.textContent = pmTotal(f); const sc = $('[data-fsuc]', el); if (sc) sc.innerHTML = pmSucTxt(f); const mt = $('[data-fmt]', el); if (mt) mt.textContent = pmMontantTxt(f); const mg = $('[data-fmarge]', el); if (mg) mg.innerHTML = pmMargeTxt(f); $$('tr[data-pid]', el).forEach(tr => { const z = $('[data-ftar]', tr); if (z) z.innerHTML = f.compo.plateaux.some(c => c.id === tr.dataset.pid) ? pmTarifTxt(V.get(tr.dataset.pid)) : ''; }); const tr2 = $('[data-ftotr]', el); if (tr2) tr2.innerHTML = pmTotalRed(f); };
+    const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; masquerTypes(el, f); const V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); const tt = $('[data-ftot]', el); if (tt) tt.textContent = pmTotal(f); const sc = $('[data-fsuc]', el); if (sc) sc.innerHTML = pmSucTxt(f); const mt = $('[data-fmt]', el); if (mt) mt.textContent = pmMontantTxt(f); const ac = $('[data-fancout]', el); if (ac) ac.textContent = `${pmEu(pmAnimCout(f).cents)} HT pour ${PMX.essai} pers.`; const mg = $('[data-fmarge]', el); if (mg) mg.innerHTML = pmMargeTxt(f); $$('tr[data-pid]', el).forEach(tr => { const z = $('[data-ftar]', tr); if (z) z.innerHTML = f.compo.plateaux.some(c => c.id === tr.dataset.pid) ? pmTarifTxt(V.get(tr.dataset.pid)) : ''; }); const tr2 = $('[data-ftotr]', el); if (tr2) tr2.innerHTML = pmTotalRed(f); };
     dessinerListe(); dessinerFormules();
     if (PMX.edit) { const i = d.plateaux.findIndex(x => x.id === PMX.edit); PMX.edit = null; if (i >= 0) { if (d.plateaux[i].archive) $('[data-pmarc]').open = true; setTimeout(() => viser($(`tr[data-i="${i}"]`)), 80); } }
     if (PMX.go) { const j = d.formules.findIndex(f => f.slug === PMX.go); PMX.go = null; if (j >= 0) setTimeout(() => $(`.pm-f[data-j="${j}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
@@ -2377,14 +2389,16 @@
     $('[data-pmform]').addEventListener('input', e => {
       const t = e.target, el = t.closest('.pm-f'); if (!el) return; const j = +el.dataset.j, f = d.formules[j]; f.dirty = true; marque();
       if (t.dataset.fk === 'piecesParPers' || t.dataset.fk === 'piecesSalees') { f.compo[t.dataset.fk] = t.dataset.fk === 'piecesSalees' ? pmNb0(t.value) : pmNb(t.value); majResultats(j); return; }
-      if (t.matches('[data-fan]')) { const s = t.dataset.fan, L = new Set(f.compo.animations || []); if (t.checked) L.add(s); else L.delete(s); f.compo.animations = (d.animations || []).map(a => a.slug).filter(x => L.has(x)); t.closest('.pm-an').classList.toggle('on', t.checked); const nb = f.compo.animations.length, bb = $('.pm-anb', el); if (bb) bb.textContent = nb ? `${nb} cochée${nb > 1 ? 's' : ''}` : 'aucune cochée'; return; }
+      if (t.matches('[data-facout]')) { const c = toCents(t.value); d.animCouts = d.animCouts || {}; if (c == null) delete d.animCouts[t.dataset.facout]; else d.animCouts[t.dataset.facout] = c; d.formules.forEach((g, k) => { if ((g.compo.animations || []).includes(t.dataset.facout)) majResultats(k); }); return; }
+      if (t.matches('[data-fachoix]')) { const n = Math.round(+t.value); f.compo.animChoix = n >= 2 ? Math.min(40, n) : null; majResultats(j); return; }
+      if (t.matches('[data-fan]')) { const s = t.dataset.fan, L = new Set(f.compo.animations || []); if (t.checked) L.add(s); else L.delete(s); f.compo.animations = (d.animations || []).map(a => a.slug).filter(x => L.has(x)); t.closest('.pm-an').classList.toggle('on', t.checked); const nb = f.compo.animations.length, bb = $('.pm-anb', el); if (bb) bb.textContent = nb ? `${nb} cochée${nb > 1 ? 's' : ''}` : 'aucune cochée'; majResultats(j); return; }
       const id = t.closest('tr')?.dataset.pid;
       if (t.matches('[data-fck]')) { if (t.checked) f.compo.plateaux.push({ id, parPers: null }); else f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== id); redessinerF(j); return; }
       if (t.matches('[data-fpp]')) { const c = f.compo.plateaux.find(x => x.id === id); if (c) c.parPers = pmNb(t.value); majResultats(j); }
     });
     const sauver = async () => {
-      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, piecesSalees: f.compo.piecesSalees ?? null, plateaux: f.compo.plateaux, animations: f.compo.animations || [], masque: !!f.compo.masque }; });
-      await api(A + '/metro', { method: 'PUT', body: { plateaux: d.plateaux, formules } });
+      const formules = {}; d.formules.forEach(f => { if (f.dirty || f.compo.prerempli) formules[f.slug] = { piecesParPers: f.compo.piecesParPers, piecesSalees: f.compo.piecesSalees ?? null, plateaux: f.compo.plateaux, animations: f.compo.animations || [], animChoix: f.compo.animChoix || null, masque: !!f.compo.masque }; });
+      await api(A + '/metro', { method: 'PUT', body: { plateaux: d.plateaux, formules, animCouts: d.animCouts || {} } });
       d.depart = false; d.formules.forEach(f => { f.dirty = false; f.compo.prerempli = false; }); PMX.sale = false;
     };
     /* « Annuler » (Jean-Luc, 2026-12-04 : « j'ai fait des tests, je veux ressortir sans enregistrer ») : on oublie les changements et on quitte la page */

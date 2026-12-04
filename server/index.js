@@ -5634,7 +5634,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const animations = prod.filter(p => p.slug && p.titre && !p.fusionneDans && (p.rubrique === 'douceurs' || (p.autresRubriques || []).includes('douceurs')) && p.rangement === 'animations' && !PM.estFormule(p))
       .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
       .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
-    res.set('Cache-Control', 'no-store').json({ animations, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    const animCouts = (await store.get('metro/animationsCout'))?.couts || {};
+    res.set('Cache-Control', 'no-store').json({ animations, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
      effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */
@@ -5660,6 +5661,11 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       const nouv = PM.netteListe(b.plateaux), ch = PM.changementsPrix(await metroListe(), nouv, { at, par: qui });
       await store.set('metro/plateaux', { plateaux: nouv, majLe: at, majPar: qui, sucres1: at }); n++;
       if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
+    }
+    /* coût d'achat HT par personne des animations sucrées (Jean-Luc, 2026-12-04 : seulement les prix par personne, un forfait n'est pas compté) */
+    if (b.animCouts && typeof b.animCouts === 'object') {
+      const couts = {}; for (const [s, c] of Object.entries(b.animCouts).slice(0, 200)) { const n = Math.round(+c); if (/^[\w-]{1,160}$/.test(s) && c !== null && c !== '' && Number.isFinite(n) && n >= 0) couts[s] = n; }
+      await store.set('metro/animationsCout', { couts, majLe: at, majPar: qui }); n++;
     }
     const ids = new Set((await metroListe()).map(x => x.id));
     for (const [slug, f] of Object.entries(b.formules || {}).slice(0, 200)) {
