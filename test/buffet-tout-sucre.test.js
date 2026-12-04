@@ -29,7 +29,8 @@ test('Buffet tout sucré : dans Cocktails & buffets ET Animations sucrées, list
     assert.match(await get('/cocktails-buffets'), /href="\/cocktails-buffets\/buffet-tout-sucre"/);
     assert.match(await get('/douceurs'), /href="\/cocktails-buffets\/buffet-tout-sucre"/);
     const fiche = await get('/cocktails-buffets/buffet-tout-sucre');
-    assert.match(fiche, /Buffet tout sucré/);
+    assert.match(fiche, /Buffet tout sucré avec une animation/);
+    assert.match(fiche, /churros.mp4/);
     assert.match(fiche, /23,90/);
     assert.doesNotMatch(fiche, /23,90 € – 23,90 €/);
     const js = fs.readFileSync(path.join(__dirname, '../public/js/site.js'), 'utf8');
@@ -65,4 +66,15 @@ test('Buffet tout sucré : animateur à ajouter, proposé et coché, prix dans l
   assert.ok(f.sousPhoto.some(l => /39,90 € TTC de l’heure, 4 heures minimum/.test(l)));
   assert.ok(!f.sousPhoto.some(l => /Animateur et livraison/.test(l)));
   assert.deepEqual(f.propositions.map(b => [b.slugs[0], b.coche]), [[B.ANIMATEUR, true]]);
+});
+
+test('Buffet tout sucré : fiche déjà en ligne renommée, vidéo churros en premier, macarons ajoutés', async () => {
+  const m = new Map(), st = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  await st.set('produits/' + B.SLUG, { slug: B.SLUG, titre: 'Buffet tout sucré', prixCents: 2390, video: null, photos: [{ src: '/a.webp' }, { src: '/b.webp' }], seoTitre: 'Buffet tout sucré – mignardises et animation | Magnolia' });
+  await B.videoBuffetToutSucre(st);
+  const f = m.get('produits/' + B.SLUG);
+  assert.equal(f.titre, 'Buffet tout sucré avec une animation');
+  assert.equal(f.video.src, '/site/v/animations/churros.mp4');
+  assert.deepEqual(f.photos.map(x => x.src), ['/a.webp', '/site/c/douceurs/pyramide-macarons-2.webp', '/b.webp']);
+  assert.ok(f.seoTitre.length <= 60);
 });

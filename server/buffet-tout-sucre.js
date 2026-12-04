@@ -10,7 +10,7 @@
    Créé une fois (_migr/buffetToutSucre2). */
 
 const SLUG = 'buffet-tout-sucre';
-const NOM = 'Buffet tout sucré';
+const NOM = 'Buffet tout sucré avec une animation'; /* nom donné par Jean-Luc (2026-12-04), adresse buffet-tout-sucre gardée */
 const PRIX = 2390;
 const PIECES = 8;
 const MIN = 10;
@@ -24,6 +24,7 @@ const ANIMATIONS = [
 ];
 const PHOTOS_DEBUT = [
   { src: '/site/c/cocktail7-photos/assortiment-sucre.webp.webp', alt: 'Assortiment de mini-pièces sucrées : éclairs, tartelettes, opéras et entremets' },
+  { src: '/site/c/douceurs/pyramide-macarons-2.webp', alt: 'Pyramide de macarons colorés' },
   { src: '/site/c/desserts-bandeau.webp', alt: 'Buffet de desserts sur présentoirs argentés' },
 ];
 
@@ -35,6 +36,9 @@ const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
 const ligneAnimateur = a => `- **Animateur de l’animation** : à ajouter, ${a?.prixCents ? `${eur(a.prixCents)} TTC de l’heure, ${Math.max(1, +a.min || 1)} heures minimum` : 'au tarif horaire'} (déjà proposé et coché sous les choix). **Livraison** : en supplément.`;
 const AIDE = 'Une animation au choix, comprise dans le prix. L’animateur qui la tient est à ajouter (proposé plus bas).';
 const PROPOSITION = { titre: 'L’animateur de votre animation (à ajouter)', slugs: [ANIMATEUR], coche: true };
+
+/* vidéo en premier (Jean-Luc, 2026-12-04 : « si tu as une animation vidéo, mets-la en première ») : l'animation churros du site */
+const VIDEO = { src: '/site/v/animations/churros.mp4', poster: '/site/v/animations/churros.jpg' };
 
 const EXTRAIT = `${PIECES} mini-pièces sucrées par personne et une animation sucrée au choix : fontaine à chocolat, barbe à papa, churros ou gaufres.`;
 const SOUS_PHOTO = [
@@ -54,9 +58,9 @@ function fiche(photosAnim, now) {
     id: SLUG, slug: SLUG, rubrique: 'cocktails-buffets', autresRubriques: ['douceurs'], rangements: { douceurs: 'animations' }, rangement: 'animations',
     titre: NOM, prixCents: PRIX, coutCents: null, prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
     extrait: EXTRAIT, description: [EXTRAIT],
-    seoTitre: 'Buffet tout sucré – mignardises et animation | Magnolia',
+    seoTitre: 'Buffet tout sucré avec une animation | Magnolia',
     seoDescription: 'Buffet tout sucré : 8 mini-pièces sucrées par personne + une animation au choix. 23,90 € TTC/pers., dès 10 personnes, livré en Île-de-France.', sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
-    photos: [...PHOTOS_DEBUT, ...photosAnim].map(p => ({ ...p })), video: null,
+    photos: [...PHOTOS_DEBUT, ...photosAnim].map(p => ({ ...p })), video: { ...VIDEO },
     groupes: [
       { id: 'animation', titre: 'Votre animation sucrée', radio: true, liste: true, max: 1, exact: true, facultatif: false,
         aide: AIDE,
@@ -115,4 +119,18 @@ async function animateurBuffetToutSucre(store) {
   return true;
 }
 
-module.exports = { ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
+/* 4e passage (2026-12-04) : nom « Buffet tout sucré avec une animation », vidéo churros en premier, macarons dans la galerie */
+async function videoBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre4')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const photos = [...(p.photos || [])];
+    if (!photos.some(x => x?.src === PHOTOS_DEBUT[1].src)) photos.splice(Math.min(1, photos.length), 0, { ...PHOTOS_DEBUT[1] });
+    await store.set('produits/' + SLUG, { ...p, titre: p.titre === 'Buffet tout sucré' ? NOM : p.titre, video: p.video?.src ? p.video : { ...VIDEO }, photos,
+      ...(/^Buffet tout sucré – mignardises/.test(p.seoTitre || '') ? { seoTitre: 'Buffet tout sucré avec une animation | Magnolia' } : {}), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/buffetToutSucre4', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
