@@ -17,6 +17,8 @@ const RUB_VEG = 'traiteur-vegetarien-vegan';
 const MAX_PLATEAUX = 40;
 
 const nombre = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+/* pièces salées : 0 est permis = formule toute sucrée (Jean-Luc, 2026-12-04 : « un buffet tout sucré ») */
+const nombre0 = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? null : n === 0 ? 0 : nombre(n); };
 const texte = (v, max = 120) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const titreNet = t => String(t || '').replace(/\*\*/g, '').trim();
 
@@ -95,7 +97,7 @@ function nette(b = {}) {
   const vus = new Set();
   const plateaux = (Array.isArray(b.plateaux) ? b.plateaux : []).slice(0, MAX_PLATEAUX)
     .map(x => ({ id: String(x?.id || '').slice(0, 40), parPers: nombre(x?.parPers) })).filter(x => x.id && !vus.has(x.id) && vus.add(x.id));
-  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre(b.piecesSalees), plateaux };
+  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre0(b.piecesSalees), plateaux };
 }
 /* formule + liste → grille complète (nom et pièces de chaque plateau coché) */
 function grille(f, liste = []) {
@@ -111,7 +113,7 @@ function grille(f, liste = []) {
    données, le reste des pièces salées se répartit entre les plateaux salés, et (total − salées) entre les plateaux sucrés */
 function parPersonne(g) {
   const L = (g?.plateaux || []).filter(x => x.nom);
-  const total = nombre(g?.piecesParPers), salees = nombre(g?.piecesSalees);
+  const total = nombre(g?.piecesParPers), salees = nombre0(g?.piecesSalees);
   const groupes = salees != null && total != null ? [['sale', salees], ['sucre', Math.max(0, total - salees)]] : [[null, total]];
   const reste = new Map();
   for (const [t, tot] of groupes) {

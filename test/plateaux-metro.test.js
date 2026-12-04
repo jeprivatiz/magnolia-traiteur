@@ -159,3 +159,12 @@ test('plateaux repris des descriptions des formules : créés une fois, cochés,
   const r2 = D.depuisDescriptions(prod, r.liste, r.formules);
   assert.equal(r2.crees.length + r2.coches.length, 0);
 });
+
+test('formule toute sucrée : 0 pièce salée est gardé', () => {
+  const PM = require('../server/plateaux-metro');
+  const g = { piecesParPers: 10, piecesSalees: 0, plateaux: [{ nom: 'Mini wraps', type: 'sale', pieces: 48 }, { nom: 'Petits fours', type: 'sucre', pieces: 50 }] };
+  assert.equal(PM.nette({ piecesParPers: 10, piecesSalees: '0', plateaux: [] }).piecesSalees, 0);
+  const L = PM.ventiler(g, 20);
+  assert.equal(L.find(x => x.type === 'sale').plateaux ?? 0, 0);
+  assert.equal(L.find(x => x.type === 'sucre').besoin, 200);
+});

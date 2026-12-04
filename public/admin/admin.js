@@ -2089,6 +2089,8 @@
      plateau, arrondi au plateau supérieur. Le bon de préparation affiche le total à sortir, par fournisseur. Mêmes calculs que le serveur. */
   const pmNb = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
   const pmAff = v => v == null ? '' : String(v).replace('.', ',');
+  /* pièces salées : 0 permis = formule toute sucrée (Jean-Luc, 2026-12-04) */
+  const pmNb0 = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return v === '' || v == null || !Number.isFinite(n) ? null : n === 0 ? 0 : pmNb(n); };
   const pmPP = (x, o) => { const p = pmNb(o?.pieces) ?? pmNb(x?.pieces); return o?.prixCents != null && p ? o.prixCents / p : null; };
   const pmBest = x => { let b = -1, v = Infinity; (x?.offres || []).forEach((o, j) => { const pp = pmPP(x, o); if (pp != null && pp < v) { v = pp; b = j; } }); return b; };
   const pmRet = x => { const L = x?.offres || []; return Number.isInteger(x?.retenu) && L[x.retenu] ? x.retenu : pmBest(x) >= 0 ? pmBest(x) : L.length ? 0 : -1; };
@@ -2102,7 +2104,7 @@
   const pmType = x => x?.type === 'sale' || x?.type === 'sucre' ? x.type : PM_SUCRE.test(x?.nom || '') ? 'sucre' : 'sale';
   function pmVentiler(g, n) {
     const L = (g.plateaux || []).filter(x => x.nom);
-    const tot = pmNb(g.piecesParPers), sal = pmNb(g.piecesSalees);
+    const tot = pmNb(g.piecesParPers), sal = pmNb0(g.piecesSalees);
     const grp = sal != null && tot != null ? [['sale', sal], ['sucre', Math.max(0, tot - sal)]] : [[null, tot]], R = new Map();
     for (const [t, tt] of grp) { const G = L.filter(x => t == null || pmType(x) === t); const fixes = G.reduce((a, x) => a + (pmNb(x.parPers) || 0), 0), vides = G.filter(x => pmNb(x.parPers) == null).length; R.set(t, tt != null && vides ? Math.max(0, tt - fixes) / vides : null); }
     const k = 1 - pmReduc(n);
@@ -2208,7 +2210,7 @@
     const nbCoches = f => grilleDe(f).plateaux.length;
     const pmTotal = f => { const t = pmNb(f.compo.piecesParPers); if (t == null) return '—'; const normal = Math.ceil(t * PMX.essai - 1e-9); return Math.ceil(normal * (1 - pmReduc(PMX.essai)) - 1e-9).toLocaleString('fr-FR'); };
     const pmTotalRed = f => { const t = pmNb(f.compo.piecesParPers); if (t == null || !pmReduc(PMX.essai)) return ''; const normal = Math.ceil(t * PMX.essai - 1e-9); return pmReducTxt(PMX.essai, normal, Math.ceil(normal * (1 - pmReduc(PMX.essai)) - 1e-9)); };
-    const pmSucTxt = f => { const t = pmNb(f.compo.piecesParPers), sa = pmNb(f.compo.piecesSalees); if (sa == null) return '<span class="muted sm">Laissez vide pour répartir sans distinguer salé et sucré.</span>'; if (t == null) return '<span class="muted sm">Indiquez d’abord les pièces par personne de la formule.</span>'; const su = Math.max(0, Math.round((t - sa) * 100) / 100); return `et <b>${pmAff(su)} sucrée${su > 1 ? 's' : ''}</b> par personne <span class="pm-x">· pour ${PMX.essai} personnes :</span> <label>Pièces salées <output class="pm-total pm-sa">${Math.ceil(sa * PMX.essai * (1 - pmReduc(PMX.essai)) - 1e-9).toLocaleString('fr-FR')}</output></label> <label>Pièces sucrées <output class="pm-total pm-su">${Math.ceil(su * PMX.essai * (1 - pmReduc(PMX.essai)) - 1e-9).toLocaleString('fr-FR')}</output></label>`; };
+    const pmSucTxt = f => { const t = pmNb(f.compo.piecesParPers), sa = pmNb0(f.compo.piecesSalees); if (sa == null) return '<span class="muted sm">Laissez vide pour répartir sans distinguer salé et sucré. Tapez 0 pour une formule toute sucrée.</span>'; if (t == null) return '<span class="muted sm">Indiquez d’abord les pièces par personne de la formule.</span>'; const su = Math.max(0, Math.round((t - sa) * 100) / 100); return `et <b>${pmAff(su)} sucrée${su > 1 ? 's' : ''}</b> par personne <span class="pm-x">· pour ${PMX.essai} personnes :</span> <label>Pièces salées <output class="pm-total pm-sa">${Math.max(0, Math.ceil(sa * PMX.essai * (1 - pmReduc(PMX.essai)) - 1e-9)).toLocaleString('fr-FR')}</output></label> <label>Pièces sucrées <output class="pm-total pm-su">${Math.max(0, Math.ceil(su * PMX.essai * (1 - pmReduc(PMX.essai)) - 1e-9)).toLocaleString('fr-FR')}</output></label>`; };
     /* tarif d'une ligne = plateaux à acheter × prix HT du plateau chez le fournisseur retenu ; total de la sélection (Jean-Luc, 2026-12-04) */
     const pmTarif = v => { const o = (v?.offres || [])[pmRet(v)]; return o?.prixCents != null && v?.plateaux != null ? v.plateaux * o.prixCents : null; };
     const pmEu = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -2226,7 +2228,7 @@
     };
     const resume = f => {
       const L = pmVentiler(grilleDe(f), PMX.essai), somme = L.reduce((t, x) => t + (x.parPersEff || 0), 0), tot = pmNb(f.compo.piecesParPers);
-      const sal = pmNb(f.compo.piecesSalees), manqueG = sal != null && tot != null ? [['sale', 'salé'], ['sucre', 'sucré']].filter(([ty]) => !L.some(x => pmType(x) === ty) && (ty === 'sale' ? sal : tot - sal) > 0).map(([, l]) => l) : [];
+      const sal = pmNb0(f.compo.piecesSalees), manqueG = sal != null && tot != null ? [['sale', 'salé'], ['sucre', 'sucré']].filter(([ty]) => !L.some(x => pmType(x) === ty) && (ty === 'sale' ? sal : tot - sal) > 0).map(([, l]) => l) : [];
       const ecart = tot != null && L.length && Math.abs(somme - tot) > 0.01;
       /* coût d'achat HT (Jean-Luc, 2026-12-03 : « ce que me coûte le Grand Cocktail Magnolia ») = plateaux à acheter × prix HT du plateau
          chez le fournisseur retenu (on paie des plateaux entiers, pas des pièces) */
@@ -2327,7 +2329,7 @@
     $('[data-pmessai]').addEventListener('input', e => { const n = Math.round(+e.target.value); if (!(n > 0)) return; PMX.essai = n; mem.set('mg_pm_essai', String(n)); d.formules.forEach((f, j) => { if (PMX.ouvert.has(f.slug)) redessinerF(j); }); });
     $('[data-pmform]').addEventListener('input', e => {
       const t = e.target, el = t.closest('.pm-f'); if (!el) return; const j = +el.dataset.j, f = d.formules[j]; f.dirty = true; marque();
-      if (t.dataset.fk === 'piecesParPers' || t.dataset.fk === 'piecesSalees') { f.compo[t.dataset.fk] = pmNb(t.value); majResultats(j); return; }
+      if (t.dataset.fk === 'piecesParPers' || t.dataset.fk === 'piecesSalees') { f.compo[t.dataset.fk] = t.dataset.fk === 'piecesSalees' ? pmNb0(t.value) : pmNb(t.value); majResultats(j); return; }
       const id = t.closest('tr')?.dataset.pid;
       if (t.matches('[data-fck]')) { if (t.checked) f.compo.plateaux.push({ id, parPers: null }); else f.compo.plateaux = f.compo.plateaux.filter(c => c.id !== id); redessinerF(j); return; }
       if (t.matches('[data-fpp]')) { const c = f.compo.plateaux.find(x => x.id === id); if (c) c.parPers = pmNb(t.value); majResultats(j); }
