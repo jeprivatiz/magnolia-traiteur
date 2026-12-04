@@ -91,15 +91,24 @@ function sousPhotoHtml(lignes) {
 
 const img = (src, alt = '', cls = '', attrs = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async"${cls ? ` class="${cls}"` : ''} ${attrs}>` : `<div class="noimg ${cls}" aria-hidden="true">${MONO}</div>`;
 
-/* Google Ads : balise chargée seulement si le compte est renseigné, et en mode consentement (rien n'est mesuré avant l'accord du visiteur) */
+/* Google Ads : Google Consent Mode v2 (Jean-Luc, 2026-12-04). Sur chaque page, AVANT tout le reste : tout est « refusé » par défaut ;
+   un choix déjà fait (6 mois) est appliqué aussitôt. La balise gtag.js elle-même n'est téléchargée par site.js qu'après « Accepter ». */
 const ADS_RE = /^AW-\d{6,14}$/, LAB_RE = /^[A-Za-z0-9_-]{4,64}$/;
-function adsTag() { return ''; } /* la balise Google n'est chargée par le navigateur qu'après « Accepter » (règles CNIL) */
+/* conversions Google Ads réglables dans Back-office › Photos & textes : [clé du réglage, attribut data-conv-…, libellé] */
+const CONVERSIONS = [
+  ['conversionDemande', 'demande', 'Demande de devis envoyée (et commande de plateaux repas)'],
+  ['conversionContact', 'contact', 'Message envoyé depuis la page Contact'],
+  ['conversionAppel', 'appel', 'Clic sur le numéro de téléphone'],
+  ['conversionEmail', 'email', 'Clic sur l’adresse e-mail'],
+  ['conversionSignature', 'signature', 'Devis signé en ligne (avec son montant TTC)'],
+  ['conversionAjout', 'ajout', 'Ajout d’une prestation à « Ma sélection »'],
+];
+const CONSENT_HEAD = `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',functionality_storage:'granted',security_storage:'granted',wait_for_update:500});gtag('set','ads_data_redaction',true);try{var mgc=JSON.parse(localStorage.getItem('mg_consent'));if(mgc&&Date.now()-mgc.at<157248e5){var mgp=!!(mgc.v===2?mgc.pub:mgc.ads),mgm=!!(mgc.v===2?mgc.mesure:mgc.ads);gtag('consent','update',{ad_storage:mgp?'granted':'denied',ad_user_data:mgp?'granted':'denied',ad_personalization:mgp?'granted':'denied',analytics_storage:mgm?'granted':'denied'})}}catch(e){}</script>`;
+function adsTag() { return CONSENT_HEAD; }
 function adsConv(R) {
   const S = R.suivi || {}, id = S.googleAdsId;
   if (!ADS_RE.test(id || '')) return '';
-  const d = LAB_RE.test(S.conversionDemande || '') ? ` data-conv-demande="${id}/${S.conversionDemande}"` : '';
-  const k = LAB_RE.test(S.conversionContact || '') ? ` data-conv-contact="${id}/${S.conversionContact}"` : '';
-  return ` data-ads="${id}"` + d + k;
+  return ` data-ads="${id}"` + CONVERSIONS.map(([k, a]) => LAB_RE.test(S[k] || '') ? ` data-conv-${a}="${id}/${S[k]}"` : '').join('');
 }
 
 /* Jean-Luc (2026-11-23) : « plateau de fruits de mer » ne doit jamais être coupé en deux lignes → espaces insécables partout */
@@ -204,7 +213,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
     <div><h2>Magnolia</h2><ul><li><a href="/boutique">La boutique</a></li><li><a href="/entreprises">Traiteur pour les entreprises</a></li><li><a href="/ma-selection">Ma sélection</a></li><li><a href="/comment-commander">Comment commander</a></li><li><a href="/zone-de-livraison">Nos zones de livraison</a></li><li><a href="/temoignages">Témoignages</a></li>${c.blog?.some(a => !a.specialite) ? '<li><a href="/blog">Nos reportages (blog)</a></li>' : ''}<li><a href="/maison">La maison Magnolia</a></li><li><a href="/contact">Contact</a></li><li><a href="/espace-client">Mon espace client</a></li></ul></div>
     <div><h2>Nous joindre</h2><ul class="contact"><li><a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a></li><li><a href="mailto:${esc(R.email)}">${esc(R.email)}</a></li><li>${esc(R.adresse)}</li><li>${esc(R.horaires)}</li></ul>${igLien(R, 'foot-ig', `${igCouleur('igf')}<span>Suivez-nous<b>${esc(igCompte(R.instagram))}</b></span>`, false)}</div>
   </div>
-  <div class="foot-bas"><p>${esc(R.mentionPied || '')}</p><p><a href="/mentions-legales">Mentions légales</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/cgv">CGV</a> · <a href="/allergenes">Allergènes</a><span data-cookies> · <a href="#cookies">Gérer mes cookies</a></span> · © ${new Date().getFullYear()} ${esc(R.nom)}</p></div>
+  <div class="foot-bas"><p>${esc(R.mentionPied || '')}</p><p><a href="/mentions-legales">Mentions légales</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/cgv">CGV</a> · <a href="/allergenes">Allergènes</a> · <a href="/cookies">Politique cookies</a> · <a href="#cookies" data-cookies>Gérer mes cookies</a> · © ${new Date().getFullYear()} ${esc(R.nom)}</p></div>
 </footer>
 ${path === '/' ? '' : `<button type="button" class="retour" data-retour aria-label="Revenir à la page précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Page précédente</span></button>`}
 ${/^\/(espace-client|ma-selection)/.test(path) ? '' : `<button type="button" class="partage" data-partage aria-label="Partager cette page">${icon.share}<span>Partager</span></button>`}
@@ -2165,7 +2174,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false })
   ${totauxHtml(t)}
   ${devisPhotosHtml(c, d)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
-  <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}"`}>
+  <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}" data-ttc="${+t.ttcCents || 0}"`}>
   ${merci ? '<p class="ok">✓ Merci ! Votre paiement par carte est bien reçu.</p>' : ''}
   ${signe ? `${d.commandeDirecte ? `<p class="ok">✓ Commande passée en ligne le ${esc(dateFr(d.commandeDirecte.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}, conditions générales de vente acceptées.</p>` : `<p class="ok">✓ Devis signé en ligne par <b>${esc(d.signature?.nom || '')}</b> le ${esc(dateFr(d.signature?.at, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</p>`}
      ${PD || `${payer ? `<p>${quoi} pour réserver votre date :</p>${PC.rappelMontant(acompte)}<p><a class="btn btn-or" href="${esc(PC.lien({ base: payer, type: 'devis', token: d.token, ref: d.numero, email: client?.email }))}" rel="noopener">${ac.total ? 'Régler' : 'Régler l’acompte de'} ${euros(acompte)} par carte</a></p>` : ''}
@@ -2214,7 +2223,41 @@ function facturePage(c, f, t, { apercu = false } = {}) {
   return layout(c, { title: (avoir ? 'Avoir ' : 'Facture ') + f.numero, body, bodyClass: 'p-doc' }).replace('<head>', '<head><meta name="robots" content="noindex">');
 }
 
+/* Politique cookies (Jean-Luc, 2026-12-04) : ce qui est déposé, pourquoi, combien de temps, et le bouton pour changer d'avis */
+function politiqueCookies(c) {
+  const R = c.reglages, ads = ADS_RE.test(R.suivi?.googleAdsId || '');
+  const ligne = (nom, but, duree, qui) => `<tr><td><b>${nom}</b></td><td>${but}</td><td>${duree}</td><td>${qui}</td></tr>`;
+  const html = `<div class="ck-page">
+  <p class="ck-page-btn"><button type="button" class="btn btn-vert" data-cookies>Modifier mes choix</button></p>
+  <h2>En quelques mots</h2>
+  <p>Un cookie est un petit fichier gardé par votre navigateur. Sur notre site, <b>rien qui serve à la publicité ou à la mesure d’audience n’est déposé sans votre accord</b>. Si vous refusez, le site fonctionne exactement de la même façon : vous pouvez composer votre sélection et demander votre devis normalement.</p>
+  <p>Votre choix est gardé 6 mois, puis nous vous le redemandons. Vous pouvez le changer à tout moment avec le bouton ci-dessus ou le lien « Gérer mes cookies » en bas de chaque page.</p>
+  <h2>1. Les indispensables (toujours actifs)</h2>
+  <p>Ils servent seulement à faire marcher le site, ne vous suivent pas ailleurs et ne sont jamais transmis à personne.</p>
+  <div class="table ck-tab"><table><thead><tr><th>Nom</th><th>À quoi il sert</th><th>Durée</th><th>Déposé par</th></tr></thead><tbody>
+  ${ligne('mg_consent', 'Retenir votre choix sur les cookies.', '6 mois', esc(R.nom || 'Magnolia Traiteur'))}
+  ${ligne('mg_sel, mg_contact, mg_evt…', 'Garder votre sélection et ce que vous avez déjà écrit, pour ne pas tout retaper.', 'Jusqu’à ce que vous les effaciez', esc(R.nom || 'Magnolia Traiteur'))}
+  ${ligne('mg_visite', 'Retenir la page par laquelle vous êtes arrivé et la campagne qui vous a amené, pour la joindre à votre demande de devis. L’identifiant de clic Google n’y est joint qu’avec votre accord « Publicité ».', 'Le temps de la visite (effacé à la fermeture de l’onglet)', esc(R.nom || 'Magnolia Traiteur'))}
+  ${ligne('Session de l’espace client', 'Vous garder connecté à votre espace client.', 'Le temps de la connexion', esc(R.nom || 'Magnolia Traiteur'))}
+  </tbody></table></div>
+  <h2>2. Mesure d’audience (avec votre accord)</h2>
+  <p>Compter les visites et les pages les plus consultées, de façon globale, pour améliorer le site.</p>
+  <h2>3. Publicité Google (avec votre accord)</h2>
+  <p>Nous faisons connaître Magnolia avec des annonces Google Ads. Avec votre accord, Google nous indique si une annonce a amené une demande de devis, un appel ou un devis signé : cela nous permet de garder les annonces utiles et d’arrêter les autres. Nous ne vendons jamais vos données.</p>
+  <div class="table ck-tab"><table><thead><tr><th>Nom</th><th>À quoi il sert</th><th>Durée</th><th>Déposé par</th></tr></thead><tbody>
+  ${ligne('_gcl_au, _gcl_aw', 'Relier une demande de devis à l’annonce Google sur laquelle vous avez cliqué.', '90 jours', 'Google')}
+  ${ligne('_ga, _ga_…', 'Mesure d’audience Google (si elle est activée).', '13 mois', 'Google')}
+  </tbody></table></div>
+  <p>Nous utilisons le « mode consentement » de Google : tant que vous n’avez pas accepté, la balise Google n’est même pas chargée. Google est responsable de ses propres traitements : <a href="https://policies.google.com/technologies/cookies?hl=fr" target="_blank" rel="noopener">politique cookies de Google</a>.</p>
+  ${ads ? '' : '<p class="small">Pour l’instant, aucune balise Google n’est installée sur le site : rien n’est déposé par Google, même si vous acceptez.</p>'}
+  <h2>Vos droits</h2>
+  <p>Vous pouvez aussi bloquer ou effacer les cookies depuis les réglages de votre navigateur. Pour toute question sur vos données, écrivez-nous à <a href="mailto:${esc(R.email || '')}">${esc(R.email || '')}</a> ; vous pouvez aussi vous adresser à la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>). Voir aussi notre page <a href="/confidentialite">Confidentialité</a>.</p>
+  </div>`;
+  return texte(c, { titre: 'Politique cookies', chapo: 'Ce que nous déposons sur votre navigateur, pourquoi, et comment changer d’avis.', html, path: '/cookies' });
+}
+
 module.exports = {
+  politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml,

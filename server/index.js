@@ -1614,6 +1614,9 @@ async function createApp(opts = {}) {
     let { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
     if (compteCl) { clientId = compteCl.id; nouveau = false; } /* la commande va sur le compte de l'entreprise */
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
+    const visite = SRC.visiteDe(b.visite);
+    /* nouveau client venu par une annonce : sa fiche prend l'origine « Google Ads » */
+    if (nouveau && SRC.canalVisite(visite)) { const cl = await store.get('clients/' + clientId); if (cl && (!cl.canal || cl.canal === 'Site')) await store.set('clients/' + clientId, { ...cl, canal: SRC.canalVisite(visite) }); }
     const id = 'd_' + rid(8);
     const ref = await prochainNumero(store, 'demande');
     const demande = {
@@ -1626,7 +1629,8 @@ async function createApp(opts = {}) {
       ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
       message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : ''), statut: 'demande',
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
-      createdAt: new Date().toISOString(), ip: req.ip, canal: ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : plat ? 'Site · commande de plateaux repas' : 'Site', /* source de la demande : venue du site */
+      createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
+      ...(visite ? { visite } : {}), /* page d'arrivée, campagne utm, identifiant de clic Google (Jean-Luc, 2026-12-04) */
       ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
     /* minimum de commande d'une spécialité (népalais : 150 € TTC, sans minimum par plat ; Jean-Luc 2026-12-02), sur toute la sélection */
@@ -6333,6 +6337,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     req._masque = a.statut !== 'publie';
     return BLOGV.article(c, a);
   }));
+  app.get('/cookies', page(c => views.politiqueCookies(c)));
   for (const [u, t] of [['/cgv', 'Conditions générales de vente'], ['/mentions-legales', 'Mentions légales'], ['/confidentialite', 'Confidentialité'], ['/allergenes', 'Allergènes'], ['/conseils', 'Nos conseils'], ['/references', 'Nos références']]) app.get(u, page(c => views.legal(c, u, t)));
   /* pages spécialités du brouillon : gardées pour le référencement */
   const SPECIALITES = { '/buffet-antillais': ['Buffet antillais', 'antillais'], '/buffet-chinois': ['Buffet chinois', 'chinois'], '/buffet-indien': ['Buffet indien', 'indien'], '/paella': ['Paëlla', 'paella'], '/art-de-surprendre': ['L’art de surprendre', 'magicien'] };
