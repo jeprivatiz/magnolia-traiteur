@@ -7,7 +7,7 @@
      de chaque fiche animation), vraies photos sans texte ni logo.
    - La formule de Gestion des plateaux n'est PAS créée : Jean-Luc la fait lui-même.
    - dessertSeul : jamais proposé comme repas par le compositeur « Nous composons votre cocktail ou buffet ».
-   Créé une fois (_migr/buffetToutSucre) ; une fiche déjà présente n'est jamais réécrite. */
+   Créé une fois (_migr/buffetToutSucre2). */
 
 const SLUG = 'buffet-tout-sucre';
 const NOM = 'Buffet tout sucré';
@@ -64,18 +64,28 @@ function fiche(photosAnim, now) {
   };
 }
 
+/* 2e passage (2026-12-04) : sur le site en ligne, Jean-Luc avait déjà créé « Buffet tout sucré » par Gestion des plateaux ›
+   « Créer la formule » : une fiche vide (sans prix, masquée), que le 1er passage n'avait pas touchée. Une fiche vide ou
+   masquée sans prix est complétée (ses photos éventuelles gardées à la suite) ; une fiche avec un prix n'est jamais réécrite. */
 async function creerBuffetToutSucre(store) {
-  if (await store.get('_migr/buffetToutSucre')) return false;
+  if (await store.get('_migr/buffetToutSucre2')) return false;
   const now = new Date().toISOString();
-  if (!(await store.get('produits/' + SLUG))) {
+  const avant = await store.get('produits/' + SLUG);
+  if (!avant || avant.prixCents == null) {
     const photosAnim = [];
     for (const [, , slug, secours, alt] of ANIMATIONS) {
       const p = await store.get('produits/' + slug);
       photosAnim.push({ src: p?.photos?.[0]?.src || secours, alt });
     }
-    await store.set('produits/' + SLUG, fiche(photosAnim, now));
+    const f = fiche(photosAnim, now);
+    if (avant) {
+      const deja = new Set(f.photos.map(x => x.src));
+      f.photos.push(...(avant.photos || []).filter(x => x?.src && !deja.has(x.src)));
+      Object.assign(f, { id: avant.id || SLUG, creeLe: avant.creeLe || avant.createdAt || now });
+    }
+    await store.set('produits/' + SLUG, f);
   }
-  await store.set('_migr/buffetToutSucre', { at: now });
+  await store.set('_migr/buffetToutSucre2', { at: now, complete: !!avant });
   return true;
 }
 

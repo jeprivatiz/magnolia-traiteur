@@ -42,3 +42,16 @@ test('Buffet tout sucré : dans Cocktails & buffets ET Animations sucrées, list
     assert.deepEqual(CF.formules(c, 'buffet').map(p => p.slug), ['buffet-des-traditions']);
   } finally { srv.close(); }
 });
+
+test('Buffet tout sucré : la fiche vide créée par « Créer la formule » est complétée, une fiche avec prix jamais réécrite', async () => {
+  const mem = () => { const m = new Map(); return { m, get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } }; };
+  const s1 = mem();
+  await s1.set('produits/' + B.SLUG, { id: B.SLUG, slug: B.SLUG, titre: 'Buffet tout sucré', rubrique: 'cocktails-buffets', prixCents: null, statut: 'masque', photos: [{ src: '/x.webp' }] });
+  assert.equal(await B.creerBuffetToutSucre(s1), true);
+  const f = s1.m.get('produits/' + B.SLUG);
+  assert.equal(f.prixCents, 2390); assert.equal(f.statut, 'visible'); assert.equal(f.photos.at(-1).src, '/x.webp');
+  const s2 = mem();
+  await s2.set('produits/' + B.SLUG, { slug: B.SLUG, prixCents: 1990, statut: 'visible' });
+  await B.creerBuffetToutSucre(s2);
+  assert.equal(s2.m.get('produits/' + B.SLUG).prixCents, 1990);
+});
