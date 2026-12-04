@@ -5603,15 +5603,32 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   const metroBon = async (lignes, bySlug) => PM.pourBon(lignes, await metroGrilles(lignes, bySlug));
   A.get('/metro', wrap(async (req, res) => {
     const prod = (await store.list('produits')).map(d => d.data).filter(Boolean);
-    const enr = new Set((await store.list('metroFormules')).map(d => d.id));
+    const mf = await store.list('metroFormules'), enr = new Set(mf.map(d => d.id)), effacees = new Set(mf.filter(d => d.data?.efface).map(d => d.id));
     const F = [];
-    for (const p of prod.filter(p => p.slug && (PM.estFormule(p) || enr.has(p.slug))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || String(a.rubrique).localeCompare(String(b.rubrique)) || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
+    for (const p of prod.filter(p => p.slug && !effacees.has(p.slug) && (PM.estFormule(p) || enr.has(p.slug))).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || String(a.rubrique).localeCompare(String(b.rubrique)) || (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))) {
       F.push({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre || '').replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p), prixCents: p.prixCents ?? null, tva: p.tva ?? 10, unite: p.unite || '', compo: await metroFormule(p) });
     }
     const liste = await metroListe(), deja = new Set(F.map(f => f.slug));
     /* autres fiches du catalogue qu'on peut ajouter à « Vos formules » (Jean-Luc, 2026-12-03 : formule Élégance) */
     const autres = prod.filter(p => p.slug && p.titre && !p.fusionneDans && !deja.has(p.slug)).map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p) })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
     res.set('Cache-Control', 'no-store').json({ historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+  }));
+  /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
+     effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */
+  A.post('/metro/formules', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString(), action = b.action;
+    if (!['masquer', 'afficher', 'effacer'].includes(action)) return res.status(400).json({ error: 'Action inconnue.' });
+    const slugs = [...new Set((Array.isArray(b.slugs) ? b.slugs : []).filter(s => /^[\w-]{1,160}$/.test(s)))].slice(0, 300);
+    const bySlug = new Map((await store.list('produits')).map(d => d.data).filter(p => p?.slug).map(p => [p.slug, p]));
+    for (const slug of slugs) {
+      const avant = await store.get('metroFormules/' + slug), p = bySlug.get(slug);
+      if (action === 'effacer') { await store.set('metroFormules/' + slug, { efface: true, piecesParPers: null, piecesSalees: null, plateaux: [], majLe: at, majPar: qui }); continue; }
+      const c = avant && !avant.efface ? PM.nette(avant) : p ? PM.depart(p) : PM.nette({});
+      delete c.prerempli; if (action === 'masquer') c.masque = true; else delete c.masque;
+      await store.set('metroFormules/' + slug, { ...c, majLe: at, majPar: qui });
+    }
+    audit(req.ctx, `formules de plateaux : ${action}`, 'metro/formules', slugs.join(', ').slice(0, 300));
+    res.json({ ok: true, n: slugs.length });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
