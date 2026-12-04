@@ -4047,3 +4047,9 @@ span.pl-tag { cursor: default; }
 .pm-anch input { width: 56px; min-height: 34px; }
 .pm-anc { padding: 3px 10px; border-radius: 999px; background: #1f3b2f; color: #fff; font-size: .85rem; }
 .pm-an .pm-anp { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; }
+/* recherche multicritère et classement par prix de « Vos plateaux » (Jean-Luc, 2026-12-04) */
+.pm-flt { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0 12px; padding: 12px 14px; border: 1px solid #e3dccb; border-radius: 12px; background: #f7f2e6; }
+.pm-flt label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .92rem; }
+.pm-flt select { min-height: 38px; background: #fff; max-width: 100%; }
+.pm-flt .pm-fv input { width: 20px; height: 20px; accent-color: var(--vert, #1f3b2f); }
+@media (max-width: 700px) { .pm-flt label { width: 100%; justify-content: space-between; } .pm-flt select { flex: 1; } }
