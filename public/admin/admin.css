@@ -3986,3 +3986,9 @@ span.pl-tag { cursor: default; }
 @media (max-width: 640px) { .pm-sbar .pm-etat { font-size: .8rem; line-height: 1.2; } }
 .pm-etat { font-size: .9rem; color: #2f6b4f; font-weight: 600; }
 .pm-etat.sale { color: #b3261e; }
+/* ⚠ prix manquant dans une formule (Jean-Luc, 2026-12-04) */
+.pm-warn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #e5a7a2; border-radius: 999px; background: #fdecea; color: #b3261e; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pm-warn:hover { background: #fadad6; }
+.pm-fpx { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.pm-fpx input { width: 90px; min-height: 34px; }
+.pm-fpx small { color: #6b6153; font-size: .78rem; }

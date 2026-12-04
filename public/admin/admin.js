@@ -2203,7 +2203,7 @@
     /* tarif d'une ligne = plateaux à acheter × prix HT du plateau chez le fournisseur retenu ; total de la sélection (Jean-Luc, 2026-12-04) */
     const pmTarif = v => { const o = (v?.offres || [])[pmRet(v)]; return o?.prixCents != null && v?.plateaux != null ? v.plateaux * o.prixCents : null; };
     const pmEu = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-    const pmTarifTxt = v => { const c = pmTarif(v); return c != null ? `<b class="pm-tar">${pmEu(c)}</b>` : v?.plateaux ? '<small class="pm-hn" title="Tapez le prix du plateau dans « Vos plateaux »">prix à saisir</small>' : '…'; };
+    const pmTarifTxt = v => { const c = pmTarif(v); return c != null ? `<b class="pm-tar">${pmEu(c)}</b>` : v?.plateaux ? (lecture ? '<small class="pm-hn">prix à saisir</small>' : `<button type="button" class="pm-warn" data-fprix="${esc(v.id)}" title="Prix du plateau manquant : cliquez pour le taper">⚠ Prix ?</button>`) : '…'; };
     const pmMontantTxt = f => { const L = pmVentiler(grilleDe(f), PMX.essai); const t = L.reduce((a, v) => a + (pmTarif(v) || 0), 0), manque = L.some(v => v.plateaux && pmTarif(v) == null); return t ? pmEu(t) + (manque ? ' (incomplet : prix manquant)' : '') : '—'; };
     const resume = f => {
       const L = pmVentiler(grilleDe(f), PMX.essai), somme = L.reduce((t, x) => t + (x.parPersEff || 0), 0), tot = pmNb(f.compo.piecesParPers);
@@ -2216,7 +2216,7 @@
       const C = L.map(x => ({ x, c: cout(x) })), sansPrix = C.filter(y => y.c == null && y.x.plateaux).map(y => y.x.nom);
       const som = ty => C.filter(y => y.c != null && (ty == null || pmType(y.x) === ty)).reduce((t, y) => t + y.c, 0);
       const tt = som(null), cs = som('sale'), cu = som('sucre');
-      const coutHtml = L.length ? `<div class="pm-cout"><span class="pm-cl">💶 Coût d’achat HT pour ${PMX.essai} personnes</span>${cs ? `<label>Salé <output class="pm-total pm-sa">${eu(cs)}</output></label>` : ''}${cu ? `<label>Sucré <output class="pm-total pm-su">${eu(cu)}</output></label>` : ''}<label>Total <output class="pm-total pm-ct">${tt ? eu(tt) : '—'}</output></label>${tt ? `<label>Par personne <output class="pm-total pm-cp">${eu(tt / PMX.essai)}</output></label>` : ''}</div>${sansPrix.length ? `<p class="pm-ver sm">⚠ Prix du plateau manquant pour : ${sansPrix.map(esc).join(', ')}${tt ? ' (total incomplet)' : ''}. Tapez-le dans « Vos plateaux » ci-dessus.</p>` : ''}` : '';
+      const coutHtml = L.length ? `<div class="pm-cout"><span class="pm-cl">💶 Coût d’achat HT pour ${PMX.essai} personnes</span>${cs ? `<label>Salé <output class="pm-total pm-sa">${eu(cs)}</output></label>` : ''}${cu ? `<label>Sucré <output class="pm-total pm-su">${eu(cu)}</output></label>` : ''}<label>Total <output class="pm-total pm-ct">${tt ? eu(tt) : '—'}</output></label>${tt ? `<label>Par personne <output class="pm-total pm-cp">${eu(tt / PMX.essai)}</output></label>` : ''}</div>${sansPrix.length ? `<p class="pm-ver sm">⚠ Prix du plateau manquant pour : ${sansPrix.map(esc).join(', ')}${tt ? ' (total incomplet)' : ''}. Cliquez sur le ⚠ rouge « Prix ? » en face du plateau pour le taper.</p>` : ''}` : '';
       return L.length ? `<p class="pm-res">Pour <b>${PMX.essai} personnes</b> : ${C.map(({ x, c }) => `<span><b>${x.plateaux ?? '…'}</b> × ${esc(x.nom)}${c != null ? ` <small class="muted">${eu(c)}</small>` : ''}</span>`).join('')}</p>${coutHtml}${manqueG.length ? `<p class="pm-ver sm">⚠ Aucun plateau ${manqueG.join(' ni ')} coché pour ces pièces.</p>` : ''}${ecart && !manqueG.length ? `<p class="pm-ver sm">⚠ Les pièces par personne des plateaux font ${pmAff(Math.round(somme * 100) / 100)}, la formule en compte ${pmAff(tot)}.</p>` : ''}` : '<p class="muted sm">Aucun plateau coché.</p>';
     };
     const corps = (f, j) => {
@@ -2265,6 +2265,27 @@
     dessinerListe(); dessinerFormules();
     if (PMX.edit) { const i = d.plateaux.findIndex(x => x.id === PMX.edit); PMX.edit = null; if (i >= 0) { if (d.plateaux[i].archive) $('[data-pmarc]').open = true; setTimeout(() => viser($(`tr[data-i="${i}"]`)), 80); } }
     if (PMX.go) { const j = d.formules.findIndex(f => f.slug === PMX.go); PMX.go = null; if (j >= 0) setTimeout(() => $(`.pm-f[data-j="${j}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+    /* ⚠ prix manquant dans une formule (Jean-Luc, 2026-12-04) : on tape le prix du plateau ici même, il va dans « Vos plateaux »
+       (fournisseur retenu, sinon le premier ; un fournisseur Metro est créé s'il n'y en a aucun) */
+    $('[data-pmform]').addEventListener('click', e => {
+      const bt = e.target.closest('[data-fprix]'); if (!bt) return;
+      e.preventDefault();
+      const x = d.plateaux.find(y => y.id === bt.dataset.fprix); if (!x) return;
+      const k = pmRet(x), o = (x.offres || [])[k];
+      bt.outerHTML = `<span class="pm-fpx" data-fpx="${esc(x.id)}"><input class="num" inputmode="decimal" placeholder="Prix" aria-label="Prix HT du plateau ${esc(x.nom)}"><small>€ HT le plateau${o?.fournisseur ? ' · ' + esc(o.fournisseur) : ''}</small><button type="button" class="btn sm vt-or" data-fpxok>OK</button></span>`;
+      $(`[data-fpx="${x.id}"] input`)?.focus();
+    });
+    const prixFormule = z => {
+      const x = d.plateaux.find(y => y.id === z.dataset.fpx), c = toCents($('input', z).value);
+      if (!x || c == null) { $('input', z).focus(); return toast('Tapez le prix HT du plateau, par exemple 37,50.', true); }
+      if (!(x.offres || []).length) x.offres = [{ fournisseur: 'Metro', prixCents: null, pieces: null }];
+      x.offres[Math.max(0, pmRet(x))].prixCents = c;
+      marque(); dessinerListe();
+      d.formules.forEach((f, j) => { if (f.compo.plateaux.some(y => y.id === x.id)) majResultats(j); });
+      toast(`Prix de « ${x.nom} » : ${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € HT. Pensez à enregistrer.`);
+    };
+    $('[data-pmform]').addEventListener('click', e => { const z = e.target.closest('[data-fpxok]')?.closest('[data-fpx]'); if (z) prixFormule(z); });
+    $('[data-pmform]').addEventListener('keydown', e => { const z = e.target.closest('[data-fpx]'); if (z && e.key === 'Enter') { e.preventDefault(); prixFormule(z); } });
     $('[data-pmform]').addEventListener('toggle', e => { const el = e.target.closest?.('.pm-f'); if (!el) return; const sl = d.formules[+el.dataset.j].slug; if (el.open) PMX.ouvert.add(sl); else PMX.ouvert.delete(sl); }, true);
     const surListes = (ev, fn) => ['[data-pmlist]', '[data-pmarcl]'].forEach(q => $(q).addEventListener(ev, fn));
     surListes('input', e => { const t = e.target, tr = t.closest('tr'), x = d.plateaux[+tr?.dataset.i]; if (!x || !t.dataset.ok) return; const o = x.offres[+t.closest('.pm-of').dataset.o]; if (t.dataset.ok === 'prix') o.prixCents = toCents(t.value); else if (t.dataset.ok === 'pieces') o.pieces = pmNb(t.value); else o.fournisseur = t.value; majOffres(tr); marque(); if (t.dataset.ok !== 'fournisseur') d.formules.forEach((f, j) => { if (PMX.ouvert.has(f.slug)) majResultats(j); }); });
