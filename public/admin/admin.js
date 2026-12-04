@@ -2123,7 +2123,7 @@
       ${fo.map(f => `<p class="sm pm-det"><b>${esc(f.nom)}</b> pour ${pmAff(f.n)} personne${f.n > 1 ? 's' : ''}${pmSSTxt(f.L)}${pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) ? ' · ' + pmReducTxt(f.n, f.L.reduce((t, x) => t + (x.normal || 0), 0), f.L.reduce((t, x) => t + (x.besoin || 0), 0)) : ''} : ${f.L.map(x => `${x.plateaux ?? '…'} × ${esc(x.nom)}${x.parPersEff != null ? ` (${pmAff(x.parPersEff)}/pers.)` : ''}`).join(' · ')}</p>`).join('')}
       <p class="muted sm">Arrondi au plateau supérieur. Le nombre de personnes est la quantité du devis. <a href="#/prepa/plateaux">Modifier les plateaux et les formules</a> · aussi sur le bon A4.</p>`;
   }
-  const PMX = { essai: 45, ouvert: new Set() };
+  const PMX = { essai: 45, ouvert: new Set(), q: { sale: '', sucre: '' } };
   function gplateaux() { return prepaMetro(); }
   gplateaux.after = () => prepaMetro.after();
   const pmEstFormule = p => { const r = [p?.rubrique, ...(p?.autresRubriques || [])]; return r.includes('cocktails-buffets') ? !/sur mesure/i.test(p.titre || '') : r.includes('traiteur-vegetarien-vegan') && /cocktail|buffet/i.test(p?.titre || ''); };
@@ -2189,9 +2189,18 @@
     const majOffres = tr => { const i = +tr.dataset.i, x = d.plateaux[i]; $('[data-ofs]', tr).querySelectorAll('.pm-of').forEach(el => { const j = +el.dataset.o, o = x.offres[j]; const pp = pmPP(x, o), best = pmBest(x) === j, ret = pmRet(x) === j; el.classList.toggle('best', best); el.classList.toggle('ret', ret); $('[data-oret]', el).checked = ret; $('[data-opp]', el).innerHTML = `${pmPPTxt(pp)}${best && x.offres.length > 1 ? ' <b class="pm-star">★ meilleur prix</b>' : ''}`; $('[data-ok="pieces"]', el).placeholder = pmAff(x.pieces) || '?'; }); };
     /* plateaux archivés (Jean-Luc, 2026-12-03) : rangés en bas dans « Plateaux archivés », plus proposés dans les formules ni comptés ; modifiables, ré-affichables, supprimables */
     const actifs = () => d.plateaux.filter(x => !x.archive);
+    /* recherche par nom dans les plateaux salés et sucrés (Jean-Luc, 2026-12-04 : « on tape et le produit s'affiche ») :
+       sans accents ni majuscules, sur le nom et les fournisseurs */
+    const pmSa = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const filtrerP = t => {
+      const m = pmSa(PMX.q[t]).split(/\s+/).filter(Boolean); let n = 0;
+      $$('[data-pmlist] tr[data-i]').forEach(tr => { const x = d.plateaux[+tr.dataset.i]; if (!x || pmType(x) !== t) return; const ok = !m.length || m.every(w => pmSa([x.nom, ...(x.offres || []).map(o => o.fournisseur)].join(' ')).includes(w)); tr.hidden = !ok; if (ok) n++; });
+      const v = $(`[data-pmvide="${t}"]`); if (v) { v.hidden = !m.length || n > 0; $('span', v).textContent = PMX.q[t]; }
+    };
     const dessinerListe = () => {
       const A1 = d.plateaux.map((x, i) => [x, i]), act = A1.filter(([x]) => !x.archive), arc = A1.filter(([x]) => x.archive);
-      $('[data-pmlist]').innerHTML = [['sale', '🥪 Plateaux salés'], ['sucre', '🍰 Plateaux sucrés']].map(([t, lab]) => { const G = act.filter(([x]) => pmType(x) === t); return `<tr class="pm-grp"><td colspan="4"><b>${lab}</b> <small class="muted">${G.length} plateau${G.length > 1 ? 'x' : ''}</small>${lecture ? '' : ` <button type="button" class="btn ghost sm" data-pmadd="${t}">➕ Ajouter un plateau ${t === 'sale' ? 'salé' : 'sucré'}</button>`}</td></tr>${G.map(([x, i]) => ligneP(x, i)).join('') || '<tr><td colspan="4" class="muted sm">Aucun plateau.</td></tr>'}`; }).join('');
+      $('[data-pmlist]').innerHTML = [['sale', '🥪 Plateaux salés'], ['sucre', '🍰 Plateaux sucrés']].map(([t, lab]) => { const G = act.filter(([x]) => pmType(x) === t); return `<tr class="pm-grp"><td colspan="4"><b>${lab}</b> <small class="muted">${G.length} plateau${G.length > 1 ? 'x' : ''}</small>${lecture ? '' : ` <button type="button" class="btn ghost sm" data-pmadd="${t}">➕ Ajouter un plateau ${t === 'sale' ? 'salé' : 'sucré'}</button>`}<input type="search" class="pm-q" data-pmq="${t}" value="${esc(PMX.q[t])}" placeholder="🔍 Rechercher un plateau ${t === 'sale' ? 'salé' : 'sucré'} par son nom…" autocomplete="off" aria-label="Rechercher un plateau ${t === 'sale' ? 'salé' : 'sucré'}"></td></tr>${G.map(([x, i]) => ligneP(x, i)).join('') || '<tr><td colspan="4" class="muted sm">Aucun plateau.</td></tr>'}<tr data-pmvide="${t}" hidden><td colspan="4" class="muted sm">Aucun plateau ${t === 'sale' ? 'salé' : 'sucré'} ne contient « <span></span> ».</td></tr>`; }).join('');
+      filtrerP('sale'); filtrerP('sucre');
       $('[data-pmnb]').textContent = `${act.length} plateau${act.length > 1 ? 'x' : ''}${arc.length ? ` · ${arc.length} archivé${arc.length > 1 ? 's' : ''}` : ''}`;
       const z = $('[data-pmarc]'); z.hidden = !arc.length; $('[data-pmarcn]').textContent = arc.length; $('[data-pmarcl]').innerHTML = arc.map(([x, i]) => ligneP(x, i)).join('');
     };
@@ -2299,6 +2308,7 @@
     $('[data-pmform]').addEventListener('keydown', e => { const z = e.target.closest('[data-fpx]'); if (z && e.key === 'Enter') { e.preventDefault(); prixFormule(z); } });
     $('[data-pmform]').addEventListener('toggle', e => { const el = e.target.closest?.('.pm-f'); if (!el) return; const sl = d.formules[+el.dataset.j].slug; if (el.open) PMX.ouvert.add(sl); else PMX.ouvert.delete(sl); }, true);
     const surListes = (ev, fn) => ['[data-pmlist]', '[data-pmarcl]'].forEach(q => $(q).addEventListener(ev, fn));
+    $('[data-pmlist]').addEventListener('input', e => { const t = e.target.dataset?.pmq; if (!t) return; e.stopPropagation(); PMX.q[t] = e.target.value; filtrerP(t); });
     surListes('input', e => { const t = e.target, tr = t.closest('tr'), x = d.plateaux[+tr?.dataset.i]; if (!x || !t.dataset.ok) return; const o = x.offres[+t.closest('.pm-of').dataset.o]; if (t.dataset.ok === 'prix') o.prixCents = toCents(t.value); else if (t.dataset.ok === 'pieces') o.pieces = pmNb(t.value); else o.fournisseur = t.value; majOffres(tr); marque(); if (t.dataset.ok !== 'fournisseur') d.formules.forEach((f, j) => { if (PMX.ouvert.has(f.slug)) majResultats(j); }); });
     surListes('change', e => { const t = e.target; if (!t.matches('[data-oret]')) return; const tr = t.closest('tr'), x = d.plateaux[+tr.dataset.i]; x.retenu = +t.closest('.pm-of').dataset.o; marque(); dessinerListe(); dessinerFormules(); });
     surListes('click', e => { const b = e.target.closest('[data-oadd], [data-odel], [data-oauto]'); if (!b) return; const tr = b.closest('tr'), i = +tr.dataset.i, x = d.plateaux[i]; x.offres = x.offres || [];
