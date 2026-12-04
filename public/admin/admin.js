@@ -7578,7 +7578,7 @@
         mem.set(BL_MEM, ''); BL.l = null;
         toast('✨ Reportage rédigé : relisez-le, corrigez si besoin, puis publiez.');
         location.hash = '#/blog/' + r.id;
-      } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = '✨ Écrire le reportage avec l’IA'; et.textContent = 'Réessayez : votre texte et vos photos sont gardés.'; }
+      } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = '✨ Écrire le reportage avec l’IA'; et.textContent = '⚠ ' + err.message + ' Votre texte et vos photos sont gardés.'; et.classList.add('gal-err'); }
       finally { clearInterval(tic); }
     });
   };

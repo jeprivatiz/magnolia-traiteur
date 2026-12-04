@@ -16,23 +16,45 @@ function createIa({ env = process.env, ask, log = console } = {}) {
     if (ask) return String(await ask(prompt, { images }));
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted' });
     const Anthropic = require('@anthropic-ai/sdk');
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
+    /* la réflexion de l'IA (toujours active sur Opus 5.5) compte dans max_tokens : on laisse toujours de la marge
+       (seuls les mots vraiment écrits sont payés) et on passe en flux pour ne jamais buter sur un délai d'attente.
+       Avant (2026-12-04), un reportage avec photos dépassait les 8 000 et l'écran disait seulement « L'IA n'a pas répondu ». */
+    const plafond = Math.max(maxTokens * 3, 16000);
+    let r;
     try {
-      const r = await client.messages.create({
+      r = await client.messages.stream({
         model: env.AI_MODEL || 'claude-opus-5-5',
-        max_tokens: maxTokens,
+        max_tokens: plafond,
         output_config: { effort },
         messages: [{ role: 'user', content: images.length ? [...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: String(prompt).slice(0, 150000) }] : String(prompt).slice(0, 150000) }],
-      });
-      if (r.stop_reason === 'refusal') throw Object.assign(new Error('refus'), { code: 'refused' });
-      return r.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      }).finalMessage();
     } catch (e) {
-      if (e.code) throw e;
-      log.error?.('[ia]', e.message);
-      throw Object.assign(new Error('L’IA n’a pas répondu.'), { code: 'ai_failed' });
+      log.error?.('[ia]', e.status || '', e.message);
+      throw erreurIa(e);
     }
+    if (r.stop_reason === 'refusal') throw Object.assign(new Error('refus'), { code: 'refused', texte: 'L’IA a refusé ce texte.' });
+    if (r.stop_reason === 'max_tokens') {
+      log.error?.('[ia] réponse coupée (max_tokens', plafond + ')');
+      throw Object.assign(new Error('coupée'), { code: 'ai_failed', texte: 'La réponse de l’IA était trop longue et a été coupée. Réessayez avec un texte plus court ou moins de photos.' });
+    }
+    return r.content.filter(b => b.type === 'text').map(b => b.text).join('');
   }
   return { actif, demander };
+}
+
+/* erreur de l'API Anthropic → message clair en français (e.texte), pour que l'équipe sache quoi faire */
+function erreurIa(e) {
+  const m = String(e?.error?.error?.message || e?.message || '');
+  const st = e?.status;
+  let code = 'ai_failed', texte = 'L’IA n’a pas répondu. Réessayez dans un instant.';
+  if (/credit balance|billing|purchase credits/i.test(m)) { code = 'credits'; texte = 'L’IA ne peut plus répondre : les crédits du compte Anthropic sont épuisés. Rechargez-les sur console.anthropic.com › Billing, puis réessayez.'; }
+  else if (st === 401 || st === 403) { code = 'cle'; texte = 'L’IA refuse la clé : la clé ANTHROPIC_API_KEY de Railway n’est plus valable (supprimée ou expirée). Créez-en une nouvelle sur console.anthropic.com et remplacez-la dans Railway.'; }
+  else if (st === 429) { code = 'limite'; texte = 'L’IA reçoit trop de demandes en ce moment (ou la limite de dépense du compte Anthropic est atteinte). Réessayez dans une minute.'; }
+  else if (st === 529 || st >= 500) { code = 'surcharge'; texte = 'Le service de l’IA est surchargé. Réessayez dans une minute.'; }
+  else if (st === 413 || /too large|exceed/i.test(m)) { code = 'trop_gros'; texte = 'Trop de données envoyées à l’IA (photos trop lourdes). Réessayez avec moins de photos.'; }
+  else if (st === 400) { texte = 'L’IA a refusé la demande (' + m.slice(0, 160) + ').'; }
+  return Object.assign(new Error(texte), { code, texte, status: st });
 }
 
 /* premier objet ou tableau JSON trouvé dans la réponse */
@@ -243,4 +265,4 @@ function nettoyerEmail(j, site = '') {
   return { objet: str(j?.objet, 120), titre: str(j?.titre, 120), corps: str(j?.corps, 6000).replace(/\r/g, ''), bouton: { texte: str(b.texte, 40), lien: /^https?:\/\//.test(lien) || lien.startsWith('/') ? lien : site + '/contact' } };
 }
 
-module.exports = { promptEmail, promptSms, nettoyerEmail, createIa, json, promptFiche, catalogueCompact, promptProduits, nettoyerFiche, nettoyerArticles, promptModif, appliquerModif };
+module.exports = { erreurIa, promptEmail, promptSms, nettoyerEmail, createIa, json, promptFiche, catalogueCompact, promptProduits, nettoyerFiche, nettoyerArticles, promptModif, appliquerModif };
