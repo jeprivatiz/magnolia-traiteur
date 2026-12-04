@@ -173,4 +173,21 @@ ${M.formules.map(f => `<p class="md"><b>${esc(f.nom)}</b> pour ${q(f.n)} personn
 }
 const CSS_DOC = `.metro h3 { margin-bottom: 4px; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
 
-module.exports = { TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+/* historique des prix (Jean-Luc, 2026-12-04 : « quels prix ont été changés et quand ») : compare l'ancienne et la nouvelle liste,
+   offre par offre (même plateau, même fournisseur) ; un plateau ou un fournisseur retiré n'est pas noté, seulement les prix */
+function changementsPrix(avant = [], apres = [], { at = new Date().toISOString(), par = '' } = {}) {
+  const out = [], cle = f => String(f || '').trim().toLowerCase();
+  const A = new Map((avant || []).map(x => [x.id, x]));
+  for (const x of apres || []) {
+    const v = A.get(x.id), vieilles = v?.offres || [];
+    (x.offres || []).forEach((o, j) => {
+      const w = vieilles.find(y => cle(y.fournisseur) && cle(y.fournisseur) === cle(o.fournisseur)) || (!cle(o.fournisseur) ? vieilles[j] : null);
+      const a = w?.prixCents ?? null, n = o.prixCents ?? null;
+      if (a === n || n == null && a == null) return;
+      out.push({ at, par, plateauId: x.id, plateau: x.nom || '', fournisseur: o.fournisseur || '', avant: a, apres: n, pieces: nombre(o.pieces) ?? nombre(x.pieces) });
+    });
+  }
+  return out;
+}
+
+module.exports = { changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };

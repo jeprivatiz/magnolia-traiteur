@@ -2147,9 +2147,22 @@
         <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
         ${lecture ? '' : `<div class="pc-cat pm-fadd"><label class="pc-catl">➕ Une formule manque ? Cherchez-la dans le catalogue<input data-pmfq type="search" placeholder="Tapez son nom : Élégance, buffet…" autocomplete="off"></label><div class="pc-catr" data-pmfr></div>
           <p class="sm muted pm-fnew">Elle n’existe pas encore dans le catalogue ? <input data-pmfnom placeholder="Nom de la nouvelle formule" maxlength="120"> <button type="button" class="btn ghost sm" data-pmfcree>➕ Créer la formule</button><br>Elle est créée dans Catalogue › Cocktails &amp; buffets, <b>masquée du site</b> tant que vous n’avez pas mis sa photo et son prix (bouton « ✏ Fiche catalogue » de la formule).</p></div>`}
-        <div data-pmform></div></section>`);
+        <div data-pmform></div></section>
+      <section class="box pc-box pm-hist"><h2>🕘 Historique des prix <small class="muted pc-nb">${(r.historique || []).length ? `${r.historique.length} changement${r.historique.length > 1 ? 's' : ''}` : 'aucun changement pour l’instant'}</small></h2>
+        <p class="muted sm">Chaque prix d’achat HT tapé ou modifié dans « Vos plateaux » est noté ici à l’enregistrement : ancien prix, nouveau prix, date et personne. Les prix déjà en place le 4 décembre 2026 sont notés « déjà en place », avec la personne et la date du dernier enregistrement de la liste.</p>
+        ${(r.historique || []).length ? `<input type="search" data-pmhq placeholder="🔍 Filtrer : plateau, fournisseur, personne…" autocomplete="off">
+        <div class="table"><table class="pm-ht"><thead><tr><th>Date</th><th>Plateau</th><th>Fournisseur</th><th class="n">Ancien prix</th><th class="n">Nouveau prix</th><th class="n">Écart</th><th>Par</th></tr></thead><tbody data-pmhl>${r.historique.map(pmHistLigne).join('')}</tbody></table></div>` : ''}</section>`);
+  }
+  /* une ligne de l'historique des prix (Jean-Luc, 2026-12-04) */
+  function pmHistLigne(h) {
+    const eu = c => c == null ? '—' : (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const pc = h.avant && h.apres != null ? Math.round((h.apres - h.avant) / h.avant * 1000) / 10 : null;
+    const ec = h.deja ? '<span class="pm-hn" title="Prix tapé avant la mise en place de l’historique : date et personne du dernier enregistrement de la liste">déjà en place</span>' : h.avant == null ? '<span class="pm-hn">prix ajouté</span>' : h.apres == null ? '<span class="pm-hn">prix effacé</span>' : `<span class="${h.apres > h.avant ? 'pm-hup' : 'pm-hdn'}">${h.apres > h.avant ? '↑ +' : '↓ '}${pc.toLocaleString('fr-FR')} %</span>`;
+    const d = new Date(h.at);
+    return `<tr data-q="${esc([h.plateau, h.fournisseur, h.par].join(' ').toLowerCase())}"><td>${esc(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }))} <small class="muted">${esc(d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</small></td><td><b>${esc(h.plateau)}</b>${h.pieces ? ` <small class="muted">${h.pieces} pièces</small>` : ''}</td><td>${esc(h.fournisseur || '—')}</td><td class="n">${eu(h.avant)}${h.avant == null ? '' : ' HT'}</td><td class="n"><b>${eu(h.apres)}${h.apres == null ? '' : ' HT'}</b></td><td class="n">${ec}</td><td>${esc(h.par || '—')}${h.deja ? ' <small class="muted">(dernier enregistrement)</small>' : ''}</td></tr>`;
   }
   prepaMetro.after = () => {
+    $('[data-pmhq]')?.addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); $$('[data-pmhl] tr').forEach(tr => { tr.hidden = !!q && !tr.dataset.q.includes(q); }); });
     /* déplier / replier les cadres, comme ailleurs (Jean-Luc, 2026-12-04) ; « Tout … » ouvre ou ferme aussi chaque formule et le récap */
     pcRepliables('mg_gplateaux_plis', '.content .pc-box', ferme => { $$('.pm-f, .pm-reprise').forEach(x => { x.open = !ferme; }); });
     const d = PMX.d, lecture = !peut('produits'), ro = lecture ? ' disabled' : '';
