@@ -2651,7 +2651,7 @@ async function createApp(opts = {}) {
     const prompt = BLOG.promptArticle({ ...base, photos: base.photos, catalogue: BLOG.catalogueBlog(c), consigne: b.consigne || '', actuel: before && b.consigne ? { ...before, ...base } : null, aujourdhui: new Date().toLocaleDateString('fr-FR', { dateStyle: 'full', timeZone: 'Europe/Paris' }) });
     let rep;
     try { rep = IA.json(await ia.demander(prompt, { effort: 'medium', maxTokens: 8000, images })); }
-    catch (e) { return res.status(502).json({ error: e.code === 'refused' ? 'L’IA a refusé ce texte.' : 'L’IA n’a pas répondu. Réessayez dans un instant.' }); }
+    catch (e) { return res.status(502).json({ error: e.texte || (e.code === 'refused' ? 'L’IA a refusé ce texte.' : 'L’IA n’a pas répondu correctement. Réessayez.'), code: e.code || 'ai_failed' }); }
     const prop = BLOG.articleDepuisIa(rep, { photos: base.photos, slugsValides, notes: base.notes + ' ' + (base.citation?.texte || '') });
     const merged = { ...base };
     for (const [k, v] of Object.entries(prop)) if (v !== undefined && v !== null && v !== '') merged[k] = v;
@@ -2855,7 +2855,7 @@ async function createApp(opts = {}) {
   }
   /* ---------- commande préparée par l'IA (Suivi client › « ✨ Commande avec l'IA ») ---------- */
   const iaLimit = limiter(+(env.AI_LIMIT_PER_HOUR || 300), 3600e3);
-  const iaErreur = (res, e) => res.status(e.code === 'not_granted' ? 503 : 502).json({ error: e.code === 'not_granted' ? 'L’IA n’est pas encore activée : ajoutez la variable ANTHROPIC_API_KEY dans Railway.' : e.code === 'refused' ? 'L’IA a refusé cette demande. Reformulez le texte.' : 'L’IA n’a pas répondu correctement. Réessayez.', code: e.code || 'ai_failed' });
+  const iaErreur = (res, e) => res.status(e.code === 'not_granted' ? 503 : 502).json({ error: e.code === 'not_granted' ? 'L’IA n’est pas encore activée : ajoutez la variable ANTHROPIC_API_KEY dans Railway.' : e.code === 'refused' ? 'L’IA a refusé cette demande. Reformulez le texte.' : e.texte || 'L’IA n’a pas répondu correctement. Réessayez.', code: e.code || 'ai_failed' });
   A.get('/ia/etat', wrap(async (req, res) => { const R = (await cat.get()).reglages; res.json({ actif: ia.actif, evenements: R.evenements || [], tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs) }, origine: R.origine || null }); }));
   A.post('/ia/fiche', sameSite, json, wrap(async (req, res) => {
     if (!iaLimit(req.ctx.uid)) return res.status(429).json({ error: 'Trop de demandes : réessayez dans une minute.' });
