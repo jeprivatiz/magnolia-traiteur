@@ -2136,6 +2136,7 @@
       <p class="muted pc-intro">1. Rentrez <b>une seule fois</b> les plateaux que vous achetez (nom, fournisseur, nombre de pièces). 2. Dans chaque formule, <b>cochez les plateaux utilisés</b> et, si vous le savez, le nombre de pièces par personne : une case vide = le reste des pièces de la formule réparti à parts égales. 3. Le bon de préparation donne ensuite le nombre de plateaux à sortir pour le nombre de personnes du devis (arrondi au plateau supérieur). <b>Interne : rien n’apparaît sur le site.</b></p>
       ${r.depart ? '<p class="pm-ver">⚠ Liste de départ proposée d’après vos exemples (Mini wraps, Saveurs des régions…). <b>Le nombre de pièces de chaque plateau est à vérifier</b> : corrigez-le, décochez « À vérifier », puis enregistrez.</p>' : ''}
       ${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier.</p>' : ''}
+      <div class="pc-plis" data-pcplis><span class="muted sm">Cadres :</span><button type="button" class="btn ghost sm" data-v="1">▸ Tout replier</button><button type="button" class="btn ghost sm" data-v="0">▾ Tout déplier</button><span class="muted sm">· cliquez sur le titre d’un cadre ou d’une formule pour l’ouvrir ou le fermer</span></div>
       ${r.reprise && (r.reprise.crees.length || r.reprise.coches.length) ? `<details class="pm-reprise"${Date.now() - new Date(r.reprise.at) < 7 * 864e5 ? ' open' : ''}><summary>📝 Plateaux repris des descriptions des cocktails et buffets <small class="muted">le ${esc(new Date(r.reprise.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} · à vérifier</small></summary>
         <p class="sm"><b>${r.reprise.crees.length} plateau${r.reprise.crees.length > 1 ? 'x' : ''} créé${r.reprise.crees.length > 1 ? 's' : ''}</b>${r.reprise.crees.length ? ' : ' + r.reprise.crees.map(esc).join(', ') : ''}. Nombre de pièces, fournisseur et prix à compléter ; corrigez, archivez ou supprimez ce qui n’est pas bon.</p>
         ${r.reprise.coches.length ? `<ul class="sm">${r.reprise.coches.map(c => `<li><b>${esc(c.titre)}</b> : ${c.plateaux.map(esc).join(', ')}</li>`).join('')}</ul>` : ''}</details>` : ''}
@@ -2147,9 +2148,24 @@
         <div class="pm-essai"><label>Essai pour <input type="number" min="1" step="1" inputmode="numeric" data-pmessai value="${PMX.essai}"> personnes</label><span class="muted sm">pour voir tout de suite le nombre de plateaux (le bon de préparation prend le nombre de personnes du devis)</span></div>
         ${lecture ? '' : `<div class="pc-cat pm-fadd"><label class="pc-catl">➕ Une formule manque ? Cherchez-la dans le catalogue<input data-pmfq type="search" placeholder="Tapez son nom : Élégance, buffet…" autocomplete="off"></label><div class="pc-catr" data-pmfr></div>
           <p class="sm muted pm-fnew">Elle n’existe pas encore dans le catalogue ? <input data-pmfnom placeholder="Nom de la nouvelle formule" maxlength="120"> <button type="button" class="btn ghost sm" data-pmfcree>➕ Créer la formule</button><br>Elle est créée dans Catalogue › Cocktails &amp; buffets, <b>masquée du site</b> tant que vous n’avez pas mis sa photo et son prix (bouton « ✏ Fiche catalogue » de la formule).</p></div>`}
-        <div data-pmform></div></section>`);
+        <div data-pmform></div></section>
+      <section class="box pc-box pm-hist"><h2>🕘 Historique des prix <small class="muted pc-nb">${(r.historique || []).length ? `${r.historique.length} changement${r.historique.length > 1 ? 's' : ''}` : 'aucun changement pour l’instant'}</small></h2>
+        <p class="muted sm">Chaque prix d’achat HT tapé ou modifié dans « Vos plateaux » est noté ici à l’enregistrement : ancien prix, nouveau prix, date et personne. Les prix déjà en place le 4 décembre 2026 sont notés « déjà en place », avec la personne et la date du dernier enregistrement de la liste.</p>
+        ${(r.historique || []).length ? `<input type="search" data-pmhq placeholder="🔍 Filtrer : plateau, fournisseur, personne…" autocomplete="off">
+        <div class="table"><table class="pm-ht"><thead><tr><th>Date</th><th>Plateau</th><th>Fournisseur</th><th class="n">Ancien prix</th><th class="n">Nouveau prix</th><th class="n">Écart</th><th>Par</th></tr></thead><tbody data-pmhl>${r.historique.map(pmHistLigne).join('')}</tbody></table></div>` : ''}</section>`);
+  }
+  /* une ligne de l'historique des prix (Jean-Luc, 2026-12-04) */
+  function pmHistLigne(h) {
+    const eu = c => c == null ? '—' : (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const pc = h.avant && h.apres != null ? Math.round((h.apres - h.avant) / h.avant * 1000) / 10 : null;
+    const ec = h.deja ? '<span class="pm-hn" title="Prix tapé avant la mise en place de l’historique : date et personne du dernier enregistrement de la liste">déjà en place</span>' : h.avant == null ? '<span class="pm-hn">prix ajouté</span>' : h.apres == null ? '<span class="pm-hn">prix effacé</span>' : `<span class="${h.apres > h.avant ? 'pm-hup' : 'pm-hdn'}">${h.apres > h.avant ? '↑ +' : '↓ '}${pc.toLocaleString('fr-FR')} %</span>`;
+    const d = new Date(h.at);
+    return `<tr data-q="${esc([h.plateau, h.fournisseur, h.par].join(' ').toLowerCase())}"><td>${esc(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }))} <small class="muted">${esc(d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</small></td><td><b>${esc(h.plateau)}</b>${h.pieces ? ` <small class="muted">${h.pieces} pièces</small>` : ''}</td><td>${esc(h.fournisseur || '—')}</td><td class="n">${eu(h.avant)}${h.avant == null ? '' : ' HT'}</td><td class="n"><b>${eu(h.apres)}${h.apres == null ? '' : ' HT'}</b></td><td class="n">${ec}</td><td>${esc(h.par || '—')}${h.deja ? ' <small class="muted">(dernier enregistrement)</small>' : ''}</td></tr>`;
   }
   prepaMetro.after = () => {
+    $('[data-pmhq]')?.addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); $$('[data-pmhl] tr').forEach(tr => { tr.hidden = !!q && !tr.dataset.q.includes(q); }); });
+    /* déplier / replier les cadres, comme ailleurs (Jean-Luc, 2026-12-04) ; « Tout … » ouvre ou ferme aussi chaque formule et le récap */
+    pcRepliables('mg_gplateaux_plis', '.content .pc-box', ferme => { $$('.pm-f, .pm-reprise').forEach(x => { x.open = !ferme; }); });
     const d = PMX.d, lecture = !peut('produits'), ro = lecture ? ' disabled' : '';
     const marque = () => { PMX.sale = true; };
     /* plusieurs fournisseurs par plateau, chacun avec son prix d'achat HT (Jean-Luc, 2026-12-03) : le moins cher à la pièce = ★ ;
@@ -2182,6 +2198,11 @@
     const pmTotal = f => { const t = pmNb(f.compo.piecesParPers); if (t == null) return '—'; const normal = Math.ceil(t * PMX.essai - 1e-9); return Math.ceil(normal * (1 - pmReduc(PMX.essai)) - 1e-9).toLocaleString('fr-FR'); };
     const pmTotalRed = f => { const t = pmNb(f.compo.piecesParPers); if (t == null || !pmReduc(PMX.essai)) return ''; const normal = Math.ceil(t * PMX.essai - 1e-9); return pmReducTxt(PMX.essai, normal, Math.ceil(normal * (1 - pmReduc(PMX.essai)) - 1e-9)); };
     const pmSucTxt = f => { const t = pmNb(f.compo.piecesParPers), sa = pmNb(f.compo.piecesSalees); if (sa == null) return '<span class="muted sm">Laissez vide pour répartir sans distinguer salé et sucré.</span>'; if (t == null) return '<span class="muted sm">Indiquez d’abord les pièces par personne de la formule.</span>'; const su = Math.max(0, Math.round((t - sa) * 100) / 100); return `et <b>${pmAff(su)} sucrée${su > 1 ? 's' : ''}</b> par personne <span class="pm-x">· pour ${PMX.essai} personnes :</span> <label>Pièces salées <output class="pm-total pm-sa">${Math.ceil(sa * PMX.essai * (1 - pmReduc(PMX.essai)) - 1e-9).toLocaleString('fr-FR')}</output></label> <label>Pièces sucrées <output class="pm-total pm-su">${Math.ceil(su * PMX.essai * (1 - pmReduc(PMX.essai)) - 1e-9).toLocaleString('fr-FR')}</output></label>`; };
+    /* tarif d'une ligne = plateaux à acheter × prix HT du plateau chez le fournisseur retenu ; total de la sélection (Jean-Luc, 2026-12-04) */
+    const pmTarif = v => { const o = (v?.offres || [])[pmRet(v)]; return o?.prixCents != null && v?.plateaux != null ? v.plateaux * o.prixCents : null; };
+    const pmEu = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const pmTarifTxt = v => { const c = pmTarif(v); return c != null ? `<b class="pm-tar">${pmEu(c)}</b>` : v?.plateaux ? '<small class="pm-hn" title="Tapez le prix du plateau dans « Vos plateaux »">prix à saisir</small>' : '…'; };
+    const pmMontantTxt = f => { const L = pmVentiler(grilleDe(f), PMX.essai); const t = L.reduce((a, v) => a + (pmTarif(v) || 0), 0), manque = L.some(v => v.plateaux && pmTarif(v) == null); return t ? pmEu(t) + (manque ? ' (incomplet : prix manquant)' : '') : '—'; };
     const resume = f => {
       const L = pmVentiler(grilleDe(f), PMX.essai), somme = L.reduce((t, x) => t + (x.parPersEff || 0), 0), tot = pmNb(f.compo.piecesParPers);
       const sal = pmNb(f.compo.piecesSalees), manqueG = sal != null && tot != null ? [['sale', 'salé'], ['sucre', 'sucré']].filter(([ty]) => !L.some(x => pmType(x) === ty) && (ty === 'sale' ? sal : tot - sal) > 0).map(([, l]) => l) : [];
@@ -2199,8 +2220,8 @@
     const corps = (f, j) => {
       const coches = new Map(f.compo.plateaux.map(c => [c.id, c])), V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x]));
       return `<div class="pm-tpp"><label>Pièces par personne de la formule <input data-fk="piecesParPers" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesParPers))}" placeholder="${f.piecesTitre || '?'}"${ro}></label><span class="pm-x">× ${PMX.essai} personnes =</span><label>Pièces totales <output class="pm-total" data-ftot>${pmTotal(f)}</output></label><span data-ftotr>${pmTotalRed(f)}</span></div>
-        <div class="pm-tpp pm-ss"><label>dont <b>salées</b> par personne <input data-fk="piecesSalees" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesSalees))}" placeholder="?"${ro}></label><span data-fsuc>${pmSucTxt(f)}</span></div>
-        <div class="table"><table class="pm-ft"><thead><tr><th>Utilisé</th><th>Plateau</th><th class="n">Pièces par personne</th><th class="n">Répartition pour ${PMX.essai} pers.</th></tr></thead><tbody>${[['sale', '🥪 Plateaux salés'], ['sucre', '🍰 Plateaux sucrés']].map(([ty, lab]) => `<tr class="pm-grp"><td colspan="4"><b>${lab}</b></td></tr>` + actifs().map(pmEff).filter(x => pmType(x) === ty).map(x => { const c = coches.get(x.id), v = V.get(x.id); return `<tr class="${c ? 'on' : ''}" data-pid="${esc(x.id)}"><td><input type="checkbox" data-fck aria-label="Utilisé : ${esc(x.nom)}"${c ? ' checked' : ''}${ro}></td><td><b>${esc(x.nom || 'Sans nom')}</b> <small class="muted">${esc(x.fournisseur || '')}${x.pieces ? ` · ${pmAff(x.pieces)} pièces` : ' · pièces ?'}${x.aVerifier ? ' · ⚠ à vérifier' : ''}</small></td><td class="n">${c ? `<input data-fpp class="num" inputmode="decimal" value="${esc(pmAff(c.parPers))}" placeholder="${v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'}"${ro}>` : ''}</td><td class="n" data-fres>${c ? `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}` : ''}</td></tr>`; }).join('')).join('')}</tbody></table></div>
+        <div class="pm-tpp pm-ss"><label>dont <b>salées</b> par personne <input data-fk="piecesSalees" class="num" inputmode="decimal" value="${esc(pmAff(f.compo.piecesSalees))}" placeholder="?"${ro}></label><span data-fsuc>${pmSucTxt(f)}</span><label class="pm-mt">Montant total HT de la sélection <output class="pm-total pm-ct" data-fmt>${pmMontantTxt(f)}</output></label></div>
+        <div class="table"><table class="pm-ft"><thead><tr><th>Utilisé</th><th>Plateau</th><th class="n">Pièces par personne</th><th class="n">Répartition pour ${PMX.essai} pers.</th><th class="n">Tarif HT</th></tr></thead><tbody>${[['sale', '🥪 Plateaux salés'], ['sucre', '🍰 Plateaux sucrés']].map(([ty, lab]) => `<tr class="pm-grp"><td colspan="5"><b>${lab}</b></td></tr>` + actifs().map(pmEff).filter(x => pmType(x) === ty).map(x => { const c = coches.get(x.id), v = V.get(x.id); return `<tr class="${c ? 'on' : ''}" data-pid="${esc(x.id)}"><td><input type="checkbox" data-fck aria-label="Utilisé : ${esc(x.nom)}"${c ? ' checked' : ''}${ro}></td><td><b>${esc(x.nom || 'Sans nom')}</b> <small class="muted">${esc(x.fournisseur || '')}${x.pieces ? ` · ${pmAff(x.pieces)} pièces` : ' · pièces ?'}${x.aVerifier ? ' · ⚠ à vérifier' : ''}</small></td><td class="n">${c ? `<input data-fpp class="num" inputmode="decimal" value="${esc(pmAff(c.parPers))}" placeholder="${v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'}"${ro}>` : ''}</td><td class="n" data-fres>${c ? `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}` : ''}</td><td class="n" data-ftar>${c ? pmTarifTxt(v) : ''}</td></tr>`; }).join('')).join('')}</tbody></table></div>
         <div data-fsum>${resume(f)}</div>
         <p class="pm-fcat"><a class="btn ghost sm" href="#/catalogue/${esc(f.id)}">✏ Fiche catalogue (photo, prix, description)</a></p>`;
     };
@@ -2238,7 +2259,7 @@
     }
     const dessinerFormules = () => { $('[data-pmform]').innerHTML = d.formules.map((f, j) => `<details class="pm-f" data-j="${j}"${PMX.ouvert.has(f.slug) ? ' open' : ''}><summary>${tete(f)}</summary><div class="pm-fb">${corps(f, j)}</div></details>`).join('') || '<p class="muted">Aucune formule.</p>'; };
     const redessinerF = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j]; $('summary', el).innerHTML = tete(f); $('.pm-fb', el).innerHTML = corps(f, j); };
-    const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j], V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); const tt = $('[data-ftot]', el); if (tt) tt.textContent = pmTotal(f); const sc = $('[data-fsuc]', el); if (sc) sc.innerHTML = pmSucTxt(f); const tr2 = $('[data-ftotr]', el); if (tr2) tr2.innerHTML = pmTotalRed(f); };
+    const majResultats = j => { const el = $(`.pm-f[data-j="${j}"]`), f = d.formules[j], V = new Map(pmVentiler(grilleDe(f), PMX.essai).map(x => [x.id, x])); $$('tr[data-pid]', el).forEach(tr => { const v = V.get(tr.dataset.pid), td = $('[data-fres]', tr), pp = $('[data-fpp]', tr); if (td && f.compo.plateaux.some(c => c.id === tr.dataset.pid)) td.innerHTML = `${v?.besoin != null ? `<span class="pm-pcs">${v.besoin.toLocaleString('fr-FR')} pièces</span> → ` : ''}<b>${v?.plateaux ?? '…'}</b> plateau${v?.plateaux > 1 ? 'x' : ''}`; if (pp) pp.placeholder = v?.parPersEff != null ? 'réparti : ' + pmAff(v.parPersEff) : '?'; }); $('[data-fsum]', el).innerHTML = resume(f); const tt = $('[data-ftot]', el); if (tt) tt.textContent = pmTotal(f); const sc = $('[data-fsuc]', el); if (sc) sc.innerHTML = pmSucTxt(f); const mt = $('[data-fmt]', el); if (mt) mt.textContent = pmMontantTxt(f); $$('tr[data-pid]', el).forEach(tr => { const z = $('[data-ftar]', tr); if (z) z.innerHTML = f.compo.plateaux.some(c => c.id === tr.dataset.pid) ? pmTarifTxt(V.get(tr.dataset.pid)) : ''; }); const tr2 = $('[data-ftotr]', el); if (tr2) tr2.innerHTML = pmTotalRed(f); };
     dessinerListe(); dessinerFormules();
     if (PMX.edit) { const i = d.plateaux.findIndex(x => x.id === PMX.edit); PMX.edit = null; if (i >= 0) { if (d.plateaux[i].archive) $('[data-pmarc]').open = true; setTimeout(() => viser($(`tr[data-i="${i}"]`)), 80); } }
     if (PMX.go) { const j = d.formules.findIndex(f => f.slug === PMX.go); PMX.go = null; if (j >= 0) setTimeout(() => $(`.pm-f[data-j="${j}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
@@ -2274,6 +2295,23 @@
     };
     $$('[data-pmsave]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await sauver(); toast('Plateaux et formules enregistrés.'); render(); } catch (err) { toast(err.message, true); } b.disabled = false; }));
   };
+  /* cadres repliables (Jean-Luc, 2026-11-27 : « trop de choses à aller chercher ») ; l'état est gardé sur cet ordinateur.
+     Commun à Prépa de commande et Gestion des plateaux (Jean-Luc, 2026-12-04) ; plus = autres éléments ouverts/fermés par « Tout … » */
+  function pcRepliables(PLIS, sel, plus) {
+    let plis = {}; try { plis = JSON.parse(localStorage.getItem(PLIS) || '{}'); } catch (e) {}
+    const cadres = $$(sel);
+    cadres.forEach(s => {
+      const h2 = $('h2', s), cle = (h2.firstChild?.textContent || '').replace(/[^\p{L} ]/gu, '').trim();
+      s.dataset.pli = cle; h2.classList.add('pc-plih'); h2.setAttribute('role', 'button'); h2.tabIndex = 0;
+      h2.insertAdjacentHTML('beforeend', '<span class="pc-chev" aria-hidden="true">▾</span>');
+      s.classList.toggle('plie', !!plis[cle]); h2.setAttribute('aria-expanded', String(!plis[cle]));
+      const bas = () => { s.classList.toggle('plie'); plis[cle] = s.classList.contains('plie'); h2.setAttribute('aria-expanded', String(!plis[cle])); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
+      h2.addEventListener('click', e => { if (e.target.closest('button, a, input, select')) return; bas(); });
+      h2.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h2) { e.preventDefault(); bas(); } });
+    });
+    const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); if (plus) plus(ferme); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
+    $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
+  }
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
     PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
@@ -2367,20 +2405,7 @@
       if (z) z.innerHTML = L.length ? `<ul>${L.map(l => `<li><b>${esc(l.qtePrepa || pcQte(l))}</b> ${esc(l.designation)}${(l.items || []).filter(i => i.nom).length ? `<small>${esc(l.items.filter(i => i.nom).map(i => (i.n !== '' && i.n != null ? i.n + ' × ' : '') + [i.nom, i.couleur, i.type].filter(Boolean).join(' · ')).join(', '))}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted sm">Rien à récupérer pour le moment : cochez « ♻ À récupérer » sur les lignes concernées (tables, nappes, matériel…).</p>';
     };
     majRecup();
-    /* cadres repliables (Jean-Luc, 2026-11-27 : « trop de choses à aller chercher ») ; l'état est gardé sur cet ordinateur */
-    const PLIS = 'mg_prepa_plis'; let plis = {}; try { plis = JSON.parse(localStorage.getItem(PLIS) || '{}'); } catch (e) {}
-    const cadres = $$('#pcF .pc-box');
-    cadres.forEach(s => {
-      const h2 = $('h2', s), cle = (h2.firstChild?.textContent || '').replace(/[^\p{L} ]/gu, '').trim();
-      s.dataset.pli = cle; h2.classList.add('pc-plih'); h2.setAttribute('role', 'button'); h2.tabIndex = 0;
-      h2.insertAdjacentHTML('beforeend', '<span class="pc-chev" aria-hidden="true">▾</span>');
-      s.classList.toggle('plie', !!plis[cle]); h2.setAttribute('aria-expanded', String(!plis[cle]));
-      const bas = () => { s.classList.toggle('plie'); plis[cle] = s.classList.contains('plie'); h2.setAttribute('aria-expanded', String(!plis[cle])); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
-      h2.addEventListener('click', e => { if (e.target.closest('button, a, input, select')) return; bas(); });
-      h2.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h2) { e.preventDefault(); bas(); } });
-    });
-    const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
-    $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
+    pcRepliables('mg_prepa_plis', '#pcF .pc-box');
     const nb = () => { const n = b().lignes.filter(l => l.type !== 'titre').length; $('[data-pcnb]').textContent = `${n} produit${n > 1 ? 's' : ''}`; };
     const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
     const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };

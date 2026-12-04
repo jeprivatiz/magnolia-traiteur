@@ -5611,12 +5611,16 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const liste = await metroListe(), deja = new Set(F.map(f => f.slug));
     /* autres fiches du catalogue qu'on peut ajouter à « Vos formules » (Jean-Luc, 2026-12-03 : formule Élégance) */
     const autres = prod.filter(p => p.slug && p.titre && !p.fusionneDans && !deja.has(p.slug)).map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', rubrique: p.rubrique, statut: p.statut || 'visible', min: p.min || null, piecesTitre: PM.piecesDuProduit(p) })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
-    res.set('Cache-Control', 'no-store').json({ reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
     let n = 0;
-    if (Array.isArray(b.plateaux)) { await store.set('metro/plateaux', { plateaux: PM.netteListe(b.plateaux), majLe: at, majPar: qui, sucres1: at }); n++; }
+    if (Array.isArray(b.plateaux)) {
+      const nouv = PM.netteListe(b.plateaux), ch = PM.changementsPrix(await metroListe(), nouv, { at, par: qui });
+      await store.set('metro/plateaux', { plateaux: nouv, majLe: at, majPar: qui, sucres1: at }); n++;
+      if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
+    }
     const ids = new Set((await metroListe()).map(x => x.id));
     for (const [slug, f] of Object.entries(b.formules || {}).slice(0, 200)) {
       if (!/^[\w-]{1,160}$/.test(slug)) continue;
@@ -5993,6 +5997,17 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       await store.set('_migr/plateauxDescriptions1', { at, crees: r.crees.length, formules: r.coches.length });
       console.log(`[demarrage] Plateaux repris des descriptions : ${r.crees.length} créés, ${r.coches.length} formules cochées`);
     } catch (e) { console.error('[demarrage] plateaux des descriptions', e); }
+  }
+
+  /* prix déjà tapés avant l'historique (Jean-Luc, 2026-12-04 : « qui a mis le prix des plateaux ») : une ligne par prix, avec la
+     personne et la date du dernier enregistrement de la liste (le détail plus ancien n'était pas gardé) */
+  if (!(await store.get('_migr/historiquePrix1'))) {
+    try {
+      const d = await store.get('metro/plateaux'), h = (await store.get('metro/historique'))?.lignes || [];
+      const L = d ? PM.netteListe(d.plateaux || []).flatMap(x => (x.offres || []).filter(o => o.prixCents != null).map(o => ({ at: d.majLe || new Date().toISOString(), par: d.majPar || '', plateauId: x.id, plateau: x.nom || '', fournisseur: o.fournisseur || '', avant: null, apres: o.prixCents, pieces: o.pieces ?? x.pieces ?? null, deja: true }))) : [];
+      if (L.length) await store.set('metro/historique', { lignes: [...h, ...L].slice(0, 3000) });
+      await store.set('_migr/historiquePrix1', { at: new Date().toISOString(), prix: L.length });
+    } catch (e) { console.error('[demarrage] historique des prix', e); }
   }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
