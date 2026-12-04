@@ -7692,7 +7692,8 @@
   const plie = k => mem.get('mg_pli_' + k) === '1';
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-plibtn]'); if (!b) return;
-    const sec = b.closest('[data-pli]'), ferme = !sec.classList.contains('ferme');
+    const sec = b.closest('[data-pli]'); if (!sec || sec.classList.contains('pliable')) return; /* cadres du Catalogue (.pliable) : ils ont leur propre bouton, sinon le clic s'annulait (Jean-Luc, 2026-12-04) */
+    const ferme = !sec.classList.contains('ferme');
     sec.classList.toggle('ferme', ferme); b.setAttribute('aria-expanded', String(!ferme)); mem.set('mg_pli_' + sec.dataset.pli, ferme ? '1' : '0');
   });
   /* Journal d'activité : filtre par personne, par jour ou de date à date, et temps passé (Jean-Luc, 2026-11-26) */
