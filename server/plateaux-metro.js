@@ -100,7 +100,9 @@ function nette(b = {}) {
   /* masque : formule masquée dans « Vos formules » (Jean-Luc, 2026-12-04), sans rien perdre */
   /* animations sucrées comprises ou au choix dans la formule (Jean-Luc, 2026-12-04 : buffet tout sucré, « 4 animations au choix ») : slugs du catalogue */
   const animations = [...new Set((Array.isArray(b.animations) ? b.animations : []).map(String).filter(s => /^[\w-]{1,160}$/.test(s)))].slice(0, 40);
-  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre0(b.piecesSalees), plateaux, ...(animations.length ? { animations } : {}), ...(b.masque ? { masque: true } : {}) };
+  /* nombre d'animations retenues par le client (« 4 au choix » = 1 retenue) : sert au coût d'achat (Jean-Luc, 2026-12-04) */
+  const animChoix = Math.round(+b.animChoix);
+  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre0(b.piecesSalees), plateaux, ...(animations.length ? { animations } : {}), ...(animChoix >= 2 && animChoix <= 40 ? { animChoix } : {}), ...(b.masque ? { masque: true } : {}) };
 }
 /* formule + liste → grille complète (nom et pièces de chaque plateau coché) */
 function grille(f, liste = []) {

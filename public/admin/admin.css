@@ -4038,3 +4038,12 @@ span.pl-tag { cursor: default; }
 .ordr { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: #fff; border: 1px solid #d9d2c3; border-radius: 10px; }
 .ordr input { width: 64px; font-size: 1.05rem; font-weight: 700; text-align: center; }
 .ordr img, .ordr .ph0 { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; }
+/* coût d'achat des animations par personne (Jean-Luc, 2026-12-04) */
+.pm-an { flex-direction: column; align-items: stretch; }
+.pm-an > label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.pm-anp { display: flex; align-items: center; gap: 6px; font-size: .85rem; padding-left: 32px; }
+.pm-anp input { width: 80px; min-height: 32px; }
+.pm-anch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0; }
+.pm-anch input { width: 56px; min-height: 34px; }
+.pm-anc { padding: 3px 10px; border-radius: 999px; background: #1f3b2f; color: #fff; font-size: .85rem; }
+.pm-an .pm-anp { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; }
