@@ -27,6 +27,15 @@ const PHOTOS_DEBUT = [
   { src: '/site/c/desserts-bandeau.webp', alt: 'Buffet de desserts sur présentoirs argentés' },
 ];
 
+/* Jean-Luc (2026-12-04) : « le client devra rajouter le prix de l'animateur ». L'animateur est proposé sous les choix, déjà coché
+   (proposition `coche`), avec son prix horaire repris de sa fiche ; la description le dit clairement. */
+const ANIMATEUR = 'animateur-trice-animations-sucrees-et-salees';
+const LIGNE_ANIMATEUR_ANCIENNE = '- **Animateur et livraison** : en supplément (personnel de service à ajouter ci-dessous).';
+const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+const ligneAnimateur = a => `- **Animateur de l’animation** : à ajouter, ${a?.prixCents ? `${eur(a.prixCents)} TTC de l’heure, ${Math.max(1, +a.min || 1)} heures minimum` : 'au tarif horaire'} (déjà proposé et coché sous les choix). **Livraison** : en supplément.`;
+const AIDE = 'Une animation au choix, comprise dans le prix. L’animateur qui la tient est à ajouter (proposé plus bas).';
+const PROPOSITION = { titre: 'L’animateur de votre animation (à ajouter)', slugs: [ANIMATEUR], coche: true };
+
 const EXTRAIT = `${PIECES} mini-pièces sucrées par personne et une animation sucrée au choix : fontaine à chocolat, barbe à papa, churros ou gaufres.`;
 const SOUS_PHOTO = [
   'Un buffet 100 % sucré pour finir la fête en beauté, ou pour un goûter, un anniversaire ou une pause gourmande.',
@@ -37,7 +46,7 @@ const SOUS_PHOTO = [
   '',
   '**INFOS CLÉS**',
   `- **Tarif** : 23,90 € TTC par personne, ${MIN} personnes minimum.`,
-  '- **Animateur et livraison** : en supplément (personnel de service à ajouter ci-dessous).',
+  LIGNE_ANIMATEUR_ANCIENNE,
 ];
 
 function fiche(photosAnim, now) {
@@ -50,13 +59,14 @@ function fiche(photosAnim, now) {
     photos: [...PHOTOS_DEBUT, ...photosAnim].map(p => ({ ...p })), video: null,
     groupes: [
       { id: 'animation', titre: 'Votre animation sucrée', radio: true, liste: true, max: 1, exact: true, facultatif: false,
-        aide: 'Une animation au choix, comprise dans le prix.',
+        aide: AIDE,
         options: ANIMATIONS.map(([id, label]) => ({ id, label, supCents: 0, coutCents: null })) },
       { id: 'compris', titre: 'Compris dans la formule', max: null, exact: false, facultatif: false, compris: true,
         options: [{ id: 'mini-pieces', label: `${PIECES} mini-pièces sucrées par personne`, supCents: 0, coutCents: null },
           { id: 'animation', label: 'Une animation sucrée au choix', supCents: 0, coutCents: null }] },
     ],
     variantes: [], sections: [], details: [],
+    propositions: [{ ...PROPOSITION, slugs: [...PROPOSITION.slugs] }],
     regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: 'service', packs: true, notePrix: null },
     dessertSeul: true, ordre: 10.5, statut: 'visible', maison: true, tva: 10,
     allergenes: ['Gluten', 'Œufs', 'Soja', 'Lait', 'Fruits à coque'], allergenesAuto: false, regime: '', aCompleter: false,
@@ -89,4 +99,20 @@ async function creerBuffetToutSucre(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
+/* 3e passage (2026-12-04) : animateur à ajouter, proposé et coché, prix dans la description (fiche déjà en ligne) */
+async function animateurBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre3')) return false;
+  const p = await store.get('produits/' + SLUG), a = await store.get('produits/' + ANIMATEUR);
+  if (p) {
+    const ligne = ligneAnimateur(a);
+    const sp = (p.sousPhoto || []).map(l => l === LIGNE_ANIMATEUR_ANCIENNE ? ligne : l);
+    if (!sp.includes(ligne)) sp.push(ligne);
+    const props = (p.propositions || []).some(b => (b.slugs || []).includes(ANIMATEUR)) ? p.propositions : [...(p.propositions || []), { ...PROPOSITION, slugs: [...PROPOSITION.slugs] }];
+    const groupes = (p.groupes || []).map(g => g.id === 'animation' && g.aide === 'Une animation au choix, comprise dans le prix.' ? { ...g, aide: AIDE } : g);
+    await store.set('produits/' + SLUG, { ...p, sousPhoto: sp, propositions: props, groupes, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/buffetToutSucre3', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
