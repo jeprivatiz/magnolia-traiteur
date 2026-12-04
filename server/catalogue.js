@@ -5,6 +5,10 @@ const { finAtteinte, prochaineFin } = require('./noel');
 /* offre de saison (champ `finLe`, ex. Menu de Noël) : passée la date, la fiche ou la rubrique est traitée comme masquée */
 const finie = x => (finAtteinte(x) ? { ...x, statut: 'masque', finie: true } : x);
 
+/* position d'une prestation dans une rubrique : le numéro choisi au back-office (champ ordres[rubrique]), sinon après les
+   prestations numérotées, dans l'ordre habituel (champ ordre) */
+const ordreDans = (p, r) => p?.ordres?.[r] != null && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : 1000 + (+p?.ordre || 0);
+
 function createCatalogue(store) {
   let cache = null, loading = null;
 
@@ -29,6 +33,8 @@ function createCatalogue(store) {
       if (p.statut === 'masque') continue;
       for (const r of [p.rubrique, ...(p.autresRubriques || [])]) if (byRub.has(r)) byRub.get(r).push(p);
     }
+    /* ordre choisi au back-office pour une rubrique (Jean-Luc, 2026-12-04 : « mettre le numéro de la prestation qui apparaîtra en premier… ») */
+    for (const [r, L] of byRub) byRub.set(r, L.map((p, i) => [p, i]).sort((a, b) => ordreDans(a[0], r) - ordreDans(b[0], r) || a[1] - b[1]).map(x => x[0]));
     const lieuxL = lieux.map(d => d.data).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const index = produits.filter(p => p.statut !== 'masque').map(p => ({
       p, t: norm([p.titre, p.extrait, (p.description || []).join(' '), ...(p.sections || []).flatMap(s => [s.titre, ...(s.items || [])]), ...(p.groupes || []).flatMap(g => (g.options || []).map(o => o.label)), rubriques.find(r => r.slug === p.rubrique)?.nom].join(' ')),
@@ -79,4 +85,4 @@ function prixCourt(p, euros) {
   return { prix: euros(p.prixCents), unite: p.unite ? '/ ' + p.unite + (p.contenuPortion ? ` (${p.contenuPortion})` : '') : '' };
 }
 
-module.exports = { createCatalogue, prixCourt };
+module.exports = { createCatalogue, prixCourt, ordreDans };
