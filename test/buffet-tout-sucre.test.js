@@ -92,3 +92,31 @@ test('Buffet tout sucré : fiche réécrite au back-office, on remet photos, vid
   assert.equal(f.groupes[0].id, 'animation'); assert.equal(f.groupes[0].liste, true);
   assert.equal(f.propositions[0].coche, true);
 });
+
+test('Ordre sur le site : le buffet tout sucré en dernier dans Cocktails & buffets, ordre enregistrable au back-office', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: envDe(dir), noTimers: true, log: silence });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j };
+  };
+  try {
+    const c = await app.locals.catalogue.get();
+    const L = c.byRub.get('cocktails-buffets');
+    assert.equal(L.at(-1).slug, B.SLUG);
+    const page = (await call('/cocktails-buffets')).j;
+    const pos = s => page.indexOf(`href="/cocktails-buffets/${s}"`);
+    assert.ok(pos(B.SLUG) > pos(L[0].slug));
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const slugs = [B.SLUG, ...L.filter(p => p.slug !== B.SLUG).map(p => p.slug)];
+    const r = await call('/api/admin/actions/ordre-rubrique', { method: 'POST', body: { rubrique: 'cocktails-buffets', slugs } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    const c2 = await app.locals.catalogue.get();
+    assert.equal(c2.byRub.get('cocktails-buffets')[0].slug, B.SLUG);
+  } finally { srv.close(); }
+});

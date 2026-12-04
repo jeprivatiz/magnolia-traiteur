@@ -155,4 +155,18 @@ async function completerBuffetToutSucre(store) {
   return true;
 }
 
-module.exports = { completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
+/* 6e passage (Jean-Luc, 2026-12-04 : « que buffet tout sucré avec une animation soit en dernier ») : positions de Cocktails &
+   buffets fixées dans l'ordre actuel du site, le buffet tout sucré à la fin (modifiable ensuite : Catalogue › 🔢 Ordre sur le site) */
+async function dernierBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre6')) return false;
+  const { ordreDans } = require('./catalogue'), R = 'cocktails-buffets';
+  const L = (await store.list('produits')).map(d => ({ id: d.id, p: d.data })).filter(x => x.p?.slug && x.p.statut !== 'masque' && (x.p.rubrique === R || (x.p.autresRubriques || []).includes(R)))
+    .map((x, i) => ({ ...x, i })).sort((a, b) => (b.p.maison ? 1 : 0) - (a.p.maison ? 1 : 0) || (a.p.ordre ?? 0) - (b.p.ordre ?? 0) || a.i - b.i)
+    .map((x, i) => ({ ...x, i })).sort((a, b) => ordreDans(a.p, R) - ordreDans(b.p, R) || a.i - b.i);
+  const k = L.findIndex(x => x.p.slug === SLUG);
+  if (k >= 0) { L.push(L.splice(k, 1)[0]); for (const [i, x] of L.entries()) await store.set('produits/' + x.id, { ...x.p, ordres: { ...(x.p.ordres || {}), [R]: i + 1 } }); }
+  await store.set('_migr/buffetToutSucre6', { at: new Date().toISOString(), n: L.length });
+  return true;
+}
+
+module.exports = { dernierBuffetToutSucre, completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };

@@ -1,4 +1,5 @@
 'use strict';
+const { ordreDans } = require('./catalogue');
 const _fs = require('fs'), _path = require('path');
 const _logos = new Map();
 
@@ -994,7 +995,7 @@ function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
-  const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => rub ? ordreDans(a, r.slug) - ordreDans(b, r.slug) : (a.ordre ?? 0) - (b.ordre ?? 0));
   const tous = L.p3 ? [] : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
   const buffets = tous.find(b => b[0] === 'buffets');
   const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
@@ -1167,7 +1168,7 @@ function pagePlateaux(c, r) {
     <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
     <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau de la semaine</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
-  const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.horsPlateaux !== true).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.horsPlateaux !== true).slice().sort((a, b) => ordreDans(a, 'coffrets-plateaux') - ordreDans(b, 'coffrets-plateaux'));
   /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),
      les plateaux du mois à la suite, sans leur titre ni leur texte d'intro. Le pavé « Prêt à déguster » (ex « Plateau froid ») reste sur ces plateaux. */
   const iJ = sections.findIndex(x => x[0] === 'plateaux-jour'), iF = sections.findIndex(x => x[0] === 'plateaux-froids');
@@ -1267,7 +1268,7 @@ function crumbs(list) {
 /* rubrique présentée en sections (ex. La carte Magnolia : entrées, plats, fromages, desserts) */
 function sectionsRub(r, liste) {
   if (!r || !r.parSections) return null;
-  const L = (liste || []).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  const L = (liste || []).slice().sort((a, b) => ordreDans(a, r.slug) - ordreDans(b, r.slug));
   /* ordre des sections propre à la rubrique (Animations sucrées : animations, corbeilles, pièces montées, desserts, location) */
   const ordre = (r.ordreSections || []).filter(k => RANGEMENTS.some(([x]) => x === k));
   const R = [...ordre.map(k => RANGEMENTS.find(([x]) => x === k)), ...RANGEMENTS.filter(([x]) => !ordre.includes(x))];

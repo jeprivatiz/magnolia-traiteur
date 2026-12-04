@@ -2392,6 +2392,23 @@ async function createApp(opts = {}) {
      chaque effacement est gardé dans _effacements/<id> pour pouvoir tout remettre */
   /* supprimer des produits cochés dans le catalogue (Jean-Luc 2026-11-25) : fiches gardées dans un lot pour « Annuler »,
      pierre tombale pour qu'elles ne reviennent jamais (redémarrage, reprises) ; retirées des incontournables de l'accueil */
+  /* ordre des prestations d'une rubrique (Jean-Luc, 2026-12-04) : position 1, 2, 3… enregistrée dans ordres[rubrique] de chaque fiche */
+  A.post('/actions/ordre-rubrique', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const r = String(req.body?.rubrique || '');
+    if (!/^[\w-]{1,80}$/.test(r) || !(await store.get('rubriques/' + r))) return res.status(400).json({ error: 'Rubrique inconnue.' });
+    const slugs = [...new Set((Array.isArray(req.body?.slugs) ? req.body.slugs : []).map(String).filter(x => /^[\w-]{1,160}$/.test(x)))].slice(0, 2000);
+    if (!slugs.length) return res.status(400).json({ error: 'Aucune prestation.' });
+    const bySlug = new Map((await store.list('produits')).filter(d => d.data?.slug).map(d => [d.data.slug, d]));
+    let n = 0;
+    for (const [i, slug] of slugs.entries()) {
+      const d = bySlug.get(slug); if (!d) continue;
+      const p = d.data; if (p.rubrique !== r && !(p.autresRubriques || []).includes(r)) continue;
+      await store.set('produits/' + d.id, { ...p, ordres: { ...(p.ordres || {}), [r]: i + 1 } }); n++;
+    }
+    cat.invalidate?.();
+    audit(req.ctx, 'ordre des prestations', 'rubriques/' + r, `${n} prestation${n > 1 ? 's' : ''}`);
+    res.json({ ok: true, n });
+  }));
   A.post('/actions/produits/supprimer', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter(x => /^[A-Za-z0-9_-]{1,120}$/.test(x)))].slice(0, 5000);
     if (!ids.length) return res.status(400).json({ error: 'Aucun produit coché.' });
@@ -6034,7 +6051,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }
 
   /* Buffet tout sucré (Jean-Luc, 2026-12-04) : fiche créée une fois (server/buffet-tout-sucre.js) */
-  try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
+  try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */

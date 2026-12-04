@@ -5957,7 +5957,7 @@
     if (new URLSearchParams(location.hash.split('?')[1] || '').get('sansmarge')) return pageSansMarge(rubs, prods);
     const r = new URLSearchParams(location.hash.split('?')[1] || '').get('r') || cache.catR || rubs[0]?.slug;
     cache.catR = r;
-    const liste = masquesALaFin(prods.filter(p => dansRub(p, r)).sort(ordreSite));
+    const liste = masquesALaFin(prods.filter(p => dansRub(p, r)).sort(ordreSite).sort(ordreRub(r)));
     const rub = rubs.find(x => x.slug === r) || {};
     const titreCat = 'Catalogue' + pavesCat(prods, 'produits');
     return page(titreCat, '', `
@@ -5976,6 +5976,7 @@
           <label class="stylev">Style des vignettes<select name="styleVignettes"><option value="carte"${(rub.styleVignettes || (rub.slug === 'saveurs-du-monde' ? 'carte' : 'photo')) === 'carte' ? ' selected' : ''}>Carte du monde (pays en doré)</option><option value="photo"${(rub.styleVignettes || (rub.slug === 'saveurs-du-monde' ? 'carte' : 'photo')) === 'photo' ? ' selected' : ''}>Photo de chaque spécialité</option></select></label>
           <div id="sous"></div><button type="button" class="btn ghost sm" data-addsous>+ Ajouter une spécialité</button></div></div></form></section>
       ${r === 'lieux' ? `<section class="box"><h2>Les lieux de réception <small class="muted">(${nbLieux} visibles sur le site${lieuxL.length > nbLieux ? `, ${lieuxL.length - nbLieux} masqué${lieuxL.length - nbLieux > 1 ? 's' : ''}` : ''})</small></h2><p class="muted">Les lieux ne sont pas des produits : chaque lieu a sa propre fiche (photos, capacité, type de lieu, événements…) dans le menu <b>Lieux</b>.</p><p><a class="btn" href="#/lieux">Gérer les lieux</a></p></section>` : ''}
+      ${boxOrdre(r, liste.filter(p => p.statut !== 'masque'))}
       <section class="box pliable prodbox" data-pli="prods"${r === 'lieux' ? ' hidden' : ''}><div class="plihead"><h2>Produits à l’unité <small class="muted">(${liste.length})</small></h2><button type="button" class="btn ghost sm plibtn" data-plibtn></button></div><div class="plibody">
       <div class="row sousfiltre"><label class="pq">Rechercher une prestation<input type="search" data-pq placeholder="Tapez un nom : nems, mafé, paëlla…" autocomplete="off"></label><label class="vuebox">Présentation<select data-vue><option value="cartes">▦ En cartes (Kanban)</option><option value="liste">☰ En liste (prix, marge, fournisseur)</option></select></label>${(rub.sous || []).length ? `<label>Afficher<select data-sousf><option value="*">Toutes les prestations (${liste.length})</option>${[...rub.sous].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(x => `<option value="${esc(x.slug)}">${esc(x.nom)} (${liste.filter(p => p.sous === x.slug).length})</option>`).join('')}<option value="">Sans spécialité (${liste.filter(p => !(rub.sous || []).some(x => x.slug === p.sous)).length})</option></select></label>` : ''}<label>Classement<select data-tri><option value="">Ordre du site</option><option value="az">Ordre alphabétique (A → Z)</option><option value="za">Ordre alphabétique (Z → A)</option><option value="p+">Prix croissant</option><option value="p-">Prix décroissant</option></select></label><label>Visibilité<select data-vis><option value="">Tous les produits (${liste.length})</option><option value="visible">Produits visibles (${liste.filter(p => p.statut !== 'masque').length})</option><option value="masque">Produits masqués (${liste.filter(p => p.statut === 'masque').length})</option></select></label><span class="muted sm" data-pqn></span></div>
       ${(rub.sous || []).length ? '<div id="spestat"></div>' : ''}<div class="plist" id="plist">${liste.map(prowSel).join('') || '<p class="muted">Aucune prestation dans cette rubrique.</p>'}</div></div></section></div></div>`);
@@ -6010,6 +6011,12 @@
     catch (err) { toast(err.message, true); }
   };
   const apresSansMarge = () => {
+    $('[data-ordok]')?.addEventListener('click', async e => {
+      const L = $$('[data-ord]').map((li, i) => ({ slug: li.dataset.ord, n: +$('input', li).value || 9999, i })).sort((a, b) => a.n - b.n || a.i - b.i);
+      e.target.disabled = true;
+      try { await api(A + '/actions/ordre-rubrique', { method: 'POST', body: { rubrique: r, slugs: L.map(x => x.slug) } }); toast('Ordre enregistré : il est déjà en ligne sur le site.'); render(); }
+      catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
+    });
     $('[data-acok]')?.addEventListener('click', async e => {
       const [rubrique, sous] = ($('[data-accat]').value || '|').split('|'), pct = +String($('[data-acpct]').value).replace(',', '.').trim(), remplacer = $('[data-acrempl]').checked;
       if (!rubrique) return toast('Choisissez une catégorie.', true);
@@ -6229,6 +6236,14 @@
   const interrVignette = rub => rub?.slug ? `<button type="button" class="interr${rub.statut === 'masque' ? '' : ' on'}" data-interr role="switch" aria-checked="${rub.statut === 'masque' ? 'false' : 'true'}" title="Afficher ou masquer la vignette de l’accueil et la page de cette rubrique"><span class="interr-b" aria-hidden="true"></span><span><b>${rub.statut === 'masque' ? 'Masquée' : 'Affichée'}</b> <small>${rub.statut === 'masque' ? 'vignette et page retirées du site' : 'vignette et page visibles sur le site'}</small></span></button>` : '';
   const masquesALaFin = L => [...L.filter(p => p.statut !== 'masque'), ...L.filter(p => p.statut === 'masque')];
   const ordreSite = (a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0);
+  /* même calcul que le site (server/catalogue.js) : numéro choisi pour la rubrique, sinon après, dans l'ordre habituel */
+  const ordreDans = (p, r) => p?.ordres?.[r] != null && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : 1000 + (+p?.ordre || 0);
+  const ordreRub = r => { const base = new Map(); return (a, b) => { const k = p => { if (!base.has(p)) base.set(p, base.size); return base.get(p); }; return ordreDans(a, r) - ordreDans(b, r) || k(a) - k(b); }; };
+  /* « 🔢 Ordre sur le site » (Jean-Luc, 2026-12-04) : un numéro par prestation visible, 1 = en premier */
+  const boxOrdre = (r, L) => !peut('produits') || r === 'lieux' || L.length < 2 ? '' : `<section class="box pliable ordbox" data-pli="ordre"><div class="plihead"><h2>🔢 Ordre sur le site <small class="muted">(${L.length} prestations visibles)</small></h2><button type="button" class="btn ghost sm plibtn" data-plibtn></button></div><div class="plibody">
+      <p class="muted sm">Tapez le numéro de chaque prestation : 1 = la première sur la page, 2 = la deuxième… puis « Enregistrer l’ordre ». Deux numéros identiques gardent l’ordre actuel entre eux.</p>
+      <ol class="ordl">${L.map((p, i) => `<li class="ordr" data-ord="${esc(p.slug)}"><input type="number" min="1" max="${L.length}" step="1" inputmode="numeric" value="${i + 1}" aria-label="Position : ${esc(titreTexte(p.titre))}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span>${titreHtml(p.titre)}</span></li>`).join('')}</ol>
+      <p class="row"><button type="button" class="btn" data-ordok>Enregistrer l’ordre</button></p></div></section>`;
   const prow = p => `<a class="prow${p.statut === 'masque' ? ' hid' : ''}" href="#/catalogue/${p.id || p.slug}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${titreHtml(p.titre)}</b><small>${p.prixCents == null ? 'Sur devis' : euros(p.prixCents) + (p.unite ? ' / ' + esc(p.unite) : '')}${p.min > 1 ? ' · min. ' + p.min : ''}</small></span><span class="pill ${p.statut === 'masque' ? 'd-refuse' : 'd-accepte'}">${p.statut === 'masque' ? 'Masqué' : 'Visible'}</span>${cache.catR && p.rubrique !== cache.catR && (p.autresRubriques || []).includes(cache.catR) ? `<span class="pill" title="Fiche rangée dans « ${esc(nomRubAdmin(p.rubrique))} », affichée aussi ici (« Aussi dans ces rubriques »)">↪ ${esc(nomRubAdmin(p.rubrique))}</span>` : ''}${p.maison ? '<span class="pill" title="Réglage « Ordre sur le site » de la fiche : produit affiché en premier">★ En premier sur le site</span>' : ''}${sansMarge(p) ? `<span class="pill smpill">${p.coutCents == null ? 'Prix d’achat manquant' : 'Vendu à perte'}</span>` : ''}${p.sous ? `<span class="pill">${esc(((cache.rubriques || []).find(r => r.slug === p.rubrique)?.sous || []).find(x => x.slug === p.sous)?.nom || '')}</span>` : ''}</a>`;
   /* cases à cocher devant chaque produit + « 🗑 Supprimer » groupé, barre en bas d'écran (Jean-Luc 2026-11-25).
      La sélection est vidée à chaque changement d'écran ; « ↶ Annuler » remet les fiches juste après. */
