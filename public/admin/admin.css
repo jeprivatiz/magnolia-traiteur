@@ -4000,3 +4000,13 @@ span.pl-tag { cursor: default; }
 .pm-total.pm-cv { background: #3d5a80; } .pm-total.pm-mg { background: #2f6b4f; } .pm-total.pm-mn { background: #b3261e; }
 /* recherche par nom dans les plateaux salés / sucrés (Jean-Luc, 2026-12-04) */
 .pm-lt tr.pm-grp .pm-q { display: block; width: 100%; max-width: 460px; margin-top: 8px; min-height: 38px; font-size: .95rem; background: #fff; }
+/* flèches ouvrir / fermer bien visibles (Jean-Luc, 2026-12-04 : « on ne les voit pas assez ») */
+.pc-plih .pc-chev { width: 46px; height: 46px; font-size: 1.7rem; font-weight: 700; background: var(--vert, #1f3b2f); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); flex: none; }
+.pc-plih:hover .pc-chev { background: var(--or, #b8955a); }
+.pm-f summary::after { content: '▾'; flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: var(--vert, #1f3b2f); color: #fff; font-size: 1.7rem; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.18); transition: transform .2s; transform: rotate(-90deg); }
+.pm-f[open] summary::after { content: '▾'; transform: none; }
+.pm-f summary:hover::after { background: var(--or, #b8955a); }
+.pm-reprise summary { list-style: none; display: flex; align-items: center; gap: 10px; }
+.pm-reprise summary::-webkit-details-marker { display: none; }
+.pm-reprise summary::after { content: '▾'; margin-left: auto; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--vert, #1f3b2f); color: #fff; font-size: 1.5rem; transform: rotate(-90deg); transition: transform .2s; }
+.pm-reprise[open] summary::after { transform: none; }
