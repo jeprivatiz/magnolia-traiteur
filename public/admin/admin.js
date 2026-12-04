@@ -2135,6 +2135,7 @@
       <p class="muted pc-intro">1. Rentrez <b>une seule fois</b> les plateaux que vous achetez (nom, fournisseur, nombre de pièces). 2. Dans chaque formule, <b>cochez les plateaux utilisés</b> et, si vous le savez, le nombre de pièces par personne : une case vide = le reste des pièces de la formule réparti à parts égales. 3. Le bon de préparation donne ensuite le nombre de plateaux à sortir pour le nombre de personnes du devis (arrondi au plateau supérieur). <b>Interne : rien n’apparaît sur le site.</b></p>
       ${r.depart ? '<p class="pm-ver">⚠ Liste de départ proposée d’après vos exemples (Mini wraps, Saveurs des régions…). <b>Le nombre de pièces de chaque plateau est à vérifier</b> : corrigez-le, décochez « À vérifier », puis enregistrez.</p>' : ''}
       ${lecture ? '<p class="muted sm">🔒 Lecture seule : il faut le droit « Produits » pour modifier.</p>' : ''}
+      <div class="pc-plis" data-pcplis><span class="muted sm">Cadres :</span><button type="button" class="btn ghost sm" data-v="1">▸ Tout replier</button><button type="button" class="btn ghost sm" data-v="0">▾ Tout déplier</button><span class="muted sm">· cliquez sur le titre d’un cadre ou d’une formule pour l’ouvrir ou le fermer</span></div>
       ${r.reprise && (r.reprise.crees.length || r.reprise.coches.length) ? `<details class="pm-reprise"${Date.now() - new Date(r.reprise.at) < 7 * 864e5 ? ' open' : ''}><summary>📝 Plateaux repris des descriptions des cocktails et buffets <small class="muted">le ${esc(new Date(r.reprise.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))} · à vérifier</small></summary>
         <p class="sm"><b>${r.reprise.crees.length} plateau${r.reprise.crees.length > 1 ? 'x' : ''} créé${r.reprise.crees.length > 1 ? 's' : ''}</b>${r.reprise.crees.length ? ' : ' + r.reprise.crees.map(esc).join(', ') : ''}. Nombre de pièces, fournisseur et prix à compléter ; corrigez, archivez ou supprimez ce qui n’est pas bon.</p>
         ${r.reprise.coches.length ? `<ul class="sm">${r.reprise.coches.map(c => `<li><b>${esc(c.titre)}</b> : ${c.plateaux.map(esc).join(', ')}</li>`).join('')}</ul>` : ''}</details>` : ''}
@@ -2149,6 +2150,8 @@
         <div data-pmform></div></section>`);
   }
   prepaMetro.after = () => {
+    /* déplier / replier les cadres, comme ailleurs (Jean-Luc, 2026-12-04) ; « Tout … » ouvre ou ferme aussi chaque formule et le récap */
+    pcRepliables('mg_gplateaux_plis', '.content .pc-box', ferme => { $$('.pm-f, .pm-reprise').forEach(x => { x.open = !ferme; }); });
     const d = PMX.d, lecture = !peut('produits'), ro = lecture ? ' disabled' : '';
     const marque = () => { PMX.sale = true; };
     /* plusieurs fournisseurs par plateau, chacun avec son prix d'achat HT (Jean-Luc, 2026-12-03) : le moins cher à la pièce = ★ ;
@@ -2273,6 +2276,23 @@
     };
     $$('[data-pmsave]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await sauver(); toast('Plateaux et formules enregistrés.'); render(); } catch (err) { toast(err.message, true); } b.disabled = false; }));
   };
+  /* cadres repliables (Jean-Luc, 2026-11-27 : « trop de choses à aller chercher ») ; l'état est gardé sur cet ordinateur.
+     Commun à Prépa de commande et Gestion des plateaux (Jean-Luc, 2026-12-04) ; plus = autres éléments ouverts/fermés par « Tout … » */
+  function pcRepliables(PLIS, sel, plus) {
+    let plis = {}; try { plis = JSON.parse(localStorage.getItem(PLIS) || '{}'); } catch (e) {}
+    const cadres = $$(sel);
+    cadres.forEach(s => {
+      const h2 = $('h2', s), cle = (h2.firstChild?.textContent || '').replace(/[^\p{L} ]/gu, '').trim();
+      s.dataset.pli = cle; h2.classList.add('pc-plih'); h2.setAttribute('role', 'button'); h2.tabIndex = 0;
+      h2.insertAdjacentHTML('beforeend', '<span class="pc-chev" aria-hidden="true">▾</span>');
+      s.classList.toggle('plie', !!plis[cle]); h2.setAttribute('aria-expanded', String(!plis[cle]));
+      const bas = () => { s.classList.toggle('plie'); plis[cle] = s.classList.contains('plie'); h2.setAttribute('aria-expanded', String(!plis[cle])); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
+      h2.addEventListener('click', e => { if (e.target.closest('button, a, input, select')) return; bas(); });
+      h2.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h2) { e.preventDefault(); bas(); } });
+    });
+    const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); if (plus) plus(ferme); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
+    $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
+  }
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
     PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
@@ -2366,20 +2386,7 @@
       if (z) z.innerHTML = L.length ? `<ul>${L.map(l => `<li><b>${esc(l.qtePrepa || pcQte(l))}</b> ${esc(l.designation)}${(l.items || []).filter(i => i.nom).length ? `<small>${esc(l.items.filter(i => i.nom).map(i => (i.n !== '' && i.n != null ? i.n + ' × ' : '') + [i.nom, i.couleur, i.type].filter(Boolean).join(' · ')).join(', '))}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted sm">Rien à récupérer pour le moment : cochez « ♻ À récupérer » sur les lignes concernées (tables, nappes, matériel…).</p>';
     };
     majRecup();
-    /* cadres repliables (Jean-Luc, 2026-11-27 : « trop de choses à aller chercher ») ; l'état est gardé sur cet ordinateur */
-    const PLIS = 'mg_prepa_plis'; let plis = {}; try { plis = JSON.parse(localStorage.getItem(PLIS) || '{}'); } catch (e) {}
-    const cadres = $$('#pcF .pc-box');
-    cadres.forEach(s => {
-      const h2 = $('h2', s), cle = (h2.firstChild?.textContent || '').replace(/[^\p{L} ]/gu, '').trim();
-      s.dataset.pli = cle; h2.classList.add('pc-plih'); h2.setAttribute('role', 'button'); h2.tabIndex = 0;
-      h2.insertAdjacentHTML('beforeend', '<span class="pc-chev" aria-hidden="true">▾</span>');
-      s.classList.toggle('plie', !!plis[cle]); h2.setAttribute('aria-expanded', String(!plis[cle]));
-      const bas = () => { s.classList.toggle('plie'); plis[cle] = s.classList.contains('plie'); h2.setAttribute('aria-expanded', String(!plis[cle])); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
-      h2.addEventListener('click', e => { if (e.target.closest('button, a, input, select')) return; bas(); });
-      h2.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h2) { e.preventDefault(); bas(); } });
-    });
-    const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
-    $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
+    pcRepliables('mg_prepa_plis', '#pcF .pc-box');
     const nb = () => { const n = b().lignes.filter(l => l.type !== 'titre').length; $('[data-pcnb]').textContent = `${n} produit${n > 1 ? 's' : ''}`; };
     const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
     const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };
