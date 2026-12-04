@@ -1,0 +1,132 @@
+'use strict';
+/* Compositions des plateaux traiteur Metro, relevées sur shop.metro.fr le 2026-12-04 (Jean-Luc : « retrouve le plateau sur Metro et colle
+   toute la composition dans Composition »). Utilisées par le bouton « 📋 Remplir les compositions depuis Metro » de Gestion des plateaux.
+   cles : mots qui doivent TOUS être dans le nom du plateau (début de mot, sans accents ; « a|b » = l'un ou l'autre) ; plus : mots qui départagent.
+   compo null = Metro ne détaille pas la composition sur sa fiche. Jamais montré sur le site public (fournisseur). */
+const L = (...l) => l.join('\n');
+module.exports = [
+  { nom: 'Boncolac Canapé saveur de nos Régions x 61', url: 'BTY-X831033', cles: ['region'], plus: ['saveur', 'canape', 'boncolac', '61'], compo: L(
+    '14 canapés à la normande : pommes et crème de camembert de Normandie aux pommes, éclats de fruits secs, décor poudre de pistache et de noix, pain de mie au malt d’orge',
+    '12 canapés à la bretonne : crème citronnée aux échalotes, algues, vin blanc et saumon fumé',
+    '14 canapés à la provençale : légumes du soleil marinés (poivrons rouges et jaunes, tomates) et olives noires, décor basilic, pain de mie façon ciabatta',
+    '14 canapés à l’alsacienne : crème aux oignons façon flammekueche, décor de lardons cuits fumés et ciboulette, mini tartine de pâte à bretzel',
+    '7 canapés à la basque : délice de poivron au piment d’Espelette, chiffonnade de noix de jambon, mini clafoutis au poivron rouge') },
+  { nom: 'Traiteur de Paris Canapés végétariens x 54', url: 'BTY-X388864', cles: ['vegetarien|veggie'], plus: ['canape', 'saveur', '54'], compo: L(
+    '9 burgers : crème de coriandre-yuzu, pois gourmand, sauce teriyaki et sésame doré',
+    '9 clubs sandwich aux légumes',
+    '9 cakes aux oignons, mascarpone, noix et cranberries',
+    '9 financiers tomate, crème de ricotta, bille de mozzarella et tomate marinée',
+    '9 blinis, crème de poivrons et poivrons grillés',
+    '9 cakes aux épinards, crème de mascarpone, fève de soja et pois gourmand') },
+  { nom: 'Boncolac Mini wraps apéritifs 4 variétés (48)', url: 'BTY-X388854', cles: ['wrap'], plus: ['mini', 'boncolac', '48'], compo: L(
+    '12 wraps au fromage de chèvre et légumes',
+    '12 wraps au saumon',
+    '12 wraps au poulet',
+    '12 wraps au pastrami') },
+  { nom: 'Burgard Mini-club apéro x 42', url: 'BTY-X169650', cles: ['club'], plus: ['mini', 'apero', 'burgard', '42'], compo: L(
+    'Pain polaire, saumon fumé, fromage frais, oignon et ciboulette',
+    'Pain de mie au malt, comté et beurre aux noix',
+    'Pain de mie à la tomate, fromage frais au pesto de basilic, tomate séchée') },
+  { nom: 'Metro Chef Pain surprise de campagne x 60', url: 'BTY-X896668', cles: ['surprise'], plus: ['campagne', '60'], compo: L(
+    '12 sandwichs thon, tomate et basilic',
+    '12 sandwichs fromage blanc et concombre',
+    '12 sandwichs tomate, basilic et parmesan',
+    '12 sandwichs fromage frais et jambon Serrano',
+    '12 sandwichs saumon fumé et beurre') },
+  { nom: 'Boncolac Pain surprise méditerranéen', url: 'BTY-X830776', cles: ['surprise'], plus: ['mediterran', 'boncolac'], compo: L(
+    'Jambon de Parme, beurre à l’ail et basilic',
+    'Tomates mi-séchées mi-marinées, fromage de brebis et pesto au basilic',
+    'Rillettes de thon, olives noires et citron confit',
+    'Végétarien : délice d’aubergines, parmesan et éclats d’amandes',
+    'Provolone légèrement piquant, roquette fraîche et éclats d’amandes') },
+  { nom: 'Tipiak Pain surprise Nordique du voyage', url: 'BTY-X150467', cles: ['nordique'], plus: ['surprise', 'tipiak'], compo: L(
+    '12 grecs : saumon fumé et tzatziki',
+    '12 indiens : poulet tikka et tomate marinée',
+    '12 espagnols : jambon Serrano, fromage frais et piquillos',
+    '12 japonais : thon fumé, sésame et sauce soja') },
+  { nom: 'Traiteur de Paris Plateau salé tradition 54', url: 'BTY-X202969', cles: ['tradition'], plus: ['sale', '54'], compo: L(
+    '6 blinis, crème citron, saumon fumé, mélange d’épices',
+    '6 biscuits au caramel, crémeux au bloc de foie gras, miroir figue',
+    '6 cakes aux poivrons, crème saveur crustacé, écrevisse marinée',
+    '6 biscuits aux noix, crème au roquefort, cube de roquefort',
+    '6 blinis, crème raifort citron, anchois mariné, baie rose, aneth',
+    '6 pains noirs, rillettes de poulet à la moutarde, pain blanc, paprika',
+    '6 cakes aux oignons, magret de canard fumé, orange amère',
+    '6 pains nordiques, moelleux de crabe, mousse d’avocat, zeste de citron',
+    '6 financiers à la tomate, crème au fromage de chèvre, tomate marinée et ciboulette') },
+  { nom: 'Tipiak Canapés évasions (63)', url: 'BTY-X120882', cles: ['evasion'], plus: ['canape', 'tipiak'], compo: L(
+    '7 saumon fumé, tzatziki, concombre et graines de pavot sur mini blini',
+    '7 chiffonnade de coppa, basilic sur cake aux olives',
+    '7 chèvre et figue rôtie sur pain de mie aux noix',
+    '7 foie gras (bloc), chutney de mangue-abricot sur pain perdu',
+    '7 tomate cerise mi-séchée, fromages sur cake à la tomate',
+    '7 délice de saumons, œufs de truite et fève de soja sur pain polaire',
+    '7 fromage au curry et crevette marinée paprika-cerfeuil sur pain de mie aux graines',
+    '7 olive noire, tomate et câpre sur pain de mie',
+    '7 courgette et fromage de brebis sur pain de mie à la tomate') },
+  { nom: 'Boncolac Assortiment canapés cocktail 7 variétés', url: 'BTY-X212794', cles: ['canape', 'cocktail'], plus: ['boncolac', 'assortiment'], compo: L(
+    'Saumon fumé',
+    'Fromage ail et fines herbes',
+    'Tzatziki aneth',
+    'Crème de brie fondu, graine de lin',
+    'Rillettes de thon, tomate, herbes et basilic',
+    'Délice de tomates mi-séchées et ciboulette',
+    'Délice de saumon et citron confit') },
+  { nom: 'Traiteur de Paris 48 Amuse-bouches', url: 'BTY-X876345', cles: ['amuse'], plus: ['48'], compo: L(
+    '12 mini cakes butternut',
+    '12 gougères béchamel comté',
+    '12 röstis épinard artichaut',
+    '12 croques tomate mozzarella pesto') },
+  { nom: 'Geldelis Mini-bouchées Délices (2 × 25)', url: 'BTY-X164702', cles: ['quiche|bouchee'], plus: ['delice', 'geldelis', 'mini'], compo: L(
+    'Mini quiche champignon, ail et persil',
+    'Mini quiche lorraine',
+    'Mini quiche saumon aneth',
+    'Mini quiche fromage de chèvre tomate',
+    'Mini quiche chou-fleur brocoli') },
+  { nom: 'Mix Buffet Assortiment de mini burgers 18', url: 'BTY-X900709', cles: ['burger'], plus: ['assortiment', 'mix', '18'], compo: L(
+    'Mini burger cheese, sauce ketchup',
+    'Mini burger bacon, sauce barbecue',
+    'Mini burger poulet, sauce barbecue') },
+  { nom: 'Burgard Mini cheeseburger x 20', url: 'BTY-X139309', cles: ['cheese'], plus: ['burgard', '20'], compo: 'Mini cheeseburger : véritable viande de bœuf, sauce ketchup, fromage fondu au cheddar, oignon et cornichon' },
+  { nom: 'Burgard Mini-burgers au foie gras', url: 'BTY-X126861', cles: ['burger', 'foie'], plus: ['burgard'], compo: 'Mini briochette au sésame, bloc de foie gras et confit d’oignons' },
+  { nom: 'Burgard Mini-burger au saumon x 20', url: 'BTY-X126876', cles: ['burger', 'saumon'], plus: ['burgard', '20'], compo: 'Mini briochette au sésame, saumon fumé et fromage au raifort' },
+  { nom: 'Burgard Mini croque jambon truffe x 26', url: 'BTY-X894216', cles: ['croque'], plus: ['truffe', 'burgard', '26'], compo: 'Mini croque : pain de mie, jambon cuit, emmental, spécialité fromagère aux brisures de truffe d’été' },
+  { nom: 'Hardouin Mini croque jambon à la truffe x 18', url: 'BTY-X904911', cles: ['croque'], plus: ['truffe', 'hardouin', '18'], compo: 'Mini croque-monsieur au jambon, sauce béchamel à la truffe, brisures de truffe sur le dessus' },
+  { nom: 'Mix Buffet Verrines duo saumon-fromage x 8', url: 'BTY-X800429', cles: ['verrine', 'saumon'], plus: ['duo', 'fromage', 'mix'], compo: 'Verrine saumon Atlantique cuit, fromage, concombre et saumon Atlantique fumé' },
+  { nom: 'Guyader Verrine aux 2 saumons, concombre x 12', url: 'BTY-X905332', cles: ['verrine', 'saumon'], plus: ['concombre', 'guyader', '2'], compo: 'Verrine aux deux saumons, fraîcheur de concombre' },
+  { nom: 'Mix Buffet Verrines de noix de Saint-Jacques x 8', url: 'BTY-X800432', cles: ['verrine', 'jacques'], plus: ['mix'], compo: 'Verrine tomate, noix de Saint-Jacques, fromage et basilic' },
+  { nom: 'Guyader Verrine poulet rôti, châtaignes et cèpes x 12', url: 'BTY-X905319', cles: ['verrine', 'poulet'], plus: ['guyader'], compo: 'Verrine poulet rôti, purée de châtaignes et cèpes' },
+  { nom: 'Guyader Verrine thon chorizo, légumes du sud x 12', url: 'BTY-X905322', cles: ['verrine', 'thon|chorizo'], plus: ['guyader'], compo: 'Verrine thon et chorizo, légumes du sud et fromage frais' },
+  { nom: 'Symphonie Pasquier Petits fours Aquarelle x 48', url: 'BTY-X875901', cles: ['aquarelle'], plus: ['four', 'pasquier', '48'], compo: L(
+    '6 éclairs à la vanille',
+    '6 tartelettes cacao et mousse à la fraise',
+    '6 tartelettes au citron',
+    '6 entremets à la crème de nougat',
+    '6 fondants au chocolat',
+    '6 moelleux à la pistache et mousse à l’abricot',
+    '6 moelleux à la noix de coco',
+    '6 croquants au chocolat et fruits de la passion') },
+  { nom: 'Symphonie Pasquier Petits fours Élégance & Fruits x 48', url: 'BTY-X893540', cles: ['elegance'], plus: ['fruit', 'four', '48'], compo: L(
+    '6 cakes poire caramel',
+    '6 entremets fruits rouges',
+    '6 flans griotte',
+    '6 financiers pomme verte',
+    '6 tartelettes mandarine',
+    '6 financiers ananas',
+    '6 entremets abricot',
+    '6 tartelettes chocolat') },
+  { nom: 'Symphonie Pasquier Petits fours Élégance & Chocolat x 48', url: 'BTY-X847559', cles: ['elegance'], plus: ['chocolat'], compo: null },
+  { nom: 'Symphonie Pasquier Macarons x 72', url: 'BTY-X127909', cles: ['macaron'], plus: ['pasquier', 'symphonie', '72'], compo: L(
+    '12 vanille', '12 pistache', '12 café', '12 framboise', '12 citron', '12 chocolat') },
+  { nom: 'Metro Chef Macarons Classique x 72', url: 'BTY-X904993', cles: ['macaron'], plus: ['classique', 'chef', '72'], compo: L(
+    '12 framboise', '12 citron', '12 caramel au beurre', '12 pistache', '12 vanille', '12 chocolat') },
+  { nom: 'Symphonie Pasquier Macarons Émotion x 36', url: 'BTY-X852869', cles: ['macaron', 'emotion'], plus: [], compo: null },
+  { nom: 'Symphonie Pasquier Macarons Barista x 36', url: 'BTY-X902165', cles: ['macaron', 'barista'], plus: [], compo: null },
+  { nom: 'Juliette et Gabriel Macarons classiques artisanaux x 35', url: 'BTY-X832584', cles: ['macaron', 'artisan|juliette'], plus: [], compo: null },
+  { nom: 'Tipiak Canapé Sensation x 48', url: 'BTY-X891620', cles: ['sensation'], plus: ['canape'], compo: null },
+  { nom: 'Traiteur de Paris Canapé Prestige salé x 54', url: 'BTY-X894225', cles: ['prestige'], plus: ['canape', 'sale'], compo: null },
+  { nom: 'Mix Buffet Petits fours apéritifs x 48', url: 'BTY-X900708', cles: ['four', 'aperitif'], plus: ['mix', '48'], compo: null },
+  { nom: 'Symphonie Petits fours Délicatesse x 48', url: 'BTY-X832538', cles: ['delicatesse'], plus: [], compo: null },
+  { nom: 'Symphonie Pasquier Petits fours Envies sucrées x 53', url: 'BTY-X123876', cles: ['envie'], plus: ['sucre'], compo: null },
+  { nom: 'Symphonie Pasquier Petits fours Mirlitons x 48', url: 'BTY-X385067', cles: ['mirliton'], plus: [], compo: null },
+];
