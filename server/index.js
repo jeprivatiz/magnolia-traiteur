@@ -5639,7 +5639,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
       .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
     const animCouts = (await store.get('metro/animationsCout'))?.couts || {};
-    res.set('Cache-Control', 'no-store').json({ animations, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ compoMetro: require('./metro-compositions'), animations, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
      effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */

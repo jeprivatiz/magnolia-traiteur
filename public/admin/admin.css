@@ -4070,3 +4070,11 @@ span.pl-tag { cursor: default; }
 .box.bp-plie > h2.bp-h { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .box.bp-plie { padding-top: 12px; padding-bottom: 12px; }
 @media (max-width: 600px) { .bp-h .bp-chev { width: 40px; height: 40px; font-size: 1.5rem; } .box > h2.bp-h { padding-right: 52px; min-height: 40px; } .bp-tout .bp-aide { display: none; } }
+/* remplir les compositions depuis Metro (Jean-Luc, 2026-12-04) */
+.pm-cmx { margin: 10px 0 14px; padding: 14px; border: 2px solid #c9a24a; border-radius: 12px; background: #fffaf0; }
+.pm-cmx h3 { margin: 0 0 4px; }
+.pm-cmx select { min-height: 38px; max-width: 100%; background: #fff; }
+.pm-cmx pre { white-space: pre-wrap; font: inherit; font-size: .86rem; line-height: 1.35; margin: 6px 0 0; color: #3d3a33; }
+.pm-cmxt td { vertical-align: top; }
+.pm-cmx-non td { background: #f7f2e6; }
+.pm-cmx-dt { color: #a05a00; font-weight: 700; }
