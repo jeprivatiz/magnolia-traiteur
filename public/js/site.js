@@ -85,6 +85,7 @@
     document.addEventListener('visibilitychange', vie);
   }
   const post = async (url, body) => {
+    if (url === '/api/demandes') body = { ...body, visite: visiteActuelle() }; /* campagne Google Ads / page d'arrivée, gardées avec la demande */
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Envoi impossible. Réessayez ou appelez-nous.');
@@ -236,7 +237,7 @@
   const sel = {
     all: () => store.get('mg_sel', []),
     save(list) { store.set('mg_sel', list); badge(); },
-    add(item) { const l = sel.all(); l.push({ ...item, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }); sel.save(l); },
+    add(item) { const l = sel.all(); l.push({ ...item, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }); sel.save(l); conversionAjout(); },
   };
   function badge() {
     const n = sel.all().length;
@@ -1165,8 +1166,8 @@
         envoye = true; clearTimeout(tSave);
         store.set('mg_reprise', null); store.set('mg_panier', nouvelleCle());
         sel.save([]);
-        conversion('demande', r.ref, r.totalEstimeCents);
-        if (r.commande && r.lien) { location.href = r.lien + '#bon'; return; } /* commande de plateaux : page de la commande et du règlement */
+        const conv = conversion('demande', r.ref, r.totalEstimeCents);
+        if (r.commande && r.lien) { await conv; location.href = r.lien + '#bon'; return; } /* commande de plateaux : page de la commande et du règlement */
         selPage.hidden = true;
         const done = $('[data-done]');
         done.hidden = false;
@@ -1314,7 +1315,11 @@
     acc.addEventListener('submit', async e => {
       e.preventDefault();
       if (!acc.checkValidity()) { acc.reportValidity(); return; }
-      try { await post(`/api/devis/${token}/accepter`, { nom: acc.nom.value }); location.reload(); }
+      try {
+        await post(`/api/devis/${token}/accepter`, { nom: acc.nom.value });
+        await conversion('signature', token, +acc.closest('[data-sign]').dataset.ttc || 0); /* devis signé en ligne, avec son montant TTC */
+        location.reload();
+      }
       catch (err) { $('[data-accept-msg]').textContent = err.message; }
     });
     $('[data-refuse]', acc)?.addEventListener('click', async () => {
@@ -1324,45 +1329,119 @@
   }
 })();
 
-/* ---------- cookies (règles CNIL) et Google Ads ----------
-   Sans identifiant Google Ads réglé dans le back-office : rien n'est chargé, pas de bandeau.
-   Avec : « Tout refuser » et « Tout accepter » de même poids ; rien de Google avant l'accord ;
-   choix gardé 6 mois ; lien « Gérer mes cookies » en bas de page. */
+/* ---------- cookies (règles CNIL) et Google Ads (Jean-Luc, 2026-12-04) ----------
+   Bandeau toujours proposé : « Tout refuser » et « Tout accepter » de même taille et même couleur, « Personnaliser »
+   (mesure d'audience / publicité Google), choix gardé 6 mois puis redemandé, lien « Gérer mes cookies » en bas de page.
+   Google Consent Mode v2 : l'état « refusé » est posé dans le <head> de chaque page (views.js, consentHead) ; la balise
+   Google (gtag.js) n'est téléchargée qu'après un accord, puis l'état est mis à jour. Refus = aucun appel à Google.
+   Conversions (libellés dans Back-office › Photos & textes › Publicité Google Ads) : demande de devis, message de contact,
+   clic sur le téléphone, clic sur l'e-mail, ajout à la sélection, devis signé en ligne (avec son montant TTC). */
 const MG_CONSENT = 'mg_consent', SIX_MOIS = 182 * 864e5;
-function lireAccord() { try { const c = JSON.parse(localStorage.getItem(MG_CONSENT)); return c && Date.now() - c.at < SIX_MOIS ? c : null; } catch { return null; } }
+function lireAccord() {
+  try {
+    const c = JSON.parse(localStorage.getItem(MG_CONSENT));
+    if (!c || !(Date.now() - c.at < SIX_MOIS)) return null;
+    return c.v === 2 ? c : { v: 2, mesure: !!c.ads, pub: !!c.ads, at: c.at }; /* ancien choix (un seul interrupteur) */
+  } catch { return null; }
+}
+const etatsGoogle = c => ({ analytics_storage: c?.mesure ? 'granted' : 'denied', ad_storage: c?.pub ? 'granted' : 'denied', ad_user_data: c?.pub ? 'granted' : 'denied', ad_personalization: c?.pub ? 'granted' : 'denied' });
+let googleCharge = false;
 function chargerGoogle() {
   const id = document.body.dataset.ads;
-  if (!id || window.gtag) return;
+  if (!id || googleCharge) return;
+  googleCharge = true;
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function () { window.dataLayer.push(arguments); };
-  window.gtag('consent', 'default', { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted', analytics_storage: 'granted' });
+  if (typeof window.gtag !== 'function') window.gtag = function () { window.dataLayer.push(arguments); };
   window.gtag('js', new Date()); window.gtag('config', id);
   const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
   document.head.appendChild(sc);
 }
+function appliquerAccord(c) {
+  if (typeof window.gtag === 'function') window.gtag('consent', 'update', etatsGoogle(c));
+  if (c && (c.mesure || c.pub)) chargerGoogle();
+}
+/* conversion Google Ads : seulement avec l'accord « publicité » ; rend la main dès que Google a reçu (ou au bout de 0,8 s) */
 function conversion(type, ref, cents) {
   const to = document.body.dataset['conv' + type[0].toUpperCase() + type.slice(1)];
-  if (!to || !lireAccord()?.ads || typeof window.gtag !== 'function') return;
-  window.gtag('event', 'conversion', { send_to: to, transaction_id: ref, ...(cents ? { value: cents / 100, currency: 'EUR' } : {}) });
-}
-function bandeauCookies() {
-  if (!document.body.dataset.ads || document.querySelector('.consent')) return;
-  const b = document.createElement('div');
-  b.className = 'consent'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Cookies');
-  b.innerHTML = '<p><b>Cookies</b> : avec votre accord, nous mesurons l’efficacité de nos publicités Google. Vous pouvez refuser, le site fonctionne de la même façon.</p><div><button type="button" class="btn btn-vert" data-c="0">Tout refuser</button><button type="button" class="btn btn-vert" data-c="1">Tout accepter</button></div>';
-  document.body.appendChild(b);
-  b.addEventListener('click', e => {
-    const c = e.target.closest('[data-c]'); if (!c) return;
-    try { localStorage.setItem(MG_CONSENT, JSON.stringify({ ads: c.dataset.c === '1', at: Date.now() })); } catch { /* navigation privée */ }
-    b.remove();
-    if (c.dataset.c === '1') chargerGoogle(); else if (window.gtag) location.reload();
+  if (!to || !lireAccord()?.pub || !googleCharge || typeof window.gtag !== 'function') return Promise.resolve();
+  return new Promise(ok => {
+    const t = setTimeout(ok, 800);
+    window.gtag('event', 'conversion', { send_to: to, ...(ref ? { transaction_id: String(ref) } : {}), ...(cents ? { value: cents / 100, currency: 'EUR' } : {}), event_callback: () => { clearTimeout(t); ok(); } });
   });
 }
+let ajoutCompte = false;
+function conversionAjout() { if (ajoutCompte) return; ajoutCompte = true; conversion('ajout'); } /* une fois par page */
+
+/* Origine de la visite : page d'arrivée, campagne (utm_…) et identifiant de clic Google Ads, gardés le temps de l'onglet
+   (sessionStorage) pour être enregistrés avec la demande de devis → le CRM sait quelle annonce a amené le client.
+   L'identifiant de clic (gclid…) n'est envoyé qu'avec l'accord « publicité ». */
+const MG_VISITE = 'mg_visite', CLES_CAMPAGNE = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+(function noterVisite() {
+  try {
+    const u = new URLSearchParams(location.search), v = {};
+    for (const k of CLES_CAMPAGNE) { const x = u.get(k); if (x) v[k] = x.slice(0, 150); }
+    const deja = sessionStorage.getItem(MG_VISITE);
+    if (deja && !Object.keys(v).length) return;
+    let ref = ''; try { const r = document.referrer && new URL(document.referrer); if (r && r.host !== location.host) ref = r.host; } catch { /* */ }
+    sessionStorage.setItem(MG_VISITE, JSON.stringify({ ...v, entree: location.pathname.slice(0, 150), ...(ref ? { referent: ref.slice(0, 80) } : {}) }));
+  } catch { /* navigation privée */ }
+})();
+function visiteActuelle() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(MG_VISITE)) || {};
+    if (!lireAccord()?.pub) { delete v.gclid; delete v.gbraid; delete v.wbraid; }
+    return v;
+  } catch { return {}; }
+}
+
+const COOKIE_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6a26 26 0 1 0 26 27.5 8 8 0 0 1-9.5-8.2A8 8 0 0 1 40 16.2 8 8 0 0 1 32 6Z" fill="#d9b46a"/><path d="M32 6a26 26 0 1 0 26 27.5 8 8 0 0 1-9.5-8.2A8 8 0 0 1 40 16.2 8 8 0 0 1 32 6Z" fill="none" stroke="#b48a3c" stroke-width="2"/><g fill="#1d3b2f"><circle cx="22" cy="24" r="3.4"/><circle cx="34" cy="38" r="3.8"/><circle cx="20" cy="42" r="2.8"/><circle cx="44" cy="46" r="2.6"/><circle cx="29" cy="15" r="2"/></g><g fill="#f6efe2"><circle cx="42" cy="9" r="1.6"/><circle cx="51" cy="14" r="1.2"/><circle cx="55" cy="23" r="1.4"/></g></svg>';
+function bandeauCookies(perso = false) {
+  document.querySelector('.consent')?.remove();
+  const avant = lireAccord();
+  const b = document.createElement('div');
+  b.className = 'consent'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-labelledby', 'ck-t'); b.setAttribute('aria-describedby', 'ck-d');
+  const bascule = (nom, titre, texte, on, fixe) => `<label class="ck-opt${fixe ? ' fixe' : ''}"><span class="ck-opt-t"><b>${titre}</b><small>${texte}</small></span><span class="ck-sw"><input type="checkbox" name="${nom}"${on ? ' checked' : ''}${fixe ? ' disabled' : ''}><i aria-hidden="true"></i></span></label>`;
+  b.innerHTML = `<div class="ck-in">
+    <div class="ck-h"><span class="ck-ico">${COOKIE_SVG}</span><div><p class="ck-sur">Cookies</p><p class="ck-t" id="ck-t">Un petit cookie avant de passer à table&nbsp;?</p></div></div>
+    <p class="ck-d" id="ck-d">Avec votre accord, nous mesurons la fréquentation du site et l’efficacité de nos annonces Google, pour mieux vous servir. Vous êtes libre de refuser&nbsp;: le site fonctionne exactement de la même façon. <a href="/cookies">En savoir plus</a></p>
+    <form class="ck-perso" data-ck-form${perso ? '' : ' hidden'}>
+      ${bascule('ess', 'Indispensables', 'Votre sélection, votre espace client et ce choix. Toujours actifs.', true, true)}
+      ${bascule('mesure', 'Mesure d’audience', 'Compter les visites et les pages vues, de façon globale.', !!avant?.mesure)}
+      ${bascule('pub', 'Publicité Google', 'Savoir quelles annonces Google vous ont amené jusqu’à nous.', !!avant?.pub)}
+      <button type="submit" class="ck-b ck-save">Enregistrer mes choix</button>
+    </form>
+    <div class="ck-btns"><button type="button" class="ck-b" data-c="0">Tout refuser</button><button type="button" class="ck-b" data-c="1">Tout accepter</button></div>
+    <button type="button" class="ck-lien" data-ck-perso${perso ? ' hidden' : ''}>Personnaliser mes choix</button>
+  </div>`;
+  document.body.appendChild(b);
+  requestAnimationFrame(() => b.classList.add('on'));
+  const form = b.querySelector('[data-ck-form]');
+  const garder = c => {
+    const ch = { v: 2, mesure: !!c.mesure, pub: !!c.pub, at: Date.now() };
+    try { localStorage.setItem(MG_CONSENT, JSON.stringify(ch)); } catch { /* navigation privée */ }
+    b.classList.remove('on'); setTimeout(() => b.remove(), 250);
+    /* retrait d'un accord déjà donné : on recharge pour décharger Google */
+    if (googleCharge && !(ch.mesure || ch.pub)) { location.reload(); return; }
+    appliquerAccord(ch);
+  };
+  b.addEventListener('click', e => {
+    const c = e.target.closest('[data-c]');
+    if (c) { const oui = c.dataset.c === '1'; garder({ mesure: oui, pub: oui }); return; }
+    if (e.target.closest('[data-ck-perso]')) { form.hidden = false; e.target.closest('[data-ck-perso]').hidden = true; b.classList.add('ouvert'); form.querySelector('input[name=mesure]')?.focus(); }
+  });
+  form.addEventListener('submit', e => { e.preventDefault(); garder({ mesure: form.mesure.checked, pub: form.pub.checked }); });
+  if (perso) b.classList.add('ouvert');
+}
 (function cookies() {
-  if (!document.body.dataset.ads) { document.querySelectorAll('[data-cookies]').forEach(a => a.hidden = true); return; }
   const c = lireAccord();
-  if (c?.ads) chargerGoogle(); else if (!c) bandeauCookies();
-  document.addEventListener('click', e => { if (e.target.closest('[data-cookies]')) { e.preventDefault(); try { localStorage.removeItem(MG_CONSENT); } catch { /* */ } bandeauCookies(); } });
+  if (c) appliquerAccord(c);
+  else if (!/^\/cookies\b/.test(location.pathname)) setTimeout(() => bandeauCookies(), 600);
+  else bandeauCookies();
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-cookies]')) { e.preventDefault(); bandeauCookies(true); return; }
+    const a = e.target.closest('a[href^="tel:"], a[href^="mailto:"]');
+    if (a && !a.closest('.consent')) conversion(a.href.startsWith('tel:') ? 'appel' : 'email');
+  });
 })();
 
 /* pages d'arrivée : vidéo du bandeau, avis « voir plus », clic sur un logo client → son avis */
