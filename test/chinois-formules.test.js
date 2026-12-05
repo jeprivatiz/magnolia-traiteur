@@ -11,7 +11,7 @@ const silence = { log() {}, warn() {}, error() {}, info() {} };
 const envDe = dir => ({ DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' });
 
 test('2 buffets chinois : prix, achat à 45 % de marge, photos locales', () => {
-  assert.deepEqual(XF.FORMULES.map(f => [f.slug, f.prixCents]), [['buffet-chinois-apero-dim-sum', 1590], ['buffet-chinois-palais-de-jade', 3490]]);
+  assert.deepEqual(XF.FORMULES.map(f => [f.slug, f.prixCents]), [['buffet-chinois-apero-dim-sum', 1540], ['buffet-chinois-palais-de-jade', 3450]]);
   for (const f of XF.FORMULES) {
     assert.ok(f.coutCents <= Math.round(f.prixCents * 0.552), f.slug);
     for (const [src] of f.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', src)), src);
@@ -36,9 +36,9 @@ test('les 2 buffets sont dans « Nos buffets » de la page chinoise, nom puis fo
     assert.match(page, /Banquet impérial<span class="formule">Entrées \+ plat \+ dessert/);
     assert.doesNotMatch(page, />Buffet chinois<span class="formule">/);
     const perles = await get('/saveurs-du-monde/perles-coco-chinois');
-    assert.match(perles, /3,50/); assert.match(perles, /portion/);
+    assert.match(perles, /3,50/); assert.match(perles, /3 perles, 80 à 90 g/); assert.doesNotMatch(perles, /5 portions/);
     assert.match(page, /Perles coco[\s\S]{0,800}?3,50 €/);
     const fiche = await get('/saveurs-du-monde/buffet-chinois-palais-de-jade');
-    assert.match(fiche, /34,90/); assert.match(fiche, /Canard laqué/); assert.match(fiche, /Saint-Jacques/);
+    assert.match(fiche, /34,50/); assert.match(fiche, /Canard laqué/); assert.match(fiche, /Saint-Jacques/);
   } finally { srv.close(); }
 });
