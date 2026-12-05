@@ -6114,6 +6114,34 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     }
     if (n) { await store.set('_migr/chinoisMarge45', { at: new Date().toISOString(), fiches: n }); console.log(`[demarrage] Spécialité chinoise : ${n} fiches recalculées depuis le tarif client (−20 %, 45 % de marge sur la vente)`); }
   }
+  /* Jean-Luc (2026-12-05) : « Salade de fruits frais » au choix dans « Nos desserts à l'unité » du Buffet chinois, juste après les litchis.
+     Reprise de la salade de fruits frais existante (« Salade de 4 fruits de saison (250 g) » de l'africain) : même prix, même achat,
+     portion de 250 g, minimum 5. Photo = sa photo du brouillon (salade de fruits frais dans un bol blanc, comme les litchis). Une fois. */
+  if (!(await store.get('_migr/chinoisSaladeFruits1'))) {
+    const ID = 'salade-de-fruits-frais-chinois';
+    if (!(await store.get('produits/' + ID))) {
+      const src = (await store.get('produits/salade-de-4-fruits-de-saison-250-g')) || (await store.get('produits/salade-de-4-fruits-de-saison-250-g-antilles')) || {};
+      const lit = (await store.get('produits/litchis-au-sirop-chinois')) || {};
+      const now = new Date().toISOString();
+      const prix = src.prixCents || 590;
+      await store.set('produits/' + ID, {
+        id: ID, slug: ID, rubrique: 'saveurs-du-monde', autresRubriques: ['traiteur-vegetarien-vegan'], rangements: { 'traiteur-vegetarien-vegan': 'veg-chinois' },
+        sous: 'buffet-chinois', rangement: 'desserts', titre: 'Salade de fruits frais',
+        prixCents: prix, ...(src.coutCents ? { coutCents: src.coutCents } : {}), unite: 'portion', contenuPortion: '250 g', min: 5,
+        minimumTexte: 'Minimum de commande : 5 portions',
+        extrait: 'Une salade de fruits frais de saison, coupés le jour même et servie en bol individuel : la touche fraîche pour finir le repas.',
+        description: ['Une salade de fruits frais de saison (ananas, fraises, kiwi, orange…), coupés le jour même et servie en bol individuel de 250 g.', 'Les fruits peuvent varier selon la saison.'],
+        photos: [{ src: '/site/c/africain-boutique/salade-de-fruits-1.webp.webp', alt: 'Salade de fruits frais servie dans un bol blanc' }],
+        video: null, groupes: [], variantes: [], sections: [], details: [], regles: lit.regles || { personnel: 'service', packs: true },
+        ordre: (lit.ordre || 416) + 1, statut: 'visible', maison: true, tva: 10, allergenes: [], allergenesAuto: false, regime: 'vegan', aCompleter: false,
+        seoTitre: 'Salade de fruits frais – traiteur chinois | Magnolia',
+        seoDescription: `Salade de fruits frais de saison en bol individuel par Magnolia Traiteur. ${(prix / 100).toFixed(2).replace('.', ',').replace(',00', '')} € TTC la portion, dès 5. Livraison 7 j/7 en Île-de-France.`,
+        createdAt: now, updatedAt: now,
+      });
+      console.log(`[demarrage] Buffet chinois : « Salade de fruits frais » ajoutée aux desserts à l'unité (${(prix / 100).toFixed(2).replace('.', ',')} € la portion)`);
+    }
+    await store.set('_migr/chinoisSaladeFruits1', { at: new Date().toISOString() });
+  }
 
   /* plateaux repris des descriptions des cocktails et buffets (Jean-Luc, 2026-12-03), une seule fois : plateaux manquants créés
      « à vérifier » et cochés dans les formules qui les citent ; le récap est montré en haut de Gestion des plateaux */
