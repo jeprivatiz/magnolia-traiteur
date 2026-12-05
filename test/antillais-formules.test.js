@@ -42,6 +42,7 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     const fiche = await get('/saveurs-du-monde/buffet-antillais-creole-prestige');
     assert.match(fiche, /equipe-3-serveurs-mt\.webp/);
     const ap = await get('/saveurs-du-monde/buffet-antillais-apero-creole');
+    assert.match(ap, /5 personnes minimum/); assert.doesNotMatch(ap, /10 personnes/);
     assert.match(ap, /gal-kb/); assert.match(ap, /data-gal-auto/);
     const carteApero = page.slice(page.indexOf('/saveurs-du-monde/buffet-antillais-apero-creole"'), page.indexOf('/saveurs-du-monde/buffet-antillais-boucane"'));
     assert.match(carteApero, /data-diapo/); assert.match(carteApero, /accras-client/);

@@ -38,7 +38,7 @@ const APERO_PHOTOS = [[M + 'accras-client-20261101.webp.webp', 'Accras de morue'
 
 const FORMULES = [
   {
-    slug: 'buffet-antillais-apero-creole', titre: 'Buffet apéro créole — 9 pièces cocktail par personne', prixCents: 1090, coutCents: 709, ordre: 1.5,
+    slug: 'buffet-antillais-apero-creole', titre: 'Buffet apéro créole — 9 pièces cocktail par personne', prixCents: 1090, coutCents: 709, ordre: 1.5, min: 5, /* dès 5 personnes (Jean-Luc, 2026-12-05) */
     extrait: 'Le cocktail dînatoire des îles : 9 pièces par personne, accras, boudin créole, samoussas au poulet et aux légumes, mini bokit au poulet et mini pâté au bœuf, livrées en plateaux prêts à poser.',
     photos: APERO_PHOTOS, diapo: true, galAnimee: true,
     groupes: [
@@ -98,12 +98,12 @@ const FORMULES = [
   },
 ];
 
-const sousPhoto = f => [f.extrait, '', '**CE QUI EST COMPRIS**', ...f.infos, '', '**INFOS CLÉS**', `- **Tarif** : ${eur(f.prixCents)} TTC par personne, ${MIN} personnes minimum.`, '- **En option** : personnel de service, pack traiteur (vaisselle et serviettes) et livraison.'];
+const sousPhoto = f => [f.extrait, '', '**CE QUI EST COMPRIS**', ...f.infos, '', '**INFOS CLÉS**', `- **Tarif** : ${eur(f.prixCents)} TTC par personne, ${f.min || MIN} personnes minimum.`, '- **En option** : personnel de service, pack traiteur (vaisselle et serviettes) et livraison.'];
 
 const fiche = (f, now) => {
   return {
     id: f.slug, slug: f.slug, rubrique: 'saveurs-du-monde', autresRubriques: [], sous: 'buffet-antillais', autresSous: [], rangement: 'buffets',
-    titre: f.titre, prixCents: f.prixCents, coutCents: f.coutCents, prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
+    titre: f.titre, prixCents: f.prixCents, coutCents: f.coutCents, prixTexte: null, unite: 'personne', min: f.min || MIN, minimumTexte: `Minimum : ${f.min || MIN} personnes`,
     extrait: f.extrait, description: [f.extrait], sousPhoto: sousPhoto(f), sousPhotoAuto: false,
     seoTitre: '', seoDescription: '', /* textes Google posés automatiquement au démarrage (et améliorables par l'IA) */
     photos: f.photos.map(([src, alt]) => ({ src, alt })), photoBuffet: f.photos[0][0], video: null, sansVideo: true,
@@ -216,4 +216,19 @@ async function miniBokit350(store) {
   return true;
 }
 
-module.exports = { miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+/* Buffet apéro créole dès 5 personnes au lieu de 10 (Jean-Luc, 2026-12-05). Textes « 10 personnes » de la fiche corrigés. Une fois. */
+async function aperoCreoleMin5(store) {
+  if (await store.get('_migr/aperoCreoleMin5')) return false;
+  const p = await store.get('produits/buffet-antillais-apero-creole');
+  if (p) {
+    const fix = v => typeof v === 'string' ? v.replace(/\b10 personnes/g, '5 personnes') : Array.isArray(v) ? v.map(fix) : v;
+    const q = { ...p, min: 5, minimumTexte: 'Minimum : 5 personnes', updatedAt: new Date().toISOString() };
+    for (const k of ['extrait', 'description', 'sousPhoto', 'seoTitre', 'seoDescription', 'sections']) q[k] = k === 'sections' ? (p.sections || []).map(x => ({ ...x, note: fix(x.note), apres: fix(x.apres), paragraphes: fix(x.paragraphes) })) : fix(p[k]);
+    if (p.seoAuto) q.seoAuto = Object.fromEntries(Object.entries(p.seoAuto).map(([k, v]) => [k, fix(v)]));
+    await store.set('produits/buffet-antillais-apero-creole', q);
+  }
+  await store.set('_migr/aperoCreoleMin5', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
