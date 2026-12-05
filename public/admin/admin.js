@@ -795,7 +795,9 @@
       <p><label class="chk"><input type="checkbox" id="plcpt"${d.compte ? ' checked' : ''}> <b>🧾 Proposer le paiement client en compte</b></label> <span class="pill ${d.compte ? 'd-accepte' : 'd-refuse'}" id="plcptetat">${d.compte ? 'Activé' : 'Désactivé'}</span><br><small class="muted">Facture payable à 30 jours. Seuls les clients en compte autorisés peuvent l’utiliser : ils tapent le code de leur compte, et la commande est refusée si le compte est bloqué ou si le plafond est dépassé.</small></p></section>`;
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
-    const L = d.commandes.filter(c => F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
+    /* « du … au … » (Jean-Luc, 2026-12-05) : commandes dont la livraison tombe dans la période, avec compteur */
+    const du = PL.du || '', au = PL.au || '';
+    const L = d.commandes.filter(c => F === 'periode' ? !!c.date && (!du || c.date >= du) && (!au || c.date <= au) : F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
     const cap = d.capacite || { actif: false, max: 50, fermes: [] };
     const plein = dt => (cap.fermes || []).includes(dt) || (cap.actif && (d.parJour?.[dt] || 0) >= cap.max);
     const jauge = dt => { const n = d.parJour?.[dt] || 0; if ((cap.fermes || []).includes(dt)) return '<span class="pill d-refuse">🔒 Jour fermé</span>'; if (!cap.actif) return ''; const pc = Math.min(100, Math.round(n / cap.max * 100)); return `<div class="pl-jauge${plein(dt) ? ' plein' : ''}" title="${n} / ${cap.max}"><span style="width:${pc}%"></span></div><small class="pl-jl">${plein(dt) ? '⛔ Complet : le site refuse les nouvelles commandes' : `${n} / ${cap.max} · encore ${cap.max - n} possibles`}</small>`; };
@@ -822,9 +824,16 @@
       <td class="pl-lv">${plCaseLivreur(c, d)}</td>
       <td class="n nw">${c.lien ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(c.lien)}">👁 Fiche</a>` : ''}<button type="button" class="btn sm ${c.statut === 'accepte' && !c.alerteLe ? 'vt-or' : 'ghost'}" data-plenv="${esc(c.devisId)}" data-sig="${c.statut === 'accepte' ? 1 : 0}">📲 ${c.alerteLe ? 'Renvoyer' : 'Prévenir l’équipe'}</button><div class="pl-bonw"><a class="btn ghost sm pl-bon" target="_blank" rel="noopener" href="${A}/plateaux/${encodeURIComponent(c.devisId)}/bon" title="Ouvre le bon de commande A4 (client, livraison, plateaux, montant, paiement, livreur) et lance l’impression">🖨 Imprimer le bon de commande</a></div>${c.statut === 'accepte' ? `<select class="pl-facsel" data-plfac="${esc(c.devisId)}" aria-label="Envoyer la facture"><option value="">🧾 ${c.factures?.some(f => f.envoyeeLe) ? 'Renvoyer la facture' : 'Envoyer la facture'}…</option><option value="email"${c.client.email ? '' : ' disabled'}>par e-mail</option><option value="sms"${c.client.tel ? '' : ' disabled'}>par SMS</option><option value="les2"${c.client.email && c.client.tel ? '' : ' disabled'}>par e-mail et SMS</option></select>${(c.factures || []).map(f => `<small class="vt-sub"><a href="#/factures/${esc(f.id)}">${esc(f.numero)}</a>${f.envoyeeLe ? ' · envoyée le ' + esc(dateFr(f.envoyeeLe, { day: 'numeric', month: 'short' })) : ' · pas encore envoyée'}</small>`).join('')}` : ''}</td></tr>`).join('');
     const filtres = `<div class="df-tabs pl-filtres">${[['avenir', 'À venir'], ['passe', 'Passées'], ['tout', 'Toutes']].map(([k, t]) => `<a href="#/plateaux" role="button" class="df-tab${F === k ? ' on' : ''}" data-plf="${k}">${t}</a>`).join('')}</div>`;
+    const periode = `<div class="pl-periode${F === 'periode' ? ' on' : ''}"><span>📅 Compter du</span><input type="date" id="pldu" value="${esc(du)}" aria-label="Du"><span>au</span><input type="date" id="plau" value="${esc(au)}" aria-label="Au">${F === 'periode' ? '<button type="button" class="btn ghost sm" data-plpclr title="Effacer les dates">✕ Effacer les dates</button>' : ''}</div>`;
+    const sig = L.filter(c => c.statut === 'accepte');
+    const nbPl = l => l.reduce((t, c) => t + (Number(c.nbPlateaux) || 0), 0), ttc = l => l.reduce((t, c) => t + (Number(c.ttcCents) || 0), 0);
+    const fr = n => String(Math.round(n * 100) / 100).replace('.', ',');
+    const dLong = x => dateFr(x, { day: 'numeric', month: 'long', year: 'numeric' });
+    const titreP = F === 'periode' ? (du && au ? (du === au ? `Le ${dateFr(du, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : `Du ${dLong(du)} au ${dLong(au)}`) : du ? `À partir du ${dLong(du)}` : `Jusqu’au ${dLong(au)}`) : F === 'passe' ? 'Commandes passées' : F === 'tout' ? 'Toutes les commandes' : 'Commandes à venir';
+    const compteur = `<div class="pl-compteur"><b class="pl-cpt-t">${esc(titreP)}</b><span><b>${L.length}</b> commande${L.length > 1 ? 's' : ''}</span><span><b>${fr(nbPl(L))}</b> plateau${nbPl(L) > 1 ? 'x' : ''}</span><span><b>${euros(ttc(L))}</b> TTC</span>${sig.length !== L.length ? `<small class="muted">dont signées : ${sig.length} commande${sig.length > 1 ? 's' : ''} · ${fr(nbPl(sig))} plateau${nbPl(sig) > 1 ? 'x' : ''} · ${euros(ttc(sig))} TTC</small>` : ''}</div>`;
     const nNp = L.filter(c => c.statut === 'accepte' && c.etatPaiement === 'nonpaye').length;
-    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box" data-plx="commandes" data-plx-def="1" data-resume="${L.length} commande${L.length > 1 ? 's' : ''}${nNp ? ` · ⛔ ${nNp} non payée${nNp > 1 ? 's' : ''}` : ''}"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>
-      ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
+    return plVitrine(d) + plEspeces(d) + capBox + recap + `<section class="box" data-plx="commandes" data-plx-def="1" data-resume="${L.length} commande${L.length > 1 ? 's' : ''}${nNp ? ` · ⛔ ${nNp} non payée${nNp > 1 ? 's' : ''}` : ''}"><div class="pl-tete"><h2>📦 Les commandes de plateaux repas</h2>${filtres}</div>${periode}${compteur}
+      ${L.length ? `<div class="table pl-table"><table><thead><tr><th>Livraison</th><th>Client</th><th>Plateaux</th><th class="n">Montant TTC</th><th>Équipe</th><th>Livreur</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${F === 'periode' ? 'Aucune commande livrée sur cette période.' : F === 'passe' ? 'Aucune commande passée.' : 'Aucune commande de plateaux à venir pour l’instant.'} Les commandes du site apparaissent ici dès que le devis est envoyé ; l’équipe est prévenue quand le client le signe.</p>`}</section>`;
   }
   /* ---------- blocs repliables (Jean-Luc, 2026-12-02) : chaque bloc de Plateaux repas se replie sur son titre + un court résumé ;
      la flèche (ou un clic sur le titre) le déplie. État mémorisé sur cet appareil. ---------- */
@@ -1634,7 +1643,15 @@
     });
     $('[data-capadd]')?.addEventListener('click', () => { const v = $('#capjour').value; if (!v) return toast('Choisissez d’abord le jour à fermer.', true); capSave([...capFermes(), v]); });
     $$('[data-capdel]').forEach(b => b.addEventListener('click', () => capSave(capFermes().filter(x => x !== b.dataset.capdel))));
-    $$('[data-plf]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); PL.filtre = b.dataset.plf; $('.content').innerHTML = page('🍱 Plateaux repas', '', $('.pl-etat').outerHTML + $('.df-tabs').outerHTML + plCommandes(PL.d)); plateaux.after(onglet); }));
+    const plRedessine = () => { $('.content').innerHTML = page('🍱 Plateaux repas', '', $('.pl-etat').outerHTML + $('.df-tabs').outerHTML + plCommandes(PL.d)); plateaux.after(onglet); };
+    $$('[data-plf]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); PL.filtre = b.dataset.plf; plRedessine(); }));
+    /* période « du … au … » (Jean-Luc, 2026-12-05) */
+    ['#pldu', '#plau'].forEach(id => $(id)?.addEventListener('change', () => {
+      let du = $('#pldu').value, au = $('#plau').value;
+      if (du && au && au < du) [du, au] = [au, du];
+      PL.du = du; PL.au = au; PL.filtre = du || au ? 'periode' : 'avenir'; plRedessine();
+    }));
+    $('[data-plpclr]')?.addEventListener('click', () => { PL.du = PL.au = ''; PL.filtre = 'avenir'; plRedessine(); });
     /* « 🧾 Il paie après la livraison » (Jean-Luc, 2026-12-03) */
     $$('[data-plapres]').forEach(b => b.addEventListener('click', async () => {
       b.disabled = true;
