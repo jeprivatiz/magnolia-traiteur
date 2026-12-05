@@ -92,6 +92,13 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     await store.set('site/reglages', { ...((await store.get('site/reglages')) || {}), especesPlateaux: false }); app.locals.catalogue.invalidate();
     assert.doesNotMatch(await (await fetch(base + '/ma-selection')).text(), /value="especes"/);
     assert.equal((await post('/api/demandes', { ...base0, email: 'zoe@example.test', adresse: '5 rue B', paiement: 'especes', cgv: true })).status, 400, 'espèces désactivées');
+    /* paiement client en compte : même interrupteur (Jean-Luc, 2026-12-05) */
+    assert.match(await (await fetch(base + '/ma-selection')).text(), /value="compte"/);
+    await store.set('site/reglages', { ...((await store.get('site/reglages')) || {}), comptePlateaux: false }); app.locals.catalogue.invalidate();
+    assert.doesNotMatch(await (await fetch(base + '/ma-selection')).text(), /value="compte"|data-pl-code/);
+    { const rc = await post('/api/demandes', { ...base0, email: 'cpt@example.test', adresse: '5 rue C', paiement: 'compte', codeCompte: 'ABCDEF', cgv: true }); assert.equal(rc.status, 400); assert.match(rc.j.error, /client en compte n’est plus proposé/); }
+    await store.set('site/reglages', { ...((await store.get('site/reglages')) || {}), comptePlateaux: true }); app.locals.catalogue.invalidate();
+    { const rc = await post('/api/demandes', { ...base0, email: 'cpt@example.test', adresse: '5 rue C', paiement: 'compte', codeCompte: 'ABCDEF', cgv: true }); assert.equal(rc.status, 400); assert.match(rc.j.error, /code « client en compte » n’est pas reconnu/, 'réservé aux clients en compte'); }
     /* rupture de stock (CRM › Plateaux repas) : le plateau disparaît de la page et ne peut plus être commandé */
     const pid = (await store.list('produits')).find(x => x.data?.slug === p.slug).id;
     assert.match(await (await fetch(base + '/plateaux-repas')).text(), /plateau-repas-riviera/);

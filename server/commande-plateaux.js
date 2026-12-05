@@ -22,6 +22,8 @@ const especesActif = (R = {}) => R.especesPlateaux !== false;
 const virementActif = (R = {}) => R.virementPlateaux !== false;
 /* carte bancaire (Jean-Luc, 2026-12-03) : interrupteur cartePlateaux, activé par défaut ; proposée seulement s'il y a aussi un lien de paiement */
 const carteActif = (R = {}) => R.cartePlateaux !== false;
+/* paiement client en compte (Jean-Luc, 2026-12-05) : interrupteur comptePlateaux, activé par défaut ; toujours réservé aux clients en compte (code du compte) */
+const compteActif = (R = {}) => R.comptePlateaux !== false;
 const HEURE_LIMITE = 12; /* commande la veille avant midi pour le lendemain */
 const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
 
@@ -111,4 +113,4 @@ const quoiCommande = (nbPl, nbAutres) => [nbPl ? `${nbPl} plateau${nbPl > 1 ? 'x
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-03 : les règles « 20 commandes » et « 20 plateaux » sont supprimées),
    affiché au règlement des plateaux */
 const COMPTE_INFO = ['en signant un mandat de prélèvement SEPA : vos factures sont prélevées automatiquement à leur échéance, sans chèque à déposer,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, dateMin, moyens, blocHtml };
+module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, compteActif, dateMin, moyens, blocHtml };
