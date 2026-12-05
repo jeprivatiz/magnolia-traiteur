@@ -4079,3 +4079,13 @@ span.pl-tag { cursor: default; }
 .pm-cmx-non td { background: #f7f2e6; }
 .pm-cmx-dt { color: #a05a00; font-weight: 700; }
 @media (max-width: 700px) { .pm-cmxt thead { display: none; } .pm-cmxt tr, .pm-cmxt td { display: block; width: auto; } .pm-cmx select { width: 100%; } }
+/* stock des plateaux (Jean-Luc, 2026-12-05) */
+.pl-stock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: .85rem; }
+.pl-stock label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 600; }
+.pl-stock input[type=number] { width: 74px; padding: 4px 6px; background: #fff; border: 1px solid #b9c7bd; border-radius: 6px; }
+.pl-stock-g { margin: 8px 0 12px; padding: 10px 12px; background: #f6f1e4; border: 1px solid #e3d6b6; border-radius: 8px; }
+.pf-stock { background: #f6f1e4; border: 1px solid #e3d6b6; border-radius: 8px; padding: 10px 12px; }
+.pf-stock input[type=number] { background: #fff; }
+.pf-stock-n { max-width: 320px; }
+.pf-stock-c { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 10px; margin-top: 8px; font-weight: 400; }
+.pf-stock-c input { width: auto !important; margin-top: 4px; flex: none; }

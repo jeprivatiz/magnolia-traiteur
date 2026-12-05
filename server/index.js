@@ -1558,6 +1558,8 @@ async function createApp(opts = {}) {
       if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
       if (!contact.tel) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone, pour la livraison.' });
+      /* stock des plateaux (Jean-Luc, 2026-12-05) : pas plus de plateaux que le stock restant */
+      { const m = SPL.manque(lignesIn.map(l => ({ slug: s(l.slug, 120), qte: Math.max(0, Math.floor(+l.qte || 0)) })), c.bySlug, p => PCMD.nomPlateau(p.titre).replace(/^Plateau /i, 'plateaux ')); if (m) return res.status(409).json({ error: m.message, stock: m }); }
       /* capacité de production par jour (Jean-Luc, 2026-12-01) : CRM › Plateaux repas › Capacité */
       const nbCmd = lignesIn.filter(l => PCMD.estPlateau(c.bySlug.get(s(l.slug, 120)))).reduce((t, l) => t + Math.max(0, +l.qte || 0), 0);
       const dispo = await pcDisponibilite(b.date, nbCmd, lignesIn.filter(l => PCMD.estPlateau(c.bySlug.get(s(l.slug, 120)))).map(l => ({ slug: s(l.slug, 120), qte: Math.max(0, +l.qte || 0) })));
@@ -2732,6 +2734,12 @@ async function createApp(opts = {}) {
       const bouge = (data.statut && data.statut !== before.statut) || (data.commercial || '') !== (before.commercial || '') || (data.notes || '') !== (before.notes || '') || (data.relancesNotees || []).length !== (before.relancesNotees || []).length;
       if (bouge) data = priseDe(data, data.commercial && data.commercial !== before.commercial ? data.commercial : (req.ctx.name || req.ctx.email), data.commercial !== before.commercial ? 'attribution' : 'suivi');
     }
+    /* stock des plateaux (2026-12-05) : une fiche ouverte avant une commande ne remet pas l'ancien stock ; seul un stock tapé le change */
+    if (coll === 'produits') {
+      if (data.stockSaisi === true) { data.stock = SPL.normStock(data.stock); data.stockMajLe = new Date().toISOString(); }
+      else if (before) { if ('stock' in before) data.stock = before.stock; else delete data.stock; if (before.stockMajLe) data.stockMajLe = before.stockMajLe; }
+      delete data.stockSaisi;
+    }
     if (coll === 'produits' && !data.slug) data.slug = id;
     if (coll === 'produits' || coll === 'rubriques') {
       /* cases Google : un texte tapé est gardé ; une case vide est remplie ; un produit renommé reçoit des textes à son nouveau nom */
@@ -3241,6 +3249,7 @@ async function createApp(opts = {}) {
     const dd = (await store.get('demandes/' + demande.id)) || demande;
     await store.set('demandes/' + demande.id, { ...dd, statut: 'commande', devisAuto: { essaye: now, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [], commande: true } });
     audit(SITE_CTX, 'commande de plateaux repas en ligne', 'devis/' + id, d.numero);
+    await SPL.decompter(store, id, cat).catch(e => log.error?.('[stock plateaux]', e)); /* stock des plateaux : retiré tout de suite */
     alerterPlateaux(id).catch(e => log.error?.('[plateaux repas]', e)); /* la cuisine (CRM › Plateaux repas › Qui prévenir) */
     const lien = `${SITE}/devis/${d.token}`, ct = demande.contact || {}, e = demande.evenement || {};
     const recap = (d.lignes || []).map(l => `<li>${esc(l.designation)} — ${l.qte} ${esc(l.unite || '')} · ${euros(Math.round(l.qte * l.puCents))}</li>`).join('');
@@ -4499,6 +4508,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* ---------- Plateaux repas : alerte « commande validée » (Jean-Luc, 2026-12-01) : CRM › Plateaux repas (server/plateaux-commandes.js) ---------- */
   const PCMD = require('./plateaux-commandes');
+  const SPL = require('./stock-plateaux'); /* stock des plateaux (Jean-Luc, 2026-12-05) */
+  SPL.initDebut(store).catch(e => log.error?.('[stock plateaux]', e));
   const pcReglages = async () => (await store.get('plateauxAlertes/reglages')) || { actif: true, personnes: [] };
   const pcPlateauxCatalogue = c => c.produits.filter(p => PCMD.estPlateau(p) && p.statut !== 'masque' && !(p.moisPlateau || []).includes('aucun') /* retirés du site */).sort((a, b) => String(a.titre).localeCompare(String(b.titre), 'fr'));
   /* début de la fonction : les devis signés avant ne déclenchent rien */
@@ -4580,6 +4591,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* commande validée : une seule alerte par devis (sauf « Renvoyer ») */
   const pcEnCours = new Set(); /* évite deux envois si la signature et le tour régulier arrivent en même temps */
   async function alerterPlateaux(devisId, o = {}) {
+    /* commande validée : ses plateaux sortent du stock (une seule fois, server/stock-plateaux.js) */
+    await SPL.decompter(store, devisId, cat).catch(e => log.error?.('[stock plateaux]', e));
     if (pcEnCours.has(devisId)) return null;
     pcEnCours.add(devisId);
     try { return await alerterPlateaux0(devisId, o); } finally { pcEnCours.delete(devisId); }
@@ -4687,6 +4700,28 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     await store.set('produits/' + id, n);
     cat.invalidate(); audit(req.ctx, 'plateaux repas : ' + quoi.join(', '), 'produits/' + id, PCMD.nomPlateau(p.titre));
     res.json({ ok: true, slug: p.slug });
+  }));
+  /* stock des plateaux (Jean-Luc, 2026-12-05) : nombre en stock et compteur affiché ou non, depuis Plateaux repas › Gestion des plateaux */
+  A.put('/plateaux/stock/:slug', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const c = await cat.get(), p = c.bySlug.get(String(req.params.slug));
+    if (!p || !PCMD.estPlateau(p)) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const id = (await store.list('produits')).find(d => (d.data?.slug || d.id) === p.slug)?.id || p.slug, f = await store.get('produits/' + id);
+    if (!f) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const b = req.body || {}, n = { ...f }, quoi = [];
+    if ('stock' in b) { n.stock = SPL.normStock(b.stock); n.stockMajLe = new Date().toISOString(); quoi.push(n.stock == null ? 'stock effacé' : 'stock ' + n.stock); }
+    if (typeof b.compteur === 'boolean') { n.stockCompteur = b.compteur; quoi.push('compteur ' + (b.compteur ? 'affiché' : 'caché')); }
+    if (!quoi.length) return res.status(400).json({ error: 'Rien à changer.' });
+    n.updatedAt = new Date().toISOString();
+    await store.set('produits/' + id, n);
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : ' + quoi.join(', '), 'produits/' + id, PCMD.nomPlateau(p.titre));
+    res.json({ ok: true, slug: p.slug, stock: n.stock ?? null, compteur: n.stockCompteur !== false });
+  }));
+  /* option générale : un plateau sans stock renseigné n'est pas affiché sur le site */
+  A.put('/plateaux/sans-stock', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...before, plateauxSansStockMasques: actif, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : plateaux sans stock ' + (actif ? 'masqués du site' : 'affichés'), 'site/reglages');
+    res.json({ ok: true, actif });
   }));
   /* paiement en espèces à la livraison proposé ou non sur le site (Jean-Luc, 2026-12-01) */
   A.put('/plateaux/especes', sameSite, json, peut('equipe'), wrap(async (req, res) => {
@@ -5298,14 +5333,15 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), compte: CMDP.compteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte,
+      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), compte: CMDP.compteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte, sansStockMasques: !!c.reglages.plateauxSansStockMasques,
       vitrine: c.produits.filter(p => PCMD.estPlateau(p) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture, masque: p.statut === 'masque' && !p.enRupture })).sort((a, b) => (a.masque - b.masque) || (a.rupture - b.rupture)),
       /* tous les plateaux, en vente, retirés ou masqués, avec leurs étiquettes : bulles de filtres du back-office (Jean-Luc, 2026-12-03) */
       gestion: (FM => c.produits.filter(p => PCMD.estPlateau(p) || CMDP.estCoffret(p)).map(p => ({ id: p.id || p.slug, slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null,
         /* coffrets et plateaux à partager vendus avec les plateaux repas (Jean-Luc, 2026-12-03) : « rupture » = retiré de la page Plateaux repas seulement */
         type: PCMD.estPlateau(p) ? 'plateau' : CMDP.partageDe(p) === 'coffret' ? 'coffret' : 'partage',
         etat: p.enRupture ? 'rupture' : p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') ? 'masque' : !PCMD.estPlateau(p) && (p.horsPlateaux === true || p.prixCents == null) ? 'rupture' : 'vente', sansPrix: p.prixCents == null, regime: p.regime || '', halal: FM.halalDe(p), casher: FM.casherDe(p),
-        temp: FM.temperatureDe(p), specialite: FM.specialiteDe(p), mois: (p.moisPlateau || []).filter(m => m !== 'aucun') })))(require('./plateaux-froids-monde')), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
+        temp: FM.temperatureDe(p), specialite: FM.specialiteDe(p), mois: (p.moisPlateau || []).filter(m => m !== 'aucun'),
+        /* stock (Jean-Luc, 2026-12-05) */ stock: PCMD.estPlateau(p) ? SPL.normStock(p.stock) : undefined, stockCompteur: p.stockCompteur !== false, sansStock: !!p.sansStock })))(require('./plateaux-froids-monde')), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), origine: CMDP.origineDe(p) || 'autre' })),
       personnesProposees: await personnesPrepa(),
       recap: [...jours].map(([date, cmds]) => ({ date, ...PCMD.recapJour(cmds) })),

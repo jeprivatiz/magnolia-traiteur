@@ -2664,3 +2664,13 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .nav-sel { padding: 10px 12px; }
 }
 .lpp-filtre .lpp-cuis-a .btn { background: var(--vert); color: #fff; border-color: var(--vert); }
+/* stock des plateaux repas (Jean-Luc, 2026-12-05) : compteur, alerte clignotante à 5 et moins, plateau épuisé */
+.stk { display: inline-flex; align-items: center; gap: .35em; margin: .45rem 0 0; padding: .3em .75em; border-radius: 999px; font-size: .85rem; font-weight: 600; background: #eef4ef; color: #1f4d36; border: 1px solid #cfe0d4; }
+.stk-alerte { background: #fde8e4; color: #b3261e; border-color: #f2b8ae; animation: stk-clignote 1.1s ease-in-out infinite; }
+.stk-epuise { background: #f1efea; color: #6b6458; border-color: #ddd6c8; }
+.stk-fiche { font-size: .95rem; margin: .2rem 0 .8rem; }
+@keyframes stk-clignote { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .stk-alerte { animation: none; } }
+.card-epuise { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: .55em .8em; background: rgba(31, 42, 36, .86); color: #fff; font-weight: 600; font-size: .85rem; text-align: center; }
+.card-off .card-img img, .card-off .card-img video { filter: grayscale(.7) opacity(.75); }
+.stk-fin { border-color: #ddd6c8; }

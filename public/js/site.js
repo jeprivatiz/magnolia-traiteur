@@ -673,7 +673,7 @@
     const q = form.qte;
     if (unParUn && q) q.value = 1;
     const read = () => {
-      const qte = q ? Math.max(P.min || 1, +q.value || 0) : 1;
+      const qte = q ? Math.min(P.stock > 0 ? P.stock : Infinity, Math.max(P.min || 1, +q.value || 0)) : 1;
       let sup = 0; const choix = {}, labels = [], supps = [];
       $$('[data-g]', form).forEach(fs => { if (fs.hidden) return; if ($('[data-oq]', fs)) { const q2 = $$('[data-oq]', fs).filter(i => +i.value > 0); if (q2.length) choix[fs.dataset.g] = q2.map(i => i.dataset.oq + ':' + Math.round(+i.value)); q2.forEach(i => { labels.push(`${i.dataset.lab} × ${Math.round(+i.value)}`); if (+i.dataset.sup) supps.push({ id: i.dataset.oq, label: i.dataset.lab, n: Math.round(+i.value), puCents: +i.dataset.sup, ...(i.dataset.ligne ? { ligne: i.dataset.ligne } : {}), ...(i.dataset.unite ? { unite: i.dataset.unite } : {}) }); }); return; } const ids = $$('input:checked, select[data-gsel] option:checked', fs).map(i => { sup += +i.dataset.sup; labels.push(i.dataset.lab || i.parentElement.querySelector('span').firstChild.textContent); return i.value; }); if (ids.length) choix[fs.dataset.g] = ids; });
       const persNb = +(form.pers_nb?.value || 0), persH = +(form.pers_h?.value || 4);
@@ -831,7 +831,9 @@
       addEventListener('touchmove', () => { y0 = null; }, { passive: true });
       addEventListener('wheel', () => { y0 = null; }, { passive: true });
     }
-    $$('[data-q]', form).forEach(b => b.addEventListener('click', () => { const step = perPers && +q.value >= 20 ? 5 : 1; q.value = Math.max(P.min || 1, (+q.value || 0) + (+b.dataset.q) * step); refresh(); }));
+    $$('[data-q]', form).forEach(b => b.addEventListener('click', () => { const step = perPers && +q.value >= 20 ? 5 : 1; q.value = Math.min(P.stock > 0 ? P.stock : Infinity, Math.max(P.min || 1, (+q.value || 0) + (+b.dataset.q) * step)); refresh(); }));
+    /* stock des plateaux (Jean-Luc, 2026-12-05) : jamais plus que le nombre de plateaux restants */
+    if (q && P.stock > 0) { q.max = P.stock; q.addEventListener('change', () => { if (+q.value > P.stock) { q.value = P.stock; refresh(); } }); }
     refresh();
     let go = 'add';
     /* après « Ajouter ce plateau » : récapitulatif, puis plateau suivant (choix remis à zéro) ou le même plateau encore une fois */
