@@ -121,4 +121,25 @@ async function creerFormulesAntillaises(store) {
   return true;
 }
 
-module.exports = { creerFormulesAntillaises, FORMULES, MIN };
+/* Nouveaux noms des 2 buffets antillais déjà en ligne (Jean-Luc, 2026-12-05, « C'est ok ») : la formule à deux temps devient
+   « Escale créole », la formule complète « Festin créole » ; la formule reste écrite dessous, plus petit (FORMULE_RE de util.js,
+   site.js et admin.js accepte ces deux mots). Adresses gardées. Textes Google automatiques refaits avec le nouveau nom
+   (un texte tapé à la main n'est pas touché). Une fois (_migr/antillaisNoms1). */
+const NOMS = [['buffet-antillais-entree-et-plat-ou-plat-et-dessert', 'Escale créole — Entrée + plat ou plat + dessert'], ['buffet-antillais-entree-plat-dessert', 'Festin créole — Entrée + plat + dessert']];
+async function renommerBuffetsAntillais(store) {
+  if (await store.get('_migr/antillaisNoms1')) return false;
+  const SEO = require('./seo'), now = new Date().toISOString();
+  for (const [slug, titre] of NOMS) {
+    const p = await store.get('produits/' + slug); if (!p) continue;
+    const q = { ...p, titre, updatedAt: now };
+    const a = p.seoAuto || {};
+    const tAuto = !p.seoTitre || p.seoTitre === a.titre, dAuto = !p.seoDescription || p.seoDescription === a.description;
+    if (tAuto) q.seoTitre = ''; if (dAuto) q.seoDescription = '';
+    if (tAuto || dAuto) { delete q.seoAuto; SEO.remplirProduit(q, { extraitsCommuns: new Set() }); }
+    await store.set('produits/' + slug, q);
+  }
+  await store.set('_migr/antillaisNoms1', { at: now, noms: NOMS });
+  return true;
+}
+
+module.exports = { creerFormulesAntillaises, renommerBuffetsAntillais, NOMS, FORMULES, MIN };
