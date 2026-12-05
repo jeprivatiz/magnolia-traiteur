@@ -32,6 +32,9 @@ const SERVICE = { note: null, apres: 'Le personnel de service et le pack traiteu
 const APERO_COMPRIS = compris('Compris dans la formule (par personne)', ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet et 1 samoussa aux légumes', '1 mini bokit garni au poulet', '1 mini pâté antillais au bœuf', 'Piment']);
 const APERO_INFO = '- **Les 9 pièces** : 4 accras de morue, 1 boudin créole, 1 samoussa au poulet, 1 samoussa aux légumes, 1 mini bokit garni au poulet et 1 mini pâté antillais au bœuf.';
 
+/* Apéro créole = un APÉRITIF, pas un repas ni un dînatoire (Jean-Luc, 2026-12-05) : dit sur la fiche et dans le compositeur */
+const APERO_AVERT = '- **À savoir** : c’est un apéritif, pas un repas ni un cocktail dînatoire. 9 pièces par personne ne suffisent pas à nourrir vos invités : pour un repas, choisissez l’Escale créole ou le Festin créole, ou ajoutez un plat.';
+const APERO_CONSEIL = '🥂 Apéritif seulement : 9 pièces par personne, ce n’est ni un repas ni un cocktail dînatoire, cela ne suffira pas à nourrir vos invités. Pour un repas, ajoutez un plat ou choisissez l’Escale créole ou le Festin créole.';
 /* Apéro créole en galerie animée (Jean-Luc, 2026-12-05) : vignette « Nos buffets » en fondu + zoom lent (cardDiapo, 4 premières photos)
    accras → boudins → samoussas → mini bokit au poulet ; la fiche défile seule (galAnimee). Le plateau au boudin coupé reste dans la galerie. */
 const APERO_PHOTOS = [[M + 'accras-client-20261101.webp.webp', 'Accras de morue'], [M + 'boudins.webp.webp', 'Boudins créoles'], [M + 'samoussas.webp.webp', 'Samoussas'], [U + 'produit-25.webp.webp', 'Mini bokits garnis au poulet'], [U + 'produit-19.webp.webp', 'Plateau apéritif antillais : accras, boudins créoles et samoussas'], [U + 'produit-17.webp.webp', 'Mini pâtés antillais au bœuf']];
@@ -39,16 +42,16 @@ const APERO_PHOTOS = [[M + 'accras-client-20261101.webp.webp', 'Accras de morue'
 const FORMULES = [
   {
     slug: 'buffet-antillais-apero-creole', titre: 'Buffet apéro créole — 9 pièces cocktail par personne', prixCents: 1090, coutCents: 709, ordre: 1.5, min: 5, /* dès 5 personnes (Jean-Luc, 2026-12-05) */
-    extrait: 'Le cocktail dînatoire des îles : 9 pièces par personne, accras, boudin créole, samoussas au poulet et aux légumes, mini bokit au poulet et mini pâté au bœuf, livrées en plateaux prêts à poser.',
-    photos: APERO_PHOTOS, diapo: true, galAnimee: true,
+    extrait: 'L’apéritif des îles : 9 pièces par personne, accras, boudin créole, samoussas au poulet et aux légumes, mini bokit au poulet et mini pâté au bœuf, livrées en plateaux prêts à poser.',
+    photos: APERO_PHOTOS, diapo: true, galAnimee: true, aperoSeul: true, /* un apéritif, jamais un repas (Jean-Luc, 2026-12-05) */
     groupes: [
       APERO_COMPRIS,
     ],
     sections: [
       { note: '9 pièces par personne, livrées en plateaux prêts à poser : rien à réchauffer.', apres: 'Livré avec du piment.', items: ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet', '1 samoussa aux légumes', '1 mini bokit garni au poulet', '1 mini pâté antillais au bœuf'], titre: 'Vos 9 pièces', paragraphes: [] },
-      { ...SERVICE, paragraphes: ['Pot d’entreprise, afterwork, vin d’honneur ou apéritif de mariage : un cocktail dînatoire à déguster debout, plein de soleil et facile à servir.'] },
+      { ...SERVICE, paragraphes: ['Pot d’entreprise, afterwork, vin d’honneur ou apéritif de mariage : un apéritif à déguster debout, plein de soleil et facile à servir.'] },
     ],
-    infos: [APERO_INFO],
+    infos: [APERO_INFO, APERO_AVERT],
     allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'],
   },
   {
@@ -264,4 +267,24 @@ async function plateauBokits65(store) {
   return true;
 }
 
-module.exports = { plateauBokits65, miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+/* fiche en ligne : drapeau aperoSeul + textes « dînatoire » corrigés + phrase « À savoir », une fois (_migr/aperoCreoleApero1) */
+async function aperoCreoleApero(store) {
+  if (await store.get('_migr/aperoCreoleApero1')) return false;
+  const p = await store.get('produits/buffet-antillais-apero-creole');
+  if (p) {
+    const fix = v => typeof v === 'string' ? (/À savoir|Apéritif seulement/.test(v) ? v : v.replace(/Le cocktail dînatoire des îles/g, 'L’apéritif des îles').replace(/un cocktail dînatoire à déguster/g, 'un apéritif à déguster').replace(/cocktail dînatoire/gi, 'apéritif').replace(/dînatoire/gi, 'apéritif')) : Array.isArray(v) ? v.map(fix) : v;
+    const q = { ...p, aperoSeul: true, updatedAt: new Date().toISOString() };
+    for (const k of ['extrait', 'description', 'sousPhoto', 'seoTitre', 'seoDescription']) q[k] = fix(p[k]);
+    q.sections = (p.sections || []).map(x => ({ ...x, note: fix(x.note), apres: fix(x.apres), paragraphes: fix(x.paragraphes) }));
+    if (p.seoAuto) q.seoAuto = Object.fromEntries(Object.entries(p.seoAuto).map(([k, v]) => [k, fix(v)]));
+    if (Array.isArray(q.sousPhoto) && !q.sousPhoto.some(l => /\*\*À savoir\*\*/.test(l))) {
+      const i = q.sousPhoto.findIndex(l => /^- \*\*Les 9 pièces\*\*/.test(l));
+      q.sousPhoto = i >= 0 ? [...q.sousPhoto.slice(0, i + 1), APERO_AVERT, ...q.sousPhoto.slice(i + 1)] : [...q.sousPhoto, '', APERO_AVERT];
+    }
+    await store.set('produits/buffet-antillais-apero-creole', q);
+  }
+  await store.set('_migr/aperoCreoleApero1', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { APERO_CONSEIL, aperoCreoleApero, plateauBokits65, miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
