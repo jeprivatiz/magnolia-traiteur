@@ -1215,8 +1215,26 @@ body.noscroll .partage { display: none; }
 .p3-scene-col { position: static; }
 /* photo du plateau : fixe (Jean-Luc, 2026-11-23), avec une ombre douce au sol */
 .p3-photo { position: relative; height: clamp(460px, 48vw, 680px); display: grid; place-items: center; }
-.p3-photo img { position: relative; z-index: 1; height: 92%; width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, .16)) drop-shadow(0 4px 6px rgba(0, 0, 0, .12)); }
-.p3-photo::after { content: ""; position: absolute; left: 50%; bottom: 2%; width: 62%; height: 7%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .26), rgba(0, 0, 0, .08) 60%, transparent); }
+/* animation du plateau (Jean-Luc, 2026-12-05) : il flotte doucement et se balance à plat de quelques degrés, l'ombre au sol suit,
+   un reflet passe sur l'argent et la glace. Jamais de rotation sur lui-même, d'étirement ni de perspective (« on dirait qu'il est déformé »). */
+.p3-flot { position: relative; z-index: 1; height: 92%; max-width: 100%; display: block; transform-origin: 50% 100%; animation: p3-flot 5s ease-in-out infinite; will-change: transform; }
+.p3-photo img { position: relative; display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, .16)) drop-shadow(0 4px 6px rgba(0, 0, 0, .12)); }
+.p3-brille { position: absolute; inset: 0; pointer-events: none; -webkit-mask: url(/site/plateau-fruits-de-mer.webp) center / contain no-repeat; mask: url(/site/plateau-fruits-de-mer.webp) center / contain no-repeat;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .15) 54%, transparent 62%) 0 0 / 300% 100% no-repeat; mix-blend-mode: soft-light; animation: p3-brille 5s ease-in-out infinite; }
+.p3-photo::after { content: ""; position: absolute; left: 50%; bottom: 2%; width: 62%; height: 7%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .26), rgba(0, 0, 0, .08) 60%, transparent); animation: p3-ombre 5s ease-in-out infinite; }
+@keyframes p3-flot {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-10px) rotate(-1.6deg); }
+  50% { transform: translateY(-18px) rotate(0deg); }
+  75% { transform: translateY(-10px) rotate(1.6deg); }
+}
+@keyframes p3-ombre {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 1; }
+  25%, 75% { transform: translateX(-50%) scale(.92); opacity: .82; }
+  50% { transform: translateX(-50%) scale(.84); opacity: .62; }
+}
+@keyframes p3-brille { 0%, 30% { background-position: 100% 0; } 70%, 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .p3-flot, .p3-photo::after, .p3-brille { animation: none; } .p3-brille { display: none; } }
 .p3-texte .eyebrow { color: var(--or); }
 .p3-texte h2 { color: var(--encre); font-size: clamp(1.7rem, 3vw, 2.4rem); margin: .2em 0 .5em; line-height: 1.15; }
 .p3-lead { font-size: 1.08rem; line-height: 1.6; color: var(--encre); margin: 0 0 18px; }
