@@ -55,7 +55,7 @@ const SUPPLEMENTS = [
     'Salade fraîcheur aux herbes : persil, menthe, coriandre, citron.'],
   ['legumes-couscous-supplement', 'Supplément légumes', 590, 384, 'part', '300 g', 'accompagnements', '/site/v/produits/couscous-vegetarien-2.jpg', 'Légumes du couscous', '',
     'Une part de 300 g de légumes du couscous en plus : carottes, navets, courgettes, pois chiches.'],
-  ['barquette-doggy-bag', 'Barquette doggy bag 500 ml', 150, 98, 'barquette', '', 'divers', C + 'barquette.webp', 'Barquette en aluminium avec couvercle', cc('SKopp', 'CC BY-SA 3.0'),
+  ['barquette-doggy-bag', 'Barquette doggy bag 500 ml', 150, 98, 'barquette', '', 'divers', C + 'barquette-2.webp', 'Barquette en aluminium avec son couvercle', '' /* photo envoyée par Jean-Luc */,
     'Il en reste ? Faites plaisir à vos invités : une barquette pour emporter.'],
 ];
 
@@ -172,4 +172,13 @@ async function poidsCouscous(store) {
   return true;
 }
 
-module.exports = { supplementsCouscous, videoDeuxViandes, sansCreditCouscous, poidsCouscous, SUPPLEMENTS };
+/* Jean-Luc, 2026-12-05 : sa photo de la barquette aluminium (avec couvercle) pour la barquette doggy bag ; plus de crédit. Une fois. */
+async function photoBarquette(store) {
+  if (await store.get('_migr/barquetteDoggyBag2')) return false;
+  const p = await store.get('produits/barquette-doggy-bag');
+  if (p) { const { creditPhotos, ...q } = p; await store.set('produits/barquette-doggy-bag', { ...q, photos: [{ src: C + 'barquette-2.webp', alt: 'Barquette en aluminium avec son couvercle' }], updatedAt: new Date().toISOString() }); }
+  await store.set('_migr/barquetteDoggyBag2', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { supplementsCouscous, videoDeuxViandes, sansCreditCouscous, poidsCouscous, photoBarquette, SUPPLEMENTS };
