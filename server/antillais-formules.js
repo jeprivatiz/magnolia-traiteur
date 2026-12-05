@@ -231,4 +231,21 @@ async function aperoCreoleMin5(store) {
   return true;
 }
 
-module.exports = { aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+/* Mini bokits du menu de Noël aussi à 3,50 € TTC la pièce (Jean-Luc, 2026-12-05, « OUI ») ; prix d'achat inchangé.
+   Le plateau de 20 et le coffret de 30 ne changent pas ici (question posée). Une fois (_migr/miniBokitNoel350). */
+async function miniBokitNoel350(store) {
+  if (await store.get('_migr/miniBokitNoel350')) return false;
+  const fix = v => typeof v === 'string' ? v.replace(/2,[45]0\s?€/g, '3,50 €') : Array.isArray(v) ? v.map(fix) : v;
+  const faits = [];
+  for (const slug of ['mini-bokit-jambon-noel', 'mini-bokit-poulet-fume', 'mini-bokit-crevettes-morue']) {
+    const p = await store.get('produits/' + slug); if (!p || p.prixCents == null || p.prixCents >= 350) continue;
+    const q = { ...p, prixCents: 350, prixTexte: p.prixTexte ? fix(p.prixTexte) : p.prixTexte, updatedAt: new Date().toISOString() };
+    for (const k of ['extrait', 'description', 'sousPhoto', 'seoTitre', 'seoDescription']) q[k] = fix(p[k]);
+    if (p.seoAuto) q.seoAuto = Object.fromEntries(Object.entries(p.seoAuto).map(([k, v]) => [k, fix(v)]));
+    await store.set('produits/' + slug, q); faits.push(slug);
+  }
+  await store.set('_migr/miniBokitNoel350', { at: new Date().toISOString(), faits });
+  return true;
+}
+
+module.exports = { miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };

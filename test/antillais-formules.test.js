@@ -39,6 +39,8 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     assert.match(page, /Festin créole<span class="formule">Entrée \+ plat \+ dessert/);
     const bk = await get('/saveurs-du-monde/mini-bokit-garni-poulet');
     assert.match(bk, /3,50/); assert.doesNotMatch(bk, /2,50 €/);
+    const c = await app.locals.catalogue.get();
+    for (const sl of ['mini-bokit-jambon-noel', 'mini-bokit-poulet-fume', 'mini-bokit-crevettes-morue']) { const x = c.produits.find(p => p.slug === sl); if (x) assert.equal(x.prixCents, 350, sl); }
     const fiche = await get('/saveurs-du-monde/buffet-antillais-creole-prestige');
     assert.match(fiche, /equipe-3-serveurs-mt\.webp/);
     const ap = await get('/saveurs-du-monde/buffet-antillais-apero-creole');
