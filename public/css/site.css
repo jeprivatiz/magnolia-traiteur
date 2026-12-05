@@ -2674,3 +2674,8 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .card-epuise { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: .55em .8em; background: rgba(31, 42, 36, .86); color: #fff; font-weight: 600; font-size: .85rem; text-align: center; }
 .card-off .card-img img, .card-off .card-img video { filter: grayscale(.7) opacity(.75); }
 .stk-fin { border-color: #ddd6c8; }
+/* plateau de la semaine : compteur toujours visible, nombre dans un carré (Jean-Luc, 2026-12-05) */
+.stk-sem { gap: .45em; padding: .35em .9em; font-size: .95rem; background: #fbf6ea; color: #1f2a24; border-color: #d9c39a; }
+.stk-n { display: inline-grid; place-items: center; min-width: 2em; height: 2em; padding: 0 .35em; border-radius: 6px; background: #1f4d36; color: #fff; font-weight: 700; font-size: 1.05em; line-height: 1; }
+.stk-sem.stk-alerte .stk-n { background: #b3261e; }
+.stk-sem.stk-alerte { background: #fde8e4; color: #b3261e; border-color: #f2b8ae; }

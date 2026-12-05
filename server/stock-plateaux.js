@@ -22,14 +22,17 @@ function normStock(v) {
 }
 const suivi = p => estPlateau(p) && normStock(p?.stock) != null;
 
+/* plateau de la semaine (section « plateaux-prestige », badge « De la semaine ») et plateau du jour : compteur TOUJOURS visible
+   (Jean-Luc, 2026-12-05 : « Plus que [carré avec le nombre] plateaux à la vente ») */
+const estSemaine = p => !!p && (p.rangement === 'plateaux-prestige' || p.slug === 'plateau-repas-du-jour');
 /* ce que le site affiche pour un plateau */
 function etat(p) {
   if (!suivi(p)) return null;
-  const restants = normStock(p.stock), compteur = p.stockCompteur !== false;
-  return { restants, epuise: restants <= 0, compteur: compteur && restants > 0 && restants <= SEUIL_COMPTEUR, alerte: compteur && restants > 0 && restants <= SEUIL_ALERTE };
+  const restants = normStock(p.stock), compteur = p.stockCompteur !== false, semaine = estSemaine(p);
+  return { restants, epuise: restants <= 0, compteur: compteur && restants > 0 && (semaine || restants <= SEUIL_COMPTEUR), alerte: compteur && restants > 0 && restants <= SEUIL_ALERTE, ...(semaine ? { semaine: true } : {}) };
 }
 const pl = n => `plateau${n > 1 ? 'x' : ''}`;
-const texte = e => !e ? '' : e.epuise ? 'Tous nos plateaux ont été commandés' : e.alerte ? `Plus que ${e.restants} ${pl(e.restants)} disponible${e.restants > 1 ? 's' : ''}` : e.compteur ? `Encore ${e.restants} ${pl(e.restants)} disponible${e.restants > 1 ? 's' : ''}` : '';
+const texte = e => !e ? '' : e.epuise ? 'Tous nos plateaux ont été commandés' : e.semaine && e.compteur ? `Plus que ${e.restants} ${pl(e.restants)} à la vente` : e.alerte ? `Plus que ${e.restants} ${pl(e.restants)} disponible${e.restants > 1 ? 's' : ''}` : e.compteur ? `Encore ${e.restants} ${pl(e.restants)} disponible${e.restants > 1 ? 's' : ''}` : '';
 
 /* le site masque-t-il ce plateau (option générale + aucun stock renseigné) ? */
 const masqueSansStock = (p, reglages) => !!reglages?.plateauxSansStockMasques && estPlateau(p) && normStock(p.stock) == null;
@@ -77,4 +80,4 @@ async function decompter(store, devisId, cat) {
 /* mise en service : les commandes validées avant ne touchent pas au stock */
 async function initDebut(store) { if (!(await store.get('plateauxStock/debut'))) await store.set('plateauxStock/debut', { at: new Date().toISOString() }); }
 
-module.exports = { SEUIL_COMPTEUR, SEUIL_ALERTE, normStock, suivi, etat, texte, masqueSansStock, manque, decompter, initDebut, estPlateau };
+module.exports = { estSemaine, SEUIL_COMPTEUR, SEUIL_ALERTE, normStock, suivi, etat, texte, masqueSansStock, manque, decompter, initDebut, estPlateau };
