@@ -1,6 +1,6 @@
 'use strict';
 /* 2 nouveaux buffets chinois complémentaires (Jean-Luc, 2026-12-05, « comme pour l'antillais ») :
-   - Apéro dim sum, 13,90 € TTC / pers. : cocktail dînatoire de 10 pièces (vapeur, frit, brochette, douceur coco), en dessous des 2 formules en ligne.
+   - Apéro dim sum, 15,90 € TTC / pers. : cocktail dînatoire de 10 pièces (vapeur, frit, brochette, douceur coco), en dessous des 2 formules en ligne.
    - Palais de Jade, 34,90 € TTC / pers. : le grand buffet de fête au-dessus : entrées raffinées aux crevettes, 2 plats nobles au choix
      (canard laqué, Saint-Jacques, lotte…), riz cantonais et nouilles sautées, trio de desserts.
    Minimum 10 personnes (règle des buffets). Prix d'achat posé selon la règle de marge du buffet chinois (pas de pourcentage écrit ici,
@@ -24,7 +24,7 @@ const BROCHETTES = [opt('brochette-citronnelle', 'Brochette poulet à la citronn
 
 const FORMULES = [
   {
-    slug: 'buffet-chinois-apero-dim-sum', titre: 'Apéro dim sum — 10 pièces cocktail par personne', prixCents: 1390, coutCents: 765, ordre: 24,
+    slug: 'buffet-chinois-apero-dim-sum', titre: 'Apéro dim sum — 10 pièces cocktail par personne', prixCents: 1590, coutCents: 875, ordre: 24,
     extrait: 'Le cocktail dînatoire de l’Asie : 10 pièces par personne, nems, bouchées vapeur, hacao, crevette tempura, brochette et perle coco, livrées en plateaux prêts à poser.',
     photos: [[C + 'assortiment-de-bouchees-vapeur.webp', 'Paniers vapeur garnis de bouchées et de hacao'], [M + 'nems-poulet.webp.webp', 'Nems au poulet'], [M + 'ha-kao.webp.webp', 'Hacao aux crevettes'], [C + 'crevettes-tempura.webp', 'Crevettes tempura'], [M + 'brochettes-yakitori.webp.webp', 'Brochettes yakitori']],
     groupes: [
@@ -39,8 +39,8 @@ const FORMULES = [
     allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Soja', 'Sésame', 'Lait'],
   },
   {
-    slug: 'buffet-chinois-palais-de-jade', titre: 'Palais de Jade — Entrées raffinées, plats nobles et desserts', prixCents: 3490, coutCents: 1920, ordre: 135,
-    extrait: 'Le grand buffet des fêtes : bouchées et hacao aux crevettes, crevettes tempura et toasts, puis canard laqué, Saint-Jacques ou lotte sans supplément, riz cantonais, nouilles sautées et trio de desserts.',
+    slug: 'buffet-chinois-palais-de-jade', titre: 'Palais de Jade — Entrées raffinées, plats nobles et desserts', prixCents: 3490, coutCents: 1925, ordre: 135,
+    extrait: 'Le grand buffet des fêtes : bouchées et hacao aux crevettes, crevettes tempura et toasts, puis canard laqué, Saint-Jacques ou lotte sans supplément, riz cantonais ou nouilles sautées, perles coco et litchis.',
     photos: [[M + 'canard-laque.webp.webp', 'Canard laqué'], [M + 'buffet-chafing-3.webp', 'Buffet asiatique : plusieurs plats chauds en chafing dishes'], [C + 'saint-jacques-aux-legumes.webp', 'Saint-Jacques aux légumes'], [C + 'assortiment-de-bouchees-vapeur.webp', 'Bouchées vapeur'], [M + 'mochi.webp.webp', 'Mochis']],
     groupes: [
       compris('e', 'Les entrées (par personne)', ['2 bouchées vapeur aux crevettes', '2 hacao aux crevettes', '1 crevette tempura', '1 toast aux crevettes']),
@@ -48,20 +48,21 @@ const FORMULES = [
         opt('canard-laque', 'Canard laqué', [M + 'canard-laque.webp.webp']),
         opt('porc-laque', 'Porc laqué', [C + 'porc-laque.webp']),
         opt('saint-jacques-legumes', 'Saint-Jacques aux légumes', [C + 'saint-jacques-aux-legumes.webp']),
-        opt('lotte-aigre-douce', 'Lotte à la sauce aigre-douce', [C + 'lotte-a-la-sauce-aigre-douce.webp']),
+        opt('lotte-piquante', 'Lotte à la sauce piquante pékinoise', [C + 'lotte-a-la-sauce-piquante-pekinoise.webp']),
         opt('crevettes-ail', 'Crevettes à l’ail', [M + 'crevettes-ail.webp.webp']),
         opt('grosses-crevettes-sel-poivre', 'Grosses crevettes au sel et au poivre', [C + 'grosses-crevettes-au-sel-et-au-poivre.webp']),
       ], { max: 2, aide: '2 plats au choix au maximum, 1 plat par personne, sans supplément.', horsPortee: false }),
-      compris('a', 'Accompagnements et desserts (par personne)', ['Riz cantonais', 'Nouilles sautées aux légumes', '1 mochi', '1 perle coco', 'Litchis au sirop']),
+      { id: 'accompagnements', titre: 'Votre accompagnement', singulier: 'accompagnement', max: 1, exact: true, facultatif: false, radio: true, mode: null, options: [opt('riz-cantonais', 'Riz cantonais', [M + 'riz-cantonais-sans-logo-20261106.webp.webp']), opt('nouilles-legumes', 'Nouilles sautées aux légumes', [M + 'nouilles-legumes-sans-logo-20261106.webp.webp'])] },
+      compris('d', 'Les desserts (par personne)', ['1 perle coco', 'Litchis au sirop']),
     ],
     sections: [
       { note: '6 pièces par personne.', apres: null, items: ['2 bouchées vapeur aux crevettes', '2 hacao aux crevettes', '1 crevette tempura', '1 toast aux crevettes'], titre: 'Les entrées', paragraphes: [] },
-      { note: '2 plats au choix au maximum, sur la base d’un plat par personne, sans supplément.', apres: null, items: ['Canard laqué', 'Porc laqué', 'Saint-Jacques aux légumes', 'Lotte à la sauce aigre-douce', 'Crevettes à l’ail', 'Grosses crevettes au sel et au poivre'], titre: 'Les plats nobles', paragraphes: [] },
-      { note: null, apres: null, items: ['Riz cantonais', 'Nouilles sautées aux légumes'], titre: 'Les accompagnements', paragraphes: [] },
-      { note: null, apres: null, items: ['Mochi', 'Perle coco', 'Litchis au sirop'], titre: 'Le trio de desserts', paragraphes: [] },
+      { note: '2 plats au choix au maximum, sur la base d’un plat par personne, sans supplément.', apres: null, items: ['Canard laqué', 'Porc laqué', 'Saint-Jacques aux légumes', 'Lotte à la sauce piquante pékinoise', 'Crevettes à l’ail', 'Grosses crevettes au sel et au poivre'], titre: 'Les plats nobles', paragraphes: [] },
+      { note: '1 accompagnement au choix.', apres: null, items: ['Riz cantonais', 'Nouilles sautées aux légumes'], titre: 'L’accompagnement', paragraphes: [] },
+      { note: null, apres: null, items: ['Perle coco', 'Litchis au sirop'], titre: 'Les desserts', paragraphes: [] },
       { ...SERVICE, paragraphes: ['Mariage, Nouvel An chinois, grand anniversaire ou soirée de gala : les plats de fête de la cuisine chinoise pour une réception qui marque les esprits.'] },
     ],
-    infos: ['- **Entrées** : 2 bouchées vapeur aux crevettes, 2 hacao aux crevettes, 1 crevette tempura et 1 toast aux crevettes par personne.', '- **Plats** : 2 au choix parmi canard laqué, porc laqué, Saint-Jacques aux légumes, lotte à la sauce aigre-douce, crevettes à l’ail et grosses crevettes au sel et au poivre, sans supplément.', '- **Accompagnements et desserts** : riz cantonais, nouilles sautées aux légumes, mochi, perle coco et litchis au sirop.'],
+    infos: ['- **Entrées** : 2 bouchées vapeur aux crevettes, 2 hacao aux crevettes, 1 crevette tempura et 1 toast aux crevettes par personne.', '- **Plats** : 2 au choix parmi canard laqué, porc laqué, Saint-Jacques aux légumes, lotte à la sauce piquante pékinoise, crevettes à l’ail et grosses crevettes au sel et au poivre, sans supplément.', '- **Accompagnement** : riz cantonais ou nouilles sautées aux légumes, au choix.', '- **Desserts** : perle coco et litchis au sirop.'],
     allergenes: ['Gluten', 'Crustacés', 'Mollusques', 'Poissons', 'Œufs', 'Soja', 'Sésame', 'Lait'],
   },
 ];
@@ -113,4 +114,21 @@ async function renommerBuffetsChinois(store) {
   return true;
 }
 
-module.exports = { creerFormulesChinoises, renommerBuffetsChinois, NOMS, FORMULES, MIN };
+/* Marge des 2 nouveaux buffets (Jean-Luc, 2026-12-05) : prix revus d'après le prix d'achat des produits mis dedans.
+   Apéro dim sum : 13,90 → 15,90 € (achat des 10 pièces ≈ 8,75 € par personne). Palais de Jade : 34,90 € gardé, mais 1 accompagnement
+   au choix (au lieu de riz + nouilles), desserts = perle coco + litchis (mochi retiré), lotte piquante pékinoise (la lotte aigre-douce
+   n'est plus en ligne) → achat ≈ 19,25 € par personne avec le plat le plus cher. Fiche réécrite seulement si son prix n'a pas été
+   changé à la main. Une fois (_migr/chinoisFormules2). */
+async function margesFormulesChinoises(store) {
+  if (await store.get('_migr/chinoisFormules2')) return false;
+  const now = new Date().toISOString(), AVANT = { 'buffet-chinois-apero-dim-sum': 1390, 'buffet-chinois-palais-de-jade': 3490 };
+  for (const f of FORMULES) {
+    const p = await store.get('produits/' + f.slug); if (!p || p.prixCents !== AVANT[f.slug]) continue;
+    const n = fiche(f, now);
+    await store.set('produits/' + f.slug, { ...p, prixCents: n.prixCents, coutCents: n.coutCents, extrait: n.extrait, description: n.description, sousPhoto: n.sousPhoto, groupes: n.groupes, sections: n.sections, updatedAt: now });
+  }
+  await store.set('_migr/chinoisFormules2', { at: now });
+  return true;
+}
+
+module.exports = { creerFormulesChinoises, margesFormulesChinoises, renommerBuffetsChinois, NOMS, FORMULES, MIN };
