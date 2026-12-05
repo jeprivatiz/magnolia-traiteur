@@ -916,6 +916,7 @@ const LANDINGS = {
   'specialites-japonaises': {
     surtitre: 'Traiteur japonais · par Magnolia Traiteur',
     instaApresUnite: true, // bandeau Instagram (6 photos) juste sous les produits à l'unité (Jean-Luc, 2026-11-30)
+    avisAvantInsta: true, // avis clients sous les plateaux et produits, juste avant Instagram (Jean-Luc, 2026-12-05)
     signature: 'Le Japon à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur japonais sur Paris et l’Île-de-France', 'Sushis, makis et plateaux à partager', 'Livraison 7 j/7', 'Cocktails · anniversaires · séminaires · entreprises'],
     avis: ['mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169', 'mt_55207'],
@@ -1071,7 +1072,7 @@ function pageLanding(c, r, x) {
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   const body = `${hero}${defile}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
-${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? avisHtml + equipe + alaCarte + insta : avisHtml + equipe + insta + alaCarte}
+${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
