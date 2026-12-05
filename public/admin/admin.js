@@ -7339,7 +7339,9 @@
         propositions: props.map(b => ({ titre: String(b.titre || '').trim(), slugs: b.slugs.slice() })).filter(b => b.slugs.length),
         variantes: String(f.get('variantes')).split('\n').map(x => x.trim()).filter(Boolean), photos: photos.filter(x => !x.envoi).map(({ src, alt }) => ({ src, alt })), video: f.get('video') ? { src: f.get('video'), poster: f.get('poster') || '' } : null,
         sections, details: String(f.get('details')).split('\n').map(x => x.trim()).filter(Boolean), groupes, allergenes: f.getAll('al'), sansAllergene: !!f.get('sansAl') && !f.getAll('al').length, allergenesAuto: false };
-      try { await api(`${A}/produits/${id}`, { method: 'PUT', body: next }); delete next.stockSaisi; if (form.stock) form.stock.dataset.stock0 = String(f.get('stock') ?? ''); cache.p = next; cache.produits = null; $('#dirty').textContent = ''; toast('Enregistré : visible sur le site immédiatement.'); }
+      try { const rep = await api(`${A}/produits/${id}`, { method: 'PUT', body: next }); delete next.stockSaisi; if (form.stock) form.stock.dataset.stock0 = String(f.get('stock') ?? ''); cache.p = next; cache.produits = null; $('#dirty').textContent = '';
+        /* prix ou contenu changé : le serveur a aussi corrigé les chiffres écrits dans les descriptions ; on réaffiche la fiche à jour */
+        if (rep?.textesMaj) { toast('Enregistré : le nouveau prix / poids a aussi été mis à jour dans les descriptions.'); render(); } else toast('Enregistré : visible sur le site immédiatement.'); }
       catch (err) { toast(err.message, true); }
     });
   };
