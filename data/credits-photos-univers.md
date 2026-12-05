@@ -385,3 +385,13 @@ Photos regardées une à une (vraies photos, sans texte ni logo), licence Pexels
 ## Buffet chinois : nems aux crevettes (2026-12-05)
 Les « Nems aux crevettes » avaient la même photo que les « Nems au poulet » (deux recadrages du même cliché). Nouvelle photo regardée avant usage (vraie photo, sans texte ni logo), licence Pexels (usage commercial libre), recadrée sur l'assiette en 1200 × 900 :
 - Nems aux crevettes (fiche + bande Instagram de la page Buffet chinois) : nems entiers et coupés, farce aux crevettes, sauce pimentée et salade, Pexels 34767648 (https://www.pexels.com/photo/34767648/) → public/site/c/chinois-menus/nems-crevettes-pexels-34767648.webp
+
+## Bandeaux des pages d'arrivée Coffrets et Animations (2026-12-05)
+
+Vraies photos Pexels (licence Pexels : usage commercial gratuit), 2600 px de large, sans texte ni logo, dans `public/site/c/bandeaux-lp/`.
+
+| Page | Fichier | Source |
+|---|---|---|
+| Coffrets et plateaux à partager | coffrets-plateaux-partager.webp | https://www.pexels.com/photo/28320150/ (table de plateaux de charcuteries, fromages et fruits) |
+| Animations salées | animations-salees-flambe.webp | https://www.pexels.com/photo/4563687/ (cuisinière qui flambe une poêle en plein air) |
+| Animations sucrées & desserts | animations-sucrees-mignardises.webp | https://www.pexels.com/photo/17001830/ (mignardises meringuées sur présentoir en verre) |

@@ -24,7 +24,7 @@ const SUGGESTIONS_ACCUEIL = [
   { label: 'Paëlla', lien: '/saveurs-du-monde/paella-party' },
   { label: 'Couscous party', lien: '/saveurs-du-monde/couscous-party' },
   { label: 'Barbecue party', lien: '/boutique?q=barbecue' },
-  { label: 'Coffrets à partager', lien: '/coffrets-plateaux' },
+  { label: 'Coffrets et plateaux à partager', lien: '/coffrets-plateaux' },
   { label: 'Plateau de fruits de mer', lien: '/grand-large' },
   { label: 'DJ', lien: '' },
   { label: 'Louer des verres', lien: '/boutique?q=verres' },
