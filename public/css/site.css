@@ -2682,3 +2682,30 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .stk-sem.stk-alerte .stk-n { background: #b3261e; }
 .stk-sem.stk-alerte { background: #fde8e4; color: #b3261e; border-color: #f2b8ae; }
 .lpp-pr-t .stk { margin: 0 0 14px; align-self: flex-start; }
+
+/* Formules couscous en grandes cartes (page Couscous party, Jean-Luc 2026-12-05) : badge, deux cases, prix, bouton ;
+   la formule vedette (le royal) sur fond vert. server/views.js cardFormule(). */
+.cf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; margin-top: 18px; }
+.cf { display: flex; flex-direction: column; background: var(--carte); border: 1px solid var(--ligne); border-radius: 18px; overflow: hidden; text-decoration: none; box-shadow: var(--ombre); transition: transform .25s, box-shadow .25s; }
+.cf:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(20, 30, 25, .14); }
+.cf-img { position: relative; aspect-ratio: 4 / 3; background: var(--creme-2); overflow: hidden; }
+.cf-img img, .cf-img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cf-badge { position: absolute; top: 14px; left: 14px; z-index: 2; background: var(--creme); color: var(--vert); font-size: .82rem; font-weight: 500; padding: 5px 13px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.cf-img .regime, .cf-img [class*="regime"] { z-index: 2; }
+.cf-b { display: flex; flex-direction: column; gap: 14px; padding: 20px 20px 22px; flex: 1; }
+.cf-b h3 { margin: 0; font-size: 1.6rem; color: var(--vert); }
+.cf-cases { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cf-cases div { background: var(--creme); border-radius: 12px; padding: 11px 12px; font-size: .92rem; line-height: 1.4; }
+.cf-cases b { display: block; font-weight: 600; color: var(--vert); margin-bottom: 3px; }
+.cf-prix { margin: auto 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.cf-prix b { font-size: 1.55rem; font-weight: 500; color: var(--vert); }
+.cf-prix small { color: var(--gris); }
+.cf-prix span { flex-basis: 100%; font-size: .85rem; color: var(--gris); }
+.cf-btn { align-self: flex-start; }
+.cf-vedette { background: var(--vert); border-color: var(--vert); color: #fff; }
+.cf-vedette .cf-b h3, .cf-vedette .cf-prix b { color: #fff; }
+.cf-vedette .cf-prix small, .cf-vedette .cf-prix span { color: rgba(255, 255, 255, .75); }
+.cf-vedette .cf-cases div { background: #fff; color: var(--encre); }
+.cf-vedette .cf-badge { background: var(--or); color: #fff; }
+@media (max-width: 560px) { .cf-grid { grid-template-columns: 1fr; } .cf-b h3 { font-size: 1.45rem; } }
+.credit-ph { font-size: .72rem; color: var(--gris); margin: 8px 0 0; line-height: 1.4; }

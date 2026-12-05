@@ -62,3 +62,9 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - public/site/c/coffrets/plateau-charcuteries-4.webp (photo principale du Plateau de charcuteries depuis le 2026-12-01) : photo de Jean-Luc (Magnolia Traiteur), recadrée en 4:3 sur fond blanc. L'ancienne (plateau-charcuteries-3.webp) reste derrière dans la galerie.
 - public/site/c/coffrets/plateau-charcuteries-5.webp (2026-12-01) : même photo de Jean-Luc, retouchée par lui sans les petits drapeaux ; remplace plateau-charcuteries-4.webp.
 - public/site/sushis/grand-plateau-75-jl.webp (2026-12-01) : photo de Jean-Luc, photo principale du Grand plateau de sushis en assortiment (75 pièces) ; l'ancienne reste derrière.
+
+## Formules couscous (2026-12-05, Wikimedia Commons, licences libres, crédit affiché sur le site)
+- public/site/c/couscous-formules/poulet.webp : https://commons.wikimedia.org/wiki/File:Moroccan_couscous_with_chicken_chickpeas_and_vegetables_in_a_large_dish.jpg (الحمازي, CC BY-SA 4.0)
+- public/site/c/couscous-formules/agneau-merguez.webp : https://commons.wikimedia.org/wiki/File:Excellent_Lamb_Couscous_at_Houmt_Souk.jpg (Fightallignorance, CC BY-SA 4.0)
+- public/site/c/couscous-formules/agneau.webp : https://commons.wikimedia.org/wiki/File:Moroccan_cuisine-Couscous_lamb_berber.jpg (TheGirlsNY, CC BY-SA 2.0)
+- public/site/c/couscous-formules/merguez.webp : https://commons.wikimedia.org/wiki/File:Merguez_sausage,_Icosium,_Paris_001.jpg (Guilhem Vellut, CC BY 2.0)

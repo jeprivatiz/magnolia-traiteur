@@ -319,6 +319,19 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', 
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
 }
+/* Carte « formule » (page Couscous party, Jean-Luc 2026-12-05) : grande photo, badge, deux cases (viandes, idéal pour), prix TTC
+   et bouton ; la formule vedette (le royal) en vert. Champ produit `formule` { badge, cases: [[titre, texte]], bouton, vedette }. */
+function cardFormule(p) {
+  const F = p.formule || {}, ph = p.photos?.[0];
+  const { prix, unite } = prixCourt(p, euros);
+  return `<a class="cf${F.vedette ? ' cf-vedette' : ''}" href="${esc(prodHref(p))}" data-card data-titre="${esc(p.titre || '')}">
+    <div class="cf-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : img(ph?.src, ph?.alt || titreTexte(p.titre))}${F.badge ? `<span class="cf-badge">${esc(F.badge)}</span>` : ''}${regimeTag(p)}</div>
+    <div class="cf-b"><h3>${titreHtml(p.titre)}</h3>
+    <div class="cf-cases">${(F.cases || []).map(([t, x]) => `<div><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('')}</div>
+    <p class="cf-prix"><b>${esc(prix)}</b> <small>${esc(unite)}</small>${p.min > 1 ? `<span>dès ${p.min} personnes</span>` : ''}</p>
+    <span class="btn ${F.vedette ? 'btn-or' : 'btn-vert'} cf-btn">${esc(F.bouton || 'Découvrir')} ${icon.arrow}</span></div>
+  </a>`;
+}
 /* Vignettes animées (Jean-Luc, 2026-11-29, page Cocktails & buffets français) : les vraies photos de la fiche (4 au plus)
    se succèdent en fondu, chacune avec un zoom lent (public/js/site.js « diaporama des vignettes », site.css « .diapo »).
    Une seule photo : le zoom lent seul. Pas de vidéo générée, pas d'effet gadget. */
@@ -818,6 +831,7 @@ const LANDINGS = {
   },
   'couscous-party': {
     surtitre: 'Traiteur couscous · par Magnolia Traiteur',
+    formules: true, formulesTitre: 'Nos formules couscous', /* cartes de formules (Jean-Luc, 2026-12-05) */
     signature: 'L’hospitalité du Maghreb à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur couscous sur Paris et l’Île-de-France', 'Couscous royal, tajines et pâtisseries', 'Livraison 7 j/7', 'Anniversaires · cousinades · fêtes · entreprises'],
     avis: ['mt_56035', 'mt_53702', 'mt_49826', 'mt_23021', 'mt_40713', 'mt_44947'],
@@ -1034,7 +1048,8 @@ function pageLanding(c, r, x) {
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
-  const bloc = ([k, t, P], extra = '') => `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
+  const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} formules · tarifs TTC</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div>${[...new Set(P.map(p => p.creditPhotos).filter(Boolean))].map(t => `<p class="credit-ph">${esc(t)}</p>`).join('')}</div>`
+    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1463,7 +1478,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
 <section class="wrap fiche">
   ${rPl ? crumbs([['La boutique', '/boutique'], [rPl.nom, '/' + rPl.slug + '#coffrets-a-partager'], [titreTexte(p.titre)]]) : crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
   <div class="fiche-g">
-    <div class="fiche-media">${media}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${ctxPl ? require('./plateaux-repas').matinHtml() : ''}</div>
+    <div class="fiche-media">${media}${p.creditPhotos ? `<p class="credit-ph">${esc(p.creditPhotos)}</p>` : ''}${(p.sousPhoto || []).length ? `<div class="sous-photo" data-sp><div class="sp-txt">${sousPhotoHtml(p.sousPhoto)}</div><button type="button" class="sp-plus" data-sp-plus hidden>Voir plus</button></div>` : ''}${ctxPl ? require('./plateaux-repas').matinHtml() : ''}</div>
     <div class="fiche-info">
       <p class="eyebrow">${rPl ? `<a href="/${esc(rPl.slug)}#coffrets-a-partager">${esc(rPl.nom)} · nos coffrets à partager</a>` : `<a href="/${esc(r.slug)}">${esc(r.nom)}</a>`}</p>
       <h1>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h1>${regimeTag(p, 'regime-fiche')}
