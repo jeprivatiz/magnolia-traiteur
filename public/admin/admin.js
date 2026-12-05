@@ -6621,7 +6621,7 @@
     const lireSous = () => $$('#sous .sousrow').forEach((row, i) => { const x = sous[i]; x.nom = $('[data-n]', row).value; x.pays = $('[data-pays]', row).value; x.statut = $('[data-st]', row).value; x.carte = $('[data-carte]', row).value; x.photo = $('input[type=hidden]', row).value; x.bandeauPhoto = $(`input[name=bp${i}]`, row)?.value || ''; for (const k of ['titrePage', 'chapo', 'bouton', 'seoTitre', 'seoDescription', 'introTitre', 'introTexte']) x[k] = $(`[data-k=${k}]`, row).value.trim(); x.parSections = !!$('[data-ps]', row).value; x.titresSections = Object.fromEntries($$('[data-ts]', row).map(e => [e.dataset.ts, e.value.trim()]).filter(e => e[1])); });
     const drawSous = () => {
       $('#sous').innerHTML = sous.map((x, i) => `<div class="sousrow" data-i="${i}">${photoField('sp' + i, x.photo, 'Photo')}<div class="sousf"><label>Nom<input data-n value="${esc(x.nom || '')}"></label><label>Pays ou région (petit titre doré)<input data-pays value="${esc(x.pays || '')}" placeholder="Liban"></label><label>Pays sur la carte<select data-carte><option value="">Automatique (d’après « Pays ou région »)</option>${LIEUX_CARTE.map(([k, t]) => `<option value="${k}"${x.carte === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>Statut<select data-st><option value="visible">Visible</option><option value="masque"${x.statut === 'masque' ? ' selected' : ''}>Masquée</option></select></label>
-        <p class="sm muted">${nbSous(x.slug)} prestation(s) · adresse : <a href="/${esc(cache.catR)}/${esc(x.slug || '')}" target="_blank">/${esc(cache.catR)}/${esc(x.slug || '…')} ↗</a> (à donner à l’agence pour la publicité Google)</p>${x.slug ? `<a class="btn ghost sm voir-site" href="/${esc(cache.catR)}/${esc(x.slug)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>` : ''}
+        <p class="sm muted">${nbSous(x.slug)} prestation(s) · adresse : <a href="/${esc(cache.catR)}/${esc(x.slug || '')}" target="_blank">/${esc(cache.catR)}/${esc(x.slug || '…')} ↗</a> (à donner à l’agence pour la publicité Google)</p>${x.slug ? `<button type="button" class="btn sm voir-prods" data-voirprods="${esc(x.slug)}">📋 Voir les ${nbSous(x.slug)} prestation${nbSous(x.slug) > 1 ? 's' : ''} (buffets et produits à l’unité)</button> ` : ''}${x.slug ? `<a class="btn ghost sm voir-site" href="/${esc(cache.catR)}/${esc(x.slug)}?apercu=1" target="_blank">👁 Voir la présentation sur le site</a>` : ''}
         <details class="landbox"><summary>Page d’atterrissage : bandeau et Google</summary>
           <div class="landf">${photoField('bp' + i, x.bandeauPhoto || '', 'Photo du bandeau (vide = photo de la vignette)')}<div>
           <label>Grand titre de la page<input data-k="titrePage" value="${esc(x.titrePage || '')}" placeholder="${esc(x.nom || '')}"></label>
@@ -6639,6 +6639,9 @@
     };
     drawSous();
     $('#sous').addEventListener('click', e => {
+      /* bouton « 📋 Voir les N prestations » (Jean-Luc 2026-12-05) : affiche la liste « Produits à l’unité » filtrée sur cette spécialité */
+      const vp = e.target.closest('[data-voirprods]');
+      if (vp) { const sf = $('[data-sousf]'); if (sf) sf.value = vp.dataset.voirprods; const pb = $('[data-pli=prods]'); if (pb?.classList.contains('ferme')) $('[data-plibtn]', pb).click(); filtrer(); if ($('#speRub')?.open) majRub(); (pb || $('#plist'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const row = e.target.closest('[data-i]'); if (!row) return; const i = +row.dataset.i;
       if (e.target.closest('[data-up]')) { lireSous(); [sous[i - 1], sous[i]] = [sous[i], sous[i - 1]]; drawSous(); }
       if (e.target.closest('[data-down]')) { lireSous(); [sous[i + 1], sous[i]] = [sous[i], sous[i + 1]]; drawSous(); }
