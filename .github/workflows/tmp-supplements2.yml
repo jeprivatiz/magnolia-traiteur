@@ -1,5 +1,4 @@
-name: Temporaire - photos supplements 2
-# Télécharge les photos libres choisies (Wikimedia Commons) et les dépose sur cette branche (tmp/).
+name: Temporaire - photos supplements 3
 on:
   push:
     paths:
@@ -15,18 +14,11 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
       - run: |
-          mkdir -p tmp/sp
+          mkdir -p tmp/sp/car
           UA="magnolia-recuperation/1.0 (photos libres; contact via github jeprivatiz/magnolia-traiteur)"
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/agneau.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Ju_Xiang_Yuan_Restaurant%2C_Ottawa_-_Grilled_Lamb_%286453828095%29.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/boeuf.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/BBQ_brochettes_malgr%C3%A9_la_pluie.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/cotelettes.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Freshippo_grilled_lamb_chops.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/gambas.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Skewered_Shrimp_at_Sugbo_Mercado.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/tfaya.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Moroccan_cuscus%2C_from_Casablanca%2C_September_2018.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/bouillon.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Vegetable_broth%2C_Icosium%2C_Paris_001.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/salade-tomates.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Mixedsalad.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/fruits-secs.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Fancy_raw_mixed_nuts_macro.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/fruits-confits.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Ab_food_04.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/oeufs.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Boiled_Egg_-_Crossection.jpg?width=1400"; sleep 4
-          curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/barquette.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Aluminium_take-out_food_tray_with_cover.jpg?width=1400"; sleep 4
+          curl -fsSL -A "$UA" "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrsearch=carrot%20salad%20filetype:bitmap&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1400" > tmp/sp/car/liste.json
+          i=0
+          for u in $(jq -r '.query.pages[] | .imageinfo[0].thumburl' tmp/sp/car/liste.json); do i=$((i+1)); curl -fsSL --retry 4 --retry-delay 8 -A "$UA" -o tmp/sp/car/c$i.jpg "$u" || true; sleep 4; done
+          jq -r '.query.pages[] | [.title, .imageinfo[0].thumburl, .imageinfo[0].extmetadata.LicenseShortName.value, .imageinfo[0].extmetadata.Artist.value] | @tsv' tmp/sp/car/liste.json > tmp/sp/car/liste.tsv
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add tmp && git commit -m "Temporaire : photos suppléments" && git push
+          git add tmp && git commit -m "Temporaire : salade de carottes" && git push
