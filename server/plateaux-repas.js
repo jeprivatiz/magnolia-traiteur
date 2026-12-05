@@ -244,6 +244,31 @@ async function initPlateauxRepas(store) {
   /* Jean-Luc (2026-12-03) : formule midi chinoise « Pause Lotus » (server/formule-midi-chinoise.js), une fois */
   await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
   await require('./formule-midi-chinoise').platAuChoix(store);
+  await semaineBoissonOfferte(store);
+}
+/* Jean-Luc (2026-12-05), plateau de la semaine SEULEMENT : boisson sans alcool offerte, une au choix par plateau (« Choix de la
+   boisson ») ; les boissons alcoolisées ne sont plus écrites dans la présentation (bloc de la page et fiche), mais restent à
+   choisir, en supplément, dans le formulaire de commande. Une fois. */
+async function semaineBoissonOfferte(store) {
+  if (await store.get('_migr/semaineBoissonOfferte')) return;
+  const p = await store.get('produits/' + DU_JOUR_SLUG);
+  if (p) {
+    const softs = ((p.groupes || []).find(g => g.id === 'boisson')?.options || []).filter(o => !/biere/.test(o.id));
+    const opts = (softs.length ? softs : GROUPE_BOISSON.options).map(o => ({ ...o, supCents: 0 }));
+    const choix = { ...GROUPE_BOISSON, titre: 'Choix de la boisson', legende: 'offerte', options: opts,
+      aide: 'Une boisson sans alcool offerte par plateau. Indiquez combien de chaque : pour 3 plateaux, par exemple 2 Coca-Cola et 1 Evian.' };
+    const groupes = (p.groupes || []).some(g => g.id === 'boisson') ? p.groupes.map(g => g.id === 'boisson' ? choix : g) : [choix, ...(p.groupes || [])];
+    const noms = opts.map(o => o.label.replace(/^(Eau|Jus)/, m => m.toLowerCase())).join(', ');
+    const sousPhoto = [];
+    for (const l of p.sousPhoto || []) {
+      if (/^- \*\*Boissons? sans alcool|^- \*\*Boisson\*\*|^- \*\*Boisson (en supplément|au choix)/.test(l)) sousPhoto.push('- **Boisson sans alcool offerte** : une au choix (' + noms + ')');
+      else if (/^- \*\*Boissons alcoolisées/.test(l) || /^\*L’abus d’alcool/.test(l)) continue;
+      else sousPhoto.push(l);
+    }
+    if (!sousPhoto.some(l => /Boisson sans alcool offerte/.test(l))) { let k = -1; sousPhoto.forEach((l, i) => { if (/^- \*\*/.test(l)) k = i; }); sousPhoto.splice(k + 1, 0, '- **Boisson sans alcool offerte** : une au choix (' + noms + ')'); }
+    await store.set('produits/' + DU_JOUR_SLUG, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/semaineBoissonOfferte', { at: new Date().toISOString() });
 }
 /* Jean-Luc (2026-12-02) : « Plateau de fruits de mer pour 2 », livré à domicile comme les plateaux repas. Prix fixés par
    Jean-Luc : 59 € TTC le plateau (pour deux), achat 40 €. Composition par personne dictée par Jean-Luc (crevettes roses :

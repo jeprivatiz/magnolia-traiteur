@@ -98,6 +98,14 @@ test('stock des plateaux : back-office, site, commandes', async () => {
     assert.equal((await call('/api/admin/plateaux/stock/plateau-repas-du-jour', { method: 'PUT', body: { stock: 40 } })).status, 200);
     assert.match(await page('/plateaux-repas'), /stk-sem[^>]*>Plus que <b class="stk-n">40<\/b> plateaux à la vente/);
     assert.match(await page('/plateaux-repas/plateau-repas-du-jour'), /<b class="stk-n">40<\/b>/);
+    /* plateau de la semaine (Jean-Luc, 2026-12-05) : boisson sans alcool offerte au choix, pas d'alcool dans la présentation */
+    { const html = await page('/plateaux-repas'), fiche = await page('/plateaux-repas/plateau-repas-du-jour');
+      const bloc = html.slice(html.indexOf('id="plateaux-prestige"'), html.indexOf('id="plateaux-prestige"') + 6000);
+      assert.match(bloc, /Boisson sans alcool offerte/); assert.doesNotMatch(bloc, /alcoolisées|Heineken|en supplément, 1/);
+      assert.doesNotMatch(fiche.replace(/data-conf='[^']*'/, ''), /Boissons alcoolisées en supplément/);
+      const g = (await app.locals.store.get("produits/plateau-repas-du-jour")).groupes;
+      assert.equal(g.find(x => x.id === 'boisson').titre, 'Choix de la boisson'); assert.ok(g.find(x => x.id === 'boisson').options.every(o => o.supCents === 0));
+      assert.ok(g.some(x => x.id === 'alcool'), 'alcool toujours au choix dans la commande'); }
     /* option générale : plateaux sans stock retirés du site */
     assert.match(await page('/plateaux-repas'), /plateau-repas-jardin-de-canton/);
     assert.equal((await call('/api/admin/plateaux/sans-stock', { method: 'PUT', body: { actif: true } })).status, 200);
