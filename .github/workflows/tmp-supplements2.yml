@@ -1,0 +1,32 @@
+name: Temporaire - photos supplements 2
+# Télécharge les photos libres choisies (Wikimedia Commons) et les dépose sur cette branche (tmp/).
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-supplements2.yml
+permissions:
+  contents: write
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - run: |
+          mkdir -p tmp/sp
+          UA="magnolia-recuperation/1.0 (photos libres)"
+          curl -fsSL -A "$UA" -o tmp/sp/agneau.jpg "https://upload.wikimedia.org/wikipedia/commons/5/55/Ju_Xiang_Yuan_Restaurant%2C_Ottawa_-_Grilled_Lamb_%286453828095%29.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/boeuf.jpg "https://upload.wikimedia.org/wikipedia/commons/3/3e/BBQ_brochettes_malgr%C3%A9_la_pluie.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/cotelettes.jpg "https://upload.wikimedia.org/wikipedia/commons/9/97/Freshippo_grilled_lamb_chops.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/gambas.jpg "https://upload.wikimedia.org/wikipedia/commons/c/c7/Skewered_Shrimp_at_Sugbo_Mercado.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/tfaya.jpg "https://upload.wikimedia.org/wikipedia/commons/0/0c/Moroccan_cuscus%2C_from_Casablanca%2C_September_2018.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/bouillon.jpg "https://upload.wikimedia.org/wikipedia/commons/2/28/Vegetable_broth%2C_Icosium%2C_Paris_001.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/salade-tomates.jpg "https://upload.wikimedia.org/wikipedia/commons/d/d5/Mixedsalad.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/fruits-secs.jpg "https://upload.wikimedia.org/wikipedia/commons/0/06/Fancy_raw_mixed_nuts_macro.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/fruits-confits.jpg "https://upload.wikimedia.org/wikipedia/commons/a/a9/Ab_food_04.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/oeufs.jpg "https://upload.wikimedia.org/wikipedia/commons/a/a4/Boiled_Egg_-_Crossection.jpg"
+          curl -fsSL -A "$UA" -o tmp/sp/barquette.jpg "https://upload.wikimedia.org/wikipedia/commons/c/c4/Aluminium_take-out_food_tray_with_cover.jpg"
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add tmp && git commit -m "Temporaire : photos suppléments" && git push
