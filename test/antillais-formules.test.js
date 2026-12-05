@@ -21,6 +21,7 @@ test('3 buffets antillais : prix, minimum 10, prix d’achat, photos locales, ap
   const apero = JSON.stringify(AF.FORMULES[0]);
   assert.doesNotMatch(apero, /toast|boudin à la crevette|samoussa au bœuf/i);
   assert.match(apero, /1 samoussa au poulet et 1 samoussa aux légumes/);
+  assert.equal(AF.FORMULES[0].groupes.length, 1); assert.match(apero, /mini bokit garni au poulet/); assert.match(apero, /mini pâté antillais au bœuf/); assert.doesNotMatch(apero, /Au choix/);
 });
 
 test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se commandent, et l’interrupteur du Catalogue les masque', async () => {
