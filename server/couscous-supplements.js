@@ -181,4 +181,25 @@ async function photoBarquette(store) {
   return true;
 }
 
-module.exports = { supplementsCouscous, videoDeuxViandes, sansCreditCouscous, poidsCouscous, photoBarquette, SUPPLEMENTS };
+/* Jean-Luc, 2026-12-05 : bloc « Nos desserts » dans le panier des couscous, avec l'assortiment de pâtisseries orientales et les
+   autres desserts orientaux déjà au catalogue, à leurs prix (brochure : pâtisseries orientales du couscous, baklawa et
+   mohallabieh du buffet libanais ; plateau de fruits secs). Placé après les garnitures, avant le vin. Une fois. */
+const DESSERTS = { titre: 'Nos desserts', slugs: ['plateau-de-patisseries-orientales-10-pieces', 'baklawa-pistache-et-noix-de-cajou-libanais', 'mohallabiech-pudding-libanais-saupoudre-de-pistaches-vertes-concassees-au-sirop-de-fleur-d', 'plateau-de-fruits-secs'] };
+async function dessertsCouscous(store) {
+  if (await store.get('_migr/couscousDesserts1')) return false;
+  const now = new Date().toISOString();
+  const slugs = [];
+  for (const s of DESSERTS.slugs) { const x = await store.get('produits/' + s); if (x && x.statut !== 'masque' && x.prixCents > 0) slugs.push(s); }
+  for (const slug of COUSCOUS) {
+    const p = await store.get('produits/' + slug); if (!p) continue;
+    const props = (p.propositions || []).filter(b => b.titre !== DESSERTS.titre);
+    const i = props.findIndex(b => /^Garnitures/i.test(b.titre || ''));
+    const bloc = { titre: DESSERTS.titre, slugs: [...slugs] };
+    const propositions = i >= 0 ? [...props.slice(0, i + 1), bloc, ...props.slice(i + 1)] : [...props, bloc];
+    await store.set('produits/' + slug, { ...p, propositions, updatedAt: now });
+  }
+  await store.set('_migr/couscousDesserts1', { at: now });
+  return true;
+}
+
+module.exports = { supplementsCouscous, videoDeuxViandes, sansCreditCouscous, poidsCouscous, photoBarquette, dessertsCouscous, SUPPLEMENTS };
