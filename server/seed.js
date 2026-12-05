@@ -990,6 +990,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...RIt2, accueil: { ...(RIt2.accueil || {}), videos: vids }, accueilBurgers2: true });
   }
 
+  /* Couscous végétarien (Jean-Luc, 2026-12-05) : vidéo à la place de la photo (vignette + fiche). Aperçu filigrané Adobe Stock 52735509
+     (vrai tournage, couscous de légumes dans une assiette marocaine qui tourne) mis à l'essai avant achat. La photo reste dans la galerie :
+     vider « Vidéo » de la fiche au back-office pour revenir. Version achetée = nouveau nom de fichier (cache). Une fois. */
+  if (!(await store.get('_migr/couscousVideo1'))) {
+    const cv = await store.get('produits/couscous-vegetarien');
+    if (cv) await store.set('produits/couscous-vegetarien', { ...cv, video: { src: '/site/v/produits/couscous-vegetarien-essai.mp4', poster: '/site/v/produits/couscous-vegetarien-essai.jpg' }, updatedAt: new Date().toISOString() });
+    await store.set('_migr/couscousVideo1', { at: new Date().toISOString() });
+  }
+
   /* Buffet chinois, « Nos buffets » (Jean-Luc, 2026-11-27) : les 3 formules montraient toutes la même vidéo (chinois-boucle).
      Chacune reçoit sa vraie vidéo libre (Pexels, sources dans data/credits-videos-monde.md), choisie d'après son contenu :
      entrées + plat = plat servi au buffet de chafing dishes ; 13 pièces salées = bouchées vapeur dressées en paniers bambou ;
