@@ -76,7 +76,7 @@ function dateNaissance(v) {
 
 /* Formules de buffet (Jean-Luc, 2026-11-24) : « Buffet antillais — Entrée + plat + dessert » s'affiche sans tiret,
    le nom du buffet sur une ligne puis la formule en dessous, plus petit. Le titre enregistré ne change pas (adresses, recherche). */
-const FORMULE_RE = /^(Buffets?\s[^—·()]+?)\s+[—·–-]\s+(\S.*)$/u;
+const FORMULE_RE = /^((?:Buffets?|Escale|Festin)\s[^—·()]+?)\s+[—·–-]\s+(\S.*)$/u;
 /* taille d'une portion, ajoutée au nom partout où il s'affiche (Jean-Luc, 2026-11-24) : tous les accras = 4 accras, samoussas = 1 samoussa, boudins = 1 boudin.
    Copiée dans public/js/site.js et public/admin/admin.js. */
 const PORTIONS = [[/^a?c+ras?\b/i, '1 portion = 4 accras'], [/^boudins?\b/i, '1 portion = 1 boudin']];
