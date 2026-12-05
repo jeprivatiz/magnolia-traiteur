@@ -755,7 +755,7 @@ const LANDINGS = {
     insta: [
       ['/site/c/chinois-menus/buffet-chafing-video.webp', 'Buffet chinois en chafing-dish'],
       ['/site/c/chinois-menus/ha-kao.webp.webp', 'Ha kao, bouchées vapeur aux crevettes'],
-      ['/site/c/chinois-menus/nems-crevettes.webp.webp', 'Nems aux crevettes'],
+      ['/site/c/chinois-menus/nems-crevettes-pexels-34767648.webp', 'Nems aux crevettes'],
       ['/site/c/chinois-menus/brochettes-yakitori.webp.webp', 'Brochettes yakitori'],
       ['/site/c/chinois-menus/raviolis-crevettes.webp.webp', 'Raviolis aux crevettes en panier vapeur'],
       ['/site/c/chinois-menus/perles-coco.webp.webp', 'Perles de coco'],

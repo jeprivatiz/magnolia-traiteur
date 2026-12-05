@@ -381,3 +381,7 @@ Photos regardées une à une (vraies photos, sans texte ni logo), licence Pexels
 | Plateau du Cèdre : assiette de falafels | https://www.pexels.com/photo/39976633/ | 03/12/2026 |
 | Plateau Fleur de Lotus (chinois, végan) : tofu sauté aux légumes | https://www.pexels.com/photo/5848482/ | 03/12/2026 |
 | Plateau Fleur de Lotus : rouleaux aux légumes | https://www.pexels.com/photo/15801053/ | 03/12/2026 |
+
+## Buffet chinois : nems aux crevettes (2026-12-05)
+Les « Nems aux crevettes » avaient la même photo que les « Nems au poulet » (deux recadrages du même cliché). Nouvelle photo regardée avant usage (vraie photo, sans texte ni logo), licence Pexels (usage commercial libre), recadrée sur l'assiette en 1200 × 900 :
+- Nems aux crevettes (fiche + bande Instagram de la page Buffet chinois) : nems entiers et coupés, farce aux crevettes, sauce pimentée et salade, Pexels 34767648 (https://www.pexels.com/photo/34767648/) → public/site/c/chinois-menus/nems-crevettes-pexels-34767648.webp
