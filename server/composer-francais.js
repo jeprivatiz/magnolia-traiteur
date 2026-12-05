@@ -367,7 +367,8 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     const { choix, resume } = choixParDefaut(f);
     const n = type === 'buffet' ? null : pieces(f);
     /* mention claire : apéritif ou dînatoire (Jean-Luc, 2026-11-29) */
-    const conseil = type === 'buffet' ? '' : n != null && n < DINATOIRE_MIN_PIECES
+    /* formule « apéritif seulement » (Buffet apéro créole, Jean-Luc 2026-12-05) : on dit clairement que ce n'est pas un repas */
+    const conseil = f.aperoSeul ? require('./antillais-formules').APERO_CONSEIL : type === 'buffet' ? '' : n != null && n < DINATOIRE_MIN_PIECES
       ? `🥂 Cocktail apéritif (${n} pièces par personne) : idéal avant un repas, ce n’est pas un cocktail dînatoire. Un cocktail dînatoire, qui remplace le repas, compte au minimum 15 à 18 pièces par personne.`
       : `🍽️ Cocktail dînatoire${n ? ` (${n} pièces par personne)` : ''} : il remplace le repas (au minimum 15 à 18 pièces par personne).`;
     lignes.push(ligne(f, qteF(f), type === 'buffet' ? (spe ? `Votre buffet ${cuisine}` : 'Votre buffet') : moment === 'aperitif' ? 'Votre cocktail apéritif' : 'Votre cocktail dînatoire', { choix, resume, conseil, info: `${eu(f.prixCents)} / personne${n ? ` · ${n} pièces par personne` : ''}${f.min > invites ? ` · ${f.min} personnes minimum` : ''}${resume ? ' · ' + resume : ''}` }));
@@ -400,7 +401,9 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
     }
   }
   /* spécialité, petit budget : la formule ne couvre pas entrée + plat + dessert ; on le dit en une phrase (Jean-Luc, 2026-11-29) */
-  if (spe && type === 'buffet' && budget && f && coutF(f) <= budget * MARGE_BUDGET) {
+  if (f?.aperoSeul) { const R = F.filter(p => !p.aperoSeul).sort((a, b) => a.prixCents - b.prixCents).slice(0, 2).map(p => `« ${String(p.titre || '').split(/\s+[—·]\s+/)[0]} » (${eu(p.prixCents)} / personne)`);
+    messages.push(`Attention : cette formule est un apéritif, pas un repas ni un cocktail dînatoire. Avec ${pieces(f) || 9} pièces par personne, vos invités ne seront pas rassasiés.${R.length ? ` Pour un repas, choisissez plutôt ${liste(R)}, ou ajoutez un plat.` : ' Pour un repas, ajoutez un plat.'}`); }
+  else if (spe && type === 'buffet' && budget && f && coutF(f) <= budget * MARGE_BUDGET) {
     const t = String(f.titre || ''), ajout = complements.map(l => rangementDe(c.bySlug.get(l.slug) || l));
     const a = { entree: /entr[ée]e/i.test(t) && !/plat seul/i.test(t), plat: /plat/i.test(t), dessert: /dessert/i.test(t) && !/ ou /i.test(t) };
     if (/ ou /i.test(t)) a.entree = false; /* « entrée + plat OU plat + dessert » : deux services sur trois */

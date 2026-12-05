@@ -46,6 +46,18 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     assert.match(fiche, /equipe-3-serveurs-mt\.webp/);
     const ap = await get('/saveurs-du-monde/buffet-antillais-apero-creole');
     assert.match(ap, /5 personnes minimum/); assert.doesNotMatch(ap, /10 personnes/);
+    assert.match(ap, /À savoir/); assert.match(ap, /pas un repas ni un cocktail dînatoire/); assert.match(ap, /L’apéritif des îles/); assert.doesNotMatch(ap, /Le cocktail dînatoire des îles/);
+    /* compositeur « Nous composons votre buffet antillais » : l'apéro créole dit qu'il ne nourrit pas les invités */
+    const { composerFrancais } = require('../server/composer-francais');
+    let vu = 0;
+    for (let essai = 0; essai < 6; essai++) {
+      const res = composerFrancais(c, { spe: 'buffet-antillais', type: 'buffet', invites: 20, essai });
+      const l = res.lignes.find(x => x.slug === 'buffet-antillais-apero-creole'); if (!l) continue; vu++;
+      assert.match(l.conseil, /Apéritif seulement/); assert.match(res.messages.join(' '), /pas un repas ni un cocktail dînatoire/); assert.match(res.messages.join(' '), /Escale créole|Festin créole|boucané/i);
+    }
+    assert.ok(vu, 'apéro créole proposé par le compositeur');
+    const pb = composerFrancais(c, { spe: 'buffet-antillais', type: 'buffet', invites: 20, budgetCents: 22000, budgetTotal: true });
+    if (pb.lignes.some(x => x.slug === 'buffet-antillais-apero-creole')) assert.match(pb.messages.join(' '), /apéritif, pas un repas/);
     assert.match(ap, /gal-kb/); assert.match(ap, /data-gal-auto/);
     const carteApero = page.slice(page.indexOf('/saveurs-du-monde/buffet-antillais-apero-creole"'), page.indexOf('/saveurs-du-monde/buffet-antillais-boucane"'));
     assert.match(carteApero, /data-diapo/); assert.match(carteApero, /accras-client/);
