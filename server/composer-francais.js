@@ -402,7 +402,7 @@ function composerFrancais(c, { type = 'cocktail', moment = 'dinatoire', invites 
   }
   /* spécialité, petit budget : la formule ne couvre pas entrée + plat + dessert ; on le dit en une phrase (Jean-Luc, 2026-11-29) */
   if (f?.aperoSeul) { const R = F.filter(p => !p.aperoSeul).sort((a, b) => a.prixCents - b.prixCents).slice(0, 2).map(p => `« ${String(p.titre || '').split(/\s+[—·]\s+/)[0]} » (${eu(p.prixCents)} / personne)`);
-    messages.push(`Attention : cette formule est un apéritif, pas un repas ni un cocktail dînatoire. Avec ${pieces(f) || 9} pièces par personne, vos invités ne seront pas rassasiés.${R.length ? ` Pour un repas, choisissez plutôt ${liste(R)}, ou ajoutez un plat.` : ' Pour un repas, ajoutez un plat.'}`); }
+    messages.push(`Attention : cette formule est un apéritif, pas un repas ni un cocktail dînatoire. Avec ${pieces(f) || 9} pièces par personne, vos invités ne seront pas rassasiés.${R.length ? ` Pour un repas, choisissez plutôt ${R.join(" ou ")}, ou ajoutez un plat.` : ' Pour un repas, ajoutez un plat.'}`); }
   else if (spe && type === 'buffet' && budget && f && coutF(f) <= budget * MARGE_BUDGET) {
     const t = String(f.titre || ''), ajout = complements.map(l => rangementDe(c.bySlug.get(l.slug) || l));
     const a = { entree: /entr[ée]e/i.test(t) && !/plat seul/i.test(t), plat: /plat/i.test(t), dessert: /dessert/i.test(t) && !/ ou /i.test(t) };
