@@ -1146,8 +1146,8 @@ const LANDINGS = {
     surtitre: 'Traiteur végétarien et végan · par Magnolia Traiteur',
     titre: 'Traiteur végétarien et végan',
     signature: 'Tout le goût, sans viande ni poisson',
-    chapo: 'Buffets, cocktails et plus de 150 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… Des tables colorées et généreuses, pour que chaque invité se régale.',
-    seo: ['Traiteur végétarien et végan | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans : plus de 150 recettes indiennes, libanaises, chinoises, antillaises, italiennes… Livraison 7 j/7 en Île-de-France.'], // textes Google, sauf si un texte a été tapé à la main dans le back-office
+    chapo: 'Buffets, cocktails et plus de 120 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… Des tables colorées et généreuses, pour que chaque invité se régale.',
+    seo: ['Traiteur végétarien et végan | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans : plus de 120 recettes indiennes, libanaises, chinoises, antillaises, italiennes… Livraison 7 j/7 en Île-de-France.'], // textes Google, sauf si un texte a été tapé à la main dans le back-office
     seoAncien: ['Produits végétariens et véganes | Magnolia Traiteur', 'Buffets végétariens et produits véganes de nos spécialités du monde : indien, libanais, africain, chinois, antillais. Livraison 7 j/7 en Île-de-France.'], // anciens textes automatiques, remplacés
     chapoFixe: true, // ce texte d'accroche plutôt que le chapô de la rubrique (fait pour la publicité)
     sections: true,
@@ -1160,7 +1160,7 @@ const LANDINGS = {
     uniteSurtitre: 'Par spécialité',
     uniteTitre: 'Toutes nos recettes végétariennes et véganes',
     voir: 'Voir nos buffets végétariens',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 150 recettes sans viande ni poisson', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
     /* avis du site sur des buffets variés, libanais (mezzés) et « tout le monde s'est régalé » (ids mt_ = data/avis-magnolia.json) */
     avis: ['mt_56616', 'mt_27762', 'mt_45455', 'mt_39996', 'mt_54332', 'mt_43443'],
     avisTitre: 'Tous leurs invités se sont régalés',
