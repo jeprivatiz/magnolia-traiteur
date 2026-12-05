@@ -1,7 +1,7 @@
 'use strict';
 /* 2 nouveaux buffets chinois complémentaires (Jean-Luc, 2026-12-05, « comme pour l'antillais ») :
-   - Apéro dim sum, 15,90 € TTC / pers. : cocktail dînatoire de 10 pièces (vapeur, frit, brochette, douceur coco), en dessous des 2 formules en ligne.
-   - Palais de Jade, 34,90 € TTC / pers. : le grand buffet de fête au-dessus : entrées raffinées aux crevettes, 2 plats nobles au choix
+   - Apéro dim sum, 15,40 € TTC / pers. : cocktail dînatoire de 10 pièces (vapeur, frit, brochette, douceur coco), en dessous des 2 formules en ligne.
+   - Palais de Jade, 34,50 € TTC / pers. : le grand buffet de fête au-dessus : entrées raffinées aux crevettes, 2 plats nobles au choix
      (canard laqué, Saint-Jacques, lotte…), riz cantonais et nouilles sautées, trio de desserts.
    Minimum 10 personnes (règle des buffets). Prix d'achat posé selon la règle de marge du buffet chinois (pas de pourcentage écrit ici,
    dépôt public). Fournisseur jamais nommé. Photos déjà sur le site (dossiers chinois-*), en tête : paniers vapeur (apéro) et canard laqué (pour ne pas répéter les chafing dishes des 2 autres buffets).
@@ -24,7 +24,7 @@ const BROCHETTES = [opt('brochette-citronnelle', 'Brochette poulet à la citronn
 
 const FORMULES = [
   {
-    slug: 'buffet-chinois-apero-dim-sum', titre: 'Apéro dim sum — 10 pièces cocktail par personne', prixCents: 1590, coutCents: 875, ordre: 24,
+    slug: 'buffet-chinois-apero-dim-sum', titre: 'Apéro dim sum — 10 pièces cocktail par personne', prixCents: 1540, coutCents: 842, ordre: 24,
     extrait: 'Le cocktail dînatoire de l’Asie : 10 pièces par personne, nems, bouchées vapeur, hacao, crevette tempura, brochette et perle coco, livrées en plateaux prêts à poser.',
     photos: [[C + 'assortiment-de-bouchees-vapeur.webp', 'Paniers vapeur garnis de bouchées et de hacao'], [M + 'nems-poulet.webp.webp', 'Nems au poulet'], [M + 'ha-kao.webp.webp', 'Hacao aux crevettes'], [C + 'crevettes-tempura.webp', 'Crevettes tempura'], [M + 'brochettes-yakitori.webp.webp', 'Brochettes yakitori']],
     groupes: [
@@ -39,7 +39,7 @@ const FORMULES = [
     allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Soja', 'Sésame', 'Lait'],
   },
   {
-    slug: 'buffet-chinois-palais-de-jade', titre: 'Palais de Jade — Entrées raffinées, plats nobles et desserts', prixCents: 3490, coutCents: 1925, ordre: 135,
+    slug: 'buffet-chinois-palais-de-jade', titre: 'Palais de Jade — Entrées raffinées, plats nobles et desserts', prixCents: 3450, coutCents: 1893, ordre: 135,
     extrait: 'Le grand buffet des fêtes : bouchées et hacao aux crevettes, crevettes tempura et toasts, puis canard laqué, Saint-Jacques ou lotte sans supplément, riz cantonais ou nouilles sautées, perles coco et litchis.',
     photos: [[M + 'canard-laque.webp.webp', 'Canard laqué'], [M + 'buffet-chafing-3.webp', 'Buffet asiatique : plusieurs plats chauds en chafing dishes'], [C + 'saint-jacques-aux-legumes.webp', 'Saint-Jacques aux légumes'], [C + 'assortiment-de-bouchees-vapeur.webp', 'Bouchées vapeur'], [M + 'mochi.webp.webp', 'Mochis']],
     groupes: [
@@ -163,4 +163,33 @@ async function perlesCocoTextes(store) {
   return true;
 }
 
-module.exports = { creerFormulesChinoises, margesFormulesChinoises, perlesCoco, perlesCocoTextes, renommerBuffetsChinois, NOMS, FORMULES, MIN };
+/* Perles coco (Jean-Luc, 2026-12-05) : 1 portion = 3 perles, 80 à 90 g (affiché après le prix) ; se commandent dès 1 portion
+   (fabriquées par un restaurant partenaire, plus de minimum de 5). Textes « dès 5 portions » corrigés. Une fois (_migr/perlesCoco3). */
+async function perlesCocoPortion(store) {
+  if (await store.get('_migr/perlesCoco3')) return false;
+  const p = await store.get('produits/perles-coco-chinois');
+  if (p) {
+    const t = v => typeof v === 'string' ? v.replace(/,?\s*(dès|à partir de)\s+5\s+portions/gi, '').replace(/,\s*5 portions minimum/gi, '').replace(/5 portions minimum/gi, '1 portion minimum')
+      : Array.isArray(v) ? v.map(t) : v;
+    await store.set('produits/perles-coco-chinois', { ...p, min: 1, minimumTexte: null, contenuPortion: '3 perles, 80 à 90 g', extrait: t(p.extrait), description: t(p.description), sousPhoto: t(p.sousPhoto), seoDescription: t(p.seoDescription), seoAuto: p.seoAuto ? { ...p.seoAuto, description: t(p.seoAuto.description) } : p.seoAuto, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/perlesCoco3', { at: new Date().toISOString() });
+  return true;
+}
+
+/* Prix des 2 buffets refaits avec les perles coco à 1,50 € d'achat la portion de 3 (Jean-Luc, 2026-12-05, « modifie le prix des buffets
+   en conséquence ») : 1 perle par personne = 0,50 € d'achat. Apéro dim sum : achat ≈ 8,42 € → 15,40 € ; Palais de Jade : achat ≈ 18,93 €
+   avec le plat le plus cher → 34,50 € (45 % de marge, arrondi aux 10 c du dessus). Seulement si le prix n'a pas été changé à la main.
+   Une fois (_migr/chinoisFormules3). */
+async function prixFormulesPerles(store) {
+  if (await store.get('_migr/chinoisFormules3')) return false;
+  const now = new Date().toISOString(), AVANT = { 'buffet-chinois-apero-dim-sum': 1590, 'buffet-chinois-palais-de-jade': 3490 };
+  for (const f of FORMULES) {
+    const p = await store.get('produits/' + f.slug); if (!p || p.prixCents !== AVANT[f.slug]) continue;
+    await store.set('produits/' + f.slug, { ...p, prixCents: f.prixCents, coutCents: f.coutCents, sousPhoto: fiche(f, now).sousPhoto, updatedAt: now });
+  }
+  await store.set('_migr/chinoisFormules3', { at: now });
+  return true;
+}
+
+module.exports = { prixFormulesPerles, creerFormulesChinoises, margesFormulesChinoises, perlesCoco, perlesCocoTextes, perlesCocoPortion, renommerBuffetsChinois, NOMS, FORMULES, MIN };
