@@ -128,4 +128,14 @@ async function brochettesPoids(store) {
   return true;
 }
 
-module.exports = { remplacePrix, remplaceContenu, suivreChiffres, prixDeLaLigneTarif, reprendreTextes, poidsBrochette, brochettesPoids };
+/* Brochette de bœuf du couscous (Jean-Luc, 2026-12-05) : son prix est 5,90 € TTC (sa liste du matin), la fiche était passée à 4,90 €.
+   Fiche remise à 5,90 € (achat 3,84 € TTC, comme à la création) ; les textes suivent. Une fois (_migr/boeufCouscous590). */
+async function boeufCouscous590(store) {
+  if (await store.get('_migr/boeufCouscous590')) return false;
+  const p = await store.get('produits/brochette-boeuf-couscous');
+  if (p && p.prixCents !== 590) await store.set('produits/brochette-boeuf-couscous', { ...suivreChiffres({ ...p, prixCents: 590 }, p), prixCents: 590, coutCents: 384, updatedAt: new Date().toISOString() });
+  await store.set('_migr/boeufCouscous590', { at: new Date().toISOString(), avant: p ? [p.prixCents, p.coutCents] : null });
+  return true;
+}
+
+module.exports = { boeufCouscous590, remplacePrix, remplaceContenu, suivreChiffres, prixDeLaLigneTarif, reprendreTextes, poidsBrochette, brochettesPoids };
