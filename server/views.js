@@ -994,7 +994,7 @@ const LANDINGS = {
     fin: 'Prêt à passer à table ?',
   },
   /* Plateaux de fruits de mer en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : sous le bandeau, la sélection
-     habituelle avec la photo FIXE du présentoir (plateau3dHtml, jamais de mouvement), puis avis, écailler, Instagram */
+     habituelle avec la photo du présentoir (plateau3dHtml, qui flotte doucement sans tourner, 2026-12-05), puis avis, écailler, Instagram */
   'grand-large': {
     surtitre: 'Écailler traiteur · par Magnolia Traiteur',
     signature: 'Ouvert le jour même, livré sur glace',
@@ -1376,7 +1376,7 @@ function plateau3dHtml(c, r, liste) {
   return `<section class="p3" data-p3 id="composer">
   <div class="p3-in">
     <div class="p3-scene-col">
-      <div class="p3-photo"><img src="/site/plateau-fruits-de-mer.webp" alt="Plateau de fruits de mer Magnolia sur présentoir à deux étages : huîtres, langoustines, crevettes, tourteau, homard, bulots et citrons" width="1169" height="1464" fetchpriority="high"></div>
+      <div class="p3-photo"><span class="p3-flot"><img src="/site/plateau-fruits-de-mer.webp" alt="Plateau de fruits de mer Magnolia sur présentoir à deux étages : huîtres, langoustines, crevettes, tourteau, homard, bulots et citrons" width="1169" height="1464" fetchpriority="high"><i class="p3-brille" aria-hidden="true"></i></span></div>
     </div>
     <div class="p3-texte">
       <p class="eyebrow">Votre plateau sur mesure</p>
