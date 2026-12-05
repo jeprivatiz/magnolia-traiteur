@@ -28,21 +28,23 @@ const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
 const REGLES = { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: null, packs: true, notePrix: null };
 const SERVICE = { note: null, apres: 'Le personnel de service et le pack traiteur ne sont pas compris et sont à prévoir en supplément.', items: [], titre: 'Pour votre réception', paragraphes: [] };
 
+/* Apéro créole sans aucun choix (Jean-Luc, 2026-12-05) : mini bokit garni au poulet et mini pâté antillais au bœuf imposés */
+const APERO_COMPRIS = compris('Compris dans la formule (par personne)', ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet et 1 samoussa aux légumes', '1 mini bokit garni au poulet', '1 mini pâté antillais au bœuf', 'Piment']);
+const APERO_INFO = '- **Les 9 pièces** : 4 accras de morue, 1 boudin créole, 1 samoussa au poulet, 1 samoussa aux légumes, 1 mini bokit garni au poulet et 1 mini pâté antillais au bœuf.';
+
 const FORMULES = [
   {
     slug: 'buffet-antillais-apero-creole', titre: 'Buffet apéro créole — 9 pièces cocktail par personne', prixCents: 1090, coutCents: 709, ordre: 1.5,
-    extrait: 'Le cocktail dînatoire des îles : 9 pièces par personne, accras, boudins, samoussas au poulet et aux légumes, mini bokits et mini pâtés, livrées en plateaux prêts à poser.',
+    extrait: 'Le cocktail dînatoire des îles : 9 pièces par personne, accras, boudin créole, samoussas au poulet et aux légumes, mini bokit au poulet et mini pâté au bœuf, livrées en plateaux prêts à poser.',
     photos: [[U + 'produit-19.webp.webp', 'Plateau apéritif antillais : accras, boudins créoles et samoussas'], [M + 'accras-client-20261101.webp.webp', 'Accras de morue'], [M + 'samoussas.webp.webp', 'Samoussas'], [M + 'boudins.webp.webp', 'Boudins créoles']],
     groupes: [
-      compris('Compris dans la formule (par personne)', ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet et 1 samoussa aux légumes', 'Piment']),
-      parPers('bokits', 'Votre mini bokit', 'mini bokit', BOKITS, { aide: '1 mini bokit par personne, à répartir entre les garnitures choisies.' }),
-      parPers('pates', 'Votre mini pâté', 'mini pâté', PATES, { aide: '1 mini pâté par personne, à répartir entre les garnitures choisies.' }),
+      APERO_COMPRIS,
     ],
     sections: [
-      { note: '9 pièces par personne, livrées en plateaux prêts à poser : rien à réchauffer.', apres: 'Livré avec du piment.', items: ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet', '1 samoussa aux légumes', '1 mini bokit (morue, poulet ou bœuf)', '1 mini pâté (morue, bœuf ou porc)'], titre: 'Vos 9 pièces', paragraphes: [] },
+      { note: '9 pièces par personne, livrées en plateaux prêts à poser : rien à réchauffer.', apres: 'Livré avec du piment.', items: ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet', '1 samoussa aux légumes', '1 mini bokit garni au poulet', '1 mini pâté antillais au bœuf'], titre: 'Vos 9 pièces', paragraphes: [] },
       { ...SERVICE, paragraphes: ['Pot d’entreprise, afterwork, vin d’honneur ou apéritif de mariage : un cocktail dînatoire à déguster debout, plein de soleil et facile à servir.'] },
     ],
-    infos: ['- **Les 9 pièces** : 4 accras de morue, 1 boudin créole, 1 samoussa au poulet, 1 samoussa aux légumes, 1 mini bokit et 1 mini pâté.', '- **Au choix** : la garniture des mini bokits et des mini pâtés.'],
+    infos: [APERO_INFO],
     allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'],
   },
   {
@@ -166,4 +168,17 @@ async function sansSauceChien(store) {
   return true;
 }
 
-module.exports = { creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+/* Apéro créole : plus de choix de garniture (Jean-Luc, 2026-12-05) ; fiche en ligne mise à jour une fois (_migr/aperoCreoleFixe1) :
+   choix, composition et lignes « Les 9 pièces » / « Au choix » de la description sous le prix. */
+async function aperoCreoleFixe(store) {
+  if (await store.get('_migr/aperoCreoleFixe1')) return false;
+  const f = FORMULES[0], p = await store.get('produits/' + f.slug);
+  if (p) {
+    const sp = Array.isArray(p.sousPhoto) ? p.sousPhoto.filter(l => !/^- \*\*Au choix\*\*/.test(l)).map(l => /^- \*\*Les 9 pièces\*\*/.test(l) ? APERO_INFO : l) : p.sousPhoto;
+    await store.set('produits/' + f.slug, { ...p, groupes: f.groupes, sections: f.sections, extrait: p.extrait === p.description?.[0] ? f.extrait : p.extrait, description: p.extrait === p.description?.[0] ? [f.extrait, ...(p.description || []).slice(1)] : p.description, sousPhoto: Array.isArray(sp) && sp[0] === p.extrait ? [f.extrait, ...sp.slice(1)] : sp, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/aperoCreoleFixe1', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
