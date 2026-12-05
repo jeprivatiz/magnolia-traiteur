@@ -37,6 +37,8 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     for (const f of AF.FORMULES) { const k = page.indexOf(`/saveurs-du-monde/${f.slug}"`); assert.ok(k > i && k < j, f.slug); }
     assert.match(page, /Escale créole<span class="formule">Entrée \+ plat ou plat \+ dessert/);
     assert.match(page, /Festin créole<span class="formule">Entrée \+ plat \+ dessert/);
+    const bk = await get('/saveurs-du-monde/mini-bokit-garni-poulet');
+    assert.match(bk, /3,50/); assert.doesNotMatch(bk, /2,50 €/);
     const fiche = await get('/saveurs-du-monde/buffet-antillais-creole-prestige');
     assert.match(fiche, /equipe-3-serveurs-mt\.webp/);
     const ap = await get('/saveurs-du-monde/buffet-antillais-apero-creole');
