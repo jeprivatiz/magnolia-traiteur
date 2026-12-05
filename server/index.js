@@ -2741,6 +2741,9 @@ async function createApp(opts = {}) {
       delete data.stockSaisi;
     }
     if (coll === 'produits' && !data.slug) data.slug = id;
+    /* prix ou contenu changé : les chiffres recopiés dans les textes de la fiche suivent (Jean-Luc, 2026-12-05) */
+    let textesMaj = false;
+    if (coll === 'produits' && before) { const d2 = require('./chiffres-textes').suivreChiffres(data, before); textesMaj = d2 !== data && JSON.stringify(d2) !== JSON.stringify(data); data = d2; }
     if (coll === 'produits' || coll === 'rubriques') {
       /* cases Google : un texte tapé est gardé ; une case vide est remplie ; un produit renommé reçoit des textes à son nouveau nom */
       const garder = (o, b) => { if (o && !o.seoAuto && b?.seoAuto) o.seoAuto = b.seoAuto; if (o?.seoAuto && b && espacesSeo(b.titre || b.nom) !== espacesSeo(o.titre || o.nom)) { for (const [c, k] of [['seoTitre', 'titre'], ['seoDescription', 'description']]) if (k in o.seoAuto && o[c] === o.seoAuto[k]) o[c] = ''; o.seoAuto = { ...o.seoAuto, ia: false, essais: 0 }; } };
@@ -2786,7 +2789,7 @@ async function createApp(opts = {}) {
       }
     }
     audit(req.ctx, before ? 'modification' : 'création', coll + '/' + id, data.titre || data.nom || data.numero || data.ref || '');
-    res.json({ ok: true, id });
+    res.json({ ok: true, id, ...(textesMaj ? { textesMaj: true } : {}) });
   }));
   A.post('/:coll', sameSite, json, wrap(async (req, res, next) => {
     const { coll } = req.params;
@@ -6069,7 +6072,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const out = lignes.map(({ id, ...l }) => { const a = avantDe.get(l.slug); return a ? { ...l, achatAvant: a.achatAvant, venteAvant: a.venteAvant } : l; });
     if (appliquer) {
       const maintenant = new Date().toISOString();
-      for (const l of lignes) { const p = (await store.get('produits/' + l.id)) || docs.get(l.slug).data; await store.set('produits/' + l.id, { ...p, coutCents: l.achat, prixCents: l.vente, updatedAt: maintenant }); }
+      for (const l of lignes) { const p = (await store.get('produits/' + l.id)) || docs.get(l.slug).data; await store.set('produits/' + l.id, { ...require('./chiffres-textes').suivreChiffres({ ...p, prixCents: l.vente }, p), coutCents: l.achat, prixCents: l.vente, updatedAt: maintenant }); }
       cat.invalidate?.();
       const accordes = { ...(g.accordes || {}) }; for (const l of lignes) accordes[l.slug] = l.achat;
       await store.set('tarifsSpecialites/' + cle, { ...c0, grilles: { ...(c0.grilles || {}), [k]: { ...g, accordes, calcul: { remise, marge, sur, at: maintenant, par, lignes: out }, updatedAt: maintenant } }, updatedAt: maintenant });
@@ -6175,6 +6178,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* Formules couscous une viande / mixte / royal + Gris de Boulaouane (Jean-Luc, 2026-12-05) : server/couscous-formules.js */
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
   try { const CS = require('./couscous-supplements'); if ((await CS.supplementsCouscous(store)) | (await CS.videoDeuxViandes(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] suppléments couscous', e); }
+  /* prix écrits dans les descriptions remis au prix de la fiche, puis poids des brochettes à l'unité (2026-12-05) : server/chiffres-textes.js */
+  try { const CT = require('./chiffres-textes'); if ((await CT.reprendreTextes(store)) | (await CT.brochettesPoids(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] chiffres des textes / brochettes', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
