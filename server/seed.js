@@ -3157,7 +3157,7 @@ const PLATEAUX_SUSHIS = [
     compo: ['4 sushis saumon', '4 sushis thon', '6 californias saumon', '6 makis thon mayonnaise', '6 cristal végétarien', '6 crunch thon mayonnaise', '6 rolls saumon'] },
   { slug: 'plateau-californias-et-makis-40-pieces', titre: 'Plateau californias & makis en assortiment', pieces: 40, prixCents: 4720, pour: 'pour 8 à 9 personnes en cocktail (4 à 5 pièces par personne)',
     photo: '/site/sushis/plateau-californias-makis-40.webp',
-    compo: ['8 rolls saumon', '4 californias saumon', '4 cristal saumon', '4 cristal thon cuit mayonnaise', '4 californias thon cuit mayonnaise oignons frits', '4 makis saumon', '4 makis thon cuit mayonnaise', '4 makis avocat', '4 makis concombre'] },
+    compo: require('./sushi-love').COMPO },
   { slug: 'plateau-japonais-36-pieces', titre: 'Plateau premium', pieces: 36, prixCents: 5270, pour: 'pour 8 à 9 personnes en cocktail (4 à 5 pièces par personne)',
     photo: '/site/sushis/plateau-premium-36.webp',
     compo: ['4 sushis thon', '4 sushis saumon', '4 rolls saumon', '8 californias saumon', '8 californias végétariens oignons frits', '4 makis concombre', '4 makis avocat'] },
