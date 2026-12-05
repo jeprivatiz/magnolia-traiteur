@@ -83,4 +83,18 @@ async function photoSushiLove(store) {
   return !!p;
 }
 
-module.exports = { photoSushiLove, PHOTO, sushiLove, sushiGourmet, SLUG, COMPO, SOUS_PHOTO, GOURMET, COMPO_GOURMET };
+/* Photo du plateau de sushis gourmet (Jean-Luc, 2026-12-05) : la sienne (plateau blanc sur une table de cocktail, flûtes de
+   champagne) remplace la photo principale ; le reste de la galerie est gardé. Une fois (_migr/sushiGourmetPhoto1). */
+const PHOTO_GOURMET = { src: '/site/sushis/plateau-gourmet-39.webp', alt: 'Plateau de sushis gourmet sur une table de cocktail : nigiris saumon, thon et crevette, makis et californias aux oignons frits' };
+async function photoSushiGourmet(store) {
+  if (await store.get('_migr/sushiGourmetPhoto1')) return false;
+  const p = await store.get('produits/' + GOURMET);
+  if (p) {
+    const autres = (p.photos || []).slice(1).filter(ph => ph?.src !== PHOTO_GOURMET.src);
+    await store.set('produits/' + GOURMET, { ...p, photos: [{ ...PHOTO_GOURMET }, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/sushiGourmetPhoto1', { at: new Date().toISOString(), fiche: !!p });
+  return !!p;
+}
+
+module.exports = { photoSushiGourmet, PHOTO_GOURMET, photoSushiLove, PHOTO, sushiLove, sushiGourmet, SLUG, COMPO, SOUS_PHOTO, GOURMET, COMPO_GOURMET };

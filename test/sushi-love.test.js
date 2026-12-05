@@ -44,3 +44,13 @@ test('plateau californias & makis : la photo de Jean-Luc devient la photo princi
   assert.ok(require('fs').existsSync(require('path').join(__dirname, '../public', SL.PHOTO.src)));
   assert.strictEqual(await SL.photoSushiLove(st), false);
 });
+
+test('plateau de sushis gourmet : la photo de Jean-Luc devient la photo principale, une fois', async () => {
+  const st = memStore({ ['produits/' + SL.GOURMET]: { slug: SL.GOURMET, photos: [{ src: '/site/sushis/plateau-gourmet-38.webp' }, { src: '/autre.webp' }] } });
+  assert.strictEqual(await SL.photoSushiGourmet(st), true);
+  const p = st.m.get('produits/' + SL.GOURMET);
+  assert.strictEqual(p.photos[0].src, SL.PHOTO_GOURMET.src);
+  assert.deepStrictEqual(p.photos.slice(1), [{ src: '/autre.webp' }]);
+  assert.ok(require('fs').existsSync(require('path').join(__dirname, '../public', SL.PHOTO_GOURMET.src)));
+  assert.strictEqual(await SL.photoSushiGourmet(st), false);
+});
