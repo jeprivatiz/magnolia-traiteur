@@ -298,6 +298,8 @@ ${choixSpe.map((v, i) => `
 function stockHtml(p, cls = 'stk') {
   const SP = require('./stock-plateaux'), e = SP.etat(p);
   if (!e || !(e.epuise || e.compteur)) return '';
+  /* plateau de la semaine : « Plus que [N] plateaux à la vente », le nombre dans un petit carré */
+  if (e.semaine && !e.epuise) return `<p class="${cls} stk-sem${e.alerte ? ' stk-alerte' : ''}" role="status">Plus que <b class="stk-n">${e.restants}</b> ${e.restants > 1 ? 'plateaux' : 'plateau'} à la vente</p>`;
   return `<p class="${cls}${e.epuise ? ' stk-epuise' : e.alerte ? ' stk-alerte' : ''}" role="status"><span aria-hidden="true">${e.epuise ? '⛔' : e.alerte ? '🔥' : '📦'}</span> ${esc(SP.texte(e))}</p>`;
 }
 function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', href = '' } = {}) {

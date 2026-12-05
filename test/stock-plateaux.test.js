@@ -22,6 +22,11 @@ test('états du stock : compteur, alerte, épuisé, compteur caché', () => {
   assert.equal(SP.texte(SP.etat(p(3, false))), '', 'compteur caché');
   assert.equal(SP.etat(p(0, false)).epuise, true, 'épuisé même compteur caché');
   assert.equal(SP.etat({ slug: 'y', rubrique: 'boissons', stock: 3 }), null, 'seulement les plateaux repas');
+  /* plateau de la semaine : compteur toujours visible (Jean-Luc, 2026-12-05) */
+  const sem = { slug: 'plateau-repas-du-jour', rubrique: 'plateaux-repas', rangement: 'plateaux-prestige', stock: 40 };
+  assert.equal(SP.texte(SP.etat(sem)), 'Plus que 40 plateaux à la vente');
+  assert.equal(SP.etat({ ...sem, stock: 4 }).alerte, true);
+  assert.equal(SP.texte(SP.etat({ ...sem, stockCompteur: false })), '');
 });
 
 test('stock des plateaux : back-office, site, commandes', async () => {
@@ -89,6 +94,10 @@ test('stock des plateaux : back-office, site, commandes', async () => {
     /* stock retapé dans la fiche */
     assert.equal((await call('/api/admin/produits/' + id, { method: 'PUT', body: { ...(await prod()), stock: '20', stockSaisi: true } })).status, 200);
     assert.equal((await prod()).stock, 20);
+    /* plateau de la semaine : « Plus que [40] plateaux à la vente » dès le départ */
+    assert.equal((await call('/api/admin/plateaux/stock/plateau-repas-du-jour', { method: 'PUT', body: { stock: 40 } })).status, 200);
+    assert.match(await page('/plateaux-repas'), /stk-sem[^>]*>Plus que <b class="stk-n">40<\/b> plateaux à la vente/);
+    assert.match(await page('/plateaux-repas/plateau-repas-du-jour'), /<b class="stk-n">40<\/b>/);
     /* option générale : plateaux sans stock retirés du site */
     assert.match(await page('/plateaux-repas'), /plateau-repas-jardin-de-canton/);
     assert.equal((await call('/api/admin/plateaux/sans-stock', { method: 'PUT', body: { actif: true } })).status, 200);
