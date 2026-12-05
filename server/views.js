@@ -328,6 +328,7 @@ function cardFormule(p) {
     <div class="cf-img">${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : img(ph?.src, ph?.alt || titreTexte(p.titre))}${F.badge ? `<span class="cf-badge">${esc(F.badge)}</span>` : ''}${regimeTag(p)}</div>
     <div class="cf-b"><h3>${titreHtml(p.titre)}</h3>
     <div class="cf-cases">${(F.cases || []).map(([t, x]) => `<div><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('')}</div>
+    ${F.poids ? `<p class="cf-poids">Environ <b>${esc(F.poids)}</b> par personne</p>` : ''}
     <p class="cf-prix"><b>${esc(prix)}</b> <small>${esc(unite)}</small>${p.min > 1 ? `<span>dès ${p.min} personnes</span>` : ''}</p>
     <span class="btn ${F.vedette ? 'btn-or' : 'btn-vert'} cf-btn">${esc(F.bouton || 'Découvrir')} ${icon.arrow}</span></div>
   </a>`;
