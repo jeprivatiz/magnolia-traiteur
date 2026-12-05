@@ -1,0 +1,23 @@
+name: Temporaire - video couscous
+# Lecture seule : télécharge l'aperçu Adobe Stock 52735509 et le publie en artefact.
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-couscous.yml
+permissions:
+  contents: read
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir out
+          B=https://v.ftcdn.net/00/52/73/55
+          for n in 1080_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4 1920_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4 700_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4; do
+            curl -fsSL -A "Mozilla/5.0" -e "https://stock.adobe.com/" -o "out/$n" "$B/$n" && echo "ok $n $(stat -c %s out/$n)" || echo "echec $n"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: couscous
+          path: out/
