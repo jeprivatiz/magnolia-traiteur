@@ -21,13 +21,13 @@ const SUPPLEMENTS = [
     'Merguez maison grillées, à ajouter à votre couscous. Prix à la pièce.'],
   ['brochette-agneau-couscous', 'Brochette d’agneau', 690, 449, 'brochette', '90 à 100 g', 'plats', C + 'agneau.webp', 'Brochettes d’agneau grillées', cc('John Thompson', 'CC BY-SA 2.0'),
     'Brochette d’agneau grillée de 90 à 100 g, à ajouter à votre couscous.'],
-  ['brochette-boeuf-couscous', 'Brochette de bœuf', 590, 384, 'brochette', '', 'plats', C + 'boeuf.webp', 'Brochettes de bœuf et poivrons sur le grill', cc('Benoît Prieur', 'CC0'),
+  ['brochette-boeuf-couscous', 'Brochette de bœuf', 590, 384, 'brochette', '', 'plats', C + 'boeuf.webp', 'Brochettes de bœuf et poivrons sur le grill', '',
     'Brochette de bœuf grillée, à ajouter à votre couscous.'],
   ['brochette-poulet-marine-couscous', 'Brochette de poulet mariné', 490, 319, 'brochette', '', 'plats', '/site/c/libanais-produits/taouk.webp.webp', 'Brochettes de poulet mariné', '',
     'Brochette de poulet mariné aux épices douces, citron confit et herbes.'],
   ['souris-agneau-couscous', 'Souris d’agneau confite', 1590, 1034, 'pièce', '300 g', 'plats', '/site/c/carte-magnolia-photos/souris-dagneau-confite.webp.webp', 'Souris d’agneau confite', '',
     'Souris d’agneau de 300 g, confite longuement, fondante, à ajouter à votre couscous.'],
-  ['cotelette-agneau-couscous', 'Côtelette d’agneau', 590, 384, 'côtelette', '', 'plats', C + 'cotelettes.webp', 'Côtelettes d’agneau grillées', cc('Fumikas Sagisavas', 'CC0'),
+  ['cotelette-agneau-couscous', 'Côtelette d’agneau', 590, 384, 'côtelette', '', 'plats', C + 'cotelettes.webp', 'Côtelettes d’agneau grillées', '',
     'Côtelette d’agneau grillée, à ajouter à votre couscous.'],
   ['boulettes-boeuf-kefta-couscous', 'Boulettes de bœuf (kefta)', 690, 449, 'portion', '3 boulettes', 'plats', '/site/c/libanais-produits/kefta.webp.webp', 'Boulettes kefta', '',
     'Trois boulettes de bœuf façon kefta, à la coriandre et au cumin.'],
@@ -130,4 +130,25 @@ async function videoDeuxViandes(store) {
   return true;
 }
 
-module.exports = { supplementsCouscous, videoDeuxViandes, SUPPLEMENTS };
+/* Jean-Luc, 2026-12-05 : « Ça veut dire quoi ? » (crédit Wikimedia sous la photo du couscous 1 viande). Les 4 couscous ont
+   maintenant leurs propres photos : les photos Wikimedia sont retirées de leurs galeries, et le crédit avec. Une fois. */
+const COMMONS = /\/couscous-formules\/(poulet|agneau-merguez|agneau|merguez)\.webp$/;
+async function sansCreditCouscous(store) {
+  if (await store.get('_migr/couscousSansCredit')) return false;
+  const now = new Date().toISOString();
+  /* photos CC0 : aucune mention exigée, crédit retiré */
+  for (const slug of ['brochette-boeuf-couscous', 'cotelette-agneau-couscous']) {
+    const p = await store.get('produits/' + slug); if (!p || !p.creditPhotos) continue;
+    const { creditPhotos, ...q } = p; await store.set('produits/' + slug, { ...q, updatedAt: now });
+  }
+  for (const slug of COUSCOUS) {
+    const p = await store.get('produits/' + slug); if (!p) continue;
+    const photos = (p.photos || []).filter(x => !COMMONS.test(x.src || ''));
+    const { creditPhotos, ...q } = p;
+    await store.set('produits/' + slug, { ...q, photos: photos.length ? photos : p.photos, updatedAt: now });
+  }
+  await store.set('_migr/couscousSansCredit', { at: now });
+  return true;
+}
+
+module.exports = { supplementsCouscous, videoDeuxViandes, sansCreditCouscous, SUPPLEMENTS };
