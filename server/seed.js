@@ -995,8 +995,22 @@ async function initSousRubriques(store, { log = console } = {}) {
      vider « Vidéo » de la fiche au back-office pour revenir. Version achetée = nouveau nom de fichier (cache). Une fois. */
   if (!(await store.get('_migr/couscousVideo1'))) {
     const cv = await store.get('produits/couscous-vegetarien');
-    if (cv) await store.set('produits/couscous-vegetarien', { ...cv, video: { src: '/site/v/produits/couscous-vegetarien-essai.mp4', poster: '/site/v/produits/couscous-vegetarien-essai.jpg' }, updatedAt: new Date().toISOString() });
+    if (cv) await store.set('produits/couscous-vegetarien', { ...cv, video: { src: '/site/v/produits/couscous-vegetarien-2.mp4', poster: '/site/v/produits/couscous-vegetarien-2.jpg' }, updatedAt: new Date().toISOString() });
     await store.set('_migr/couscousVideo1', { at: new Date().toISOString() });
+  }
+  /* Version achetée par Jean-Luc (Adobe Stock 52735509, même scène, sans filigrane), nouveau nom de fichier contre le cache. Une fois. */
+  if (!(await store.get('_migr/couscousVideo2'))) {
+    const cv = await store.get('produits/couscous-vegetarien');
+    if (cv && (!cv.video?.src || cv.video.src.includes('couscous-vegetarien-essai'))) await store.set('produits/couscous-vegetarien', { ...cv, video: { src: '/site/v/produits/couscous-vegetarien-2.mp4', poster: '/site/v/produits/couscous-vegetarien-2.jpg' }, updatedAt: new Date().toISOString() });
+    await store.set('_migr/couscousVideo2', { at: new Date().toISOString() });
+  }
+  /* Prix des couscous (Jean-Luc, 2026-12-05) : végétarien 14,90 € TTC/pers. (achat 9 € TTC), royal 20,90 € TTC/pers. (achat 13 € TTC). Une fois. */
+  if (!(await store.get('_migr/prixCouscous1'))) {
+    for (const [slug, prixCents, coutCents] of [['couscous-vegetarien', 1490, 900], ['couscous-royal', 2090, 1300]]) {
+      const x = await store.get('produits/' + slug);
+      if (x) await store.set('produits/' + slug, { ...x, prixCents, coutCents, prixTexte: null, updatedAt: new Date().toISOString() });
+    }
+    await store.set('_migr/prixCouscous1', { at: new Date().toISOString() });
   }
 
   /* Buffet chinois, « Nos buffets » (Jean-Luc, 2026-11-27) : les 3 formules montraient toutes la même vidéo (chinois-boucle).
