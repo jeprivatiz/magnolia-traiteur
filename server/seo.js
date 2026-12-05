@@ -30,7 +30,7 @@ const RUB = {
   'lieux': ['Lieux de réception à privatiser | Magnolia Traiteur', 'Salles et lieux de réception à privatiser pour vos mariages, anniversaires et événements d’entreprise, avec le traiteur Magnolia en cuisine.'],
 };
 const SOUS = {
-  'paella-party': ['Paëlla party, paëlla géante traiteur | Magnolia Traiteur', 'Paëlla géante cuisinée devant vos invités ou livrée prête à servir : royale, poulet chorizo, fruits de mer ou végétarienne. Pour toutes vos fêtes.'],
+  'paella-party': ['Paëlla party, paëlla géante traiteur | Magnolia Traiteur', 'Paëlla de 10 à plus de 300 personnes, préparée par nos cuisiniers et livrée prête à servir : royale, poulet chorizo, fruits de mer ou végétarienne.'],
   'buffet-libanais': ['Traiteur libanais, buffet de mezzés | Magnolia Traiteur', 'Mezzés froids et chauds, grillades et douceurs orientales pour vos réceptions : buffet libanais complet ou pièces à l’unité. Livraison 7 j/7.'],
   'buffet-chinois': ['Traiteur chinois, buffet asiatique | Magnolia Traiteur', 'Bouchées vapeur, nems, plats sautés et desserts asiatiques : buffet chinois ou plats à l’unité, livrés prêts à servir en Île-de-France.'],
   'buffet-africain': ['Traiteur africain, buffet africain | Magnolia Traiteur', 'Mafé, yassa, poulet braisé, alloco, attiéké et accras : les saveurs d’Afrique pour vos fêtes, mariages et baptêmes. Livraison 7 j/7.'],
