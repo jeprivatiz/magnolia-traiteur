@@ -52,7 +52,7 @@ const REGLAGES_DEFAUT = {
     titre: 'Vos plus beaux moments\nont du goût',
     sousTitre: 'Traiteur, animations et lieux de réception pour tous vos événements.',
     videos: [
-      { src: '/site/v/cocktails-burgers.mp4', poster: '/site/v/cocktails-burgers.jpg', titre: 'Cocktails & buffets', lien: '/cocktails-buffets' },
+      { src: '/site/v/cocktails-burgers-2.mp4', poster: '/site/v/cocktails-burgers-2.jpg', titre: 'Cocktails & buffets', lien: '/cocktails-buffets' },
       { src: '/site/v/antillais-serveurs.mp4', poster: '/site/v/antillais-serveurs.jpg', titre: 'Buffet antillais', lien: '/buffet-antillais' },
       { src: '/site/v/chinois-boucle.mp4', poster: '/site/v/chinois-boucle.jpg', titre: 'Buffet chinois', lien: '/buffet-chinois' },
     ],
@@ -973,14 +973,21 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...RDou2, accueil: { ...(RDou2.accueil || {}), videos: vids }, accueilDouceursAnnule1: true });
   }
 
-  /* Accueil, 1re vidéo (Jean-Luc, 2026-12-05) : le buffet italien est remplacé par sa vidéo Adobe Stock 1934316555
-     (mini-burgers sur planche ; pour l’instant APERÇU FILIGRANÉ « Adobe Stock » pour essai, à remplacer par la version achetée, compressée 540×960, boucle en fondu), titre « Cocktails & buffets »,
+  /* Accueil, 1re vidéo (Jean-Luc, 2026-12-05) : le buffet italien est remplacé par sa vidéo Adobe Stock
+     (mini-burgers sur planche ; aperçu 1934316555 essayé, puis version sous licence 1934310214 achetée par Jean-Luc, compressée 540×960, boucle en fondu), titre « Cocktails & buffets »,
      lien /cocktails-buffets. Seulement l'accueil : la page Buffet italien garde sa vidéo (italien-boucle.mp4 reste dans le dépôt). Une fois. */
   const RIt = await store.get('site/reglages');
   if (RIt && !RIt.accueilBurgers1) {
     const vids = (RIt.accueil?.videos || []).map(v => v?.src === '/site/v/italien-boucle.mp4'
-      ? { src: '/site/v/cocktails-burgers.mp4', poster: '/site/v/cocktails-burgers.jpg', titre: 'Cocktails & buffets', lien: '/cocktails-buffets' } : v);
+      ? { src: '/site/v/cocktails-burgers-2.mp4', poster: '/site/v/cocktails-burgers-2.jpg', titre: 'Cocktails & buffets', lien: '/cocktails-buffets' } : v);
     await store.set('site/reglages', { ...RIt, accueil: { ...(RIt.accueil || {}), videos: vids }, accueilBurgers1: true });
+  }
+  /* Version sous licence (2026-12-05) : nouveau nom de fichier pour que les navigateurs n'affichent plus l'aperçu filigrané gardé en cache. Une fois. */
+  const RIt2 = await store.get('site/reglages');
+  if (RIt2 && !RIt2.accueilBurgers2) {
+    const vids = (RIt2.accueil?.videos || []).map(v => v?.src === '/site/v/cocktails-burgers.mp4'
+      ? { ...v, src: '/site/v/cocktails-burgers-2.mp4', poster: '/site/v/cocktails-burgers-2.jpg' } : v);
+    await store.set('site/reglages', { ...RIt2, accueil: { ...(RIt2.accueil || {}), videos: vids }, accueilBurgers2: true });
   }
 
   /* Buffet chinois, « Nos buffets » (Jean-Luc, 2026-11-27) : les 3 formules montraient toutes la même vidéo (chinois-boucle).
