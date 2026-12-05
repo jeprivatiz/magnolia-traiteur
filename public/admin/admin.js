@@ -6444,7 +6444,28 @@
   const PSEL = new Set();
   let psDernier = null;
   const pchk = p => peut('produits') ? `<label class="pchk" title="Cocher pour supprimer"><input type="checkbox" data-psel="${esc(p.id || p.slug)}"${PSEL.has(p.id || p.slug) ? ' checked' : ''} aria-label="Cocher « ${esc(titreTexte(p.titre))} »"></label>` : '';
-  const prowSel = p => peut('produits') ? `<div class="psrow${PSEL.has(p.id || p.slug) ? ' on' : ''}">${pchk(p)}${prow(p)}</div>` : prow(p);
+  /* interrupteur Affiché / Masqué sur chaque fiche du Catalogue (Jean-Luc, 2026-12-05) : un clic retire la prestation (formule, buffet…)
+     du site ou l'y remet, sans ouvrir la fiche (même effet que « Statut » dans la fiche) */
+  const pvisTitre = on => on ? 'Affiché sur le site : cliquez pour le masquer' : 'Masqué : cliquez pour l’afficher sur le site';
+  const pvis = p => peut('produits') ? `<button type="button" class="pvis${p.statut === 'masque' ? '' : ' on'}" data-pvis="${esc(p.id || p.slug)}" role="switch" aria-checked="${p.statut === 'masque' ? 'false' : 'true'}" title="${pvisTitre(p.statut !== 'masque')}"><span class="interr-b" aria-hidden="true"></span><small>${p.statut === 'masque' ? 'Masqué' : 'Affiché'}</small></button>` : '';
+  const prowSel = p => peut('produits') ? `<div class="psrow${PSEL.has(p.id || p.slug) ? ' on' : ''}">${pchk(p)}${prow(p)}${pvis(p)}</div>` : prow(p);
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-pvis]'); if (!b || b.disabled) return;
+    e.preventDefault(); b.disabled = true;
+    try {
+      const id = b.dataset.pvis, p = await api(A + '/produits/' + encodeURIComponent(id)), statut = p.statut === 'masque' ? 'visible' : 'masque', on = statut !== 'masque';
+      await api(`${A}/produits/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...p, statut } });
+      const c = (cache.produits || []).find(x => (x.id || x.slug) === id); if (c) c.statut = statut;
+      $$(`[data-pvis="${CSS.escape(id)}"]`).forEach(x => {
+        x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); x.title = pvisTitre(on); $('small', x).textContent = on ? 'Affiché' : 'Masqué';
+        const r = x.closest('.psrow, .qrow');
+        r?.querySelector('.prow')?.classList.toggle('hid', !on);
+        if (r?.classList.contains('qrow')) r.classList.toggle('hid', !on);
+        r?.querySelectorAll('.pill.d-refuse, .pill.d-accepte').forEach(pl => { pl.className = 'pill ' + (on ? 'd-accepte' : 'd-refuse'); pl.textContent = on ? 'Visible' : 'Masqué'; });
+      });
+      toast(on ? `« ${titreTexte(p.titre)} » est de nouveau affiché sur le site.` : `« ${titreTexte(p.titre)} » est masqué : il n’apparaît plus sur le site (il reste dans le catalogue).`);
+    } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+  });
   function majPsBar() {
     let b = $('#psbar');
     if (!b) { b = document.createElement('div'); b.id = 'psbar'; b.className = 'psbar'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Produits cochés'); document.body.appendChild(b); b.addEventListener('click', psClic); }
@@ -6535,7 +6556,7 @@
         + `<label class="qc"><small>Achat HT €</small><input data-qa inputmode="decimal" value="${fromCents(aHt)}" placeholder="—"></label>`
         + `<span class="qc${mg.cls}" data-qm><small>Marge HT</small><b>${mg.html}</b></span></span>`;
     };
-    const qrow = p => `<div class="qrow${p.statut === 'masque' ? ' hid' : ''}${PSEL.has(p.id || p.slug) ? ' on' : ''}" data-qid="${esc(p.id || p.slug)}">${pchk(p)}<a class="qlien" href="#/catalogue/${esc(p.id || p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="qtx"><b>${titreHtml(p.titre)}</b><small>${p.unite ? 'par ' + esc(p.unite) : ''}${p.min > 1 ? ' · min. ' + p.min : ''}</small><span class="qrub">📂 ${esc(nomRubQ(p))}</span></span></a>${qchif(p)}<span class="pill ${p.statut === 'masque' ? 'd-refuse' : 'd-accepte'}">${p.statut === 'masque' ? 'Masqué' : 'Visible'}</span>${peut('prix') ? '<button type="button" class="btn sm qok" data-qok hidden>✓ Enregistrer</button>' : ''}<a class="btn sm" href="#/catalogue/${esc(p.id || p.slug)}">✏ Ouvrir la fiche</a></div>`;
+    const qrow = p => `<div class="qrow${p.statut === 'masque' ? ' hid' : ''}${PSEL.has(p.id || p.slug) ? ' on' : ''}" data-qid="${esc(p.id || p.slug)}">${pchk(p)}<a class="qlien" href="#/catalogue/${esc(p.id || p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span class="qtx"><b>${titreHtml(p.titre)}</b><small>${p.unite ? 'par ' + esc(p.unite) : ''}${p.min > 1 ? ' · min. ' + p.min : ''}</small><span class="qrub">📂 ${esc(nomRubQ(p))}</span></span></a>${qchif(p)}${pvis(p)}${peut('prix') ? '<button type="button" class="btn sm qok" data-qok hidden>✓ Enregistrer</button>' : ''}<a class="btn sm" href="#/catalogue/${esc(p.id || p.slug)}">✏ Ouvrir la fiche</a></div>`;
     const qProd = row => (cache.produits || []).find(x => (x.id || x.slug) === row.dataset.qid);
     /* achat TTC et achat HT liés (Jean-Luc 2026-12-03) : taper l'un recalcule l'autre avec la TVA du produit ; data-qsrc retient lequel a été tapé */
     const qLie = (row, src) => {

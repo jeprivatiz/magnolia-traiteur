@@ -1,0 +1,124 @@
+'use strict';
+/* 3 nouveaux buffets antillais (Jean-Luc, 2026-12-05) : proposés puis gardés tels quels (« Je garde les 3 »).
+   - Buffet apéro créole : cocktail dînatoire en plateaux. Jean-Luc (2026-12-05) : samoussas = 1 au poulet + 1 aux légumes, sans toast
+     avocat-crevettes ni boudin à la crevette → 9 pièces par personne, prix ramené de 12,90 € à 10,90 € TTC (sous la valeur à la carte).
+   - Buffet boucané, 21,90 € TTC / pers. : accras, mini bokit, cuisse de poulet boucané ou grillée, 1 accompagnement, salade de fruits exotiques.
+   - Buffet créole prestige, 39,90 € TTC / pers. : crabe farci, boudin au crabe, accras ; 2 plats nobles au choix sans supplément ;
+     gratins de christophines et de patates douces ; blanc-manger coco ; animation sorbet coco proposée en option.
+   Minimum 10 personnes (règle des buffets). Rangés dans « Nos buffets » de la page Buffet antillais, du moins cher au plus cher
+   autour des 2 formules déjà en ligne. Prix d'achat : montants TTC donnés d'après la consigne de Jean-Luc (pas de pourcentage écrit ici,
+   dépôt public). Photos : les siennes (dossiers antilles-*), une photo de buffet ou de plateau en tête, jamais une pièce à l'unité.
+   Créés une fois (_migr/antillaisFormules1) ; tout reste modifiable dans Catalogue > Saveurs du monde > Buffet antillais. */
+
+const MIN = 10;
+const S = '/site/c/antilles-site/', M = '/site/c/antilles-menus/', U = '/site/c/antilles-unit/';
+
+const opt = (id, label, photos = []) => ({ id, label, supCents: 0, coutCents: null, min: null, supDevis: false, photos });
+const compris = (titre, items) => ({ id: 'compris', titre, max: null, exact: false, facultatif: false, compris: true, options: items.map((l, i) => opt('c' + (i + 1), l)) });
+/* une pièce (ou un plat) par personne, à répartir entre les variétés choisies, 5 minimum par variété (comme les formules existantes) */
+const parPers = (id, titre, singulier, options, extra = {}) => ({
+  id, titre, singulier, max: options.length, exact: false, parPersonne: null, minParVariete: 5, uniteQuantite: null, aide: null,
+  facultatif: false, variantes: null, mode: 'quantites', horsPortee: true, resume: null, supDevis: false, options, ...extra,
+});
+
+const BOKITS = [opt('bokit-morue', 'Mini bokit garni à la morue', [U + 'produit-4.webp.webp']), opt('bokit-poulet', 'Mini bokit garni au poulet', [U + 'produit-25.webp.webp']), opt('bokit-boeuf', 'Mini bokit garni au bœuf', [U + 'produit-24.webp.webp'])];
+const PATES = [opt('pate-morue', 'Mini pâté antillais à la morue', [U + 'produit-16.webp.webp']), opt('pate-boeuf', 'Mini pâté antillais au bœuf', [U + 'produit-17.webp.webp']), opt('pate-porc', 'Mini pâté antillais au porc', [U + 'produit-18.webp.webp'])];
+
+const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+const REGLES = { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: null, packs: true, notePrix: null };
+const SERVICE = { note: null, apres: 'Le personnel de service et le pack traiteur ne sont pas compris et sont à prévoir en supplément.', items: [], titre: 'Pour votre réception', paragraphes: [] };
+
+const FORMULES = [
+  {
+    slug: 'buffet-antillais-apero-creole', titre: 'Buffet apéro créole — 9 pièces cocktail par personne', prixCents: 1090, coutCents: 709, ordre: 1.5,
+    extrait: 'Le cocktail dînatoire des îles : 9 pièces par personne, accras, boudins, samoussas au poulet et aux légumes, mini bokits et mini pâtés, livrées en plateaux prêts à poser.',
+    photos: [[U + 'produit-19.webp.webp', 'Plateau apéritif antillais : accras, boudins créoles et samoussas'], [M + 'accras-client-20261101.webp.webp', 'Accras de morue'], [M + 'samoussas.webp.webp', 'Samoussas'], [M + 'boudins.webp.webp', 'Boudins créoles']],
+    groupes: [
+      compris('Compris dans la formule (par personne)', ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet et 1 samoussa aux légumes', 'Piment et sauce chien']),
+      parPers('bokits', 'Votre mini bokit', 'mini bokit', BOKITS, { aide: '1 mini bokit par personne, à répartir entre les garnitures choisies.' }),
+      parPers('pates', 'Votre mini pâté', 'mini pâté', PATES, { aide: '1 mini pâté par personne, à répartir entre les garnitures choisies.' }),
+    ],
+    sections: [
+      { note: '9 pièces par personne, livrées en plateaux prêts à poser : rien à réchauffer.', apres: 'Livré avec piment et sauce chien.', items: ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet', '1 samoussa aux légumes', '1 mini bokit (morue, poulet ou bœuf)', '1 mini pâté (morue, bœuf ou porc)'], titre: 'Vos 9 pièces', paragraphes: [] },
+      { ...SERVICE, paragraphes: ['Pot d’entreprise, afterwork, vin d’honneur ou apéritif de mariage : un cocktail dînatoire à déguster debout, plein de soleil et facile à servir.'] },
+    ],
+    infos: ['- **Les 9 pièces** : 4 accras de morue, 1 boudin créole, 1 samoussa au poulet, 1 samoussa aux légumes, 1 mini bokit et 1 mini pâté.', '- **Au choix** : la garniture des mini bokits et des mini pâtés.'],
+    allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'],
+  },
+  {
+    slug: 'buffet-antillais-boucane', titre: 'Buffet boucané — Accras, poulet boucané et dessert', prixCents: 2190, coutCents: 1424, ordre: 1.6,
+    extrait: 'L’esprit des grillades du bord de mer : accras de morue, mini bokit, cuisse de poulet boucané ou grillée, haricots rouges ou riz aux légumes, et salade de fruits exotiques.',
+    photos: [[M + 'poulet-boucane.jpg.webp', 'Cuisses de poulet boucané grillées'], [U + 'produit-19.webp.webp', 'Plateau d’entrées antillaises : accras, boudins et samoussas'], [S + 'cuisse-de-poulet-boucane-1-20261101.webp.webp', 'Cuisse de poulet boucané'], [S + 'haricot-rouges-250g-la-part-1-20261101.webp.webp', 'Haricots rouges'], [S + 'salade-de-fruits-exotiques-1-20261101.webp.webp', 'Salade de fruits exotiques']],
+    groupes: [
+      compris('Compris dans la formule (par personne)', ['4 accras de morue', 'Salade de fruits exotiques', 'Piment et sauce chien']),
+      parPers('bokits', 'Votre mini bokit', 'mini bokit', BOKITS, { aide: '1 mini bokit par personne, à répartir entre les garnitures choisies.' }),
+      parPers('plats', 'Votre plat', 'plat', [opt('poulet-boucane', 'Cuisse de poulet boucané', [S + 'cuisse-de-poulet-boucane-1-20261101.webp.webp', M + 'poulet-boucane.jpg.webp']), opt('poulet-grille', 'Cuisse de poulet grillée', [S + 'cuisse-de-poulet-grille-antillais-1-20261101.webp.webp'])], { aide: '1 cuisse de poulet par personne, boucanée ou grillée.', horsPortee: false }),
+      { id: 'accompagnements', titre: 'Votre accompagnement', singulier: 'accompagnement', max: 1, exact: true, facultatif: false, radio: true, mode: null, options: [opt('haricots-rouges', 'Haricots rouges', [S + 'haricot-rouges-250g-la-part-1-20261101.webp.webp']), opt('riz-aux-legumes', 'Riz aux légumes', [S + 'riz-aux-legumes-1-20261101.webp.webp'])] },
+    ],
+    sections: [
+      { note: null, apres: 'Livré avec piment et sauce chien.', items: ['4 accras de morue', '1 mini bokit (morue, poulet ou bœuf)'], titre: 'Pour commencer', paragraphes: [] },
+      { note: '1 cuisse par personne, à répartir entre boucané et grillé.', apres: null, items: ['Cuisse de poulet boucané', 'Cuisse de poulet grillée'], titre: 'Le plat', paragraphes: [] },
+      { note: '1 accompagnement au choix.', apres: null, items: ['Haricots rouges', 'Riz aux légumes'], titre: 'L’accompagnement', paragraphes: [] },
+      { note: null, apres: null, items: ['Salade de fruits exotiques'], titre: 'Le dessert', paragraphes: [] },
+      { ...SERVICE, paragraphes: ['Repas d’équipe, anniversaire ou fête de quartier : un buffet simple, généreux et plein de saveurs fumées.'] },
+    ],
+    infos: ['- **Compris** : 4 accras de morue, 1 mini bokit, 1 cuisse de poulet, 1 accompagnement et 1 salade de fruits exotiques par personne.', '- **Au choix** : la garniture du mini bokit, poulet boucané ou grillé, haricots rouges ou riz aux légumes.'],
+    allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'],
+  },
+  {
+    slug: 'buffet-antillais-creole-prestige', titre: 'Buffet créole prestige — Entrée + plat + dessert', prixCents: 3990, coutCents: 2594, ordre: 3.5,
+    extrait: 'Le grand buffet des fêtes : crabe farci, boudin au crabe et accras, puis vivaneau, colombo de cabri ou coq roussi sans supplément, deux gratins créoles et blanc-manger coco.',
+    photos: [[M + 'buffet-equipe-colombo-20261103-sans-logo-20261106.webp.webp', 'Nos serveurs devant un buffet antillais en chafing dishes'], [S + 'vivaneau-au-court-bouillon-250g-la-part-1-20261101.webp.webp', 'Vivaneau au court-bouillon'], [S + 'colombo-de-cabri-1-20261101.webp.webp', 'Colombo de cabri'], [M + 'christophines-client-20261101.webp.webp', 'Gratin de christophines'], [S + 'blanc-manger-coco-la-part-1-20261101.webp.webp', 'Blanc-manger coco']],
+    groupes: [
+      compris('Les entrées (par personne)', ['1 crabe farci à l’antillaise', '1 boudin au crabe', '2 accras de morue']),
+      parPers('plats', 'Vos plats', 'plat', [
+        opt('vivaneau-court-bouillon', 'Vivaneau au court-bouillon', [S + 'vivaneau-au-court-bouillon-250g-la-part-1-20261101.webp.webp']),
+        opt('vivaneau-curcuma', 'Vivaneau à la crème de curcuma', [S + 'vivaneau-a-la-creme-de-curcuma-250g-la-part-1-20261101.webp.webp']),
+        opt('colombo-cabri', 'Colombo de cabri', [S + 'colombo-de-cabri-1-20261101.webp.webp']),
+        opt('coq-roussi', 'Coq roussi', [S + 'coq-roussi-1-20261101.webp.webp']),
+      ], { max: 2, aide: '2 plats au choix au maximum, 1 plat par personne, sans supplément.', horsPortee: false }),
+      compris('Accompagnements et dessert (par personne)', ['Gratin de christophines', 'Gratin de patates douces et giraumon', 'Une part de blanc-manger coco']),
+    ],
+    sections: [
+      { note: null, apres: 'Livré avec piment et sauce chien.', items: ['1 crabe farci à l’antillaise', '1 boudin au crabe', '2 accras de morue'], titre: 'Les entrées', paragraphes: [] },
+      { note: '2 plats au choix au maximum, sur la base d’un plat par personne, sans supplément.', apres: null, items: ['Vivaneau au court-bouillon', 'Vivaneau à la crème de curcuma', 'Colombo de cabri', 'Coq roussi'], titre: 'Les plats nobles', paragraphes: [] },
+      { note: null, apres: null, items: ['Gratin de christophines', 'Gratin de patates douces et giraumon'], titre: 'Les accompagnements', paragraphes: [] },
+      { note: null, apres: 'En option : notre animation sorbet coco antillais (1 h 30).', items: ['Blanc-manger coco'], titre: 'Le dessert', paragraphes: [] },
+      { ...SERVICE, paragraphes: ['Mariage, baptême, grand anniversaire ou soirée de gala : les plats nobles des Antilles pour une réception qui marque les esprits.'] },
+    ],
+    infos: ['- **Entrées** : 1 crabe farci, 1 boudin au crabe et 2 accras de morue par personne.', '- **Plats** : 2 au choix parmi vivaneau au court-bouillon, vivaneau à la crème de curcuma, colombo de cabri et coq roussi, sans supplément.', '- **Accompagnements et dessert** : gratin de christophines, gratin de patates douces et giraumon, blanc-manger coco.', '- **En option** : l’animation sorbet coco antillais (1 h 30).'],
+    allergenes: ['Gluten', 'Crustacés', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde', 'Sulfites'],
+    propositions: [{ titre: 'Pour finir en beauté', slugs: ['animation-sorbet-coco-antillais-1h30'] }],
+  },
+];
+
+const sousPhoto = f => [f.extrait, '', '**CE QUI EST COMPRIS**', ...f.infos, '', '**INFOS CLÉS**', `- **Tarif** : ${eur(f.prixCents)} TTC par personne, ${MIN} personnes minimum.`, '- **En option** : personnel de service, pack traiteur (vaisselle et serviettes) et livraison.'];
+
+const fiche = (f, now) => {
+  return {
+    id: f.slug, slug: f.slug, rubrique: 'saveurs-du-monde', autresRubriques: [], sous: 'buffet-antillais', autresSous: [], rangement: 'buffets',
+    titre: f.titre, prixCents: f.prixCents, coutCents: f.coutCents, prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
+    extrait: f.extrait, description: [f.extrait], sousPhoto: sousPhoto(f), sousPhotoAuto: false,
+    seoTitre: '', seoDescription: '', /* textes Google posés automatiquement au démarrage (et améliorables par l'IA) */
+    photos: f.photos.map(([src, alt]) => ({ src, alt })), photoBuffet: f.photos[0][0], video: null, sansVideo: true,
+    groupes: f.groupes, variantes: [], sections: f.sections, details: [], propositions: f.propositions || [],
+    regles: { ...REGLES }, ordre: f.ordre, statut: 'visible', maison: true, tva: 10,
+    allergenes: f.allergenes, allergenesAuto: false, regime: '', aCompleter: false, creeLe: now, createdAt: now, updatedAt: now,
+  };
+};
+
+async function creerFormulesAntillaises(store) {
+  if (await store.get('_migr/antillaisFormules1')) return false;
+  const now = new Date().toISOString();
+  const SEO = require('./seo');
+  for (const f of FORMULES) {
+    if (await store.get('produits/' + f.slug)) continue;
+    const p = fiche(f, now);
+    SEO.remplirProduit(p, { extraitsCommuns: new Set() }); /* textes Google du modèle simple, que l'IA améliore ensuite */
+    await store.set('produits/' + f.slug, p);
+  }
+  await store.set('_migr/antillaisFormules1', { at: now });
+  return true;
+}
+
+module.exports = { creerFormulesAntillaises, FORMULES, MIN };

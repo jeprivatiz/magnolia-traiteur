@@ -6176,6 +6176,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 
   /* Buffet tout sucré (Jean-Luc, 2026-12-04) : fiche créée une fois (server/buffet-tout-sucre.js) */
   /* Formules couscous une viande / mixte / royal + Gris de Boulaouane (Jean-Luc, 2026-12-05) : server/couscous-formules.js */
+  try { if (await require('./antillais-formules').creerFormulesAntillaises(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules antillaises', e); }
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
   try { const CS = require('./couscous-supplements'); if ((await CS.supplementsCouscous(store)) | (await CS.videoDeuxViandes(store)) | (await CS.sansCreditCouscous(store)) | (await CS.poidsCouscous(store)) | (await CS.photoBarquette(store)) | (await CS.dessertsCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] suppléments couscous', e); }
   try { if (await require('./pack-eco').textePackEco(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] texte pack éco', e); }
