@@ -261,7 +261,7 @@ const SPE_TEXTES = {
   'buffet-antillais': ['Buffet antillais', 'Accras, boudins créoles, colombo, rougail et punchs : la cuisine des îles par Magnolia Traiteur.'],
   'buffet-indien': ['Buffet indien', 'Samoussas, currys, biryani, naans et lassis : un buffet parfumé pour vos réceptions.'],
   'specialites-nepalaises': ['Spécialités népalaises', 'Momos vapeur, chow chow, daal bhaat et agneau bhutuwa : la cuisine du Népal pour vos réceptions, livrée prête à servir.'],
-  'specialites-japonaises': ['Sushis et buffet japonais', 'Plateaux de sushis, makis, california et brochettes yakitori, livrés frais pour vos cocktails.'],
+  'specialites-japonaises': ['Plateaux de sushis à partager', 'Plateaux de sushis, makis, california et brochettes yakitori, livrés frais pour vos cocktails.'],
 };
 const SOUS_DEFAUT = {
   'saveurs-du-monde': [
@@ -375,7 +375,7 @@ function rangementDe(p) {
 
 /* Spécialités en sections (Nos buffets, entrées, plats, desserts, divers à l'unité) : pour chaque spécialité qui n'a pas encore
    de produits à l'unité, une fiche par plat de ses menus (photos du brouillon). Prix à compléter : « Sur devis ». */
-const TITRES_SECTIONS = { 'paella-party': { buffets: 'Nos paëllas' }, 'couscous-party': { buffets: 'Nos couscous' }, 'specialites-japonaises': { buffets: 'Nos plateaux' } };
+const TITRES_SECTIONS = { 'paella-party': { buffets: 'Nos paëllas' }, 'couscous-party': { buffets: 'Nos couscous' }, 'specialites-japonaises': { buffets: 'Nos plateaux', plats: 'Nos plateaux en assortiment' } };
 async function initUniteSpecialites(store, log) {
   const r = await store.get('rubriques/saveurs-du-monde');
   if (!r || r.uniteInit || !(r.sous || []).length) return;

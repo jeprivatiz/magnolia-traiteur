@@ -6188,6 +6188,21 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     } catch (e) { console.error('[demarrage] historique des prix', e); }
   }
 
+  /* Page japonaise (Jean-Luc, 2026-12-05) : ce sont des plateaux en assortiment pour 8 à 40 invités, pas des « plats à l'unité » :
+     titre de la section « plats » changé une fois (reste modifiable dans Back-office > Rubriques > Saveurs du monde) */
+  if (!(await store.get('_migr/japonaisPlateaux2'))) {
+    try {
+      const r = await store.get('rubriques/saveurs-du-monde');
+      if (r?.sous?.some(x => x.slug === 'specialites-japonaises')) await store.set('rubriques/saveurs-du-monde', { ...r, sous: r.sous.map(x => x.slug === 'specialites-japonaises' ? { ...x, titresSections: { ...(x.titresSections || {}), plats: 'Nos plateaux en assortiment' },
+        /* pas de buffet japonais, seulement des plateaux (sushis, makis, californias) : titre de page, nom et titre Google, adresse gardée */
+        ...(/buffet/i.test(x.titrePage || '') || !x.titrePage ? { titrePage: 'Plateaux de sushis à partager' } : {}),
+        ...(/buffet/i.test(x.nom || '') ? { nom: 'Plateaux de sushis' } : {}),
+        ...(/buffet/i.test(x.seoTitre || '') ? { seoTitre: 'Plateaux de sushis à partager, traiteur japonais | Magnolia Traiteur' } : {}),
+        ...(/buffet/i.test(x.seoDescription || '') ? { seoDescription: x.seoDescription.replace(/buffets? japonais/gi, 'plateaux de sushis') } : {}) } : x) });
+      await store.set('_migr/japonaisPlateaux2', { at: new Date().toISOString() });
+    } catch (e) { console.error('[demarrage] titres page japonaise', e); }
+  }
+
   /* Buffet tout sucré (Jean-Luc, 2026-12-04) : fiche créée une fois (server/buffet-tout-sucre.js) */
   /* Formules couscous une viande / mixte / royal + Gris de Boulaouane (Jean-Luc, 2026-12-05) : server/couscous-formules.js */
   try { const AF = require('./antillais-formules'); if ((await AF.creerFormulesAntillaises(store)) | (await AF.renommerBuffetsAntillais(store)) | (await AF.photoPrestigeTabliers(store)) | (await AF.sansSauceChien(store)) | (await AF.aperoCreoleFixe(store)) | (await AF.aperoCreoleGalerie(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules antillaises', e); }
