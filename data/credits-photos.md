@@ -68,3 +68,18 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - public/site/c/couscous-formules/agneau-merguez.webp : https://commons.wikimedia.org/wiki/File:Excellent_Lamb_Couscous_at_Houmt_Souk.jpg (Fightallignorance, CC BY-SA 4.0)
 - public/site/c/couscous-formules/agneau.webp : https://commons.wikimedia.org/wiki/File:Moroccan_cuisine-Couscous_lamb_berber.jpg (TheGirlsNY, CC BY-SA 2.0)
 - public/site/c/couscous-formules/merguez.webp : https://commons.wikimedia.org/wiki/File:Merguez_sausage,_Icosium,_Paris_001.jpg (Guilhem Vellut, CC BY 2.0)
+
+## Suppléments des couscous (2026-12-05, Wikimedia Commons, licences libres, crédit affiché sur chaque fiche)
+- public/site/c/couscous-supplements/agneau.webp : https://commons.wikimedia.org/wiki/File:Ju_Xiang_Yuan_Restaurant,_Ottawa_-_Grilled_Lamb_(6453828095).jpg (John Thompson, CC BY-SA 2.0)
+- public/site/c/couscous-supplements/boeuf.webp : https://commons.wikimedia.org/wiki/File:BBQ_brochettes_malgré_la_pluie.jpg (Benoît Prieur, CC0)
+- public/site/c/couscous-supplements/cotelettes.webp : https://commons.wikimedia.org/wiki/File:Freshippo_grilled_lamb_chops.jpg (Fumikas Sagisavas, CC0)
+- public/site/c/couscous-supplements/gambas.webp : https://commons.wikimedia.org/wiki/File:Skewered_Shrimp_at_Sugbo_Mercado.jpg (IndayLiburan, CC BY 4.0)
+- public/site/c/couscous-supplements/tfaya.webp : https://commons.wikimedia.org/wiki/File:Moroccan_cuscus,_from_Casablanca,_September_2018.jpg (Lmmima, CC BY-SA 4.0)
+- public/site/c/couscous-supplements/bouillon.webp : https://commons.wikimedia.org/wiki/File:Vegetable_broth,_Icosium,_Paris_001.jpg (Guilhem Vellut, CC BY 2.0)
+- public/site/c/couscous-supplements/salade-tomates.webp : https://commons.wikimedia.org/wiki/File:Mixedsalad.jpg (Jeremy Keith, CC BY 2.0)
+- public/site/c/couscous-supplements/carottes.webp : https://commons.wikimedia.org/wiki/File:Korean-style_carrot.jpg (Off-shell, CC BY-SA 4.0)
+- public/site/c/couscous-supplements/fruits-secs.webp : https://commons.wikimedia.org/wiki/File:Fancy_raw_mixed_nuts_macro.jpg (Sage Ross, CC BY-SA 3.0)
+- public/site/c/couscous-supplements/fruits-confits.webp : https://commons.wikimedia.org/wiki/File:Ab_food_04.jpg (Andrey Butko, CC BY-SA 3.0)
+- public/site/c/couscous-supplements/oeufs.webp : https://commons.wikimedia.org/wiki/File:Boiled_Egg_-_Crossection.jpg (Ramesh NG, CC BY-SA 2.0)
+- public/site/c/couscous-supplements/barquette.webp : https://commons.wikimedia.org/wiki/File:Aluminium_take-out_food_tray_with_cover.jpg (SKopp, CC BY-SA 3.0)
+- Photos envoyées par Jean-Luc : couscous-formules/couscous-1-viande.webp, couscous-2-viandes.webp (+ vidéos animées public/site/v/produits/couscous-1-viande.mp4, couscous-2-viandes.mp4 faites à partir de ces photos), cave/gris-de-boulaouane.webp.

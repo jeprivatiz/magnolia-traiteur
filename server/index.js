@@ -6174,6 +6174,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* Buffet tout sucré (Jean-Luc, 2026-12-04) : fiche créée une fois (server/buffet-tout-sucre.js) */
   /* Formules couscous une viande / mixte / royal + Gris de Boulaouane (Jean-Luc, 2026-12-05) : server/couscous-formules.js */
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
+  try { if (await require('./couscous-supplements').supplementsCouscous(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] suppléments couscous', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
