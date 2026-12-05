@@ -731,7 +731,8 @@ const LANDINGS = {
     avis: ['mt_44310', 'mt_51604', 'mt_59271', 'mt_56173', 'mt_53738', 'mt_53558'],
     avisTitre: 'Ils ont goûté nos saveurs de Chine',
     equipe: {
-      video: '/site/v/chinois/buffet-chafing-plats.mp4', poster: '/site/v/chinois/buffet-chafing-plats.jpg', format: 'paysage',
+      /* vidéo Adobe Stock 2008871409 (Jean-Luc, 2026-12-05) ; ancienne : /site/v/chinois/buffet-chafing-plats.mp4/.jpg */
+      video: '/site/v/chinois/buffet-restaurant.mp4', poster: '/site/v/chinois/buffet-restaurant.jpg', format: 'paysage',
       surtitre: 'Servi chaud, chez vous',
       titre: 'Un buffet chinois comme au restaurant',
       texte: ['Bouchées vapeur, nems croustillants, poulet aux noix de cajou, porc laqué, nouilles sautées et riz : chacun compose son assiette, comme au restaurant.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet, le gardent au chaud et le servent si vous le souhaitez.'],
