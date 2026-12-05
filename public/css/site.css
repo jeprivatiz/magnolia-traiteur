@@ -2329,7 +2329,9 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .lpp-pr-prix b { font-family: var(--serif, inherit); font-size: 2rem; color: var(--or-2); margin-right: 4px; }
 .lpp-pr-t .lnk { color: #f6f1e8; }
 @media (max-width: 860px) {
-  .lpp-pr { grid-template-columns: 1fr; }
+  .lpp-pr { grid-template-columns: minmax(0, 1fr); } /* sans minmax, le bouton « Commander mon plateau de la semaine » élargissait le bloc au-delà de l'écran (iPhone, 2026-12-05) */
+  .lpp-pr-t .btn { white-space: normal; text-align: center; justify-content: center; line-height: 1.3; max-width: 100%; }
+  .lpp-pr-l li { overflow-wrap: anywhere; }
   .lpp-pr-t { padding: 24px 20px 26px; }
 }
 /* photo du plateau Prestige animée (Jean-Luc, 2026-11-30, essai) : le plateau pivote doucement en 3D et flotte,
@@ -2679,3 +2681,4 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .stk-n { display: inline-grid; place-items: center; min-width: 2em; height: 2em; padding: 0 .35em; border-radius: 6px; background: #1f4d36; color: #fff; font-weight: 700; font-size: 1.05em; line-height: 1; }
 .stk-sem.stk-alerte .stk-n { background: #b3261e; }
 .stk-sem.stk-alerte { background: #fde8e4; color: #b3261e; border-color: #f2b8ae; }
+.lpp-pr-t .stk { margin: 0 0 14px; align-self: flex-start; }
