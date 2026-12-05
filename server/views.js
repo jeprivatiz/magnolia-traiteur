@@ -1175,7 +1175,7 @@ const LANDINGS = {
       ['/site/c/libanais-produits/houmous-sans-logo-20261106.webp.webp', 'Houmous'],
       ['/site/c/indien-menus/samossas-legumes.webp.webp', 'Samoussas aux légumes'],
       ['/site/c/libanais-produits/taboule.webp.webp', 'Taboulé'],
-      ['/site/c/chinois-menus/nems-legumes.webp.webp', 'Nems aux légumes'],
+      ['/site/c/couscous-menus/couscous-vegetarien-sans-logo-20261106.webp.webp', 'Couscous végétarien'], /* nems sur fond noir, trop petits (2026-12-05) */
       ['/site/c/carte-magnolia-photos/entree-carpaccio-de-tomates-avec-burrata-et-basilic.webp.webp', 'Carpaccio de tomates et burrata'],
       ['/site/c/libanais-produits/falafel.webp.webp', 'Falafels'],
     ],
