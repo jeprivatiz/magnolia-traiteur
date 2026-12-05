@@ -35,6 +35,9 @@ test('les 2 buffets sont dans « Nos buffets » de la page chinoise, nom puis fo
     assert.match(page, /Balade à Canton<span class="formule">Entrées \+ plat</);
     assert.match(page, /Banquet impérial<span class="formule">Entrées \+ plat \+ dessert/);
     assert.doesNotMatch(page, />Buffet chinois<span class="formule">/);
+    const perles = await get('/saveurs-du-monde/perles-coco-chinois');
+    assert.match(perles, /3,50/); assert.match(perles, /portion/);
+    assert.match(page, /Perles coco[\s\S]{0,800}?3,50 €/);
     const fiche = await get('/saveurs-du-monde/buffet-chinois-palais-de-jade');
     assert.match(fiche, /34,90/); assert.match(fiche, /Canard laqué/); assert.match(fiche, /Saint-Jacques/);
   } finally { srv.close(); }
