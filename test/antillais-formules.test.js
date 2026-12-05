@@ -17,6 +17,7 @@ test('3 buffets antillais : prix, minimum 10, prix d’achat, photos locales, ap
     for (const [src] of f.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', src)), src);
     for (const g of f.groupes) for (const o of g.options) for (const src of o.photos || []) assert.ok(fs.existsSync(path.join(__dirname, '../public', src)), src);
   }
+  assert.doesNotMatch(JSON.stringify(AF.FORMULES), /sauce chien/i);
   const apero = JSON.stringify(AF.FORMULES[0]);
   assert.doesNotMatch(apero, /toast|boudin à la crevette|samoussa au bœuf/i);
   assert.match(apero, /1 samoussa au poulet et 1 samoussa aux légumes/);
@@ -36,6 +37,7 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     assert.match(page, /Escale créole<span class="formule">Entrée \+ plat ou plat \+ dessert/);
     assert.match(page, /Festin créole<span class="formule">Entrée \+ plat \+ dessert/);
     const fiche = await get('/saveurs-du-monde/buffet-antillais-creole-prestige');
+    assert.match(fiche, /equipe-3-serveurs-mt\.webp/);
     assert.match(fiche, /39,90/); assert.match(fiche, /Colombo de cabri/); assert.match(fiche, /Animation sorbet coco/);
 
     /* back-office : connexion, fiche avec prix d'achat, puis masquage comme le fait l'interrupteur */
