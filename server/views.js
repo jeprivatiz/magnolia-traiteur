@@ -576,7 +576,7 @@ function introHtml(titre, texte) {
 const PHOTOS_PAYS = { france: 1, afrique: 1, antilles: 1, chine: 1, espagne: 1, inde: 1, italie: 1, japon: 1, liban: 1, maghreb: 1, nepal: 1 };
 /* phrase de présentation de chaque cuisine, sous le nom du pays (modifiable par spécialité : champ phraseGlobe) */
 const PHRASES_GLOBE = {
-  espagne: 'Le soleil de l’Espagne à votre table : paëlla mijotée devant vos invités, safran, fruits de mer et chorizo.',
+  espagne: 'Le soleil de l’Espagne à votre table : paëlla préparée par nos cuisiniers et livrée dans sa grande poêle, safran, fruits de mer et chorizo.',
   liban: 'La générosité libanaise : mezzés colorés, houmous, taboulé, grillades parfumées et douceurs à la fleur d’oranger.',
   chine: 'Les saveurs de la Chine : bouchées vapeur, nems croustillants, wok parfumé et sauces aigres-douces.',
   afrique: 'Une cuisine africaine chaleureuse et épicée : mafé, yassa, poulet braisé, alloco et plats mijotés.',
@@ -782,9 +782,11 @@ const LANDINGS = {
     avisTitre: 'Ils se sont régalés de notre paëlla',
     equipe: {
       photo: '/site/c/paella-royale/client-1.webp.webp',
-      surtitre: 'Cuite devant vos invités',
-      titre: 'Une paëlla géante, cuite sur place',
-      texte: ['Safran, fruits de mer, poulet et chorizo : notre cuisinier prépare la paëlla dans une grande poêle, devant vos invités, et la sert bien chaude.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
+      /* vidéo de paëlla fumante (Adobe Stock 1371902464, Jean-Luc 2026-12-05) à la place de la photo ; pour revenir à la photo, retirer video/poster */
+      video: '/site/v/bandeaux/paella-presentation.mp4', poster: '/site/v/bandeaux/paella-presentation.jpg',
+      surtitre: 'Préparée par nos cuisiniers, livrée chez vous',
+      titre: 'Une paëlla de 10 à plus de 300 personnes',
+      texte: ['Safran, fruits de mer, poulet et chorizo : nous préparons votre paëlla et nous vous la livrons dans une grande poêle ou en chafing dish, pour le plus grand bonheur de vos invités.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
       points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
     },
     insta: [

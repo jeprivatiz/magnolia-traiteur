@@ -252,7 +252,7 @@ async function importerAvisAncienSite(store, { log = console, fichier = path.joi
    Créées une seule fois au démarrage, avec un premier classement des prestations ; tout se règle ensuite dans le back-office. */
 /* textes des pages d'atterrissage des spécialités (modifiables dans le back-office) : [titre de la page, texte du bandeau] */
 const SPE_TEXTES = {
-  'paella-party': ['Paëlla party', 'La paëlla géante cuisinée devant vos invités ou livrée prête à servir : royale, poulet chorizo, fruits de mer ou végétarienne.'],
+  'paella-party': ['Paëlla party', 'Une paëlla de 10 à plus de 300 personnes, préparée par nos cuisiniers et livrée prête à servir : royale, poulet chorizo, fruits de mer ou végétarienne.'],
   'buffet-libanais': ['Buffet libanais', 'Mezzés froids et chauds, grillades et douceurs orientales, préparés dans notre laboratoire et livrés 7 jours sur 7.'],
   'buffet-chinois': ['Buffet chinois', 'Bouchées vapeur, nems, plats sautés et desserts asiatiques pour vos réceptions, livrés prêts à servir.'],
   'buffet-africain': ['Buffet africain', 'Mafé, yassa, poulet braisé, alloco et accras : les saveurs d’Afrique pour vos fêtes et mariages.'],
@@ -2140,13 +2140,40 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...(await store.get('site/reglages')), paellaBandeau2: true });
   }
   /* Paella party : vidéo en haut de page (Jean-Luc, 2026-12-05) : paëlla aux fruits de mer en gros plan, Adobe Stock 320311167.
-     APERÇU FILIGRANÉ pour essai avant achat. La photo du bandeau reste en place : pour revenir à la photo, vider
+     Aperçu filigrané d'abord (remplacé par la version achetée, voir paellaVideo2). La photo du bandeau reste en place : pour revenir à la photo, vider
      « Vidéo du bandeau » au back-office. S'il achète : nouveau nom de fichier (paella-party-2.mp4) + nouveau flag. */
   const RPaellaVid = await store.get('site/reglages');
   if (RPaellaVid && !RPaellaVid.paellaVideo1) {
     const rsw = await store.get('rubriques/saveurs-du-monde');
     if (rsw) await store.set('rubriques/saveurs-du-monde', { ...rsw, sous: (rsw.sous || []).map(x => x.slug === 'paella-party' && !x.bandeauVideo ? { ...x, bandeauVideo: '/site/v/bandeaux/paella-party.mp4', bandeauPoster: '/site/v/bandeaux/paella-party.jpg' } : x) });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), paellaVideo1: true });
+  }
+  /* Paella party (Jean-Luc, 2026-12-05) : la paëlla n'est JAMAIS cuite devant les invités, elle est préparée puis livrée
+     (grande poêle ou chafing dish), de 10 à plus de 300 personnes. Une fois, seulement sur les textes encore d'origine. */
+  const RPaeT = await store.get('site/reglages');
+  if (RPaeT && !RPaeT.paellaLivree1) {
+    const rsw = await store.get('rubriques/saveurs-du-monde');
+    const vieux = /cuisin[ée]e devant vos invités/i;
+    if (rsw) await store.set('rubriques/saveurs-du-monde', { ...rsw, sous: (rsw.sous || []).map(x => {
+      if (x.slug !== 'paella-party') return x;
+      const y = { ...x };
+      if (vieux.test(y.chapo || '')) y.chapo = SPE_TEXTES['paella-party'][1];
+      if (vieux.test(y.introTexte || '')) y.introTexte = y.introTexte.replace('Cuisinée devant vos invités ou livrée prête à servir, elle régale', 'Préparée par nos cuisiniers et livrée dans une grande poêle ou en chafing dish, elle régale');
+      if (vieux.test(y.seoDescription || '') && y.seoAuto && y.seoAuto.description === y.seoDescription) {
+        const d = 'Paëlla de 10 à plus de 300 personnes, préparée par nos cuisiniers et livrée prête à servir : royale, poulet chorizo, fruits de mer ou végétarienne.';
+        y.seoDescription = d; y.seoAuto = { ...y.seoAuto, description: d };
+      }
+      return y;
+    }) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), paellaLivree1: true });
+  }
+  /* Paella party (2026-12-05) : Jean-Luc a ACHETÉ la vidéo du bandeau (Adobe Stock 320311167, sans filigrane) →
+     paella-party-2.mp4 (nouveau nom contre le cache du navigateur), à la place de l'aperçu filigrané. */
+  const RPaeA = await store.get('site/reglages');
+  if (RPaeA && !RPaeA.paellaVideo2) {
+    const rsw = await store.get('rubriques/saveurs-du-monde');
+    if (rsw) await store.set('rubriques/saveurs-du-monde', { ...rsw, sous: (rsw.sous || []).map(x => x.slug === 'paella-party' && (!x.bandeauVideo || x.bandeauVideo === '/site/v/bandeaux/paella-party.mp4') ? { ...x, bandeauVideo: '/site/v/bandeaux/paella-party-2.mp4', bandeauPoster: '/site/v/bandeaux/paella-party-2.jpg' } : x) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), paellaVideo2: true });
   }
   /* Bloc « Comment commander » : femme à son bureau qui passe commande sur son ordinateur (Jean-Luc, 2026-11-24), à la place du personnel au buffet.
      v2 : Pexels 10041233 (sans carte bancaire : la section dit « Sans paiement en ligne »), recadrée.
@@ -3186,7 +3213,7 @@ const INTRO_COCKTAILS = ['Cocktails et buffets à la française',
   'Pièces cocktail salées et sucrées, verrines, mini-burgers, plateaux de fromages et de charcuteries, grands buffets froids ou chauds : nos formules sont préparées dans notre laboratoire de Villebon-sur-Yvette, avec des produits frais et de saison.\nSéminaire, afterwork, inauguration, mariage ou anniversaire : choisissez la formule qui vous ressemble, ajustez les quantités au nombre d’invités, puis ajoutez si besoin le personnel de service, la vaisselle et les boissons. Tout arrive prêt à servir, 7 jours sur 7.'];
 const INTROS_SPE = {
   'paella-party': ['La paëlla, la fête à partager',
-    'Une grande poêle dorée au milieu des invités, et la fête commence. Notre paëlla royale marie poulet, chorizo, crevettes, calamars et moules sur un riz parfumé au safran ; la paëlla de la mer garde le meilleur de l’océan.\nCuisinée devant vos invités ou livrée prête à servir, elle régale aussi bien un anniversaire au jardin qu’un repas d’entreprise.'],
+    'Une grande poêle dorée au milieu des invités, et la fête commence. Notre paëlla royale marie poulet, chorizo, crevettes, calamars et moules sur un riz parfumé au safran ; la paëlla de la mer garde le meilleur de l’océan.\nPréparée par nos cuisiniers et livrée dans une grande poêle ou en chafing dish, elle régale aussi bien un anniversaire au jardin qu’un repas d’entreprise.'],
   'buffet-chinois': ['La Chine en bouchées à partager',
     'Nems croustillants, bouchées vapeur et hacao aux crevettes, raviolis, brochettes yakitori : un buffet chinois, c’est d’abord une ribambelle de petites gourmandises à picorer. Viennent ensuite les plats qui ont fait la réputation de cette cuisine : canard laqué, porc au caramel, poulet à la citronnelle, riz cantonais et nouilles sautées.\nPour finir en douceur, perles coco, mochis et litchis. Tout est préparé dans notre laboratoire et livré prêt à servir, pour une soirée conviviale comme pour un cocktail d’entreprise.'],
   'buffet-africain': ['L’Afrique généreuse, en couleurs et en saveurs',
