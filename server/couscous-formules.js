@@ -14,7 +14,7 @@ const VIANDES = [['agneau', 'Agneau'], ['poulet', 'Poulet'], ['merguez', 'Mergue
 const LISTE_VIANDES = 'agneau, poulet, merguez ou boulettes de bœuf';
 const VIN = 'gris-de-boulaouane';
 const PROPOSITION = { titre: 'Pour accompagner votre couscous', slugs: [VIN] };
-const MIN = 10;
+const MIN = 6; /* Jean-Luc, 2026-12-05 : « pour tous les couscous, le minimum sera 6 personnes » */
 
 const PH = {
   poulet: { src: '/site/c/couscous-formules/poulet.webp', alt: 'Couscous au poulet, pois chiches et légumes dans un grand plat' },
@@ -154,4 +154,18 @@ async function retouchesFormulesCouscous(store) {
   return true;
 }
 
-module.exports = { retouchesFormulesCouscous, BASE, CREDIT, creerFormulesCouscous, VIANDES, FORMULES, ROYAL, VIN };
+/* Minimum 6 personnes sur les 4 couscous (Jean-Luc, 2026-12-05), textes « 10 personnes » corrigés. Une fois. */
+async function minimumCouscous(store) {
+  if (await store.get('_migr/couscousMin6')) return false;
+  const now = new Date().toISOString();
+  const fix = t => typeof t === 'string' ? t.replace(/\b10 personnes/g, `${MIN} personnes`) : t;
+  for (const slug of ['couscous-vegetarien', 'couscous-une-viande', 'couscous-mixte', 'couscous-royal']) {
+    const p = await store.get('produits/' + slug); if (!p) continue;
+    await store.set('produits/' + slug, { ...p, min: MIN, minimumTexte: `Minimum : ${MIN} personnes`, seoDescription: fix(p.seoDescription),
+      sousPhoto: Array.isArray(p.sousPhoto) ? p.sousPhoto.map(fix) : p.sousPhoto, updatedAt: now });
+  }
+  await store.set('_migr/couscousMin6', { at: now });
+  return true;
+}
+
+module.exports = { minimumCouscous, retouchesFormulesCouscous, BASE, CREDIT, creerFormulesCouscous, VIANDES, FORMULES, ROYAL, VIN };
