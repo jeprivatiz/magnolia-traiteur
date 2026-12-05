@@ -81,5 +81,5 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - public/site/c/couscous-supplements/fruits-secs.webp : https://commons.wikimedia.org/wiki/File:Fancy_raw_mixed_nuts_macro.jpg (Sage Ross, CC BY-SA 3.0)
 - public/site/c/couscous-supplements/fruits-confits.webp : https://commons.wikimedia.org/wiki/File:Ab_food_04.jpg (Andrey Butko, CC BY-SA 3.0)
 - public/site/c/couscous-supplements/oeufs.webp : https://commons.wikimedia.org/wiki/File:Boiled_Egg_-_Crossection.jpg (Ramesh NG, CC BY-SA 2.0)
-- public/site/c/couscous-supplements/barquette.webp : https://commons.wikimedia.org/wiki/File:Aluminium_take-out_food_tray_with_cover.jpg (SKopp, CC BY-SA 3.0)
+- public/site/c/couscous-supplements/barquette-2.webp : photo envoyée par Jean-Luc (remplace la photo Commons de SKopp)
 - Photos envoyées par Jean-Luc : couscous-formules/couscous-1-viande.webp, couscous-2-viandes.webp (+ vidéos animées public/site/v/produits/couscous-1-viande.mp4, couscous-2-viandes.mp4 faites à partir de ces photos), cave/gris-de-boulaouane.webp.
