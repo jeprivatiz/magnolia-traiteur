@@ -4089,3 +4089,11 @@ span.pl-tag { cursor: default; }
 .pf-stock-n { max-width: 320px; }
 .pf-stock-c { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 10px; margin-top: 8px; font-weight: 400; }
 .pf-stock-c input { width: auto !important; margin-top: 4px; flex: none; }
+/* Plateaux repas : période « du … au … » + compteur (Jean-Luc, 2026-12-05) */
+.pl-periode { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; font-weight: 600; color: #1f3a2e; }
+.pl-periode input[type=date] { width: auto; min-width: 150px; padding: 6px 8px; border: 1px solid #c9bfa6; border-radius: 8px; background: #fffdf6; font: inherit; font-weight: 500; color: #1f3a2e; }
+.pl-periode.on input[type=date] { border-color: #b8954a; box-shadow: 0 0 0 2px rgba(184,149,74,.25); }
+.pl-compteur { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin: 12px 0 10px; padding: 10px 14px; background: #f4efe1; border: 1px solid #e2d6b4; border-left: 4px solid #b8954a; border-radius: 10px; }
+.pl-compteur span { font-size: 1.05em; }
+.pl-compteur span b { font-size: 1.2em; color: #1f3a2e; }
+.pl-compteur small { flex-basis: 100%; }
