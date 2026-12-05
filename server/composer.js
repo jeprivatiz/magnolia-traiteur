@@ -70,7 +70,7 @@ const MARGE_BUDGET = 1.05;
 /* Sous le budget, on ajoute d'abord le Petit pack traiteur (Jean-Luc, 2026-11-29) : peu cher et presque indispensable
    (vaisselle, verres, couverts, serviettes, matériel de buffet). Retirable par le client. */
 const SLUG_PACK = 'petit-pack-traiteur-eco-responsable';
-const CONSEIL_PACK = '✨ Presque indispensable : assiettes, verres, couverts, serviettes et matériel de buffet sont prévus. Vos invités se servent en toute simplicité, le buffet est impeccable et vous profitez pleinement de votre réception. Retirez-le si vous préférez.';
+const CONSEIL_PACK = '✨ Presque indispensable : assiettes, verres, couverts et serviettes sont prévus. Vos invités se servent en toute simplicité, le buffet est impeccable et vous profitez pleinement de votre réception. Retirez-le si vous préférez.';
 function packConseille(c, invites) {
   const ok = p => p && p.statut !== 'masque' && p.prixCents > 0;
   const p = [c.bySlug?.get(SLUG_PACK), ...(c.byRub?.get('indispensables') || []).filter(x => /petit pack traiteur/i.test(x.titre || ''))].find(ok);
