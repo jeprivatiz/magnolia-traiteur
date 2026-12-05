@@ -2732,3 +2732,6 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .credit-ph.credit-bas { font-size: .66rem; opacity: .7; margin: 28px auto 18px; }
 /* boutons des cartes formules : toute la largeur, texte entier et centré, sur 2 lignes si besoin (Jean-Luc, 2026-12-05) */
 .cf-btn { align-self: stretch; width: 100%; white-space: normal; text-align: center; line-height: 1.25; padding: 10px 14px; letter-spacing: .05em; }
+/* chiffres des pages d'arrivée (Mobilier et matériel à la location, 2026-12-05) */
+.lp-chiffres { margin: 8px auto 48px; }
+@media (max-width: 760px) { .lp-chiffres { margin: 0 auto 32px; } }
