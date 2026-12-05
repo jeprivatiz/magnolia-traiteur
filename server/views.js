@@ -917,6 +917,8 @@ const LANDINGS = {
     surtitre: 'Traiteur japonais · par Magnolia Traiteur',
     instaApresUnite: true, // bandeau Instagram (6 photos) juste sous les produits à l'unité (Jean-Luc, 2026-11-30)
     avisAvantInsta: true, // avis clients sous les plateaux et produits, juste avant Instagram (Jean-Luc, 2026-12-05)
+    uniteSurtitre: 'À partager', // ce sont des plateaux en assortiment pour 8 à 40 invités, pas un menu (Jean-Luc, 2026-12-05)
+    uniteTitre: 'Choisissez vos plateaux pour 8 à 40 invités',
     signature: 'Le Japon à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur japonais sur Paris et l’Île-de-France', 'Sushis, makis et plateaux à partager', 'Livraison 7 j/7', 'Cocktails · anniversaires · séminaires · entreprises'],
     avis: ['mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169', 'mt_55207'],
@@ -925,8 +927,8 @@ const LANDINGS = {
       video: '/site/v/animations/sushi.mp4', poster: '/site/v/animations/sushi.jpg', format: 'paysage',
       surtitre: 'Préparé avec précision',
       titre: 'Sushis et makis, faits avec soin',
-      texte: ['Sushis, makis, california rolls et sashimis : des bouchées fines et colorées, en plateaux à partager ou préparées devant vos invités par un sushiman.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      texte: ['Sushis, makis, california rolls et sashimis : des bouchées fines et colorées, en plateaux à partager ou préparées devant vos invités par un sushiman.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; vos plateaux arrivent prêts à poser sur la table, et nos serveurs peuvent les présenter si vous le souhaitez.'],
+      points: ['Plateaux livrés prêts à présenter', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
     },
     fin: 'Prêt à faire voyager vos invités ?',
   },
