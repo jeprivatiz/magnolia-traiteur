@@ -40,6 +40,7 @@ test('les 3 buffets sont dans « Nos buffets » de la page antillaise, se comman
     const bk = await get('/saveurs-du-monde/mini-bokit-garni-poulet');
     assert.match(bk, /3,50/); assert.doesNotMatch(bk, /2,50 €/);
     const c = await app.locals.catalogue.get();
+    const pl = c.produits.find(p => p.slug === 'plateau-de-20-mini-bokits'); if (pl) { assert.equal(pl.prixCents, 6500); assert.doesNotMatch(JSON.stringify([pl.extrait, pl.seoDescription, pl.sousPhoto]), /85 €/); }
     for (const sl of ['mini-bokit-jambon-noel', 'mini-bokit-poulet-fume', 'mini-bokit-crevettes-morue']) { const x = c.produits.find(p => p.slug === sl); if (x) assert.equal(x.prixCents, 350, sl); }
     const fiche = await get('/saveurs-du-monde/buffet-antillais-creole-prestige');
     assert.match(fiche, /equipe-3-serveurs-mt\.webp/);
