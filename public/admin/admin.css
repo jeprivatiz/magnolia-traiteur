@@ -4107,3 +4107,12 @@ span.pl-tag { cursor: default; }
 .pl-actions .pl-suppr { background: #b3261e; color: #fff; border-color: #b3261e; }
 .pl-table th.pl-ck, .pl-table td.pl-ck { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border: 0 !important; }
 .pl-table tr.pl-np td.pl-ck + td { box-shadow: inset 4px 0 0 #b3261e; }
+
+/* interrupteur Affiché / Masqué des fiches du Catalogue (2026-12-05) */
+.pvis { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 72px; padding: 6px 4px; margin-left: 6px; border: 2px solid #c9c2b4; border-radius: 10px; background: #f3efe6; color: #5d554a; font: inherit; cursor: pointer; }
+.pvis small { font-size: 11px; font-weight: 600; }
+.pvis.on { border-color: #2f7a4d; background: #e6f4ea; color: #1d5734; }
+.pvis.on .interr-b { background: #2f7a4d; }
+.pvis.on .interr-b::after { left: 23px; }
+.pvis:disabled { opacity: .6; cursor: wait; }
+.qrow .pvis { flex-direction: row; width: auto; padding: 4px 10px 4px 4px; margin: 0; }
