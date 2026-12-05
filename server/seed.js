@@ -77,8 +77,8 @@ const REGLAGES_DEFAUT = {
     livraisonPaliers: require('../public/js/livraison-paliers').DEFAUT,
     personnel: { label: 'Personnel de service polyvalent', heureCents: 4188, minHeures: 4 },
     packs: [
-      { id: 'petit', label: 'Petit Pack Traiteur éco-responsable', prixCents: 450, detail: 'Matériel de buffet, verres éco-responsables, assiettes biodégradables, couverts en bois et serviettes.' },
-      { id: 'grand', label: 'Grand Pack Traiteur · vaisselle en dur', prixCents: 660, detail: 'Tables traiteur, nappages, présentation, verres en verre, assiettes en porcelaine, couverts en inox et serviettes en tissu.' },
+      { id: 'petit', label: 'Petit Pack Traiteur éco-responsable', prixCents: 450, detail: 'Verre éco-responsable, assiette biodégradable, couvert en bois et serviette.' },
+      { id: 'grand', label: 'Grand Pack Traiteur · vaisselle en dur', prixCents: 660, detail: 'Décoration florale, verres en verre, assiettes en porcelaine, couverts en inox et serviette tissée 3 plis.' },
     ],
     acomptePct: 50,
     seuilAcompteCents: 80000,
