@@ -69,4 +69,18 @@ async function sushiGourmet(store) {
   return !!p;
 }
 
-module.exports = { sushiLove, sushiGourmet, SLUG, COMPO, SOUS_PHOTO, GOURMET, COMPO_GOURMET };
+/* Photo du plateau californias & makis (Jean-Luc, 2026-12-05) : la sienne (plateau blanc sur table en bois) remplace la
+   photo principale ; les autres photos de la galerie restent. Une fois (_migr/sushiLovePhoto1). */
+const PHOTO = { src: '/site/sushis/plateau-californias-makis-40-v2.webp', alt: 'Plateau californias et makis : sushis saumon et thon, rolls, cristal et californias aux oignons frits' };
+async function photoSushiLove(store) {
+  if (await store.get('_migr/sushiLovePhoto1')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const autres = (p.photos || []).slice(1).filter(ph => ph?.src !== PHOTO.src);
+    await store.set('produits/' + SLUG, { ...p, photos: [{ ...PHOTO }, ...autres], updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/sushiLovePhoto1', { at: new Date().toISOString(), fiche: !!p });
+  return !!p;
+}
+
+module.exports = { photoSushiLove, PHOTO, sushiLove, sushiGourmet, SLUG, COMPO, SOUS_PHOTO, GOURMET, COMPO_GOURMET };

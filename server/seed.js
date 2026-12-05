@@ -3156,7 +3156,7 @@ const PLATEAUX_SUSHIS = [
     photo: '/site/sushis/plateau-gourmet-38.webp',
     compo: require('./sushi-love').COMPO_GOURMET },
   { slug: 'plateau-californias-et-makis-40-pieces', titre: 'Plateau californias & makis en assortiment', pieces: 40, prixCents: 4720, pour: 'pour 8 à 9 personnes en cocktail (4 à 5 pièces par personne)',
-    photo: '/site/sushis/plateau-californias-makis-40.webp',
+    photo: require('./sushi-love').PHOTO.src,
     compo: require('./sushi-love').COMPO },
   { slug: 'plateau-japonais-36-pieces', titre: 'Plateau premium', pieces: 36, prixCents: 5270, pour: 'pour 8 à 9 personnes en cocktail (4 à 5 pièces par personne)',
     photo: '/site/sushis/plateau-premium-36.webp',

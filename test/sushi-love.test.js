@@ -34,3 +34,13 @@ test('plateau de sushis gourmet : 39 pièces, Auchan et son nom chez lui, une fo
   assert.strictEqual(p.sousPhoto.filter(l => l.startsWith('- ')).length, 9);
   assert.strictEqual(await SL.sushiGourmet(st), false);
 });
+
+test('plateau californias & makis : la photo de Jean-Luc devient la photo principale, une fois', async () => {
+  const st = memStore({ ['produits/' + SL.SLUG]: { slug: SL.SLUG, photos: [{ src: '/site/sushis/plateau-californias-makis-40.webp' }, { src: '/autre.webp' }] } });
+  assert.strictEqual(await SL.photoSushiLove(st), true);
+  const p = st.m.get('produits/' + SL.SLUG);
+  assert.strictEqual(p.photos[0].src, SL.PHOTO.src);
+  assert.deepStrictEqual(p.photos.slice(1), [{ src: '/autre.webp' }]);
+  assert.ok(require('fs').existsSync(require('path').join(__dirname, '../public', SL.PHOTO.src)));
+  assert.strictEqual(await SL.photoSushiLove(st), false);
+});
