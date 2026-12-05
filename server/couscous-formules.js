@@ -44,29 +44,34 @@ const sousPhoto = (n, prix, phrase) => [
   '',
   '**CE QUI EST COMPRIS**',
   `- **${n === 1 ? 'Une viande au choix' : `${n} viandes au choix`}** : ${LISTE_VIANDES}.`,
-  '- **Semoule et légumes** : semoule de grain moyen, légumes fondants et pois chiches, bouillon parfumé aux épices.',
+  '- **Base servie** : semoule de grain moyen, carottes, navets, courgettes, poivrons, fenouil et pois chiches, bouillon parfumé aux épices.',
   '',
   '**INFOS CLÉS**',
   `- **Tarif** : ${eur(prix)} TTC par personne, ${MIN} personnes minimum.`,
   '- **En option** : vin rosé Gris de Boulaouane, pâtisseries orientales, personnel de service et livraison.',
 ];
 
+/* Cartes de la page (Jean-Luc, 2026-12-05, 2e version) : plus de « Idéal pour » ni de carte verte, seulement la composition :
+   les viandes au choix et la base servie (celle du couscous royal). Ordre : végétarien, 1 viande, 2 viandes, royal. */
+const BASE = 'Semoule, carottes, navets, courgettes, poivrons, fenouil et pois chiches, bouillon aux épices';
+const formuleDe = n => ({ badge: ['', 'Simple & généreux', 'Équilibré & savoureux', 'Le plus demandé'][n], cases: [[n === 1 ? 'Viande' : 'Viandes', `${n} au choix : ${LISTE_VIANDES}`], ['Servi avec', BASE]], bouton: ['', 'Je choisis 1 viande', 'Je choisis 2 viandes', 'Je choisis le royal'][n] });
+const VEGETARIEN = { badge: '100 % végétal', cases: [['Sans viande', 'Légumes et pois chiches, sans viande'], ['Servi avec', BASE]], bouton: 'Je choisis le végétarien' };
+
 /* [slug, titre, prix TTC, achat TTC, nb viandes, ordre, extrait, photos, formule (carte de la page couscous)] */
 const FORMULES = [
-  ['couscous-une-viande', 'Couscous une viande', 1690, 1099, 1, 185.1,
+  ['couscous-une-viande', 'Couscous 1 viande', 1690, 1099, 1, 185.2,
     'Le couscous simple et généreux : semoule, légumes fondants et bouillon épicé, avec la viande de votre choix (agneau, poulet, merguez ou boulettes de bœuf).',
     [PH.poulet, PH.merguez, PH.royal],
-    { badge: 'Simple & généreux', cases: [['Viande', `1 au choix : ${LISTE_VIANDES}`], ['Idéal pour', 'Repas en famille, entre collègues, petits budgets']], bouton: 'Je choisis ce couscous' }],
-  ['couscous-mixte', 'Couscous mixte', 2090, 1359, 2, 185.2,
+    formuleDe(1)],
+  ['couscous-mixte', 'Couscous 2 viandes', 2090, 1359, 2, 185.3,
     'Deux viandes au choix pour varier les plaisirs : agneau, poulet, merguez ou boulettes de bœuf, avec semoule, légumes et bouillon épicé.',
     [PH.mixte, PH.poulet, PH.merguez, PH.royal],
-    { badge: 'Équilibré & savoureux', cases: [['Viandes', `2 au choix : ${LISTE_VIANDES}`], ['Idéal pour', 'Plaire à tous les goûts']], bouton: 'Je choisis le mixte' }],
+    formuleDe(2)],
 ];
-const ROYAL = ['couscous-royal', 'Couscous royal', 2390, 1554, 3, 185.3,
+const ROYAL = ['couscous-royal', 'Couscous royal', 2390, 1554, 3, 185.4,
   'Le grand couscous de fête : trois viandes au choix parmi agneau, poulet, merguez et boulettes de bœuf, avec semoule légère, légumes fondants et bouillon parfumé aux épices.',
   null,
-  { badge: 'Le plus demandé', cases: [['Viandes', `3 au choix : ${LISTE_VIANDES}`], ['Idéal pour', 'Grands repas, mariages et fêtes de famille']], bouton: 'C’est le royal que je veux', vedette: true }];
-const VEGETARIEN = { badge: '100 % végétal', cases: [['Sans viande', 'Légumes de saison, pois chiches et semoule'], ['Idéal pour', 'Invités végétariens et végans']], bouton: 'Je choisis le végétarien' };
+  formuleDe(3)];
 
 const vin = now => ({
   id: VIN, slug: VIN, rubrique: 'boissons', autresRubriques: [], sous: '', autresSous: [], rangement: 'vins-roses',
@@ -120,10 +125,33 @@ async function creerFormulesCouscous(store) {
     });
   }
   const veg = await store.get('produits/couscous-vegetarien');
-  if (veg) await store.set('produits/couscous-vegetarien', { ...veg, rangement: 'buffets', ordre: 185.4, formule: veg.formule || VEGETARIEN,
+  if (veg) await store.set('produits/couscous-vegetarien', { ...veg, rangement: 'buffets', ordre: 185.1, formule: veg.formule || VEGETARIEN,
     propositions: (veg.propositions || []).some(b => (b.slugs || []).includes(VIN)) ? veg.propositions : [...(veg.propositions || []), { ...PROPOSITION, slugs: [...PROPOSITION.slugs] }], updatedAt: now });
   await store.set('_migr/couscousFormules1', { at: now });
   return true;
 }
 
-module.exports = { CREDIT, creerFormulesCouscous, VIANDES, FORMULES, ROYAL, VIN };
+/* 2e passage (Jean-Luc, 2026-12-05) : ordre végétarien → 1 viande → 2 viandes → royal, « Couscous mixte » devient « Couscous 2 viandes »
+   (et « une viande » → « 1 viande »), cartes sans « Idéal pour » ni vert, base servie sur chaque fiche. Adresses inchangées. Une fois. */
+async function retouchesFormulesCouscous(store) {
+  if (await store.get('_migr/couscousFormules2')) return false;
+  const now = new Date().toISOString();
+  const M = { 'couscous-vegetarien': [null, 185.1, VEGETARIEN, 0], 'couscous-une-viande': ['Couscous 1 viande', 185.2, formuleDe(1), 1], 'couscous-mixte': ['Couscous 2 viandes', 185.3, formuleDe(2), 2], 'couscous-royal': [null, 185.4, formuleDe(3), 3] };
+  for (const [slug, [titre, ordre, formule, n]] of Object.entries(M)) {
+    const p = await store.get('produits/' + slug); if (!p) continue;
+    const ancien = p.titre;
+    const q = { ...p, ordre, formule, updatedAt: now };
+    if (titre && /^Couscous (mixte|une viande)$/i.test(ancien || '')) {
+      q.titre = titre;
+      if (q.seoTitre) q.seoTitre = q.seoTitre.replace(ancien, titre);
+      if (q.seoDescription) q.seoDescription = q.seoDescription.replace(ancien, titre);
+    }
+    if (Array.isArray(q.sousPhoto)) q.sousPhoto = q.sousPhoto.map(l => /^- \*\*Semoule et légumes\*\*/.test(l) ? '- **Base servie** : semoule de grain moyen, carottes, navets, courgettes, poivrons, fenouil et pois chiches, bouillon parfumé aux épices.' : l);
+    if (n && Array.isArray(q.sousPhoto) && !q.sousPhoto.some(l => /Base servie/.test(l))) q.sousPhoto = [...q.sousPhoto, '- **Base servie** : semoule de grain moyen, carottes, navets, courgettes, poivrons, fenouil et pois chiches, bouillon parfumé aux épices.'];
+    await store.set('produits/' + slug, q);
+  }
+  await store.set('_migr/couscousFormules2', { at: now });
+  return true;
+}
+
+module.exports = { retouchesFormulesCouscous, BASE, CREDIT, creerFormulesCouscous, VIANDES, FORMULES, ROYAL, VIN };
