@@ -131,4 +131,23 @@ async function margesFormulesChinoises(store) {
   return true;
 }
 
-module.exports = { creerFormulesChinoises, margesFormulesChinoises, renommerBuffetsChinois, NOMS, FORMULES, MIN };
+/* Perles coco (Jean-Luc, 2026-12-05) : desserts à l'unité du Buffet chinois, vendues à la portion, 3,50 € TTC la portion,
+   achat 1,50 € (TTC, comme les autres prix d'achat chinois), minimum 5 portions. La fiche existante est reprise (pas de doublon),
+   remise visible dans les desserts ; textes Google automatiques refaits. Une fois (_migr/perlesCoco1). */
+async function perlesCoco(store) {
+  if (await store.get('_migr/perlesCoco1')) return false;
+  const SEO = require('./seo'), now = new Date().toISOString();
+  const p = await store.get('produits/perles-coco-chinois');
+  if (p) {
+    const q = { ...p, prixCents: 350, coutCents: 150, prixTexte: null, unite: 'portion', min: 5, minimumTexte: 'Minimum : 5 portions', statut: 'visible', rangement: 'desserts', sous: 'buffet-chinois', updatedAt: now };
+    const a = p.seoAuto || {};
+    const tAuto = !p.seoTitre || p.seoTitre === a.titre, dAuto = !p.seoDescription || p.seoDescription === a.description;
+    if (tAuto) q.seoTitre = ''; if (dAuto) q.seoDescription = '';
+    if (tAuto || dAuto) { delete q.seoAuto; SEO.remplirProduit(q, { extraitsCommuns: new Set() }); }
+    await store.set('produits/perles-coco-chinois', q);
+  }
+  await store.set('_migr/perlesCoco1', { at: now, trouve: !!p });
+  return true;
+}
+
+module.exports = { creerFormulesChinoises, margesFormulesChinoises, perlesCoco, renommerBuffetsChinois, NOMS, FORMULES, MIN };
