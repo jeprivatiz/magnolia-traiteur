@@ -3153,7 +3153,7 @@ const PLATEAUX_SUSHIS = [
     photo: '/site/sushis/grand-plateau-75-v2.webp',
     compo: ['9 sushis saumon', '9 sushis crevette', '9 sushis saumon laqué sésame', '4 makis saumon', '8 makis concombre', '8 makis avocat', '8 makis thon cuit mayonnaise', '8 cristal saumon', '8 californias saumon', '4 californias thon cuit mayonnaise oignons frits'] },
   { slug: 'plateau-japonais-38-pieces', titre: 'Plateau de sushis gourmet en assortiment', pieces: 39, prixCents: 6590, pour: 'pour 8 à 9 personnes en cocktail (3 à 4 pièces par personne)',
-    photo: '/site/sushis/plateau-gourmet-38.webp',
+    photo: require('./sushi-love').PHOTO_GOURMET.src,
     compo: require('./sushi-love').COMPO_GOURMET },
   { slug: 'plateau-californias-et-makis-40-pieces', titre: 'Plateau californias & makis en assortiment', pieces: 40, prixCents: 4720, pour: 'pour 8 à 9 personnes en cocktail (4 à 5 pièces par personne)',
     photo: require('./sushi-love').PHOTO.src,
