@@ -1,23 +1,21 @@
 name: Temporaire - video couscous
-# Lecture seule : télécharge l'aperçu Adobe Stock 52735509 et le publie en artefact.
+# Télécharge l'aperçu Adobe Stock 52735509 et le dépose sur cette branche (tmp/).
 on:
   push:
     paths:
       - .github/workflows/tmp-couscous.yml
 permissions:
-  contents: read
+  contents: write
 jobs:
   video:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - run: |
-          mkdir out
-          B=https://v.ftcdn.net/00/52/73/55
-          for n in 1080_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4 1920_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4 700_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4; do
-            curl -fsSL -A "Mozilla/5.0" -e "https://stock.adobe.com/" -o "out/$n" "$B/$n" && echo "ok $n $(stat -c %s out/$n)" || echo "echec $n"
-          done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: couscous
-          path: out/
+          ref: ${{ github.ref_name }}
+      - run: |
+          mkdir -p tmp
+          curl -fsSL -A "Mozilla/5.0" -e "https://stock.adobe.com/" -o tmp/couscous-52735509.mp4 https://v.ftcdn.net/00/52/73/55/700_F_52735509_WEeEUe7Em1DUZAHHSxfsZEJXtyPtCOYZ_ST.mp4
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add tmp && git commit -m "Temporaire : aperçu couscous 52735509" && git push
