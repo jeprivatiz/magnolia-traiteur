@@ -104,7 +104,8 @@ async function supplementsCouscous(store) {
       const f = slug === 'couscous-une-viande' ? 'couscous-1-viande' : 'couscous-2-viandes';
       const ph = { src: `/site/c/couscous-formules/${f}.webp`, alt: slug === 'couscous-une-viande' ? 'Couscous au poulet, cuisses dorées sur la semoule et les légumes' : 'Couscous au poulet et à la merguez, légumes et semoule' };
       q.photos = [ph, ...(p.photos || []).filter(x => x.src !== ph.src)];
-      q.video = { src: `/site/v/produits/${f}.mp4`, poster: `/site/v/produits/${f}.jpg` };
+      const v = slug === 'couscous-mixte' ? f + '-2' : f; /* 2 viandes : version fixe au léger zoom (voir videoDeuxViandes) */
+      q.video = { src: `/site/v/produits/${v}.mp4`, poster: `/site/v/produits/${v}.jpg` };
     }
     await store.set('produits/' + slug, q);
   }
@@ -119,4 +120,14 @@ async function supplementsCouscous(store) {
   return true;
 }
 
-module.exports = { supplementsCouscous, SUPPLEMENTS };
+/* Jean-Luc, 2026-12-05 : le Couscous 2 viandes qui tourne est « impossible à regarder ». Plus de rotation : photo fixe avec un
+   zoom très léger (encore plus doux que le 1 viande). Nouveau fichier couscous-2-viandes-2.mp4. Une fois. */
+async function videoDeuxViandes(store) {
+  if (await store.get('_migr/couscous2ViandesFixe')) return false;
+  const p = await store.get('produits/couscous-mixte');
+  if (p && /couscous-2-viandes\.mp4$/.test(p.video?.src || '')) await store.set('produits/couscous-mixte', { ...p, video: { src: '/site/v/produits/couscous-2-viandes-2.mp4', poster: '/site/v/produits/couscous-2-viandes-2.jpg' }, updatedAt: new Date().toISOString() });
+  await store.set('_migr/couscous2ViandesFixe', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { supplementsCouscous, videoDeuxViandes, SUPPLEMENTS };
