@@ -64,3 +64,14 @@ test('site : poids des brochettes affiché, prix suivi dans la description au ba
     assert.ok(!JSON.stringify([g.extrait, g.sousPhoto, g.description, g.seoDescription]).includes(eur(g.coutCents) + ' €'));
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('brochette de bœuf du couscous remise à 5,90 €, description comprise', async () => {
+  const mem = new Map([['produits/brochette-boeuf-couscous', { prixCents: 490, coutCents: 319, contenuPortion: '150 g', sousPhoto: ['- **Tarif** : 4,90 € TTC par brochette (150 g).'], seoDescription: 'Brochette de bœuf (150 g) en supplément : 4,90 € TTC par brochette.' }]]);
+  const store = { get: async k => mem.get(k), set: async (k, v) => { mem.set(k, v); } };
+  assert.equal(await CT.boeufCouscous590(store), true);
+  const p = mem.get('produits/brochette-boeuf-couscous');
+  assert.equal(p.prixCents, 590); assert.equal(p.coutCents, 384);
+  assert.deepEqual(p.sousPhoto, ['- **Tarif** : 5,90 € TTC par brochette (150 g).']);
+  assert.match(p.seoDescription, /5,90 €/);
+  assert.equal(await CT.boeufCouscous590(store), false);
+});
