@@ -1148,7 +1148,9 @@ function gBadge(c, cls = '') {
 }
 /* photo de bandeau Pexels en 2400 px : version 1200 px sur téléphone. Sinon l'iPhone n'affiche pas la photo animée
    (trop grande pour le zoom lent du bandeau : bandeau gris, vu sur Mobilier et matériel à la location, 2026-12-05) */
-const pexelsSrcset = src => /^https:\/\/images\.pexels\.com\/.*[?&]w=\d+/.test(src || '') ? ` srcset="${esc(src.replace(/([?&]w=)\d+/, '$11200'))} 1200w, ${esc(src.replace(/([?&]w=)\d+/, '$12400'))} 2400w" sizes="100vw"` : '';
+const pexelsSrcset = src => /^https:\/\/images\.pexels\.com\/.*[?&]w=\d+/.test(src || '') ? ` srcset="${esc(src.replace(/([?&]w=)\d+/, '$11200'))} 1200w, ${esc(src.replace(/([?&]w=)\d+/, '$12400'))} 2400w" sizes="100vw"` : ''
+/* même chose pour nos bandeaux copiés en local (Coffrets, Animations salées et sucrées, 2026-12-05) : fichier -1200.webp à côté */
+const bandeauSrcset = src => /^\/site\/c\/bandeaux-lp\/[\w-]+\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
 function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
@@ -1165,7 +1167,7 @@ function pageLanding(c, r, x) {
   const B = { photo: x.bandeauPhoto || x.photo, video: x.bandeauVideo ?? x.video ?? '', poster: x.bandeauPoster || '', position: x.bandeauPosition || '' };
   const media = B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted${L.suite?.length ? '' : ' loop'} playsinline preload="metadata" aria-hidden="true" data-autoplay></video>${(L.suite || []).map(([v, p]) => `<video class="lp-suite" src="${esc(v)}" poster="${esc(p || '')}" muted playsinline preload="metadata" aria-hidden="true" data-suite></video>`).join('')}`
-    : img(B.photo, '', '', 'fetchpriority="high"' + pexelsSrcset(B.photo)).replace(' loading="lazy"', '');
+    : img(B.photo, '', '', 'fetchpriority="high"' + bandeauSrcset(B.photo)).replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, x.slug)}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
