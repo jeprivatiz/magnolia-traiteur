@@ -26,7 +26,9 @@ function createCatalogue(store) {
     const PR = require('./plateaux-repas'), mois = PR.moisCle(), duMois = p => p.statut !== 'masque' && PR.horsDuMois(p, mois) ? { ...p, statut: 'masque', horsMois: true } : p;
     /* rupture de stock d'un plateau (Jean-Luc, 2026-12-01, CRM › Plateaux repas) : retiré du site le temps de la rupture, sans toucher au statut de la fiche */
     const rupt = p => p.statut !== 'masque' && p.rupture ? { ...p, statut: 'masque', enRupture: true } : p;
-    const produits = prod.map(d => rupt(duMois(horsRub(finie(d.data))))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    /* stock des plateaux (Jean-Luc, 2026-12-05, server/stock-plateaux.js) : option générale « un plateau sans stock renseigné n'est pas affiché » */
+    const SP = require('./stock-plateaux'), sansStock = p => p.statut !== 'masque' && SP.masqueSansStock(p, reglages) ? { ...p, statut: 'masque', sansStock: true } : p;
+    const produits = prod.map(d => sansStock(rupt(duMois(horsRub(finie(d.data)))))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {

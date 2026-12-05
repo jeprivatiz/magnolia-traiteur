@@ -294,6 +294,12 @@ ${choixSpe.map((v, i) => `
     <div class="compo-r" data-compo-r hidden></div>
   </details>`;
 }
+/* stock des plateaux repas (Jean-Luc, 2026-12-05, server/stock-plateaux.js) : épuisé, compteur à 10 et moins, alerte clignotante à 5 et moins */
+function stockHtml(p, cls = 'stk') {
+  const SP = require('./stock-plateaux'), e = SP.etat(p);
+  if (!e || !(e.epuise || e.compteur)) return '';
+  return `<p class="${cls}${e.epuise ? ' stk-epuise' : e.alerte ? ' stk-alerte' : ''}" role="status"><span aria-hidden="true">${e.epuise ? '⛔' : e.alerte ? '🔥' : '📦'}</span> ${esc(SP.texte(e))}</p>`;
+}
 function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', href = '' } = {}) {
   const r = c.rubriques.find(x => x.slug === p.rubrique);
   /* plateau « bientôt disponible » (champ `bientot`, ex. le plateau népalais en attendant sa carte) : pas de prix */
@@ -305,9 +311,9 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', 
     <div class="card-b"><p class="eyebrow">Notre champagne de récoltant</p><h3>${titreHtml(p.titre)}</h3>${(p.description || [p.extrait]).filter(Boolean).slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
-  return `<a class="card" href="${esc(href || prodHref(p))}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
-    <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}</div>
-    <div class="card-b"><h3>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>
+  return `<a class="card${require('./stock-plateaux').etat(p)?.epuise ? ' card-off' : ''}" href="${esc(href || prodHref(p))}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
+    <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}${require('./stock-plateaux').etat(p)?.epuise ? '<span class="card-epuise">Tous nos plateaux ont été commandés</span>' : ''}</div>
+    <div class="card-b"><h3>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>${stockHtml(p)}
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
 }
@@ -1174,8 +1180,8 @@ function pagePlateaux(c, r) {
     <a class="lpp-pr-ph" href="${esc(prodHref(p))}">${img(p.photos?.[0]?.src, p.photos?.[0]?.alt || p.titre)}<span class="lpp-pr-badge">✦ De la semaine</span></a>
     <div class="lpp-pr-t"><p class="eyebrow">Livré le matin</p><h2>${avecDrapeau(esc(t))}${p.origine && !/\(/.test(t) ? ` <span class="lpp-pr-o">${avecDrapeau(`(${esc(p.origine)})`)}</span>` : ''}</h2><p class="lpp-pr-date" data-jour-paris>${esc(PR.jourLibelle())}</p><p class="lead">${esc(String(p.sousPhoto?.[0] || p.extrait || '').replace(/\s*:$/, '.'))}</p>
     <ul class="lpp-pr-l">${(p.sousPhoto || []).slice(0, (i => i < 0 ? undefined : i)((p.sousPhoto || []).findIndex(l => /^\*\*Les prochains jours/.test(l)))).filter(l => /^- \*\*/.test(l) && !/^- \*\*Boisson en supplément/.test(l)).map(l => { const m = l.match(/^- \*\*(.+?)\*\*\s*:\s*(.*)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : ''; }).join('')}${(p.sousPhoto || []).some(l => /^- \*\*Boisson en supplément/.test(l)) ? '<li><b>Boissons</b> en supplément, 1 €</li>' : ''}</ul>
-    <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>
-    <div class="row"><a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau de la semaine</a><a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
+    <p class="lpp-pr-prix"><b>${esc(euros(p.prixCents))}</b> TTC le plateau</p>${stockHtml(p)}
+    <div class="row">${require('./stock-plateaux').etat(p)?.epuise ? '' : `<a class="btn btn-or" href="${esc(prodHref(p))}">Commander mon plateau de la semaine</a>`}<a class="lnk" href="#plateaux-jour">ou voir tous nos plateaux repas</a></div></div></div></div>`).join('');
   /* Jean-Luc (2026-11-30) : tous nos coffrets à partager, sous les plateaux du mois (ils restent dans leur rubrique) */
   const coffrets = (c.byRub.get('coffrets-plateaux') || []).filter(p => p.statut !== 'masque' && p.horsPlateaux !== true).slice().sort((a, b) => ordreDans(a, 'coffrets-plateaux') - ordreDans(b, 'coffrets-plateaux'));
   /* Jean-Luc (2026-12-01) : on simplifie : une seule grille « Nos plateaux repas » (ex « Nos incontournables, disponibles toute l'année »),
@@ -1431,6 +1437,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
   const proches = avecPlateaux ? (c.byRub.get(CMDP.RUB_COFFRETS) || []).filter(x => x.slug !== p.slug && CMDP.coffretAvecPlateaux(x)).slice(0, 8)
     : (c.byRub.get(p.rubrique) || []).filter(x => x.slug !== p.slug).slice(0, 8);
   const ctxPl = avecPlateaux || p.rubrique === 'plateaux-repas'; /* parcours « commande directe » des plateaux repas */
+  const stk = require('./stock-plateaux').etat(p), epuise = !!stk?.epuise; /* stock des plateaux (Jean-Luc, 2026-12-05) */
   const prixTxt = p.bientot ? 'Bientôt disponible' : p.prixCents == null ? (p.prixAffiche || 'Sur devis') : euros(p.prixCents);
   /* prix selon la contenance (corbeilles) : fourchette « 78,00 € – 156,00 € » */
   const gR = (p.groupes || []).find(g => g.radio && (g.options || []).length > 1);
@@ -1445,7 +1452,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
     ${photos.length + (p.video ? 1 : 0) > 1 ? `<div class="gal-th">${p.video ? `<button type="button" data-gal-go="0" class="on vid">${icon.play}</button>` : ''}${photos.map((ph, i) => `<button type="button" data-gal-go="${i + (p.video ? 1 : 0)}"${!i && !p.video ? ' class="on"' : ''}><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;
   const sections = (p.sections || []).map(s => `<section class="compo"><h2>${esc(s.titre || '')}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${(s.items || []).length ? `<ul class="items">${s.items.map(it => `<li>${esc(avecPortion(it))}</li>`).join('')}</ul>` : ''}${(s.paragraphes || []).map(t => `<p>${esc(t)}</p>`).join('')}${s.apres ? `<p class="note">${esc(s.apres)}</p>` : ''}</section>`).join('');
-  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
+  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, ...(stk ? { stock: stk.restants } : {}), delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
   const body = `
 <section class="wrap fiche">
   ${rPl ? crumbs([['La boutique', '/boutique'], [rPl.nom, '/' + rPl.slug + '#coffrets-a-partager'], [titreTexte(p.titre)]]) : crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}
@@ -1457,7 +1464,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
       <p class="fiche-prix"><b>${esc(prixHaut)}</b>${p.prixCents != null ? ` <span>TTC${p.unite ? ' par ' + esc(p.unite) : ''}${p.contenuPortion ? (poidsSeul(p.contenuPortion) ? ` <strong class="portion">de ${esc(p.contenuPortion)}</strong>` : ` <strong class="portion">(${esc(p.contenuPortion)})</strong>`) : ''}</span>` : ''}${p.min > 1 ? `<span class="min">· dès ${p.min} ${esc(plurUnite(p.unite || '', p.min))}</span>` : ''}</p>
       ${(p.description || [p.extrait]).filter(Boolean).map(t => `<p class="desc">${esc(t)}</p>`).join('')}
       ${fichesLiees(c, p)}
-      ${p.bientot ? `<div class="bientot"><p><b>Bientôt disponible.</b> Ce plateau est en cours de préparation : sa composition et son prix arrivent très bientôt.</p><p>Envie d’en savoir plus ou d’être prévenu dès sa sortie ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>${R.email ? ` ou écrivez-nous à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''}.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : `<form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
+      ${stockHtml(p, 'stk stk-fiche')}${epuise ? `<div class="bientot stk-fin"><p><b>Tous nos plateaux ont été commandés.</b> Ce plateau n’est plus disponible pour le moment : revenez très vite, ou choisissez un autre de nos plateaux repas.</p><p>Une question ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : p.bientot ? `<div class="bientot"><p><b>Bientôt disponible.</b> Ce plateau est en cours de préparation : sa composition et son prix arrivent très bientôt.</p><p>Envie d’en savoir plus ou d’être prévenu dès sa sortie ? Appelez-nous au <a href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a>${R.email ? ` ou écrivez-nous à <a href="mailto:${esc(R.email)}">${esc(R.email)}</a>` : ''}.</p><a class="btn btn-line" href="/${esc(r.slug)}">Voir nos autres plateaux ${icon.arrow}</a></div>` : `<form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate>
         <div data-conf-body></div>
         <div class="conf-tot"><span>Total estimé</span><b data-conf-total>${esc(prixTxt)}</b></div>
         ${p.minCommandeSpeCents ? `<p class="conf-minspe">Commande minimum <b>${esc(LIVR.eur(p.minCommandeSpeCents)).replace(',00', '')} TTC</b> pour ${esc(p.minCommandeSpeNom || 'cette spécialité')}, sans minimum par plat : prenez 1, 2 ou 10 portions, à votre goût.</p>` : ''}
@@ -1473,9 +1480,9 @@ function produit(c, p, { avecPlateaux = false } = {}) {
   ${sections ? `<div class="compos">${sections}</div>` : ''}
 </section>
 ${proches.length ? `<section class="wrap"><div class="sec-h"><h2>${rPl ? 'Nos autres coffrets à partager' : 'Dans la même rubrique'}</h2><a class="lnk" href="/${esc(rPl ? rPl.slug + '#coffrets-a-partager' : r.slug)}">${esc(rPl ? rPl.nom : r.nom)} ${icon.arrow}</a></div><div class="cards scroller">${proches.map(x => card(x, c, { rubNom: false, ...(rPl ? { href: hrefAvecPlateaux(x) } : {}) })).join('')}</div></section>` : ''}
-${p.bientot ? '' : `<div class="stickybar" data-sticky><span><b>${esc(prixTxt)}</b>${p.unite && p.prixCents != null ? ' / ' + esc(p.unite) : ''}</span><button class="btn btn-vert" type="button" data-scroll-conf>Choisir</button></div>`}`;
+${p.bientot || epuise ? '' : `<div class="stickybar" data-sticky><span><b>${esc(prixTxt)}</b>${p.unite && p.prixCents != null ? ' / ' + esc(p.unite) : ''}</span><button class="btn btn-vert" type="button" data-scroll-conf>Choisir</button></div>`}`;
   const site = (process.env.SITE_URL || 'https://www.magnoliatraiteur.fr').replace(/\/$/, '');
-  const schema = { '@context': 'https://schema.org', '@type': 'Product', name: titreTexte(p.titre), description: p.extrait, category: r.nom, image: photos.map(x => site + x.src), brand: { '@type': 'Brand', name: R.nom }, ...(p.prixCents != null ? { offers: { '@type': 'Offer', price: (p.prixCents / 100).toFixed(2), priceCurrency: 'EUR', availability: 'https://schema.org/InStock', eligibleQuantity: { '@type': 'QuantitativeValue', minValue: p.min || 1 } } } : {}) };
+  const schema = { '@context': 'https://schema.org', '@type': 'Product', name: titreTexte(p.titre), description: p.extrait, category: r.nom, image: photos.map(x => site + x.src), brand: { '@type': 'Brand', name: R.nom }, ...(p.prixCents != null ? { offers: { '@type': 'Offer', price: (p.prixCents / 100).toFixed(2), priceCurrency: 'EUR', availability: epuise ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock', eligibleQuantity: { '@type': 'QuantitativeValue', minValue: p.min || 1 } } } : {}) };
   return layout(c, { title: p.seoTitre || titreTexte(p.titre), description: p.seoDescription || p.extrait, body, path: prodHref(p), schema, image: photos[0]?.src, bodyClass: 'p-fiche' });
 }
 
