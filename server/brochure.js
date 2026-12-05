@@ -246,7 +246,7 @@ const MONDE = [
   { sous: 'buffet-indien', titre: 'Buffet indien', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'L’Inde, une invitation au partage.',
     chapo: 'Épices parfumées, currys onctueux et recettes généreuses : offrez à vos invités une escale haute en couleur, avec des options végétariennes.',
     compo: [['Entrées au choix', 'Samossas au poulet ou aux légumes · Oignon bhajia · Begnan pakora · Mix pakora · Chicken tandoori · Agneau tikka · Chicken tikka salade · Prawn salade · Kinkiri.'],
-      ['Plats faits maison · 5 portions minimum par plat', 'Chicken tikka massala · Chicken shahi korma · Fish tikka malai · Prawn madras · Agneau shahi korma · Agneau madras · Crevettes massala.'],
+      ['Plats faits maison', 'Chicken tikka massala · Chicken shahi korma · Fish tikka malai · Prawn madras · Agneau shahi korma · Agneau madras · Crevettes massala.'],
       ['Accompagnements', 'Riz au safran · Riz kashmiri · Naans en option.'],
       ['Desserts · les douceurs des Indes', 'Gulab jamun · Malaï, flan indien à la rose · Lassi aux différents parfums.'],
       ['Toute la carte', 'Tandooris, biryanis, currys, naans… plus de quatre-vingts spécialités indiennes se commandent aussi à l’unité.']],

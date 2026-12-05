@@ -13,7 +13,7 @@ const M = '/site/c/chinois-menus/', C = '/site/c/chinois-carte/';
 const opt = (id, label, photos = []) => ({ id, label, supCents: 0, coutCents: null, min: null, supDevis: false, photos });
 const compris = (id, titre, items) => ({ id, titre, max: null, exact: false, facultatif: false, compris: true, options: items.map((l, i) => opt(id + (i + 1), l)) });
 const parPers = (id, titre, singulier, options, extra = {}) => ({
-  id, titre, singulier, max: options.length, exact: false, parPersonne: null, minParVariete: 5, uniteQuantite: null, aide: null,
+  id, titre, singulier, max: options.length, exact: false, parPersonne: null, minParVariete: 1, uniteQuantite: null, aide: null,
   facultatif: false, variantes: null, mode: 'quantites', horsPortee: true, resume: null, supDevis: false, options, ...extra,
 });
 
