@@ -138,11 +138,11 @@ function layoutBrut(c, { title, description = '', body, path = '/', schema = nul
 <link rel="canonical" href="${esc(site + path)}">
 <meta property="og:title" content="${esc(fullTitle)}">
 <meta property="og:description" content="${esc(partage || description)}">
-${image ? `<meta property="og:image" content="${esc(site + image)}">` : ''}
+${image ? `<meta property="og:image" content="${esc(/^https?:\/\//.test(image) ? image : site + image)}">` : ''}
 <meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">
 <meta name="twitter:title" content="${esc(fullTitle)}">
 <meta name="twitter:description" content="${esc(partage || description)}">
-${image ? `<meta name="twitter:image" content="${esc(site + image)}">` : ''}
+${image ? `<meta name="twitter:image" content="${esc(/^https?:\/\//.test(image) ? image : site + image)}">` : ''}
 <meta name="theme-color" content="#1d3b2f"><meta name="color-scheme" content="light only">
 <link rel="icon" href="/brand/monogramme.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-icon.png">
@@ -1139,6 +1139,49 @@ const LANDINGS = {
     autre: ['/cocktails-buffets', 'Ajouter un cocktail ou un buffet à votre location'],
     fin: 'Prêt à recevoir vos invités ?',
   },
+  /* Produits végétariens et véganes en page d'arrivée Google Ads (Jean-Luc, 2026-12-05) : rubrique entière (adresse gardée),
+     compositeur végétarien, nos buffets végétariens, puis toutes les spécialités avec les boutons Végan / Végétarien.
+     Bandeau = photo Pexels 41063196 (bruschettas aux légumes) prise en 2400 px ; photo du bloc équipe = Pexels 32121345 (bar à crudités). */
+  'traiteur-vegetarien-vegan': {
+    surtitre: 'Traiteur végétarien et végan · par Magnolia Traiteur',
+    titre: 'Traiteur végétarien et végan',
+    signature: 'Tout le goût, sans viande ni poisson',
+    chapo: 'Buffets, cocktails et plus de 120 recettes sans viande ni poisson, venues d’Inde, du Liban, de Chine, des Antilles, d’Italie… Des tables colorées et généreuses, pour que chaque invité se régale.',
+    seo: ['Traiteur végétarien et végan | Magnolia Traiteur', 'Buffets et cocktails végétariens et végans : plus de 120 recettes indiennes, libanaises, chinoises, antillaises, italiennes… Livraison 7 j/7 en Île-de-France.'], // textes Google, sauf si un texte a été tapé à la main dans le back-office
+    seoAncien: ['Produits végétariens et véganes | Magnolia Traiteur', 'Buffets végétariens et produits véganes de nos spécialités du monde : indien, libanais, africain, chinois, antillais. Livraison 7 j/7 en Île-de-France.'], // anciens textes automatiques, remplacés
+    chapoFixe: true, // ce texte d'accroche plutôt que le chapô de la rubrique (fait pour la publicité)
+    sections: true,
+    buffetsCle: 'veg-formules', // « Nos buffets et cocktails végétariens » en tête, comme « Nos buffets » des spécialités
+    composer: 'vegetarien', // « Nous composons votre buffet végétarien ou végan » (server/composer.js)
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison en Île-de-France'], ['{n}', 'recettes sans viande ni poisson']],
+    regimes: true, // boutons « Végan uniquement / Végétarien / Les deux » au-dessus des spécialités
+    uniteApresBuffets: true,
+    uniteSurtitre: 'Par spécialité',
+    uniteTitre: 'Toutes nos recettes végétariennes et véganes',
+    voir: 'Voir nos buffets végétariens',
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Plus de 120 recettes sans viande ni poisson', 'Indien · libanais · chinois · antillais · italien · africain', '🌱 Végan et 🌿 végétarien signalés sur chaque produit', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · entreprises'],
+    /* avis du site sur des buffets variés, libanais (mezzés) et « tout le monde s'est régalé » (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_56616', 'mt_27762', 'mt_45455', 'mt_39996', 'mt_54332', 'mt_43443'],
+    avisTitre: 'Tous leurs invités se sont régalés',
+    equipe: {
+      photo: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=1600', format: 'paysage',
+      surtitre: 'Pour tous vos invités',
+      titre: 'Un buffet où personne n’est mis de côté',
+      texte: ['Houmous, falafels, taboulé, samoussas, palak paneer, nems et raviolis aux légumes, gratins antillais, mini pennes à la mozzarella, Paris-Brest : des recettes du monde entier, sans viande ni poisson, que tous vos invités ont envie de goûter.', 'Pour une fête entièrement végétarienne, ou pour compléter un buffet classique : chaque produit porte son étiquette 🌱 Végan ou 🌿 Végétarien, et nous vous conseillons pour les allergies.'],
+      points: ['Végan et végétarien signalés sur chaque produit', 'Livraison et installation du buffet, 7 j/7', 'Serveurs et maîtres d’hôtel sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    insta: [
+      ['/site/c/libanais-produits/houmous-sans-logo-20261106.webp.webp', 'Houmous'],
+      ['/site/c/indien-menus/samossas-legumes.webp.webp', 'Samoussas aux légumes'],
+      ['/site/c/libanais-produits/taboule.webp.webp', 'Taboulé'],
+      ['/site/c/chinois-menus/nems-legumes.webp.webp', 'Nems aux légumes'],
+      ['/site/c/carte-magnolia-photos/entree-carpaccio-de-tomates-avec-burrata-et-basilic.webp.webp', 'Carpaccio de tomates et burrata'],
+      ['/site/c/libanais-produits/falafel.webp.webp', 'Falafels'],
+    ],
+    autre: ['/saveurs-du-monde', 'Découvrir aussi nos saveurs du monde'],
+    fin: 'Prêt à régaler tous vos invités ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -1156,15 +1199,15 @@ function pageLanding(c, r, x) {
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => rub ? ordreDans(a, r.slug) - ordreDans(b, r.slug) : (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]).map(b => L.buffetsCle && b[0] === L.buffetsCle ? ['buffets', b[1], b[2]] : b) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
   const buffets = L.buffetsDansSections ? null : tous.find(b => b[0] === 'buffets');
   const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
   const blocs = tous.filter(b => b[0] !== 'buffets' || L.buffetsDansSections);
-  const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
+  const titreX = rub ? (L.titre || r.titrePage || r.nom) : speTitre(x), chapoX = L.chapoFixe && L.chapo ? L.chapo : rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
   const gLogo = G_LOGO;
   const gBouton = (cls = '') => `<a class="g-badge ${cls}" href="${esc(gUrl)}" target="_blank" rel="noopener">${gLogo}<span class="g-n">${esc(G.note || '4,9')}</span><span class="g-s"><i aria-hidden="true">★★★★★</i><small>${G.nombre ? `${esc(G.nombre)} avis Google` : 'Avis Google'}</small></span><span class="g-go">Lire les avis ${icon.arrow}</span></a>`;
-  const B = { photo: x.bandeauPhoto || x.photo, video: x.bandeauVideo ?? x.video ?? '', poster: x.bandeauPoster || '', position: x.bandeauPosition || '' };
+  const B = { photo: /* photo Pexels du bandeau prise en 2400 px (nette sur grand écran) */ String(x.bandeauPhoto || x.photo || x.photoAccueil || '').replace(/^(https:\/\/images\.pexels\.com\/.*[?&]w=)1[0-9]{3}\b/, '$12400'), video: x.bandeauVideo ?? x.video ?? '', poster: x.bandeauPoster || '', position: x.bandeauPosition || '' };
   const media = B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted${L.suite?.length ? '' : ' loop'} playsinline preload="metadata" aria-hidden="true" data-autoplay></video>${(L.suite || []).map(([v, p]) => `<video class="lp-suite" src="${esc(v)}" poster="${esc(p || '')}" muted playsinline preload="metadata" aria-hidden="true" data-suite></video>`).join('')}`
     : img(B.photo, '', '', 'fetchpriority="high"' + bandeauSrcset(B.photo)).replace(' loading="lazy"', '');
@@ -1174,7 +1217,7 @@ function pageLanding(c, r, x) {
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} formules · tarifs TTC</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
-    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
+    : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -1191,16 +1234,21 @@ function pageLanding(c, r, x) {
     <div class="lp-ig-g${instaL.length < 6 ? ' n3' : ''}${L.anime ? ' kb-ig' : ''}">${instaL.map(([src, alt]) => `<a href="${esc(R.instagram)}" target="_blank" rel="noopener" aria-label="${esc(alt)} · Instagram">${img(src, alt)}</a>`).join('')}</div></section>` : '';
   /* produits à l'unité (entrées, plats, accompagnements, desserts, divers) ; juste sous « Nos buffets » si L.uniteApresBuffets
      (page antillaise, Jean-Luc 2026-11-30), sinon après les avis, l'équipe et Instagram */
-  const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
-  ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
+  /* boutons Végan / Végétarien / Les deux (Produits végétariens et véganes) : filtre de public/js/site.js (« boutique », data-shop) */
+  const prodsU = blocs.flatMap(b => b[2]);
+  const regimes = L.regimes ? `<div class="regimes" role="group" aria-label="Choisir les produits"><p class="regimes-q">Que recherchez-vous ?</p>
+    <div class="regimes-b"><button type="button" data-regime-f="vegan" aria-pressed="false">🌱 Végan uniquement <b class="nb">${prodsU.filter(p => p.regime === 'vegan').length}</b></button><button type="button" data-regime-f="vegetarien" aria-pressed="false">🌿 Végétarien <small>(lait, œufs, fromage)</small> <b class="nb">${prodsU.filter(p => p.regime === 'vegetarien').length}</b></button><button type="button" class="on" data-regime-f="" aria-pressed="true">Les deux <b class="nb">${prodsU.length}</b></button></div></div>` : '';
+  const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}${L.regimes ? ' data-shop' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
+  ${regimes}${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
   const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
   const body = `${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
-${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
+${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
-  return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
+  const SA = x.seoAuto || {}, aLaMain = (v, a, i) => v && v !== a && v !== (L.seoAncien || [])[i]; /* texte tapé dans le back-office : il gagne toujours */
+  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
