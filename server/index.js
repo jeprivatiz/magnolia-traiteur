@@ -4618,7 +4618,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   async function pcParJourPlateau() {
     const c = await cat.get(), m = new Map();
     for (const { data: d } of await store.list('devis')) {
-      if (!d || d.statut !== 'accepte' || !d.evenement?.date) continue;
+      if (!d || d.statut !== 'accepte' || !d.evenement?.date || d.plateauxArchive || d.plateauxSupprime) continue;
       for (const l of d.lignes || []) {
         if (!PCMD.estPlateau(c.bySlug.get(l.produit))) continue;
         const n = Number(l.qte) || 0; if (!n) continue;
@@ -5281,7 +5281,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const debut = await pcDebut(), c = await cat.get();
     const faits = new Set((await store.list('plateauxCommandes')).filter(x => x.data?.alerteLe).map(x => x.id));
     for (const { id, data: d } of await store.list('devis')) {
-      if (!d || d.statut !== 'accepte' || faits.has(d.id || id)) continue;
+      if (!d || d.statut !== 'accepte' || faits.has(d.id || id) || d.plateauxArchive || d.plateauxSupprime) continue;
       const quand = d.signature?.at || d.accordManuel?.at || d.accepteLe || d.updatedAt || d.createdAt || '';
       if (quand < debut || !PCMD.estCommandePlateaux(d, c.bySlug)) continue;
       await alerterPlateaux(d.id || id).catch(e => log.error?.('[plateaux repas]', e));
@@ -5293,7 +5293,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (await store.get('plateauxRecap/' + demain)) return;
     const reg = await pcReglages(), P = reg.personnes.filter(p => p.actif !== false && p.recap);
     if (reg.actif === false || !P.length) return;
-    const cmds = (await pcListe()).filter(x => x.cmd.statut === 'accepte' && x.cmd.date === demain).map(x => x.cmd);
+    const cmds = (await pcListe()).filter(x => x.cmd.statut === 'accepte' && x.cmd.date === demain && !x.cmd.archive).map(x => x.cmd);
     const envois = [];
     if (cmds.length) for (const p of P) {
       const L = cmds.map(k => PCMD.pourPersonne(k, p)).filter(k => k.plateaux.length);
@@ -5312,9 +5312,9 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const F = new Map(fiches.map(x => [x.id, x.data]));
     const out = [];
     for (const { id, data: d } of dv) {
-      if (!d || !['envoye', 'accepte'].includes(d.statut) || !PCMD.estCommandePlateaux(d, c.bySlug)) continue;
+      if (!d || !['envoye', 'accepte'].includes(d.statut) || d.plateauxSupprime || !PCMD.estCommandePlateaux(d, c.bySlug)) continue;
       const x = await pcCommande(d.id || id);
-      if (x) out.push({ cmd: x.cmd, fiche: F.get(d.id || id) || null, demandeId: d.demandeId || '' });
+      if (x) out.push({ cmd: { ...x.cmd, archive: d.plateauxArchive?.le || '' }, fiche: F.get(d.id || id) || null, demandeId: d.demandeId || '' });
     }
     return out.sort((a, b) => String(a.cmd.date || '9999').localeCompare(String(b.cmd.date || '9999')));
   }
@@ -5331,7 +5331,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const c = await cat.get(), reg = await pcReglages();
     const L = await pcListe(), auj = aujourdhui();
     const jours = new Map();
-    for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
+    for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj && !x.cmd.archive) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
       aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), compte: CMDP.compteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte, sansStockMasques: !!c.reglages.plateauxSansStockMasques,
       vitrine: c.produits.filter(p => PCMD.estPlateau(p) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture, masque: p.statut === 'masque' && !p.enRupture })).sort((a, b) => (a.masque - b.masque) || (a.rupture - b.rupture)),
@@ -5349,6 +5349,45 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       livreurs: await plLivreurs(),
       plateauDuJour: { ...pdjDoc, champs: PDJM.CHAMPS, slug: PDJM.DU_JOUR_SLUG },
     });
+  }));
+  /* archiver des commandes cochées, puis les supprimer depuis « Archivées » (Jean-Luc, 2026-12-05).
+     Archiver = retirée de la liste, du récap, de la capacité et des alertes ; le devis ne bouge pas, on peut la remettre.
+     Supprimer (archivées seulement) : devis pas signé et sans facture → effacé (corbeille) ;
+     devis signé ou facturé → gardé pour la compta et l'historique du client, mais plus jamais montré dans Plateaux repas. */
+  const pcIds = b => [...new Set((Array.isArray(b?.ids) ? b.ids : []).map(String).filter(x => /^[\w-]{1,80}$/.test(x)))].slice(0, 500);
+  A.post('/plateaux/archiver', sameSite, json, wrap(async (req, res) => {
+    const ids = pcIds(req.body), on = req.body?.on !== false;
+    if (!ids.length) return res.status(400).json({ error: 'Cochez au moins une commande.' });
+    let n = 0;
+    for (const id of ids) {
+      const d = await store.get('devis/' + id);
+      if (!d || !(await voitDoc(req, 'devis', id))) continue;
+      if (on) d.plateauxArchive = { le: new Date().toISOString(), par: req.ctx.name || '' }; else delete d.plateauxArchive;
+      await store.set('devis/' + id, d); n++;
+      audit(req.ctx, on ? 'plateaux repas : commande archivée' : 'plateaux repas : commande remise', 'devis/' + id, d.numero || '');
+    }
+    res.json({ ok: true, n });
+  }));
+  A.post('/plateaux/supprimer', sameSite, json, wrap(async (req, res) => {
+    if (!req.ctx.droits.effacerDevis) return refus(res, 'effacerDevis');
+    const ids = pcIds(req.body);
+    if (!ids.length) return res.status(400).json({ error: 'Cochez au moins une commande archivée.' });
+    const factures = new Set((await store.list('factures')).map(f => f.data?.devisId).filter(Boolean));
+    let effaces = 0, gardes = 0;
+    for (const id of ids) {
+      const d = await store.get('devis/' + id);
+      if (!d || !d.plateauxArchive || !(await voitDoc(req, 'devis', id))) continue;
+      if (d.statut === 'accepte' || factures.has(id)) {
+        d.plateauxSupprime = { le: new Date().toISOString(), par: req.ctx.name || '' };
+        await store.set('devis/' + id, d); gardes++;
+        audit(req.ctx, 'plateaux repas : commande supprimée de la liste (devis signé gardé)', 'devis/' + id, d.numero || '');
+      } else {
+        await store.set('_corbeille/devis-' + id + '-' + Date.now(), { path: 'devis/' + id, data: d, par: req.ctx.name, at: new Date().toISOString() });
+        await store.delete('devis/' + id); effaces++;
+        audit(req.ctx, 'plateaux repas : commande supprimée (corbeille)', 'devis/' + id, d.numero || '');
+      }
+    }
+    res.json({ ok: true, effaces, gardes });
   }));
   A.put('/plateaux/reglages', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const c = await cat.get();

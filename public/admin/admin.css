@@ -4097,3 +4097,13 @@ span.pl-tag { cursor: default; }
 .pl-compteur span { font-size: 1.05em; }
 .pl-compteur span b { font-size: 1.2em; color: #1f3a2e; }
 .pl-compteur small { flex-basis: 100%; }
+/* Plateaux repas : cases à cocher, archiver / supprimer (Jean-Luc, 2026-12-05) */
+.pl-table th.pl-ck, .pl-table td.pl-ck { width: 34px; padding-right: 0; }
+.pl-ck input[type=checkbox], .pl-actions input[type=checkbox] { width: 20px; height: 20px; accent-color: #1f3a2e; background: #fff; cursor: pointer; }
+.pl-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 10px; padding: 8px 12px; background: #fffdf6; border: 1px solid #e2d6b4; border-radius: 10px; }
+.pl-actions .chk { font-weight: 600; color: #1f3a2e; }
+.pl-actions .pl-nsel { flex: 1; }
+.pl-actions .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.pl-actions .pl-suppr { background: #b3261e; color: #fff; border-color: #b3261e; }
+.pl-table th.pl-ck, .pl-table td.pl-ck { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border: 0 !important; }
+.pl-table tr.pl-np td.pl-ck + td { box-shadow: inset 4px 0 0 #b3261e; }
