@@ -786,12 +786,13 @@
     if (PL.gfFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); PL.gfFocus = false; }
   }
   /* moyens de paiement proposés sur le site pour les plateaux : espèces (Jean-Luc, 2026-12-01) et virement (2026-12-03) */
-  const plPayEtat = d => [d.carte ? 'Carte' : '', d.virement ? 'Virement' : '', d.especes ? 'Espèces' : ''].filter(Boolean).join(' + ') || 'Client en compte seulement';
+  const plPayEtat = d => [d.carte ? 'Carte' : '', d.virement ? 'Virement' : '', d.especes ? 'Espèces' : '', d.compte ? 'Client en compte' : ''].filter(Boolean).join(' + ') || 'Aucun';
   const plEspeces = d => `<section class="box pl-esp" data-plx="especes" data-resume="${plPayEtat(d)}"><h2>💳 Moyens de paiement proposés sur le site</h2>
-      <p class="muted sm">Cochez ou décochez : le choix apparaît ou disparaît aussitôt de la commande de plateaux sur le site. Le paiement « client en compte » reste toujours proposé.</p>
+      <p class="muted sm">Cochez ou décochez : le choix apparaît ou disparaît aussitôt de la commande de plateaux sur le site.</p>
       <p><label class="chk"><input type="checkbox" id="plcarte"${d.carte ? ' checked' : ''}> <b>💳 Proposer le paiement par carte bancaire</b></label> <span class="pill ${d.carte ? 'd-accepte' : 'd-refuse'}" id="plcarteetat">${d.carte ? 'Activé' : 'Désactivé'}</span><br><small class="muted">${d.carteLien ? 'Le client paie par le lien de paiement enregistré dans Mon entreprise › Banque et paiement.' : '⚠ Aucun lien de paiement enregistré dans Mon entreprise › Banque et paiement : tant qu’il manque, la carte s’affiche « Bientôt disponible ».'}</small></p>
       <p><label class="chk"><input type="checkbox" id="plvir"${d.virement ? ' checked' : ''}> <b>🏦 Proposer le paiement par virement instantané</b></label> <span class="pill ${d.virement ? 'd-accepte' : 'd-refuse'}" id="plviretat">${d.virement ? 'Activé' : 'Désactivé'}</span></p>
-      <p><label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>💵 Proposer le paiement en espèces à la livraison</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span><br><small class="muted">Le client paie le livreur (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC.</small></p></section>`;
+      <p><label class="chk"><input type="checkbox" id="plesp"${d.especes ? ' checked' : ''}> <b>💵 Proposer le paiement en espèces à la livraison</b></label> <span class="pill ${d.especes ? 'd-accepte' : 'd-refuse'}" id="plespetat">${d.especes ? 'Activé' : 'Désactivé'}</span><br><small class="muted">Le client paie le livreur (« Merci de prévoir l’appoint si possible »), jusqu’à 1 000 € TTC.</small></p>
+      <p><label class="chk"><input type="checkbox" id="plcpt"${d.compte ? ' checked' : ''}> <b>🧾 Proposer le paiement client en compte</b></label> <span class="pill ${d.compte ? 'd-accepte' : 'd-refuse'}" id="plcptetat">${d.compte ? 'Activé' : 'Désactivé'}</span><br><small class="muted">Facture payable à 30 jours. Seuls les clients en compte autorisés peuvent l’utiliser : ils tapent le code de leur compte, et la commande est refusée si le compte est bloqué ou si le plafond est dépassé.</small></p></section>`;
   function plCommandes(d) {
     const auj = d.aujourdhui, F = PL.filtre;
     const L = d.commandes.filter(c => F === 'tout' ? true : F === 'passe' ? c.date && c.date < auj : !c.date || c.date >= auj);
@@ -1619,6 +1620,11 @@
     $('#plvir')?.addEventListener('change', async e => {
       const on = e.target.checked;
       try { const r = await api(A + '/plateaux/virement', { method: 'PUT', body: { actif: on } }); PL.d.virement = r.virement; const t = $('#plviretat'); if (t) { t.textContent = r.virement ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.virement ? 'd-accepte' : 'd-refuse'); } toast(r.virement ? 'Paiement par virement proposé sur le site.' : 'Paiement par virement retiré du site.'); }
+      catch (err) { e.target.checked = !on; toast(err.message, true); }
+    });
+    $('#plcpt')?.addEventListener('change', async e => {
+      const on = e.target.checked;
+      try { const r = await api(A + '/plateaux/compte', { method: 'PUT', body: { actif: on } }); PL.d.compte = r.compte; const t = $('#plcptetat'); if (t) { t.textContent = r.compte ? 'Activé' : 'Désactivé'; t.className = 'pill ' + (r.compte ? 'd-accepte' : 'd-refuse'); } toast(r.compte ? 'Paiement client en compte proposé sur le site.' : 'Paiement client en compte retiré du site.'); }
       catch (err) { e.target.checked = !on; toast(err.message, true); }
     });
     $('#plesp')?.addEventListener('change', async e => {

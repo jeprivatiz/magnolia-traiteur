@@ -1553,6 +1553,7 @@ async function createApp(opts = {}) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date < CMDP.dateMin()) return res.status(400).json({ error: `Les plateaux se commandent la veille avant midi pour le lendemain : première livraison possible le ${dateFr(CMDP.dateMin())}.` });
       { const regle = CMDP.regleJour(b.date, lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).filter(p => PCMD.estPlateau(p) || CMDP.coffretAvecPlateaux(p)), p => PCMD.nomPlateau(p.titre)); if (regle) return res.status(409).json({ error: regle, complet: true }); }
       if (b.paiement === 'especes' && !CMDP.especesActif(c.reglages)) return res.status(400).json({ error: 'Le paiement en espèces n’est plus proposé : choisissez un autre moyen de paiement.' });
+      if (b.paiement === 'compte' && !CMDP.compteActif(c.reglages)) return res.status(400).json({ error: 'Le paiement client en compte n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (b.paiement === 'virement' && !CMDP.virementActif(c.reglages)) return res.status(400).json({ error: 'Le paiement par virement n’est plus proposé : choisissez un autre moyen de paiement.' });
       if (!['virement', 'carte', 'especes', 'compte'].includes(b.paiement) || (b.paiement === 'carte' && !(CMDP.carteActif(c.reglages) && CMDP.moyens(c.reglages).carte))) return res.status(400).json({ error: 'Choisissez votre moyen de paiement.' });
       if (!(b.cgv === true || b.cgv === '1' || b.cgv === 'on')) return res.status(400).json({ error: 'Merci d’accepter les conditions générales de vente.' });
@@ -4736,6 +4737,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement par carte ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
     res.json({ ok: true, carte: actif });
   }));
+  /* paiement client en compte proposé ou non sur le site (Jean-Luc, 2026-12-05), comme la carte, le virement et les espèces */
+  A.put('/plateaux/compte', sameSite, json, peut('equipe'), wrap(async (req, res) => {
+    const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...before, comptePlateaux: actif, updatedAt: new Date().toISOString() });
+    cat.invalidate(); audit(req.ctx, 'plateaux repas : paiement client en compte ' + (actif ? 'activé' : 'désactivé'), 'site/reglages');
+    res.json({ ok: true, compte: actif });
+  }));
   /* paiement par virement proposé ou non sur le site (Jean-Luc, 2026-12-03), comme les espèces */
   A.put('/plateaux/virement', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const actif = req.body?.actif === true, before = (await store.get('site/reglages')) || {};
@@ -5325,7 +5333,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const jours = new Map();
     for (const x of L) if (x.cmd.statut === 'accepte' && x.cmd.date >= auj) { if (!jours.has(x.cmd.date)) jours.set(x.cmd.date, []); jours.get(x.cmd.date).push(x.cmd); }
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte, sansStockMasques: !!c.reglages.plateauxSansStockMasques,
+      aujourdhui: auj, reglages: reg, especes: CMDP.especesActif(c.reglages), virement: CMDP.virementActif(c.reglages), carte: CMDP.carteActif(c.reglages), compte: CMDP.compteActif(c.reglages), carteLien: !!CMDP.moyens(c.reglages).carte, sansStockMasques: !!c.reglages.plateauxSansStockMasques,
       vitrine: c.produits.filter(p => PCMD.estPlateau(p) && !(p.moisPlateau || []).includes('aucun')).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, rupture: !!p.enRupture, masque: p.statut === 'masque' && !p.enRupture })).sort((a, b) => (a.masque - b.masque) || (a.rupture - b.rupture)),
       /* tous les plateaux, en vente, retirés ou masqués, avec leurs étiquettes : bulles de filtres du back-office (Jean-Luc, 2026-12-03) */
       gestion: (FM => c.produits.filter(p => PCMD.estPlateau(p) || CMDP.estCoffret(p)).map(p => ({ id: p.id || p.slug, slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null,
