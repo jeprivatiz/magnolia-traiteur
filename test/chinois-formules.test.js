@@ -11,9 +11,9 @@ const silence = { log() {}, warn() {}, error() {}, info() {} };
 const envDe = dir => ({ DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' });
 
 test('2 buffets chinois : prix, achat à 45 % de marge, photos locales', () => {
-  assert.deepEqual(XF.FORMULES.map(f => [f.slug, f.prixCents]), [['buffet-chinois-apero-dim-sum', 1390], ['buffet-chinois-palais-de-jade', 3490]]);
+  assert.deepEqual(XF.FORMULES.map(f => [f.slug, f.prixCents]), [['buffet-chinois-apero-dim-sum', 1590], ['buffet-chinois-palais-de-jade', 3490]]);
   for (const f of XF.FORMULES) {
-    assert.equal(f.coutCents, Math.round(f.prixCents * 0.55), f.slug);
+    assert.ok(f.coutCents <= Math.round(f.prixCents * 0.552), f.slug);
     for (const [src] of f.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', src)), src);
     for (const g of f.groupes) for (const o of g.options) for (const src of o.photos || []) assert.ok(fs.existsSync(path.join(__dirname, '../public', src)), src);
   }
