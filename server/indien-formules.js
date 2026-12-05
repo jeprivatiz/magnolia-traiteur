@@ -15,7 +15,7 @@ const I = '/site/c/indien-menus/', H = '/site/c/plateaux-repas/himalaya-hd/';
 const opt = (id, label, photos = []) => ({ id, label, supCents: 0, coutCents: null, min: null, supDevis: false, photos });
 const compris = (id, titre, items) => ({ id, titre, max: null, exact: false, facultatif: false, compris: true, options: items.map((l, i) => opt(id + (i + 1), l)) });
 const parPers = (id, titre, singulier, options, extra = {}) => ({
-  id, titre, singulier, max: options.length, exact: false, parPersonne: null, minParVariete: 5, uniteQuantite: null, aide: null,
+  id, titre, singulier, max: options.length, exact: false, parPersonne: null, minParVariete: 1, uniteQuantite: null, aide: null,
   facultatif: false, variantes: null, mode: 'quantites', horsPortee: true, resume: null, supDevis: false, options, ...extra,
 });
 
@@ -35,7 +35,7 @@ const FORMULES = [
     photos: [[H + 'samossas-tikka-ardoise.webp', 'Samoussas et poulet tikka servis sur ardoise'], [I + 'samossas-legumes.webp.webp', 'Samoussas aux légumes'], [I + 'oignon-bhajia-sans-logo-20261106.webp.webp', 'Oignon bhajia'], [I + 'chicken-tandoori.webp.webp', 'Poulet tandoori'], [I + 'gulab-jamun-sans-logo-20261106.webp.webp', 'Gulab jamun']],
     groupes: [
       compris('c', 'Compris dans la formule (par personne)', ['2 samoussas aux légumes', '2 samoussas au poulet', '2 bouchées de poulet tikka', '1 gulab jamun', 'Sauce yaourt à la menthe et chutney']),
-      parPers('beignets', 'Vos beignets', 'beignet', BEIGNETS, { parPieces: true, parPersonne: 3, uniteQuantite: 'pièces', aide: '3 beignets par personne, à répartir entre les recettes choisies, 5 beignets minimum pour chaque recette choisie.' }),
+      parPers('beignets', 'Vos beignets', 'beignet', BEIGNETS, { parPieces: true, parPersonne: 3, uniteQuantite: 'pièces', aide: '3 beignets par personne, à répartir librement entre les recettes choisies.' }),
     ],
     sections: [
       { note: '10 pièces par personne, livrées en plateaux prêts à poser.', apres: 'Livré avec sauce yaourt à la menthe et chutney.', items: ['2 samoussas aux légumes', '2 samoussas au poulet', '3 beignets (oignon bhajia, begnan pakora ou mix pakora)', '2 bouchées de poulet tikka', '1 gulab jamun'], titre: 'Vos 10 pièces', paragraphes: [] },
