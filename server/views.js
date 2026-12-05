@@ -314,7 +314,7 @@ function card(p, c, { rubNom = true, vedette = false, diapo = false, pave = '', 
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="btn btn-or">Découvrir et commander ${icon.arrow}</span></div></div>
   </a>`;
   return `<a class="card${require('./stock-plateaux').etat(p)?.epuise ? ' card-off' : ''}" href="${esc(href || prodHref(p))}" data-card${p.regime ? ` data-regime="${esc(p.regime)}"` : ''} data-rub="${esc([p.rubrique, ...(p.autresRubriques || [])].join(' '))}" data-prix="${p.prixCents ?? ''}" data-ordre="${p.ordre ?? 0}" data-titre="${esc(p.titre || '')}">
-    <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}${require('./stock-plateaux').etat(p)?.epuise ? '<span class="card-epuise">Tous nos plateaux ont été commandés</span>' : ''}</div>
+    <div class="card-img">${pave ? `<span class="card-pave">${esc(pave)}</span>` : ''}${p.video?.src ? `<video class="card-v" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(titreTexte(p.titre))}" poster="${esc(p.video.poster || ph?.src || '')}" data-vignette="${esc(p.video.src)}"></video>` : diapo || p.diapo ? cardDiapo(p, ph) : img(ph?.src, ph?.alt || titreTexte(p.titre))}${rubNom && r ? `<span class="tag">${esc(r.nom)}</span>` : ''}${regimeTag(p)}${require('./stock-plateaux').etat(p)?.epuise ? '<span class="card-epuise">Tous nos plateaux ont été commandés</span>' : ''}</div>
     <div class="card-b"><h3>${p.rubrique === 'plateaux-repas' ? avecDrapeau(titreHtml(p.titre)) : titreHtml(p.titre)}</h3><p>${esc(trunc(p.extrait, 110))}</p>${stockHtml(p)}
     <div class="card-f"><span class="prix">${esc(prix)} <small>${esc(unite)}</small></span><span class="more">Découvrir ${icon.arrow}</span></div></div>
   </a>`;
@@ -1432,6 +1432,7 @@ function propositionsDe(c, p, ctxPl = false) {
 }
 /* fiches dont la grande photo bouge doucement (zoom lent) et passe seule à la suivante toutes les 6 s, jusqu'au premier geste (Jean-Luc, 2026-11-29) */
 const GAL_ANIMEE = ['cocktails-buffets'];
+/* … et, fiche par fiche, celles qui portent galAnimee: true ; diapo: true = vignette en fondu de ses photos partout (Buffet apéro créole, 2026-12-05) */
 /* fiche produit en fenêtre (compositeurs, Jean-Luc 2026-11-29) : photos, prix, description, allergènes, sans quitter la page */
 function apercuProduit(c, p) {
   const photos = (p.photos || []).slice(0, 8);
@@ -1466,7 +1467,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
   const prixMax = gR && p.prixCents != null ? p.prixCents + Math.max(...gR.options.map(o => o.supCents || 0)) : null;
   const prixHaut = prixMax && prixMax !== p.prixCents ? `${euros(p.prixCents)} – ${euros(prixMax)}` : prixTxt;
   const media = `
-  <div class="gal${GAL_ANIMEE.includes(p.rubrique) ? ' gal-kb' : ''}" data-gal${GAL_ANIMEE.includes(p.rubrique) && photos.length + (p.video ? 1 : 0) > 1 ? ' data-gal-auto' : ''}>
+  <div class="gal${GAL_ANIMEE.includes(p.rubrique) || p.galAnimee ? ' gal-kb' : ''}" data-gal${(GAL_ANIMEE.includes(p.rubrique) || p.galAnimee) && photos.length + (p.video ? 1 : 0) > 1 ? ' data-gal-auto' : ''}>
     <div class="gal-main">${p.video ? `<video src="${esc(p.video.src)}" poster="${esc(p.video.poster || '')}" muted loop playsinline autoplay preload="metadata" data-gal-item></video>` : ''}
       ${photos.map((ph, i) => `<img src="${esc(ph.src)}" alt="${esc(ph.alt || titreTexte(p.titre))}" ${i || p.video ? 'loading="lazy" hidden' : ''} data-gal-item>`).join('')}
       ${!photos.length && !p.video ? img('', '') : ''}

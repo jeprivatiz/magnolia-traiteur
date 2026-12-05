@@ -32,11 +32,15 @@ const SERVICE = { note: null, apres: 'Le personnel de service et le pack traiteu
 const APERO_COMPRIS = compris('Compris dans la formule (par personne)', ['4 accras de morue', '1 boudin créole', '1 samoussa au poulet et 1 samoussa aux légumes', '1 mini bokit garni au poulet', '1 mini pâté antillais au bœuf', 'Piment']);
 const APERO_INFO = '- **Les 9 pièces** : 4 accras de morue, 1 boudin créole, 1 samoussa au poulet, 1 samoussa aux légumes, 1 mini bokit garni au poulet et 1 mini pâté antillais au bœuf.';
 
+/* Apéro créole en galerie animée (Jean-Luc, 2026-12-05) : vignette « Nos buffets » en fondu + zoom lent (cardDiapo, 4 premières photos)
+   accras → boudins → samoussas → mini bokit au poulet ; la fiche défile seule (galAnimee). Le plateau au boudin coupé reste dans la galerie. */
+const APERO_PHOTOS = [[M + 'accras-client-20261101.webp.webp', 'Accras de morue'], [M + 'boudins.webp.webp', 'Boudins créoles'], [M + 'samoussas.webp.webp', 'Samoussas'], [U + 'produit-25.webp.webp', 'Mini bokits garnis au poulet'], [U + 'produit-19.webp.webp', 'Plateau apéritif antillais : accras, boudins créoles et samoussas'], [U + 'produit-17.webp.webp', 'Mini pâtés antillais au bœuf']];
+
 const FORMULES = [
   {
     slug: 'buffet-antillais-apero-creole', titre: 'Buffet apéro créole — 9 pièces cocktail par personne', prixCents: 1090, coutCents: 709, ordre: 1.5,
     extrait: 'Le cocktail dînatoire des îles : 9 pièces par personne, accras, boudin créole, samoussas au poulet et aux légumes, mini bokit au poulet et mini pâté au bœuf, livrées en plateaux prêts à poser.',
-    photos: [[U + 'produit-19.webp.webp', 'Plateau apéritif antillais : accras, boudins créoles et samoussas'], [M + 'accras-client-20261101.webp.webp', 'Accras de morue'], [M + 'samoussas.webp.webp', 'Samoussas'], [M + 'boudins.webp.webp', 'Boudins créoles']],
+    photos: APERO_PHOTOS, diapo: true, galAnimee: true,
     groupes: [
       APERO_COMPRIS,
     ],
@@ -103,6 +107,7 @@ const fiche = (f, now) => {
     extrait: f.extrait, description: [f.extrait], sousPhoto: sousPhoto(f), sousPhotoAuto: false,
     seoTitre: '', seoDescription: '', /* textes Google posés automatiquement au démarrage (et améliorables par l'IA) */
     photos: f.photos.map(([src, alt]) => ({ src, alt })), photoBuffet: f.photos[0][0], video: null, sansVideo: true,
+    ...(f.diapo ? { diapo: true } : {}), ...(f.galAnimee ? { galAnimee: true } : {}),
     groupes: f.groupes, variantes: [], sections: f.sections, details: [], propositions: f.propositions || [],
     regles: { ...REGLES }, ordre: f.ordre, statut: 'visible', maison: true, tva: 10,
     allergenes: f.allergenes, allergenesAuto: false, regime: '', aCompleter: false, creeLe: now, createdAt: now, updatedAt: now,
@@ -181,4 +186,16 @@ async function aperoCreoleFixe(store) {
   return true;
 }
 
-module.exports = { aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+async function aperoCreoleGalerie(store) {
+  if (await store.get('_migr/aperoCreoleGalerie1')) return false;
+  const p = await store.get('produits/buffet-antillais-apero-creole');
+  if (p) {
+    const base = APERO_PHOTOS.map(([src, alt]) => ({ src, alt }));
+    const autres = (p.photos || []).filter(ph => ph?.src && !base.some(b => b.src === ph.src)); /* photos ajoutées par Jean-Luc gardées, après */
+    await store.set('produits/buffet-antillais-apero-creole', { ...p, photos: [...base, ...autres], photoBuffet: base[0].src, diapo: true, galAnimee: true, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/aperoCreoleGalerie1', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
