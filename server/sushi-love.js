@@ -32,4 +32,41 @@ async function sushiLove(store) {
   return !!p;
 }
 
-module.exports = { sushiLove, SLUG, COMPO, SOUS_PHOTO };
+/* Plateau de sushis gourmet en assortiment (Jean-Luc, 2026-12-05) : passe à 39 pièces, sa composition en puces sous la photo
+   et dans le cadre Composition ; « 38 pièces » corrigé dans les textes de la fiche. Back-office seulement : fournisseur
+   principal Auchan, nom chez lui « Plateau de sushi gourmet ». L'adresse de la fiche (…-38-pieces) ne change pas. Une fois (_migr/sushiGourmet1). */
+const GOURMET = 'plateau-japonais-38-pieces';
+const COMPO_GOURMET = [
+  '4 sushis saumon',
+  '3 sushis crevette',
+  '4 californias végétariens oignons frits',
+  '4 makis avocat',
+  '4 makis fromage ciboulette',
+  '4 makis thon cuit mayonnaise shichimi',
+  '8 californias thon cuit mayonnaise',
+  '4 makis concombre',
+  '4 californias surimi oignons frits',
+];
+const SOUS_PHOTO_GOURMET = ['**Dans le plateau (39 pièces) :**', ...COMPO_GOURMET.map(x => '- ' + x)];
+const en39 = v => typeof v === 'string' ? v.replace(/\b38 pièces\b/g, '39 pièces') : Array.isArray(v) ? v.map(en39) : v;
+
+async function sushiGourmet(store) {
+  if (await store.get('_migr/sushiGourmet1')) return false;
+  const p = await store.get('produits/' + GOURMET);
+  if (p) {
+    const autres = (Array.isArray(p.fournisseurs) ? p.fournisseurs : []).filter(x => String(x).trim().toLowerCase() !== 'auchan');
+    const comp = { titre: 'Composition (39 pièces)', items: COMPO_GOURMET.slice() };
+    const sections = (p.sections || []).map(s => (/^Composition/i.test(s.titre || '') ? { ...s, ...comp } : s));
+    await store.set('produits/' + GOURMET, {
+      ...p, extrait: en39(p.extrait), description: en39(p.description), seoTitre: en39(p.seoTitre), seoDescription: en39(p.seoDescription),
+      contenuPortion: en39(p.contenuPortion),
+      sousPhoto: SOUS_PHOTO_GOURMET.slice(), sousPhotoAuto: false,
+      sections: sections.some(s => /^Composition/i.test(s.titre || '')) ? sections : [comp, ...sections],
+      fournisseurs: ['Auchan', ...autres], fournisseur: undefined, nomFournisseur: 'Plateau de sushi gourmet', updatedAt: new Date().toISOString(),
+    });
+  }
+  await store.set('_migr/sushiGourmet1', { at: new Date().toISOString(), fiche: !!p });
+  return !!p;
+}
+
+module.exports = { sushiLove, sushiGourmet, SLUG, COMPO, SOUS_PHOTO, GOURMET, COMPO_GOURMET };

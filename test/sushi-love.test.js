@@ -21,3 +21,16 @@ test('le nom Sushi Love n’apparaît jamais sur la page du site', () => {
   const V = require('../server/views');
   assert.ok(!/Sushi Love|Auchan/.test(JSON.stringify(Object.keys(V))));
 });
+
+test('plateau de sushis gourmet : 39 pièces, Auchan et son nom chez lui, une fois', async () => {
+  const st = memStore({ ['produits/' + SL.GOURMET]: { slug: SL.GOURMET, extrait: '38 pièces · pour 8 à 9 personnes', description: ['38 pièces, pour 8 à 9 personnes.'], sections: [{ titre: 'Composition (38 pièces)', items: ['x'] }] } });
+  assert.strictEqual(await SL.sushiGourmet(st), true);
+  const p = st.m.get('produits/' + SL.GOURMET);
+  assert.strictEqual(SL.COMPO_GOURMET.reduce((n, l) => n + parseInt(l, 10), 0), 39);
+  assert.match(p.extrait, /^39 pièces/); assert.match(p.description[0], /^39 pièces/);
+  assert.deepStrictEqual(p.sections[0], { titre: 'Composition (39 pièces)', items: SL.COMPO_GOURMET });
+  assert.deepStrictEqual(p.fournisseurs, ['Auchan']);
+  assert.strictEqual(p.nomFournisseur, 'Plateau de sushi gourmet');
+  assert.strictEqual(p.sousPhoto.filter(l => l.startsWith('- ')).length, 9);
+  assert.strictEqual(await SL.sushiGourmet(st), false);
+});
