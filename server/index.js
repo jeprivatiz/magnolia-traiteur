@@ -6145,6 +6145,20 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     }
     await store.set('_migr/chinoisSaladeFruits1', { at: new Date().toISOString() });
   }
+  /* Jean-Luc (2026-12-05) : « Nems aux crevettes » et « Nems au poulet » avaient la même photo (deux recadrages du même cliché).
+     Nouvelle photo pour les nems aux crevettes : nems coupés en deux, farce aux crevettes visible, sauce et salade
+     (Pexels 34767648, recadrée). Seulement si la fiche a encore l'ancienne photo ; une fois. */
+  if (!(await store.get('_migr/nemsCrevettesPhoto1'))) {
+    const ANC = /\/site\/c\/chinois-menus\/nems-crevettes\.webp/, NEUVE = '/site/c/chinois-menus/nems-crevettes-pexels-34767648.webp';
+    let n = 0;
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!(p.photos || []).some(f => ANC.test(f?.src || ''))) continue;
+      await store.set('produits/' + id, { ...p, photos: p.photos.map(f => ANC.test(f?.src || '') ? { ...f, src: NEUVE, alt: 'Nems aux crevettes coupés, farce aux crevettes, sauce et salade' } : f), updatedAt: new Date().toISOString() });
+      n++;
+    }
+    await store.set('_migr/nemsCrevettesPhoto1', { at: new Date().toISOString(), fiches: n });
+    if (n) console.log(`[demarrage] Nems aux crevettes : nouvelle photo posée sur ${n} fiche(s)`);
+  }
 
   /* plateaux repris des descriptions des cocktails et buffets (Jean-Luc, 2026-12-03), une seule fois : plateaux manquants créés
      « à vérifier » et cochés dans les formules qui les citent ; le récap est montré en haut de Gestion des plateaux */
