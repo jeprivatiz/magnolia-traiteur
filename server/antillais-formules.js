@@ -248,4 +248,20 @@ async function miniBokitNoel350(store) {
   return true;
 }
 
-module.exports = { miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+/* Plateau de 20 mini bokits à 65 € TTC au lieu de 85 € (Jean-Luc, 2026-12-05, choix « Mettre 65 € ») : un peu moins cher que
+   20 mini bokits à l'unité (70 €). Prix d'achat inchangé. Une fois (_migr/plateauBokits65). */
+async function plateauBokits65(store) {
+  if (await store.get('_migr/plateauBokits65')) return false;
+  const p = await store.get('produits/plateau-de-20-mini-bokits');
+  if (p && p.prixCents === 8500) {
+    const fix = v => typeof v === 'string' ? v.replace(/\b85(,00)?\s?€/g, '65 €') : Array.isArray(v) ? v.map(fix) : v;
+    const q = { ...p, prixCents: 6500, prixTexte: p.prixTexte ? fix(p.prixTexte) : p.prixTexte, updatedAt: new Date().toISOString() };
+    for (const k of ['extrait', 'description', 'sousPhoto', 'seoTitre', 'seoDescription']) q[k] = fix(p[k]);
+    if (p.seoAuto) q.seoAuto = Object.fromEntries(Object.entries(p.seoAuto).map(([k, v]) => [k, fix(v)]));
+    await store.set('produits/plateau-de-20-mini-bokits', q);
+  }
+  await store.set('_migr/plateauBokits65', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { plateauBokits65, miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
