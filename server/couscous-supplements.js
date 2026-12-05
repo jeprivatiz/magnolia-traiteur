@@ -153,9 +153,10 @@ async function sansCreditCouscous(store) {
 
 /* Poids par personne (Jean-Luc, 2026-12-05), affichés sur les cartes « Nos formules couscous » et sur les fiches. Une fois. */
 /* rectifiés par Jean-Luc le même jour (végétarien, 1 viande, royal) : reprise _migr/couscousPoids2 */
-const POIDS = { 'couscous-vegetarien': '350 à 400 g', 'couscous-une-viande': '400 à 450 g', 'couscous-mixte': '450 à 550 g', 'couscous-royal': '550 à 700 g' };
+/* 3e version (Jean-Luc, 2026-12-05) : reprise _migr/couscousPoids3 */
+const POIDS = { 'couscous-vegetarien': '350 à 400 g', 'couscous-une-viande': '400 à 550 g', 'couscous-mixte': '550 à 650 g', 'couscous-royal': '650 à 800 g' };
 async function poidsCouscous(store) {
-  if (await store.get('_migr/couscousPoids2')) return false;
+  if (await store.get('_migr/couscousPoids3')) return false;
   const now = new Date().toISOString();
   for (const [slug, poids] of Object.entries(POIDS)) {
     const p = await store.get('produits/' + slug); if (!p) continue;
@@ -167,6 +168,7 @@ async function poidsCouscous(store) {
   }
   await store.set('_migr/couscousPoids1', { at: now });
   await store.set('_migr/couscousPoids2', { at: now });
+  await store.set('_migr/couscousPoids3', { at: now });
   return true;
 }
 
