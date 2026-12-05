@@ -150,4 +150,17 @@ async function perlesCoco(store) {
   return true;
 }
 
-module.exports = { creerFormulesChinoises, margesFormulesChinoises, perlesCoco, renommerBuffetsChinois, NOMS, FORMULES, MIN };
+/* … et les textes de la fiche (« à la pièce, dès 5 unités », écrits avant) disent maintenant « à la portion, dès 5 portions ». Une fois. */
+async function perlesCocoTextes(store) {
+  if (await store.get('_migr/perlesCoco2')) return false;
+  const p = await store.get('produits/perles-coco-chinois');
+  if (p) {
+    const t = v => typeof v === 'string' ? v.replace(/à la pièce/g, 'à la portion').replace(/(dès|à partir de|minimum)\s+5\s+(unités|pièces)/gi, '$1 5 portions').replace(/la pièce/g, 'la portion').replace(/(^|[^\d,])(1|1,00|1,50) €/g, '$13,50 €')
+      : Array.isArray(v) ? v.map(t) : v;
+    await store.set('produits/perles-coco-chinois', { ...p, extrait: t(p.extrait), description: t(p.description), sousPhoto: t(p.sousPhoto), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/perlesCoco2', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { creerFormulesChinoises, margesFormulesChinoises, perlesCoco, perlesCocoTextes, renommerBuffetsChinois, NOMS, FORMULES, MIN };
