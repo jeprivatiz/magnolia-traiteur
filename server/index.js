@@ -995,6 +995,7 @@ async function createApp(opts = {}) {
   await require('./coffrets-photos').initCharcuteries5(store);
   await require('./coffrets-photos').initSushis75(store);
   await require('./coffrets-photos').initBonbons79(store);
+  await require('./landings-rubriques').init(store); // Coffrets et plateaux à partager, Animations salées et sucrées en pages d'arrivée (2026-12-05)
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
   if (!(await store.get('_migr/bokitsBuffet'))) {

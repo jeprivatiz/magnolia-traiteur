@@ -993,6 +993,87 @@ const LANDINGS = {
     autre: ['/cocktails-buffets', 'Découvrir aussi nos cocktails et buffets'],
     fin: 'Prêt à passer à table ?',
   },
+  /* Coffrets et plateaux à partager en page d'arrivée Google Ads (Jean-Luc, 2026-12-05 : « Coffrets et plateaux à partager »
+     dans le titre ; adresse /coffrets-plateaux gardée). Deux sections : coffrets, puis plateaux (selon l'unité de la fiche). */
+  'coffrets-plateaux': {
+    surtitre: 'Coffrets et plateaux · par Magnolia Traiteur',
+    signature: 'Prêts à poser sur la table, chacun se sert',
+    chapo: 'Coffrets du monde, plateaux de mini-burgers, de wraps, de fromages ou de charcuteries : livrés prêts à partager, sans service ni installation.',
+    groupes: liste => {
+      const coffret = p => /coffret/i.test(p.unite || '') || (!/plateau/i.test(p.unite || '') && /^coffret/i.test(String(p.titre || '').replace(/<[^>]*>/g, '')));
+      return [['coffrets-a-partager', 'Nos coffrets à partager', liste.filter(coffret)], ['plateaux-a-partager', 'Nos plateaux à partager', liste.filter(p => !coffret(p))]].filter(b => b[2].length);
+    },
+    uniteApresBuffets: true,
+    uniteSurtitre: 'À partager',
+    uniteTitre: 'Choisissez vos coffrets et vos plateaux',
+    voir: 'Voir nos coffrets et plateaux',
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison en Île-de-France'], ['{n}', 'coffrets et plateaux']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Coffrets antillais, italien, libanais, chinois', 'Mini-burgers, wraps, fromages, charcuteries', 'Livrés prêts à partager', 'Livraison 7 j/7'],
+    /* avis du site sur les coffrets et les plateaux (ids mt_ = data/avis-magnolia.json) ; 51532 cite les coffrets Magnolia */
+    avis: ['mt_51532', 'mt_45722', 'mt_41523', 'mt_40514', 'mt_27756', 'mt_51852'],
+    avisTitre: 'Ils ont partagé nos coffrets',
+    equipe: {
+      photo: '/site/c/coffret-bois-9-cases.webp',
+      surtitre: 'Sans service ni installation',
+      titre: 'Le buffet, déjà prêt dans sa boîte',
+      texte: ['Chaque coffret est garni à la main dans notre laboratoire de Villebon-sur-Yvette : on l’ouvre, on le pose sur la table, et chacun se sert. Nos plateaux de mini-burgers, de wraps, de mini-clubs, de fromages ou de charcuteries suivent la même idée.', 'Pour une réunion, un séminaire, un anniversaire ou un apéritif entre amis, nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
+      points: ['Livrés prêts à servir', 'Pour 8 à 12 personnes par coffret', 'À marier avec nos buffets et nos plateaux repas', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/plateaux-repas', 'Découvrir aussi nos plateaux repas individuels'],
+    fin: 'Prêt à régaler vos invités ?',
+  },
+  /* Animations salées en page d'arrivée Google Ads (Jean-Luc, 2026-12-05) */
+  'animations-salees': {
+    surtitre: 'Animations culinaires · par Magnolia Traiteur',
+    signature: 'Le chef cuisine devant vos invités',
+    chapo: 'Pizzaïolo et son four, pâtes flambées dans la meule de parmesan, barbecue, chef sushi, bar à huîtres, Saint-Jacques à la plancha : le repas devient un spectacle.',
+    blocTitre: 'Nos animations salées',
+    voir: 'Voir nos animations',
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['{n}', 'animations salées']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Pizzaïolo, barbecue, chef sushi, plancha', 'Cuisiné sous les yeux de vos invités', 'Livraison 7 j/7', 'Mariages · anniversaires · soirées d’entreprise'],
+    /* avis du site qui parlent d'animations, de pizzas et de soirées (ids mt_ = data/avis-magnolia.json) ; 50859 = pizza party */
+    avis: ['mt_50859', 'mt_40864', 'mt_40718', 'mt_59529', 'mt_51888', 'mt_51843'],
+    avisTitre: 'Ils ont vu le chef en action',
+    equipe: {
+      video: '/site/v/animations/show.mp4', poster: '/site/v/animations/show.jpg',
+      surtitre: 'Le spectacle dans l’assiette',
+      titre: 'Un chef qui cuisine sous vos yeux',
+      texte: ['Nos cuisiniers arrivent avec leur matériel (four à pizza, barbecue, plancha, meule de parmesan) et préparent tout devant vos invités, qui se servent chaud et échangent avec le chef.', 'Nous intervenons 7 jours sur 7 sur Paris et toute l’Île-de-France, pour un mariage, un anniversaire, un séminaire ou une soirée d’entreprise.'],
+      points: ['Chef et matériel compris', 'Servi chaud, à volonté selon la formule', 'À marier avec un cocktail ou un buffet', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/douceurs', 'Découvrir aussi nos animations sucrées'],
+    fin: 'Prêt à mettre le feu à votre soirée ?',
+  },
+  /* Animations sucrées & desserts en page d'arrivée Google Ads (Jean-Luc, 2026-12-05) : les sections de la rubrique
+     dans leur ordre (animations, corbeilles, pièces montées, desserts…), buffets compris, juste sous le bandeau */
+  douceurs: {
+    surtitre: 'Animations sucrées · par Magnolia Traiteur',
+    signature: 'Le sucré en spectacle',
+    chapo: 'Fontaine à chocolat, crêpes, gaufres, barbe à papa, churros, pièces montées et corbeilles de fruits : la fête se termine en beauté.',
+    sections: true,
+    buffetsDansSections: true, // « Nos buffets » reste à sa place parmi les sections (pas en tête de page)
+    uniteApresBuffets: true,
+    uniteSurtitre: 'Nos douceurs',
+    uniteTitre: 'Animations, desserts et pièces montées',
+    voir: 'Voir nos douceurs',
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['{n}', 'douceurs au choix']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Crêpes, gaufres, barbe à papa, fontaine à chocolat', 'Pièces montées et corbeilles de fruits', 'Livraison 7 j/7', 'Mariages · anniversaires · baptêmes · entreprises'],
+    /* avis du site qui parlent de desserts et de gâteaux (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_53702', 'mt_46691', 'mt_25466', 'mt_49845', 'mt_53575', 'mt_51604'],
+    avisTitre: 'Ils ont fini la fête en douceur',
+    equipe: {
+      video: '/site/v/animations/crepes.mp4', poster: '/site/v/animations/crepes.jpg',
+      surtitre: 'Pour les petits et les grands',
+      titre: 'Des douceurs préparées devant vos invités',
+      texte: ['Crêpes et gaufres minute, barbe à papa, churros, pop-corn ou fontaine à chocolat : nos animations sucrées sont installées et servies par notre équipe, au milieu de vos invités.', 'Nos desserts et pièces montées arrivent prêts à être découpés. Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
+      points: ['Animateur et matériel compris', 'Desserts prêts à découper', 'Pièces montées pour mariages et baptêmes', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/animations-salees', 'Découvrir aussi nos animations salées'],
+    fin: 'Prêt à régaler vos invités ?',
+  },
   /* Plateaux de fruits de mer en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : sous le bandeau, la sélection
      habituelle avec la photo du présentoir (plateau3dHtml, qui flotte doucement sans tourner, 2026-12-05), puis avis, écailler, Instagram */
   'grand-large': {
@@ -1073,10 +1154,10 @@ function pageLanding(c, r, x) {
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
   const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => rub ? ordreDans(a, r.slug) - ordreDans(b, r.slug) : (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = L.p3 ? [] : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
-  const buffets = tous.find(b => b[0] === 'buffets');
+  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const buffets = L.buffetsDansSections ? null : tous.find(b => b[0] === 'buffets');
   const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
-  const blocs = tous.filter(b => b[0] !== 'buffets');
+  const blocs = tous.filter(b => b[0] !== 'buffets' || L.buffetsDansSections);
   const titreX = rub ? (r.titrePage || r.nom) : speTitre(x), chapoX = rub ? (r.chapo || r.accroche || L.chapo || '') : speChapo(x);
   const gUrl = G.url || '/temoignages';
   const gLogo = G_LOGO;
@@ -1911,7 +1992,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
 const BESOINS_ANNIV = [
   ['Buffets du monde', 'Antillais, libanais, italien, paëlla… dix traiteurs, une seule maison', '/saveurs-du-monde'],
   ['Cocktails & buffets', 'Pièces salées et sucrées pour un apéritif dînatoire', '/cocktails-buffets'],
-  ['Coffrets à partager', 'Prêts à poser sur la table, à picorer entre amis', '/coffrets-plateaux'],
+  ['Coffrets et plateaux à partager', 'Prêts à poser sur la table, à picorer entre amis', '/coffrets-plateaux'],
   ['Plateaux de fruits de mer', 'Huîtres, crevettes, homard : la touche de fête', '/grand-large'],
   ['Animations salées', 'Pizzaïolo, barbecue, bar à burrata devant vos invités', '/animations-salees'],
   ['Gâteaux & animations sucrées', 'Le gâteau, les macarons, la fontaine à chocolat', '/douceurs'],
