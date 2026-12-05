@@ -395,3 +395,8 @@ Vraies photos Pexels (licence Pexels : usage commercial gratuit), 2600 px de lar
 | Coffrets et plateaux à partager | coffrets-plateaux-partager.webp | https://www.pexels.com/photo/28320150/ (table de plateaux de charcuteries, fromages et fruits) |
 | Animations salées | animations-salees-flambe.webp | https://www.pexels.com/photo/4563687/ (cuisinière qui flambe une poêle en plein air) |
 | Animations sucrées & desserts | animations-sucrees-mignardises.webp | https://www.pexels.com/photo/17001830/ (mignardises meringuées sur présentoir en verre) |
+
+## Page d'arrivée « Traiteur végétarien et végan » (2026-12-05)
+Photos regardées avant usage (vraies photos, sans texte ni logo), licence Pexels (usage commercial libre), affichées depuis Pexels :
+- Bandeau : bruschettas aux légumes sur plateaux, Pexels 41063196 (https://www.pexels.com/photo/41063196/), prise en 2400 px de large
+- Bloc « Un buffet où personne n'est mis de côté » : bar à crudités coloré, Pexels 32121345 (https://www.pexels.com/photo/32121345/)
