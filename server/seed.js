@@ -2139,6 +2139,15 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (rsw) await store.set('rubriques/saveurs-du-monde', { ...rsw, sous: (rsw.sous || []).map(x => x.slug === 'paella-party' ? { ...x, bandeauPhoto: '/site/c/paella-party-bandeau.webp', bandeauVideo: '', bandeauPosition: '50% 45%' } : x) });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), paellaBandeau2: true });
   }
+  /* Paella party : vidéo en haut de page (Jean-Luc, 2026-12-05) : paëlla aux fruits de mer en gros plan, Adobe Stock 320311167.
+     APERÇU FILIGRANÉ pour essai avant achat. La photo du bandeau reste en place : pour revenir à la photo, vider
+     « Vidéo du bandeau » au back-office. S'il achète : nouveau nom de fichier (paella-party-2.mp4) + nouveau flag. */
+  const RPaellaVid = await store.get('site/reglages');
+  if (RPaellaVid && !RPaellaVid.paellaVideo1) {
+    const rsw = await store.get('rubriques/saveurs-du-monde');
+    if (rsw) await store.set('rubriques/saveurs-du-monde', { ...rsw, sous: (rsw.sous || []).map(x => x.slug === 'paella-party' && !x.bandeauVideo ? { ...x, bandeauVideo: '/site/v/bandeaux/paella-party.mp4', bandeauPoster: '/site/v/bandeaux/paella-party.jpg' } : x) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), paellaVideo1: true });
+  }
   /* Bloc « Comment commander » : femme à son bureau qui passe commande sur son ordinateur (Jean-Luc, 2026-11-24), à la place du personnel au buffet.
      v2 : Pexels 10041233 (sans carte bancaire : la section dit « Sans paiement en ligne »), recadrée.
      Une fois, et seulement si la photo n'a pas été changée au back-office. */
