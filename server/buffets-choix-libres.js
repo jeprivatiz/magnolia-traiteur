@@ -38,4 +38,25 @@ async function buffetsChoixLibres(store) {
   return true;
 }
 
-module.exports = { buffetsChoixLibres, nettoie, SOUS };
+/* Buffet chinois à l'unité (Jean-Luc, 2026-12-05) : les fiches vendues « par portion » (plats, accompagnements, potages,
+   salades, litchis, salade de fruits…) se commandent dès 1 portion. Les fiches « par pièce » ou « par brochette » (nems,
+   bouchées vapeur, hacao, raviolis, samoussas, mochis…) gardent leur minimum de 5. Textes « dès 5 portions » retirés.
+   Une fois (_migr/chinoisPortionsMin1) ; le minimum reste modifiable sur chaque fiche. */
+const sansMin5 = v => typeof v === 'string' ? v.replace(/,? dès 5 portions/g, '').replace(/\s*Minimum de commande : 5 portions\.?/g, '')
+  : Array.isArray(v) ? v.map(sansMin5)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sansMin5(x)])) : v;
+
+async function chinoisPortionsSansMin(store) {
+  if (await store.get('_migr/chinoisPortionsMin1')) return false;
+  const fiches = [];
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.sous !== 'buffet-chinois' || (p.groupes || []).length || p.unite !== 'portion' || !(+p.min > 1)) continue;
+    const q = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, ['id', 'slug', 'photos', 'video'].includes(k) ? v : sansMin5(v)]));
+    await store.set('produits/' + id, { ...q, min: 1, updatedAt: new Date().toISOString() });
+    fiches.push(id);
+  }
+  await store.set('_migr/chinoisPortionsMin1', { at: new Date().toISOString(), fiches });
+  return true;
+}
+
+module.exports = { buffetsChoixLibres, chinoisPortionsSansMin, nettoie, SOUS };
