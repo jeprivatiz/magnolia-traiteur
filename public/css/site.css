@@ -2709,3 +2709,5 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .cf-vedette .cf-badge { background: var(--or); color: #fff; }
 @media (max-width: 560px) { .cf-grid { grid-template-columns: 1fr; } .cf-b h3 { font-size: 1.45rem; } }
 .credit-ph { font-size: .72rem; color: var(--gris); margin: 8px 0 0; line-height: 1.4; }
+/* boutons des cartes formules : toute la largeur, texte entier et centré, sur 2 lignes si besoin (Jean-Luc, 2026-12-05) */
+.cf-btn { align-self: stretch; width: 100%; white-space: normal; text-align: center; line-height: 1.25; padding: 10px 14px; letter-spacing: .05em; }
