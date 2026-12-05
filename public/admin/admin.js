@@ -8,7 +8,7 @@
   /* formules de buffet : nom sur une ligne, formule en dessous, sans tiret (copie de server/util.js coupeTitre) */
   const PORTIONS = [[/^a?c+ras?\b/i, '1 portion = 4 accras'], [/^boudins?\b/i, '1 portion = 1 boudin']]; /* copie de server/util.js */
   const avecPortion = t => { t = String(t ?? ''); const x = PORTIONS.find(([re]) => re.test(t)); if (!x || t.includes(x[1])) return t; const i = t.indexOf(' : '); return i > 0 ? `${t.slice(0, i)} (${x[1]})${t.slice(i)}` : `${t} (${x[1]})`; };
-  const coupeTitre = t => { t = avecPortion(t); const m = /^((?:Buffets?|Escale|Festin|Apéro|Palais|Balade|Banquet|Voyage|Délices|Nuit)\s[^—·()]+?)\s+[—·–-]\s+(\S.*)$/u.exec(String(t ?? '').trim()); return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [String(t ?? ''), '']; };
+  const coupeTitre = t => { t = avecPortion(t); const m = /^((?:Buffets?|Escale|Festin|Apéro|Palais|Balade|Banquet|Voyage|Délices|Nuit|Mezzés|Escapade|Jardins|Table(?= du Cèdre)|Splendeurs)\s[^—·()]+?)\s+[—·–-]\s+(\S.*)$/u.exec(String(t ?? '').trim()); return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [String(t ?? ''), '']; };
   const titreHtml = t => { const [n, f] = coupeTitre(t); return f ? `${esc(n)}<span class="formule">${esc(f)}</span>` : esc(n); };
   const titreTexte = t => { const [n, f] = coupeTitre(t); return f ? `${n} (${f.charAt(0).toLowerCase() + f.slice(1)})` : n; };
   const euros = c => c == null || c === '' ? '—' : (Math.round(c) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ') + ' €';
