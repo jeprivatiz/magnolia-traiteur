@@ -1022,6 +1022,41 @@ const LANDINGS = {
     ],
     autre: ['/carte-magnolia', 'Découvrir aussi la carte Magnolia'],
     fin: 'Prêt à faire venir la mer ?',
+  },  /* Mobilier et matériel à la location en page d'arrivée Google Ads (Jean-Luc, 2026-12-05) : univers entier, présenté par
+     sections (mobilier, vaisselle, cuisine, machines, son, jeux, souvenirs) ; logos clients et chiffres sous la bande défilante.
+     Bandeau (photo ou vidéo), titre, textes et Google : Back-office › Catalogue › rubrique › Page d'atterrissage. */
+  'mobilier-a-la-location': {
+    surtitre: 'Location de matériel · par Magnolia Traiteur',
+    signature: 'Votre réception clé en main : livrée, installée, reprise',
+    sections: true,
+    uniteApresBuffets: true,
+    uniteSurtitre: 'À la location',
+    uniteTitre: 'Choisissez votre matériel',
+    voir: 'Voir le matériel',
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison et reprise'], ['{n}', 'articles à louer']],
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Livré, installé et repris après la fête', 'Tables, chaises, tentes, vaisselle, sono, jeux', 'Livraison 7 j/7', 'Mariages · anniversaires · séminaires · fêtes'],
+    /* avis du site qui parlent de location : matériel, tireuse, tentes, sono, nappes et verres, chafing-dish (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_45427', 'mt_26635', 'mt_28524', 'mt_19965', 'mt_25115', 'mt_23021'],
+    avisTitre: 'Ils ont loué leur matériel chez nous',
+    equipe: {
+      photo: '/site/c/materiel/verres-tumbler-buffet.webp',
+      surtitre: 'Livré, installé, repris',
+      titre: 'Vous recevez, nous nous occupons du reste',
+      texte: ['Tables, chaises, mange-debout, nappes, tente de réception, vaisselle, verres, chafing-dish, sono, écrans, jeux et photobooth : tout le matériel de votre fête, au même endroit, avec un seul interlocuteur.', 'Nos équipes livrent 7 jours sur 7, installent si vous le souhaitez, puis reprennent tout après l’événement : vous n’avez rien à transporter ni à laver.'],
+      points: ['Livraison avec votre traiteur ou seule', 'Installation sur demande', 'Rien à transporter, rien à laver', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    /* photos de Jean-Luc et du catalogue, sans texte ni logo */
+    insta: [
+      ['/site/c/materiel/chaises-velours-bordeaux-salon.webp', 'Chaises en velours bordeaux dans un salon doré'],
+      ['/site/c/materiel/tente-4x4.webp', 'Tentes de réception éclairées le soir'],
+      ['/site/c/materiel/decoration.webp', 'Tables rondes dressées et décorées pour un mariage'],
+      ['/site/c/materiel/flutes-a-champagne.webp', 'Flûtes à champagne prêtes pour le cocktail'],
+      ['/site/c/materiel/grand-pack.webp', 'Table dressée avec vaisselle en dur'],
+      ['/site/c/materiel/chafing-dish.webp', 'Buffet chaud en chafing-dish'],
+    ],
+    autre: ['/cocktails-buffets', 'Ajouter un cocktail ou un buffet à votre location'],
+    fin: 'Prêt à recevoir vos invités ?',
   },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
@@ -1072,9 +1107,11 @@ function pageLanding(c, r, x) {
      (page antillaise, Jean-Luc 2026-11-30), sinon après les avis, l'équipe et Instagram */
   const alaCarte = blocs.length ? `<section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}><div class="shop-bar lp-unite-h"><p class="eyebrow">${esc(L.uniteSurtitre || 'À la carte')}</p><h2>${esc(L.uniteTitre || 'Composez votre menu à l’unité')}</h2>${rubmActif(blocs) ? rubmRetour() : ''}</div>
   ${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
-  const body = `${hero}${defile}${paveNoel(c, L.noel)}
+  /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
+  const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
+  const body = `${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
-${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
+${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   return layout(c, { title: x.seoTitre || titreX, description: x.seoDescription || chapoX, body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
