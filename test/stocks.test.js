@@ -227,3 +227,11 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
   } finally { srv.close(); }
 });
 
+
+test('pas d’alerte « stock bas / manque » sur un produit pas encore compté', () => {
+  const articles = [{ id: 'p', nom: 'Plateau', categorie: 'frais', unite: 'plateau', seuil: 4 }, { id: 'c', nom: 'Coca', categorie: 'soft', unite: 'bouteille', seuil: 4 }, { id: 'v', nom: 'Verre', categorie: 'materiel', unite: 'pièce' }];
+  const bons = [{ type: 'inventaire', lignes: [{ articleId: 'c', effets: [{ emplacement: 'Local 1', delta: 3 }] }] }];
+  const cmd = [{ aSortir: true, besoins: [{ articleId: 'v', qte: 50 }] }];
+  const E = Object.fromEntries(S.etat({ articles, bons, cmd }).map(l => [l.id, l.alerte]));
+  assert.deepEqual(E, { p: '', c: 'bas', v: '' });
+});

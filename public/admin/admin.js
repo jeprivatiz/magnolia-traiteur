@@ -8800,10 +8800,10 @@
   async function stocks(onglet) {
     STK.d = await api(A + '/stocks');
     const tab = STK_TABS.some(t => t[0] === onglet) ? onglet : 'voix';
-    STK.tab = tab;
+    STK.tab = tab; if (tab !== 'etat') STK.alertes = false;
     const nav = `<nav class="eq-menu stk-menu" aria-label="Gestion des stocks">${STK_TABS.map(([k, ico, t, dsc]) => `<a href="#/stocks/${k}" class="eq-onglet${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span class="eq-ico" aria-hidden="true">${ico}</span><span class="eq-ot"><b>${t}</b><small>${dsc}</small></span></a>`).join('')}</nav>`;
     const E = STK.d.etat, alertes = E.filter(l => l.alerte).length, chez = STK.d.commandes.filter(c => c.chez.length).length, aSortir = STK.d.commandes.filter(c => c.aSortir).length;
-    const kpis = `<div class="kpis stk-kpis"><div><b>${E.filter(l => l.enStock > 0).length}</b><span>articles en stock</span></div><div${alertes ? ' class="stk-k-bas"' : ''}><b>${alertes}</b><span>stock bas ou manquant</span></div><div><b>${aSortir}</b><span>commande${aSortir > 1 ? 's' : ''} signée${aSortir > 1 ? 's' : ''} à sortir</span></div><div><b>${chez}</b><span>commande${chez > 1 ? 's' : ''} avec du matériel chez le client</span></div><div><b>${euros(Math.round(E.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>valeur du stock HT (dernier prix d’achat connu)</span></div></div>`;
+    const kpis = `<div class="kpis stk-kpis"><div><b>${E.filter(l => l.enStock > 0).length}</b><span>articles en stock</span></div><button type="button" data-stk-alertes class="stk-k-btn${alertes ? ' stk-k-bas' : ''}" title="Voir la liste"><b>${alertes}</b><span>stock bas ou manquant${alertes ? ' · voir la liste ›' : ''}</span></button><div><b>${aSortir}</b><span>commande${aSortir > 1 ? 's' : ''} signée${aSortir > 1 ? 's' : ''} à sortir</span></div><div><b>${chez}</b><span>commande${chez > 1 ? 's' : ''} avec du matériel chez le client</span></div><div><b>${euros(Math.round(E.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>valeur du stock HT (dernier prix d’achat connu)</span></div></div>`;
     const corps = tab === 'voix' ? stkVoix() : tab === 'etat' ? stkEtat() : tab === 'commandes' ? stkCommandes() : tab === 'mouvements' ? stkMouvements() : tab === 'completer' ? stkCompleter() : tab === 'voir' ? stkVoir() : await stkArticles();
     return page('Gestion des stocks', STK_ENTETE, nav + (tab === 'voix' || tab === 'voir' ? '' : kpis) + stkDl() + corps);
   }
@@ -9012,7 +9012,7 @@
   }
   function stkEtat() {
     const q = norm(STK.q);
-    let L = STK.d.etat.filter(l => STK.zero || l.enStock || l.chezClients || l.reserve);
+    let L = STK.d.etat.filter(l => STK.alertes ? l.alerte : STK.zero || l.enStock || l.chezClients || l.reserve);
     if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
     if (STK.ff) L = L.filter(l => (l.fournisseur || 'Sans fournisseur') === STK.ff);
     if (STK.fe) L = L.filter(l => (l.parEmpl || {})[STK.fe] > 0);
@@ -9036,7 +9036,8 @@
       <label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, sel, chaise…"></label></div>
       <p class="stk-act"><label class="ck"><input type="checkbox" data-stk-e="zero"${STK.zero ? ' checked' : ''}> Afficher aussi les articles à zéro</label><a class="btn" href="${A}/stocks/etat/document?${params}" target="_blank" rel="noopener">🖨 Imprimer cet état du stock</a></p></section>`;
     const table = (nom, L2) => `<section class="box"><h2>${esc(nom)} <small class="muted">(${L2.length})</small></h2><div class="tw"><table class="tbl stk-tbl"><thead><tr><th>Article</th><th>${STK.par === 'emplacement' ? 'Catégorie' : 'Où'}</th><th class="r">${STK.par === 'emplacement' ? 'Ici' : 'En stock'}</th><th class="r">Réservé</th><th class="r">Disponible</th></tr></thead><tbody>${L2.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(l => `<tr class="${l.alerte ? 'stk-' + l.alerte : ''}"><td class="stk-nomc">${stkX(l)}${stkVignette(l.photo, l.nom)}<span><b>${stkNomFiche(l)}</b>${l.fournisseur && STK.par !== 'fournisseur' ? `<small class="muted"> · ${esc(l.fournisseur)}</small>` : ''}${l.relie ? ' <span class="stk-lien" title="Relié au catalogue : les commandes signées le décomptent">🔗</span>' : ''}</span></td><td>${STK.par === 'emplacement' ? esc(stkCat(l.categorie).nom) : Object.entries(l.parEmpl || {}).map(([e, n]) => `<span class="stk-pl">📍 ${esc(e)} <b>${stkNb(n)}</b></span>`).join(' ') + (l.chezClients ? `<span class="stk-pl stk-cl">🚚 chez les clients <b>${stkNb(l.chezClients)}</b></span>` : '') || '<span class="muted">—</span>'}</td><td class="r"><b>${esc(stkQ(l.ici ?? l.enStock, l.unite))}</b>${l.prixHt ? `<small class="muted stk-px">${euros(Math.round(l.prixHt * 100))} HT l’unité</small>` : ''}</td><td class="r">${l.reserve ? stkNb(l.reserve) : '—'}</td><td class="r"><b>${stkNb(l.dispo)}</b>${l.alerte === 'manque' ? ' <span class="stk-al">⚠ manque</span>' : l.alerte === 'bas' ? ' <span class="stk-al">stock bas</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
-    return filtres + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
+    const bandeAl = STK.alertes ? `<section class="box stk-alertes-b"><p><b>⚠ Stock bas ou manquant : ${L.length} produit${L.length > 1 ? 's' : ''}.</b> « Stock bas » = la quantité est au seuil d’alerte ou en dessous. « Manque » = les commandes signées en demandent plus qu’il n’y en a.</p><button type="button" class="btn sm" data-stk-alertes-off>Tout afficher</button></section>` : '';
+    return bandeAl + filtres + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
   }
 
   /* --- 📦 Commandes signées et matériel loué --- */
@@ -9203,6 +9204,9 @@
       catch (e) { b.disabled = false; toast(e.message, true); }
     }));
     /* À compléter : enregistrer une carte (comptage = bon d'inventaire, le reste sur l'article) */
+    /* tuile « stock bas ou manquant » : la liste de ces produits (Jean-Luc, 2026-12-06) */
+    $('[data-stk-alertes]')?.addEventListener('click', () => { STK.alertes = true; STK.fc = STK.fe = STK.ff = STK.q = ''; if (STK.tab === 'etat') stkRedessine(); else location.hash = '#/stocks/etat'; setTimeout(() => $('.stk-alertes-b')?.scrollIntoView({ block: 'start' }), 400); });
+    $('[data-stk-alertes-off]')?.addEventListener('click', () => { STK.alertes = false; stkRedessine(); });
     $$('[data-stk-vc]').forEach(b => b.addEventListener('click', () => { STK.vc = b.dataset.stkVc; STK.q = ''; stkRedessine(); scrollTo(0, ($('.stk-menu')?.getBoundingClientRect().bottom || 0) + scrollY - 60); }));
     $('[data-stk-plus-c]')?.addEventListener('click', () => { STK.nComp = (STK.nComp || STK_PAS) + STK_PAS; stkRedessine(); });
     $$('[data-stk-c-ok]').forEach(b => b.addEventListener('click', async () => {

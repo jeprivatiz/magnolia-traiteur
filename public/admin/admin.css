@@ -4135,9 +4135,9 @@ span.pl-tag { cursor: default; }
 .stk-menu { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 1100px) { .stk-menu { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 520px) { .stk-menu { grid-template-columns: 1fr 1fr; gap: 8px; } .stk-menu .eq-onglet small { display: none; } .stk-menu .eq-onglet { padding: 10px; } }
-.stk-kpis > div { display: flex; flex-direction: column; gap: 2px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; }
-.stk-kpis > div b { font: 600 1.5rem var(--sans); color: var(--vert); }
-.stk-kpis > div span { font-size: .84rem; color: var(--gris); line-height: 1.3; }
+.stk-kpis > div, .stk-kpis > .stk-k-btn { display: flex; flex-direction: column; gap: 2px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; }
+.stk-kpis > div b, .stk-k-btn b { font: 600 1.5rem var(--sans); color: var(--vert); }
+.stk-kpis > div span, .stk-k-btn span { font-size: .84rem; color: var(--gris); line-height: 1.3; }
 .stk-kpis .stk-k-bas b { color: var(--rouge); }
 .stk-voix { text-align: center; padding: 26px 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--vert) 7%, var(--carte)), var(--carte)); }
 .stk-mic { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; background: none; border: 0; cursor: pointer; color: var(--vert); font: 600 1.05rem var(--sans); }
@@ -4316,3 +4316,10 @@ body.fige { overflow: hidden; }
 .stk-modal .modal-in { max-width: calc(100vw - 24px); }
 .stk-rg { grid-template-columns: minmax(0, 1fr) 84px 34px; }
 .stk-rg input { min-width: 0; font-size: 16px; }
+
+/* tuile « stock bas ou manquant » cliquable */
+.stk-kpis .stk-k-btn { font: inherit; text-align: left; cursor: pointer; }
+.stk-kpis .stk-k-bas { border-color: var(--rouge); }
+.stk-kpis .stk-k-btn:hover { filter: brightness(.97); }
+.stk-alertes-b { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-left: 4px solid #c0392b; }
+.stk-alertes-b p { margin: 0; }
