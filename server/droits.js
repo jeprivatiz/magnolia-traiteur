@@ -16,6 +16,7 @@ const DROITS = [
   { k: 'devisSignes', nom: 'Modifier un devis signé', aide: 'Changer un devis déjà signé par le client.' },
   { k: 'site', nom: 'Photos et textes du site', aide: 'Bandeaux, textes de l’accueil, avis clients, médiathèque.' },
   { k: 'entreprise', nom: 'Mon entreprise', aide: 'SIRET, assurance, banque et IBAN, logo des devis et factures. Réservé à l’Administrateur.', adminSeul: true },
+  { k: 'stock', nom: 'Gérer le stock', aide: 'Gestion des stocks : dire ou saisir les entrées et sorties, retours, inventaires, voir l’état du stock et l’historique.' },
   { k: 'outils', nom: 'Modèles de relance et CGV', aide: 'Écran Outils : modèles de relance, CGV et pages légales.' },
   { k: 'equipe', nom: 'Gérer l’équipe', aide: 'Équipe & activité : comptes, droits, alertes, journal, heures de travail. Réservé à l’Administrateur.', adminSeul: true },
 ];
@@ -25,7 +26,7 @@ const COLLAB_AVANT = { toutes: true, produits: true, prix: true, diffusion: true
 /* modèles proposés dans « + Ajouter une personne » */
 const MODELES = {
   commercial: { nom: 'Commercial', droits: { diffusion: true } },
-  produits: { nom: 'Responsable produits', droits: { toutes: true, produits: true, prix: true, site: true, fichiers: true } },
+  produits: { nom: 'Responsable produits', droits: { toutes: true, produits: true, prix: true, site: true, fichiers: true, stock: true } },
   bureau: { nom: 'Assistante / comptabilité', droits: { toutes: true, factures: true, fichiers: true, outils: true } },
   admin: { nom: 'Administrateur', droits: { admin: true } },
 };
