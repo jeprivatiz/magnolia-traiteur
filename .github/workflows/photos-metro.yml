@@ -1,0 +1,23 @@
+name: Photos Metro pour le stock (temporaire)
+# Le serveur de travail ne joint pas produits.metro.fr : GitHub télécharge les photos produits dans apercu-metro/.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/photos-metro.yml
+      - .github/scripts/photos-metro.py
+permissions:
+  contents: write
+jobs:
+  recuperer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pillow && python3 .github/scripts/photos-metro.py
+      - name: Enregistrer
+        run: |
+          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add apercu-metro; git diff --cached --quiet && exit 0
+          git commit -m "Aperçu photos Metro (temporaire)"; git push
