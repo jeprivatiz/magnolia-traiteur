@@ -25,6 +25,7 @@ test('règles des horaires : tous les horaires, tous les jours (Jean-Luc, 2026-1
 });
 
 test('back-office, mini-application et lien par SMS', async () => {
+  let html0;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', SITE_URL: 'https://essai.test' };
   const { createApp } = require('../server/index');
@@ -88,6 +89,8 @@ test('back-office, mini-application et lien par SMS', async () => {
     assert.equal(dt.status, 200, dt.t);
     assert.deepEqual({ date: dt.j.date, debut: dt.j.debut, fin: dt.j.fin, taches: dt.j.taches, autre: dt.j.autre, observation: dt.j.observation }, { date: '2026-11-24', debut: '18:00', fin: '20:00', taches: ['Fiches produits'], autre: 'Dégustation', observation: 'Prestation sur un bateau' }, 'heure arrondie au quart d’heure, tâche inconnue ignorée, observation lue');
     assert.match(dernierPrompt, /observation/);
+    assert.match(dernierPrompt, /UN SEUL jour/); assert.equal(dt.j.plusieursJours, false);
+    assert.match(html0 = (await anonyme('/heures/' + t)).t, /Un seul jour à la fois/); assert.match(html0, /Déclarer un autre jour/);
     assert.match(dernierPrompt, /Fiches produits/); assert.match(dernierPrompt, /création de fiches/);
     assert.equal((await anonyme('/api/heures/' + t)).j.liste.length, avant, 'rien d’enregistré');
     assert.equal((await chef('/api/admin/actions/heures-sup/dictee', { method: 'POST', body: { texte: 'samedi de 10 h à 12 h livraison' } })).status, 200);
