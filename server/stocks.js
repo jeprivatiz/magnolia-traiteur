@@ -46,7 +46,9 @@ const catNom = id => (CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES
 /* Congel 1 à 12 à la place de Frigo 1-5 / Congélateur 1-5 (Jean-Luc, 2026-12-06) */
 const CONGELS = Array.from({ length: 12 }, (_, i) => `Congel ${i + 1}`);
 const ANCIENS_FROIDS = ['Frigo 1', 'Frigo 2', 'Frigo 3', 'Frigo 4', 'Frigo 5', 'Congélateur 1', 'Congélateur 2', 'Congélateur 3', 'Congélateur 4', 'Congélateur 5'];
-const EMPLACEMENTS = [...CONGELS, 'Frigo positif 1', 'Frigo positif 2', 'Frigo positif 3', 'Pièce du fond 1', 'Stockage 2', 'Stockage 3', 'Stockage 4', 'Cave', 'Camion'];
+/* Frigo positif 11 à 17 à la place de Frigo positif 1, 2, 3 (Jean-Luc, 2026-12-06) */
+const FRIGOS_POSITIFS = Array.from({ length: 7 }, (_, i) => `Frigo positif ${i + 11}`);
+const EMPLACEMENTS = [...CONGELS, ...FRIGOS_POSITIFS, 'Pièce du fond 1', 'Stockage 2', 'Stockage 3', 'Stockage 4', 'Cave', 'Camion'];
 const FOURNISSEURS = ['Metro', 'Gourmanding', 'Auchan', 'DS Distribution', 'Solia'];
 const NON_RANGE = 'Non rangé';
 
@@ -857,6 +859,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
   A.get('/stocks', wrap(async (req, res) => {
     if (await gourmandingCongel3()) { /* rangés une fois */ }
+    await frigosPositifs();
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
@@ -1011,6 +1014,23 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     if (r.n) log.info?.(`[stocks] ${r.n} produits Gourmanding rangés au ${vers} (${r.deplaces} déplacement(s))`);
     return r.n > 0;
   }
+  /* une fois : Frigo positif 1, 2, 3 → 11, 12, 13 (stock déplacé par bon de déplacement), puis 14 à 17 ajoutés, à la même place dans la liste */
+  async function frigosPositifs() {
+    if (await store.get('_migr/stockFrigosPositifs')) return false;
+    const x = await contexte(), anciens = ['Frigo positif 1', 'Frigo positif 2', 'Frigo positif 3'];
+    let deplaces = 0;
+    /* noms écrits autrement (« Frigo Positif 2 ») compris aussi */
+    const S0 = calculer(x.bons), vus = [...new Set([...x.R.emplacements, ...Object.values(S0).flatMap(v => Object.keys(v.parEmpl || {})), ...x.art.map(a => a.emplacement)].filter(Boolean))];
+    const ancienDe = e => anciens.findIndex(a => cleEmpl(a) === cleEmpl(e));
+    for (const de of vus) { const i = ancienDe(de); if (i >= 0) deplaces += await deplacerTout({ ctx: null }, await contexte(), de, FRIGOS_POSITIFS[i], `${de} devient ${FRIGOS_POSITIFS[i]} (demande de Jean-Luc)`); }
+    const r = (await store.get('stock/reglages')) || {}, L0 = (r.emplacements || x.R.emplacements).filter(e => !FRIGOS_POSITIFS.includes(e));
+    const i0 = L0.findIndex(e => ancienDe(e) >= 0), L = L0.filter(e => ancienDe(e) < 0);
+    L.splice(i0 >= 0 ? i0 : L.findIndex(e => !/^Congel \d+$/.test(e)) >= 0 ? L.findIndex(e => !/^Congel \d+$/.test(e)) : L.length, 0, ...FRIGOS_POSITIFS);
+    const infos = { ...(r.infosEmpl || {}) }; for (const de of Object.keys(infos)) { const i = ancienDe(de); if (i >= 0) { infos[FRIGOS_POSITIFS[i]] ||= infos[de]; delete infos[de]; } }
+    await store.set('stock/reglages', { ...((await store.get('stock/reglages')) || r), emplacements: L, ...(r.infosEmpl ? { infosEmpl: infos } : {}) });
+    await store.set('_migr/stockFrigosPositifs', { at: new Date().toISOString(), deplaces });
+    return true;
+  }
   const infosEmpl = async () => ((await store.get('stock/reglages')) || {}).infosEmpl || {};
   A.post('/stocks/emplacements', sameSite, json, wrap(async (req, res) => {
     const x = await contexte(), nom = nomEmplacement(req.body?.nom, x.R.emplacements);
@@ -1055,4 +1075,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
