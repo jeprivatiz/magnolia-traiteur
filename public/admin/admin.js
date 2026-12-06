@@ -9154,7 +9154,8 @@
     const cat = cats.find(c => c.id === STK.vc), ent = cat?.id === 'entreprise', inT = STK_INTERNES[cat?.id];
     const q = norm(STK.q);
     /* une recherche montre aussi les produits à zéro (Jean-Luc, 2026-12-06 : il ne trouvait pas le champagne André Diligent) */
-    let P = L.filter(l => (!cat || l.categorie === cat.id) && (q || inT || STK.vTous || l.enStock > 0 || l.chezClients > 0));
+    /* une recherche regarde dans TOUTES les catégories, même depuis une catégorie ouverte (Jean-Luc, 2026-12-06 : « canapé » cherché depuis Congelé) */
+    let P = L.filter(l => (q || !cat || l.categorie === cat.id) && (q || inT || STK.vTous || l.enStock > 0 || l.chezClients > 0));
     if (q) P = P.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
@@ -9175,7 +9176,7 @@
         <div class="stk-tete"><label>Nouvel équipement<input data-ent-nom placeholder="ex. Ordinateur portable Dell, Bureau, Frigo Liebherr…"></label><button type="button" class="btn or" data-ent-ajout>＋ Ajouter un équipement</button></div>
         <p class="stk-act"><a class="btn sm" href="${A}/stocks/inventaire?type=entreprise" target="_blank" rel="noopener">🧾 Inventaire de l’équipement (imprimer)</a><a class="btn sm ghost" href="${A}/stocks/inventaire?type=entreprise&format=xlsx">⬇ Excel</a><a class="btn sm ghost" href="${A}/stocks/inventaire?type=tout" target="_blank" rel="noopener">🧾 Inventaire de fin d’année complet (marchandises + équipement)</a></p></div>` : ''}
       <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label>${inT ? '' : `<label class="ck"><input type="checkbox" data-stk-e="vTous"${STK.vTous ? ' checked' : ''}> Montrer aussi ce qui est à zéro</label>`}</div>
-      <div class="stk-vs">${P.map(ligne).join('') || inT ? P.map(ligne).join('') || `<p class="muted">${inT.vide}</p>` : `<p class="muted">Rien en stock dans cette catégorie pour l’instant. ${STK.vTous ? '' : 'Cochez « Montrer aussi ce qui est à zéro » pour voir la liste.'}</p>`}</div></section>`;
+      ${q ? `<p class="muted sm">🔍 Recherche dans toutes les catégories, produits à zéro compris.</p>` : ''}<div class="stk-vs">${q ? P.map(ligne).join('') || `<p class="muted">Aucun produit du stock ne correspond à « ${esc(STK.q.trim())} ».</p>` : P.map(ligne).join('') || inT ? P.map(ligne).join('') || `<p class="muted">${inT.vide}</p>` : `<p class="muted">Rien en stock dans cette catégorie pour l’instant. ${STK.vTous ? '' : 'Cochez « Montrer aussi ce qui est à zéro » pour voir la liste.'}</p>`}</div></section>`;
   }
   function stkEtat() {
     const q = norm(STK.q);
