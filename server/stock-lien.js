@@ -71,7 +71,7 @@ function routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCo
   /* l'application elle-même */
   app.get('/stock/:t/manifest.webmanifest', wrap(async (req, res) => {
     if (!(await parJeton(req.params.t))) return res.status(404).end();
-    noStore(res).type('application/manifest+json').send(JSON.stringify({ name: 'Stock · Magnolia', short_name: 'Stock Magnolia', start_url: '/stock/' + req.params.t, scope: '/stock/' + req.params.t, display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: [{ src: '/apple-icon.png', sizes: '180x180', type: 'image/png' }] }));
+    noStore(res).type('application/manifest+json').send(JSON.stringify({ name: 'Stock · Magnolia', short_name: 'Stock Magnolia', start_url: '/stock/' + req.params.t, scope: '/stock/' + req.params.t, display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: [{ src: '/stock-icon-180.png', sizes: '180x180', type: 'image/png' }, { src: '/stock-icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/stock-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }));
   }));
   app.get('/stock/:t', wrap(async (req, res) => {
     const l = await parJeton(req.params.t);
@@ -87,7 +87,7 @@ function routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCo
     const t = encodeURIComponent(req.params.t);
     res.send(adminHtml()
       .replace(/<title>[^<]*<\/title>/, '<title>Stock · Magnolia Traiteur</title>')
-      .replace('</head>', `<link rel="manifest" href="/stock/${t}/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stock Magnolia"><meta name="theme-color" content="#1f3b2d">\n</head>`));
+      .replace('</head>', `<link rel="manifest" href="/stock/${t}/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/stock-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/stock-icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stock Magnolia"><meta name="theme-color" content="#1f3b2d">\n</head>`));
   }));
 }
 

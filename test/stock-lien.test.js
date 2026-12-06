@@ -31,6 +31,8 @@ test('lien application du stock : accès limité, nom sur les bons, retrait', as
     const st = client({ 'x-mg-app': 'stock' });
     const page = await st(chemin);
     assert.equal(page.status, 200); assert.match(page.j, /manifest\.webmanifest/);
+    assert.match(page.j, /apple-touch-icon" sizes="180x180" href="\/stock-icon-180\.png/, 'icône propre au stock');
+    const man = (await st(chemin + '/manifest.webmanifest')).j; assert.ok((typeof man === 'string' ? JSON.parse(man) : man).icons.every(i => /stock-icon/.test(i.src)));
     const ses = (await st('/api/session')).j;
     assert.equal(ses.stockSeul, true); assert.equal(ses.nom, 'Karim BENALI'); assert.deepEqual(ses.droits, { stock: true });
     for (const u of ['/api/admin/clients', '/api/admin/devis', '/api/admin/factures', '/api/admin/produits']) assert.equal((await st(u)).status, 403, u);
