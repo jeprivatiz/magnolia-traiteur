@@ -488,6 +488,7 @@ body.fige{overflow:hidden}
 <button type="button" class="go" id="gok">✅ Oui, enregistrer</button><button type="button" class="g-corr" id="gcorr">✏️ Corriger sur la fiche</button><button type="button" class="g-corr" id="grecom">🔄 Recommencer les questions</button></div>
 </div></div>
 <script src="/js/dictee.js?v=2"></script>
+<script src="/js/voix.js?v=1"></script>
 <script>
 (function(){
 var API='/api/heures/${esc(jeton)}', $=function(s){return document.querySelector(s)};
@@ -581,7 +582,9 @@ if(D.clavier){$('#guide').classList.add('haut');$('#gmic').textContent='⌨️ O
 function voix(){if(G.voixFr||!window.speechSynthesis)return G.voixFr;if(D.voixFemme){G.voixFr=D.voixFemme();return G.voixFr}var v=speechSynthesis.getVoices().filter(function(x){return /^fr/i.test(x.lang)});G.voixFr=v.filter(function(x){return /fr[-_]FR/i.test(x.lang)})[0]||v[0]||null;return G.voixFr}
 function parler(t,cb){var fait=false,fin=function(){if(fait)return;fait=true;clearTimeout(to);cb&&cb()};
  /* micro resté sourd une fois : on ne lit plus les questions à voix haute (la voix de l'appli peut gêner le micro de l'iPhone) */
- if(G.muet||!window.speechSynthesis||!window.SpeechSynthesisUtterance){cb&&setTimeout(cb,0);return}
+ if(G.muet||(!window.MGVoix&&(!window.speechSynthesis||!window.SpeechSynthesisUtterance))){cb&&setTimeout(cb,0);return}
+ /* voix commune (public/js/voix.js) : voix de femme Google si la clé est posée, sinon celle du téléphone */
+ if(window.MGVoix){var to=setTimeout(fin,4000+t.length*95);window.MGVoix.parler(t,fin);return}
  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';var v=voix();if(v)u.voice=v;u.rate=1;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)}catch(e){fin()}
  var to=setTimeout(fin,1500+t.length*85)}
 function stopEcoute(){clearTimeout(G.veille);if(G.rec){try{G.rec.abort()}catch(e){}G.rec=null}$('#gmic').classList.remove('on');$('#gmic').textContent=D.clavier?'⌨️ Ouvrir le clavier pour dicter':'🎤 Répondre'}
@@ -612,7 +615,7 @@ function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.tri
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
  if(G.i===0&&plusieursJours(v)){gmsg(UN_JOUR,true);parler(UN_JOUR);if(D.clavier)D.ouvrirClavier($('#grep'));return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
-function finir(){if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
+function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
  var obs=G.rep[3]&&!/^(non|non merci|rien|aucune?|pas d.observation|non pas d.observation)[.! ]*$/i.test(G.rep[3])?G.rep[3]:'';
  var texte='Jour : '+G.rep[0]+'\\nHoraires : '+G.rep[1]+'\\nTravail effectué : '+G.rep[2]+'\\nObservation : '+(obs||'aucune');
  lire(texte).then(function(j){
@@ -630,10 +633,10 @@ function finir(){if(window.speechSynthesis)speechSynthesis.cancel();if(document.
   parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', de '+hDit(a)+' à '+hDit(b)+', soit '+duree(m).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+'Si tout est juste, touchez Oui, enregistrer.');
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
 function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();poser()}
-function fermer(){G.ouvert=false;clearTimeout(G.suite);stopEcoute();if(window.speechSynthesis)speechSynthesis.cancel();$('#guide').hidden=true;document.body.classList.remove('fige')}
+function fermer(){G.ouvert=false;clearTimeout(G.suite);stopEcoute();if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();$('#guide').hidden=true;document.body.classList.remove('fige')}
 $('#guideGo').addEventListener('click',ouvrir);
 $('#gquit').addEventListener('click',fermer);
-$('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
+$('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
 $('#gsuiv').addEventListener('click',suivant);
 $('#gprec').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();G.rep[G.i]=$('#grep').value.trim();if(G.i){G.i--;poser()}});
 $('#grep').addEventListener('input',function(){clearTimeout(G.suite);if(this.value.trim())gmsg('')});

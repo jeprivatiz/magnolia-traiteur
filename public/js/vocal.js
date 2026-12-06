@@ -115,6 +115,8 @@
   const voixFr = () => { try { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); return v.find(x => /fr-FR/i.test(x.lang) && /Amélie|Thomas|Audrey|Google/i.test(x.name)) || v.find(x => /fr-FR/i.test(x.lang)) || v[0] || null; } catch { return null; } };
   const parler = (texte, puis) => {
     let fini = false; const fin = () => { if (!fini) { fini = true; puis && puis(); } };
+    /* voix commune (public/js/voix.js) : voix de femme Google si la clé est posée, sinon celle du téléphone */
+    if (window.MGVoix && texte) { window.MGVoix.parler(texte, fin); setTimeout(fin, Math.min(15000, 4000 + texte.length * 90)); return; }
     try {
       if (!('speechSynthesis' in window) || !texte) return fin();
       speechSynthesis.cancel();

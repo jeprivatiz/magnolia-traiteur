@@ -1,0 +1,74 @@
+/* Voix de femme pour tout ce que Magnolia lit à voix haute (Jean-Luc, 2026-12-06) :
+   Gestion des stocks, appli des heures, assistant vocal du site.
+   1) voix naturelle Google (serveur, /api/voix) si la clé GOOGLE_TTS_KEY est posée ;
+   2) sinon la plus belle voix de femme française du téléphone (Audrey, Amélie… jamais « Thomas »).
+   window.MGVoix = { parler(texte, fin), stop(), debloquer(), femme(), verifier() } */
+(function () {
+  'use strict';
+  if (window.MGVoix) return;
+  var SILENCE = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
+  var pro = null, attente = null, audio = null, debloque = false, liste = [];
+  var FEMMES = /audrey|aur[ée]lie|am[ée]lie|marie|julie|denise|hortense|c[ée]line|l[ée]a|virginie|chantal|sylvie|eloise|[ée]lo[iï]se|vivienne|brigitte|coralie|jacqueline|yvette|female|femme/i;
+  var HOMMES = /thomas|nicolas|daniel|henri|paul|jacques|claude|antoine|jean|fred|eddy|reed|rocko|grandpa|male(?!.*female)/i;
+  var BONNE = /premium|enhanced|am[ée]lior|natural|neural|online/i;
+  function chargerListe() { try { liste = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { liste = []; } }
+  chargerListe();
+  try { window.speechSynthesis && speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', chargerListe); } catch (e) { /* */ }
+  function femme() {
+    if (!window.speechSynthesis) return null;
+    if (!liste.length) chargerListe();
+    var v = liste.filter(function (x) { return /^fr/i.test(x.lang); });
+    if (!v.length) return null;
+    var note = function (x) { var n = x.name || '', s = 0; if (FEMMES.test(n)) s += 10; else if (HOMMES.test(n)) s -= 20; if (BONNE.test(n) || x.localService === false) s += 5; if (/fr[-_]FR/i.test(x.lang)) s += 3; if (/google/i.test(n)) s += 2; return s; };
+    return v.slice().sort(function (a, b) { return note(b) - note(a); })[0];
+  }
+  function verifier() {
+    if (pro !== null) return Promise.resolve(pro);
+    if (!attente) attente = fetch('/api/voix/etat', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { pro = !!d.pro; return pro; }).catch(function () { pro = false; return false; });
+    return attente;
+  }
+  function lecteur() { if (!audio) { audio = new Audio(); audio.preload = 'auto'; } return audio; }
+  /* iPhone : le son ne peut partir qu'après un appui ; on « débloque » le lecteur au premier geste */
+  function debloquer() {
+    if (debloque) return; debloque = true;
+    try { var a = lecteur(); a.src = SILENCE; var p = a.play(); if (p && p.catch) p.catch(function () { debloque = false; }); } catch (e) { debloque = false; }
+    try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* */ }
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, debloquer, { capture: true, passive: true }); });
+  function stop() {
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* */ }
+    try { if (audio) audio.pause(); } catch (e) { /* */ }
+  }
+  function tel(t, fin) {
+    try {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fin();
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.03;
+      var v = femme(); if (v) { u.voice = v; u.lang = v.lang; }
+      u.onend = fin; u.onerror = fin;
+      speechSynthesis.speak(u);
+    } catch (e) { fin(); }
+  }
+  var tour = 0;
+  function parler(texte, puis) {
+    var t = String(texte || '').trim(), n = ++tour, fini = false;
+    var fin = function () { if (fini) return; fini = true; if (puis) puis(); };
+    if (!t) { fin(); return; }
+    stop();
+    verifier().then(function (ok) {
+      if (n !== tour) return;
+      if (!ok) return tel(t, fin);
+      fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: t }) })
+        .then(function (r) { if (!r.ok) throw new Error('voix'); return r.blob(); })
+        .then(function (b) {
+          if (n !== tour) return;
+          var a = lecteur(), ancien = a.src, url = URL.createObjectURL(b);
+          a.src = url; if (ancien && ancien.indexOf('blob:') === 0) URL.revokeObjectURL(ancien);
+          a.onended = fin; a.onerror = function () { tel(t, fin); };
+          var p = a.play(); if (p && p.catch) p.catch(function () { tel(t, fin); });
+        })
+        .catch(function () { if (n === tour) tel(t, fin); });
+    });
+  }
+  window.MGVoix = { parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier };
+})();

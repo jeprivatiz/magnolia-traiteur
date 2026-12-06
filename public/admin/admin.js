@@ -7902,7 +7902,29 @@
   };
 
   /* ---------- mon entreprise : tout ce qui sert aux devis, factures et CGV ---------- */
+  /* Mon entreprise › Voix de l'application : choix de la voix Google + bouton d'essai (server/voix.js) */
+  async function voixBoxInit(n = 0) {
+    const box = $('[data-voix-box]'); if (!box) { if (n < 40) setTimeout(() => voixBoxInit(n + 1), 50); return; }
+    if (box.dataset.pret) return; box.dataset.pret = '1';
+    const etat = $('[data-voix-etat]', box), sel = $('[data-voix-nom]', box), msg = $('[data-voix-msg]', box);
+    let d; try { d = await api(A + '/voix'); } catch (e) { etat.textContent = e.message; return; }
+    etat.innerHTML = d.pro ? '✅ Clé Google posée : voix naturelle active partout.' : '⏳ Clé Google pas encore posée : c’est la voix de femme du téléphone qui parle. Le bouton ci-dessous la fait entendre.';
+    sel.innerHTML = d.voix.map(v => `<option value="${esc(v.id)}"${v.id === d.nom ? ' selected' : ''}>${esc(v.nom)}</option>`).join('');
+    sel.disabled = !d.pro;
+    sel.addEventListener('change', async () => { try { await api(A + '/voix', { method: 'POST', body: { nom: sel.value } }); msg.textContent = 'Voix enregistrée.'; } catch (e) { msg.textContent = e.message; } });
+    $('[data-voix-essai]', box).addEventListener('click', async ev => {
+      const b = ev.currentTarget, texte = $('[data-voix-texte]', box).value.trim() || 'Bonjour, je suis la voix de Magnolia Traiteur.';
+      window.MGVoix?.debloquer(); b.disabled = true; msg.textContent = 'J’écoute Google…';
+      try {
+        const r = await api(A + '/voix/essai', { method: 'POST', body: { nom: sel.value, texte } });
+        msg.innerHTML = r.ok ? '✅ La voix Google marche.' : (r.pro ? '❌ ' + esc(r.message) : esc(r.message));
+        window.MGVoix ? window.MGVoix.parler(texte) : null;
+      } catch (e) { msg.textContent = e.message; }
+      b.disabled = false;
+    });
+  }
   async function entreprise() {
+    voixBoxInit();
     const R = await api(A + '/site'); cache.R = R;
     const E = R.entreprise || {}, P = R.paiement || {};
     const stripe = await api(A + '/stripe-etat').catch(() => ({})); /* Stripe relié (variable Railway STRIPE_SECRET_KEY) ? */
@@ -7915,6 +7937,10 @@
       <section class="box"><h2>Assurance et médiation</h2><div class="g2">${ch('assurance', 'Assurance responsabilité civile pro <small>(compagnie et n° de contrat)</small>', E.assurance)}${ch('mediateur', 'Médiateur de la consommation <small>(nom, site internet)</small>', E.mediateur, 'placeholder="ex. CM2C, www.cm2c.net"')}</div></section>
       <section class="box"><h2>Banque et paiement</h2><p class="muted sm">Affichés au client dès qu’il a signé son devis. Un lien de paiement mis dans un devis passe avant le lien général.</p>${stripe.actif ? `<p class="ok sm">✓ <b>Stripe est relié au site</b> (${stripe.test ? 'clé de TEST' : 'clé réelle'}) : le client arrive sur la page de paiement avec le montant déjà rempli, et le règlement s’enregistre tout seul sur le devis ou la facture.</p>` : `<p class="aq-info sm">💳 Stripe n’est pas encore relié : le client tape lui-même le montant sur la page de paiement (le site lui affiche « Montant à saisir » avec un bouton Copier). Pour que le montant soit rempli tout seul, ajoutez la variable <b>STRIPE_SECRET_KEY</b> dans Railway.</p>`}<div class="g2">${ch('pay_lien', 'Lien de paiement par carte (SumUp, Stripe…)', P.lien, 'placeholder="https://"')}${ch('banque', 'Banque', E.banque)}${ch('pay_tit', 'Titulaire du compte', P.titulaire)}${ch('pay_iban', 'IBAN', P.iban)}${ch('pay_bic', 'BIC', P.bic)}${ch('ics', 'Identifiant créancier SEPA (ICS) <small>(ex. FR12ZZZ123456)</small>', E.ics, 'autocomplete="off" spellcheck="false"')}</div><p class="muted sm">🏦 L’ICS figure sur les mandats de prélèvement SEPA que signent vos clients en compte. Il est attribué par la Banque de France à la demande de votre banque (chez Qonto : Compte › Prélèvements entrants › « Commencer », environ 2 jours). Tant qu’il est vide, les mandats ne peuvent pas être envoyés.</p></section>
       <section class="box"><h2>🎤 Assistant vocal (démonstration)</h2><p class="muted sm">Pour piloter le site à la voix pendant une démonstration (« ajoute 4 plateaux Maharani », « ouvre le panier »). Les clients ne voient jamais le micro. Pour l’activer sur un téléphone ou un ordinateur : ouvrez <b>magnoliatraiteur.fr/plateaux-repas?vocal</b> (ou appuyez 1 seconde sur le grand titre de la page Plateaux repas) et tapez ce code une fois : l’appareil s’en souvient. Connecté au back-office, le micro apparaît sans code.</p><div class="g2">${ch('vocalCode', 'Code secret <small>(4 à 8 chiffres)</small>', R.vocalCode, 'inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="off"')}</div></section>
+      <section class="box" data-voix-box><h2>🔊 Voix de l’application</h2><p class="muted sm">La voix de femme qui parle dans la <b>Gestion des stocks</b>, l’<b>appli des heures</b> et l’<b>assistant vocal du site</b>. Avec la clé Google (variable <b>GOOGLE_TTS_KEY</b> dans Railway) c’est une voix naturelle ; sans elle, chaque téléphone lit avec sa propre voix de femme.</p>
+        <p data-voix-etat class="muted">Chargement…</p>
+        <div class="g2"><label>Voix de femme<select data-voix-nom></select></label><label>Phrase d’essai<input data-voix-texte value="Bonjour, je suis la voix de Magnolia Traiteur. Il reste 24 bouteilles de champagne au Congel 2."></label></div>
+        <p><button type="button" class="btn" data-voix-essai>▶️ Tester la voix</button> <span data-voix-msg class="sm"></span></p></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div></form>`);
   }
   entreprise.after = () => {
@@ -8785,22 +8811,12 @@
   /* liste des voix du téléphone : sur iPhone elle arrive après coup (voiceschanged) ; sans elle on entendait « Thomas » */
   let stkVoixListe = [];
   try { const charge = () => { stkVoixListe = speechSynthesis.getVoices(); }; charge(); speechSynthesis.addEventListener?.('voiceschanged', charge); } catch { /* */ }
-  /* voix naturelle (serveur, Google) : un seul lecteur audio, « débloqué » au premier appui (iPhone) */
-  const stkAudio = new Audio(); stkAudio.preload = 'auto';
-  let stkAudioOk = false;
-  const stkDebloquer = () => { if (stkAudioOk || !STK.d?.voixPro) return; stkAudioOk = true; try { stkAudio.src = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU='; stkAudio.play().catch(() => { stkAudioOk = false; }); } catch { stkAudioOk = false; } };
+  /* voix commune à toute l'application (public/js/voix.js) : Google si la clé est posée, sinon voix de femme du téléphone */
+  const stkDebloquer = () => { try { window.MGVoix?.debloquer(); } catch { /* */ } };
   const stkVoixTel = (t, fin) => { try { if (!window.speechSynthesis) return fin?.(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; const vf = stkVoixFemme(); if (vf) { u.voice = vf; u.lang = vf.lang; } if (fin) u.onend = fin; speechSynthesis.speak(u); } catch { fin?.(); } };
-  async function stkParler(t, fin) {
+  function stkParler(t, fin) {
     if (!t) return;
-    if (STK.d?.voixPro && !STK.voixKo) {
-      try {
-        try { speechSynthesis?.cancel(); } catch { /* */ }
-        const r = await fetch(A + '/stocks/voix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ texte: t }) });
-        if (!r.ok) throw new Error('voix');
-        const url = URL.createObjectURL(await r.blob()); const ancien = stkAudio.src; stkAudio.src = url; if (ancien?.startsWith('blob:')) URL.revokeObjectURL(ancien);
-        stkAudio.onended = () => fin?.(); await stkAudio.play(); return;
-      } catch { if (!stkAudioOk) { /* lecture refusée : la voix du téléphone prend le relais */ } }
-    }
+    if (window.MGVoix) return window.MGVoix.parler(t, fin);
     stkVoixTel(t, fin);
   }
   const stkDire = t => { stkParler(t); };
@@ -9304,7 +9320,7 @@
     $('[data-stk-comprendre]')?.addEventListener('click', () => { stkDebloquer(); stkComprendre($('[data-stk-phrase]').value); });
     /* croix dans la case : effacer la phrase et recommencer (Jean-Luc, 2026-12-06) */
     { const ta = $('[data-stk-phrase]'), x = $('[data-stk-vider]'); ta?.addEventListener('input', () => { if (x) x.hidden = !ta.value; });
-      x?.addEventListener('click', () => { STK.phrase = ''; STK.rep = null; ta.value = ''; x.hidden = true; try { speechSynthesis?.cancel(); stkAudio.pause(); } catch { /* */ } const r = $('.stk-rep'); if (r) r.outerHTML = ''; ta.focus(); }); }
+      x?.addEventListener('click', () => { STK.phrase = ''; STK.rep = null; ta.value = ''; x.hidden = true; try { window.MGVoix ? window.MGVoix.stop() : speechSynthesis?.cancel(); } catch { /* */ } const r = $('.stk-rep'); if (r) r.outerHTML = ''; ta.focus(); }); }
     /* « stock global » : la personne choisit une catégorie, réponse sans IA */
     $$('[data-stk-choix]').forEach(b => b.addEventListener('click', async () => {
       stkDebloquer(); b.disabled = true;
