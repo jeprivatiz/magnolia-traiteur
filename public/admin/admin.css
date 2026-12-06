@@ -4407,3 +4407,8 @@ body.fige { overflow: hidden; }
 .stk-place-add{display:flex;flex-direction:column;gap:.3rem;cursor:pointer;font-size:.85rem;color:#1f3d2b;text-align:center}
 .stk-place-add .stk-img-vide{border:2px dashed #c9b27c;font-size:1.8rem;background:#fff}
 .stk-place-add.envoi{opacity:.5;pointer-events:none}
+
+/* « ＋ Nouveau produit » dans Voir le stock */
+.stk-nouv summary.btn{display:inline-flex;list-style:none;cursor:pointer}
+.stk-nouv summary::-webkit-details-marker{display:none}
+.stk-nouv[open] summary{margin-bottom:.6rem}
