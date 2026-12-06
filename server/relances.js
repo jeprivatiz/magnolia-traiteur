@@ -9,6 +9,8 @@
 const H24 = 24 * 36e5, J30 = 30 * 864e5;
 /* devis envoyé : on relance toutes les 48 h (Jean-Luc, 2026-11-27) ; demande sans devis : 24 h */
 const H48 = 48 * 36e5;
+/* plateaux repas : pas de relance (Jean-Luc, 2026-12-06), seulement les devis événementiels (server/sans-relance.js) */
+const SR = require('./sans-relance');
 
 function derniereAction(d) {
   return [d.envoyeLe, d.updatedAt, ...(d.envois || []).map(e => e && e.at), ...(d.relances || []).map(r => r && r.at), ...(d.historique || []).map(h => h && h.at), d.createdAt]
@@ -21,16 +23,16 @@ function enRetard(d, ouvert, now, delai = H24) {
   return !(d.alerte24hAt && Date.parse(d.alerte24hAt) >= t);
 }
 
-async function verifierRetards(store, now = Date.now()) {
+async function verifierRetards(store, now = Date.now(), bySlug = new Map()) {
   const [dv, dem] = await Promise.all([store.list('devis'), store.list('demandes')]);
-  const devis = dv.map(x => x.data).filter(d => enRetard(d, d.statut === 'envoye', now, H48));
+  const devis = dv.map(x => x.data).filter(d => enRetard(d, d.statut === 'envoye', now, H48) && !SR.devisSansRelance(d, bySlug, now));
   const demandes = dem.map(x => x.data).filter(d => enRetard(d, d.statut === 'demande', now));
   return { devis, demandes };
 }
 
 /* marque les dossiers signalés, puis rend le contenu du message (ou null s'il n'y a rien) */
-async function preparerAlerte(store, { site, euros, esc }, now = Date.now()) {
-  const { devis, demandes } = await verifierRetards(store, now);
+async function preparerAlerte(store, { site, euros, esc, bySlug }, now = Date.now()) {
+  const { devis, demandes } = await verifierRetards(store, now, bySlug);
   if (!devis.length && !demandes.length) return null;
   const at = new Date(now).toISOString();
   for (const d of devis) await store.set('devis/' + d.id, { ...d, alerte24hAt: at });

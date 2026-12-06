@@ -237,6 +237,15 @@ async function createApp(opts = {}) {
   /* une seule fois (demande de Jean-Luc, 2026-11-25) : la fiche « La cave de Magnolia » (Vins rouges, blancs et rosés, « Sur devis ») est retirée du catalogue,
      et c'est la page Boissons qui prend ce nom, avec le sous-titre « Du vin au soft, en passant par les alcools. » (l'adresse /boissons ne change pas). */
   /* relances toutes les 48 h (Jean-Luc, 2026-11-27) : noms « Relance 1 / 2 / 3 · dernière » à la place de J+3 / J+7 (si le nom n'a pas été changé) */
+  /* Remarketing : relance 2 (et 3) à −10 % au lieu de −5 % (Jean-Luc, 2026-12-06), réglages déjà enregistrés compris. Une fois. */
+  if (!(await store.get('_migr/remarketing10'))) {
+    const R = await store.get('_remarketing/reglages');
+    if (R && Array.isArray(R.etapes)) {
+      const etapes = R.etapes.map((e, i) => (i >= 1 && e?.offre?.type === 'pct' && +e.offre.valeur === 5 ? { ...e, offre: { ...e.offre, valeur: 10 } } : e));
+      await store.set('_remarketing/reglages', { ...R, etapes });
+    }
+    await store.set('_migr/remarketing10', { at: new Date().toISOString() });
+  }
   if (!(await store.get('_migr/relances48h'))) {
     const anciens = { 'relance-j3': 'Relance devis (J+3)', 'relance-j7': 'Relance devis (J+7, disponibilité)', 'relance-derniere': 'Dernière relance (avant de libérer la date)' };
     for (const m of require('./seed').MODELES_DEFAUT.filter(x => anciens[x.id])) {
@@ -2151,6 +2160,7 @@ async function createApp(opts = {}) {
   }));
   /* tableau de bord : ?com=Nom filtre tout sur un commercial (« — » = sans commercial), comme le sélecteur du Suivi client */
   A.get('/stats', wrap(async (req, res) => {
+    const catSR = await cat.get(); /* plateaux repas : jamais dans « Devis à relancer » (Jean-Luc, 2026-12-06) */
     const [dem, dv, fa, us, rdv0, reg] = await Promise.all([store.list('demandes'), store.list('devis'), store.list('factures'), store.list('_users'), store.list('rdv'), store.get('site/reglages')]);
     const demandesTous = dem.map(d => d.data).filter(Boolean), devisTous = dv.map(d => d.data).filter(Boolean), facturesTous = fa.map(d => d.data).filter(Boolean);
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
@@ -2197,7 +2207,7 @@ async function createApp(opts = {}) {
       prochains: demandes.filter(d => d.evenement?.date >= aujourdHui && ['accord', 'reserve'].includes(d.statut)).sort((a, b) => a.evenement.date.localeCompare(b.evenement.date)).slice(0, 6).map(d => { const m = devisDe(d.id).find(x => x.statut === 'accepte'); return { id: d.id, date: d.evenement.date, nom: d.contact?.nom, type: d.evenement.type || '', ville: d.evenement.ville || '', invites: d.evenement.invites, statut: d.statut, montantCents: m ? totaux(m).ttcCents : d.totalEstimeCents || null, commercial: comDem(d) }; }),
       anniversaires: await anniversaires(14),
       rdvJour: rdvDuJour.sort((a, b) => a.heure.localeCompare(b.heure)).map(r => ({ id: r.id, clientId: r.clientId, clientNom: r.clientNom, type: r.type, heure: r.heure, motif: r.motif, lien: r.lien, commerciaux: r.commerciaux })),
-      aRelancer: devis.filter(d => d.statut === 'envoye' && d.envoyeLe && Date.now() - Date.parse(d.derniereRelance || d.envoyeLe) > 3 * 86400e3).map(d => ({ id: d.id, numero: d.numero, client: d.clientNom, envoyeLe: d.envoyeLe, jours: Math.floor((Date.now() - Date.parse(d.derniereRelance || d.envoyeLe)) / 86400e3), montantCents: totaux(d).ttcCents, commercial: comDevis(d) })),
+      aRelancer: devis.filter(d => d.statut === 'envoye' && d.envoyeLe && Date.now() - Date.parse(d.derniereRelance || d.envoyeLe) > 3 * 86400e3 && !require('./sans-relance').devisSansRelance(d, catSR.bySlug)).map(d => ({ id: d.id, numero: d.numero, client: d.clientNom, envoyeLe: d.envoyeLe, jours: Math.floor((Date.now() - Date.parse(d.derniereRelance || d.envoyeLe)) / 86400e3), montantCents: totaux(d).ttcCents, commercial: comDevis(d) })),
     });
   }));
 
@@ -6621,7 +6631,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   async function alerte24h(now = Date.now()) {
     const h = +new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: 'Europe/Paris' }).format(new Date(now));
     if (h < 8 || h >= 20) return null;
-    const a = await preparerAlerte(store, { site: SITE, esc }, now);
+    const a = await preparerAlerte(store, { site: SITE, esc, bySlug: (await cat.get()).bySlug }, now);
     if (a) { await alerterEquipe(a.sujet, a.html, a.sms); log.log?.(`[alerte 24 h] ${a.demandes} demande(s), ${a.devis} devis`); }
     return a;
   }
