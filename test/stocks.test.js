@@ -365,5 +365,9 @@ test('stock : tout plateau de « Gestion des plateaux » devient un article à p
   const L = S.articlesDepuisCatalogue({ plateauxMetro: [{ nom: 'Canapé Évasion 63 pièces', offres: [{ fournisseur: 'Metro' }] }, { nom: 'Plateau Saveurs des régions', offres: [] }, { nom: 'Mignardises', offres: [{ fournisseur: 'Gourmanding' }] }] });
   assert.deepEqual(L.map(a => a.nom).sort(), ['Plateau Canapé Évasion 63 pièces', 'Plateau Mignardises', 'Plateau Saveurs des régions']);
   assert.ok(L.every(a => a.categorie === 'plateauxCocktail' && a.unite === 'plateau'));
+  assert.ok(L.every(a => a.autresCats?.includes('congele')), 'plateaux cocktail aussi dans Congelé');
+  const x = S.nettoyerArticle({ nom: 'Mini wraps', categorie: 'plateauxCocktail', autresCats: ['congele', 'plateauxCocktail', 'frais', 'zzz', 'alcool', 'soft'] });
+  assert.deepEqual(x.autresCats, ['congele', 'frais', 'alcool'], '3 catégories en plus au plus, sans la principale ni une inconnue');
+  assert.equal(S.nettoyerArticle({ nom: 'Sel', categorie: 'cuisine' }).autresCats, undefined);
   assert.equal(L.find(a => /Mignardises/.test(a.nom)).fournisseur, 'Gourmanding');
 });
