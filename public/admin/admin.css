@@ -4355,3 +4355,20 @@ body.fige { overflow: hidden; }
 .stk-a > summary .stk-nomc { flex: 1 1 260px; min-width: 0; justify-content: flex-start; }
 .stk-a > summary > small { margin-left: auto; text-align: right; }
 @media (max-width: 700px) { .stk-a > summary > small { margin-left: 0; text-align: left; flex-basis: 100%; padding-left: 22px; } }
+
+/* application du stock (/stock/<jeton>) : l'écran seul, sans menu */
+.stk-app { max-width: 1100px; margin: 0 auto; padding: 0 12px 40px; }
+.stk-app-tete { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 6px 10px; background: #1f3b2d; color: #f6f1e6; margin: 0 -12px 14px; padding-left: 18px; }
+.stk-app-tete div { display: flex; flex-direction: column; line-height: 1.2; }
+.stk-app-tete small { opacity: .8; font-size: .82rem; }
+.stk-app-logo { font-size: 1.6rem; }
+.stk-app .content { padding: 0; }
+.stk-app-fin { max-width: 460px; margin: 20vh auto; text-align: center; padding: 20px; }
+.stk-liens { display: grid; gap: 12px; }
+.stk-lien-c { background: var(--carte, #fff); border: 1px solid var(--ligne, #e6dfd2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.stk-lien-c > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.stk-lien-url { display: flex; gap: 8px; flex-wrap: wrap; }
+.stk-lien-url input { flex: 1 1 260px; min-width: 0; font-size: 14px; }
+.stk-lien-c .stk-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0; }
+.stk-lien-c .stk-act label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.stk-lien-c input { font-size: 16px; }

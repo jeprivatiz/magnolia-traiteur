@@ -20,6 +20,9 @@
   const dateFr = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => { if (!d) return '—'; const x = new Date(String(d).length === 10 ? d + 'T12:00' : d); return isNaN(x) ? '—' : x.toLocaleDateString('fr-FR', o); };
   const dateH = d => d ? new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
   const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 3800); };
+  /* lien « application » de la gestion des stocks (/stock/<jeton>, server/stock-lien.js) : chaque appel le dit au serveur */
+  const STOCK_APP = /^\/stock\//.test(location.pathname);
+  if (STOCK_APP) { const f0 = window.fetch.bind(window); window.fetch = (u, o = {}) => (String(u).startsWith('/api/') ? f0(u, { ...o, headers: { ...(o.headers || {}), 'x-mg-app': 'stock' } }) : f0(u, o)); }
   async function api(url, { method = 'GET', body, form } = {}) {
     const r = await fetch(url, { method, headers: form ? { 'x-mg': '1' } : { 'content-type': 'application/json', 'x-mg': '1' }, body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
     verifierVersion(r.headers.get('x-version'));
@@ -216,7 +219,9 @@
     if (!session) {
       try { const s = await fetch('/api/session').then(r => r.json()); if (s.connecte) session = s; repereEquipe(!!s.connecte); } catch { /* */ }
     }
+    if (!session && STOCK_APP) { app.innerHTML = '<section class="stk-app-fin"><h1>Ce lien ne marche plus</h1><p>Demandez un nouveau lien à Magnolia Traiteur.</p></section>'; return; }
     if (!session) return login();
+    if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     const views = { '': dashboard, stocks, statistiques, tarifs, prepa, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils, alertes };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
@@ -8752,6 +8757,8 @@
      Questions à la voix (« où est le sel ? ») : la réponse vient du vrai stock. Emplacements nouveaux créés à la volée. */
   const STK = { d: null, fiche: null, fait: null, rep: null, ecoute: false, par: mem.get('mg_stk_par') || 'categorie', fc: '', fe: '', ff: '', q: '', zero: false, ft: '', fq: '', fm: '' };
   /* Jean-Luc (2026-12-06) : en haut de la page, un gros bouton « Voir le stock » à côté de « Parler au stock » */
+  /* onglets : l'application du stock n'a pas « Articles » (liens au catalogue) ; « Lien application » = administrateurs */
+  const stkOnglets = () => [...STK_TABS.filter(t => !(session?.stockSeul && t[0] === 'articles')), ...(!session?.stockSeul && (peut('admin') || peut('equipe')) ? [['lien', '📱', 'Lien application', 'Pour la personne qui gère le stock']] : [])];
   const STK_ENTETE = `<span class="stk-hauts"><a class="btn stk-voir-btn" href="#/stocks/voir">📦 Voir le stock</a><button type="button" class="btn or" data-stk-go="voix">🎤 Parler au stock</button></span>`;
   const STK_TABS = [['voix', '🎤', 'À la voix', 'Dire une entrée, une sortie, poser une question'], ['voir', '📦', 'Voir le stock', 'Par catégorie, avec les photos'], ['completer', '✍️', 'À compléter', 'Quantité, endroit et photos, produit par produit'], ['etat', '📋', 'État du stock', 'Par catégorie, emplacement, fournisseur'], ['commandes', '📦', 'Commandes et matériel loué', 'Réservé, sorti, revenu'], ['emplacements', '📍', 'Gestion des emplacements', 'Créer, renommer, voir ce qu’il y a dedans'], ['mouvements', '🧾', 'Entrées et sorties', 'Tous les bons, à imprimer'], ['articles', '🏷', 'Articles et emplacements', 'La liste du stock']];
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -8799,13 +8806,13 @@
 
   async function stocks(onglet) {
     STK.d = await api(A + '/stocks');
-    const tab = STK_TABS.some(t => t[0] === onglet) ? onglet : 'voix';
+    const ONG = stkOnglets(), tab = ONG.some(t => t[0] === onglet) ? onglet : 'voix';
     STK.tab = tab; if (tab !== 'etat') STK.alertes = false;
-    const nav = `<nav class="eq-menu stk-menu" aria-label="Gestion des stocks">${STK_TABS.map(([k, ico, t, dsc]) => `<a href="#/stocks/${k}" class="eq-onglet${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span class="eq-ico" aria-hidden="true">${ico}</span><span class="eq-ot"><b>${t}</b><small>${dsc}</small></span></a>`).join('')}</nav>`;
+    const nav = `<nav class="eq-menu stk-menu" aria-label="Gestion des stocks">${ONG.map(([k, ico, t, dsc]) => `<a href="#/stocks/${k}" class="eq-onglet${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span class="eq-ico" aria-hidden="true">${ico}</span><span class="eq-ot"><b>${t}</b><small>${dsc}</small></span></a>`).join('')}</nav>`;
     const E = STK.d.etat, alertes = E.filter(l => l.alerte).length, chez = STK.d.commandes.filter(c => c.chez.length).length, aSortir = STK.d.commandes.filter(c => c.aSortir).length;
     const kpis = `<div class="kpis stk-kpis"><div><b>${E.filter(l => l.enStock > 0).length}</b><span>articles en stock</span></div><button type="button" data-stk-alertes class="stk-k-btn${alertes ? ' stk-k-bas' : ''}" title="Voir la liste"><b>${alertes}</b><span>stock bas ou manquant${alertes ? ' · voir la liste ›' : ''}</span></button><div><b>${aSortir}</b><span>commande${aSortir > 1 ? 's' : ''} signée${aSortir > 1 ? 's' : ''} à sortir</span></div><div><b>${chez}</b><span>commande${chez > 1 ? 's' : ''} avec du matériel chez le client</span></div><div><b>${euros(Math.round(E.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>valeur du stock HT (dernier prix d’achat connu)</span></div></div>`;
-    const corps = tab === 'voix' ? stkVoix() : tab === 'etat' ? stkEtat() : tab === 'commandes' ? stkCommandes() : tab === 'mouvements' ? stkMouvements() : tab === 'completer' ? stkCompleter() : tab === 'voir' ? stkVoir() : tab === 'emplacements' ? stkEmplacements() : await stkArticles();
-    return page('Gestion des stocks', STK_ENTETE, nav + (tab === 'voix' || tab === 'voir' || tab === 'emplacements' ? '' : kpis) + stkDl() + corps);
+    const corps = tab === 'voix' ? stkVoix() : tab === 'etat' ? stkEtat() : tab === 'commandes' ? stkCommandes() : tab === 'mouvements' ? stkMouvements() : tab === 'completer' ? stkCompleter() : tab === 'voir' ? stkVoir() : tab === 'emplacements' ? stkEmplacements() : tab === 'lien' ? await stkLiens() : await stkArticles();
+    return page('Gestion des stocks', STK_ENTETE, nav + (tab === 'voix' || tab === 'voir' || tab === 'emplacements' || tab === 'lien' ? '' : kpis) + stkDl() + corps);
   }
   const stkRedessine = () => { const y = scrollY; $('.content').innerHTML = page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + ($('.content .stk-kpis')?.outerHTML || '') + stkDl() + (STK.tab === 'voix' ? stkVoix() : STK.tab === 'etat' ? stkEtat() : STK.tab === 'commandes' ? stkCommandes() : STK.tab === 'completer' ? stkCompleter() : STK.tab === 'voir' ? stkVoir() : STK.tab === 'emplacements' ? stkEmplacements() : stkMouvements())); stocks.after(); scrollTo(0, y); };
 
@@ -9049,6 +9056,43 @@
     return bandeAl + filtres + stkRetires(q) + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
   }
 
+  /* --- 📱 l'application du stock : l'écran Gestion des stocks seul, sans menu ni autre page --- */
+  async function stkApp() {
+    const [route, id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+    if (route !== 'stocks') { location.replace('#/stocks/voix'); return; }
+    document.body.classList.add('stk-appli');
+    app.innerHTML = `<div class="stk-app"><header class="stk-app-tete"><span class="stk-app-logo">📦</span><div><b>Gestion des stocks</b><small>Magnolia Traiteur${session?.nom ? ' · ' + esc(session.nom) : ''}</small></div></header><main class="content"><p class="muted">Chargement…</p></main></div>`;
+    try { const html = await stocks(route === 'stocks' ? id : 'voix'); $('.content').innerHTML = html; stocks.after(); plisPartout(); }
+    catch (e) { $('.content').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    scrollTo(0, 0);
+  }
+
+  /* --- 📱 Lien application (administrateurs) : créer, envoyer par SMS, refaire, retirer --- */
+  async function stkLiens() {
+    const L = await api(A + '/stocks/liens');
+    const ligne = l => `<article class="stk-lien-c" data-sl="${esc(l.id)}"><div><b>${esc(l.nom)}</b><small class="muted">${l.portable ? '📱 ' + esc(l.portable) + ' · ' : ''}créé le ${esc(dateFr(String(l.at).slice(0, 10)))}${l.envoyeLe ? ' · envoyé par SMS le ' + esc(dateFr(String(l.envoyeLe).slice(0, 10))) : ''}</small></div>
+      <div class="stk-lien-url"><input readonly value="${esc(l.lien)}" data-sl-url><button type="button" class="btn sm ghost" data-sl-copier>📋 Copier</button><a class="btn sm ghost" href="${esc(l.lien)}" target="_blank" rel="noopener">Ouvrir</a></div>
+      <p class="stk-act"><label>Portable<input data-sl-tel inputmode="tel" value="${esc(l.portable || '')}" placeholder="06 12 34 56 78"></label><button type="button" class="btn sm" data-sl-sms>💬 Envoyer par SMS</button><button type="button" class="btn sm ghost" data-sl-nouveau>🔄 Nouveau lien</button><button type="button" class="btn sm ghost stk-em-x" data-sl-retirer>🗑 Retirer</button></p></article>`;
+    return `<section class="box"><h2>Lien application <small class="muted">(${L.length})</small></h2>
+      <p class="muted sm">Un lien personnel pour la personne qui s’occupe du stock : elle ouvre la Gestion des stocks comme une application (à mettre sur l’écran d’accueil de son iPhone), <b>sans rien voir d’autre du back-office</b> (ni clients, ni devis, ni factures). Son nom est noté sur chaque entrée et sortie. « Nouveau lien » coupe l’ancien ; « Retirer » coupe l’accès tout de suite.</p>
+      <div class="stk-tete"><label>Prénom<input data-sl-prenom placeholder="ex. Karim"></label><label>Nom<input data-sl-nom placeholder="ex. BENALI"></label><label>Portable <small class="muted">(pour l’envoyer par SMS)</small><input data-sl-portable inputmode="tel" placeholder="06 12 34 56 78"></label><button type="button" class="btn or" data-sl-creer>＋ Créer le lien</button></div></section>
+      <div class="stk-liens">${L.map(ligne).join('') || '<section class="box"><p class="muted">Aucun lien pour l’instant.</p></section>'}</div>`;
+  }
+  async function stkLiensRecharger(msg) { if (msg) toast(msg); $('.content').innerHTML = page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + stkDl() + await stkLiens()); stocks.after(); }
+  function stkLiensAfter() {
+    $('[data-sl-creer]')?.addEventListener('click', async () => {
+      const prenom = $('[data-sl-prenom]').value.trim(); if (!prenom) { toast('Tapez le prénom de la personne.', true); $('[data-sl-prenom]').focus(); return; }
+      try { const l = await api(A + '/stocks/liens', { method: 'POST', body: { prenom, nomFamille: $('[data-sl-nom]').value, portable: $('[data-sl-portable]').value } }); await stkLiensRecharger(`Lien créé pour ${l.nom}.`); } catch (e) { toast(e.message, true); }
+    });
+    $$('[data-sl]').forEach(c => {
+      const id = c.dataset.sl, nom = $('b', c).textContent;
+      $('[data-sl-copier]', c).onclick = async () => { const u = $('[data-sl-url]', c); try { await navigator.clipboard.writeText(u.value); } catch { u.select(); document.execCommand?.('copy'); } toast('Lien copié.'); };
+      $('[data-sl-sms]', c).onclick = async () => { try { await api(A + '/stocks/liens/' + id + '/sms', { method: 'POST', body: { portable: $('[data-sl-tel]', c).value } }); await stkLiensRecharger(`Lien envoyé par SMS à ${nom}.`); } catch (e) { toast(e.message, true); } };
+      $('[data-sl-nouveau]', c).onclick = async () => { if (!confirm(`Faire un nouveau lien pour ${nom} ?\nL’ancien lien ne marchera plus : il faudra lui envoyer le nouveau.`)) return; try { await api(A + '/stocks/liens/' + id + '/nouveau', { method: 'POST', body: {} }); await stkLiensRecharger('Nouveau lien prêt : envoyez-le.'); } catch (e) { toast(e.message, true); } };
+      $('[data-sl-retirer]', c).onclick = async () => { if (!confirm(`Retirer l’accès de ${nom} à la gestion des stocks ?\nSon lien ne marchera plus. Ce qu’elle a enregistré reste.`)) return; try { await api(A + '/stocks/liens/' + id, { method: 'DELETE' }); await stkLiensRecharger(`Accès de ${nom} retiré.`); } catch (e) { toast(e.message, true); } };
+    });
+  }
+
   /* --- 📍 Gestion des emplacements (Jean-Luc, 2026-12-06) : créer, renommer, préciser, effacer, voir ce qu'il y a dedans --- */
   function stkEmplacements() {
     const I = STK.d.infosEmpl || {}, q = norm(STK.q), art = new Map(STK.d.articles.map(a => [a.id, a]));
@@ -9248,6 +9292,7 @@
   }
   stocks.after = () => {
     if (STK.tab === 'emplacements') stkEmplAfter();
+    if (STK.tab === 'lien') stkLiensAfter();
     $$('[data-stk-go]').forEach(b => b.addEventListener('click', () => { if (STK.tab !== 'voix') { location.hash = '#/stocks/voix'; setTimeout(stkEcouter, 600); } else stkEcouter(); }));
     $$('[data-stk-mic]').forEach(b => b.addEventListener('click', () => { stkDebloquer(); if (b.closest('.stk-ok, .stk-fiche')) { STK.question = null; STK.fait = null; STK.fiche = null; STK.phrase = ''; stkRedessine(); } stkEcouter(); }));
     $('[data-stk-comprendre]')?.addEventListener('click', () => { stkDebloquer(); stkComprendre($('[data-stk-phrase]').value); });
