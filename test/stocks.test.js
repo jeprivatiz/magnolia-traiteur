@@ -224,6 +224,22 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     /* voix naturelle non branchée : le téléphone lit lui-même */
     assert.equal((await call('/api/admin/stocks')).j.voixPro, false);
     assert.equal((await call('/api/admin/stocks/voix', { method: 'POST', body: { texte: 'Bonjour' } })).status, 404);
+    /* gestion des emplacements : créer, renommer (le stock suit), effacer (refusé si plein, sinon déplacé) */
+    const unArt = (await call('/api/admin/stocks')).j.articles.find(a => a.categorie === 'materiel').id;
+    r = await call('/api/admin/stocks/emplacements', { method: 'POST', body: { nom: 'local 9, étagère 2', info: 'Villebon, au fond' } });
+    assert.equal(r.j.nom, 'Local 9 · Étagère 2');
+    assert.equal((await call('/api/admin/stocks/emplacements', { method: 'POST', body: { nom: 'Local 9 · Étagère 2' } })).status, 409);
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'inventaire', lignes: [{ articleId: unArt, qte: 7, emplacement: 'Local 9 · Étagère 2' }] } });
+    r = await call('/api/admin/stocks/emplacements/modifier', { method: 'POST', body: { ancien: 'Local 9 · Étagère 2', nom: 'Local 9 · Étagère 3', info: 'Villebon' } });
+    assert.equal(r.j.deplaces, 1);
+    st = (await call('/api/admin/stocks')).j;
+    assert.equal(st.etat.find(l => l.id === unArt).parEmpl['Local 9 · Étagère 3'], 7); assert.ok(!st.etat.find(l => l.id === unArt).parEmpl['Local 9 · Étagère 2']); assert.equal(st.infosEmpl['Local 9 · Étagère 3'], 'Villebon');
+    assert.ok(!st.emplacements.includes('Local 9 · Étagère 2'));
+    assert.equal((await call('/api/admin/stocks/emplacements/effacer', { method: 'POST', body: { nom: 'Local 9 · Étagère 3' } })).status, 409);
+    r = await call('/api/admin/stocks/emplacements/effacer', { method: 'POST', body: { nom: 'Local 9 · Étagère 3', vers: 'Congel 2' } });
+    assert.equal(r.j.deplaces, 1);
+    st = (await call('/api/admin/stocks')).j;
+    assert.equal(st.etat.find(l => l.id === unArt).parEmpl['Congel 2'], 7); assert.ok(!st.etat.find(l => l.id === unArt).parEmpl['Local 9 · Étagère 3']); assert.ok(!st.emplacements.includes('Local 9 · Étagère 3'));
   } finally { srv.close(); }
 });
 
