@@ -4347,3 +4347,11 @@ body.fige { overflow: hidden; }
 .stk-em .stk-em-x { color: #a3352b; }
 .stk-em [hidden] { display: none !important; }
 .stk-retires .stk-act { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--ligne, #e6dfd2); padding-top: 8px; }
+/* Articles du stock : ligne compacte alignée à gauche (Safari faisait de la flèche un élément à part → grands blancs) */
+.stk-a > summary { list-style: none; display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px 12px; padding: 8px 12px; margin-bottom: 0; }
+.stk-a > summary::-webkit-details-marker { display: none; }
+.stk-a > summary::before { content: '▸'; color: var(--gris); font-size: .9rem; flex: none; transition: transform .15s; }
+.stk-a[open] > summary::before { transform: rotate(90deg); }
+.stk-a > summary .stk-nomc { flex: 1 1 260px; min-width: 0; justify-content: flex-start; }
+.stk-a > summary > small { margin-left: auto; text-align: right; }
+@media (max-width: 700px) { .stk-a > summary > small { margin-left: 0; text-align: left; flex-basis: 100%; padding-left: 22px; } }
