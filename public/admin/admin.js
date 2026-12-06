@@ -8842,7 +8842,24 @@
     const corps = tab === 'voix' ? stkVoix() : tab === 'etat' ? stkEtat() : tab === 'commandes' ? stkCommandes() : tab === 'mouvements' ? stkMouvements() : tab === 'completer' ? stkCompleter() : tab === 'voir' ? stkVoir() : tab === 'emplacements' ? stkEmplacements() : tab === 'lien' ? await stkLiens() : await stkArticles();
     return page('Gestion des stocks', STK_ENTETE, nav + (tab === 'voix' || tab === 'voir' || tab === 'emplacements' || tab === 'lien' ? '' : kpis) + stkDl() + corps);
   }
-  const stkRedessine = () => { const y = scrollY; $('.content').innerHTML = page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + ($('.content .stk-kpis')?.outerHTML || '') + stkDl() + (STK.tab === 'voix' ? stkVoix() : STK.tab === 'etat' ? stkEtat() : STK.tab === 'commandes' ? stkCommandes() : STK.tab === 'completer' ? stkCompleter() : STK.tab === 'voir' ? stkVoir() : STK.tab === 'emplacements' ? stkEmplacements() : stkMouvements())); stocks.after(); scrollTo(0, y); };
+  /* iPhone (Jean-Luc, 2026-12-06 : « cuillère » impossible à taper, « une correction automatique devenue folle ») :
+     pendant la frappe on ne redessine JAMAIS la case où l'on écrit (sinon le clavier perd le mot en cours) ;
+     on remplace seulement tout ce qui l'entoure. */
+  function stkSync(live, tmp, champ) {
+    const L = [...live.childNodes], T = [...tmp.childNodes], sel = `[data-stk-e="${champ.dataset.stkE}"]`;
+    const li = L.findIndex(n => n === champ || n.contains?.(champ)), ti = T.findIndex(n => n.matches?.(sel) || n.querySelector?.(sel));
+    if (li < 0 || ti < 0) { live.replaceChildren(...T); return; }
+    const garde = L[li]; L.forEach((n, i) => { if (i !== li) n.remove(); });
+    T.slice(0, ti).forEach(n => live.insertBefore(n, garde));
+    const apres = garde.nextSibling; T.slice(ti + 1).forEach(n => live.insertBefore(n, apres));
+    if (garde !== champ) stkSync(garde, T[ti], champ);
+  }
+  function stkRemplacer(html) {
+    const c = $('.content'), f = document.activeElement;
+    if (f && f.dataset?.stkE && c.contains(f)) { const tmp = document.createElement('div'); tmp.innerHTML = html; stkSync(c, tmp, f); }
+    else c.innerHTML = html;
+  }
+  const stkRedessine = () => { const y = scrollY; stkRemplacer(page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + ($('.content .stk-kpis')?.outerHTML || '') + stkDl() + (STK.tab === 'voix' ? stkVoix() : STK.tab === 'etat' ? stkEtat() : STK.tab === 'commandes' ? stkCommandes() : STK.tab === 'completer' ? stkCompleter() : STK.tab === 'voir' ? stkVoir() : STK.tab === 'emplacements' ? stkEmplacements() : stkMouvements()))); stocks.after(); scrollTo(0, y); };
 
   /* --- 🗣️ Conversation mains libres (Jean-Luc, 2026-12-06 : « échanger à la voix sans m'arrêter ») ---
      public/js/ecoute.js : le micro reste ouvert, chaque phrase est écrite par Google ; « question suivante » envoie la phrase,
@@ -9482,11 +9499,11 @@
       catch (err) { e.target.disabled = false; toast(err.message, true); }
     });
     /* état / filtres */
-    $$('[data-stk-e]').forEach(x => x.addEventListener(x.type === 'search' ? 'input' : 'change', () => {
+    $$('[data-stk-e]').forEach(x => { if (x.dataset.lie) return; x.dataset.lie = '1'; x.addEventListener(x.type === 'search' ? 'input' : 'change', () => {
       const k = x.dataset.stkE; STK[k] = x.type === 'checkbox' ? x.checked : x.value; if (k === 'par') mem.set('mg_stk_par', x.value);
-      if (STK.tab === 'articles') { clearTimeout(STK.t); STK.t = setTimeout(async () => { const y = scrollY, f = document.activeElement?.dataset?.stkE; $('.content').innerHTML = page('Gestion des stocks', '', $('.content .stk-menu').outerHTML + $('.content .stk-kpis').outerHTML + stkDl() + await stkArticles()); stocks.after(); scrollTo(0, y); if (f) { const n = $(`[data-stk-e="${f}"]`); n?.focus(); n?.setSelectionRange?.(n.value.length, n.value.length); } }, 250); return; }
-      if (x.type === 'search') { clearTimeout(STK.t); STK.t = setTimeout(() => { stkRedessine(); const n = $('[data-stk-e="q"]'); n?.focus(); n?.setSelectionRange(n.value.length, n.value.length); }, 250); } else stkRedessine();
-    }));
+      if (STK.tab === 'articles') { clearTimeout(STK.t); STK.t = setTimeout(async () => { const y = scrollY, f = document.activeElement?.dataset?.stkE; stkRemplacer(page('Gestion des stocks', '', $('.content .stk-menu').outerHTML + $('.content .stk-kpis').outerHTML + stkDl() + await stkArticles())); stocks.after(); scrollTo(0, y); if (f && document.activeElement?.dataset?.stkE !== f) { const n = $(`[data-stk-e="${f}"]`); n?.focus(); n?.setSelectionRange?.(n.value.length, n.value.length); } }, 400); return; }
+      if (x.type === 'search') { clearTimeout(STK.t); STK.t = setTimeout(() => { if (document.activeElement === x) stkRedessine(); else { stkRedessine(); const n = $('[data-stk-e="q"]'); n?.focus(); } }, 400); } else stkRedessine();
+    }); });
     /* commandes */
     $$('[data-stk-sortir]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const r = await api(A + `/stocks/commandes/${encodeURIComponent(b.dataset.stkSortir)}/sortie`, { method: 'POST', body: {} }); toast('Sorti du stock : ' + r.bon.numero); window.open(`${A}/stocks/bons/${r.bon.id}/document`, '_blank'); render(); } catch (e) { b.disabled = false; toast(e.message, true); } }));
     $$('[data-stk-retour]').forEach(b => b.addEventListener('click', () => { const c = STK.d.commandes.find(x => x.devisId === b.dataset.stkRetour); STK.fait = null; STK.rep = null; STK.fiche = { type: 'retour', date: STK.d.aujourdhui, devisId: c.devisId, client: c.client, adresse: c.adresse, source: 'ecran', reponse: `Retour de ${c.client} (${c.numero}) : mettez la quantité revenue et le nombre cassé ou perdu, puis validez.`, lignes: c.chez.map(x => ({ articleId: x.articleId, qte: x.qte, casse: 0, emplacement: STK.d.articles.find(a => a.id === x.articleId)?.emplacement || '' })) }; location.hash = '#/stocks/voix'; setTimeout(() => $('.stk-fiche')?.scrollIntoView({ block: 'start' }), 600); }));
