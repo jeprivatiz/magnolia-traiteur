@@ -22,7 +22,8 @@
   const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 3800); };
   /* lien « application » de la gestion des stocks (/stock/<jeton>, server/stock-lien.js) : chaque appel le dit au serveur */
   const STOCK_APP = /^\/stock\//.test(location.pathname);
-  if (STOCK_APP) { const f0 = window.fetch.bind(window); window.fetch = (u, o = {}) => (String(u).startsWith('/api/') ? f0(u, { ...o, headers: { ...(o.headers || {}), 'x-mg-app': 'stock' } }) : f0(u, o)); }
+  /* chaque appel dit d'où il vient : le lien Stock (x-mg-app: stock) ou le back-office (x-mg-app: admin, jamais pris pour le lien Stock) */
+  { const f0 = window.fetch.bind(window), appli = STOCK_APP ? 'stock' : 'admin'; window.fetch = (u, o = {}) => (String(u).startsWith('/api/') ? f0(u, { ...o, headers: { ...(o.headers || {}), 'x-mg-app': appli } }) : f0(u, o)); }
   async function api(url, { method = 'GET', body, form } = {}) {
     const r = await fetch(url, { method, headers: form ? { 'x-mg': '1' } : { 'content-type': 'application/json', 'x-mg': '1' }, body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
     verifierVersion(r.headers.get('x-version'));

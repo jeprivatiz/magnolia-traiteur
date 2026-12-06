@@ -1358,7 +1358,7 @@ async function createApp(opts = {}) {
         }
       }
       /* lien « application » de la gestion des stocks (server/stock-lien.js) : seulement le stock, au nom de la personne */
-      if (req.cookies[SL.COOKIE] && (req.ctx.role === 'visitor' || req.get('x-mg-app') === 'stock')) { const c = await SL.ctxStock(store, req); if (c) req.ctx = c; }
+      if (req.cookies[SL.COOKIE] && req.get('x-mg-app') !== 'admin' && (req.ctx.role === 'visitor' || req.get('x-mg-app') === 'stock')) { const c = await SL.ctxStock(store, req); if (c) req.ctx = c; }
       if (SL.refuseHorsStock(req)) return res.status(403).json({ error: 'Ce lien donne accès seulement à la gestion des stocks.' });
       const ct = req.cookies.mg_c;
       if (ct) { const s = await store.get('_csessions/' + sha(ct)); if (s && s.expires > Date.now()) req.client = { id: s.clientId, session: sha(ct) }; }
