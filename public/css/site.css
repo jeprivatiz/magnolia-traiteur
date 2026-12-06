@@ -2742,3 +2742,23 @@ html:has(body.page-mer) { background: #eef0f1; }
   .page-mer .p3-texte { padding: 16px 14px; }
   .page-mer .p3-photo { background: transparent; }
 }
+
+/* ---------- Fond « livraison » derrière la page Plateaux repas (Jean-Luc, 2026-12-06) ----------
+   comme l'ambiance mer de /grand-large (.mer-fond + video[data-mer]) : vraie vidéo en gris très clair, fixe derrière tout le contenu
+   (camionnette Magnolia qui roule, livreur qui sort avec le sac et le remet ; sources data/credits-videos-livraison.md).
+   Les blocs de la page deviennent des cartes blanches bien lisibles ; on voit la vidéo entre les cartes. */
+.page-livr { background: transparent; }
+html:has(body.page-livr) { background: #eef0f1; }
+.page-livr .band-creme { background: transparent; }
+.page-livr .lpp-atouts, .page-livr .lpp-plateaux .spe-bloc:not(.lpp-prestige), .page-livr .zp, .page-livr .lpp-etapes > .wrap,
+.page-livr .lp-avis > .wrap, .page-livr .lp-eq, .page-livr .lpp-faq, .page-livr .lp-fin {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon); padding: clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35);
+}
+.page-livr .lpp-plateaux .spe-bloc:not(.lpp-prestige) { padding-top: clamp(14px, 2vw, 22px); }
+.page-livr .lpp-etapes, .page-livr .lp-avis { padding-top: 28px; padding-bottom: 28px; }
+.page-livr .bande-clients { background: rgba(255, 255, 255, .9); }
+.page-livr .lp-avis .card, .page-livr .lpp-a { box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 6px 18px -10px rgba(0, 0, 0, .18); }
+@media (max-width: 760px) {
+  .page-livr .lpp-atouts, .page-livr .lpp-plateaux .spe-bloc:not(.lpp-prestige), .page-livr .zp, .page-livr .lpp-etapes > .wrap,
+  .page-livr .lp-avis > .wrap, .page-livr .lp-eq, .page-livr .lpp-faq, .page-livr .lp-fin { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
+}
