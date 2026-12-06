@@ -8995,10 +8995,9 @@
     const L = STK.d.etat.filter(l => STK.d.articles.some(a => a.id === l.id && !a.masque));
     const cats = STK.d.categories.map(c => { const C = L.filter(l => l.categorie === c.id); return { ...c, n: C.length, en: C.filter(l => l.enStock > 0).length, bas: C.filter(l => l.alerte).length }; }).filter(c => c.n);
     const cat = cats.find(c => c.id === STK.vc);
-    if (!cat) return `<section class="box"><h2>Voir le stock</h2><p class="muted sm">Touchez une catégorie pour voir ce qu’il y a dedans.</p>
-      <div class="stk-tuiles">${cats.map(c => `<button type="button" class="stk-tuile" data-stk-vc="${c.id}"><span class="stk-tuile-i">${c.ico}</span><b>${esc(c.nom)}</b><small>${c.en} en stock · ${c.n} article${c.n > 1 ? 's' : ''}</small>${c.bas ? `<small class="stk-tuile-bas">⚠ ${c.bas} stock bas</small>` : ''}</button>`).join('')}</div></section>`;
     const q = norm(STK.q);
-    let P = L.filter(l => l.categorie === cat.id && (STK.vTous || l.enStock > 0 || l.chezClients > 0));
+    /* une recherche montre aussi les produits à zéro (Jean-Luc, 2026-12-06 : il ne trouvait pas le champagne André Diligent) */
+    let P = L.filter(l => (!cat || l.categorie === cat.id) && (q || STK.vTous || l.enStock > 0 || l.chezClients > 0));
     if (q) P = P.filter(l => norm(l.nom).includes(q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
@@ -9006,13 +9005,16 @@
         <div class="stk-v-txt"><b>${esc(a.nom)}</b><span class="stk-v-q">${l.enStock > 0 ? esc(stkQ(l.enStock, a.unite)) : '<span class="muted">Plus rien en stock</span>'}${l.reserve ? ` <small class="muted">· ${stkNb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''}</small>` : ''}${l.alerte === 'bas' ? ' <small class="stk-al">⚠ stock bas</small>' : l.alerte === 'manque' ? ' <small class="stk-al">⚠ manque</small>' : ''}</span>
         <span class="stk-v-ou">${E.length ? E.map(([e, n]) => `📍 ${esc(e)}${E.length > 1 ? ` <b>${stkNb(n)}</b>` : ''}`).join(' · ') : a.emplacement ? `📍 ${esc(a.emplacement)} <small class="muted">(d’habitude)</small>` : '<span class="muted">📍 Endroit pas encore indiqué</span>'}${l.chezClients ? ` · 🚚 ${stkNb(l.chezClients)} chez les clients` : ''}</span>${a.remarque ? `<span class="stk-v-rq">📝 ${esc(a.remarque)}</span>` : ''}</div>
         ${a.photoPlace ? `<span class="stk-v-place" title="Où il est rangé">${stkVignette(a.photoPlace, 'Endroit', 'large')}</span>` : ''}</article>`; };
+    if (!cat) return `<section class="box"><h2>Voir le stock</h2><p class="muted sm">Touchez une catégorie pour voir ce qu’il y a dedans, ou cherchez un produit par son nom.</p>
+      <div class="stk-tete"><label>Chercher un produit<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Champagne, Coca, chaise…"></label></div>
+      ${q ? '' : `<div class="stk-tuiles">${cats.map(c => `<button type="button" class="stk-tuile" data-stk-vc="${c.id}"><span class="stk-tuile-i">${c.ico}</span><b>${esc(c.nom)}</b><small>${c.en} en stock · ${c.n} article${c.n > 1 ? 's' : ''}</small>${c.bas ? `<small class="stk-tuile-bas">⚠ ${c.bas} stock bas</small>` : ''}</button>`).join('')}</div>`}</section>` + (q ? `<section class="box"><h2>Résultats pour « ${esc(STK.q)} » <small class="muted">(${P.length})</small></h2><div class="stk-vs">${P.map(ligne).join('') || '<p class="muted">Aucun produit de ce nom dans le stock. S’il a été marqué « Pas chez nous », il est dans l’onglet Articles et emplacements.</p>'}</div></section>` : '');
     return `<section class="box"><div class="stk-v-tete"><button type="button" class="btn ghost sm" data-stk-vc="">← Toutes les catégories</button><h2>${cat.ico} ${esc(cat.nom)} <small class="muted">(${P.length})</small></h2></div>
       <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label><label class="ck"><input type="checkbox" data-stk-e="vTous"${STK.vTous ? ' checked' : ''}> Montrer aussi ce qui est à zéro</label></div>
       <div class="stk-vs">${P.map(ligne).join('') || `<p class="muted">Rien en stock dans cette catégorie pour l’instant. ${STK.vTous ? '' : 'Cochez « Montrer aussi ce qui est à zéro » pour voir la liste.'}</p>`}</div></section>`;
   }
   function stkEtat() {
     const q = norm(STK.q);
-    let L = STK.d.etat.filter(l => STK.alertes ? l.alerte : STK.zero || l.enStock || l.chezClients || l.reserve);
+    let L = STK.d.etat.filter(l => STK.alertes ? l.alerte : STK.zero || q || l.enStock || l.chezClients || l.reserve);
     if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
     if (STK.ff) L = L.filter(l => (l.fournisseur || 'Sans fournisseur') === STK.ff);
     if (STK.fe) L = L.filter(l => (l.parEmpl || {})[STK.fe] > 0);
