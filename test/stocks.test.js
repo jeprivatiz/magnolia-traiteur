@@ -334,3 +334,11 @@ test('photos Metro : plateau relié seulement si sûr (même composition ou prod
   assert.match(r.sans.join(), /régions : pas de photo chez Metro/);
   assert.equal(art.find(a => a.nom === 'Plateau Mini clubs').photoPlace, '/media/endroit.jpg', 'photo de l’endroit jamais touchée');
 });
+
+test('question sur un produit absent du stock : pas de boucle sans fin (machine à glaçons)', () => {
+  const S = require('../server/stocks');
+  const lignes = [{ id: 'chaise', nom: 'Chaise pliante', unite: 'pièce', enStock: 0, parEmpl: {}, emplacementHabituel: 'Local 1' }, { id: 'coca', nom: 'Coca-Cola', unite: 'bouteille', enStock: 0, parEmpl: {}, emplacementHabituel: 'Congel 2' }];
+  const r = S.repondre({ article: 'machine à glaçons' }, lignes);
+  assert.match(r.texte, /rien en stock/i);
+  assert.match(S.repondre({ article: 'coca' }, lignes).texte, /se range dans le Congel 2/);
+});
