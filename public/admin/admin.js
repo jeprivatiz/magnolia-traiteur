@@ -8837,7 +8837,7 @@
   /* --- 🗣️ Conversation mains libres (Jean-Luc, 2026-12-06 : « échanger à la voix sans m'arrêter ») ---
      public/js/ecoute.js : le micro reste ouvert, chaque phrase est écrite par Google ; « question suivante » envoie la phrase,
      une question posée par l'appli se répond directement, « valider » enregistre, « arrête la conversation » coupe. */
-  const STK_CONV_ETATS = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris ce que vous avez dit…', erreur: '⚠️ ', arret: '' };
+  const STK_CONV_ETATS = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris ce que vous avez dit…', parle: '🔊 Je parle… (micro coupé, je vous écoute juste après)', erreur: '⚠️ ', arret: '' };
   const stkConvTxt = () => { const [e, m] = STK.convEtat || []; return (STK_CONV_ETATS[e] || '') + (m ? esc(m) : ''); };
   function stkConvHtml() {
     if (!window.MGEcoute) return '';
