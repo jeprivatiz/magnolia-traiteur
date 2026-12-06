@@ -455,7 +455,7 @@ body.fige{overflow:hidden}
 .guide[hidden]{display:none}.guide.haut{align-items:flex-start}.guide.haut .g-in{border-radius:0 0 22px 22px;border-top:0;border-bottom:4px solid var(--or);padding-top:calc(14px + env(safe-area-inset-top))}.guide.haut .g-quit{top:calc(8px + env(safe-area-inset-top))}.g-in{position:relative;background:var(--creme);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);border-top:4px solid var(--or)}
 .g-quit{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border-radius:50%;background:#e9e1cc;color:var(--vert);font-size:18px}
 .g-etape{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--or);font-weight:600;margin:0 0 6px}.g-q{font:600 23px/1.25 Jost,sans-serif;color:var(--vert);margin:0 44px 6px 0}.g-ex{color:var(--gris);font-size:14px;margin:0 0 12px}#gmainsEtat{font-weight:600;font-size:16px;color:var(--vert);background:#eef5ef;border-radius:12px;padding:10px 12px}#gmainsEtat.pause{background:#fbe9e6;color:#8a2e22;cursor:pointer}
-#grep{min-height:84px;margin-bottom:6px}#gmsg,#gmsg2{font-size:14px;min-height:20px;margin:4px 0 10px}.g-ok{color:#1f5130}
+#grep{min-height:84px;margin-bottom:6px;padding-right:52px}.grep-z{position:relative}.grep-x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;border-radius:50%;background:#ece5d3;color:#7a2a1f;font-size:20px;line-height:40px;padding:0}.grep-x[hidden]{display:none}#gmsg,#gmsg2{font-size:14px;min-height:20px;margin:4px 0 10px}.g-ok{color:#1f5130}
 .g-nav{display:flex;gap:10px;margin:4px 0 6px}.g-nav button{background:#fff;border:2px solid #cfd8d2;color:var(--vert);font-size:16px;padding:12px}.g-nav #gsuiv{background:var(--vert);border-color:var(--vert);color:#fff}
 .g-dl{margin:8px 0 6px;background:#fff;border-radius:14px;padding:4px 14px}.g-dl dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--or);font-weight:600;margin-top:10px}.g-dl dd{margin:2px 0 10px;font-weight:500}
 @keyframes mgPulse{0%,100%{box-shadow:0 0 0 0 rgba(184,145,58,.55)}50%{box-shadow:0 0 0 10px rgba(184,145,58,0)}}.dire-btn.pulse{animation:mgPulse 1.4s ease-in-out infinite}
@@ -501,7 +501,7 @@ body.fige{overflow:hidden}
 <button type="button" class="g-quit" id="gquit" aria-label="Fermer">✕</button>
 <div id="gpose"><p class="g-etape" id="getape"></p><h2 class="g-q" id="gq"></h2><p class="g-ex" id="gex"></p>
 <div class="puces" id="gpuces" hidden>${puces}<button type="button" class="puce" data-obs="">🚫 Non, pas d’observation</button></div>
-<textarea id="grep" enterkeyhint="next" placeholder="Votre réponse s’écrit ici. Vous pouvez aussi la taper."></textarea>
+<div class="grep-z"><textarea id="grep" enterkeyhint="next" placeholder="Votre réponse s’écrit ici. Vous pouvez aussi la taper."></textarea><button type="button" class="grep-x" id="grepX" aria-label="Effacer la réponse" title="Effacer la réponse">✕</button></div>
 <div class="g-nav"><button type="button" id="gprec">← Précédent</button><button type="button" id="gsuiv">Suivant →</button></div>
 <p id="gmsg" aria-live="polite"></p>
 <button type="button" class="dire-btn" id="gmic">🎤 Répondre</button>
@@ -628,7 +628,7 @@ function gmsg(t,bad){var m=$('#gmsg');m.className=bad?'err':'g-ok';m.textContent
 function ecouter(){if(!G.ouvert)return;stopEcoute();
  if(!SR){gmsg(D.AIDE||'Touchez la case ci-dessus puis le micro 🎤 du clavier pour répondre, et « Suivant ».');D.ouvrirClavier($('#grep'));return}
  var r=new SR(),long=G.i>=2,base=long?$('#grep').value.trim():'';r.lang='fr-FR';r.interimResults=true;r.continuous=long;var dit='',i0=G.i;G.rec=r;
- r.onresult=function(ev){clearTimeout(G.veille);dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=(base?base+' ':'')+dit.trim()};
+ r.onresult=function(ev){clearTimeout(G.veille);dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=(base?base+' ':'')+dit.trim();majX()};
  r.onerror=function(ev){gmsg(ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Le micro est bloqué : autorisez-le dans les réglages, ou tapez votre réponse puis « Suivant ».':ev.error==='no-speech'?'Je n’ai rien entendu : touchez « 🎤 Répondre » pour réessayer, ou tapez votre réponse.':'Je n’ai pas bien entendu : touchez « 🎤 Répondre », ou tapez votre réponse.',true)};
  r.onend=function(){clearTimeout(G.veille);if(G.rec===r)G.rec=null;$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre';
   if(!dit.trim()&&G.ouvert&&G.i===i0&&!$('#gmsg').textContent)gmsg(AIDE_CLAVIER,true);
@@ -639,18 +639,21 @@ function ecouter(){if(!G.ouvert)return;stopEcoute();
   G.veille=setTimeout(function(){if(G.rec===r&&!dit.trim()){try{r.stop()}catch(e){}G.muet=true;gmsg(AIDE_CLAVIER,true)}},7000)}catch(e){G.rec=null;gmsg('Touchez « 🎤 Répondre » pour parler, ou tapez votre réponse.')}}
 function poser(){clearTimeout(G.suite);stopEcoute();$('#gmic').classList.remove('pulse');var q=Q[G.i];$('#gpose').hidden=false;$('#grecap').hidden=true;
  $('#getape').textContent='Question '+(G.i+1)+' sur '+Q.length;$('#gq').textContent=q.q;$('#gex').textContent=q.ex;$('#gpuces').hidden=!q.obs;
- $('#grep').value=G.rep[G.i]||'';$('#gprec').style.visibility=G.i?'visible':'hidden';$('#gsuiv').textContent=G.i===Q.length-1?'Terminer →':'Suivant →';gmsg('');
+ $('#grep').value=G.rep[G.i]||'';majX();$('#gprec').style.visibility=G.i?'visible':'hidden';$('#gsuiv').textContent=G.i===Q.length-1?'Terminer →':'Suivant →';gmsg('');
  Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.toggle('on',!!b.dataset.obs&&$('#grep').value.indexOf(b.dataset.obs)>=0)});
  if(D.clavier&&!G.mains){gmsg(D.AIDE);D.ouvrirClavier($('#grep'))}
  parler(q.dit,function(){if(!G.ouvert||D.clavier||G.mains)return;ecouter()})}
 /* plusieurs jours dans la réponse au jour (« lundi et mardi », « du 3 au 5 », « tout le week-end ») */
 var JRS='lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|avant-hier|aujourd.hui';
-function plusieursJours(v){var t=' '+v.toLowerCase()+' ',j=(t.match(new RegExp('('+JRS+')','g'))||[]).length,n=(t.match(/[0-9]{1,2}([/][0-9]{1,2})?(?![0-9]* ?h)/g)||[]).length;
+function plusieursJours(v){var t=' '+v.toLowerCase()+' ',j=(t.match(new RegExp('('+JRS+')','g'))||[]).length;
+ /* l'année (« le 1er mars 2026 ») n'est pas un 2e jour ; « 1er », « 2 mars », « 3/12 » = un nombre chacun ; les heures (« 17 h », « 9:30 ») ne comptent pas */
+ var u=t.replace(/(19|20)[0-9][0-9](?![0-9])/g,' ').replace(/[0-9]{1,2} ?(h|heures?)(?![a-z])[0-9]*/g,' ').replace(/[0-9]{1,2}:[0-9]{2}/g,' ');
+ var n=(u.match(/[0-9]{1,2}([/][0-9]{1,2})?/g)||[]).length;
  return j>1||n>1||/ du .+ au |week-?end|toute la semaine|plusieurs jours|tous les jours/.test(t)}
 var UN_JOUR='Une fiche, c’est un seul jour. Dites seulement le premier jour : à la fin, touchez « Déclarer un autre jour » pour les suivants.';
 function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.trim();
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
- if(G.i===0&&plusieursJours(v)){gmsg(UN_JOUR,true);parler(UN_JOUR);if(D.clavier)D.ouvrirClavier($('#grep'));return}
+ if(G.i===0&&plusieursJours(v)){$('#grep').value='';majX();gmsg(UN_JOUR+' (j’avais compris : « '+v+' »)',true);parler(UN_JOUR);if(D.clavier)D.ouvrirClavier($('#grep'));return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
 function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
  var obs=G.rep[3]&&!/^(non|non merci|rien|aucune?|pas d.observation|non pas d.observation)[.! ]*$/i.test(G.rep[3])?G.rep[3]:'';
@@ -685,8 +688,8 @@ function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),
  if(!$('#grecap').hidden){if(c.cmd==='valider'||/^(oui|ok|d.accord)/i.test(r)){if(!$('#gok').disabled)$('#gok').click();return}if(c.cmd==='annuler'){$('#grecom').click();return}return}
  if(c.cmd&&c.cmd!=='suivant'&&r.split(' ').filter(Boolean).length>1){c={cmd:'',reste:t}}
  if(c.cmd==='precedent'){$('#gprec').click();return}
- if(c.cmd==='annuler'){$('#grep').value='';gmsg('J’ai effacé : redites votre réponse.');return}
- var v=($('#grep').value+' '+(c.cmd?r:t)).replace(/\\s+/g,' ').trim();$('#grep').value=v;
+ if(c.cmd==='annuler'){$('#grep').value='';majX();gmsg('J’ai effacé : redites votre réponse.');return}
+ var v=($('#grep').value+' '+(c.cmd?r:t)).replace(/\\s+/g,' ').trim();$('#grep').value=v;majX();
  if(c.cmd==='suivant'||c.cmd==='valider')suivant();else gmsg('✅ Noté. Dites « '+MGEcoute.motDe('suivant')+' » quand vous avez fini.')}
 $('#gmains').addEventListener('click',function(){if(G.mains){mainsStop();return}if(window.MGVoix)MGVoix.debloquer();stopEcoute();G.mains=true;majMains();
  MGEcoute.demarrer({texte:mainsTexte,etat:mainsEtat,silence:1800}).then(function(ok){if(!ok){G.mains=false;majMains();return}parler($('#grecap').hidden?Q[G.i].dit:'Je vous écoute.')})});
@@ -696,10 +699,12 @@ $('#gquit').addEventListener('click',fermer);
 $('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
 $('#gsuiv').addEventListener('click',suivant);
 $('#gprec').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();G.rep[G.i]=$('#grep').value.trim();if(G.i){G.i--;poser()}});
-$('#grep').addEventListener('input',function(){clearTimeout(G.suite);if(!G.mains){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel()}if(this.value.trim())gmsg('')});
+function majX(){$('#grepX').hidden=!$('#grep').value}
+$('#grepX').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();$('#grep').value='';G.rep[G.i]='';majX();gmsg('C’est effacé : redites votre réponse.');Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.remove('on')});if(D.clavier||!G.mains)D.ouvrirClavier($('#grep'))});
+$('#grep').addEventListener('input',function(){majX();clearTimeout(G.suite);if(!G.mains){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel()}if(this.value.trim())gmsg('')});
 /* touche « Suivant » / Entrée du clavier = question suivante */
 $('#grep').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();suivant()}});
-Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();if(!b.dataset.obs){$('#grep').value='';G.rep[G.i]='';finir();return}basculeObs($('#grep'),b.dataset.obs);b.classList.toggle('on',$('#grep').value.indexOf(b.dataset.obs)>=0)})});
+Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();if(!b.dataset.obs){$('#grep').value='';G.rep[G.i]='';finir();return}basculeObs($('#grep'),b.dataset.obs);majX();b.classList.toggle('on',$('#grep').value.indexOf(b.dataset.obs)>=0)})});
 $('#gok').addEventListener('click',function(){parGuide=true;fermer();envoyer()});
 $('#gcorr').addEventListener('click',function(){fermer();$('#date').scrollIntoView({behavior:'smooth',block:'center'});$('#dmsg').className='ok';$('#dmsg').textContent='✅ Fiche remplie : corrigez ce qu’il faut, puis touchez « Valider mes heures ».'});
 $('#grecom').addEventListener('click',function(){G.i=0;G.rep=['','','',''];poser()});
