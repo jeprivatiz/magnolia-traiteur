@@ -8952,7 +8952,7 @@
       <p class="stk-ex">${exemples.map(x => `<button type="button" class="chip" data-stk-ex="${esc(x)}">« ${esc(x)} »</button>`).join('')}</p>
       <p class="muted sm">Ou <button type="button" class="lnk" data-stk-manuel>remplir la fiche sans la voix</button>.</p></section>`;
     const repArts = STK.rep ? (STK.rep.lignes || []).map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean).slice(0, 6) : [];
-    const rep = STK.rep ? `<section class="box stk-rep"><p class="stk-bulle">💬 ${esc(STK.rep.texte)}</p>${STK.rep.choix?.length ? `<div class="stk-choix">${STK.rep.choix.map(c => `<button type="button" class="btn ghost" data-stk-choix="${esc(c.categorie)}">${c.ico} ${esc(c.nom)} <small class="muted">(${c.n})</small></button>`).join('')}</div>` : ''}${repArts.length ? `<div class="stk-rep-photos">${repArts.map(a => `<figure data-stk-fiche="${esc(a.id)}" class="stk-cliquable">${stkVignette(a.photo, a.nom, 'grand')}<figcaption>${esc(a.nom)}</figcaption></figure>${a.photoPlace ? `<figure class="stk-place">${stkVignette(a.photoPlace, 'Où est rangé ' + a.nom, 'grand large')}<figcaption>📍 ${esc(a.emplacement || 'Rangé ici')}</figcaption></figure>` : ''}`).join('')}</div>` : ''}${STK.rep.lignes?.length ? `<p class="muted sm">Voir le détail dans <a href="#/stocks/etat">l’état du stock</a>.</p>` : ''}</section>` : '';
+    const rep = STK.rep ? `<section class="box stk-rep"><p class="stk-bulle">💬 ${esc(STK.rep.texte)}</p>${STK.rep.choix?.length ? `<div class="stk-choix">${STK.rep.choix.map(c => `<button type="button" class="btn ghost" data-stk-choix="${esc(c.categorie)}">${c.ico} ${esc(c.nom)} <small class="muted">(${c.n})</small></button>`).join('')}</div>` : ''}${repArts.length ? `<div class="stk-rep-photos">${repArts.map(a => `<figure data-stk-fiche="${esc(a.id)}" class="stk-cliquable">${stkVignette(a.photo, a.nom, 'grand')}<figcaption>${esc(a.nom)}</figcaption></figure>${stkPlaces(a).map((u, i, L) => `<figure class="stk-place">${stkVignette(u, 'Où est rangé ' + a.nom, 'grand large')}<figcaption>📍 ${esc(a.emplacement || 'Rangé ici')}${L.length > 1 ? ` · photo ${i + 1}/${L.length}` : ''}</figcaption></figure>`).join('')}`).join('')}</div>` : ''}${STK.rep.lignes?.length ? `<p class="muted sm">Voir le détail dans <a href="#/stocks/etat">l’état du stock</a>.</p>` : ''}</section>` : '';
     const fait = STK.fait ? `<section class="box stk-ok"><h2>✅ C’est enregistré : ${esc(STK.fait.bon.numero)}</h2><p>${esc(STK.d.types[STK.fait.bon.type].nom)} du ${esc(dateFr(STK.fait.bon.date))} : ${STK.fait.bon.lignes.map(l => `<b>${esc(stkQ(l.qte, l.unite))}</b> ${esc(l.nom)}${l.emplacement ? ` → ${esc(l.emplacement)}` : ''}`).join(' · ')}</p>
       ${STK.fait.nouveauxEmplacements?.length ? `<p class="stk-neuf">📍 Nouvel emplacement créé : <b>${esc(STK.fait.nouveauxEmplacements.join(', '))}</b></p>` : ''}${STK.fait.articlesCrees?.length ? `<p class="stk-neuf">🏷 Nouvel article créé : <b>${esc(STK.fait.articlesCrees.join(', '))}</b></p>` : ''}
       ${(() => { const arts = [...new Set(STK.fait.bon.lignes.map(l => l.articleId))].map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean), sans = arts.filter(a => !a.photo), sansP = ['entree', 'deplacement'].includes(STK.fait.bon.type) ? arts.filter(a => !a.photoPlace) : [];
@@ -9069,7 +9069,8 @@
     const ph = (champ, titre, ico) => `<label class="stk-ph-btn${a[champ] ? ' fait' : ''}">${stkVignette(a[champ], titre, champ === 'photoPlace' ? 'grand large' : 'grand')}<span>${ico} ${a[champ] ? 'Changer' : 'Prendre'} ${champ === 'photoPlace' ? 'la photo de l’endroit' : 'la photo du produit'}</span><input type="file" accept="image/*" capture="environment" hidden data-fp="${champ}"></label>`;
     m.innerHTML = `<div class="modal-in stk-fp">${stkDl()}<div class="stk-fp-h"><h2>${stkCat(a.categorie).ico} ${esc(a.nom)}</h2><button type="button" class="x" data-fpx aria-label="Fermer">×</button></div>
       <div class="stk-fp-corps">
-        <div class="stk-fp-photos">${ph('photo', a.nom, '📷')}${ph('photoPlace', 'Endroit', '🗺')}${!a.photo && a.photoCatalogue ? `<p class="muted sm">Photo du site, en repère :</p>${stkVignette(a.photoCatalogue, a.nom)}` : ''}</div>
+        <div class="stk-fp-photos">${ph('photo', a.nom, '📷')}${!a.photo && a.photoCatalogue ? `<p class="muted sm">Photo du site, en repère :</p>${stkVignette(a.photoCatalogue, a.nom)}` : ''}</div>
+        ${stkPlacesHtml(a)}
         <p class="stk-fp-total">En stock : <b>${esc(stkQ(l.enStock, a.unite))}</b>${l.reserve ? ` · ${stkNb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''}` : ''}${l.chezClients ? ` · ${stkNb(l.chezClients)} chez les clients` : ''}</p>
         ${stkRangements(l, a)}
         <div class="stk-c-champs">
@@ -9132,7 +9133,7 @@
         <div class="stk-c-champs"><label>Fournisseur${stkSel('data-c="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label>
           <label>Prix d’achat HT<input data-c="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label></div>
         <div class="stk-c-photos"><label class="stk-ph-btn${a.photo ? ' fait' : ''}">${stkVignette(a.photo, a.nom)}<span>📷 ${a.photo ? 'Changer la photo' : 'Photo du produit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>
-          <label class="stk-ph-btn${a.photoPlace ? ' fait' : ''}">${stkVignette(a.photoPlace, 'Endroit', 'large')}<span>🗺 ${a.photoPlace ? 'Changer l’endroit' : 'Photo de l’endroit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
+</div>${stkPlacesHtml(a, 'petit')}
         <p class="stk-act"><button type="button" class="btn sm" data-stk-c-ok>✓ Enregistrer</button><button type="button" class="btn sm ghost stk-c-hors" data-stk-c-hors title="Produit loué ou commandé au fournisseur : il sort du stock">🚚 Pas chez nous (loué)</button></p></article>`;
     };
     return `<section class="box"><h2>À compléter <small class="muted">(${reste.length} sur ${tous.length})</small></h2>
@@ -9325,7 +9326,7 @@
         <label>Fournisseur habituel${stkSel('data-a="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label><label>Rangé d’habitude à${stkSel('data-a="emplacement"', a.emplacement, 'empl', '— Choisir l’endroit —')}</label><label>Alerte quand il reste<input data-a="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
         <label>🔗 Fiche du catalogue<input data-a="produit" list="stk-prod" value="${esc(tp.get(a.produits[0]?.slug) || '')}" placeholder="Aucune"></label><label>1 vendu = combien d’articles ?<input data-a="facteur" inputmode="decimal" value="${esc(stkNb(a.produits[0]?.facteur || 1))}"></label>
         <label class="ck"><input type="checkbox" data-a="location"${a.location ? ' checked' : ''}> Matériel qui sort puis revient</label></div>
-        <div class="stk-a-photo">${stkVignette(a.photo, a.nom, 'grand')}<label class="btn ghost sm">📷 ${a.photo ? 'Changer la photo du produit' : 'Photo du produit'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>${stkVignette(a.photoPlace, 'Endroit', 'grand large')}<label class="btn ghost sm">🗺 ${a.photoPlace ? 'Changer la photo de l’endroit' : 'Photo de l’endroit (plan large)'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
+        <div class="stk-a-photo">${stkVignette(a.photo, a.nom, 'grand')}<label class="btn ghost sm">📷 ${a.photo ? 'Changer la photo du produit' : 'Photo du produit'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label></div>${stkPlacesHtml(a)}
         <p class="stk-act"><button type="button" class="btn sm" data-stk-sauver-a>Enregistrer</button><label class="ck"><input type="checkbox" data-a="masque"${a.masque ? ' checked' : ''}> 🚚 Pas en stock chez nous / ne plus utiliser</label></p></details>`).join('')}</div></section>
       <section class="box"><h2>Emplacements et fournisseurs</h2><p class="muted sm">Un par ligne. Un emplacement dit à la voix (« congélateur 14 », « local 2, étagère 10 ») s’ajoute tout seul.</p><div class="stk-2"><label>Emplacements<textarea rows="12" data-stk-rl="emplacements">${esc(STK.d.emplacements.join('\n'))}</textarea></label><label>Fournisseurs<textarea rows="12" data-stk-rl="fournisseurs">${esc(STK.d.fournisseurs.join('\n'))}</textarea></label></div><label>📱 SMS quand un article passe sous son seuil d’alerte <small class="muted">(numéros séparés par des virgules ; vide = les alertes de l’équipe)</small><input data-stk-rl="smsAlerte" value="${esc(STK.d.smsAlerte || '')}" placeholder="06 12 34 56 78, 07 63 66 98 92"></label><p><button type="button" class="btn" data-stk-rl-ok>Enregistrer les listes</button></p></section>`;
   }
@@ -9378,17 +9379,43 @@
   /* photo du produit (Jean-Luc, 2026-12-06 : « savoir quelle tête il a » quand on fait travailler des extras) :
      réduite à 1400 px, envoyée, puis posée sur l'article */
   async function stkPhotoProduit(file, articleId, champ = 'photo') {
+    const u = await stkEnvoiPhoto(file, articleId), a = STK.d.articles.find(x => x.id === articleId);
+    await api(A + '/stocks/articles/' + encodeURIComponent(articleId), { method: 'PUT', body: { [champ]: u } });
+    if (a) { a[champ] = u; if (champ === 'photoPlace') { const L = stkPlaces(a).slice(); L[0] = u; a.photosPlace = L; } }
+    return u;
+  }
+  async function stkEnvoiPhoto(file, articleId) {
     const url = URL.createObjectURL(file);
     let blob;
     try { const im = new Image(); im.src = url; await im.decode(); const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)); const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85)); }
     finally { URL.revokeObjectURL(url); }
     const fd = new FormData(); fd.append('fichier', blob, 'stock-' + articleId + '.jpg');
     const up = await api(A + '/actions/upload', { method: 'POST', form: fd });
-    const a = STK.d.articles.find(x => x.id === articleId);
-    await api(A + '/stocks/articles/' + encodeURIComponent(articleId), { method: 'PUT', body: { photo: a?.photo || '', photoPlace: a?.photoPlace || '', [champ]: up.url } });
-    if (a) a[champ] = up.url;
     return up.url;
   }
+  /* plusieurs photos d'endroits par produit (au moins 3 demandées ; 6 au plus) */
+  const STK_PLACES_MAX = 6;
+  const stkPlaces = a => a?.photosPlace?.length ? a.photosPlace : a?.photoPlace ? [a.photoPlace] : [];
+  const stkPlacesHtml = (a, cls = '') => { const L = stkPlaces(a); return `<div class="stk-places ${cls}" data-stk-places="${esc(a.id)}" data-cls="${esc(cls)}"><p class="stk-places-t">🗺 Photos des endroits <small class="muted">(${L.length} sur ${STK_PLACES_MAX})</small></p><div class="stk-places-l">${L.map((u, i) => `<figure class="stk-place-f">${stkVignette(u, 'Endroit ' + (i + 1), 'large')}<button type="button" class="stk-place-x" data-stk-place-x="${i}" aria-label="Retirer cette photo" title="Retirer cette photo">✕</button></figure>`).join('')}${L.length < STK_PLACES_MAX ? `<label class="stk-place-add"><span class="stk-img stk-img-vide large">＋</span><span>🗺 ${L.length ? 'Ajouter un autre endroit' : 'Photo de l’endroit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-place-add></label>` : ''}</div></div>`; };
+  const stkPlacesMaj = async (w, L, msg) => {
+    const id = w.dataset.stkPlaces, a = STK.d.articles.find(x => x.id === id); if (!a) return;
+    await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { photosPlace: L } });
+    a.photosPlace = L; a.photoPlace = L[0] || ''; const e = STK.d.etat.find(x => x.id === id); if (e) { e.photosPlace = L; e.photoPlace = L[0] || ''; }
+    w.outerHTML = stkPlacesHtml(a, w.dataset.cls || ''); toast(msg);
+  };
+  document.addEventListener('change', async e => {
+    const inp = e.target; if (!inp.matches?.('[data-stk-place-add]')) return;
+    const f = inp.files[0], w = inp.closest('[data-stk-places]'); if (!f || !w) return;
+    const lab = inp.closest('label'); lab.classList.add('envoi');
+    try { const a = STK.d.articles.find(x => x.id === w.dataset.stkPlaces), u = await stkEnvoiPhoto(f, w.dataset.stkPlaces); await stkPlacesMaj(w, [...stkPlaces(a), u].slice(0, STK_PLACES_MAX), 'Photo de l’endroit ajoutée.'); }
+    catch (er) { toast(er.message || 'Photo non envoyée.', true); lab.classList.remove('envoi'); }
+  });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-stk-place-x]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const w = b.closest('[data-stk-places]'), a = STK.d.articles.find(x => x.id === w.dataset.stkPlaces); if (!a || !confirm('Retirer cette photo d’endroit ?')) return;
+    const L = stkPlaces(a).filter((_, i) => i !== +b.dataset.stkPlaceX);
+    try { await stkPlacesMaj(w, L, 'Photo retirée.'); } catch (er) { toast(er.message || 'Erreur.', true); }
+  });
   const stkVignette = (photo, nom, cls = '') => photo ? `<img class="stk-img ${cls}" src="${esc(photo)}" alt="${esc(nom)}" loading="lazy">` : `<span class="stk-img stk-img-vide ${cls}" title="Pas encore de photo">📷</span>`;
   /* photo de facture : réduite à 1800 px (lisible par l'IA, ~300 Ko) */
   async function stkPhotoJpeg(file) {

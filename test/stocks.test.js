@@ -146,6 +146,16 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { photo: 'javascript:alert(1)', photoPlace: '/media/local2.jpg' } });
     a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
     assert.equal(a2.photo, undefined); assert.equal(a2.photoPlace, '/media/local2.jpg');
+    /* plusieurs photos d'endroits (Jean-Luc 2026-12-06) : la 1re reste photoPlace ; l'ancienne façon change la 1re seulement */
+    await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { photosPlace: ['/media/local2.jpg', '/media/bureau-a.jpg', '/media/bureau-b.jpg', 'javascript:x'] } });
+    a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
+    assert.deepEqual(a2.photosPlace, ['/media/local2.jpg', '/media/bureau-a.jpg', '/media/bureau-b.jpg']); assert.equal(a2.photoPlace, '/media/local2.jpg');
+    await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { photoPlace: '/media/local3.jpg' } });
+    a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
+    assert.deepEqual(a2.photosPlace, ['/media/local3.jpg', '/media/bureau-a.jpg', '/media/bureau-b.jpg']);
+    await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { nom: 'Sel de Guérande' } });
+    a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
+    assert.equal(a2.photosPlace.length, 3, 'une autre modification garde les photos');
     /* tout le catalogue repris (sauf personnel et plateaux repas), photo du catalogue = repère seulement, prix d'achat HT et fournisseur repris */
     assert.ok(d.articles.some(a => a.categorie === 'alcool' && /^\/(site|media)\//.test(a.photoCatalogue || '') && !a.photo), 'photo du catalogue en repère');
     assert.ok(d.articles.some(a => a.categorie === 'traiteur'), 'plats et buffets repris');
