@@ -4395,3 +4395,15 @@ body.fige { overflow: hidden; }
 @keyframes stkPouls{50%{box-shadow:0 0 0 8px rgba(22,128,63,.25),0 10px 30px rgba(0,0,0,.28)}}
 .content:has(.stk-cbar){padding-bottom:96px}
 .hs-pl{margin-top:6px}.hs-pl [data-hsplx]{align-self:end}.hs-ajpl{margin:6px 0 2px}
+
+/* plusieurs photos d'endroits par produit */
+.stk-places{margin:.6rem 0;padding:.6rem .7rem;border-radius:14px;background:#f7f4ec}
+.stk-places-t{margin:0 0 .45rem;font-weight:600;color:#1f3d2b}
+.stk-places-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.55rem}
+.stk-places.petit .stk-places-l{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+.stk-place-f{position:relative;margin:0}
+.stk-place-f .stk-img,.stk-place-add .stk-img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.stk-place-x{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#b03a2e;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer}
+.stk-place-add{display:flex;flex-direction:column;gap:.3rem;cursor:pointer;font-size:.85rem;color:#1f3d2b;text-align:center}
+.stk-place-add .stk-img-vide{border:2px dashed #c9b27c;font-size:1.8rem;background:#fff}
+.stk-place-add.envoi{opacity:.5;pointer-events:none}
