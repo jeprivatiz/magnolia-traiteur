@@ -4259,3 +4259,25 @@ tr.stk-annule td:last-child { text-decoration: none; }
 .stk-c-photos .stk-ph-btn.fait { border-style: solid; border-color: color-mix(in srgb, var(--vert) 45%, transparent); }
 .stk-c .stk-act { margin: 0; }
 @media (max-width: 520px) { .stk-cs { grid-template-columns: 1fr; } }
+/* Gestion des stocks › Voir le stock (2026-12-06) */
+.stk-hauts { display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.stk-voir-btn { background: var(--vert); color: #fff; }
+.stk-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
+.stk-tuile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--or) 40%, transparent); background: var(--carte, #fff); cursor: pointer; font: inherit; color: var(--texte); box-shadow: 0 4px 14px rgba(29,59,47,.06); transition: transform .12s, box-shadow .12s; }
+.stk-tuile:hover, .stk-tuile:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(29,59,47,.12); }
+.stk-tuile-i { font-size: 34px; line-height: 1; margin-bottom: 4px; }
+.stk-tuile b { font-size: 1.05rem; color: var(--vert); }
+.stk-tuile small { color: var(--gris, #6b6f68); font-size: .85rem; }
+.stk-tuile .stk-tuile-bas { color: var(--rouge); font-weight: 600; }
+.stk-v-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.stk-v-tete h2 { margin: 0; }
+.stk-vs { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.stk-v { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--carte, #fff); border: 1px solid color-mix(in srgb, var(--or) 25%, transparent); }
+.stk-v.stk-bas, .stk-v.stk-manque { border-color: color-mix(in srgb, var(--rouge) 45%, transparent); }
+.stk-v-txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.stk-v-q { font-weight: 700; color: var(--vert); font-size: 1.05rem; }
+.stk-v-ou { font-size: .9rem; }
+.stk-v-place .stk-img { width: 96px; }
+@media (max-width: 520px) { .stk-tuiles { grid-template-columns: 1fr 1fr; } .stk-v-place .stk-img { width: 70px; } .stk-hauts .btn { flex: 1; } }
+.stk-v .stk-img.grand { width: 76px; height: 76px; }
+.stk-v .stk-img.large { height: 60px; }
