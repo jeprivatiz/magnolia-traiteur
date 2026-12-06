@@ -13,6 +13,7 @@
 const DIF = require('./diffusion');
 const { totaux } = require('./devis');
 const { rid, sha, esc, euros, nomPropre, titreTexte } = require('./util');
+const SR = require('./sans-relance'); /* plateaux repas : jamais de relance (Jean-Luc, 2026-12-06) */
 
 const H = 36e5, J = 864e5;
 const CONSERVATION_J = 90; /* jours */
@@ -39,7 +40,7 @@ const DEFAUT = {
       sms: 'Bonjour {prenom}, votre sélection Magnolia Traiteur vous attend : {lien}',
     },
     {
-      actif: true, delaiH: 72, canaux: 'email+sms', offre: { type: 'pct', valeur: 5, minCents: 0, jours: 7 },
+      actif: true, delaiH: 72, canaux: 'email+sms', offre: { type: 'pct', valeur: 10, minCents: 0, jours: 7 }, /* −10 % (Jean-Luc, 2026-12-06 ; avant −5 %) */
       objet: '{prenom}, un petit cadeau pour votre événement',
       titre: '{offre}, rien que pour vous',
       corps: 'Bonjour {prenom},\n\nVotre sélection{evenement} est toujours prête. Pour vous aider à vous décider, nous vous offrons **{offre}**, jusqu’au {date_fin}.\n\nL’offre s’applique toute seule quand vous envoyez votre demande depuis le bouton ci-dessous.',
@@ -47,7 +48,7 @@ const DEFAUT = {
       sms: '{prenom}, Magnolia Traiteur vous offre {offre} jusqu’au {date_fin} : {lien}',
     },
     {
-      actif: false, delaiH: 168, canaux: 'email', offre: { type: 'pct', valeur: 5, minCents: 0, jours: 3 },
+      actif: false, delaiH: 168, canaux: 'email', offre: { type: 'pct', valeur: 10, minCents: 0, jours: 3 },
       objet: 'Dernier rappel : {offre} jusqu’au {date_fin}',
       titre: 'Votre offre se termine bientôt',
       corps: 'Bonjour {prenom},\n\nPetit rappel : votre sélection{evenement} vous attend toujours, avec **{offre}** jusqu’au {date_fin}.\n\nSi vous avez déjà trouvé votre bonheur ailleurs, aucun souci : nous ne vous relancerons plus pour cette sélection.',
@@ -312,8 +313,10 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
     const h = DIF.heureParis(new Date(now));
     if (h.heure < 8 || h.heure >= 21) return bilan; /* jamais la nuit, même par e-mail */
     let n = 0;
+    const bySlug = (await cat.get()).bySlug;
     for (const p0 of await tous()) {
       if (n >= 60) break; /* étalé sur plusieurs passages */
+      if (p0.statut === 'ouvert' && SR.selectionSansRelance(p0, bySlug, now)) continue; /* plateaux repas : pas de relance */
       let p = p0, x = prochaine(p, R, now);
       if (!x || !x.du) continue;
       /* sauter les étapes trop anciennes (relances activées longtemps après l'abandon) */
@@ -366,13 +369,15 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
     app.post('/relance/stop', wrap((req, res) => pageStop(req, res, true)));
 
     /* ---------- back-office ---------- */
-    const vue = async (p, R, now) => {
-      const x = prochaine(p, R, now);
+    const vue = async (p, R, now, bySlug) => {
+      const type = SR.classer(p.lignes, bySlug), sansRel = p.statut === 'ouvert' && SR.sansRelance(type, p.evenement?.date, now);
+      const x = sansRel ? null : prochaine(p, R, now);
       return {
         id: p.id, creeLe: p.creeLe, majLe: p.majLe, statut: p.statut, contact: p.contact, evenement: p.evenement, resume: p.resume, totalCents: p.totalCents,
         consentement: !!p.consentement, envois: p.envois || {}, offre: p.offre || null, clics: p.clics || 0, demandeId: p.demandeId || '', apresRelance: !!p.apresRelance,
         clientId: (await store.get('_clientemail/' + sha(p.contact?.email || '')))?.id || '',
         prochaine: x ? { etape: x.i + 1, quand: new Date(x.quand).toISOString() } : null, lien: lienReprise(p),
+        type, sansRelance: sansRel ? (type === 'plateaux' ? 'Plateaux repas : pas de relance' : 'Plateaux repas pour une date trop proche : pas de relance') : '',
       };
     };
     A.get('/remarketing', wrap(async (req, res) => {
@@ -380,8 +385,8 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
       const jours = [7, 30, 90, 0].includes(+req.query.jours) ? +req.query.jours : 30;
       const [l, dem, dv] = await Promise.all([tous(), store.list('demandes'), store.list('devis')]);
       l.sort((a, b) => String(b.majLe).localeCompare(String(a.majLe)));
-      const paniers = [];
-      for (const p of l) paniers.push(await vue(p, R, now));
+      const paniers = [], bySlug = (await cat.get()).bySlug;
+      for (const p of l) paniers.push(await vue(p, R, now, bySlug));
       res.set('Cache-Control', 'no-store').json({
         reglages: R, paniers, stats: statistiques({ paniers: l, demandes: dem.map(x => x.data).filter(Boolean), devis: dv.map(x => x.data).filter(Boolean), jours, now }),
         listes: { DELAIS, CANAUX, OFFRES, PCTS, EURS, MINS, VALIDITES }, brevo: brevo.live, creneauSms: DIF.creneauSms(new Date(now)),
@@ -429,6 +434,7 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
       if (quoi === 'effacer') { await store.delete('paniers/' + p.id); audit(req.ctx, 'remarketing', 'paniers/' + p.id, 'sélection effacée'); return res.json({ ok: true }); }
       if (quoi === 'relancer') {
         if (p.statut !== 'ouvert') return res.status(400).json({ error: 'Cette sélection n’est plus à relancer.' });
+        if (SR.selectionSansRelance(p, (await cat.get()).bySlug)) return res.status(400).json({ error: 'Sélection de plateaux repas : on ne relance pas (commandes pour le jour même ou les 2 jours suivants).' });
         const R = await reglages();
         const x = prochaine({ ...p, majLe: '1970-01-01T00:00:00Z' }, R) || null;
         if (!x) return res.status(400).json({ error: 'Toutes les relances prévues sont déjà parties.' });
