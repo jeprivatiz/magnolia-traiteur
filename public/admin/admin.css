@@ -4281,3 +4281,38 @@ tr.stk-annule td:last-child { text-decoration: none; }
 @media (max-width: 520px) { .stk-tuiles { grid-template-columns: 1fr 1fr; } .stk-v-place .stk-img { width: 70px; } .stk-hauts .btn { flex: 1; } }
 .stk-v .stk-img.grand { width: 76px; height: 76px; }
 .stk-v .stk-img.large { height: 60px; }
+/* Gestion des stocks : plusieurs endroits, fiche produit, sélection (2026-12-06) */
+body.fige { overflow: hidden; }
+.stk-sel { width: 22px; height: 22px; flex: none; accent-color: var(--rouge); cursor: pointer; margin: 0; }
+.stk-nom-lien { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--vert); text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--or) 60%, transparent); text-underline-offset: 3px; }
+.stk-cliquable { cursor: pointer; }
+.stk-v.stk-cliquable:hover { box-shadow: 0 6px 18px rgba(29,59,47,.12); }
+.stk-v-rq { font-size: .85rem; color: var(--texte); background: color-mix(in srgb, var(--or) 14%, transparent); border-radius: 8px; padding: 3px 8px; align-self: flex-start; }
+.stk-selbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; padding: 10px 14px; border-radius: 999px; background: var(--vert); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25); max-width: calc(100vw - 20px); }
+.stk-selbar .btn.ghost { color: #fff; border-color: rgba(255,255,255,.5); background: transparent; }
+.stk-selbar .stk-del { background: var(--rouge); color: #fff; border: 0; }
+.stk-rgs { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--or) 8%, transparent); }
+.stk-rgs-t { margin: 0; font-weight: 700; color: var(--vert); }
+.stk-rg { display: grid; grid-template-columns: 1fr 96px 34px; gap: 8px; align-items: end; }
+.stk-rg label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; font-weight: 600; }
+.stk-rg input, .stk-c-champs input, .stk-c-champs select, .stk-fp textarea { color: var(--texte); -webkit-text-fill-color: var(--texte); opacity: 1; }
+.stk-rg-x { width: 34px; height: 38px; border-radius: 10px; border: 1px solid var(--ligne); background: var(--carte); color: var(--rouge); font: 700 18px var(--sans); cursor: pointer; }
+.stk-rgs [data-rg-plus] { align-self: flex-start; }
+.stk-modal .modal-in { width: min(640px, 100%); overflow: auto; }
+.stk-fp-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stk-fp-h h2 { margin: 0; font-size: 1.25rem; }
+.stk-fp-h .x { background: none; border: 0; font-size: 30px; cursor: pointer; color: var(--texte); }
+.stk-fp-corps { display: flex; flex-direction: column; gap: 12px; margin: 10px 0; }
+.stk-fp-photos { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.stk-fp-photos .stk-ph-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px dashed color-mix(in srgb, var(--or) 70%, transparent); border-radius: 12px; cursor: pointer; font-size: .85rem; font-weight: 600; text-align: center; }
+.stk-fp-photos .stk-ph-btn.fait { border-style: solid; }
+.stk-fp-total { margin: 0; font-size: 1.05rem; }
+.stk-fp-rq { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .85rem; }
+.stk-ph-btn.envoi { opacity: .5; pointer-events: none; }
+.stk-rg input::placeholder, .stk-c-champs input::placeholder, .stk-fp textarea::placeholder { color: var(--gris, #8a8d85); -webkit-text-fill-color: var(--gris, #8a8d85); opacity: .8; }
+.stk-selbar .stk-hors { background: var(--or); color: var(--vert); border: 0; }
+/* tableaux du stock : défilent dans leur cadre au lieu d'élargir la page (iPhone) */
+.stk-filtres ~ .box .tw, .box .tw:has(.stk-tbl) { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.stk-modal .modal-in { max-width: calc(100vw - 24px); }
+.stk-rg { grid-template-columns: minmax(0, 1fr) 84px 34px; }
+.stk-rg input { min-width: 0; font-size: 16px; }

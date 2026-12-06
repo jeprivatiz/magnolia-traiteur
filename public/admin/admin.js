@@ -8820,7 +8820,7 @@
       <p class="stk-ex">${exemples.map(x => `<button type="button" class="chip" data-stk-ex="${esc(x)}">« ${esc(x)} »</button>`).join('')}</p>
       <p class="muted sm">Ou <button type="button" class="lnk" data-stk-manuel>remplir la fiche sans la voix</button>.</p></section>`;
     const repArts = STK.rep ? (STK.rep.lignes || []).map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean).slice(0, 6) : [];
-    const rep = STK.rep ? `<section class="box stk-rep"><p class="stk-bulle">💬 ${esc(STK.rep.texte)}</p>${STK.rep.choix?.length ? `<div class="stk-choix">${STK.rep.choix.map(c => `<button type="button" class="btn ghost" data-stk-choix="${esc(c.categorie)}">${c.ico} ${esc(c.nom)} <small class="muted">(${c.n})</small></button>`).join('')}</div>` : ''}${repArts.length ? `<div class="stk-rep-photos">${repArts.map(a => `<figure>${stkX(a)}${stkVignette(a.photo, a.nom, 'grand')}<figcaption>${esc(a.nom)}</figcaption></figure>${a.photoPlace ? `<figure class="stk-place">${stkVignette(a.photoPlace, 'Où est rangé ' + a.nom, 'grand large')}<figcaption>📍 ${esc(a.emplacement || 'Rangé ici')}</figcaption></figure>` : ''}`).join('')}</div>` : ''}${STK.rep.lignes?.length ? `<p class="muted sm">Voir le détail dans <a href="#/stocks/etat">l’état du stock</a>.</p>` : ''}</section>` : '';
+    const rep = STK.rep ? `<section class="box stk-rep"><p class="stk-bulle">💬 ${esc(STK.rep.texte)}</p>${STK.rep.choix?.length ? `<div class="stk-choix">${STK.rep.choix.map(c => `<button type="button" class="btn ghost" data-stk-choix="${esc(c.categorie)}">${c.ico} ${esc(c.nom)} <small class="muted">(${c.n})</small></button>`).join('')}</div>` : ''}${repArts.length ? `<div class="stk-rep-photos">${repArts.map(a => `<figure data-stk-fiche="${esc(a.id)}" class="stk-cliquable">${stkVignette(a.photo, a.nom, 'grand')}<figcaption>${esc(a.nom)}</figcaption></figure>${a.photoPlace ? `<figure class="stk-place">${stkVignette(a.photoPlace, 'Où est rangé ' + a.nom, 'grand large')}<figcaption>📍 ${esc(a.emplacement || 'Rangé ici')}</figcaption></figure>` : ''}`).join('')}</div>` : ''}${STK.rep.lignes?.length ? `<p class="muted sm">Voir le détail dans <a href="#/stocks/etat">l’état du stock</a>.</p>` : ''}</section>` : '';
     const fait = STK.fait ? `<section class="box stk-ok"><h2>✅ C’est enregistré : ${esc(STK.fait.bon.numero)}</h2><p>${esc(STK.d.types[STK.fait.bon.type].nom)} du ${esc(dateFr(STK.fait.bon.date))} : ${STK.fait.bon.lignes.map(l => `<b>${esc(stkQ(l.qte, l.unite))}</b> ${esc(l.nom)}${l.emplacement ? ` → ${esc(l.emplacement)}` : ''}`).join(' · ')}</p>
       ${STK.fait.nouveauxEmplacements?.length ? `<p class="stk-neuf">📍 Nouvel emplacement créé : <b>${esc(STK.fait.nouveauxEmplacements.join(', '))}</b></p>` : ''}${STK.fait.articlesCrees?.length ? `<p class="stk-neuf">🏷 Nouvel article créé : <b>${esc(STK.fait.articlesCrees.join(', '))}</b></p>` : ''}
       ${(() => { const arts = [...new Set(STK.fait.bon.lignes.map(l => l.articleId))].map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean), sans = arts.filter(a => !a.photo), sansP = ['entree', 'deplacement'].includes(STK.fait.bon.type) ? arts.filter(a => !a.photoPlace) : [];
@@ -8856,7 +8856,112 @@
   }
 
   /* --- 📋 État du stock --- */
-  const stkX = a => a && STK.d.articles.some(y => y.id === a.id) ? `<button type="button" class="stk-x stk-x-art" data-stk-effacer="${esc(a.id)}" data-nom="${esc(a.nom)}" aria-label="Effacer ${esc(a.nom)}" title="Effacer ce produit">✕</button>` : '';
+  /* sélection pour effacer plusieurs produits d'un coup (Jean-Luc, 2026-12-06 : une case à cocher, pas une croix, et confirmation) */
+  const stkX = a => a && STK.d.articles.some(y => y.id === a.id) ? `<input type="checkbox" class="stk-sel" data-stk-sel="${esc(a.id)}" aria-label="Sélectionner ${esc(a.nom)}"${(STK.sel || new Set()).has(a.id) ? ' checked' : ''}>` : '';
+  /* nom cliquable : ouvre la fiche du produit */
+  const stkNomFiche = a => `<button type="button" class="stk-nom-lien" data-stk-fiche="${esc(a.id)}">${esc(a.nom)}</button>`;
+  /* --- un produit rangé à plusieurs endroits (Jean-Luc, 2026-12-06 : « les chaises sont dans le local 1 et aussi dans le local 2 ») :
+     une ligne par endroit avec sa quantité ; l'enregistrement fait un bon d'inventaire (comptage) par endroit --- */
+  function stkRangements(l, a) {
+    const E = Object.entries(l?.parEmpl || {}).filter(([, n]) => n > 0);
+    const rows = E.length ? E.map(([e, n]) => [e, stkNb(n)]) : [[a.emplacement || '', '']];
+    const ligne = ([e, n]) => `<div class="stk-rg"><label>Endroit<input data-rg-e list="stk-empl" value="${esc(e)}" placeholder="Local 1, Frigo 4…"></label><label>Quantité<input data-rg-q inputmode="decimal" value="${esc(n)}" placeholder="0"></label><button type="button" class="stk-rg-x" data-rg-x aria-label="Retirer cet endroit" title="Retirer cet endroit">−</button></div>`;
+    return `<div class="stk-rgs" data-rgs data-avant="${esc(JSON.stringify(Object.fromEntries(E)))}"><p class="stk-rgs-t">📍 Rangé à <small class="muted">(${esc(a.unite || 'unité')})</small></p>${rows.map(ligne).join('')}<button type="button" class="btn ghost sm" data-rg-plus>＋ Un autre endroit</button>${E.length > 1 ? `<p class="muted sm">Total : <b>${stkNb(l.enStock)}</b></p>` : ''}</div>`;
+  }
+  function stkRangeLire(w) {
+    if (!w) return { lignes: [] };
+    const avant = JSON.parse(w.dataset.avant || '{}'), par = new Map();
+    for (const r of $$('.stk-rg', w)) {
+      const e = $('[data-rg-e]', r).value.trim(), q0 = $('[data-rg-q]', r).value.trim().replace(',', '.');
+      if (!e && !q0) continue;
+      if (q0 !== '' && !(Number(q0) >= 0)) return { erreur: 'Quantité : un nombre, par exemple 12.' };
+      if (q0 !== '' && !e) return { erreur: 'Indiquez l’endroit pour chaque quantité.' };
+      if (q0 === '') { if (!par.has(e)) par.set(e, null); continue; }
+      par.set(e, (par.get(e) || 0) + Number(q0));
+    }
+    const lignes = [];
+    for (const [e, q] of par) if (q != null && Number(avant[e] || 0) !== q) lignes.push({ emplacement: e, qte: q });
+    for (const e of Object.keys(avant)) if (!par.has(e)) lignes.push({ emplacement: e, qte: 0 }); /* endroit retiré = plus rien là */
+    return { lignes, premier: [...par.keys()][0] || '' };
+  }
+  async function stkRangeEnregistrer(id, rg) {
+    if (!rg.lignes.length) return;
+    await api(A + '/stocks/bons', { method: 'POST', body: { type: 'inventaire', source: 'ecran', remarque: 'Quantités par endroit (fiche du produit)', lignes: rg.lignes.map(l => ({ articleId: id, qte: l.qte, emplacement: l.emplacement })) } });
+  }
+  /* barre de sélection : effacer plusieurs produits, après confirmation */
+  function stkSelBarre() {
+    STK.sel ||= new Set();
+    for (const id of [...STK.sel]) if (!STK.d.articles.some(a => a.id === id)) STK.sel.delete(id);
+    let b = $('.stk-selbar');
+    if (!STK.sel.size || location.hash.indexOf('#/stocks') !== 0) { b?.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.className = 'stk-selbar'; document.body.append(b); }
+    const n = STK.sel.size;
+    b.innerHTML = `<span><b>${n}</b> produit${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}</span><button type="button" class="btn sm stk-hors" data-stk-hors>🚚 Pas en stock chez nous</button><button type="button" class="btn sm stk-del" data-stk-del>🗑 Effacer ${n > 1 ? `les ${n} produits` : 'ce produit'}</button><button type="button" class="btn ghost sm" data-stk-desel>Annuler</button>`;
+    $('[data-stk-desel]', b).onclick = () => { STK.sel.clear(); $$('[data-stk-sel]').forEach(c => { c.checked = false; }); stkSelBarre(); };
+    $('[data-stk-hors]', b).onclick = async () => {
+      if (!confirm(`${n > 1 ? `Ces ${n} produits ne sont` : 'Ce produit n’est'} pas en stock chez nous (loué ou commandé au fournisseur) ?\nIl${n > 1 ? 's' : ''} sort${n > 1 ? 'ent' : ''} du stock et de « À compléter ». On peut les remettre dans Articles et emplacements.`)) return;
+      try { const r = await api(A + '/stocks/articles/hors-stock', { method: 'POST', body: { ids: [...STK.sel] } }); toast(`${r.n} produit${r.n > 1 ? 's' : ''} retiré${r.n > 1 ? 's' : ''} du stock.`); STK.sel.clear(); STK.d = await api(A + '/stocks'); stkSelBarre(); if (STK.tab === 'articles') render(); else stkRedessine(); }
+      catch (e) { toast(e.message, true); }
+    };
+    $('[data-stk-del]', b).onclick = async () => {
+      const noms = [...STK.sel].map(id => STK.d.articles.find(a => a.id === id)?.nom).filter(Boolean);
+      if (!confirm(`Voulez-vous valider l’effacement de ${n > 1 ? `ces ${n} produits` : 'ce produit'} ?\n\n${noms.slice(0, 12).map(x => '• ' + x).join('\n')}${noms.length > 12 ? `\n… et ${noms.length - 12} autres` : ''}\n\nIls disparaissent du stock (les bons déjà faits restent dans l’historique).`)) return;
+      try { const r = await api(A + '/stocks/articles/effacer', { method: 'POST', body: { ids: [...STK.sel] } }); toast(`${r.n} produit${r.n > 1 ? 's' : ''} effacé${r.n > 1 ? 's' : ''}.`); STK.sel.clear(); STK.d = await api(A + '/stocks'); if (STK.rep?.lignes) STK.rep.lignes = STK.rep.lignes.filter(x => STK.d.articles.some(a => a.id === x)); stkSelBarre(); if (STK.tab === 'articles') render(); else stkRedessine(); }
+      catch (e) { toast(e.message, true); }
+    };
+  }
+  addEventListener('hashchange', () => { if (location.hash.indexOf('#/stocks') !== 0) $('.stk-selbar')?.remove(); });
+  /* « + un autre endroit » / « − » : valables partout (cartes, fiche) */
+  document.addEventListener('click', e => {
+    const plus = e.target.closest('[data-rg-plus]'), moins = e.target.closest('[data-rg-x]');
+    if (plus) { const w = plus.closest('[data-rgs]'), mod = $('.stk-rg', w); const n = mod.cloneNode(true); $$('input', n).forEach(i => { i.value = ''; }); plus.before(n); }
+    if (moins) { const w = moins.closest('[data-rgs]'), r = moins.closest('.stk-rg'); if ($$('.stk-rg', w).length > 1) r.remove(); else $$('input', r).forEach(i => { i.value = ''; }); }
+  });
+  /* fiche d'un produit (clic dans la liste) : tout modifier au même endroit */
+  function stkFicheProduit(id) {
+    const a = STK.d.articles.find(x => x.id === id); if (!a) return;
+    const l = STK.d.etat.find(x => x.id === id) || { parEmpl: {}, enStock: 0 };
+    $('.stk-modal')?.remove();
+    const m = document.createElement('div'); m.className = 'modal stk-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    const ph = (champ, titre, ico) => `<label class="stk-ph-btn${a[champ] ? ' fait' : ''}">${stkVignette(a[champ], titre, champ === 'photoPlace' ? 'grand large' : 'grand')}<span>${ico} ${a[champ] ? 'Changer' : 'Prendre'} ${champ === 'photoPlace' ? 'la photo de l’endroit' : 'la photo du produit'}</span><input type="file" accept="image/*" capture="environment" hidden data-fp="${champ}"></label>`;
+    m.innerHTML = `<div class="modal-in stk-fp">${stkDl()}<div class="stk-fp-h"><h2>${stkCat(a.categorie).ico} ${esc(a.nom)}</h2><button type="button" class="x" data-fpx aria-label="Fermer">×</button></div>
+      <div class="stk-fp-corps">
+        <div class="stk-fp-photos">${ph('photo', a.nom, '📷')}${ph('photoPlace', 'Endroit', '🗺')}${!a.photo && a.photoCatalogue ? `<p class="muted sm">Photo du site, en repère :</p>${stkVignette(a.photoCatalogue, a.nom)}` : ''}</div>
+        <p class="stk-fp-total">En stock : <b>${esc(stkQ(l.enStock, a.unite))}</b>${l.reserve ? ` · ${stkNb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''}` : ''}${l.chezClients ? ` · ${stkNb(l.chezClients)} chez les clients` : ''}</p>
+        ${stkRangements(l, a)}
+        <div class="stk-c-champs">
+          <label>Nom<input data-f="nom" value="${esc(a.nom)}"></label>
+          <label>Catégorie<select data-f="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label>
+          <label>Fournisseur<input data-f="fournisseur" list="stk-four" value="${esc(a.fournisseur || '')}"></label>
+          <label>Prix d’achat HT<input data-f="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label>
+          <label>Unité<input data-f="unite" value="${esc(a.unite || '')}"></label>
+          <label>Alerte quand il reste<input data-f="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
+        </div>
+        <label class="ck"><input type="checkbox" data-f="horsStock"${a.horsStock ? ' checked' : ''}> 🚚 Pas en stock chez nous (loué ou commandé au fournisseur)</label>
+        <label class="stk-fp-rq">📝 Remarque, chose à faire<textarea data-f="remarque" rows="3" placeholder="ex. 2 chaises à réparer, recommander avant Noël…">${esc(a.remarque || '')}</textarea></label>
+      </div>
+      <p class="stk-act"><button type="button" class="btn" data-fp-ok>✓ Enregistrer</button><button type="button" class="btn ghost" data-fpx>Fermer</button></p></div>`;
+    document.body.append(m); document.body.classList.add('fige');
+    const fermer = () => { m.remove(); document.body.classList.remove('fige'); };
+    $$('[data-fpx]', m).forEach(b => { b.onclick = fermer; }); m.addEventListener('click', e => { if (e.target === m) fermer(); });
+    $$('[data-fp]', m).forEach(inp => inp.addEventListener('change', async () => {
+      const f = inp.files[0]; if (!f) return; const lab = inp.closest('label'); lab.classList.add('envoi');
+      try { const u = await stkPhotoProduit(f, id, inp.dataset.fp); a[inp.dataset.fp] = u; const img = lab.querySelector('.stk-img'); if (img) img.outerHTML = `<img class="stk-img grand${inp.dataset.fp === 'photoPlace' ? ' large' : ''}" src="${esc(u)}" alt="">`; lab.classList.add('fait'); toast('Photo enregistrée.'); }
+      catch (e) { toast(e.message || 'Photo non envoyée.', true); } finally { lab.classList.remove('envoi'); }
+    }));
+    $('[data-fp-ok]', m).onclick = async e => {
+      const v = k => $(`[data-f="${k}"]`, m).value.trim(), rg = stkRangeLire($('[data-rgs]', m));
+      if (rg.erreur) return toast(rg.erreur, true);
+      const px = v('prixHt').replace(',', '.').replace(/\s|€/g, ''), se = v('seuil').replace(',', '.');
+      if (px !== '' && !(Number(px) >= 0)) return toast('Prix d’achat : un nombre, par exemple 2,50.', true);
+      e.target.disabled = true;
+      try {
+        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { nom: v('nom'), categorie: v('categorie'), fournisseur: v('fournisseur'), unite: v('unite'), prixHt: px === '' ? null : Number(px), seuil: se, remarque: v('remarque'), horsStock: $('[data-f="horsStock"]', m).checked, masque: $('[data-f="horsStock"]', m).checked || (a.masque && !a.horsStock), ...(rg.premier ? { emplacement: rg.premier } : {}) } });
+        await stkRangeEnregistrer(id, rg);
+        STK.d = await api(A + '/stocks'); toast('Fiche enregistrée.'); fermer(); if (STK.tab === 'articles') render(); else stkRedessine();
+      } catch (err) { e.target.disabled = false; toast(err.message, true); }
+    };
+  }
   /* --- ✍️ À compléter (Jean-Luc, 2026-12-06) : tout le catalogue est repris ; l'équipe passe produit par produit
      et donne la quantité, l'endroit, la photo du produit et la photo de l'endroit --- */
   const STK_PAS = 30;
@@ -8871,10 +8976,9 @@
     const carte = l => {
       const a = STK.d.articles.find(x => x.id === l.id) || {}, m = stkManque(l);
       return `<article class="stk-c${m.length ? '' : ' fini'}" data-stk-c="${esc(l.id)}">
-        <div class="stk-c-tete">${stkX(a)}${a.photo ? stkVignette(a.photo, a.nom) : a.photoCatalogue ? `<span class="stk-c-rep" title="Photo du site (repère)">${stkVignette(a.photoCatalogue, a.nom)}</span>` : stkVignette('', a.nom)}<div><b>${esc(a.nom)}</b><small class="muted">${stkCat(a.categorie).ico} ${esc(stkCat(a.categorie).nom)}${l.vu ? ` · en stock : ${esc(stkQ(l.enStock, a.unite))}` : ''}</small>${m.length ? `<small class="stk-c-manque">Manque : ${m.join(', ')}</small>` : '<small class="stk-c-ok">✅ Complet</small>'}</div></div>
-        <div class="stk-c-champs"><label>Quantité${l.vu ? ' comptée' : ''}<input data-c="qte" inputmode="decimal" placeholder="${l.vu ? esc(stkNb(l.enStock)) : 'ex. 12'}"><small class="muted">${esc(a.unite || 'unité')}</small></label>
-          <label>Rangé à<input data-c="emplacement" list="stk-empl" value="${esc(a.emplacement || '')}" placeholder="Frigo 4, Local 2 · Étagère 10…"></label>
-          <label>Fournisseur<input data-c="fournisseur" list="stk-four" value="${esc(a.fournisseur || '')}"></label>
+        <div class="stk-c-tete">${stkX(a)}${a.photo ? stkVignette(a.photo, a.nom) : a.photoCatalogue ? `<span class="stk-c-rep" title="Photo du site (repère)">${stkVignette(a.photoCatalogue, a.nom)}</span>` : stkVignette('', a.nom)}<div><b>${stkNomFiche(a)}</b><small class="muted">${stkCat(a.categorie).ico} ${esc(stkCat(a.categorie).nom)}${l.vu ? ` · en stock : ${esc(stkQ(l.enStock, a.unite))}` : ''}</small>${m.length ? `<small class="stk-c-manque">Manque : ${m.join(', ')}</small>` : '<small class="stk-c-ok">✅ Complet</small>'}</div></div>
+        ${stkRangements(l, a)}
+        <div class="stk-c-champs"><label>Fournisseur<input data-c="fournisseur" list="stk-four" value="${esc(a.fournisseur || '')}"></label>
           <label>Prix d’achat HT<input data-c="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label></div>
         <div class="stk-c-photos"><label class="stk-ph-btn${a.photo ? ' fait' : ''}">${stkVignette(a.photo, a.nom)}<span>📷 ${a.photo ? 'Changer la photo' : 'Photo du produit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>
           <label class="stk-ph-btn${a.photoPlace ? ' fait' : ''}">${stkVignette(a.photoPlace, 'Endroit', 'large')}<span>🗺 ${a.photoPlace ? 'Changer l’endroit' : 'Photo de l’endroit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
@@ -8898,9 +9002,9 @@
     if (q) P = P.filter(l => norm(l.nom).includes(q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
-      return `<article class="stk-v${l.alerte ? ' stk-' + l.alerte : ''}">${a.photo ? stkVignette(a.photo, a.nom, 'grand') : a.photoCatalogue ? `<span class="stk-c-rep">${stkVignette(a.photoCatalogue, a.nom, 'grand')}</span>` : stkVignette('', a.nom, 'grand')}
+      return `<article class="stk-v stk-cliquable${l.alerte ? ' stk-' + l.alerte : ''}" data-stk-fiche="${esc(l.id)}" tabindex="0">${a.photo ? stkVignette(a.photo, a.nom, 'grand') : a.photoCatalogue ? `<span class="stk-c-rep">${stkVignette(a.photoCatalogue, a.nom, 'grand')}</span>` : stkVignette('', a.nom, 'grand')}
         <div class="stk-v-txt"><b>${esc(a.nom)}</b><span class="stk-v-q">${l.enStock > 0 ? esc(stkQ(l.enStock, a.unite)) : '<span class="muted">Plus rien en stock</span>'}${l.reserve ? ` <small class="muted">· ${stkNb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''}</small>` : ''}${l.alerte === 'bas' ? ' <small class="stk-al">⚠ stock bas</small>' : l.alerte === 'manque' ? ' <small class="stk-al">⚠ manque</small>' : ''}</span>
-        <span class="stk-v-ou">${E.length ? E.map(([e, n]) => `📍 ${esc(e)}${E.length > 1 ? ` <b>${stkNb(n)}</b>` : ''}`).join(' · ') : a.emplacement ? `📍 ${esc(a.emplacement)} <small class="muted">(d’habitude)</small>` : '<span class="muted">📍 Endroit pas encore indiqué</span>'}${l.chezClients ? ` · 🚚 ${stkNb(l.chezClients)} chez les clients` : ''}</span></div>
+        <span class="stk-v-ou">${E.length ? E.map(([e, n]) => `📍 ${esc(e)}${E.length > 1 ? ` <b>${stkNb(n)}</b>` : ''}`).join(' · ') : a.emplacement ? `📍 ${esc(a.emplacement)} <small class="muted">(d’habitude)</small>` : '<span class="muted">📍 Endroit pas encore indiqué</span>'}${l.chezClients ? ` · 🚚 ${stkNb(l.chezClients)} chez les clients` : ''}</span>${a.remarque ? `<span class="stk-v-rq">📝 ${esc(a.remarque)}</span>` : ''}</div>
         ${a.photoPlace ? `<span class="stk-v-place" title="Où il est rangé">${stkVignette(a.photoPlace, 'Endroit', 'large')}</span>` : ''}</article>`; };
     return `<section class="box"><div class="stk-v-tete"><button type="button" class="btn ghost sm" data-stk-vc="">← Toutes les catégories</button><h2>${cat.ico} ${esc(cat.nom)} <small class="muted">(${P.length})</small></h2></div>
       <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label><label class="ck"><input type="checkbox" data-stk-e="vTous"${STK.vTous ? ' checked' : ''}> Montrer aussi ce qui est à zéro</label></div>
@@ -8931,7 +9035,7 @@
       <label>Fournisseur<select data-stk-e="ff"><option value="">Tous</option>${fours.map(e => `<option${e === STK.ff ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
       <label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, sel, chaise…"></label></div>
       <p class="stk-act"><label class="ck"><input type="checkbox" data-stk-e="zero"${STK.zero ? ' checked' : ''}> Afficher aussi les articles à zéro</label><a class="btn" href="${A}/stocks/etat/document?${params}" target="_blank" rel="noopener">🖨 Imprimer cet état du stock</a></p></section>`;
-    const table = (nom, L2) => `<section class="box"><h2>${esc(nom)} <small class="muted">(${L2.length})</small></h2><div class="tw"><table class="tbl stk-tbl"><thead><tr><th>Article</th><th>${STK.par === 'emplacement' ? 'Catégorie' : 'Où'}</th><th class="r">${STK.par === 'emplacement' ? 'Ici' : 'En stock'}</th><th class="r">Réservé</th><th class="r">Disponible</th></tr></thead><tbody>${L2.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(l => `<tr class="${l.alerte ? 'stk-' + l.alerte : ''}"><td class="stk-nomc">${stkX(l)}${stkVignette(l.photo, l.nom)}<span><b>${esc(l.nom)}</b>${l.fournisseur && STK.par !== 'fournisseur' ? `<small class="muted"> · ${esc(l.fournisseur)}</small>` : ''}${l.relie ? ' <span class="stk-lien" title="Relié au catalogue : les commandes signées le décomptent">🔗</span>' : ''}</span></td><td>${STK.par === 'emplacement' ? esc(stkCat(l.categorie).nom) : Object.entries(l.parEmpl || {}).map(([e, n]) => `<span class="stk-pl">📍 ${esc(e)} <b>${stkNb(n)}</b></span>`).join(' ') + (l.chezClients ? `<span class="stk-pl stk-cl">🚚 chez les clients <b>${stkNb(l.chezClients)}</b></span>` : '') || '<span class="muted">—</span>'}</td><td class="r"><b>${esc(stkQ(l.ici ?? l.enStock, l.unite))}</b>${l.prixHt ? `<small class="muted stk-px">${euros(Math.round(l.prixHt * 100))} HT l’unité</small>` : ''}</td><td class="r">${l.reserve ? stkNb(l.reserve) : '—'}</td><td class="r"><b>${stkNb(l.dispo)}</b>${l.alerte === 'manque' ? ' <span class="stk-al">⚠ manque</span>' : l.alerte === 'bas' ? ' <span class="stk-al">stock bas</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const table = (nom, L2) => `<section class="box"><h2>${esc(nom)} <small class="muted">(${L2.length})</small></h2><div class="tw"><table class="tbl stk-tbl"><thead><tr><th>Article</th><th>${STK.par === 'emplacement' ? 'Catégorie' : 'Où'}</th><th class="r">${STK.par === 'emplacement' ? 'Ici' : 'En stock'}</th><th class="r">Réservé</th><th class="r">Disponible</th></tr></thead><tbody>${L2.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(l => `<tr class="${l.alerte ? 'stk-' + l.alerte : ''}"><td class="stk-nomc">${stkX(l)}${stkVignette(l.photo, l.nom)}<span><b>${stkNomFiche(l)}</b>${l.fournisseur && STK.par !== 'fournisseur' ? `<small class="muted"> · ${esc(l.fournisseur)}</small>` : ''}${l.relie ? ' <span class="stk-lien" title="Relié au catalogue : les commandes signées le décomptent">🔗</span>' : ''}</span></td><td>${STK.par === 'emplacement' ? esc(stkCat(l.categorie).nom) : Object.entries(l.parEmpl || {}).map(([e, n]) => `<span class="stk-pl">📍 ${esc(e)} <b>${stkNb(n)}</b></span>`).join(' ') + (l.chezClients ? `<span class="stk-pl stk-cl">🚚 chez les clients <b>${stkNb(l.chezClients)}</b></span>` : '') || '<span class="muted">—</span>'}</td><td class="r"><b>${esc(stkQ(l.ici ?? l.enStock, l.unite))}</b>${l.prixHt ? `<small class="muted stk-px">${euros(Math.round(l.prixHt * 100))} HT l’unité</small>` : ''}</td><td class="r">${l.reserve ? stkNb(l.reserve) : '—'}</td><td class="r"><b>${stkNb(l.dispo)}</b>${l.alerte === 'manque' ? ' <span class="stk-al">⚠ manque</span>' : l.alerte === 'bas' ? ' <span class="stk-al">stock bas</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
     return filtres + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
   }
 
@@ -8976,7 +9080,7 @@
         <label>🔗 Fiche du catalogue<input data-a="produit" list="stk-prod" value="${esc(tp.get(a.produits[0]?.slug) || '')}" placeholder="Aucune"></label><label>1 vendu = combien d’articles ?<input data-a="facteur" inputmode="decimal" value="${esc(stkNb(a.produits[0]?.facteur || 1))}"></label>
         <label class="ck"><input type="checkbox" data-a="location"${a.location ? ' checked' : ''}> Matériel qui sort puis revient</label></div>
         <div class="stk-a-photo">${stkVignette(a.photo, a.nom, 'grand')}<label class="btn ghost sm">📷 ${a.photo ? 'Changer la photo du produit' : 'Photo du produit'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>${stkVignette(a.photoPlace, 'Endroit', 'grand large')}<label class="btn ghost sm">🗺 ${a.photoPlace ? 'Changer la photo de l’endroit' : 'Photo de l’endroit (plan large)'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
-        <p class="stk-act"><button type="button" class="btn sm" data-stk-sauver-a>Enregistrer</button><label class="ck"><input type="checkbox" data-a="masque"${a.masque ? ' checked' : ''}> Ne plus utiliser</label></p></details>`).join('')}</div></section>
+        <p class="stk-act"><button type="button" class="btn sm" data-stk-sauver-a>Enregistrer</button><label class="ck"><input type="checkbox" data-a="masque"${a.masque ? ' checked' : ''}> 🚚 Pas en stock chez nous / ne plus utiliser</label></p></details>`).join('')}</div></section>
       <section class="box"><h2>Emplacements et fournisseurs</h2><p class="muted sm">Un par ligne. Un emplacement dit à la voix (« congélateur 14 », « local 2, étagère 10 ») s’ajoute tout seul.</p><div class="stk-2"><label>Emplacements<textarea rows="12" data-stk-rl="emplacements">${esc(STK.d.emplacements.join('\n'))}</textarea></label><label>Fournisseurs<textarea rows="12" data-stk-rl="fournisseurs">${esc(STK.d.fournisseurs.join('\n'))}</textarea></label></div><label>📱 SMS quand un article passe sous son seuil d’alerte <small class="muted">(numéros séparés par des virgules ; vide = les alertes de l’équipe)</small><input data-stk-rl="smsAlerte" value="${esc(STK.d.smsAlerte || '')}" placeholder="06 12 34 56 78, 07 63 66 98 92"></label><p><button type="button" class="btn" data-stk-rl-ok>Enregistrer les listes</button></p></section>`;
   }
 
@@ -9103,24 +9207,21 @@
     $('[data-stk-plus-c]')?.addEventListener('click', () => { STK.nComp = (STK.nComp || STK_PAS) + STK_PAS; stkRedessine(); });
     $$('[data-stk-c-ok]').forEach(b => b.addEventListener('click', async () => {
       const c = b.closest('[data-stk-c]'), id = c.dataset.stkC, v = k => $(`[data-c="${k}"]`, c).value.trim();
-      const qte = v('qte').replace(',', '.'), empl = v('emplacement'), px = v('prixHt').replace(',', '.').replace(/\s|€/g, '');
-      if (qte !== '' && !(Number(qte) >= 0)) return toast('Quantité : un nombre, par exemple 12.', true);
+      const px = v('prixHt').replace(',', '.').replace(/\s|€/g, ''), rg = stkRangeLire($('[data-rgs]', c));
+      if (rg.erreur) return toast(rg.erreur, true);
       if (px !== '' && !(Number(px) >= 0)) return toast('Prix d’achat : un nombre, par exemple 2,50.', true);
       b.disabled = true;
       try {
-        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { emplacement: empl, fournisseur: v('fournisseur'), prixHt: px === '' ? null : Number(px) } });
-        if (qte !== '') await api(A + '/stocks/bons', { method: 'POST', body: { type: 'inventaire', source: 'ecran', remarque: 'Mise en place du stock', lignes: [{ articleId: id, qte: Number(qte), emplacement: empl }] } });
+        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { ...(rg.premier ? { emplacement: rg.premier } : {}), fournisseur: v('fournisseur'), prixHt: px === '' ? null : Number(px) } });
+        await stkRangeEnregistrer(id, rg);
         STK.d = await api(A + '/stocks'); toast('Enregistré.'); stkRedessine();
       } catch (e) { b.disabled = false; toast(e.message, true); }
     }));
-    /* croix sur un produit : l'effacer, après confirmation (Jean-Luc, 2026-12-06) */
-    $$('[data-stk-effacer]').forEach(b => b.addEventListener('click', async e => {
-      e.preventDefault(); e.stopPropagation();
-      const id = b.dataset.stkEffacer, nom = b.dataset.nom || 'ce produit';
-      if (!confirm(`Voulez-vous valider l’effacement de « ${nom} » ?\nIl disparaît du stock (les bons déjà faits restent dans l’historique).`)) return;
-      try { await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'DELETE' }); toast(`« ${nom} » est effacé.`); if (STK.rep?.lignes) STK.rep.lignes = STK.rep.lignes.filter(x => x !== id); STK.d = await api(A + '/stocks'); if (STK.tab === 'articles') render(); else stkRedessine(); }
-      catch (err) { toast(err.message, true); }
-    }));
+    /* cases à cocher : barre « Effacer les N articles » */
+    $$('[data-stk-sel]').forEach(c => { c.addEventListener('click', e => e.stopPropagation()); c.addEventListener('change', () => { STK.sel ||= new Set(); c.checked ? STK.sel.add(c.dataset.stkSel) : STK.sel.delete(c.dataset.stkSel); stkSelBarre(); }); });
+    stkSelBarre();
+    /* clic sur un produit : sa fiche, pour le modifier */
+    $$('[data-stk-fiche]').forEach(x => { const ouvrir = e => { if (e.target.closest('input, a, label')) return; e.preventDefault(); e.stopPropagation(); stkFicheProduit(x.dataset.stkFiche); }; x.addEventListener('click', ouvrir); x.addEventListener('keydown', e => { if (e.key === 'Enter') ouvrir(e); }); });
     /* touche « retour » du clavier = Comprendre (pratique après la dictée du clavier de l'iPhone) */
     $('[data-stk-phrase]')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.value.trim()) { e.preventDefault(); e.target.blur(); stkComprendre(e.target.value); } });
     $$('[data-stk-ex]').forEach(b => b.addEventListener('click', () => { $('[data-stk-phrase]').value = b.dataset.stkEx; stkComprendre(b.dataset.stkEx); }));
@@ -9168,7 +9269,7 @@
     $$('[data-stk-sauver-a]').forEach(b => b.addEventListener('click', async () => {
       const box = b.closest('.stk-a'), v = k => $(`[data-a="${k}"]`, box), prod = STK.produits.find(p => p.titre === v('produit').value.trim());
       if (v('produit').value.trim() && !prod) return toast('Choisissez la fiche du catalogue dans la liste proposée.', true);
-      const body = { nom: v('nom').value, categorie: v('categorie').value, unite: v('unite').value, fournisseur: v('fournisseur').value, emplacement: v('emplacement').value, seuil: v('seuil').value.replace(',', '.'), location: v('location').checked, masque: v('masque').checked, produits: prod ? [{ slug: prod.slug, facteur: v('facteur').value.replace(',', '.') || 1 }] : [] };
+      const body = { nom: v('nom').value, categorie: v('categorie').value, unite: v('unite').value, fournisseur: v('fournisseur').value, emplacement: v('emplacement').value, seuil: v('seuil').value.replace(',', '.'), location: v('location').checked, masque: v('masque').checked, horsStock: v('masque').checked && !!STK.d.articles.find(x => x.id === box.dataset.id)?.horsStock, produits: prod ? [{ slug: prod.slug, facteur: v('facteur').value.replace(',', '.') || 1 }] : [] };
       try { await api(A + '/stocks/articles/' + encodeURIComponent(box.dataset.id), { method: 'PUT', body }); toast('Article enregistré.'); } catch (e) { toast(e.message, true); }
     }));
     $('[data-stk-nouvel]')?.addEventListener('click', async () => { const nom = prompt('Nom du nouvel article ?'); if (!nom) return; try { await api(A + '/stocks/articles', { method: 'POST', body: { nom, categorie: STK.fc || 'autre' } }); toast('Article créé : complétez sa fiche.'); STK.q = nom; render(); } catch (e) { toast(e.message, true); } });
