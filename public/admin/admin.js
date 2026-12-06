@@ -8828,6 +8828,8 @@
   /* listes déroulantes des endroits et fournisseurs (iPhone : la datalist ne s'affiche pas) + « ＋ Nouveau… » */
   const stkSel = (attr, v, liste, vide) => { const L = (liste === 'four' ? STK.d.fournisseurs : STK.d.emplacements) || [], o = [...L]; v = v || ''; if (v && !o.includes(v)) o.unshift(v); return `<select ${attr} data-stk-liste="${liste}"><option value="">${esc(vide || '— Choisir —')}</option>${o.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}<option value="__neuf__">＋ ${liste === 'four' ? 'Nouveau fournisseur…' : 'Nouvel endroit…'}</option></select>`; };
   const stkDl = () => `<datalist id="stk-empl">${STK.d.emplacements.map(e => `<option value="${esc(e)}">`).join('')}</datalist><datalist id="stk-four">${STK.d.fournisseurs.map(e => `<option value="${esc(e)}">`).join('')}</datalist>`;
+  /* un produit est dans sa catégorie ET dans ses catégories en plus (autresCats) */
+  const stkDans = (l, id) => { if (l.categorie === id) return true; const a = l.autresCats ? l : STK.d.articles.find(x => x.id === l.id); return !!a?.autresCats?.includes(id); };
   const stkArtOptions = sel => STK.d.categories.map(c => { const L = STK.d.articles.filter(a => a.categorie === c.id && (!a.masque || a.id === sel)); return L.length ? `<optgroup label="${esc(c.ico + ' ' + c.nom)}">${L.map(a => `<option value="${esc(a.id)}"${a.id === sel ? ' selected' : ''}>${esc(a.nom)} (${esc(a.unite)})</option>`).join('')}</optgroup>` : ''; }).join('');
   /* la voix du téléphone lit la réponse (« 24 Coca au Frigo 4. Je valide ? ») */
   /* voix de femme pour tout ce que la Gestion des stocks lit à voix haute (Jean-Luc, 2026-12-06 : pas « Thomas » de l'iPhone) ;
@@ -9081,6 +9083,7 @@
         <div class="stk-c-champs">
           <label>Nom<input data-f="nom" value="${esc(a.nom)}"></label>
           <label>Catégorie<select data-f="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label>
+          <fieldset class="stk-aussi"><legend>Aussi dans <small class="muted">(3 au plus ; compté une seule fois)</small></legend>${STK.d.categories.filter(c => c.id !== 'plateaux').map(c => `<label class="ck"><input type="checkbox" data-aussi="${c.id}"${(a.autresCats || []).includes(c.id) ? ' checked' : ''}${c.id === a.categorie ? ' disabled' : ''}> ${c.ico} ${esc(c.nom)}</label>`).join('')}</fieldset>
           <label>Fournisseur${stkSel('data-f="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label>
           <label>Date d’achat<input type="date" data-f="dateAchat" value="${esc(a.dateAchat || '')}"></label>
           <label>Prix d’achat HT<input data-f="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label>
@@ -9106,7 +9109,7 @@
       if (px !== '' && !(Number(px) >= 0)) return toast('Prix d’achat : un nombre, par exemple 2,50.', true);
       e.target.disabled = true;
       try {
-        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { nom: v('nom'), categorie: v('categorie'), fournisseur: v('fournisseur'), unite: v('unite'), prixHt: px === '' ? null : Number(px), dateAchat: v('dateAchat'), seuil: se, remarque: v('remarque'), horsStock: $('[data-f="horsStock"]', m).checked, masque: $('[data-f="horsStock"]', m).checked || (a.masque && !a.horsStock), ...(rg.premier ? { emplacement: rg.premier } : {}) } });
+        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { nom: v('nom'), categorie: v('categorie'), autresCats: $$('[data-aussi]:checked', m).map(x => x.dataset.aussi).filter(c => c !== v('categorie')), fournisseur: v('fournisseur'), unite: v('unite'), prixHt: px === '' ? null : Number(px), dateAchat: v('dateAchat'), seuil: se, remarque: v('remarque'), horsStock: $('[data-f="horsStock"]', m).checked, masque: $('[data-f="horsStock"]', m).checked || (a.masque && !a.horsStock), ...(rg.premier ? { emplacement: rg.premier } : {}) } });
         await stkRangeEnregistrer(id, rg);
         STK.d = await api(A + '/stocks'); toast('Fiche enregistrée.'); fermer(); if (STK.tab === 'articles') render(); else stkRedessine();
       } catch (err) { e.target.disabled = false; toast(err.message, true); }
@@ -9127,7 +9130,7 @@
     const q = norm(STK.q), tous = STK.d.etat.filter(l => STK.d.articles.some(a => a.id === l.id && !a.masque));
     const reste = tous.filter(l => stkManque(l).length);
     let L = STK.compTous ? tous : reste;
-    if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
+    if (STK.fc) L = L.filter(l => stkDans(l, STK.fc));
     if (q) L = L.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     const n = STK.nComp || STK_PAS, vue = L.slice(0, n);
     const carte = l => {
@@ -9143,19 +9146,19 @@
     };
     return `<section class="box"><h2>À compléter <small class="muted">(${reste.length} sur ${tous.length})</small></h2>
       <p class="muted sm">Tout le catalogue est repris avec le nom, le prix d’achat et le fournisseur. Pour chaque produit : comptez la quantité, dites où il est rangé, prenez la photo du produit puis une photo de l’endroit en plan large. Un produit complet sort de la liste. Un produit que vous louez ou commandez au fournisseur (baby-foot, château gonflable…) : touchez <b>🚚 Pas chez nous (loué)</b> sur sa carte, ou cochez plusieurs cases puis le bouton en bas de l’écran.</p>
-      <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => l.categorie === c.id)).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div></section>
+      <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => stkDans(l, c.id))).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div></section>
       ${stkRetires(q)}<div class="stk-cs">${vue.map(carte).join('') || (q ? '' : '<section class="box"><p>🎉 Rien à compléter ici.</p></section>')}</div>
       ${L.length > n ? `<p class="stk-act"><button type="button" class="btn ghost" data-stk-plus-c>Voir les ${Math.min(STK_PAS, L.length - n)} suivants (${L.length - n} restants)</button></p>` : ''}`;
   }
   /* --- 📦 Voir le stock : toutes les catégories en tuiles, puis les produits de la catégorie touchée --- */
   function stkVoir() {
     const L = STK.d.etat.filter(l => STK.d.articles.some(a => a.id === l.id && !a.masque));
-    const cats = STK.d.categories.map(c => { const C = L.filter(l => l.categorie === c.id); return { ...c, n: C.length, en: C.filter(l => l.enStock > 0).length, bas: C.filter(l => l.alerte).length }; }).filter(c => c.n || STK_INTERNES[c.id]);
+    const cats = STK.d.categories.map(c => { const C = L.filter(l => stkDans(l, c.id)); return { ...c, n: C.length, en: C.filter(l => l.enStock > 0).length, bas: C.filter(l => l.alerte).length }; }).filter(c => c.n || STK_INTERNES[c.id]);
     const cat = cats.find(c => c.id === STK.vc), ent = cat?.id === 'entreprise', inT = STK_INTERNES[cat?.id];
     const q = norm(STK.q);
     /* une recherche montre aussi les produits à zéro (Jean-Luc, 2026-12-06 : il ne trouvait pas le champagne André Diligent) */
     /* une recherche regarde dans TOUTES les catégories, même depuis une catégorie ouverte (Jean-Luc, 2026-12-06 : « canapé » cherché depuis Congelé) */
-    let P = L.filter(l => (q || !cat || l.categorie === cat.id) && (q || inT || STK.vTous || l.enStock > 0 || l.chezClients > 0));
+    let P = L.filter(l => (q || !cat || stkDans(l, cat.id)) && (q || inT || STK.vTous || l.enStock > 0 || l.chezClients > 0));
     if (q) P = P.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
@@ -9183,7 +9186,7 @@
   function stkEtat() {
     const q = norm(STK.q);
     let L = STK.d.etat.filter(l => STK.alertes ? l.alerte : STK.zero || q || l.enStock || l.chezClients || l.reserve);
-    if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
+    if (STK.fc) L = L.filter(l => stkDans(l, STK.fc));
     if (STK.ff) L = L.filter(l => (l.fournisseur || 'Sans fournisseur') === STK.ff);
     if (STK.fe) L = L.filter(l => (l.parEmpl || {})[STK.fe] > 0);
     if (q) L = L.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
@@ -9325,7 +9328,7 @@
   async function stkArticles() {
     if (!STK.produits) STK.produits = (await api(A + '/produits')).filter(p => p && p.slug).map(p => ({ slug: p.slug, titre: titreTexte(String(p.titre || '').replace(/\*\*/g, '')) })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
     const tp = new Map(STK.produits.map(p => [p.slug, p.titre])), q = norm(STK.q);
-    const L = STK.d.articles.filter(a => (!STK.fc || a.categorie === STK.fc) && (!q || stkTrouve(a.nom, q)));
+    const L = STK.d.articles.filter(a => (!STK.fc || stkDans(a, STK.fc)) && (!q || stkTrouve(a.nom, q)));
     return `<datalist id="stk-prod">${STK.produits.map(p => `<option value="${esc(p.titre)}">`).join('')}</datalist>
       <section class="box"><h2>Les articles du stock <small class="muted">(${STK.d.articles.length})</small></h2><p class="muted sm">Repris une fois de tout ce qui est déjà sur le site : boissons de La cave, mobilier et matériel à la location, plateaux achetés, produits Gourmanding, packs d’organisation. Un article dit à la voix qui n’existe pas encore est créé tout seul. <b>🔗 Fiche du catalogue</b> : quand un devis signé contient cette fiche, l’article est réservé puis sorti du stock.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}"></label><button type="button" class="btn or sm" data-stk-nouvel>+ Nouvel article</button></div>

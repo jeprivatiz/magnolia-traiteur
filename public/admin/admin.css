@@ -4412,3 +4412,11 @@ body.fige { overflow: hidden; }
 .stk-nouv summary.btn{display:inline-flex;list-style:none;cursor:pointer}
 .stk-nouv summary::-webkit-details-marker{display:none}
 .stk-nouv[open] summary{margin-bottom:.6rem}
+
+/* « Aussi dans » : catégories en plus d'un produit */
+.stk-aussi{grid-column:1/-1;border:1px solid #e2d6bd;border-radius:12px;padding:.5rem .7rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.25rem .8rem}
+.stk-aussi legend{font-weight:600;padding:0 .3rem}
+.stk-aussi label.ck{font-weight:400}
+.stk-aussi label.ck{display:flex!important;flex-direction:row!important;align-items:center;gap:.45rem;margin:0;padding:.2rem 0;font-size:.92rem;line-height:1.2}
+.stk-aussi label.ck input{width:20px!important;height:20px;min-height:0;margin:0;flex:none}
+@media (max-width:600px){.stk-aussi{grid-template-columns:1fr 1fr}}

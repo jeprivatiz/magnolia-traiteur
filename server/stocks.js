@@ -84,10 +84,12 @@ const photoOk = u => /^(\/media\/|\/site\/|https:\/\/)[^\s"'<>]+$/.test(String(u
 function nettoyerArticle(a = {}, id) {
   const categorie = CAT_IDS.includes(a.categorie) ? a.categorie : 'autre';
   /* plusieurs photos d'endroits (Jean-Luc 2026-12-06 : le champagne à deux endroits du bureau) ; photoPlace = la première */
+  /* catégories en plus (Jean-Luc 2026-12-06 : un plateau cocktail aussi dans « Congelé ») : 3 au plus, compté une seule fois */
+  const autres = [...new Set((Array.isArray(a.autresCats) ? a.autresCats : []).filter(c => CAT_IDS.includes(c) && c !== categorie && c !== 'plateaux'))].slice(0, 3);
   const places = [...new Set((Array.isArray(a.photosPlace) ? a.photosPlace : [a.photoPlace]).filter(photoOk).map(u => s(u, 400)))].slice(0, PLACES_MAX);
   const produits = INTERNES.includes(categorie) ? [] : (Array.isArray(a.produits) ? a.produits : []).map(x => ({ slug: s(x?.slug, 160), facteur: qteOk(x?.facteur) || 1 })).filter(x => x.slug).slice(0, 20);
   return {
-    id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, unite: s(a.unite, 30) || 'unité',
+    id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, ...(autres.length ? { autresCats: autres } : {}), unite: s(a.unite, 30) || 'unité',
     fournisseur: s(a.fournisseur, 60), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: INTERNES.includes(categorie) ? false : categorie === 'materiel' ? a.location !== false : !!a.location, ...(dateOk(a.dateAchat) ? { dateAchat: a.dateAchat } : {}), produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
     ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
@@ -189,7 +191,7 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
   }
   for (const pl of plateauxMetro) {
     const f = (pl.offres || []).find(o => o.fournisseur)?.fournisseur || 'Metro';
-    ajoute({ nom: nomPlateau(pl), categorie: 'plateauxCocktail', unite: 'plateau', fournisseur: f, seuil: 4, origine: 'plateaux achetés' }); /* alerte à 4 plateaux (Jean-Luc, 2026-12-06) */
+    ajoute({ nom: nomPlateau(pl), categorie: 'plateauxCocktail', autresCats: ['congele'], unite: 'plateau', fournisseur: f, seuil: 4, origine: 'plateaux achetés' }); /* alerte à 4 plateaux (Jean-Luc, 2026-12-06) */
   }
   for (const g of gourmanding) {
     const nom = String(g.nom || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()).replace(/\s+/g, ' ').trim();
@@ -262,7 +264,7 @@ function etat({ articles = [], bons = [], cmd = [] }) {
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
-    return { id: a.id, nom: a.nom, categorie: a.categorie, unite: a.unite, fournisseur: a.fournisseur || '', photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
+    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], unite: a.unite, fournisseur: a.fournisseur || '', photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
       enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: !S[a.id] ? '' /* pas encore compté : pas d'alerte (Jean-Luc, 2026-12-06) */ : dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
   }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
 }
@@ -599,6 +601,12 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       for (const a of L) if (a.origine === 'plateaux achetés' && a.categorie === 'frais') { a.categorie = 'plateauxCocktail'; await store.set('stockArticles/' + a.id, a); n++; }
       await store.set('_migr/stockPlateauxCat', { at: new Date().toISOString(), n });
     }
+    /* une fois (Jean-Luc 2026-12-06) : les plateaux cocktail achetés (Metro, Gourmanding…, gardés au congélateur) sont aussi dans « Congelé » */
+    if (L.length && !(await store.get('_migr/stockPlateauxCongele'))) {
+      let n = 0;
+      for (const a of L) if (a.categorie === 'plateauxCocktail' && !(a.autresCats || []).includes('congele')) { a.autresCats = [...(a.autresCats || []), 'congele'].slice(0, 3); await store.set('stockArticles/' + a.id, a); n++; }
+      await store.set('_migr/stockPlateauxCongele', { at: new Date().toISOString(), n });
+    }
     if (L.length) L = await synchroCatalogue(L);
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
@@ -815,7 +823,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const b = { ...avant, ...req.body }, rb = req.body || {};
     if (!Array.isArray(rb.photosPlace) && 'photoPlace' in rb) { const L = [...(avant.photosPlace || (avant.photoPlace ? [avant.photoPlace] : []))]; if (rb.photoPlace) L[0] = rb.photoPlace; else L.shift(); b.photosPlace = L; } /* ancienne façon : change la 1re photo */
     const a = nettoyerArticle(b, avant.id);
-    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.autresCats) delete neuf.autresCats; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));
