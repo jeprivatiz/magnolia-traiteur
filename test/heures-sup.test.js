@@ -24,6 +24,22 @@ test('règles des horaires : tous les horaires, tous les jours (Jean-Luc, 2026-1
   assert.doesNotMatch(HS.promptDictee('x', [], AUJ), /supplémentaires/);
 });
 
+test('coupure : plusieurs plages dans la même fiche (Jean-Luc, 2026-12-06)', () => {
+  const p = (...P) => HS.verifier({ date: '2026-11-26', plages: P.map(([debut, fin]) => ({ debut, fin })) }, AUJ);
+  const x = p(['09:00', '12:00'], ['13:00', '17:00']);
+  assert.equal(x.minutes, 420, '9 h → 12 h + 13 h → 17 h = 7 h, la pause n’est pas comptée');
+  assert.equal(x.debut, '09:00'); assert.equal(x.fin, '17:00'); assert.equal(x.plages.length, 2);
+  assert.equal(HS.horairesTxt(x), '09 h 00 → 12 h 00, 13 h 00 → 17 h 00');
+  assert.equal(p(['18:00', '23:00'], ['00:30', '02:00']).minutes, 390, 'reprise après minuit');
+  assert.match(p(['09:00', '12:00'], ['11:00', '17:00']).erreur, /chevauchent/);
+  assert.equal(p(['09:00', '17:00']).plages, undefined, 'une seule plage : fiche comme avant');
+  assert.equal(HS.chevauche(x, HS.verifier({ date: '2026-11-26', debut: '12:15', fin: '12:45' }, AUJ)), false, 'on peut déclarer à part pendant la coupure');
+  assert.equal(HS.chevauche(x, HS.verifier({ date: '2026-11-26', debut: '11:00', fin: '12:30' }, AUJ)), true);
+  const r = HS.lireReponse({ date: '2026-11-26', plages: [{ debut: '9:00', fin: '12:00' }, { debut: '13:00', fin: '17:00' }], taches: [] }, [], AUJ);
+  assert.deepEqual(r.plages, [{ debut: '09:00', fin: '12:00' }, { debut: '13:00', fin: '17:00' }]);
+  assert.match(HS.promptDictee('de 9 h à midi et de 13 h à 17 h', [], AUJ), /plages/);
+});
+
 test('back-office, mini-application et lien par SMS', async () => {
   let html0;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));

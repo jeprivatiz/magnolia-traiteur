@@ -8114,13 +8114,22 @@
   const HS_HEURES = Array.from({ length: 96 }, (_, i) => String(Math.floor(i / 4)).padStart(2, '0') + ':' + String(i % 4 * 15).padStart(2, '0'));
   const hsOpts = v => HS_HEURES.map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${h.replace(':', ' h ')}</option>`).join('');
   /* même règle que le serveur, pour prévenir tout de suite : tous les horaires sont permis */
-  const hsVerif = (d, deb, fin) => {
+  /* plusieurs plages (coupure, ex. 9 h → 12 h puis 13 h → 17 h = 7 h) : même calcul que server/heures-sup.js enMinutes */
+  const hsVerif = (d, plages) => {
     if (!d) return { err: 'Choisissez le jour où vous avez travaillé.' };
     if (d > jourIci()) return { err: 'Ce jour n’est pas encore passé.' };
-    const a = hsMin(deb), b = hsMin(fin);
-    if (a === b) return { err: 'L’heure de fin doit être différente de l’heure de début.' };
-    return b > a ? { min: b - a } : { min: 1440 - a + b, lendemain: true };
+    const CH = 'Les plages horaires se chevauchent : vérifiez les heures.', out = []; let fin = -1, dec = 0, min = 0;
+    for (const p of plages) {
+      const a0 = hsMin(p.debut), b0 = hsMin(p.fin);
+      if (a0 === b0) return { err: 'L’heure de fin doit être différente de l’heure de début.' };
+      let a = a0 + dec; if (a < fin) { if (a >= out[out.length - 1][0]) return { err: CH }; dec += 1440; a += 1440; }
+      let b = b0 + dec; if (b <= a) b += 1440; if (a < fin) return { err: CH };
+      if (b - (out[0]?.[0] ?? a) > 2880) return { err: 'Les plages s’étalent sur plus de deux jours : faites une fiche par jour.' };
+      out.push([a, b]); fin = b; min += b - a;
+    }
+    return { min, lendemain: fin > 1440, n: plages.length };
   };
+  const hsHor = x => (x.plages?.length ? x.plages : [x]).map(p => `${p.debut.replace(':', ' h ')} → ${p.fin.replace(':', ' h ')}`).join(', ');
   const HS_OBS = [['🚢', 'Prestation sur un bateau'], ['⛴️', 'Prestation sur une péniche'], ['🏙️', 'Prestation dans un loft'], ['🏰', 'Prestation dans un château'], ['🌳', 'Prestation en plein air'], ['🪜', 'Sans ascenseur, matériel porté à pied']];
   async function hsCharger() {
     const box = $('#heures-sup'); if (!box) return;
@@ -8141,6 +8150,7 @@
           <label>De<select name="debut">${hsOpts('09:00')}</select></label>
           <label>À<select name="fin">${hsOpts('17:00')}</select></label>
         </div>
+        <div data-hsplages></div><button type="button" class="btn ghost sm hs-ajpl" data-hsajpl>+ Ajouter une coupure (2e plage horaire)</button>
         <p class="hs-duree" data-hsduree aria-live="polite"></p>
         <fieldset class="hs-taches"><legend>Qu’avez-vous fait ? <small class="muted">(cochez une ou plusieurs cases)</small></legend>
           ${(r.taches || []).map(g => `<p class="hs-gt">${esc(g.groupe)}</p><div class="hs-cases">${g.taches.map(t => `<label class="hs-case"><input type="checkbox" name="t" value="${esc(t)}"> <span>${esc(t)}</span></label>`).join('')}</div>`).join('')}
@@ -8169,9 +8179,14 @@
       </div>
       <div class="hs-recap"><h3>📊 Récapitulatif de la période</h3><table class="hs-t hs-rt"><thead><tr><th>Personne</th><th>Déclarations</th><th>Total d’heures</th></tr></thead><tbody>${r.totaux.map(t => `<tr><td>${esc(t.nom)}</td><td>${t.nb}</td><td><b>${hsDuree(t.minutes)}</b></td></tr>`).join('')}<tr class="hs-rtot"><td>Total</td><td>${r.liste.length}</td><td><b>${hsDuree(r.minutes)}</b></td></tr></tbody></table></div>
       ${admin && r.liste.length ? `<div class="hs-sel"><label class="chk"><input type="checkbox" data-hstout> Tout cocher</label><button type="button" class="btn sm hs-supbtn" data-hssupsel disabled>🗑 Supprimer la sélection</button><span class="muted sm" data-hsnb></span></div>` : ''}
-      ${r.liste.length ? `<div class="hs-scroll"><table class="hs-t"><thead><tr><th>Jour</th>${admin ? '<th>Personne</th>' : ''}<th>Horaire et durée</th><th>Travail et observation</th></tr></thead><tbody>${r.liste.map(x => `<tr${admin ? ` data-hsrow="${x.id}"` : ''}><td class="hs-j">${admin ? `<input type="checkbox" class="hs-chk" data-hschk="${x.id}" aria-label="Sélectionner"> ` : ''}${hsDate(x.date)}</td>${admin ? `<td>${esc(x.nom)}</td>` : ''}<td class="hs-hor">${x.debut.replace(':', ' h ')} → ${x.fin.replace(':', ' h ')} · <b>${hsDuree(x.minutes)}</b></td><td class="hs-quoi">${esc(x.quoi)}${x.observation ? `<div class="hs-obsl">📝 ${esc(x.observation)}</div>` : ''}${x.depuis === 'telephone' ? ' <span class="pill hs-tel" title="Déclaré depuis son téléphone">📱</span>' : ''}${x.par && x.par !== x.nom ? `<small class="muted"> · saisi par ${esc(x.par)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune heure de travail déclarée sur cette période.</p>'}`;
+      ${r.liste.length ? `<div class="hs-scroll"><table class="hs-t"><thead><tr><th>Jour</th>${admin ? '<th>Personne</th>' : ''}<th>Horaire et durée</th><th>Travail et observation</th></tr></thead><tbody>${r.liste.map(x => `<tr${admin ? ` data-hsrow="${x.id}"` : ''}><td class="hs-j">${admin ? `<input type="checkbox" class="hs-chk" data-hschk="${x.id}" aria-label="Sélectionner"> ` : ''}${hsDate(x.date)}</td>${admin ? `<td>${esc(x.nom)}</td>` : ''}<td class="hs-hor">${hsHor(x)} · <b>${hsDuree(x.minutes)}</b></td><td class="hs-quoi">${esc(x.quoi)}${x.observation ? `<div class="hs-obsl">📝 ${esc(x.observation)}</div>` : ''}${x.depuis === 'telephone' ? ' <span class="pill hs-tel" title="Déclaré depuis son téléphone">📱</span>' : ''}${x.par && x.par !== x.nom ? `<small class="muted"> · saisi par ${esc(x.par)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune heure de travail déclarée sur cette période.</p>'}`;
     if (!box.isConnected || !$('#hsForm')) return; /* écran redessiné pendant le chargement : l'autre appel s'en charge */
-    const f = $('#hsForm'), maj = () => { const v = hsVerif(f.date.value, f.debut.value, f.fin.value), el = $('[data-hsduree]'); el.className = 'hs-duree' + (v.err ? ' err' : ''); el.textContent = v.err || `Durée : ${hsDuree(v.min)}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
+    const f = $('#hsForm');
+    const plages = () => [{ debut: f.debut.value, fin: f.fin.value }, ...$$('[data-hspl]', f).map(w => ({ debut: $('[data-p=d]', w).value, fin: $('[data-p=f]', w).value }))];
+    const maj = () => { const v = hsVerif(f.date.value, plages()), el = $('[data-hsduree]'); el.className = 'hs-duree' + (v.err ? ' err' : ''); el.textContent = v.err || `Durée${v.n > 1 ? ' totale' : ''} : ${hsDuree(v.min)}${v.n > 1 ? ` (${v.n} plages, la coupure n’est pas comptée)` : ''}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
+    const ajPlage = (d, fi) => { const w = document.createElement('div'); w.className = 'hs-g hs-pl'; w.dataset.hspl = '1'; w.innerHTML = `<label>Reprise à<select data-p="d">${hsOpts(d)}</select></label><label>Jusqu’à<select data-p="f">${hsOpts(fi)}</select></label><button type="button" class="btn ghost sm" data-hsplx title="Retirer cette plage">✕ Retirer</button>`; $('[data-hsplages]', f).append(w); $$('select', w).forEach(x => x.addEventListener('change', maj)); $('[data-hsplx]', w).addEventListener('click', () => { w.remove(); maj(); }); maj(); };
+    const hhmmA = m => { m = (m + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    $('[data-hsajpl]', f).addEventListener('click', () => { const P = plages(), fi = hsMin(P[P.length - 1].fin); touche = true; ajPlage(hhmmA(fi + 60), hhmmA(fi + 240)); });
     let touche = false;
     f.date.addEventListener('change', maj);
     /* cases d'observation : ajoutent (ou retirent) leur phrase dans la case */
@@ -8184,7 +8199,9 @@
       dmsg('✨ Je remplis les cases…');
       try {
         const j = await api(A + '/actions/heures-sup/dictee', { method: 'POST', body: { texte: t } });
-        f.date.value = j.date; if (j.debut) { f.debut.value = j.debut; touche = true; } if (j.fin) { f.fin.value = j.fin; touche = true; }
+        const P = j.plages?.length ? j.plages : [{ debut: j.debut, fin: j.fin }]; $('[data-hsplages]', f).innerHTML = '';
+        f.date.value = j.date; if (P[0].debut) { f.debut.value = P[0].debut; touche = true; } if (P[0].fin) { f.fin.value = P[0].fin; touche = true; }
+        P.slice(1).forEach(p => ajPlage(p.debut, p.fin));
         $$('input[name=t]', f).forEach(c => { c.checked = j.taches.includes(c.value); c.closest('.hs-case').classList.toggle('on', c.checked); });
         const ca = $('[data-hsautre]', f); ca.checked = !!j.autre; ca.closest('.hs-case').classList.toggle('on', !!j.autre); $('[data-hsautrebloc]', f).hidden = !j.autre; f.autre.value = j.autre || '';
         if (j.precision) f.precision.value = j.precision;
@@ -8210,8 +8227,8 @@
       e.preventDefault(); const v = maj(); if (v.err) { toast(v.err, true); return; }
       const taches = $$('input[name=t]:checked', f).map(c => c.value), autre = $('[data-hsautre]', f).checked ? f.autre.value.trim() : '';
       if ($('[data-hsautre]', f).checked && autre.length < 2) { toast('Écrivez la tâche « Autre ».', true); f.autre.focus(); return; }
-      if (!taches.length && !autre) { toast('Cochez au moins une tâche.', true); return; }
-      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, taches, autre, precision: f.precision.value, observation: f.observation.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${x.debut.replace(':', ' h ')} → ${x.fin.replace(':', ' h ')} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
+      if (!taches.length && !autre && f.precision.value.trim().length < 3) { toast('Cochez au moins une tâche.', true); return; }
+      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, plages: plages(), taches, autre, precision: f.precision.value, observation: f.observation.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsHor(x)} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
     });
     $('[data-hsqui]')?.addEventListener('change', e => { hsF.qui = e.target.value; hsCharger(); });
     $('[data-hsper]').addEventListener('change', e => { hsF.per = e.target.value; if (hsF.per === 'choix' && !hsF.du) { hsF.du = jourIci().slice(0, 8) + '01'; hsF.au = jourIci(); } hsCharger(); });

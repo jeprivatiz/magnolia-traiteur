@@ -4394,3 +4394,4 @@ body.fige { overflow: hidden; }
 .stk-cbar.e-pause,.stk-cbar.e-erreur{background:#8a2e22}
 @keyframes stkPouls{50%{box-shadow:0 0 0 8px rgba(22,128,63,.25),0 10px 30px rgba(0,0,0,.28)}}
 .content:has(.stk-cbar){padding-bottom:96px}
+.hs-pl{margin-top:6px}.hs-pl [data-hsplx]{align-self:end}.hs-ajpl{margin:6px 0 2px}
