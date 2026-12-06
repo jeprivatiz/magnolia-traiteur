@@ -8825,6 +8825,7 @@
     STK.d = await api(A + '/stocks');
     const ONG = stkOnglets(), tab = ONG.some(t => t[0] === onglet) ? onglet : 'voix';
     STK.tab = tab; if (tab !== 'etat') STK.alertes = false;
+    if (tab !== 'voix' && STK.conv) stkConvStop();
     const nav = `<nav class="eq-menu stk-menu" aria-label="Gestion des stocks">${ONG.map(([k, ico, t, dsc]) => `<a href="#/stocks/${k}" class="eq-onglet${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span class="eq-ico" aria-hidden="true">${ico}</span><span class="eq-ot"><b>${t}</b><small>${dsc}</small></span></a>`).join('')}</nav>`;
     const E = STK.d.etat, alertes = E.filter(l => l.alerte).length, chez = STK.d.commandes.filter(c => c.chez.length).length, aSortir = STK.d.commandes.filter(c => c.aSortir).length;
     const kpis = `<div class="kpis stk-kpis"><div><b>${E.filter(l => l.enStock > 0).length}</b><span>articles en stock</span></div><button type="button" data-stk-alertes class="stk-k-btn${alertes ? ' stk-k-bas' : ''}" title="Voir la liste"><b>${alertes}</b><span>stock bas ou manquant${alertes ? ' · voir la liste ›' : ''}</span></button><div><b>${aSortir}</b><span>commande${aSortir > 1 ? 's' : ''} signée${aSortir > 1 ? 's' : ''} à sortir</span></div><div><b>${chez}</b><span>commande${chez > 1 ? 's' : ''} avec du matériel chez le client</span></div><div><b>${euros(Math.round(E.filter(l => l.categorie !== 'entreprise').reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>valeur du stock de marchandises HT (dernier prix d’achat connu)</span></div><a class="stk-k-btn stk-k-ent" href="#/stocks/voir" data-stk-vc-lien="entreprise"><b>${euros(Math.round(E.filter(l => l.categorie === 'entreprise').reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))}</b><span>🏢 équipement de l’entreprise HT · voir ›</span></a></div>`;
@@ -8833,11 +8834,56 @@
   }
   const stkRedessine = () => { const y = scrollY; $('.content').innerHTML = page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + ($('.content .stk-kpis')?.outerHTML || '') + stkDl() + (STK.tab === 'voix' ? stkVoix() : STK.tab === 'etat' ? stkEtat() : STK.tab === 'commandes' ? stkCommandes() : STK.tab === 'completer' ? stkCompleter() : STK.tab === 'voir' ? stkVoir() : STK.tab === 'emplacements' ? stkEmplacements() : stkMouvements())); stocks.after(); scrollTo(0, y); };
 
+  /* --- 🗣️ Conversation mains libres (Jean-Luc, 2026-12-06 : « échanger à la voix sans m'arrêter ») ---
+     public/js/ecoute.js : le micro reste ouvert, chaque phrase est écrite par Google ; « question suivante » envoie la phrase,
+     une question posée par l'appli se répond directement, « valider » enregistre, « arrête la conversation » coupe. */
+  const STK_CONV_ETATS = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris ce que vous avez dit…', erreur: '⚠️ ', arret: '' };
+  const stkConvTxt = () => { const [e, m] = STK.convEtat || []; return (STK_CONV_ETATS[e] || '') + (m ? esc(m) : ''); };
+  function stkConvHtml() {
+    if (!window.MGEcoute) return '';
+    if (!STK.d?.voixPro) return `<p class="stk-conv"><button type="button" class="btn ghost" disabled>🗣️ Conversation mains libres</button><small class="muted">Marche dès que la clé Google est posée (Mon entreprise › Voix de l’application).</small></p>`;
+    return `<div class="stk-conv${STK.conv ? ' on' : ''}"><button type="button" class="btn ${STK.conv ? 'or' : 'ghost'}" data-stk-conv>${STK.conv ? '⏹ Arrêter la conversation' : '🗣️ Conversation mains libres'}</button>
+      ${STK.conv ? `<p class="stk-conv-etat" data-stk-conv-etat aria-live="polite">${stkConvTxt()}</p><p class="muted sm">Parlez normalement, sans toucher l’écran. Dites <b>« question suivante »</b> quand votre phrase est finie, répondez simplement aux questions, <b>« valider »</b> pour enregistrer, <b>« annule »</b> pour effacer, <b>« arrête la conversation »</b> pour finir.</p>` : '<small class="muted">Le micro reste ouvert : plus besoin de toucher « Valider et contrôler ».</small>'}</div>`;
+  }
+  function stkConvEtat(e, msg) { STK.convEtat = [e, msg]; const el = $('[data-stk-conv-etat]'); if (el) el.innerHTML = stkConvTxt(); if (e === 'arret' && STK.conv) { STK.conv = false; stkRedessine(); } }
+  function stkConvStop() { STK.conv = false; try { window.MGEcoute?.arreter(); } catch { /* */ } }
+  async function stkConvBasculer() {
+    if (STK.conv) { stkConvStop(); stkRedessine(); return; }
+    stkDebloquer(); if (stkRec) { try { stkRec.abort(); } catch { /* */ } }
+    STK.conv = true; STK.muet = false; STK.convEtat = ['ecoute']; stkRedessine();
+    const ok = await window.MGEcoute.demarrer({ texte: stkConvTexte, etat: stkConvEtat });
+    if (!ok) { STK.conv = false; stkRedessine(); toast(STK.convEtat?.[1] || 'Le micro ne s’ouvre pas.', true); return; }
+    stkParler(STK.question?.texte || 'Je vous écoute. Dites question suivante quand vous avez fini votre phrase.');
+  }
+  function stkConvTexte(t) {
+    if (!STK.conv) return;
+    const { cmd, reste } = window.MGEcoute.commande(t);
+    const oui = /^(oui|ok|d accord|d'accord|parfait)$/i.test(norm(reste || ''));
+    if (cmd === 'arret') { stkConvStop(); stkRedessine(); stkParler('Conversation terminée.'); return; }
+    if (STK.question && STK.fiche) {
+      if (cmd === 'annuler') { STK.fiche = null; STK.question = null; STK.phrase = ''; stkRedessine(); stkParler('J’ai annulé. Je vous écoute.'); return; }
+      const rep = cmd ? reste : t; if (rep) { stkLireFiche(); stkRepondre(rep); } return;
+    }
+    if (STK.fiche) {
+      if (cmd === 'valider' || oui) { stkLireFiche(); $('[data-stk-valider]')?.click(); return; }
+      if (cmd === 'annuler') { STK.fiche = null; STK.phrase = ''; stkRedessine(); stkParler('J’ai annulé. Je vous écoute.'); return; }
+      STK.fiche = null; STK.phrase = '';
+    }
+    STK.fait = null; STK.rep = null;
+    if (cmd === 'annuler') { STK.phrase = ''; stkRedessine(); stkParler('J’ai effacé. Je vous écoute.'); return; }
+    const ta = $('[data-stk-phrase]');
+    const tout = `${ta ? ta.value : STK.phrase || ''} ${cmd ? reste : t}`.replace(/\s+/g, ' ').trim();
+    STK.phrase = tout; stkRedessine();
+    if (cmd === 'suivant' || cmd === 'valider') { if (tout) stkComprendre(tout); else stkParler('Je n’ai rien noté. Dites votre phrase.'); }
+  }
+  window.addEventListener('hashchange', () => { if (STK.conv && !/^#\/stocks(\/voix)?$/.test(location.hash) && !(STOCK_APP && !location.hash)) { stkConvStop(); } });
+
   /* --- 🎤 À la voix --- */
   function stkVoix() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const exemples = ['On a reçu 24 Coca-Cola de chez Metro, au local 1', '3 cartons de gambas Gourmanding au congel 5', 'Acheté 5 kilos de sel chez Metro, rangé local 2 étagère 10', 'Où est le sel ?', 'Qu’est-ce qu’il y a dans le congélateur 4 ?', 'Les chaises de Dupont sont revenues, 2 cassées', 'On a cassé 6 flûtes à champagne'];
     const micro = `<section class="box stk-voix"><button type="button" class="stk-mic${STK.ecoute ? ' on' : ''}" data-stk-mic aria-label="Parler"><span class="stk-mic-i">🎤</span><span class="stk-mic-t">${STK.ecoute ? 'Je vous écoute… touchez pour arrêter' : 'Touchez et parlez'}</span></button>
+      ${stkConvHtml()}
       <p class="muted sm stk-aide">${SR ? 'Dites ce qui <b>entre</b> ou <b>sort</b> du stock, ou posez une question. Rien n’est enregistré avant que vous validiez.' : 'Sur ce navigateur, touchez la case ci-dessous puis le <b>micro 🎤 du clavier</b> pour dicter.'}</p>
       <div class="stk-phrase"><span class="stk-ta"><button type="button" class="stk-x" data-stk-vider aria-label="Effacer la phrase" title="Effacer et recommencer"${STK.phrase ? '' : ' hidden'}>✕</button><textarea data-stk-phrase rows="2" placeholder="Ou écrivez ici : « 12 bouteilles de champagne André Diligent, cave »">${esc(STK.phrase || '')}</textarea></span><button type="button" class="btn" data-stk-comprendre>✅ Valider et contrôler</button></div>
       <p class="stk-photo"><label class="btn ghost">📷 Photo de la facture ou du bon de livraison<input type="file" accept="image/*" multiple hidden data-stk-photo></label><small class="muted">L’IA lit chaque ligne (produit, quantité, prix, fournisseur, date). Vous pouvez dire en même temps où vous rangez : « tout au congélateur 5 ».</small></p>
@@ -9250,7 +9296,7 @@
     if (STK.question) $('[data-stk-repondre]')?.classList.add('pulse');
     if (STK.muet) return;
     /* iPhone : un micro lancé tout seul après la voix reste sourd → « Répondre » clignote et on attend un appui */
-    stkParler(t, () => { if (!STK.question || stkRec || STK.auto === false || IOS_DICTEE || !SR_NAV) return; try { stkEcouter(); } catch { /* */ } });
+    stkParler(t, () => { if (!STK.question || STK.conv || stkRec || STK.auto === false || IOS_DICTEE || !SR_NAV) return; try { stkEcouter(); } catch { /* */ } });
   }
   /* photo du produit (Jean-Luc, 2026-12-06 : « savoir quelle tête il a » quand on fait travailler des extras) :
      réduite à 1400 px, envoyée, puis posée sur l'article */
@@ -9318,6 +9364,7 @@
     $$('[data-stk-go]').forEach(b => b.addEventListener('click', () => { if (STK.tab !== 'voix') { location.hash = '#/stocks/voix'; setTimeout(stkEcouter, 600); } else stkEcouter(); }));
     $$('[data-stk-mic]').forEach(b => b.addEventListener('click', () => { stkDebloquer(); if (b.closest('.stk-ok, .stk-fiche')) { STK.question = null; STK.fait = null; STK.fiche = null; STK.phrase = ''; stkRedessine(); } stkEcouter(); }));
     $('[data-stk-comprendre]')?.addEventListener('click', () => { stkDebloquer(); stkComprendre($('[data-stk-phrase]').value); });
+    $('[data-stk-conv]')?.addEventListener('click', stkConvBasculer);
     /* croix dans la case : effacer la phrase et recommencer (Jean-Luc, 2026-12-06) */
     { const ta = $('[data-stk-phrase]'), x = $('[data-stk-vider]'); ta?.addEventListener('input', () => { if (x) x.hidden = !ta.value; });
       x?.addEventListener('click', () => { STK.phrase = ''; STK.rep = null; ta.value = ''; x.hidden = true; try { window.MGVoix ? window.MGVoix.stop() : speechSynthesis?.cancel(); } catch { /* */ } const r = $('.stk-rep'); if (r) r.outerHTML = ''; ta.focus(); }); }

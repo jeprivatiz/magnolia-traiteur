@@ -7,7 +7,9 @@
   'use strict';
   if (window.MGVoix) return;
   var SILENCE = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
-  var pro = null, attente = null, audio = null, debloque = false, liste = [];
+  var pro = null, ecoute = false, attente = null, audio = null, debloque = false, liste = [];
+  /* enCours / finA : lus par public/js/ecoute.js pour ne pas s'écouter soi-même */
+  var etat = { enCours: false, finA: 0 };
   var FEMMES = /audrey|aur[ée]lie|am[ée]lie|marie|julie|denise|hortense|c[ée]line|l[ée]a|virginie|chantal|sylvie|eloise|[ée]lo[iï]se|vivienne|brigitte|coralie|jacqueline|yvette|female|femme/i;
   var HOMMES = /thomas|nicolas|daniel|henri|paul|jacques|claude|antoine|jean|fred|eddy|reed|rocko|grandpa|male(?!.*female)/i;
   var BONNE = /premium|enhanced|am[ée]lior|natural|neural|online/i;
@@ -24,7 +26,7 @@
   }
   function verifier() {
     if (pro !== null) return Promise.resolve(pro);
-    if (!attente) attente = fetch('/api/voix/etat', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { pro = !!d.pro; return pro; }).catch(function () { pro = false; return false; });
+    if (!attente) attente = fetch('/api/voix/etat', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { pro = !!d.pro; ecoute = !!d.ecoute; return pro; }).catch(function () { pro = false; return false; });
     return attente;
   }
   function lecteur() { if (!audio) { audio = new Audio(); audio.preload = 'auto'; } return audio; }
@@ -36,6 +38,7 @@
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, debloquer, { capture: true, passive: true }); });
   function stop() {
+    if (etat.enCours) { etat.enCours = false; etat.finA = Date.now(); }
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* */ }
     try { if (audio) audio.pause(); } catch (e) { /* */ }
   }
@@ -47,14 +50,16 @@
       var v = femme(); if (v) { u.voice = v; u.lang = v.lang; }
       u.onend = fin; u.onerror = fin;
       speechSynthesis.speak(u);
+      setTimeout(fin, 1500 + t.length * 90); /* filet : certains téléphones ne signalent jamais la fin */
     } catch (e) { fin(); }
   }
   var tour = 0;
   function parler(texte, puis) {
     var t = String(texte || '').trim(), n = ++tour, fini = false;
-    var fin = function () { if (fini) return; fini = true; if (puis) puis(); };
+    var fin = function () { if (fini) return; fini = true; if (n === tour) { etat.enCours = false; etat.finA = Date.now(); } if (puis) puis(); };
     if (!t) { fin(); return; }
-    stop();
+    stop(); etat.enCours = true;
+    setTimeout(fin, Math.min(30000, 6000 + t.length * 120)); /* filet : la voix ne bloque jamais l'écoute */
     verifier().then(function (ok) {
       if (n !== tour) return;
       if (!ok) return tel(t, fin);
@@ -70,5 +75,5 @@
         .catch(function () { if (n === tour) tel(t, fin); });
     });
   }
-  window.MGVoix = { parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier };
+  window.MGVoix = { parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
 })();

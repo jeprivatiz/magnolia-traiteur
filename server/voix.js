@@ -55,14 +55,38 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
     cache.set(k, mp3); if (cache.size > 400) cache.delete(cache.keys().next().value);
     return { mp3 };
   }
-  return { VOIX, pro, voixChoisie, synthese };
+  /* écoute mains libres (public/js/ecoute.js) : une phrase en PCM 16 bits 16 kHz → texte écrit par Google Speech-to-Text */
+  let jourE = '', secondes = 0;
+  async function transcrire(pcm) {
+    if (!pro()) return { erreur: 'Écoute non branchée.', code: 404 };
+    if (!pcm || pcm.length < 3200) return { texte: '' };
+    const duree = pcm.length / 32000;
+    const auj = new Date().toISOString().slice(0, 10);
+    if (auj !== jourE) { jourE = auj; secondes = 0; }
+    if (secondes + duree > MAX_ECOUTE_S) return { erreur: 'Limite d’écoute du jour atteinte.', code: 429 };
+    secondes += duree;
+    let r, d;
+    try {
+      r = await fetchFn('https://speech.googleapis.com/v1/speech:recognize?key=' + encodeURIComponent(cle()), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config: { encoding: 'LINEAR16', sampleRateHertz: 16000, languageCode: 'fr-FR', enableAutomaticPunctuation: true, speechContexts: [{ phrases: MOTS_ECOUTE, boost: 8 }] }, audio: { content: Buffer.from(pcm).toString('base64') } }),
+      });
+      d = await r.json().catch(() => ({}));
+    } catch (e) { return { erreur: 'Google ne répond pas.', detail: String(e.message || e), code: 502 }; }
+    if (!r.ok) { const detail = d.error?.message || ('HTTP ' + r.status); log.error?.('[ecoute] Google', r.status, detail); return { erreur: 'Écoute indisponible.', detail, code: 502 }; }
+    return { texte: (d.results || []).map(x => x.alternatives?.[0]?.transcript || '').join(' ').replace(/\s+/g, ' ').trim() };
+  }
+  return { VOIX, pro, voixChoisie, synthese, transcrire };
 }
+/* mots du métier que Google doit bien reconnaître */
+const MOTS_ECOUTE = ['question suivante', 'c\'est tout', 'valider', 'enregistrer', 'Congel', 'congélateur', 'Local 1', 'Local 2', 'étagère', 'Metro', 'Gourmanding', 'Magnolia', 'carton', 'cartons', 'bouteilles', 'André Diligent', 'champagne', 'plateaux', 'hors taxes'];
+const MAX_ECOUTE_S = 3 * 3600; /* 3 heures d'écoute par jour au plus (garde-fou du coût) */
 
 /* explication simple d'une erreur Google, pour l'écran « Tester la voix » */
-function expliquer(detail) {
+function expliquer(detail, api = 'Cloud Text-to-Speech API') {
   const d = String(detail || '');
   if (/API key not valid|API_KEY_INVALID/i.test(d)) return 'La clé GOOGLE_TTS_KEY n’est pas bonne : recopiez-la dans Railway (sans espace).';
-  if (/has not been used|is disabled|SERVICE_DISABLED|not enabled/i.test(d)) return 'Dans Google Cloud, il faut activer « Cloud Text-to-Speech API » pour ce projet, puis attendre 2 minutes.';
+  if (/has not been used|is disabled|SERVICE_DISABLED|not enabled/i.test(d)) return `Dans Google Cloud, il faut activer « ${api} » pour ce projet, puis attendre 2 minutes.`;
   if (/billing/i.test(d)) return 'Google demande d’activer la facturation (carte bancaire) sur le projet Google Cloud.';
   if (/referer|restricted|blocked/i.test(d)) return 'La clé est limitée : dans Google Cloud › Identifiants, mettez « Aucune » restriction d’application (le serveur Railway l’utilise).';
   if (/voice|name/i.test(d)) return 'Cette voix n’existe pas chez Google : choisissez-en une autre.';
@@ -76,8 +100,16 @@ function routes({ app, A, store, wrap, sameSite, json, limiter, log, env = proce
     if (out.mp3) return res.set('Cache-Control', 'private, max-age=86400').type('audio/mpeg').send(out.mp3);
     res.status(out.code || 400).json({ error: out.erreur });
   };
-  /* état : la voix naturelle est-elle branchée ? (lu par public/js/voix.js) */
-  app.get('/api/voix/etat', (req, res) => res.set('Cache-Control', 'no-store').json({ pro: V.pro() }));
+  /* état : la voix naturelle et l'écoute mains libres sont-elles branchées ? (lu par public/js/voix.js) */
+  app.get('/api/voix/etat', (req, res) => res.set('Cache-Control', 'no-store').json({ pro: V.pro(), ecoute: V.pro() }));
+  const phrases = limiter(150, 10 * 60e3);
+  app.post('/api/ecoute', sameSite, require('express').raw({ type: 'application/octet-stream', limit: '3mb' }), wrap(async (req, res) => {
+    if (!phrases(req.ip)) return res.status(429).json({ error: 'Trop de phrases, réessayez dans quelques minutes.' });
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const out = await V.transcrire(buf.length % 2 ? buf.subarray(0, buf.length - 1) : buf);
+    if (out.erreur) return res.status(out.code || 400).json({ error: out.detail ? expliquer(out.detail, 'Cloud Speech-to-Text API') : out.erreur });
+    res.json({ texte: out.texte });
+  }));
   /* lecture d'une phrase (stock, heures, assistant du site) */
   app.post('/api/voix', sameSite, json, wrap(async (req, res) => {
     if (!essais(req.ip)) return res.status(429).json({ error: 'Trop de phrases, réessayez dans quelques minutes.' });
