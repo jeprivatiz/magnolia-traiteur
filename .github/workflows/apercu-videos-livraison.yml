@@ -1,0 +1,41 @@
+name: apercu-videos-livraison (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-42vrnt]
+    paths: [.github/workflows/apercu-videos-livraison.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p apercu-videos
+          cd apercu-videos
+          for u in \
+            https://videos.pexels.com/video-files/3151461/3151461-hd_1366_720_24fps.mp4 \
+            https://videos.pexels.com/video-files/9507651/9507651-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/30259047/12972184_1280_720_30fps.mp4 \
+            https://videos.pexels.com/video-files/36445751/15454168_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6406165/6406165-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6868101/6868101-hd_1280_720_30fps.mp4 \
+            https://videos.pexels.com/video-files/6868105/6868105-hd_1280_720_30fps.mp4 \
+            https://videos.pexels.com/video-files/9507657/9507657-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8926183/8926183-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8926526/8926526-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/4440916/4440916-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6612465/6612465-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6613920/6613920-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/7475251/7475251-hd_1280_720_50fps.mp4 \
+            https://videos.pexels.com/video-files/7706007/7706007-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/7706003/7706003-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8926181/8926181-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6956726/6956726-hd_1280_720_50fps.mp4 ; do
+            id=$(echo "$u" | cut -d/ -f5)
+            curl -sSL -A "Mozilla/5.0" -o "$id.mp4" "$u" || echo "echec $id"
+          done
+          ls -la
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add apercu-videos && git commit -m "apercu-videos livraison (temporaire)" && git push
