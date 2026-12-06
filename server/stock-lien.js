@@ -11,7 +11,7 @@ const s = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n
 const COOKIE = 'mg_st';
 const DUREE_J = 365;
 /* ce que la personne du stock peut appeler : la gestion des stocks et l'envoi de photos, rien d'autre */
-const AUTORISE = /^\/api\/(session$|admin\/stocks(\/|$)|admin\/actions\/upload$)/;
+const AUTORISE = /^\/api\/(session$|voix(\/etat)?$|admin\/stocks(\/|$)|admin\/actions\/upload$)/;
 
 /* session « stock » : req.ctx limité au droit stock, au nom de la personne */
 async function ctxStock(store, req) {

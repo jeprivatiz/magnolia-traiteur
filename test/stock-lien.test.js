@@ -37,6 +37,7 @@ test('lien application du stock : accès limité, nom sur les bons, retrait', as
     const bo = client({ 'x-mg-app': 'admin' }, jarSt);
     const sesBo = (await bo('/api/session')).j; assert.equal(sesBo.connecte, false); assert.ok(!sesBo.stockSeul);
     assert.equal((await bo('/api/admin/stocks')).status, 401);
+    assert.equal((await st('/api/voix/etat')).status, 200, 'la voix marche aussi dans le lien Stock');
     const ses = (await st('/api/session')).j;
     assert.equal(ses.stockSeul, true); assert.equal(ses.nom, 'Karim BENALI'); assert.deepEqual(ses.droits, { stock: true });
     for (const u of ['/api/admin/clients', '/api/admin/devis', '/api/admin/factures', '/api/admin/produits']) assert.equal((await st(u)).status, 403, u);

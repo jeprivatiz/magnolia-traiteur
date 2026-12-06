@@ -658,23 +658,8 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const pr = (await plateauxRepas()).map(p => ({ id: 'plateau-' + p.slug, nom: p.nom, categorie: 'plateaux', unite: 'plateau', enStock: p.stock || 0, parEmpl: {}, reserve: 0, chezClients: 0 }));
     return [...etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), ...pr.filter(p => p.enStock > 0)];
   }
-  /* voix naturelle (Google Cloud Text-to-Speech) si la clé GOOGLE_TTS_KEY est posée ; sinon le téléphone lit avec sa propre voix */
-  const voixCache = new Map();
-  const voixPro = () => !!process.env.GOOGLE_TTS_KEY;
-  A.post('/stocks/voix', sameSite, json, wrap(async (req, res) => {
-    const texte = s(req.body?.texte, 600); if (!texte) return res.status(400).json({ error: 'Texte vide.' });
-    if (!voixPro()) return res.status(404).json({ error: 'Voix naturelle non branchée.' });
-    let mp3 = voixCache.get(texte);
-    if (!mp3) {
-      const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(process.env.GOOGLE_TTS_KEY), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: { text: texte }, voice: { languageCode: 'fr-FR', name: process.env.TTS_VOIX || 'fr-FR-Chirp3-HD-Aoede' }, audioConfig: { audioEncoding: 'MP3', speakingRate: 1.05 } }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.audioContent) { log.error?.('[stocks] voix', r.status, d.error?.message || ''); return res.status(502).json({ error: 'Voix indisponible.' }); }
-      mp3 = Buffer.from(d.audioContent, 'base64');
-      voixCache.set(texte, mp3); if (voixCache.size > 300) voixCache.delete(voixCache.keys().next().value);
-    }
-    res.set('Cache-Control', 'private, max-age=86400').type('audio/mpeg').send(mp3);
-  }));
+  /* voix naturelle (Google) : server/voix.js (route /stocks/voix gardée là-bas) */
+  const voixPro = () => !!String(process.env.GOOGLE_TTS_KEY || '').trim();
   /* réponse à une catégorie choisie après « quel est le stock global ? » : sans IA */
   A.post('/stocks/question', sameSite, json, wrap(async (req, res) => {
     const b = req.body || {}, q = {};

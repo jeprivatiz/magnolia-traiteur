@@ -221,6 +221,7 @@ ${/^\/(espace-client|ma-selection)/.test(path) ? '' : `<button type="button" cla
 <script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs) }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c) }).replace(/</g, '\\u003c')};</script>
 <script src="/js/livraison-paliers.js?v=${V}" defer></script>
 <script src="/js/site.js?v=${V}" defer></script>
+<script src="/js/voix.js?v=${V}" defer></script>
 <script src="/js/vocal.js?v=${V}" defer></script>
 ${scripts}
 </body>
