@@ -17,7 +17,7 @@ const DROITS = [
   { k: 'site', nom: 'Photos et textes du site', aide: 'Bandeaux, textes de l’accueil, avis clients, médiathèque.' },
   { k: 'entreprise', nom: 'Mon entreprise', aide: 'SIRET, assurance, banque et IBAN, logo des devis et factures. Réservé à l’Administrateur.', adminSeul: true },
   { k: 'outils', nom: 'Modèles de relance et CGV', aide: 'Écran Outils : modèles de relance, CGV et pages légales.' },
-  { k: 'equipe', nom: 'Gérer l’équipe', aide: 'Équipe & activité : comptes, droits, alertes, journal, heures supplémentaires. Réservé à l’Administrateur.', adminSeul: true },
+  { k: 'equipe', nom: 'Gérer l’équipe', aide: 'Équipe & activité : comptes, droits, alertes, journal, heures de travail. Réservé à l’Administrateur.', adminSeul: true },
 ];
 const CLES = DROITS.map(d => d.k);
 /* ce que pouvait faire un « Collaborateur » avant les droits détaillés */

@@ -2328,7 +2328,21 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .rem-eur { flex: 0 0 auto; }
 @media (max-width: 600px) { .rem-dtab th:nth-child(3), .rem-dtab td:nth-child(3) { display: none; } tr.rem-det > td { padding-left: 0; } .rem-dtab td:first-child { min-width: 9em; } }
 
-/* ---------- Heures supplémentaires (Équipe & activité) ---------- */
+/* ---------- Heures de travail (Équipe & activité) ---------- */
+.hs-form input[name=precision] { width: 100%; margin-top: 4px; }
+.hs-obs { margin-top: 12px; padding: 10px 12px; border: 1px solid #e3d3a8; border-radius: var(--r); background: #faf5e8; }
+.hs-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.hs-puce { font: inherit; font-size: .88rem; padding: 5px 11px; border-radius: 999px; border: 1px solid #d9c79a; background: #fff; color: var(--texte, #1d2a22); cursor: pointer; }
+.hs-puce.on { background: var(--vert); border-color: var(--vert); color: #fff; }
+.hs-obsl { margin-top: 4px; color: #6b5a2a; }
+.hs-ext { margin-top: 12px; }
+.hs-ext summary { cursor: pointer; font-weight: 600; color: var(--vert); }
+.hs-extf { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 12px; align-items: end; margin-top: 10px; padding: 12px; border-radius: var(--r); background: var(--fond); border: 1px solid var(--ligne); }
+.hs-extf label { font-weight: 500; }
+.hs-extf input:not([type=checkbox]) { width: 100%; margin-top: 4px; }
+.hs-extsms { grid-column: 1 / -1; font-weight: 400 !important; }
+.hs-extp { font-size: .75rem; padding: 0 7px; background: #f1e6c8; color: #6b5a2a; }
+.hs-extret { color: var(--rouge); }
 .hs-regle { background: var(--doux); border-left: 4px solid var(--or); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; font-size: .92rem; }
 .hs-form { border: 1px solid var(--ligne); border-radius: var(--r); padding: 14px; background: var(--fond); }
 .hs-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; }
