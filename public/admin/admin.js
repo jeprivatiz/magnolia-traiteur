@@ -3988,6 +3988,11 @@
   /* ---------- dictée partout (Jean-Luc, 2026-11-27) : chaque zone de texte du back-office a son micro 🎤.
      Un clic dans une case fait apparaître le micro dans son coin ; le texte dicté s'insère là où est le curseur.
      Les cases qui ont déjà leur propre bouton « 🎤 Dicter » (data-mic-propre) sont laissées telles quelles. ---------- */
+  /* iPhone/iPad (Jean-Luc, 2026-12-06) : la dictée « continue » du navigateur allume le micro mais n'écrit rien ;
+     on y dicte une phrase à la fois, et au bout de 7 s sans rien entendu on propose le micro du clavier */
+  const IOS_DICTEE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const AIDE_CLAVIER = 'Rien ne s’écrit ? Touchez la case, puis le micro 🎤 du clavier de l’iPhone (en bas à droite) pour dicter.';
+  const VEILLE_MS = 7000;
   {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const TYPES_OK = new Set(['', 'text', 'search', 'url']);
@@ -4028,9 +4033,11 @@
       const ce = el.isContentEditable;
       const caret = ce ? 0 : (el.selectionStart ?? el.value.length), fin = ce ? 0 : (el.selectionEnd ?? caret);
       const avant = ce ? '' : el.value.slice(0, caret), apres = ce ? '' : el.value.slice(fin);
-      let ok = '';
-      rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = !ce; rec.continuous = true;
+      let ok = '', entendu = false;
+      rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = !ce; rec.continuous = !IOS_DICTEE;
+      const r0 = rec, veille = setTimeout(() => { if (rec === r0 && !entendu) { try { r0.stop(); } catch { /* */ } dire(AIDE_CLAVIER, true); } }, VEILLE_MS);
       rec.onresult = ev => {
+        entendu = true; clearTimeout(veille);
         let tmp = '';
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const r = ev.results[i], t = r[0].transcript.trim();
@@ -4041,8 +4048,14 @@
         if (!ce) inserer(el, avant, apres, (ok + tmp).trim());
       };
       rec.onerror = ev => dire(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le dans le navigateur, puis réessayez.' : ev.error === 'no-speech' ? 'Je n’ai rien entendu : réessayez en parlant près du micro.' : 'La dictée s’est arrêtée. Réessayez.', true);
-      rec.onend = () => { rec = null; bt.classList.remove('on'); bt.textContent = '🎤'; if (!bulle.classList.contains('err')) dire(''); };
-      try { rec.start(); bt.classList.add('on'); bt.textContent = '■'; dire('🔴 Je vous écoute… touchez ■ pour arrêter.'); } catch { rec = null; dire('Impossible de démarrer la dictée ici.', true); }
+      rec.onend = () => {
+        clearTimeout(veille); rec = null; bt.classList.remove('on'); bt.textContent = '🎤';
+        if (!entendu && !bulle.classList.contains('err')) dire(AIDE_CLAVIER, true); else if (!bulle.classList.contains('err')) dire('');
+        /* Gestion des stocks : la phrase dictée part directement à l'IA (« ✨ Comprendre ») */
+        if (entendu && el.matches?.('[data-stk-phrase]') && el.value.trim()) $('[data-stk-comprendre]')?.click();
+      };
+      try { if (speechSynthesis?.speaking) speechSynthesis.cancel(); } catch { /* */ }
+      try { rec.start(); bt.classList.add('on'); bt.textContent = '■'; dire('🔴 Je vous écoute… touchez ■ pour arrêter.'); } catch { clearTimeout(veille); rec = null; dire('Impossible de démarrer la dictée ici.', true); }
     };
     /* le bouton ne prend pas le focus : la case reste active et le curseur ne bouge pas */
     bt.addEventListener('pointerdown', e => e.preventDefault());
@@ -4069,11 +4082,12 @@
     btn.onclick = () => {
       if (!SR) { dire('<span class="err">La dictée n’est pas disponible sur ce navigateur. Sur iPhone, utilisez le micro 🎤 du clavier ; sur ordinateur, Chrome, Edge ou Safari.</span>'); return; }
       if (rec) { rec.stop(); return; }
-      rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
-      base = ta.value.trim(); let ok = '';
-      rec.onresult = ev => { let tmp = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) ok += r[0].transcript.trim() + ' '; else tmp += r[0].transcript; } ta.value = [base, (ok + tmp).trim()].filter(Boolean).join(base && !/[.,;]$/.test(base) ? ', ' : ' '); ta.dispatchEvent(new Event('input')); };
+      rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = !IOS_DICTEE;
+      base = ta.value.trim(); let ok = '', entendu = false; const r0 = rec;
+      const veille = setTimeout(() => { if (rec === r0 && !entendu) { try { r0.stop(); } catch { /* */ } dire(`<span class="err">${AIDE_CLAVIER}</span>`); } }, VEILLE_MS);
+      rec.onresult = ev => { entendu = true; clearTimeout(veille); let tmp = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) ok += r[0].transcript.trim() + ' '; else tmp += r[0].transcript; } ta.value = [base, (ok + tmp).trim()].filter(Boolean).join(base && !/[.,;]$/.test(base) ? ', ' : ' '); ta.dispatchEvent(new Event('input')); };
       rec.onerror = ev => dire(`<span class="err">${ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le dans le navigateur, puis réessayez.' : ev.error === 'no-speech' ? 'Je n’ai rien entendu : réessayez en parlant près du micro.' : 'La dictée s’est arrêtée. Réessayez.'}</span>`);
-      rec.onend = () => { rec = null; btn.classList.remove('on'); if (!/err/.test(msg?.innerHTML || '')) dire(''); fin?.(); };
+      rec.onend = () => { clearTimeout(veille); rec = null; btn.classList.remove('on'); if (!entendu && !/err/.test(msg?.innerHTML || '')) dire(`<span class="err">${AIDE_CLAVIER}</span>`); else if (!/err/.test(msg?.innerHTML || '')) dire(''); fin?.(); };
       try { rec.start(); btn.classList.add('on'); dire('<span class="muted">🔴 Je vous écoute… parlez, puis appuyez à nouveau sur 🎤 pour arrêter.</span>'); } catch { rec = null; dire('<span class="err">Impossible de démarrer la dictée ici.</span>'); }
     };
   }
@@ -8916,9 +8930,10 @@
   function stkDemander(fin) {
     const t = STK.question?.texte || fin; if (!t) return;
     try {
-      if (!window.speechSynthesis) return; speechSynthesis.cancel();
+      if (!window.speechSynthesis || STK.muet) { if (STK.question) $('[data-stk-repondre]')?.classList.add('pulse'); return; } speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05;
-      if (STK.question && STK.auto !== false) u.onend = () => { if (STK.question && !stkRec) try { stkEcouter(); } catch { /* */ } };
+      /* iPhone : un micro lancé tout seul après la voix reste sourd → on fait clignoter « Répondre » et on attend un appui */
+      if (STK.question && STK.auto !== false) u.onend = () => { if (!STK.question || stkRec) return; if (IOS_DICTEE || STK.muet) $('[data-stk-repondre]')?.classList.add('pulse'); else try { stkEcouter(); } catch { /* */ } };
       speechSynthesis.speak(u);
     } catch { /* */ }
   }
@@ -8961,13 +8976,17 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (stkRec) { stkRec.stop(); return; }
     if (!SR) { const t = $('[data-stk-phrase]'); t?.focus(); toast('Touchez le micro 🎤 du clavier pour dicter, puis « Comprendre ».'); return; }
-    try { speechSynthesis?.cancel(); } catch { /* */ }
+    try { if (speechSynthesis?.speaking || speechSynthesis?.pending) speechSynthesis.cancel(); } catch { /* */ }
+    $('[data-stk-repondre]')?.classList.remove('pulse');
     const rec = new SR(); stkRec = rec; let fin = '';
     rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    rec.onresult = ev => { let t = ''; for (const r of ev.results) t += r[0].transcript; fin = t; const ta = $('[data-stk-phrase]'); if (ta) ta.value = t; };
+    let aide = false; const sourd = () => { if (aide) return; aide = true; STK.muet = true; const ta = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); ta?.focus(); toast(STK.question ? 'Rien ne s’écrit ? Touchez la case réponse puis le micro 🎤 du clavier, et « OK ».' : 'Rien ne s’écrit ? Touchez la case puis le micro 🎤 du clavier pour dicter : l’IA comprend la phrase dès que vous touchez « ✨ Comprendre ».', true); };
+    const veille = setTimeout(() => { if (stkRec === rec && !fin.trim()) { try { rec.stop(); } catch { /* */ } sourd(); } }, VEILLE_MS);
+    rec.onresult = ev => { clearTimeout(veille); let t = ''; for (const r of ev.results) t += r[0].transcript; fin = t; const ta = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); if (ta) ta.value = t; };
     rec.onerror = ev => { toast(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le dans les réglages du navigateur, ou écrivez la phrase.' : 'Je n’ai pas bien entendu : réessayez.', true); };
-    rec.onend = () => { stkRec = null; STK.ecoute = false; const m = $('.stk-mic'); m?.classList.remove('on'); if (m) $('.stk-mic-t', m).textContent = 'Touchez et parlez'; if (fin.trim()) { if (STK.question) stkRepondre(fin); else stkComprendre(fin); } };
-    rec.start(); STK.ecoute = true; const m = $('.stk-mic'); m?.classList.add('on'); if (m) $('.stk-mic-t', m).textContent = 'Je vous écoute… touchez pour arrêter';
+    rec.onend = () => { clearTimeout(veille); if (!fin.trim()) sourd(); stkRec = null; STK.ecoute = false; const m = $('.stk-mic'); m?.classList.remove('on'); if (m) $('.stk-mic-t', m).textContent = 'Touchez et parlez'; if (fin.trim()) { if (STK.question) stkRepondre(fin); else stkComprendre(fin); } };
+    try { rec.start(); } catch { clearTimeout(veille); stkRec = null; sourd(); return; }
+    STK.ecoute = true; const m = $('.stk-mic'); m?.classList.add('on'); if (m) $('.stk-mic-t', m).textContent = 'Je vous écoute… touchez pour arrêter';
   }
   /* lit la fiche à l'écran */
   function stkLireFiche() {
