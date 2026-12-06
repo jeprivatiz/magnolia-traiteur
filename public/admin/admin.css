@@ -4447,3 +4447,10 @@ body.fige { overflow: hidden; }
 .stk-v.stk-zero .stk-v-ou { opacity: .6; }
 .stk-zero-ex { background: #eeece6; color: #7d7f78; border-radius: 6px; padding: 1px 6px; }
 .stk-v.stk-zero .stk-v-q { font-size: .88rem; font-weight: 500; }
+
+/* Photos en double (2026-12-06) */
+.stk-dbl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.stk-dbl figure { margin: 0; text-align: center; }
+.stk-dbl img { width: 100%; height: 130px; object-fit: contain; background: #fff; border: 1px solid #e3dccb; border-radius: 10px; }
+.stk-dbl figcaption { font-size: .85rem; margin-top: 4px; }
+.stk-dbl-l { max-height: 60vh; overflow: auto; }

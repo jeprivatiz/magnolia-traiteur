@@ -9186,7 +9186,7 @@
     };
     return `<section class="box"><h2>À compléter <small class="muted">(${reste.length} sur ${tous.length})</small></h2>
       <p class="muted sm">Tout le catalogue est repris avec le nom, le prix d’achat et le fournisseur. Pour chaque produit : comptez la quantité, dites où il est rangé, prenez la photo du produit puis une photo de l’endroit en plan large. Un produit complet sort de la liste. Un produit que vous louez ou commandez au fournisseur (baby-foot, château gonflable…) : touchez <b>🚚 Pas chez nous (loué)</b> sur sa carte, ou cochez plusieurs cases puis le bouton en bas de l’écran.</p>
-      <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => stkDans(l, c.id))).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div>${L.length ? `<p class="stk-act"><button type="button" class="btn ghost sm" data-stk-tout-cocher>☑ Tout cocher (${L.length})</button><small class="muted">Puis « 📍 Tout ranger au même endroit » en bas de l’écran. Astuce : cherchez « Gourmanding » pour cocher tous les produits d’un fournisseur.</small></p>` : ''}</section>
+      <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => stkDans(l, c.id))).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div>${L.length ? `<p class="stk-act"><button type="button" class="btn ghost sm" data-stk-tout-cocher>☑ Tout cocher (${L.length})</button><button type="button" class="btn ghost sm" data-stk-photos-dbl>🔍 Photos en double</button><small class="muted">Puis « 📍 Tout ranger au même endroit » en bas de l’écran. Astuce : cherchez « Gourmanding » pour cocher tous les produits d’un fournisseur.</small></p>` : ''}</section>
       ${stkPhotosFour()}${stkRetires(q)}<div class="stk-cs">${vue.map(carte).join('') || (q ? '' : '<section class="box"><p>🎉 Rien à compléter ici.</p></section>')}</div>
       ${L.length > n ? `<p class="stk-act"><button type="button" class="btn ghost" data-stk-plus-c>Voir les ${Math.min(STK_PAS, L.length - n)} suivants (${L.length - n} restants)</button></p>` : ''}`;
   }
@@ -9380,7 +9380,7 @@
     return `<datalist id="stk-prod">${STK.produits.map(p => `<option value="${esc(p.titre)}">`).join('')}</datalist>
       <section class="box"><h2>Les articles du stock <small class="muted">(${STK.d.articles.length})</small></h2><p class="muted sm">Repris une fois de tout ce qui est déjà sur le site : boissons de La cave, mobilier et matériel à la location, plateaux achetés, produits Gourmanding, packs d’organisation. Un article dit à la voix qui n’existe pas encore est créé tout seul. <b>🔗 Fiche du catalogue</b> : quand un devis signé contient cette fiche, l’article est réservé puis sorti du stock.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}"></label><button type="button" class="btn or sm" data-stk-nouvel>+ Nouvel article</button></div>
-      ${L.length ? `<p class="stk-act"><button type="button" class="btn ghost sm" data-stk-tout-cocher>☑ Tout cocher (${L.length})</button></p>` : ''}
+      ${L.length ? `<p class="stk-act"><button type="button" class="btn ghost sm" data-stk-tout-cocher>☑ Tout cocher (${L.length})</button><button type="button" class="btn ghost sm" data-stk-photos-dbl>🔍 Photos en double</button></p>` : ''}
       <div class="stk-arts">${L.map(a => `<details class="stk-a" data-id="${esc(a.id)}"><summary><span class="stk-nomc">${stkX(a)}${stkVignette(a.photo, a.nom)}<span>${stkCat(a.categorie).ico} <b>${esc(a.nom)}</b></span></span><small class="muted">${esc(a.unite)}${a.fournisseur ? ' · ' + esc(a.fournisseur) : ''}${a.emplacement ? ' · 📍 ' + esc(a.emplacement) : ''}${a.produits.length ? ' · 🔗' : ''}</small></summary>
         <div class="stk-tete"><label>Nom<input data-a="nom" value="${esc(a.nom)}"></label><label>Catégorie<select data-a="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Unité<input data-a="unite" value="${esc(a.unite)}"></label>
         <label>Fournisseur habituel${stkSel('data-a="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label><label>Rangé d’habitude à${stkSel('data-a="emplacement"', a.emplacement, 'empl', '— Choisir l’endroit —')}</label><label>Alerte quand il reste<input data-a="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
@@ -9438,8 +9438,69 @@
   }
   /* photo du produit (Jean-Luc, 2026-12-06 : « savoir quelle tête il a » quand on fait travailler des extras) :
      réduite à 1400 px, envoyée, puis posée sur l'article */
+  /* ---- Photos en double (Jean-Luc, 2026-12-06 : « si la photo a déjà été prise ou ressemble beaucoup à un autre produit, il faut le dire ») ----
+     Empreinte de chaque photo de produit (dHash 64 bits : l'image réduite à 9×8 en gris, on compare chaque point à son voisin).
+     Même photo ou presque = 0 à 5 différences ; très ressemblante = 6 à 10. Rangées sur le serveur par adresse de photo (stock/empreintes). */
+  const STK_PHOTO_PRESQUE = 5, STK_PHOTO_PROCHE = 10;
+  async function stkDHash(src) {
+    const im = new Image(); let url = '';
+    if (src instanceof Blob) { url = URL.createObjectURL(src); im.src = url; } else im.src = src;
+    try {
+      await im.decode();
+      const c1 = document.createElement('canvas'); c1.width = c1.height = 64; const g1 = c1.getContext('2d'); g1.imageSmoothingQuality = 'high'; g1.drawImage(im, 0, 0, 64, 64);
+      const c2 = document.createElement('canvas'); c2.width = 9; c2.height = 8; const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c1, 0, 0, 9, 8);
+      const d = g2.getImageData(0, 0, 9, 8).data, gris = i => d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      let h = 0n; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const i = (y * 9 + x) * 4; h = (h << 1n) | (gris(i) > gris(i + 4) ? 1n : 0n); }
+      /* couleurs moyennes d'une grille 4×4 (le gris seul confond deux macarons de couleur différente sur la même mise en scène) */
+      const c3 = document.createElement('canvas'); c3.width = c3.height = 4; const g3 = c3.getContext('2d'); g3.imageSmoothingQuality = 'high'; g3.drawImage(c1, 0, 0, 4, 4);
+      const q = [...g3.getImageData(0, 0, 4, 4).data].filter((v, i) => i % 4 !== 3).map(v => v.toString(16).padStart(2, '0')).join('');
+      return h.toString(16).padStart(16, '0') + q;
+    } finally { if (url) URL.revokeObjectURL(url); }
+  }
+  /* écart entre deux photos : différences de forme (0 à 64), plus un écart de couleur (grille 4×4) qui écarte les couleurs différentes */
+  const stkDist = (a, b) => {
+    let x = BigInt('0x' + a.slice(0, 16)) ^ BigInt('0x' + b.slice(0, 16)), n = 0; while (x) { n += Number(x & 1n); x >>= 1n; }
+    if (a.length === 112 && b.length === 112) { let m = 0; for (let i = 16; i < 112; i += 2) m = Math.max(m, Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16))); if (m > 24) n += Math.round((m - 24) / 2); } /* une case de couleur très différente (macaron jaune ou rose) */
+    return n;
+  };
+  /* empreintes de toutes les photos de produits : celles qui manquent sont calculées une fois, puis gardées sur le serveur */
+  async function stkEmpreintes() {
+    const E = STK.emp ||= await api(A + '/stocks/empreintes').catch(() => ({}));
+    const manque = [...new Set(STK.d.articles.map(a => a.photo).filter(u => u && !E[u] && /^\/(media|site)\//.test(u)))], neuves = {};
+    for (let i = 0; i < manque.length; i += 6) await Promise.all(manque.slice(i, i + 6).map(async u => { try { neuves[u] = E[u] = await stkDHash(u); } catch { /* image illisible : ignorée */ } }));
+    if (Object.keys(neuves).length) api(A + '/stocks/empreintes', { method: 'POST', body: { empreintes: neuves } }).catch(() => {});
+    return E;
+  }
+  /* produits (autres que celui-ci) dont la photo est la même ou ressemble beaucoup */
+  function stkSemblables(h, E, sauf = '') {
+    return STK.d.articles.filter(a => a.id !== sauf && a.photo && E[a.photo]).map(a => ({ a, d: stkDist(h, E[a.photo]) })).filter(x => x.d <= STK_PHOTO_PROCHE).sort((x, y) => x.d - y.d);
+  }
+  async function stkVerifierPhoto(file, articleId) {
+    let h = ''; try { h = await stkDHash(file); } catch { return ''; }
+    const E = await stkEmpreintes(), S = stkSemblables(h, E, articleId);
+    if (!S.length) return h;
+    const neuve = URL.createObjectURL(file), x = S[0], meme = x.d <= STK_PHOTO_PRESQUE;
+    const ok = await confirmer(`<h3>${meme ? '⚠️ Cette photo est déjà dans le stock' : '⚠️ Cette photo ressemble beaucoup à une autre'}</h3>
+      <div class="stk-dbl"><figure><img src="${esc(neuve)}" alt=""><figcaption>Nouvelle photo</figcaption></figure><figure><img src="${esc(x.a.photo)}" alt=""><figcaption>${esc(x.a.nom)}</figcaption></figure></div>
+      <p>${meme ? `C’est la même photo que celle de <b>« ${esc(x.a.nom)} »</b>.` : `Elle ressemble beaucoup à celle de <b>« ${esc(x.a.nom)} »</b>.`}${S.length > 1 ? ` <small class="muted">(et ${S.length - 1} autre${S.length > 2 ? 's' : ''} : ${S.slice(1, 4).map(y => esc(y.a.nom)).join(', ')})</small>` : ''} Est-ce bien un autre produit ?</p>`, 'Oui, enregistrer quand même', 'Non, ne pas l’enregistrer');
+    URL.revokeObjectURL(neuve);
+    if (!ok) throw new Error('Photo non enregistrée : elle était en double.');
+    return h;
+  }
+  /* bouton « 🔍 Photos en double » : toutes les paires de produits avec la même photo ou presque */
+  async function stkPhotosEnDouble() {
+    toast('Je compare les photos de tous les produits…');
+    const E = await stkEmpreintes(), L = STK.d.articles.filter(a => a.photo && E[a.photo]), P = [];
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const d = stkDist(E[L[i].photo], E[L[j].photo]); if (d <= STK_PHOTO_PRESQUE) P.push({ a: L[i], b: L[j], d }); }
+    P.sort((x, y) => x.d - y.d);
+    const fig = a => `<figure><img src="${esc(a.photo)}" alt=""><figcaption><button type="button" class="lnk" data-dbl-fiche="${esc(a.id)}">${esc(a.nom)}</button></figcaption></figure>`;
+    await confirmer(`<h3>🔍 Photos en double <small class="muted">(${L.length} photos comparées)</small></h3>${P.length ? `<p class="muted sm">${P.length} paire${P.length > 1 ? 's' : ''} de produits avec la même photo ou presque. Touchez un nom pour ouvrir sa fiche et changer la photo.</p><div class="stk-dbl-l">${P.slice(0, 60).map(x => `<div class="stk-dbl">${fig(x.a)}${fig(x.b)}</div>`).join('')}</div>` : '<p>Aucune photo en double. 👍</p>'}`, 'Fermer', 'Fermer');
+  }
+  document.addEventListener('click', e => { const b = e.target.closest?.('[data-dbl-fiche]'); if (!b) return; b.closest('.df-modal')?.remove(); stkFicheProduit(b.dataset.dblFiche); });
   async function stkPhotoProduit(file, articleId, champ = 'photo') {
+    const h = champ === 'photo' ? await stkVerifierPhoto(file, articleId) : '';
     const u = await stkEnvoiPhoto(file, articleId), a = STK.d.articles.find(x => x.id === articleId);
+    if (h) { (STK.emp ||= {})[u] = h; api(A + '/stocks/empreintes', { method: 'POST', body: { empreintes: { [u]: h } } }).catch(() => {}); }
     await api(A + '/stocks/articles/' + encodeURIComponent(articleId), { method: 'PUT', body: { [champ]: u } });
     if (a) { a[champ] = u; if (champ === 'photoPlace') { const L = stkPlaces(a).slice(); L[0] = u; a.photosPlace = L; } }
     return u;
@@ -9580,6 +9641,7 @@
     /* cases à cocher : barre « Effacer les N articles » */
     $$('[data-stk-sel]').forEach(c => { c.addEventListener('click', e => e.stopPropagation()); c.addEventListener('change', () => { STK.sel ||= new Set(); c.checked ? STK.sel.add(c.dataset.stkSel) : STK.sel.delete(c.dataset.stkSel); stkSelBarre(); }); });
     stkSelBarre();
+    $('[data-stk-photos-dbl]')?.addEventListener('click', () => stkPhotosEnDouble().catch(e => toast(e.message, true)));
     $('[data-stk-tout-cocher]')?.addEventListener('click', () => { STK.sel ||= new Set(); (STK.visibles || []).forEach(id => STK.sel.add(id)); $$('[data-stk-sel]').forEach(c => { c.checked = STK.sel.has(c.dataset.stkSel); }); stkSelBarre(); });
     /* clic sur un produit : sa fiche, pour le modifier */
     $$('[data-stk-fiche]').forEach(x => { const ouvrir = e => { if (e.target.closest('input, a, label')) return; e.preventDefault(); e.stopPropagation(); stkFicheProduit(x.dataset.stkFiche); }; x.addEventListener('click', ouvrir); x.addEventListener('keydown', e => { if (e.key === 'Enter') ouvrir(e); }); });

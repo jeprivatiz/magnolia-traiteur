@@ -473,3 +473,19 @@ test('stock : « congèle numéro 3 » = Congel 3 ; tous les Gourmanding au Cong
     assert.equal((await call('/api/admin/stocks/articles/ranger', { method: 'POST', body: { ids: [a1.id], vers: '' } })).status, 400);
   } finally { srv.close(); }
 });
+
+test('stock : empreintes des photos (photos en double) gardées par adresse, valeurs vérifiées', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const h = 'a'.repeat(16) + 'b'.repeat(96);
+    const r = await call('/api/admin/stocks/empreintes', { method: 'POST', body: { empreintes: { '/media/x.jpg': h, '/media/y.jpg': 'pas une empreinte', 'javascript:1': h } } });
+    assert.equal(r.j.n, 1);
+    assert.deepEqual((await call('/api/admin/stocks/empreintes')).j, { '/media/x.jpg': h });
+  } finally { srv.close(); }
+});
