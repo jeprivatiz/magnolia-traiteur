@@ -523,3 +523,24 @@ test('stock : Frigo positif 1, 2, 3 deviennent 11, 12, 13 (stock déplacé) et 1
     assert.ok(l, 'stock du Frigo positif 2 passé au Frigo positif 12 ' + JSON.stringify(d.etat.filter(x => Object.keys(x.parEmpl || {}).length).map(x => x.parEmpl)) + JSON.stringify(d.bons.map(b => [b.type, b.lignes.map(l => l.emplacement + '>' + (l.vers || ''))])));
   } finally { srv.close(); }
 });
+
+test('stock : indien, népalais, chinois, libanais et fruits de mer jamais dans le stock (commandés à l’extérieur)', async () => {
+  const S = require('../server/stocks');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const prods = (await call('/api/admin/produits')).j;
+    const ext = prods.filter(S.commandeExterieure), autres = prods.filter(p => p.rubrique === 'saveurs-du-monde' && !S.commandeExterieure(p) && p.statut !== 'masque');
+    assert.ok(ext.length > 20, 'produits commandés à l’extérieur : ' + ext.length);
+    const d = (await call('/api/admin/stocks')).j;
+    const noms = new Set(d.articles.filter(a => !a.masque).map(a => a.nom.toLowerCase()));
+    const titre = p => String(p.titre || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    assert.deepEqual(ext.map(titre).filter(t => noms.has(t)), [], 'aucun dans le stock');
+    assert.ok(autres.some(p => noms.has(titre(p))), 'les autres spécialités restent');
+  } finally { srv.close(); }
+});
