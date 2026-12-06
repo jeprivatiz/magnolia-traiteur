@@ -369,5 +369,8 @@ test('stock : tout plateau de « Gestion des plateaux » devient un article à p
   const x = S.nettoyerArticle({ nom: 'Mini wraps', categorie: 'plateauxCocktail', autresCats: ['congele', 'plateauxCocktail', 'frais', 'zzz', 'alcool', 'soft'] });
   assert.deepEqual(x.autresCats, ['congele', 'frais', 'alcool'], '3 catégories en plus au plus, sans la principale ni une inconnue');
   assert.equal(S.nettoyerArticle({ nom: 'Sel', categorie: 'cuisine' }).autresCats, undefined);
+  const f = S.nettoyerArticle({ nom: 'Canapés des régions', fournisseur: 'Metro', fournisseurs: ['Metro', 'Transgourmet', '', 'Metro'] });
+  assert.equal(f.fournisseur, 'Metro'); assert.deepEqual(f.fournisseurs, ['Metro', 'Transgourmet'], 'plusieurs fournisseurs, sans doublon');
+  assert.equal(S.nettoyerArticle({ nom: 'Coca', fournisseur: 'Metro' }).fournisseurs, undefined, 'un seul fournisseur : pas de liste');
   assert.equal(L.find(a => /Mignardises/.test(a.nom)).fournisseur, 'Gourmanding');
 });
