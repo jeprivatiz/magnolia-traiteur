@@ -4428,3 +4428,7 @@ body.fige { overflow: hidden; }
 .stk-four-l select{flex:1;min-width:0}
 .stk-fours [data-four-plus]{align-self:flex-start}
 .stk-aussi label.stk-princ{opacity:.75}
+
+/* facture déjà enregistrée */
+.stk-doublon{background:#fdecea;border:2px solid #c0392b;border-radius:12px;padding:.7rem .9rem;margin:.5rem 0 .8rem;color:#6b1d14}
+.stk-doublon p{margin:.2rem 0}
