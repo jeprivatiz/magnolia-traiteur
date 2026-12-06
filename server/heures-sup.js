@@ -48,8 +48,8 @@ function promptDictee(texte, taches, aujourdhui) {
   const j = JOURS[jourSem(aujourdhui)];
   return `Un membre de l'équipe de Magnolia Traiteur (ou un intervenant extérieur : serveur, régisseur…) dicte ses heures de travail. Aujourd'hui, nous sommes le ${j} ${aujourdhui}.
 Lis ce qu'il a dit (une phrase, ou ses réponses aux questions de la fiche) et réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"date":"AAAA-MM-JJ","debut":"HH:MM","fin":"HH:MM","taches":[...],"autre":"","precision":"","observation":""}
-- date : le jour travaillé, jamais dans le futur. « hier », « mardi », « mardi dernier » = le plus récent jour passé (ou aujourd'hui) qui correspond. Si aucun jour n'est dit : aujourd'hui.
+{"date":"AAAA-MM-JJ","debut":"HH:MM","fin":"HH:MM","taches":[...],"autre":"","precision":"","observation":"","plusieursJours":false}
+- date : le jour travaillé, jamais dans le futur. « hier », « mardi », « mardi dernier » = le plus récent jour passé (ou aujourd'hui) qui correspond. Si aucun jour n'est dit : aujourd'hui. Une fiche = UN SEUL jour : si la personne cite plusieurs jours travaillés (« lundi et mardi », « du 3 au 5 »), prends le PREMIER et mets "plusieursJours": true (une plage qui passe minuit, ex. « samedi de 20 h à 2 h du matin », reste un seul jour : false).
 - debut / fin : heures sur 24 h, n'importe quelle heure du jour ou de la nuit (« 18 h » = 18:00, « 8 h du soir » = 20:00, « minuit » = 00:00, « 2 h du matin » = 02:00 ; une fin plus tôt que le début = le lendemain, c'est permis). Si la personne donne une durée (« 2 heures à partir de 18 h »), calcule la fin. Laisse "" si l'heure n'est pas dite.
 - taches : les noms EXACTS, copiés tels quels, des tâches de cette liste qui correspondent à ce qu'elle a fait (une ou plusieurs) : ${JSON.stringify(taches)}
 - autre : seulement si ce qu'elle a fait ne correspond à AUCUNE tâche de la liste, un nom de tâche court (moins de 50 caractères) ; sinon "".
@@ -67,7 +67,7 @@ function lireReponse(r, taches, aujourdhui) {
   let autre = nomTache(r?.autre);
   if (autre && connues.has(cleT(autre))) { if (!T.includes(connues.get(cleT(autre)))) T.push(connues.get(cleT(autre))); autre = ''; }
   const date = dateOk(r?.date) && r.date <= aujourdhui ? r.date : aujourdhui;
-  return { date, debut: quart(r?.debut), fin: quart(r?.fin), taches: T, autre, precision: String(r?.precision || '').trim().slice(0, 300), observation: String(r?.observation || '').trim().slice(0, 1000) };
+  return { date, debut: quart(r?.debut), fin: quart(r?.fin), taches: T, autre, precision: String(r?.precision || '').trim().slice(0, 300), observation: String(r?.observation || '').trim().slice(0, 1000), plusieursJours: r?.plusieursJours === true };
 }
 
 /* deux déclarations de la même personne qui se chevauchent */
@@ -529,7 +529,7 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';
  if(!cochees().length&&!autre){m.className='err';m.textContent='Cochez au moins une tâche.';return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
  fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,taches:cochees(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
-  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+j.debut.replace(':',' h ')+' → '+j.fin.replace(':',' h ')+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Remplir une autre fiche</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';if(parGuide)parler('C’est enregistré. Merci !');$('#quoi').value='';$('#obs').value='';$('#autre').value='';$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
+  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+j.debut.replace(':',' h ')+' → '+j.fin.replace(':',' h ')+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
@@ -548,11 +548,11 @@ function remplir(){var t=$('#phrase').value.trim(),d=$('#dmsg');if(t.length<4){d
  d.className='';d.textContent='✨ Je remplis les cases…';
  lire(t).then(function(j){
   if(j.error){d.className='err';d.textContent=j.error;return}
-  var err=appliquer(j);d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.');
+  var err=appliquer(j);d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.')+(j.plusieursJours?' Une fiche = un seul jour : celle-ci est pour le '+dateLong(j.date)+'. Faites ensuite une fiche pour chaque autre jour.':'');
  }).catch(function(){d.className='err';d.textContent='Pas de connexion : réessayez.'})}
 $('#remplir').addEventListener('click',remplir);
 $('#unePhrase').addEventListener('click',function(){$('#phraseBloc').hidden=false;this.hidden=true;if(D.clavier){$('#dire').hidden=true;$('#dmsg').className='ok';$('#dmsg').textContent='Touchez le micro 🎤 du clavier, dites vos heures, puis « ✨ Remplir les cases ».'}D.ouvrirClavier($('#phrase'))});
-document.addEventListener('click',function(e){if(e.target.id!=='autreJour')return;$('#msg').className='';$('#msg').textContent='';$('#dmsg').textContent='';$('#phrase').value='';$('#date').value=auj();delete $('#debut').dataset.touche;delete $('#fin').dataset.touche;defaut();window.scrollTo({top:0,behavior:'smooth'})});
+document.addEventListener('click',function(e){if(e.target.id!=='autreJour')return;if(G.dernierGuide){$('#msg').className='';$('#msg').textContent='';ouvrir();return}$('#msg').className='';$('#msg').textContent='';$('#dmsg').textContent='';$('#phrase').value='';$('#date').value=auj();delete $('#debut').dataset.touche;delete $('#fin').dataset.touche;defaut();window.scrollTo({top:0,behavior:'smooth'})});
 var rec2=null;
 $('#dire').addEventListener('click',function(){var bt=this;
  if(rec2){rec2.stop();return}
@@ -566,7 +566,7 @@ $('#dire').addEventListener('click',function(){var bt=this;
 /* ---------- Questions vocales une par une (Jean-Luc, 2026-12-06) : l'appli parle, écoute la réponse, passe à la suivante ;
    à la fin l'IA remplit la fiche, la personne relit et touche « Oui, enregistrer ». ---------- */
 var Q=[
- {dit:'Commencez à remplir votre fiche. Quel jour avez-vous fait vos heures de travail ?',q:'Quel jour avez-vous fait vos heures de travail ?',ex:'ex. « aujourd’hui », « hier », « samedi dernier »',l:'Jour'},
+ {dit:'Commencez à remplir votre fiche. Une fiche, c’est un seul jour. Quel jour avez-vous fait vos heures de travail ?',q:'Quel jour avez-vous fait vos heures de travail ?',ex:'Un seul jour à la fois : ex. « hier », « samedi dernier ». Pour les autres jours, vous remplirez une autre fiche ensuite.',l:'Jour'},
  {dit:'À quelle heure avez-vous commencé, et à quelle heure avez-vous fini ?',q:'À quelle heure avez-vous commencé, et à quelle heure avez-vous fini ?',ex:'ex. « de 17 h à 2 h du matin »',l:'Horaires'},
  {dit:'Qu’avez-vous fait pendant vos heures de travail ?',q:'Qu’avez-vous fait pendant vos heures de travail ?',ex:'ex. « le service et le bar pour le mariage Dupont »',l:'Travail effectué'},
  {dit:'Voulez-vous ajouter une observation ? Par exemple : j’ai travaillé sur un bateau. Sinon, dites non.',q:'Voulez-vous ajouter une observation ?',ex:'ex. « J’ai travaillé sur une péniche » : dites-la, touchez une case, ou dites « non ».',l:'Observation',obs:true}
@@ -603,8 +603,14 @@ function poser(){clearTimeout(G.suite);stopEcoute();$('#gmic').classList.remove(
  Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.toggle('on',!!b.dataset.obs&&$('#grep').value.indexOf(b.dataset.obs)>=0)});
  if(D.clavier){gmsg(D.AIDE);D.ouvrirClavier($('#grep'))}
  parler(q.dit,function(){if(!G.ouvert||D.clavier)return;ecouter()})}
+/* plusieurs jours dans la réponse au jour (« lundi et mardi », « du 3 au 5 », « tout le week-end ») */
+var JRS='lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|avant-hier|aujourd.hui';
+function plusieursJours(v){var t=' '+v.toLowerCase()+' ',j=(t.match(new RegExp('('+JRS+')','g'))||[]).length,n=(t.match(/[0-9]{1,2}([/][0-9]{1,2})?(?![0-9]* ?h)/g)||[]).length;
+ return j>1||n>1||/ du .+ au |week-?end|toute la semaine|plusieurs jours|tous les jours/.test(t)}
+var UN_JOUR='Une fiche, c’est un seul jour. Dites seulement le premier jour : à la fin, touchez « Déclarer un autre jour » pour les suivants.';
 function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.trim();
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
+ if(G.i===0&&plusieursJours(v)){gmsg(UN_JOUR,true);parler(UN_JOUR);if(D.clavier)D.ouvrirClavier($('#grep'));return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
 function finir(){if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
  var obs=G.rep[3]&&!/^(non|non merci|rien|aucune?|pas d.observation|non pas d.observation)[.! ]*$/i.test(G.rep[3])?G.rep[3]:'';
@@ -612,6 +618,7 @@ function finir(){if(window.speechSynthesis)speechSynthesis.cancel();if(document.
  lire(texte).then(function(j){
   if(j.error){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent=j.error;parler(j.error);return}
   if(!obs)j.observation='';
+  G.plusieurs=!!j.plusieursJours;
   var err=appliquer(j),a=$('#debut').value,b=$('#fin').value,m=min(b)>min(a)?min(b)-min(a):1440-min(a)+min(b);
   var T=cochees();if($('#autreChk').checked&&$('#autre').value.trim())T.push($('#autre').value.trim());
   var manque=!j.debut||!j.fin?'Je n’ai pas compris les horaires.':!T.length?'Je n’ai pas reconnu ce que vous avez fait.':err;
@@ -619,7 +626,7 @@ function finir(){if(window.speechSynthesis)speechSynthesis.cancel();if(document.
   if($('#quoi').value.trim())L.push(['Client ou événement',$('#quoi').value.trim()]);
   L.push(['Observation',$('#obs').value.trim()||'aucune']);
   $('#gdl').innerHTML=L.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
-  $('#gok').disabled=!!manque;$('#gmsg2').className=manque?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':'';
+  $('#gok').disabled=!!manque;$('#gmsg2').className=manque||G.plusieurs?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':G.plusieurs?'Vous avez cité plusieurs jours : cette fiche est pour le '+dateLong(j.date)+'. Après l’enregistrement, touchez « Déclarer un autre jour » pour les suivants.':'';
   parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', de '+hDit(a)+' à '+hDit(b)+', soit '+duree(m).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+'Si tout est juste, touchez Oui, enregistrer.');
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
 function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();poser()}
