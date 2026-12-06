@@ -8760,7 +8760,19 @@
   const stkDl = () => `<datalist id="stk-empl">${STK.d.emplacements.map(e => `<option value="${esc(e)}">`).join('')}</datalist><datalist id="stk-four">${STK.d.fournisseurs.map(e => `<option value="${esc(e)}">`).join('')}</datalist>`;
   const stkArtOptions = sel => STK.d.categories.map(c => { const L = STK.d.articles.filter(a => a.categorie === c.id && (!a.masque || a.id === sel)); return L.length ? `<optgroup label="${esc(c.ico + ' ' + c.nom)}">${L.map(a => `<option value="${esc(a.id)}"${a.id === sel ? ' selected' : ''}>${esc(a.nom)} (${esc(a.unite)})</option>`).join('')}</optgroup>` : ''; }).join('');
   /* la voix du téléphone lit la réponse (« 24 Coca au Frigo 4. Je valide ? ») */
-  const stkDire = t => { try { if (!t || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; speechSynthesis.speak(u); } catch { /* */ } };
+  /* voix de femme pour tout ce que la Gestion des stocks lit à voix haute (Jean-Luc, 2026-12-06 : pas « Thomas » de l'iPhone) ;
+     même choix que MGDictee.voixFemme (public/js/dictee.js) */
+  const stkVoixFemme = () => {
+    if (!window.speechSynthesis) return null;
+    const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); if (!v.length) return null;
+    const FEMMES = /audrey|aur[ée]lie|am[ée]lie|marie|julie|denise|hortense|c[ée]line|l[ée]a|virginie|chantal|sylvie|eloise|[ée]lo[iï]se|vivienne|brigitte|coralie|jacqueline|yvette|female|femme/i;
+    const HOMMES = /thomas|nicolas|daniel|henri|paul|jacques|claude|antoine|jean|fred|eddy|reed|rocko|grandpa|male(?!.*female)/i;
+    const BONNE = /premium|enhanced|am[ée]lior|natural|neural|online/i;
+    const note = x => { const n = x.name || ''; let s = 0; if (FEMMES.test(n)) s += 10; else if (HOMMES.test(n)) s -= 20; if (BONNE.test(n) || x.localService === false) s += 5; if (/fr[-_]FR/i.test(x.lang)) s += 3; if (/google/i.test(n)) s += 2; return s; };
+    return v.slice().sort((a, b) => note(b) - note(a))[0];
+  };
+  try { speechSynthesis?.getVoices(); } catch { /* charge la liste des voix */ }
+  const stkDire = t => { try { if (!t || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; const vf = stkVoixFemme(); if (vf) u.voice = vf; speechSynthesis.speak(u); } catch { /* */ } };
 
   async function stocks(onglet) {
     STK.d = await api(A + '/stocks');
@@ -8937,7 +8949,7 @@
     const t = STK.question?.texte || fin; if (!t) return;
     try {
       if (!window.speechSynthesis || STK.muet) { if (STK.question) $('[data-stk-repondre]')?.classList.add('pulse'); return; } speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05;
+      const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; const vf = stkVoixFemme(); if (vf) u.voice = vf;
       /* iPhone : un micro lancé tout seul après la voix reste sourd → on fait clignoter « Répondre » et on attend un appui */
       if (STK.question && STK.auto !== false) u.onend = () => { if (!STK.question || stkRec) return; if (IOS_DICTEE || STK.muet) $('[data-stk-repondre]')?.classList.add('pulse'); else try { stkEcouter(); } catch { /* */ } };
       speechSynthesis.speak(u);
