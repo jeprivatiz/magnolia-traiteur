@@ -8847,7 +8847,7 @@
   /* --- 🗣️ Conversation mains libres (Jean-Luc, 2026-12-06 : « échanger à la voix sans m'arrêter ») ---
      public/js/ecoute.js : le micro reste ouvert, chaque phrase est écrite par Google ; « question suivante » envoie la phrase,
      une question posée par l'appli se répond directement, « valider » enregistre, « arrête la conversation » coupe. */
-  const STK_CONV_ETATS = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris ce que vous avez dit…', parle: '🔊 Je parle… (micro coupé, je vous écoute juste après)', erreur: '⚠️ ', arret: '' };
+  const STK_CONV_ETATS = { pause: '⏸ En pause. ', pense: '🤔 Je cherche…', ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris ce que vous avez dit…', parle: '🔊 Je parle… (micro coupé, je vous écoute juste après)', erreur: '⚠️ ', arret: '' };
   const stkConvTxt = () => { const [e, m] = STK.convEtat || []; return (STK_CONV_ETATS[e] || '') + (m ? esc(m) : ''); };
   function stkConvHtml() {
     if (!window.MGEcoute) return '';
@@ -8855,7 +8855,15 @@
     return `<div class="stk-conv${STK.conv ? ' on' : ''}"><button type="button" class="btn ${STK.conv ? 'or' : 'ghost'}" data-stk-conv>${STK.conv ? '⏹ Arrêter la conversation' : '🗣️ Conversation mains libres'}</button>
       ${STK.conv ? `<p class="stk-conv-etat" data-stk-conv-etat aria-live="polite">${stkConvTxt()}</p><p class="muted sm">Parlez normalement, sans toucher l’écran. Dites <b>« ${esc(window.MGEcoute.motDe('suivant'))} »</b> quand votre phrase est finie, répondez simplement aux questions, <b>« ${esc(window.MGEcoute.motDe('valider'))} »</b> pour enregistrer, <b>« ${esc(window.MGEcoute.motDe('annuler'))} »</b> pour effacer, <b>« ${esc(window.MGEcoute.motDe('arret'))} »</b> pour finir.</p>` : '<small class="muted">Le micro reste ouvert : plus besoin de toucher « Valider et contrôler ».</small>'}</div>`;
   }
-  function stkConvEtat(e, msg) { STK.convEtat = [e, msg]; const el = $('[data-stk-conv-etat]'); if (el) el.innerHTML = stkConvTxt(); if (e === 'arret' && STK.conv) { STK.conv = false; stkRedessine(); } }
+  /* barre fixe en bas de l'écran : on voit toujours si l'appli écoute, parle, cherche ou est en pause (Jean-Luc, 2026-12-06) */
+  const stkConvBarre = () => STK.conv ? `<div class="stk-cbar e-${esc((STK.convEtat || [])[0] || 'ecoute')}" data-stk-cbar role="status" aria-live="polite"><button type="button" class="stk-cbar-t" data-stk-cbar-t>${stkConvTxt()}</button><button type="button" class="stk-cbar-b" data-stk-cbar-p aria-label="Pause ou reprendre">${(STK.convEtat || [])[0] === 'pause' ? '▶️' : '⏸'}</button><button type="button" class="stk-cbar-b" data-stk-conv aria-label="Arrêter la conversation">⏹</button></div>` : '';
+  function stkConvEtat(e, msg) {
+    STK.convEtat = [e, msg];
+    $$('[data-stk-conv-etat], [data-stk-cbar-t]').forEach(el => { el.innerHTML = stkConvTxt(); });
+    const b = $('[data-stk-cbar]'); if (b) { b.className = 'stk-cbar e-' + e; const p = $('[data-stk-cbar-p]', b); if (p) p.textContent = e === 'pause' ? '▶️' : '⏸'; }
+    if (e === 'arret' && STK.conv) { STK.conv = false; stkRedessine(); }
+  }
+  function stkConvPause() { const M = window.MGEcoute; if (!M?.actif) return; if (M.enPause) { stkDebloquer(); M.reprendre(); } else M.pause(); }
   function stkConvStop() { STK.conv = false; try { window.MGEcoute?.arreter(); } catch { /* */ } }
   async function stkConvBasculer() {
     if (STK.conv) { stkConvStop(); stkRedessine(); return; }
@@ -8879,12 +8887,14 @@
       if (cmd === 'annuler') { STK.fiche = null; STK.phrase = ''; stkRedessine(); stkParler('J’ai annulé. Je vous écoute.'); return; }
       STK.fiche = null; STK.phrase = '';
     }
-    STK.fait = null; STK.rep = null;
+    /* la phrase d'avant a déjà eu sa réponse : on repart d'une case vide */
+    const neuve = !!(STK.rep || STK.fait || STK.convFini);
+    STK.fait = null; STK.rep = null; STK.convFini = false;
     if (cmd === 'annuler') { STK.phrase = ''; stkRedessine(); stkParler('J’ai effacé. Je vous écoute.'); return; }
     const ta = $('[data-stk-phrase]');
-    const tout = `${ta ? ta.value : STK.phrase || ''} ${cmd ? reste : t}`.replace(/\s+/g, ' ').trim();
+    const tout = `${neuve ? '' : ta ? ta.value : STK.phrase || ''} ${cmd ? reste : t}`.replace(/\s+/g, ' ').trim();
     STK.phrase = tout; stkRedessine();
-    if (cmd === 'suivant' || cmd === 'valider') { if (tout) stkComprendre(tout); else stkParler('Je n’ai rien noté. Dites votre phrase.'); }
+    if (cmd === 'suivant' || cmd === 'valider') { if (tout) { STK.convFini = true; stkConvEtat('pense'); stkComprendre(tout).then(() => { if (STK.conv && STK.convEtat?.[0] === 'pense') stkConvEtat('ecoute'); }); } else stkParler('Je n’ai rien noté. Dites votre phrase.'); }
   }
   window.addEventListener('hashchange', () => { if (STK.conv && !/^#\/stocks(\/voix)?$/.test(location.hash) && !(STOCK_APP && !location.hash)) { stkConvStop(); } });
 
@@ -8907,7 +8917,7 @@
         const btn = (a, champ, txt) => `<label class="stk-ph-btn"><span class="stk-img stk-img-vide">${champ === 'photo' ? '📷' : '🗺'}</span><span><b>${esc(a.nom)}</b><small>${txt}</small></span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="${champ}"></label>`;
         return sans.length || sansP.length ? `<div class="stk-photos-manque">${sans.length ? `<p><b>📷 Il manque la photo ${sans.length > 1 ? 'de ces produits' : 'de ce produit'}</b> : prenez-la maintenant, pour que tout le monde (même un extra) sache à quoi il ressemble.</p>${sans.map(a => btn(a, 'photo', 'Photo du produit')).join('')}` : ''}${sansP.length ? `<p><b>🗺 Et une photo de l’endroit, en plan large</b> (le frigo ouvert, l’étagère…) : on voit tout de suite où il est rangé.</p>${sansP.map(a => btn(a, 'photoPlace', 'Photo de l’endroit' + (a.emplacement ? ' · ' + a.emplacement : ''))).join('')}` : ''}</div>` : ''; })()}
       <p class="stk-act"><a class="btn ghost" href="${A}/stocks/bons/${esc(STK.fait.bon.id)}/document" target="_blank" rel="noopener">🖨 Imprimer le bon</a><button type="button" class="btn or" data-stk-mic>🎤 Phrase suivante</button></p></section>` : '';
-    return micro + rep + (STK.fiche ? stkFiche() : '') + fait;
+    return micro + rep + (STK.fiche ? stkFiche() : '') + fait + stkConvBarre();
   }
   /* fiche à vérifier (remplie par la voix, ou vide) */
   function stkFiche() {
@@ -9374,7 +9384,9 @@
     $$('[data-stk-go]').forEach(b => b.addEventListener('click', () => { if (STK.tab !== 'voix') { location.hash = '#/stocks/voix'; setTimeout(stkEcouter, 600); } else stkEcouter(); }));
     $$('[data-stk-mic]').forEach(b => b.addEventListener('click', () => { stkDebloquer(); if (b.closest('.stk-ok, .stk-fiche')) { STK.question = null; STK.fait = null; STK.fiche = null; STK.phrase = ''; stkRedessine(); } stkEcouter(); }));
     $('[data-stk-comprendre]')?.addEventListener('click', () => { stkDebloquer(); stkComprendre($('[data-stk-phrase]').value); });
-    $('[data-stk-conv]')?.addEventListener('click', stkConvBasculer);
+    $$('[data-stk-conv]').forEach(b => b.addEventListener('click', stkConvBasculer));
+    $('[data-stk-cbar-p]')?.addEventListener('click', stkConvPause);
+    $('[data-stk-cbar-t]')?.addEventListener('click', () => { if (window.MGEcoute?.enPause) stkConvPause(); });
     /* croix dans la case : effacer la phrase et recommencer (Jean-Luc, 2026-12-06) */
     { const ta = $('[data-stk-phrase]'), x = $('[data-stk-vider]'); ta?.addEventListener('input', () => { if (x) x.hidden = !ta.value; });
       x?.addEventListener('click', () => { STK.phrase = ''; STK.rep = null; ta.value = ''; x.hidden = true; try { window.MGVoix ? window.MGVoix.stop() : speechSynthesis?.cancel(); } catch { /* */ } const r = $('.stk-rep'); if (r) r.outerHTML = ''; ta.focus(); }); }
