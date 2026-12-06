@@ -374,3 +374,28 @@ test('stock : tout plateau de « Gestion des plateaux » devient un article à p
   assert.equal(S.nettoyerArticle({ nom: 'Coca', fournisseur: 'Metro' }).fournisseurs, undefined, 'un seul fournisseur : pas de liste');
   assert.equal(L.find(a => /Mignardises/.test(a.nom)).fournisseur, 'Gourmanding');
 });
+
+test('photos Gourmanding / Metro, rapprochement souple : mini bagels du catalogue, autre fournisseur jamais, photo existante jamais, déjà essayé jamais', () => {
+  const G = require('../server/gourmanding-compositions'), M = require('../server/metro-compositions');
+  const art = [
+    { id: 'b1', nom: 'Mini bagel légumes du soleil', fournisseur: 'Gourmanding' },
+    { id: 'b2', nom: 'Mini bagels fromage saumon', fournisseur: '', fournisseurs: ['DS Distribution', 'Gourmanding'] },
+    { id: 'b3', nom: 'Mini bagel légumes du soleil', fournisseur: '' },
+    { id: 'b4', nom: 'Mini bagel', fournisseur: 'Gourmanding' },
+    { id: 'b5', nom: 'Samosa poulet', fournisseur: 'Le Traiteur Antillais' },
+    { id: 'b6', nom: 'Samosa poulet', fournisseur: '' },
+    { id: 'b7', nom: 'Mini bagel pastrami', fournisseur: 'Gourmanding', photo: '/media/la-notre.jpg' },
+    { id: 'b8', nom: 'Nems de canard', fournisseur: 'Gourmanding' },
+    { id: 'p1', nom: 'Plateau Macarons Barista', fournisseur: 'Metro', categorie: 'plateauxCocktail' },
+    { id: 'v1', nom: 'Château Minuty Prestige rosé', fournisseur: 'Metro', categorie: 'alcool' },
+    { id: 'p2', nom: 'Plateau Pain surprise', fournisseur: 'Metro', origine: 'plateaux achetés' },
+  ];
+  const r = S.photosAuto(art, { gourmanding: G, metro: M, plateaux: [], deja: { b8: '' } });
+  assert.deepEqual(Object.fromEntries(r.poses.map(x => [x.id, x.photo])), {
+    b1: '/site/stock/gourmanding/mini-bagel-legumes-du-soleil.webp',
+    b2: '/site/stock/gourmanding/mini-bagel-fromage-saumon.webp',
+    b3: '/site/stock/gourmanding/mini-bagel-legumes-du-soleil.webp',
+    p1: '/site/stock/metro/BTY-X902165.webp',
+  });
+  assert.deepEqual(r.sans.map(x => x.id), ['b4', 'p2'], 'trop vague : signalé, pas deviné');
+});
