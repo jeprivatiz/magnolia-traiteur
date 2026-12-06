@@ -494,6 +494,33 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       log.log?.(`[stocks] essais effacés (${n.articles} articles, ${n.bons} bons) ; ${L.length} articles repris de tout le catalogue`);
     })().finally(() => { repartEnCours = null; });
   }
+  /* produits effacés du stock à la main : ils ne reviennent pas tout seuls (« Remettre dans le stock » les rappelle) */
+  async function effaces() {
+    let e = await store.get('stock/effaces');
+    if (!e) { /* première fois : repris du journal d'activité */
+      e = { ids: {} };
+      for (const x of await store.list('_audit')) { const r = x.data; if (r?.op === 'stock : article effacé' && String(r.path || '').startsWith('stockArticles/')) e.ids[r.path.slice(13)] = r.resume || r.path.slice(13); }
+      await store.set('stock/effaces', e);
+    }
+    return e;
+  }
+  async function noterEfface(id, nom) { const e = await effaces(); e.ids[id] = nom || id; await store.set('stock/effaces', e); }
+  /* tout produit du catalogue absent du stock y est ajouté (Jean-Luc, 2026-12-06 : le champagne André Diligent manquait),
+     sauf s'il a été effacé à la main ; au plus toutes les 10 minutes */
+  let synchroAt = 0;
+  async function synchroCatalogue(L) {
+    if (Date.now() - synchroAt < 10 * 60 * 1000) return L;
+    synchroAt = Date.now();
+    try {
+      const c = await cat.get(), E = (await effaces()).ids, ids = new Set(L.map(a => a.id)), noms = new Set(L.map(a => cle(a.nom)));
+      const neufs = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() })
+        .filter(a => !ids.has(a.id) && !noms.has(cle(a.nom)) && !E[a.id]);
+      const at = new Date().toISOString();
+      for (const a of neufs) { await store.set('stockArticles/' + a.id, { ...a, creeLe: at }); L.push({ ...a, creeLe: at }); }
+      if (neufs.length) { await store.set('_migr/stockSynchro', { at, n: neufs.length, noms: neufs.map(a => a.nom).slice(0, 200) }); log.log?.(`[stocks] ${neufs.length} produits du catalogue ajoutés au stock : ${neufs.slice(0, 20).map(a => a.nom).join(', ')}`); }
+    } catch (e) { log.error?.('[stocks] synchro catalogue', e.message); }
+    return L;
+  }
   async function articles() {
     if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue();
     let L = (await store.list('stockArticles')).map(x => x.data).filter(Boolean);
@@ -518,6 +545,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       await store.set('_migr/stockPhotosMetro1', { at: new Date().toISOString(), n: poses.length, poses: poses.map(x => `${x.id} ← ${x.produit}`), sans });
       log.log?.(`[stocks] photos Metro : ${poses.length} posées, ${sans.length} sans photo sûre${sans.length ? ' (' + sans.join(' ; ') + ')' : ''}`);
     }
+    if (L.length) L = await synchroCatalogue(L);
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
       L = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() });
@@ -629,25 +657,38 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     audit(req.ctx, hors ? 'stock : pas en stock chez nous' : 'stock : remis dans le stock', 'stockArticles', `${n} article(s)`);
     res.json({ ok: true, n });
   }));
+  /* remettre dans le stock un produit retiré (« Pas chez nous ») ou effacé */
+  A.post('/stocks/articles/remettre', sameSite, json, wrap(async (req, res) => {
+    const id = s(req.body?.id, 160), a = await store.get('stockArticles/' + id);
+    if (a) { const neuf = { ...a }; delete neuf.horsStock; delete neuf.masque; await store.set('stockArticles/' + id, neuf); }
+    else {
+      const c = await cat.get(), x = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() }).find(y => y.id === id);
+      const e = await effaces();
+      if (!x && !e.ids[id]) return res.status(404).json({ error: 'Produit introuvable.' });
+      await store.set('stockArticles/' + id, x ? { ...x, creeLe: new Date().toISOString() } : nettoyerArticle({ nom: e.ids[id], categorie: 'autre' }, id));
+      delete e.ids[id]; await store.set('stock/effaces', e);
+    }
+    audit(req.ctx, 'stock : remis dans le stock', 'stockArticles/' + id, a?.nom || id); res.json({ ok: true });
+  }));
   /* effacer plusieurs articles d'un coup (cases à cocher + confirmation dans le back-office) */
   A.post('/stocks/articles/effacer', sameSite, json, wrap(async (req, res) => {
     const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => s(x, 160)).filter(Boolean))].slice(0, 2000);
     if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un produit.' });
     let n = 0;
-    for (const id of ids) { const a = await store.get('stockArticles/' + id); if (!a) continue; await store.delete('stockArticles/' + id); n++; audit(req.ctx, 'stock : article effacé', 'stockArticles/' + id, a.nom); }
+    for (const id of ids) { const a = await store.get('stockArticles/' + id); if (!a) continue; await store.delete('stockArticles/' + id); await noterEfface(id, a.nom); n++; audit(req.ctx, 'stock : article effacé', 'stockArticles/' + id, a.nom); }
     res.json({ ok: true, n });
   }));
   /* effacer un article (Jean-Luc, 2026-12-06 : essais à retirer) ; l'historique des bons est gardé */
   A.delete('/stocks/articles/:id', sameSite, wrap(async (req, res) => {
     const a = await store.get('stockArticles/' + req.params.id); if (!a) return res.status(404).json({ error: 'Article introuvable.' });
-    await store.delete('stockArticles/' + req.params.id);
+    await store.delete('stockArticles/' + req.params.id); await noterEfface(req.params.id, a.nom);
     audit(req.ctx, 'stock : article effacé', 'stockArticles/' + req.params.id, a.nom); res.json({ ok: true });
   }));
   A.get('/stocks', wrap(async (req, res) => {
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), fournisseurs: x.R.fournisseurs, smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs, smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();

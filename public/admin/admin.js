@@ -8966,12 +8966,19 @@
      et donne la quantité, l'endroit, la photo du produit et la photo de l'endroit --- */
   const STK_PAS = 30;
   const stkManque = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; return [!l.vu && 'quantité', !a.emplacement && 'endroit', !a.photo && 'photo', !a.photoPlace && 'photo de l’endroit'].filter(Boolean); };
+  /* produits retirés (« Pas chez nous ») ou effacés qui correspondent à la recherche : un bouton pour les remettre */
+  function stkRetires(q) {
+    if (!q) return '';
+    const R = [...STK.d.articles.filter(a => a.masque && norm(a.nom).includes(q)).map(a => ({ id: a.id, nom: a.nom, pourquoi: '🚚 marqué « Pas chez nous »' })),
+      ...(STK.d.effaces || []).filter(e => norm(e.nom).includes(q) && !STK.d.articles.some(a => a.id === e.id)).map(e => ({ id: e.id, nom: e.nom, pourquoi: '🗑 effacé du stock' }))];
+    return R.length ? `<section class="box stk-retires"><h2>Retirés du stock <small class="muted">(${R.length})</small></h2><p class="muted sm">Ces produits correspondent à votre recherche mais ont été retirés du stock.</p>${R.map(r => `<p class="stk-act"><span><b>${esc(r.nom)}</b> <small class="muted">${r.pourquoi}</small></span><button type="button" class="btn sm or" data-stk-remettre="${esc(r.id)}">↩︎ Remettre dans le stock</button></p>`).join('')}</section>` : '';
+  }
   function stkCompleter() {
     const q = norm(STK.q), tous = STK.d.etat.filter(l => STK.d.articles.some(a => a.id === l.id && !a.masque));
     const reste = tous.filter(l => stkManque(l).length);
     let L = STK.compTous ? tous : reste;
     if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
-    if (q) L = L.filter(l => norm(l.nom).includes(q));
+    if (q) L = L.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
     const n = STK.nComp || STK_PAS, vue = L.slice(0, n);
     const carte = l => {
       const a = STK.d.articles.find(x => x.id === l.id) || {}, m = stkManque(l);
@@ -8987,7 +8994,7 @@
     return `<section class="box"><h2>À compléter <small class="muted">(${reste.length} sur ${tous.length})</small></h2>
       <p class="muted sm">Tout le catalogue est repris avec le nom, le prix d’achat et le fournisseur. Pour chaque produit : comptez la quantité, dites où il est rangé, prenez la photo du produit puis une photo de l’endroit en plan large. Un produit complet sort de la liste. Un produit que vous louez ou commandez au fournisseur (baby-foot, château gonflable…) : touchez <b>🚚 Pas chez nous (loué)</b> sur sa carte, ou cochez plusieurs cases puis le bouton en bas de l’écran.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => l.categorie === c.id)).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div></section>
-      <div class="stk-cs">${vue.map(carte).join('') || '<section class="box"><p>🎉 Rien à compléter ici.</p></section>'}</div>
+      ${stkRetires(q)}<div class="stk-cs">${vue.map(carte).join('') || (q ? '' : '<section class="box"><p>🎉 Rien à compléter ici.</p></section>')}</div>
       ${L.length > n ? `<p class="stk-act"><button type="button" class="btn ghost" data-stk-plus-c>Voir les ${Math.min(STK_PAS, L.length - n)} suivants (${L.length - n} restants)</button></p>` : ''}`;
   }
   /* --- 📦 Voir le stock : toutes les catégories en tuiles, puis les produits de la catégorie touchée --- */
@@ -8998,7 +9005,7 @@
     const q = norm(STK.q);
     /* une recherche montre aussi les produits à zéro (Jean-Luc, 2026-12-06 : il ne trouvait pas le champagne André Diligent) */
     let P = L.filter(l => (!cat || l.categorie === cat.id) && (q || STK.vTous || l.enStock > 0 || l.chezClients > 0));
-    if (q) P = P.filter(l => norm(l.nom).includes(q));
+    if (q) P = P.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
       return `<article class="stk-v stk-cliquable${l.alerte ? ' stk-' + l.alerte : ''}" data-stk-fiche="${esc(l.id)}" tabindex="0">${a.photo ? stkVignette(a.photo, a.nom, 'grand') : a.photoCatalogue ? `<span class="stk-c-rep">${stkVignette(a.photoCatalogue, a.nom, 'grand')}</span>` : stkVignette('', a.nom, 'grand')}
@@ -9007,7 +9014,7 @@
         ${a.photoPlace ? `<span class="stk-v-place" title="Où il est rangé">${stkVignette(a.photoPlace, 'Endroit', 'large')}</span>` : ''}</article>`; };
     if (!cat) return `<section class="box"><h2>Voir le stock</h2><p class="muted sm">Touchez une catégorie pour voir ce qu’il y a dedans, ou cherchez un produit par son nom.</p>
       <div class="stk-tete"><label>Chercher un produit<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Champagne, Coca, chaise…"></label></div>
-      ${q ? '' : `<div class="stk-tuiles">${cats.map(c => `<button type="button" class="stk-tuile" data-stk-vc="${c.id}"><span class="stk-tuile-i">${c.ico}</span><b>${esc(c.nom)}</b><small>${c.en} en stock · ${c.n} article${c.n > 1 ? 's' : ''}</small>${c.bas ? `<small class="stk-tuile-bas">⚠ ${c.bas} stock bas</small>` : ''}</button>`).join('')}</div>`}</section>` + (q ? `<section class="box"><h2>Résultats pour « ${esc(STK.q)} » <small class="muted">(${P.length})</small></h2><div class="stk-vs">${P.map(ligne).join('') || '<p class="muted">Aucun produit de ce nom dans le stock. S’il a été marqué « Pas chez nous », il est dans l’onglet Articles et emplacements.</p>'}</div></section>` : '');
+      ${q ? '' : `<div class="stk-tuiles">${cats.map(c => `<button type="button" class="stk-tuile" data-stk-vc="${c.id}"><span class="stk-tuile-i">${c.ico}</span><b>${esc(c.nom)}</b><small>${c.en} en stock · ${c.n} article${c.n > 1 ? 's' : ''}</small>${c.bas ? `<small class="stk-tuile-bas">⚠ ${c.bas} stock bas</small>` : ''}</button>`).join('')}</div>`}</section>` + (q ? `<section class="box"><h2>Résultats pour « ${esc(STK.q)} » <small class="muted">(${P.length})</small></h2><div class="stk-vs">${P.map(ligne).join('') || '<p class="muted">Aucun produit de ce nom dans le stock.</p>'}</div></section>` + stkRetires(q) : '');
     return `<section class="box"><div class="stk-v-tete"><button type="button" class="btn ghost sm" data-stk-vc="">← Toutes les catégories</button><h2>${cat.ico} ${esc(cat.nom)} <small class="muted">(${P.length})</small></h2></div>
       <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label><label class="ck"><input type="checkbox" data-stk-e="vTous"${STK.vTous ? ' checked' : ''}> Montrer aussi ce qui est à zéro</label></div>
       <div class="stk-vs">${P.map(ligne).join('') || `<p class="muted">Rien en stock dans cette catégorie pour l’instant. ${STK.vTous ? '' : 'Cochez « Montrer aussi ce qui est à zéro » pour voir la liste.'}</p>`}</div></section>`;
@@ -9018,7 +9025,7 @@
     if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
     if (STK.ff) L = L.filter(l => (l.fournisseur || 'Sans fournisseur') === STK.ff);
     if (STK.fe) L = L.filter(l => (l.parEmpl || {})[STK.fe] > 0);
-    if (q) L = L.filter(l => norm(l.nom).includes(q));
+    if (q) L = L.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
     const G = new Map(), met = (k, l) => { if (!G.has(k)) G.set(k, []); G.get(k).push(l); };
     for (const l of L) {
       if (STK.par === 'emplacement') { const E = Object.entries(l.parEmpl || {}).filter(([e, n]) => n && (!STK.fe || e === STK.fe)); E.forEach(([e, n]) => met(e, { ...l, ici: n })); if (l.chezClients > 0 && !STK.fe) met('Chez les clients', { ...l, ici: l.chezClients }); if (!E.length && !l.chezClients) met('Rien en stock', l); }
@@ -9039,7 +9046,7 @@
       <p class="stk-act"><label class="ck"><input type="checkbox" data-stk-e="zero"${STK.zero ? ' checked' : ''}> Afficher aussi les articles à zéro</label><a class="btn" href="${A}/stocks/etat/document?${params}" target="_blank" rel="noopener">🖨 Imprimer cet état du stock</a></p></section>`;
     const table = (nom, L2) => `<section class="box"><h2>${esc(nom)} <small class="muted">(${L2.length})</small></h2><div class="tw"><table class="tbl stk-tbl"><thead><tr><th>Article</th><th>${STK.par === 'emplacement' ? 'Catégorie' : 'Où'}</th><th class="r">${STK.par === 'emplacement' ? 'Ici' : 'En stock'}</th><th class="r">Réservé</th><th class="r">Disponible</th></tr></thead><tbody>${L2.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(l => `<tr class="${l.alerte ? 'stk-' + l.alerte : ''}"><td class="stk-nomc">${stkX(l)}${stkVignette(l.photo, l.nom)}<span><b>${stkNomFiche(l)}</b>${l.fournisseur && STK.par !== 'fournisseur' ? `<small class="muted"> · ${esc(l.fournisseur)}</small>` : ''}${l.relie ? ' <span class="stk-lien" title="Relié au catalogue : les commandes signées le décomptent">🔗</span>' : ''}</span></td><td>${STK.par === 'emplacement' ? esc(stkCat(l.categorie).nom) : Object.entries(l.parEmpl || {}).map(([e, n]) => `<span class="stk-pl">📍 ${esc(e)} <b>${stkNb(n)}</b></span>`).join(' ') + (l.chezClients ? `<span class="stk-pl stk-cl">🚚 chez les clients <b>${stkNb(l.chezClients)}</b></span>` : '') || '<span class="muted">—</span>'}</td><td class="r"><b>${esc(stkQ(l.ici ?? l.enStock, l.unite))}</b>${l.prixHt ? `<small class="muted stk-px">${euros(Math.round(l.prixHt * 100))} HT l’unité</small>` : ''}</td><td class="r">${l.reserve ? stkNb(l.reserve) : '—'}</td><td class="r"><b>${stkNb(l.dispo)}</b>${l.alerte === 'manque' ? ' <span class="stk-al">⚠ manque</span>' : l.alerte === 'bas' ? ' <span class="stk-al">stock bas</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
     const bandeAl = STK.alertes ? `<section class="box stk-alertes-b"><p><b>⚠ Stock bas ou manquant : ${L.length} produit${L.length > 1 ? 's' : ''}.</b> « Stock bas » = la quantité est au seuil d’alerte ou en dessous. « Manque » = les commandes signées en demandent plus qu’il n’y en a.</p><button type="button" class="btn sm" data-stk-alertes-off>Tout afficher</button></section>` : '';
-    return bandeAl + filtres + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
+    return bandeAl + filtres + stkRetires(q) + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
   }
 
   /* --- 📍 Gestion des emplacements (Jean-Luc, 2026-12-06) : créer, renommer, préciser, effacer, voir ce qu'il y a dedans --- */
@@ -9259,6 +9266,11 @@
     $('[data-stk-alertes-off]')?.addEventListener('click', () => { STK.alertes = false; stkRedessine(); });
     $$('[data-stk-vc]').forEach(b => b.addEventListener('click', () => { STK.vc = b.dataset.stkVc; STK.q = ''; stkRedessine(); scrollTo(0, ($('.stk-menu')?.getBoundingClientRect().bottom || 0) + scrollY - 60); }));
     $('[data-stk-plus-c]')?.addEventListener('click', () => { STK.nComp = (STK.nComp || STK_PAS) + STK_PAS; stkRedessine(); });
+    $$('[data-stk-remettre]').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await api(A + '/stocks/articles/remettre', { method: 'POST', body: { id: b.dataset.stkRemettre } }); toast('Remis dans le stock.'); STK.d = await api(A + '/stocks'); stkRedessine(); }
+      catch (e) { b.disabled = false; toast(e.message, true); }
+    }));
     /* « Pas chez nous » directement sur la carte (Jean-Luc, 2026-12-06 : il ne trouvait pas la case) */
     $$('[data-stk-c-hors]').forEach(b => b.addEventListener('click', async () => {
       const id = b.closest('[data-stk-c]').dataset.stkC, a = STK.d.articles.find(x => x.id === id) || {};
