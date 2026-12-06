@@ -391,7 +391,7 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
 const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congel|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à : ' + e; };
 
 /* question posée à la voix : la réponse vient du VRAI stock (jamais inventée par l'IA) */
-function repondre(q = {}, lignes = []) {
+function repondre(q = {}, lignes = [], sansRepli = false) {
   let L = lignes.filter(l => l.enStock || l.chezClients || l.reserve);
   const titre = [];
   if (q.article) { const M = cle(q.article).split(' ').filter(m => m.length > 2).map(m => m.replace(/(s|x)$/, '')); L = L.filter(l => M.every(m => cle(l.nom).split(' ').some(x => x.startsWith(m) || m.startsWith(x.replace(/(s|x)$/, ''))))); titre.push(q.article); }
@@ -406,7 +406,8 @@ function repondre(q = {}, lignes = []) {
   }
   if (!L.length) {
     /* rien en stock, mais l'article est connu avec un endroit habituel : on dit où il se range */
-    const conn = q.article && !q.emplacement ? lignes.filter(l => l.emplacementHabituel && repondre({ article: q.article }, [{ ...l, enStock: 1 }]).lignes.length) : [];
+    /* sansRepli : l'essai sur une seule ligne ne relance jamais ce repli (sinon boucle sans fin : « Maximum call stack size exceeded », Jean-Luc 2026-12-06) */
+    const conn = q.article && !q.emplacement && !sansRepli ? lignes.filter(l => l.emplacementHabituel && repondre({ article: q.article }, [{ ...l, enStock: 1 }], true).lignes.length) : [];
     if (conn.length) return { texte: `Plus de stock. ${conn.slice(0, 3).map(l => `${l.nom} se range ${aOuDans(l.emplacementHabituel)}`).join(' ; ')}.`, lignes: conn.map(l => l.id) };
     return { texte: `Il n’y a rien en stock${titre.length ? ' pour ' + titre.join(', ') : ''}.`, lignes: [] };
   }
