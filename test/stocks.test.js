@@ -240,6 +240,15 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     assert.equal(r.j.deplaces, 1);
     st = (await call('/api/admin/stocks')).j;
     assert.equal(st.etat.find(l => l.id === unArt).parEmpl['Congel 2'], 7); assert.ok(!st.etat.find(l => l.id === unArt).parEmpl['Local 9 · Étagère 3']); assert.ok(!st.emplacements.includes('Local 9 · Étagère 3'));
+    /* produit effacé : il ne revient pas tout seul, « Remettre dans le stock » le rappelle */
+    const chd = (await call('/api/admin/stocks')).j.articles.find(a => /diligent/i.test(a.nom));
+    assert.ok(chd, 'champagne André Diligent repris du catalogue');
+    await call('/api/admin/stocks/articles/effacer', { method: 'POST', body: { ids: [chd.id] } });
+    st = (await call('/api/admin/stocks')).j;
+    assert.ok(!st.articles.some(a => a.id === chd.id)); assert.ok(st.effaces.some(e => e.id === chd.id && /Diligent/.test(e.nom)));
+    assert.equal((await call('/api/admin/stocks/articles/remettre', { method: 'POST', body: { id: chd.id } })).status, 200);
+    st = (await call('/api/admin/stocks')).j;
+    assert.ok(st.articles.some(a => a.id === chd.id && a.origine === "catalogue")); assert.ok(!st.effaces.some(e => e.id === chd.id));
   } finally { srv.close(); }
 });
 

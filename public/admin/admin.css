@@ -4346,3 +4346,4 @@ body.fige { overflow: hidden; }
 .stk-em .stk-act { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .stk-em .stk-em-x { color: #a3352b; }
 .stk-em [hidden] { display: none !important; }
+.stk-retires .stk-act { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--ligne, #e6dfd2); padding-top: 8px; }
