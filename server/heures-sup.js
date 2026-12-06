@@ -271,7 +271,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
   app.get('/heures/:t/manifest.webmanifest', wrap(async (req, res) => {
     const p = await parJeton(req.params.t);
     if (!p) return res.status(404).end();
-    noStore(res).type('application/manifest+json').send(JSON.stringify({ name: 'Mes heures · Magnolia', short_name: 'Mes heures', start_url: '/heures/' + req.params.t, scope: '/heures/' + req.params.t, display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: [{ src: '/apple-icon.png', sizes: '180x180', type: 'image/png' }] }));
+    noStore(res).type('application/manifest+json').send(JSON.stringify({ name: 'Mes heures · Magnolia', short_name: 'Mes heures', start_url: '/heures/' + req.params.t, scope: '/heures/' + req.params.t, display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: [{ src: '/heures-icon-180.png', sizes: '180x180', type: 'image/png' }, { src: '/heures-icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/heures-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }));
   }));
   app.get('/heures/:t', wrap(async (req, res) => {
     const p = await parJeton(req.params.t);
@@ -401,7 +401,7 @@ function pageRecap({ nom = '', du, au, liste = [], nb = 0, minutes = 0, jours = 
 function pageMobile({ jeton = '', nom = '', invalide = false }) {
   const tete = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Mes heures · Magnolia</title>
 <meta name="theme-color" content="#1f3b2d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mes heures"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="/apple-icon.png">${jeton ? `<link rel="manifest" href="/heures/${esc(jeton)}/manifest.webmanifest">` : ''}
+<link rel="apple-touch-icon" sizes="180x180" href="/heures-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/heures-icon-192.png">${jeton ? `<link rel="manifest" href="/heures/${esc(jeton)}/manifest.webmanifest">` : ''}
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--vert:#1f3b2d;--vert2:#2d5640;--creme:#f6f1e6;--or:#b8913a;--txt:#1d2a22;--gris:#5d6a62;--rouge:#b3261e}

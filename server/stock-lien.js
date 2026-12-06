@@ -85,7 +85,7 @@ function routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCo
       setCookie(res, COOKIE, tok, DUREE_J * 86400);
     }
     const t = encodeURIComponent(req.params.t);
-    res.send(adminHtml()
+    res.send(adminHtml().replace(/<!--icone-->[\s\S]*?<!--\/icone-->/, '')
       .replace(/<title>[^<]*<\/title>/, '<title>Stock · Magnolia Traiteur</title>')
       .replace('</head>', `<link rel="manifest" href="/stock/${t}/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/stock-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/stock-icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stock Magnolia"><meta name="theme-color" content="#1f3b2d">\n</head>`));
   }));

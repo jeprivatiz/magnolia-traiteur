@@ -145,7 +145,7 @@ ${image ? `<meta property="og:image" content="${esc(/^https?:\/\//.test(image) ?
 ${image ? `<meta name="twitter:image" content="${esc(/^https?:\/\//.test(image) ? image : site + image)}">` : ''}
 <meta name="theme-color" content="#1d3b2f"><meta name="color-scheme" content="light only">
 <link rel="icon" href="/brand/monogramme.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/site-icon-180.png"><meta name="apple-mobile-web-app-title" content="Magnolia Traiteur">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/site.css?v=${V}">
