@@ -8982,10 +8982,10 @@
           <label>Prix d’achat HT<input data-c="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label></div>
         <div class="stk-c-photos"><label class="stk-ph-btn${a.photo ? ' fait' : ''}">${stkVignette(a.photo, a.nom)}<span>📷 ${a.photo ? 'Changer la photo' : 'Photo du produit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>
           <label class="stk-ph-btn${a.photoPlace ? ' fait' : ''}">${stkVignette(a.photoPlace, 'Endroit', 'large')}<span>🗺 ${a.photoPlace ? 'Changer l’endroit' : 'Photo de l’endroit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
-        <p class="stk-act"><button type="button" class="btn sm" data-stk-c-ok>✓ Enregistrer</button></p></article>`;
+        <p class="stk-act"><button type="button" class="btn sm" data-stk-c-ok>✓ Enregistrer</button><button type="button" class="btn sm ghost stk-c-hors" data-stk-c-hors title="Produit loué ou commandé au fournisseur : il sort du stock">🚚 Pas chez nous (loué)</button></p></article>`;
     };
     return `<section class="box"><h2>À compléter <small class="muted">(${reste.length} sur ${tous.length})</small></h2>
-      <p class="muted sm">Tout le catalogue est repris avec le nom, le prix d’achat et le fournisseur. Pour chaque produit : comptez la quantité, dites où il est rangé, prenez la photo du produit puis une photo de l’endroit en plan large. Un produit complet sort de la liste.</p>
+      <p class="muted sm">Tout le catalogue est repris avec le nom, le prix d’achat et le fournisseur. Pour chaque produit : comptez la quantité, dites où il est rangé, prenez la photo du produit puis une photo de l’endroit en plan large. Un produit complet sort de la liste. Un produit que vous louez ou commandez au fournisseur (baby-foot, château gonflable…) : touchez <b>🚚 Pas chez nous (loué)</b> sur sa carte, ou cochez plusieurs cases puis le bouton en bas de l’écran.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => l.categorie === c.id)).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div></section>
       <div class="stk-cs">${vue.map(carte).join('') || '<section class="box"><p>🎉 Rien à compléter ici.</p></section>'}</div>
       ${L.length > n ? `<p class="stk-act"><button type="button" class="btn ghost" data-stk-plus-c>Voir les ${Math.min(STK_PAS, L.length - n)} suivants (${L.length - n} restants)</button></p>` : ''}`;
@@ -9209,6 +9209,14 @@
     $('[data-stk-alertes-off]')?.addEventListener('click', () => { STK.alertes = false; stkRedessine(); });
     $$('[data-stk-vc]').forEach(b => b.addEventListener('click', () => { STK.vc = b.dataset.stkVc; STK.q = ''; stkRedessine(); scrollTo(0, ($('.stk-menu')?.getBoundingClientRect().bottom || 0) + scrollY - 60); }));
     $('[data-stk-plus-c]')?.addEventListener('click', () => { STK.nComp = (STK.nComp || STK_PAS) + STK_PAS; stkRedessine(); });
+    /* « Pas chez nous » directement sur la carte (Jean-Luc, 2026-12-06 : il ne trouvait pas la case) */
+    $$('[data-stk-c-hors]').forEach(b => b.addEventListener('click', async () => {
+      const id = b.closest('[data-stk-c]').dataset.stkC, a = STK.d.articles.find(x => x.id === id) || {};
+      if (!confirm(`« ${a.nom || id} » n’est pas en stock chez nous (loué ou commandé au fournisseur) ?\nIl sort du stock et de « À compléter ». On peut le remettre dans Articles et emplacements.`)) return;
+      b.disabled = true;
+      try { await api(A + '/stocks/articles/hors-stock', { method: 'POST', body: { ids: [id] } }); toast(`« ${a.nom || id} » retiré du stock.`); if (STK.sel) STK.sel.delete(id); STK.d = await api(A + '/stocks'); stkSelBarre(); stkRedessine(); }
+      catch (e) { b.disabled = false; toast(e.message, true); }
+    }));
     $$('[data-stk-c-ok]').forEach(b => b.addEventListener('click', async () => {
       const c = b.closest('[data-stk-c]'), id = c.dataset.stkC, v = k => $(`[data-c="${k}"]`, c).value.trim();
       const px = v('prixHt').replace(',', '.').replace(/\s|€/g, ''), rg = stkRangeLire($('[data-rgs]', c));

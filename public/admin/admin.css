@@ -4327,3 +4327,7 @@ body.fige { overflow: hidden; }
 /* commandes : adresse de livraison */
 .stk-cmd .stk-adr { display: block; flex-basis: 100%; font-size: .9rem; margin-top: 2px; }
 .stk-cmd .stk-adr a { margin-left: 6px; }
+
+/* À compléter : bouton « Pas chez nous » sur la carte */
+.stk-c .stk-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.stk-c .stk-c-hors { color: #8a5a12; border-color: #d8b77a; }
