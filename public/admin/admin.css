@@ -4323,3 +4323,7 @@ body.fige { overflow: hidden; }
 .stk-kpis .stk-k-btn:hover { filter: brightness(.97); }
 .stk-alertes-b { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-left: 4px solid #c0392b; }
 .stk-alertes-b p { margin: 0; }
+
+/* commandes : adresse de livraison */
+.stk-cmd .stk-adr { display: block; flex-basis: 100%; font-size: .9rem; margin-top: 2px; }
+.stk-cmd .stk-adr a { margin-left: 6px; }

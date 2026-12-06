@@ -235,3 +235,16 @@ test('pas d’alerte « stock bas / manque » sur un produit pas encore compté'
   const E = Object.fromEntries(S.etat({ articles, bons, cmd }).map(l => [l.id, l.alerte]));
   assert.deepEqual(E, { p: '', c: 'bas', v: '' });
 });
+
+test('matériel loué : sono reliée au devis, adresse de livraison sur la commande et les bons', () => {
+  const T = S.articlesDepuisCatalogue({ produits: [{ slug: 'so', titre: 'Sonorisation', rubrique: 'musique-animations' }] });
+  assert.deepEqual(T[0].produits, [{ slug: 'so', facteur: 1 }]);
+  const art = [{ ...T[0], location: true }];
+  const devis = [{ id: 'd1', numero: 'D-1', statut: 'accepte', clientNom: 'Paul DUPONT', evenement: { date: '2030-01-10', lieu: 'Péniche Lune', adresse: '2 quai de Seine', cp: '75019', ville: 'Paris' }, lignes: [{ produit: 'so', qte: 1 }] }];
+  const C = S.commandes({ devis, articles: art, bons: [], aujourdhui: '2030-01-01' });
+  assert.equal(C[0]?.adresse, 'Péniche Lune, 2 quai de Seine, 75019 Paris');
+  const b = S.bonSortieCommande(C[0]);
+  assert.equal(b.adresse, C[0].adresse);
+  const p = S.preparerBon(b, { articles: art, bons: [], emplacements: [], aujourdhui: '2030-01-10' });
+  assert.equal(p.bon?.adresse, C[0].adresse);
+});

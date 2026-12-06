@@ -101,7 +101,7 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
       const cb = categorieBoisson(p);
       ajoute({ ...base, nom: titre, categorie: cb, unite: p.unite || (cb === 'materiel' ? 'pièce' : 'bouteille'), ...(cb === 'materiel' ? { location: /gobelet|verre|seau/.test(norm(titre)) } : {}), produits: [{ slug: p.slug, facteur: 1 }] });
     } else if (['indispensables', 'mobilier-a-la-location', 'musique-animations'].includes(p.rubrique)) {
-      ajoute({ ...base, nom: titre.replace(/\s+[—–-]\s+/g, ' '), categorie: 'materiel', unite: p.unite || 'pièce', location: true, produits: p.rubrique === 'musique-animations' ? [] : [{ slug: p.slug, facteur: 1 }] });
+      ajoute({ ...base, nom: titre.replace(/\s+[—–-]\s+/g, ' '), categorie: 'materiel', unite: p.unite || 'pièce', location: true, produits: [{ slug: p.slug, facteur: 1 }] }); /* sono comprise : réservée par les devis signés (Jean-Luc, 2026-12-06) */
     } else {
       /* plats, buffets, desserts… : pas reliés aux devis (on ne décompte pas un buffet préparé à la commande) */
       ajoute({ ...base, nom: titre, categorie: 'traiteur', unite: p.unite || 'pièce', produits: [] });
@@ -166,7 +166,8 @@ function commandes({ devis = [], facturees = new Set(), articles = [], bons = []
     const chez = Object.entries(S).filter(([, x]) => x.parDevis[d.id] > 0).map(([articleId, x]) => ({ articleId, qte: x.parDevis[d.id] }));
     if (!besoins.length && !chez.length) continue;
     const sorti = sortis.has(d.id);
-    out.push({ devisId: d.id, numero: d.numero || '', client: d.clientNom || d.client?.nom || '', date, lieu: d.evenement?.lieu || d.evenement?.ville || '', sorti, aSortir: !sorti, enRetard: !sorti && date < aujourdhui, besoins, chez });
+    const ev = d.evenement || {}, adresse = [ev.lieu, ev.adresse, [ev.cp, ev.ville].filter(Boolean).join(' ')].map(v => String(v || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ');
+    out.push({ devisId: d.id, numero: d.numero || '', client: d.clientNom || d.client?.nom || '', clientId: d.clientId || '', tel: d.client?.tel || '', adresse, horaire: ev.horaire || '', date, lieu: ev.lieu || ev.ville || '', sorti, aSortir: !sorti, enRetard: !sorti && date < aujourdhui, besoins, chez });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -242,13 +243,13 @@ function preparerBon(body = {}, { articles = [], bons = [], emplacements = EMPLA
     lignes.push({ articleId: a.id, nom: a.nom, unite: a.unite, categorie: a.categorie, qte: qte || 0, ...(casse ? { casse } : {}), ...(type === 'entree' && qteOk(l0.prixHt) > 0 ? { prixHt: qteOk(l0.prixHt) } : {}), emplacement: empl || effets.map(e => e.emplacement).filter((v, j, t) => t.indexOf(v) === j && v).join(', '), ...(type === 'deplacement' ? { vers: emplOk(l0.vers) } : {}), effets, ...(client ? { client } : {}) });
   }
   if (!lignes.length) return { erreur: 'Ajoutez au moins un article.' };
-  return { bon: { type, date, fournisseur: s(body.fournisseur, 60), devisId: s(body.devisId, 60), devisNumero: s(body.devisNumero, 40), client: s(body.client, 120), remarque: s(body.remarque, 600), phrase: s(body.phrase, 1200), source: ['voix', 'photo', 'ecran', 'auto', 'commande'].includes(body.source) ? body.source : 'ecran', lignes } };
+  return { bon: { type, date, fournisseur: s(body.fournisseur, 60), devisId: s(body.devisId, 60), devisNumero: s(body.devisNumero, 40), client: s(body.client, 120), adresse: s(body.adresse, 300), tel: s(body.tel, 30), remarque: s(body.remarque, 600), phrase: s(body.phrase, 1200), source: ['voix', 'photo', 'ecran', 'auto', 'commande'].includes(body.source) ? body.source : 'ecran', lignes } };
 }
 
 /* sortie d'une commande (bouton, ou automatique le jour de l'événement) */
-const bonSortieCommande = (c, source = 'commande') => ({ type: 'sortie', date: c.date, devisId: c.devisId, devisNumero: c.numero, client: c.client, source, lignes: c.besoins.map(b => ({ articleId: b.articleId, qte: b.qte })) });
+const bonSortieCommande = (c, source = 'commande') => ({ type: 'sortie', date: c.date, devisId: c.devisId, devisNumero: c.numero, client: c.client, adresse: c.adresse || '', tel: c.tel || '', source, lignes: c.besoins.map(b => ({ articleId: b.articleId, qte: b.qte })) });
 /* retour de tout le matériel d'une commande (casse à 0 : à corriger avant de valider) */
-const bonRetourCommande = c => ({ type: 'retour', devisId: c.devisId, devisNumero: c.numero, client: c.client, lignes: c.chez.map(x => ({ articleId: x.articleId, qte: x.qte, casse: 0 })) });
+const bonRetourCommande = c => ({ type: 'retour', devisId: c.devisId, devisNumero: c.numero, client: c.client, adresse: c.adresse || '', tel: c.tel || '', lignes: c.chez.map(x => ({ articleId: x.articleId, qte: x.qte, casse: 0 })) });
 
 /* ---------- la voix : phrase → proposition à vérifier ---------- */
 /* seulement les articles qui ressemblent à la phrase (l'IA lit moins = moins cher et plus juste) */
@@ -311,7 +312,7 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
   }).filter(Boolean);
   const c = cmd.find(x => x.devisId === r.devisId);
   const q = r.question || {};
-  return { type, date: dateOk(r.date) ? r.date : aujourdhui, fournisseur: four(r.fournisseur), devisId: c?.devisId || '', devisNumero: c?.numero || '', client: c?.client || '', lignes,
+  return { type, date: dateOk(r.date) ? r.date : aujourdhui, fournisseur: four(r.fournisseur), devisId: c?.devisId || '', devisNumero: c?.numero || '', client: c?.client || '', adresse: c?.adresse || '', tel: c?.tel || '', lignes,
     ...(type === 'question' ? { question: { article: s(q.article, 80), categorie: CAT_IDS.includes(q.categorie) ? q.categorie : '', emplacement: empl(q.emplacement), fournisseur: four(q.fournisseur) } } : {}), reponse: s(r.reponse, 200) };
 }
 
@@ -370,7 +371,7 @@ function documentBon(b, { R = {}, retour = '' } = {}) {
   const corps = `${tete(T.nom, esc(dateLong(b.date)), R, b.numero)}
 <div class="infos"><div><i>${b.type === 'entree' ? 'Fournisseur' : b.devisId ? 'Commande' : 'Motif'}</i>${esc(b.type === 'entree' ? b.fournisseur || '—' : b.devisId ? `${b.devisNumero || ''} · ${b.client || ''}` : b.remarque || '—')}</div><div><i>Saisi par</i>${esc(b.par || '—')}${b.source === 'voix' ? ' · 🎤 à la voix' : b.source === 'photo' ? ' · 📷 lu sur la facture' : b.source === 'auto' ? ' · automatique' : ''}</div><div><i>Nombre d’articles</i>${b.lignes.length}</div></div>
 <table><thead><tr><th>#</th><th>Article</th><th style="text-align:right">${inv ? 'Avant → compté' : 'Quantité'}</th>${ret ? '<th style="text-align:right">Cassé / perdu</th>' : ''}${px ? '<th style="text-align:right">Prix unitaire HT</th><th style="text-align:right">Total HT</th>' : ''}<th>Emplacement</th></tr></thead><tbody>${rows}</tbody>${px ? `<tfoot><tr><td colspan="4" style="text-align:right"><b>Total HT</b></td><td class="q">${eur(b.lignes.reduce((s0, l) => s0 + (l.prixHt || 0) * l.qte, 0))}</td><td></td></tr></tfoot>` : ''}</table>
-${b.remarque && (b.type === 'entree' || b.devisId) ? `<p class="rq">${esc(b.remarque)}</p>` : ''}${b.phrase ? `<p class="rq"><i>Phrase dite :</i> « ${esc(b.phrase)} »</p>` : ''}
+${b.devisId && (b.adresse || b.tel) ? `<p class="rq"><i>${b.type === 'retour' ? 'Récupéré à' : 'Livré à'} :</i> ${esc(b.adresse || '—')}${b.tel ? ` · 📞 ${esc(b.tel)}` : ''}</p>` : ''}${b.remarque && (b.type === 'entree' || b.devisId) ? `<p class="rq">${esc(b.remarque)}</p>` : ''}${b.phrase ? `<p class="rq"><i>Phrase dite :</i> « ${esc(b.phrase)} »</p>` : ''}
 <div class="sig"><div>${qui[0]} (nom et signature)</div><div>${qui[1]} (nom et signature)</div></div>
 <p class="pied">${esc(T.nom)} ${esc(b.numero || '')} · enregistré le ${esc(new Date(b.at || Date.now()).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }))} · Gestion des stocks Magnolia</p>`;
   return page(`${T.nom} ${b.numero || ''}`, corps, retour);
@@ -419,6 +420,13 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   async function articles() {
     if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue();
     let L = (await store.list('stockArticles')).map(x => x.data).filter(Boolean);
+    /* une fois : le matériel sono / animation repris du catalogue est relié à sa fiche, pour être réservé par les devis signés */
+    if (L.length && !(await store.get('_migr/stockSonoRelie'))) {
+      const c = await cat.get(), neufs = new Map(articlesDepuisCatalogue({ produits: c.produits }).filter(a => a.categorie === 'materiel' && a.produits?.length).map(a => [a.id, a.produits]));
+      let n = 0;
+      for (const a of L) if (a.origine === 'catalogue' && !(a.produits || []).length && neufs.has(a.id)) { a.produits = neufs.get(a.id); await store.set('stockArticles/' + a.id, a); n++; }
+      await store.set('_migr/stockSonoRelie', { at: new Date().toISOString(), n });
+    }
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
       L = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() });
@@ -435,6 +443,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const facturees = new Set(fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir).map(f => f.devisId));
     const devis = dv.map(x => ({ ...x.data, id: x.data?.id || x.id }));
     const cmd = commandes({ devis, facturees, articles: art, bons, debut: R.debut, aujourdhui: aujourdhui() });
+    for (const c of cmd) if (!c.tel && c.clientId) { const cl = await store.get('clients/' + c.clientId).catch(() => null); c.tel = cl?.tel || cl?.portable || ''; }
     return { R, art, bons, cmd };
   }
   /* enregistre un bon déjà vérifié : numéro, emplacements nouveaux, article « habituel » mis à jour */
@@ -582,7 +591,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
         b.lignes.push({ ...l, articleId: a.id });
       } else b.lignes.push(l);
     }
-    if (b.devisId) { const c = x.cmd.find(y => y.devisId === b.devisId); if (c) Object.assign(b, { devisNumero: c.numero, client: c.client }); }
+    if (b.devisId) { const c = x.cmd.find(y => y.devisId === b.devisId); if (c) Object.assign(b, { devisNumero: c.numero, client: c.client, adresse: c.adresse || '', tel: c.tel || '' }); }
     const p = preparerBon(b, { articles: x.art, bons: x.bons, emplacements: x.R.emplacements, aujourdhui: aujourdhui() });
     if (p.erreur) return res.status(400).json({ error: p.erreur });
     const r = await enregistrer(req.ctx, p.bon, x.R, x.art);
