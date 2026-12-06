@@ -342,3 +342,11 @@ test('question sur un produit absent du stock : pas de boucle sans fin (machine 
   assert.match(r.texte, /rien en stock/i);
   assert.match(S.repondre({ article: 'coca' }, lignes).texte, /se range dans le Congel 2/);
 });
+
+test('ingrédients de cuisine : catégorie interne, jamais reliée au catalogue ni louée', () => {
+  const S = require('../server/stocks');
+  assert.ok(S.CATEGORIES.some(c => c.id === 'cuisine'));
+  const a = S.nettoyerArticle({ nom: 'Farine T55', categorie: 'cuisine', unite: 'kg', produits: [{ slug: 'pain', facteur: 1 }], location: true });
+  assert.equal(a.categorie, 'cuisine'); assert.deepEqual(a.produits, []); assert.equal(a.location, false);
+  assert.match(S.promptDictee({ phrase: 'on a acheté 10 kg de farine', articles: [], emplacements: [], fournisseurs: [], aujourdhui: '2026-12-06', commandes: [] }), /categorie "cuisine"/);
+});

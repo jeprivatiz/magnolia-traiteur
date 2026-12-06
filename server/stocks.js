@@ -27,6 +27,8 @@ const CATEGORIES = [
   { id: 'traiteur', nom: 'Plats, buffets et desserts', ico: '🍽' },
   { id: 'frais', nom: 'Frais', ico: '🥗' },
   { id: 'epicerie', nom: 'Épicerie sèche', ico: '🥫' },
+  /* ce qui sert à cuisiner (sel, poivre, huile, farine…) : jamais sur le site ni dans le catalogue (Jean-Luc, 2026-12-06) */
+  { id: 'cuisine', nom: 'Ingrédients de cuisine', ico: '🧂' },
   { id: 'consommable', nom: 'Emballages et consommables', ico: '🧻' },
   { id: 'materiel', nom: 'Matériel de location', ico: '🪑' },
   /* le matériel de la maison (ordinateurs, bureaux, frigos…) : jamais sur le site ni dans le catalogue (Jean-Luc, 2026-12-06) */
@@ -34,6 +36,8 @@ const CATEGORIES = [
   { id: 'autre', nom: 'Autre', ico: '📦' },
 ];
 const CAT_IDS = CATEGORIES.map(c => c.id);
+/* catégories internes : créées seulement dans le stock, jamais reliées au catalogue ni louées */
+const INTERNES = ['entreprise', 'cuisine'];
 const catNom = id => (CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1]).nom;
 
 /* emplacements et fournisseurs de départ (modifiables dans l'onglet Réglages) : ceux que Jean-Luc a cités le 2026-12-06 */
@@ -76,11 +80,11 @@ const MATERIEL_MOTS = /table|nappe|chaise|mange.debout|verre|flute|flûte|tumble
 const photoOk = u => /^(\/media\/|\/site\/|https:\/\/)[^\s"'<>]+$/.test(String(u || ''));
 function nettoyerArticle(a = {}, id) {
   const categorie = CAT_IDS.includes(a.categorie) ? a.categorie : 'autre';
-  const produits = categorie === 'entreprise' ? [] : (Array.isArray(a.produits) ? a.produits : []).map(x => ({ slug: s(x?.slug, 160), facteur: qteOk(x?.facteur) || 1 })).filter(x => x.slug).slice(0, 20);
+  const produits = INTERNES.includes(categorie) ? [] : (Array.isArray(a.produits) ? a.produits : []).map(x => ({ slug: s(x?.slug, 160), facteur: qteOk(x?.facteur) || 1 })).filter(x => x.slug).slice(0, 20);
   return {
     id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, unite: s(a.unite, 30) || 'unité',
     fournisseur: s(a.fournisseur, 60), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
-    location: categorie === 'entreprise' ? false : categorie === 'materiel' ? a.location !== false : !!a.location, ...(dateOk(a.dateAchat) ? { dateAchat: a.dateAchat } : {}), produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
+    location: INTERNES.includes(categorie) ? false : categorie === 'materiel' ? a.location !== false : !!a.location, ...(dateOk(a.dateAchat) ? { dateAchat: a.dateAchat } : {}), produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
     ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
     ...(a.masque ? { masque: true } : {}), ...(a.horsStock ? { horsStock: true, masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(photoOk(a.photoPlace) ? { photoPlace: s(a.photoPlace, 400) } : {}),
   };
@@ -343,7 +347,7 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 
 Règles :
 - type : "entree" = achat ou livraison reçue (« on a reçu », « j'ai acheté », « livraison Metro ») ; "sortie" = produit utilisé ou parti sur une prestation ; "retour" = matériel revenu d'une prestation (« les verres de Dupont sont revenus, 3 cassés » → casse) ; "perte" = cassé, périmé, jeté ; "deplacement" = changé d'endroit (emplacement → vers) ; "inventaire" = « on a compté », « il reste exactement » ; "question" = on demande ce qu'il y a en stock (« combien il reste de Coca ? », « qu'est-ce qu'il y a dans le congélateur 4 ? ») : remplis "question" avec ce qui est demandé et laisse "lignes" vide.
-- articleId : l'identifiant exact d'un article de la liste ci-dessous (le plus proche ; « coca » = Coca-Cola…). Si aucun ne correspond vraiment, articleId vide et "nouveau":{"nom":"Nom propre de l'article","categorie":"${CAT_IDS.join('|')}","unite":"bouteille, carton, pièce, kg…"}.
+- articleId : l'identifiant exact d'un article de la liste ci-dessous (le plus proche ; « coca » = Coca-Cola…). Si aucun ne correspond vraiment, articleId vide et "nouveau":{"nom":"Nom propre de l'article","categorie":"${CAT_IDS.join('|')}","unite":"bouteille, carton, pièce, kg…"}. Ce qui sert à cuisiner (sel, poivre, huile, vinaigre, farine, sucre, épices, beurre de cuisine…) = categorie "cuisine" ; le matériel de la maison (ordinateur, bureau, frigo du personnel…) = "entreprise".
 - qte : un nombre. « deux packs de 6 » = 12 si l'unité de l'article est la bouteille. « une palette », « un carton » sans nombre de pièces : garde l'unité dite dans "nouveau.unite" ou mets la quantité en cartons si l'article est compté en cartons.
 - emplacement : si la phrase en parle, le nom EXACT d'un emplacement existant (« congèle quatre », « congélateur 4 » ou « congel 4 » = « Congel 4 » ; « frigo positif 2 » = « Frigo positif 2 ») : ${emplacements.join(', ')}. Si c'est un endroit qui n'existe pas encore, crée son nom court et propre, du plus grand au plus petit, séparé par « · » (« congélateur 14 » = « Congel 14 » ; « local 2, étagère 10 » = « Local 2 · Étagère 10 »). Sinon vide.
 - question « où est… ? », « on cherche le sel » : type "question" avec question.article = le produit cherché.
@@ -794,7 +798,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   A.put('/stocks/articles/:id', sameSite, json, wrap(async (req, res) => {
     const avant = await store.get('stockArticles/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Article introuvable.' });
     const a = nettoyerArticle({ ...avant, ...req.body }, avant.id);
-    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (a.categorie === 'entreprise') { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));
