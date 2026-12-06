@@ -67,6 +67,7 @@ test('articles repris du catalogue : boissons triées alcool / sans alcool, mat�
   const bu = T.find(a => a.nom === 'Buffet antillais');
   assert.equal(bu.categorie, 'traiteur'); assert.equal(bu.prixHt, 12.5); assert.equal(bu.fournisseur, 'Maison'); assert.equal(bu.photoCatalogue, '/site/bu.jpg'); assert.equal(bu.photo, undefined); assert.deepEqual(bu.produits, []);
   assert.equal(T.find(a => a.nom === 'Sonorisation').categorie, 'materiel');
+  assert.ok(!T.find(a => a.nom === 'Sonorisation').horsStock, 'rien n’est exclu d’office : Jean-Luc coche lui-même');
 });
 
 test('les essais du stock sont effacés une fois, puis tout le catalogue est repris', async () => {
@@ -202,8 +203,27 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     assert.equal(r.status, 200);
     assert.ok(!(await call('/api/admin/stocks')).j.articles.some(a => a.id === selA.id));
     assert.equal((await call('/api/admin/stocks/articles/' + selA.id, { method: 'DELETE' })).status, 404);
+    /* un produit rangé à deux endroits (Jean-Luc : chaises au Local 1 et au Local 2) : un bon d'inventaire, une ligne par endroit */
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'inventaire', lignes: [{ articleId: chaise.id, qte: 30, emplacement: 'Local 1' }, { articleId: chaise.id, qte: 20, emplacement: 'Local 2' }] } });
+    assert.equal(r.status, 200);
+    let ch = (await call('/api/admin/stocks')).j.etat.find(x => x.id === chaise.id);
+    assert.equal(ch.parEmpl['Local 1'], 30); assert.equal(ch.parEmpl['Local 2'], 20);
+    await call('/api/admin/stocks/articles/' + chaise.id, { method: 'PUT', body: { remarque: '2 chaises à réparer' } });
+    assert.equal((await call('/api/admin/stocks')).j.articles.find(a => a.id === chaise.id).remarque, '2 chaises à réparer');
+    /* « pas en stock chez nous » (loué au fournisseur) : sort du stock, puis remis */
+    const loue = (await call('/api/admin/stocks')).j.articles.find(a => a.categorie === 'traiteur');
+    r = await call('/api/admin/stocks/articles/hors-stock', { method: 'POST', body: { ids: [loue.id] } }); assert.equal(r.j.n, 1);
+    let st = (await call('/api/admin/stocks')).j; assert.ok(st.articles.find(a => a.id === loue.id).horsStock); assert.ok(!st.etat.some(l => l.id === loue.id));
+    await call('/api/admin/stocks/articles/' + loue.id, { method: 'PUT', body: { horsStock: false, masque: false } });
+    st = (await call('/api/admin/stocks')).j; assert.ok(!st.articles.find(a => a.id === loue.id).horsStock); assert.ok(st.etat.some(l => l.id === loue.id));
+    /* effacer plusieurs produits d'un coup */
+    const deux = (await call('/api/admin/stocks')).j.articles.filter(a => a.categorie === 'traiteur').slice(0, 2).map(a => a.id);
+    r = await call('/api/admin/stocks/articles/effacer', { method: 'POST', body: { ids: [...deux, 'inconnu'] } });
+    assert.equal(r.j.n, 2); assert.ok(!(await call('/api/admin/stocks')).j.articles.some(a => deux.includes(a.id)));
+    assert.equal((await call('/api/admin/stocks/articles/effacer', { method: 'POST', body: { ids: [] } })).status, 400);
     /* voix naturelle non branchée : le téléphone lit lui-même */
     assert.equal((await call('/api/admin/stocks')).j.voixPro, false);
     assert.equal((await call('/api/admin/stocks/voix', { method: 'POST', body: { texte: 'Bonjour' } })).status, 404);
   } finally { srv.close(); }
 });
+

@@ -76,8 +76,8 @@ function nettoyerArticle(a = {}, id) {
     id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, unite: s(a.unite, 30) || 'unité',
     fournisseur: s(a.fournisseur, 60), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: categorie === 'materiel' ? a.location !== false : !!a.location, produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
-    ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
-    ...(a.masque ? { masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(photoOk(a.photoPlace) ? { photoPlace: s(a.photoPlace, 400) } : {}),
+    ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
+    ...(a.masque ? { masque: true } : {}), ...(a.horsStock ? { horsStock: true, masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(photoOk(a.photoPlace) ? { photoPlace: s(a.photoPlace, 400) } : {}),
   };
 }
 
@@ -520,6 +520,23 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const rep = repondre(q, await lignesQuestion(await contexte()));
     res.json({ reponse: rep.texte, trouves: rep.lignes, choix: rep.choix || null });
   }));
+  /* « pas en stock chez nous » (loué ou commandé au fournisseur), pour plusieurs articles d'un coup ; hors: false = le remettre */
+  A.post('/stocks/articles/hors-stock', sameSite, json, wrap(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => s(x, 160)).filter(Boolean))].slice(0, 2000), hors = req.body?.hors !== false;
+    if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un produit.' });
+    let n = 0;
+    for (const id of ids) { const a = await store.get('stockArticles/' + id); if (!a) continue; const neuf = { ...a }; if (hors) { neuf.horsStock = true; neuf.masque = true; } else { delete neuf.horsStock; delete neuf.masque; } await store.set('stockArticles/' + id, neuf); n++; }
+    audit(req.ctx, hors ? 'stock : pas en stock chez nous' : 'stock : remis dans le stock', 'stockArticles', `${n} article(s)`);
+    res.json({ ok: true, n });
+  }));
+  /* effacer plusieurs articles d'un coup (cases à cocher + confirmation dans le back-office) */
+  A.post('/stocks/articles/effacer', sameSite, json, wrap(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => s(x, 160)).filter(Boolean))].slice(0, 2000);
+    if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un produit.' });
+    let n = 0;
+    for (const id of ids) { const a = await store.get('stockArticles/' + id); if (!a) continue; await store.delete('stockArticles/' + id); n++; audit(req.ctx, 'stock : article effacé', 'stockArticles/' + id, a.nom); }
+    res.json({ ok: true, n });
+  }));
   /* effacer un article (Jean-Luc, 2026-12-06 : essais à retirer) ; l'historique des bons est gardé */
   A.delete('/stocks/articles/:id', sameSite, wrap(async (req, res) => {
     const a = await store.get('stockArticles/' + req.params.id); if (!a) return res.status(404).json({ error: 'Article introuvable.' });
@@ -609,7 +626,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   A.put('/stocks/articles/:id', sameSite, json, wrap(async (req, res) => {
     const avant = await store.get('stockArticles/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Article introuvable.' });
     const a = nettoyerArticle({ ...avant, ...req.body }, avant.id);
-    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; if (!a.prixHt) delete neuf.prixHt; /* photo de l'endroit, en plan large */
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; if (!a.prixHt) delete neuf.prixHt; if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));
