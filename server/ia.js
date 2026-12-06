@@ -27,7 +27,7 @@ function createIa({ env = process.env, ask, log = console } = {}) {
         model: env.AI_MODEL || 'claude-opus-5-5',
         max_tokens: plafond,
         output_config: { effort },
-        messages: [{ role: 'user', content: images.length ? [...images.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: String(prompt).slice(0, 150000) }] : String(prompt).slice(0, 150000) }],
+        messages: [{ role: 'user', content: images.length ? [...images.map(data => String(data).startsWith('pdf:') ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: String(data).slice(4) } } : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }), { type: 'text', text: String(prompt).slice(0, 150000) }] : String(prompt).slice(0, 150000) }],
       }).finalMessage();
     } catch (e) {
       log.error?.('[ia]', e.status || '', e.message);

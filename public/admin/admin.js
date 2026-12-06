@@ -8953,7 +8953,7 @@
       ${stkConvHtml()}
       <p class="muted sm stk-aide">${SR ? 'Dites ce qui <b>entre</b> ou <b>sort</b> du stock, ou posez une question. Rien n’est enregistré avant que vous validiez.' : 'Sur ce navigateur, touchez la case ci-dessous puis le <b>micro 🎤 du clavier</b> pour dicter.'}</p>
       <div class="stk-phrase"><span class="stk-ta"><button type="button" class="stk-x" data-stk-vider aria-label="Effacer la phrase" title="Effacer et recommencer"${STK.phrase ? '' : ' hidden'}>✕</button><textarea data-stk-phrase rows="2" placeholder="Ou écrivez ici : « 12 bouteilles de champagne André Diligent, cave »">${esc(STK.phrase || '')}</textarea></span><button type="button" class="btn" data-stk-comprendre>✅ Valider et contrôler</button></div>
-      <p class="stk-photo"><label class="btn ghost">📷 Photo de la facture ou du bon de livraison<input type="file" accept="image/*" multiple hidden data-stk-photo></label><small class="muted">L’IA lit chaque ligne (produit, quantité, prix, fournisseur, date). Vous pouvez dire en même temps où vous rangez : « tout au congélateur 5 ».</small></p>
+      <p class="stk-photo"><label class="btn ghost">📷 Facture ou bon de livraison (photos ou PDF)<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden data-stk-photo></label><small class="muted">Plusieurs pages : choisissez plusieurs photos d’un coup (6 au plus) ou le PDF de la facture. L’IA lit chaque ligne (produit, quantité, prix, fournisseur, date) ; un produit qu’on n’a pas encore est créé quand vous validez. Vous pouvez dire en même temps où vous rangez : « tout au congélateur 5 ».</small></p>
       <p class="stk-ex">${exemples.map(x => `<button type="button" class="chip" data-stk-ex="${esc(x)}">« ${esc(x)} »</button>`).join('')}</p>
       <p class="muted sm">Ou <button type="button" class="lnk" data-stk-manuel>remplir la fiche sans la voix</button>.</p></section>`;
     const repArts = STK.rep ? (STK.rep.lignes || []).map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean).slice(0, 6) : [];
@@ -9535,8 +9535,17 @@
     $$('[data-stk-ex]').forEach(b => b.addEventListener('click', () => { $('[data-stk-phrase]').value = b.dataset.stkEx; stkComprendre(b.dataset.stkEx); }));
     $('[data-stk-photo]')?.addEventListener('change', async e => {
       const F = [...e.target.files].slice(0, 6); if (!F.length) return;
-      try { const imgs = []; for (const f of F) imgs.push(await stkPhotoJpeg(f)); await stkComprendre($('[data-stk-phrase]')?.value || '', imgs); }
-      catch { toast('Cette photo ne s’ouvre pas : prenez-la en JPEG (ou faites une capture d’écran du PDF).', true); }
+      try {
+        const imgs = [];
+        for (const f of F) {
+          if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+            if (f.size > 8e6) { toast('Ce PDF est trop lourd (8 Mo au plus) : prenez plutôt les pages en photo.', true); continue; }
+            imgs.push(await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, 'data:application/pdf;base64,')); r.onerror = ko; r.readAsDataURL(f); }));
+          } else imgs.push(await stkPhotoJpeg(f));
+        }
+        if (imgs.length) await stkComprendre($('[data-stk-phrase]')?.value || '', imgs);
+      }
+      catch { toast('Ce fichier ne s’ouvre pas : prenez la facture en photo (JPEG) ou envoyez le PDF.', true); }
     });
     $('[data-stk-repondre]')?.addEventListener('click', () => { stkDebloquer(); stkEcouter(); });
     $('[data-stk-rep-ok]')?.addEventListener('click', () => { stkLireFiche(); stkRepondre($('[data-stk-rep-txt]').value); });
