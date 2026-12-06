@@ -36,8 +36,8 @@
       st.etat('ecrit');
       return fetch('/api/ecoute', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'x-mg': '1' }, body: pcm.buffer })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Je n’ai pas pu écrire la phrase.'); return d; }); })
-        .then(function (d) { if (S !== st) return; st.etat('ecoute'); var t = String(d.texte || '').trim(); if (t) st.texte(t); else st.etat('ecoute', 'Je n’ai pas compris, répétez.'); })
-        .catch(function (e) { if (S !== st) return; st.erreurs++; st.etat('erreur', e.message); if (st.erreurs >= 3) arreter(); });
+        .then(function (d) { if (S !== st) return; st.erreurs = 0; st.etat('ecoute'); var t = String(d.texte || '').trim(); if (t) st.texte(t); else st.etat('ecoute', 'Je n’ai pas compris, répétez.'); })
+        .catch(function (e) { if (S !== st) return; st.erreurs++; st.etat('erreur', e.message); if (st.erreurs >= 3) pause(st, 'Trois erreurs de suite : touchez pour reprendre.'); });
     });
   }
 
@@ -62,7 +62,7 @@
       st.ouverture = false;
       if (S !== st || voixParle()) { flux.getTracks().forEach(function (t) { t.stop(); }); if (S === st) session('playback'); return S === st; }
       var ctx = st.ctx; try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) { /* */ }
-      st.flux = flux;
+      st.flux = flux; st.ouvert1 = true; st.echecs = 0;
       var src = ctx.createMediaStreamSource(flux), proc = ctx.createScriptProcessor(4096, 1, 1);
       var taux = ctx.sampleRate, msBloc = 4096 / taux * 1000;
       var parle = false, morceaux = [], avant = [], dureeParle = 0, silence = 0;
@@ -93,7 +93,11 @@
       return true;
     }).catch(function () {
       st.ouverture = false;
-      if (S === st) { st.etat('erreur', 'Le micro est bloqué : autorisez-le dans les réglages du téléphone (Safari › Micro).'); arreter(); }
+      if (S !== st) return false;
+      /* première ouverture refusée : micro bloqué ; ensuite (iPhone, micro rouvert sans appui) : on réessaie, puis on se met en pause */
+      if (!st.ouvert1) { st.etat('erreur', 'Le micro est bloqué : autorisez-le dans les réglages du téléphone (Safari › Micro).'); arreter(); return false; }
+      st.echecs = (st.echecs || 0) + 1;
+      if (st.echecs >= 3) pause(st, 'Touchez ici pour reprendre l’écoute.');
       return false;
     });
   }
@@ -111,10 +115,14 @@
     st.veille = setInterval(function () {
       if (S !== st) return;
       if (voixParle()) { if (st.flux) { couperMicro(st); st.etat('parle'); } }
-      else if (!st.flux && !st.ouverture) ouvrirMicro(st);
+      else if (!st.flux && !st.ouverture && !st.pause && Date.now() - (st.essaiA || 0) > 700) { st.essaiA = Date.now(); ouvrirMicro(st); }
     }, 150);
     return ouvrirMicro(st);
   }
+
+  /* ⏸ pause : micro coupé, la conversation reste ; reprendre() doit être appelé pendant un appui (iPhone) */
+  function pause(st, msg) { st = st || S; if (!st) return; st.pause = true; couperMicro(st); st.etat('pause', msg || ''); }
+  function reprendre() { var st = S; if (!st) return Promise.resolve(false); st.pause = false; st.echecs = 0; st.erreurs = 0; try { if (st.ctx.state === 'suspended') st.ctx.resume(); } catch (e) { /* */ } return ouvrirMicro(st); }
 
   function arreter() {
     var st = S; S = null; if (!st) return;
@@ -155,6 +163,8 @@
 
   window.MGEcoute = {
     couper: function () { if (S) couperMicro(S); },
+    pause: function () { pause(S, 'Touchez ici pour reprendre l’écoute.'); }, reprendre: reprendre,
+    get enPause() { return !!(S && S.pause); },
     motDe: motDe,
     dispo: function () { return window.MGVoix ? window.MGVoix.ecouteDispo() : Promise.resolve(false); },
     demarrer: demarrer, arreter: arreter, commande: commande,

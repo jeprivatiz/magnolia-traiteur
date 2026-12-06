@@ -434,7 +434,7 @@ body.fige{overflow:hidden}
 .guide{position:fixed;inset:0;z-index:50;background:rgba(18,36,27,.72);display:flex;align-items:flex-end;justify-content:center}
 .guide[hidden]{display:none}.guide.haut{align-items:flex-start}.guide.haut .g-in{border-radius:0 0 22px 22px;border-top:0;border-bottom:4px solid var(--or);padding-top:calc(14px + env(safe-area-inset-top))}.guide.haut .g-quit{top:calc(8px + env(safe-area-inset-top))}.g-in{position:relative;background:var(--creme);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);border-top:4px solid var(--or)}
 .g-quit{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border-radius:50%;background:#e9e1cc;color:var(--vert);font-size:18px}
-.g-etape{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--or);font-weight:600;margin:0 0 6px}.g-q{font:600 23px/1.25 Jost,sans-serif;color:var(--vert);margin:0 44px 6px 0}.g-ex{color:var(--gris);font-size:14px;margin:0 0 12px}
+.g-etape{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--or);font-weight:600;margin:0 0 6px}.g-q{font:600 23px/1.25 Jost,sans-serif;color:var(--vert);margin:0 44px 6px 0}.g-ex{color:var(--gris);font-size:14px;margin:0 0 12px}#gmainsEtat{font-weight:600;font-size:16px;color:var(--vert);background:#eef5ef;border-radius:12px;padding:10px 12px}#gmainsEtat.pause{background:#fbe9e6;color:#8a2e22;cursor:pointer}
 #grep{min-height:84px;margin-bottom:6px}#gmsg,#gmsg2{font-size:14px;min-height:20px;margin:4px 0 10px}.g-ok{color:#1f5130}
 .g-nav{display:flex;gap:10px;margin:4px 0 6px}.g-nav button{background:#fff;border:2px solid #cfd8d2;color:var(--vert);font-size:16px;padding:12px}.g-nav #gsuiv{background:var(--vert);border-color:var(--vert);color:#fff}
 .g-dl{margin:8px 0 6px;background:#fff;border-radius:14px;padding:4px 14px}.g-dl dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--or);font-weight:600;margin-top:10px}.g-dl dd{margin:2px 0 10px;font-weight:500}
@@ -489,8 +489,8 @@ body.fige{overflow:hidden}
 <button type="button" class="go" id="gok">✅ Oui, enregistrer</button><button type="button" class="g-corr" id="gcorr">✏️ Corriger sur la fiche</button><button type="button" class="g-corr" id="grecom">🔄 Recommencer les questions</button></div>
 </div></div>
 <script src="/js/dictee.js?v=2"></script>
-<script src="/js/voix.js?v=4"></script>
-<script src="/js/ecoute.js?v=3"></script>
+<script src="/js/voix.js?v=5"></script>
+<script src="/js/ecoute.js?v=4"></script>
 <script>
 (function(){
 var API='/api/heures/${esc(jeton)}', $=function(s){return document.querySelector(s)};
@@ -638,8 +638,9 @@ function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=fal
  if(window.MGEcoute)MGEcoute.dispo().then(function(ok){$('#gmains').hidden=!ok})}
 /* mains libres (public/js/ecoute.js, Google) : le micro reste ouvert, « question suivante » passe à la suite, « valider » enregistre */
 G.mains=false;
-function mainsEtat(e,m){var T={ecoute:'🟢 Je vous écoute…',entend:'🎙️ Je vous entends…',ecrit:'✍️ J’écris…',parle:'🔊 Je parle…',erreur:'⚠️ ',arret:''},el=$('#gmainsEtat');el.hidden=!G.mains&&e!=='erreur';el.textContent=(T[e]||'')+(m||'');if(e==='arret'&&G.mains){G.mains=false;majMains()}}
+function mainsEtat(e,m){var T={pause:'⏸ En pause. ',ecoute:'🟢 Je vous écoute…',entend:'🎙️ Je vous entends…',ecrit:'✍️ J’écris…',parle:'🔊 Je parle…',erreur:'⚠️ ',arret:''},el=$('#gmainsEtat');el.hidden=!G.mains&&e!=='erreur';el.textContent=(T[e]||'')+(m||'');el.classList.toggle('pause',e==='pause');if(e==='arret'&&G.mains){G.mains=false;majMains()}}
 function majMains(){var b=$('#gmains');b.textContent=G.mains?'⏹ Arrêter les mains libres':'🗣️ Mains libres : répondre sans toucher l’écran';b.classList.toggle('on',G.mains);$('#gmainsAide').hidden=!G.mains;if(window.MGEcoute)$('#gmainsAide').textContent='Répondez à voix haute, puis dites « '+MGEcoute.motDe('suivant')+' ». À la fin, dites « '+MGEcoute.motDe('valider')+' ». Pour finir : « '+MGEcoute.motDe('arret')+' ».';$('#gmic').hidden=G.mains}
+$('#gmainsEtat').addEventListener('click',function(){if(window.MGEcoute&&MGEcoute.enPause){if(window.MGVoix)MGVoix.debloquer();MGEcoute.reprendre()}});
 function mainsStop(){var a=G.mains;G.mains=false;if(a&&window.MGEcoute)MGEcoute.arreter();majMains();$('#gmainsEtat').hidden=true}
 function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),r=c.reste;
  if(c.cmd==='arret'){mainsStop();parler('D’accord, j’arrête d’écouter.');return}

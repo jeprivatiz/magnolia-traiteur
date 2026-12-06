@@ -4385,3 +4385,12 @@ body.fige { overflow: hidden; }
 .stk-conv.on{flex-direction:column;align-items:stretch;background:#eef5ef;border:1px solid #b9d3bf;border-radius:14px;padding:12px 14px}
 .stk-conv.on p{margin:0}
 .stk-conv-etat{font-weight:600;font-size:1.05rem;color:#1d3b2f}
+/* barre fixe de la conversation mains libres : écoute / parle / cherche / pause, toujours visible */
+.stk-cbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:8px;width:min(560px,calc(100% - 24px));padding:8px 8px 8px 16px;border-radius:999px;background:#1d3b2f;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.stk-cbar-t{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font:600 1.02rem/1.25 Jost,sans-serif;padding:6px 0;cursor:pointer}
+.stk-cbar-b{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.15rem;cursor:pointer}
+.stk-cbar.e-ecoute{background:#1f6b3e}.stk-cbar.e-entend{background:#16803f;animation:stkPouls 1.2s ease-in-out infinite}
+.stk-cbar.e-parle{background:#7a5a22}.stk-cbar.e-pense,.stk-cbar.e-ecrit{background:#2d4a5e}
+.stk-cbar.e-pause,.stk-cbar.e-erreur{background:#8a2e22}
+@keyframes stkPouls{50%{box-shadow:0 0 0 8px rgba(22,128,63,.25),0 10px 30px rgba(0,0,0,.28)}}
+.content:has(.stk-cbar){padding-bottom:96px}
