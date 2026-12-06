@@ -106,6 +106,49 @@ function photosFournisseur(articles = [], liste = [], { fournisseur = /gourmandi
   return { poses, sans };
 }
 
+/* Même chose pour les plateaux Metro (Jean-Luc, 2026-12-06 : « quand on aura fait Gourmandine, on fera aussi Metro ») : photo de la fiche
+   shop.metro.fr de chaque plateau relevé dans metro-compositions.js (35 sur 37 ; Metro n'a pas de photo pour Saveurs de nos Régions
+   ni pour les Canapés végétariens), copiée dans public/site/stock/metro/<BTY>.webp. Un plateau de « Gestion des plateaux » est relié
+   à un produit Metro seulement si c'est sûr : même composition (remplie depuis Metro), ou un seul produit Metro dont tous les mots clés sont
+   dans son nom. Sinon il est signalé. */
+const DOSSIER_METRO = require('path').join(__dirname, '..', 'public', 'site', 'stock', 'metro');
+function photoMetro(c) {
+  const id = String(c?.url || '').trim();
+  return /^BTY-X\d+$/.test(id) && require('fs').existsSync(require('path').join(DOSSIER_METRO, id + '.webp')) ? `/site/stock/metro/${id}.webp` : '';
+}
+const motsDe = t => norm(String(t || '')).split(/[^a-z0-9]+/).filter(Boolean);
+const nomPlateau = pl => `Plateau ${String(pl?.nom || '').replace(/^plateau\s+/i, '')}`;
+/* plateaux (metro/plateaux) → produit Metro sûr ; articles « Plateau … » sans photo → { poses, sans } */
+function photosPlateauxMetro(articles = [], plateaux = [], compos = [], { photoDe = photoMetro } = {}) {
+  const C = compos.filter(c => /metro/i.test(c.four || ''));
+  const blanc = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const produitDe = pl => {
+    const memeCompo = blanc(pl.composition) ? C.filter(c => c.compo && blanc(c.compo) === blanc(pl.composition)) : [];
+    if (memeCompo.length === 1) return memeCompo[0];
+    const m = motsDe(pl.nom), a = w => String(w).split('|').some(v => m.some(t => t.startsWith(v)));
+    /* mots qui départagent, sauf les mots trop communs (« petits fours », « canapés », « mini »…) et les nombres */
+    const COMMUN = /^(four|canape|mini|sale|saveur|apero|assortiment|cocktail)$|^\d+$/;
+    const L = C.filter(c => (c.cles || []).length && c.cles.every(a)).map(c => ({ c, v: 10 * c.cles.length + (c.plus || []).filter(w => !COMMUN.test(w) && a(w)).length }))
+      .sort((x, y) => y.v - x.v);
+    /* un seul produit, ou un produit qui l'emporte nettement (« Macarons Barista », « Mini burgers foie gras ») ; à égalité : rien */
+    return L.length && (L.length === 1 || L[0].v > L[1].v) ? L[0].c : null;
+  };
+  const parNom = new Map();
+  for (const pl of plateaux) {
+    if (!pl || pl.archive || !String(pl.nom || '').trim() || !(pl.offres || []).some(o => /metro/i.test(o?.fournisseur || ''))) continue;
+    const c = produitDe(pl), ph = c ? photoDe(c) : '';
+    parNom.set(cleNom(nomPlateau(pl)), ph ? { photo: ph, produit: c.nom } : { photo: '', raison: c ? `pas de photo chez Metro (${c.nom})` : 'produit Metro pas trouvé à coup sûr' });
+  }
+  const poses = [], sans = [];
+  for (const a of articles) {
+    if (!a || a.photo) continue;
+    const x = parNom.get(cleNom(a.nom));
+    if (!x) continue;
+    if (x.photo) poses.push({ id: a.id, photo: x.photo, produit: x.produit }); else sans.push(`${a.nom} : ${x.raison}`);
+  }
+  return { poses, sans };
+}
+
 /* liste de départ, d'après tout ce qui est déjà rentré sur le site (Jean-Luc : « tu sais plus ou moins tout ce qu'on a ») */
 /* Jean-Luc (2026-12-06) : « effacer tout ce que j'ai mis en test et mettre à la place tout ce qu'on a sur le catalogue » :
    chaque fiche visible devient un article (nom, prix d'achat HT, fournisseur), quantité à 0 ; l'équipe complète ensuite
@@ -134,7 +177,7 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
   }
   for (const pl of plateauxMetro) {
     const f = (pl.offres || []).find(o => o.fournisseur)?.fournisseur || 'Metro';
-    ajoute({ nom: `Plateau ${String(pl.nom || '').replace(/^plateau\s+/i, '')}`, categorie: 'frais', unite: 'plateau', fournisseur: f, seuil: 4, origine: 'plateaux achetés' }); /* alerte à 4 plateaux (Jean-Luc, 2026-12-06) */
+    ajoute({ nom: nomPlateau(pl), categorie: 'frais', unite: 'plateau', fournisseur: f, seuil: 4, origine: 'plateaux achetés' }); /* alerte à 4 plateaux (Jean-Luc, 2026-12-06) */
   }
   for (const g of gourmanding) {
     const nom = String(g.nom || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()).replace(/\s+/g, ' ').trim();
@@ -415,6 +458,7 @@ ${G.map(g => `<h2>${esc(g.nom)} <small>(${g.lignes.length})</small></h2><table><
 function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), alerter = async () => {}, brevo = null, plateauxRepas = async () => [] }) {
   A.use('/stocks', peutStock); /* droit « Gérer le stock » (Équipe & activité) */
   const GOURM = () => { try { return require('./gourmanding-compositions'); } catch { return []; } };
+  const METRO = () => { try { return require('./metro-compositions'); } catch { return []; } };
   async function reglages() {
     const r = (await store.get('stock/reglages')) || {};
     const out = { emplacements: Array.isArray(r.emplacements) && r.emplacements.length ? r.emplacements : EMPLACEMENTS, fournisseurs: Array.isArray(r.fournisseurs) && r.fournisseurs.length ? r.fournisseurs : FOURNISSEURS, debut: r.debut || '', smsAlerte: s(r.smsAlerte, 300) };
@@ -466,6 +510,13 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       for (const a of L) if (par.has(a.id) && !a.photo) { const b = (await store.get('stockArticles/' + a.id)) || a; if (!b.photo) { b.photo = par.get(a.id); a.photo = b.photo; await store.set('stockArticles/' + a.id, b); } }
       await store.set('_migr/stockPhotosGourmanding1', { at: new Date().toISOString(), n: poses.length, sans });
       log.log?.(`[stocks] photos Gourmanding : ${poses.length} posées, ${sans.length} sans correspondance sûre${sans.length ? ' (' + sans.join(' ; ') + ')' : ''}`);
+    }
+    /* une fois : photo du produit prise sur shop.metro.fr pour les plateaux Metro sûrs (photo de l'endroit jamais touchée) */
+    if (L.length && !(await store.get('_migr/stockPhotosMetro1'))) {
+      const { poses, sans } = photosPlateauxMetro(L, await plateauxMetro(), METRO()), par = new Map(poses.map(x => [x.id, x.photo]));
+      for (const a of L) if (par.has(a.id) && !a.photo) { const b = (await store.get('stockArticles/' + a.id)) || a; if (!b.photo) { b.photo = par.get(a.id); a.photo = b.photo; await store.set('stockArticles/' + a.id, b); } }
+      await store.set('_migr/stockPhotosMetro1', { at: new Date().toISOString(), n: poses.length, poses: poses.map(x => `${x.id} ← ${x.produit}`), sans });
+      log.log?.(`[stocks] photos Metro : ${poses.length} posées, ${sans.length} sans photo sûre${sans.length ? ' (' + sans.join(' ; ') + ')' : ''}`);
     }
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
@@ -735,4 +786,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { routes, photosFournisseur, photoGourmanding, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { routes, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

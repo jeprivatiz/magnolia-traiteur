@@ -285,3 +285,29 @@ test('photos Gourmanding : posées sur le nom exact, jamais sur une photo déjà
   assert.equal(G.filter(g => S.photoGourmanding(g)).length, G.length, 'une photo pour chacun des produits relevés');
   assert.ok(S.articlesDepuisCatalogue({ gourmanding: G }).every(a => a.photo && !a.photoPlace), 'articles repris avec la photo du produit, pas celle de l’endroit');
 });
+
+test('photos Metro : plateau relié seulement si sûr (même composition ou produit qui l’emporte nettement), sinon signalé', () => {
+  const M = require('../server/metro-compositions');
+  const elegFruits = M.find(c => /Élégance & Fruits/.test(c.nom));
+  const pls = [
+    { nom: 'Mini clubs', offres: [{ fournisseur: 'Metro' }] },
+    { nom: 'Macarons Barista', offres: [{ fournisseur: 'Metro' }] },
+    { nom: 'Petits fours maison', composition: elegFruits.compo, offres: [{ fournisseur: 'Metro' }] },
+    { nom: 'Petits fours Élégance', offres: [{ fournisseur: 'Metro' }] },
+    { nom: 'Saveurs des régions', offres: [{ fournisseur: 'Metro' }] },
+    { nom: 'Mini wraps', offres: [{ fournisseur: 'DS Distribution' }] },
+    { nom: 'Mini cheeseburgers', archive: true, offres: [{ fournisseur: 'Metro' }] },
+  ];
+  const art = S.articlesDepuisCatalogue({ plateauxMetro: pls });
+  art.find(a => a.nom === 'Plateau Mini clubs').photoPlace = '/media/endroit.jpg';
+  const r = S.photosPlateauxMetro(art, pls, M);
+  assert.deepEqual(r.poses.map(x => [x.id, x.photo]).sort(), [
+    ['plateau-macarons-barista', '/site/stock/metro/BTY-X902165.webp'],
+    ['plateau-mini-clubs', '/site/stock/metro/BTY-X169650.webp'],
+    ['plateau-petits-fours-maison', `/site/stock/metro/${elegFruits.url}.webp`],
+  ]);
+  assert.equal(r.sans.length, 2, r.sans.join(' | '));
+  assert.match(r.sans.join(), /Élégance : produit Metro pas trouvé/);
+  assert.match(r.sans.join(), /régions : pas de photo chez Metro/);
+  assert.equal(art.find(a => a.nom === 'Plateau Mini clubs').photoPlace, '/media/endroit.jpg', 'photo de l’endroit jamais touchée');
+});
