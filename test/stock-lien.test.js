@@ -14,7 +14,7 @@ test('lien application du stock : accès limité, nom sur les bons, retrait', as
   const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', SITE_URL: 'https://exemple.test', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
-  const client = (entetes = {}) => { const jar = {}; return async (u, { method = 'GET', body } = {}) => {
+  const client = (entetes = {}, jar = {}) => { return async (u, { method = 'GET', body } = {}) => {
     const r = await fetch(base + u, { method, redirect: 'manual', headers: { 'content-type': 'application/json', 'x-mg': '1', ...entetes, cookie: Object.entries(jar).map(([k, v]) => k + '=' + v).join('; ') }, body: body ? JSON.stringify(body) : undefined });
     for (const c of r.headers.getSetCookie?.() || []) { const [kv] = c.split(';'); const [k, v] = kv.split('='); jar[k] = v; }
     const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
@@ -28,11 +28,15 @@ test('lien application du stock : accès limité, nom sur les bons, retrait', as
     assert.equal((await admin(`/api/admin/stocks/liens/${l.id}/sms`, { method: 'POST', body: {} })).status, 200);
     assert.match(sms[0].content, /\/stock\//);
     const chemin = new URL(l.lien).pathname;
-    const st = client({ 'x-mg-app': 'stock' });
+    const jarSt = {}; const st = client({ 'x-mg-app': 'stock' }, jarSt);
     const page = await st(chemin);
     assert.equal(page.status, 200); assert.match(page.j, /manifest\.webmanifest/);
     assert.match(page.j, /apple-touch-icon" sizes="180x180" href="\/stock-icon-180\.png/, 'icône propre au stock'); assert.doesNotMatch(page.j, /admin-icon/);
     const man = (await st(chemin + '/manifest.webmanifest')).j; assert.ok((typeof man === 'string' ? JSON.parse(man) : man).icons.every(i => /stock-icon/.test(i.src)));
+    /* même téléphone, page /admin (back-office) : jamais pris pour le lien Stock, on demande la connexion */
+    const bo = client({ 'x-mg-app': 'admin' }, jarSt);
+    const sesBo = (await bo('/api/session')).j; assert.equal(sesBo.connecte, false); assert.ok(!sesBo.stockSeul);
+    assert.equal((await bo('/api/admin/stocks')).status, 401);
     const ses = (await st('/api/session')).j;
     assert.equal(ses.stockSeul, true); assert.equal(ses.nom, 'Karim BENALI'); assert.deepEqual(ses.droits, { stock: true });
     for (const u of ['/api/admin/clients', '/api/admin/devis', '/api/admin/factures', '/api/admin/produits']) assert.equal((await st(u)).status, 403, u);
