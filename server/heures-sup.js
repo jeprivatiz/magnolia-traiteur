@@ -346,6 +346,7 @@ body.fige{overflow:hidden}
 #grep{min-height:84px;margin-bottom:6px}#gmsg,#gmsg2{font-size:14px;min-height:20px;margin:4px 0 10px}.g-ok{color:#1f5130}
 .g-nav{display:flex;gap:10px;margin-top:10px}.g-nav button{background:#fff;border:2px solid #cfd8d2;color:var(--vert);font-size:16px;padding:12px}.g-nav #gsuiv{background:var(--vert);border-color:var(--vert);color:#fff}
 .g-dl{margin:8px 0 6px;background:#fff;border-radius:14px;padding:4px 14px}.g-dl dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--or);font-weight:600;margin-top:10px}.g-dl dd{margin:2px 0 10px;font-weight:500}
+@keyframes mgPulse{0%,100%{box-shadow:0 0 0 0 rgba(184,145,58,.55)}50%{box-shadow:0 0 0 10px rgba(184,145,58,0)}}.dire-btn.pulse{animation:mgPulse 1.4s ease-in-out infinite}
 .g-corr{background:#fff;border:2px solid #cfd8d2;color:var(--vert);margin-top:10px;font-size:16px;padding:13px}
 .suppr{width:auto;background:none;color:var(--rouge);font-size:14px;padding:4px 6px}.total{font-size:15px;color:var(--gris);margin:0 0 6px}.astuce{font-size:13px;color:var(--gris);text-align:center;margin-top:6px}
 </style></head><body>`;
@@ -470,27 +471,35 @@ var Q=[
  {dit:'Qu’avez-vous fait pendant vos heures de travail ?',q:'Qu’avez-vous fait pendant vos heures de travail ?',ex:'ex. « le service et le bar pour le mariage Dupont »',l:'Travail effectué'},
  {dit:'Voulez-vous ajouter une observation ? Par exemple : j’ai travaillé sur un bateau. Sinon, dites non.',q:'Voulez-vous ajouter une observation ?',ex:'ex. « J’ai travaillé sur une péniche » : dites-la, touchez une case, ou dites « non ».',l:'Observation',obs:true}
 ];
-var G={i:0,rep:['','','',''],rec:null,ouvert:false,voixFr:null,suite:null};
+var G={i:0,rep:['','','',''],rec:null,ouvert:false,voixFr:null,suite:null,veille:null};
+/* iPhone/iPad (Jean-Luc, 2026-12-06) : un micro lancé tout seul juste après la voix de l'appli reste allumé mais n'entend rien ;
+   on n'y écoute donc qu'après un appui sur « Répondre » (et la voix est coupée avant) */
+var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var AIDE_CLAVIER='Rien ne s’écrit ? Touchez la case ci-dessus, puis le micro 🎤 du clavier pour dicter votre réponse, et « Suivant ».';
 function voix(){if(G.voixFr||!window.speechSynthesis)return G.voixFr;var v=speechSynthesis.getVoices().filter(function(x){return /^fr/i.test(x.lang)});G.voixFr=v.filter(function(x){return /fr[-_]FR/i.test(x.lang)})[0]||v[0]||null;return G.voixFr}
 function parler(t,cb){var fait=false,fin=function(){if(fait)return;fait=true;clearTimeout(to);cb&&cb()};
- if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){cb&&setTimeout(cb,0);return}
+ /* micro resté sourd une fois : on ne lit plus les questions à voix haute (la voix de l'appli peut gêner le micro de l'iPhone) */
+ if(G.muet||!window.speechSynthesis||!window.SpeechSynthesisUtterance){cb&&setTimeout(cb,0);return}
  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';var v=voix();if(v)u.voice=v;u.rate=1;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)}catch(e){fin()}
  var to=setTimeout(fin,1500+t.length*85)}
-function stopEcoute(){if(G.rec){try{G.rec.abort()}catch(e){}G.rec=null}$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre'}
+function stopEcoute(){clearTimeout(G.veille);if(G.rec){try{G.rec.abort()}catch(e){}G.rec=null}$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre'}
 function gmsg(t,bad){var m=$('#gmsg');m.className=bad?'err':'g-ok';m.textContent=t||''}
 function ecouter(){if(!G.ouvert)return;stopEcoute();
  if(!SR){gmsg('Touchez la case ci-dessus puis le micro 🎤 du clavier pour répondre, et « Suivant ».');return}
  var r=new SR();r.lang='fr-FR';r.interimResults=true;r.continuous=false;var dit='',i0=G.i;G.rec=r;
- r.onresult=function(ev){dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=dit};
+ r.onresult=function(ev){clearTimeout(G.veille);dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=dit};
  r.onerror=function(ev){gmsg(ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Le micro est bloqué : autorisez-le dans les réglages, ou tapez votre réponse puis « Suivant ».':ev.error==='no-speech'?'Je n’ai rien entendu : touchez « 🎤 Répondre » pour réessayer, ou tapez votre réponse.':'Je n’ai pas bien entendu : touchez « 🎤 Répondre », ou tapez votre réponse.',true)};
- r.onend=function(){if(G.rec===r)G.rec=null;$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre';
+ r.onend=function(){clearTimeout(G.veille);if(G.rec===r)G.rec=null;$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre';
+  if(!dit.trim()&&G.ouvert&&G.i===i0&&!$('#gmsg').textContent)gmsg(AIDE_CLAVIER,true);
   if(dit.trim()&&G.ouvert&&G.i===i0){gmsg('✅ Compris : « '+dit.trim()+' »');clearTimeout(G.suite);G.suite=setTimeout(function(){if(G.ouvert&&G.i===i0&&!G.rec)suivant()},1300)}};
- try{r.start();$('#gmic').classList.add('on');$('#gmic').textContent='■ J’écoute… touchez pour arrêter';gmsg('')}catch(e){G.rec=null;gmsg('Touchez « 🎤 Répondre » pour parler, ou tapez votre réponse.')}}
-function poser(){clearTimeout(G.suite);stopEcoute();var q=Q[G.i];$('#gpose').hidden=false;$('#grecap').hidden=true;
+ try{r.start();$('#gmic').classList.add('on');$('#gmic').textContent='■ J’écoute… touchez pour arrêter';gmsg('');
+  /* 7 s sans rien entendre : on arrête et on propose la dictée du clavier */
+  G.veille=setTimeout(function(){if(G.rec===r&&!dit.trim()){try{r.stop()}catch(e){}G.muet=true;gmsg(AIDE_CLAVIER,true)}},7000)}catch(e){G.rec=null;gmsg('Touchez « 🎤 Répondre » pour parler, ou tapez votre réponse.')}}
+function poser(){clearTimeout(G.suite);stopEcoute();$('#gmic').classList.remove('pulse');var q=Q[G.i];$('#gpose').hidden=false;$('#grecap').hidden=true;
  $('#getape').textContent='Question '+(G.i+1)+' sur '+Q.length;$('#gq').textContent=q.q;$('#gex').textContent=q.ex;$('#gpuces').hidden=!q.obs;
  $('#grep').value=G.rep[G.i]||'';$('#gprec').style.visibility=G.i?'visible':'hidden';$('#gsuiv').textContent=G.i===Q.length-1?'Terminer →':'Suivant →';gmsg('');
  Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.toggle('on',!!b.dataset.obs&&$('#grep').value.indexOf(b.dataset.obs)>=0)});
- parler(q.dit,ecouter)}
+ parler(q.dit,function(){if(!G.ouvert)return;if(IOS||!SR){$('#gmic').classList.add('pulse');gmsg(SR?'Touchez « 🎤 Répondre » puis parlez.':'')}else ecouter()})}
 function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.trim();
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
@@ -514,7 +523,7 @@ function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=fal
 function fermer(){G.ouvert=false;clearTimeout(G.suite);stopEcoute();if(window.speechSynthesis)speechSynthesis.cancel();$('#guide').hidden=true;document.body.classList.remove('fige')}
 $('#guideGo').addEventListener('click',ouvrir);
 $('#gquit').addEventListener('click',fermer);
-$('#gmic').addEventListener('click',function(){if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
+$('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
 $('#gsuiv').addEventListener('click',suivant);
 $('#gprec').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();G.rep[G.i]=$('#grep').value.trim();if(G.i){G.i--;poser()}});
 $('#grep').addEventListener('input',function(){clearTimeout(G.suite)});
