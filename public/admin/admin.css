@@ -4432,3 +4432,8 @@ body.fige { overflow: hidden; }
 /* facture déjà enregistrée */
 .stk-doublon{background:#fdecea;border:2px solid #c0392b;border-radius:12px;padding:.7rem .9rem;margin:.5rem 0 .8rem;color:#6b1d14}
 .stk-doublon p{margin:.2rem 0}
+
+/* Journal : temps par rubrique sous chaque nom (2026-12-06) */
+.jrn-zones{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px;font-weight:400}
+.jrn-zones span{font-size:.78rem;background:#eef4ee;color:#1f3b2d;border-radius:999px;padding:2px 8px}
+.jrn-zones b{font-weight:600}

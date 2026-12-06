@@ -58,3 +58,48 @@ test('lien application du stock : accès limité, nom sur les bons, retrait', as
     assert.equal((await st2('/api/admin/stocks')).status, 401);
   } finally { srv.close(); }
 });
+
+test('suivi de l’équipe : temps par rubrique, temps du lien Stock, filet du journal, lien relié au compte', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const mails = [];
+  const brevo = { live: false, async sendEmail(o) { mails.push(o); return { test: true }; }, async sendSms() { return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', SITE_URL: 'https://exemple.test', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const client = (entetes = {}, jar = {}) => async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, redirect: 'manual', headers: { 'content-type': 'application/json', 'x-mg': '1', ...entetes, cookie: Object.entries(jar).map(([k, v]) => k + '=' + v).join('; ') }, body: body ? JSON.stringify(body) : undefined });
+    for (const c of r.headers.getSetCookie?.() || []) { const [kv] = c.split(';'); const [k, v] = kv.split('='); jar[k] = v; }
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  try {
+    const admin = client({ 'x-mg-app': 'admin', 'x-mg-zone': 'devis' });
+    await admin('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    assert.equal((await admin('/api/admin/stocks/liens', { method: 'POST', body: { prenom: 'Karim' } })).status, 400, 'le nom est obligatoire');
+    const k = (await admin('/api/admin/stocks/liens', { method: 'POST', body: { prenom: 'Karim', nomFamille: 'benali' } })).j;
+    const c = (await admin('/api/admin/stocks/liens', { method: 'POST', body: { prenom: 'Chef', nomFamille: 'magnolia', email: 'CHEF@magnolia.test' } })).j;
+    assert.equal(c.compte, true, 'même e-mail qu’un compte : relié'); assert.equal(k.compte, false);
+    assert.equal((await admin(`/api/admin/stocks/liens/${k.id}/email`, { method: 'POST', body: { email: 'karim@exemple.fr' } })).status, 200);
+    assert.match(mails[0].html, /\/stock\//); assert.equal(mails[0].to, 'karim@exemple.fr');
+    await admin('/api/admin/actions/presence?z=devis', { method: 'POST' });
+    const st = client({ 'x-mg-app': 'stock' }); await st(new URL(k.lien).pathname);
+    assert.equal((await st('/api/admin/actions/presence', { method: 'POST' })).status, 200, 'le temps du lien Stock compte');
+    const d = (await st('/api/admin/stocks')).j;
+    await st('/api/admin/stocks/bons', { method: 'POST', body: { type: 'inventaire', lignes: [{ articleId: d.articles[0].id, qte: 2, emplacement: 'Cave' }] } });
+    /* filet : une route sans ligne de journal en a une quand même */
+    const nb0 = (await admin('/api/admin/actions/journal')).j.total;
+    await admin('/api/admin/voix/mots', { method: 'POST', body: { mots: {} } });
+    await new Promise(r => setTimeout(r, 80));
+    assert.ok((await admin('/api/admin/actions/journal')).j.lignes.some(l => l.op === 'Voix : action' && l.path === '/voix/mots'), 'ligne du filet');
+    await new Promise(r => setTimeout(r, 80));
+    const j = (await admin('/api/admin/actions/journal')).j;
+    assert.equal(j.intact, true);
+    assert.ok(j.total > nb0, 'chaque action réussie est notée');
+    const pk = j.personnes.find(p => p.cle === 'stock-' + k.id);
+    assert.ok(pk && /Karim BENALI \(lien Stock\)/.test(pk.who) && pk.minutes >= 1 && pk.zones.stocks >= 1, 'temps du lien Stock, rubrique Gestion des stocks');
+    assert.ok(pk.actions >= 1);
+    const chef = j.personnes.find(p => p.zones.devis >= 1); assert.ok(chef, 'temps par rubrique');
+    assert.ok(!j.personnes.some(p => p.cle === 'stock-' + c.id), 'lien relié au compte : pas de 2e ligne');
+  } finally { srv.close(); }
+});
