@@ -946,6 +946,15 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     await store.set('stockArticles/' + id, { ...a0, id, creeLe: new Date().toISOString(), par: req.ctx.name || '' });
     audit(req.ctx, 'stock : article créé', 'stockArticles/' + id, a0.nom); res.json({ ok: true, id });
   }));
+  /* empreintes des photos de produits (photos en double, calculées par le back-office) : { adresse de la photo: empreinte } */
+  A.get('/stocks/empreintes', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(((await store.get('stock/empreintes')) || {}).e || {})));
+  A.post('/stocks/empreintes', sameSite, json, wrap(async (req, res) => {
+    const d = (await store.get('stock/empreintes')) || {}, e = d.e || {};
+    let n = 0; for (const [u, h] of Object.entries(req.body?.empreintes || {}).slice(0, 2000)) if (photoOk(u) && /^[0-9a-f]{16}([0-9a-f]{96})?$/.test(String(h))) { e[s(u, 400)] = h; n++; }
+    const cles = Object.keys(e); if (cles.length > 20000) for (const k of cles.slice(0, cles.length - 20000)) delete e[k];
+    if (n) await store.set('stock/empreintes', { e, majLe: new Date().toISOString() });
+    res.json({ ok: true, n });
+  }));
   A.put('/stocks/articles/:id', sameSite, json, wrap(async (req, res) => {
     const avant = await store.get('stockArticles/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Article introuvable.' });
     const b = { ...avant, ...req.body }, rb = req.body || {};
