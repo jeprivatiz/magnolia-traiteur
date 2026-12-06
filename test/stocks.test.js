@@ -36,6 +36,12 @@ test('réponses aux questions : « où est le sel ? » vient du vrai stock', () 
   assert.equal(S.repondre({ article: 'sel' }, lignes).texte, 'Sel fin : au Local 2 · Étagère 10 (3 kg).');
   assert.match(S.repondre({ article: 'poivre' }, lignes).texte, /Plus de stock\. Poivre noir se range au Local 2 · Étagère 9/);
   assert.match(S.repondre({ emplacement: 'Local 2 · Étagère 10' }, lignes).texte, /3 kg Sel fin/);
+  /* « stock global » : au-delà de 6 articles, on demande la catégorie au lieu de tout énumérer */
+  const beaucoup = Array.from({ length: 9 }, (_, i) => ({ id: 'a' + i, nom: 'Article ' + i, categorie: i < 5 ? 'soft' : 'materiel', unite: 'unité', enStock: 2, parEmpl: {}, reserve: 0, chezClients: 0 }));
+  const g = S.repondre({}, beaucoup);
+  assert.deepEqual(g.lignes, []); assert.match(g.texte, /Quelle catégorie/);
+  assert.deepEqual(g.choix.map(c => [c.categorie, c.n]), [['soft', 5], ['materiel', 4]]);
+  assert.equal(S.repondre({ categorie: 'materiel' }, beaucoup).lignes.length, 4);
 });
 
 test('articles repris du catalogue : boissons triées alcool / sans alcool, matériel de location relié', () => {
@@ -153,5 +159,15 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     const sel = d.bons.find(b => b.lignes.some(x => x.nom === 'Sel de Guérande'));
     await call('/api/admin/stocks/bons/' + sel.id + '/annuler', { method: 'POST', body: {} });
     assert.equal((await call('/api/admin/stocks')).j.etat.find(x => x.nom === 'Sel de Guérande').enStock, 0);
+    /* réponse par catégorie (sans IA) puis effacement d'un produit */
+    r = await call('/api/admin/stocks/question', { method: 'POST', body: { categorie: 'soft' } });
+    assert.equal(r.status, 200); assert.ok(r.j.trouves.includes(coca.id));
+    r = await call('/api/admin/stocks/articles/' + selA.id, { method: 'DELETE' });
+    assert.equal(r.status, 200);
+    assert.ok(!(await call('/api/admin/stocks')).j.articles.some(a => a.id === selA.id));
+    assert.equal((await call('/api/admin/stocks/articles/' + selA.id, { method: 'DELETE' })).status, 404);
+    /* voix naturelle non branchée : le téléphone lit lui-même */
+    assert.equal((await call('/api/admin/stocks')).j.voixPro, false);
+    assert.equal((await call('/api/admin/stocks/voix', { method: 'POST', body: { texte: 'Bonjour' } })).status, 404);
   } finally { srv.close(); }
 });

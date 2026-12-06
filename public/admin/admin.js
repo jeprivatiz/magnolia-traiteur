@@ -4056,7 +4056,7 @@
       rec.onend = () => {
         clearTimeout(veille); rec = null; bt.classList.remove('on'); bt.textContent = '🎤';
         if (!entendu && !bulle.classList.contains('err')) dire(AIDE_CLAVIER, true); else if (!bulle.classList.contains('err')) dire('');
-        /* Gestion des stocks : la phrase dictée part directement à l'IA (« ✨ Comprendre ») */
+        /* Gestion des stocks : la phrase dictée part directement à l'IA (« ✅ Valider et contrôler ») */
         if (entendu && el.matches?.('[data-stk-phrase]') && el.value.trim()) $('[data-stk-comprendre]')?.click();
       };
       try { if (speechSynthesis?.speaking) speechSynthesis.cancel(); } catch { /* */ }
@@ -8764,7 +8764,7 @@
      même choix que MGDictee.voixFemme (public/js/dictee.js) */
   const stkVoixFemme = () => {
     if (!window.speechSynthesis) return null;
-    const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); if (!v.length) return null;
+    const v = (stkVoixListe.length ? stkVoixListe : speechSynthesis.getVoices()).filter(x => /^fr/i.test(x.lang)); if (!v.length) return null;
     const FEMMES = /audrey|aur[ée]lie|am[ée]lie|marie|julie|denise|hortense|c[ée]line|l[ée]a|virginie|chantal|sylvie|eloise|[ée]lo[iï]se|vivienne|brigitte|coralie|jacqueline|yvette|female|femme/i;
     const HOMMES = /thomas|nicolas|daniel|henri|paul|jacques|claude|antoine|jean|fred|eddy|reed|rocko|grandpa|male(?!.*female)/i;
     const BONNE = /premium|enhanced|am[ée]lior|natural|neural|online/i;
@@ -8772,7 +8772,28 @@
     return v.slice().sort((a, b) => note(b) - note(a))[0];
   };
   try { speechSynthesis?.getVoices(); } catch { /* charge la liste des voix */ }
-  const stkDire = t => { try { if (!t || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; const vf = stkVoixFemme(); if (vf) u.voice = vf; speechSynthesis.speak(u); } catch { /* */ } };
+  /* liste des voix du téléphone : sur iPhone elle arrive après coup (voiceschanged) ; sans elle on entendait « Thomas » */
+  let stkVoixListe = [];
+  try { const charge = () => { stkVoixListe = speechSynthesis.getVoices(); }; charge(); speechSynthesis.addEventListener?.('voiceschanged', charge); } catch { /* */ }
+  /* voix naturelle (serveur, Google) : un seul lecteur audio, « débloqué » au premier appui (iPhone) */
+  const stkAudio = new Audio(); stkAudio.preload = 'auto';
+  let stkAudioOk = false;
+  const stkDebloquer = () => { if (stkAudioOk || !STK.d?.voixPro) return; stkAudioOk = true; try { stkAudio.src = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU='; stkAudio.play().catch(() => { stkAudioOk = false; }); } catch { stkAudioOk = false; } };
+  const stkVoixTel = (t, fin) => { try { if (!window.speechSynthesis) return fin?.(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; const vf = stkVoixFemme(); if (vf) { u.voice = vf; u.lang = vf.lang; } if (fin) u.onend = fin; speechSynthesis.speak(u); } catch { fin?.(); } };
+  async function stkParler(t, fin) {
+    if (!t) return;
+    if (STK.d?.voixPro && !STK.voixKo) {
+      try {
+        try { speechSynthesis?.cancel(); } catch { /* */ }
+        const r = await fetch(A + '/stocks/voix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ texte: t }) });
+        if (!r.ok) throw new Error('voix');
+        const url = URL.createObjectURL(await r.blob()); const ancien = stkAudio.src; stkAudio.src = url; if (ancien?.startsWith('blob:')) URL.revokeObjectURL(ancien);
+        stkAudio.onended = () => fin?.(); await stkAudio.play(); return;
+      } catch { if (!stkAudioOk) { /* lecture refusée : la voix du téléphone prend le relais */ } }
+    }
+    stkVoixTel(t, fin);
+  }
+  const stkDire = t => { stkParler(t); };
 
   async function stocks(onglet) {
     STK.d = await api(A + '/stocks');
@@ -8792,12 +8813,12 @@
     const exemples = ['On a reçu 24 Coca-Cola de chez Metro, au frigo 4', '3 cartons de gambas Gourmanding au congélateur 5', 'Acheté 5 kilos de sel chez Metro, rangé local 2 étagère 10', 'Où est le sel ?', 'Qu’est-ce qu’il y a dans le congélateur 4 ?', 'Les chaises de Dupont sont revenues, 2 cassées', 'On a cassé 6 flûtes à champagne'];
     const micro = `<section class="box stk-voix"><button type="button" class="stk-mic${STK.ecoute ? ' on' : ''}" data-stk-mic aria-label="Parler"><span class="stk-mic-i">🎤</span><span class="stk-mic-t">${STK.ecoute ? 'Je vous écoute… touchez pour arrêter' : 'Touchez et parlez'}</span></button>
       <p class="muted sm stk-aide">${SR ? 'Dites ce qui <b>entre</b> ou <b>sort</b> du stock, ou posez une question. Rien n’est enregistré avant que vous validiez.' : 'Sur ce navigateur, touchez la case ci-dessous puis le <b>micro 🎤 du clavier</b> pour dicter.'}</p>
-      <div class="stk-phrase"><textarea data-stk-phrase rows="2" placeholder="Ou écrivez ici : « 12 bouteilles de champagne André Diligent, cave »">${esc(STK.phrase || '')}</textarea><button type="button" class="btn" data-stk-comprendre>✨ Comprendre</button></div>
+      <div class="stk-phrase"><span class="stk-ta"><button type="button" class="stk-x" data-stk-vider aria-label="Effacer la phrase" title="Effacer et recommencer"${STK.phrase ? '' : ' hidden'}>✕</button><textarea data-stk-phrase rows="2" placeholder="Ou écrivez ici : « 12 bouteilles de champagne André Diligent, cave »">${esc(STK.phrase || '')}</textarea></span><button type="button" class="btn" data-stk-comprendre>✅ Valider et contrôler</button></div>
       <p class="stk-photo"><label class="btn ghost">📷 Photo de la facture ou du bon de livraison<input type="file" accept="image/*" multiple hidden data-stk-photo></label><small class="muted">L’IA lit chaque ligne (produit, quantité, prix, fournisseur, date). Vous pouvez dire en même temps où vous rangez : « tout au congélateur 5 ».</small></p>
       <p class="stk-ex">${exemples.map(x => `<button type="button" class="chip" data-stk-ex="${esc(x)}">« ${esc(x)} »</button>`).join('')}</p>
       <p class="muted sm">Ou <button type="button" class="lnk" data-stk-manuel>remplir la fiche sans la voix</button>.</p></section>`;
     const repArts = STK.rep ? (STK.rep.lignes || []).map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean).slice(0, 6) : [];
-    const rep = STK.rep ? `<section class="box stk-rep"><p class="stk-bulle">💬 ${esc(STK.rep.texte)}</p>${repArts.length ? `<div class="stk-rep-photos">${repArts.map(a => `<figure>${stkVignette(a.photo, a.nom, 'grand')}<figcaption>${esc(a.nom)}</figcaption></figure>${a.photoPlace ? `<figure class="stk-place">${stkVignette(a.photoPlace, 'Où est rangé ' + a.nom, 'grand large')}<figcaption>📍 ${esc(a.emplacement || 'Rangé ici')}</figcaption></figure>` : ''}`).join('')}</div>` : ''}${STK.rep.lignes?.length ? `<p class="muted sm">Voir le détail dans <a href="#/stocks/etat">l’état du stock</a>.</p>` : ''}</section>` : '';
+    const rep = STK.rep ? `<section class="box stk-rep"><p class="stk-bulle">💬 ${esc(STK.rep.texte)}</p>${STK.rep.choix?.length ? `<div class="stk-choix">${STK.rep.choix.map(c => `<button type="button" class="btn ghost" data-stk-choix="${esc(c.categorie)}">${c.ico} ${esc(c.nom)} <small class="muted">(${c.n})</small></button>`).join('')}</div>` : ''}${repArts.length ? `<div class="stk-rep-photos">${repArts.map(a => `<figure>${stkX(a)}${stkVignette(a.photo, a.nom, 'grand')}<figcaption>${esc(a.nom)}</figcaption></figure>${a.photoPlace ? `<figure class="stk-place">${stkVignette(a.photoPlace, 'Où est rangé ' + a.nom, 'grand large')}<figcaption>📍 ${esc(a.emplacement || 'Rangé ici')}</figcaption></figure>` : ''}`).join('')}</div>` : ''}${STK.rep.lignes?.length ? `<p class="muted sm">Voir le détail dans <a href="#/stocks/etat">l’état du stock</a>.</p>` : ''}</section>` : '';
     const fait = STK.fait ? `<section class="box stk-ok"><h2>✅ C’est enregistré : ${esc(STK.fait.bon.numero)}</h2><p>${esc(STK.d.types[STK.fait.bon.type].nom)} du ${esc(dateFr(STK.fait.bon.date))} : ${STK.fait.bon.lignes.map(l => `<b>${esc(stkQ(l.qte, l.unite))}</b> ${esc(l.nom)}${l.emplacement ? ` → ${esc(l.emplacement)}` : ''}`).join(' · ')}</p>
       ${STK.fait.nouveauxEmplacements?.length ? `<p class="stk-neuf">📍 Nouvel emplacement créé : <b>${esc(STK.fait.nouveauxEmplacements.join(', '))}</b></p>` : ''}${STK.fait.articlesCrees?.length ? `<p class="stk-neuf">🏷 Nouvel article créé : <b>${esc(STK.fait.articlesCrees.join(', '))}</b></p>` : ''}
       ${(() => { const arts = [...new Set(STK.fait.bon.lignes.map(l => l.articleId))].map(id => STK.d.articles.find(a => a.id === id)).filter(Boolean), sans = arts.filter(a => !a.photo), sansP = ['entree', 'deplacement'].includes(STK.fait.bon.type) ? arts.filter(a => !a.photoPlace) : [];
@@ -8833,6 +8854,7 @@
   }
 
   /* --- 📋 État du stock --- */
+  const stkX = a => a && STK.d.articles.some(y => y.id === a.id) ? `<button type="button" class="stk-x stk-x-art" data-stk-effacer="${esc(a.id)}" data-nom="${esc(a.nom)}" aria-label="Effacer ${esc(a.nom)}" title="Effacer ce produit">✕</button>` : '';
   function stkEtat() {
     const q = norm(STK.q);
     let L = STK.d.etat.filter(l => STK.zero || l.enStock || l.chezClients || l.reserve);
@@ -8858,7 +8880,7 @@
       <label>Fournisseur<select data-stk-e="ff"><option value="">Tous</option>${fours.map(e => `<option${e === STK.ff ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
       <label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, sel, chaise…"></label></div>
       <p class="stk-act"><label class="ck"><input type="checkbox" data-stk-e="zero"${STK.zero ? ' checked' : ''}> Afficher aussi les articles à zéro</label><a class="btn" href="${A}/stocks/etat/document?${params}" target="_blank" rel="noopener">🖨 Imprimer cet état du stock</a></p></section>`;
-    const table = (nom, L2) => `<section class="box"><h2>${esc(nom)} <small class="muted">(${L2.length})</small></h2><div class="tw"><table class="tbl stk-tbl"><thead><tr><th>Article</th><th>${STK.par === 'emplacement' ? 'Catégorie' : 'Où'}</th><th class="r">${STK.par === 'emplacement' ? 'Ici' : 'En stock'}</th><th class="r">Réservé</th><th class="r">Disponible</th></tr></thead><tbody>${L2.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(l => `<tr class="${l.alerte ? 'stk-' + l.alerte : ''}"><td class="stk-nomc">${stkVignette(l.photo, l.nom)}<span><b>${esc(l.nom)}</b>${l.fournisseur && STK.par !== 'fournisseur' ? `<small class="muted"> · ${esc(l.fournisseur)}</small>` : ''}${l.relie ? ' <span class="stk-lien" title="Relié au catalogue : les commandes signées le décomptent">🔗</span>' : ''}</span></td><td>${STK.par === 'emplacement' ? esc(stkCat(l.categorie).nom) : Object.entries(l.parEmpl || {}).map(([e, n]) => `<span class="stk-pl">📍 ${esc(e)} <b>${stkNb(n)}</b></span>`).join(' ') + (l.chezClients ? `<span class="stk-pl stk-cl">🚚 chez les clients <b>${stkNb(l.chezClients)}</b></span>` : '') || '<span class="muted">—</span>'}</td><td class="r"><b>${esc(stkQ(l.ici ?? l.enStock, l.unite))}</b>${l.prixHt ? `<small class="muted stk-px">${euros(Math.round(l.prixHt * 100))} HT l’unité</small>` : ''}</td><td class="r">${l.reserve ? stkNb(l.reserve) : '—'}</td><td class="r"><b>${stkNb(l.dispo)}</b>${l.alerte === 'manque' ? ' <span class="stk-al">⚠ manque</span>' : l.alerte === 'bas' ? ' <span class="stk-al">stock bas</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const table = (nom, L2) => `<section class="box"><h2>${esc(nom)} <small class="muted">(${L2.length})</small></h2><div class="tw"><table class="tbl stk-tbl"><thead><tr><th>Article</th><th>${STK.par === 'emplacement' ? 'Catégorie' : 'Où'}</th><th class="r">${STK.par === 'emplacement' ? 'Ici' : 'En stock'}</th><th class="r">Réservé</th><th class="r">Disponible</th></tr></thead><tbody>${L2.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(l => `<tr class="${l.alerte ? 'stk-' + l.alerte : ''}"><td class="stk-nomc">${stkX(l)}${stkVignette(l.photo, l.nom)}<span><b>${esc(l.nom)}</b>${l.fournisseur && STK.par !== 'fournisseur' ? `<small class="muted"> · ${esc(l.fournisseur)}</small>` : ''}${l.relie ? ' <span class="stk-lien" title="Relié au catalogue : les commandes signées le décomptent">🔗</span>' : ''}</span></td><td>${STK.par === 'emplacement' ? esc(stkCat(l.categorie).nom) : Object.entries(l.parEmpl || {}).map(([e, n]) => `<span class="stk-pl">📍 ${esc(e)} <b>${stkNb(n)}</b></span>`).join(' ') + (l.chezClients ? `<span class="stk-pl stk-cl">🚚 chez les clients <b>${stkNb(l.chezClients)}</b></span>` : '') || '<span class="muted">—</span>'}</td><td class="r"><b>${esc(stkQ(l.ici ?? l.enStock, l.unite))}</b>${l.prixHt ? `<small class="muted stk-px">${euros(Math.round(l.prixHt * 100))} HT l’unité</small>` : ''}</td><td class="r">${l.reserve ? stkNb(l.reserve) : '—'}</td><td class="r"><b>${stkNb(l.dispo)}</b>${l.alerte === 'manque' ? ' <span class="stk-al">⚠ manque</span>' : l.alerte === 'bas' ? ' <span class="stk-al">stock bas</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
     return filtres + (groupes.map(([k, L2]) => table(k, L2)).join('') || '<section class="box"><p>Rien à afficher. Dites une entrée de stock avec le bouton 🎤 Parler au stock.</p></section>');
   }
 
@@ -8897,7 +8919,7 @@
     return `<datalist id="stk-prod">${STK.produits.map(p => `<option value="${esc(p.titre)}">`).join('')}</datalist>
       <section class="box"><h2>Les articles du stock <small class="muted">(${STK.d.articles.length})</small></h2><p class="muted sm">Repris une fois de tout ce qui est déjà sur le site : boissons de La cave, mobilier et matériel à la location, plateaux achetés, produits Gourmanding, packs d’organisation. Un article dit à la voix qui n’existe pas encore est créé tout seul. <b>🔗 Fiche du catalogue</b> : quand un devis signé contient cette fiche, l’article est réservé puis sorti du stock.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}"></label><button type="button" class="btn or sm" data-stk-nouvel>+ Nouvel article</button></div>
-      <div class="stk-arts">${L.map(a => `<details class="stk-a" data-id="${esc(a.id)}"><summary><span class="stk-nomc">${stkVignette(a.photo, a.nom)}<span>${stkCat(a.categorie).ico} <b>${esc(a.nom)}</b></span></span><small class="muted">${esc(a.unite)}${a.fournisseur ? ' · ' + esc(a.fournisseur) : ''}${a.emplacement ? ' · 📍 ' + esc(a.emplacement) : ''}${a.produits.length ? ' · 🔗' : ''}</small></summary>
+      <div class="stk-arts">${L.map(a => `<details class="stk-a" data-id="${esc(a.id)}"><summary><span class="stk-nomc">${stkX(a)}${stkVignette(a.photo, a.nom)}<span>${stkCat(a.categorie).ico} <b>${esc(a.nom)}</b></span></span><small class="muted">${esc(a.unite)}${a.fournisseur ? ' · ' + esc(a.fournisseur) : ''}${a.emplacement ? ' · 📍 ' + esc(a.emplacement) : ''}${a.produits.length ? ' · 🔗' : ''}</small></summary>
         <div class="stk-tete"><label>Nom<input data-a="nom" value="${esc(a.nom)}"></label><label>Catégorie<select data-a="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Unité<input data-a="unite" value="${esc(a.unite)}"></label>
         <label>Fournisseur habituel<input data-a="fournisseur" list="stk-four" value="${esc(a.fournisseur)}"></label><label>Rangé d’habitude à<input data-a="emplacement" list="stk-empl" value="${esc(a.emplacement)}"></label><label>Alerte quand il reste<input data-a="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
         <label>🔗 Fiche du catalogue<input data-a="produit" list="stk-prod" value="${esc(tp.get(a.produits[0]?.slug) || '')}" placeholder="Aucune"></label><label>1 vendu = combien d’articles ?<input data-a="facteur" inputmode="decimal" value="${esc(stkNb(a.produits[0]?.facteur || 1))}"></label>
@@ -8947,13 +8969,10 @@
   /* pose la question à voix haute, puis écoute (sur iPhone, si l'écoute ne part pas toute seule : bouton « Répondre ») */
   function stkDemander(fin) {
     const t = STK.question?.texte || fin; if (!t) return;
-    try {
-      if (!window.speechSynthesis || STK.muet) { if (STK.question) $('[data-stk-repondre]')?.classList.add('pulse'); return; } speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; const vf = stkVoixFemme(); if (vf) u.voice = vf;
-      /* iPhone : un micro lancé tout seul après la voix reste sourd → on fait clignoter « Répondre » et on attend un appui */
-      if (STK.question && STK.auto !== false) u.onend = () => { if (!STK.question || stkRec) return; if (IOS_DICTEE || STK.muet) $('[data-stk-repondre]')?.classList.add('pulse'); else try { stkEcouter(); } catch { /* */ } };
-      speechSynthesis.speak(u);
-    } catch { /* */ }
+    if (STK.question) $('[data-stk-repondre]')?.classList.add('pulse');
+    if (STK.muet) return;
+    /* iPhone : un micro lancé tout seul après la voix reste sourd → « Répondre » clignote et on attend un appui */
+    stkParler(t, () => { if (!STK.question || stkRec || STK.auto === false || IOS_DICTEE || !SR_NAV) return; try { stkEcouter(); } catch { /* */ } });
   }
   /* photo du produit (Jean-Luc, 2026-12-06 : « savoir quelle tête il a » quand on fait travailler des extras) :
      réduite à 1400 px, envoyée, puis posée sur l'article */
@@ -8979,10 +8998,10 @@
   async function stkComprendre(texte, images = [], suite = false) {
     texte = String(texte || '').trim(); if (!texte && !images.length) return toast('Dites ou écrivez d’abord une phrase.', true);
     STK.phrase = texte; STK.fait = null; STK.rep = null;
-    const b = $('[data-stk-comprendre]'); if (b) { b.disabled = true; b.textContent = images.length ? '⏳ Je lis la facture…' : '⏳ Je réfléchis…'; }
+    const b = $('[data-stk-comprendre]'); if (b) { b.disabled = true; b.textContent = images.length ? '⏳ Je lis la facture…' : '⏳ Validation et contrôle…'; }
     try {
       const r = await api(A + '/stocks/dictee', { method: 'POST', body: { texte, images } });
-      if (r.type === 'question') { STK.rep = { texte: r.reponse, lignes: r.trouves }; STK.fiche = null; stkDire(r.reponse); }
+      if (r.type === 'question') { STK.rep = { texte: r.reponse, lignes: r.trouves, choix: r.choix }; STK.fiche = null; stkDire(r.reponse); }
       else { if (!suite) STK.passes = new Set(); STK.fiche = { ...r, phrase: texte || (images.length ? `Photo de facture (${images.length})` : ''), source: images.length ? 'photo' : 'voix', lignes: r.lignes.length ? r.lignes : [{ articleId: '', qte: '' }] }; stkSuivante(); if (STK.question) setTimeout(() => stkDemander(), 50); else stkDire(r.reponse); }
     } catch (e) { toast(e.message, true); }
     stkRedessine();
@@ -8993,12 +9012,12 @@
   function stkEcouter() {
     const SR = SR_NAV;
     if (stkRec) { stkRec.stop(); return; }
-    if (!SR) { $('[data-stk-repondre]')?.classList.remove('pulse'); const t = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); clavierSur(t); toast(STK.question ? AIDE_CLAVIER + ' Puis « OK ».' : AIDE_CLAVIER + ' Puis « ✨ Comprendre » : l’IA lit votre phrase.'); return; }
+    if (!SR) { $('[data-stk-repondre]')?.classList.remove('pulse'); const t = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); clavierSur(t); toast(STK.question ? AIDE_CLAVIER + ' Puis « OK ».' : AIDE_CLAVIER + ' Puis « ✅ Valider et contrôler » : l’IA lit votre phrase.'); return; }
     try { if (speechSynthesis?.speaking || speechSynthesis?.pending) speechSynthesis.cancel(); } catch { /* */ }
     $('[data-stk-repondre]')?.classList.remove('pulse');
     const rec = new SR(); stkRec = rec; let fin = '';
     rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    let aide = false; const sourd = () => { if (aide) return; aide = true; STK.muet = true; const ta = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); ta?.focus(); toast(STK.question ? 'Rien ne s’écrit ? Touchez la case réponse puis le micro 🎤 du clavier, et « OK ».' : 'Rien ne s’écrit ? Touchez la case puis le micro 🎤 du clavier pour dicter : l’IA comprend la phrase dès que vous touchez « ✨ Comprendre ».', true); };
+    let aide = false; const sourd = () => { if (aide) return; aide = true; STK.muet = true; const ta = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); ta?.focus(); toast(STK.question ? 'Rien ne s’écrit ? Touchez la case réponse puis le micro 🎤 du clavier, et « OK ».' : 'Rien ne s’écrit ? Touchez la case puis le micro 🎤 du clavier pour dicter : l’IA comprend la phrase dès que vous touchez « ✅ Valider et contrôler ».', true); };
     const veille = setTimeout(() => { if (stkRec === rec && !fin.trim()) { try { rec.stop(); } catch { /* */ } sourd(); } }, VEILLE_MS);
     rec.onresult = ev => { clearTimeout(veille); let t = ''; for (const r of ev.results) t += r[0].transcript; fin = t; const ta = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); if (ta) ta.value = t; };
     rec.onerror = ev => { toast(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le dans les réglages du navigateur, ou écrivez la phrase.' : 'Je n’ai pas bien entendu : réessayez.', true); };
@@ -9017,8 +9036,25 @@
   }
   stocks.after = () => {
     $$('[data-stk-go]').forEach(b => b.addEventListener('click', () => { if (STK.tab !== 'voix') { location.hash = '#/stocks/voix'; setTimeout(stkEcouter, 600); } else stkEcouter(); }));
-    $$('[data-stk-mic]').forEach(b => b.addEventListener('click', () => { if (b.closest('.stk-ok, .stk-fiche')) { STK.question = null; STK.fait = null; STK.fiche = null; STK.phrase = ''; stkRedessine(); } stkEcouter(); }));
-    $('[data-stk-comprendre]')?.addEventListener('click', () => stkComprendre($('[data-stk-phrase]').value));
+    $$('[data-stk-mic]').forEach(b => b.addEventListener('click', () => { stkDebloquer(); if (b.closest('.stk-ok, .stk-fiche')) { STK.question = null; STK.fait = null; STK.fiche = null; STK.phrase = ''; stkRedessine(); } stkEcouter(); }));
+    $('[data-stk-comprendre]')?.addEventListener('click', () => { stkDebloquer(); stkComprendre($('[data-stk-phrase]').value); });
+    /* croix dans la case : effacer la phrase et recommencer (Jean-Luc, 2026-12-06) */
+    { const ta = $('[data-stk-phrase]'), x = $('[data-stk-vider]'); ta?.addEventListener('input', () => { if (x) x.hidden = !ta.value; });
+      x?.addEventListener('click', () => { STK.phrase = ''; STK.rep = null; ta.value = ''; x.hidden = true; try { speechSynthesis?.cancel(); stkAudio.pause(); } catch { /* */ } const r = $('.stk-rep'); if (r) r.outerHTML = ''; ta.focus(); }); }
+    /* « stock global » : la personne choisit une catégorie, réponse sans IA */
+    $$('[data-stk-choix]').forEach(b => b.addEventListener('click', async () => {
+      stkDebloquer(); b.disabled = true;
+      try { const r = await api(A + '/stocks/question', { method: 'POST', body: { categorie: b.dataset.stkChoix } }); STK.rep = { texte: r.reponse, lignes: r.trouves, choix: r.choix }; stkDire(r.reponse); stkRedessine(); $('.stk-rep')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { b.disabled = false; toast(e.message, true); }
+    }));
+    /* croix sur un produit : l'effacer, après confirmation (Jean-Luc, 2026-12-06) */
+    $$('[data-stk-effacer]').forEach(b => b.addEventListener('click', async e => {
+      e.preventDefault(); e.stopPropagation();
+      const id = b.dataset.stkEffacer, nom = b.dataset.nom || 'ce produit';
+      if (!confirm(`Voulez-vous valider l’effacement de « ${nom} » ?\nIl disparaît du stock (les bons déjà faits restent dans l’historique).`)) return;
+      try { await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'DELETE' }); toast(`« ${nom} » est effacé.`); if (STK.rep?.lignes) STK.rep.lignes = STK.rep.lignes.filter(x => x !== id); STK.d = await api(A + '/stocks'); if (STK.tab === 'articles') render(); else stkRedessine(); }
+      catch (err) { toast(err.message, true); }
+    }));
     /* touche « retour » du clavier = Comprendre (pratique après la dictée du clavier de l'iPhone) */
     $('[data-stk-phrase]')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.value.trim()) { e.preventDefault(); e.target.blur(); stkComprendre(e.target.value); } });
     $$('[data-stk-ex]').forEach(b => b.addEventListener('click', () => { $('[data-stk-phrase]').value = b.dataset.stkEx; stkComprendre(b.dataset.stkEx); }));
@@ -9027,7 +9063,7 @@
       try { const imgs = []; for (const f of F) imgs.push(await stkPhotoJpeg(f)); await stkComprendre($('[data-stk-phrase]')?.value || '', imgs); }
       catch { toast('Cette photo ne s’ouvre pas : prenez-la en JPEG (ou faites une capture d’écran du PDF).', true); }
     });
-    $('[data-stk-repondre]')?.addEventListener('click', () => stkEcouter());
+    $('[data-stk-repondre]')?.addEventListener('click', () => { stkDebloquer(); stkEcouter(); });
     $('[data-stk-rep-ok]')?.addEventListener('click', () => { stkLireFiche(); stkRepondre($('[data-stk-rep-txt]').value); });
     $('[data-stk-rep-txt]')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); stkLireFiche(); stkRepondre(e.target.value); } });
     $('[data-stk-passer]')?.addEventListener('click', () => { const Q = STK.question; (STK.passes ||= new Set()).add(Q.champ === 'fournisseur' ? 'four' : Q.champ === 'emplacement' ? 'empl' + Q.i : Q.champ + Q.i); stkLireFiche(); stkSuivante(); stkRedessine(); stkDemander(); });
