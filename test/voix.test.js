@@ -32,3 +32,27 @@ test('voix : erreur Google expliquée simplement', async () => {
   assert.match(expliquer(r.detail), /activer « Cloud Text-to-Speech API »/);
   assert.match(expliquer('API key not valid. Please pass a valid API key.'), /clé GOOGLE_TTS_KEY/);
 });
+
+test('écoute mains libres : PCM 16 kHz envoyé à Google Speech-to-Text, texte rendu', async () => {
+  let envoi;
+  const V = creerVoix({ store: memoire(), env: { GOOGLE_TTS_KEY: 'x' }, log: {}, fetchFn: async (u, o) => { envoi = { u, b: JSON.parse(o.body) }; return { ok: true, status: 200, json: async () => ({ results: [{ alternatives: [{ transcript: '24 Coca au local 1' }] }, { alternatives: [{ transcript: 'question suivante' }] }] }) }; } });
+  const r = await V.transcrire(Buffer.alloc(32000));
+  assert.equal(r.texte, '24 Coca au local 1 question suivante');
+  assert.match(envoi.u, /speech\.googleapis\.com\/v1\/speech:recognize/);
+  assert.equal(envoi.b.config.encoding, 'LINEAR16'); assert.equal(envoi.b.config.sampleRateHertz, 16000); assert.equal(envoi.b.config.languageCode, 'fr-FR');
+  assert.equal((await V.transcrire(Buffer.alloc(100))).texte, '', 'trop court = bruit');
+  assert.equal((await creerVoix({ store: memoire(), env: {}, log: {} }).transcrire(Buffer.alloc(32000))).code, 404);
+  assert.match(expliquer('Cloud Speech-to-Text API has not been used in project 1 before or it is disabled', 'Cloud Speech-to-Text API'), /Speech-to-Text/);
+});
+
+test('écoute : mots de commande en fin de phrase', () => {
+  global.window = {}; global.document = {};
+  require('../public/js/ecoute.js');
+  const c = window.MGEcoute.commande;
+  assert.deepEqual(c('24 Coca au congel 2, question suivante.'), { cmd: 'suivant', reste: '24 Coca au congel 2' });
+  assert.deepEqual(c('Metro, c’est tout'), { cmd: 'suivant', reste: 'Metro' });
+  assert.equal(c('valider').cmd, 'valider');
+  assert.equal(c('Arrête la conversation').cmd, 'arret');
+  assert.deepEqual(c('la semaine suivante'), { cmd: '', reste: 'la semaine suivante' });
+  delete global.window; delete global.document;
+});

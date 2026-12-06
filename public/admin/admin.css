@@ -4379,3 +4379,9 @@ body.fige { overflow: hidden; }
 .stk-ent-total { font-size: 1.05rem; }
 .stk-ent .stk-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .stk-kpis a.stk-k-btn { text-decoration: none; color: inherit; }
+/* Gestion des stocks : conversation mains libres (public/js/ecoute.js) */
+.stk-conv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 4px}
+.stk-conv small{flex:1 1 220px}
+.stk-conv.on{flex-direction:column;align-items:stretch;background:#eef5ef;border:1px solid #b9d3bf;border-radius:14px;padding:12px 14px}
+.stk-conv.on p{margin:0}
+.stk-conv-etat{font-weight:600;font-size:1.05rem;color:#1d3b2f}
