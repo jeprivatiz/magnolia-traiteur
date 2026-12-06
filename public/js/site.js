@@ -78,7 +78,7 @@
     const vie = () => {
       if (fini || document.hidden || Date.now() - geste > 10 * 60e3 || Date.now() - signe < 50e3) return;
       signe = Date.now();
-      fetch('/api/admin/actions/presence', { method: 'POST', headers: { 'x-mg': '1' } }).then(r => { if (r.status === 401) { fini = true; document.cookie = 'mg_eq=; Path=/; Max-Age=0'; } }).catch(() => {});
+      fetch('/api/admin/actions/presence?z=site', { method: 'POST', headers: { 'x-mg': '1' } }).then(r => { if (r.status === 401) { fini = true; document.cookie = 'mg_eq=; Path=/; Max-Age=0'; } }).catch(() => {});
     };
     for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) addEventListener(ev, () => { geste = Date.now(); vie(); }, { passive: true, capture: true });
     setInterval(vie, 60e3);

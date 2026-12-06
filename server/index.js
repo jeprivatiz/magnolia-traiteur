@@ -1294,10 +1294,11 @@ async function createApp(opts = {}) {
   /* ---------- journal d'activité chaîné (toute modification se voit) ---------- */
   let auditQueue = Promise.resolve();
   function audit(ctx, op, p, resume = '') {
+    if (ctx && typeof ctx === 'object') ctx._note = true; /* la requête a déjà sa ligne : le filet ci-dessous n'en ajoute pas */
     auditQueue = auditQueue.then(async () => {
       const meta = (await store.get('_auditmeta/last')) || { hash: '0'.repeat(64), n: 0 };
       const n = meta.n + 1;
-      const row = { n, at: new Date().toISOString(), uid: ctx.uid, who: ctx.name || ctx.email || '', op, path: p, resume, prev: meta.hash };
+      const row = { n, at: new Date().toISOString(), uid: ctx.uid, who: (ctx.name || ctx.email || '') + (ctx.stockSeul ? ' (lien Stock)' : ''), op, path: p, resume, prev: meta.hash };
       row.hash = sha(JSON.stringify(row));
       await store.set('_audit/' + String(n).padStart(10, '0'), row);
       await store.set('_auditmeta/last', { hash: row.hash, n });
@@ -1315,7 +1316,8 @@ async function createApp(opts = {}) {
   const jourParis = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const presMem = new Map(); /* uid -> { cle, doc, ecrit } */
   let presQueue = Promise.resolve();
-  function presence(ctx, t = Date.now()) {
+  function presence(ctx, t = Date.now(), zone = '') {
+    const z = /^[a-z][a-z0-9-]{0,24}$/.test(zone) ? zone : 'autre';
     if (!ctx?.uid) return presQueue;
     presQueue = presQueue.then(async () => {
       const jour = jourParis(t), cle = '_presence/' + ctx.uid + '_' + jour;
@@ -1324,8 +1326,10 @@ async function createApp(opts = {}) {
       const d = m.doc, der = d.plages[d.plages.length - 1];
       d.who = ctx.name || ctx.email || d.who || '';
       let neuve = false;
-      if (der && t >= der[0] && t - der[1] <= PRES_PAUSE) der[1] = Math.max(der[1], t);
-      else if (!der || t > der[1]) { d.plages.push([t, t]); neuve = true; }
+      /* temps par rubrique (Jean-Luc, 2026-12-06 : « quel que soit l'endroit… commercial, gestion de stock ») */
+      const zones = d.zones || (d.zones = {});
+      if (der && t >= der[0] && t - der[1] <= PRES_PAUSE) { if (t > der[1]) zones[z] = (zones[z] || 0) + (t - der[1]); der[1] = Math.max(der[1], t); }
+      else if (!der || t > der[1]) { d.plages.push([t, t]); neuve = true; zones[z] = (zones[z] || 0) + 60e3; }
       if (neuve || t - m.ecrit >= PRES_ECRIT) { m.ecrit = t; await store.set(cle, d); }
     }).catch(e => log.error?.('[présence]', e.message));
     return presQueue;
@@ -1366,6 +1370,22 @@ async function createApp(opts = {}) {
     } catch (e) { next(e); }
   });
 
+  /* Filet du journal (Jean-Luc, 2026-12-06 : « tout ce qui sera fait, je veux absolument savoir ce que chacun a fait ») :
+     chaque ajout / modification / suppression réussi dans le back-office ou l'appli Stock est noté, même si sa route
+     n'écrit pas elle-même dans le journal. Les simples signes de vie et la voix lue ne sont pas notés. */
+  const RUBRIQUES = { devis: 'Devis', factures: 'Factures', clients: 'Contacts', entreprises: 'Entreprises', demandes: 'Demandes de devis', stocks: 'Gestion des stocks', produits: 'Catalogue', catalogue: 'Catalogue', rubriques: 'Catalogue', lieux: 'Lieux', site: 'Photos & textes du site', avis: 'Avis clients', blog: 'Blog', medias: 'Médiathèque', plateaux: 'Plateaux repas', prepa: 'Prépa de commande', 'prepa-kits': 'Prépa de commande', metro: 'Gestion des plateaux', promos: 'Offre promo', remarketing: 'Remarketing', 'relance-anniv': 'Relance anniversaire', tarifs: 'Tarif partenaire', agenda: 'Agenda', alertes: 'Gestion des alertes', entreprise: 'Mon entreprise', equipe: 'Équipe & activité', 'heures-sup': 'Heures de travail', ia: 'IA', voix: 'Voix', sources: 'Sources', 'micro-ondes': 'Micro-ondes', 'mandats-sepa': 'Mandats SEPA', 'comptes-demandes': 'Comptes clients' };
+  const SANS_FILET = /^\/api\/admin\/(actions\/presence|voix$|voix\/etat|stocks\/voix)/;
+  app.use((req, res, next) => {
+    if (!/^(POST|PUT|PATCH|DELETE)$/.test(req.method) || !req.path.startsWith('/api/admin/') || SANS_FILET.test(req.path)) return next();
+    const chemin = req.path, methode = req.method; /* figés ici : le routeur /api/admin raccourcit req.path ensuite */
+    res.on('finish', () => {
+      const ctx = req.ctx; if (!ctx?.uid || ctx._note || res.statusCode >= 400) return;
+      const seg = chemin.slice(11).split('/').filter(Boolean), cle = seg[0] === 'actions' ? seg[1] : seg[0];
+      const verbe = methode === 'DELETE' ? 'suppression' : methode === 'POST' ? 'action' : 'modification';
+      audit(ctx, `${RUBRIQUES[cle] || cle || 'back-office'} : ${verbe}`, chemin.slice(10));
+    });
+    next();
+  });
   const json = express.json({ limit: '2mb' });
   const sameSite = (req, res, next) => (req.get('x-mg') === '1' ? next() : res.status(403).json({ error: 'Requête refusée.' }));
   const isTeam = req => req.ctx.role === 'manager' || req.ctx.role === 'collab';
@@ -2120,7 +2140,7 @@ async function createApp(opts = {}) {
     if (/^\/(?:diffusion\/|ia\/diffusion-)/.test(p) && !dr.diffusion) return refus(res, 'diffusion');
     if (/^\/ia\/(?:seo|texte-produit)$/.test(p) && !dr.produits) return refus(res, 'produits');
     if (/^\/actions\/(?:journal|envois|remuneration(?:\/.*)?)$/.test(p) && !dr.equipe) return refus(res, 'equipe');
-    if (req.method !== 'GET' && p !== '/actions/presence') presence(req.ctx); /* une action compte aussi comme un signe de vie */
+    if (req.method !== 'GET' && p !== '/actions/presence') presence(req.ctx, Date.now(), req.ctx.stockSeul ? 'stocks' : String(req.get('x-mg-zone') || '')); /* une action compte aussi comme un signe de vie, dans la rubrique affichée */
     if (req.method !== 'GET') {
       const coll = p.split('/')[1];
       const besoin = { produits: 'produits', rubriques: 'produits', lieux: 'produits', avis: 'site', modeles: 'outils', pages: 'outils' }[coll];
@@ -4337,11 +4357,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const dansDates = j => (!du || j >= du) && (!au || j <= au);
     /* personnes : comptes de l'équipe, puis noms vus dans le journal (anciens comptes, actions automatiques) */
     const users = await store.list('_users');
-    const pers = new Map(users.map(u => [u.id, { cle: u.id, who: u.data.name || u.data.email || '', actions: 0, minutes: 0, jours: 0 }]));
+    const pers = new Map(users.map(u => [u.id, { cle: u.id, who: u.data.name || u.data.email || '', actions: 0, minutes: 0, jours: 0, zones: {} }]));
+    for (const { data: l } of await store.list('stockLiens')) if (l?.id && !l.compteId) pers.set('stock-' + l.id, { cle: 'stock-' + l.id, who: (l.nom || '') + ' (lien Stock)', actions: 0, minutes: 0, jours: 0, zones: {} });
     const lignes = [];
     for (const r of rows) {
       const cle = cleDe(r.uid, r.who), j = jourParis(r.at);
-      if (!pers.has(cle)) pers.set(cle, { cle, who: r.who || 'Système', actions: 0, minutes: 0, jours: 0 });
+      if (!pers.has(cle)) pers.set(cle, { cle, who: r.who || 'Système', actions: 0, minutes: 0, jours: 0, zones: {} });
       if (!dansDates(j)) continue;
       pers.get(cle).actions++;
       if (!qui || qui === cle) lignes.push(r);
@@ -4351,10 +4372,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (!d?.uid || !d.jour) continue;
       if (!depuis || d.jour < depuis) depuis = d.jour;
       if (!dansDates(d.jour)) continue;
-      let p = pers.get(d.uid); if (!p) pers.set(d.uid, p = { cle: d.uid, who: d.who || '', actions: 0, minutes: 0, jours: 0 });
+      let p = pers.get(d.uid); if (!p) pers.set(d.uid, p = { cle: d.uid, who: d.who || '', actions: 0, minutes: 0, jours: 0, zones: {} });
       const mn = minutesPresence(d);
       if (mn > 0) { p.minutes += mn; p.jours++; }
+      for (const [z, ms] of Object.entries(d.zones || {})) p.zones[z] = (p.zones[z] || 0) + ms;
     }
+    for (const p of pers.values()) p.zones = Object.fromEntries(Object.entries(p.zones).map(([z, ms]) => [z, Math.round(ms / 60e3)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]));
     const personnes = [...pers.values()].sort((a, b) => b.minutes - a.minutes || b.actions - a.actions || a.who.localeCompare(b.who, 'fr'));
     res.json({ intact, total: rows.length, nb: lignes.length, lignes: lignes.slice(-500).reverse(), personnes, depuis, du, au, qui });
   }));
@@ -4386,7 +4409,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     res.json({ ok: true, montants });
   }));
   /* signe de vie envoyé par la page du back-office tant que la personne s'en sert */
-  A.post('/actions/presence', sameSite, wrap(async (req, res) => { await presence(req.ctx); res.json({ ok: true }); }));
+  A.post('/actions/presence', sameSite, wrap(async (req, res) => { await presence(req.ctx, Date.now(), req.ctx.stockSeul ? 'stocks' : String(req.query.z || '')); res.json({ ok: true }); }));
   A.get('/actions/envois', wrap(async (req, res) => res.json({ live: brevo.live, envois: (await store.list('_outbox')).map(d => d.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100) })));
 
   /* photos et vidéos : envoyées depuis le back-office, rangées hors du dossier de l'application */

@@ -25,7 +25,7 @@
   /* lien « application » de la gestion des stocks (/stock/<jeton>, server/stock-lien.js) : chaque appel le dit au serveur */
   const STOCK_APP = /^\/stock\//.test(location.pathname);
   /* chaque appel dit d'où il vient : le lien Stock (x-mg-app: stock) ou le back-office (x-mg-app: admin, jamais pris pour le lien Stock) */
-  { const f0 = window.fetch.bind(window), appli = STOCK_APP ? 'stock' : 'admin'; window.fetch = (u, o = {}) => (String(u).startsWith('/api/') ? f0(u, { ...o, headers: { ...(o.headers || {}), 'x-mg-app': appli } }) : f0(u, o)); }
+  { const f0 = window.fetch.bind(window), appli = STOCK_APP ? 'stock' : 'admin'; window.fetch = (u, o = {}) => (String(u).startsWith('/api/') ? f0(u, { ...o, headers: { ...(o.headers || {}), 'x-mg-app': appli, 'x-mg-zone': STOCK_APP ? 'stocks' : (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'accueil') } }) : f0(u, o)); }
   async function api(url, { method = 'GET', body, form } = {}) {
     const r = await fetch(url, { method, headers: form ? { 'x-mg': '1' } : { 'content-type': 'application/json', 'x-mg': '1' }, body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
     verifierVersion(r.headers.get('x-version'));
@@ -41,7 +41,8 @@
   const signeDeVie = () => {
     if (typeof session === 'undefined' || !session || document.hidden || Date.now() - dernierGeste > 10 * 60e3 || Date.now() - dernierSigne < 50e3) return;
     dernierSigne = Date.now();
-    fetch(A + '/actions/presence', { method: 'POST', headers: { 'x-mg': '1' } }).catch(() => {});
+    const z = STOCK_APP ? 'stocks' : (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'accueil');
+    fetch(A + '/actions/presence?z=' + encodeURIComponent(z), { method: 'POST', headers: { 'x-mg': '1' } }).catch(() => {});
   };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove']) addEventListener(ev, () => { dernierGeste = Date.now(); signeDeVie(); }, { passive: true, capture: true });
   setInterval(signeDeVie, 60e3);
@@ -8014,6 +8015,9 @@
       <label>Du<input type="date" data-jdu value="${esc(jrnF.du)}"></label><label>Au<input type="date" data-jau value="${esc(jrnF.au)}"></label>
       <div class="jrn-per">${Object.keys(PERIODES).map(k => `<button type="button" class="chip-mod${k === actif ? ' on' : ''}" data-jper="${k}">${PER_NOMS[k]}</button>`).join('')}</div></div>`;
   };
+  /* temps par rubrique : noms du menu (Jean-Luc, 2026-12-06) */
+  const zoneNom = z => z === 'accueil' ? 'Tableau de bord' : z === 'site' ? 'Site internet' : z === 'autre' ? 'Autre' : z === 'crm' ? 'CRM' : (MENU.find(m => m[0] === z) || [, z])[1];
+  const zonesHtml = zs => { const l = Object.entries(zs || {}); return l.length ? `<div class="jrn-zones">${l.slice(0, 8).map(([z, m]) => `<span>${esc(zoneNom(z))} <b>${duree(m)}</b></span>`).join('')}</div>` : ''; };
   const journalRes = j => {
     const lst = j.personnes.filter(p => (p.minutes || p.actions) && (!jrnF.qui || p.cle === jrnF.qui));
     const tot = lst.reduce((s, p) => s + p.minutes, 0);
@@ -8022,8 +8026,8 @@
     let jour = '';
     const lignes = j.lignes.map(l => { const d = jourIci(new Date(l.at)); const tete = d !== jour ? `<li class="jrn-jour">${esc(dateFr(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : ''; jour = d; return tete + `<li><time>${new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time> <b>${esc(l.who)}</b> ${esc(l.op)} <small>${esc(l.resume || l.path)}</small></li>`; }).join('');
     return `<div class="jrn-temps"><h3>⏱ Temps passé sur le back-office et le site <small class="muted">${esc(periode)}</small></h3>
-      ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b></td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
-      <p class="muted sm">C’est une estimation : le temps compte quand la personne se sert du back-office, ou du site en étant connectée, (clic, frappe, défilement) avec la page affichée à l’écran ; après 10 minutes sans aucun geste, le compteur s’arrête. Le temps passé ailleurs (brochure, téléphone, e-mails) ne peut pas être vu. Compté depuis le ${esc(depuis)} (avant, ce n’était pas enregistré).</p></div>
+      ${lst.length ? `<table class="jrn-tab"><thead><tr><th>Personne</th><th>Temps</th><th>Jours</th><th>Actions</th></tr></thead><tbody>${lst.map(p => `<tr data-jqui="${esc(p.cle)}"${p.cle === jrnF.qui ? ' class="on"' : ''}><td><b>${esc(p.who || 'Sans nom')}</b>${zonesHtml(p.zones)}</td><td class="jrn-h">${duree(p.minutes)}</td><td>${p.jours || '—'}</td><td>${p.actions || '—'}</td></tr>`).join('')}</tbody>${lst.length > 1 ? `<tfoot><tr><td>Total</td><td class="jrn-h">${duree(tot)}</td><td></td><td>${lst.reduce((s, p) => s + p.actions, 0)}</td></tr></tfoot>` : ''}</table>` : '<p class="muted sm">Personne n’a utilisé le back-office sur cette période.</p>'}
+      <p class="muted sm">C’est une estimation : le temps compte quand la personne se sert du back-office, ou du site en étant connectée, (clic, frappe, défilement) avec la page affichée à l’écran ; après 10 minutes sans aucun geste, le compteur s’arrête. Sous chaque nom : le temps passé dans chaque rubrique (Devis, Gestion des stocks…), compté depuis le 6 décembre 2026. Le temps passé ailleurs (brochure, téléphone, e-mails) ne peut pas être vu. Compté depuis le ${esc(depuis)} (avant, ce n’était pas enregistré).</p></div>
       <h3 class="jrn-nb">${j.nb} action${j.nb > 1 ? 's' : ''}${j.nb > j.lignes.length ? ` <small class="muted">(les ${j.lignes.length} plus récentes affichées)</small>` : ''}</h3>
       <ul class="journal">${lignes || '<li class="muted">Aucune action sur cette période.</li>'}</ul>`;
   };
@@ -9248,25 +9252,31 @@
 
   /* --- 📱 Lien application (administrateurs) : créer, envoyer par SMS, refaire, retirer --- */
   async function stkLiens() {
-    const L = await api(A + '/stocks/liens');
-    const ligne = l => `<article class="stk-lien-c" data-sl="${esc(l.id)}"><div><b>${esc(l.nom)}</b><small class="muted">${l.portable ? '📱 ' + esc(l.portable) + ' · ' : ''}créé le ${esc(dateFr(String(l.at).slice(0, 10)))}${l.envoyeLe ? ' · envoyé par SMS le ' + esc(dateFr(String(l.envoyeLe).slice(0, 10))) : ''}</small></div>
+    const [L, EQ] = await Promise.all([api(A + '/stocks/liens'), api(A + '/actions/equipe').catch(() => [])]);
+    STK.equipe = EQ;
+    const ligne = l => `<article class="stk-lien-c" data-sl="${esc(l.id)}"><div><b>${esc(l.nom)}</b><small class="muted">${l.compte ? '👤 compte de l’équipe · ' : ''}${l.email ? '✉ ' + esc(l.email) + ' · ' : ''}${l.portable ? '📱 ' + esc(l.portable) + ' · ' : ''}créé le ${esc(dateFr(String(l.at).slice(0, 10)))}${l.envoyeLe ? ' · envoyé par SMS le ' + esc(dateFr(String(l.envoyeLe).slice(0, 10))) : ''}${l.envoyeMailLe ? ' · envoyé par e-mail le ' + esc(dateFr(String(l.envoyeMailLe).slice(0, 10))) : ''}</small></div>
       <div class="stk-lien-url"><input readonly value="${esc(l.lien)}" data-sl-url><button type="button" class="btn sm ghost" data-sl-copier>📋 Copier</button><a class="btn sm ghost" href="${esc(l.lien)}" target="_blank" rel="noopener">Ouvrir</a></div>
-      <p class="stk-act"><label>Portable<input data-sl-tel inputmode="tel" value="${esc(l.portable || '')}" placeholder="06 12 34 56 78"></label><button type="button" class="btn sm" data-sl-sms>💬 Envoyer par SMS</button><button type="button" class="btn sm ghost" data-sl-nouveau>🔄 Nouveau lien</button><button type="button" class="btn sm ghost stk-em-x" data-sl-retirer>🗑 Retirer</button></p></article>`;
+      <p class="stk-act"><label>Portable<input data-sl-tel inputmode="tel" value="${esc(l.portable || '')}" placeholder="06 12 34 56 78"></label><button type="button" class="btn sm" data-sl-sms>💬 Envoyer par SMS</button><label>E-mail<input data-sl-mail type="email" value="${esc(l.email || '')}" placeholder="prenom@exemple.fr"></label><button type="button" class="btn sm" data-sl-envmail>✉ Envoyer par e-mail</button><button type="button" class="btn sm ghost" data-sl-nouveau>🔄 Nouveau lien</button><button type="button" class="btn sm ghost stk-em-x" data-sl-retirer>🗑 Retirer</button></p></article>`;
     return `<section class="box"><h2>Lien application <small class="muted">(${L.length})</small></h2>
-      <p class="muted sm">Un lien personnel pour la personne qui s’occupe du stock : elle ouvre la Gestion des stocks comme une application (à mettre sur l’écran d’accueil de son iPhone), <b>sans rien voir d’autre du back-office</b> (ni clients, ni devis, ni factures). Son nom est noté sur chaque entrée et sortie. « Nouveau lien » coupe l’ancien ; « Retirer » coupe l’accès tout de suite.</p>
-      <div class="stk-tete"><label>Prénom<input data-sl-prenom placeholder="ex. Karim"></label><label>Nom<input data-sl-nom placeholder="ex. BENALI"></label><label>Portable <small class="muted">(pour l’envoyer par SMS)</small><input data-sl-portable inputmode="tel" placeholder="06 12 34 56 78"></label><button type="button" class="btn or" data-sl-creer>＋ Créer le lien</button></div></section>
+      <p class="muted sm">Un lien personnel pour la personne qui s’occupe du stock : elle ouvre la Gestion des stocks comme une application (à mettre sur l’écran d’accueil de son iPhone), <b>sans rien voir d’autre du back-office</b> (ni clients, ni devis, ni factures). Son nom est noté sur chaque entrée et sortie, et tout ce qu’elle fait (et son temps passé) apparaît dans Équipe &amp; activité › Journal d’activité. <b>Un lien par personne</b> : un lien transféré à quelqu’un d’autre noterait tout au nom de la personne du lien. « Nouveau lien » coupe l’ancien ; « Retirer » coupe l’accès tout de suite.</p>
+      <div class="stk-tete">${(STK.equipe || []).length ? `<label>Quelqu’un de l’équipe ?<select data-sl-eq><option value="">— Nouvelle personne —</option>${STK.equipe.map(u => `<option value="${esc(u.id)}">${esc(u.nom || u.email)}</option>`).join('')}</select></label>` : ''}<label>Prénom<input data-sl-prenom placeholder="ex. Karim"></label><label>Nom<input data-sl-nom placeholder="ex. BENALI"></label><label>E-mail<input data-sl-email type="email" placeholder="karim@exemple.fr"></label><label>Portable <small class="muted">(pour l’envoyer par SMS)</small><input data-sl-portable inputmode="tel" placeholder="06 12 34 56 78"></label><button type="button" class="btn or" data-sl-creer>＋ Créer le lien</button></div></section>
       <div class="stk-liens">${L.map(ligne).join('') || '<section class="box"><p class="muted">Aucun lien pour l’instant.</p></section>'}</div>`;
   }
   async function stkLiensRecharger(msg) { if (msg) toast(msg); $('.content').innerHTML = page('Gestion des stocks', STK_ENTETE, $('.content .stk-menu').outerHTML + stkDl() + await stkLiens()); stocks.after(); }
   function stkLiensAfter() {
+    /* choisir quelqu’un de l’équipe remplit la fiche (même e-mail = même personne dans le journal) */
+    $('[data-sl-eq]')?.addEventListener('change', e => { const u = (STK.equipe || []).find(x => x.id === e.target.value); if (!u) return; const [p0, ...n0] = String(u.nom || '').split(' ');
+      $('[data-sl-prenom]').value = u.prenom || p0 || ''; $('[data-sl-nom]').value = u.nomFamille || n0.join(' ').toUpperCase(); $('[data-sl-email]').value = u.email || ''; $('[data-sl-portable]').value = u.portable || ''; });
     $('[data-sl-creer]')?.addEventListener('click', async () => {
       const prenom = $('[data-sl-prenom]').value.trim(); if (!prenom) { toast('Tapez le prénom de la personne.', true); $('[data-sl-prenom]').focus(); return; }
-      try { const l = await api(A + '/stocks/liens', { method: 'POST', body: { prenom, nomFamille: $('[data-sl-nom]').value, portable: $('[data-sl-portable]').value } }); await stkLiensRecharger(`Lien créé pour ${l.nom}.`); } catch (e) { toast(e.message, true); }
+      if (!$('[data-sl-nom]').value.trim()) { toast('Tapez le nom de la personne : tout ce qu’elle fera sera noté à son nom.', true); $('[data-sl-nom]').focus(); return; }
+      try { const l = await api(A + '/stocks/liens', { method: 'POST', body: { prenom, nomFamille: $('[data-sl-nom]').value, email: $('[data-sl-email]').value, portable: $('[data-sl-portable]').value } }); await stkLiensRecharger(`Lien créé pour ${l.nom}.`); } catch (e) { toast(e.message, true); }
     });
     $$('[data-sl]').forEach(c => {
       const id = c.dataset.sl, nom = $('b', c).textContent;
       $('[data-sl-copier]', c).onclick = async () => { const u = $('[data-sl-url]', c); try { await navigator.clipboard.writeText(u.value); } catch { u.select(); document.execCommand?.('copy'); } toast('Lien copié.'); };
       $('[data-sl-sms]', c).onclick = async () => { try { await api(A + '/stocks/liens/' + id + '/sms', { method: 'POST', body: { portable: $('[data-sl-tel]', c).value } }); await stkLiensRecharger(`Lien envoyé par SMS à ${nom}.`); } catch (e) { toast(e.message, true); } };
+      $('[data-sl-envmail]', c).onclick = async () => { try { await api(A + '/stocks/liens/' + id + '/email', { method: 'POST', body: { email: $('[data-sl-mail]', c).value } }); await stkLiensRecharger(`Lien envoyé par e-mail à ${nom}.`); } catch (e) { toast(e.message, true); } };
       $('[data-sl-nouveau]', c).onclick = async () => { if (!confirm(`Faire un nouveau lien pour ${nom} ?\nL’ancien lien ne marchera plus : il faudra lui envoyer le nouveau.`)) return; try { await api(A + '/stocks/liens/' + id + '/nouveau', { method: 'POST', body: {} }); await stkLiensRecharger('Nouveau lien prêt : envoyez-le.'); } catch (e) { toast(e.message, true); } };
       $('[data-sl-retirer]', c).onclick = async () => { if (!confirm(`Retirer l’accès de ${nom} à la gestion des stocks ?\nSon lien ne marchera plus. Ce qu’elle a enregistré reste.`)) return; try { await api(A + '/stocks/liens/' + id, { method: 'DELETE' }); await stkLiensRecharger(`Accès de ${nom} retiré.`); } catch (e) { toast(e.message, true); } };
     });
