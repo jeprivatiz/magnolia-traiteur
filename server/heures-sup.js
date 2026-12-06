@@ -83,6 +83,8 @@ function totaux(liste) {
 
 const crypto = require('crypto');
 const { normTel } = require('./import-clients');
+const { ecrireXlsx } = require('./tableur');
+const { isEmail } = require('./brevo');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nouveauJeton = () => crypto.randomBytes(18).toString('base64url');
 
@@ -303,6 +305,96 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     if (r.erreur) return res.status(400).json({ error: r.erreur });
     res.json({ ok: true, ...r });
   }));
+
+  /* ---------- Récapitulatif (Jean-Luc, 2026-12-06) : période au choix, détail jour par jour, Excel, PDF (impression),
+     envoi par e-mail (Excel joint) ou par SMS (lien de consultation, lecture seule, 90 jours) ---------- */
+  const bornesOk = q => { const du = String(q?.du || ''), au = String(q?.au || ''); return dateOk(du) && dateOk(au) && du <= au ? { du, au } : null; };
+  const recapDe = async (uid, { du, au }) => {
+    const liste = (await tout()).filter(x => x.uid === uid && x.date >= du && x.date <= au)
+      .sort((a, b) => a.date.localeCompare(b.date) || String(a.debut).localeCompare(String(b.debut)))
+      .map(({ uid: _u, ...x }) => x);
+    return { du, au, liste, nb: liste.length, minutes: liste.reduce((s, x) => s + (x.minutes || 0), 0), jours: new Set(liste.map(x => x.date)).size };
+  };
+  const xlsxDe = (nom, r) => ecrireXlsx([{ nom: 'Heures de travail', largeurs: [22, 9, 9, 10, 50, 50], lignes: [
+    ['Jour', 'Début', 'Fin', 'Durée', 'Travail effectué', 'Observation'],
+    ...r.liste.map(x => [dateLongue(x.date), x.debut.replace(':', ' h '), x.fin.replace(':', ' h '), duree(x.minutes), x.quoi || '', x.observation || '']),
+    [], ['Total', '', '', duree(r.minutes), `${r.nb} fiche${r.nb > 1 ? 's' : ''}, ${r.jours} jour${r.jours > 1 ? 's' : ''} travaillé${r.jours > 1 ? 's' : ''} — ${nom}`, ''],
+  ] }]);
+  const nomFichier = (nom, r) => `heures-${String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase()}-${r.du}-au-${r.au}.xlsx`;
+  const avecJeton = fn => wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    if (!p) return res.status(404).json({ error: 'Lien invalide ou coupé : demandez un nouveau lien à votre responsable.' });
+    const b = bornesOk(req.method === 'GET' ? req.query : req.body);
+    if (!b) return res.status(400).json({ error: 'Choisissez une période (du … au …).' });
+    return fn(req, res, p, await recapDe(p.uid, b));
+  });
+  app.get('/api/heures/:t/recap', avecJeton(async (req, res, p, r) => noStore(res).json({ nom: p.u.name || '', ...r })));
+  app.get('/api/heures/:t/recap.xlsx', avecJeton(async (req, res, p, r) => {
+    noStore(res).set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="${nomFichier(p.u.name || 'moi', r)}"`).send(xlsxDe(p.u.name || '', r));
+  }));
+  app.get('/api/heures/:t/recap/page', avecJeton(async (req, res, p, r) => {
+    noStore(res).type('html').send(pageRecap({ nom: p.u.name || '', ...r, xlsx: `/api/heures/${encodeURIComponent(req.params.t)}/recap.xlsx?du=${r.du}&au=${r.au}` }));
+  }));
+  /* lien de consultation à envoyer (lecture seule : ne permet pas de déclarer) */
+  app.get('/heures-recap/:id', wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const s = /^[\w-]{16,40}$/.test(id) ? await store.get('hsPartages/' + id) : null;
+    noStore(res).type('html');
+    if (!s || Date.parse(s.expire) < Date.now()) return res.status(404).send(pageRecap({ introuvable: true }));
+    const r = await recapDe(s.uid, s);
+    res.send(pageRecap({ nom: s.nom, ...r, xlsx: '/heures-recap/' + id + '/excel' }));
+  }));
+  app.get('/heures-recap/:id/excel', wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const s = /^[\w-]{16,40}$/.test(id) ? await store.get('hsPartages/' + id) : null;
+    if (!s || Date.parse(s.expire) < Date.now()) return res.status(404).end();
+    const r = await recapDe(s.uid, s);
+    noStore(res).set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="${nomFichier(s.nom, r)}"`).send(xlsxDe(s.nom, r));
+  }));
+  const envois = new Map(); /* 20 envois par heure et par personne, au plus */
+  app.post('/api/heures/:t/recap/envoyer', sameSite, json, avecJeton(async (req, res, p, r) => {
+    const canal = req.body?.canal === 'sms' ? 'sms' : 'email', dest = String(req.body?.dest || '').trim();
+    const h = Math.floor(Date.now() / 36e5), e = envois.get(p.uid), n = e && e.h === h ? e.n + 1 : 1;
+    if (n > 20) return res.status(429).json({ error: 'Trop d’envois pour cette heure : réessayez plus tard.' });
+    const nom = p.u.name || '', per = `du ${dateCourte(r.du)} au ${dateCourte(r.au)}`;
+    const resume = `${r.nb} fiche${r.nb > 1 ? 's' : ''}, ${r.jours} jour${r.jours > 1 ? 's' : ''}, ${duree(r.minutes)} au total`;
+    if (canal === 'email') {
+      if (!isEmail(dest)) return res.status(400).json({ error: 'Écrivez une adresse e-mail valide.' });
+      envois.set(p.uid, { h, n });
+      const x = await brevo.sendEmail({ to: dest, subject: `Heures de travail de ${nom} ${per}`, replyTo: isEmail(p.u.email) ? p.u.email : undefined,
+        html: `<div style="font-family:Arial,sans-serif;color:#1d2a22"><p>Bonjour,</p><p>Voici le récapitulatif des heures de travail de <b>${esc(nom)}</b> ${per} : <b>${esc(resume)}</b>. Le fichier Excel est joint.</p>${tableRecap(r)}<p style="color:#5d6a62;font-size:13px">Magnolia Traiteur</p></div>`,
+        text: `Heures de travail de ${nom} ${per} : ${resume}.\n` + r.liste.map(x => `${dateLongue(x.date)} ${x.debut}-${x.fin} (${duree(x.minutes)}) : ${x.quoi}${x.observation ? ' — Observation : ' + x.observation : ''}`).join('\n'),
+        attachment: [{ name: nomFichier(nom, r), content: xlsxDe(nom, r).toString('base64') }] }).catch(err => ({ error: err.message }));
+      if (x?.error || x?.skipped) return res.status(502).json({ error: 'E-mail non envoyé : ' + (x.error || x.skipped) });
+      audit(ctxDe(p.uid, p.u), 'récapitulatif d’heures envoyé par e-mail', 'heuresSup', `${nom} ${per} → ${dest}`);
+      return res.json({ ok: true, live: !!brevo.live });
+    }
+    const tel = normTel(dest);
+    if (!tel?.ok) return res.status(400).json({ error: 'Écrivez un numéro de portable valide (ex. 06 12 34 56 78).' });
+    envois.set(p.uid, { h, n });
+    const id = crypto.randomBytes(15).toString('base64url');
+    await store.set('hsPartages/' + id, { uid: p.uid, nom, du: r.du, au: r.au, createdAt: new Date().toISOString(), expire: new Date(Date.now() + 90 * 864e5).toISOString(), dest: tel.tel });
+    const x = await brevo.sendSms({ to: tel.tel, content: `Magnolia Traiteur : heures de travail de ${nom} ${per} : ${resume}. Détail : ${SITE}/heures-recap/${id}` }).catch(err => ({ error: err.message }));
+    if (x?.error || x?.skipped) return res.status(502).json({ error: 'SMS non envoyé : ' + (x.error || x.skipped) });
+    audit(ctxDe(p.uid, p.u), 'récapitulatif d’heures envoyé par SMS', 'hsPartages/' + id, `${nom} ${per} → ${tel.tel}`);
+    res.json({ ok: true, live: !!brevo.live });
+  }));
+}
+
+/* ---------- récapitulatif imprimable (PDF via « Imprimer ») : page du lien personnel ou lien de consultation envoyé par SMS ---------- */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const dateLongue = d => { const [y, m, j] = d.split('-'); return `${JOURS[jourSem(d)]} ${+j} ${MOIS[+m - 1]} ${y}`; };
+const dateCourte = d => d.split('-').reverse().join('/');
+const tableRecap = r => `<table class="rt" style="border-collapse:collapse;width:100%;font-size:14px"><tr style="background:#f3ebdd;color:#1f3b2d">${['Jour', 'Horaires', 'Durée', 'Travail effectué', 'Observation'].map(t => `<th style="text-align:left;padding:7px;border-bottom:2px solid #d9c79a">${t}</th>`).join('')}</tr>${r.liste.map(x => `<tr>${[dateLongue(x.date), x.debut.replace(':', ' h ') + ' → ' + x.fin.replace(':', ' h '), duree(x.minutes), x.quoi || '', x.observation || ''].map((v, i) => `<td style="padding:7px;border-bottom:1px solid #e7ebe8;vertical-align:top${i < 3 ? ';white-space:nowrap' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="5" style="padding:7px">Aucune fiche sur cette période.</td></tr>'}<tr style="font-weight:bold;color:#1f3b2d"><td style="padding:7px">Total</td><td style="padding:7px">${r.nb} fiche${r.nb > 1 ? 's' : ''}</td><td style="padding:7px">${duree(r.minutes)}</td><td colspan="2" style="padding:7px">${r.jours} jour${r.jours > 1 ? 's' : ''} travaillé${r.jours > 1 ? 's' : ''}</td></tr></table>`;
+function pageRecap({ nom = '', du, au, liste = [], nb = 0, minutes = 0, jours = 0, xlsx = '', introuvable = false }) {
+  const tete = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Heures de travail${nom ? ' · ' + esc(nom) : ''}</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#f6f1e6;color:#1d2a22;font:15px/1.45 Poppins,system-ui,sans-serif}header{background:#1f3b2d;color:#fff;padding:18px;border-bottom:3px solid #b8913a}header small{color:#e8d7a9;letter-spacing:.08em;text-transform:uppercase;font-size:12px}h1{font:600 22px Jost,sans-serif;margin:4px 0 0}main{max-width:900px;margin:0 auto;padding:16px}.carte{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(31,59,45,.08);overflow-x:auto}.res{font-weight:600;color:#1f3b2d;margin:0 0 12px}.btns{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}.btns a,.btns button{font:600 15px Poppins,sans-serif;border:0;border-radius:12px;padding:11px 14px;background:#1f3b2d;color:#fff;text-decoration:none;cursor:pointer}.btns .or{background:#b8913a}@media (max-width:640px){.rt tr:first-child{display:none}.rt,.rt tbody,.rt tr,.rt td{display:block;width:auto!important}.rt tr{border-bottom:1px solid #e7ebe8;padding:8px 0}.rt td{border:0!important;padding:1px 0!important;white-space:normal!important}.rt td:first-child{font-weight:600;color:#1f3b2d}.rt td:first-child::first-letter{text-transform:uppercase}}@media print{.btns{display:none}header{background:none;color:#1d2a22;border:0;padding:0 0 8px}header small{color:#5d6a62}body{background:#fff}.carte{box-shadow:none;padding:0}}</style></head><body>`;
+  if (introuvable) return tete + `<header><small>Magnolia Traiteur</small><h1>Récapitulatif introuvable</h1></header><main><div class="carte"><p>Ce lien n’existe pas ou a expiré (90 jours). Demandez à la personne de vous le renvoyer.</p></div></main></body></html>`;
+  return tete + `<header><small>Magnolia Traiteur · heures de travail</small><h1>${esc(nom)} · du ${dateCourte(du)} au ${dateCourte(au)}</h1></header><main>
+<p class="res">${nb} fiche${nb > 1 ? 's' : ''} · ${jours} jour${jours > 1 ? 's' : ''} travaillé${jours > 1 ? 's' : ''} · ${duree(minutes)} au total</p>
+<div class="btns"><button type="button" onclick="window.print()">🖨 Imprimer ou enregistrer en PDF</button>${xlsx ? `<a class="or" href="${esc(xlsx)}">⬇️ Fichier Excel</a>` : ''}</div>
+<div class="carte">${tableRecap({ liste, nb, minutes, jours })}</div></main></body></html>`;
 }
 
 /* page de la mini-application (téléphone d'abord, installable sur l'écran d'accueil) */
@@ -313,14 +405,14 @@ function pageMobile({ jeton = '', nom = '', invalide = false }) {
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--vert:#1f3b2d;--vert2:#2d5640;--creme:#f6f1e6;--or:#b8913a;--txt:#1d2a22;--gris:#5d6a62;--rouge:#b3261e}
-*{box-sizing:border-box}html,body{margin:0}body{background:var(--creme);color:var(--txt);font:16px/1.45 Poppins,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}body{background:var(--creme);color:var(--txt);font:16px/1.45 Poppins,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
 header{background:var(--vert);color:#fff;padding:22px 18px 18px;border-bottom:3px solid var(--or)}header small{color:#e8d7a9;letter-spacing:.08em;text-transform:uppercase;font-size:12px}header h1{font:600 24px/1.2 Jost,sans-serif;margin:4px 0 0}
 main{padding:16px;max-width:520px;margin:0 auto}.carte{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(31,59,45,.08);margin-bottom:16px}
 h2{font:600 18px Jost,sans-serif;margin:0 0 10px;color:var(--vert)}label{display:block;font-weight:500;margin:12px 0 6px}
 input,select,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border:2px solid #cfd8d2;border-radius:12px;background:#fbfdfb;color:var(--txt);-webkit-appearance:none;appearance:none}
 select{background:#fbfdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231f3b2d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vert2);box-shadow:0 0 0 3px rgba(45,86,64,.15)}textarea{min-height:110px;resize:vertical}
-.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux>div{min-width:0}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
 .duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
 button{font:600 17px Poppins,sans-serif;border:0;border-radius:14px;padding:15px;width:100%;cursor:pointer}.go{background:var(--vert);color:#fff;margin-top:16px}.go:disabled{opacity:.6}
 .micro{width:auto;padding:8px 12px;font-size:14px;background:#efe6cf;color:var(--vert);border-radius:10px;margin-top:8px}.micro.on{background:var(--rouge);color:#fff}
@@ -329,7 +421,7 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:500;padding:0;mar
 .tache{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border:2px solid #cfd8d2;border-radius:12px;background:#fbfdfb;font-weight:400}
 .tache input{width:22px;height:22px;flex:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--vert);margin:0;padding:0}.tache.on{border-color:var(--vert2);background:#eaf3ec}
 #autreBloc input{margin-top:6px}
-.autre-jour{display:block;margin-top:10px;background:var(--vert);color:#fff;font-size:16px;padding:12px}
+.autre-jour{display:block;margin-top:10px;background:var(--vert);color:#fff;font-size:16px;padding:12px}.voir-recap{background:var(--or)}
 .recap{width:100%;border-collapse:collapse;font-size:15px}.recap th{text-align:left;font-weight:500;padding:8px 0;border-top:1px solid #e7ebe8}.recap td{padding:8px 0 8px 8px;border-top:1px solid #e7ebe8;text-align:right;color:var(--gris)}.recap tr:first-child th,.recap tr:first-child td{border-top:0}.recap b{color:var(--vert);font-size:17px}.dur{color:var(--vert)}
 .dire{background:#f1ecdf;border-radius:14px;padding:12px;margin-bottom:6px;text-align:center}.dire-btn{background:var(--or);color:#fff;font-size:19px;padding:16px}.dire-btn.on{background:var(--rouge)}.dire-aide{font-size:13px;color:var(--gris);margin:8px 0 0}
 #phrase{margin-top:10px;min-height:70px}#dmsg{font-size:14px;margin-top:8px}
@@ -348,6 +440,9 @@ body.fige{overflow:hidden}
 .g-dl{margin:8px 0 6px;background:#fff;border-radius:14px;padding:4px 14px}.g-dl dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--or);font-weight:600;margin-top:10px}.g-dl dd{margin:2px 0 10px;font-weight:500}
 @keyframes mgPulse{0%,100%{box-shadow:0 0 0 0 rgba(184,145,58,.55)}50%{box-shadow:0 0 0 10px rgba(184,145,58,0)}}.dire-btn.pulse{animation:mgPulse 1.4s ease-in-out infinite}
 .g-corr{background:#fff;border:2px solid #cfd8d2;color:var(--vert);margin-top:10px;font-size:16px;padding:13px}
+.rzone{margin-top:14px;border-top:1px solid #e7ebe8;padding-top:4px}.rres{font-weight:600;color:var(--vert);margin:14px 0 6px}.rdet-l{list-style:none;margin:0;padding:0}
+.ract{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ract a,.ract button{display:block;text-align:center;font:600 15px Poppins,sans-serif;padding:12px 8px;border-radius:12px;background:#fff;border:2px solid #cfd8d2;color:var(--vert);text-decoration:none;width:100%}.ract .on{border-color:var(--vert);background:#eaf3ec}
+#renvoi{margin-top:10px}#renvoi .go{margin-top:10px}
 .suppr{width:auto;background:none;color:var(--rouge);font-size:14px;padding:4px 6px}.total{font-size:15px;color:var(--gris);margin:0 0 6px}.astuce{font-size:13px;color:var(--gris);text-align:center;margin-top:6px}
 </style></head><body>`;
   if (invalide) return tete + `<header><small>Magnolia Traiteur</small><h1>Lien invalide</h1></header><main><div class="carte"><p>Ce lien n’existe pas ou a été remplacé par un nouveau. Demandez à votre responsable de vous renvoyer votre lien par SMS.</p></div></main></body></html>`;
@@ -373,7 +468,10 @@ body.fige{overflow:hidden}
 <textarea id="obs" name="observation" maxlength="1000" placeholder="ex. J’ai travaillé sur une péniche, embarquement à 17 h"></textarea></div>
 <div id="msg" aria-live="polite"></div>
 <button class="go" id="go">Valider mes heures</button></form>
-<section class="carte"><h2>Mon récapitulatif</h2><table class="recap" id="recap"></table></section>
+<section class="carte" id="recapCarte"><h2>Mon récapitulatif</h2><table class="recap" id="recap"></table>
+<div class="rzone"><label for="rper">Voir le détail de mes heures</label><select id="rper"><option value="sem">Cette semaine</option><option value="semP">La semaine dernière</option><option value="mois" selected>Ce mois-ci</option><option value="moisP">Le mois dernier</option><option value="choix">De date à date…</option></select>
+<div class="deux" id="rdates" hidden><div><label for="rdu">Du</label><input type="date" id="rdu"></div><div><label for="rau">Au</label><input type="date" id="rau"></div></div>
+<button type="button" class="go" id="rvoir">📋 Voir le récapitulatif</button><div id="rdet" aria-live="polite"></div></div></section>
 <section class="carte"><h2>Mes dernières fiches</h2><ul id="liste"><li><div>Chargement…</div></li></ul></section>
 <p class="astuce">Une erreur ? Prévenez votre responsable : lui seul peut supprimer une fiche.</p>
 <p class="astuce">Astuce iPhone : touchez « Partager » puis « Sur l’écran d’accueil » pour garder cette page comme une application.</p>
@@ -431,7 +529,7 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';
  if(!cochees().length&&!autre){m.className='err';m.textContent='Cochez au moins une tâche.';return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
  fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,taches:cochees(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
-  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+j.debut.replace(':',' h ')+' → '+j.fin.replace(':',' h ')+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Remplir une autre fiche</button>';if(parGuide)parler('C’est enregistré. Merci !');$('#quoi').value='';$('#obs').value='';$('#autre').value='';$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
+  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+j.debut.replace(':',' h ')+' → '+j.fin.replace(':',' h ')+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Remplir une autre fiche</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';if(parGuide)parler('C’est enregistré. Merci !');$('#quoi').value='';$('#obs').value='';$('#autre').value='';$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
@@ -539,9 +637,46 @@ $('#gok').addEventListener('click',function(){parGuide=true;fermer();envoyer()})
 $('#gcorr').addEventListener('click',function(){fermer();$('#date').scrollIntoView({behavior:'smooth',block:'center'});$('#dmsg').className='ok';$('#dmsg').textContent='✅ Fiche remplie : corrigez ce qu’il faut, puis touchez « Valider mes heures ».'});
 $('#grecom').addEventListener('click',function(){G.i=0;G.rep=['','','',''];poser()});
 if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',function(){G.voixFr=null;voix()});
+/* ---------- Récapitulatif détaillé : période, détail, PDF, Excel, envoi par e-mail ou SMS (Jean-Luc, 2026-12-06) ---------- */
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function periode(k){var t=new Date();t.setHours(12,0,0,0);var j=(t.getDay()+6)%7,a,b;
+ if(k==='sem'){a=new Date(t);a.setDate(t.getDate()-j);b=t}
+ else if(k==='semP'){a=new Date(t);a.setDate(t.getDate()-j-7);b=new Date(a);b.setDate(a.getDate()+6)}
+ else if(k==='moisP'){a=new Date(t.getFullYear(),t.getMonth()-1,1,12);b=new Date(t.getFullYear(),t.getMonth(),0,12)}
+ else if(k==='choix'){return[$('#rdu').value,$('#rau').value]}
+ else{a=new Date(t.getFullYear(),t.getMonth(),1,12);b=t}
+ return[ymd(a),ymd(b)]}
+var R={du:'',au:''};
+$('#rdu').value=ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1));$('#rau').value=auj();$('#rau').max=auj();
+$('#rper').addEventListener('change',function(){$('#rdates').hidden=this.value!=='choix';$('#rdet').innerHTML='';if(this.value!=='choix')voirRecap()});
+function qs(){return '?du='+R.du+'&au='+R.au}
+function voirRecap(){var p=periode($('#rper').value),d=$('#rdet');
+ if(!p[0]||!p[1]||p[0]>p[1]){d.innerHTML='<p class="err">Choisissez la date de début et la date de fin.</p>';return}
+ R.du=p[0];R.au=p[1];d.innerHTML='<p>Chargement…</p>';
+ fetch(API+'/recap'+qs(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+  if(j.error){d.innerHTML='<p class="err">'+esc(j.error)+'</p>';return}
+  var fr=function(x){return x.split('-').reverse().join('/')};
+  d.innerHTML='<p class="rres">Du '+fr(j.du)+' au '+fr(j.au)+' : '+j.nb+' fiche'+(j.nb>1?'s':'')+', '+j.jours+' jour'+(j.jours>1?'s':'')+' · '+duree(j.minutes)+'</p>'
+   +(j.liste.length?'<ul class="rdet-l">'+j.liste.map(function(x){return '<li><div><b>'+dateLong(x.date)+'</b><br>'+x.debut.replace(':',' h ')+' → '+x.fin.replace(':',' h ')+' · <b class="dur">'+duree(x.minutes)+'</b><p>'+esc(x.quoi)+'</p>'+(x.observation?'<p class="obs-l">📝 '+esc(x.observation)+'</p>':'')+'</div></li>'}).join('')+'</ul>':'<p>Aucune fiche sur cette période.</p>')
+   +'<div class="ract"><a href="'+API+'/recap/page'+qs()+'" target="_blank" rel="noopener">🖨 PDF / Imprimer</a><a href="'+API+'/recap.xlsx'+qs()+'">⬇️ Excel</a><button type="button" data-canal="email">✉️ Par e-mail</button><button type="button" data-canal="sms">💬 Par SMS</button></div>'
+   +'<div id="renvoi" hidden><label for="rdest" id="rlab"></label><input id="rdest"><button type="button" class="go" id="renv">Envoyer le récapitulatif</button><div id="rmsg" aria-live="polite"></div></div>';
+ }).catch(function(){d.innerHTML='<p class="err">Pas de connexion : réessayez.</p>'})}
+$('#rvoir').addEventListener('click',voirRecap);
+var canal='';
+document.addEventListener('click',function(e){
+ if(e.target.id==='voirRecap'){$('#recapCarte').scrollIntoView({behavior:'smooth'});voirRecap();return}
+ var b=e.target.closest('[data-canal]');if(b){canal=b.dataset.canal;Array.prototype.forEach.call(document.querySelectorAll('[data-canal]'),function(x){x.classList.toggle('on',x===b)});
+  var i=$('#rdest');$('#renvoi').hidden=false;$('#rmsg').textContent='';$('#rlab').textContent=canal==='sms'?'Numéro de portable du destinataire':'Adresse e-mail du destinataire';
+  i.type=canal==='sms'?'tel':'email';i.placeholder=canal==='sms'?'06 12 34 56 78':'prenom.nom@exemple.fr';try{i.value=localStorage.getItem('mg_hs_'+canal)||''}catch(x){i.value=''}i.focus();return}
+ if(e.target.id==='renv'){var v=$('#rdest').value.trim(),m=$('#rmsg'),bt=e.target;if(!v){m.className='err';m.textContent=canal==='sms'?'Écrivez le numéro.':'Écrivez l’adresse e-mail.';return}
+  bt.disabled=true;m.className='';m.textContent='Envoi…';
+  fetch(API+'/recap/envoyer',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({du:R.du,au:R.au,canal:canal,dest:v})}).then(function(r){return r.json()}).then(function(j){
+   if(j.error){m.className='err';m.textContent=j.error}else{try{localStorage.setItem('mg_hs_'+canal,v)}catch(x){}m.className='ok';m.textContent=j.live?(canal==='sms'?'✅ SMS envoyé : il contient un lien vers le détail.':'✅ E-mail envoyé, avec le fichier Excel joint.'):'Mode essai : l’envoi est noté dans le back-office, rien n’est parti.'}
+  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez.'}).then(function(){bt.disabled=false})}
+});
 charger();
 })();
 </script></body></html>`;
 }
 
-module.exports = { TACHES, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile };
+module.exports = { TACHES, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile, pageRecap };

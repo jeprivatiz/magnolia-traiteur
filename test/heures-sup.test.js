@@ -100,6 +100,29 @@ test('back-office, mini-application et lien par SMS', async () => {
     assert.equal((await anonyme('/heures/' + t + '/manifest.webmanifest')).j.short_name, 'Mes heures');
     new (require('vm').Script)(html.split('<script>')[1].split('</script>')[0]);
     assert.equal((await anonyme('/api/heures/' + t + '/' + tc.j.id, { method: 'DELETE' })).status, 404, 'plus de suppression depuis le téléphone');
+    /* récapitulatif : période, détail, Excel, page imprimable, envoi par e-mail (Excel joint) ou SMS (lien de consultation) */
+    const rc = (await anonyme('/api/heures/' + t + '/recap?du=2026-11-01&au=2026-11-30')).j;
+    assert.equal(rc.nb, 4); assert.equal(rc.jours, 4); assert.deepEqual(rc.liste.map(x => x.date), ['2026-11-20', '2026-11-21', '2026-11-24', '2026-11-25'], 'du plus ancien au plus récent'); assert.ok(!('uid' in rc.liste[0]));
+    assert.equal((await anonyme('/api/heures/' + t + '/recap?du=2026-11-21&au=2026-11-21')).j.nb, 1);
+    assert.equal((await anonyme('/api/heures/' + t + '/recap?du=2026-11-30&au=2026-11-01')).status, 400);
+    const xr = await fetch(base + '/api/heures/' + t + '/recap.xlsx?du=2026-11-01&au=2026-11-30');
+    assert.equal(xr.status, 200); assert.match(xr.headers.get('content-type'), /spreadsheetml/); assert.match(xr.headers.get('content-disposition'), /heures-romain-goujon-2026-11-01-au-2026-11-30\.xlsx/);
+    const pg = await anonyme('/api/heures/' + t + '/recap/page?du=2026-11-01&au=2026-11-30');
+    assert.match(pg.t, /Imprimer ou enregistrer en PDF/); assert.match(pg.t, /Prestation sur une péniche/); assert.match(pg.t, /4 fiches/);
+    assert.match((await anonyme('/api/heures/' + t + '/recap/envoyer', { method: 'POST', body: { du: '2026-11-01', au: '2026-11-30', canal: 'email', dest: 'pas-un-mail' } })).j.error, /e-mail valide/);
+    const em = await anonyme('/api/heures/' + t + '/recap/envoyer', { method: 'POST', body: { du: '2026-11-01', au: '2026-11-30', canal: 'email', dest: 'compta@exemple.fr' } });
+    assert.equal(em.status, 200, em.t);
+    const envs = (await chef('/api/admin/actions/envois')).j.envois;
+    const mailR = envs.find(e => e.kind === 'email' && /Heures de travail de Romain GOUJON du 01\/11\/2026 au 30\/11\/2026/.test(e.payload.subject));
+    assert.ok(mailR, 'e-mail noté'); assert.match(mailR.payload.htmlContent, /péniche/); assert.equal(mailR.payload.attachment?.[0]?.name, 'heures-romain-goujon-2026-11-01-au-2026-11-30.xlsx');
+    const sm = await anonyme('/api/heures/' + t + '/recap/envoyer', { method: 'POST', body: { du: '2026-11-01', au: '2026-11-30', canal: 'sms', dest: '06 44 44 44 44' } });
+    assert.equal(sm.status, 200, sm.t);
+    const smsR = (await chef('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'sms' && /heures de travail de Romain GOUJON/.test(e.payload.content));
+    assert.ok(smsR && /644444444/.test(smsR.payload.recipient)); const lienR = /https:\/\/essai\.test(\/heures-recap\/[\w-]+)/.exec(smsR.payload.content);
+    assert.ok(lienR, 'lien de consultation dans le SMS');
+    const vue = await anonyme(lienR[1]); assert.equal(vue.status, 200); assert.match(vue.t, /Romain GOUJON/); assert.match(vue.t, /4 fiches/); assert.doesNotMatch(vue.t, new RegExp(t), 'le lien personnel n’apparaît pas');
+    assert.equal((await fetch(base + lienR[1] + '/excel')).status, 200);
+    assert.equal((await anonyme('/heures-recap/inconnu-inconnu-inconnu')).status, 404);
     /* intervenants extérieurs : nom + portable, lien par SMS, jamais dans l'équipe du back-office */
     assert.equal((await romain('/api/admin/actions/heures-sup/exterieurs', { method: 'POST', body: { prenom: 'Léa', nomFamille: 'Martin', portable: '0633333333' } })).status, 403);
     assert.match((await chef('/api/admin/actions/heures-sup/exterieurs', { method: 'POST', body: { prenom: 'Léa', nomFamille: 'Martin', portable: '' } })).j.error, /portable/);
