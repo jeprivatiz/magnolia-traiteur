@@ -4241,3 +4241,21 @@ tr.stk-annule td:last-child { text-decoration: none; }
 .stk-rep-photos figure > .stk-x-art { position: absolute; top: 4px; right: 4px; }
 .stk-choix { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 .stk-choix .btn { font-size: 1rem; }
+/* Gestion des stocks › À compléter (2026-12-06) */
+.stk-cs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.stk-c { background: var(--carte, #fff); border: 1px solid color-mix(in srgb, var(--or) 35%, transparent); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 4px 14px rgba(29,59,47,.06); }
+.stk-c.fini { border-color: color-mix(in srgb, var(--vert) 45%, transparent); }
+.stk-c-tete { display: flex; align-items: center; gap: 10px; }
+.stk-c-tete > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stk-c-tete b { font-size: 1.02rem; }
+.stk-c-rep { opacity: .55; }
+.stk-c-manque { color: var(--rouge); font-weight: 600; }
+.stk-c-ok { color: var(--vert); font-weight: 600; }
+.stk-c-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stk-c-champs label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; font-weight: 600; }
+.stk-c-champs input { width: 100%; }
+.stk-c-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stk-c-photos .stk-ph-btn { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px dashed color-mix(in srgb, var(--or) 70%, transparent); border-radius: 12px; cursor: pointer; font-size: .85rem; font-weight: 600; }
+.stk-c-photos .stk-ph-btn.fait { border-style: solid; border-color: color-mix(in srgb, var(--vert) 45%, transparent); }
+.stk-c .stk-act { margin: 0; }
+@media (max-width: 520px) { .stk-cs { grid-template-columns: 1fr; } }

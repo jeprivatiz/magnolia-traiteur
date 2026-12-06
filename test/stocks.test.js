@@ -57,6 +57,39 @@ test('articles repris du catalogue : boissons triées alcool / sans alcool, mat�
   assert.equal(de('Open bar'), undefined, 'un service n’est pas un article');
   assert.equal(de('Chaise').location, true); assert.deepEqual(de('Chaise').produits, [{ slug: 'chaise', facteur: 1 }]);
   assert.equal(de('Queue Black').categorie, 'congele');
+  /* tout le catalogue (Jean-Luc, 2026-12-06) : plats et buffets en « traiteur », prix d'achat HT ; pas le personnel, ni les fiches masquées, ni les plateaux repas */
+  const T = S.articlesDepuisCatalogue({ produits: [
+    { slug: 'bu', titre: 'Buffet antillais', rubrique: 'saveurs-du-monde', unite: 'personne', coutCents: 1250, fournisseurs: ['Maison'], photos: [{ src: '/site/bu.jpg' }] },
+    { slug: 'ba', titre: 'Barman', rubrique: 'personnel' }, { slug: 'pr', titre: 'Plateau Saveurs des régions', rubrique: 'plateaux-repas' },
+    { slug: 'vi', titre: 'Vieux buffet', rubrique: 'douceurs', statut: 'masque' }, { slug: 'so', titre: 'Sonorisation', rubrique: 'musique-animations' },
+  ] });
+  assert.deepEqual(T.map(a => a.nom).sort(), ['Buffet antillais', 'Sonorisation']);
+  const bu = T.find(a => a.nom === 'Buffet antillais');
+  assert.equal(bu.categorie, 'traiteur'); assert.equal(bu.prixHt, 12.5); assert.equal(bu.fournisseur, 'Maison'); assert.equal(bu.photoCatalogue, '/site/bu.jpg'); assert.equal(bu.photo, undefined); assert.deepEqual(bu.produits, []);
+  assert.equal(T.find(a => a.nom === 'Sonorisation').categorie, 'materiel');
+});
+
+test('les essais du stock sont effacés une fois, puis tout le catalogue est repris', async () => {
+  const docs = new Map(), H = {};
+  const store = { get: async k => docs.get(k) ?? null, set: async (k, v) => { docs.set(k, v); }, delete: async k => { docs.delete(k); },
+    list: async par => [...docs].filter(([k]) => k.startsWith(par + '/') && !k.slice(par.length + 1).includes('/')).map(([k, v]) => ({ id: k.slice(par.length + 1), data: v })) };
+  docs.set('stockArticles/essai', { id: 'essai', nom: 'Essai', categorie: 'autre', unite: 'unité', produits: [] });
+  docs.set('stockBons/b1', { id: 'b1', type: 'entree', lignes: [{ articleId: 'essai', qte: 3, effets: [{ emplacement: 'Congélateur 99', delta: 3 }] }] });
+  docs.set('stock/compteur-ENT-2026', { n: 7 }); docs.set('stock/alertes', { essai: true });
+  docs.set('stock/reglages', { emplacements: ['Congélateur 99'], smsAlerte: '0600000000', debut: '2026-12-01' });
+  const A = { use() {}, get: (u, ...f) => { H['GET ' + u] = f.at(-1); }, post: (u, ...f) => { H['POST ' + u] = f.at(-1); }, put() {}, delete() {} };
+  S.routes(A, { store, cat: { get: async () => ({ produits: [{ slug: 'coca', titre: 'Coca-Cola 1,5 L', rubrique: 'boissons', unite: 'bouteille', coutCents: 132, fournisseurs: ['Metro'] }] }) }, ia: {}, IAjson: JSON.parse,
+    wrap: f => f, sameSite: null, json: null, audit() {}, log: { log() {}, error() {} }, aujourdhui: () => '2026-12-06' });
+  let out; await H['GET /stocks']({ ctx: {} }, { set() { return this; }, json: j => { out = j; } });
+  assert.deepEqual(out.articles.filter(a => a.origine === 'catalogue').map(a => a.nom), ['Coca-Cola 1,5 L']); assert.ok(!out.articles.some(a => a.id === 'essai'));
+  assert.equal(out.articles.find(a => a.nom.startsWith('Coca')).prixHt, 1.32); assert.equal(out.bons.length, 0);
+  assert.ok(!out.emplacements.includes('Congélateur 99')); assert.equal(out.smsAlerte, '0600000000'); assert.equal(out.debut, '2026-12-06');
+  assert.equal(docs.get('stock/compteur-ENT-2026'), undefined); assert.equal(docs.get('stock/alertes'), undefined);
+  assert.equal(out.etat.find(l => l.nom.startsWith('Coca')).prixHt, 1.32, 'prix d’achat du catalogue dans l’état du stock');
+  /* une seule fois : un article ajouté ensuite reste */
+  const n0 = out.articles.length; docs.set('stockArticles/sel', { id: 'sel', nom: 'Sel', categorie: 'epicerie', unite: 'kg', produits: [] });
+  await H['GET /stocks']({ ctx: {} }, { set() { return this; }, json: j => { out = j; } });
+  assert.equal(out.articles.length, n0 + 1);
 });
 
 test('back-office : dictée, validation, commande signée réservée puis sortie, documents', async () => {
@@ -112,7 +145,10 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { photo: 'javascript:alert(1)', photoPlace: '/media/local2.jpg' } });
     a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
     assert.equal(a2.photo, undefined); assert.equal(a2.photoPlace, '/media/local2.jpg');
-    assert.ok(d.articles.some(a => a.categorie === 'alcool' && /^\/(site|media)\//.test(a.photo || '')), 'photos du catalogue reprises');
+    /* tout le catalogue repris (sauf personnel et plateaux repas), photo du catalogue = repère seulement, prix d'achat HT et fournisseur repris */
+    assert.ok(d.articles.some(a => a.categorie === 'alcool' && /^\/(site|media)\//.test(a.photoCatalogue || '') && !a.photo), 'photo du catalogue en repère');
+    assert.ok(d.articles.some(a => a.categorie === 'traiteur'), 'plats et buffets repris');
+    assert.ok(d.articles.some(a => a.prixHt > 0 && a.fournisseur), 'prix d’achat et fournisseur repris');
     /* matériel : 200 chaises en stock, un devis signé en demande 80 → réservé, puis sortie, puis retour */
     const chaise = d.articles.find(a => a.categorie === 'materiel' && a.produits.length);
     await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'entree', lignes: [{ articleId: chaise.id, qte: 200, emplacement: 'Stockage 2' }] } });

@@ -23,6 +23,7 @@ const CATEGORIES = [
   { id: 'soft', nom: 'Boissons non alcoolisées', ico: '🥤' },
   { id: 'congele', nom: 'Congelé', ico: '❄️' },
   { id: 'plateaux', nom: 'Plateaux repas', ico: '🍱' },
+  { id: 'traiteur', nom: 'Plats, buffets et desserts', ico: '🍽' },
   { id: 'frais', nom: 'Frais', ico: '🥗' },
   { id: 'epicerie', nom: 'Épicerie sèche', ico: '🥫' },
   { id: 'consommable', nom: 'Emballages et consommables', ico: '🧻' },
@@ -75,23 +76,35 @@ function nettoyerArticle(a = {}, id) {
     id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, unite: s(a.unite, 30) || 'unité',
     fournisseur: s(a.fournisseur, 60), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: categorie === 'materiel' ? a.location !== false : !!a.location, produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
+    ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
     ...(a.masque ? { masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(photoOk(a.photoPlace) ? { photoPlace: s(a.photoPlace, 400) } : {}),
   };
 }
 
 /* liste de départ, d'après tout ce qui est déjà rentré sur le site (Jean-Luc : « tu sais plus ou moins tout ce qu'on a ») */
+/* Jean-Luc (2026-12-06) : « effacer tout ce que j'ai mis en test et mettre à la place tout ce qu'on a sur le catalogue » :
+   chaque fiche visible devient un article (nom, prix d'achat HT, fournisseur), quantité à 0 ; l'équipe complète ensuite
+   la quantité, l'emplacement et les photos (onglet « À compléter »). La photo du catalogue n'est qu'un repère (photoCatalogue) :
+   la vraie photo du produit est prise par l'équipe. Personnel = des personnes ; plateaux repas = déjà comptés sur leur fiche. */
+const RUB_HORS_STOCK = new Set(['personnel', 'plateaux-repas', 'lieux']);
 function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmanding = [], kits = [] } = {}) {
   const out = new Map();
   const ajoute = a => { const x = nettoyerArticle(a); let id = x.id, i = 2; while (out.has(id) && out.get(id).nom !== x.nom) id = x.id + '-' + i++; if (!out.has(id)) out.set(id, { ...x, id }); };
   for (const p of produits) {
-    if (!estObjet(p)) continue;
-    const titre = String(p.titre || '').replace(/\*\*/g, '');
+    if (!p || p.statut === 'masque' || RUB_HORS_STOCK.has(p.rubrique)) continue;
+    const traiteur = !['boissons', 'indispensables', 'mobilier-a-la-location', 'musique-animations'].includes(p.rubrique);
+    /* boissons et matériel : seulement les objets (pas un open bar, un DJ…) ; plats et buffets : tous, même vendus « à la personne » */
+    if (traiteur ? /livraison|frais de/i.test(norm(p.titre || '')) : !estObjet(p)) continue;
+    const titre = String(p.titre || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim(); if (!titre) continue;
+    const base = { fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', prixHt: p.coutCents > 0 ? p.coutCents / 100 : null, photoCatalogue: p.photos?.[0]?.src || '', origine: 'catalogue' };
     if (p.rubrique === 'boissons') {
-      if (p.statut === 'masque') continue; /* boissons retirées de la carte */
       const cb = categorieBoisson(p);
-      ajoute({ nom: titre, categorie: cb, unite: p.unite || (cb === 'materiel' ? 'pièce' : 'bouteille'), ...(cb === 'materiel' ? { location: /gobelet|verre|seau/.test(norm(titre)) } : {}), fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', produits: [{ slug: p.slug, facteur: 1 }], photo: p.photos?.[0]?.src || '', origine: 'catalogue' });
-    } else if (['indispensables', 'mobilier-a-la-location'].includes(p.rubrique) && p.statut !== 'masque') {
-      ajoute({ nom: titre.replace(/\s+[—–-]\s+/g, ' '), categorie: 'materiel', unite: p.unite || 'pièce', fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', location: true, produits: [{ slug: p.slug, facteur: 1 }], photo: p.photos?.[0]?.src || '', origine: 'catalogue' });
+      ajoute({ ...base, nom: titre, categorie: cb, unite: p.unite || (cb === 'materiel' ? 'pièce' : 'bouteille'), ...(cb === 'materiel' ? { location: /gobelet|verre|seau/.test(norm(titre)) } : {}), produits: [{ slug: p.slug, facteur: 1 }] });
+    } else if (['indispensables', 'mobilier-a-la-location', 'musique-animations'].includes(p.rubrique)) {
+      ajoute({ ...base, nom: titre.replace(/\s+[—–-]\s+/g, ' '), categorie: 'materiel', unite: p.unite || 'pièce', location: true, produits: p.rubrique === 'musique-animations' ? [] : [{ slug: p.slug, facteur: 1 }] });
+    } else {
+      /* plats, buffets, desserts… : pas reliés aux devis (on ne décompte pas un buffet préparé à la commande) */
+      ajoute({ ...base, nom: titre, categorie: 'traiteur', unite: p.unite || 'pièce', produits: [] });
     }
   }
   for (const pl of plateauxMetro) {
@@ -162,12 +175,13 @@ function commandes({ devis = [], facturees = new Set(), articles = [], bons = []
 function etat({ articles = [], bons = [], cmd = [] }) {
   const S = calculer(bons), res = {}, prix = {};
   for (const b of bons) if (!b.annule && b.type === 'entree') for (const l of b.lignes || []) if (l.prixHt > 0) prix[l.articleId] = l.prixHt; /* dernier prix d'achat connu */
+  for (const a of articles) if (!prix[a.id] && a.prixHt > 0) prix[a.id] = a.prixHt; /* sinon le prix d'achat du catalogue */
   for (const c of cmd) if (c.aSortir) for (const b of c.besoins) res[b.articleId] = (res[b.articleId] || 0) + b.qte;
   const vus = new Set(articles.map(a => a.id));
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
-    return { id: a.id, nom: a.nom, categorie: a.categorie, unite: a.unite, fournisseur: a.fournisseur || '', photo: a.photo || '', photoPlace: a.photoPlace || '', emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
+    return { id: a.id, nom: a.nom, categorie: a.categorie, unite: a.unite, fournisseur: a.fournisseur || '', photo: a.photo || '', photoPlace: a.photoPlace || '', photoCatalogue: a.photoCatalogue || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
       enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
   }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
 }
@@ -381,7 +395,29 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     if (!out.debut) { out.debut = aujourdhui(); await store.set('stock/reglages', { ...r, ...out }); } /* mise en service : les commandes d'avant ne touchent pas au stock */
     return out;
   }
+  /* une seule fois (Jean-Luc, 2026-12-06) : on efface les essais (articles, bons, alertes, numéros, emplacements créés en essai)
+     et on repart de tout le catalogue. Le catalogue lui-même n'est jamais modifié. */
+  let repartEnCours = null;
+  function repartirDuCatalogue() {
+    return repartEnCours ||= (async () => {
+      const n = { articles: 0, bons: 0 };
+      for (const x of await store.list('stockArticles')) { await store.delete('stockArticles/' + x.id); n.articles++; }
+      for (const x of await store.list('stockBons')) { await store.delete('stockBons/' + x.id); n.bons++; }
+      for (const x of await store.list('stock')) if (x.id !== 'reglages') await store.delete('stock/' + x.id); /* alertes, compteurs de numéros */
+      const c = await cat.get();
+      const L = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() });
+      const at = new Date().toISOString();
+      for (const a of L) await store.set('stockArticles/' + a.id, { ...a, creeLe: at });
+      const r = (await store.get('stock/reglages')) || {};
+      const fours = [...new Set([...FOURNISSEURS, ...L.map(a => a.fournisseur).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'fr'));
+      await store.set('stock/reglages', { ...r, emplacements: EMPLACEMENTS, fournisseurs: fours, debut: aujourdhui() });
+      await store.set('_migr/stockArticles', { at, n: L.length });
+      await store.set('_migr/stockCatalogue1', { at, efface: n, crees: L.length });
+      log.log?.(`[stocks] essais effacés (${n.articles} articles, ${n.bons} bons) ; ${L.length} articles repris de tout le catalogue`);
+    })().finally(() => { repartEnCours = null; });
+  }
   async function articles() {
+    if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue();
     let L = (await store.list('stockArticles')).map(x => x.data).filter(Boolean);
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
@@ -394,6 +430,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }
   const bonsListe = async () => (await store.list('stockBons')).map(x => x.data).filter(Boolean).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   async function contexte() {
+    if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue(); /* avant de lire les bons et les réglages */
     const [R, art, bons, dv, fa] = await Promise.all([reglages(), articles(), bonsListe(), store.list('devis'), store.list('factures')]);
     const facturees = new Set(fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir).map(f => f.devisId));
     const devis = dv.map(x => ({ ...x.data, id: x.data?.id || x.id }));
@@ -572,7 +609,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   A.put('/stocks/articles/:id', sameSite, json, wrap(async (req, res) => {
     const avant = await store.get('stockArticles/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Article introuvable.' });
     const a = nettoyerArticle({ ...avant, ...req.body }, avant.id);
-    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; /* photo de l'endroit, en plan large */
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; if (!a.prixHt) delete neuf.prixHt; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));
