@@ -8820,6 +8820,8 @@
   const stkU = (u, n) => { u = u || 'unité'; return Number(n) > 1 && !/[sx]$|\.$|^(kg|g|l|cl|ml)$/i.test(u) ? u.replace(/^(\S+)/, m => m + (/(eau|au)$/.test(m) ? 'x' : 's')) : u; };
   const stkQ = (n, u) => `${stkNb(n)} ${stkU(u, n)}`;
   const stkCat = id => (STK.d?.categories || []).find(c => c.id === id) || { nom: 'Autre', ico: '📦' };
+  /* listes déroulantes des endroits et fournisseurs (iPhone : la datalist ne s'affiche pas) + « ＋ Nouveau… » */
+  const stkSel = (attr, v, liste, vide) => { const L = (liste === 'four' ? STK.d.fournisseurs : STK.d.emplacements) || [], o = [...L]; v = v || ''; if (v && !o.includes(v)) o.unshift(v); return `<select ${attr} data-stk-liste="${liste}"><option value="">${esc(vide || '— Choisir —')}</option>${o.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}<option value="__neuf__">＋ ${liste === 'four' ? 'Nouveau fournisseur…' : 'Nouvel endroit…'}</option></select>`; };
   const stkDl = () => `<datalist id="stk-empl">${STK.d.emplacements.map(e => `<option value="${esc(e)}">`).join('')}</datalist><datalist id="stk-four">${STK.d.fournisseurs.map(e => `<option value="${esc(e)}">`).join('')}</datalist>`;
   const stkArtOptions = sel => STK.d.categories.map(c => { const L = STK.d.articles.filter(a => a.categorie === c.id && (!a.masque || a.id === sel)); return L.length ? `<optgroup label="${esc(c.ico + ' ' + c.nom)}">${L.map(a => `<option value="${esc(a.id)}"${a.id === sel ? ' selected' : ''}>${esc(a.nom)} (${esc(a.unite)})</option>`).join('')}</optgroup>` : ''; }).join('');
   /* la voix du téléphone lit la réponse (« 24 Coca au Frigo 4. Je valide ? ») */
@@ -8969,16 +8971,16 @@
       <label class="stk-q">${t === 'inventaire' ? 'Quantité comptée' : 'Quantité'}<input data-k="qte" inputmode="decimal" value="${esc(stkNb(l.qte))}"></label>
       ${t === 'entree' ? `<label class="stk-q">Prix d’achat HT <small>(à l’unité)</small><input data-k="prixHt" inputmode="decimal" value="${esc(l.prixHt ? (Math.round(l.prixHt * 100) / 100).toFixed(2).replace('.', ',') : '')}"></label>` : ''}
       ${t === 'retour' ? `<label class="stk-q">Cassé / perdu<input data-k="casse" inputmode="decimal" value="${esc(stkNb(l.casse || 0))}"></label>` : ''}
-      <label class="stk-e">${t === 'deplacement' ? 'Pris dans' : t === 'sortie' || t === 'perte' ? 'Pris dans <small>(vide = là où il y en a)</small>' : 'Rangé à'}<input data-k="emplacement" list="stk-empl" value="${esc(l.emplacement || '')}" placeholder="Congel 4, Local 1…">${l.emplacement && !STK.d.emplacements.includes(l.emplacement) ? '<small class="stk-neuf">📍 nouvel emplacement</small>' : ''}</label>
-      ${t === 'deplacement' ? `<label class="stk-e">Mis à<input data-k="vers" list="stk-empl" value="${esc(l.vers || '')}"></label>` : ''}
+      <label class="stk-e">${t === 'deplacement' ? 'Pris dans' : t === 'sortie' || t === 'perte' ? 'Pris dans <small>(vide = là où il y en a)</small>' : 'Rangé à'}${stkSel('data-k="emplacement"', l.emplacement, 'empl', t === 'sortie' || t === 'perte' ? '— Là où il y en a —' : '— Choisir l’endroit —')}${l.emplacement && !STK.d.emplacements.includes(l.emplacement) ? '<small class="stk-neuf">📍 nouvel emplacement</small>' : ''}</label>
+      ${t === 'deplacement' ? `<label class="stk-e">Mis à${stkSel('data-k="vers"', l.vers, 'empl', '— Choisir l’endroit —')}</label>` : ''}
       <button type="button" class="stk-x" data-k="suppr" aria-label="Retirer cette ligne">✕</button></div>`;
     const Q = STK.question;
     return `<section class="box stk-fiche"><h2>${T[t].ico} À vérifier avant d’enregistrer</h2>${Q ? `<div class="stk-q-box"><p class="stk-bulle">❓ ${esc(Q.texte)}</p><p class="stk-act"><button type="button" class="btn or" data-stk-repondre>🎤 Répondre</button><input data-stk-rep-txt placeholder="ou écrivez la réponse" aria-label="Réponse"><button type="button" class="btn ghost sm" data-stk-rep-ok>OK</button><button type="button" class="lnk sm" data-stk-passer>Passer cette question</button></p></div>` : STK.fiche.reponse ? `<p class="stk-bulle">💬 ${esc(STK.fiche.reponse)}</p>` : ''}
       <div class="stk-tete"><label>Type<select data-stk-f="type">${Object.entries(T).map(([k, v]) => `<option value="${k}"${k === t ? ' selected' : ''}>${v.ico} ${esc(v.nom)}</option>`).join('')}</select></label>
       <label>Date<input type="date" data-stk-f="date" value="${esc(f.date || STK.d.aujourdhui)}"></label>
-      ${t === 'entree' ? `<label>Fournisseur<input data-stk-f="fournisseur" list="stk-four" value="${esc(f.fournisseur || '')}" placeholder="Metro, Gourmanding…"></label>` : ''}
+      ${t === 'entree' ? `<label>Fournisseur${stkSel('data-stk-f="fournisseur"', f.fournisseur, 'four', '— Choisir le fournisseur —')}</label>` : ''}
       ${t === 'sortie' || t === 'retour' ? `<label>Commande <small>(facultatif)</small><select data-stk-f="devisId"><option value="">— Aucune —</option>${cmdOpts}</select></label>` : ''}</div>
-      ${f.lignes.length > 1 && t !== 'deplacement' ? `<div class="stk-tout"><label>${t === 'entree' || t === 'retour' ? 'Tout ranger à' : 'Tout prendre dans'}<input data-stk-tout list="stk-empl" placeholder="Congélateur 5…"></label><button type="button" class="btn ghost sm" data-stk-tout-ok>Appliquer à toutes les lignes</button></div>` : ''}
+      ${f.lignes.length > 1 && t !== 'deplacement' ? `<div class="stk-tout"><label>${t === 'entree' || t === 'retour' ? 'Tout ranger à' : 'Tout prendre dans'}${stkSel('data-stk-tout', '', 'empl', '— Choisir l’endroit —')}</label><button type="button" class="btn ghost sm" data-stk-tout-ok>Appliquer à toutes les lignes</button></div>` : ''}
       ${f.lignes.map(ligne).join('')}
       <p><button type="button" class="btn ghost sm" data-stk-plus>+ Ajouter un article</button></p>
       <label>Remarque <small class="muted">(facultatif)</small><input data-stk-f="remarque" value="${esc(f.remarque || '')}"></label>
@@ -8995,7 +8997,7 @@
   function stkRangements(l, a) {
     const E = Object.entries(l?.parEmpl || {}).filter(([, n]) => n > 0);
     const rows = E.length ? E.map(([e, n]) => [e, stkNb(n)]) : [[a.emplacement || '', '']];
-    const ligne = ([e, n]) => `<div class="stk-rg"><label>Endroit<input data-rg-e list="stk-empl" value="${esc(e)}" placeholder="Local 1, Congel 4…"></label><label>Quantité<input data-rg-q inputmode="decimal" value="${esc(n)}" placeholder="0"></label><button type="button" class="stk-rg-x" data-rg-x aria-label="Retirer cet endroit" title="Retirer cet endroit">−</button></div>`;
+    const ligne = ([e, n]) => `<div class="stk-rg"><label>Endroit${stkSel('data-rg-e', e, 'empl', '— Choisir l’endroit —')}</label><label>Quantité<input data-rg-q inputmode="decimal" value="${esc(n)}" placeholder="0"></label><button type="button" class="stk-rg-x" data-rg-x aria-label="Retirer cet endroit" title="Retirer cet endroit">−</button></div>`;
     return `<div class="stk-rgs" data-rgs data-avant="${esc(JSON.stringify(Object.fromEntries(E)))}"><p class="stk-rgs-t">📍 Rangé à <small class="muted">(${esc(a.unite || 'unité')})</small></p>${rows.map(ligne).join('')}<button type="button" class="btn ghost sm" data-rg-plus>＋ Un autre endroit</button>${E.length > 1 ? `<p class="muted sm">Total : <b>${stkNb(l.enStock)}</b></p>` : ''}</div>`;
   }
   function stkRangeLire(w) {
@@ -9044,9 +9046,20 @@
   /* « + un autre endroit » / « − » : valables partout (cartes, fiche) */
   document.addEventListener('click', e => {
     const plus = e.target.closest('[data-rg-plus]'), moins = e.target.closest('[data-rg-x]');
-    if (plus) { const w = plus.closest('[data-rgs]'), mod = $('.stk-rg', w); const n = mod.cloneNode(true); $$('input', n).forEach(i => { i.value = ''; }); plus.before(n); }
-    if (moins) { const w = moins.closest('[data-rgs]'), r = moins.closest('.stk-rg'); if ($$('.stk-rg', w).length > 1) r.remove(); else $$('input', r).forEach(i => { i.value = ''; }); }
+    if (plus) { const w = plus.closest('[data-rgs]'), mod = $('.stk-rg', w); const n = mod.cloneNode(true); $$('input, select', n).forEach(i => { i.value = ''; }); plus.before(n); }
+    if (moins) { const w = moins.closest('[data-rgs]'), r = moins.closest('.stk-rg'); if ($$('.stk-rg', w).length > 1) r.remove(); else $$('input, select', r).forEach(i => { i.value = ''; }); }
   });
+  /* « ＋ Nouvel endroit… / Nouveau fournisseur… » : la liste devient une case à taper (avant tout autre écouteur) */
+  document.addEventListener('change', e => {
+    const s = e.target; if (!s.matches?.('select[data-stk-liste]') || s.value !== '__neuf__') return;
+    e.stopImmediatePropagation();
+    const i = document.createElement('input');
+    for (const at of s.attributes) if (at.name !== 'data-stk-liste') i.setAttribute(at.name, at.value);
+    i.setAttribute('data-stk-neuf', s.dataset.stkListe);
+    i.placeholder = s.dataset.stkListe === 'four' ? 'Nom du nouveau fournisseur' : 'ex. Congel 13, Local 2 étagère 4';
+    i.autocomplete = 'off';
+    s.replaceWith(i); i.focus();
+  }, true);
   /* fiche d'un produit (clic dans la liste) : tout modifier au même endroit */
   function stkFicheProduit(id) {
     const a = STK.d.articles.find(x => x.id === id); if (!a) return;
@@ -9062,7 +9075,7 @@
         <div class="stk-c-champs">
           <label>Nom<input data-f="nom" value="${esc(a.nom)}"></label>
           <label>Catégorie<select data-f="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label>
-          <label>Fournisseur<input data-f="fournisseur" list="stk-four" value="${esc(a.fournisseur || '')}"></label>
+          <label>Fournisseur${stkSel('data-f="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label>
           <label>Date d’achat<input type="date" data-f="dateAchat" value="${esc(a.dateAchat || '')}"></label>
           <label>Prix d’achat HT<input data-f="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label>
           <label>Unité<input data-f="unite" value="${esc(a.unite || '')}"></label>
@@ -9116,7 +9129,7 @@
       return `<article class="stk-c${m.length ? '' : ' fini'}" data-stk-c="${esc(l.id)}">
         <div class="stk-c-tete">${stkX(a)}${a.photo ? stkVignette(a.photo, a.nom) : a.photoCatalogue ? `<span class="stk-c-rep" title="Photo du site (repère)">${stkVignette(a.photoCatalogue, a.nom)}</span>` : stkVignette('', a.nom)}<div><b>${stkNomFiche(a)}</b><small class="muted">${stkCat(a.categorie).ico} ${esc(stkCat(a.categorie).nom)}${l.vu ? ` · en stock : ${esc(stkQ(l.enStock, a.unite))}` : ''}</small>${m.length ? `<small class="stk-c-manque">Manque : ${m.join(', ')}</small>` : '<small class="stk-c-ok">✅ Complet</small>'}</div></div>
         ${stkRangements(l, a)}
-        <div class="stk-c-champs"><label>Fournisseur<input data-c="fournisseur" list="stk-four" value="${esc(a.fournisseur || '')}"></label>
+        <div class="stk-c-champs"><label>Fournisseur${stkSel('data-c="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label>
           <label>Prix d’achat HT<input data-c="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label></div>
         <div class="stk-c-photos"><label class="stk-ph-btn${a.photo ? ' fait' : ''}">${stkVignette(a.photo, a.nom)}<span>📷 ${a.photo ? 'Changer la photo' : 'Photo du produit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>
           <label class="stk-ph-btn${a.photoPlace ? ' fait' : ''}">${stkVignette(a.photoPlace, 'Endroit', 'large')}<span>🗺 ${a.photoPlace ? 'Changer l’endroit' : 'Photo de l’endroit'}</span><input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
@@ -9309,7 +9322,7 @@
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}"></label><button type="button" class="btn or sm" data-stk-nouvel>+ Nouvel article</button></div>
       <div class="stk-arts">${L.map(a => `<details class="stk-a" data-id="${esc(a.id)}"><summary><span class="stk-nomc">${stkX(a)}${stkVignette(a.photo, a.nom)}<span>${stkCat(a.categorie).ico} <b>${esc(a.nom)}</b></span></span><small class="muted">${esc(a.unite)}${a.fournisseur ? ' · ' + esc(a.fournisseur) : ''}${a.emplacement ? ' · 📍 ' + esc(a.emplacement) : ''}${a.produits.length ? ' · 🔗' : ''}</small></summary>
         <div class="stk-tete"><label>Nom<input data-a="nom" value="${esc(a.nom)}"></label><label>Catégorie<select data-a="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Unité<input data-a="unite" value="${esc(a.unite)}"></label>
-        <label>Fournisseur habituel<input data-a="fournisseur" list="stk-four" value="${esc(a.fournisseur)}"></label><label>Rangé d’habitude à<input data-a="emplacement" list="stk-empl" value="${esc(a.emplacement)}"></label><label>Alerte quand il reste<input data-a="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
+        <label>Fournisseur habituel${stkSel('data-a="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label><label>Rangé d’habitude à${stkSel('data-a="emplacement"', a.emplacement, 'empl', '— Choisir l’endroit —')}</label><label>Alerte quand il reste<input data-a="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
         <label>🔗 Fiche du catalogue<input data-a="produit" list="stk-prod" value="${esc(tp.get(a.produits[0]?.slug) || '')}" placeholder="Aucune"></label><label>1 vendu = combien d’articles ?<input data-a="facteur" inputmode="decimal" value="${esc(stkNb(a.produits[0]?.facteur || 1))}"></label>
         <label class="ck"><input type="checkbox" data-a="location"${a.location ? ' checked' : ''}> Matériel qui sort puis revient</label></div>
         <div class="stk-a-photo">${stkVignette(a.photo, a.nom, 'grand')}<label class="btn ghost sm">📷 ${a.photo ? 'Changer la photo du produit' : 'Photo du produit'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photo"></label>${stkVignette(a.photoPlace, 'Endroit', 'grand large')}<label class="btn ghost sm">🗺 ${a.photoPlace ? 'Changer la photo de l’endroit' : 'Photo de l’endroit (plan large)'}<input type="file" accept="image/*" capture="environment" hidden data-stk-photo-art="${esc(a.id)}" data-champ="photoPlace"></label></div>
