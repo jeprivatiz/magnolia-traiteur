@@ -1076,12 +1076,14 @@ const LANDINGS = {
     fin: 'Prêt à régaler vos invités ?',
   },
   /* Plateaux de fruits de mer en page d'arrivée Google Ads (Jean-Luc, 2026-12-02) : sous le bandeau, la sélection
-     habituelle avec la photo du présentoir (plateau3dHtml, qui flotte doucement sans tourner, 2026-12-05), puis avis, écailler, Instagram */
+     habituelle avec la photo du présentoir (plateau3dHtml, présentoir FIXE : animation retirée le 2026-12-06), fond « ambiance mer » (L.mer), puis avis, écailler, Instagram */
   'grand-large': {
     surtitre: 'Écailler traiteur · par Magnolia Traiteur',
     signature: 'Ouvert le jour même, livré sur glace',
     chapo: 'Huîtres, homard, langoustines, crevettes, tourteau et caviar : choisissez vos produits à l’unité, nous ouvrons et dressons votre plateau le jour même.',
     p3: true, // la sélection avec la photo du présentoir (plateau3dHtml) remplace les vignettes
+    /* fond « ambiance mer » (Jean-Luc, 2026-12-06) : vraie vidéo sous-marine en gris clair derrière toute la page (sources data/credits-videos-mer.md) */
+    mer: { video: '/site/v/mer/fond-mer.mp4', poster: '/site/v/mer/fond-mer.jpg' },
     voir: 'Composer mon plateau',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Ouvert et dressé le jour même', 'Huîtres Gillardeau, homard de Bretagne, caviar', 'Sur glace pilée, avec citrons et rince-doigts', 'Livraison 7 j/7'],
     /* avis du site sur la fraîcheur et la qualité des produits (ids mt_ = data/avis-magnolia.json) ; 51843 cite les huîtres */
@@ -1243,13 +1245,15 @@ function pageLanding(c, r, x) {
   ${regimes}${rubmTuiles(blocs)}${blocs.map(b => bloc(b, ' data-rubm-bloc')).join('')}</section>\n` : '';
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
   const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
-  const body = `${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
+  /* fond « ambiance mer » : vidéo fixe derrière tout le contenu ; image seule si animations réduites ou économie de données (public/js/site.js, data-mer) */
+  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}"><source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
+  const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   const SA = x.seoAuto || {}, aLaMain = (v, a, i) => v && v !== a && v !== (L.seoAncien || [])[i]; /* texte tapé dans le back-office : il gagne toujours */
-  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
+  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
@@ -1548,7 +1552,7 @@ function plateau3dHtml(c, r, liste) {
   return `<section class="p3" data-p3 id="composer">
   <div class="p3-in">
     <div class="p3-scene-col">
-      <div class="p3-photo"><span class="p3-flot"><img src="/site/plateau-fruits-de-mer.webp" alt="Plateau de fruits de mer Magnolia sur présentoir à deux étages : huîtres, langoustines, crevettes, tourteau, homard, bulots et citrons" width="1169" height="1464" fetchpriority="high"><i class="p3-brille" aria-hidden="true"></i></span></div>
+      <div class="p3-photo"><span class="p3-flot"><img src="/site/plateau-fruits-de-mer.webp" alt="Plateau de fruits de mer Magnolia sur présentoir à deux étages : huîtres, langoustines, crevettes, tourteau, homard, bulots et citrons" width="1169" height="1464" fetchpriority="high"></span></div>
     </div>
     <div class="p3-texte">
       <p class="eyebrow">Votre plateau sur mesure</p>

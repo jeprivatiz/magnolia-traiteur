@@ -1468,6 +1468,15 @@ function bandeauCookies(perso = false) {
     go(); document.addEventListener('visibilitychange', () => { if (!document.hidden) go(); });
     if (!v.dataset.chaine) v.addEventListener('ended', () => { v.currentTime = 0; go(); }); /* boucle garantie, même si un navigateur ignore loop */
   });
+  /* fond « ambiance mer » (page Plateaux de fruits de mer, 2026-12-06) : la vidéo ne démarre que si les animations sont permises
+     et sans économie de données ; sinon l'image fixe (poster) reste. Pause quand l'onglet est caché. */
+  document.querySelectorAll('video[data-mer]').forEach(v => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData)) return;
+    const go = () => { const p = v.play(); if (p) p.catch(() => {}); };
+    v.preload = 'auto'; v.load(); go();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else go(); });
+    v.addEventListener('ended', () => { v.currentTime = 0; go(); });
+  });
   const plus = document.querySelector('[data-avis-plus]');
   const montrer = el => { if (el && el.hidden) el.hidden = false; };
   const reste = () => document.querySelectorAll('[data-avis-item][hidden]').length;
