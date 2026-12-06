@@ -1,4 +1,4 @@
-# Essai : récupérer la photo des plateaux Metro (identifiants BTY) — usage interne stock.
+# Essai 2 : récupérer la photo des plateaux Metro (identifiants BTY) — usage interne stock.
 import json, os, re, subprocess, urllib.request, io
 from PIL import Image, ImageOps
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36', 'Accept-Language': 'fr-FR,fr;q=0.9'}
@@ -13,15 +13,15 @@ def essai(nom, u, h=None):
     except Exception as e:
         log.write(f'\n== {nom} {u} -> ERREUR {e}\n'); return None
 i0 = L[0]['id']
-for u in [f'https://produits.metro.fr/evaluate.article.v1/betty-articles?ids={i0}&country=FR&locale=fr-FR&storeIds=00032&details=true',
-          f'https://produits.metro.fr/evaluate.article.v1/betty-variants?ids={i0}&country=FR&locale=fr-FR&storeIds=00032',
-          f'https://produits.metro.fr/shop/pv/{i0}',
-          f'https://produits.metro.fr/shop/search?q={i0}']:
+for u in [f'https://shop.metro.fr/evaluate.article.v1/betty-articles?ids={i0}&country=FR&locale=fr-FR&storeIds=00032&details=true',
+          f'https://shop.metro.fr/evaluate.article.v1/betty-variants?ids={i0}&country=FR&locale=fr-FR&storeIds=00032',
+          f'https://shop.metro.fr/shop/pv/{i0}',
+          f'https://shop.metro.fr/shop/search?q={i0}']:
     essai('test', u, {'Accept': 'application/json, text/html'})
 res = []
 for x in L:
     r = dict(x)
-    b = essai(x['id'], f"https://produits.metro.fr/evaluate.article.v1/betty-articles?ids={x['id']}&country=FR&locale=fr-FR&storeIds=00032&details=true", {'Accept': 'application/json'})
+    b = essai(x['id'], f"https://shop.metro.fr/evaluate.article.v1/betty-articles?ids={x['id']}&country=FR&locale=fr-FR&storeIds=00032&details=true", {'Accept': 'application/json'})
     if b:
         t = b.decode('utf-8', 'replace')
         imgs = re.findall(r'https://[^"\s]+?\.(?:jpe?g|png|webp)(?:\?[^"\s]*)?', t)

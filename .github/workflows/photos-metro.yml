@@ -1,5 +1,5 @@
 name: Photos Metro pour le stock (temporaire)
-# Le serveur de travail ne joint pas produits.metro.fr : GitHub télécharge les photos produits dans apercu-metro/.
+# Le serveur de travail ne joint pas shop.metro.fr : GitHub télécharge les photos produits dans apercu-metro/.
 on:
   workflow_dispatch:
   push:
