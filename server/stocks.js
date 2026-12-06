@@ -65,6 +65,8 @@ const SERVICE = /^(personne|barman|forfait|prestation|heure|h|location)$/i;
 const estObjet = p => !!p && !SERVICE.test(String(p.unite || '').trim()) && !/open bar|bar a |bar à |livraison|pack|set de vaisselle|vaisselle complete|vaisselle complète|decoration|décoration|photo booth|materiel traiteur|matériel traiteur/i.test(norm(p.titre || ''));
 const MATERIEL_MOTS = /table|nappe|chaise|mange.debout|verre|flute|flûte|tumbler|assiette|bol\b|couvert|chafing|bain.marie|tente|etuve|étuve|cuiseur|four|tireuse|bouilloire|plateau or|plateau noir|rehausseur|soliflore|plante|tablier|torchon|sac isotherme|rack|vasque|presentoir|présentoir/;
 
+/* photo du produit (Jean-Luc, 2026-12-06 : « savoir quelle tête il a » pour les extras) : envoyée au back-office, ou celle du catalogue */
+const photoOk = u => /^(\/media\/|\/site\/|https:\/\/)[^\s"'<>]+$/.test(String(u || ''));
 function nettoyerArticle(a = {}, id) {
   const categorie = CAT_IDS.includes(a.categorie) ? a.categorie : 'autre';
   const produits = (Array.isArray(a.produits) ? a.produits : []).map(x => ({ slug: s(x?.slug, 160), facteur: qteOk(x?.facteur) || 1 })).filter(x => x.slug).slice(0, 20);
@@ -72,7 +74,7 @@ function nettoyerArticle(a = {}, id) {
     id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, unite: s(a.unite, 30) || 'unité',
     fournisseur: s(a.fournisseur, 60), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: categorie === 'materiel' ? a.location !== false : !!a.location, produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
-    ...(a.masque ? { masque: true } : {}),
+    ...(a.masque ? { masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(photoOk(a.photoPlace) ? { photoPlace: s(a.photoPlace, 400) } : {}),
   };
 }
 
@@ -86,9 +88,9 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
     if (p.rubrique === 'boissons') {
       if (p.statut === 'masque') continue; /* boissons retirées de la carte */
       const cb = categorieBoisson(p);
-      ajoute({ nom: titre, categorie: cb, unite: p.unite || (cb === 'materiel' ? 'pièce' : 'bouteille'), ...(cb === 'materiel' ? { location: /gobelet|verre|seau/.test(norm(titre)) } : {}), fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', produits: [{ slug: p.slug, facteur: 1 }], origine: 'catalogue' });
+      ajoute({ nom: titre, categorie: cb, unite: p.unite || (cb === 'materiel' ? 'pièce' : 'bouteille'), ...(cb === 'materiel' ? { location: /gobelet|verre|seau/.test(norm(titre)) } : {}), fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', produits: [{ slug: p.slug, facteur: 1 }], photo: p.photos?.[0]?.src || '', origine: 'catalogue' });
     } else if (['indispensables', 'mobilier-a-la-location'].includes(p.rubrique) && p.statut !== 'masque') {
-      ajoute({ nom: titre.replace(/\s+[—–-]\s+/g, ' '), categorie: 'materiel', unite: p.unite || 'pièce', fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', location: true, produits: [{ slug: p.slug, facteur: 1 }], origine: 'catalogue' });
+      ajoute({ nom: titre.replace(/\s+[—–-]\s+/g, ' '), categorie: 'materiel', unite: p.unite || 'pièce', fournisseur: (p.fournisseurs || [])[0] || '', emplacement: '', location: true, produits: [{ slug: p.slug, facteur: 1 }], photo: p.photos?.[0]?.src || '', origine: 'catalogue' });
     }
   }
   for (const pl of plateauxMetro) {
@@ -164,7 +166,7 @@ function etat({ articles = [], bons = [], cmd = [] }) {
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
-    return { id: a.id, nom: a.nom, categorie: a.categorie, unite: a.unite, fournisseur: a.fournisseur || '', emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
+    return { id: a.id, nom: a.nom, categorie: a.categorie, unite: a.unite, fournisseur: a.fournisseur || '', photo: a.photo || '', photoPlace: a.photoPlace || '', emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
       enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
   }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
 }
@@ -441,7 +443,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       return n > 0;
     } finally { enCours = false; }
   }
-  const resume = b => ({ id: b.id, numero: b.numero, type: b.type, date: b.date, at: b.at, par: b.par, source: b.source, fournisseur: b.fournisseur, devisId: b.devisId, devisNumero: b.devisNumero, client: b.client, remarque: b.remarque, annule: b.annule || null, lignes: b.lignes.map(l => ({ nom: l.nom, qte: l.qte, unite: l.unite, emplacement: l.emplacement, vers: l.vers, casse: l.casse, avant: l.avant })) });
+  const resume = b => ({ id: b.id, numero: b.numero, type: b.type, date: b.date, at: b.at, par: b.par, source: b.source, fournisseur: b.fournisseur, devisId: b.devisId, devisNumero: b.devisNumero, client: b.client, remarque: b.remarque, annule: b.annule || null, lignes: b.lignes.map(l => ({ articleId: l.articleId, nom: l.nom, qte: l.qte, unite: l.unite, emplacement: l.emplacement, vers: l.vers, casse: l.casse, avant: l.avant })) });
 
   A.get('/stocks', wrap(async (req, res) => {
     let x = await contexte();
@@ -528,7 +530,8 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   A.put('/stocks/articles/:id', sameSite, json, wrap(async (req, res) => {
     const avant = await store.get('stockArticles/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Article introuvable.' });
     const a = nettoyerArticle({ ...avant, ...req.body }, avant.id);
-    await store.set('stockArticles/' + a.id, { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; /* photo de l'endroit, en plan large */
+    await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));
   A.put('/stocks/reglages', sameSite, json, wrap(async (req, res) => {

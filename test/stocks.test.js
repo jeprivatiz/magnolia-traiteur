@@ -98,6 +98,15 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     assert.ok(d.emplacements.includes('Local 2 · Étagère 10'), 'emplacement ajouté à la liste');
     r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'où est le sel ?' } });
     assert.equal(r.j.type, 'question'); assert.equal(r.j.reponse, 'Sel de Guérande : au Local 2 · Étagère 10 (5 kg).');
+    /* photos du produit et de l'endroit (Jean-Luc, 2026-12-06) ; une adresse douteuse est refusée */
+    const selA = d.articles.find(a => a.nom === 'Sel de Guérande');
+    await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { photo: '/media/sel.jpg', photoPlace: '/media/local2.jpg' } });
+    let a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
+    assert.equal(a2.photo, '/media/sel.jpg'); assert.equal(a2.photoPlace, '/media/local2.jpg');
+    await call('/api/admin/stocks/articles/' + selA.id, { method: 'PUT', body: { photo: 'javascript:alert(1)', photoPlace: '/media/local2.jpg' } });
+    a2 = (await call('/api/admin/stocks')).j.articles.find(a => a.id === selA.id);
+    assert.equal(a2.photo, undefined); assert.equal(a2.photoPlace, '/media/local2.jpg');
+    assert.ok(d.articles.some(a => a.categorie === 'alcool' && /^\/(site|media)\//.test(a.photo || '')), 'photos du catalogue reprises');
     /* matériel : 200 chaises en stock, un devis signé en demande 80 → réservé, puis sortie, puis retour */
     const chaise = d.articles.find(a => a.categorie === 'materiel' && a.produits.length);
     await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'entree', lignes: [{ articleId: chaise.id, qte: 200, emplacement: 'Stockage 2' }] } });

@@ -4194,3 +4194,23 @@ tr.stk-annule td:last-child { text-decoration: none; }
   .stk-act .btn { flex: 1 1 auto; }
 }
 .side .tabs .chip[data-tab="stocks"]{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8l9-5 9 5v8l-9 5-9-5z'/%3E%3Cpath d='M3 8l9 5 9-5M12 13v8'/%3E%3C/svg%3E")}
+
+/* photos des articles du stock (Jean-Luc, 2026-12-06) */
+.stk-img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; background: var(--doux); border: 1px solid var(--ligne); }
+.stk-img-vide { display: inline-grid; place-items: center; font-size: 18px; opacity: .55; }
+.stk-img.grand { width: 120px; height: 120px; border-radius: 12px; }
+.stk-img-vide.grand { font-size: 40px; }
+.stk-nomc { display: flex; align-items: center; gap: 10px; }
+.stk-photos-manque { margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--or) 12%, var(--carte)); border: 1px dashed var(--or); }
+.stk-photos-manque p { margin: 0 0 10px; }
+.stk-ph-btn { display: inline-flex; align-items: center; gap: 10px; margin: 0 10px 8px 0; padding: 8px 14px 8px 8px; border-radius: 12px; background: var(--carte); border: 1px solid var(--or); cursor: pointer; }
+.stk-ph-btn small { display: block; color: var(--or); font-weight: 600; }
+.stk-ph-btn.envoi { opacity: .6; } .stk-ph-btn.fait { border-color: var(--vert-ok, #2f7a4f); } .stk-ph-btn.fait small::after { content: ' ✓'; }
+.stk-ph-btn .stk-img { width: 52px; height: 52px; }
+.stk-rep-photos { display: flex; flex-wrap: wrap; gap: 14px; }
+.stk-rep-photos figure { margin: 0; width: 130px; text-align: center; font-size: .85rem; }
+.stk-rep-photos figcaption small { display: block; color: var(--gris); }
+.stk-a-photo { display: flex; align-items: center; gap: 14px; padding: 0 12px 6px; }
+.stk-img.grand.large { width: 180px; }
+.stk-rep-photos figure.stk-place { width: 190px; }
+.stk-a-photo { flex-wrap: wrap; }
