@@ -8,6 +8,8 @@
    Transgourmet, DS Distribution… : catalogues réservés aux clients connectés, rien à chercher sans compte. */
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; MagnoliaStock/1.0)', Accept: 'application/json, text/html' };
 const ATTENTE = 15000;
+/* mots qui changent le produit : si Metro les a et pas nous, ce n'est pas sûr (« eau de source » ≠ « eau de source gazeuse ») */
+const VARIANTES = new Set(['gazeuse', 'gazeu', 'petillante', 'petillant', 'plate', 'zero', 'light', 'sans', 'rouge', 'blanc', 'blanche', 'rose', 'bio', 'decafeine', 'sucre', 'sale', 'nature', 'epice', 'fume', 'cuit', 'cru', 'surgele', 'frai', 'vegan', 'vege', 'vegetarien', 'chocolat', 'vanille', 'fraise', 'framboise', 'citron', 'mangue', 'poulet', 'boeuf', 'porc', 'saumon', 'thon', 'crevette', 'canard', 'fromage', 'legume', 'jambon']);
 
 async function lire(fetchFn, url, type = 'json') {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ATTENTE);
@@ -49,7 +51,7 @@ function creer({ motsSig, produitGourmanding, fetchFn = globalThis.fetch } = {})
       const desc = v.description || (/"miscNameWebshop":"([^"]+)"/.exec(t) || [])[1] || '';
       const img = [...new Set(t.match(/https:\/\/cdn\.metro-group\.com\/fr\/fr_pim_[0-9_]+\.(?:png|jpe?g)/g) || [])][0];
       return desc && img ? { id, desc, img } : null;
-    }).filter(Boolean).filter(c => { const M = motsSig(c.desc); return A.every(w => M.includes(w)); });
+    }).filter(Boolean).filter(c => { const M = motsSig(c.desc); return A.every(w => M.includes(w)) && !M.some(w => VARIANTES.has(w) && !A.includes(w)); });
     if (C.length !== 1) return null;
     const photo = C[0].img + '?w=600&h=600&format=jpg&quality=80';
     return (await existe(photo)) ? { photo, produit: C[0].desc, four: 'Metro' } : null;
