@@ -8028,8 +8028,9 @@
       try { await api(A + '/actions/remuneration/bareme', { method: 'PUT', body: { montants } }); toast('Barème enregistré'); await rechargerRem(); const d = $('#remBar'); if (d) d.open = true; } catch (err) { toast(err.message, true); }
     }
   });
-  /* ---------- Heures supplémentaires (Jean-Luc, 2026-11-27 ; server/heures-sup.js) ----------
-     Chacun déclare les siennes ; en semaine seulement avant 9 h ou après 18 h, le week-end toute la journée.
+  /* ---------- Heures de travail (Jean-Luc, 2026-11-27, renommé le 2026-12-06 ; server/heures-sup.js) ----------
+     Chacun déclare les siennes, à n'importe quel horaire, tous les jours (plus de règle 9 h – 18 h depuis le 2026-12-06), avec une observation générale.
+     Intervenants extérieurs : nom + portable, seulement le lien téléphone (pas de compte back-office).
      L'admin (droit « equipe ») voit tout : filtre par personne et par période, total par personne, liens de la mini-application. */
   const hsF = { qui: '', per: 'mois', du: '', au: '' };
   let hsDernier = '';
@@ -8049,49 +8050,51 @@
   const hsDate = d => { const [y, m, j] = d.split('-'); return `${HS_J[hsJs(d)]} ${+j}/${m}/${y}`; };
   const HS_HEURES = Array.from({ length: 96 }, (_, i) => String(Math.floor(i / 4)).padStart(2, '0') + ':' + String(i % 4 * 15).padStart(2, '0'));
   const hsOpts = v => HS_HEURES.map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${h.replace(':', ' h ')}</option>`).join('');
-  /* même règle que le serveur, pour prévenir tout de suite */
+  /* même règle que le serveur, pour prévenir tout de suite : tous les horaires sont permis */
   const hsVerif = (d, deb, fin) => {
     if (!d) return { err: 'Choisissez le jour où vous avez travaillé.' };
     if (d > jourIci()) return { err: 'Ce jour n’est pas encore passé.' };
-    const a = hsMin(deb), b = hsMin(fin), sem = hsJs(d) >= 1 && hsJs(d) <= 5;
+    const a = hsMin(deb), b = hsMin(fin);
     if (a === b) return { err: 'L’heure de fin doit être différente de l’heure de début.' };
-    const msg = `Le ${HS_J[hsJs(d)]}, les heures supplémentaires ne peuvent être faites qu’avant 9 h ou après 18 h. Entre 9 h et 18 h, ce sont les horaires normaux.`;
-    if (b > a) return sem && !(b <= 540 || a >= 1080) ? { err: msg } : { min: b - a };
-    if (sem && a < 1080) return { err: msg + ' Une plage qui passe minuit doit commencer à 18 h ou après.' };
-    const j2 = (hsJs(d) + 1) % 7; if (j2 >= 1 && j2 <= 5 && b > 540) return { err: `La plage continue le ${HS_J[j2]} matin après 9 h : arrêtez-la à 09 h 00 au plus tard.` };
-    return { min: 1440 - a + b, lendemain: true };
+    return b > a ? { min: b - a } : { min: 1440 - a + b, lendemain: true };
   };
+  const HS_OBS = [['🚢', 'Prestation sur un bateau'], ['⛴️', 'Prestation sur une péniche'], ['🏙️', 'Prestation dans un loft'], ['🏰', 'Prestation dans un château'], ['🌳', 'Prestation en plein air'], ['🪜', 'Sans ascenseur, matériel porté à pied']];
   async function hsCharger() {
     const box = $('#heures-sup'); if (!box) return;
     const [du, au] = hsBornes();
-    let r; try { r = await api(A + '/actions/heures-sup?' + new URLSearchParams({ qui: hsF.qui, du: du || '', au: au || '' })); } catch (e) { box.innerHTML = `<h2>⏱ Heures supplémentaires</h2><p class="err">${esc(e.message)}</p>`; return; }
+    let r; try { r = await api(A + '/actions/heures-sup?' + new URLSearchParams({ qui: hsF.qui, du: du || '', au: au || '' })); } catch (e) { box.innerHTML = `<h2>⏱ Heures de travail</h2><p class="err">${esc(e.message)}</p>`; return; }
     const admin = r.admin, moi = (cache.equipeUsers || []).find(u => u.email === session.email);
-    const pers = (cache.equipeUsers || []).filter(u => !u.desactive);
-    const we = [0, 6].includes(hsJs(jourIci()));
+    const pers = r.liens.filter(x => !x.desactive).map(x => ({ id: x.uid, nom: x.nom + (x.exterieur ? ' · extérieur' : '') }));
     const lienMoi = r.liens.find(x => x.uid === moi?.id);
-    box.innerHTML = `<h2>⏱ Heures supplémentaires</h2>
-      <p class="hs-regle">Du <b>lundi au vendredi</b>, on déclare seulement ce qui est fait <b>avant 9 h</b> ou <b>après 18 h</b> (9 h – 18 h = horaires normaux). Le <b>samedi et le dimanche</b> : toute la journée. ${admin ? 'Vous voyez les heures de toute l’équipe.' : 'Vous voyez seulement les vôtres.'}</p>
+    box.innerHTML = `<h2>⏱ Heures de travail</h2>
+      <p class="hs-regle"><b>Tous les horaires</b> sont acceptés, de jour comme de nuit, <b>tous les jours</b>. Une plage qui finit avant son début (ex. 18 h → 2 h) continue le lendemain. ${admin ? 'Vous voyez les heures de toute l’équipe et des intervenants extérieurs.' : 'Vous voyez seulement les vôtres.'}</p>
       <form class="hs-form" id="hsForm" novalidate>
         ${hsDernier ? `<p class="hs-fait">✅ ${esc(hsDernier)} <b>Pour un autre jour</b> : remplissez à nouveau ci-dessous et enregistrez.</p>` : ''}
-        <div class="hs-dire"><button type="button" class="btn hs-dire-btn" data-hsdire>🎤 Dire mes heures</button><span class="muted sm">ex. « J’ai travaillé mardi de 18 h à 20 h sur la création de fiches produits » : l’IA remplit le jour, les heures et coche les cases. Vous vérifiez, puis vous enregistrez.</span>
+        <div class="hs-dire"><button type="button" class="btn hs-dire-btn" data-hsdire>🎤 Dire mes heures</button><span class="muted sm">ex. « J’ai travaillé samedi de 17 h à 2 h du matin, service sur une péniche » : l’IA remplit le jour, les heures et coche les cases. Vous vérifiez, puis vous enregistrez.</span>
           <div class="hs-dire-z" data-hsdirez hidden><textarea data-hsphrase rows="2" placeholder="Ou écrivez la phrase ici"></textarea><button type="button" class="btn ghost sm" data-hsremplir>✨ Remplir les cases</button></div><p class="sm" data-hsdmsg aria-live="polite"></p></div>
         <div class="hs-g">
           ${admin ? `<label>Pour<select name="uid">${pers.map(u => `<option value="${u.id}"${u.id === moi?.id ? ' selected' : ''}>${esc(u.nom || u.email)}${u.id === moi?.id ? ' (moi)' : ''}</option>`).join('')}</select></label>` : ''}
           <label>Jour travaillé<input type="date" name="date" value="${jourIci()}" max="${jourIci()}" required></label>
-          <label>De<select name="debut">${hsOpts(we ? '09:00' : '18:00')}</select></label>
-          <label>À<select name="fin">${hsOpts(we ? '13:00' : '20:00')}</select></label>
+          <label>De<select name="debut">${hsOpts('09:00')}</select></label>
+          <label>À<select name="fin">${hsOpts('17:00')}</select></label>
         </div>
         <p class="hs-duree" data-hsduree aria-live="polite"></p>
-        <fieldset class="hs-taches"><legend>Sur quoi avez-vous travaillé ? <small class="muted">(cochez une ou plusieurs cases)</small></legend>
+        <fieldset class="hs-taches"><legend>Qu’avez-vous fait ? <small class="muted">(cochez une ou plusieurs cases)</small></legend>
           ${(r.taches || []).map(g => `<p class="hs-gt">${esc(g.groupe)}</p><div class="hs-cases">${g.taches.map(t => `<label class="hs-case"><input type="checkbox" name="t" value="${esc(t)}"> <span>${esc(t)}</span></label>`).join('')}</div>`).join('')}
           <div class="hs-cases"><label class="hs-case"><input type="checkbox" data-hsautre> <span>Autre…</span></label></div>
           <label data-hsautrebloc hidden>La tâche à ajouter <small class="muted">(elle restera dans la liste pour la prochaine fois)</small><input name="autre" maxlength="60" placeholder="ex. Dégustation avec les mariés"></label></fieldset>
-        <label>Précision <small class="muted">(facultatif : client, lieu… ; le micro 🎤 apparaît dans la case)</small><textarea name="precision" rows="2" placeholder="ex. Mariage Dupont à Versailles"></textarea></label>
+        <label>Client ou événement <small class="muted">(facultatif)</small><input name="precision" maxlength="300" placeholder="ex. Mariage Dupont"></label>
+        <div class="hs-obs"><label>📝 Observation générale <small class="muted">(facultatif : lieu particulier, conditions de travail… cliquez une case ou écrivez)</small></label>
+          <div class="hs-puces">${HS_OBS.map(([e, t]) => `<button type="button" class="hs-puce" data-hsobs="${esc(t)}">${e} ${esc(t.replace(/^Prestation /, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('')}</div>
+          <textarea name="observation" rows="2" maxlength="1000" placeholder="ex. J’ai travaillé sur une péniche, embarquement à 17 h"></textarea></div>
         <div class="row"><button class="btn">✔ Enregistrer ${admin ? 'les heures' : 'mes heures'}</button></div>
       </form>
-      <div class="hs-app"><b>📱 Sur le téléphone</b> <span class="muted sm">Une petite page à son nom, installable sur l’écran d’accueil de l’iPhone : la personne déclare ses heures en 30 secondes et elles arrivent ici à son nom.</span>
+      <div class="hs-app"><b>📱 Sur le téléphone</b> <span class="muted sm">Une petite page à son nom, installable sur l’écran d’accueil de l’iPhone : la personne remplit sa fiche en 30 secondes (l’appli peut lui poser les questions à voix haute) et elle arrive ici à son nom.</span>
         ${admin ? `<div class="hs-envoi"><label>Envoyer le lien par SMS à<select data-hsqui1><option value="">— Choisir une personne —</option>${r.liens.filter(x => !x.desactive).map(x => `<option value="${x.uid}"${x.portable ? '' : ' disabled'}>${esc(x.nom)}${x.portable ? ' · ' + esc(x.portable) : ' (pas de portable)'}</option>`).join('')}</select></label><button type="button" class="btn sm" data-hssms1 disabled>📱 Envoyer le lien</button><span class="muted sm">ou</span><button type="button" class="btn ghost sm" data-hssmsall>📨 À toute l’équipe</button></div>
-        <table class="hs-t hs-liens"><thead><tr><th>Personne</th><th>Portable</th><th>Lien</th><th></th></tr></thead><tbody>${r.liens.filter(x => !x.desactive).map(x => `<tr><td>${esc(x.nom)}</td><td>${x.portable ? esc(x.portable) : '<span class="muted">à renseigner (Les comptes de l’équipe)</span>'}</td><td>${x.lien ? (x.lienEnvoyeLe ? `envoyé le ${new Date(x.lienEnvoyeLe).toLocaleDateString('fr-FR')}` : 'créé, pas encore envoyé') : '<span class="muted">pas encore créé</span>'}</td><td class="hs-btns"><button type="button" class="btn ghost sm" data-hssms="${x.uid}"${x.portable ? '' : ' disabled'}>📱 Envoyer par SMS</button>${x.lien ? `<button type="button" class="lnk" data-hscopie="${esc(x.lien)}">Copier le lien</button><button type="button" class="lnk" data-hsnouveau="${x.uid}">Nouveau lien</button>` : ''}</td></tr>`).join('')}</tbody></table>
+        <details class="hs-ext"><summary>➕ Ajouter un intervenant extérieur <span class="muted sm">(serveur, régisseur… sans compte back-office : il reçoit seulement son lien par SMS)</span></summary>
+          <form class="hs-extf" data-hsextf novalidate><label>Prénom<input name="prenom" required autocomplete="off"></label><label>Nom<input name="nomFamille" required autocomplete="off"></label><label>Portable<input name="portable" type="tel" required placeholder="06 12 34 56 78"></label><label>Métier <small class="muted">(facultatif)</small><input name="metier" list="hsMetiers" placeholder="ex. Régisseur-serveur"><datalist id="hsMetiers"><option>Serveur</option><option>Serveuse</option><option>Régisseur</option><option>Régisseur-serveur</option><option>Maître d’hôtel</option><option>Barman</option><option>Cuisinier</option><option>Plongeur</option><option>Chauffeur-livreur</option></datalist></label>
+          <label class="chk hs-extsms"><input type="checkbox" name="sms" checked> Lui envoyer son lien par SMS tout de suite</label><button class="btn sm">➕ Ajouter</button></form></details>
+        <table class="hs-t hs-liens"><thead><tr><th>Personne</th><th>Portable</th><th>Lien</th><th></th></tr></thead><tbody>${r.liens.filter(x => !x.desactive).map(x => `<tr><td>${esc(x.nom)}${x.exterieur ? ` <span class="pill hs-extp">extérieur${x.metier ? ' · ' + esc(x.metier) : ''}</span>` : ''}</td><td>${x.portable ? esc(x.portable) : '<span class="muted">à renseigner (Les comptes de l’équipe)</span>'}</td><td>${x.lien ? (x.lienEnvoyeLe ? `envoyé le ${new Date(x.lienEnvoyeLe).toLocaleDateString('fr-FR')}` : 'créé, pas encore envoyé') : '<span class="muted">pas encore créé</span>'}</td><td class="hs-btns"><button type="button" class="btn ghost sm" data-hssms="${x.uid}"${x.portable ? '' : ' disabled'}>📱 Envoyer par SMS</button>${x.lien ? `<button type="button" class="lnk" data-hscopie="${esc(x.lien)}">Copier le lien</button><button type="button" class="lnk" data-hsnouveau="${x.uid}">Nouveau lien</button>` : ''}${x.exterieur ? `<button type="button" class="lnk hs-extret" data-hsextret="${x.uid}" data-nom="${esc(x.nom)}">Retirer</button>` : ''}</td></tr>`).join('')}</tbody></table>
         <p class="muted sm">« Nouveau lien » coupe l’ancien (téléphone perdu, personne partie). Un compte désactivé ne peut plus rien déclarer. Seul le manager peut supprimer une déclaration (cases à cocher plus bas).</p>`
         : `<div class="row">${moi?.portable ? `<button type="button" class="btn sm" data-hssms="${moi.id}">📱 M’envoyer mon lien par SMS</button>` : '<span class="muted sm">Demandez à votre responsable d’ajouter votre portable à votre compte.</span>'}${lienMoi?.lien ? `<a class="btn ghost sm" href="${esc(lienMoi.lien)}" target="_blank" rel="noopener">Ouvrir ma page</a>` : ''}</div>`}
       </div>
@@ -8103,10 +8106,13 @@
       </div>
       <div class="hs-recap"><h3>📊 Récapitulatif de la période</h3><table class="hs-t hs-rt"><thead><tr><th>Personne</th><th>Déclarations</th><th>Total d’heures</th></tr></thead><tbody>${r.totaux.map(t => `<tr><td>${esc(t.nom)}</td><td>${t.nb}</td><td><b>${hsDuree(t.minutes)}</b></td></tr>`).join('')}<tr class="hs-rtot"><td>Total</td><td>${r.liste.length}</td><td><b>${hsDuree(r.minutes)}</b></td></tr></tbody></table></div>
       ${admin && r.liste.length ? `<div class="hs-sel"><label class="chk"><input type="checkbox" data-hstout> Tout cocher</label><button type="button" class="btn sm hs-supbtn" data-hssupsel disabled>🗑 Supprimer la sélection</button><span class="muted sm" data-hsnb></span></div>` : ''}
-      ${r.liste.length ? `<div class="hs-scroll"><table class="hs-t"><thead><tr><th>Jour</th>${admin ? '<th>Personne</th>' : ''}<th>Horaire et durée</th><th>Sur quoi</th></tr></thead><tbody>${r.liste.map(x => `<tr${admin ? ` data-hsrow="${x.id}"` : ''}><td class="hs-j">${admin ? `<input type="checkbox" class="hs-chk" data-hschk="${x.id}" aria-label="Sélectionner"> ` : ''}${hsDate(x.date)}</td>${admin ? `<td>${esc(x.nom)}</td>` : ''}<td class="hs-hor">${x.debut.replace(':', ' h ')} → ${x.fin.replace(':', ' h ')} · <b>${hsDuree(x.minutes)}</b></td><td class="hs-quoi">${esc(x.quoi)}${x.depuis === 'telephone' ? ' <span class="pill hs-tel" title="Déclaré depuis son téléphone">📱</span>' : ''}${x.par && x.par !== x.nom ? `<small class="muted"> · saisi par ${esc(x.par)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune heure supplémentaire sur cette période.</p>'}`;
+      ${r.liste.length ? `<div class="hs-scroll"><table class="hs-t"><thead><tr><th>Jour</th>${admin ? '<th>Personne</th>' : ''}<th>Horaire et durée</th><th>Travail et observation</th></tr></thead><tbody>${r.liste.map(x => `<tr${admin ? ` data-hsrow="${x.id}"` : ''}><td class="hs-j">${admin ? `<input type="checkbox" class="hs-chk" data-hschk="${x.id}" aria-label="Sélectionner"> ` : ''}${hsDate(x.date)}</td>${admin ? `<td>${esc(x.nom)}</td>` : ''}<td class="hs-hor">${x.debut.replace(':', ' h ')} → ${x.fin.replace(':', ' h ')} · <b>${hsDuree(x.minutes)}</b></td><td class="hs-quoi">${esc(x.quoi)}${x.observation ? `<div class="hs-obsl">📝 ${esc(x.observation)}</div>` : ''}${x.depuis === 'telephone' ? ' <span class="pill hs-tel" title="Déclaré depuis son téléphone">📱</span>' : ''}${x.par && x.par !== x.nom ? `<small class="muted"> · saisi par ${esc(x.par)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune heure de travail déclarée sur cette période.</p>'}`;
+    if (!box.isConnected || !$('#hsForm')) return; /* écran redessiné pendant le chargement : l'autre appel s'en charge */
     const f = $('#hsForm'), maj = () => { const v = hsVerif(f.date.value, f.debut.value, f.fin.value), el = $('[data-hsduree]'); el.className = 'hs-duree' + (v.err ? ' err' : ''); el.textContent = v.err || `Durée : ${hsDuree(v.min)}${v.lendemain ? ' (jusqu’au lendemain)' : ''}`; return v; };
     let touche = false;
-    f.date.addEventListener('change', () => { if (!touche) { const w = [0, 6].includes(hsJs(f.date.value)); f.debut.value = w ? '09:00' : '18:00'; f.fin.value = w ? '13:00' : '20:00'; } maj(); });
+    f.date.addEventListener('change', maj);
+    /* cases d'observation : ajoutent (ou retirent) leur phrase dans la case */
+    $$('[data-hsobs]', f).forEach(b => b.addEventListener('click', () => { const t = b.dataset.hsobs, el = f.observation, v = el.value.trim(); el.value = v.includes(t) ? v.replace(t, '').replace(/^[\s.,]+|[\s,]+$/g, '').replace(/\.\s*\./g, '.') : (v ? v.replace(/[.\s]*$/, '. ') : '') + t + '.'; b.classList.toggle('on', el.value.includes(t)); }));
     [f.debut, f.fin].forEach(x => x.addEventListener('change', () => { touche = true; maj(); })); maj();
     /* « 🎤 Dire mes heures » : dictée → l'IA remplit, rien n'est enregistré sans « Enregistrer » */
     const dmsg = (t, bad) => { const el = $('[data-hsdmsg]', f); el.className = 'sm ' + (bad ? 'err' : 'hs-ok'); el.textContent = t; };
@@ -8119,6 +8125,7 @@
         $$('input[name=t]', f).forEach(c => { c.checked = j.taches.includes(c.value); c.closest('.hs-case').classList.toggle('on', c.checked); });
         const ca = $('[data-hsautre]', f); ca.checked = !!j.autre; ca.closest('.hs-case').classList.toggle('on', !!j.autre); $('[data-hsautrebloc]', f).hidden = !j.autre; f.autre.value = j.autre || '';
         if (j.precision) f.precision.value = j.precision;
+        if (j.observation) f.observation.value = j.observation;
         const v = maj(); dmsg(v.err || '✅ Cases remplies : vérifiez, puis « Enregistrer ».' + (j.debut && j.fin ? '' : ' Choisissez les heures qui manquent.'), !!v.err);
       } catch (err) { dmsg(err.message, true); }
     };
@@ -8141,7 +8148,7 @@
       const taches = $$('input[name=t]:checked', f).map(c => c.value), autre = $('[data-hsautre]', f).checked ? f.autre.value.trim() : '';
       if ($('[data-hsautre]', f).checked && autre.length < 2) { toast('Écrivez la tâche « Autre ».', true); f.autre.focus(); return; }
       if (!taches.length && !autre) { toast('Cochez au moins une tâche.', true); return; }
-      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, taches, autre, precision: f.precision.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${x.debut.replace(':', ' h ')} → ${x.fin.replace(':', ' h ')} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
+      try { const x = await api(A + '/actions/heures-sup', { method: 'POST', body: { uid: f.uid?.value || '', date: f.date.value, debut: f.debut.value, fin: f.fin.value, taches, autre, precision: f.precision.value, observation: f.observation.value } }); toast(`Enregistré : ${x.nom}, ${hsDate(x.date)}, ${hsDuree(x.minutes)}.`); hsDernier = `Enregistré : ${x.nom}, ${hsDate(x.date)}, ${x.debut.replace(':', ' h ')} → ${x.fin.replace(':', ' h ')} · ${hsDuree(x.minutes)}.`; await hsCharger(); hsDernier = ''; $('#hsForm [name=date]')?.focus(); } catch (err) { toast(err.message, true); }
     });
     $('[data-hsqui]')?.addEventListener('change', e => { hsF.qui = e.target.value; hsCharger(); });
     $('[data-hsper]').addEventListener('change', e => { hsF.per = e.target.value; if (hsF.per === 'choix' && !hsF.du) { hsF.du = jourIci().slice(0, 8) + '01'; hsF.au = jourIci(); } hsCharger(); });
@@ -8152,10 +8159,18 @@
     const majSel = () => { const n = coches().length, b = $('[data-hssupsel]'); if (!b) return; b.disabled = !n; $('[data-hsnb]').textContent = n ? `${n} déclaration${n > 1 ? 's' : ''} cochée${n > 1 ? 's' : ''}` : ''; $$('[data-hsrow]').forEach(tr => tr.classList.toggle('hs-on', !!$('[data-hschk]', tr)?.checked)); };
     $$('[data-hschk]').forEach(c => c.addEventListener('change', majSel));
     $('[data-hstout]')?.addEventListener('change', e => { $$('[data-hschk]').forEach(c => { c.checked = e.target.checked; }); majSel(); });
-    $('[data-hssupsel]')?.addEventListener('click', async () => { const ids = coches(); if (!ids.length || !confirm(`Supprimer définitivement ${ids.length > 1 ? 'ces ' + ids.length + ' déclarations' : 'cette déclaration'} d’heures supplémentaires ?`)) return; try { const x = await api(A + '/actions/heures-sup/supprimer', { method: 'POST', body: { ids } }); toast(`${x.supprimees} déclaration${x.supprimees > 1 ? 's' : ''} supprimée${x.supprimees > 1 ? 's' : ''}.`); hsCharger(); } catch (err) { toast(err.message, true); } });
+    $('[data-hssupsel]')?.addEventListener('click', async () => { const ids = coches(); if (!ids.length || !confirm(`Supprimer définitivement ${ids.length > 1 ? 'ces ' + ids.length + ' déclarations' : 'cette déclaration'} d’heures de travail ?`)) return; try { const x = await api(A + '/actions/heures-sup/supprimer', { method: 'POST', body: { ids } }); toast(`${x.supprimees} déclaration${x.supprimees > 1 ? 's' : ''} supprimée${x.supprimees > 1 ? 's' : ''}.`); hsCharger(); } catch (err) { toast(err.message, true); } });
     $$('[data-hssms]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const x = await api(A + '/actions/heures-sup/lien/' + b.dataset.hssms, { method: 'POST', body: { sms: true } }); toast(x.live ? 'Lien envoyé par SMS.' : 'Mode test : le SMS est noté dans « E-mails et SMS envoyés », rien n’est parti.'); hsCharger(); } catch (err) { toast(err.message, true); b.disabled = false; } }));
     $$('[data-hsnouveau]').forEach(b => b.addEventListener('click', async () => { if (!confirm('Créer un nouveau lien ? L’ancien ne marchera plus. Pensez à envoyer le nouveau par SMS.')) return; try { await api(A + '/actions/heures-sup/lien/' + b.dataset.hsnouveau, { method: 'POST', body: { nouveau: true } }); toast('Nouveau lien créé : l’ancien est coupé.'); hsCharger(); } catch (err) { toast(err.message, true); } }));
     $$('[data-hscopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.hscopie); toast('Lien copié.'); } catch { prompt('Copiez le lien :', b.dataset.hscopie); } }));
+    $('[data-hsextf]')?.addEventListener('submit', async e => {
+      e.preventDefault(); const g = e.target, bt = $('button', g);
+      bt.disabled = true;
+      try { const x = await api(A + '/actions/heures-sup/exterieurs', { method: 'POST', body: { prenom: g.prenom.value, nomFamille: g.nomFamille.value, portable: g.portable.value, metier: g.metier.value, sms: g.sms.checked } });
+        toast(`${x.nom} est ajouté${x.sms === 'ok' ? (x.live ? ' : son lien est parti par SMS.' : ' (mode test : le SMS est noté dans « E-mails et SMS envoyés »).') : x.sms ? ' mais le SMS n’est pas parti : ' + x.sms : ' : envoyez-lui son lien par SMS dans la liste.'}`, !!x.sms && x.sms !== 'ok'); hsCharger();
+      } catch (err) { toast(err.message, true); bt.disabled = false; }
+    });
+    $$('[data-hsextret]').forEach(b => b.addEventListener('click', async () => { if (!confirm(`Retirer ${b.dataset.nom} ? Son lien ne marchera plus ; ses heures déjà déclarées restent.`)) return; try { await api(A + '/actions/heures-sup/exterieurs/' + b.dataset.hsextret, { method: 'PATCH', body: { desactive: true } }); toast(`${b.dataset.nom} est retiré : son lien est coupé.`); hsCharger(); } catch (err) { toast(err.message, true); } }));
     $('[data-hsqui1]')?.addEventListener('change', e => { $('[data-hssms1]').disabled = !e.target.value; });
     $('[data-hssms1]')?.addEventListener('click', async e => { const sel = $('[data-hsqui1]'), uid = sel.value; if (!uid) return; const nom = sel.selectedOptions[0].textContent.split(' · ')[0]; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/lien/' + uid, { method: 'POST', body: { sms: true } }); toast(x.live ? `Lien envoyé par SMS à ${nom}.` : `Mode test : le SMS pour ${nom} est noté dans « E-mails et SMS envoyés », rien n’est parti.`); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
     $('[data-hssmsall]')?.addEventListener('click', async e => { if (!confirm('Envoyer à chaque personne de l’équipe son lien personnel par SMS ?')) return; e.target.disabled = true; try { const x = await api(A + '/actions/heures-sup/liens-sms', { method: 'POST', body: {} }); toast(`${x.envoyes.length} SMS ${x.live ? 'envoyé(s)' : 'noté(s) en mode test'}${x.rates.length ? ` · pas envoyé à : ${x.rates.map(y => y.nom + ' (' + y.raison + ')').join(', ')}` : ''}.`, !!x.rates.length); hsCharger(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
@@ -8422,7 +8437,7 @@
      Toute la page est construite une fois ; le menu montre une sous-page à la fois (adresse propre : retour arrière et rechargement OK). */
   const EQ_ONGLETS = [
     ['comptes', '👥', 'Comptes & droits', 'Les personnes, leurs droits, mon mot de passe'],
-    ['heures', '⏱', 'Heures supplémentaires', 'Déclarer, consulter, lien téléphone'],
+    ['heures', '⏱', 'Heures de travail', 'Fiches d’heures, observations, lien téléphone, intervenants extérieurs'],
     ['alertes', '🔔', 'Alertes & qui prévenir', 'Carnet, règles selon la demande, simulation'],
     ['journal', '📜', 'Journal d’activité', 'Qui a fait quoi, temps passé'],
     ['remuneration', '💶', 'Rémunération', 'Barème par action, gains de chacun'],
@@ -8476,7 +8491,7 @@
       <section class="box"><h2>Mon compte</h2>${moi ? `<p class="eq-res"><b>Vos droits :</b> ${esc(resumeDroits(moi.droits, DR))}</p>` : ''}
         <form id="pw"><h3>Mon mot de passe</h3><div class="g2"><label>Actuel<input type="password" name="current" required></label><label>Nouveau (10 caractères min.)<input type="password" name="password" minlength="10" required></label></div><button class="btn ghost">Changer</button></form></section>
 </div></div>
-      <div data-eqp="heures"><section class="box hs" id="heures-sup"><h2>⏱ Heures supplémentaires</h2><p class="muted">Chargement…</p></section></div>
+      <div data-eqp="heures"><section class="box hs" id="heures-sup"><h2>⏱ Heures de travail</h2><p class="muted">Chargement…</p></section></div>
       ${gere ? `<div data-eqp="journal"><section class="box pli${plie('journal') ? ' ferme' : ''}" data-pli="journal"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('journal')}"><span class="pli-fl" aria-hidden="true">▼</span>Journal d’activité <span class="pill ${j.intact ? 'd-accepte' : 'd-refuse'}">${j.intact ? 'intact' : 'ALTÉRÉ'}</span><small class="pli-nb">${j.total} action${j.total > 1 ? 's' : ''}</small></button></h2><div class="pli-corps"><p class="muted sm">Chaque action est enregistrée et chaînée : une modification du journal se verrait. Les filtres ne font que trier l’affichage, ils ne changent rien au journal.</p>${journalFiltres(j)}<div id="jrnRes">${journalRes(j)}</div></div></section></div>` : ''}
       ${gere ? `<div data-eqp="remuneration"><section class="box pli${plie('remun') ? ' ferme' : ''}" data-pli="remun"><h2><button type="button" class="pli-btn" data-plibtn aria-expanded="${!plie('remun')}"><span class="pli-fl" aria-hidden="true">▼</span>💶 Rémunération par action</button></h2><div class="pli-corps"><p class="muted sm">Chaque action d’un membre de l’équipe (créer une fiche, envoyer un devis…) lui rapporte le montant fixé dans le barème ci-dessous. Choisissez la période, puis touchez une personne pour voir le détail.</p><div id="remBloc">${remBloc(rem)}</div></div></section></div>` : ''}
       ${gere ? `<div data-eqp="alertes"><section class="box" id="alertes"><h2>Alertes de l’équipe</h2><p class="muted sm">Le carnet des personnes à prévenir. Elles reçoivent le récapitulatif des dossiers sans action depuis 24 h, les avis et les devis signés. Pour les <b>nouvelles demandes de devis</b>, c’est le cadre « Qui prévenir selon la demande » juste en dessous qui décide. Messages automatiques aux clients et alertes au texte choisi (mariage, gros devis…) : <a href="#/alertes">Gestion des alertes</a>.</p><div id="alp"></div><div class="row"><button type="button" class="btn ghost sm" data-addal>+ Ajouter une personne à prévenir</button><button type="button" class="btn ghost sm" data-addtous hidden>+ Ajouter toute l’équipe</button><button type="button" class="btn sm" data-saveal>Enregistrer les alertes</button></div></section>

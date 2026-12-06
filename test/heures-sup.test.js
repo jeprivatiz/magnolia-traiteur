@@ -1,5 +1,5 @@
 'use strict';
-/* Heures supplémentaires (Jean-Luc, 2026-11-27) : en semaine avant 9 h / après 18 h seulement, week-end libre ; mini-application par lien personnel. */
+/* Heures de travail (Jean-Luc, 2026-11-27 ; 2026-12-06 : tous les horaires, observation, questions vocales, intervenants extérieurs) ; mini-application par lien personnel. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -10,21 +10,18 @@ const HS = require('../server/heures-sup');
 const AUJ = '2026-11-27'; /* vendredi */
 const v = (date, debut, fin) => HS.verifier({ date, debut, fin }, AUJ);
 
-test('règles des horaires', () => {
+test('règles des horaires : tous les horaires, tous les jours (Jean-Luc, 2026-12-06)', () => {
   assert.equal(v('2026-11-26', '18:00', '21:30').minutes, 210, 'jeudi soir');
-  assert.equal(v('2026-11-26', '06:00', '09:00').minutes, 180, 'jeudi matin');
-  assert.equal(v('2026-11-26', '08:00', '09:00').minutes, 60, '8 h – 9 h accepté en semaine (journée à 9 h)');
-  assert.match(v('2026-11-26', '10:00', '12:00').erreur, /avant 9 h ou après 18 h/);
-  assert.match(v('2026-11-26', '07:00', '10:00').erreur, /Arrêtez la plage à 09:00/);
-  assert.match(v('2026-11-26', '17:00', '19:00').erreur, /Commencez la plage à 18:00/);
-  assert.equal(v('2026-11-21', '10:00', '16:00').minutes, 360, 'samedi : toute la journée');
-  assert.equal(v('2026-11-22', '08:00', '20:00').minutes, 720, 'dimanche');
+  assert.equal(v('2026-11-26', '10:00', '12:00').minutes, 120, 'jeudi en pleine journée : accepté désormais');
+  assert.equal(v('2026-11-26', '07:00', '19:00').minutes, 720, 'journée entière en semaine');
+  assert.equal(v('2026-11-21', '10:00', '16:00').minutes, 360, 'samedi');
   assert.equal(v('2026-11-26', '22:00', '01:00').minutes, 180, 'passe minuit');
-  assert.match(v('2026-11-26', '23:00', '09:30').erreur, /vendredi matin après 9 h/);
-  assert.equal(v('2026-11-27', '23:00', '10:00').minutes, 660, 'vendredi soir → samedi matin');
+  assert.equal(v('2026-11-26', '17:00', '02:00').minutes, 540, 'péniche : 17 h → 2 h du matin');
+  assert.equal(v('2026-11-26', '23:00', '09:30').minutes, 630, 'nuit jusqu’au matin, plus de blocage à 9 h');
   assert.match(v('2026-11-28', '10:00', '12:00').erreur, /pas encore passé/);
   assert.match(v('', '10:00', '12:00').erreur, /jour/);
   assert.match(v('2026-11-21', '10:00', '10:00').erreur, /différente/);
+  assert.doesNotMatch(HS.promptDictee('x', [], AUJ), /supplémentaires/);
 });
 
 test('back-office, mini-application et lien par SMS', async () => {
@@ -32,7 +29,7 @@ test('back-office, mini-application et lien par SMS', async () => {
   const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', SITE_URL: 'https://essai.test' };
   const { createApp } = require('../server/index');
   let dernierPrompt = '';
-  const iaAsk = async prompt => { dernierPrompt = prompt; return '{"date":"2026-11-24","debut":"18:05","fin":"20:00","taches":["Fiches produits","inconnue"],"autre":"Dégustation","precision":"Mariage Dupont"}'; };
+  const iaAsk = async prompt => { dernierPrompt = prompt; return '{"date":"2026-11-24","debut":"18:05","fin":"20:00","taches":["Fiches produits","inconnue"],"autre":"Dégustation","precision":"Mariage Dupont","observation":"Prestation sur un bateau"}'; };
   const app = await createApp({ env, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
   const mk = () => { let cookie = ''; return async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { status: r.status, j, t }; }; };
@@ -44,8 +41,9 @@ test('back-office, mini-application et lien par SMS', async () => {
     const uidR = (await chef('/api/admin/actions/equipe')).j.find(u => u.email === 'romain@x.test').id;
     await romain('/api/auth/login', { method: 'POST', body: { email: 'romain@x.test', password: 'romain-essai-123' } });
 
-    const refus = await romain('/api/admin/actions/heures-sup', { method: 'POST', body: { date: '2026-11-25', debut: '09:00', fin: '11:00', quoi: 'Préparation' } });
-    assert.equal(refus.status, 400); assert.match(refus.j.error, /avant 9 h ou après 18 h/);
+    const jour = await romain('/api/admin/actions/heures-sup', { method: 'POST', body: { date: '2026-11-25', debut: '09:00', fin: '11:00', quoi: 'Préparation' } });
+    assert.equal(jour.status, 200, 'en semaine en journée : accepté'); 
+    assert.equal((await chef('/api/admin/actions/heures-sup/supprimer', { method: 'POST', body: { ids: [jour.j.id] } })).j.supprimees, 1);
     assert.equal((await romain('/api/admin/actions/heures-sup', { method: 'POST', body: { date: '2026-11-25', debut: '18:00', fin: '21:00', quoi: 'Mariage Dupont' } })).status, 200);
     const chev = await romain('/api/admin/actions/heures-sup', { method: 'POST', body: { date: '2026-11-25', debut: '20:00', fin: '22:00', quoi: 'Rangement' } });
     assert.match(chev.j.error, /chevauche/);
@@ -62,7 +60,7 @@ test('back-office, mini-application et lien par SMS', async () => {
     /* lien personnel envoyé par SMS (mode test), puis mini-application */
     const l = (await chef('/api/admin/actions/heures-sup/lien/' + uidR, { method: 'POST', body: { sms: true } })).j;
     assert.match(l.lien, /^https:\/\/essai\.test\/heures\/[\w-]{20,}$/);
-    const sms = (await chef('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'sms' && /heures supplémentaires/.test(e.payload.content));
+    const sms = (await chef('/api/admin/actions/envois')).j.envois.find(e => e.kind === 'sms' && /heures de travail/.test(e.payload.content));
     assert.ok(sms && sms.payload.content.includes(l.lien) && /622222222/.test(sms.payload.recipient));
     const t = l.lien.split('/heures/')[1];
     const page = await anonyme('/heures/' + t);
@@ -70,8 +68,10 @@ test('back-office, mini-application et lien par SMS', async () => {
     assert.equal((await anonyme('/heures/' + t + '/manifest.webmanifest')).j.start_url, '/heures/' + t);
     const mob = await anonyme('/api/heures/' + t, { method: 'POST', body: { date: '2026-11-21', debut: '09:00', fin: '12:00', quoi: 'Buffet samedi' } });
     assert.equal(mob.status, 200, mob.t); assert.equal(mob.j.nom, 'Romain GOUJON');
-    assert.match((await anonyme('/api/heures/' + t, { method: 'POST', body: { date: '2026-11-24', debut: '12:00', fin: '14:00', quoi: 'x y z' } })).j.error, /avant 9 h/);
-    const ma = (await anonyme('/api/heures/' + t)).j; assert.equal(ma.liste.length, 2); assert.deepEqual(ma.recap.tout, { nb: 2, minutes: 360 }, 'récapitulatif : nombre et total'); assert.ok(!('uid' in ma.liste[0]));
+    const midi = await anonyme('/api/heures/' + t, { method: 'POST', body: { date: '2026-11-24', debut: '12:00', fin: '14:00', taches: ['Service sur l’événement'], observation: '  Prestation sur une péniche.\r\nEmbarquement 11 h  ' } });
+    assert.equal(midi.status, 200, midi.t); assert.equal(midi.j.observation, 'Prestation sur une péniche.\nEmbarquement 11 h', 'observation générale gardée à part des horaires');
+    const ma = (await anonyme('/api/heures/' + t)).j; assert.equal(ma.liste.length, 3); assert.deepEqual(ma.recap.tout, { nb: 3, minutes: 480 }, 'récapitulatif : nombre et total');
+    assert.equal(ma.liste.find(x => x.date === '2026-11-24').observation, 'Prestation sur une péniche.\nEmbarquement 11 h'); assert.ok(!('uid' in ma.liste[0]));
     const vue2 = (await chef('/api/admin/actions/heures-sup?qui=' + uidR)).j.liste;
     assert.equal(vue2.find(x => x.date === '2026-11-21').depuis, 'telephone', 'arrive à son nom dans le back-office');
     /* tâches en cases + « Autre » ajoutée à la liste */
@@ -86,7 +86,8 @@ test('back-office, mini-application et lien par SMS', async () => {
     const avant = (await anonyme('/api/heures/' + t)).j.liste.length;
     const dt = await anonyme('/api/heures/' + t + '/dictee', { method: 'POST', body: { texte: 'j’ai travaillé mardi de 18 h à 20 h sur la création de fiches' } });
     assert.equal(dt.status, 200, dt.t);
-    assert.deepEqual({ date: dt.j.date, debut: dt.j.debut, fin: dt.j.fin, taches: dt.j.taches, autre: dt.j.autre }, { date: '2026-11-24', debut: '18:00', fin: '20:00', taches: ['Fiches produits'], autre: 'Dégustation' }, 'heure arrondie au quart d’heure, tâche inconnue ignorée');
+    assert.deepEqual({ date: dt.j.date, debut: dt.j.debut, fin: dt.j.fin, taches: dt.j.taches, autre: dt.j.autre, observation: dt.j.observation }, { date: '2026-11-24', debut: '18:00', fin: '20:00', taches: ['Fiches produits'], autre: 'Dégustation', observation: 'Prestation sur un bateau' }, 'heure arrondie au quart d’heure, tâche inconnue ignorée, observation lue');
+    assert.match(dernierPrompt, /observation/);
     assert.match(dernierPrompt, /Fiches produits/); assert.match(dernierPrompt, /création de fiches/);
     assert.equal((await anonyme('/api/heures/' + t)).j.liste.length, avant, 'rien d’enregistré');
     assert.equal((await chef('/api/admin/actions/heures-sup/dictee', { method: 'POST', body: { texte: 'samedi de 10 h à 12 h livraison' } })).status, 200);
@@ -94,8 +95,28 @@ test('back-office, mini-application et lien par SMS', async () => {
     /* page mobile : script valide, bouton « Dire mes heures », pas de suppression */
     const html = (await anonyme('/heures/' + t)).t;
     assert.match(html, /Dire mes heures/); assert.doesNotMatch(html, /class="suppr"/);
+    assert.match(html, /Remplir ma fiche à la voix/); assert.match(html, /Quel jour avez-vous fait vos heures de travail/); assert.match(html, /Observation générale/); assert.match(html, /Oui, enregistrer/);
+    assert.doesNotMatch(html, /supplémentaires|avant 9 h/i, 'plus de « heures supplémentaires » ni de règle 9 h – 18 h');
+    assert.equal((await anonyme('/heures/' + t + '/manifest.webmanifest')).j.short_name, 'Mes heures');
     new (require('vm').Script)(html.split('<script>')[1].split('</script>')[0]);
     assert.equal((await anonyme('/api/heures/' + t + '/' + tc.j.id, { method: 'DELETE' })).status, 404, 'plus de suppression depuis le téléphone');
+    /* intervenants extérieurs : nom + portable, lien par SMS, jamais dans l'équipe du back-office */
+    assert.equal((await romain('/api/admin/actions/heures-sup/exterieurs', { method: 'POST', body: { prenom: 'Léa', nomFamille: 'Martin', portable: '0633333333' } })).status, 403);
+    assert.match((await chef('/api/admin/actions/heures-sup/exterieurs', { method: 'POST', body: { prenom: 'Léa', nomFamille: 'Martin', portable: '' } })).j.error, /portable/);
+    const ex = await chef('/api/admin/actions/heures-sup/exterieurs', { method: 'POST', body: { prenom: 'léa', nomFamille: 'martin', portable: '06 33 33 33 33', metier: 'Régisseur-serveur', sms: true } });
+    assert.equal(ex.status, 200, ex.t); assert.equal(ex.j.nom, 'Léa MARTIN'); assert.equal(ex.j.sms, 'ok');
+    assert.ok((await chef('/api/admin/actions/envois')).j.envois.some(e => e.kind === 'sms' && e.payload.content.includes(ex.j.lien)), 'lien envoyé par SMS');
+    assert.ok(!(await chef('/api/admin/actions/equipe')).j.some(u => /MARTIN/.test(u.nom || '')), 'pas un compte de l’équipe');
+    const tx = ex.j.lien.split('/heures/')[1];
+    assert.match((await anonyme('/heures/' + tx)).t, /Bonjour Léa/);
+    const nuit = await anonyme('/api/heures/' + tx, { method: 'POST', body: { date: '2026-11-26', debut: '17:00', fin: '02:00', taches: ['Service sur l’événement'], observation: 'Prestation sur une péniche.' } });
+    assert.equal(nuit.status, 200, nuit.t); assert.equal(nuit.j.minutes, 540); assert.equal(nuit.j.exterieur, true);
+    const vx = (await chef('/api/admin/actions/heures-sup?qui=' + ex.j.id)).j;
+    assert.equal(vx.liste.length, 1); assert.ok(vx.liens.find(x => x.uid === ex.j.id).exterieur);
+    assert.equal((await chef('/api/admin/actions/heures-sup', { method: 'POST', body: { uid: ex.j.id, date: '2026-11-21', debut: '10:00', fin: '12:00', taches: ['Livraison'] } })).status, 200, 'le manager peut saisir pour un extérieur');
+    await chef('/api/admin/actions/heures-sup/exterieurs/' + ex.j.id, { method: 'PATCH', body: { desactive: true } });
+    assert.equal((await anonyme('/heures/' + tx)).status, 404, 'retiré : lien coupé');
+    assert.equal((await chef('/api/admin/actions/heures-sup?qui=' + ex.j.id)).j.liste.length, 2, 'ses heures restent');
     /* nouveau lien : l'ancien est coupé */
     await chef('/api/admin/actions/heures-sup/lien/' + uidR, { method: 'POST', body: { nouveau: true } });
     assert.equal((await anonyme('/heures/' + t)).status, 404);
