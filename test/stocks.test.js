@@ -13,18 +13,18 @@ test('calculs du stock : entrées, sorties réparties, matériel chez le client,
   const art = [S.nettoyerArticle({ id: 'coca', nom: 'Coca-Cola 1,5 L', categorie: 'soft', unite: 'bouteille' }), S.nettoyerArticle({ id: 'verre', nom: 'Verre à vin', categorie: 'materiel', unite: 'verre', produits: [{ slug: 'verres-a-vin', facteur: 1 }] })];
   const bons = [];
   const passe = b => { const p = S.preparerBon(b, { articles: art, bons, aujourdhui: '2026-12-06' }); assert.ok(p.bon, p.erreur); bons.push(p.bon); return p.bon; };
-  passe({ type: 'entree', lignes: [{ articleId: 'coca', qte: 24, emplacement: 'frigo 4' }, { articleId: 'verre', qte: 100, emplacement: 'local 2, étagère 10' }] });
-  passe({ type: 'entree', lignes: [{ articleId: 'coca', qte: 6, emplacement: 'Frigo 5' }] });
+  passe({ type: 'entree', lignes: [{ articleId: 'coca', qte: 24, emplacement: 'congèle 4' }, { articleId: 'verre', qte: 100, emplacement: 'local 2, étagère 10' }] });
+  passe({ type: 'entree', lignes: [{ articleId: 'coca', qte: 6, emplacement: 'Congel 5' }] });
   let x = S.calculer(bons);
-  assert.deepEqual(x.coca.parEmpl, { 'Frigo 4': 24, 'Frigo 5': 6 });
+  assert.deepEqual(x.coca.parEmpl, { 'Congel 4': 24, 'Congel 5': 6 });
   assert.deepEqual(x.verre.parEmpl, { 'Local 2 · Étagère 10': 100 }, 'emplacement nouveau, nom propre');
   passe({ type: 'sortie', lignes: [{ articleId: 'coca', qte: 26 }] });
-  assert.deepEqual(S.calculer(bons).coca.parEmpl, { 'Frigo 5': 4 }, 'pris d’abord où il y en a le plus');
+  assert.deepEqual(S.calculer(bons).coca.parEmpl, { 'Congel 5': 4 }, 'pris d’abord où il y en a le plus');
   passe({ type: 'sortie', devisId: 'd1', lignes: [{ articleId: 'verre', qte: 60 }] });
   x = S.calculer(bons); assert.equal(x.verre.total, 40); assert.equal(x.verre.client, 60); assert.equal(x.verre.parDevis.d1, 60);
   passe({ type: 'retour', devisId: 'd1', lignes: [{ articleId: 'verre', qte: 57, casse: 3, emplacement: 'Local 2 · Étagère 10' }] });
   x = S.calculer(bons); assert.equal(x.verre.total, 97); assert.equal(x.verre.client, 0, 'plus rien chez le client');
-  passe({ type: 'inventaire', lignes: [{ articleId: 'coca', qte: 2, emplacement: 'Frigo 5' }] });
+  passe({ type: 'inventaire', lignes: [{ articleId: 'coca', qte: 2, emplacement: 'Congel 5' }] });
   assert.equal(S.calculer(bons).coca.total, 2);
   assert.match(S.preparerBon({ type: 'sortie', lignes: [{ articleId: 'coca' }] }, { articles: art, bons }).erreur, /quantité/);
   assert.equal(S.nouveauxEmplacements(bons.flatMap(b => b.lignes)).join(), 'Local 2 · Étagère 10');
@@ -124,7 +124,7 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     assert.ok(d.articles.some(a => a.categorie === 'alcool') && d.articles.some(a => a.categorie === 'materiel') && d.articles.some(a => a.categorie === 'congele'));
     /* entrée à la voix : proposition, rien d'enregistré */
     let r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'On a reçu 24 coca de chez Metro, au frigo 4' } });
-    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.match(dernierPrompt, /On a reçu 24 coca/); assert.match(dernierPrompt, /Congélateur 5/);
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.match(dernierPrompt, /On a reçu 24 coca/); assert.match(dernierPrompt, /Congel 5/);
     assert.equal(r.j.type, 'entree'); assert.equal(r.j.lignes[0].qte, 24); assert.equal(r.j.lignes[0].emplacement, 'Frigo 4');
     assert.equal((await call('/api/admin/stocks')).j.bons.length, 0);
     r = await call('/api/admin/stocks/bons', { method: 'POST', body: { ...r.j, source: 'voix', phrase: 'On a reçu 24 coca' } });
@@ -247,4 +247,9 @@ test('matériel loué : sono reliée au devis, adresse de livraison sur la comma
   assert.equal(b.adresse, C[0].adresse);
   const p = S.preparerBon(b, { articles: art, bons: [], emplacements: [], aujourdhui: '2030-01-10' });
   assert.equal(p.bon?.adresse, C[0].adresse);
+});
+
+test('Congel 1 à 12 : « congèle 3 » ou « congélateur 3 » = Congel 3', () => {
+  assert.equal(S.EMPLACEMENTS[0], 'Congel 1'); assert.ok(S.EMPLACEMENTS.includes('Congel 12')); assert.ok(!S.EMPLACEMENTS.includes('Frigo 1'));
+  assert.equal(S.nomEmplacement('congèle 3'), 'Congel 3'); assert.equal(S.nomEmplacement('congélateur 12'), 'Congel 12'); assert.equal(S.nomEmplacement('local 2, étagère 10'), 'Local 2 · Étagère 10');
 });
