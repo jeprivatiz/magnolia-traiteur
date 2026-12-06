@@ -59,6 +59,7 @@
     var fin = function () { if (fini) return; fini = true; if (n === tour) { etat.enCours = false; etat.finA = Date.now(); } if (puis) puis(); };
     if (!t) { fin(); return; }
     stop(); etat.enCours = true;
+    try { if (window.MGEcoute) window.MGEcoute.couper(); } catch (e) { /* micro coupé avant de parler (iPhone : sinon voix très faible) */ }
     setTimeout(fin, Math.min(30000, 6000 + t.length * 120)); /* filet : la voix ne bloque jamais l'écoute */
     verifier().then(function (ok) {
       if (n !== tour) return;
