@@ -86,11 +86,13 @@ function nettoyerArticle(a = {}, id) {
   /* plusieurs photos d'endroits (Jean-Luc 2026-12-06 : le champagne à deux endroits du bureau) ; photoPlace = la première */
   /* catégories en plus (Jean-Luc 2026-12-06 : un plateau cocktail aussi dans « Congelé ») : 3 au plus, compté une seule fois */
   const autres = [...new Set((Array.isArray(a.autresCats) ? a.autresCats : []).filter(c => CAT_IDS.includes(c) && c !== categorie && c !== 'plateaux'))].slice(0, 3);
+  /* plusieurs fournisseurs (6 au plus) ; « fournisseur » = le premier, l'habituel */
+  const fours = [...new Set([a.fournisseur, ...(Array.isArray(a.fournisseurs) ? a.fournisseurs : [])].map(f => s(f, 60)).filter(Boolean))].slice(0, 6);
   const places = [...new Set((Array.isArray(a.photosPlace) ? a.photosPlace : [a.photoPlace]).filter(photoOk).map(u => s(u, 400)))].slice(0, PLACES_MAX);
   const produits = INTERNES.includes(categorie) ? [] : (Array.isArray(a.produits) ? a.produits : []).map(x => ({ slug: s(x?.slug, 160), facteur: qteOk(x?.facteur) || 1 })).filter(x => x.slug).slice(0, 20);
   return {
     id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, ...(autres.length ? { autresCats: autres } : {}), unite: s(a.unite, 30) || 'unité',
-    fournisseur: s(a.fournisseur, 60), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
+    fournisseur: fours[0] || '', ...(fours.length > 1 ? { fournisseurs: fours } : {}), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: INTERNES.includes(categorie) ? false : categorie === 'materiel' ? a.location !== false : !!a.location, ...(dateOk(a.dateAchat) ? { dateAchat: a.dateAchat } : {}), produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
     ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
     ...(a.masque ? { masque: true } : {}), ...(a.horsStock ? { horsStock: true, masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(places.length ? { photoPlace: places[0], photosPlace: places } : {}),
@@ -264,7 +266,7 @@ function etat({ articles = [], bons = [], cmd = [] }) {
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
-    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], unite: a.unite, fournisseur: a.fournisseur || '', photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
+    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], unite: a.unite, fournisseur: a.fournisseur || '', fournisseurs: a.fournisseurs || (a.fournisseur ? [a.fournisseur] : []), photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
       enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: !S[a.id] ? '' /* pas encore compté : pas d'alerte (Jean-Luc, 2026-12-06) */ : dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
   }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
 }
@@ -735,7 +737,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.map(a => a.fournisseur).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();
@@ -821,9 +823,11 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   A.put('/stocks/articles/:id', sameSite, json, wrap(async (req, res) => {
     const avant = await store.get('stockArticles/' + req.params.id); if (!avant) return res.status(404).json({ error: 'Article introuvable.' });
     const b = { ...avant, ...req.body }, rb = req.body || {};
+    if (!Array.isArray(rb.fournisseurs) && 'fournisseur' in rb) b.fournisseurs = [rb.fournisseur, ...(avant.fournisseurs || []).slice(1)]; /* une seule case (À compléter…) : change l'habituel, garde les autres */
+    if (Array.isArray(rb.fournisseurs)) b.fournisseur = rb.fournisseurs[0] || '';
     if (!Array.isArray(rb.photosPlace) && 'photoPlace' in rb) { const L = [...(avant.photosPlace || (avant.photoPlace ? [avant.photoPlace] : []))]; if (rb.photoPlace) L[0] = rb.photoPlace; else L.shift(); b.photosPlace = L; } /* ancienne façon : change la 1re photo */
     const a = nettoyerArticle(b, avant.id);
-    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.autresCats) delete neuf.autresCats; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.autresCats) delete neuf.autresCats; if (!a.fournisseurs) delete neuf.fournisseurs; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));

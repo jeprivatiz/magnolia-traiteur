@@ -8830,6 +8830,18 @@
   const stkDl = () => `<datalist id="stk-empl">${STK.d.emplacements.map(e => `<option value="${esc(e)}">`).join('')}</datalist><datalist id="stk-four">${STK.d.fournisseurs.map(e => `<option value="${esc(e)}">`).join('')}</datalist>`;
   /* un produit est dans sa catégorie ET dans ses catégories en plus (autresCats) */
   const stkDans = (l, id) => { if (l.categorie === id) return true; const a = l.autresCats ? l : STK.d.articles.find(x => x.id === l.id); return !!a?.autresCats?.includes(id); };
+  /* plusieurs fournisseurs par produit (Jean-Luc 2026-12-06 : canapés chez Metro et Transgourmet) */
+  const stkFourLigne = f => `<div class="stk-four-l">${stkSel('data-four-l', f, 'four', '— Choisir le fournisseur —')}<button type="button" class="stk-rg-x" data-four-x aria-label="Retirer ce fournisseur" title="Retirer ce fournisseur">−</button></div>`;
+  const stkFoursLire = m => [...new Set($$('[data-four-l]', m).map(x => x.value.trim()).filter(v => v && v !== '__neuf__'))].slice(0, 6);
+  document.addEventListener('click', e => {
+    const plus = e.target.closest('[data-four-plus]'), moins = e.target.closest('[data-four-x]');
+    if (plus) { const w = plus.closest('[data-fours]'); if ($$('.stk-four-l', w).length >= 6) return toast('6 fournisseurs au plus.', true); plus.insertAdjacentHTML('beforebegin', stkFourLigne('')); }
+    if (moins) { const w = moins.closest('[data-fours]'), r = moins.closest('.stk-four-l'); if ($$('.stk-four-l', w).length > 1) r.remove(); else { const s = $('select', r); if (s) s.value = ''; } }
+  });
+  document.addEventListener('change', e => {
+    const s = e.target; if (!s.matches?.('.stk-modal [data-f="categorie"]')) return;
+    $$('.stk-modal [data-aussi]').forEach(c => { const p = c.dataset.aussi === s.value; c.disabled = p; if (p) c.checked = true; else if (c.closest('.stk-princ')) c.checked = false; c.closest('label').classList.toggle('stk-princ', p); });
+  });
   const stkArtOptions = sel => STK.d.categories.map(c => { const L = STK.d.articles.filter(a => a.categorie === c.id && (!a.masque || a.id === sel)); return L.length ? `<optgroup label="${esc(c.ico + ' ' + c.nom)}">${L.map(a => `<option value="${esc(a.id)}"${a.id === sel ? ' selected' : ''}>${esc(a.nom)} (${esc(a.unite)})</option>`).join('')}</optgroup>` : ''; }).join('');
   /* la voix du téléphone lit la réponse (« 24 Coca au Frigo 4. Je valide ? ») */
   /* voix de femme pour tout ce que la Gestion des stocks lit à voix haute (Jean-Luc, 2026-12-06 : pas « Thomas » de l'iPhone) ;
@@ -9083,8 +9095,8 @@
         <div class="stk-c-champs">
           <label>Nom<input data-f="nom" value="${esc(a.nom)}"></label>
           <label>Catégorie<select data-f="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label>
-          <fieldset class="stk-aussi"><legend>Aussi dans <small class="muted">(3 au plus ; compté une seule fois)</small></legend>${STK.d.categories.filter(c => c.id !== 'plateaux').map(c => `<label class="ck"><input type="checkbox" data-aussi="${c.id}"${(a.autresCats || []).includes(c.id) ? ' checked' : ''}${c.id === a.categorie ? ' disabled' : ''}> ${c.ico} ${esc(c.nom)}</label>`).join('')}</fieldset>
-          <label>Fournisseur${stkSel('data-f="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label>
+          <fieldset class="stk-aussi"><legend>Aussi dans <small class="muted">(3 au plus ; compté une seule fois)</small></legend>${STK.d.categories.filter(c => c.id !== 'plateaux').map(c => `<label class="ck${c.id === a.categorie ? ' stk-princ' : ''}"><input type="checkbox" data-aussi="${c.id}"${(a.autresCats || []).includes(c.id) || c.id === a.categorie ? ' checked' : ''}${c.id === a.categorie ? ' disabled' : ''}> ${c.ico} ${esc(c.nom)}${c.id === a.categorie ? ' <small class="muted">(principale)</small>' : ''}</label>`).join('')}</fieldset>
+          <div class="stk-fours" data-fours><span class="stk-fours-t">Fournisseurs <small class="muted">(6 au plus ; le 1er = habituel)</small></span>${(a.fournisseurs?.length ? a.fournisseurs : [a.fournisseur || '']).map(f => stkFourLigne(f)).join('')}<button type="button" class="btn ghost sm" data-four-plus>＋ Un autre fournisseur</button></div>
           <label>Date d’achat<input type="date" data-f="dateAchat" value="${esc(a.dateAchat || '')}"></label>
           <label>Prix d’achat HT<input data-f="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label>
           <label>Unité<input data-f="unite" value="${esc(a.unite || '')}"></label>
@@ -9109,7 +9121,7 @@
       if (px !== '' && !(Number(px) >= 0)) return toast('Prix d’achat : un nombre, par exemple 2,50.', true);
       e.target.disabled = true;
       try {
-        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { nom: v('nom'), categorie: v('categorie'), autresCats: $$('[data-aussi]:checked', m).map(x => x.dataset.aussi).filter(c => c !== v('categorie')), fournisseur: v('fournisseur'), unite: v('unite'), prixHt: px === '' ? null : Number(px), dateAchat: v('dateAchat'), seuil: se, remarque: v('remarque'), horsStock: $('[data-f="horsStock"]', m).checked, masque: $('[data-f="horsStock"]', m).checked || (a.masque && !a.horsStock), ...(rg.premier ? { emplacement: rg.premier } : {}) } });
+        await api(A + '/stocks/articles/' + encodeURIComponent(id), { method: 'PUT', body: { nom: v('nom'), categorie: v('categorie'), autresCats: $$('[data-aussi]:checked', m).map(x => x.dataset.aussi).filter(c => c !== v('categorie')), fournisseur: stkFoursLire(m)[0] || '', fournisseurs: stkFoursLire(m), unite: v('unite'), prixHt: px === '' ? null : Number(px), dateAchat: v('dateAchat'), seuil: se, remarque: v('remarque'), horsStock: $('[data-f="horsStock"]', m).checked, masque: $('[data-f="horsStock"]', m).checked || (a.masque && !a.horsStock), ...(rg.premier ? { emplacement: rg.premier } : {}) } });
         await stkRangeEnregistrer(id, rg);
         STK.d = await api(A + '/stocks'); toast('Fiche enregistrée.'); fermer(); if (STK.tab === 'articles') render(); else stkRedessine();
       } catch (err) { e.target.disabled = false; toast(err.message, true); }
@@ -9187,13 +9199,13 @@
     const q = norm(STK.q);
     let L = STK.d.etat.filter(l => STK.alertes ? l.alerte : STK.zero || q || l.enStock || l.chezClients || l.reserve);
     if (STK.fc) L = L.filter(l => stkDans(l, STK.fc));
-    if (STK.ff) L = L.filter(l => (l.fournisseur || 'Sans fournisseur') === STK.ff);
+    if (STK.ff) L = L.filter(l => (l.fournisseurs?.length ? l.fournisseurs : ['Sans fournisseur']).includes(STK.ff));
     if (STK.fe) L = L.filter(l => (l.parEmpl || {})[STK.fe] > 0);
     if (q) L = L.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     const G = new Map(), met = (k, l) => { if (!G.has(k)) G.set(k, []); G.get(k).push(l); };
     for (const l of L) {
       if (STK.par === 'emplacement') { const E = Object.entries(l.parEmpl || {}).filter(([e, n]) => n && (!STK.fe || e === STK.fe)); E.forEach(([e, n]) => met(e, { ...l, ici: n })); if (l.chezClients > 0 && !STK.fe) met('Chez les clients', { ...l, ici: l.chezClients }); if (!E.length && !l.chezClients) met('Rien en stock', l); }
-      else if (STK.par === 'fournisseur') met(l.fournisseur || 'Sans fournisseur', l);
+      else if (STK.par === 'fournisseur') (l.fournisseurs?.length ? l.fournisseurs : ['Sans fournisseur']).forEach(f => met(f, l));
       else met(stkCat(l.categorie).ico + ' ' + stkCat(l.categorie).nom, l);
     }
     const ordre = STK.par === 'categorie' ? k => STK.d.categories.findIndex(c => k.endsWith(c.nom)) : STK.par === 'emplacement' ? k => { const i = STK.d.emplacements.indexOf(k); return k === 'Chez les clients' ? 998 : k === 'Rien en stock' ? 999 : i < 0 ? 500 : i; } : () => 0;

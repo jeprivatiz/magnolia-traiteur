@@ -4420,3 +4420,11 @@ body.fige { overflow: hidden; }
 .stk-aussi label.ck{display:flex!important;flex-direction:row!important;align-items:center;gap:.45rem;margin:0;padding:.2rem 0;font-size:.92rem;line-height:1.2}
 .stk-aussi label.ck input{width:20px!important;height:20px;min-height:0;margin:0;flex:none}
 @media (max-width:600px){.stk-aussi{grid-template-columns:1fr 1fr}}
+
+/* plusieurs fournisseurs dans la fiche produit */
+.stk-fours{grid-column:1/-1;display:flex;flex-direction:column;gap:.45rem}
+.stk-fours-t{font-weight:600}
+.stk-four-l{display:flex;gap:.5rem;align-items:center}
+.stk-four-l select{flex:1;min-width:0}
+.stk-fours [data-four-plus]{align-self:flex-start}
+.stk-aussi label.stk-princ{opacity:.75}
