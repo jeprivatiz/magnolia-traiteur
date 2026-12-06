@@ -360,3 +360,10 @@ test('ingrédients de cuisine : catégorie interne, jamais reliée au catalogue 
   assert.equal(a.categorie, 'cuisine'); assert.deepEqual(a.produits, []); assert.equal(a.location, false);
   assert.match(S.promptDictee({ phrase: 'on a acheté 10 kg de farine', articles: [], emplacements: [], fournisseurs: [], aujourdhui: '2026-12-06', commandes: [] }), /categorie "cuisine"/);
 });
+
+test('stock : tout plateau de « Gestion des plateaux » devient un article à part (Canapé Évasion, Jean-Luc 2026-12-06)', () => {
+  const L = S.articlesDepuisCatalogue({ plateauxMetro: [{ nom: 'Canapé Évasion 63 pièces', offres: [{ fournisseur: 'Metro' }] }, { nom: 'Plateau Saveurs des régions', offres: [] }, { nom: 'Mignardises', offres: [{ fournisseur: 'Gourmanding' }] }] });
+  assert.deepEqual(L.map(a => a.nom).sort(), ['Plateau Canapé Évasion 63 pièces', 'Plateau Mignardises', 'Plateau Saveurs des régions']);
+  assert.ok(L.every(a => a.categorie === 'plateauxCocktail' && a.unite === 'plateau'));
+  assert.equal(L.find(a => /Mignardises/.test(a.nom)).fournisseur, 'Gourmanding');
+});

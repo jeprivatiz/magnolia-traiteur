@@ -8816,6 +8816,9 @@
   const STK_ENTETE = `<span class="stk-hauts"><a class="btn stk-voir-btn" href="#/stocks/voir">📦 Voir le stock</a><button type="button" class="btn or" data-stk-go="voix">🎤 Parler au stock</button></span>`;
   const STK_TABS = [['voix', '🎤', 'À la voix', 'Dire une entrée, une sortie, poser une question'], ['voir', '📦', 'Voir le stock', 'Par catégorie, avec les photos'], ['completer', '✍️', 'À compléter', 'Quantité, endroit et photos, produit par produit'], ['etat', '📋', 'État du stock', 'Par catégorie, emplacement, fournisseur'], ['commandes', '📦', 'Commandes et matériel loué', 'Réservé, sorti, revenu'], ['emplacements', '📍', 'Gestion des emplacements', 'Créer, renommer, voir ce qu’il y a dedans'], ['mouvements', '🧾', 'Entrées et sorties', 'Tous les bons, à imprimer'], ['articles', '🏷', 'Articles et emplacements', 'La liste du stock']];
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  /* recherche du stock mot par mot, sans accents ni pluriels : « canapé évasion » trouve « Plateau Canapés évasion » (Jean-Luc, 2026-12-06) */
+  const stkMots = t => norm(t).replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => w.length > 3 ? w.replace(/(s|x)$/, '') : w);
+  const stkTrouve = (t, q) => { const Q = stkMots(q); if (!Q.length) return true; const T = stkMots(t); return Q.every(w => T.some(x => x.startsWith(w) || (w.length > 3 && x.includes(w)))); };
   const stkNb = n => String(Math.round((Number(n) || 0) * 100) / 100).replace('.', ',');
   const stkU = (u, n) => { u = u || 'unité'; return Number(n) > 1 && !/[sx]$|\.$|^(kg|g|l|cl|ml)$/i.test(u) ? u.replace(/^(\S+)/, m => m + (/(eau|au)$/.test(m) ? 'x' : 's')) : u; };
   const stkQ = (n, u) => `${stkNb(n)} ${stkU(u, n)}`;
@@ -9114,8 +9117,8 @@
   /* produits retirés (« Pas chez nous ») ou effacés qui correspondent à la recherche : un bouton pour les remettre */
   function stkRetires(q) {
     if (!q) return '';
-    const R = [...STK.d.articles.filter(a => a.masque && norm(a.nom).includes(q)).map(a => ({ id: a.id, nom: a.nom, pourquoi: '🚚 marqué « Pas chez nous »' })),
-      ...(STK.d.effaces || []).filter(e => norm(e.nom).includes(q) && !STK.d.articles.some(a => a.id === e.id)).map(e => ({ id: e.id, nom: e.nom, pourquoi: '🗑 effacé du stock' }))];
+    const R = [...STK.d.articles.filter(a => a.masque && stkTrouve(a.nom, q)).map(a => ({ id: a.id, nom: a.nom, pourquoi: '🚚 marqué « Pas chez nous »' })),
+      ...(STK.d.effaces || []).filter(e => stkTrouve(e.nom, q) && !STK.d.articles.some(a => a.id === e.id)).map(e => ({ id: e.id, nom: e.nom, pourquoi: '🗑 effacé du stock' }))];
     return R.length ? `<section class="box stk-retires"><h2>Retirés du stock <small class="muted">(${R.length})</small></h2><p class="muted sm">Ces produits correspondent à votre recherche mais ont été retirés du stock.</p>${R.map(r => `<p class="stk-act"><span><b>${esc(r.nom)}</b> <small class="muted">${r.pourquoi}</small></span><button type="button" class="btn sm or" data-stk-remettre="${esc(r.id)}">↩︎ Remettre dans le stock</button></p>`).join('')}</section>` : '';
   }
   function stkCompleter() {
@@ -9123,7 +9126,7 @@
     const reste = tous.filter(l => stkManque(l).length);
     let L = STK.compTous ? tous : reste;
     if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
-    if (q) L = L.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
+    if (q) L = L.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     const n = STK.nComp || STK_PAS, vue = L.slice(0, n);
     const carte = l => {
       const a = STK.d.articles.find(x => x.id === l.id) || {}, m = stkManque(l);
@@ -9150,7 +9153,7 @@
     const q = norm(STK.q);
     /* une recherche montre aussi les produits à zéro (Jean-Luc, 2026-12-06 : il ne trouvait pas le champagne André Diligent) */
     let P = L.filter(l => (!cat || l.categorie === cat.id) && (q || inT || STK.vTous || l.enStock > 0 || l.chezClients > 0));
-    if (q) P = P.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
+    if (q) P = P.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
       return `<article class="stk-v stk-cliquable${l.alerte ? ' stk-' + l.alerte : ''}" data-stk-fiche="${esc(l.id)}" tabindex="0">${a.photo ? stkVignette(a.photo, a.nom, 'grand') : a.photoCatalogue ? `<span class="stk-c-rep">${stkVignette(a.photoCatalogue, a.nom, 'grand')}</span>` : stkVignette('', a.nom, 'grand')}
@@ -9178,7 +9181,7 @@
     if (STK.fc) L = L.filter(l => l.categorie === STK.fc);
     if (STK.ff) L = L.filter(l => (l.fournisseur || 'Sans fournisseur') === STK.ff);
     if (STK.fe) L = L.filter(l => (l.parEmpl || {})[STK.fe] > 0);
-    if (q) L = L.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
+    if (q) L = L.filter(l => stkTrouve(l.nom + ' ' + stkCat(l.categorie).nom, q));
     const G = new Map(), met = (k, l) => { if (!G.has(k)) G.set(k, []); G.get(k).push(l); };
     for (const l of L) {
       if (STK.par === 'emplacement') { const E = Object.entries(l.parEmpl || {}).filter(([e, n]) => n && (!STK.fe || e === STK.fe)); E.forEach(([e, n]) => met(e, { ...l, ici: n })); if (l.chezClients > 0 && !STK.fe) met('Chez les clients', { ...l, ici: l.chezClients }); if (!E.length && !l.chezClients) met('Rien en stock', l); }
@@ -9243,7 +9246,7 @@
   function stkEmplacements() {
     const I = STK.d.infosEmpl || {}, q = norm(STK.q), art = new Map(STK.d.articles.map(a => [a.id, a]));
     const dedans = e => STK.d.etat.filter(l => (l.parEmpl || {})[e] > 0).map(l => ({ l, a: art.get(l.id) || {}, n: l.parEmpl[e] }));
-    const L = STK.d.emplacements.filter(e => !q || norm(e + ' ' + (I[e] || '')).includes(q));
+    const L = STK.d.emplacements.filter(e => !q || stkTrouve(e + ' ' + (I[e] || ''), q));
     const carte = e => {
       const D = dedans(e), ph = D.map(x => x.a.photoPlace).find(Boolean);
       return `<article class="stk-em" data-stk-em="${esc(e)}">
@@ -9317,7 +9320,7 @@
   async function stkArticles() {
     if (!STK.produits) STK.produits = (await api(A + '/produits')).filter(p => p && p.slug).map(p => ({ slug: p.slug, titre: titreTexte(String(p.titre || '').replace(/\*\*/g, '')) })).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
     const tp = new Map(STK.produits.map(p => [p.slug, p.titre])), q = norm(STK.q);
-    const L = STK.d.articles.filter(a => (!STK.fc || a.categorie === STK.fc) && (!q || norm(a.nom).includes(q)));
+    const L = STK.d.articles.filter(a => (!STK.fc || a.categorie === STK.fc) && (!q || stkTrouve(a.nom, q)));
     return `<datalist id="stk-prod">${STK.produits.map(p => `<option value="${esc(p.titre)}">`).join('')}</datalist>
       <section class="box"><h2>Les articles du stock <small class="muted">(${STK.d.articles.length})</small></h2><p class="muted sm">Repris une fois de tout ce qui est déjà sur le site : boissons de La cave, mobilier et matériel à la location, plateaux achetés, produits Gourmanding, packs d’organisation. Un article dit à la voix qui n’existe pas encore est créé tout seul. <b>🔗 Fiche du catalogue</b> : quand un devis signé contient cette fiche, l’article est réservé puis sorti du stock.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}"></label><button type="button" class="btn or sm" data-stk-nouvel>+ Nouvel article</button></div>

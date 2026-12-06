@@ -24,6 +24,8 @@ const CATEGORIES = [
   { id: 'soft', nom: 'Boissons non alcoolisées', ico: '🥤' },
   { id: 'congele', nom: 'Congelé', ico: '❄️' },
   { id: 'plateaux', nom: 'Plateaux repas', ico: '🍱' },
+  /* plateaux achetés de « Gestion des plateaux » (canapés Metro, Gourmanding…) : à part, faciles à trouver (Jean-Luc, 2026-12-06) */
+  { id: 'plateauxCocktail', nom: 'Plateaux cocktail et buffets', ico: '🍢' },
   { id: 'traiteur', nom: 'Plats, buffets et desserts', ico: '🍽' },
   { id: 'frais', nom: 'Frais', ico: '🥗' },
   { id: 'epicerie', nom: 'Épicerie sèche', ico: '🥫' },
@@ -187,7 +189,7 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
   }
   for (const pl of plateauxMetro) {
     const f = (pl.offres || []).find(o => o.fournisseur)?.fournisseur || 'Metro';
-    ajoute({ nom: nomPlateau(pl), categorie: 'frais', unite: 'plateau', fournisseur: f, seuil: 4, origine: 'plateaux achetés' }); /* alerte à 4 plateaux (Jean-Luc, 2026-12-06) */
+    ajoute({ nom: nomPlateau(pl), categorie: 'plateauxCocktail', unite: 'plateau', fournisseur: f, seuil: 4, origine: 'plateaux achetés' }); /* alerte à 4 plateaux (Jean-Luc, 2026-12-06) */
   }
   for (const g of gourmanding) {
     const nom = String(g.nom || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()).replace(/\s+/g, ' ').trim();
@@ -551,10 +553,12 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   async function noterEfface(id, nom) { const e = await effaces(); e.ids[id] = nom || id; await store.set('stock/effaces', e); }
   /* tout produit du catalogue absent du stock y est ajouté (Jean-Luc, 2026-12-06 : le champagne André Diligent manquait),
      sauf s'il a été effacé à la main ; au plus toutes les 10 minutes */
-  let synchroAt = 0;
+  let synchroAt = 0, plateauxVus = null;
   async function synchroCatalogue(L) {
-    if (Date.now() - synchroAt < 10 * 60 * 1000) return L;
-    synchroAt = Date.now();
+    /* un plateau ajouté dans « Gestion des plateaux » entre dans le stock tout de suite */
+    const pm = await store.get('metro/plateaux').catch(() => null), pmCle = pm ? `${pm.majLe || ''}|${(pm.plateaux || []).length}` : '';
+    if (Date.now() - synchroAt < 10 * 60 * 1000 && pmCle === plateauxVus) return L;
+    synchroAt = Date.now(); plateauxVus = pmCle;
     try {
       const c = await cat.get(), E = (await effaces()).ids, ids = new Set(L.map(a => a.id)), noms = new Set(L.filter(a => a.categorie !== 'entreprise').map(a => cle(a.nom)));
       const neufs = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() })
@@ -588,6 +592,12 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       for (const a of L) if (par.has(a.id) && !a.photo) { const b = (await store.get('stockArticles/' + a.id)) || a; if (!b.photo) { b.photo = par.get(a.id); a.photo = b.photo; await store.set('stockArticles/' + a.id, b); } }
       await store.set('_migr/stockPhotosMetro1', { at: new Date().toISOString(), n: poses.length, poses: poses.map(x => `${x.id} ← ${x.produit}`), sans });
       log.log?.(`[stocks] photos Metro : ${poses.length} posées, ${sans.length} sans photo sûre${sans.length ? ' (' + sans.join(' ; ') + ')' : ''}`);
+    }
+    /* une fois : les plateaux achetés passent de « Frais » à « Plateaux cocktail et buffets » */
+    if (L.length && !(await store.get('_migr/stockPlateauxCat'))) {
+      let n = 0;
+      for (const a of L) if (a.origine === 'plateaux achetés' && a.categorie === 'frais') { a.categorie = 'plateauxCocktail'; await store.set('stockArticles/' + a.id, a); n++; }
+      await store.set('_migr/stockPlateauxCat', { at: new Date().toISOString(), n });
     }
     if (L.length) L = await synchroCatalogue(L);
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
