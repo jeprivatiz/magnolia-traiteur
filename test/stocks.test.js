@@ -374,3 +374,13 @@ test('stock : tout plateau de « Gestion des plateaux » devient un article à p
   assert.equal(S.nettoyerArticle({ nom: 'Coca', fournisseur: 'Metro' }).fournisseurs, undefined, 'un seul fournisseur : pas de liste');
   assert.equal(L.find(a => /Mignardises/.test(a.nom)).fournisseur, 'Gourmanding');
 });
+
+test('stock : tous les plateaux en assortiment dans Plateaux cocktail ET Congelé (Jean-Luc 2026-12-06)', () => {
+  const P = S.plateauAssortiment;
+  assert.deepEqual(P({ nom: 'Plateau Mini wraps', categorie: 'frais', origine: 'plateaux achetés' }), { categorie: 'plateauxCocktail', autresCats: ['congele'] });
+  assert.deepEqual(P({ nom: 'Plateau 42 Mini clubs', categorie: 'congele', origine: 'stock' }), { categorie: 'plateauxCocktail', autresCats: ['congele'] });
+  assert.deepEqual(P({ nom: 'Plateau Canapés', categorie: 'plateauxCocktail', autresCats: ['alcool'], origine: 'plateaux achetés' }), { categorie: 'plateauxCocktail', autresCats: ['congele', 'alcool'] });
+  assert.equal(P({ nom: 'Plateau Canapés', categorie: 'plateauxCocktail', autresCats: ['congele'], origine: 'plateaux achetés' }), null, 'déjà bon');
+  assert.equal(P({ nom: 'Plateau de fruits de mer', categorie: 'traiteur', origine: 'catalogue' }), null, 'plat du catalogue : jamais');
+  assert.equal(P({ nom: 'Plateau de service inox', categorie: 'materiel' }), null, 'matériel : jamais');
+});
