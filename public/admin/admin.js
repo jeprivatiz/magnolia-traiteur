@@ -8898,6 +8898,12 @@
   }
   window.addEventListener('hashchange', () => { if (STK.conv && !/^#\/stocks(\/voix)?$/.test(location.hash) && !(STOCK_APP && !location.hash)) { stkConvStop(); } });
 
+  /* catégories internes du stock (jamais sur le site ni dans le catalogue) : une case pour ajouter un produit */
+  const STK_INTERNES = {
+    entreprise: { txt: '', label: 'Nouvel équipement', ph: '', btn: '＋ Ajouter un équipement', unite: 'pièce', vide: 'Aucun équipement pour l’instant : tapez son nom ci-dessus puis « Ajouter un équipement ».' },
+    cuisine: { txt: 'Ce qui sert à préparer les commandes : sel, poivre, huile, farine, sucre, épices… <b>Jamais sur le site ni dans le catalogue des clients</b> : seulement ici, pour savoir ce qu’on a et où c’est rangé.', label: 'Nouveau produit de cuisine', ph: 'ex. Farine T55, Huile de tournesol, Sel fin…', btn: '＋ Ajouter un produit', unite: 'kg', vide: 'Aucun produit pour l’instant : tapez son nom ci-dessus puis « Ajouter un produit ».' },
+  };
+
   /* --- 🎤 À la voix --- */
   function stkVoix() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -9091,11 +9097,11 @@
   /* --- 📦 Voir le stock : toutes les catégories en tuiles, puis les produits de la catégorie touchée --- */
   function stkVoir() {
     const L = STK.d.etat.filter(l => STK.d.articles.some(a => a.id === l.id && !a.masque));
-    const cats = STK.d.categories.map(c => { const C = L.filter(l => l.categorie === c.id); return { ...c, n: C.length, en: C.filter(l => l.enStock > 0).length, bas: C.filter(l => l.alerte).length }; }).filter(c => c.n || c.id === 'entreprise');
-    const cat = cats.find(c => c.id === STK.vc), ent = cat?.id === 'entreprise';
+    const cats = STK.d.categories.map(c => { const C = L.filter(l => l.categorie === c.id); return { ...c, n: C.length, en: C.filter(l => l.enStock > 0).length, bas: C.filter(l => l.alerte).length }; }).filter(c => c.n || STK_INTERNES[c.id]);
+    const cat = cats.find(c => c.id === STK.vc), ent = cat?.id === 'entreprise', inT = STK_INTERNES[cat?.id];
     const q = norm(STK.q);
     /* une recherche montre aussi les produits à zéro (Jean-Luc, 2026-12-06 : il ne trouvait pas le champagne André Diligent) */
-    let P = L.filter(l => (!cat || l.categorie === cat.id) && (q || ent || STK.vTous || l.enStock > 0 || l.chezClients > 0));
+    let P = L.filter(l => (!cat || l.categorie === cat.id) && (q || inT || STK.vTous || l.enStock > 0 || l.chezClients > 0));
     if (q) P = P.filter(l => norm(l.nom + ' ' + stkCat(l.categorie).nom).includes(q));
     P.sort((a, b) => (b.enStock > 0) - (a.enStock > 0) || a.nom.localeCompare(b.nom, 'fr'));
     const ligne = l => { const a = STK.d.articles.find(x => x.id === l.id) || {}; const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0);
@@ -9107,12 +9113,16 @@
       <div class="stk-tete"><label>Chercher un produit<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Champagne, Coca, chaise…"></label></div>
       ${q ? '' : `<div class="stk-tuiles">${cats.map(c => `<button type="button" class="stk-tuile" data-stk-vc="${c.id}"><span class="stk-tuile-i">${c.ico}</span><b>${esc(c.nom)}</b><small>${c.en} en stock · ${c.n} article${c.n > 1 ? 's' : ''}</small>${c.bas ? `<small class="stk-tuile-bas">⚠ ${c.bas} stock bas</small>` : ''}</button>`).join('')}</div>`}</section>` + (q ? `<section class="box"><h2>Résultats pour « ${esc(STK.q)} » <small class="muted">(${P.length})</small></h2><div class="stk-vs">${P.map(ligne).join('') || '<p class="muted">Aucun produit de ce nom dans le stock.</p>'}</div></section>` + stkRetires(q) : '');
     return `<section class="box"><div class="stk-v-tete"><button type="button" class="btn ghost sm" data-stk-vc="">← Toutes les catégories</button><h2>${cat.ico} ${esc(cat.nom)} <small class="muted">(${P.length})</small></h2></div>
+      ${inT && !ent ? `<div class="stk-ent"><p class="muted sm">${inT.txt}</p>
+        <p class="stk-ent-total">Valeur : <b>${euros(Math.round(P.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))} HT</b> <small class="muted">(comptée avec les marchandises)</small></p>
+        <div class="stk-tete"><label>${inT.label}<input data-ent-nom data-ent-cat="${esc(cat.id)}" data-ent-unite="${esc(inT.unite)}" placeholder="${esc(inT.ph)}"></label><button type="button" class="btn or" data-ent-ajout>${inT.btn}</button></div>
+        <p class="muted sm">À la voix aussi : « on a acheté 10 kilos de farine chez Metro, rangé local 2 ».</p></div>` : ''}
       ${ent ? `<div class="stk-ent"><p class="muted sm">Le matériel de la maison (ordinateurs, bureaux, chaises et fauteuils du personnel, frigos, congélateurs…). <b>Jamais sur le site ni dans le catalogue</b> : seulement ici, pour savoir ce qu’on a et sa valeur pour le comptable.</p>
         <p class="stk-ent-total">Valeur totale : <b>${euros(Math.round(P.reduce((s0, l) => s0 + (l.valeurHt || 0), 0) * 100))} HT</b>${P.some(l => l.enStock > 0 && !l.prixHt) ? ` <small class="stk-al">· ${P.filter(l => l.enStock > 0 && !l.prixHt).length} sans prix d’achat</small>` : ''}</p>
         <div class="stk-tete"><label>Nouvel équipement<input data-ent-nom placeholder="ex. Ordinateur portable Dell, Bureau, Frigo Liebherr…"></label><button type="button" class="btn or" data-ent-ajout>＋ Ajouter un équipement</button></div>
         <p class="stk-act"><a class="btn sm" href="${A}/stocks/inventaire?type=entreprise" target="_blank" rel="noopener">🧾 Inventaire de l’équipement (imprimer)</a><a class="btn sm ghost" href="${A}/stocks/inventaire?type=entreprise&format=xlsx">⬇ Excel</a><a class="btn sm ghost" href="${A}/stocks/inventaire?type=tout" target="_blank" rel="noopener">🧾 Inventaire de fin d’année complet (marchandises + équipement)</a></p></div>` : ''}
-      <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label>${ent ? '' : `<label class="ck"><input type="checkbox" data-stk-e="vTous"${STK.vTous ? ' checked' : ''}> Montrer aussi ce qui est à zéro</label>`}</div>
-      <div class="stk-vs">${P.map(ligne).join('') || ent ? P.map(ligne).join('') || '<p class="muted">Aucun équipement pour l’instant : tapez son nom ci-dessus puis « Ajouter un équipement ».</p>' : `<p class="muted">Rien en stock dans cette catégorie pour l’instant. ${STK.vTous ? '' : 'Cochez « Montrer aussi ce qui est à zéro » pour voir la liste.'}</p>`}</div></section>`;
+      <div class="stk-tete"><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Nom du produit"></label>${inT ? '' : `<label class="ck"><input type="checkbox" data-stk-e="vTous"${STK.vTous ? ' checked' : ''}> Montrer aussi ce qui est à zéro</label>`}</div>
+      <div class="stk-vs">${P.map(ligne).join('') || inT ? P.map(ligne).join('') || `<p class="muted">${inT.vide}</p>` : `<p class="muted">Rien en stock dans cette catégorie pour l’instant. ${STK.vTous ? '' : 'Cochez « Montrer aussi ce qui est à zéro » pour voir la liste.'}</p>`}</div></section>`;
   }
   function stkEtat() {
     const q = norm(STK.q);
@@ -9401,8 +9411,8 @@
     $('[data-stk-alertes]')?.addEventListener('click', () => { STK.alertes = true; STK.fc = STK.fe = STK.ff = STK.q = ''; if (STK.tab === 'etat') stkRedessine(); else location.hash = '#/stocks/etat'; setTimeout(() => $('.stk-alertes-b')?.scrollIntoView({ block: 'start' }), 400); });
     $('[data-stk-alertes-off]')?.addEventListener('click', () => { STK.alertes = false; stkRedessine(); });
     /* équipement de l'entreprise : créé ici seulement (jamais dans le catalogue), puis sa fiche s'ouvre pour tout remplir */
-    const entAjout = async () => { const n = $('[data-ent-nom]'); const nom = n?.value.trim(); if (!nom) { n?.focus(); return toast('Tapez le nom de l’équipement.', true); }
-      try { const r = await api(A + '/stocks/articles', { method: 'POST', body: { nom, categorie: 'entreprise', unite: 'pièce' } }); STK.d = await api(A + '/stocks'); stkRedessine(); stkFicheProduit(r.id); toast('Équipement ajouté : mettez la quantité, l’endroit, le prix, la date d’achat et la photo.'); } catch (e) { toast(e.message, true); } };
+    const entAjout = async () => { const n = $('[data-ent-nom]'); const nom = n?.value.trim(), categorie = n?.dataset.entCat || 'entreprise'; if (!nom) { n?.focus(); return toast('Tapez d’abord le nom.', true); }
+      try { const r = await api(A + '/stocks/articles', { method: 'POST', body: { nom, categorie, unite: n.dataset.entUnite || 'pièce' } }); STK.d = await api(A + '/stocks'); stkRedessine(); stkFicheProduit(r.id); toast(categorie === 'entreprise' ? 'Équipement ajouté : mettez la quantité, l’endroit, le prix, la date d’achat et la photo.' : 'Produit ajouté : mettez la quantité, l’endroit, le prix d’achat et la photo.'); } catch (e) { toast(e.message, true); } };
     $('[data-ent-ajout]')?.addEventListener('click', entAjout);
     $('[data-ent-nom]')?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); entAjout(); } });
     $$('[data-stk-vc-lien]').forEach(a => a.addEventListener('click', () => { STK.vc = a.dataset.stkVcLien; STK.q = ''; }));
