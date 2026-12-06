@@ -24,6 +24,7 @@ const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, 
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
+const SL = require('./stock-lien');
 const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
@@ -1356,6 +1357,9 @@ async function createApp(opts = {}) {
           if (u && !u.disabled) req.ctx = { uid: s.userId, role: u.role, email: u.email, name: u.name, session: sha(tok), droits: DR.droitsDe(u) };
         }
       }
+      /* lien « application » de la gestion des stocks (server/stock-lien.js) : seulement le stock, au nom de la personne */
+      if (req.cookies[SL.COOKIE] && (req.ctx.role === 'visitor' || req.get('x-mg-app') === 'stock')) { const c = await SL.ctxStock(store, req); if (c) req.ctx = c; }
+      if (SL.refuseHorsStock(req)) return res.status(403).json({ error: 'Ce lien donne accès seulement à la gestion des stocks.' });
       const ct = req.cookies.mg_c;
       if (ct) { const s = await store.get('_csessions/' + sha(ct)); if (s && s.expires > Date.now()) req.client = { id: s.clientId, session: sha(ct) }; }
       next();
@@ -2066,7 +2070,7 @@ async function createApp(opts = {}) {
       res.json(VOC.nettoyer(rep, liste));
     } catch (e) { iaErreur(res, e); }
   }));
-  app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {} }));
+  app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -5680,6 +5684,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     await store.delete('kits/' + req.params.id); audit(req.ctx, 'pack d’organisation supprimé', 'kits/' + req.params.id, avant.nom); res.json({ ok: true });
   }));
   /* ---------- Gestion des stocks à la voix (Jean-Luc, 2026-12-06) : server/stocks.js ---------- */
+  SL.routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCookie, adminHtml: () => adminHtml(), nomPropre });
   require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), alerter: alerterEquipe, brevo,
     plateauxRepas: async () => (await cat.get()).produits.filter(p => SPL.estPlateau(p) && SPL.normStock(p.stock) != null).map(p => ({ slug: p.slug, nom: titreTexte(p.titre || ''), stock: SPL.normStock(p.stock) })) });
   /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
