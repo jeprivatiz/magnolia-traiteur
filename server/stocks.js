@@ -356,6 +356,22 @@ function prelever(qte, parEmpl = {}, voulu = '') {
 }
 
 /* body : { type, date, fournisseur, devisId, remarque, lignes: [{ articleId, qte, emplacement, vers, casse }] } → { bon } ou { erreur } */
+/* facture ou bon déjà enregistré ? (Jean-Luc 2026-12-06 : pas de doublon quand on scanne deux fois)
+   même numéro de document (et même fournisseur s'il est connu), sinon même fournisseur + même date + mêmes lignes */
+function doublonBon(bon = {}, bons = []) {
+  if (bon.type && bon.type !== 'entree') return null;
+  const num = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(?=\d)/g, '$1');
+  const sig = L => (L || []).map(l => `${l.articleId || cle(l.nouveau?.nom || l.nom || '')}:${Number(l.qte) || 0}`).sort().join('|');
+  const f = cle(bon.fournisseur || ''), n = num(bon.numeroDoc), s0 = sig(bon.lignes);
+  for (const b of [...bons].reverse()) {
+    if (!b || b.annule || b.type !== 'entree') continue;
+    const fb = cle(b.fournisseur || ''), memeF = !f || !fb || f === fb;
+    const info = raison => ({ id: b.id, numero: b.numero, date: b.date, fournisseur: b.fournisseur || '', numeroDoc: b.numeroDoc || '', par: b.par || '', raison });
+    if (n && n.length >= 3 && num(b.numeroDoc) === n && memeF) return info(`même n° de document (${b.numeroDoc})`);
+    if (f && f === fb && bon.date && bon.date === b.date && s0 && s0 === sig(b.lignes)) return info('même fournisseur, même date et mêmes produits');
+  }
+  return null;
+}
 function preparerBon(body = {}, { articles = [], bons = [], emplacements = EMPLACEMENTS, aujourdhui = '' } = {}) {
   const type = TYPES[body.type] ? body.type : null;
   if (!type) return { erreur: 'Choisissez : entrée, sortie, retour, perte, déplacement ou inventaire.' };
@@ -384,7 +400,7 @@ function preparerBon(body = {}, { articles = [], bons = [], emplacements = EMPLA
     lignes.push({ articleId: a.id, nom: a.nom, unite: a.unite, categorie: a.categorie, qte: qte || 0, ...(casse ? { casse } : {}), ...(type === 'entree' && qteOk(l0.prixHt) > 0 ? { prixHt: qteOk(l0.prixHt) } : {}), emplacement: empl || effets.map(e => e.emplacement).filter((v, j, t) => t.indexOf(v) === j && v).join(', '), ...(type === 'deplacement' ? { vers: emplOk(l0.vers) } : {}), effets, ...(client ? { client } : {}) });
   }
   if (!lignes.length) return { erreur: 'Ajoutez au moins un article.' };
-  return { bon: { type, date, fournisseur: s(body.fournisseur, 60), devisId: s(body.devisId, 60), devisNumero: s(body.devisNumero, 40), client: s(body.client, 120), adresse: s(body.adresse, 300), tel: s(body.tel, 30), remarque: s(body.remarque, 600), phrase: s(body.phrase, 1200), source: ['voix', 'photo', 'ecran', 'auto', 'commande'].includes(body.source) ? body.source : 'ecran', lignes } };
+  return { bon: { type, date, fournisseur: s(body.fournisseur, 60), devisId: s(body.devisId, 60), devisNumero: s(body.devisNumero, 40), client: s(body.client, 120), adresse: s(body.adresse, 300), tel: s(body.tel, 30), remarque: s(body.remarque, 600), phrase: s(body.phrase, 1200), source: ['voix', 'photo', 'ecran', 'auto', 'commande'].includes(body.source) ? body.source : 'ecran', ...(s(body.numeroDoc, 40) ? { numeroDoc: s(body.numeroDoc, 40) } : {}), lignes } };
 }
 
 /* sortie d'une commande (bouton, ou automatique le jour de l'événement) */
@@ -406,10 +422,10 @@ function promptDictee({ phrase, articles, emplacements, fournisseurs, aujourdhui
   const C = cmd.slice(0, 30).map(c => `${c.devisId} | ${c.numero} | ${c.client} | ${c.date}${c.sorti ? ' | déjà sortie' : ''}`).join('\n');
   return `Tu tiens le stock de Magnolia Traiteur (traiteur en Île-de-France). Un membre de l'équipe parle à son téléphone pour dire ce qui entre ou sort du stock. Aujourd'hui : ${aujourdhui}.
 ${phrase ? `Phrase dictée (reconnaissance vocale, peut contenir des fautes) : « ${phrase} »` : 'Aucune phrase : seulement la ou les photos.'}
-${photos ? `${photos > 1 ? `${photos} photos jointes` : 'Une photo jointe'} : facture, bon de livraison ou bon de commande d'un fournisseur (scan ou photo de téléphone). Lis-y CHAQUE ligne de produit : c'est une ENTRÉE de stock (sauf si la phrase dit autre chose). Prends le fournisseur et la date du document. Quantité = nombre d'unités livrées (colonne quantité / colis × unités si c'est clair) ; si un prix d'achat unitaire HT est lisible, mets-le dans "prixHt" (nombre en euros). Ignore les lignes de consigne, de remise, de frais de livraison et les totaux. La phrase, si elle existe, complète la photo (ex. l'emplacement : « tout au congélateur 5 »).
+${photos ? `${photos > 1 ? `${photos} photos jointes` : 'Une photo jointe'} : facture, bon de livraison ou bon de commande d'un fournisseur (scan ou photo de téléphone). Lis-y CHAQUE ligne de produit : c'est une ENTRÉE de stock (sauf si la phrase dit autre chose). Prends le fournisseur, la date et le numéro du document (n° de facture ou de bon de livraison, dans "numeroDoc") . Quantité = nombre d'unités livrées (colonne quantité / colis × unités si c'est clair) ; si un prix d'achat unitaire HT est lisible, mets-le dans "prixHt" (nombre en euros). Ignore les lignes de consigne, de remise, de frais de livraison et les totaux. La phrase, si elle existe, complète la photo (ex. l'emplacement : « tout au congélateur 5 »).
 ` : ''}
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"type":"entree|sortie|retour|perte|deplacement|inventaire|question","date":"AAAA-MM-JJ","fournisseur":"","devisId":"","lignes":[{"articleId":"","nouveau":null,"qte":0,"emplacement":"","vers":"","casse":0,"prixHt":null}],"question":{"article":"","categorie":"","emplacement":"","fournisseur":""},"reponse":"phrase courte au vouvoiement, lue à voix haute (15 mots max)"}
+{"type":"entree|sortie|retour|perte|deplacement|inventaire|question","date":"AAAA-MM-JJ","fournisseur":"","numeroDoc":"","devisId":"","lignes":[{"articleId":"","nouveau":null,"qte":0,"emplacement":"","vers":"","casse":0,"prixHt":null}],"question":{"article":"","categorie":"","emplacement":"","fournisseur":""},"reponse":"phrase courte au vouvoiement, lue à voix haute (15 mots max)"}
 
 Règles :
 - type : "entree" = achat ou livraison reçue (« on a reçu », « j'ai acheté », « livraison Metro ») ; "sortie" = produit utilisé ou parti sur une prestation ; "retour" = matériel revenu d'une prestation (« les verres de Dupont sont revenus, 3 cassés » → casse) ; "perte" = cassé, périmé, jeté ; "deplacement" = changé d'endroit (emplacement → vers) ; "inventaire" = « on a compté », « il reste exactement » ; "question" = on demande ce qu'il y a en stock (« combien il reste de Coca ? », « qu'est-ce qu'il y a dans le congélateur 4 ? ») : remplis "question" avec ce qui est demandé et laisse "lignes" vide.
@@ -453,7 +469,7 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
   }).filter(Boolean);
   const c = cmd.find(x => x.devisId === r.devisId);
   const q = r.question || {};
-  return { type, date: dateOk(r.date) ? r.date : aujourdhui, fournisseur: four(r.fournisseur), devisId: c?.devisId || '', devisNumero: c?.numero || '', client: c?.client || '', adresse: c?.adresse || '', tel: c?.tel || '', lignes,
+  return { type, date: dateOk(r.date) ? r.date : aujourdhui, fournisseur: four(r.fournisseur), numeroDoc: s(r.numeroDoc, 40), devisId: c?.devisId || '', devisNumero: c?.numero || '', client: c?.client || '', adresse: c?.adresse || '', tel: c?.tel || '', lignes,
     ...(type === 'question' ? { question: { article: s(q.article, 80), categorie: CAT_IDS.includes(q.categorie) ? q.categorie : '', emplacement: empl(q.emplacement), fournisseur: four(q.fournisseur) } } : {}), reponse: s(r.reponse, 200) };
 }
 
@@ -781,7 +797,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       return n > 0;
     } finally { enCours = false; }
   }
-  const resume = b => ({ id: b.id, numero: b.numero, type: b.type, date: b.date, at: b.at, par: b.par, source: b.source, fournisseur: b.fournisseur, devisId: b.devisId, devisNumero: b.devisNumero, client: b.client, remarque: b.remarque, annule: b.annule || null, lignes: b.lignes.map(l => ({ articleId: l.articleId, nom: l.nom, qte: l.qte, unite: l.unite, emplacement: l.emplacement, vers: l.vers, casse: l.casse, avant: l.avant })) });
+  const resume = b => ({ id: b.id, numero: b.numero, numeroDoc: b.numeroDoc || '', type: b.type, date: b.date, at: b.at, par: b.par, source: b.source, fournisseur: b.fournisseur, devisId: b.devisId, devisNumero: b.devisNumero, client: b.client, remarque: b.remarque, annule: b.annule || null, lignes: b.lignes.map(l => ({ articleId: l.articleId, nom: l.nom, qte: l.qte, unite: l.unite, emplacement: l.emplacement, vers: l.vers, casse: l.casse, avant: l.avant })) });
 
   /* lignes dans lesquelles on cherche la réponse à une question ; les plateaux repas ont leur propre compteur (fiche plateau, PR #849) */
   async function lignesQuestion(x) {
@@ -862,11 +878,14 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     if (prop.type === 'question') {
       const rep = repondre(prop.question, await lignesQuestion(x)); return res.json({ ...prop, reponse: rep.texte, trouves: rep.lignes, choix: rep.choix || null });
     }
-    res.json({ ...prop, nouveauxEmplacements: nouveauxEmplacements(prop.lignes, x.R.emplacements) });
+    res.json({ ...prop, doublon: doublonBon(prop, x.bons), nouveauxEmplacements: nouveauxEmplacements(prop.lignes, x.R.emplacements) });
   }));
   /* validation : les articles nouveaux sont créés, puis le bon est enregistré */
   A.post('/stocks/bons', sameSite, json, wrap(async (req, res) => {
     const x = await contexte(), b = { ...(req.body || {}) }, crees = [];
+    /* déjà enregistré ? on prévient avant de créer quoi que ce soit ; « forcer » = enregistrer quand même */
+    const dbl = !req.body?.forcer && doublonBon({ ...req.body, fournisseur: s(req.body?.fournisseur, 60), date: dateOk(req.body?.date) ? req.body.date : aujourdhui() }, x.bons);
+    if (dbl) return res.status(409).json({ error: `Ce document semble déjà enregistré : bon ${dbl.numero} du ${dbl.date.split('-').reverse().join('/')} (${dbl.raison}).`, doublon: dbl });
     b.lignes = [];
     for (const l of Array.isArray(req.body?.lignes) ? req.body.lignes.slice(0, 200) : []) {
       if (!l?.articleId && l?.nouveau?.nom) {
@@ -989,4 +1008,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { routes, photosAuto, produitGourmanding, motsSig, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

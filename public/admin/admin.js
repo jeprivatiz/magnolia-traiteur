@@ -31,7 +31,7 @@
     verifierVersion(r.headers.get('x-version'));
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { session = null; render(); throw new Error('Connexion requise.'); }
-    if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+    if (!r.ok) { const e = new Error(j.error || 'Erreur ' + r.status); e.status = r.status; e.data = j; throw e; }
     return j;
   }
   const A = '/api/admin';
@@ -8994,10 +8994,11 @@
       ${t === 'deplacement' ? `<label class="stk-e">Mis à${stkSel('data-k="vers"', l.vers, 'empl', '— Choisir l’endroit —')}</label>` : ''}
       <button type="button" class="stk-x" data-k="suppr" aria-label="Retirer cette ligne">✕</button></div>`;
     const Q = STK.question;
-    return `<section class="box stk-fiche"><h2>${T[t].ico} À vérifier avant d’enregistrer</h2>${Q ? `<div class="stk-q-box"><p class="stk-bulle">❓ ${esc(Q.texte)}</p><p class="stk-act"><button type="button" class="btn or" data-stk-repondre>🎤 Répondre</button><input data-stk-rep-txt placeholder="ou écrivez la réponse" aria-label="Réponse"><button type="button" class="btn ghost sm" data-stk-rep-ok>OK</button><button type="button" class="lnk sm" data-stk-passer>Passer cette question</button></p></div>` : STK.fiche.reponse ? `<p class="stk-bulle">💬 ${esc(STK.fiche.reponse)}</p>` : ''}
+    const dbl = f.doublon ? `<div class="stk-doublon"><p><b>⚠️ Ce document semble déjà enregistré</b> : bon <b>${esc(f.doublon.numero)}</b> du ${esc(new Date(f.doublon.date + 'T12:00').toLocaleDateString('fr-FR'))}${f.doublon.fournisseur ? ` (${esc(f.doublon.fournisseur)})` : ''}${f.doublon.par ? `, par ${esc(f.doublon.par)}` : ''} — ${esc(f.doublon.raison)}.</p><p class="stk-act"><a class="btn sm" href="${A}/stocks/bons/${encodeURIComponent(f.doublon.id)}/document" target="_blank" rel="noopener">📄 Voir le bon déjà enregistré</a><button type="button" class="btn ghost sm" data-stk-annuler-fiche>Ne pas l’enregistrer</button></p></div>` : '';
+    return `<section class="box stk-fiche"><h2>${T[t].ico} À vérifier avant d’enregistrer</h2>${dbl}${Q ? `<div class="stk-q-box"><p class="stk-bulle">❓ ${esc(Q.texte)}</p><p class="stk-act"><button type="button" class="btn or" data-stk-repondre>🎤 Répondre</button><input data-stk-rep-txt placeholder="ou écrivez la réponse" aria-label="Réponse"><button type="button" class="btn ghost sm" data-stk-rep-ok>OK</button><button type="button" class="lnk sm" data-stk-passer>Passer cette question</button></p></div>` : STK.fiche.reponse ? `<p class="stk-bulle">💬 ${esc(STK.fiche.reponse)}</p>` : ''}
       <div class="stk-tete"><label>Type<select data-stk-f="type">${Object.entries(T).map(([k, v]) => `<option value="${k}"${k === t ? ' selected' : ''}>${v.ico} ${esc(v.nom)}</option>`).join('')}</select></label>
       <label>Date<input type="date" data-stk-f="date" value="${esc(f.date || STK.d.aujourdhui)}"></label>
-      ${t === 'entree' ? `<label>Fournisseur${stkSel('data-stk-f="fournisseur"', f.fournisseur, 'four', '— Choisir le fournisseur —')}</label>` : ''}
+      ${t === 'entree' ? `<label>Fournisseur${stkSel('data-stk-f="fournisseur"', f.fournisseur, 'four', '— Choisir le fournisseur —')}</label><label>N° de facture ou de bon <small class="muted">(contre les doublons)</small><input data-stk-f="numeroDoc" value="${esc(f.numeroDoc || '')}" placeholder="ex. 123456789" autocomplete="off"></label>` : ''}
       ${t === 'sortie' || t === 'retour' ? `<label>Commande <small>(facultatif)</small><select data-stk-f="devisId"><option value="">— Aucune —</option>${cmdOpts}</select></label>` : ''}</div>
       ${f.lignes.length > 1 && t !== 'deplacement' ? `<div class="stk-tout"><label>${t === 'entree' || t === 'retour' ? 'Tout ranger à' : 'Tout prendre dans'}${stkSel('data-stk-tout', '', 'empl', '— Choisir l’endroit —')}</label><button type="button" class="btn ghost sm" data-stk-tout-ok>Appliquer à toutes les lignes</button></div>` : ''}
       ${f.lignes.map(ligne).join('')}
@@ -9594,8 +9595,17 @@
     $('[data-stk-valider]')?.addEventListener('click', async e => {
       stkLireFiche(); e.target.disabled = true;
       try { const r = await api(A + '/stocks/bons', { method: 'POST', body: STK.fiche }); STK.fait = r; STK.fiche = null; STK.question = null; STK.phrase = ''; { const sans = r.bon.lignes.filter(l => !STK.d.articles.find(a => a.id === l.articleId)?.photo); stkDire(sans.length ? `C’est enregistré. Il manque la photo de ${sans.map(l => l.nom).slice(0, 2).join(' et de ')} : prenez-la maintenant.` : 'C’est enregistré.'); } toast('Enregistré : ' + r.bon.numero); STK.d = await api(A + '/stocks'); stkRedessine(); }
-      catch (err) { e.target.disabled = false; toast(err.message, true); }
+      catch (err) {
+        e.target.disabled = false;
+        if (err.status === 409 && err.data?.doublon) {
+          STK.fiche.doublon = err.data.doublon;
+          if (await confirmer(`<h2>⚠️ Déjà enregistré ?</h2><p>${esc(err.message)}</p><p>L’enregistrer quand même ajoutera ces quantités une deuxième fois au stock.</p>`, 'Enregistrer quand même', 'Non, ne pas l’enregistrer')) { STK.fiche.forcer = true; e.target.click(); return; }
+          stkRedessine(); return;
+        }
+        toast(err.message, true);
+      }
     });
+    $('[data-stk-annuler-fiche]')?.addEventListener('click', () => { STK.fiche = null; STK.question = null; stkRedessine(); toast('Rien n’a été enregistré.'); });
     /* état / filtres */
     $$('[data-stk-e]').forEach(x => { if (x.dataset.lie) return; x.dataset.lie = '1'; x.addEventListener(x.type === 'search' ? 'input' : 'change', () => {
       const k = x.dataset.stkE; STK[k] = x.type === 'checkbox' ? x.checked : x.value; if (k === 'par') mem.set('mg_stk_par', x.value);
