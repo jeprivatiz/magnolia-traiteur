@@ -4372,3 +4372,10 @@ body.fige { overflow: hidden; }
 .stk-lien-c .stk-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0; }
 .stk-lien-c .stk-act label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
 .stk-lien-c input { font-size: 16px; }
+
+/* Équipement de l'entreprise */
+.stk-ent { background: #f3eee4; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.stk-ent p { margin: 0; }
+.stk-ent-total { font-size: 1.05rem; }
+.stk-ent .stk-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.stk-kpis a.stk-k-btn { text-decoration: none; color: inherit; }
