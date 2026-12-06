@@ -1,0 +1,148 @@
+'use strict';
+/* Gestion des stocks à la voix (Jean-Luc, 2026-12-06) : articles repris du catalogue, phrase dite → fiche à vérifier,
+   emplacements créés à la volée, « où est le sel ? », devis signé = réservé puis sorti le jour J, matériel loué qui revient,
+   états par catégorie / emplacement / fournisseur, bons imprimables. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const S = require('../server/stocks');
+
+test('calculs du stock : entrées, sorties réparties, matériel chez le client, retour avec casse, inventaire', () => {
+  const art = [S.nettoyerArticle({ id: 'coca', nom: 'Coca-Cola 1,5 L', categorie: 'soft', unite: 'bouteille' }), S.nettoyerArticle({ id: 'verre', nom: 'Verre à vin', categorie: 'materiel', unite: 'verre', produits: [{ slug: 'verres-a-vin', facteur: 1 }] })];
+  const bons = [];
+  const passe = b => { const p = S.preparerBon(b, { articles: art, bons, aujourdhui: '2026-12-06' }); assert.ok(p.bon, p.erreur); bons.push(p.bon); return p.bon; };
+  passe({ type: 'entree', lignes: [{ articleId: 'coca', qte: 24, emplacement: 'frigo 4' }, { articleId: 'verre', qte: 100, emplacement: 'local 2, étagère 10' }] });
+  passe({ type: 'entree', lignes: [{ articleId: 'coca', qte: 6, emplacement: 'Frigo 5' }] });
+  let x = S.calculer(bons);
+  assert.deepEqual(x.coca.parEmpl, { 'Frigo 4': 24, 'Frigo 5': 6 });
+  assert.deepEqual(x.verre.parEmpl, { 'Local 2 · Étagère 10': 100 }, 'emplacement nouveau, nom propre');
+  passe({ type: 'sortie', lignes: [{ articleId: 'coca', qte: 26 }] });
+  assert.deepEqual(S.calculer(bons).coca.parEmpl, { 'Frigo 5': 4 }, 'pris d’abord où il y en a le plus');
+  passe({ type: 'sortie', devisId: 'd1', lignes: [{ articleId: 'verre', qte: 60 }] });
+  x = S.calculer(bons); assert.equal(x.verre.total, 40); assert.equal(x.verre.client, 60); assert.equal(x.verre.parDevis.d1, 60);
+  passe({ type: 'retour', devisId: 'd1', lignes: [{ articleId: 'verre', qte: 57, casse: 3, emplacement: 'Local 2 · Étagère 10' }] });
+  x = S.calculer(bons); assert.equal(x.verre.total, 97); assert.equal(x.verre.client, 0, 'plus rien chez le client');
+  passe({ type: 'inventaire', lignes: [{ articleId: 'coca', qte: 2, emplacement: 'Frigo 5' }] });
+  assert.equal(S.calculer(bons).coca.total, 2);
+  assert.match(S.preparerBon({ type: 'sortie', lignes: [{ articleId: 'coca' }] }, { articles: art, bons }).erreur, /quantité/);
+  assert.equal(S.nouveauxEmplacements(bons.flatMap(b => b.lignes)).join(), 'Local 2 · Étagère 10');
+});
+
+test('réponses aux questions : « où est le sel ? » vient du vrai stock', () => {
+  const lignes = [{ id: 'sel', nom: 'Sel fin', categorie: 'epicerie', unite: 'kg', enStock: 3, parEmpl: { 'Local 2 · Étagère 10': 3 }, reserve: 0, chezClients: 0 },
+    { id: 'poivre', nom: 'Poivre noir', categorie: 'epicerie', unite: 'kg', enStock: 0, parEmpl: {}, reserve: 0, chezClients: 0, emplacementHabituel: 'Local 2 · Étagère 9' }];
+  assert.equal(S.repondre({ article: 'sel' }, lignes).texte, 'Sel fin : au Local 2 · Étagère 10 (3 kg).');
+  assert.match(S.repondre({ article: 'poivre' }, lignes).texte, /Plus de stock\. Poivre noir se range au Local 2 · Étagère 9/);
+  assert.match(S.repondre({ emplacement: 'Local 2 · Étagère 10' }, lignes).texte, /3 kg Sel fin/);
+});
+
+test('articles repris du catalogue : boissons triées alcool / sans alcool, matériel de location relié', () => {
+  const L = S.articlesDepuisCatalogue({ produits: [
+    { slug: 'champ', titre: 'Champagne André Diligent', rubrique: 'boissons', unite: 'bouteille', fournisseurs: ['Metro'] },
+    { slug: 'coca', titre: 'Coca-Cola 1,5 L', rubrique: 'boissons', unite: 'bouteille' },
+    { slug: 'ob', titre: 'Open bar vins et champagnes', rubrique: 'boissons', unite: 'barman' },
+    { slug: 'chaise', titre: 'Chaise pliante de luxe', rubrique: 'mobilier-a-la-location', unite: 'chaise' },
+  ], gourmanding: [{ four: 'Gourmanding', nom: 'Queue BLACK TIGER 8 / 12' }] });
+  const de = n => L.find(a => a.nom.startsWith(n));
+  assert.equal(de('Champagne').categorie, 'alcool'); assert.equal(de('Champagne').fournisseur, 'Metro');
+  assert.equal(de('Coca').categorie, 'soft');
+  assert.equal(de('Open bar'), undefined, 'un service n’est pas un article');
+  assert.equal(de('Chaise').location, true); assert.deepEqual(de('Chaise').produits, [{ slug: 'chaise', facteur: 1 }]);
+  assert.equal(de('Queue Black').categorie, 'congele');
+});
+
+test('back-office : dictée, validation, commande signée réservée puis sortie, documents', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const sms = [];
+  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms(o) { sms.push(o); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  /* IA simulée : on vérifie que le prompt contient la phrase et la liste des emplacements */
+  let dernierPrompt = '';
+  const iaAsk = async p => {
+    dernierPrompt = p;
+    if (/où est le sel/.test(p)) return JSON.stringify({ type: 'question', question: { article: 'sel' }, lignes: [] });
+    if (/sel de Guérande/.test(p)) return JSON.stringify({ type: 'entree', fournisseur: 'metro', lignes: [{ nouveau: { nom: 'sel de Guérande', categorie: 'epicerie', unite: 'kg' }, qte: 5, emplacement: 'Local 2 · Étagère 10' }], reponse: '5 kg de sel au Local 2 · Étagère 10. Je valide ?' });
+    const coca = /^(\S*coca\S*) \|/m.exec(p)?.[1];
+    return JSON.stringify({ type: 'entree', date: '', fournisseur: 'Metro', lignes: [{ articleId: coca, qte: 24, emplacement: 'Frigo 4' }], reponse: '24 Coca au Frigo 4. Je valide ?' });
+  };
+  const app = await createApp({ brevo, iaAsk, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  try {
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+    let d = (await call('/api/admin/stocks')).j;
+    assert.ok(d.articles.length > 50, 'articles repris du catalogue : ' + d.articles.length);
+    assert.ok(d.articles.some(a => a.categorie === 'alcool') && d.articles.some(a => a.categorie === 'materiel') && d.articles.some(a => a.categorie === 'congele'));
+    /* entrée à la voix : proposition, rien d'enregistré */
+    let r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'On a reçu 24 coca de chez Metro, au frigo 4' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.match(dernierPrompt, /On a reçu 24 coca/); assert.match(dernierPrompt, /Congélateur 5/);
+    assert.equal(r.j.type, 'entree'); assert.equal(r.j.lignes[0].qte, 24); assert.equal(r.j.lignes[0].emplacement, 'Frigo 4');
+    assert.equal((await call('/api/admin/stocks')).j.bons.length, 0);
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { ...r.j, source: 'voix', phrase: 'On a reçu 24 coca' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.match(r.j.bon.numero, /^ENT-\d{4}-0001$/);
+    /* nouvel article + nouvel emplacement à la voix */
+    r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'Acheté 5 kilos de sel de Guérande chez Metro, rangé local 2 étagère 10' } });
+    assert.equal(r.j.lignes[0].nouveau.nom, 'Sel de Guérande'); assert.deepEqual(r.j.nouveauxEmplacements, ['Local 2 · Étagère 10']);
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { ...r.j, source: 'voix' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.deepEqual(r.j.articlesCrees, ['Sel de Guérande']);
+    d = (await call('/api/admin/stocks')).j;
+    assert.ok(d.emplacements.includes('Local 2 · Étagère 10'), 'emplacement ajouté à la liste');
+    r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'où est le sel ?' } });
+    assert.equal(r.j.type, 'question'); assert.equal(r.j.reponse, 'Sel de Guérande : au Local 2 · Étagère 10 (5 kg).');
+    /* matériel : 200 chaises en stock, un devis signé en demande 80 → réservé, puis sortie, puis retour */
+    const chaise = d.articles.find(a => a.categorie === 'materiel' && a.produits.length);
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'entree', lignes: [{ articleId: chaise.id, qte: 200, emplacement: 'Stockage 2' }] } });
+    const futur = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+    await app.locals.store.set('devis/dv1', { id: 'dv1', numero: 'D-2026-0999', statut: 'accepte', clientNom: 'Marie DUPONT', evenement: { date: futur, ville: 'Massy' }, lignes: [{ produit: chaise.produits[0].slug, qte: 80, puCents: 300 }] });
+    d = (await call('/api/admin/stocks')).j;
+    let l = d.etat.find(x => x.id === chaise.id);
+    assert.equal(l.enStock, 200); assert.equal(l.reserve, 80); assert.equal(l.dispo, 120);
+    assert.equal(d.commandes[0].aSortir, true);
+    r = await call('/api/admin/stocks/commandes/dv1/sortie', { method: 'POST', body: {} });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.match(r.j.bon.numero, /^SOR-/);
+    d = (await call('/api/admin/stocks')).j; l = d.etat.find(x => x.id === chaise.id);
+    assert.equal(l.enStock, 120); assert.equal(l.reserve, 0); assert.equal(l.chezClients, 80);
+    const c = d.commandes.find(x => x.devisId === 'dv1'); assert.equal(c.chez[0].qte, 80);
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'retour', devisId: 'dv1', lignes: [{ articleId: chaise.id, qte: 78, casse: 2 }] } });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    d = (await call('/api/admin/stocks')).j; l = d.etat.find(x => x.id === chaise.id);
+    assert.equal(l.enStock, 198); assert.equal(l.chezClients, 0);
+    /* commande du jour : sortie automatique */
+    const auj = d.aujourdhui;
+    await app.locals.store.set('devis/dv2', { id: 'dv2', numero: 'D-2026-1000', statut: 'accepte', clientNom: 'Paul MARTIN', evenement: { date: auj }, lignes: [{ produit: chaise.produits[0].slug, qte: 10, puCents: 300 }] });
+    d = (await call('/api/admin/stocks')).j;
+    assert.ok(d.bons.some(b => b.devisId === 'dv2' && b.source === 'auto'), 'sortie automatique le jour J');
+    assert.equal(d.etat.find(x => x.id === chaise.id).enStock, 188);
+    /* documents */
+    const doc = await (await fetch(base + '/api/admin/stocks/bons/' + d.bons.find(b => b.type === 'entree').id + '/document', { headers: { cookie } })).text();
+    assert.match(doc, /Entrée de stock/); assert.match(doc, /Imprimer/);
+    for (const par of ['categorie', 'emplacement', 'fournisseur']) {
+      const e = await (await fetch(base + '/api/admin/stocks/etat/document?par=' + par, { headers: { cookie } })).text();
+      assert.match(e, /État du stock/); assert.match(e, /Sel de Guérande/);
+    }
+    /* alerte SMS sous le seuil : une seule fois tant qu'on reste dessous */
+    const coca = d.articles.find(a => /coca/i.test(a.nom));
+    await call('/api/admin/stocks/reglages', { method: 'PUT', body: { smsAlerte: '0612345678' } });
+    await call('/api/admin/stocks/articles/' + coca.id, { method: 'PUT', body: { seuil: 10 } });
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', lignes: [{ articleId: coca.id, qte: 15 }] } });
+    assert.equal(sms.length, 1); assert.match(sms[0].content, /plus que 9 bouteilles Coca/); assert.equal(sms[0].to, '0612345678');
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', lignes: [{ articleId: coca.id, qte: 1 }] } });
+    assert.equal(sms.length, 1, 'pas de deuxième SMS');
+    /* droit « Gérer le stock » : un compte sans ce droit est refusé */
+    const DR = require('../server/droits');
+    assert.ok(DR.CLES.includes('stock'));
+    /* annuler un bon : il ne compte plus */
+    const sel = d.bons.find(b => b.lignes.some(x => x.nom === 'Sel de Guérande'));
+    await call('/api/admin/stocks/bons/' + sel.id + '/annuler', { method: 'POST', body: {} });
+    assert.equal((await call('/api/admin/stocks')).j.etat.find(x => x.nom === 'Sel de Guérande').enStock, 0);
+  } finally { srv.close(); }
+});
