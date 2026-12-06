@@ -487,7 +487,7 @@ body.fige{overflow:hidden}
 <div id="grecap" hidden><p class="g-etape">Votre fiche</p><h2 class="g-q">Est-ce correct ?</h2><dl class="g-dl" id="gdl"></dl><p id="gmsg2" aria-live="polite"></p>
 <button type="button" class="go" id="gok">✅ Oui, enregistrer</button><button type="button" class="g-corr" id="gcorr">✏️ Corriger sur la fiche</button><button type="button" class="g-corr" id="grecom">🔄 Recommencer les questions</button></div>
 </div></div>
-<script src="/js/dictee.js"></script>
+<script src="/js/dictee.js?v=2"></script>
 <script>
 (function(){
 var API='/api/heures/${esc(jeton)}', $=function(s){return document.querySelector(s)};
@@ -578,7 +578,7 @@ var AIDE_CLAVIER='Rien ne s’écrit ? Touchez la case ci-dessus, puis le micro 
 /* iPhone (2026-12-06, 2e essai) : même lancé par un appui, le micro du navigateur n'écrit rien depuis l'écran d'accueil ;
    on passe donc par la dictée du clavier : la case garde le curseur d'une question à l'autre, un appui sur 🎤 du clavier suffit */
 if(D.clavier){$('#guide').classList.add('haut');$('#gmic').textContent='⌨️ Ouvrir le clavier pour dicter'}
-function voix(){if(G.voixFr||!window.speechSynthesis)return G.voixFr;var v=speechSynthesis.getVoices().filter(function(x){return /^fr/i.test(x.lang)});G.voixFr=v.filter(function(x){return /fr[-_]FR/i.test(x.lang)})[0]||v[0]||null;return G.voixFr}
+function voix(){if(G.voixFr||!window.speechSynthesis)return G.voixFr;if(D.voixFemme){G.voixFr=D.voixFemme();return G.voixFr}var v=speechSynthesis.getVoices().filter(function(x){return /^fr/i.test(x.lang)});G.voixFr=v.filter(function(x){return /fr[-_]FR/i.test(x.lang)})[0]||v[0]||null;return G.voixFr}
 function parler(t,cb){var fait=false,fin=function(){if(fait)return;fait=true;clearTimeout(to);cb&&cb()};
  /* micro resté sourd une fois : on ne lit plus les questions à voix haute (la voix de l'appli peut gêner le micro de l'iPhone) */
  if(G.muet||!window.speechSynthesis||!window.SpeechSynthesisUtterance){cb&&setTimeout(cb,0);return}
