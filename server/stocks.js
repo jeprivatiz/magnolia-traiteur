@@ -553,7 +553,7 @@ ${G.map(g => `<h2>${esc(g.nom)} <small>(${g.lignes.length})</small></h2><table><
 }
 
 /* ---------- routes du back-office (/api/admin/stocks…) ---------- */
-function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), alerter = async () => {}, brevo = null, plateauxRepas = async () => [] }) {
+function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), photosEnLigne = null, alerter = async () => {}, brevo = null, plateauxRepas = async () => [] }) {
   A.use('/stocks', peutStock); /* droit « Gérer le stock » (Équipe & activité) */
   const GOURM = () => { try { return require('./gourmanding-compositions'); } catch { return []; } };
   const METRO = () => { try { return require('./metro-compositions'); } catch { return []; } };
@@ -621,6 +621,28 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     } catch (e) { log.error?.('[stocks] synchro catalogue', e.message); }
     return L;
   }
+  /* en tâche de fond : produits Gourmanding / Metro restés sans photo → recherche sur leur site (15 au plus par passage, chacun une seule fois) */
+  let enLigneEnCours = false;
+  async function chercherEnLigne(L) {
+    if (enLigneEnCours) return; enLigneEnCours = true;
+    try {
+      const doc = (await store.get('stock/photosAuto')) || {}, vus = doc.enLigne || {};
+      const four = a => [a.fournisseur, ...(a.fournisseurs || [])].map(f => norm(f || '')).join(' ');
+      const A = L.filter(a => !a.photo && !a.masque && !Object.prototype.hasOwnProperty.call(vus, a.id) && /gourmandin|metro/.test(four(a))).slice(0, 15);
+      if (!A.length) return;
+      const poses = [];
+      for (const a of A) {
+        const f = four(a);
+        let r = /gourmandin/.test(f) ? await photosEnLigne.gourmanding(a.nom) : null;
+        if (!r && /metro/.test(f)) r = await photosEnLigne.metro(a.nom);
+        vus[a.id] = r ? `${r.four} : ${r.produit}` : '';
+        if (r) { const b = await store.get('stockArticles/' + a.id); if (b && !b.photo) { b.photo = r.photo; await store.set('stockArticles/' + a.id, b); poses.push({ nom: b.nom, produit: r.produit, four: r.four + ' (site)', at: new Date().toISOString() }); } }
+      }
+      const d2 = (await store.get('stock/photosAuto')) || {};
+      await store.set('stock/photosAuto', { ...d2, enLigne: { ...(d2.enLigne || {}), ...vus }, poses: [...(d2.poses || []), ...poses].slice(-500) });
+      log.log?.(`[stocks] photos cherchées sur les sites fournisseurs : ${A.length} produits, ${poses.length} trouvées`);
+    } finally { enLigneEnCours = false; }
+  }
   async function articles() {
     if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue();
     let L = (await store.list('stockArticles')).map(x => x.data).filter(Boolean);
@@ -659,6 +681,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
         if (R.poses.length) log.log?.(`[stocks] photos fournisseurs : ${R.poses.length} posées (${R.poses.map(x => `${x.id} ← ${x.produit}`).join(' ; ')})`);
       }
     }
+    if (photosEnLigne && L.length) chercherEnLigne(L).catch(e => log.warn?.('[stocks] photos en ligne : ' + e.message));
     /* une fois : les plateaux achetés passent de « Frais » à « Plateaux cocktail et buffets » */
     if (L.length && !(await store.get('_migr/stockPlateauxCat'))) {
       let n = 0;
