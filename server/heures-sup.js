@@ -340,11 +340,11 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1px solid #e7ebe8;padding:10
 .puces[hidden]{display:none}.puces{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.puce{width:auto;font:500 14px Poppins,sans-serif;padding:9px 12px;border-radius:999px;background:#fff;border:2px solid #d9c79a;color:var(--txt)}.puce.on{background:var(--vert);border-color:var(--vert);color:#fff}
 body.fige{overflow:hidden}
 .guide{position:fixed;inset:0;z-index:50;background:rgba(18,36,27,.72);display:flex;align-items:flex-end;justify-content:center}
-.guide[hidden]{display:none}.g-in{position:relative;background:var(--creme);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);border-top:4px solid var(--or)}
+.guide[hidden]{display:none}.guide.haut{align-items:flex-start}.guide.haut .g-in{border-radius:0 0 22px 22px;border-top:0;border-bottom:4px solid var(--or);padding-top:calc(14px + env(safe-area-inset-top))}.guide.haut .g-quit{top:calc(8px + env(safe-area-inset-top))}.g-in{position:relative;background:var(--creme);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);border-top:4px solid var(--or)}
 .g-quit{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border-radius:50%;background:#e9e1cc;color:var(--vert);font-size:18px}
 .g-etape{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--or);font-weight:600;margin:0 0 6px}.g-q{font:600 23px/1.25 Jost,sans-serif;color:var(--vert);margin:0 44px 6px 0}.g-ex{color:var(--gris);font-size:14px;margin:0 0 12px}
 #grep{min-height:84px;margin-bottom:6px}#gmsg,#gmsg2{font-size:14px;min-height:20px;margin:4px 0 10px}.g-ok{color:#1f5130}
-.g-nav{display:flex;gap:10px;margin-top:10px}.g-nav button{background:#fff;border:2px solid #cfd8d2;color:var(--vert);font-size:16px;padding:12px}.g-nav #gsuiv{background:var(--vert);border-color:var(--vert);color:#fff}
+.g-nav{display:flex;gap:10px;margin:4px 0 6px}.g-nav button{background:#fff;border:2px solid #cfd8d2;color:var(--vert);font-size:16px;padding:12px}.g-nav #gsuiv{background:var(--vert);border-color:var(--vert);color:#fff}
 .g-dl{margin:8px 0 6px;background:#fff;border-radius:14px;padding:4px 14px}.g-dl dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--or);font-weight:600;margin-top:10px}.g-dl dd{margin:2px 0 10px;font-weight:500}
 @keyframes mgPulse{0%,100%{box-shadow:0 0 0 0 rgba(184,145,58,.55)}50%{box-shadow:0 0 0 10px rgba(184,145,58,0)}}.dire-btn.pulse{animation:mgPulse 1.4s ease-in-out infinite}
 .g-corr{background:#fff;border:2px solid #cfd8d2;color:var(--vert);margin-top:10px;font-size:16px;padding:13px}
@@ -382,13 +382,14 @@ body.fige{overflow:hidden}
 <button type="button" class="g-quit" id="gquit" aria-label="Fermer">✕</button>
 <div id="gpose"><p class="g-etape" id="getape"></p><h2 class="g-q" id="gq"></h2><p class="g-ex" id="gex"></p>
 <div class="puces" id="gpuces" hidden>${puces}<button type="button" class="puce" data-obs="">🚫 Non, pas d’observation</button></div>
-<textarea id="grep" placeholder="Votre réponse s’écrit ici. Vous pouvez aussi la taper."></textarea>
+<textarea id="grep" enterkeyhint="next" placeholder="Votre réponse s’écrit ici. Vous pouvez aussi la taper."></textarea>
+<div class="g-nav"><button type="button" id="gprec">← Précédent</button><button type="button" id="gsuiv">Suivant →</button></div>
 <p id="gmsg" aria-live="polite"></p>
-<button type="button" class="dire-btn" id="gmic">🎤 Répondre</button>
-<div class="g-nav"><button type="button" id="gprec">← Précédent</button><button type="button" id="gsuiv">Suivant →</button></div></div>
+<button type="button" class="dire-btn" id="gmic">🎤 Répondre</button></div>
 <div id="grecap" hidden><p class="g-etape">Votre fiche</p><h2 class="g-q">Est-ce correct ?</h2><dl class="g-dl" id="gdl"></dl><p id="gmsg2" aria-live="polite"></p>
 <button type="button" class="go" id="gok">✅ Oui, enregistrer</button><button type="button" class="g-corr" id="gcorr">✏️ Corriger sur la fiche</button><button type="button" class="g-corr" id="grecom">🔄 Recommencer les questions</button></div>
 </div></div>
+<script src="/js/dictee.js"></script>
 <script>
 (function(){
 var API='/api/heures/${esc(jeton)}', $=function(s){return document.querySelector(s)};
@@ -434,7 +435,8 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
-var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var D=window.MGDictee||{clavier:false,SR:window.SpeechRecognition||window.webkitSpeechRecognition,ouvrirClavier:function(c){c.focus()},AIDE:''};
+var SR=D.SR;
 /* l'IA a lu la phrase (ou les réponses) : on remplit la fiche, rien n'est enregistré */
 function appliquer(j){
  $('#date').value=j.date;if(j.debut){$('#debut').value=j.debut;$('#debut').dataset.touche='1'}if(j.fin){$('#fin').value=j.fin;$('#fin').dataset.touche='1'}
@@ -451,12 +453,12 @@ function remplir(){var t=$('#phrase').value.trim(),d=$('#dmsg');if(t.length<4){d
   var err=appliquer(j);d.className=err?'err':'ok';d.textContent=err?err:'✅ Cases remplies : vérifiez, puis touchez « Valider mes heures ».'+(j.debut&&j.fin?'':' Choisissez les heures qui manquent.');
  }).catch(function(){d.className='err';d.textContent='Pas de connexion : réessayez.'})}
 $('#remplir').addEventListener('click',remplir);
-$('#unePhrase').addEventListener('click',function(){$('#phraseBloc').hidden=false;this.hidden=true;$('#phrase').focus()});
+$('#unePhrase').addEventListener('click',function(){$('#phraseBloc').hidden=false;this.hidden=true;if(D.clavier){$('#dire').hidden=true;$('#dmsg').className='ok';$('#dmsg').textContent='Touchez le micro 🎤 du clavier, dites vos heures, puis « ✨ Remplir les cases ».'}D.ouvrirClavier($('#phrase'))});
 document.addEventListener('click',function(e){if(e.target.id!=='autreJour')return;$('#msg').className='';$('#msg').textContent='';$('#dmsg').textContent='';$('#phrase').value='';$('#date').value=auj();delete $('#debut').dataset.touche;delete $('#fin').dataset.touche;defaut();window.scrollTo({top:0,behavior:'smooth'})});
 var rec2=null;
 $('#dire').addEventListener('click',function(){var bt=this;
  if(rec2){rec2.stop();return}
- if(!SR){$('#dmsg').className='';$('#dmsg').textContent='Touchez la case ci-dessous puis le micro 🎤 du clavier pour dicter, et « Remplir les cases ».';$('#phrase').focus();return}
+ if(!SR){$('#dmsg').className='ok';$('#dmsg').textContent='Touchez le micro 🎤 du clavier, dites vos heures, puis « ✨ Remplir les cases ».';D.ouvrirClavier($('#phrase'));return}
  rec2=new SR();rec2.lang='fr-FR';rec2.interimResults=true;rec2.continuous=false;var fin='';
  rec2.onresult=function(ev){var t='';for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;$('#phrase').value=t;fin=t};
  rec2.onerror=function(ev){$('#dmsg').className='err';$('#dmsg').textContent=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Le micro est bloqué : autorisez-le, ou écrivez votre phrase.':'Je n’ai pas bien entendu : réessayez ou écrivez votre phrase.'};
@@ -474,18 +476,20 @@ var Q=[
 var G={i:0,rep:['','','',''],rec:null,ouvert:false,voixFr:null,suite:null,veille:null};
 /* iPhone/iPad (Jean-Luc, 2026-12-06) : un micro lancé tout seul juste après la voix de l'appli reste allumé mais n'entend rien ;
    on n'y écoute donc qu'après un appui sur « Répondre » (et la voix est coupée avant) */
-var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var AIDE_CLAVIER='Rien ne s’écrit ? Touchez la case ci-dessus, puis le micro 🎤 du clavier pour dicter votre réponse, et « Suivant ».';
+/* iPhone (2026-12-06, 2e essai) : même lancé par un appui, le micro du navigateur n'écrit rien depuis l'écran d'accueil ;
+   on passe donc par la dictée du clavier : la case garde le curseur d'une question à l'autre, un appui sur 🎤 du clavier suffit */
+if(D.clavier){$('#guide').classList.add('haut');$('#gmic').textContent='⌨️ Ouvrir le clavier pour dicter'}
 function voix(){if(G.voixFr||!window.speechSynthesis)return G.voixFr;var v=speechSynthesis.getVoices().filter(function(x){return /^fr/i.test(x.lang)});G.voixFr=v.filter(function(x){return /fr[-_]FR/i.test(x.lang)})[0]||v[0]||null;return G.voixFr}
 function parler(t,cb){var fait=false,fin=function(){if(fait)return;fait=true;clearTimeout(to);cb&&cb()};
  /* micro resté sourd une fois : on ne lit plus les questions à voix haute (la voix de l'appli peut gêner le micro de l'iPhone) */
  if(G.muet||!window.speechSynthesis||!window.SpeechSynthesisUtterance){cb&&setTimeout(cb,0);return}
  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';var v=voix();if(v)u.voice=v;u.rate=1;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)}catch(e){fin()}
  var to=setTimeout(fin,1500+t.length*85)}
-function stopEcoute(){clearTimeout(G.veille);if(G.rec){try{G.rec.abort()}catch(e){}G.rec=null}$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre'}
+function stopEcoute(){clearTimeout(G.veille);if(G.rec){try{G.rec.abort()}catch(e){}G.rec=null}$('#gmic').classList.remove('on');$('#gmic').textContent=D.clavier?'⌨️ Ouvrir le clavier pour dicter':'🎤 Répondre'}
 function gmsg(t,bad){var m=$('#gmsg');m.className=bad?'err':'g-ok';m.textContent=t||''}
 function ecouter(){if(!G.ouvert)return;stopEcoute();
- if(!SR){gmsg('Touchez la case ci-dessus puis le micro 🎤 du clavier pour répondre, et « Suivant ».');return}
+ if(!SR){gmsg(D.AIDE||'Touchez la case ci-dessus puis le micro 🎤 du clavier pour répondre, et « Suivant ».');D.ouvrirClavier($('#grep'));return}
  var r=new SR();r.lang='fr-FR';r.interimResults=true;r.continuous=false;var dit='',i0=G.i;G.rec=r;
  r.onresult=function(ev){clearTimeout(G.veille);dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=dit};
  r.onerror=function(ev){gmsg(ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Le micro est bloqué : autorisez-le dans les réglages, ou tapez votre réponse puis « Suivant ».':ev.error==='no-speech'?'Je n’ai rien entendu : touchez « 🎤 Répondre » pour réessayer, ou tapez votre réponse.':'Je n’ai pas bien entendu : touchez « 🎤 Répondre », ou tapez votre réponse.',true)};
@@ -499,11 +503,12 @@ function poser(){clearTimeout(G.suite);stopEcoute();$('#gmic').classList.remove(
  $('#getape').textContent='Question '+(G.i+1)+' sur '+Q.length;$('#gq').textContent=q.q;$('#gex').textContent=q.ex;$('#gpuces').hidden=!q.obs;
  $('#grep').value=G.rep[G.i]||'';$('#gprec').style.visibility=G.i?'visible':'hidden';$('#gsuiv').textContent=G.i===Q.length-1?'Terminer →':'Suivant →';gmsg('');
  Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.toggle('on',!!b.dataset.obs&&$('#grep').value.indexOf(b.dataset.obs)>=0)});
- parler(q.dit,function(){if(!G.ouvert)return;if(IOS||!SR){$('#gmic').classList.add('pulse');gmsg(SR?'Touchez « 🎤 Répondre » puis parlez.':'')}else ecouter()})}
+ if(D.clavier){gmsg(D.AIDE);D.ouvrirClavier($('#grep'))}
+ parler(q.dit,function(){if(!G.ouvert||D.clavier)return;ecouter()})}
 function suivant(){clearTimeout(G.suite);stopEcoute();var v=$('#grep').value.trim();
  if(!v&&!Q[G.i].obs){gmsg('Répondez d’abord (à la voix ou en tapant), puis « Suivant ».',true);return}
  G.rep[G.i]=v;if(G.i<Q.length-1){G.i++;poser()}else finir()}
-function finir(){if(window.speechSynthesis)speechSynthesis.cancel();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
+function finir(){if(window.speechSynthesis)speechSynthesis.cancel();if(document.activeElement)document.activeElement.blur();$('#gpose').hidden=true;$('#grecap').hidden=false;$('#gdl').innerHTML='<dd>✨ Je remplis votre fiche…</dd>';$('#gok').disabled=true;$('#gmsg2').textContent='';
  var obs=G.rep[3]&&!/^(non|non merci|rien|aucune?|pas d.observation|non pas d.observation)[.! ]*$/i.test(G.rep[3])?G.rep[3]:'';
  var texte='Jour : '+G.rep[0]+'\\nHoraires : '+G.rep[1]+'\\nTravail effectué : '+G.rep[2]+'\\nObservation : '+(obs||'aucune');
  lire(texte).then(function(j){
@@ -526,7 +531,9 @@ $('#gquit').addEventListener('click',fermer);
 $('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
 $('#gsuiv').addEventListener('click',suivant);
 $('#gprec').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();G.rep[G.i]=$('#grep').value.trim();if(G.i){G.i--;poser()}});
-$('#grep').addEventListener('input',function(){clearTimeout(G.suite)});
+$('#grep').addEventListener('input',function(){clearTimeout(G.suite);if(this.value.trim())gmsg('')});
+/* touche « Suivant » / Entrée du clavier = question suivante */
+$('#grep').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();suivant()}});
 Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();if(!b.dataset.obs){$('#grep').value='';G.rep[G.i]='';finir();return}basculeObs($('#grep'),b.dataset.obs);b.classList.toggle('on',$('#grep').value.indexOf(b.dataset.obs)>=0)})});
 $('#gok').addEventListener('click',function(){parGuide=true;fermer();envoyer()});
 $('#gcorr').addEventListener('click',function(){fermer();$('#date').scrollIntoView({behavior:'smooth',block:'center'});$('#dmsg').className='ok';$('#dmsg').textContent='✅ Fiche remplie : corrigez ce qu’il faut, puis touchez « Valider mes heures ».'});
