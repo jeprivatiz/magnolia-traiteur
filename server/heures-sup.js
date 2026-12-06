@@ -32,15 +32,34 @@ const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.p
 const jourSem = d => new Date(d + 'T12:00:00Z').getUTCDay();
 const duree = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
 
-/* vérifie une déclaration ; rend { erreur } ou { date, debut, fin, minutes } — tous les horaires sont permis (Jean-Luc, 2026-12-06) */
-function verifier({ date, debut, fin } = {}, aujourdhui = new Date().toISOString().slice(0, 10)) {
+/* plages d'une fiche (coupures, Jean-Luc 2026-12-06 : « de 9 h à midi et de 13 h à 17 h ») ; les anciennes fiches n'ont que debut/fin */
+const plagesDe = x => (Array.isArray(x?.plages) && x.plages.length ? x.plages : [{ debut: x?.debut, fin: x?.fin }]);
+const horairesTxt = x => plagesDe(x).map(p => String(p.debut).replace(':', ' h ') + ' → ' + String(p.fin).replace(':', ' h ')).join(', ');
+/* plages en minutes depuis le début du jour, dans l'ordre donné : une plage qui commence avant la fin de la précédente est le lendemain */
+function enMinutes(plages) {
+  const out = []; let fin = -1, dec = 0;
+  for (const p of plages) {
+    const a0 = minutesDe(p.debut), b0 = minutesDe(p.fin);
+    if (a0 == null || b0 == null) return { erreur: 'Choisissez l’heure de début et l’heure de fin.' };
+    if (a0 === b0) return { erreur: 'L’heure de fin doit être différente de l’heure de début.' };
+    let a = a0 + dec;
+    if (a < fin) { if (a >= out[out.length - 1][0]) return { erreur: 'Les plages horaires se chevauchent : vérifiez les heures.' }; dec += JOUR; a += JOUR; }
+    let b = b0 + dec; if (b <= a) b += JOUR;
+    if (a < fin) return { erreur: 'Les plages horaires se chevauchent : vérifiez les heures.' };
+    if (b - (out[0]?.[0] ?? a) > 2 * JOUR) return { erreur: 'Les plages s’étalent sur plus de deux jours : faites une fiche par jour.' };
+    out.push([a, b]); fin = b;
+  }
+  return { mins: out };
+}
+
+/* vérifie une déclaration ; rend { erreur } ou { date, debut, fin, minutes, plages? } — tous les horaires sont permis (Jean-Luc, 2026-12-06) */
+function verifier({ date, debut, fin, plages } = {}, aujourdhui = new Date().toISOString().slice(0, 10)) {
   if (!dateOk(date)) return { erreur: 'Choisissez le jour où vous avez travaillé.' };
   if (date > aujourdhui) return { erreur: 'Ce jour n’est pas encore passé : on déclare les heures de travail une fois faites.' };
-  const a = minutesDe(debut), b0 = minutesDe(fin);
-  if (a == null || b0 == null) return { erreur: 'Choisissez l’heure de début et l’heure de fin.' };
-  if (a === b0) return { erreur: 'L’heure de fin doit être différente de l’heure de début.' };
-  /* fin avant le début : la plage passe minuit et finit le lendemain */
-  return { date, debut: hhmm(a), fin: hhmm(b0), minutes: b0 > a ? b0 - a : JOUR - a + b0 };
+  const brutes = (Array.isArray(plages) && plages.length ? plages : [{ debut, fin }]).slice(0, 6);
+  const e = enMinutes(brutes); if (e.erreur) return e;
+  const P = brutes.map((p, i) => ({ debut: hhmm(minutesDe(p.debut)), fin: hhmm(minutesDe(p.fin)), minutes: e.mins[i][1] - e.mins[i][0] }));
+  return { date, debut: P[0].debut, fin: P[P.length - 1].fin, minutes: P.reduce((t, p) => t + p.minutes, 0), ...(P.length > 1 ? { plages: P } : {}) };
 }
 
 /* ---------- « 🎤 Dire mes heures » : phrase dictée → jour, heures, tâches cochées (l'IA remplit, la personne valide) ---------- */
@@ -48,10 +67,10 @@ function promptDictee(texte, taches, aujourdhui) {
   const j = JOURS[jourSem(aujourdhui)];
   return `Un membre de l'équipe de Magnolia Traiteur (ou un intervenant extérieur : serveur, régisseur…) dicte ses heures de travail. Aujourd'hui, nous sommes le ${j} ${aujourdhui}.
 Lis ce qu'il a dit (une phrase, ou ses réponses aux questions de la fiche) et réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"date":"AAAA-MM-JJ","debut":"HH:MM","fin":"HH:MM","taches":[...],"autre":"","precision":"","observation":"","plusieursJours":false}
+{"date":"AAAA-MM-JJ","plages":[{"debut":"HH:MM","fin":"HH:MM"}],"taches":[...],"autre":"","precision":"","observation":"","plusieursJours":false}
 - date : le jour travaillé, jamais dans le futur. « hier », « mardi », « mardi dernier » = le plus récent jour passé (ou aujourd'hui) qui correspond. Si aucun jour n'est dit : aujourd'hui. Une fiche = UN SEUL jour : si la personne cite plusieurs jours travaillés (« lundi et mardi », « du 3 au 5 »), prends le PREMIER et mets "plusieursJours": true (une plage qui passe minuit, ex. « samedi de 20 h à 2 h du matin », reste un seul jour : false).
-- debut / fin : heures sur 24 h, n'importe quelle heure du jour ou de la nuit (« 18 h » = 18:00, « 8 h du soir » = 20:00, « minuit » = 00:00, « 2 h du matin » = 02:00 ; une fin plus tôt que le début = le lendemain, c'est permis). Si la personne donne une durée (« 2 heures à partir de 18 h »), calcule la fin. Laisse "" si l'heure n'est pas dite.
-- taches : les noms EXACTS, copiés tels quels, des tâches de cette liste qui correspondent à ce qu'elle a fait (une ou plusieurs) : ${JSON.stringify(taches)}
+- plages : les plages horaires travaillées, dans l'ordre. S'il y a une coupure (pause déjeuner…), une plage par morceau : « de 9 h à midi et de 13 h à 17 h » = [{"debut":"09:00","fin":"12:00"},{"debut":"13:00","fin":"17:00"}]. Sans coupure, une seule plage. Pour chaque plage, debut / fin : heures sur 24 h, n'importe quelle heure du jour ou de la nuit (« 18 h » = 18:00, « 8 h du soir » = 20:00, « minuit » = 00:00, « 2 h du matin » = 02:00 ; une fin plus tôt que le début = le lendemain, c'est permis). Si la personne donne une durée (« 2 heures à partir de 18 h »), calcule la fin. Laisse "" si l'heure n'est pas dite.
+- taches : les noms EXACTS, copiés tels quels, des tâches de cette liste qui correspondent à ce qu'elle a fait (une ou plusieurs ; sois large : « le service » = « Service sur l’événement », « le bar » = « Bar et boissons », « la plonge » = « Plonge et nettoyage », « j'ai livré » = « Livraison ») : ${JSON.stringify(taches)}
 - autre : seulement si ce qu'elle a fait ne correspond à AUCUNE tâche de la liste, un nom de tâche court (moins de 50 caractères) ; sinon "".
 - precision : le client ou l'événement cité (ex. « Mariage Dupont ») ; sinon "".
 - observation : une observation générale sur les conditions de travail, si la personne en donne une (ex. « Prestation sur une péniche », « Travaillé sur un bateau, embarquement à 17 h », « Loft au 5e sans ascenseur »), écrite proprement en une ou deux phrases ; "" si elle n'en a pas (« non », « rien », « pas d'observation »).
@@ -60,19 +79,20 @@ N'invente rien.
 Ce qu'il a dit :
 « ${String(texte).slice(0, 2000)} »`;
 }
-const quart = h => { const m = minutesDe(h); if (m == null) return ''; const r = Math.round(m / 15) * 15 % JOUR; return hhmm(r); };
+const quart = h => { const m = minutesDe(/^\d:/.test(String(h || '')) ? '0' + h : h); if (m == null) return ''; const r = Math.round(m / 15) * 15 % JOUR; return hhmm(r); };
 function lireReponse(r, taches, aujourdhui) {
   const connues = new Map(taches.map(t => [cleT(t), t]));
   const T = [...new Set((Array.isArray(r?.taches) ? r.taches : []).map(t => connues.get(cleT(t))).filter(Boolean))];
   let autre = nomTache(r?.autre);
   if (autre && connues.has(cleT(autre))) { if (!T.includes(connues.get(cleT(autre)))) T.push(connues.get(cleT(autre))); autre = ''; }
   const date = dateOk(r?.date) && r.date <= aujourdhui ? r.date : aujourdhui;
-  return { date, debut: quart(r?.debut), fin: quart(r?.fin), taches: T, autre, precision: String(r?.precision || '').trim().slice(0, 300), observation: String(r?.observation || '').trim().slice(0, 1000), plusieursJours: r?.plusieursJours === true };
+  const P = (Array.isArray(r?.plages) && r.plages.length ? r.plages : [{ debut: r?.debut, fin: r?.fin }]).slice(0, 6).map(p => ({ debut: quart(p?.debut), fin: quart(p?.fin) })).filter(p => p.debut || p.fin);
+  return { date, plages: P, debut: P[0]?.debut || '', fin: P[P.length - 1]?.fin || '', taches: T, autre, precision: String(r?.precision || '').trim().slice(0, 300), observation: String(r?.observation || '').trim().slice(0, 1000), plusieursJours: r?.plusieursJours === true };
 }
 
 /* deux déclarations de la même personne qui se chevauchent */
-const bornes = x => { const t = Date.parse(x.date + 'T00:00:00Z') / 6e4, a = minutesDe(x.debut); return [t + a, t + a + x.minutes]; };
-const chevauche = (x, y) => { const [a, b] = bornes(x), [c, d] = bornes(y); return a < d && c < b; };
+const bornes = x => { const t = Date.parse(x.date + 'T00:00:00Z') / 6e4, e = enMinutes(plagesDe(x)); return e.erreur ? [[t, t]] : e.mins.map(([a, b]) => [t + a, t + b]); };
+const chevauche = (x, y) => bornes(x).some(([a, b]) => bornes(y).some(([c, d]) => a < d && c < b));
 
 /* totaux par personne, triés du plus grand au plus petit */
 function totaux(liste) {
@@ -124,11 +144,11 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
     if (!taches.length && precision.length < 3) return { erreur: 'Cochez au moins une tâche (ou « Autre » et écrivez-la).' };
     const quoi = quoiDe(taches, precision);
     const doublon = (await tout()).filter(x => x.uid === cible.uid).find(x => chevauche(x, v));
-    if (doublon) return { erreur: `Cette plage chevauche une déclaration déjà faite (${doublon.date.split('-').reverse().join('/')}, ${doublon.debut} – ${doublon.fin}).` };
+    if (doublon) return { erreur: `Ces horaires chevauchent une fiche déjà faite (${doublon.date.split('-').reverse().join('/')}, ${horairesTxt(doublon)}).` };
     const id = 'hs' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
     const x = { uid: cible.uid, nom: cible.nom, ...(cible.exterieur ? { exterieur: true } : {}), ...v, taches, precision, quoi, ...(observation ? { observation } : {}), createdAt: new Date().toISOString(), par: ctx.name || ctx.email, ...(b.depuis ? { depuis: b.depuis } : {}) };
     await store.set('heuresSup/' + id, x);
-    audit(ctx, 'heures de travail déclarées', 'heuresSup/' + id, `${cible.nom} : ${v.date} ${v.debut} – ${v.fin} (${duree(v.minutes)})${b.depuis === 'telephone' ? ' · depuis son téléphone' : ''}`);
+    audit(ctx, 'heures de travail déclarées', 'heuresSup/' + id, `${cible.nom} : ${v.date} ${horairesTxt(v)} (${duree(v.minutes)})${b.depuis === 'telephone' ? ' · depuis son téléphone' : ''}`);
     return { id, ...x };
   }
 
@@ -315,10 +335,10 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
       .map(({ uid: _u, ...x }) => x);
     return { du, au, liste, nb: liste.length, minutes: liste.reduce((s, x) => s + (x.minutes || 0), 0), jours: new Set(liste.map(x => x.date)).size };
   };
-  const xlsxDe = (nom, r) => ecrireXlsx([{ nom: 'Heures de travail', largeurs: [22, 9, 9, 10, 50, 50], lignes: [
-    ['Jour', 'Début', 'Fin', 'Durée', 'Travail effectué', 'Observation'],
-    ...r.liste.map(x => [dateLongue(x.date), x.debut.replace(':', ' h '), x.fin.replace(':', ' h '), duree(x.minutes), x.quoi || '', x.observation || '']),
-    [], ['Total', '', '', duree(r.minutes), `${r.nb} fiche${r.nb > 1 ? 's' : ''}, ${r.jours} jour${r.jours > 1 ? 's' : ''} travaillé${r.jours > 1 ? 's' : ''} — ${nom}`, ''],
+  const xlsxDe = (nom, r) => ecrireXlsx([{ nom: 'Heures de travail', largeurs: [22, 30, 10, 50, 50], lignes: [
+    ['Jour', 'Horaires', 'Durée', 'Travail effectué', 'Observation'],
+    ...r.liste.map(x => [dateLongue(x.date), horairesTxt(x), duree(x.minutes), x.quoi || '', x.observation || '']),
+    [], ['Total', '', duree(r.minutes), `${r.nb} fiche${r.nb > 1 ? 's' : ''}, ${r.jours} jour${r.jours > 1 ? 's' : ''} travaillé${r.jours > 1 ? 's' : ''} — ${nom}`, ''],
   ] }]);
   const nomFichier = (nom, r) => `heures-${String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase()}-${r.du}-au-${r.au}.xlsx`;
   const avecJeton = fn => wrap(async (req, res) => {
@@ -363,7 +383,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
       envois.set(p.uid, { h, n });
       const x = await brevo.sendEmail({ to: dest, subject: `Heures de travail de ${nom} ${per}`, replyTo: isEmail(p.u.email) ? p.u.email : undefined,
         html: `<div style="font-family:Arial,sans-serif;color:#1d2a22"><p>Bonjour,</p><p>Voici le récapitulatif des heures de travail de <b>${esc(nom)}</b> ${per} : <b>${esc(resume)}</b>. Le fichier Excel est joint.</p>${tableRecap(r)}<p style="color:#5d6a62;font-size:13px">Magnolia Traiteur</p></div>`,
-        text: `Heures de travail de ${nom} ${per} : ${resume}.\n` + r.liste.map(x => `${dateLongue(x.date)} ${x.debut}-${x.fin} (${duree(x.minutes)}) : ${x.quoi}${x.observation ? ' — Observation : ' + x.observation : ''}`).join('\n'),
+        text: `Heures de travail de ${nom} ${per} : ${resume}.\n` + r.liste.map(x => `${dateLongue(x.date)} ${horairesTxt(x)} (${duree(x.minutes)}) : ${x.quoi}${x.observation ? ' — Observation : ' + x.observation : ''}`).join('\n'),
         attachment: [{ name: nomFichier(nom, r), content: xlsxDe(nom, r).toString('base64') }] }).catch(err => ({ error: err.message }));
       if (x?.error || x?.skipped) return res.status(502).json({ error: 'E-mail non envoyé : ' + (x.error || x.skipped) });
       audit(ctxDe(p.uid, p.u), 'récapitulatif d’heures envoyé par e-mail', 'heuresSup', `${nom} ${per} → ${dest}`);
@@ -385,7 +405,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, p
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateLongue = d => { const [y, m, j] = d.split('-'); return `${JOURS[jourSem(d)]} ${+j} ${MOIS[+m - 1]} ${y}`; };
 const dateCourte = d => d.split('-').reverse().join('/');
-const tableRecap = r => `<table class="rt" style="border-collapse:collapse;width:100%;font-size:14px"><tr style="background:#f3ebdd;color:#1f3b2d">${['Jour', 'Horaires', 'Durée', 'Travail effectué', 'Observation'].map(t => `<th style="text-align:left;padding:7px;border-bottom:2px solid #d9c79a">${t}</th>`).join('')}</tr>${r.liste.map(x => `<tr>${[dateLongue(x.date), x.debut.replace(':', ' h ') + ' → ' + x.fin.replace(':', ' h '), duree(x.minutes), x.quoi || '', x.observation || ''].map((v, i) => `<td style="padding:7px;border-bottom:1px solid #e7ebe8;vertical-align:top${i < 3 ? ';white-space:nowrap' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="5" style="padding:7px">Aucune fiche sur cette période.</td></tr>'}<tr style="font-weight:bold;color:#1f3b2d"><td style="padding:7px">Total</td><td style="padding:7px">${r.nb} fiche${r.nb > 1 ? 's' : ''}</td><td style="padding:7px">${duree(r.minutes)}</td><td colspan="2" style="padding:7px">${r.jours} jour${r.jours > 1 ? 's' : ''} travaillé${r.jours > 1 ? 's' : ''}</td></tr></table>`;
+const tableRecap = r => `<table class="rt" style="border-collapse:collapse;width:100%;font-size:14px"><tr style="background:#f3ebdd;color:#1f3b2d">${['Jour', 'Horaires', 'Durée', 'Travail effectué', 'Observation'].map(t => `<th style="text-align:left;padding:7px;border-bottom:2px solid #d9c79a">${t}</th>`).join('')}</tr>${r.liste.map(x => `<tr>${[dateLongue(x.date), horairesTxt(x), duree(x.minutes), x.quoi || '', x.observation || ''].map((v, i) => `<td style="padding:7px;border-bottom:1px solid #e7ebe8;vertical-align:top${i < 3 ? ';white-space:nowrap' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="5" style="padding:7px">Aucune fiche sur cette période.</td></tr>'}<tr style="font-weight:bold;color:#1f3b2d"><td style="padding:7px">Total</td><td style="padding:7px">${r.nb} fiche${r.nb > 1 ? 's' : ''}</td><td style="padding:7px">${duree(r.minutes)}</td><td colspan="2" style="padding:7px">${r.jours} jour${r.jours > 1 ? 's' : ''} travaillé${r.jours > 1 ? 's' : ''}</td></tr></table>`;
 function pageRecap({ nom = '', du, au, liste = [], nb = 0, minutes = 0, jours = 0, xlsx = '', introuvable = false }) {
   const tete = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Heures de travail${nom ? ' · ' + esc(nom) : ''}</title>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
@@ -412,7 +432,7 @@ h2{font:600 18px Jost,sans-serif;margin:0 0 10px;color:var(--vert)}label{display
 input,select,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border:2px solid #cfd8d2;border-radius:12px;background:#fbfdfb;color:var(--txt);-webkit-appearance:none;appearance:none}
 select{background:#fbfdfb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231f3b2d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vert2);box-shadow:0 0 0 3px rgba(45,86,64,.15)}textarea{min-height:110px;resize:vertical}
-.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux>div{min-width:0}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux>div{min-width:0}.plage2{grid-template-columns:1fr 1fr auto;align-items:end;margin-top:8px;padding-top:8px;border-top:1px dashed #d8cfb8}.retire-pl{border:0;background:#f1ecdf;color:var(--rouge);border-radius:10px;width:44px;height:44px;font-size:18px}.aj-plage{display:block;margin:10px 0 0;font-weight:600}.regle{background:#f1ecdf;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;color:#4a4330}
 .duree{margin-top:10px;font-weight:600;color:var(--vert)}.err{color:var(--rouge);font-weight:500;margin-top:10px}.ok{background:#e5f2e8;color:#1f5130;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:500}
 button{font:600 17px Poppins,sans-serif;border:0;border-radius:14px;padding:15px;width:100%;cursor:pointer}.go{background:var(--vert);color:#fff;margin-top:16px}.go:disabled{opacity:.6}
 .micro{width:auto;padding:8px 12px;font-size:14px;background:#efe6cf;color:var(--vert);border-radius:10px;margin-top:8px}.micro.on{background:var(--rouge);color:#fff}
@@ -459,6 +479,7 @@ body.fige{overflow:hidden}
 <p class="regle">Tous les horaires sont acceptés, de jour comme de nuit, tous les jours de la semaine.</p>
 <label for="date">Jour travaillé</label><input type="date" id="date" name="date" required>
 <div class="deux"><div><label for="debut">De</label><select id="debut" name="debut">${opts.join('')}</select></div><div><label for="fin">À</label><select id="fin" name="fin">${opts.join('')}</select></div></div>
+<div id="plages2"></div><button type="button" class="lien aj-plage" id="ajPlage">+ Ajouter une coupure (2e plage horaire)</button>
 <div class="duree" id="duree" aria-live="polite"></div>
 <fieldset class="taches"><legend>Qu’avez-vous fait ? <small>(cochez une ou plusieurs cases)</small></legend><div id="taches">Chargement…</div>
 <label class="tache"><input type="checkbox" id="autreChk"> <span>Autre…</span></label>
@@ -490,7 +511,7 @@ body.fige{overflow:hidden}
 </div></div>
 <script src="/js/dictee.js?v=2"></script>
 <script src="/js/voix.js?v=5"></script>
-<script src="/js/ecoute.js?v=4"></script>
+<script src="/js/ecoute.js?v=5"></script>
 <script>
 (function(){
 var API='/api/heures/${esc(jeton)}', $=function(s){return document.querySelector(s)};
@@ -505,18 +526,29 @@ function dateLong(d){var p=d.split('-');return JOURS[jsem(d)]+' '+(+p[2])+' '+MO
 function hDit(h){var p=h.split(':');return (+p[0])+' h'+(+p[1]?' '+p[1]:'')}
 $('#date').value=auj();$('#date').max=auj();
 function defaut(){if(!$('#debut').dataset.touche){$('#debut').value='09:00';$('#fin').value='17:00'}verif()}
-function verif(){var d=$('#date').value,a=min($('#debut').value),b=min($('#fin').value),el=$('#duree'),err='';
+var OPTS=$('#debut').innerHTML,CHEV='Les plages horaires se chevauchent : vérifiez les heures.';
+/* coupure (Jean-Luc, 2026-12-06 : « de 9 h à midi et de 13 h à 17 h ») : plusieurs plages dans la même fiche, durée = somme */
+function lirePlages(){var P=[{debut:$('#debut').value,fin:$('#fin').value}];Array.prototype.forEach.call(document.querySelectorAll('#plages2 .plage2'),function(w){P.push({debut:w.querySelector('.p2d').value,fin:w.querySelector('.p2f').value})});return P}
+function calcul(P){var out=[],fin=-1,dec=0,tot=0;for(var i=0;i<P.length;i++){if(!P[i].debut||!P[i].fin)return{err:'Choisissez l’heure de début et l’heure de fin.'};var a0=min(P[i].debut),b0=min(P[i].fin);if(a0===b0)return{err:'L’heure de fin doit être différente de l’heure de début.'};
+ var a=a0+dec;if(a<fin){if(a>=out[out.length-1][0])return{err:CHEV};dec+=1440;a+=1440}var b=b0+dec;if(b<=a)b+=1440;if(a<fin)return{err:CHEV};if(b-(out.length?out[0][0]:a)>2880)return{err:'Les plages s’étalent sur plus de deux jours : faites une fiche par jour.'};out.push([a,b]);fin=b;tot+=b-a}
+ return{mins:tot,lend:fin>1440}}
+function hor(x){return (x.plages&&x.plages.length?x.plages:[x]).map(function(p){return String(p.debut).replace(':',' h ')+' → '+String(p.fin).replace(':',' h ')}).join(', ')}
+function ajPlage(d,f){var w=document.createElement('div');w.className='deux plage2';w.innerHTML='<div><label>Reprise à</label><select class="p2d">'+OPTS+'</select></div><div><label>Jusqu’à</label><select class="p2f">'+OPTS+'</select></div><button type="button" class="retire-pl" aria-label="Retirer cette plage">✕</button>';
+ $('#plages2').appendChild(w);var S=w.querySelectorAll('select');S[0].value=d||'';S[1].value=f||'';
+ Array.prototype.forEach.call(S,function(x){x.addEventListener('change',verif)});w.querySelector('.retire-pl').addEventListener('click',function(){w.remove();verif()});verif()}
+function videPlages(){$('#plages2').innerHTML=''}
+$('#ajPlage').addEventListener('click',function(){var P=lirePlages(),f=min(P[P.length-1].fin),h=function(m){m=(m+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};$('#debut').dataset.touche='1';ajPlage(h(f+60),h(f+240))});
+function verif(){var d=$('#date').value,el=$('#duree');
  if(!d){el.textContent='';return ''}
- var m=b>a?b-a:1440-a+b;
- if(a===b)err='L’heure de fin doit être différente de l’heure de début.';
- el.className=err?'err':'duree';el.textContent=err||('Durée : '+duree(m)+(b<a?' (jusqu’au lendemain)':''));return err}
+ var P=lirePlages(),c=calcul(P),err=c.err||'';
+ el.className=err?'err':'duree';el.textContent=err||('Durée'+(P.length>1?' totale : ':' : ')+duree(c.mins)+(P.length>1?' ('+P.length+' plages, la coupure n’est pas comptée)':'')+(c.lend?' (jusqu’au lendemain)':''));return err}
 $('#date').addEventListener('change',defaut);['#debut','#fin'].forEach(function(s){$(s).addEventListener('change',function(){$(s).dataset.touche='1';verif()})});defaut();
 function charger(){fetch(API,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
  if(j.taches&&!document.querySelector('#taches input'))cases(j.taches);
  if(j.error){$('#liste').innerHTML='<li><div class="err">'+esc(j.error)+'</div></li>';return}
  var R=j.recap||{},lig=function(t,x){x=x||{nb:0,minutes:0};return '<tr><th>'+t+'</th><td>'+x.nb+' fiche'+(x.nb>1?'s':'')+'</td><td><b>'+duree(x.minutes)+'</b></td></tr>'};
  $('#recap').innerHTML=lig('Ce mois-ci',R.mois)+lig('Le mois dernier',R.moisP)+lig('Depuis le début',R.tout);
- $('#liste').innerHTML=j.liste.length?j.liste.map(function(x){return '<li><div><b>'+dateFr(x.date)+'</b><br>'+x.debut.replace(':',' h ')+' → '+x.fin.replace(':',' h ')+' · <b class="dur">'+duree(x.minutes)+'</b><p>'+esc(x.quoi)+'</p>'+(x.observation?'<p class="obs-l">📝 '+esc(x.observation)+'</p>':'')+'</div></li>'}).join(''):'<li><div>Aucune fiche pour l’instant.</div></li>';
+ $('#liste').innerHTML=j.liste.length?j.liste.map(function(x){return '<li><div><b>'+dateFr(x.date)+'</b><br>'+hor(x)+' · <b class="dur">'+duree(x.minutes)+'</b><p>'+esc(x.quoi)+'</p>'+(x.observation?'<p class="obs-l">📝 '+esc(x.observation)+'</p>':'')+'</div></li>'}).join(''):'<li><div>Aucune fiche pour l’instant.</div></li>';
 })}
 function cases(T){$('#taches').innerHTML=T.map(function(g){return '<p class="gt">'+esc(g.groupe)+'</p>'+g.taches.map(function(t){return '<label class="tache"><input type="checkbox" name="t" value="'+esc(t)+'"> <span>'+esc(t)+'</span></label>'}).join('')}).join('')}
 document.addEventListener('change',function(e){var c=e.target.closest('.tache input');if(c)c.closest('.tache').classList.toggle('on',c.checked);if(e.target.id==='autreChk'){$('#autreBloc').hidden=!e.target.checked;if(e.target.checked)$('#autre').focus()}});
@@ -529,10 +561,10 @@ function envoyer(){var m=$('#msg');m.className='';m.textContent='';
  var err=verif();if(err){m.className='err';m.textContent=err;return}
  var autre=$('#autreChk').checked?$('#autre').value.trim():'';
  if($('#autreChk').checked&&autre.length<2){m.className='err';m.textContent='Écrivez la tâche « Autre ».';$('#autre').focus();return}
- if(!cochees().length&&!autre){m.className='err';m.textContent='Cochez au moins une tâche.';return}
+ if(!cochees().length&&!autre&&$('#quoi').value.trim().length<3){m.className='err';m.textContent='Cochez au moins une tâche.';return}
  $('#go').disabled=true;$('#go').textContent='Envoi…';
- fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,taches:cochees(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
-  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+j.debut.replace(':',' h ')+' → '+j.fin.replace(':',' h ')+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
+ fetch(API,{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({date:$('#date').value,debut:$('#debut').value,fin:$('#fin').value,plages:lirePlages(),taches:cochees(),autre:autre,precision:$('#quoi').value,observation:$('#obs').value})}).then(function(r){return r.json()}).then(function(j){
+  if(j.error){m.className='err';m.textContent=j.error;if(parGuide)parler(j.error)}else{m.className='ok';m.innerHTML='✅ C’est enregistré à votre nom : '+dateFr(j.date)+', '+hor(j)+' · <b>'+duree(j.minutes)+'</b>.<button type="button" class="autre-jour" id="autreJour">+ Déclarer un autre jour</button><button type="button" class="autre-jour voir-recap" id="voirRecap">📋 Voir mon récapitulatif</button>';G.dernierGuide=parGuide;if(parGuide)parler('C’est enregistré. Merci ! Si vous avez travaillé un autre jour, touchez Déclarer un autre jour.');$('#quoi').value='';$('#obs').value='';$('#autre').value='';videPlages();verif();$('#autreChk').checked=false;$('#autreBloc').hidden=true;Array.prototype.forEach.call(document.querySelectorAll('.tache input'),function(c){c.checked=false;c.closest('.tache').classList.remove('on')});Array.prototype.forEach.call(document.querySelectorAll('.puce.on'),function(b){b.classList.remove('on')});if(autre)$('#taches').innerHTML='';charger()}
   parGuide=false;m.scrollIntoView({behavior:'smooth',block:'center'});
  }).catch(function(){m.className='err';m.textContent='Pas de connexion : réessayez dans un instant.'}).then(function(){$('#go').disabled=false;$('#go').textContent='Valider mes heures'})}
 $('#f').addEventListener('submit',function(e){e.preventDefault();envoyer()});
@@ -540,7 +572,9 @@ var D=window.MGDictee||{clavier:false,SR:window.SpeechRecognition||window.webkit
 var SR=D.SR;
 /* l'IA a lu la phrase (ou les réponses) : on remplit la fiche, rien n'est enregistré */
 function appliquer(j){
- $('#date').value=j.date;if(j.debut){$('#debut').value=j.debut;$('#debut').dataset.touche='1'}if(j.fin){$('#fin').value=j.fin;$('#fin').dataset.touche='1'}
+ $('#date').value=j.date;var P=j.plages&&j.plages.length?j.plages:[{debut:j.debut,fin:j.fin}];videPlages();
+ if(P[0].debut){$('#debut').value=P[0].debut;$('#debut').dataset.touche='1'}if(P[0].fin){$('#fin').value=P[0].fin;$('#fin').dataset.touche='1'}
+ for(var k=1;k<P.length;k++)ajPlage(P[k].debut,P[k].fin);
  Array.prototype.forEach.call(document.querySelectorAll('#taches input'),function(c){c.checked=j.taches.indexOf(c.value)>=0;c.closest('.tache').classList.toggle('on',c.checked)});
  $('#autreChk').checked=!!j.autre;$('#autreBloc').hidden=!j.autre;$('#autre').value=j.autre||'';$('#autreChk').closest('.tache').classList.toggle('on',!!j.autre);
  if(j.precision)$('#quoi').value=j.precision;
@@ -555,7 +589,7 @@ function remplir(){var t=$('#phrase').value.trim(),d=$('#dmsg');if(t.length<4){d
  }).catch(function(){d.className='err';d.textContent='Pas de connexion : réessayez.'})}
 $('#remplir').addEventListener('click',remplir);
 $('#unePhrase').addEventListener('click',function(){$('#phraseBloc').hidden=false;this.hidden=true;if(D.clavier){$('#dire').hidden=true;$('#dmsg').className='ok';$('#dmsg').textContent='Touchez le micro 🎤 du clavier, dites vos heures, puis « ✨ Remplir les cases ».'}D.ouvrirClavier($('#phrase'))});
-document.addEventListener('click',function(e){if(e.target.id!=='autreJour')return;if(G.dernierGuide){$('#msg').className='';$('#msg').textContent='';ouvrir();return}$('#msg').className='';$('#msg').textContent='';$('#dmsg').textContent='';$('#phrase').value='';$('#date').value=auj();delete $('#debut').dataset.touche;delete $('#fin').dataset.touche;defaut();window.scrollTo({top:0,behavior:'smooth'})});
+document.addEventListener('click',function(e){if(e.target.id!=='autreJour')return;if(G.dernierGuide){$('#msg').className='';$('#msg').textContent='';ouvrir();return}$('#msg').className='';$('#msg').textContent='';$('#dmsg').textContent='';$('#phrase').value='';$('#date').value=auj();delete $('#debut').dataset.touche;delete $('#fin').dataset.touche;videPlages();defaut();window.scrollTo({top:0,behavior:'smooth'})});
 var rec2=null;
 $('#dire').addEventListener('click',function(){var bt=this;
  if(rec2){rec2.stop();return}
@@ -593,11 +627,12 @@ function stopEcoute(){clearTimeout(G.veille);if(G.rec){try{G.rec.abort()}catch(e
 function gmsg(t,bad){var m=$('#gmsg');m.className=bad?'err':'g-ok';m.textContent=t||''}
 function ecouter(){if(!G.ouvert)return;stopEcoute();
  if(!SR){gmsg(D.AIDE||'Touchez la case ci-dessus puis le micro 🎤 du clavier pour répondre, et « Suivant ».');D.ouvrirClavier($('#grep'));return}
- var r=new SR();r.lang='fr-FR';r.interimResults=true;r.continuous=false;var dit='',i0=G.i;G.rec=r;
- r.onresult=function(ev){clearTimeout(G.veille);dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=dit};
+ var r=new SR(),long=G.i>=2,base=long?$('#grep').value.trim():'';r.lang='fr-FR';r.interimResults=true;r.continuous=long;var dit='',i0=G.i;G.rec=r;
+ r.onresult=function(ev){clearTimeout(G.veille);dit='';for(var k=0;k<ev.results.length;k++)dit+=ev.results[k][0].transcript;$('#grep').value=(base?base+' ':'')+dit.trim()};
  r.onerror=function(ev){gmsg(ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Le micro est bloqué : autorisez-le dans les réglages, ou tapez votre réponse puis « Suivant ».':ev.error==='no-speech'?'Je n’ai rien entendu : touchez « 🎤 Répondre » pour réessayer, ou tapez votre réponse.':'Je n’ai pas bien entendu : touchez « 🎤 Répondre », ou tapez votre réponse.',true)};
  r.onend=function(){clearTimeout(G.veille);if(G.rec===r)G.rec=null;$('#gmic').classList.remove('on');$('#gmic').textContent='🎤 Répondre';
   if(!dit.trim()&&G.ouvert&&G.i===i0&&!$('#gmsg').textContent)gmsg(AIDE_CLAVIER,true);
+  if(dit.trim()&&G.ouvert&&G.i===i0&&long){gmsg('✅ Noté. Touchez « Suivant » quand vous avez tout dit (ou 🎤 pour compléter).');return}
   if(dit.trim()&&G.ouvert&&G.i===i0){gmsg('✅ Compris : « '+dit.trim()+' »');clearTimeout(G.suite);G.suite=setTimeout(function(){if(G.ouvert&&G.i===i0&&!G.rec)suivant()},1300)}};
  try{r.start();$('#gmic').classList.add('on');$('#gmic').textContent='■ J’écoute… touchez pour arrêter';gmsg('');
   /* 7 s sans rien entendre : on arrête et on propose la dictée du clavier */
@@ -624,15 +659,18 @@ function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)s
   if(j.error){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent=j.error;parler(j.error);return}
   if(!obs)j.observation='';
   G.plusieurs=!!j.plusieursJours;
-  var err=appliquer(j),a=$('#debut').value,b=$('#fin').value,m=min(b)>min(a)?min(b)-min(a):1440-min(a)+min(b);
+  var err=appliquer(j),P=lirePlages(),c=calcul(P),hok=j.plages&&j.plages.length&&j.plages.every(function(p){return p.debut&&p.fin});
   var T=cochees();if($('#autreChk').checked&&$('#autre').value.trim())T.push($('#autre').value.trim());
-  var manque=!j.debut||!j.fin?'Je n’ai pas compris les horaires.':!T.length?'Je n’ai pas reconnu ce que vous avez fait.':err;
-  var L=[['Jour',dateLong(j.date)],['Horaires',j.debut&&j.fin?a.replace(':',' h ')+' → '+b.replace(':',' h ')+' · '+duree(m)+(min(b)<min(a)?' (jusqu’au lendemain)':''):'à choisir'],['Travail',T.join(', ')||'à cocher']];
-  if($('#quoi').value.trim())L.push(['Client ou événement',$('#quoi').value.trim()]);
+  /* travail non reconnu dans la liste : on garde ses mots tels quels (case « Client ou événement ») au lieu de lui faire répéter */
+  if(!T.length&&G.rep[2].trim().length>2){var q0=$('#quoi').value.trim();$('#quoi').value=(q0&&G.rep[2].indexOf(q0)<0?q0+' — ':'')+G.rep[2].trim()}
+  var libre=!T.length&&$('#quoi').value.trim().length>2;
+  var manque=!hok?'Je n’ai pas compris les horaires.':!T.length&&!libre?'Je n’ai pas compris ce que vous avez fait.':err;
+  var L=[['Jour',dateLong(j.date)],['Horaires',hok&&!c.err?hor({plages:P})+' · '+duree(c.mins)+(P.length>1?' au total':'')+(c.lend?' (jusqu’au lendemain)':''):'à choisir'],['Travail',T.join(', ')||(libre?$('#quoi').value.trim():'à cocher')]];
+  if($('#quoi').value.trim()&&!libre)L.push(['Client ou événement',$('#quoi').value.trim()]);
   L.push(['Observation',$('#obs').value.trim()||'aucune']);
   $('#gdl').innerHTML=L.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
   $('#gok').disabled=!!manque;$('#gmsg2').className=manque||G.plusieurs?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':G.plusieurs?'Vous avez cité plusieurs jours : cette fiche est pour le '+dateLong(j.date)+'. Après l’enregistrement, touchez « Déclarer un autre jour » pour les suivants.':'';
-  parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', de '+hDit(a)+' à '+hDit(b)+', soit '+duree(m).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+(G.mains?'Si tout est juste, dites valider.':'Si tout est juste, touchez Oui, enregistrer.'));
+  parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', '+P.map(function(p){return 'de '+hDit(p.debut)+' à '+hDit(p.fin)}).join(', puis ')+', soit '+(P.length>1?'au total ':'')+duree(c.mins).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':libre?'Travail : '+$('#quoi').value.trim()+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+(G.mains?'Si tout est juste, dites valider.':'Si tout est juste, touchez Oui, enregistrer.'));
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
 function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();poser();
  if(window.MGEcoute)MGEcoute.dispo().then(function(ok){$('#gmains').hidden=!ok})}
@@ -645,19 +683,20 @@ function mainsStop(){var a=G.mains;G.mains=false;if(a&&window.MGEcoute)MGEcoute.
 function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),r=c.reste;
  if(c.cmd==='arret'){mainsStop();parler('D’accord, j’arrête d’écouter.');return}
  if(!$('#grecap').hidden){if(c.cmd==='valider'||/^(oui|ok|d.accord)/i.test(r)){if(!$('#gok').disabled)$('#gok').click();return}if(c.cmd==='annuler'){$('#grecom').click();return}return}
+ if(c.cmd&&c.cmd!=='suivant'&&r.split(' ').filter(Boolean).length>1){c={cmd:'',reste:t}}
  if(c.cmd==='precedent'){$('#gprec').click();return}
  if(c.cmd==='annuler'){$('#grep').value='';gmsg('J’ai effacé : redites votre réponse.');return}
  var v=($('#grep').value+' '+(c.cmd?r:t)).replace(/\\s+/g,' ').trim();$('#grep').value=v;
  if(c.cmd==='suivant'||c.cmd==='valider')suivant();else gmsg('✅ Noté. Dites « '+MGEcoute.motDe('suivant')+' » quand vous avez fini.')}
 $('#gmains').addEventListener('click',function(){if(G.mains){mainsStop();return}if(window.MGVoix)MGVoix.debloquer();stopEcoute();G.mains=true;majMains();
- MGEcoute.demarrer({texte:mainsTexte,etat:mainsEtat}).then(function(ok){if(!ok){G.mains=false;majMains();return}parler($('#grecap').hidden?Q[G.i].dit:'Je vous écoute.')})});
+ MGEcoute.demarrer({texte:mainsTexte,etat:mainsEtat,silence:1800}).then(function(ok){if(!ok){G.mains=false;majMains();return}parler($('#grecap').hidden?Q[G.i].dit:'Je vous écoute.')})});
 function fermer(){mainsStop();G.ouvert=false;clearTimeout(G.suite);stopEcoute();if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();$('#guide').hidden=true;document.body.classList.remove('fige')}
 $('#guideGo').addEventListener('click',ouvrir);
 $('#gquit').addEventListener('click',fermer);
 $('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
 $('#gsuiv').addEventListener('click',suivant);
 $('#gprec').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();G.rep[G.i]=$('#grep').value.trim();if(G.i){G.i--;poser()}});
-$('#grep').addEventListener('input',function(){clearTimeout(G.suite);if(this.value.trim())gmsg('')});
+$('#grep').addEventListener('input',function(){clearTimeout(G.suite);if(!G.mains){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel()}if(this.value.trim())gmsg('')});
 /* touche « Suivant » / Entrée du clavier = question suivante */
 $('#grep').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();suivant()}});
 Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();if(!b.dataset.obs){$('#grep').value='';G.rep[G.i]='';finir();return}basculeObs($('#grep'),b.dataset.obs);b.classList.toggle('on',$('#grep').value.indexOf(b.dataset.obs)>=0)})});
@@ -685,7 +724,7 @@ function voirRecap(){var p=periode($('#rper').value),d=$('#rdet');
   if(j.error){d.innerHTML='<p class="err">'+esc(j.error)+'</p>';return}
   var fr=function(x){return x.split('-').reverse().join('/')};
   d.innerHTML='<p class="rres">Du '+fr(j.du)+' au '+fr(j.au)+' : '+j.nb+' fiche'+(j.nb>1?'s':'')+', '+j.jours+' jour'+(j.jours>1?'s':'')+' · '+duree(j.minutes)+'</p>'
-   +(j.liste.length?'<ul class="rdet-l">'+j.liste.map(function(x){return '<li><div><b>'+dateLong(x.date)+'</b><br>'+x.debut.replace(':',' h ')+' → '+x.fin.replace(':',' h ')+' · <b class="dur">'+duree(x.minutes)+'</b><p>'+esc(x.quoi)+'</p>'+(x.observation?'<p class="obs-l">📝 '+esc(x.observation)+'</p>':'')+'</div></li>'}).join('')+'</ul>':'<p>Aucune fiche sur cette période.</p>')
+   +(j.liste.length?'<ul class="rdet-l">'+j.liste.map(function(x){return '<li><div><b>'+dateLong(x.date)+'</b><br>'+hor(x)+' · <b class="dur">'+duree(x.minutes)+'</b><p>'+esc(x.quoi)+'</p>'+(x.observation?'<p class="obs-l">📝 '+esc(x.observation)+'</p>':'')+'</div></li>'}).join('')+'</ul>':'<p>Aucune fiche sur cette période.</p>')
    +'<div class="ract"><a href="'+API+'/recap/page'+qs()+'" target="_blank" rel="noopener">🖨 PDF / Imprimer</a><a href="'+API+'/recap.xlsx'+qs()+'">⬇️ Excel</a><button type="button" data-canal="email">✉️ Par e-mail</button><button type="button" data-canal="sms">💬 Par SMS</button></div>'
    +'<div id="renvoi" hidden><label for="rdest" id="rlab"></label><input id="rdest"><button type="button" class="go" id="renv">Envoyer le récapitulatif</button><div id="rmsg" aria-live="polite"></div></div>';
  }).catch(function(){d.innerHTML='<p class="err">Pas de connexion : réessayez.</p>'})}
@@ -707,4 +746,4 @@ charger();
 </script></body></html>`;
 }
 
-module.exports = { TACHES, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile, pageRecap };
+module.exports = { horairesTxt, plagesDe, TACHES, promptDictee, lireReponse, verifier, totaux, duree, chevauche, routes, pageMobile, pageRecap };

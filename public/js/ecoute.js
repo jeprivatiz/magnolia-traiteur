@@ -81,7 +81,7 @@
         }
         morceaux.push(x); dureeParle += msBloc;
         if (rms > seuil * 0.7) silence = 0; else silence += msBloc;
-        if (silence >= SILENCE_MS || dureeParle >= MAX_MS) {
+        if (silence >= (st.silence || SILENCE_MS) || dureeParle >= MAX_MS) {
           parle = false;
           var bloc = morceaux; morceaux = [];
           if (dureeParle - silence >= MIN_MS) envoyer(versPcm16(bloc, taux)); else st.etat('ecoute');
@@ -105,7 +105,7 @@
   function demarrer(o) {
     o = o || {};
     if (S) arreter();
-    var st = { texte: o.texte || function () {}, etat: o.etat || function () {}, file: Promise.resolve(), erreurs: 0, bruit: 0.01 };
+    var st = { texte: o.texte || function () {}, etat: o.etat || function () {}, silence: o.silence > 0 ? o.silence : 0, file: Promise.resolve(), erreurs: 0, bruit: 0.01 };
     S = st;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { st.etat('erreur', 'Ce téléphone ne permet pas l’écoute continue.'); S = null; return Promise.resolve(false); }
