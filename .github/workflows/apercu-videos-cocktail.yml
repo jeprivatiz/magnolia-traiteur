@@ -1,0 +1,35 @@
+name: apercu-videos-cocktail (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-42vrnt]
+    paths: [.github/workflows/apercu-videos-cocktail.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p apercu-videos
+          cd apercu-videos
+          for u in \
+            https://videos.pexels.com/video-files/7608899/7608899-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/7608904/7608904-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8915191/8915191-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8915184/8915184-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8922360/8922360-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6761139/6761139-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6761144/6761144-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6396287/6396287-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6396296/6396296-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/6396295/6396295-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/3188896/3188896-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8790456/8790456-hd_1280_720_25fps.mp4 ; do
+            id=$(echo "$u" | cut -d/ -f5)
+            curl -sSL -A "Mozilla/5.0" -o "$id.mp4" "$u" || echo "echec $id"
+          done
+          ls -la
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add apercu-videos && git commit -m "apercu-videos cocktail (temporaire)" && git push
