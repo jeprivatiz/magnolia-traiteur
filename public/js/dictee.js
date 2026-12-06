@@ -14,6 +14,26 @@
     clavier: ios || !SR,
     SR: ios ? null : SR,
     AIDE: 'Touchez le micro 🎤 du clavier (en bas, à droite de la barre d’espace), parlez, puis touchez « Suivant ».',
+    /* voix de femme française, la plus naturelle disponible (Jean-Luc, 2026-12-06 : « une voix de femme, pas synthétique »).
+       Sur iPhone la voix française par défaut est « Thomas » (homme) : on choisit Audrey / Aurélie / Amélie…,
+       en priorité leur version « améliorée » ou « Premium » si elle est téléchargée dans les réglages de l'iPhone. */
+    voixFemme: function () {
+      if (!window.speechSynthesis) return null;
+      var v = speechSynthesis.getVoices().filter(function (x) { return /^fr/i.test(x.lang); });
+      if (!v.length) return null;
+      var FEMMES = /audrey|aur[ée]lie|am[ée]lie|marie|julie|denise|hortense|c[ée]line|l[ée]a|virginie|chantal|sylvie|eloise|[ée]lo[iï]se|vivienne|brigitte|coralie|jacqueline|yvette|female|femme/i;
+      var HOMMES = /thomas|nicolas|daniel|henri|paul|jacques|claude|antoine|jean|fred|eddy|reed|rocko|grandpa|male(?!.*female)/i;
+      var BONNE = /premium|enhanced|am[ée]lior|natural|neural|online/i;
+      var note = function (x) {
+        var n = x.name || '', s = 0;
+        if (FEMMES.test(n)) s += 10; else if (HOMMES.test(n)) s -= 20;
+        if (BONNE.test(n) || x.localService === false) s += 5;
+        if (/fr[-_]FR/i.test(x.lang)) s += 3;
+        if (/google/i.test(n)) s += 2; /* voix Google français d'Android/Chrome : féminine */
+        return s;
+      };
+      return v.slice().sort(function (a, b) { return note(b) - note(a); })[0];
+    },
     /* ouvre le clavier sur la case, curseur à la fin */
     ouvrirClavier: function (champ) {
       if (!champ) return;
