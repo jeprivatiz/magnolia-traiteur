@@ -566,7 +566,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), fournisseurs: x.R.fournisseurs, smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();
@@ -648,6 +648,54 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) delete neuf.photoPlace; if (!a.prixHt) delete neuf.prixHt; if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
+  }));
+  /* ---------- Gestion des emplacements (Jean-Luc, 2026-12-06) : créer, renommer, préciser, effacer ----------
+     Renommer ou effacer un endroit qui contient du stock = un bon de déplacement (l'historique reste juste). */
+  async function deplacerTout(req, x, de, vers, motif) {
+    const S = calculer(x.bons), lignes = Object.entries(S).filter(([, v]) => (v.parEmpl[de] || 0) > 0).map(([articleId, v]) => ({ articleId, qte: v.parEmpl[de], emplacement: de, vers }));
+    if (lignes.length) {
+      const p = preparerBon({ type: 'deplacement', source: 'ecran', remarque: motif, lignes }, { articles: x.art, bons: x.bons, emplacements: x.R.emplacements, aujourdhui: aujourdhui() });
+      if (p.erreur) throw Object.assign(new Error(p.erreur), { status: 400 });
+      await enregistrer(req.ctx, p.bon, x.R, x.art);
+    }
+    for (const a of x.art) if (a.emplacement === de) await store.set('stockArticles/' + a.id, { ...(await store.get('stockArticles/' + a.id)), emplacement: vers || '' });
+    return lignes.length;
+  }
+  const infosEmpl = async () => ((await store.get('stock/reglages')) || {}).infosEmpl || {};
+  A.post('/stocks/emplacements', sameSite, json, wrap(async (req, res) => {
+    const x = await contexte(), nom = nomEmplacement(req.body?.nom, x.R.emplacements);
+    if (!nom) return res.status(400).json({ error: 'Tapez le nom de l’endroit.' });
+    if (x.R.emplacements.includes(nom)) return res.status(409).json({ error: `« ${nom} » existe déjà.` });
+    const r = (await store.get('stock/reglages')) || {}, info = s(req.body?.info, 200);
+    await store.set('stock/reglages', { ...r, emplacements: [...x.R.emplacements, nom], infosEmpl: { ...(r.infosEmpl || {}), ...(info ? { [nom]: info } : {}) } });
+    audit(req.ctx, 'stock : nouvel emplacement', 'stock/reglages', nom); res.json({ ok: true, nom });
+  }));
+  A.post('/stocks/emplacements/modifier', sameSite, json, wrap(async (req, res) => {
+    const x = await contexte(), ancien = s(req.body?.ancien, 60);
+    if (!x.R.emplacements.includes(ancien)) return res.status(404).json({ error: 'Emplacement introuvable.' });
+    const autres = x.R.emplacements.filter(e => e !== ancien), nom = nomEmplacement(req.body?.nom || ancien, autres);
+    if (!nom) return res.status(400).json({ error: 'Tapez le nom de l’endroit.' });
+    const fusion = nom !== ancien && autres.includes(nom);
+    let n = 0;
+    if (nom !== ancien) {
+      n = await deplacerTout(req, x, ancien, nom, `Emplacement renommé : ${ancien} → ${nom}`);
+    }
+    const r = (await store.get('stock/reglages')) || {}, I = { ...(r.infosEmpl || {}) }, info = s(req.body?.info, 200);
+    if (nom !== ancien) delete I[ancien];
+    if (info) I[nom] = info; else if (!fusion) delete I[nom];
+    const liste = fusion ? autres : x.R.emplacements.map(e => e === ancien ? nom : e);
+    await store.set('stock/reglages', { ...r, emplacements: liste, infosEmpl: I });
+    audit(req.ctx, 'stock : emplacement modifié', 'stock/reglages', `${ancien} → ${nom}`); res.json({ ok: true, nom, deplaces: n, fusion });
+  }));
+  A.post('/stocks/emplacements/effacer', sameSite, json, wrap(async (req, res) => {
+    const x = await contexte(), nom = s(req.body?.nom, 60), vers = s(req.body?.vers, 60);
+    if (!x.R.emplacements.includes(nom)) return res.status(404).json({ error: 'Emplacement introuvable.' });
+    const S = calculer(x.bons), plein = Object.values(S).filter(v => (v.parEmpl[nom] || 0) > 0).length;
+    if (plein && (!vers || vers === nom || !x.R.emplacements.includes(vers))) return res.status(409).json({ error: `${plein} produit${plein > 1 ? 's sont' : ' est'} encore rangé${plein > 1 ? 's' : ''} à « ${nom} » : choisissez où ${plein > 1 ? 'les' : 'le'} mettre.`, plein });
+    const n = await deplacerTout(req, x, nom, plein ? vers : '', `Emplacement effacé : ${nom}${plein ? ' → ' + vers : ''}`);
+    const r = (await store.get('stock/reglages')) || {}, I = { ...(r.infosEmpl || {}) }; delete I[nom];
+    await store.set('stock/reglages', { ...r, emplacements: ((await reglages()).emplacements).filter(e => e !== nom), infosEmpl: I });
+    audit(req.ctx, 'stock : emplacement effacé', 'stock/reglages', nom + (vers ? ' → ' + vers : '')); res.json({ ok: true, deplaces: n });
   }));
   A.put('/stocks/reglages', sameSite, json, wrap(async (req, res) => {
     const liste = v => [...new Set((Array.isArray(v) ? v : String(v || '').split('\n')).map(x => s(x, 60)).filter(Boolean))].slice(0, 400);

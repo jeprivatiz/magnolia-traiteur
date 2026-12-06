@@ -4331,3 +4331,18 @@ body.fige { overflow: hidden; }
 /* À compléter : bouton « Pas chez nous » sur la carte */
 .stk-c .stk-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .stk-c .stk-c-hors { color: #8a5a12; border-color: #d8b77a; }
+
+/* Gestion des emplacements */
+.stk-ems { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.stk-em { background: var(--carte, #fff); border: 1px solid var(--ligne, #e6dfd2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.stk-em-tete { display: flex; gap: 10px; align-items: center; }
+.stk-em-tete > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stk-em-tete b { font-size: 1.05rem; }
+.stk-em-ico { font-size: 1.6rem; width: 56px; height: 56px; display: grid; place-items: center; background: #f3eee4; border-radius: 10px; flex: none; }
+.stk-em-l { margin: 0; padding-left: 18px; font-size: .9rem; }
+.stk-em-l li { margin: 2px 0; }
+.stk-em label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
+.stk-em input, .stk-em select { font-size: 16px; }
+.stk-em .stk-act { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.stk-em .stk-em-x { color: #a3352b; }
+.stk-em [hidden] { display: none !important; }
