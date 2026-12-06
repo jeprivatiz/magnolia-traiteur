@@ -69,14 +69,16 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
     try {
       r = await fetchFn('https://speech.googleapis.com/v1/speech:recognize?key=' + encodeURIComponent(cle()), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: { encoding: 'LINEAR16', sampleRateHertz: 16000, languageCode: 'fr-FR', enableAutomaticPunctuation: true, speechContexts: [{ phrases: MOTS_ECOUTE, boost: 8 }] }, audio: { content: Buffer.from(pcm).toString('base64') } }),
+        body: JSON.stringify({ config: { encoding: 'LINEAR16', sampleRateHertz: 16000, languageCode: 'fr-FR', enableAutomaticPunctuation: true, speechContexts: [{ phrases: MOTS_ECOUTE }] }, audio: { content: Buffer.from(pcm).toString('base64') } }),
       });
       d = await r.json().catch(() => ({}));
     } catch (e) { return { erreur: 'Google ne répond pas.', detail: String(e.message || e), code: 502 }; }
     if (!r.ok) { const detail = d.error?.message || ('HTTP ' + r.status); log.error?.('[ecoute] Google', r.status, detail); return { erreur: 'Écoute indisponible.', detail, code: 502 }; }
     return { texte: (d.results || []).map(x => x.alternatives?.[0]?.transcript || '').join(' ').replace(/\s+/g, ' ').trim() };
   }
-  return { VOIX, pro, voixChoisie, synthese, transcrire };
+  /* mots de commande choisis dans le back-office : { suivant: ['top'], valider: [...], annuler: [...], arret: [...] } */
+  async function mots() { const R = (await store.get(CLE_REGLAGES)) || {}; return R.mots || {}; }
+  return { VOIX, pro, voixChoisie, synthese, transcrire, mots };
 }
 /* mots du métier que Google doit bien reconnaître */
 const MOTS_ECOUTE = ['question suivante', 'c\'est tout', 'valider', 'enregistrer', 'Congel', 'congélateur', 'Local 1', 'Local 2', 'étagère', 'Metro', 'Gourmanding', 'Magnolia', 'carton', 'cartons', 'bouteilles', 'André Diligent', 'champagne', 'plateaux', 'hors taxes'];
@@ -88,9 +90,10 @@ function expliquer(detail, api = 'Cloud Text-to-Speech API') {
   if (/API key not valid|API_KEY_INVALID/i.test(d)) return 'La clé GOOGLE_TTS_KEY n’est pas bonne : recopiez-la dans Railway (sans espace).';
   if (/has not been used|is disabled|SERVICE_DISABLED|not enabled/i.test(d)) return `Dans Google Cloud, il faut activer « ${api} » pour ce projet, puis attendre 2 minutes.`;
   if (/billing/i.test(d)) return 'Google demande d’activer la facturation (carte bancaire) sur le projet Google Cloud.';
+  if (/permission|PERMISSION_DENIED|not authorized|API_KEY_SERVICE_BLOCKED/i.test(d)) return `La clé Google n’a pas le droit d’utiliser « ${api} » : dans Google Cloud › Identifiants › votre clé, ajoutez-le dans « Restrictions d’API ».`;
   if (/referer|restricted|blocked/i.test(d)) return 'La clé est limitée : dans Google Cloud › Identifiants, mettez « Aucune » restriction d’application (le serveur Railway l’utilise).';
-  if (/voice|name/i.test(d)) return 'Cette voix n’existe pas chez Google : choisissez-en une autre.';
-  return d;
+  if (/voice/i.test(d) && !/unknown name/i.test(d)) return 'Cette voix n’existe pas chez Google : choisissez-en une autre.';
+  return 'Google : ' + d;
 }
 
 function routes({ app, A, store, wrap, sameSite, json, limiter, log, env = process.env, peutAdmin }) {
@@ -101,7 +104,7 @@ function routes({ app, A, store, wrap, sameSite, json, limiter, log, env = proce
     res.status(out.code || 400).json({ error: out.erreur });
   };
   /* état : la voix naturelle et l'écoute mains libres sont-elles branchées ? (lu par public/js/voix.js) */
-  app.get('/api/voix/etat', (req, res) => res.set('Cache-Control', 'no-store').json({ pro: V.pro(), ecoute: V.pro() }));
+  app.get('/api/voix/etat', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ pro: V.pro(), ecoute: V.pro(), mots: await V.mots() })));
   const phrases = limiter(150, 10 * 60e3);
   app.post('/api/ecoute', sameSite, require('express').raw({ type: 'application/octet-stream', limit: '3mb' }), wrap(async (req, res) => {
     if (!phrases(req.ip)) return res.status(429).json({ error: 'Trop de phrases, réessayez dans quelques minutes.' });
@@ -118,13 +121,25 @@ function routes({ app, A, store, wrap, sameSite, json, limiter, log, env = proce
   /* ancien chemin de la Gestion des stocks */
   A.post('/stocks/voix', sameSite, json, wrap(async (req, res) => envoyer(res, await V.synthese(req.body?.texte))));
   /* back-office › Mon entreprise › « Voix de l'application » : choix de la voix + essai avec explication */
-  A.get('/voix', wrap(async (req, res) => res.json({ pro: V.pro(), voix: V.VOIX, nom: await V.voixChoisie() })));
+  A.get('/voix', wrap(async (req, res) => res.json({ pro: V.pro(), voix: V.VOIX, nom: await V.voixChoisie(), mots: await V.mots() })));
   A.post('/voix', sameSite, json, wrap(async (req, res) => {
     if (peutAdmin && !peutAdmin(req)) return res.status(403).json({ error: 'Réservé à l’administrateur.' });
     const nom = String(req.body?.nom || '');
     if (!V.VOIX.some(v => v.id === nom)) return res.status(400).json({ error: 'Voix inconnue.' });
-    await store.set(CLE_REGLAGES, { nom, at: new Date().toISOString() });
+    await store.set(CLE_REGLAGES, { ...((await store.get(CLE_REGLAGES)) || {}), nom, at: new Date().toISOString() });
     res.json({ ok: true, nom });
+  }));
+  /* mots de commande de la conversation mains libres (stock, lien Stock, heures) */
+  A.post('/voix/mots', sameSite, json, wrap(async (req, res) => {
+    if (peutAdmin && !peutAdmin(req)) return res.status(403).json({ error: 'Réservé à l’administrateur.' });
+    const m = {};
+    for (const k of ['suivant', 'valider', 'annuler', 'arret']) {
+      const v = req.body?.mots?.[k];
+      const L = (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map(x => String(x).replace(/\s+/g, ' ').trim().slice(0, 40)).filter(x => x.length >= 2);
+      m[k] = [...new Set(L)].slice(0, 5);
+    }
+    await store.set(CLE_REGLAGES, { ...((await store.get(CLE_REGLAGES)) || {}), mots: m, at: new Date().toISOString() });
+    res.json({ ok: true, mots: m });
   }));
   A.post('/voix/essai', sameSite, json, wrap(async (req, res) => {
     if (!V.pro()) return res.json({ ok: false, pro: false, message: 'La clé GOOGLE_TTS_KEY n’est pas encore dans Railway : c’est la voix du téléphone qui parle.' });

@@ -6589,7 +6589,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.use(wrap(async (req, res) => res.status(404).send(views.erreur(await cat.get()))));
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
     log.error?.('[erreur]', err);
-    if (req.path.startsWith('/api')) return res.status(500).json({ error: 'Erreur du serveur. Réessayez.' });
+    /* pour l'équipe connectée, la cause exacte est montrée : on peut la transmettre et corriger vite */
+    if (req.path.startsWith('/api')) return res.status(err.status && err.status < 500 ? err.status : 500).json({ error: 'Erreur du serveur. Réessayez.' + (req.ctx && (req.ctx.role === 'manager' || req.ctx.role === 'collab' || req.ctx.stockSeul) ? ` (détail : ${String(err.message || err).slice(0, 200)} · ${req.method} ${req.path})` : '') });
     res.status(500).send('<p style="font-family:sans-serif;padding:2em">Une erreur est survenue. Réessayez dans un instant, ou appelez le 07 63 66 98 92.</p>');
   });
 

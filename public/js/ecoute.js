@@ -126,15 +126,22 @@
   }
 
   /* mots de commande dits à la fin d'une phrase : « question suivante », « valider »… */
+  var normer = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ').replace(/[.,!?;:]/g, ' ').replace(/\s+/g, ' ').trim(); };
+  /* mots choisis par Jean-Luc (Mon entreprise › Voix de l'application), essayés avant les mots prévus */
+  var perso = function (cmd) { var m = (window.MGVoix && window.MGVoix.mots) || {}; return (Array.isArray(m[cmd]) ? m[cmd] : []).map(normer).filter(Boolean).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); };
+  var BASE = {
+    arret: 'arrete(?:r)? (?:la )?conversation|fin de (?:la )?conversation|stop conversation|arrete d ecouter|arrete l ecoute',
+    suivant: 'question suivante|phrase suivante|passe a la suite|c est tout|c est fini|j ai fini|j ai termine',
+    valider: 'valide[rz]?|enregistre[rz]?|c est bon|c est correct|oui enregistre[rz]?|confirme[rz]?',
+    precedent: 'question precedente|retour en arriere',
+    annuler: 'annule[rz]?|efface[rz]?(?: tout)?|recommence[rz]?',
+  };
+  var DIT = { suivant: 'question suivante', valider: 'valider', annuler: 'annule', arret: 'arrête la conversation' };
+  /* mot à afficher dans l'aide : le premier choisi par Jean-Luc, sinon celui prévu */
+  function motDe(cmd) { var m = (window.MGVoix && window.MGVoix.mots) || {}; return (Array.isArray(m[cmd]) && m[cmd][0]) || DIT[cmd] || ''; }
   function commande(t) {
-    var n = String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, ' ').replace(/[.,!?;:]/g, ' ').replace(/\s+/g, ' ').trim();
-    var R = [
-      ['arret', /(?:^| )(arrete(?:r)? (?:la )?conversation|fin de (?:la )?conversation|stop conversation|arrete d ecouter|arrete l ecoute)$/],
-      ['suivant', /(?:^| )(question suivante|phrase suivante|passe a la suite|c est tout|c est fini|j ai fini|j ai termine)$/],
-      ['valider', /(?:^| )(valide[rz]?|enregistre[rz]?|c est bon|c est correct|oui enregistre[rz]?|confirme[rz]?)$/],
-      ['precedent', /(?:^| )(question precedente|retour en arriere)$/],
-      ['annuler', /(?:^| )(annule[rz]?|efface[rz]?(?: tout)?|recommence[rz]?)$/],
-    ];
+    var n = normer(t);
+    var R = ['arret', 'suivant', 'valider', 'precedent', 'annuler'].map(function (c) { var p = perso(c); return [c, new RegExp('(?:^| )(' + (p.length ? p.join('|') + '|' : '') + BASE[c] + ')$')]; });
     for (var i = 0; i < R.length; i++) {
       var m = R[i][1].exec(n);
       if (m) {
@@ -148,6 +155,7 @@
 
   window.MGEcoute = {
     couper: function () { if (S) couperMicro(S); },
+    motDe: motDe,
     dispo: function () { return window.MGVoix ? window.MGVoix.ecouteDispo() : Promise.resolve(false); },
     demarrer: demarrer, arreter: arreter, commande: commande,
     get actif() { return !!S; },

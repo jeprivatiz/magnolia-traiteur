@@ -7911,6 +7911,13 @@
     etat.innerHTML = d.pro ? '✅ Clé Google posée : voix naturelle active partout.' : '⏳ Clé Google pas encore posée : c’est la voix de femme du téléphone qui parle. Le bouton ci-dessous la fait entendre.';
     sel.innerHTML = d.voix.map(v => `<option value="${esc(v.id)}"${v.id === d.nom ? ' selected' : ''}>${esc(v.nom)}</option>`).join('');
     sel.disabled = !d.pro;
+    $$('[data-voix-mot]', box).forEach(i => { i.value = (d.mots?.[i.dataset.voixMot] || []).join(', '); });
+    $('[data-voix-mots]', box).addEventListener('click', async () => {
+      const mots = {}; $$('[data-voix-mot]', box).forEach(i => { mots[i.dataset.voixMot] = i.value; });
+      const m2 = $('[data-voix-mots-msg]', box);
+      try { const r = await api(A + '/voix/mots', { method: 'POST', body: { mots } }); if (window.MGVoix) window.MGVoix.mots = r.mots; $$('[data-voix-mot]', box).forEach(i => { i.value = (r.mots[i.dataset.voixMot] || []).join(', '); }); m2.textContent = '✅ Enregistré : rechargez la page sur le téléphone pour les utiliser.'; }
+      catch (e) { m2.textContent = e.message; }
+    });
     sel.addEventListener('change', async () => { try { await api(A + '/voix', { method: 'POST', body: { nom: sel.value } }); msg.textContent = 'Voix enregistrée.'; } catch (e) { msg.textContent = e.message; } });
     $('[data-voix-essai]', box).addEventListener('click', async ev => {
       const b = ev.currentTarget, texte = $('[data-voix-texte]', box).value.trim() || 'Bonjour, je suis la voix de Magnolia Traiteur.';
@@ -7940,7 +7947,10 @@
       <section class="box" data-voix-box><h2>🔊 Voix de l’application</h2><p class="muted sm">La voix de femme qui parle dans la <b>Gestion des stocks</b>, l’<b>appli des heures</b> et l’<b>assistant vocal du site</b>. Avec la clé Google (variable <b>GOOGLE_TTS_KEY</b> dans Railway) c’est une voix naturelle ; sans elle, chaque téléphone lit avec sa propre voix de femme.</p>
         <p data-voix-etat class="muted">Chargement…</p>
         <div class="g2"><label>Voix de femme<select data-voix-nom></select></label><label>Phrase d’essai<input data-voix-texte value="Bonjour, je suis la voix de Magnolia Traiteur. Il reste 24 bouteilles de champagne au Congel 2."></label></div>
-        <p><button type="button" class="btn" data-voix-essai>▶️ Tester la voix</button> <span data-voix-msg class="sm"></span></p></section>
+        <p><button type="button" class="btn" data-voix-essai>▶️ Tester la voix</button> <span data-voix-msg class="sm"></span></p>
+        <h3>🗣️ Mots de la conversation mains libres</h3><p class="muted sm">Les mots que vous dites à la <b>fin</b> d’une phrase (Gestion des stocks, lien Stock, appli des heures). Vous pouvez en mettre plusieurs, séparés par des virgules. Les mots prévus (« question suivante », « valider », « annule », « arrête la conversation ») marchent toujours en plus. Choisissez des mots qu’on ne dit pas dans une phrase normale.</p>
+        <div class="g2">${[['suivant', 'Phrase finie, on passe à la suite', 'ex. top, à toi'], ['valider', 'Enregistrer', 'ex. c’est parti'], ['annuler', 'Effacer / annuler', 'ex. on oublie'], ['arret', 'Arrêter la conversation', 'ex. au revoir Magnolia']].map(([k, l, ph]) => `<label>${l}<input data-voix-mot="${k}" placeholder="${esc(ph)}"></label>`).join('')}</div>
+        <p><button type="button" class="btn" data-voix-mots>💾 Enregistrer les mots</button> <span data-voix-mots-msg class="sm"></span></p></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div></form>`);
   }
   entreprise.after = () => {
@@ -8843,7 +8853,7 @@
     if (!window.MGEcoute) return '';
     if (!STK.d?.voixPro) return `<p class="stk-conv"><button type="button" class="btn ghost" disabled>🗣️ Conversation mains libres</button><small class="muted">Marche dès que la clé Google est posée (Mon entreprise › Voix de l’application).</small></p>`;
     return `<div class="stk-conv${STK.conv ? ' on' : ''}"><button type="button" class="btn ${STK.conv ? 'or' : 'ghost'}" data-stk-conv>${STK.conv ? '⏹ Arrêter la conversation' : '🗣️ Conversation mains libres'}</button>
-      ${STK.conv ? `<p class="stk-conv-etat" data-stk-conv-etat aria-live="polite">${stkConvTxt()}</p><p class="muted sm">Parlez normalement, sans toucher l’écran. Dites <b>« question suivante »</b> quand votre phrase est finie, répondez simplement aux questions, <b>« valider »</b> pour enregistrer, <b>« annule »</b> pour effacer, <b>« arrête la conversation »</b> pour finir.</p>` : '<small class="muted">Le micro reste ouvert : plus besoin de toucher « Valider et contrôler ».</small>'}</div>`;
+      ${STK.conv ? `<p class="stk-conv-etat" data-stk-conv-etat aria-live="polite">${stkConvTxt()}</p><p class="muted sm">Parlez normalement, sans toucher l’écran. Dites <b>« ${esc(window.MGEcoute.motDe('suivant'))} »</b> quand votre phrase est finie, répondez simplement aux questions, <b>« ${esc(window.MGEcoute.motDe('valider'))} »</b> pour enregistrer, <b>« ${esc(window.MGEcoute.motDe('annuler'))} »</b> pour effacer, <b>« ${esc(window.MGEcoute.motDe('arret'))} »</b> pour finir.</p>` : '<small class="muted">Le micro reste ouvert : plus besoin de toucher « Valider et contrôler ».</small>'}</div>`;
   }
   function stkConvEtat(e, msg) { STK.convEtat = [e, msg]; const el = $('[data-stk-conv-etat]'); if (el) el.innerHTML = stkConvTxt(); if (e === 'arret' && STK.conv) { STK.conv = false; stkRedessine(); } }
   function stkConvStop() { STK.conv = false; try { window.MGEcoute?.arreter(); } catch { /* */ } }
@@ -8853,7 +8863,7 @@
     STK.conv = true; STK.muet = false; STK.convEtat = ['ecoute']; stkRedessine();
     const ok = await window.MGEcoute.demarrer({ texte: stkConvTexte, etat: stkConvEtat });
     if (!ok) { STK.conv = false; stkRedessine(); toast(STK.convEtat?.[1] || 'Le micro ne s’ouvre pas.', true); return; }
-    stkParler(STK.question?.texte || 'Je vous écoute. Dites question suivante quand vous avez fini votre phrase.');
+    stkParler(STK.question?.texte || `Je vous écoute. Dites ${window.MGEcoute.motDe('suivant')} quand vous avez fini votre phrase.`);
   }
   function stkConvTexte(t) {
     if (!STK.conv) return;

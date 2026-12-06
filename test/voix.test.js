@@ -56,3 +56,17 @@ test('écoute : mots de commande en fin de phrase', () => {
   assert.deepEqual(c('la semaine suivante'), { cmd: '', reste: 'la semaine suivante' });
   delete global.window; delete global.document;
 });
+
+test('écoute : mots choisis dans le back-office, en plus des mots prévus', () => {
+  global.window = { MGVoix: { mots: { suivant: ['top', 'à toi'], valider: ['go'] } } }; global.document = {};
+  delete require.cache[require.resolve('../public/js/ecoute.js')];
+  require('../public/js/ecoute.js');
+  const c = window.MGEcoute.commande;
+  assert.deepEqual(c('24 Coca au congel 2, top.'), { cmd: 'suivant', reste: '24 Coca au congel 2' });
+  assert.deepEqual(c('Metro à toi'), { cmd: 'suivant', reste: 'Metro' });
+  assert.equal(c('go').cmd, 'valider');
+  assert.equal(c('question suivante').cmd, 'suivant');
+  assert.equal(window.MGEcoute.motDe('suivant'), 'top');
+  assert.equal(window.MGEcoute.motDe('arret'), 'arrête la conversation');
+  delete global.window; delete global.document;
+});
