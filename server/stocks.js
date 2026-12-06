@@ -133,6 +133,15 @@ function photoMetro(c) {
   return /^BTY-X\d+$/.test(id) && require('fs').existsSync(require('path').join(DOSSIER_METRO, id + '.webp')) ? `/site/stock/metro/${id}.webp` : '';
 }
 const motsDe = t => norm(String(t || '')).split(/[^a-z0-9]+/).filter(Boolean);
+/* plateau en assortiment acheté (Metro, Transgourmet…) : jamais un plat du catalogue ni du matériel */
+const estPlateauAssortiment = a => !!a && (a.origine === 'plateaux achetés' || (/^plateaux?\b/i.test(String(a.nom || '').trim()) && a.origine !== 'catalogue' && ['congele', 'frais', 'autre', 'plateauxCocktail'].includes(a.categorie)));
+/* ce qu'il faut changer pour qu'il soit dans Plateaux cocktail (principale) ET Congelé ; null s'il l'est déjà */
+function plateauAssortiment(a) {
+  if (!estPlateauAssortiment(a)) return null;
+  const autres = [...new Set(['congele', ...(a.autresCats || [])].filter(c => c !== 'plateauxCocktail' && c !== 'frais' && c !== 'autre'))].slice(0, 3);
+  if (a.categorie === 'plateauxCocktail' && (a.autresCats || []).join() === autres.join()) return null;
+  return { categorie: 'plateauxCocktail', autresCats: autres };
+}
 const nomPlateau = pl => `Plateau ${String(pl?.nom || '').replace(/^plateau\s+/i, '')}`;
 const blancTxt = t => String(t || '').replace(/\s+/g, ' ').trim();
 /* plateau (nom, composition) → produit Metro sûr, ou null */
@@ -694,6 +703,14 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       for (const a of L) if (a.categorie === 'plateauxCocktail' && !(a.autresCats || []).includes('congele')) { a.autresCats = [...(a.autresCats || []), 'congele'].slice(0, 3); await store.set('stockArticles/' + a.id, a); n++; }
       await store.set('_migr/stockPlateauxCongele', { at: new Date().toISOString(), n });
     }
+    /* une fois (Jean-Luc 2026-12-06 : « tous les plateaux en assortiment, on les achète congelés ») :
+       chacun est à la fois dans « Plateaux cocktail et buffets » (principale) et dans « Congelé » */
+    if (L.length && !(await store.get('_migr/stockPlateauxAssortiment'))) {
+      const noms = [];
+      for (const a of L) { const b = plateauAssortiment(a); if (b) { Object.assign(a, b); await store.set('stockArticles/' + a.id, a); noms.push(a.nom); } }
+      await store.set('_migr/stockPlateauxAssortiment', { at: new Date().toISOString(), n: noms.length, total: L.filter(estPlateauAssortiment).length, noms: noms.slice(0, 200) });
+      log.log?.(`[stocks] plateaux en assortiment rangés (Plateaux cocktail + Congelé) : ${noms.length}`);
+    }
     if (L.length) L = await synchroCatalogue(L);
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
@@ -972,4 +989,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { routes, photosAuto, produitGourmanding, motsSig, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { routes, photosAuto, produitGourmanding, motsSig, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

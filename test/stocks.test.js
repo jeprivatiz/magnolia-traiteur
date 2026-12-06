@@ -421,3 +421,13 @@ test('photo cherchée en direct chez Metro / Gourmanding : un seul produit sûr,
   assert.equal((await P.gourmanding('Mini bagel légumes du soleil')).photo, 'https://www.gourmanding.com/wp-content/uploads/2023/08/bagel.jpg');
   assert.equal(await P.gourmanding('Mini bagel'), null);
 });
+
+test('stock : tous les plateaux en assortiment dans Plateaux cocktail ET Congelé (Jean-Luc 2026-12-06)', () => {
+  const P = S.plateauAssortiment;
+  assert.deepEqual(P({ nom: 'Plateau Mini wraps', categorie: 'frais', origine: 'plateaux achetés' }), { categorie: 'plateauxCocktail', autresCats: ['congele'] });
+  assert.deepEqual(P({ nom: 'Plateau 42 Mini clubs', categorie: 'congele', origine: 'stock' }), { categorie: 'plateauxCocktail', autresCats: ['congele'] });
+  assert.deepEqual(P({ nom: 'Plateau Canapés', categorie: 'plateauxCocktail', autresCats: ['alcool'], origine: 'plateaux achetés' }), { categorie: 'plateauxCocktail', autresCats: ['congele', 'alcool'] });
+  assert.equal(P({ nom: 'Plateau Canapés', categorie: 'plateauxCocktail', autresCats: ['congele'], origine: 'plateaux achetés' }), null, 'déjà bon');
+  assert.equal(P({ nom: 'Plateau de fruits de mer', categorie: 'traiteur', origine: 'catalogue' }), null, 'plat du catalogue : jamais');
+  assert.equal(P({ nom: 'Plateau de service inox', categorie: 'materiel' }), null, 'matériel : jamais');
+});
