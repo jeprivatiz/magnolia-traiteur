@@ -1,4 +1,4 @@
-# Essai 2 : récupérer la photo des plateaux Metro (identifiants BTY) — usage interne stock.
+# Essai 3 : récupérer la photo des plateaux Metro (identifiants BTY) — usage interne stock.
 import json, os, re, subprocess, urllib.request, io
 from PIL import Image, ImageOps
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36', 'Accept-Language': 'fr-FR,fr;q=0.9'}
@@ -28,10 +28,10 @@ for x in L:
         dn = re.search(r'"description"\s*:\s*"([^"]+)"', t)
         r['titre'] = dn.group(1) if dn else ''
         r['images'] = imgs[:6]
-        for im in imgs[:1]:
+        for im in list(dict.fromkeys(imgs))[:8]:
             try:
                 p = ImageOps.exif_transpose(Image.open(io.BytesIO(get(im)))).convert('RGB'); r['taille'] = p.size
-                p.thumbnail((900, 900)); p.save(f"{out}/{x['id']}.webp", 'WEBP', quality=82)
+                p.thumbnail((900, 900)); p.save(f"{out}/{x['id']}.webp", 'WEBP', quality=82); r['image'] = im; r.pop('erreur', None); break
             except Exception as e: r['erreur'] = str(e)
     res.append(r)
 json.dump(res, open(f'{out}/resultats.json', 'w'), ensure_ascii=False, indent=1)
