@@ -384,3 +384,13 @@ test('stock : tous les plateaux en assortiment dans Plateaux cocktail ET Congel�
   assert.equal(P({ nom: 'Plateau de fruits de mer', categorie: 'traiteur', origine: 'catalogue' }), null, 'plat du catalogue : jamais');
   assert.equal(P({ nom: 'Plateau de service inox', categorie: 'materiel' }), null, 'matériel : jamais');
 });
+
+test('stock : facture déjà scannée = doublon signalé (Jean-Luc 2026-12-06)', () => {
+  const bons = [{ id: 'b1', numero: 'ENT-2026-0001', type: 'entree', date: '2026-12-05', fournisseur: 'Metro', numeroDoc: 'FA-0012345', lignes: [{ articleId: 'coca', qte: 24 }, { articleId: 'sel', qte: 6 }] }];
+  assert.equal(S.doublonBon({ type: 'entree', fournisseur: 'METRO', numeroDoc: 'fa 12345', date: '2026-12-06', lignes: [] }, bons)?.id, 'b1', 'même numéro (casse, espaces, zéros)');
+  assert.equal(S.doublonBon({ type: 'entree', fournisseur: 'Metro', date: '2026-12-05', lignes: [{ articleId: 'sel', qte: 6 }, { articleId: 'coca', qte: 24 }] }, bons)?.raison, 'même fournisseur, même date et mêmes produits');
+  assert.equal(S.doublonBon({ type: 'entree', fournisseur: 'Metro', date: '2026-12-05', lignes: [{ articleId: 'coca', qte: 12 }] }, bons), null, 'autres quantités : pas un doublon');
+  assert.equal(S.doublonBon({ type: 'entree', fournisseur: 'Transgourmet', numeroDoc: 'FA-0012345', date: '2026-12-06', lignes: [] }, bons), null, 'même numéro chez un autre fournisseur');
+  assert.equal(S.doublonBon({ type: 'entree', fournisseur: 'Metro', numeroDoc: 'FA-0012345', lignes: [] }, [{ ...bons[0], annule: true }]), null, 'bon annulé ignoré');
+  assert.equal(S.doublonBon({ type: 'sortie', fournisseur: 'Metro', numeroDoc: 'FA-0012345' }, bons), null);
+});
