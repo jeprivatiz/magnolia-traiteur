@@ -83,6 +83,29 @@ function nettoyerArticle(a = {}, id) {
   };
 }
 
+/* Photo du produit des articles Gourmanding (Jean-Luc, 2026-12-06 : « aller sur le site de Gourmanding et mettre les photos
+   correspondant à leurs produits ») : copie de la photo de sa page gourmanding.com (relevée le 2026-12-06, 72 produits),
+   dans public/site/stock/gourmanding/<page>.webp. Usage interne (reconnaître le carton au stock), jamais montrée sur le site.
+   Correspondance seulement sur le nom exact (accents, majuscules, espaces ignorés) : un article sans correspondance sûre est signalé, pas deviné. */
+const DOSSIER_GOURM = require('path').join(__dirname, '..', 'public', 'site', 'stock', 'gourmanding');
+const cleNom = t => norm(String(t || '')).replace(/[^a-z0-9]+/g, ' ').trim();
+function photoGourmanding(g) {
+  const page = String(g?.url || '').replace(/\/+$/, '').split('/').pop();
+  return page && require('fs').existsSync(require('path').join(DOSSIER_GOURM, page + '.webp')) ? `/site/stock/gourmanding/${page}.webp` : '';
+}
+/* articles du fournisseur (sans photo du produit) → { poses: [{ id, photo }], sans: [noms sans correspondance sûre] } */
+function photosFournisseur(articles = [], liste = [], { fournisseur = /gourmanding|gourmandine/i, photoDe = photoGourmanding } = {}) {
+  const parNom = new Map();
+  for (const g of liste) { const k = cleNom(g.nom), ph = photoDe(g); if (k && ph) parNom.set(k, parNom.has(k) && parNom.get(k) !== ph ? null : ph); }
+  const poses = [], sans = [];
+  for (const a of articles) {
+    if (!a || a.photo || !fournisseur.test(String(a.fournisseur || ''))) continue;
+    const ph = parNom.get(cleNom(a.nom));
+    if (ph) poses.push({ id: a.id, photo: ph }); else sans.push(a.nom);
+  }
+  return { poses, sans };
+}
+
 /* liste de départ, d'après tout ce qui est déjà rentré sur le site (Jean-Luc : « tu sais plus ou moins tout ce qu'on a ») */
 /* Jean-Luc (2026-12-06) : « effacer tout ce que j'ai mis en test et mettre à la place tout ce qu'on a sur le catalogue » :
    chaque fiche visible devient un article (nom, prix d'achat HT, fournisseur), quantité à 0 ; l'équipe complète ensuite
@@ -115,7 +138,7 @@ function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmandin
   }
   for (const g of gourmanding) {
     const nom = String(g.nom || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()).replace(/\s+/g, ' ').trim();
-    if (nom) ajoute({ nom, categorie: 'congele', unite: 'carton', fournisseur: g.four || 'Gourmanding', origine: 'Gourmanding' });
+    if (nom) ajoute({ nom, categorie: 'congele', unite: 'carton', fournisseur: g.four || 'Gourmanding', origine: 'Gourmanding', photo: photoGourmanding(g) });
   }
   for (const k of kits) for (const c of k.composants || []) {
     const n = norm(c.nom);
@@ -437,6 +460,13 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       for (const a of L) if (a.origine === 'catalogue' && !(a.produits || []).length && neufs.has(a.id)) { a.produits = neufs.get(a.id); await store.set('stockArticles/' + a.id, a); n++; }
       await store.set('_migr/stockSonoRelie', { at: new Date().toISOString(), n });
     }
+    /* une fois : photo du produit prise sur gourmanding.com pour les articles Gourmanding qui n'en ont pas (photo de l'endroit jamais touchée) */
+    if (L.length && !(await store.get('_migr/stockPhotosGourmanding1'))) {
+      const { poses, sans } = photosFournisseur(L, GOURM()), par = new Map(poses.map(x => [x.id, x.photo]));
+      for (const a of L) if (par.has(a.id) && !a.photo) { const b = (await store.get('stockArticles/' + a.id)) || a; if (!b.photo) { b.photo = par.get(a.id); a.photo = b.photo; await store.set('stockArticles/' + a.id, b); } }
+      await store.set('_migr/stockPhotosGourmanding1', { at: new Date().toISOString(), n: poses.length, sans });
+      log.log?.(`[stocks] photos Gourmanding : ${poses.length} posées, ${sans.length} sans correspondance sûre${sans.length ? ' (' + sans.join(' ; ') + ')' : ''}`);
+    }
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
       L = articlesDepuisCatalogue({ produits: c.produits, plateauxMetro: await plateauxMetro(), gourmanding: GOURM(), kits: await kits() });
@@ -705,4 +735,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { routes, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { routes, photosFournisseur, photoGourmanding, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

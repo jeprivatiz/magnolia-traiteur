@@ -269,3 +269,19 @@ test('Congel 1 à 12 : « congèle 3 » ou « congélateur 3 » = Congel 3', () 
   assert.equal(S.EMPLACEMENTS[0], 'Congel 1'); assert.ok(S.EMPLACEMENTS.includes('Congel 12')); assert.ok(!S.EMPLACEMENTS.includes('Frigo 1'));
   assert.equal(S.nomEmplacement('congèle 3'), 'Congel 3'); assert.equal(S.nomEmplacement('congélateur 12'), 'Congel 12'); assert.equal(S.nomEmplacement('local 2, étagère 10'), 'Local 2 · Étagère 10');
 });
+
+test('photos Gourmanding : posées sur le nom exact, jamais sur une photo déjà là ni un autre fournisseur, sans correspondance signalée', () => {
+  const G = require('../server/gourmanding-compositions');
+  const art = [
+    { id: 'a', nom: 'Queue Black Tiger 26 /30', fournisseur: 'Gourmanding' },
+    { id: 'b', nom: 'SAMOSA curry légumes (végé)', fournisseur: 'gourmanding', photoPlace: '/media/x.jpg' },
+    { id: 'c', nom: 'Samosa Poulet Bombay', fournisseur: 'Gourmanding', photo: '/media/deja.jpg' },
+    { id: 'd', nom: 'Samosa Poulet Bombay', fournisseur: 'Metro' },
+    { id: 'e', nom: 'Samosas maison', fournisseur: 'Gourmanding' },
+  ];
+  const r = S.photosFournisseur(art, G);
+  assert.deepEqual(r.poses, [{ id: 'a', photo: '/site/stock/gourmanding/black-tiger-26-30.webp' }, { id: 'b', photo: '/site/stock/gourmanding/samosa-curry.webp' }]);
+  assert.deepEqual(r.sans, ['Samosas maison']);
+  assert.equal(G.filter(g => S.photoGourmanding(g)).length, G.length, 'une photo pour chacun des produits relevés');
+  assert.ok(S.articlesDepuisCatalogue({ gourmanding: G }).every(a => a.photo && !a.photoPlace), 'articles repris avec la photo du produit, pas celle de l’endroit');
+});
