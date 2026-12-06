@@ -735,14 +735,16 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   A.post('/stocks/dictee', sameSite, jsonPhotos, wrap(async (req, res) => {
     const phrase = s(req.body?.texte, 1200);
     /* photos d'une facture ou d'un bon de livraison (JPEG réduits par le navigateur), 6 au plus */
-    const images = (Array.isArray(req.body?.images) ? req.body.images : []).slice(0, 6).map(x => String(x || '').replace(/^data:image\/\w+;base64,/, '')).filter(x => x && x.length < 3e6 && /^[A-Za-z0-9+/=]+$/.test(x));
+    /* PDF de la facture (plusieurs pages) : gardé avec la marque « pdf: » pour que l'IA le lise comme un document */
+    const images = (Array.isArray(req.body?.images) ? req.body.images : []).slice(0, 6).map(x => { x = String(x || ''); return /^data:application\/pdf;base64,/.test(x) ? 'pdf:' + x.replace(/^data:[^,]*,/, '') : x.replace(/^data:image\/\w+;base64,/, ''); })
+      .filter(x => { const d = x.replace(/^pdf:/, ''); return d && d.length < (x.startsWith('pdf:') ? 11e6 : 3e6) && /^[A-Za-z0-9+/=]+$/.test(d); });
     if (phrase.length < 3 && !images.length) return res.status(400).json({ error: 'Dites d’abord ce qui entre ou sort du stock, ou prenez la facture en photo.' });
     if (!ia.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée : remplissez la fiche à la main.' });
     const h = Math.floor(Date.now() / 36e5), e = essais.get(req.ctx.uid), n = e?.h === h ? e.n + 1 : 1; essais.set(req.ctx.uid, { h, n });
     if (n > 120) return res.status(429).json({ error: 'Beaucoup de phrases cette heure-ci : remplissez la fiche à la main.' });
     const x = await contexte(), actifs = x.art.filter(a => !a.masque), proches = images.length ? actifs.filter(a => a.categorie !== 'materiel' || !a.produits.length) : articlesProches(phrase, actifs);
     let r;
-    try { r = IAjson(await ia.demander(promptDictee({ phrase, articles: proches, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, aujourdhui: aujourdhui(), commandes: x.cmd, photos: images.length }), { effort: images.length ? 'medium' : 'low', maxTokens: images.length ? 6000 : 1500, images })); }
+    try { r = IAjson(await ia.demander(promptDictee({ phrase, articles: proches, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, aujourdhui: aujourdhui(), commandes: x.cmd, photos: images.length }), { effort: images.length ? 'medium' : 'low', maxTokens: images.length ? 12000 : 1500, images })); }
     catch (err) { log.error?.('[stocks] dictée', err.message); return res.status(502).json({ error: 'L’IA n’a pas compris : redites la phrase ou remplissez la fiche à la main.' }); }
     const prop = lireDictee(r, { articles: x.art, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, aujourdhui: aujourdhui(), commandes: x.cmd });
     if (prop.type === 'question') {
@@ -756,7 +758,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     b.lignes = [];
     for (const l of Array.isArray(req.body?.lignes) ? req.body.lignes.slice(0, 200) : []) {
       if (!l?.articleId && l?.nouveau?.nom) {
-        const a0 = nettoyerArticle({ ...l.nouveau, fournisseur: req.body.fournisseur || '', emplacement: l.emplacement || '' });
+        const a0 = nettoyerArticle({ ...l.nouveau, fournisseur: req.body.fournisseur || '', emplacement: l.emplacement || '', prixHt: l.prixHt }); /* prix lu sur la facture */
         let a = x.art.find(y => cle(y.nom) === cle(a0.nom));
         if (!a) { let id = a0.id, i = 2; while (x.art.some(y => y.id === id)) id = a0.id + '-' + i++; a = { ...a0, id, creeLe: new Date().toISOString(), par: req.ctx.name || '' }; await store.set('stockArticles/' + id, a); x.art.push(a); crees.push(a.nom); }
         b.lignes.push({ ...l, articleId: a.id });
