@@ -22,6 +22,7 @@ const CATEGORIES = [
   { id: 'alcool', nom: 'Boissons alcoolisées', ico: '🍷' },
   { id: 'soft', nom: 'Boissons non alcoolisées', ico: '🥤' },
   { id: 'congele', nom: 'Congelé', ico: '❄️' },
+  { id: 'plateaux', nom: 'Plateaux repas', ico: '🍱' },
   { id: 'frais', nom: 'Frais', ico: '🥗' },
   { id: 'epicerie', nom: 'Épicerie sèche', ico: '🥫' },
   { id: 'consommable', nom: 'Emballages et consommables', ico: '🧻' },
@@ -311,6 +312,12 @@ function repondre(q = {}, lignes = []) {
   if (q.categorie) { L = L.filter(l => l.categorie === q.categorie); titre.push(catNom(q.categorie).toLowerCase()); }
   if (q.fournisseur) { L = L.filter(l => cle(l.fournisseur) === cle(q.fournisseur)); titre.push('de chez ' + q.fournisseur); }
   if (q.emplacement) { L = L.filter(l => (l.parEmpl || {})[q.emplacement] > 0).map(l => ({ ...l, ici: l.parEmpl[q.emplacement] })); titre.push('dans ' + q.emplacement); }
+  /* « quel est le stock global ? » (Jean-Luc, 2026-12-06) : on n'énumère pas 500 produits, on demande d'abord la catégorie */
+  if (!q.article && !q.categorie && !q.fournisseur && !q.emplacement && L.length > 6) {
+    const n = new Map(); for (const l of L) n.set(l.categorie || 'autre', (n.get(l.categorie || 'autre') || 0) + 1);
+    const choix = CATEGORIES.filter(c => n.has(c.id)).map(c => ({ categorie: c.id, nom: c.nom, ico: c.ico, n: n.get(c.id) }));
+    return { texte: `Il y a ${L.length} articles en stock. Quelle catégorie voulez-vous voir ? ${choix.map(c => c.nom.toLowerCase()).join(', ')}.`, lignes: [], choix };
+  }
   if (!L.length) {
     /* rien en stock, mais l'article est connu avec un endroit habituel : on dit où il se range */
     const conn = q.article && !q.emplacement ? lignes.filter(l => l.emplacementHabituel && repondre({ article: q.article }, [{ ...l, enStock: 1 }]).lignes.length) : [];
@@ -445,11 +452,48 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }
   const resume = b => ({ id: b.id, numero: b.numero, type: b.type, date: b.date, at: b.at, par: b.par, source: b.source, fournisseur: b.fournisseur, devisId: b.devisId, devisNumero: b.devisNumero, client: b.client, remarque: b.remarque, annule: b.annule || null, lignes: b.lignes.map(l => ({ articleId: l.articleId, nom: l.nom, qte: l.qte, unite: l.unite, emplacement: l.emplacement, vers: l.vers, casse: l.casse, avant: l.avant })) });
 
+  /* lignes dans lesquelles on cherche la réponse à une question ; les plateaux repas ont leur propre compteur (fiche plateau, PR #849) */
+  async function lignesQuestion(x) {
+    const pr = (await plateauxRepas()).map(p => ({ id: 'plateau-' + p.slug, nom: p.nom, categorie: 'plateaux', unite: 'plateau', enStock: p.stock || 0, parEmpl: {}, reserve: 0, chezClients: 0 }));
+    return [...etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), ...pr.filter(p => p.enStock > 0)];
+  }
+  /* voix naturelle (Google Cloud Text-to-Speech) si la clé GOOGLE_TTS_KEY est posée ; sinon le téléphone lit avec sa propre voix */
+  const voixCache = new Map();
+  const voixPro = () => !!process.env.GOOGLE_TTS_KEY;
+  A.post('/stocks/voix', sameSite, json, wrap(async (req, res) => {
+    const texte = s(req.body?.texte, 600); if (!texte) return res.status(400).json({ error: 'Texte vide.' });
+    if (!voixPro()) return res.status(404).json({ error: 'Voix naturelle non branchée.' });
+    let mp3 = voixCache.get(texte);
+    if (!mp3) {
+      const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(process.env.GOOGLE_TTS_KEY), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: { text: texte }, voice: { languageCode: 'fr-FR', name: process.env.TTS_VOIX || 'fr-FR-Chirp3-HD-Aoede' }, audioConfig: { audioEncoding: 'MP3', speakingRate: 1.05 } }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.audioContent) { log.error?.('[stocks] voix', r.status, d.error?.message || ''); return res.status(502).json({ error: 'Voix indisponible.' }); }
+      mp3 = Buffer.from(d.audioContent, 'base64');
+      voixCache.set(texte, mp3); if (voixCache.size > 300) voixCache.delete(voixCache.keys().next().value);
+    }
+    res.set('Cache-Control', 'private, max-age=86400').type('audio/mpeg').send(mp3);
+  }));
+  /* réponse à une catégorie choisie après « quel est le stock global ? » : sans IA */
+  A.post('/stocks/question', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, q = {};
+    if (CAT_IDS.includes(b.categorie)) q.categorie = b.categorie;
+    if (b.emplacement) q.emplacement = s(b.emplacement, 60);
+    if (b.fournisseur) q.fournisseur = s(b.fournisseur, 60);
+    const rep = repondre(q, await lignesQuestion(await contexte()));
+    res.json({ reponse: rep.texte, trouves: rep.lignes, choix: rep.choix || null });
+  }));
+  /* effacer un article (Jean-Luc, 2026-12-06 : essais à retirer) ; l'historique des bons est gardé */
+  A.delete('/stocks/articles/:id', sameSite, wrap(async (req, res) => {
+    const a = await store.get('stockArticles/' + req.params.id); if (!a) return res.status(404).json({ error: 'Article introuvable.' });
+    await store.delete('stockArticles/' + req.params.id);
+    audit(req.ctx, 'stock : article effacé', 'stockArticles/' + req.params.id, a.nom); res.json({ ok: true });
+  }));
   A.get('/stocks', wrap(async (req, res) => {
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();
@@ -468,9 +512,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     catch (err) { log.error?.('[stocks] dictée', err.message); return res.status(502).json({ error: 'L’IA n’a pas compris : redites la phrase ou remplissez la fiche à la main.' }); }
     const prop = lireDictee(r, { articles: x.art, emplacements: x.R.emplacements, fournisseurs: x.R.fournisseurs, aujourdhui: aujourdhui(), commandes: x.cmd });
     if (prop.type === 'question') {
-      /* les plateaux repas ont leur propre compteur (fiche plateau, PR #849) : on les ajoute à la recherche */
-      const pr = (await plateauxRepas()).map(p => ({ id: 'plateau-' + p.slug, nom: p.nom, categorie: 'frais', unite: 'plateau', enStock: p.stock, parEmpl: {}, reserve: 0, chezClients: 0, ...(p.stock === 0 ? { enStock: 0 } : {}) }));
-      const rep = repondre(prop.question, [...etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), ...pr.filter(p => p.enStock > 0)]); return res.json({ ...prop, reponse: rep.texte, trouves: rep.lignes });
+      const rep = repondre(prop.question, await lignesQuestion(x)); return res.json({ ...prop, reponse: rep.texte, trouves: rep.lignes, choix: rep.choix || null });
     }
     res.json({ ...prop, nouveauxEmplacements: nouveauxEmplacements(prop.lignes, x.R.emplacements) });
   }));

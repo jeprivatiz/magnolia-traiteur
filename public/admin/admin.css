@@ -4230,3 +4230,14 @@ tr.stk-annule td:last-child { text-decoration: none; }
 .stk-img.grand.large { width: 180px; }
 .stk-rep-photos figure.stk-place { width: 190px; }
 .stk-a-photo { flex-wrap: wrap; }
+/* Gestion des stocks : croix pour effacer la phrase / un produit, choix de catégorie (2026-12-06) */
+.stk-ta { position: relative; flex: 1; display: flex; }
+.stk-ta textarea { flex: 1; padding-right: 44px; }
+.stk-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: color-mix(in srgb, var(--vert) 12%, #fff); color: var(--vert); font: 700 15px/30px var(--sans); cursor: pointer; padding: 0; z-index: 2; }
+.stk-x:hover { background: var(--rouge); color: #fff; }
+.stk-x[hidden] { display: none; }
+.stk-x-art { position: static; flex: none; width: 26px; height: 26px; line-height: 26px; font-size: 13px; background: color-mix(in srgb, var(--rouge) 12%, #fff); color: var(--rouge); }
+.stk-rep-photos figure { position: relative; }
+.stk-rep-photos figure > .stk-x-art { position: absolute; top: 4px; right: 4px; }
+.stk-choix { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.stk-choix .btn { font-size: 1rem; }
