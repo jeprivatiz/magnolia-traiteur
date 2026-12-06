@@ -489,3 +489,37 @@ test('stock : empreintes des photos (photos en double) gardées par adresse, val
     assert.deepEqual((await call('/api/admin/stocks/empreintes')).j, { '/media/x.jpg': h });
   } finally { srv.close(); }
 });
+
+test('stock : Frigo positif 1, 2, 3 deviennent 11, 12, 13 (stock déplacé) et 14 à 17 sont ajoutés', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const db = path.join(dir, 'db.json');
+  const env = { DB_FILE: db, UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' };
+  const { createApp } = require('../server/index');
+  const log = { log() {}, warn() {}, error() {}, info() {} };
+  let app = await createApp({ env, noTimers: true, log });
+  let srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    let d = (await call('/api/admin/stocks')).j;
+    assert.ok(['Frigo positif 11', 'Frigo positif 17'].every(e => d.emplacements.includes(e)) && !d.emplacements.includes('Frigo positif 1'));
+    /* situation d'avant : l'ancienne liste, du stock au Frigo positif 2 ; la reprise se refait */
+    await call('/api/admin/stocks/emplacements', { method: 'POST', body: { nom: 'Frigo positif 2' } });
+    const a = d.articles[0];
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'entree', lignes: [{ articleId: a.id, qte: 5, emplacement: 'Frigo positif 2' }] } });
+  } finally { srv.close(); }
+  await new Promise(r => setTimeout(r, 1500)); /* le fichier est écrit un peu après */
+  const raw = JSON.parse(fs.readFileSync(db, 'utf8'));
+  const trouve = o => { for (const k of Object.keys(o)) { if (k === '_migr/stockFrigosPositifs' || k.endsWith('stockFrigosPositifs')) return [o, k]; if (o[k] && typeof o[k] === 'object') { const r = trouve(o[k]); if (r) return r; } } return null; };
+  const t = trouve(raw); assert.ok(t, 'reprise notée'); delete t[0][t[1]]; fs.writeFileSync(db, JSON.stringify(raw));
+  app = await createApp({ env, noTimers: true, log }); srv = app.listen(0); base = 'http://127.0.0.1:' + srv.address().port; cookie = '';
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const d = (await call('/api/admin/stocks')).j;
+    assert.ok(!d.emplacements.includes('Frigo positif 2'));
+    assert.equal(d.emplacements.filter(e => /^Frigo positif/.test(e)).join(','), 'Frigo positif 11,Frigo positif 12,Frigo positif 13,Frigo positif 14,Frigo positif 15,Frigo positif 16,Frigo positif 17');
+    const l = d.etat.find(x => x.parEmpl && x.parEmpl['Frigo positif 12'] === 5);
+    assert.ok(l, 'stock du Frigo positif 2 passé au Frigo positif 12 ' + JSON.stringify(d.etat.filter(x => Object.keys(x.parEmpl || {}).length).map(x => x.parEmpl)) + JSON.stringify(d.bons.map(b => [b.type, b.lignes.map(l => l.emplacement + '>' + (l.vers || ''))])));
+  } finally { srv.close(); }
+});
