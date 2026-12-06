@@ -26,7 +26,7 @@
   }
   function verifier() {
     if (pro !== null) return Promise.resolve(pro);
-    if (!attente) attente = fetch('/api/voix/etat', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { pro = !!d.pro; ecoute = !!d.ecoute; return pro; }).catch(function () { pro = false; return false; });
+    if (!attente) attente = fetch('/api/voix/etat', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { pro = !!d.pro; ecoute = !!d.ecoute; if (d.mots) window.MGVoix.mots = d.mots; return pro; }).catch(function () { pro = false; return false; });
     return attente;
   }
   function lecteur() { if (!audio) { audio = new Audio(); audio.preload = 'auto'; } return audio; }
@@ -76,5 +76,5 @@
         .catch(function () { if (n === tour) tel(t, fin); });
     });
   }
-  window.MGVoix = { parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
+  window.MGVoix = { mots: {}, parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
 })();

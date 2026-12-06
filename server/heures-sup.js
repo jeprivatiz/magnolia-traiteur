@@ -489,8 +489,8 @@ body.fige{overflow:hidden}
 <button type="button" class="go" id="gok">✅ Oui, enregistrer</button><button type="button" class="g-corr" id="gcorr">✏️ Corriger sur la fiche</button><button type="button" class="g-corr" id="grecom">🔄 Recommencer les questions</button></div>
 </div></div>
 <script src="/js/dictee.js?v=2"></script>
-<script src="/js/voix.js?v=3"></script>
-<script src="/js/ecoute.js?v=2"></script>
+<script src="/js/voix.js?v=4"></script>
+<script src="/js/ecoute.js?v=3"></script>
 <script>
 (function(){
 var API='/api/heures/${esc(jeton)}', $=function(s){return document.querySelector(s)};
@@ -639,7 +639,7 @@ function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=fal
 /* mains libres (public/js/ecoute.js, Google) : le micro reste ouvert, « question suivante » passe à la suite, « valider » enregistre */
 G.mains=false;
 function mainsEtat(e,m){var T={ecoute:'🟢 Je vous écoute…',entend:'🎙️ Je vous entends…',ecrit:'✍️ J’écris…',parle:'🔊 Je parle…',erreur:'⚠️ ',arret:''},el=$('#gmainsEtat');el.hidden=!G.mains&&e!=='erreur';el.textContent=(T[e]||'')+(m||'');if(e==='arret'&&G.mains){G.mains=false;majMains()}}
-function majMains(){var b=$('#gmains');b.textContent=G.mains?'⏹ Arrêter les mains libres':'🗣️ Mains libres : répondre sans toucher l’écran';b.classList.toggle('on',G.mains);$('#gmainsAide').hidden=!G.mains;$('#gmic').hidden=G.mains}
+function majMains(){var b=$('#gmains');b.textContent=G.mains?'⏹ Arrêter les mains libres':'🗣️ Mains libres : répondre sans toucher l’écran';b.classList.toggle('on',G.mains);$('#gmainsAide').hidden=!G.mains;if(window.MGEcoute)$('#gmainsAide').textContent='Répondez à voix haute, puis dites « '+MGEcoute.motDe('suivant')+' ». À la fin, dites « '+MGEcoute.motDe('valider')+' ». Pour finir : « '+MGEcoute.motDe('arret')+' ».';$('#gmic').hidden=G.mains}
 function mainsStop(){var a=G.mains;G.mains=false;if(a&&window.MGEcoute)MGEcoute.arreter();majMains();$('#gmainsEtat').hidden=true}
 function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),r=c.reste;
  if(c.cmd==='arret'){mainsStop();parler('D’accord, j’arrête d’écouter.');return}
@@ -647,7 +647,7 @@ function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),
  if(c.cmd==='precedent'){$('#gprec').click();return}
  if(c.cmd==='annuler'){$('#grep').value='';gmsg('J’ai effacé : redites votre réponse.');return}
  var v=($('#grep').value+' '+(c.cmd?r:t)).replace(/\\s+/g,' ').trim();$('#grep').value=v;
- if(c.cmd==='suivant'||c.cmd==='valider')suivant();else gmsg('✅ Noté. Dites « question suivante » quand vous avez fini.')}
+ if(c.cmd==='suivant'||c.cmd==='valider')suivant();else gmsg('✅ Noté. Dites « '+MGEcoute.motDe('suivant')+' » quand vous avez fini.')}
 $('#gmains').addEventListener('click',function(){if(G.mains){mainsStop();return}if(window.MGVoix)MGVoix.debloquer();stopEcoute();G.mains=true;majMains();
  MGEcoute.demarrer({texte:mainsTexte,etat:mainsEtat}).then(function(ok){if(!ok){G.mains=false;majMains();return}parler($('#grecap').hidden?Q[G.i].dit:'Je vous écoute.')})});
 function fermer(){mainsStop();G.ouvert=false;clearTimeout(G.suite);stopEcoute();if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();$('#guide').hidden=true;document.body.classList.remove('fige')}
