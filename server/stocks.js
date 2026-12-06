@@ -234,11 +234,15 @@ function photosAuto(articles = [], { gourmanding = [], metro = [], plateaux = []
    la quantité, l'emplacement et les photos (onglet « À compléter »). La photo du catalogue n'est qu'un repère (photoCatalogue) :
    la vraie photo du produit est prise par l'équipe. Personnel = des personnes ; plateaux repas = déjà comptés sur leur fiche. */
 const RUB_HORS_STOCK = new Set(['personnel', 'plateaux-repas', 'lieux']);
+/* commandés au fur et à mesure à des restaurateurs extérieurs : jamais dans le stock (Jean-Luc, 2026-12-06) —
+   spécialités indienne, népalaise (même fournisseur que l'indien), chinoise, libanaise, et les plateaux de fruits de mer */
+const SOUS_EXTERIEURS = /indien|nepal|chinois|libanais/;
+const commandeExterieure = p => !!p && (p.rubrique === 'grand-large' || (p.rubrique === 'saveurs-du-monde' && SOUS_EXTERIEURS.test(String(p.sous || ''))));
 function articlesDepuisCatalogue({ produits = [], plateauxMetro = [], gourmanding = [], kits = [] } = {}) {
   const out = new Map();
   const ajoute = a => { const x = nettoyerArticle(a); let id = x.id, i = 2; while (out.has(id) && out.get(id).nom !== x.nom) id = x.id + '-' + i++; if (!out.has(id)) out.set(id, { ...x, id }); };
   for (const p of produits) {
-    if (!p || p.statut === 'masque' || RUB_HORS_STOCK.has(p.rubrique)) continue;
+    if (!p || p.statut === 'masque' || RUB_HORS_STOCK.has(p.rubrique) || commandeExterieure(p)) continue;
     const traiteur = !['boissons', 'indispensables', 'mobilier-a-la-location', 'musique-animations'].includes(p.rubrique);
     /* boissons et matériel : seulement les objets (pas un open bar, un DJ…) ; plats et buffets : tous, même vendus « à la personne » */
     if (traiteur ? /livraison|frais de/i.test(norm(p.titre || '')) : !estObjet(p)) continue;
@@ -733,6 +737,19 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       await store.set('_migr/stockPlateauxAssortiment', { at: new Date().toISOString(), n: noms.length, total: L.filter(estPlateauAssortiment).length, noms: noms.slice(0, 200) });
       log.log?.(`[stocks] plateaux en assortiment rangés (Plateaux cocktail + Congelé) : ${noms.length}`);
     }
+    /* une fois : spécialités commandées à l'extérieur retirées du stock (« Pas en stock chez nous », on peut les remettre) */
+    if (L.length && !(await store.get('_migr/stockSpecialitesExt'))) {
+      const c = await cat.get(), ext = (c.produits || []).filter(commandeExterieure), noms = new Set(ext.map(p => cle(String(p.titre || '').replace(/\*\*/g, '')))), slugs = new Set(ext.map(p => p.slug));
+      const S = calculer(await bonsListe()), retires = [];
+      for (const a of L) {
+        if (a.masque || a.categorie === 'entreprise' || a.categorie === 'cuisine') continue;
+        const lie = (a.produits || []).some(x => slugs.has(x.slug)) || (a.origine === 'catalogue' && noms.has(cle(a.nom)));
+        if (!lie) continue;
+        a.horsStock = true; a.masque = true; await store.set('stockArticles/' + a.id, a); retires.push(a.nom + ((S[a.id]?.total || 0) > 0 ? ' (avait du stock)' : ''));
+      }
+      await store.set('_migr/stockSpecialitesExt', { at: new Date().toISOString(), n: retires.length, noms: retires.slice(0, 400) });
+      if (retires.length) log.log?.(`[stocks] ${retires.length} produits indiens, népalais, chinois, libanais et fruits de mer retirés du stock`);
+    }
     if (L.length) L = await synchroCatalogue(L);
     if (!L.length && !(await store.get('_migr/stockArticles'))) {
       const c = await cat.get();
@@ -1075,4 +1092,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
