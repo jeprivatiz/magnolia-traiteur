@@ -1,0 +1,82 @@
+
+== test https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X831033&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== test https://produits.metro.fr/evaluate.article.v1/betty-variants?ids=BTY-X831033&country=FR&locale=fr-FR&storeIds=00032 -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== test https://produits.metro.fr/shop/pv/BTY-X831033 -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== test https://produits.metro.fr/shop/search?q=BTY-X831033 -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X831033 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X831033&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X388864 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X388864&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X388854 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X388854&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X169650 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X169650&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X896668 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X896668&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X830776 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X830776&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X150467 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X150467&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X202969 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X202969&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X120882 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X120882&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X212794 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X212794&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X876345 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X876345&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X164702 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X164702&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X900709 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X900709&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X139309 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X139309&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X126861 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X126861&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X126876 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X126876&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X894216 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X894216&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X904911 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X904911&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X800429 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X800429&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X905332 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X905332&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X800432 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X800432&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X905319 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X905319&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X905322 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X905322&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X875901 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X875901&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X893540 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X893540&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X847559 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X847559&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X127909 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X127909&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X904993 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X904993&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X852869 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X852869&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X902165 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X902165&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X832584 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X832584&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X891620 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X891620&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X894225 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X894225&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X900708 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X900708&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X832538 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X832538&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X123876 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X123876&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
+
+== BTY-X385067 https://produits.metro.fr/evaluate.article.v1/betty-articles?ids=BTY-X385067&country=FR&locale=fr-FR&storeIds=00032&details=true -> ERREUR <urlopen error [Errno -2] Name or service not known>
