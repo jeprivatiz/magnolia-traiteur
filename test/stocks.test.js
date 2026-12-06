@@ -375,6 +375,53 @@ test('stock : tout plateau de « Gestion des plateaux » devient un article à p
   assert.equal(L.find(a => /Mignardises/.test(a.nom)).fournisseur, 'Gourmanding');
 });
 
+test('photos Gourmanding / Metro, rapprochement souple : mini bagels du catalogue, autre fournisseur jamais, photo existante jamais, déjà essayé jamais', () => {
+  const G = require('../server/gourmanding-compositions'), M = require('../server/metro-compositions');
+  const art = [
+    { id: 'b1', nom: 'Mini bagel légumes du soleil', fournisseur: 'Gourmanding' },
+    { id: 'b2', nom: 'Mini bagels fromage saumon', fournisseur: '', fournisseurs: ['DS Distribution', 'Gourmanding'] },
+    { id: 'b3', nom: 'Mini bagel légumes du soleil', fournisseur: '' },
+    { id: 'b4', nom: 'Mini bagel', fournisseur: 'Gourmanding' },
+    { id: 'b5', nom: 'Samosa poulet', fournisseur: 'Le Traiteur Antillais' },
+    { id: 'b6', nom: 'Samosa poulet', fournisseur: '' },
+    { id: 'b7', nom: 'Mini bagel pastrami', fournisseur: 'Gourmanding', photo: '/media/la-notre.jpg' },
+    { id: 'b8', nom: 'Nems de canard', fournisseur: 'Gourmanding' },
+    { id: 'p1', nom: 'Plateau Macarons Barista', fournisseur: 'Metro', categorie: 'plateauxCocktail' },
+    { id: 'v1', nom: 'Château Minuty Prestige rosé', fournisseur: 'Metro', categorie: 'alcool' },
+    { id: 'p2', nom: 'Plateau Pain surprise', fournisseur: 'Metro', origine: 'plateaux achetés' },
+  ];
+  const r = S.photosAuto(art, { gourmanding: G, metro: M, plateaux: [], deja: { b8: '' } });
+  assert.deepEqual(Object.fromEntries(r.poses.map(x => [x.id, x.photo])), {
+    b1: '/site/stock/gourmanding/mini-bagel-legumes-du-soleil.webp',
+    b2: '/site/stock/gourmanding/mini-bagel-fromage-saumon.webp',
+    b3: '/site/stock/gourmanding/mini-bagel-legumes-du-soleil.webp',
+    p1: '/site/stock/metro/BTY-X902165.webp',
+  });
+  assert.deepEqual(r.sans.map(x => x.id), ['b4', 'p2'], 'trop vague : signalé, pas deviné');
+});
+
+test('photo cherchée en direct chez Metro / Gourmanding : un seul produit sûr, sinon rien', async () => {
+  const rep = (body, type = 'application/json') => ({ ok: true, headers: { get: () => type }, json: async () => body, text: async () => typeof body === 'string' ? body : JSON.stringify(body) });
+  const metroArt = (id, desc, pim) => ({ variants: { '0032': { description: desc } }, img: `https://cdn.metro-group.com/fr/fr_pim_${pim}_01.png` });
+  const fetchFn = async url => {
+    if (url.includes('articlesearch')) return rep({ resultIds: /eau/.test(decodeURIComponent(url)) ? ['BTY-X1000010032', 'BTY-X1000020032'] : ['BTY-X9021650032', 'BTY-X1270990032'] });
+    if (url.includes('betty-articles')) return rep({ result: {
+      'BTY-X902165': metroArt('BTY-X902165', 'SYMPHONIE PASQUIER Macarons Barista x 36', '902123001001'),
+      'BTY-X127099': metroArt('BTY-X127099', 'Macarons Émotion x 36', '127057001001'),
+      'BTY-X100001': metroArt('BTY-X100001', 'Cristaline Eau de source gazeuse 1.5 L', '100001001001'),
+    } });
+    if (url.includes('wp/v2/search')) return rep([{ title: 'MINI BAGEL LEGUMES DU SOLEIL (v&eacute;g&eacute;)', url: 'https://www.gourmanding.com/produit/mini-bagel-legumes-du-soleil/', subtype: 'produit' }, { title: 'MINI BAGEL PASTRAMI', url: 'https://www.gourmanding.com/produit/mini-bagel-pastrami/', subtype: 'produit' }]);
+    if (url.includes('/produit/')) return rep('<div data-large_image="https://www.gourmanding.com/wp-content/uploads/2023/08/bagel.jpg"></div>', 'text/html');
+    return rep('', 'image/jpeg');
+  };
+  const P = require('../server/photos-fournisseurs').creer({ ...S, fetchFn });
+  assert.equal((await P.metro('Plateau Macarons Barista')).photo, 'https://cdn.metro-group.com/fr/fr_pim_902123001001_01.png?w=600&h=600&format=jpg&quality=80');
+  assert.equal(await P.metro('Macarons'), null, 'un seul mot : trop vague');
+  assert.equal(await P.metro('Cristaline eau de source 1,5 L'), null, 'Metro a « gazeuse » et pas nous');
+  assert.equal((await P.gourmanding('Mini bagel légumes du soleil')).photo, 'https://www.gourmanding.com/wp-content/uploads/2023/08/bagel.jpg');
+  assert.equal(await P.gourmanding('Mini bagel'), null);
+});
+
 test('stock : tous les plateaux en assortiment dans Plateaux cocktail ET Congelé (Jean-Luc 2026-12-06)', () => {
   const P = S.plateauAssortiment;
   assert.deepEqual(P({ nom: 'Plateau Mini wraps', categorie: 'frais', origine: 'plateaux achetés' }), { categorie: 'plateauxCocktail', autresCats: ['congele'] });

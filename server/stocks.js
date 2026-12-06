@@ -143,21 +143,23 @@ function plateauAssortiment(a) {
   return { categorie: 'plateauxCocktail', autresCats: autres };
 }
 const nomPlateau = pl => `Plateau ${String(pl?.nom || '').replace(/^plateau\s+/i, '')}`;
+const blancTxt = t => String(t || '').replace(/\s+/g, ' ').trim();
+/* plateau (nom, composition) → produit Metro sûr, ou null */
+function produitMetro(pl, compos = []) {
+  const C = compos.filter(c => /metro/i.test(c.four || ''));
+  const memeCompo = blancTxt(pl?.composition) ? C.filter(c => c.compo && blancTxt(c.compo) === blancTxt(pl.composition)) : [];
+  if (memeCompo.length === 1) return memeCompo[0];
+  const m = motsDe(pl?.nom), a = w => String(w).split('|').some(v => m.some(t => t.startsWith(v)));
+  /* mots qui départagent, sauf les mots trop communs (« petits fours », « canapés », « mini »…) et les nombres */
+  const COMMUN = /^(four|canape|mini|sale|saveur|apero|assortiment|cocktail)$|^\d+$/;
+  const L = C.filter(c => (c.cles || []).length && c.cles.every(a)).map(c => ({ c, v: 10 * c.cles.length + (c.plus || []).filter(w => !COMMUN.test(w) && a(w)).length }))
+    .sort((x, y) => y.v - x.v);
+  /* un seul produit, ou un produit qui l'emporte nettement (« Macarons Barista », « Mini burgers foie gras ») ; à égalité : rien */
+  return L.length && (L.length === 1 || L[0].v > L[1].v) ? L[0].c : null;
+}
 /* plateaux (metro/plateaux) → produit Metro sûr ; articles « Plateau … » sans photo → { poses, sans } */
 function photosPlateauxMetro(articles = [], plateaux = [], compos = [], { photoDe = photoMetro } = {}) {
-  const C = compos.filter(c => /metro/i.test(c.four || ''));
-  const blanc = t => String(t || '').replace(/\s+/g, ' ').trim();
-  const produitDe = pl => {
-    const memeCompo = blanc(pl.composition) ? C.filter(c => c.compo && blanc(c.compo) === blanc(pl.composition)) : [];
-    if (memeCompo.length === 1) return memeCompo[0];
-    const m = motsDe(pl.nom), a = w => String(w).split('|').some(v => m.some(t => t.startsWith(v)));
-    /* mots qui départagent, sauf les mots trop communs (« petits fours », « canapés », « mini »…) et les nombres */
-    const COMMUN = /^(four|canape|mini|sale|saveur|apero|assortiment|cocktail)$|^\d+$/;
-    const L = C.filter(c => (c.cles || []).length && c.cles.every(a)).map(c => ({ c, v: 10 * c.cles.length + (c.plus || []).filter(w => !COMMUN.test(w) && a(w)).length }))
-      .sort((x, y) => y.v - x.v);
-    /* un seul produit, ou un produit qui l'emporte nettement (« Macarons Barista », « Mini burgers foie gras ») ; à égalité : rien */
-    return L.length && (L.length === 1 || L[0].v > L[1].v) ? L[0].c : null;
-  };
+  const produitDe = pl => produitMetro(pl, compos);
   const parNom = new Map();
   for (const pl of plateaux) {
     if (!pl || pl.archive || !String(pl.nom || '').trim() || !(pl.offres || []).some(o => /metro/i.test(o?.fournisseur || ''))) continue;
@@ -170,6 +172,52 @@ function photosPlateauxMetro(articles = [], plateaux = [], compos = [], { photoD
     const x = parNom.get(cleNom(a.nom));
     if (!x) continue;
     if (x.photo) poses.push({ id: a.id, photo: x.photo, produit: x.produit }); else sans.push(`${a.nom} : ${x.raison}`);
+  }
+  return { poses, sans };
+}
+
+/* Rapprochement plus souple (Jean-Luc, 2026-12-06 : « mini bagel légumes du soleil », « mini bagel fromage saumon » restés sans photo) :
+   tous les produits du stock sans photo, y compris ceux repris du catalogue ou ajoutés plus tard, sont comparés aux produits relevés
+   chez Gourmanding et Metro. Mots comparés sans accents ni majuscules, sans les petits mots (de, du, aux…), sans « végé / vegan »,
+   pluriels ramenés au singulier. Gourmanding : même liste de mots, ou le nom du stock contient tout le nom Gourmanding (le plus long
+   gagne), ou il est contenu dans UN SEUL produit Gourmanding. Un produit d'un autre fournisseur n'est jamais rapproché de Gourmanding ;
+   sans fournisseur, seulement la même liste de mots. Metro : règles des plateaux (mots clés, même composition). Une photo déjà posée
+   n'est jamais touchée ; chaque produit n'est essayé qu'une fois par version de la liste (une photo retirée à la main ne revient pas). */
+const PETITS_MOTS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'a', 'au', 'aux', 'et', 'en', 'x', 'plateau', 'carton', 'gourmanding', 'gourmandine', 'metro', 'vege', 'vegan', 'vegetarien', 'vegetarienne', 'veggie', 'pre', 'piece', 'pieces']);
+const motsSig = t => [...new Set(norm(String(t || '')).split(/[^a-z0-9]+/).filter(Boolean).map(w => w.length > 3 ? w.replace(/[sx]$/, '') : w).filter(w => !PETITS_MOTS.has(w)))];
+function produitGourmanding(nom, liste = [], { strict = false } = {}) {
+  const A = motsSig(nom); if (!A.length) return null;
+  const G = liste.map(g => ({ g, M: motsSig(g.nom) })).filter(x => x.M.length);
+  const dans = (X, Y) => X.every(w => Y.includes(w));
+  const egaux = G.filter(x => x.M.length === A.length && dans(A, x.M));
+  if (egaux.length === 1) return egaux[0].g;
+  if (egaux.length || strict) return null;
+  /* le nom du stock contient tout le nom Gourmanding (au moins 2 mots) : le plus long, s'il est seul de sa longueur */
+  const contenus = G.filter(x => x.M.length >= 2 && dans(x.M, A)).sort((x, y) => y.M.length - x.M.length);
+  if (contenus.length) return contenus.length === 1 || contenus[0].M.length > contenus[1].M.length ? contenus[0].g : null;
+  /* le nom du stock (au moins 2 mots) n'est contenu que dans un seul produit Gourmanding */
+  const englobants = A.length >= 2 ? G.filter(x => dans(A, x.M)) : [];
+  return englobants.length === 1 ? englobants[0].g : null;
+}
+const VERSION_PHOTOS_AUTO = 'v3-gourmanding72-metro35';
+/* articles sans photo → { poses: [{ id, photo, produit, four }], sans: [{ id, nom, four }] } ; deja = ids déjà essayés */
+function photosAuto(articles = [], { gourmanding = [], metro = [], plateaux = [], deja = {} } = {}) {
+  const plParNom = new Map(plateaux.filter(pl => pl && !pl.archive).map(pl => [cleNom(nomPlateau(pl)), pl]));
+  const poses = [], sans = [];
+  for (const a of articles) {
+    if (!a || a.photo || Object.prototype.hasOwnProperty.call(deja, a.id)) continue;
+    const fours = [a.fournisseur, ...(a.fournisseurs || [])].filter(Boolean).map(f => norm(f));
+    const estG = fours.some(f => /gourmandin/.test(f)), estM = fours.some(f => /metro/.test(f)), aucun = !fours.length;
+    let trouve = null;
+    if (estG || aucun) { const g = produitGourmanding(a.nom, gourmanding, { strict: aucun }); const ph = g && photoGourmanding(g); if (ph) trouve = { photo: ph, produit: g.nom, four: 'Gourmanding' }; }
+    /* Metro : seulement les plateaux (repris de Gestion des plateaux ou rangés en plateaux cocktail), jamais une bouteille « Prestige »… */
+    const plM = plParNom.get(cleNom(a.nom)), estPlateau = !!plM || a.origine === 'plateaux achetés' || a.categorie === 'plateauxCocktail' || (a.autresCats || []).includes('plateauxCocktail');
+    if (!trouve && estM && estPlateau) {
+      const pl = plM || {}, c = produitMetro({ nom: String(a.nom).replace(/^plateau\s+/i, ''), composition: pl.composition }, metro), ph = c && photoMetro(c);
+      if (ph) trouve = { photo: ph, produit: c.nom, four: 'Metro' };
+    }
+    if (trouve) poses.push({ id: a.id, ...trouve });
+    else if (estG || (estM && estPlateau)) sans.push({ id: a.id, nom: a.nom, four: estG ? 'Gourmanding' : 'Metro' });
   }
   return { poses, sans };
 }
@@ -530,7 +578,7 @@ ${G.map(g => `<h2>${esc(g.nom)} <small>(${g.lignes.length})</small></h2><table><
 }
 
 /* ---------- routes du back-office (/api/admin/stocks…) ---------- */
-function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), alerter = async () => {}, brevo = null, plateauxRepas = async () => [] }) {
+function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), photosEnLigne = null, alerter = async () => {}, brevo = null, plateauxRepas = async () => [] }) {
   A.use('/stocks', peutStock); /* droit « Gérer le stock » (Équipe & activité) */
   const GOURM = () => { try { return require('./gourmanding-compositions'); } catch { return []; } };
   const METRO = () => { try { return require('./metro-compositions'); } catch { return []; } };
@@ -598,6 +646,28 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     } catch (e) { log.error?.('[stocks] synchro catalogue', e.message); }
     return L;
   }
+  /* en tâche de fond : produits Gourmanding / Metro restés sans photo → recherche sur leur site (15 au plus par passage, chacun une seule fois) */
+  let enLigneEnCours = false;
+  async function chercherEnLigne(L) {
+    if (enLigneEnCours) return; enLigneEnCours = true;
+    try {
+      const doc = (await store.get('stock/photosAuto')) || {}, vus = doc.enLigne || {};
+      const four = a => [a.fournisseur, ...(a.fournisseurs || [])].map(f => norm(f || '')).join(' ');
+      const A = L.filter(a => !a.photo && !a.masque && !Object.prototype.hasOwnProperty.call(vus, a.id) && /gourmandin|metro/.test(four(a))).slice(0, 15);
+      if (!A.length) return;
+      const poses = [];
+      for (const a of A) {
+        const f = four(a);
+        let r = /gourmandin/.test(f) ? await photosEnLigne.gourmanding(a.nom) : null;
+        if (!r && /metro/.test(f)) r = await photosEnLigne.metro(a.nom);
+        vus[a.id] = r ? `${r.four} : ${r.produit}` : '';
+        if (r) { const b = await store.get('stockArticles/' + a.id); if (b && !b.photo) { b.photo = r.photo; await store.set('stockArticles/' + a.id, b); poses.push({ nom: b.nom, produit: r.produit, four: r.four + ' (site)', at: new Date().toISOString() }); } }
+      }
+      const d2 = (await store.get('stock/photosAuto')) || {};
+      await store.set('stock/photosAuto', { ...d2, enLigne: { ...(d2.enLigne || {}), ...vus }, poses: [...(d2.poses || []), ...poses].slice(-500) });
+      log.log?.(`[stocks] photos cherchées sur les sites fournisseurs : ${A.length} produits, ${poses.length} trouvées`);
+    } finally { enLigneEnCours = false; }
+  }
   async function articles() {
     if (!(await store.get('_migr/stockCatalogue1'))) await repartirDuCatalogue();
     let L = (await store.list('stockArticles')).map(x => x.data).filter(Boolean);
@@ -622,6 +692,21 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       await store.set('_migr/stockPhotosMetro1', { at: new Date().toISOString(), n: poses.length, poses: poses.map(x => `${x.id} ← ${x.produit}`), sans });
       log.log?.(`[stocks] photos Metro : ${poses.length} posées, ${sans.length} sans photo sûre${sans.length ? ' (' + sans.join(' ; ') + ')' : ''}`);
     }
+    /* à chaque lecture : photo Gourmanding / Metro pour les produits sans photo pas encore essayés (rapprochement souple) */
+    if (L.length) {
+      const doc = (await store.get('stock/photosAuto')) || {}, essais = doc.version === VERSION_PHOTOS_AUTO ? doc.essais || {} : {};
+      const R = photosAuto(L, { gourmanding: GOURM(), metro: METRO(), plateaux: await plateauxMetro(), deja: essais });
+      if (R.poses.length || R.sans.length || doc.version !== VERSION_PHOTOS_AUTO) {
+        const par = new Map(R.poses.map(x => [x.id, x]));
+        for (const a of L) if (par.has(a.id) && !a.photo) { const b = (await store.get('stockArticles/' + a.id)) || a; if (!b.photo) { b.photo = par.get(a.id).photo; await store.set('stockArticles/' + a.id, b); } a.photo = b.photo; }
+        for (const x of R.poses) essais[x.id] = `${x.four} : ${x.produit}`;
+        for (const x of R.sans) essais[x.id] = ''; /* Gourmanding / Metro pas trouvé : pas réessayé à chaque lecture */
+        const at = new Date().toISOString(), poses = [...(doc.version === VERSION_PHOTOS_AUTO ? doc.poses || [] : []), ...R.poses.map(x => ({ nom: (L.find(a => a.id === x.id) || {}).nom, produit: x.produit, four: x.four, at }))];
+        await store.set('stock/photosAuto', { version: VERSION_PHOTOS_AUTO, at, essais, poses: poses.slice(-500) });
+        if (R.poses.length) log.log?.(`[stocks] photos fournisseurs : ${R.poses.length} posées (${R.poses.map(x => `${x.id} ← ${x.produit}`).join(' ; ')})`);
+      }
+    }
+    if (photosEnLigne && L.length) chercherEnLigne(L).catch(e => log.warn?.('[stocks] photos en ligne : ' + e.message));
     /* une fois : les plateaux achetés passent de « Frais » à « Plateaux cocktail et buffets » */
     if (L.length && !(await store.get('_migr/stockPlateauxCat'))) {
       let n = 0;
@@ -770,7 +855,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro() });
+    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro(), photosAuto: ((await store.get('stock/photosAuto')) || {}).poses || [] });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();
@@ -923,4 +1008,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { routes, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

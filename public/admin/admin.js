@@ -9139,6 +9139,15 @@
       ...(STK.d.effaces || []).filter(e => stkTrouve(e.nom, q) && !STK.d.articles.some(a => a.id === e.id)).map(e => ({ id: e.id, nom: e.nom, pourquoi: '🗑 effacé du stock' }))];
     return R.length ? `<section class="box stk-retires"><h2>Retirés du stock <small class="muted">(${R.length})</small></h2><p class="muted sm">Ces produits correspondent à votre recherche mais ont été retirés du stock.</p>${R.map(r => `<p class="stk-act"><span><b>${esc(r.nom)}</b> <small class="muted">${r.pourquoi}</small></span><button type="button" class="btn sm or" data-stk-remettre="${esc(r.id)}">↩︎ Remettre dans le stock</button></p>`).join('')}</section>` : '';
   }
+  /* photos reprises des sites Gourmanding et Metro (Jean-Luc, 2026-12-06) : ce qui a été posé, et les produits de ces fournisseurs encore sans photo */
+  function stkPhotosFour() {
+    const P = STK.d.photosAuto || [], four = a => [a.fournisseur, ...(a.fournisseurs || [])].map(f => norm(f || '')).join(' ');
+    const sans = STK.d.articles.filter(a => !a.masque && !a.photo && (/gourmandin/.test(four(a)) || (/metro/.test(four(a)) && (a.categorie === 'plateauxCocktail' || (a.autresCats || []).includes('plateauxCocktail')))));
+    if (!P.length && !sans.length) return '';
+    return `<details class="box stk-pf"><summary><b>📷 Photos des sites Gourmanding et Metro</b> <small class="muted">${P.length} posée${P.length > 1 ? 's' : ''} · ${sans.length} produit${sans.length > 1 ? 's' : ''} de ces fournisseurs encore sans photo</small></summary>
+      ${P.length ? `<p class="muted sm">Posées automatiquement (photo du produit seulement, jamais celle de l’endroit) :</p><ul class="sm">${P.map(x => `<li>${esc(x.nom || '')} ← <span class="muted">${esc(x.four)} : ${esc(x.produit)}</span></li>`).join('')}</ul>` : ''}
+      ${sans.length ? `<p class="muted sm">Sans photo (produit pas trouvé à coup sûr sur leur site, ou pas de photo chez eux) : prenez-la avec 📷.</p><ul class="sm">${sans.map(a => `<li>${esc(a.nom)} <span class="muted">(${esc(a.fournisseur)})</span></li>`).join('')}</ul>` : ''}</details>`;
+  }
   function stkCompleter() {
     const q = norm(STK.q), tous = STK.d.etat.filter(l => STK.d.articles.some(a => a.id === l.id && !a.masque));
     const reste = tous.filter(l => stkManque(l).length);
@@ -9160,7 +9169,7 @@
     return `<section class="box"><h2>À compléter <small class="muted">(${reste.length} sur ${tous.length})</small></h2>
       <p class="muted sm">Tout le catalogue est repris avec le nom, le prix d’achat et le fournisseur. Pour chaque produit : comptez la quantité, dites où il est rangé, prenez la photo du produit puis une photo de l’endroit en plan large. Un produit complet sort de la liste. Un produit que vous louez ou commandez au fournisseur (baby-foot, château gonflable…) : touchez <b>🚚 Pas chez nous (loué)</b> sur sa carte, ou cochez plusieurs cases puis le bouton en bas de l’écran.</p>
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.filter(c => tous.some(l => stkDans(l, c.id))).map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)} (${reste.filter(l => l.categorie === c.id).length})</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}" placeholder="Coca, chaise, nappe…"></label><label class="ck"><input type="checkbox" data-stk-e="compTous"${STK.compTous ? ' checked' : ''}> Montrer aussi les produits complets</label></div></section>
-      ${stkRetires(q)}<div class="stk-cs">${vue.map(carte).join('') || (q ? '' : '<section class="box"><p>🎉 Rien à compléter ici.</p></section>')}</div>
+      ${stkPhotosFour()}${stkRetires(q)}<div class="stk-cs">${vue.map(carte).join('') || (q ? '' : '<section class="box"><p>🎉 Rien à compléter ici.</p></section>')}</div>
       ${L.length > n ? `<p class="stk-act"><button type="button" class="btn ghost" data-stk-plus-c>Voir les ${Math.min(STK_PAS, L.length - n)} suivants (${L.length - n} restants)</button></p>` : ''}`;
   }
   /* --- 📦 Voir le stock : toutes les catégories en tuiles, puis les produits de la catégorie touchée --- */

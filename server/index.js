@@ -5686,7 +5686,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* ---------- Gestion des stocks à la voix (Jean-Luc, 2026-12-06) : server/stocks.js ---------- */
   SL.routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCookie, adminHtml: () => adminHtml(), nomPropre });
   require('./voix').routes({ app, A, store, wrap, sameSite, json, limiter, log, env, peutAdmin: req => !!(req.ctx.droits?.admin || req.ctx.role === 'manager') });
-  require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), alerter: alerterEquipe, brevo,
+  require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), photosEnLigne: (!opts.noTimers && env.JP_NO_TIMERS !== '1') || opts.photosEnLigne ? require('./photos-fournisseurs').creer({ ...require('./stocks'), ...(opts.photosEnLigne || {}) }) : null, alerter: alerterEquipe, brevo,
     plateauxRepas: async () => (await cat.get()).produits.filter(p => SPL.estPlateau(p) && SPL.normStock(p.stock) != null).map(p => ({ slug: p.slug, nom: titreTexte(p.titre || ''), stock: SPL.normStock(p.stock) })) });
   /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
      Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux
