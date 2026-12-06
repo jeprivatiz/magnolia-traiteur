@@ -249,6 +249,20 @@ test('back-office : dictée, validation, commande signée réservée puis sortie
     assert.equal((await call('/api/admin/stocks/articles/remettre', { method: 'POST', body: { id: chd.id } })).status, 200);
     st = (await call('/api/admin/stocks')).j;
     assert.ok(st.articles.some(a => a.id === chd.id && a.origine === "catalogue")); assert.ok(!st.effaces.some(e => e.id === chd.id));
+    /* équipement de l'entreprise : jamais relié au catalogue, compté à part dans l'inventaire de fin d'année */
+    r = await call('/api/admin/stocks/articles', { method: 'POST', body: { nom: 'Ordinateur portable', categorie: 'entreprise', unite: 'pièce', prixHt: 650, produits: [{ produitId: 'x', facteur: 1 }], location: true } });
+    const pc = r.j.id; assert.ok(pc);
+    await call('/api/admin/stocks/articles/' + pc, { method: 'PUT', body: { dateAchat: '2026-03-15' } });
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'inventaire', lignes: [{ articleId: pc, qte: 2, emplacement: 'Bureau' }] } });
+    st = (await call('/api/admin/stocks')).j;
+    const lpc = st.articles.find(a => a.id === pc);
+    assert.equal(lpc.categorie, 'entreprise'); assert.deepEqual(lpc.produits || [], []); assert.ok(!lpc.location); assert.equal(lpc.dateAchat, '2026-03-15');
+    const inv = await (await fetch(base + '/api/admin/stocks/inventaire?type=entreprise', { headers: { cookie } })).text();
+    assert.match(inv, /Ordinateur portable/); assert.match(inv, /1\s?300/);
+    const invM = await (await fetch(base + '/api/admin/stocks/inventaire?type=marchandises', { headers: { cookie } })).text();
+    assert.doesNotMatch(invM, /Ordinateur portable/);
+    const x = await fetch(base + '/api/admin/stocks/inventaire?type=tout&format=xlsx', { headers: { cookie } });
+    assert.equal(x.status, 200); assert.match(x.headers.get('content-type'), /spreadsheetml/);
   } finally { srv.close(); }
 });
 
