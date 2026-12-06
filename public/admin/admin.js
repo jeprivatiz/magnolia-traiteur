@@ -8812,7 +8812,7 @@
   /* --- 🎤 À la voix --- */
   function stkVoix() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const exemples = ['On a reçu 24 Coca-Cola de chez Metro, au frigo 4', '3 cartons de gambas Gourmanding au congélateur 5', 'Acheté 5 kilos de sel chez Metro, rangé local 2 étagère 10', 'Où est le sel ?', 'Qu’est-ce qu’il y a dans le congélateur 4 ?', 'Les chaises de Dupont sont revenues, 2 cassées', 'On a cassé 6 flûtes à champagne'];
+    const exemples = ['On a reçu 24 Coca-Cola de chez Metro, au local 1', '3 cartons de gambas Gourmanding au congel 5', 'Acheté 5 kilos de sel chez Metro, rangé local 2 étagère 10', 'Où est le sel ?', 'Qu’est-ce qu’il y a dans le congélateur 4 ?', 'Les chaises de Dupont sont revenues, 2 cassées', 'On a cassé 6 flûtes à champagne'];
     const micro = `<section class="box stk-voix"><button type="button" class="stk-mic${STK.ecoute ? ' on' : ''}" data-stk-mic aria-label="Parler"><span class="stk-mic-i">🎤</span><span class="stk-mic-t">${STK.ecoute ? 'Je vous écoute… touchez pour arrêter' : 'Touchez et parlez'}</span></button>
       <p class="muted sm stk-aide">${SR ? 'Dites ce qui <b>entre</b> ou <b>sort</b> du stock, ou posez une question. Rien n’est enregistré avant que vous validiez.' : 'Sur ce navigateur, touchez la case ci-dessous puis le <b>micro 🎤 du clavier</b> pour dicter.'}</p>
       <div class="stk-phrase"><span class="stk-ta"><button type="button" class="stk-x" data-stk-vider aria-label="Effacer la phrase" title="Effacer et recommencer"${STK.phrase ? '' : ' hidden'}>✕</button><textarea data-stk-phrase rows="2" placeholder="Ou écrivez ici : « 12 bouteilles de champagne André Diligent, cave »">${esc(STK.phrase || '')}</textarea></span><button type="button" class="btn" data-stk-comprendre>✅ Valider et contrôler</button></div>
@@ -8839,7 +8839,7 @@
       <label class="stk-q">${t === 'inventaire' ? 'Quantité comptée' : 'Quantité'}<input data-k="qte" inputmode="decimal" value="${esc(stkNb(l.qte))}"></label>
       ${t === 'entree' ? `<label class="stk-q">Prix d’achat HT <small>(à l’unité)</small><input data-k="prixHt" inputmode="decimal" value="${esc(l.prixHt ? (Math.round(l.prixHt * 100) / 100).toFixed(2).replace('.', ',') : '')}"></label>` : ''}
       ${t === 'retour' ? `<label class="stk-q">Cassé / perdu<input data-k="casse" inputmode="decimal" value="${esc(stkNb(l.casse || 0))}"></label>` : ''}
-      <label class="stk-e">${t === 'deplacement' ? 'Pris dans' : t === 'sortie' || t === 'perte' ? 'Pris dans <small>(vide = là où il y en a)</small>' : 'Rangé à'}<input data-k="emplacement" list="stk-empl" value="${esc(l.emplacement || '')}" placeholder="Frigo 4, Congélateur 5…">${l.emplacement && !STK.d.emplacements.includes(l.emplacement) ? '<small class="stk-neuf">📍 nouvel emplacement</small>' : ''}</label>
+      <label class="stk-e">${t === 'deplacement' ? 'Pris dans' : t === 'sortie' || t === 'perte' ? 'Pris dans <small>(vide = là où il y en a)</small>' : 'Rangé à'}<input data-k="emplacement" list="stk-empl" value="${esc(l.emplacement || '')}" placeholder="Congel 4, Local 1…">${l.emplacement && !STK.d.emplacements.includes(l.emplacement) ? '<small class="stk-neuf">📍 nouvel emplacement</small>' : ''}</label>
       ${t === 'deplacement' ? `<label class="stk-e">Mis à<input data-k="vers" list="stk-empl" value="${esc(l.vers || '')}"></label>` : ''}
       <button type="button" class="stk-x" data-k="suppr" aria-label="Retirer cette ligne">✕</button></div>`;
     const Q = STK.question;
@@ -8865,7 +8865,7 @@
   function stkRangements(l, a) {
     const E = Object.entries(l?.parEmpl || {}).filter(([, n]) => n > 0);
     const rows = E.length ? E.map(([e, n]) => [e, stkNb(n)]) : [[a.emplacement || '', '']];
-    const ligne = ([e, n]) => `<div class="stk-rg"><label>Endroit<input data-rg-e list="stk-empl" value="${esc(e)}" placeholder="Local 1, Frigo 4…"></label><label>Quantité<input data-rg-q inputmode="decimal" value="${esc(n)}" placeholder="0"></label><button type="button" class="stk-rg-x" data-rg-x aria-label="Retirer cet endroit" title="Retirer cet endroit">−</button></div>`;
+    const ligne = ([e, n]) => `<div class="stk-rg"><label>Endroit<input data-rg-e list="stk-empl" value="${esc(e)}" placeholder="Local 1, Congel 4…"></label><label>Quantité<input data-rg-q inputmode="decimal" value="${esc(n)}" placeholder="0"></label><button type="button" class="stk-rg-x" data-rg-x aria-label="Retirer cet endroit" title="Retirer cet endroit">−</button></div>`;
     return `<div class="stk-rgs" data-rgs data-avant="${esc(JSON.stringify(Object.fromEntries(E)))}"><p class="stk-rgs-t">📍 Rangé à <small class="muted">(${esc(a.unite || 'unité')})</small></p>${rows.map(ligne).join('')}<button type="button" class="btn ghost sm" data-rg-plus>＋ Un autre endroit</button>${E.length > 1 ? `<p class="muted sm">Total : <b>${stkNb(l.enStock)}</b></p>` : ''}</div>`;
   }
   function stkRangeLire(w) {

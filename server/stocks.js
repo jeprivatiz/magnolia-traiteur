@@ -34,8 +34,10 @@ const CAT_IDS = CATEGORIES.map(c => c.id);
 const catNom = id => (CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1]).nom;
 
 /* emplacements et fournisseurs de départ (modifiables dans l'onglet Réglages) : ceux que Jean-Luc a cités le 2026-12-06 */
-const EMPLACEMENTS = ['Frigo 1', 'Frigo 2', 'Frigo 3', 'Frigo 4', 'Frigo 5', 'Frigo positif 1', 'Frigo positif 2', 'Frigo positif 3',
-  'Congélateur 1', 'Congélateur 2', 'Congélateur 3', 'Congélateur 4', 'Congélateur 5', 'Pièce du fond 1', 'Stockage 2', 'Stockage 3', 'Stockage 4', 'Cave', 'Camion'];
+/* Congel 1 à 12 à la place de Frigo 1-5 / Congélateur 1-5 (Jean-Luc, 2026-12-06) */
+const CONGELS = Array.from({ length: 12 }, (_, i) => `Congel ${i + 1}`);
+const ANCIENS_FROIDS = ['Frigo 1', 'Frigo 2', 'Frigo 3', 'Frigo 4', 'Frigo 5', 'Congélateur 1', 'Congélateur 2', 'Congélateur 3', 'Congélateur 4', 'Congélateur 5'];
+const EMPLACEMENTS = [...CONGELS, 'Frigo positif 1', 'Frigo positif 2', 'Frigo positif 3', 'Pièce du fond 1', 'Stockage 2', 'Stockage 3', 'Stockage 4', 'Cave', 'Camion'];
 const FOURNISSEURS = ['Metro', 'Gourmanding', 'Auchan', 'DS Distribution', 'Solia'];
 const NON_RANGE = 'Non rangé';
 
@@ -52,7 +54,7 @@ const s = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n
 const qteOk = v => { if (v == null || String(v).trim() === '') return null; const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(1e6, n)) * 100) / 100 : null; };
 const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d + 'T12:00:00Z'));
 const nb = n => String(Math.round((Number(n) || 0) * 100) / 100).replace('.', ',');
-const cle = t => norm(t).replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
+const cle = t => norm(t).replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^congel(ateur|e)?\b/, 'congel'); /* « congélateur 3 », « congèle 3 » = « Congel 3 » */
 const idDe = t => cle(t).replace(/ /g, '-').slice(0, 60) || 'article';
 /* « 3 bouteilles », « 1 bouteille », abréviations laissées telles quelles */
 const unitePl = (u, n) => { u = s(u, 30) || 'unité'; return Number(n) > 1 && !/[sx]$|\.$|^(kg|g|l|cl|ml)$/i.test(u) ? u.replace(/^(\S+)/, m => m + (/(eau|au)$/.test(m) ? 'x' : 's')) : u; };
@@ -274,7 +276,7 @@ Règles :
 - type : "entree" = achat ou livraison reçue (« on a reçu », « j'ai acheté », « livraison Metro ») ; "sortie" = produit utilisé ou parti sur une prestation ; "retour" = matériel revenu d'une prestation (« les verres de Dupont sont revenus, 3 cassés » → casse) ; "perte" = cassé, périmé, jeté ; "deplacement" = changé d'endroit (emplacement → vers) ; "inventaire" = « on a compté », « il reste exactement » ; "question" = on demande ce qu'il y a en stock (« combien il reste de Coca ? », « qu'est-ce qu'il y a dans le congélateur 4 ? ») : remplis "question" avec ce qui est demandé et laisse "lignes" vide.
 - articleId : l'identifiant exact d'un article de la liste ci-dessous (le plus proche ; « coca » = Coca-Cola…). Si aucun ne correspond vraiment, articleId vide et "nouveau":{"nom":"Nom propre de l'article","categorie":"${CAT_IDS.join('|')}","unite":"bouteille, carton, pièce, kg…"}.
 - qte : un nombre. « deux packs de 6 » = 12 si l'unité de l'article est la bouteille. « une palette », « un carton » sans nombre de pièces : garde l'unité dite dans "nouveau.unite" ou mets la quantité en cartons si l'article est compté en cartons.
-- emplacement : si la phrase en parle, le nom EXACT d'un emplacement existant (« frigo quatre » = « Frigo 4 », « le congel 5 » = « Congélateur 5 ») : ${emplacements.join(', ')}. Si c'est un endroit qui n'existe pas encore, crée son nom court et propre, du plus grand au plus petit, séparé par « · » (« congélateur 14 » = « Congélateur 14 » ; « local 2, étagère 10 » = « Local 2 · Étagère 10 »). Sinon vide.
+- emplacement : si la phrase en parle, le nom EXACT d'un emplacement existant (« congèle quatre », « congélateur 4 » ou « congel 4 » = « Congel 4 » ; « frigo positif 2 » = « Frigo positif 2 ») : ${emplacements.join(', ')}. Si c'est un endroit qui n'existe pas encore, crée son nom court et propre, du plus grand au plus petit, séparé par « · » (« congélateur 14 » = « Congel 14 » ; « local 2, étagère 10 » = « Local 2 · Étagère 10 »). Sinon vide.
 - question « où est… ? », « on cherche le sel » : type "question" avec question.article = le produit cherché.
 - fournisseur : un nom de cette liste si possible : ${fournisseurs.join(', ')}. Sinon le nom entendu, ou vide.
 - prixHt : le prix d'achat HORS TAXES à l'unité s'il est dit (« à 1,20 la bouteille » = 1.2 ; « le carton de 6 à 12 euros » compté en bouteilles = 2). Sinon null.
@@ -317,7 +319,7 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
 }
 
 /* « dans le Frigo 4 », « au Local 2 · Étagère 10 », « sur l'Étagère 3 », « dans la Cave » */
-const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congelateur|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à : ' + e; };
+const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congel|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à : ' + e; };
 
 /* question posée à la voix : la réponse vient du VRAI stock (jamais inventée par l'IA) */
 function repondre(q = {}, lignes = []) {
@@ -394,6 +396,14 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const r = (await store.get('stock/reglages')) || {};
     const out = { emplacements: Array.isArray(r.emplacements) && r.emplacements.length ? r.emplacements : EMPLACEMENTS, fournisseurs: Array.isArray(r.fournisseurs) && r.fournisseurs.length ? r.fournisseurs : FOURNISSEURS, debut: r.debut || '', smsAlerte: s(r.smsAlerte, 300) };
     if (!out.debut) { out.debut = aujourdhui(); await store.set('stock/reglages', { ...r, ...out }); } /* mise en service : les commandes d'avant ne touchent pas au stock */
+    /* une fois : Congel 1 à 12 en tête ; Frigo 1-5 et Congélateur 1-5 retirés s'ils sont vides */
+    if (!(await store.get('_migr/stockCongel'))) {
+      const S = calculer((await store.list('stockBons')).map(x => x.data).filter(Boolean)), occupe = new Set(Object.values(S).flatMap(x => Object.keys(x.parEmpl)));
+      const reste = out.emplacements.filter(e => !CONGELS.includes(e) && (!ANCIENS_FROIDS.includes(e) || occupe.has(e)));
+      out.emplacements = [...CONGELS, ...reste];
+      await store.set('stock/reglages', { ...((await store.get('stock/reglages')) || r), emplacements: out.emplacements });
+      await store.set('_migr/stockCongel', { at: new Date().toISOString(), gardes: reste.filter(e => ANCIENS_FROIDS.includes(e)) });
+    }
     return out;
   }
   /* une seule fois (Jean-Luc, 2026-12-06) : on efface les essais (articles, bons, alertes, numéros, emplacements créés en essai)
