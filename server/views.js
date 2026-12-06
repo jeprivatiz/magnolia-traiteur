@@ -539,7 +539,7 @@ function bandeau(c, cle, { fil, titre } = {}) {
 /* titre de bandeau sur deux lignes : retour à la ligne ou « | » (ex. « Magnolia Traiteur | le partenaire des entreprises ») */
 const titreParts = t => String(t || '').split(/\s*(?:\n|\|)\s*/).filter(Boolean);
 const titreSimple = t => titreParts(t).join(', ');
-const titreLignes = t => { const [a, ...r] = titreParts(t); return r.length ? `${esc(a)}<span class="h1-l2">${esc(r.join(' '))}</span>` : esc(a || ''); };
+const titreLignes = (t, egales) => { const [a, ...r] = titreParts(t); if (egales) return [a, ...r].filter(Boolean).map(x => `<span class="h1-eg">${esc(x)}</span>`).join(''); return r.length ? `${esc(a)}<span class="h1-l2">${esc(r.join(' '))}</span>` : esc(a || ''); };
 function bandeauHtml(c, B, fil) {
   const R = c.reglages;
   const tel = (R.telephone || '').replace(/\s/g, '');
@@ -547,7 +547,7 @@ function bandeauHtml(c, B, fil) {
   const media = B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
     : img(B.photo, '', '', `fetchpriority="high"${B.position ? ` style="object-position:${esc(B.position)}"` : ''}`).replace(' loading="lazy"', '');
-  return `<section class="phero land${kb(c, B.video ? '' : B.photo, B.titre)}">${media}<div class="phero-c wrap">${crumbs(fil || [[titreSimple(B.titre)]])}<h1>${titreLignes(B.titre)}</h1>${B.signature ? `<p class="phero-sig">${esc(B.signature)}</p>` : ''}${B.chapo ? `<p class="lead">${esc(B.chapo)}</p>` : ''}
+  return `<section class="phero land${kb(c, B.video ? '' : B.photo, B.titre)}">${media}<div class="phero-c wrap">${crumbs(fil || [[titreSimple(B.titre)]])}<h1${B.lignesEgales ? ' class="h1-lignes"' : ''}>${titreLignes(B.titre, B.lignesEgales)}</h1>${B.signature ? `<p class="phero-sig">${esc(B.signature)}</p>` : ''}${B.chapo ? `<p class="lead">${esc(B.chapo)}</p>` : ''}
   <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '/boutique')}">${esc(B.bouton || 'Découvrir')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
   <p class="confiance"><span><span class="etoiles" aria-hidden="true">★★★★★</span> <b>${esc(G.note || '4,9')}/5</b> sur Google${G.nombre ? `, ${esc(G.nombre)} avis` : ''}</span><span>Livraison 7 j/7 sur Paris et toute l’Île-de-France</span></p></div></section>`;
 }
@@ -1980,6 +1980,10 @@ const FAQ_ENT = [
   ['Pouvez-vous fournir le personnel et le matériel ?', 'Oui : maîtres d’hôtel, serveurs, barmen, mange-debout, nappage, vaisselle et buffets. Nous installons et nous reprenons tout après l’événement.'],
 ];
 function entreprises(c) {
+  /* fond « cocktail champagne » (Jean-Luc, 2026-12-06), comme l'ambiance mer de /grand-large et la livraison de /plateaux-repas :
+     vraie vidéo en gris très clair derrière toute la page (sources data/credits-videos-cocktail-entreprises.md) ; mécanique .mer-fond + video[data-mer] */
+  const FC = '/site/v/entreprises/fond-cocktail';
+  const fondEnt = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FC}.jpg"><source src="${FC}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FC}.mp4?v=1" type="video/mp4"></video></div>`;
   /* anciens titres remplacés par le titre du moment, même s'ils restent enregistrés (Jean-Luc, 2026-11-28 : « Magnolia Traiteur » / « le partenaire des entreprises ») */
   const ANCIENS_TITRES_ENT = new Set(['Traiteur pour les entreprises', 'Magnolia|le traiteur des entreprises']);
   const R = c.reglages, B = bandeauDe(c, 'entreprises'), A = R.accueil || {};
@@ -2006,7 +2010,12 @@ function entreprises(c) {
   const avisEnt = AVIS_ENT.map(re => c.avis.find(a => a.statut !== 'masque' && re.test(a.texte || ''))).filter(Boolean).slice(0, 3);
   const titreAvis = t => t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
   const chiffres = (A.chiffres || []).filter(x => x.valeur).map(x => `<div><b>${esc(x.valeur)}</b>${/\/\s*5\s*$/.test(x.valeur || '') ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(x.label === 'prestations en ligne, prix TTC' ? 'prestations en ligne' : x.label)}</span></div>`).join('');
-  const body = `${bandeauHtml(c, { ...B, titre: ANCIENS_TITRES_ENT.has(String(B.titre || '').replace(/\s*[|\n]\s*/g, '|').trim()) ? BANDEAUX_DEFAUT.entreprises.titre : B.titre }, [['Traiteur pour les entreprises']])}
+  /* titre en 3 lignes de même taille (Jean-Luc, 2026-12-06) : « Magnolia Traiteur » / « le partenaire » / « des entreprises ».
+     Le titre enregistré en ligne était devenu « Magnolia Traiteurle partenaire… » (retour à la ligne perdu) : on le reconnaît sans espaces ni séparateurs. */
+  const cleTitreEnt = String(B.titre || '').toLowerCase().replace(/[\s|]+/g, '');
+  const titreEnt = ANCIENS_TITRES_ENT.has(String(B.titre || '').replace(/\s*[|\n]\s*/g, '|').trim()) || cleTitreEnt === 'magnoliatraiteurlepartenairedesentreprises' || !cleTitreEnt
+    ? { titre: 'Magnolia Traiteur|le partenaire|des entreprises', lignesEgales: true } : { titre: B.titre };
+  const body = `${fondEnt}${bandeauHtml(c, { ...B, ...titreEnt }, [['Traiteur pour les entreprises']])}
 ${bandeLogos(c, { lien: true, titre: 'Ils nous confient leurs événements d’entreprise' })}
 <section class="wrap ent-intro">${introHtml(B.introTitre, B.introTexte)}</section>
 <section class="wrap" id="besoins"><div class="sec-h"><div><p class="eyebrow">Vos besoins</p><h2>Que préparez-vous ?</h2></div><p>Un clic sur votre besoin : vous arrivez sur nos propositions, avec photos, compositions et prix TTC.</p></div>
@@ -2040,7 +2049,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
 <section class="cta wrap"><h2>Votre prochain événement d’entreprise commence ici</h2><div class="row"><a class="btn btn-vert" href="#devis-entreprise">Demander mon devis</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></section>`;
   const schema = [{ '@context': 'https://schema.org', '@type': 'Service', name: 'Traiteur pour les entreprises', serviceType: 'Traiteur événementiel pour entreprises', provider: { '@type': 'Caterer', name: R.nom, telephone: R.telephone }, areaServed: 'Île-de-France' },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ_ENT.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
-  return layout(c, { title: 'Traiteur entreprise : cocktails, plateaux repas, séminaires', description: B.chapo, body, path: '/entreprises', schema, image: B.photo, bodyClass: 'page-ent' });
+  return layout(c, { title: 'Traiteur entreprise : cocktails, plateaux repas, séminaires', description: B.chapo, body, path: '/entreprises', schema, image: B.photo, bodyClass: 'page-ent page-entc' });
 }
 
 /* ---------- page Anniversaire : page d'arrivée de la publicité « traiteur anniversaire » pour les particuliers (Jean-Luc, 2026-11-30) ----------
