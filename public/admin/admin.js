@@ -3990,14 +3990,19 @@
      Les cases qui ont déjà leur propre bouton « 🎤 Dicter » (data-mic-propre) sont laissées telles quelles. ---------- */
   /* iPhone/iPad (Jean-Luc, 2026-12-06) : la dictée « continue » du navigateur allume le micro mais n'écrit rien ;
      on y dicte une phrase à la fois, et au bout de 7 s sans rien entendu on propose le micro du clavier */
+  /* Essai sur le vrai iPhone de Jean-Luc (2026-12-06) : même une phrase à la fois, la reconnaissance du navigateur reste sourde
+     (surtout depuis l'icône de l'écran d'accueil). Sur iPhone/iPad on passe donc TOUJOURS par le micro du clavier d'Apple :
+     un appui sur 🎤 met le curseur dans la case (le clavier s'ouvre) et explique quoi toucher. */
   const IOS_DICTEE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const AIDE_CLAVIER = 'Rien ne s’écrit ? Touchez la case, puis le micro 🎤 du clavier de l’iPhone (en bas à droite) pour dicter.';
+  const AIDE_CLAVIER = 'Touchez le micro 🎤 du clavier (en bas, à droite de la barre d’espace) et parlez.';
+  const SR_NAV = IOS_DICTEE ? null : (window.SpeechRecognition || window.webkitSpeechRecognition || null);
+  const clavierSur = champ => { if (!champ) return; try { champ.focus({ preventScroll: true }); } catch { champ.focus(); } try { const n = champ.value.length; champ.setSelectionRange(n, n); } catch { /* */ } setTimeout(() => { try { champ.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* */ } }, 300); };
   const VEILLE_MS = 7000;
   {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SR = SR_NAV;
     const TYPES_OK = new Set(['', 'text', 'search', 'url']);
     const dictable = el => {
-      if (!el || el.disabled || el.readOnly || el.dataset?.micPropre || el.closest?.('[data-nomic], .login')) return false;
+      if (IOS_DICTEE || !el || el.disabled || el.readOnly || el.dataset?.micPropre || el.closest?.('[data-nomic], .login')) return false;
       if (el.isContentEditable && el.matches('[contenteditable="true"]')) return true;
       if (el.tagName === 'TEXTAREA') return true;
       return el.tagName === 'INPUT' && TYPES_OK.has((el.getAttribute('type') || '').toLowerCase()) && !/numeric|decimal|tel|email/.test(el.inputMode || '');
@@ -4077,9 +4082,10 @@
   /* ---------- commande avec l'IA (comme « ✨ Devis avec l'IA » de Je Privatise) :
      infos du client en vrac (texte ou dictée) → fiche client → prestations du catalogue → devis pré-rempli à vérifier ---------- */
   function micPour(btn, ta, msg, fin) {
-    if (!btn || !ta) return; ta.dataset.micPropre = '1'; const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, base = '';
+    if (!btn || !ta) return; ta.dataset.micPropre = '1'; const SR = SR_NAV; let rec = null, base = '';
     const dire = h => { if (msg) msg.innerHTML = h; };
     btn.onclick = () => {
+      if (IOS_DICTEE) { clavierSur(ta); dire(`<span class="muted">${AIDE_CLAVIER}</span>`); return; }
       if (!SR) { dire('<span class="err">La dictée n’est pas disponible sur ce navigateur. Sur iPhone, utilisez le micro 🎤 du clavier ; sur ordinateur, Chrome, Edge ou Safari.</span>'); return; }
       if (rec) { rec.stop(); return; }
       rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = !IOS_DICTEE;
@@ -8973,9 +8979,9 @@
   }
   let stkRec = null;
   function stkEcouter() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SR = SR_NAV;
     if (stkRec) { stkRec.stop(); return; }
-    if (!SR) { const t = $('[data-stk-phrase]'); t?.focus(); toast('Touchez le micro 🎤 du clavier pour dicter, puis « Comprendre ».'); return; }
+    if (!SR) { $('[data-stk-repondre]')?.classList.remove('pulse'); const t = $(STK.question ? '[data-stk-rep-txt]' : '[data-stk-phrase]'); clavierSur(t); toast(STK.question ? AIDE_CLAVIER + ' Puis « OK ».' : AIDE_CLAVIER + ' Puis « ✨ Comprendre » : l’IA lit votre phrase.'); return; }
     try { if (speechSynthesis?.speaking || speechSynthesis?.pending) speechSynthesis.cancel(); } catch { /* */ }
     $('[data-stk-repondre]')?.classList.remove('pulse');
     const rec = new SR(); stkRec = rec; let fin = '';
@@ -9001,6 +9007,8 @@
     $$('[data-stk-go]').forEach(b => b.addEventListener('click', () => { if (STK.tab !== 'voix') { location.hash = '#/stocks/voix'; setTimeout(stkEcouter, 600); } else stkEcouter(); }));
     $$('[data-stk-mic]').forEach(b => b.addEventListener('click', () => { if (b.closest('.stk-ok, .stk-fiche')) { STK.question = null; STK.fait = null; STK.fiche = null; STK.phrase = ''; stkRedessine(); } stkEcouter(); }));
     $('[data-stk-comprendre]')?.addEventListener('click', () => stkComprendre($('[data-stk-phrase]').value));
+    /* touche « retour » du clavier = Comprendre (pratique après la dictée du clavier de l'iPhone) */
+    $('[data-stk-phrase]')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.value.trim()) { e.preventDefault(); e.target.blur(); stkComprendre(e.target.value); } });
     $$('[data-stk-ex]').forEach(b => b.addEventListener('click', () => { $('[data-stk-phrase]').value = b.dataset.stkEx; stkComprendre(b.dataset.stkEx); }));
     $('[data-stk-photo]')?.addEventListener('change', async e => {
       const F = [...e.target.files].slice(0, 6); if (!F.length) return;
