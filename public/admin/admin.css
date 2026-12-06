@@ -4437,3 +4437,5 @@ body.fige { overflow: hidden; }
 .jrn-zones{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px;font-weight:400}
 .jrn-zones span{font-size:.78rem;background:#eef4ee;color:#1f3b2d;border-radius:999px;padding:2px 8px}
 .jrn-zones b{font-weight:600}
+.stk-selbar .stk-ranger { background: #2f6b4a; color: #fff; border: 0; }
+.df-conf [data-stk-rg] { width: 100%; margin-top: 4px; }

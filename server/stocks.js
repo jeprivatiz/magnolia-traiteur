@@ -64,6 +64,9 @@ const qteOk = v => { if (v == null || String(v).trim() === '') return null; cons
 const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d + 'T12:00:00Z'));
 const nb = n => String(Math.round((Number(n) || 0) * 100) / 100).replace('.', ',');
 const cle = t => norm(t).replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^congel(ateur|e)?\b/, 'congel'); /* « congélateur 3 », « congèle 3 » = « Congel 3 » */
+const CHIFFRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15 };
+/* comparaison des emplacements : « numéro », « n° » ignorés, nombres dits en lettres (Jean-Luc, 2026-12-06 : « congèle numéro 3 ») */
+const cleEmpl = t => cle(String(t || '').replace(/n°\s*/gi, ' ')).replace(/\b(numero|num|no|n)\s+(?=\d)/g, '').replace(/\b(un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze)\b/g, m => CHIFFRES[m]).replace(/\s+/g, ' ').trim();
 const idDe = t => cle(t).replace(/ /g, '-').slice(0, 60) || 'article';
 /* « 3 bouteilles », « 1 bouteille », abréviations laissées telles quelles */
 const unitePl = (u, n) => { u = s(u, 30) || 'unité'; return Number(n) > 1 && !/[sx]$|\.$|^(kg|g|l|cl|ml)$/i.test(u) ? u.replace(/^(\S+)/, m => m + (/(eau|au)$/.test(m) ? 'x' : 's')) : u; };
@@ -134,6 +137,7 @@ function photoMetro(c) {
 }
 const motsDe = t => norm(String(t || '')).split(/[^a-z0-9]+/).filter(Boolean);
 /* plateau en assortiment acheté (Metro, Transgourmet…) : jamais un plat du catalogue ni du matériel */
+const estGourmanding = a => !!a && (a.origine === 'Gourmanding' || [a.fournisseur, ...(a.fournisseurs || [])].some(f => /gourmand/i.test(String(f || ''))));
 const estPlateauAssortiment = a => !!a && (a.origine === 'plateaux achetés' || (/^plateaux?\b/i.test(String(a.nom || '').trim()) && a.origine !== 'catalogue' && ['congele', 'frais', 'autre', 'plateauxCocktail'].includes(a.categorie)));
 /* ce qu'il faut changer pour qu'il soit dans Plateaux cocktail (principale) ET Congelé ; null s'il l'est déjà */
 function plateauAssortiment(a) {
@@ -450,10 +454,10 @@ ${C || '(aucune)'}`;
    (Jean-Luc, 2026-12-06 : « congélateur 14 », « local 2, étagère 10 » se créent à la volée) */
 function nomEmplacement(e, emplacements = EMPLACEMENTS) {
   const x = s(e, 60).replace(/[.;]+$/, ''); if (!x) return '';
-  const k = cle(x), deja = emplacements.find(y => cle(y) === k); if (deja) return deja;
+  const k = cleEmpl(x), deja = emplacements.find(y => cleEmpl(y) === k); if (deja) return deja;
   return x.replace(/\s*[,/]\s*/g, ' · ').replace(/(^|\s|·\s)(\p{Ll})/gu, (m, a, l) => a + l.toUpperCase()).replace(/\b(Du|De|Des|La|Le|Les|Au|Aux|En)\b/g, m => m.toLowerCase()).replace(/^\p{Ll}/u, m => m.toUpperCase());
 }
-const nouveauxEmplacements = (lignes = [], emplacements = EMPLACEMENTS) => [...new Set(lignes.flatMap(l => [l.emplacement, l.vers]).filter(e => e && e !== NON_RANGE && !emplacements.some(y => cle(y) === cle(e)) && !/,/.test(e)))];
+const nouveauxEmplacements = (lignes = [], emplacements = EMPLACEMENTS) => [...new Set(lignes.flatMap(l => [l.emplacement, l.vers]).filter(e => e && e !== NON_RANGE && !emplacements.some(y => cleEmpl(y) === cleEmpl(e)) && !/,/.test(e)))];
 
 /* réponse de l'IA → proposition propre (tout est revérifié) ; rien n'est enregistré */
 function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fournisseurs = FOURNISSEURS, aujourdhui = '', commandes: cmd = [] } = {}) {
@@ -852,6 +856,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     audit(req.ctx, 'stock : article effacé', 'stockArticles/' + req.params.id, a.nom); res.json({ ok: true });
   }));
   A.get('/stocks', wrap(async (req, res) => {
+    if (await gourmandingCongel3()) { /* rangés une fois */ }
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
@@ -964,6 +969,39 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     for (const a of x.art) if (a.emplacement === de) await store.set('stockArticles/' + a.id, { ...(await store.get('stockArticles/' + a.id)), emplacement: vers || '' });
     return lignes.length;
   }
+  /* Ranger plusieurs produits au même endroit (Jean-Luc, 2026-12-06 : « tous les Gourmanding dans le congel 3 ») :
+     ce qui est rangé ailleurs part par un bon de déplacement (l'historique reste juste), et l'endroit habituel devient le nouveau. */
+  async function rangerArticles(ctx, x, ids, vers, motif) {
+    const S = calculer(x.bons), set = [...new Set(ids)].filter(id => x.art.some(a => a.id === id)), lignes = [];
+    for (const id of set) for (const [e, q] of Object.entries(S[id]?.parEmpl || {})) if (q > 0 && e !== vers) lignes.push({ articleId: id, qte: q, emplacement: e, vers });
+    for (let i = 0; i < lignes.length; i += 200) {
+      const ctxB = i ? await contexte() : x;
+      const p = preparerBon({ type: 'deplacement', source: 'ecran', remarque: motif, lignes: lignes.slice(i, i + 200) }, { articles: ctxB.art, bons: ctxB.bons, emplacements: ctxB.R.emplacements, aujourdhui: aujourdhui() });
+      if (p.erreur) throw Object.assign(new Error(p.erreur), { status: 400 });
+      await enregistrer(ctx, p.bon, ctxB.R, ctxB.art);
+    }
+    if (!lignes.length && !x.R.emplacements.includes(vers)) { const r = (await store.get('stock/reglages')) || {}; await store.set('stock/reglages', { ...r, emplacements: [...x.R.emplacements, vers] }); }
+    for (const id of set) { const a = await store.get('stockArticles/' + id); if (a && a.emplacement !== vers) await store.set('stockArticles/' + id, { ...a, emplacement: vers }); }
+    return { n: set.length, deplaces: lignes.length };
+  }
+  A.post('/stocks/articles/ranger', sameSite, json, wrap(async (req, res) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(v => s(v, 160)).filter(Boolean).slice(0, 2000);
+    if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un produit.' });
+    const x = await contexte(), vers = nomEmplacement(req.body?.vers, x.R.emplacements);
+    if (!vers) return res.status(400).json({ error: 'Choisissez l’endroit.' });
+    const r = await rangerArticles(req.ctx, x, ids, vers, `Tout rangé à ${vers}`);
+    audit(req.ctx, 'stock : produits rangés au même endroit', 'stockArticles', `${r.n} produit(s) → ${vers}`);
+    res.json({ ok: true, vers, ...r });
+  }));
+  /* une fois : tous les produits Gourmanding au Congel 3 (Jean-Luc, 2026-12-06) */
+  async function gourmandingCongel3() {
+    if (await store.get('_migr/stockGourmCongel3')) return false;
+    const x = await contexte(), vers = nomEmplacement('Congel 3', x.R.emplacements), ids = x.art.filter(estGourmanding).map(a => a.id);
+    const r = ids.length ? await rangerArticles(null, x, ids, vers, 'Tous les produits Gourmanding au Congel 3 (demande de Jean-Luc)') : { n: 0, deplaces: 0 };
+    await store.set('_migr/stockGourmCongel3', { at: new Date().toISOString(), vers, ...r });
+    if (r.n) log.info?.(`[stocks] ${r.n} produits Gourmanding rangés au ${vers} (${r.deplaces} déplacement(s))`);
+    return r.n > 0;
+  }
   const infosEmpl = async () => ((await store.get('stock/reglages')) || {}).infosEmpl || {};
   A.post('/stocks/emplacements', sameSite, json, wrap(async (req, res) => {
     const x = await contexte(), nom = nomEmplacement(req.body?.nom, x.R.emplacements);
@@ -1008,4 +1046,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

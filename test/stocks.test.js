@@ -441,3 +441,35 @@ test('stock : facture déjà scannée = doublon signalé (Jean-Luc 2026-12-06)',
   assert.equal(S.doublonBon({ type: 'entree', fournisseur: 'Metro', numeroDoc: 'FA-0012345', lignes: [] }, [{ ...bons[0], annule: true }]), null, 'bon annulé ignoré');
   assert.equal(S.doublonBon({ type: 'sortie', fournisseur: 'Metro', numeroDoc: 'FA-0012345' }, bons), null);
 });
+
+test('stock : « congèle numéro 3 » = Congel 3 ; tous les Gourmanding au Congel 3 ; ranger plusieurs produits au même endroit', async () => {
+  const S = require('../server/stocks');
+  for (const x of ['congèle numéro 3', 'Congel n°3', 'congélateur trois', 'CONGEL 3']) assert.equal(S.cleEmpl(x), 'congel 3', x);
+  assert.notEqual(S.cleEmpl('Congel 13'), 'congel 3');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    let d = (await call('/api/admin/stocks')).j;
+    const G = d.articles.filter(S.estGourmanding);
+    assert.ok(G.length > 5, 'produits Gourmanding : ' + G.length);
+    assert.ok(G.every(a => a.emplacement === 'Congel 3'), 'tous au Congel 3');
+    assert.ok(d.articles.some(a => !S.estGourmanding(a) && a.emplacement !== 'Congel 3'), 'les autres ne bougent pas');
+    /* ranger plusieurs produits : le stock rangé ailleurs part par un bon de déplacement */
+    const [a1, a2] = d.articles.filter(a => !S.estGourmanding(a));
+    await call('/api/admin/stocks/bons', { method: 'POST', body: { type: 'entree', lignes: [{ articleId: a1.id, qte: 4, emplacement: 'Cave' }, { articleId: a2.id, qte: 2, emplacement: 'Frigo 4' }] } });
+    const r = await call('/api/admin/stocks/articles/ranger', { method: 'POST', body: { ids: [a1.id, a2.id], vers: 'congèle numéro 3' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.equal(r.j.vers, 'Congel 3'); assert.equal(r.j.n, 2); assert.equal(r.j.deplaces, 2);
+    d = (await call('/api/admin/stocks')).j;
+    const e1 = d.etat.find(l => l.id === a1.id);
+    assert.deepEqual(Object.fromEntries(Object.entries(e1.parEmpl).filter(([, n]) => n > 0)), { 'Congel 3': 4 });
+    assert.ok([a1.id, a2.id].every(id => d.articles.find(a => a.id === id).emplacement === 'Congel 3'));
+    assert.ok(d.bons.some(b => b.type === 'deplacement'));
+    assert.ok(!d.emplacements.some(e => /num/i.test(e)), 'pas de nouvel endroit « Congèle Numéro 3 »');
+    assert.equal((await call('/api/admin/stocks/articles/ranger', { method: 'POST', body: { ids: [a1.id], vers: '' } })).status, 400);
+  } finally { srv.close(); }
+});
