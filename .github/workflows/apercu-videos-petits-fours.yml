@@ -13,16 +13,21 @@ jobs:
       - run: |
           mkdir -p apercu-videos
           cd apercu-videos
-          for e in \
-            6761141:25:1280_720 6761146:25:1280_720 6761149:25:1280_720 6761139:25:1280_720 \
-            6829134:25:1280_720 6829135:25:1280_720 6948636:25:1280_720 \
-            8922362:25:1366_720 8922363:25:1366_720 8922357:25:1366_720 \
-            12350362:24:1280_720 12350372:24:1280_720 6760602:25:1280_720 8503573:24:1280_720 ; do
-            id=${e%%:*}; r=${e#*:}; fps=${r%%:*}; sz=${r#*:}
-            u="https://videos.pexels.com/video-files/$id/$id-hd_${sz}_${fps}fps.mp4"
-            curl -fsSL -A "Mozilla/5.0" -o "$id.mp4" "$u" || { u2="https://videos.pexels.com/video-files/$id/$id-sd_960_540_${fps}fps.mp4"; curl -fsSL -A "Mozilla/5.0" -o "$id.mp4" "$u2" || echo "echec $id"; }
-          done
+          rm -f *.mp4
+          curl -fsSL -A "Mozilla/5.0" -o "29659919.mp4" "https://videos.pexels.com/video-files/29659919/12759444_1280_720_50fps.mp4" || echo "echec 29659919"
+          curl -fsSL -A "Mozilla/5.0" -o "5820011.mp4" "https://videos.pexels.com/video-files/5820011/5820011-hd_1280_720_25fps.mp4" || echo "echec 5820011"
+          curl -fsSL -A "Mozilla/5.0" -o "6396298.mp4" "https://videos.pexels.com/video-files/6396298/6396298-hd_1280_720_25fps.mp4" || echo "echec 6396298"
+          curl -fsSL -A "Mozilla/5.0" -o "6396312.mp4" "https://videos.pexels.com/video-files/6396312/6396312-hd_1280_720_25fps.mp4" || echo "echec 6396312"
+          curl -fsSL -A "Mozilla/5.0" -o "41292691.mp4" "https://videos.pexels.com/video-files/41292691/17696199_1280_720_24fps.mp4" || echo "echec 41292691"
+          curl -fsSL -A "Mozilla/5.0" -o "853785.mp4" "https://videos.pexels.com/video-files/853785/853785-hd_1280_720_25fps.mp4" || echo "echec 853785"
+          curl -fsSL -A "Mozilla/5.0" -o "6761151.mp4" "https://videos.pexels.com/video-files/6761151/6761151-hd_1280_720_25fps.mp4" || echo "echec 6761151"
+          curl -fsSL -A "Mozilla/5.0" -o "6761156.mp4" "https://videos.pexels.com/video-files/6761156/6761156-hd_1280_720_25fps.mp4" || echo "echec 6761156"
+          curl -fsSL -A "Mozilla/5.0" -o "12350362.mp4" "https://videos.pexels.com/video-files/12350362/12350362-hd_1920_1080_24fps.mp4" || echo "echec 12350362"
+          curl -fsSL -A "Mozilla/5.0" -o "6761141.mp4" "https://videos.pexels.com/video-files/6761141/6761141-hd_1920_1080_25fps.mp4" || echo "echec 6761141"
+          curl -fsSL -A "Mozilla/5.0" -o "8922362.mp4" "https://videos.pexels.com/video-files/8922362/8922362-hd_2048_1080_25fps.mp4" || echo "echec 8922362"
+          curl -fsSL -A "Mozilla/5.0" -o "6761146.mp4" "https://videos.pexels.com/video-files/6761146/6761146-hd_1920_1080_25fps.mp4" || echo "echec 6761146"
+          # 2e serie
           ls -la
       - run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add apercu-videos && git commit -m "apercu-videos petits fours (temporaire)" && git push
+          git add -A apercu-videos && git commit -m "apercu-videos petits fours (temporaire)" && git push
