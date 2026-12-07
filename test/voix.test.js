@@ -54,6 +54,12 @@ test('écoute : mots de commande en fin de phrase', () => {
   assert.equal(c('valider').cmd, 'valider');
   assert.equal(c('Arrête la conversation').cmd, 'arret');
   assert.deepEqual(c('la semaine suivante'), { cmd: '', reste: 'la semaine suivante' });
+  /* « terminé » (Jean-Luc 2026-12-07) */
+  assert.deepEqual(c('Les chaises de Dupont sont revenues, terminé.'), { cmd: 'suivant', reste: 'Les chaises de Dupont sont revenues' });
+  assert.deepEqual(c('Terminé'), { cmd: 'suivant', reste: '' });
+  assert.equal(c('12 Coca au local 1 terminer').cmd, 'suivant');
+  assert.equal(c('c\'est terminé').cmd, 'suivant');
+  assert.equal(window.MGEcoute.motDe('suivant'), 'terminé');
   delete global.window; delete global.document;
 });
 

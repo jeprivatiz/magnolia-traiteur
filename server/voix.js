@@ -81,7 +81,7 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
   return { VOIX, pro, voixChoisie, synthese, transcrire, mots };
 }
 /* mots du métier que Google doit bien reconnaître */
-const MOTS_ECOUTE = ['question suivante', 'c\'est tout', 'valider', 'enregistrer', 'Congel', 'congélateur', 'Local 1', 'Local 2', 'étagère', 'Metro', 'Gourmanding', 'Magnolia', 'carton', 'cartons', 'bouteilles', 'André Diligent', 'champagne', 'plateaux', 'hors taxes'];
+const MOTS_ECOUTE = ['terminé', 'question suivante', 'c\'est tout', 'valider', 'enregistrer', 'Congel', 'congélateur', 'Local 1', 'Local 2', 'étagère', 'Metro', 'Gourmanding', 'Magnolia', 'carton', 'cartons', 'bouteilles', 'André Diligent', 'champagne', 'plateaux', 'hors taxes'];
 const MAX_ECOUTE_S = 3 * 3600; /* 3 heures d'écoute par jour au plus (garde-fou du coût) */
 
 /* explication simple d'une erreur Google, pour l'écran « Tester la voix » */
