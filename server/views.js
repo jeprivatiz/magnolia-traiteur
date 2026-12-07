@@ -420,13 +420,15 @@ function bandeLogos(c, { lien = false, titre = '' } = {}) {
 
 /* nombre d'avis clients publiés sur le site (recueillis par Magnolia, pas Google), arrondi : 693 → « plus de 650 » (Jean-Luc, 2026-11-28) */
 const nbAvisSite = c => { const n = (c.avis || []).filter(a => a.statut !== 'masque').length; return n >= 100 ? `plus de ${Math.floor(n / 50) * 50}` : String(n); };
-function avisBloc(c) {
+function avisBloc(c, { temoignagesDabord = false } = {}) {
   const R = c.reglages, a = c.avis.filter(x => x.statut === 'vedette').slice(0, 3);
   const g = R.avisGoogle || {};
   return `<section class="avis band-creme"><div class="wrap avis-in">
     <div class="avis-note"><p class="eyebrow">Avis clients</p><p class="note">${esc(g.note || '4,9')}<small>/5</small></p><p class="stars" aria-label="5 étoiles">★★★★★</p>
     <p>${esc(nbAvisSite(c).replace(/^p/, 'P'))} avis clients vérifiés : mariages, anniversaires et réceptions d’entreprise.</p>
-    <p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a><a class="lnk" href="/temoignages">Tous les témoignages ${icon.arrow}</a></p></div>
+    ${temoignagesDabord /* La maison (Jean-Luc 2026-12-07) : « Voir nos centaines de témoignages » au-dessus, « Lire nos avis Google » en dessous */
+    ? `<p class="avis-tem"><a class="lnk" href="/temoignages">Voir nos centaines de témoignages ${icon.arrow}</a></p><p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a></p></div>`
+    : `<p class="row"><a class="btn btn-line" href="${esc(g.url || '#')}" rel="noopener">Lire nos avis Google</a><a class="lnk" href="/temoignages">Tous les témoignages ${icon.arrow}</a></p></div>`}
     <div class="avis-l">${a.map((x, i) => `<figure class="quote${i === 0 ? ' big' : ''}"><blockquote>« ${esc(trunc(x.texte, i === 0 ? 320 : 180))} »</blockquote><figcaption>${esc(x.auteur)}</figcaption></figure>`).join('')}</div>
   </div>
   <div class="logos"><p class="eyebrow center">Ils nous font confiance</p><div class="marquee" aria-label="Clients"><div class="marquee-t">${[0, 1].map(k => (R.logosClients || []).map(l => logoExiste(l.src) ? `<img src="${esc(l.src)}" alt="${k ? '' : esc(l.nom)}" loading="lazy">` : `<span class="logo-nom"${k ? ' aria-hidden="true"' : ''}>${esc(l.nom)}</span>`).join('')).join('')}</div></div></div></section>`;
@@ -1953,12 +1955,13 @@ function maison(c) {
   const html = `<div class="cols2"><div><h2>Une seule maison, une seule demande</h2><p>Anniversaire, mariage, fête de famille ou réception professionnelle : Magnolia Traiteur vous propose des idées et des prestations pour construire votre événement.</p><p>Cocktails, buffets, spécialités du monde, repas à composer, animations culinaires, boissons et douceurs ; mais aussi le personnel, le matériel, les artistes et les lieux de la brochure.</p><p>Toutes nos commandes partent de notre laboratoire de Villebon-sur-Yvette, en partenariat avec nos traiteurs sélectionnés. Nous livrons 7 jours sur 7, partout en Île-de-France.</p><p class="row"><a class="btn btn-vert" href="/boutique">Découvrir nos propositions</a></p></div>${img(R.accueil?.photoMaisonIntro || '/site/c/staff81/maitre-hotel.webp.webp', 'Réception d’entreprise : invités en tenue de soirée qui discutent, une coupe à la main')}</div>
   <h2>Vos interlocuteurs</h2><div class="equipe">${(R.equipe || []).map(e => `<figure class="membre">${e.photo ? img(e.photo, e.nom) : `<div class="avatar">${esc((e.nom || '?')[0])}</div>`}<figcaption><b>${esc(e.nom)}</b><span>${esc(e.role)}</span>${e.citation ? `<blockquote>${esc(e.citation)}${e.auteur ? `<cite>${esc(e.auteur)}</cite>` : ''}</blockquote>` : ''}</figcaption></figure>`).join('')}</div>`;
   const B = bandeauDe(c, 'maison');
-  /* fond vidéo (Jean-Luc 2026-12-07) : une petite équipe de 4-5 personnes en réunion autour d'une table, ambiance bureau/corporate, tableau derrière ;
-     gris clair, fondus enchaînés, même mécanique que les pages d'arrivée (.mer-fond + video[data-mer], public/js/site.js) ;
-     sources data/credits-videos-maison.md. Le bandeau du haut reste la photo (en couleur depuis ce jour). */
-  const FM = '/site/v/maison/fond-reunion';
+  /* fond vidéo (Jean-Luc 2026-12-07) : des gens qui font la fête à une soirée d'entreprise (trinquent, dansent) ; la réunion d'équipe
+     essayée d'abord était « beaucoup trop austère, un conseil d'administration de banque ». Gris clair, fondus enchaînés,
+     même mécanique que les pages d'arrivée (.mer-fond + video[data-mer], public/js/site.js) ; sources data/credits-videos-maison.md.
+     Le bandeau du haut reste la photo (en couleur depuis ce jour). */
+  const FM = '/site/v/maison/fond-fete';
   const fond = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FM}.jpg"><source src="${FM}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FM}.mp4?v=1" type="video/mp4"></video></div>`;
-  return texte(c, { titre: B.titre, chapo: B.chapo, html: html + '</section>' + etapes(c) + avisBloc(c) + '<section>', path: '/maison', land: 'maison', image: B.photo, large: true, bodyClass: 'p-maison page-mer', fond });
+  return texte(c, { titre: B.titre, chapo: B.chapo, html: html + '</section>' + etapes(c) + avisBloc(c, { temoignagesDabord: true }) + '<section>', path: '/maison', land: 'maison', image: B.photo, large: true, bodyClass: 'p-maison page-mer', fond });
 }
 
 /* ---------- page Zone de livraison (carte 3D de l'Île-de-France, flotte, tarifs) ---------- */
