@@ -2921,3 +2921,7 @@ html:has(body.page-btq) { background: #eef0f1; }
 .lbk-l span { color: #5a5148; }
 .lbk .row { margin-top: 1em; align-items: center; }
 @media (max-width: 860px) { .lbk { grid-template-columns: 1fr; } .lbk-l b { min-width: 0; } }
+
+/* présentation « bols kraft » sous le titre de /plateaux-repas (Jean-Luc, 2026-12-07) */
+.phero .lp-bols { margin: 0 0 1.1em; max-width: 34em; padding: .55em 1em; border-left: 3px solid #e2c495; background: rgba(15, 32, 25, .45); border-radius: 0 10px 10px 0; color: #fff; font-size: clamp(.98rem, 1.5vw, 1.12rem); line-height: 1.5; }
+@media (max-width: 700px) { .phero .lp-bols { font-size: .95rem; } }
