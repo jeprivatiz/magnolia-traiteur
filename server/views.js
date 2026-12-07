@@ -919,6 +919,10 @@ const LANDINGS = {
       texte: ['Momos vapeur, chicken 65, côtelettes d’agneau grillées, bhutuwa et chow chow : des plats à partager, à marier avec nos currys indiens pour un grand buffet.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
       points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
     },
+    /* fond « cuisinier népalais » (Jean-Luc, 2026-12-07) : vraie vidéo noir et blanc en gris clair derrière toute la page, comme /grand-large
+       et la page antillaise (momos plissés à la main, marmites en terre au feu de bois) ; sources data/credits-videos-nepalais.md ;
+       classe page-moisson : présentation et titres sur fond blanc ; fondu d'arrivée automatique */
+    mer: { video: '/site/v/saveurs/fond-nepal.mp4', tel: '/site/v/saveurs/fond-nepal-tel.mp4', poster: '/site/v/saveurs/fond-nepal.jpg', classe: 'page-moisson' },
     uniteApresBuffets: true, // pas de formule : les plats tout de suite sous la présentation
     minCommande: 'Sans minimum par plat · commande minimum 150 € TTC', // Jean-Luc 2026-12-02 : visible dès le haut de la page
     uniteSurtitre: 'À la carte',
