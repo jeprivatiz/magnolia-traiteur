@@ -1185,6 +1185,32 @@ const LANDINGS = {
     autre: ['/saveurs-du-monde', 'Découvrir aussi nos saveurs du monde'],
     fin: 'Prêt à régaler tous vos invités ?',
   },
+  /* Personnel de réception en page d'arrivée Google Ads (Jean-Luc, 2026-12-07) : univers entier ; bandeau = photo Pexels 3769740
+     (serveur souriant au plateau) ; derrière la page, vraie vidéo de service en noir et blanc au ralenti (plateaux de flûtes,
+     maître d'hôtel à table), sources data/credits-videos-service-personnel.md ; fondu d'arrivée automatique (.mer-fond). */
+  personnel: {
+    surtitre: 'Personnel de réception · par Magnolia Traiteur',
+    signature: 'Vous recevez, nous servons',
+    chapo: 'Maîtres d’hôtel, serveurs, régisseur, grilladin et pizzaïolo : une équipe élégante et souriante qui sert vos invités, pour que vous profitiez de votre soirée.',
+    blocTitre: 'Notre personnel de réception',
+    voir: 'Voir notre personnel',
+    mer: { video: '/site/v/service/fond-service.mp4', poster: '/site/v/service/fond-service.jpg', tel: '/site/v/service/fond-service-tel.mp4' },
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['4 h', 'minimum par personne']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Maîtres d’hôtel, serveurs, régisseur', 'Service au plateau, buffet et cocktail', 'Tenue élégante, sourire compris', 'Livraison 7 j/7', 'Mariages · anniversaires · soirées d’entreprise'],
+    /* avis du site qui parlent des serveurs et du personnel (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_59466', 'mt_59482', 'mt_53943', 'mt_49360', 'mt_28520', 'mt_41795'],
+    avisTitre: 'Leurs invités ont été servis comme des rois',
+    equipe: {
+      photo: '/site/c/personnel80-client-20261102.webp.webp', // serveuse qui passe un plateau de pièces cocktail (photo Magnolia)
+      surtitre: 'Le service à la française',
+      titre: 'Une équipe qui connaît nos buffets par cœur',
+      texte: ['Nos serveurs et maîtres d’hôtel arrivent avant vos invités : ils installent le buffet, dressent les tables et préparent le bar. Pendant la réception, ils passent les plateaux, servent le champagne, réapprovisionnent les plats et débarrassent au fil de la soirée.', 'Votre régisseur, en costume, reste à vos côtés : il accueille vos invités, vérifie la liste à l’entrée et donne les consignes à l’équipe. En fin de soirée, tout est rangé.'],
+      points: ['Tenue soignée et élégante', 'Installation, service et rangement', '4 heures minimum, heures en plus au même tarif', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/cocktails-buffets', 'Ajouter un cocktail ou un buffet à votre réception'],
+    fin: 'Prêt à profiter de votre soirée ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -1196,7 +1222,7 @@ function gBadge(c, cls = '') {
    (trop grande pour le zoom lent du bandeau : bandeau gris, vu sur Mobilier et matériel à la location, 2026-12-05) */
 const pexelsSrcset = src => /^https:\/\/images\.pexels\.com\/.*[?&]w=\d+/.test(src || '') ? ` srcset="${esc(src.replace(/([?&]w=)\d+/, '$11200'))} 1200w, ${esc(src.replace(/([?&]w=)\d+/, '$12400'))} 2400w" sizes="100vw"` : ''
 /* même chose pour nos bandeaux copiés en local (Coffrets, Animations salées et sucrées, 2026-12-05) : fichier -1200.webp à côté */
-const bandeauSrcset = src => /^\/site\/c\/bandeaux-lp\/[\w-]+\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
+const bandeauSrcset = src => /^\/site\/c\/(bandeaux-lp\/[\w-]+|personnel-bandeau-serveur)\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
 function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
@@ -1246,7 +1272,7 @@ function pageLanding(c, r, x) {
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
   const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
   /* fond « ambiance mer » : vidéo fixe derrière tout le contenu ; image seule si animations réduites ou économie de données (public/js/site.js, data-mer) */
-  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}"><source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
+  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}">${L.mer.tel ? `<source src="${esc(L.mer.tel)}?v=${V}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
   const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}

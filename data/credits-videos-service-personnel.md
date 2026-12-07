@@ -9,7 +9,7 @@ Fichiers : public/site/v/service/fond-service[.mp4|.jpg] (1280×720) et fond-ser
 
 1. Serveuse qui porte un plateau de flûtes de champagne jusqu'aux invités (1 → 8 s) — Pexels 6396298, Pavel Danilyuk
 2. Flûtes de champagne posées une à une sur le plateau (2,5 → 6,5 s) — Pexels 6396300, Pavel Danilyuk
-3. Maître d'hôtel en costume qui rejoint une table dressée (10 → 19 s ; téléphone 16 → 22 s) — Pexels 8764340, Pavel Danilyuk
+3. Ordinateur : maître d’hôtel en costume qui rejoint une table dressée (10 → 19 s) — Pexels 8764340, Pavel Danilyuk ; téléphone : maître d’hôtel en costume qui sert le vin pétillant, serviette au bras (1 → 6 s) — Pexels 8764582, Pavel Danilyuk
 4. Service du vin à table, chandelles et verres en cristal (1 → 6 s) — Pexels 8764786, Pavel Danilyuk
 
 Différent du barman de La cave (plans de bar) et du fond cocktail de /entreprises (Pexels 6396295, 7608899…).
