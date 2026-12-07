@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q pillow
       - name: Planches
-        run: cd tmp-ph && python3 planches.py; python3 telecharger.py; ls ../public/site/c/antilles-vraies | wc -l
+        run: cd tmp-ph && python3 telecharger.py; ls ../public/site/c/antilles-vraies | wc -l
       - name: Envoi
         run: |
           git config user.name "magnolia-bot"; git config user.email "bot@users.noreply.github.com"

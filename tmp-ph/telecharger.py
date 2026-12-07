@@ -7,7 +7,8 @@ CROP={'69056276':0.22,'69056274':0.22}
 fait=set()
 for l in open('choix.tsv'):
     old,name,src=l.rstrip('\n').split('\t')
-    if name in fait: continue
+    if name in fait or os.path.exists(f'{out}/{name}.webp'): continue
+    import time; time.sleep(3)
     kind,i=src.split(':')
     if kind=='px': u=f'https://images.pexels.com/photos/{i}/pexels-photo-{i}.jpeg?auto=compress&cs=tinysrgb&w=1600'
     else: u='https://commons.wikimedia.org/w/index.php?'+urllib.parse.urlencode({'title':'Special:Redirect/file/'+TITRES[i],'width':1600})
