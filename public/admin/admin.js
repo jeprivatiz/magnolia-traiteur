@@ -8923,7 +8923,16 @@
     if (window.MGVoix) return window.MGVoix.parler(t, fin);
     stkVoixTel(t, fin);
   }
-  const stkDire = t => { stkParler(t); };
+  const stkDire = (t, fin) => { stkParler(t, fin); };
+  /* « À vous » (Jean-Luc 2026-12-07 : après la réponse on ne savait pas s'il fallait reparler) : quand l'assistante a fini,
+     la page remonte jusqu'au micro, qui clignote en vert « À vous ! Touchez et parlez » (sauf si elle propose des choix à toucher) */
+  function stkAVous() {
+    if (!/^#\/stocks(\/voix)?$/.test(location.hash) && !(STOCK_APP && !location.hash)) return;
+    if (STK.rep?.choix?.length || STK.fiche || stkRec) return;
+    const m = $('.stk-voix [data-stk-mic]'); if (!m) return;
+    m.classList.add('avous'); const t = $('.stk-mic-t', m); if (t && !STK.conv) t.textContent = 'À vous ! Touchez et parlez';
+    m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   async function stocks(onglet) {
     STK.d = await api(A + '/stocks');
@@ -9662,7 +9671,7 @@
     const b = $('[data-stk-comprendre]'); if (b) { b.disabled = true; b.textContent = images.length ? '⏳ Je lis la facture…' : '⏳ Validation et contrôle…'; }
     try {
       const r = await api(A + '/stocks/dictee', { method: 'POST', body: { texte, images } });
-      if (r.type === 'question') { STK.rep = { texte: r.reponse, lignes: r.trouves, choix: r.choix }; STK.fiche = null; stkDire(r.reponse); }
+      if (r.type === 'question') { STK.rep = { texte: r.reponse, lignes: r.trouves, choix: r.choix }; STK.fiche = null; stkDire(r.reponse, stkAVous); }
       else { if (!suite) STK.passes = new Set(); STK.fiche = { ...r, phrase: texte || (images.length ? `Photo de facture (${images.length})` : ''), source: images.length ? 'photo' : 'voix', lignes: r.lignes.length ? r.lignes : [{ articleId: '', qte: '' }] }; stkSuivante(); if (STK.question) setTimeout(() => stkDemander(), 50); else stkDire(r.reponse); }
     } catch (e) { toast(e.message, true); }
     stkRedessine();

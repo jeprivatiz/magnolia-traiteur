@@ -4515,3 +4515,9 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .stk-gout-b { flex: 1; min-height: 52px; font-size: 1.1rem; font-weight: 600; border: 2px solid #d8cfbf; border-radius: 12px; background: #fff; color: #2b3a2e; cursor: pointer; }
 .stk-gout-b.on { border-color: #1f4d36; background: #1f4d36; color: #fff; }
 .stk-gout-choix .sm { margin: 6px 0 0; }
+
+/* « À vous » : la page remonte au micro quand l'assistante a fini de parler (Jean-Luc 2026-12-07) */
+.stk-mic.avous .stk-mic-i { animation: stkAVous 1.3s ease-in-out infinite; }
+.stk-mic.avous .stk-mic-t { color: var(--vert); font-size: 1.15rem; }
+@keyframes stkAVous { 0%, 100% { box-shadow: 0 0 0 8px rgba(184,145,58,.55), 0 10px 30px rgba(29,59,47,.28); transform: scale(1); } 50% { box-shadow: 0 0 0 24px rgba(184,145,58,.12), 0 10px 30px rgba(29,59,47,.28); transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .stk-mic.avous .stk-mic-i { animation: none; } }
