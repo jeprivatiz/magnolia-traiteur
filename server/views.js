@@ -1037,6 +1037,9 @@ const LANDINGS = {
     signature: 'Le chef cuisine devant vos invités',
     chapo: 'Pizzaïolo et son four, pâtes flambées dans la meule de parmesan, barbecue, chef sushi, bar à huîtres, Saint-Jacques à la plancha : le repas devient un spectacle.',
     blocTitre: 'Nos animations salées',
+    /* fond « animation burger » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, comme /grand-large :
+       le cuisinier à la plancha devant les invités, les pains qui dorent, les burgers servis (sources data/credits-videos-burger.md) */
+    mer: { video: '/site/v/animations/fond-burger.mp4', tel: '/site/v/animations/fond-burger-tel.mp4', poster: '/site/v/animations/fond-burger.jpg' },
     voir: 'Voir nos animations',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['{n}', 'animations salées']],
