@@ -102,7 +102,26 @@ async function antillaisPhotosReelles(store) {
   await store.set('_migr/antillaisPhotosReelles1', { at: now, n });
   return n > 0;
 }
+/* Jean-Luc (2026-12-07) : pas d'accompagnement sur la photo d'un plat quand il est vendu à part (vivaneau, chatrou sans riz) ;
+   brochettes de banane = vraie banane plantain dans une assiette. Colombo de poulet, poulet boucané et rougail aussi sans riz. Une fois. */
+const REMPLACE2 = [
+  ['vivaneau-curcuma', 'vivaneau-curcuma-2'], ['chatrou', 'chatrou-2'], ['brochettes-banane', 'banane-plantain'],
+  ['colombo-poulet', 'colombo-poulet-2'], ['poulet-boucane', 'poulet-boucane-2'], ['rougail-saucisses', 'rougail-saucisses-2'],
+].map(([a, b]) => [V + a + '.webp', V + b + '.webp']);
+async function antillaisSansAccompagnement(store) {
+  if (await store.get('_migr/antillaisSansAccompagnement1')) return false;
+  let n = 0;
+  for (const col of COLLECTIONS) for (const d of await store.list(col)) {
+    const avant = JSON.stringify(d.data); let apres = avant;
+    for (const [a, b] of REMPLACE2) apres = apres.split('"' + a + '"').join('"' + b + '"');
+    if (apres !== avant) { await store.set(col + '/' + d.id, JSON.parse(apres)); n++; }
+  }
+  await store.set('_migr/antillaisSansAccompagnement1', { at: new Date().toISOString(), n });
+  return n > 0;
+}
+for (const r of REMPLACE) { const x = REMPLACE2.find(([a]) => a === r[1]); if (x) r[1] = x[1]; }
+
 /* pour les listes écrites dans le code (vignettes Instagram des pages, etc.) */
 const vraie = src => (REMPLACE.find(([a]) => a === src) || [])[1] || src;
 
-module.exports = { antillaisPhotosReelles, vraie, REMPLACE };
+module.exports = { antillaisSansAccompagnement, antillaisPhotosReelles, vraie, REMPLACE };
