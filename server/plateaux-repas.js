@@ -245,6 +245,27 @@ async function initPlateauxRepas(store) {
   await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
   await require('./formule-midi-chinoise').platAuChoix(store);
   await semaineBoissonOfferte(store);
+  await indienNepalaisSansPerte(store);
+}
+/* Jean-Luc (2026-12-07) : « aucun plateau vendu à perte ». Les plateaux indien et népalais (25,90 € TTC) coûtaient plus cher
+   que leur prix de vente avec les plats achetés au partenaire + l'emballage (4,60 € HT). Nouveau prix d'achat enregistré = le
+   plateau le plus cher à composer (emballage compris), nouveau prix de vente = ce coût + 30 % au moins, arrondi en ,90.
+   Un prix déjà monté à la main au-dessus n'est pas baissé. Avant/après gardés dans le drapeau. Une fois. */
+const SANS_PERTE = {
+  'plateau-repas-palais-de-jaipur': { prixCents: 4090, coutCents: 3141 },
+  'plateau-repas-saveurs-de-katmandou': { prixCents: 4490, coutCents: 3439 },
+};
+async function indienNepalaisSansPerte(store) {
+  if (await store.get('_migr/plateauxIndNepSansPerte')) return;
+  const now = new Date().toISOString(), L = [];
+  for (const [id, v] of Object.entries(SANS_PERTE)) {
+    const p = await store.get('produits/' + id);
+    if (!p) continue;
+    const prixCents = Math.max(+p.prixCents || 0, v.prixCents);
+    L.push({ id, avant: { prixCents: p.prixCents, coutCents: p.coutCents ?? null }, apres: { prixCents, coutCents: v.coutCents } });
+    await store.set('produits/' + id, { ...p, prixCents, coutCents: v.coutCents, updatedAt: now });
+  }
+  await store.set('_migr/plateauxIndNepSansPerte', { at: now, changes: L });
 }
 /* Jean-Luc (2026-12-05), plateau de la semaine SEULEMENT : boisson sans alcool offerte, une au choix par plateau (« Choix de la
    boisson ») ; les boissons alcoolisées ne sont plus écrites dans la présentation (bloc de la page et fiche), mais restent à
@@ -2262,4 +2283,4 @@ async function antillaisAComposer2(store) {
   return !!p;
 }
 
-module.exports = { caseCreolePhotos3, caseCreole2Boudins, sansGateauEntier, antillaisRougail, MARCHE_CREOLE_SLUG, antillaisAComposer2, minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
+module.exports = { indienNepalaisSansPerte, SANS_PERTE, caseCreolePhotos3, caseCreole2Boudins, sansGateauEntier, antillaisRougail, MARCHE_CREOLE_SLUG, antillaisAComposer2, minimum3Plateaux, soleilPhotos, antillaisDeux, annulerAntillaisDeux, CASE_CREOLE_SLUG, SOLEIL_ACCRAS_SLUG, gamme8, annulerGamme8, MASQUES_8, prixEchelle, nouveauPrix, PHOTO_PAIN, vinsPlateaux, NEPALAIS_SLUG, HIMALAYA_GALERIE, ORIGINES, sansFaitMaison, DU_JOUR_SLUG, INDIEN_SLUG, LIBANAIS_SLUG, ESPAGNOL_SLUG, JAPONAIS_SLUG, MENTION_MICRO_ONDES, BISTROT_SLUG, FROIDS_SLUGS, PRESTIGE_SLUG, COMPOSES, SAC_SLUG, GROUPE_SAC, GROUPE_PAIN, matinHtml, GROUPES_ANTILLAIS, moisCle, moisLibelle, jourLibelle, horsDuMois, zoneHtml, BOISSONS, GROUPE_BOISSON, MIN_CMD, SLUG, PLATEAUX, RUBRIQUE, ANCIENS, ANTILLAIS, CHINOIS, achat, initPlateauxRepas };
