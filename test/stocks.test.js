@@ -567,3 +567,16 @@ test('stock à la voix : « plateaux sucrés », « desserts », « produits sal
   assert.equal(S.goutQuestion({ article: 'sucre' }).gout, undefined);
   assert.deepEqual(ids('du sucre'), ['suc']);
 });
+
+test('salé / sucré : baklavas, canelés, petits fours, mirlitons sucrés ; avis de l’IA puis choix à la main', () => {
+  const P = n => S.goutDe({ nom: n, categorie: 'plateauxCocktail', autresCats: ['congele'] });
+  for (const n of ['Plateau de baklavas', 'Plateau Mini Canelé de Bordeaux', 'Plateau Petits fours Art déco', 'Plateau Mirlitons symphonie', 'Plateau Aquarelle', 'Plateau Mini Tropézienne']) assert.equal(P(n), 'sucre', n);
+  for (const n of ['Plateau Canapés Saveurs des régions', 'Plateau Mini wraps', 'Plateau Assortiment de verrines salées', 'Plateau Petits fours salés']) assert.equal(P(n), 'sale', n);
+  /* l'IA l'emporte sur les mots, tant que le nom ne change pas ; la main l'emporte sur tout */
+  assert.equal(S.goutDe({ nom: 'Plateau gourmet chic', categorie: 'plateauxCocktail', goutIa: 'sucre', goutIaNom: 'Plateau gourmet chic' }), 'sucre');
+  assert.equal(S.goutDe({ nom: 'Plateau gourmet chic 2', categorie: 'plateauxCocktail', goutIa: 'sucre', goutIaNom: 'Plateau gourmet chic' }), 'sale');
+  assert.equal(S.goutDe({ nom: 'Plateau gourmet chic', categorie: 'plateauxCocktail', goutIa: 'sucre', goutIaNom: 'Plateau gourmet chic', gout: 'sale' }), 'sale');
+  const L = [{ id: 'a', nom: 'Symphonie', fournisseur: 'Metro', categorie: 'congele' }, { id: 'b', nom: 'Wraps', categorie: 'congele' }];
+  assert.match(S.promptGout(L), /a \| Symphonie \| Metro \| congele/);
+  assert.deepEqual(S.lireGout({ a: 'sucre', b: 'sale', z: 'sucre', c: 'bof' }, L), { a: 'sucre', b: 'sale' });
+});
