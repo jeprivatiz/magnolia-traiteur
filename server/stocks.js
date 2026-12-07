@@ -1033,6 +1033,20 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const b = await store.get('stockBons/' + req.params.id); if (!b) return res.status(404).send('Bon introuvable.');
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(documentBon(b, { R: await R0(), retour: '/admin#/stocks/mouvements' }));
   }));
+  /* Tableau du stock (Jean-Luc 2026-12-07) : les lignes affichées, en Excel */
+  A.post('/stocks/tableau/xlsx', sameSite, json, wrap(async (req, res) => {
+    const x = await contexte(), L = etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), art = new Map(x.art.map(a => [a.id, a]));
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 5000) : [], pos = new Map(ids.map((id, i) => [id, i]));
+    const P = (ids.length ? L.filter(l => pos.has(l.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id)) : L).filter(l => art.has(l.id));
+    const lignes = [['Produit', 'Catégorie', 'Quantité', 'Unité', 'Endroit(s)', 'Endroit habituel', 'Fournisseur', 'Prix d’achat HT', 'Salé / sucré', 'Photo', 'Manque']];
+    for (const l of P) {
+      const a = art.get(l.id), E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0), px = a.prixHt || l.prixHt || '';
+      const manque = [!l.vu && 'quantité', !a.emplacement && !E.length && 'endroit', !a.fournisseur && 'fournisseur', !px && 'prix', !a.photo && 'photo'].filter(Boolean).join(', ');
+      lignes.push([a.nom, catNom(a.categorie), l.vu ? l.enStock : '', a.unite, E.map(([e, n]) => `${e} : ${nb(n)}`).join(' · '), a.emplacement || '', [a.fournisseur, ...(a.fournisseurs || []).slice(1)].filter(Boolean).join(', '), px, l.gout === 'sucre' ? 'sucré' : l.gout === 'sale' ? 'salé' : '', a.photo ? 'oui' : 'non', manque]);
+    }
+    res.set('Cache-Control', 'no-store').set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="stock-${aujourdhui()}.xlsx"`)
+      .send(ecrireXlsx([{ nom: 'Stock', largeurs: [40, 24, 10, 12, 30, 18, 22, 14, 12, 8, 30], lignes }]));
+  }));
   A.get('/stocks/inventaire', wrap(async (req, res) => {
     const x = await contexte(), L = etat({ articles: x.art, bons: x.bons, cmd: x.cmd }), type = ['entreprise', 'marchandises'].includes(req.query?.type) ? req.query.type : 'tout';
     if (req.query?.format === 'xlsx') return res.set('Cache-Control', 'no-store').set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').set('Content-Disposition', `attachment; filename="inventaire-${type}-${aujourdhui()}.xlsx"`).send(xlsxInventaire(L, { type, aujourdhui: aujourdhui() }));
