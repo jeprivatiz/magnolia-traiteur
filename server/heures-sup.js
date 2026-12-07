@@ -680,12 +680,16 @@ function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)s
   $('#gok').disabled=!!manque;$('#gmsg2').className=manque||G.plusieurs?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':G.plusieurs?'Vous avez cité plusieurs jours : cette fiche est pour le '+dateLong(j.date)+'. Après l’enregistrement, touchez « Déclarer un autre jour » pour les suivants.':'';
   parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', '+P.map(function(p){return 'de '+hDit(p.debut)+' à '+hDit(p.fin)}).join(', puis ')+', soit '+(P.length>1?'au total ':'')+duree(c.mins).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':libre?'Travail : '+$('#quoi').value.trim()+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+(G.mains?'Si tout est juste, dites valider.':'Si tout est juste, touchez Oui, enregistrer.'));
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
-function ouvrir(){G.relu=false;G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();poser();
- if(window.MGEcoute)MGEcoute.dispo().then(function(ok){$('#gmains').hidden=!ok})}
+/* iPhone (Jean-Luc, 2026-12-07 : « elle me demande quel jour, je réponds, il ne se passe rien ») : la dictée du clavier demande de toucher 🎤 à chaque fois.
+   Quand l'écoute Google est branchée, l'appli écoute donc toute seule dès l'ouverture (mains libres) et passe aux questions suivantes d'elle-même. */
+G.ecouteOk=false;if(window.MGEcoute)MGEcoute.dispo().then(function(ok){G.ecouteOk=!!ok;$('#gmains').hidden=!ok});
+function ouvrir(){G.relu=false;G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();
+ if(G.ecouteOk&&D.clavier&&!G.mains){mainsDemarrer(false)}
+ poser();$('#gmains').hidden=!G.ecouteOk}
 /* mains libres (public/js/ecoute.js, Google) : le micro reste ouvert, « question suivante » passe à la suite, « valider » enregistre */
 G.mains=false;
-function mainsEtat(e,m){var T={pause:'⏸ En pause. ',ecoute:'🟢 Je vous écoute…',entend:'🎙️ Je vous entends…',ecrit:'✍️ J’écris…',parle:'🔊 Je parle…',erreur:'⚠️ ',arret:''},el=$('#gmainsEtat');el.hidden=!G.mains&&e!=='erreur';el.textContent=(T[e]||'')+(m||'');el.classList.toggle('pause',e==='pause');if(e==='arret'&&G.mains){G.mains=false;majMains()}}
-function majMains(){var b=$('#gmains');b.textContent=G.mains?'⏹ Arrêter les mains libres':'🗣️ Mains libres : répondre sans toucher l’écran';b.classList.toggle('on',G.mains);$('#gmainsAide').hidden=!G.mains;if(window.MGEcoute)$('#gmainsAide').textContent='Répondez à voix haute, puis dites « '+MGEcoute.motDe('suivant')+' ». À la fin, dites « '+MGEcoute.motDe('valider')+' ». Pour finir : « '+MGEcoute.motDe('arret')+' ».';$('#gmic').hidden=G.mains}
+function mainsEtat(e,m){if(e==='entend'||e==='ecrit')clearTimeout(G.suite);var T={pause:'⏸ En pause. ',ecoute:'🟢 Je vous écoute…',entend:'🎙️ Je vous entends…',ecrit:'✍️ J’écris…',parle:'🔊 Je parle…',erreur:'⚠️ ',arret:''},el=$('#gmainsEtat');el.hidden=!G.mains&&e!=='erreur';el.textContent=(T[e]||'')+(m||'');el.classList.toggle('pause',e==='pause');if(e==='arret'&&G.mains){G.mains=false;majMains()}}
+function majMains(){var b=$('#gmains');b.textContent=G.mains?'⏹ Arrêter les mains libres':'🗣️ Mains libres : répondre sans toucher l’écran';b.classList.toggle('on',G.mains);$('#gmainsAide').hidden=!G.mains;if(window.MGEcoute)$('#gmainsAide').textContent='Répondez simplement à voix haute : je passe toute seule à la question suivante. À la fin, dites « '+MGEcoute.motDe('valider')+' ». Pour finir : « '+MGEcoute.motDe('arret')+' ».';$('#gmic').hidden=G.mains}
 $('#gmainsEtat').addEventListener('click',function(){if(window.MGEcoute&&MGEcoute.enPause){if(window.MGVoix)MGVoix.debloquer();MGEcoute.reprendre()}});
 function mainsStop(){var a=G.mains;G.mains=false;if(a&&window.MGEcoute)MGEcoute.arreter();majMains();$('#gmainsEtat').hidden=true}
 function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),r=c.reste;
@@ -695,9 +699,13 @@ function mainsTexte(t){if(!G.ouvert||!G.mains)return;var c=MGEcoute.commande(t),
  if(c.cmd==='precedent'){$('#gprec').click();return}
  if(c.cmd==='annuler'){$('#grep').value='';majX();gmsg('J’ai effacé : redites votre réponse.');return}
  var v=($('#grep').value+' '+(c.cmd?r:t)).replace(/\\s+/g,' ').trim();$('#grep').value=v;majX();
- if(c.cmd==='suivant'||c.cmd==='valider')suivant();else gmsg('✅ Noté. Dites « '+MGEcoute.motDe('suivant')+' » quand vous avez fini.')}
-$('#gmains').addEventListener('click',function(){if(G.mains){mainsStop();return}if(window.MGVoix)MGVoix.debloquer();stopEcoute();G.mains=true;majMains();
- MGEcoute.demarrer({texte:mainsTexte,etat:mainsEtat,silence:1800}).then(function(ok){if(!ok){G.mains=false;majMains();return}parler($('#grecap').hidden?Q[G.i].dit:'Je vous écoute.')})});
+ if(c.cmd==='suivant'||c.cmd==='valider'){suivant();return}
+ /* pas besoin de dire « question suivante » : après un court silence, on passe tout seul (plus long pour le travail et l'observation) */
+ var court=G.i<2||(G.i===3&&/^(non|rien|aucune?|pas d.observation)[.! ]*$/i.test(v)),i0=G.i;gmsg('✅ Noté : « '+v+' ». '+(court?'Je passe à la suite…':'Continuez si besoin : je passe à la suite dans quelques secondes.'));
+ clearTimeout(G.suite);G.suite=setTimeout(function(){if(G.ouvert&&G.mains&&G.i===i0&&$('#grecap').hidden)suivant()},court?1500:4000)}
+function mainsDemarrer(relire){if(window.MGVoix)MGVoix.debloquer();stopEcoute();G.mains=true;majMains();if(document.activeElement)document.activeElement.blur();
+ return MGEcoute.demarrer({texte:mainsTexte,etat:mainsEtat,silence:1800}).then(function(ok){if(!ok){G.mains=false;majMains();if(G.ouvert&&D.clavier)gmsg(D.AIDE);return}if(relire)parler($('#grecap').hidden?Q[G.i].dit:'Je vous écoute.')})}
+$('#gmains').addEventListener('click',function(){if(G.mains){mainsStop();if(G.ouvert&&D.clavier){gmsg(D.AIDE);D.ouvrirClavier($('#grep'))}return}mainsDemarrer(true)});
 function fermer(){mainsStop();G.ouvert=false;clearTimeout(G.suite);stopEcoute();if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();$('#guide').hidden=true;document.body.classList.remove('fige')}
 $('#guideGo').addEventListener('click',ouvrir);
 $('#gquit').addEventListener('click',fermer);
