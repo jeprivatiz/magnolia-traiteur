@@ -83,3 +83,8 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - public/site/c/couscous-supplements/oeufs.webp : https://commons.wikimedia.org/wiki/File:Boiled_Egg_-_Crossection.jpg (Ramesh NG, CC BY-SA 2.0)
 - public/site/c/couscous-supplements/barquette-2.webp : photo envoyée par Jean-Luc (remplace la photo Commons de SKopp)
 - Photos envoyées par Jean-Luc : couscous-formules/couscous-1-viande.webp, couscous-2-viandes.webp (+ vidéos animées public/site/v/produits/couscous-1-viande.mp4, couscous-2-viandes.mp4 faites à partir de ces photos), cave/gris-de-boulaouane.webp.
+
+## Équipe de La maison (2026-12-07) — photos provisoires en attendant les vraies
+- Stéphanie de Campos, directrice administrative : Pexels 38375445 (femme brune en blazer, recadrée, noir et blanc) → public/site/equipe/stephanie-de-campos.webp
+- Liam Bernard, président : Pexels 30522891 (jeune homme en veste sombre, recadré, noir et blanc) → public/site/equipe/liam-bernard.webp
+Remplaçables dans Back-office › Photos & textes du site › « La maison : vos interlocuteurs ».
