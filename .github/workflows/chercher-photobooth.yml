@@ -18,8 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Téléchargement
         env:
-          IDS: "30697529 29912549 29912631 7337245 7337238 7337252 6519531 6519525 6519606 6519790 7080879 7080871 7119986 39443602 9706421 6111509 6111507"
-          QUAL: "sd"
+          IDS: "6225145 6519606 6519525 6519790 7119986 7337245 7337252 6396064 6519491"
+          QUAL: "hd"
         run: |
           mkdir -p tmp-pb && cd tmp-pb
           if [ "$QUAL" = "sd" ]; then TAILLES="sd_960_540 sd_540_960 sd_640_360 sd_360_640 sd_506_270"; else TAILLES="hd_1920_1080 hd_1080_1920 uhd_2560_1440 hd_1280_720"; fi
@@ -33,10 +33,12 @@ jobs:
             done
             [ -z "$ok" ] && echo "$id introuvable" >> trouves.txt
           done
+          curl -fsSL -A "Mozilla/5.0" -o 30697529.mp4 https://videos.pexels.com/video-files/30697529/13134904_2560_1440_25fps.mp4 || echo "30697529 échec" >> trouves.txt
+          curl -fsSL -A "Mozilla/5.0" -o 39443602.mp4 https://videos.pexels.com/video-files/39443602/16797932_1440_2560_30fps.mp4 || echo "39443602 échec" >> trouves.txt
           cat trouves.txt; du -sh .
       - name: Enregistrer
         run: |
           git config user.name "magnolia-bot"
           git config user.email "magnolia-bot@users.noreply.github.com"
           git add tmp-pb
-          git commit -m "Aperçus photobooth (temporaire)" && git push
+          git commit -m "Vidéos photobooth HD (temporaire)" && git push
