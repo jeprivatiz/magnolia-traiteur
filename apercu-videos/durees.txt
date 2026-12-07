@@ -1,0 +1,14 @@
+7572012 10.560000
+7572022 10.400000
+7572025 14.480000
+7571883 11.960000
+7572027 11.600000
+7572016 10.880000
+25.000000
+total 3160
+drwxr-xr-x  2 runner runner    4096 Dec  7 02:26 .
+drwxr-xr-x 13 runner runner    4096 Dec  7 02:25 ..
+-rw-r--r--  1 runner runner   20333 Dec  7 02:26 fond-apero-tel.jpg
+-rw-r--r--  1 runner runner 1056876 Dec  7 02:26 fond-apero-tel.mp4
+-rw-r--r--  1 runner runner   37551 Dec  7 02:26 fond-apero.jpg
+-rw-r--r--  1 runner runner 2102858 Dec  7 02:26 fond-apero.mp4
