@@ -4523,3 +4523,33 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 @media (prefers-reduced-motion: reduce) { .stk-mic.avous .stk-mic-i { animation: none; } }
 
 .stk-vq { margin: 0 0 6px; font-style: italic; }
+
+/* 📊 Tableau du stock (Jean-Luc 2026-12-07) */
+.stk-tb-filtres { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 12px; align-items: end; margin: 10px 0; }
+.stk-tb-filtres label { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; min-width: 0; }
+.stk-tb-qq { grid-column: span 2; }
+.stk-tb-act { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
+.stk-tb-res { margin: 6px 0; font-size: .9rem; }
+.stk-tb-tw { max-height: 72vh; overflow: auto; border: 1px solid #e3dccd; border-radius: 10px; }
+.stk-tb { border-collapse: separate; border-spacing: 0; min-width: 980px; font-size: .88rem; }
+.stk-tb thead th { position: sticky; top: 0; z-index: 2; background: #f3eee3; text-align: left; padding: 8px 6px; white-space: nowrap; }
+.stk-tb td { padding: 4px 6px; border-bottom: 1px solid #eee6d8; vertical-align: middle; background: #fff; }
+.stk-tb td:nth-child(2), .stk-tb th:nth-child(2) { position: sticky; left: 0; z-index: 1; }
+.stk-tb thead th:nth-child(2) { z-index: 3; }
+.stk-tb .stk-tb-nom { min-width: 190px; max-width: 260px; box-shadow: 1px 0 0 #eee6d8; }
+.stk-tb .stk-tb-nom small { display: block; font-size: .75rem; }
+.stk-tb .stk-img { width: 38px; height: 38px; font-size: 16px; border-radius: 6px; object-fit: cover; }
+.stk-tb .stk-tb-rep { opacity: .55; }
+.stk-tb input, .stk-tb select { width: 100%; min-width: 0; padding: 6px 8px; font-size: .88rem; min-height: 36px; }
+.stk-tb-q { width: 90px; } .stk-tb-e { min-width: 150px; } .stk-tb-u { min-width: 120px; } .stk-tb-f { min-width: 150px; } .stk-tb-p { width: 90px; } .stk-tb-g { min-width: 120px; }
+.stk-tb td.stk-tb-vide { background: #fdecea; }
+.stk-tb td.stk-tb-vide input, .stk-tb td.stk-tb-vide select { border-color: #e2a199; background: #fff8f7; }
+.stk-tb tr.stk-tb-modif td { background: #fff8e1; }
+.stk-tb tr.stk-tb-modif td.stk-tb-nom { box-shadow: inset 4px 0 0 var(--or, #b8913a), 1px 0 0 #eee6d8; }
+.stk-tb-bar { position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); bottom: 12px; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 12px auto 0; padding: 10px 14px; background: #1f4d36; color: #fff; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: 520px; }
+.stk-tb-bar.cache { display: none; }
+@media (max-width: 700px) { .stk-tb-qq { grid-column: 1 / -1; } .stk-tb-filtres { grid-template-columns: 1fr 1fr; } .stk-tb-tw { max-height: 65vh; } }
+.stk-tb-bar .btn.ghost { color: #fff; border-color: rgba(255,255,255,.6); background: transparent; }
+@media (max-width: 700px) { .stk-tb-bar { padding: 8px 10px; gap: 8px; flex-wrap: nowrap; font-size: .9rem; } .stk-tb-bar .btn { padding: 8px 12px; min-height: 0; white-space: nowrap; } }
+.stk-tb-box { padding-bottom: 90px; }
+@media (max-width: 700px) { .stk-tb .stk-tb-nom { min-width: 120px; max-width: 140px; font-size: .82rem; } .stk-tb .stk-tb-nom small { display: none; } .stk-tb-ph { display: none; } .stk-tb th:first-child { display: none; } }
