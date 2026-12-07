@@ -1,8 +1,6 @@
-12350360 https://videos.pexels.com/video-files/12350360/12350360-hd_1920_1080_24fps.mp4
-12350369 https://videos.pexels.com/video-files/12350369/12350369-hd_1920_1080_24fps.mp4
-12350353 https://videos.pexels.com/video-files/12350353/12350353-hd_1920_1080_24fps.mp4
-12350359 https://videos.pexels.com/video-files/12350359/12350359-hd_1920_1080_24fps.mp4
-12350372 https://videos.pexels.com/video-files/12350372/12350372-hd_1920_1080_24fps.mp4
-12350380 https://videos.pexels.com/video-files/12350380/12350380-hd_1920_1080_24fps.mp4
-12350351 https://videos.pexels.com/video-files/12350351/12350351-hd_1920_1080_24fps.mp4
-12350354 https://videos.pexels.com/video-files/12350354/12350354-hd_1920_1080_24fps.mp4
+6396168 https://videos.pexels.com/video-files/6396168/6396168-hd_2048_864_25fps.mp4
+6396163 https://videos.pexels.com/video-files/6396163/6396163-hd_2048_864_25fps.mp4
+6396296 https://videos.pexels.com/video-files/6396296/6396296-hd_2048_864_25fps.mp4
+6396213 https://videos.pexels.com/video-files/6396213/6396213-hd_2048_864_25fps.mp4
+12350371 https://videos.pexels.com/video-files/12350371/12350371-hd_1920_1080_24fps.mp4
+6657862 https://videos.pexels.com/video-files/6657862/6657862-hd_1920_1080_30fps.mp4
