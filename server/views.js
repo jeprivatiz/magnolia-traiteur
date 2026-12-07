@@ -1597,10 +1597,13 @@ function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique'
   /* fond « barman » de La cave de Magnolia (Jean-Luc, 2026-12-07) : barman en nœud papillon derrière son bar, lors d'une réception chic,
      qui prépare un cocktail élaboré et le sert ; vraie vidéo en gris très clair derrière toute la page (sources data/credits-videos-cave.md).
      Même mécanique que /grand-large, /plateaux-repas et /entreprises : div .mer-fond + video[data-mer] (public/js/site.js) ; fondu d'arrivée automatique (site.css). */
-  const cave = r?.slug === 'boissons' && path === '/boissons';
-  const FB = '/site/v/cave/fond-bar';
-  const fondCave = cave ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FB}.jpg"><source src="${FB}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FB}.mp4?v=1" type="video/mp4"></video></div>` : '';
-  if (cave) bodyClass = (bodyClass ? bodyClass + ' ' : '') + 'page-cave';
+  /* même fond vidéo pour Les indispensables (un DJ sur ses platines) et Musique & spectacles (une DJ femme sur ses platines),
+     Jean-Luc 2026-12-07 : noir et blanc / gris clair, au ralenti, fondu d'arrivée ; sources data/credits-videos-dj.md */
+  const FONDS_RUB = { boissons: ['/site/v/cave/fond-bar', 'page-cave'], indispensables: ['/site/v/musique/fond-dj', 'page-cave page-dj'], 'musique-animations': ['/site/v/musique/fond-dj-femme', 'page-cave page-dj'] };
+  const fr = r && path === '/' + r.slug ? FONDS_RUB[r.slug] : null;
+  const FB = fr?.[0];
+  const fondCave = fr ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FB}.jpg"><source src="${FB}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FB}.mp4?v=1" type="video/mp4"></video></div>` : '';
+  if (fr) bodyClass = (bodyClass ? bodyClass + ' ' : '') + fr[1];
   /* fond « soirée dansante » de la boutique (Jean-Luc, 2026-12-07) : gens bien habillés à une soirée chic, ambiance corporate,
      en gris très clair derrière toute la page, comme /grand-large, /plateaux-repas et /entreprises (.mer-fond + video[data-mer], public/js/site.js).
      Sources : data/credits-videos-boutique.md. Le fondu d'arrivée de 2 s est automatique (fin de public/css/site.css). */
