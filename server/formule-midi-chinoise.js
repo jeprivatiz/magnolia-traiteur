@@ -59,7 +59,7 @@ function sousPhoto(boissons, commande, mention) {
     '- **Accompagnement au choix** : riz cantonais ou nouilles sautées aux légumes',
     '- **Dessert au choix** : salade de fruits frais ou litchis au sirop',
     ...boissons, '',
-    'Livré dans un plateau individuel fermé, avec baguettes, fourchette, serviette et lingette.',
+    'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, baguettes, fourchette, serviette et lingette.',
     commande];
 }
 

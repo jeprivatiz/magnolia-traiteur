@@ -30,7 +30,7 @@ const PLATEAUX = [
         'Cuire les samossas surgelés au four le matin, refroidir. Raïta en ramequin fermé.'],
       ['Plat', 'Palak paneer (épinards et fromage frais indien aux épices douces), riz basmati au cumin', 340,
         [['Paneer en dés', 70, 'g', 1400], ['Épinards hachés surgelés', 110, 'g', 250], ['Base oignon, tomate, crème et épices', 30, 'g', 600], ['Riz basmati (poids sec)', 55, 'g', 250], ['Graines de cumin et huile', 3, 'g', 1500]],
-        'Cuire le palak paneer la veille, refroidir en cellule. Riz cuit, refroidi, cumin revenu à l’huile. Dresser dans la barquette micro-ondable.'],
+        'Cuire le palak paneer la veille, refroidir en cellule. Riz cuit, refroidi, cumin revenu à l’huile. Dresser dans le bol kraft micro-ondable.'],
       ['Dessert', '2 gulab jamun au sirop parfumé à la cardamome', 70, [['Gulab jamun (35 g)', 2, 'pièce', 35]], 'En pot fermé, avec un peu de sirop.'],
       ['Pain', 'Naan nature', 70, [['Naan nature', 1, 'pièce', 45]], 'Réchauffé avec le plat ou mangé tel quel ; en sachet individuel.'],
     ] },
@@ -58,7 +58,7 @@ const PLATEAUX = [
         'Cuire les accras le matin, refroidir. Sauce chien en ramequin fermé.'],
       ['Plat', 'Colombo de légumes (patate douce, christophine, giraumon, pois chiches) au lait de coco, riz aux haricots rouges et bananes plantain poêlées', 380,
         [['Patate douce', 60, 'g', 200], ['Christophine', 40, 'g', 350], ['Giraumon (potiron)', 40, 'g', 250], ['Pois chiches cuits', 40, 'g', 250], ['Sauce colombo (lait de coco, oignon, épices)', 40, 'ml', 500], ['Riz long (poids sec)', 50, 'g', 250], ['Haricots rouges cuits', 30, 'g', 250], ['Banane plantain mûre', 60, 'g', 300]],
-        'Cuire le colombo la veille, refroidir en cellule. Riz cuit avec les haricots rouges. Bananes plantain en tranches, poêlées le matin. Dresser dans la barquette micro-ondable.'],
+        'Cuire le colombo la veille, refroidir en cellule. Riz cuit avec les haricots rouges. Bananes plantain en tranches, poêlées le matin. Dresser dans le bol kraft micro-ondable.'],
       ['Dessert', 'Part de flan coco maison', 100, [['Flan coco (part de 100 g, fabrication maison)', 1, 'pièce', 80]], 'Démouler, couper en parts, en pot fermé.'],
     ] },
   { slug: 'plateau-repas-luberon', nom: 'Plateau Luberon', origine: 'français', prix: 2490, regime: 'vegetarien', temperature: 'froid',
@@ -82,7 +82,7 @@ const PLATEAUX = [
     elements: [
       ['Entrée', 'Houmous et taboulé libanais', 140,
         [['Houmous', 60, 'g', 600], ['Taboulé libanais (traiteur)', 80, 'g', 700]],
-        'Houmous en ramequin fermé, filet d’huile d’olive ; taboulé dans son compartiment.'],
+        'Houmous en ramequin fermé, filet d’huile d’olive ; taboulé dans son bol kraft.'],
       ['Plat', '4 falafels, 2 feuilles de vigne au riz, salade de boulgour à la tomate, sauce tahiné et crudités', 290,
         [['Falafels surgelés (20 g)', 4, 'pièce', 15], ['Feuilles de vigne au riz', 2, 'pièce', 20], ['Salade de boulgour à la tomate', 110, 'g', 600], ['Sauce tahiné', 30, 'g', 800], ['Crudités (tomate, concombre, radis)', 50, 'g', 250]],
         'Falafels cuits au four le matin, refroidis. Boulgour, falafels, feuilles de vigne, crudités ; sauce tahiné en ramequin.'],
@@ -100,7 +100,7 @@ const PLATEAUX = [
         'Cuire les nems au four le matin, refroidir. Salade et menthe à côté ; sauce en ramequin fermé.'],
       ['Plat', 'Tofu sauté aux légumes croquants et champignons noirs, sauce soja-gingembre, riz parfumé', 360,
         [['Tofu ferme', 90, 'g', 600], ['Brocoli', 50, 'g', 300], ['Poivron', 30, 'g', 300], ['Pois gourmands', 30, 'g', 700], ['Champignons noirs réhydratés', 20, 'g', 1200], ['Sauce soja, gingembre et huile de sésame', 20, 'ml', 500], ['Riz jasmin (poids sec)', 60, 'g', 220]],
-        'Tofu en dés doré au wok, légumes saisis croquants, sauce ; refroidir en cellule. Riz cuit, refroidi. Dresser dans la barquette micro-ondable.'],
+        'Tofu en dés doré au wok, légumes saisis croquants, sauce ; refroidir en cellule. Riz cuit, refroidi. Dresser dans le bol kraft micro-ondable.'],
       ['Dessert', 'Salade de litchis et mangue', 100, [['Litchis au sirop égouttés', 50, 'g', 500], ['Mangue en dés surgelée', 50, 'g', 500]], 'En pot fermé.'],
     ] },
 ];
@@ -115,12 +115,12 @@ function ficheTechnique(d, emballage = EMBALLAGE) {
       ingredients: ingr.map(([n, qte, unite, prixCents]) => ({ nom: n, qte, unite, prixCents })) })),
     emballageCents: emballage, moMinutes: MO_MIN, tauxHoraireCents: TAUX, tempsPrepa: '8 min par plateau (hors cuissons faites à l’avance)',
     conservation: chaud
-      ? 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison. À réchauffer chez le client : barquette du plat 2 minutes au micro-ondes, couvercle entrouvert. À consommer le jour de la livraison.'
+      ? 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison. À réchauffer chez le client : bol du plat 2 minutes au micro-ondes, couvercle retiré. À consommer le jour de la livraison.'
       : 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison. Prêt à déguster, rien à réchauffer. À consommer le jour de la livraison.',
     assemblage: [
       'Travailler sur un plan de travail propre et désinfecté, avec gants et charlotte ; ' + (d.regime === 'vegan' ? 'plateau VÉGAN : ustensiles et bacs réservés, aucun produit animal (ni beurre, ni crème, ni œuf, ni miel).' : 'plateau VÉGÉTARIEN : aucune viande, aucun poisson, aucune gélatine.'),
       'Peser chaque élément selon le grammage de la fiche.',
-      chaud ? 'Plat chaud dans la barquette micro-ondable ; entrée, dessert et sauces dans leurs compartiments ou ramequins fermés.' : 'Dresser chaque élément dans son compartiment ; sauces et vinaigrettes à part, en ramequin fermé.',
+      chaud ? 'Plat chaud dans le bol kraft micro-ondable ; entrée, dessert et sauces dans leurs bols kraft ou ramequins fermés.' : 'Dresser chaque élément dans son bol kraft (entrée 500 ml, plat 500 ml, accompagnement 750 ml), le dessert en barquette kraft ; sauces et vinaigrettes à part, en ramequin fermé.',
       `Fermer le plateau et coller l’étiquette : nom du plateau, « ${d.regime === 'vegan' ? 'Végan' : 'Végétarien'} »${chaud ? ', « À réchauffer »' : ''}, date de fabrication, date limite, allergènes.`,
       'Ranger en chambre froide entre 0 °C et +3 °C jusqu’au départ en caisse frigorifique.'],
     remarques: 'ESTIMATIONS : grammages et prix HT des ingrédients proposés par Claude d’après les prix grossistes courants. À corriger avec vos vrais prix d’achat.',
@@ -153,7 +153,7 @@ async function creerPlateauxVegetariens(store) {
         sousPhoto: [d.accroche, '', ...(chaud ? ['**🔥 ' + PR.MENTION_MICRO_ONDES + '.**', ''] : []), ...d.elements.map(ligne), ...boissons, '',
           regimeTxt,
           `Environ ${poidsTotal(d)} g par plateau. ${chaud ? 'Le plat se réchauffe 2 minutes au micro-ondes.' : 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.'}`,
-          'Livré dans un plateau individuel fermé, avec ' + (d.origine === 'chinois' ? 'baguettes, ' : '') + 'couverts, serviette et condiments.',
+          'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, ' + (d.origine === 'chinois' ? 'baguettes, ' : '') + 'couverts, serviette et condiments.',
           commande],
         sousPhotoAuto: false,
         photos: d.photos.map(([id, alt]) => ({ src: pexels(id), alt })), photosOrigine: [],

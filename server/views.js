@@ -1383,7 +1383,7 @@ const LP_PLATEAUX = {
     ['🚚', 'Livraison offerte', 'Dès 3 plateaux ou 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
     ['🕙', 'Livré entre 10 h et 12 h', 'Vous choisissez votre créneau : 10 h – 11 h ou 11 h – 12 h. Livraison en caisses frigorifiques pour garder la fraîcheur.'],
-    ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
+    ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain, chacun dans son bol kraft : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
     /* Jean-Luc (2026-12-02) : à la place de la caisse réfrigérée, montrer qu'il n'y a pas que du français */
     ['🌍', 'Le tour du monde à midi', 'Pas que du français : chinois, libanais, antillais, indien… Changez de saveurs chaque jour avec nos plateaux du monde.'],
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
@@ -1397,10 +1397,11 @@ const LP_PLATEAUX = {
   avis: ['mt_45992', 'mt_28562', 'mt_26529', 'mt_41879', 'mt_24244', 'mt_41660'],
   avisTitre: 'Les entreprises nous font confiance',
   equipe: {
-    photo: '/site/v/accueil/plateaux-repas.jpg',
+    photo: '/site/c/plateaux-repas/bols-kraft/bol-kraft-plat-poulet-riz.webp', /* bols kraft (Jean-Luc, 2026-12-07) : plus de plateau à compartiments */
+    photoAlt: 'Bol kraft de poulet sauté aux poivrons et riz, prêt à être livré',
     surtitre: 'Pour vos équipes',
     titre: 'Le déjeuner de réunion, sans souci',
-    texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, présenté dans un plateau individuel fermé, avec couverts, serviette et condiments.', 'Devis immédiat, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
+    texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, servi dans des bols kraft à couvercle transparent et réuni dans un coffret kraft Magnolia, avec couverts, serviette, condiments et la carte du menu.', 'Devis immédiat, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
     points: ['Un plateau végétarien, le Jardin potager', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
@@ -1408,7 +1409,8 @@ const LP_PLATEAUX = {
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol et japonais) et notre plateau de fruits de mer. Les autres plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, dans le créneau que vous choisissez à la commande : entre 10 h et 11 h, ou entre 11 h et 12 h. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
-    ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, en barquette prévue pour.'],
+    ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, dans son bol kraft, couvercle retiré.'],
+    ['Comment sont présentés les plateaux ?', 'Chaque plat a son bol kraft à couvercle transparent : l’entrée en bol de 500 ml, la viande ou le poisson en 500 ml, l’accompagnement en 750 ml, et le dessert dans une barquette kraft. Le tout est réuni dans un coffret kraft Magnolia, avec couverts, serviette, condiments et la carte du menu. Un vrai repas, loin du plateau de cantine.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 3 plateaux ou 100 € de commande. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec nos plateaux chinois (Jardin de Canton et Panier de Bambou). Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
@@ -1542,7 +1544,7 @@ function pagePlateaux(c, r) {
     <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
-  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, 'Plateau repas Magnolia : volaille sauce crème, flan de légumes, tarte fine aux pommes et pain')}</div>
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, E.photoAlt || 'Plateau repas Magnolia')}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
   const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
@@ -1567,11 +1569,37 @@ function pagePlateaux(c, r) {
      Même mécanique que la mer : div .mer-fond + video[data-mer] (public/js/site.js), image seule si animations réduites ou économie de données. */
   const FL = '/site/v/livraison/fond-livraison-2'; /* sans logo incrusté (Jean-Luc, 2026-12-07 : le logo « tremble », « fait trop IA ») */
   const fondLivr = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FL}.jpg"><source src="${FL}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FL}.mp4?v=1" type="video/mp4"></video></div>`;
-  const body = `${fondLivr}${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
+  const body = `${fondLivr}${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${bolsKraftHtml(tel, R, ancre)}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, /* aperçu quand on envoie le lien (SMS, WhatsApp, e-mail) : photo de plateau 1200 × 630, ?v= pour que les applications reprennent la nouvelle image (Jean-Luc, 2026-12-01) */
     image: logoExiste(PARTAGE_PLATEAUX) ? versionne(PARTAGE_PLATEAUX) : (r.bandeauPoster || r.photoAccueil || r.photo), bodyClass: 'page-lp page-lpp page-livr', schema,
     scripts: `<script src="/vendor/maplibre/maplibre-gl.js" defer></script><script src="/js/zone-plateaux.js?v=${V}" defer></script>` });
+}
+
+/* Cadre « bols kraft » de la page Plateaux repas (Jean-Luc, 2026-12-07) : fini les plateaux à compartiments (« trop cantine »),
+   chaque plat dans son bol kraft à couvercle transparent, réunis dans un coffret kraft au logo. Contenances choisies avec
+   Jean-Luc ; bols pas encore achetés, donc aucune marque. Photos Pexels d'exemple (data/credits-photos-bols-kraft.md),
+   à remplacer par ses photos quand les bols seront arrivés. Styles « lbk- » dans site.css. */
+const BOLS_KRAFT = [
+  ['L’entrée', 'bol kraft de 500 ml'],
+  ['La viande ou le poisson', 'bol kraft de 500 ml'],
+  ['L’accompagnement', '300 g, en bol kraft de 750 ml'],
+  ['Le dessert', 'barquette kraft d’environ 750 ml, pour une belle part de tarte'],
+];
+function bolsKraftHtml(tel, R, ancre) {
+  const D = '/site/c/plateaux-repas/bols-kraft/';
+  return `<section class="wrap lbk" id="bols-kraft" aria-label="Nos bols kraft">
+  <div class="lbk-ph">
+    <img class="lbk-g" src="${D}bol-kraft-plat-boeuf-riz.webp" alt="Plat chaud et riz dans un bol kraft" loading="lazy" width="1600" height="1067">
+    <img src="${D}barquette-kraft-salade.webp" alt="Salade composée dans une barquette kraft" loading="lazy" width="1600" height="2065">
+    <img src="${D}sac-kraft-barquette.webp" alt="Barquette kraft glissée dans un sac kraft" loading="lazy" width="1600" height="2400">
+  </div>
+  <div class="lbk-t"><p class="eyebrow">Fini le plateau de cantine</p><h2>Chaque plat dans son bol kraft</h2>
+    <p>Nos plateaux repas arrivent comme un coffret : chaque plat a son propre bol kraft, fermé par un couvercle transparent, pour voir tout de suite ce qu’il y a dedans. Rien ne se mélange, tout reste beau jusqu’au déjeuner.</p>
+    <ul class="lbk-l">${BOLS_KRAFT.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('')}</ul>
+    <p>Le tout réuni dans un coffret kraft Magnolia, avec couverts, serviette, condiments et la carte du menu. Les plats à réchauffer passent 2 minutes au micro-ondes, dans leur bol, couvercle retiré.</p>
+    <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div>
+</section>`;
 }
 
 /* Petit pavé « Menu de Noël » (Jean-Luc, 2026-11-28) : un sapin dont les guirlandes scintillent, de la neige qui tombe,

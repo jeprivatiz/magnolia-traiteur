@@ -81,7 +81,7 @@ const elementVide = (titre = '', nom = '', ingr = []) => ({ titre, nom, grammes:
 const ASSEMBLAGE = [
   'Travailler sur un plan de travail propre et désinfecté, avec gants et charlotte ; sortir les préparations de la chambre froide au dernier moment.',
   'Peser chaque élément selon le grammage de la fiche.',
-  'Dresser chaque élément dans son compartiment ; sauces et vinaigrettes à part, en ramequin fermé.',
+  'Dresser chaque élément dans son bol kraft (entrée 500 ml, plat 500 ml, accompagnement 750 ml), le dessert en barquette kraft ; sauces et vinaigrettes à part, en ramequin fermé.',
   'Fermer le plateau et coller l’étiquette : nom du plateau, date de fabrication, date limite, allergènes.',
   'Ranger en chambre froide entre 0 °C et +3 °C jusqu’au départ en caisse frigorifique.',
 ];
