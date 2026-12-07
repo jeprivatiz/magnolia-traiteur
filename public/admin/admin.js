@@ -6967,7 +6967,7 @@
   const nomFichier = u => decodeURIComponent(u.split('/').pop()).replace(/(\.\w+)\.\1$/, '$1');
   /* vignette : le nom donné à l'image (Jean-Luc, 2026-11-27) en gras, le nom du fichier en petit dessous ;
      sur la page Médiathèque, une case à cocher dans le coin pour supprimer plusieurs images d'un coup */
-  const vignette = (x, tag, coches) => `<${tag} class="mt${coches?.has(x.url) ? ' sel' : ''}" ${tag === 'a' ? `href="${esc(x.url)}" target="_blank"` : 'type="button"'} data-u="${esc(x.url)}" title="${esc(x.nom || x.url)}"><span class="mt-img">${/mp4$/i.test(x.url) ? `<video src="${esc(x.url)}#t=0.5" muted preload="metadata"></video><i>▶</i>` : `<img src="${esc(x.url)}" loading="lazy" decoding="async" alt="${esc(x.nom || '')}">`}${coches ? `<span class="mt-coche" data-coche role="checkbox" aria-checked="${coches.has(x.url)}" aria-label="Cocher cette image" title="Cocher pour supprimer">${coches.has(x.url) ? '✓' : ''}</span>` : ''}</span>${x.nom ? `<b class="mt-nom">${esc(x.nom)}</b>` : coches ? '<em class="mt-sansnom">✎ Donner un nom</em>' : ''}<small>${esc(nomFichier(x.url))}</small></${tag}>`;
+  const vignette = (x, tag, coches) => `<${tag} class="mt${coches?.has(x.url) ? ' sel' : ''}" ${tag === 'a' ? `href="${esc(x.url)}" target="_blank"` : 'type="button"'} data-u="${esc(x.url)}" title="${esc(x.nom || x.url)}"><span class="mt-img">${/mp4$/i.test(x.url) ? `<video src="${esc(x.url)}#t=0.5" muted preload="metadata"></video><i>▶</i>` : `<img src="${esc(x.url)}" loading="lazy" decoding="async" alt="${esc(x.nom || '')}">`}${coches ? `<span class="mt-coche" data-coche role="checkbox" aria-checked="${coches.has(x.url)}" aria-label="Cocher cette image" title="Cocher pour supprimer">${coches.has(x.url) ? '✓' : ''}</span>` : ''}</span>${x.nom ? `<b class="mt-nom">${esc(x.nom)}</b>` : coches ? '<em class="mt-sansnom">✎ Donner un nom</em>' : ''}${x.infos ? `<span class="mt-pp">📸 ${esc(x.infos)}</span>` : ''}<small>${esc(nomFichier(x.url))}</small></${tag}>`;
   const ordreMedias = l => [...l.filter(x => !x.url.startsWith('/site/avis/')), ...l.filter(x => x.url.startsWith('/site/avis/'))];
   function grilleMedias(box, items, tag, coches) {
     let liste = items, n = 0; const PAQ = 120;
@@ -6976,7 +6976,7 @@
     const io = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting) && n < liste.length) suite(); }, { root: box.closest('.modal-in') ? box : null, rootMargin: '400px' });
     io.observe(fin);
     /* recherche dans le nom donné à l'image ET dans le nom du fichier, accents ignorés, chaque mot doit y être */
-    const filtrer = q => { const mots = sansAccent(q).trim().split(/\s+/).filter(Boolean); liste = mots.length ? items.filter(x => { const t = sansAccent((x.nom || '') + ' ' + decodeURIComponent(x.url)); return mots.every(m => t.includes(m)); }) : items; n = 0; box.innerHTML = ''; suite(); const c = box.parentElement.querySelector('[data-mcount]'); if (c) c.textContent = liste.length + ' fichier' + (liste.length > 1 ? 's' : ''); };
+    const filtrer = q => { const mots = sansAccent(q).trim().split(/\s+/).filter(Boolean); liste = mots.length ? items.filter(x => { const t = sansAccent((x.nom || '') + ' ' + (x.infos || '') + ' ' + decodeURIComponent(x.url)); return mots.every(m => t.includes(m)); }) : items; n = 0; box.innerHTML = ''; suite(); const c = box.parentElement.querySelector('[data-mcount]'); if (c) c.textContent = liste.length + ' fichier' + (liste.length > 1 ? 's' : ''); };
     filtrer('');
     filtrer.liste = () => liste;
     filtrer.maj = x => { const el = box.querySelector(`[data-u="${CSS.escape(x.url)}"]`); if (el) el.outerHTML = vignette(x, tag, coches); };
@@ -7972,7 +7972,9 @@
     const nomes = [...m.envoyes, ...m.site].filter(x => x.nom).length;
     return page('Médiathèque', '<label class="btn up">+ Envoyer des photos ou vidéos<input type="file" accept="image/*,video/mp4" multiple hidden data-up></label>', `<p class="muted">${m.envoyes.length} fichiers envoyés depuis le back-office · ${m.site.length} photos et vidéos reprises du brouillon · ${nomes} image${nomes > 1 ? 's' : ''} nommée${nomes > 1 ? 's' : ''}. Les photos de téléphone sont réduites automatiquement avant l’envoi.</p>
       <p class="mq-aide">👆 <b>Cliquez sur une image</b> pour lui donner un nom ou la supprimer. Pour en supprimer plusieurs, <b>cochez la case</b> dans leur coin.</p>
-      <div class="bh mq-barre"><input type="search" placeholder="Rechercher par nom d’image ou de fichier…" data-mq><span class="muted sm" data-mcount></span></div>
+      <div class="bh mq-barre"><input type="search" placeholder="Rechercher par nom d’image, client, ville ou fichier…" data-mq><span class="muted sm" data-mcount></span></div>
+      ${(() => { const pp = m.envoyes.filter(x => x.infos); if (!pp.length) return ''; const opts = k => [...new Set(pp.map(x => x[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(v => `<option>${esc(v)}</option>`).join('');
+        return `<div class="mq-pp"><b>📸 Photos de prestation</b><label>Client<select data-mqcl><option value="">Tous les clients</option>${opts('client')}</select></label><label>Ville<select data-mqvi><option value="">Toutes les villes</option>${opts('ville')}</select></label><label class="pc-ck"><input type="checkbox" data-mqpp> Seulement les photos de prestation</label></div>`; })()}
       <div class="mq-sel" data-msel hidden><b data-mseln></b><button type="button" class="btn ghost sm" data-mtout>Tout cocher (affichées)</button><button type="button" class="btn ghost sm" data-maucun>Tout décocher</button><button type="button" class="btn danger sm" data-msupp>🗑 Supprimer la sélection</button></div>
       <div class="mgrid big"></div>`);
   }
@@ -8021,19 +8023,23 @@
   }
   medias.after = () => {
     const m = cache.medias, coches = new Set();
-    let items = ordreMedias([...m.envoyes, ...m.site]);
+    let tous = ordreMedias([...m.envoyes, ...m.site]);
+    /* filtres Client / Ville des photos de prestation (Jean-Luc, 2026-12-07) */
+    const ppFiltre = () => { const cl = $('[data-mqcl]')?.value || '', vi = $('[data-mqvi]')?.value || '', seul = $('[data-mqpp]')?.checked; return tous.filter(x => (!cl || x.client === cl) && (!vi || x.ville === vi) && (!seul || x.infos)); };
+    let items = ppFiltre();
     const grille = $('.mgrid.big');
     let filtrer = grilleMedias(grille, items, 'button', coches);
     const barre = $('[data-msel]');
     const majSel = () => { barre.hidden = !coches.size; $('[data-mseln]').textContent = coches.size + (coches.size > 1 ? ' images cochées' : ' image cochée'); };
     const refaire = () => { const q = $('[data-mq]').value; filtrer = grilleMedias(grille, items, 'button', coches); filtrer(q); majSel(); };
-    const apres = { nom: x => filtrer.maj(x), suppr: urls => { const S = new Set(urls); items = items.filter(x => !S.has(x.url)); urls.forEach(u => coches.delete(u)); cache.medias = { envoyes: m.envoyes.filter(x => !S.has(x.url)), site: m.site.filter(x => !S.has(x.url)) }; refaire(); } };
+    const apres = { nom: x => filtrer.maj(x), suppr: urls => { const S = new Set(urls); items = items.filter(x => !S.has(x.url)); tous = tous.filter(x => !S.has(x.url)); urls.forEach(u => coches.delete(u)); cache.medias = { envoyes: m.envoyes.filter(x => !S.has(x.url)), site: m.site.filter(x => !S.has(x.url)) }; refaire(); } };
     grille.addEventListener('click', e => {
       const t = e.target.closest('[data-u]'); if (!t) return;
       const u = t.dataset.u, x = items.find(y => y.url === u); if (!x) return;
       if (e.target.closest('[data-coche]')) { coches.has(u) ? coches.delete(u) : coches.add(u); filtrer.maj(x); majSel(); return; }
       ficheMedia(x, { liste: () => filtrer.liste(), apres });
     });
+    $$('[data-mqcl], [data-mqvi], [data-mqpp]').forEach(el => el.addEventListener('change', () => { items = ppFiltre(); refaire(); }));
     $('[data-mtout]').addEventListener('click', () => { filtrer.liste().forEach(x => coches.add(x.url)); refaire(); });
     $('[data-maucun]').addEventListener('click', () => { coches.clear(); refaire(); });
     $('[data-msupp]').addEventListener('click', async () => { const urls = [...coches]; if (!urls.length) return; try { if (await supprimerMedias(urls)) apres.suppr(urls); } catch (err) { toast(err.message, true); } });

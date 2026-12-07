@@ -2327,7 +2327,7 @@ async function createApp(opts = {}) {
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant la soirée, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
   const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log });
-  app.locals.photoPrestaTour = PHOTO_PRESTA.tour;
+  app.locals.photoPrestaTour = PHOTO_PRESTA.tour; app.locals.photoPrestaAnciennes = PHOTO_PRESTA.completerAnciennes;
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
     const vis = await visibles(req);
@@ -4475,7 +4475,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* vidéos d'origine des vignettes de l'accueil (posées dans le code) : montrées au back-office quand aucune vidéo n'a été envoyée */
   A.get('/actions/videos-accueil', (req, res) => res.json(Object.fromEntries(Object.entries(views.VIDEOS_ACCUEIL).filter(([, n]) => fs.existsSync(path.join(ROOT, 'public', 'site', 'v', 'accueil', n + '.mp4'))).map(([k, n]) => [k, `/site/v/accueil/${n}.mp4`]))));
   A.get('/actions/medias', wrap(async (req, res) => {
-    const envoyes = (await store.list('_assets')).map(d => ({ url: '/media/' + d.data.nom, type: d.data.type, at: d.data.at }));
+    const envoyes = (await store.list('_assets')).map(d => ({ url: '/media/' + d.data.nom, type: d.data.type, at: d.data.at, ...(d.data.infos ? { infos: d.data.infos, client: d.data.prestation?.client || '', ville: [d.data.prestation?.cp, d.data.prestation?.ville].filter(Boolean).join(' ') } : {}) }));
     const site = [];
     const walk = (dir, base) => { try { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p, base + '/' + e.name); else if (/\.(webp|jpe?g|png|mp4)$/i.test(e.name)) site.push({ url: base + '/' + e.name, type: /mp4$/i.test(e.name) ? 'video/mp4' : 'image' }); } } catch { /* */ } };
     walk(path.join(PUBLIC, 'site'), '/site');
@@ -6693,6 +6693,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
     setInterval(() => PHOTO_PRESTA.tour().catch(e => log.error?.('[photo prestation]', e)), 5 * 6e4).unref();
+    setTimeout(() => PHOTO_PRESTA.completerAnciennes().then(n => n && log.log?.(`[photo prestation] ${n} photo(s) complétée(s) : client, lieu, ville`)).catch(e => log.error?.('[photo prestation] anciennes', e)), 20e3).unref();
   }
 
   app.locals.store = store;

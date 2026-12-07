@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { esc, nomPropre } = require('./util');
+const { esc, nomPropre, slugify } = require('./util');
 const { normTel } = require('./import-clients');
 
 const PRIME_CENTS = 1500;
@@ -114,6 +114,22 @@ function rappelDu(rec = {}, bon = {}, now = Date.now()) {
     return { type: 'milieu', texte: `Magnolia Traiteur : ${prenom}, vous en êtes à ${B.faites}/10 photos. Prochaine conseillée : ${suiv ? suiv.titre.replace(/’/g, "'") : 'une photo originale'}. Envoyez-la dès qu'elle est prise : ${lien}` };
   return null;
 }
+
+/* qui / où, posé sur chaque photo reçue (Jean-Luc, 2026-12-07 : « on saura quelle photo récupérer » pour le blog ou la demande d'avis) :
+   nom du client du bon, lieu (marqué « notre lieu » si c'est un de nos lieux à privatiser), adresse, code postal et ville, date */
+const sansAcc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function infosPrestation(bon = {}, nosLieux = []) {
+  const e = bon.evenement || {}, c = bon.client || {};
+  const lieuTxt = String(e.lieu || '').trim(), k = sansAcc(lieuTxt);
+  const notre = k ? nosLieux.find(n => { const x = sansAcc(n); return x && (k.includes(x) || x.includes(k)); }) : null;
+  const date = /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : '';
+  const i = { client: String(c.nom || '').trim(), societe: String(c.societe || '').trim(), lieu: notre || lieuTxt, notreLieu: !!notre, adresse: String(e.adresse || '').trim(), cp: String(e.cp || '').trim(), ville: String(e.ville || '').trim(), date };
+  const cpVille = [i.cp, i.ville].filter(Boolean).join(' ');
+  const dateFr = date ? new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+  i.texte = [i.client + (i.societe && i.societe !== i.client ? ' (' + i.societe + ')' : ''), i.lieu ? i.lieu + (i.notreLieu ? ' (notre lieu)' : '') : '', [i.adresse, cpVille].filter(Boolean).join(', '), dateFr].filter(Boolean).join(' · ');
+  return i;
+}
+const nomFichierPhoto = (i, cle, rnd, ext) => 'pp-' + [i.client, i.cp, i.ville, i.notreLieu ? i.lieu : '', cle].map(x => slugify(x || '').slice(0, 30)).filter(x => x && x !== 'sans-titre').join('-').slice(0, 110) + '-' + rnd + '.' + ext;
 
 /* ---------- mini-application téléphone (/photos/<jeton>) ---------- */
 const CSS = `:root{--vert:#1f3b2d;--vert2:#2d5640;--creme:#f6f1e6;--or:#b8913a;--txt:#1d2a22;--gris:#5d6a62;--rouge:#b3261e}
@@ -272,6 +288,29 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     res.json({ ok: true, photo: vue(rec, bon), test: !!r?.test });
   }));
   const s80 = v => String(v || '').trim().slice(0, 80);
+  const nosLieux = async () => (await store.list('lieux')).map(d => d.data?.nom || d.data?.titre || '').filter(Boolean);
+  /* ce que la Médiathèque garde avec la photo : recherche, filtres Client / Ville, ligne sous la vignette */
+  const assetInfos = (inf, devisId, cle, rec) => ({ prestation: { devisId, client: inf.client, societe: inf.societe, lieu: inf.lieu, notreLieu: inf.notreLieu, adresse: inf.adresse, cp: inf.cp, ville: inf.ville, date: inf.date, photo: titreDe(cle), par: rec.personne?.nom || '' }, infos: inf.texte + ' · ' + titreDe(cle) });
+  /* photos déjà reçues avant le 2026-12-07 soir : on leur pose client / lieu / ville (les fichiers gardent leur nom, ils peuvent déjà servir ailleurs).
+     Refait à chaque démarrage, sans effet si c'est déjà fait ; suit aussi une correction du bon (client, ville…). */
+  async function completerAnciennes() {
+    const lieux = await nosLieux();
+    let n = 0;
+    for (const { id, data: rec } of await store.list(COL)) {
+      if (!rec) continue;
+      const { bon } = await contexte(id), inf = infosPrestation(bon, lieux);
+      const toutes = [...Object.entries(rec.photos || {}), ...(rec.remplacees || []).map(x => [x.cle, x])];
+      for (const [cle, f] of toutes) {
+        const nomF = String(f?.src || '').replace(/^\/media\//, ''); if (!nomF) continue;
+        const k = '_assets/' + nomF.replace(/\./g, '_'), a = await store.get(k); if (!a) continue;
+        const x = assetInfos(inf, id, cle, rec);
+        if (a.infos === x.infos) continue;
+        await store.set(k, { ...a, ...x }); n++;
+      }
+    }
+    return n;
+  }
+
 
   /* portable qui reçoit chaque photo (sans renvoyer le SMS à la personne) */
   A.post('/photo-prestation/:id/notifier', sameSite, json, wrap(async (req, res) => {
@@ -354,9 +393,11 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     let pris = Date.parse(req.body?.prisLe);
     if (!pris || pris > maintenant.getTime() + 2 * 6e4 || pris < maintenant.getTime() - 2 * 864e5) pris = maintenant.getTime();
     const ext = f.mimetype === 'image/png' ? 'png' : f.mimetype === 'image/webp' ? 'webp' : 'jpg';
-    const nom = `pp-${String(p.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(-12)}-${cle}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+    const { bon: bon0 } = await contexte(p.id);
+    const inf = infosPrestation(bon0, await nosLieux());
+    const nom = nomFichierPhoto(inf, cle, crypto.randomBytes(3).toString('hex'), ext);
     fs.writeFileSync(path.join(uploadDir, nom), f.buffer);
-    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type: f.mimetype, octets: f.size, at: recu, par: 'Photo prestation · ' + (rec.personne?.nom || '') });
+    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type: f.mimetype, octets: f.size, at: recu, par: 'Photo prestation · ' + (rec.personne?.nom || ''), ...assetInfos(inf, p.id, cle, rec) });
     const ancienne = rec.photos?.[cle];
     rec.photos = { ...(rec.photos || {}), [cle]: { src: '/media/' + nom, prisLe: new Date(pris).toISOString(), source: String(req.body?.source || '').slice(0, 10), recuLe: recu, hash, octets: f.size } };
     if (ancienne?.src) rec.remplacees = [...(rec.remplacees || []), { cle, ...ancienne, remplaceeLe: recu }].slice(-30);
@@ -396,7 +437,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     }
     return n;
   }
-  return { tour };
+  return { tour, completerAnciennes };
 }
 
-module.exports = { PHOTOS, CLES, PRIME_CENTS, RETARD_MAX, minutesHeure, horairesSoiree, minutesDepuis, bilan, rappelDu, primeTexte, pageMobile, pageGalerie, routes };
+module.exports = { infosPrestation, nomFichierPhoto, PHOTOS, CLES, PRIME_CENTS, RETARD_MAX, minutesHeure, horairesSoiree, minutesDepuis, bilan, rappelDu, primeTexte, pageMobile, pageGalerie, routes };

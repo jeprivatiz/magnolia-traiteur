@@ -20,6 +20,17 @@ test('10 photos demandées, dans l’ordre de la soirée, avec celles de Jean-Lu
   assert.equal(PP.PHOTOS[0].cle, 'buffet'); assert.equal(PP.PHOTOS[9].cle, 'fin');
 });
 
+test('chaque photo porte le client, le lieu (notre lieu), l’adresse, le code postal et la ville', () => {
+  const bon = { client: { nom: 'Marie DUPONT', societe: 'Agence Lumière' }, evenement: { date: '2026-12-12', lieu: 'Péniche le calife', adresse: '7 quai Malaquais', cp: '75006', ville: 'Paris' } };
+  const i = PP.infosPrestation(bon, ['Le Calife', 'Loft Bastille']);
+  assert.equal(i.notreLieu, true); assert.equal(i.lieu, 'Le Calife');
+  assert.equal(i.texte, 'Marie DUPONT (Agence Lumière) · Le Calife (notre lieu) · 7 quai Malaquais, 75006 Paris · 12 décembre 2026');
+  assert.equal(PP.nomFichierPhoto(i, 'groupe', 'a1b2c3', 'jpg'), 'pp-marie-dupont-75006-paris-le-calife-groupe-a1b2c3.jpg');
+  const j = PP.infosPrestation({ client: { nom: 'Paul LEROY' }, evenement: { lieu: 'Salle des fêtes', cp: '91140', ville: 'Villebon-sur-Yvette' } }, ['Le Calife']);
+  assert.equal(j.notreLieu, false); assert.equal(j.texte, 'Paul LEROY · Salle des fêtes · 91140 Villebon-sur-Yvette');
+  assert.equal(PP.nomFichierPhoto(j, 'buffet', 'x', 'jpg'), 'pp-paul-leroy-91140-villebon-sur-yvette-buffet-x.jpg');
+});
+
 test('horaires du bon : « 19 h 30 », passage de minuit, valeurs par défaut', () => {
   assert.equal(PP.minutesHeure('19 h 30'), 1170); assert.equal(PP.minutesHeure('19 h'), 1140); assert.equal(PP.minutesHeure('7:05'), 425); assert.equal(PP.minutesHeure(''), null);
   assert.deepEqual(PP.horairesSoiree(BON), { debut: 1140, fin: 1500, connus: true });
@@ -89,7 +100,16 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     await chef('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     await store.set('devis/dv1', { id: 'dv1', numero: 'D-2026-0101', clientNom: 'Marie DUPONT', statut: 'accepte', evenement: { date: auj, lieu: 'Péniche Le Calife', ville: 'Paris', invites: 80 }, lignes: [] });
-    await store.set('prepas/dv1', { id: 'dv1', devisId: 'dv1', client: { nom: 'Marie DUPONT' }, evenement: { date: auj, lieu: 'Péniche Le Calife', ville: 'Paris', invites: 80 }, horaires: { debut: '0 h', fin: '23 h 45' }, regisseurs: [{ nom: 'Romain GOUJON', tel: '06 22 22 22 22' }], personnel: [{ nom: 'Sans PORTABLE', tel: '' }], livreurs: [], lignes: [] });
+    await store.set('lieux/le-calife', { nom: 'Le Calife', slug: 'le-calife' });
+    /* une ancienne photo reçue avant l'ajout du client / ville : complétée au démarrage */
+    await store.set('photoPresta/dv0', { devisId: 'dv0', token: 'x'.repeat(24), photos: { buffet: { src: '/media/pp-ancienne-buffet.jpg', prisLe: new Date().toISOString(), recuLe: new Date().toISOString() } } });
+    await store.set('prepas/dv0', { client: { nom: 'Ancien CLIENT' }, evenement: { cp: '92100', ville: 'Boulogne-Billancourt' } });
+    await store.set('_assets/pp-ancienne-buffet_jpg', { nom: 'pp-ancienne-buffet.jpg', type: 'image/jpeg', at: new Date().toISOString() });
+    const nA = await app.locals.photoPrestaAnciennes();
+    assert.equal(nA, 1);
+    assert.match((await store.get('_assets/pp-ancienne-buffet_jpg')).infos, /^Ancien CLIENT · 92100 Boulogne-Billancourt · Le buffet dressé$/);
+    assert.equal(await app.locals.photoPrestaAnciennes(), 0, 'déjà fait');
+    await store.set('prepas/dv1', { id: 'dv1', devisId: 'dv1', client: { nom: 'Marie DUPONT' }, evenement: { date: auj, lieu: 'Péniche Le Calife', cp: '75006', ville: 'Paris', invites: 80 }, horaires: { debut: '0 h', fin: '23 h 45' }, regisseurs: [{ nom: 'Romain GOUJON', tel: '06 22 22 22 22' }], personnel: [{ nom: 'Sans PORTABLE', tel: '' }], livreurs: [], lignes: [] });
 
     const g = (await chef('/api/admin/photo-prestation/dv1')).j;
     assert.equal(g.photo, null); assert.equal(g.gens[0].nom, 'Romain GOUJON'); assert.equal(g.gens[0].role, 'Régisseur'); assert.equal(g.photos.length, 10);
@@ -112,7 +132,9 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     const jpeg = n => { const b = Buffer.alloc(4000 + n, n); b[0] = 0xFF; b[1] = 0xD8; return new Blob([b], { type: 'image/jpeg' }); };
     const envoyer = async (cle, n, prisLe = new Date().toISOString()) => { const fd = new FormData(); fd.append('cle', cle); fd.append('prisLe', prisLe); fd.append('photo', jpeg(n), cle + '.jpg'); const r = await fetch(base + '/api/photos/' + t, { method: 'POST', headers: { 'x-mg': '1' }, body: fd }); return { status: r.status, j: await r.json() }; };
     const r1 = await envoyer('buffet', 1);
-    assert.equal(r1.status, 200, JSON.stringify(r1.j)); assert.equal(r1.j.bilan.faites, 1); assert.match(r1.j.photos.buffet.src, /^\/media\/pp-/);
+    assert.equal(r1.status, 200, JSON.stringify(r1.j)); assert.equal(r1.j.bilan.faites, 1); assert.match(r1.j.photos.buffet.src, /^\/media\/pp-marie-dupont-75006-paris-le-calife-buffet-[0-9a-f]{6}\.jpg$/);
+    const med = (await chef('/api/admin/actions/medias')).j.envoyes.find(x => x.url === r1.j.photos.buffet.src);
+    assert.match(med.infos, /^Marie DUPONT · Le Calife \(notre lieu\) · 75006 Paris · .+ · Le buffet dressé$/); assert.equal(med.client, 'Marie DUPONT'); assert.equal(med.ville, '75006 Paris');
     assert.ok(fs.existsSync(path.join(dir, 'up', r1.j.photos.buffet.src.replace('/media/', ''))));
     const dbl = await envoyer('detail', 1);
     assert.equal(dbl.status, 400); assert.match(dbl.j.error, /déjà été envoyée pour « Le buffet dressé »/);
@@ -134,7 +156,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     assert.equal(pr.j.photo.bilan.acquise, true);
     assert.equal((await chef('/api/admin/photo-prestation/dv1/prime', { method: 'POST', body: { payee: true } })).j.photo.bilan.payee, true);
     const liste = (await chef('/api/admin/photo-prestation')).j;
-    assert.equal(liste.liste.length, 1); assert.equal(liste.liste[0].client, 'Marie DUPONT'); assert.equal(liste.liste[0].apercu.length, 2);
+    const l1 = liste.liste.find(x => x.devisId === 'dv1'); assert.equal(liste.liste.length, 2); assert.equal(l1.client, 'Marie DUPONT'); assert.equal(l1.apercu.length, 2);
 
     /* retirer une photo, couper le lien */
     assert.equal((await chef('/api/admin/photo-prestation/dv1/photo/detail', { method: 'DELETE' })).j.photo.bilan.faites, 1);
