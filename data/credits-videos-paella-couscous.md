@@ -15,9 +15,11 @@ La vidéo Adobe 52735509 (couscous, déjà achetée) n'est pas reprise : l'assie
 3. Paëlla remuée à la cuillère en bois sur le feu (2 → 10 s, ×1,4) — Pexels 12664517, Ramin Babayev
 4. Paëlla aux fruits de mer, citron, gros plan (0 → 8 s, ×1,4) — Pexels 39821121, Abhishek Shekhawat
 
-## Couscous (51,5 s)
-1. Plat de légumes fumant en terre cuite sur la table (2 → 14 s, ×1,4) — Pexels 3015488, Taryn Elliott
-2. Une hôtesse sert un plat de légumes à ses invités (1 → 9 s, ×1,3) — Pexels 6948636, Kampus Production
-3. Tajine aux fruits secs et épices (0 → 6,5 s, ×1,4) — Pexels 40426086, Abdel Achkouk
-4. Service du plat à table, plan large (1 → 9 s, ×1,3) — Pexels 6948633, Kampus Production
-5. Grande table de fête orientale (0 → 7 s, ×1,4) — Pexels 36578732, Orhan Pergel
+## Couscous (fond-couscous-2, 47,5 s)
+2026-12-07 : la 1re version commençait par le tajine de légumes fumant (Pexels 3015488), qui est AUSSI la vidéo du bandeau
+du haut de la page → Jean-Luc : « ça fait très bizarre ». Plan retiré ; aucun plan du fond ne doit reprendre le bandeau.
+1. Une hôtesse sert un plat de légumes à ses invités (1 → 9,3 s, ×1,4) — Pexels 6948636, Kampus Production
+2. Tajine aux fruits secs et épices (0 → 6,5 s, ×1,5) — Pexels 40426086, Abdel Achkouk
+3. Grande tablée, on se sert (0 → 6 s, ×1,5) — Pexels 36587192, Cemrecan Yurtman
+4. Service du plat à table, plan large (1 → 9 s, ×1,4) — Pexels 6948633, Kampus Production
+5. Grande table de fête orientale (0 → 7,3 s, ×1,5) — Pexels 36578732, Orhan Pergel

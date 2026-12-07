@@ -842,7 +842,7 @@ const LANDINGS = {
   'couscous-party': {
     /* fond vidéo « couscous qu'on prépare et qu'on sert » (Jean-Luc, 2026-12-07 : noir et blanc, ralenti, fondu enchaîné), même mécanique que /grand-large ;
        sources data/credits-videos-paella-couscous.md */
-    mer: { video: '/site/v/saveurs/fond-couscous.mp4', tel: '/site/v/saveurs/fond-couscous-tel.mp4', poster: '/site/v/saveurs/fond-couscous.jpg', classe: 'page-moisson' },
+    mer: { video: '/site/v/saveurs/fond-couscous-2.mp4', tel: '/site/v/saveurs/fond-couscous-2-tel.mp4', poster: '/site/v/saveurs/fond-couscous-2.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur couscous · par Magnolia Traiteur',
     formules: true, formulesTitre: 'Nos formules couscous', /* cartes de formules (Jean-Luc, 2026-12-05) */
     signature: 'L’hospitalité du Maghreb à votre table',
