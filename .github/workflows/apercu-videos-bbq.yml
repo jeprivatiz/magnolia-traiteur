@@ -1,0 +1,38 @@
+name: temp apercu videos barbecue
+on:
+  push:
+    branches: [claude/project-thread-ynxj00]
+    paths: ['.github/workflows/apercu-videos-bbq.yml']
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: |
+          mkdir -p _tmp/bbq
+          cat > /tmp/l.txt <<'L'
+          5780542 https://videos.pexels.com/video-files/5780542/5780542-uhd_2560_1440_24fps.mp4
+          2961911 https://videos.pexels.com/video-files/2961911/2961911-hd_1920_1080_25fps.mp4
+          36566890 https://videos.pexels.com/video-files/36566890/15503877_2560_1440_24fps.mp4
+          4042722 https://videos.pexels.com/video-files/4042722/4042722-hd_1920_1080_24fps.mp4
+          32546598 https://videos.pexels.com/video-files/32546598/13879991_1920_1080_24fps.mp4
+          27641728 https://videos.pexels.com/video-files/27641728/12192259_1080_1920_30fps.mp4
+          17551142 https://videos.pexels.com/video-files/17551142/17551142-uhd_1440_2560_24fps.mp4
+          8523253 https://videos.pexels.com/video-files/8523253/8523253-hd_1920_1080_30fps.mp4
+          L
+          while read id url; do
+            [ -z "$id" ] && continue
+            curl -sSL -A "Mozilla/5.0" -o /tmp/$id.mp4 "$url" || { echo "ECHEC $id"; continue; }
+            ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 /tmp/$id.mp4 > _tmp/bbq/$id.txt || true
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/$id.mp4 | cut -d. -f1)
+            [ -z "$d" ] && continue
+            ffmpeg -v error -y -i /tmp/$id.mp4 -vf "fps=8/$d,scale=320:-2,tile=4x2" -frames:v 1 _tmp/bbq/$id.jpg || true
+            ffmpeg -v error -y -i /tmp/$id.mp4 -t 25 -an -vf "scale=-2:720,fps=30" -c:v libx264 -crf 24 -preset fast -pix_fmt yuv420p _tmp/bbq/$id.mp4 || true
+          done < /tmp/l.txt
+          ls -la _tmp/bbq
+      - run: |
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add _tmp && git commit -m "temp: apercus videos barbecue (a retirer)" && git push
