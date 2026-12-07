@@ -16,7 +16,7 @@ jobs:
           set -e
           mkdir -p /tmp/s public/site/v/service apercu-videos
           cd /tmp/s
-          for id in 6396298 6396300 8764340 8764786; do
+          for id in 6396298 6396300 8764340 8764786 8764582; do
             curl -fsSL -A "Mozilla/5.0" -o $id.mp4 "https://videos.pexels.com/video-files/$id/$id-hd_1920_1080_25fps.mp4"
           done
           G="hue=s=0,curves=all='0/0.58 0.5/0.82 1/0.97'"
@@ -44,7 +44,7 @@ jobs:
           sl 6396298 1 8 "crop=608:1080:480:0" 540 958 fond-service-tel_a &
           sl 6396300 2.5 6.5 "crop=608:1080:250:0" 540 958 fond-service-tel_b &
           wait
-          sl 8764340 18.5 23.5 "crop=608:1080:1050:0" 540 958 fond-service-tel_c &
+          sl 8764582 1 6 "crop=608:1080:800:0" 540 958 fond-service-tel_c &
           sl 8764786 1 6 "crop=608:1080:850:0" 540 958 fond-service-tel_d &
           wait
           mk fond-service-tel 540 958 10 27
