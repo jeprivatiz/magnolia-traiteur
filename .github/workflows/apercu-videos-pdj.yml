@@ -14,7 +14,7 @@ jobs:
           mkdir -p apercu-pdj
           while read -r u; do
             [ -z "$u" ] && continue
-            f=$(basename "$u")
+            f=$(basename "${u%%\?*}")
             [ -f "apercu-pdj/$f" ] && continue
             curl -sSL -A "Mozilla/5.0" -o "apercu-pdj/$f" "$u" || echo "echec $u"
           done < apercu-pdj-liste.txt
