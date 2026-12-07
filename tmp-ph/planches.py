@@ -29,4 +29,4 @@ for q in [l.strip() for l in open('commons.txt') if l.strip()]:
         k=str(p['pageid']); meta[k]={'titre':p['title'],'url':ii.get('url'),'w':ii.get('width'),'h':ii.get('height'),'licence':m.get('LicenseShortName',{}).get('value'),'auteur':m.get('Artist',{}).get('value','')[:200],'q':q}
         if ii.get('thumburl'): items.append((k+' '+p['title'][5:30],ii['thumburl']))
     if items: sheet(items,'out/cm-'+q.replace(' ','_').replace("'",'')+'.jpg')
-json.dump(meta,open('out/commons.json','w'),ensure_ascii=False,indent=1)
+if meta: json.dump(meta,open('out/commons.json','w'),ensure_ascii=False,indent=1)

@@ -1,5 +1,6 @@
 import io, urllib.request, urllib.parse, os
 from PIL import Image
+TITRES={"17001336": "Achards.jpg", "187831628": "Salt Cod Bokit (Guadalupe) - Sandwiches of History⁣.jpg", "23528399": "Accras de morue 2.jpg", "24399778": "Boudin créole.jpg", "24400820": "Accras et sauce chili.jpg", "24573046": "Plat de chiquetaille de morue.jpg", "24806336": "Crabe farci.jpg", "69056274": "Accras, boudin créole, et Ti-punch 01.jpg", "69056276": "Accras, boudin créole, et Ti-punch 02.jpg", "69920443": "Ti-punch 003.jpg", "80404664": "Ti-punch 004.jpg", "81118761": "Colombo Guadeloupe.jpg", "81745750": "Féroce d'avocat et surimi.jpg", "95608086": "Bokit au poulet 01.jpg", "95608087": "Bokit au poulet 02.jpg"}
 UA={'User-Agent':'MagnoliaBot/1.0 (photo download)'}
 out='../public/site/c/antilles-vraies'; os.makedirs(out,exist_ok=True)
 CROP={'69056276':0.22,'69056274':0.22}
