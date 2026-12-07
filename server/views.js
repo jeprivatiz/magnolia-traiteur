@@ -996,7 +996,7 @@ const LANDINGS = {
     avis: ['mt_49389', 'mt_59324', 'mt_51843', 'mt_55207', 'mt_59255', 'mt_44855'],
     avisTitre: 'Ils se sont mis à table avec nous',
     equipe: {
-      photo: '/site/c/carte-magnolia-bandeau-chef.webp', format: 'paysage',
+      photo: '/site/c/carte-magnolia-chef-toque.webp', format: 'paysage', /* chef en toque et veste blanche, manches baissées, qui finit les assiettes avant le service (Jean-Luc 2026-12-07 : jamais de bras nu poilu ; Pexels 16018410) */
       surtitre: 'Notre cuisine',
       titre: 'Des plats de chef, prêts à servir',
       texte: ['Carpaccios, foie gras aux figues, bœuf bourguignon, blanquette de veau, magret de canard, Paris-Brest : nos chefs cuisinent les grands classiques français dans notre laboratoire de Villebon-sur-Yvette.', 'Pour un déjeuner d’entreprise, un dîner de famille, une communion ou un mariage, nous livrons prêt à servir, ou nous dressons et servons à table avec notre personnel.'],
