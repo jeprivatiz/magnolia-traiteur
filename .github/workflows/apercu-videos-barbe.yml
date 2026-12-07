@@ -1,0 +1,33 @@
+name: apercu-videos-barbe (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-w103oj]
+    paths: [.github/workflows/apercu-videos-barbe.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p apercu-videos && cd apercu-videos
+          g() { curl -fsSL -A "Mozilla/5.0" -o "$1" "$2" && echo "ok $1" || { rm -f "$1"; echo "echec $1"; }; }
+          b=https://videos.pexels.com/video-files
+          g 15566658-sd.mp4 $b/15566658/15566658-sd_640_360_24fps.mp4
+          g 15566659-sd.mp4 $b/15566659/15566659-sd_640_360_24fps.mp4
+          g 10857344-sd.mp4 $b/10857344/10857344-sd_640_360_30fps.mp4
+          g 12405676-sd.mp4 $b/12405676/12405676-sd_640_360_30fps.mp4
+          g 34445164-sd.mp4 $b/34445164/14595021_640_360_60fps.mp4
+          g 35345803-sd.mp4 $b/35345803/14975878_640_360_30fps.mp4
+          g 40744059-sd.mp4 $b/40744059/17402682_360_640_60fps.mp4
+          for id in 15566658:24 15566659:24 10857344:30 12405676:30; do
+            i=${id%:*}; f=${id#*:}
+            for r in hd_1920_1080 hd_1280_720 uhd_2560_1440 uhd_3840_2160; do
+              g $i-$r.mp4 $b/$i/$i-${r}_${f}fps.mp4 && [ -s $i-$r.mp4 ] && break
+            done
+          done
+          ls -la
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add apercu-videos && git commit -m "apercu-videos barbe a papa (temporaire)" && git push
