@@ -849,11 +849,11 @@ const LANDINGS = {
   'couscous-party': {
     /* fond vidéo « couscous qu'on prépare et qu'on sert » (Jean-Luc, 2026-12-07 : noir et blanc, ralenti, fondu enchaîné), même mécanique que /grand-large ;
        sources data/credits-videos-paella-couscous.md */
-    mer: { video: '/site/v/saveurs/fond-couscous-2.mp4', tel: '/site/v/saveurs/fond-couscous-2-tel.mp4', poster: '/site/v/saveurs/fond-couscous-2.jpg', classe: 'page-moisson' },
+    mer: { video: '/site/v/saveurs/fond-couscous-3.mp4', tel: '/site/v/saveurs/fond-couscous-3-tel.mp4', poster: '/site/v/saveurs/fond-couscous-3.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur couscous · par Magnolia Traiteur',
     formules: true, formulesTitre: 'Nos formules couscous', /* cartes de formules (Jean-Luc, 2026-12-05) */
     signature: 'L’hospitalité du Maghreb à votre table',
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur couscous sur Paris et l’Île-de-France', 'Couscous royal, tajines et pâtisseries', 'Livraison 7 j/7', 'Anniversaires · cousinades · fêtes · entreprises'],
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur couscous sur Paris et l’Île-de-France', 'Couscous royal, aux légumes et pâtisseries', 'Livraison 7 j/7', 'Anniversaires · cousinades · fêtes · entreprises'],
     avis: ['mt_56035', 'mt_53702', 'mt_49826', 'mt_23021', 'mt_40713', 'mt_44947'],
     avisTitre: 'Ils ont adoré notre couscous',
     equipe: {
@@ -865,7 +865,7 @@ const LANDINGS = {
     },
     insta: [
       ['/site/c/couscous-menus/couscous-royal-sans-logo-20261106.webp.webp', 'Couscous royal'],
-      ['/site/v/bandeaux/couscous-party.jpg', 'Tajine de légumes fumant'],
+      ['/site/v/bandeaux/couscous-party-2.jpg', 'Couscous aux sept légumes'],
       ['/site/c/couscous-menus/couscous-vegetarien-sans-logo-20261106.webp.webp', 'Couscous végétarien'],
     ],
     fin: 'Prêt à régaler vos invités ?',

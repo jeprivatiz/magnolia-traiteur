@@ -258,7 +258,7 @@ const SPE_TEXTES = {
   'buffet-libanais': ['Buffet libanais', 'Mezzés froids et chauds, grillades et douceurs orientales, préparés dans notre laboratoire et livrés 7 jours sur 7.'],
   'buffet-chinois': ['Buffet chinois', 'Bouchées vapeur, nems, plats sautés et desserts asiatiques pour vos réceptions, livrés prêts à servir.'],
   'buffet-africain': ['Buffet africain', 'Mafé, yassa, poulet braisé, alloco et accras : les saveurs d’Afrique pour vos fêtes et mariages.'],
-  'couscous-party': ['Couscous party', 'Couscous royal, tajines et pâtisseries orientales, servis à volonté pour vos grandes tablées.'],
+  'couscous-party': ['Couscous party', 'Couscous royal, couscous aux légumes et pâtisseries orientales, servis à volonté pour vos grandes tablées.'],
   'buffet-italien': ['Buffet italien', 'Antipasti, pâtes fraîches, pizzas, burrata et tiramisu : l’Italie généreuse pour vos événements.'],
   'buffet-antillais': ['Buffet antillais', 'Accras, boudins créoles, colombo, rougail et punchs : la cuisine des îles par Magnolia Traiteur.'],
   'buffet-indien': ['Buffet indien', 'Samoussas, currys, biryani, naans et lassis : un buffet parfumé pour vos réceptions.'],
@@ -2453,6 +2453,21 @@ async function initSousRubriques(store, { log = console } = {}) {
     const cm = await store.get('rubriques/carte-magnolia');
     if (cm) await store.set('rubriques/carte-magnolia', { ...cm, ...vid('carte-magnolia'), bandeauPosition: '50% 100%' /* l'assiette est en bas de l'image */ });
     await store.set('site/reglages', { ...(await store.get('site/reglages')), bandeauxVideos1: true });
+  }
+  /* Couscous party (Jean-Luc, 2026-12-07) : « c'est du tajine, on ne vend pas de tajine » → le bandeau du haut devient un vrai
+     couscous aux sept légumes (photo Pexels 36984667 en léger zoom, /site/v/bandeaux/couscous-party-2.mp4) et le mot
+     « tajines » quitte le texte du bandeau. Seulement si le bandeau/texte n'a pas été changé au back-office. Une fois. */
+  const RCous2 = await store.get('site/reglages');
+  if (RCous2 && !RCous2.couscousBandeau2) {
+    const sm = await store.get('rubriques/saveurs-du-monde');
+    if (sm) await store.set('rubriques/saveurs-du-monde', { ...sm, sous: (sm.sous || []).map(x => {
+      if (x.slug !== 'couscous-party') return x;
+      const y = { ...x };
+      if (!y.bandeauVideo || y.bandeauVideo === '/site/v/bandeaux/couscous-party.mp4') { y.bandeauVideo = '/site/v/bandeaux/couscous-party-2.mp4'; y.bandeauPoster = '/site/v/bandeaux/couscous-party-2.jpg'; }
+      if (y.chapo === 'Couscous royal, tajines et pâtisseries orientales, servis à volonté pour vos grandes tablées.') y.chapo = SPE_TEXTES['couscous-party'][1];
+      return y;
+    }) });
+    await store.set('site/reglages', { ...(await store.get('site/reglages')), couscousBandeau2: true });
   }
   /* Buffet antillais (Jean-Luc, 2026-11-24) : vraie vidéo à la place de la photo des îles : accras qui dorent dans
      l'huile (Pexels 37670884) puis grand repas de famille (Pexels 4298650), en fondu. Aucune vraie vidéo libre de

@@ -15,11 +15,19 @@ La vidéo Adobe 52735509 (couscous, déjà achetée) n'est pas reprise : l'assie
 3. Paëlla remuée à la cuillère en bois sur le feu (2 → 10 s, ×1,4) — Pexels 12664517, Ramin Babayev
 4. Paëlla aux fruits de mer, citron, gros plan (0 → 8 s, ×1,4) — Pexels 39821121, Abhishek Shekhawat
 
-## Couscous (fond-couscous-2, 47,5 s)
-2026-12-07 : la 1re version commençait par le tajine de légumes fumant (Pexels 3015488), qui est AUSSI la vidéo du bandeau
-du haut de la page → Jean-Luc : « ça fait très bizarre ». Plan retiré ; aucun plan du fond ne doit reprendre le bandeau.
-1. Une hôtesse sert un plat de légumes à ses invités (1 → 9,3 s, ×1,4) — Pexels 6948636, Kampus Production
-2. Tajine aux fruits secs et épices (0 → 6,5 s, ×1,5) — Pexels 40426086, Abdel Achkouk
-3. Grande tablée, on se sert (0 → 6 s, ×1,5) — Pexels 36587192, Cemrecan Yurtman
-4. Service du plat à table, plan large (1 → 9 s, ×1,4) — Pexels 6948633, Kampus Production
-5. Grande table de fête orientale (0 → 7,3 s, ×1,5) — Pexels 36578732, Orhan Pergel
+## Couscous (fond-couscous-3, 64,7 s) — version en ligne
+2026-12-07, 3e version : Jean-Luc ne voulait plus de personnes qui servent ni de tajine (« on ne vend pas de tajine ») mais
+« une cuisinière qui prépare le couscous avec la semoule à l'ancienne, comme quelque chose d'important ». Aucune vraie vidéo
+libre de couscous roulé à la main n'existe (Pexels, Pixabay, Mixkit, Coverr, Wikimedia Commons cherchés) : on montre le même
+geste à la main sur des grains fins (millet, tarhana) et le grain qui cuit au-dessus d'un couscoussier.
+1. Mains qui roulent des grains dans une grande bassine (0 → 9 s, ×1,6) — Pexels 39963098
+2. Grain fin qui cuit dans le panier d'un couscoussier, aéré à la cuillère (1 → 12 s, ×1,3) — Pexels 8233039, Kindel Media
+3. Mains qui travaillent le grain dans l'eau (26 → 33 s, ×1,4) — Pexels 8233034, Kindel Media
+4. Eau versée sur le grain dans un plat en bois (2 → 14 s, ×1,3) — Pexels 8189927, Kindel Media
+5. Le grain aéré à la cuillère en bois (24 → 36 s, ×1,3) — Pexels 8233039, Kindel Media
+(Les versions 1 et 2 — tajine 3015488 = bandeau, puis personnes qui servent — sont retirées.)
+
+## Bandeau du haut de Couscous party : public/site/v/bandeaux/couscous-party-2.mp4/.jpg
+Couscous aux sept légumes dans un grand plat en terre cuite (photo Pexels 36984667), en couleur, léger zoom avant/arrière
+en boucle (16 s, 1280×720). Remplace le tajine de légumes fumant (Pexels 3015488), « on ne vend pas de tajine ».
+Pas de vraie vidéo libre de couscous fumant : photo animée. Migration couscousBandeau2 (server/seed.js).
