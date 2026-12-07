@@ -864,6 +864,9 @@ const LANDINGS = {
     fin: 'Prêt à régaler vos invités ?',
   },
   'buffet-italien': {
+    /* fond vidéo « cuisinier italien qui travaille ses produits » (Jean-Luc, 2026-12-07 : noir et blanc, très classe, fondu enchaîné),
+       même mécanique que /grand-large ; ne reprend ni le bandeau ni les pâtes flambées ; sources data/credits-videos-italien.md */
+    mer: { video: '/site/v/saveurs/fond-italien.mp4', tel: '/site/v/saveurs/fond-italien-tel.mp4', poster: '/site/v/saveurs/fond-italien.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur italien · par Magnolia Traiteur',
     signature: 'La dolce vita à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur italien sur Paris et l’Île-de-France', 'Antipasti, lasagnes, burrata', 'Livraison 7 j/7', 'Anniversaires · mariages · séminaires · entreprises'],
