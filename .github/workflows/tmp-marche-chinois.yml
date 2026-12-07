@@ -13,13 +13,13 @@ jobs:
         with: { ref: claude/project-thread-2i6drd }
       - run: |
           mkdir -p tmp-marche
-          for id in 33082269 32554441 38849195 39208658 39729792 36149381 32791193 32718297 33327598 40369216 15293579 36437264 36149452 33933028 32856624 38882618 38478217 32376685 34209216 39812801; do
+          for id in 8094295 33082269 32554441 38849195 39208658 39729792 36149381 32791193 32718297 33327598 40369216 15293579 36437264 36149452 33933028 32856624 38882618 38478217 32376685 34209216 39812801; do
             ok=""
             for res in hd_1920_1080 hd_1080_1920 uhd_2560_1440 uhd_1440_2560 hd_1280_720 hd_720_1280 uhd_3840_2160 uhd_2160_3840 hd_1366_720 hd_2048_1080; do
               for fps in 30 25 24 60 50 29 23 59; do
                 u="https://videos.pexels.com/video-files/$id/$id-${res}_${fps}fps.mp4"
-                c=$(curl -s -o /dev/null -w "%{http_code}" -A "Mozilla/5.0" -I "$u")
-                if [ "$c" = "200" ]; then ok=$u; break 2; fi
+                c=$(curl -s -o /dev/null -r 0-0 -w "%{http_code}" -A "Mozilla/5.0" "$u")
+                if [ "$c" = "206" -o "$c" = "200" ]; then ok=$u; break 2; fi
               done
             done
             if [ -n "$ok" ]; then echo "$id $ok"; curl -sSL -A "Mozilla/5.0" -o tmp-marche/$id.mp4 "$ok"; else echo "$id introuvable"; fi
