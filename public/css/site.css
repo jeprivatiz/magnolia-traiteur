@@ -2826,3 +2826,18 @@ html:has(body.page-lieuxf) { background: #eef0f1; }
 @keyframes fonduArrivee { from { opacity: 0; } to { opacity: 1; } }
 main:has(> .mer-fond) > :not(.mer-fond) { animation: fonduArrivee 2s ease-in-out .3s both; }
 @media (prefers-reduced-motion: reduce) { main:has(> .mer-fond) > :not(.mer-fond) { animation: none; } }
+
+/* ---------- Fond « barman » derrière La cave de Magnolia (/boissons, Jean-Luc, 2026-12-07) ----------
+   même principe que /grand-large, /plateaux-repas et /entreprises : vraie vidéo en gris très clair, fixe derrière la page
+   (barman en nœud papillon lors d'une réception chic ; sources data/credits-videos-cave.md). Les blocs deviennent des cartes blanches lisibles. */
+.page-cave { background: transparent; }
+html:has(body.page-cave) { background: #eef0f1; }
+.page-cave .band-creme { background: transparent; }
+.page-cave #prestations, .page-cave main > section.wrap:not(#prestations):not(.phero) {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  padding: clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); margin-top: 28px; margin-bottom: 28px;
+}
+.page-cave .card { background: #fff; }
+@media (max-width: 760px) {
+  .page-cave #prestations, .page-cave main > section.wrap:not(#prestations):not(.phero) { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
+}
