@@ -896,6 +896,9 @@ const LANDINGS = {
   },
   'buffet-indien': {
     surtitre: 'Traiteur indien · par Magnolia Traiteur',
+    /* fond vidéo noir et blanc (gris clair), cuisiniers indiens qui travaillent leurs produits, fondus enchaînés (Jean-Luc, 2026-12-07) ;
+       jamais le plan du bandeau du haut (Pexels 8811071) ; sources : data/credits-videos-indien.md */
+    mer: { video: '/site/v/saveurs/fond-indien.mp4', tel: '/site/v/saveurs/fond-indien-tel.mp4', poster: '/site/v/saveurs/fond-indien.jpg', classe: 'page-moisson' },
     instaApresUnite: true, // bandeau Instagram après tous les produits à l'unité (après les desserts), pour arriver plus vite aux produits (Jean-Luc, 2026-12-03)
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les épices de l’Inde à votre table',
