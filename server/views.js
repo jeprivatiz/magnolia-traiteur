@@ -1517,7 +1517,14 @@ function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique'
   const r = rubs.find(x => x.slug === rub);
   /* têtes de rubrique sur téléphone, sauf si la rubrique a déjà ses propres vignettes (La cave de Magnolia) */
   const rubm = !!sections && !r?.tuilesSections && rubmActif(sections);
-  const body = `
+  /* fond « barman » de La cave de Magnolia (Jean-Luc, 2026-12-07) : barman en nœud papillon derrière son bar, lors d'une réception chic,
+     qui prépare un cocktail élaboré et le sert ; vraie vidéo en gris très clair derrière toute la page (sources data/credits-videos-cave.md).
+     Même mécanique que /grand-large, /plateaux-repas et /entreprises : div .mer-fond + video[data-mer] (public/js/site.js) ; fondu d'arrivée automatique (site.css). */
+  const cave = r?.slug === 'boissons' && path === '/boissons';
+  const FB = '/site/v/cave/fond-bar';
+  const fondCave = cave ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FB}.jpg"><source src="${FB}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FB}.mp4?v=1" type="video/mp4"></video></div>` : '';
+  if (cave) bodyClass = (bodyClass ? bodyClass + ' ' : '') + 'page-cave';
+  const body = `${fondCave}
 ${hero || (path === '/boutique' && !q ? bandeau(c, 'boutique') : photo ? bandeauHtml(c, { photo: r?.bandeauPhoto || photo, video: r?.bandeauVideo || '', poster: r?.bandeauPoster || '', position: r?.bandeauPosition || '', titre: r?.titrePage || titre, chapo, bouton: 'Voir les prestations', ancre: '#prestations' }, fil || (r ? [['La boutique', '/boutique'], [r.nom]] : [[titre]]))
     : `<section class="wrap page-h">${crumbs([[titre]])}<h1>${esc(titre)}</h1><p class="lead">${esc(chapo || 'Toute la brochure, avec ses prix. Ajoutez vos choix à votre sélection, puis demandez votre devis.')}</p></section>`)}
 ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rubm' : ''}>
