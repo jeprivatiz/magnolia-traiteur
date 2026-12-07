@@ -17,7 +17,8 @@ test('10 photos demandées, dans l’ordre de la soirée, avec celles de Jean-Lu
   assert.equal(PP.PHOTOS.length, 10);
   const t = PP.PHOTOS.map(p => p.titre.toLowerCase()).join(' | ');
   for (const mot of ['groupe', 'buffet', 'soirée', 'fin de soirée', 'originale n° 1', 'originale n° 2', 'organisat']) assert.ok(t.includes(mot), mot);
-  assert.equal(PP.PHOTOS[0].cle, 'buffet'); assert.equal(PP.PHOTOS[9].cle, 'fin');
+  assert.equal(PP.PHOTOS[0].cle, 'buffet'); assert.equal(PP.PHOTOS[8].cle, 'fin');
+  assert.equal(PP.PHOTOS[9].cle, 'organisateur', 'photo bonus en dernier'); assert.equal(PP.PHOTOS[9].bonus, true); assert.equal(PP.BASE.length, 9);
 });
 
 test('chaque photo porte le client, le lieu (notre lieu), l’adresse, le code postal et la ville', () => {
@@ -44,8 +45,15 @@ test('prime : 10 photos + envoyées tout de suite + étalées sur la soirée', (
   /* la dernière est après minuit : on la met le 13 */
   bien.fin = { src: '/media/f.jpg', prisLe: iso('00:40', 13), recuLe: iso('00:42', 13) };
   let B = PP.bilan({ photos: bien }, BON, Date.parse(iso('00:45', 13)));
-  assert.equal(B.faites, 10); assert.equal(B.retards, 0); assert.ok(B.ecartMin >= 90); assert.equal(B.acquise, true); assert.equal(B.etat, 'acquise');
-  assert.match(PP.primeTexte(B), /acquise/);
+  assert.equal(B.faites, 9); assert.equal(B.total, 9); assert.equal(B.recues, 10); assert.equal(B.retards, 0); assert.ok(B.ecartMin >= 90); assert.equal(B.acquise, true); assert.equal(B.etat, 'acquise');
+  assert.equal(B.bonus, true); assert.equal(B.montantCents, 2000, '15 € + bonus 5 € = 20 €');
+  assert.match(PP.primeTexte(B), /15 € acquise \+ bonus de 5 € = 20 €/);
+  const sansOrga = { ...bien }; delete sansOrga.organisateur;
+  B = PP.bilan({ photos: sansOrga }, BON, Date.parse(iso('00:45', 13)));
+  assert.equal(B.acquise, true); assert.equal(B.bonus, false); assert.equal(B.montantCents, 1500, 'sans la photo de l’organisateur : 15 €');
+  B = PP.bilan({ photos: { organisateur: photo('21:00', '21:05') } }, BON, Date.parse(iso('22:00')));
+  assert.equal(B.acquise, false); assert.equal(B.bonus, true); assert.equal(B.montantCents, 500, 'seulement la photo bonus : 5 €');
+  assert.equal(PP.bilan({ photos: { organisateur: photo('21:00', '22:00') } }, BON).bonusRetard, true, 'bonus envoyé 1 h après : pas de bonus');
 
   /* toutes faites à la fin, en 10 minutes : refusée */
   const vite = dix(['00:01', '00:02', '00:03', '00:04', '00:05', '00:06', '00:07', '00:08', '00:09', '00:10'].map(h => [h, h]));
@@ -62,7 +70,7 @@ test('prime : 10 photos + envoyées tout de suite + étalées sur la soirée', (
   /* il en manque : en cours */
   const neuf = { ...bien }; delete neuf.groupe;
   B = PP.bilan({ photos: neuf }, BON, Date.parse(iso('22:00')));
-  assert.equal(B.etat, 'encours'); assert.match(B.raisons[0], /il manque 1 photo/);
+  assert.equal(B.etat, 'encours'); assert.match(B.raisons[0], /il manque 1 photo sur 9/);
 
   /* décision du manager */
   assert.equal(PP.bilan({ photos: tard, prime: { decision: 'accordee' } }, BON).acquise, true);
@@ -78,7 +86,7 @@ test('rappels SMS pendant la soirée', () => {
   const r1 = PP.rappelDu({ ...rec, rappels: [{ type: 'jourJ', at: iso('10:05') }] }, BON, at('18:50'));
   assert.equal(r1.type, 'debut'); assert.match(r1.texte, /buffet dressé/); assert.match(r1.texte, /https:\/\/x\/photos\/t/);
   const r2 = PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }], photos: { buffet: photo('18:55') } }, BON, at('20:30'));
-  assert.equal(r2.type, 'milieu'); assert.match(r2.texte, /1\/10/); assert.match(r2.texte, /Un détail gourmand/);
+  assert.equal(r2.type, 'milieu'); assert.match(r2.texte, /1\/9/); assert.match(r2.texte, /Un détail gourmand/);
   assert.equal(PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }], photos: { buffet: photo('20:00') } }, BON, at('20:30')), null, 'photo reçue il y a 30 min : pas de rappel');
   const r3 = PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }, { type: 'milieu', at: iso('00:20', 13) }] }, BON, at('00:35', 13));
   assert.equal(r3.type, 'fin'); assert.match(r3.texte, /fin de soirée/);
@@ -124,7 +132,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
 
     /* la mini-application, sans connexion */
     const page = await fetch(base + '/photos/' + t).then(r => r.text());
-    assert.match(page, /Bonjour Romain, vos 10 photos/); assert.match(page, /capture="environment"/);
+    assert.match(page, /Bonjour Romain, vos photos de la soirée/); assert.match(page, /Jusqu’à 20 € : 15 € \+ bonus de 5 €/); assert.match(page, /capture="environment"/);
     assert.equal((await fetch(base + '/photos/mauvais-jeton-de-vingt-car')).status, 404);
     const etat = await fetch(base + '/api/photos/' + t).then(r => r.json());
     assert.equal(etat.liste.length, 10); assert.equal(etat.bilan.faites, 0);
