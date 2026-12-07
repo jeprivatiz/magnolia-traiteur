@@ -16,13 +16,13 @@ mk() { # $1=W $2=H $3=suffix
   for p in "${plans[@]}"; do set -- $p; f=$1; a=$2; b=$3; cx=$4
     if [ $W -gt $H ]; then crop="scale=$W:$H:force_original_aspect_ratio=increase,crop=$W:$H"; else
       crop="scale=-2:$H,crop=$W:$H:'min(max(0,iw*$cx-$W/2),iw-$W)':0"; fi
-    inputs="$inputs -ss $a -t $(echo "$b-$a"|bc) -i $S/$f.mp4"
+    inputs="$inputs -ss $a -t $(awk "BEGIN{printf \"%.3f\", $b-$a}") -i $S/$f.mp4"
     filt="$filt[$i:v]fps=30,$crop,setsar=1,$BW,format=yuv420p,settb=1/30,setpts=PTS-STARTPTS[v$i];"
     i=$((i+1)); done
   # xfade chain
-  durs=(); fd=(); for p in "${plans[@]}"; do set -- $p; durs+=($(echo "$3-$2"|bc)); fd+=($5); done
+  durs=(); fd=(); for p in "${plans[@]}"; do set -- $p; durs+=($(awk "BEGIN{printf \"%.3f\", $3-$2}")); fd+=($5); done
   prev="v0"; off=0; tot=${durs[0]}
-  for ((k=1;k<i;k++)); do off=$(echo "$tot-${fd[$k]}"|bc); tot=$(echo "$tot+${durs[$k]}-${fd[$k]}"|bc)
+  for ((k=1;k<i;k++)); do off=$(awk "BEGIN{printf \"%.3f\", $tot-${fd[$k]}}"); tot=$(awk "BEGIN{printf \"%.3f\", $tot+${durs[$k]}-${fd[$k]}}")
     filt="$filt[$prev][v$k]xfade=transition=fade:duration=${fd[$k]}:offset=$off[x$k];"; prev="x$k"; done
   filt="${filt%;}"
   ffmpeg -nostdin -v error -y $inputs -filter_complex "$filt" -map "[$prev]" -an -c:v libx264 -profile:v high -pix_fmt yuv420p -crf 26 -preset slow -movflags +faststart $O/fond-barbecue$SUF.mp4
