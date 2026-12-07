@@ -1,0 +1,38 @@
+name: tmp videos chinois (a retirer)
+on:
+  push:
+    branches: [claude/project-thread-2i6drd]
+    paths: ['.github/workflows/tmp-videos-chinois.yml']
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/project-thread-2i6drd }
+      - run: |
+          mkdir -p tmp-chinois
+          for u in \
+            https://videos.pexels.com/video-files/8135845/8135845-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094234/8094234-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094278/8094278-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094284/8094284-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094301/8094301-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094295/8094295-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094293/8094293-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094282/8094282-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094297/8094297-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094296/8094296-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8135841/8135841-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/2894888/2894888-hd_1920_1080_24fps.mp4 \
+            https://videos.pexels.com/video-files/5336203/5336203-hd_2048_1080_30fps.mp4 \
+            https://videos.pexels.com/video-files/4926209/4926209-hd_2048_1080_30fps.mp4 \
+            https://videos.pexels.com/video-files/2620043/2620043-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/8094279/8094279-hd_1920_1080_25fps.mp4 ; do
+            id=$(echo $u | cut -d/ -f5)
+            curl -sSL -A "Mozilla/5.0" -o tmp-chinois/$id.mp4 "$u" || echo "echec $id"
+          done
+          ls -la tmp-chinois
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add tmp-chinois && git commit -m "temp: videos chinois (a retirer)" && git push
