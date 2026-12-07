@@ -454,7 +454,7 @@ body.fige{overflow:hidden}
 .guide{position:fixed;inset:0;z-index:50;background:rgba(18,36,27,.72);display:flex;align-items:flex-end;justify-content:center}
 .guide[hidden]{display:none}.guide.haut{align-items:flex-start}.guide.haut .g-in{border-radius:0 0 22px 22px;border-top:0;border-bottom:4px solid var(--or);padding-top:calc(14px + env(safe-area-inset-top))}.guide.haut .g-quit{top:calc(8px + env(safe-area-inset-top))}.g-in{position:relative;background:var(--creme);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);border-top:4px solid var(--or)}
 .g-quit{position:absolute;top:10px;right:10px;width:40px;height:40px;padding:0;border-radius:50%;background:#e9e1cc;color:var(--vert);font-size:18px}
-.g-etape{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--or);font-weight:600;margin:0 0 6px}.g-q{font:600 23px/1.25 Jost,sans-serif;color:var(--vert);margin:0 44px 6px 0}.g-ex{color:var(--gris);font-size:14px;margin:0 0 12px}#gmainsEtat{font-weight:600;font-size:16px;color:var(--vert);background:#eef5ef;border-radius:12px;padding:10px 12px}#gmainsEtat.pause{background:#fbe9e6;color:#8a2e22;cursor:pointer}
+.g-etape{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--or);font-weight:600;margin:0 0 6px}.g-q{font:600 23px/1.25 Jost,sans-serif;color:var(--vert);margin:0 44px 6px 0}.g-ex{color:var(--gris);font-size:14px;margin:0 0 12px}.g-ecoute{border:0;background:#ece5d3;color:var(--vert);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;margin:0 0 8px}.g-ecoute[hidden]{display:none}#gmainsEtat{font-weight:600;font-size:16px;color:var(--vert);background:#eef5ef;border-radius:12px;padding:10px 12px}#gmainsEtat.pause{background:#fbe9e6;color:#8a2e22;cursor:pointer}
 #grep{min-height:84px;margin-bottom:6px;padding-right:52px}.grep-z{position:relative}.grep-x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;border-radius:50%;background:#ece5d3;color:#7a2a1f;font-size:20px;line-height:40px;padding:0}.grep-x[hidden]{display:none}#gmsg,#gmsg2{font-size:14px;min-height:20px;margin:4px 0 10px}.g-ok{color:#1f5130}
 .g-nav{display:flex;gap:10px;margin:4px 0 6px}.g-nav button{background:#fff;border:2px solid #cfd8d2;color:var(--vert);font-size:16px;padding:12px}.g-nav #gsuiv{background:var(--vert);border-color:var(--vert);color:#fff}
 .g-dl{margin:8px 0 6px;background:#fff;border-radius:14px;padding:4px 14px}.g-dl dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--or);font-weight:600;margin-top:10px}.g-dl dd{margin:2px 0 10px;font-weight:500}
@@ -499,7 +499,7 @@ body.fige{overflow:hidden}
 </main>
 <div class="guide" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="gq"><div class="g-in">
 <button type="button" class="g-quit" id="gquit" aria-label="Fermer">✕</button>
-<div id="gpose"><p class="g-etape" id="getape"></p><h2 class="g-q" id="gq"></h2><p class="g-ex" id="gex"></p>
+<div id="gpose"><p class="g-etape" id="getape"></p><h2 class="g-q" id="gq"></h2><button type="button" class="g-ecoute" id="gecoute" hidden>🔊 Écouter la question</button><p class="g-ex" id="gex"></p>
 <div class="puces" id="gpuces" hidden>${puces}<button type="button" class="puce" data-obs="">🚫 Non, pas d’observation</button></div>
 <div class="grep-z"><textarea id="grep" enterkeyhint="next" placeholder="Votre réponse s’écrit ici. Vous pouvez aussi la taper."></textarea><button type="button" class="grep-x" id="grepX" aria-label="Effacer la réponse" title="Effacer la réponse">✕</button></div>
 <div class="g-nav"><button type="button" id="gprec">← Précédent</button><button type="button" id="gsuiv">Suivant →</button></div>
@@ -614,9 +614,13 @@ var G={i:0,rep:['','','',''],rec:null,ouvert:false,voixFr:null,suite:null,veille
 var AIDE_CLAVIER='Rien ne s’écrit ? Touchez la case ci-dessus, puis le micro 🎤 du clavier pour dicter votre réponse, et « Suivant ».';
 /* iPhone (2026-12-06, 2e essai) : même lancé par un appui, le micro du navigateur n'écrit rien depuis l'écran d'accueil ;
    on passe donc par la dictée du clavier : la case garde le curseur d'une question à l'autre, un appui sur 🎤 du clavier suffit */
-if(D.clavier){$('#guide').classList.add('haut');$('#gmic').textContent='⌨️ Ouvrir le clavier pour dicter'}
+if(D.clavier){$('#gecoute').hidden=false;$('#guide').classList.add('haut');$('#gmic').textContent='⌨️ Ouvrir le clavier pour dicter'}
 function voix(){if(G.voixFr||!window.speechSynthesis)return G.voixFr;if(D.voixFemme){G.voixFr=D.voixFemme();return G.voixFr}var v=speechSynthesis.getVoices().filter(function(x){return /^fr/i.test(x.lang)});G.voixFr=v.filter(function(x){return /fr[-_]FR/i.test(x.lang)})[0]||v[0]||null;return G.voixFr}
-function parler(t,cb){var fait=false,fin=function(){if(fait)return;fait=true;clearTimeout(to);cb&&cb()};
+/* iPhone (Jean-Luc, 2026-12-07 : « dès que l'hôtesse parle, ça coupe ») : quand la voix de l'appli démarre, l'iPhone arrête la dictée du clavier.
+   Tant que le clavier est ouvert (dictée possible), l'hôtesse ne lit donc pas les questions : elles sont écrites, et « 🔊 Écouter la question » les lit à la demande. */
+function clavierOuvert(){var a=document.activeElement;return !!(D.clavier&&!G.mains&&a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'))}
+function parler(t,cb,force){var fait=false,fin=function(){if(fait)return;fait=true;clearTimeout(to);cb&&cb()};
+ if(!force&&clavierOuvert()){cb&&setTimeout(cb,0);return}
  /* micro resté sourd une fois : on ne lit plus les questions à voix haute (la voix de l'appli peut gêner le micro de l'iPhone) */
  if(G.muet||(!window.MGVoix&&(!window.speechSynthesis||!window.SpeechSynthesisUtterance))){cb&&setTimeout(cb,0);return}
  /* voix commune (public/js/voix.js) : voix de femme Google si la clé est posée, sinon celle du téléphone */
@@ -698,6 +702,7 @@ $('#guideGo').addEventListener('click',ouvrir);
 $('#gquit').addEventListener('click',fermer);
 $('#gmic').addEventListener('click',function(){$('#gmic').classList.remove('pulse');if(G.rec){G.rec.stop();return}clearTimeout(G.suite);if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)speechSynthesis.cancel();ecouter()});
 $('#gsuiv').addEventListener('click',suivant);
+$('#gecoute').addEventListener('click',function(){if(document.activeElement)document.activeElement.blur();parler(Q[G.i].dit,function(){gmsg('Touchez la case, puis le micro 🎤 du clavier pour répondre.')},true)});
 $('#gprec').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();G.rep[G.i]=$('#grep').value.trim();if(G.i){G.i--;poser()}});
 function majX(){$('#grepX').hidden=!$('#grep').value}
 $('#grepX').addEventListener('click',function(){clearTimeout(G.suite);stopEcoute();$('#grep').value='';G.rep[G.i]='';majX();gmsg('C’est effacé : redites votre réponse.');Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.remove('on')});if(D.clavier||!G.mains)D.ouvrirClavier($('#grep'))});
