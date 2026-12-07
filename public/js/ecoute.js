@@ -139,12 +139,13 @@
   var perso = function (cmd) { var m = (window.MGVoix && window.MGVoix.mots) || {}; return (Array.isArray(m[cmd]) ? m[cmd] : []).map(normer).filter(Boolean).map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }); };
   var BASE = {
     arret: 'arrete(?:r)? (?:la )?conversation|fin de (?:la )?conversation|stop conversation|arrete d ecouter|arrete l ecoute',
-    suivant: 'question suivante|phrase suivante|passe a la suite|c est tout|c est fini|j ai fini|j ai termine',
+    /* « terminé » seul (Jean-Luc 2026-12-07 : il le disait, rien ne partait, il répétait 3 fois) ; Google l'écrit aussi « terminer », « termine » */
+    suivant: 'question suivante|phrase suivante|passe a la suite|c est tout|c est fini|j ai fini|(?:j ai |c est )?termine[erz]?|terminee|fini|voila c est tout|fin de (?:la )?phrase',
     valider: 'valide[rz]?|enregistre[rz]?|c est bon|c est correct|oui enregistre[rz]?|confirme[rz]?',
     precedent: 'question precedente|retour en arriere',
     annuler: 'annule[rz]?|efface[rz]?(?: tout)?|recommence[rz]?',
   };
-  var DIT = { suivant: 'question suivante', valider: 'valider', annuler: 'annule', arret: 'arrête la conversation' };
+  var DIT = { suivant: 'terminé', valider: 'valider', annuler: 'annule', arret: 'arrête la conversation' };
   /* mot à afficher dans l'aide : le premier choisi par Jean-Luc, sinon celui prévu */
   function motDe(cmd) { var m = (window.MGVoix && window.MGVoix.mots) || {}; return (Array.isArray(m[cmd]) && m[cmd][0]) || DIT[cmd] || ''; }
   function commande(t) {

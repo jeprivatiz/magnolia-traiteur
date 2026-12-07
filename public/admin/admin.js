@@ -9003,7 +9003,9 @@
     STK.fait = null; STK.rep = null; STK.convFini = false;
     if (cmd === 'annuler') { STK.phrase = ''; stkRedessine(); stkParler('J’ai effacé. Je vous écoute.'); return; }
     const ta = $('[data-stk-phrase]');
-    const tout = `${neuve ? '' : ta ? ta.value : STK.phrase || ''} ${cmd ? reste : t}`.replace(/\s+/g, ' ').trim();
+    const avant = neuve ? '' : ta ? ta.value : STK.phrase || '', ajout = cmd ? reste : t, nk = x => norm(x).replace(/[^a-z0-9]+/g, ' ').trim();
+    /* phrase redite (on croyait qu'elle n'était pas passée) : on ne l'ajoute pas une 2e fois */
+    const tout = (nk(ajout) && nk(avant).endsWith(nk(ajout)) ? avant : `${avant} ${ajout}`).replace(/\s+/g, ' ').trim();
     STK.phrase = tout; stkRedessine();
     if (cmd === 'suivant' || cmd === 'valider') { if (tout) { STK.convFini = true; stkConvEtat('pense'); stkComprendre(tout).then(() => { if (STK.conv && STK.convEtat?.[0] === 'pense') stkConvEtat('ecoute'); }); } else stkParler('Je n’ai rien noté. Dites votre phrase.'); }
   }
