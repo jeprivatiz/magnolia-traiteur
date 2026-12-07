@@ -4482,3 +4482,12 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 @media (max-width: 700px) { /* un bouton au texte long passe à la ligne au lieu d’élargir la page */
   .bo .btn, .bo summary.btn, .stk-app .btn { white-space: normal; max-width: 100%; height: auto; text-align: center; overflow-wrap: anywhere; }
 }
+
+/* Voir le stock : trier et filtrer (2026-12-07) */
+.stk-filtres-v { margin: 8px 0 12px; border: 1px solid #e3dccb; border-radius: 12px; padding: 8px 12px; background: #fbf8f1; }
+.stk-filtres-v summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.stk-vf-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--or, #b8954a); color: #fff; font-size: .8rem; text-align: center; }
+.stk-vf-gout { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.stk-vf-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 6px 0; }
+.stk-vf-l label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; min-width: 0; }
+.stk-v-px { color: #6b6f66; font-weight: 500; }
