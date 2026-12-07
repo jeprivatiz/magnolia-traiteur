@@ -2790,3 +2790,10 @@ html:has(body.page-entc) { background: #eef0f1; }
 @keyframes fonduArrivee { from { opacity: 0; } to { opacity: 1; } }
 main:has(> .mer-fond) > :not(.mer-fond) { animation: fonduArrivee 2s ease-in-out .3s both; }
 @media (prefers-reduced-motion: reduce) { main:has(> .mer-fond) > :not(.mer-fond) { animation: none; } }
+
+/* ---------- Fond « moisson » de la page végétarienne (Jean-Luc, 2026-12-07) ----------
+   texte d'introduction et titres des spécialités sur fond blanc, pour rester lisibles devant la vidéo grise */
+.page-moisson .spe-intro { background: rgba(255, 255, 255, .92); border-radius: var(--rayon); padding: clamp(18px, 3vw, 30px); }
+.page-moisson .spe-intro p { color: #3d3d3d; }
+.page-moisson .spe-bloc > h2 { display: inline-block; background: rgba(255, 255, 255, .92); border-radius: var(--rayon); padding: 8px 16px; }
+.page-moisson .spe-bloc > .count { display: table; background: rgba(255, 255, 255, .88); border-radius: 999px; padding: 3px 12px; }
