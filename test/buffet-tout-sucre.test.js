@@ -26,11 +26,15 @@ test('Buffet tout sucré : dans Cocktails & buffets ET Animations sucrées, list
   const base = 'http://127.0.0.1:' + srv.address().port;
   try {
     const get = async u => (await fetch(base + u)).text();
-    assert.match(await get('/cocktails-buffets'), /href="\/cocktails-buffets\/buffet-tout-sucre"/);
-    assert.match(await get('/douceurs'), /href="\/cocktails-buffets\/buffet-tout-sucre"/);
-    const fiche = await get('/cocktails-buffets/buffet-tout-sucre');
+    /* 2026-12-07 : seulement dans Animations sucrées, plus dans Cocktails & buffets ; ancienne adresse redirigée */
+    assert.doesNotMatch(await get('/cocktails-buffets'), /buffet-tout-sucre/);
+    assert.match(await get('/douceurs'), /href="\/douceurs\/buffet-tout-sucre"/);
+    const r301 = await fetch(base + '/cocktails-buffets/buffet-tout-sucre', { redirect: 'manual' });
+    assert.equal(r301.status, 301); assert.equal(r301.headers.get('location'), '/douceurs/buffet-tout-sucre');
+    const fiche = await get('/douceurs/buffet-tout-sucre');
     assert.match(fiche, /Buffet tout sucré avec une animation/);
-    assert.match(fiche, /churros.mp4/);
+    assert.match(fiche, /buffet-sucre.mp4/);
+    assert.doesNotMatch(fiche, /pexels-photo-36361401/); /* churros.mp4 reste possible dans les cartes « à découvrir » (fiche Stand de churros) */
     assert.match(fiche, /23,90/);
     assert.doesNotMatch(fiche, /23,90 € – 23,90 €/);
     const js = fs.readFileSync(path.join(__dirname, '../public/js/site.js'), 'utf8');
@@ -108,15 +112,26 @@ test('Ordre sur le site : le buffet tout sucré en dernier dans Cocktails & buff
   try {
     const c = await app.locals.catalogue.get();
     const L = c.byRub.get('cocktails-buffets');
-    assert.equal(L.at(-1).slug, B.SLUG);
-    const page = (await call('/cocktails-buffets')).j;
-    const pos = s => page.indexOf(`href="/cocktails-buffets/${s}"`);
-    assert.ok(pos(B.SLUG) > pos(L[0].slug));
+    assert.ok(!L.some(p => p.slug === B.SLUG)); /* sorti de Cocktails & buffets (2026-12-07) */
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
-    const slugs = [B.SLUG, ...L.filter(p => p.slug !== B.SLUG).map(p => p.slug)];
+    const slugs = [...L.map(p => p.slug)].reverse();
     const r = await call('/api/admin/actions/ordre-rubrique', { method: 'POST', body: { rubrique: 'cocktails-buffets', slugs } });
     assert.equal(r.status, 200, JSON.stringify(r.j));
     const c2 = await app.locals.catalogue.get();
-    assert.equal(c2.byRub.get('cocktails-buffets')[0].slug, B.SLUG);
+    assert.equal(c2.byRub.get('cocktails-buffets')[0].slug, slugs[0]);
   } finally { srv.close(); }
+});
+
+test('Buffet tout sucré (2026-12-07) : fiche en ligne déplacée dans Animations sucrées, vidéo différente de celle des churros', async () => {
+  const m = new Map(), st = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  await st.set('produits/' + B.SLUG, { slug: B.SLUG, titre: 'Buffet tout sucré avec une animation au choix', rubrique: 'cocktails-buffets', autresRubriques: ['douceurs'],
+    rangements: { douceurs: 'animations' }, ordres: { 'cocktails-buffets': 12 }, video: { src: '/site/v/animations/churros.mp4' },
+    photos: [{ src: '/a.webp' }, { src: 'https://images.pexels.com/photos/36361401/pexels-photo-36361401.jpeg?w=1600' }] });
+  assert.equal(await B.douceursBuffetToutSucre(st), true);
+  const f = m.get('produits/' + B.SLUG);
+  assert.equal(f.rubrique, 'douceurs'); assert.deepEqual(f.autresRubriques, []); assert.equal(f.rangement, 'animations');
+  assert.deepEqual(f.ordres, {}); assert.equal(f.titre, 'Buffet tout sucré avec une animation au choix');
+  assert.equal(f.video.src, B.VIDEO2.src); assert.deepEqual(f.photos.map(x => x.src), ['/a.webp']);
+  for (const x of [B.VIDEO2.src, B.VIDEO2.poster]) assert.ok(fs.existsSync(path.join(__dirname, '../public', x)), x);
+  assert.equal(await B.douceursBuffetToutSucre(st), false);
 });
