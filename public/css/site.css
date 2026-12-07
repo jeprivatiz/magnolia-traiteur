@@ -2782,3 +2782,10 @@ html:has(body.page-entc) { background: #eef0f1; }
   .page-entc .ent-intro, .page-entc #besoins, .page-entc #besoins + section.wrap, .page-entc .ent-atouts > .wrap, .page-entc .ent-avis, .page-entc .ent-chiffres,
   .page-entc .ent-form, .page-entc .ent-faq, .page-entc main > .cta { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
 }
+
+/* ---------- Arrivée en fondu sur la page Entreprises (Jean-Luc, 2026-12-07) ----------
+   on voit d'abord le fond cocktail seul, puis tout le contenu de la page passe d'invisible à visible en 2 s.
+   Le menu du haut reste visible ; rien ne bouge si l'appareil demande moins d'animations. */
+@keyframes entcFondu { from { opacity: 0; } to { opacity: 1; } }
+.page-entc main > :not(.mer-fond) { animation: entcFondu 2s ease-in-out .3s both; }
+@media (prefers-reduced-motion: reduce) { .page-entc main > :not(.mer-fond) { animation: none; } }
