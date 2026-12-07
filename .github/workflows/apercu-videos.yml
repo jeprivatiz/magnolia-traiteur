@@ -1,0 +1,25 @@
+name: Apercu videos burger (temporaire)
+on:
+  push:
+    paths:
+      - .github/workflows/apercu-videos.yml
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p apercu-videos && cd apercu-videos
+          dl() { curl -fsSL -A "Mozilla/5.0" -o "$1" "$2" || echo "echec $2"; }
+          dl 5920167.mp4 https://videos.pexels.com/video-files/5920167/5920167-hd_1920_1080_25fps.mp4
+          dl 12282853.mp4 https://videos.pexels.com/video-files/12282853/12282853-hd_1920_1080_24fps.mp4
+          dl 8477404.mp4 https://videos.pexels.com/video-files/8477404/8477404-hd_1920_1080_24fps.mp4
+          dl 5920251.mp4 https://videos.pexels.com/video-files/5920251/5920251-hd_1920_1080_25fps.mp4
+          dl 29659919.mp4 https://videos.pexels.com/video-files/29659919/12759450_1920_1080_50fps.mp4
+          ls -la
+          cd ..
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add apercu-videos && git commit -m "apercu videos (temporaire)" && git push
