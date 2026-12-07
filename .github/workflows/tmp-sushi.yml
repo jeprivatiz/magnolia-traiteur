@@ -2,19 +2,22 @@ name: tmp-sushi
 on:
   push:
     branches: [tmp-sushi-fond]
+permissions:
+  contents: write
 jobs:
   dl:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir out
+          mkdir -p media
           while read id url; do
-            curl -sSL -A "Mozilla/5.0" -o out/$id.mp4 "$url" || echo "fail $id"
+            curl -sSL -A "Mozilla/5.0" -o media/$id.mp4 "$url" || echo "fail $id"
           done < liens.txt
-          ls -la out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: videos
-          path: out
-          retention-days: 2
+          ls -la media
+          git config user.name bot && git config user.email bot@example.com
+          git checkout --orphan tmp-sushi-media
+          git rm -rq --cached .
+          git add media
+          git commit -qm media
+          git push -f origin tmp-sushi-media
