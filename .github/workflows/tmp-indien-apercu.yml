@@ -17,7 +17,7 @@ jobs:
           mkdir -p tmp-indien/hd /tmp/v
           while IFS=$'\t' read -r id url a b; do
             curl -fsSL -A "Mozilla/5.0" -o /tmp/v/$id.mp4 "$url" || { echo "échec $id"; continue; }
-            ffmpeg -v error -y -ss $a -to $b -i /tmp/v/$id.mp4 -an -c:v libx264 -crf 19 -preset slow -pix_fmt yuv420p tmp-indien/hd/$id.mp4
+            ffmpeg -nostdin -v error -y -ss $a -to $b -i /tmp/v/$id.mp4 -an -c:v libx264 -crf 19 -preset slow -pix_fmt yuv420p tmp-indien/hd/$id.mp4
             ls -la tmp-indien/hd/$id.mp4
           done < tmp-indien/hd.tsv
       - run: |
