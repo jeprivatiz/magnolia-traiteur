@@ -1009,7 +1009,7 @@ const LANDINGS = {
     uniteTitre: 'Choisissez vos coffrets et vos plateaux',
     /* fond « apéro entre amis » (Jean-Luc, 2026-12-07) : amis sur un canapé qui discutent, se servent sur la table basse et trinquent au champagne,
        vraie vidéo en gris très clair derrière la page, comme /grand-large (sources data/credits-videos-apero-coffrets.md) */
-    mer: { video: '/site/v/coffrets/fond-apero.mp4', tel: '/site/v/coffrets/fond-apero-tel.mp4', poster: '/site/v/coffrets/fond-apero.jpg' },
+    classe: 'page-apero', mer: { video: '/site/v/coffrets/fond-apero.mp4', tel: '/site/v/coffrets/fond-apero-tel.mp4', poster: '/site/v/coffrets/fond-apero.jpg' },
     voir: 'Voir nos coffrets et plateaux',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison en Île-de-France'], ['{n}', 'coffrets et plateaux']],
@@ -1256,7 +1256,7 @@ ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   const SA = x.seoAuto || {}, aLaMain = (v, a, i) => v && v !== a && v !== (L.seoAncien || [])[i]; /* texte tapé dans le back-office : il gagne toujours */
-  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
+  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: (L.mer ? 'page-lp page-mer' : 'page-lp') + (L.classe ? ' ' + L.classe : ''), scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
