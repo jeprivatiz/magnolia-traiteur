@@ -2895,3 +2895,5 @@ html:has(body.page-btq) { background: #eef0f1; }
 @media (max-width: 700px) {
   .p-maison.page-mer main > .prose, .p-maison.page-mer main > .etapes-sec { margin-left: 10px; margin-right: 10px; padding: 18px 14px; }
 }
+/* La maison : 4 interlocuteurs (Romain, Hermine, Stéphanie, Liam, 2026-12-07) → 2 par ligne sur ordinateur, 1 sur téléphone */
+.p-maison .prose-l .equipe { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
