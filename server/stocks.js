@@ -423,7 +423,10 @@ function preparerBon(body = {}, { articles = [], bons = [], emplacements = EMPLA
     if (type !== 'inventaire' && !(qte > 0) && !(type === 'retour' && casse > 0)) return { erreur: `${a.nom} : indiquez une quantité.` };
     if (type === 'inventaire' && qte == null) return { erreur: `${a.nom} : indiquez la quantité comptée (0 s’il n’y en a plus).` };
     const x = S[a.id] || { parEmpl: {}, client: 0, parDevis: {} };
-    const empl = emplOk(l0.emplacement) || (type === 'entree' || type === 'retour' ? a.emplacement || NON_RANGE : '');
+    /* endroit où le produit EST déjà (nom exact gardé) : avant, « Frigo positif » devenait « Frigo Positif » et le comptage à 0
+       visait un autre nom, le stock restait (Jean-Luc 2026-12-07 : « ça revient encore à 20 ») */
+    const e0 = s(l0.emplacement, 60).trim(), K = Object.keys(x.parEmpl || {}), dejaLa = e0 ? K.find(y => y === e0) || K.find(y => cleEmpl(y) === cleEmpl(e0)) : '';
+    const empl = dejaLa || emplOk(l0.emplacement) || (type === 'entree' || type === 'retour' ? a.emplacement || NON_RANGE : '');
     let effets = [], client = 0;
     if (type === 'entree') effets = [{ emplacement: empl, delta: qte }];
     else if (type === 'sortie' || type === 'perte') { effets = prelever(qte, x.parEmpl, empl); if (type === 'sortie' && a.location) client = qte; }
@@ -832,7 +835,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const b = { ...bon, id, numero: `${T.pre}-${an}-${String(c).padStart(4, '0')}`, at: new Date().toISOString(), par: ctx?.name || ctx?.email || 'Automatique' };
     await store.set('stockBons/' + id, b);
-    const neufs = nouveauxEmplacements(b.lignes, R.emplacements);
+    const neufs = nouveauxEmplacements(b.lignes.filter(l => !(b.type === 'inventaire' && !(l.qte > 0))), R.emplacements); /* un endroit vidé n'est pas recréé dans la liste */
     if (neufs.length) { const r = (await store.get('stock/reglages')) || {}; await store.set('stock/reglages', { ...r, emplacements: [...R.emplacements, ...neufs] }); }
     if (b.type === 'entree' || b.type === 'deplacement') for (const l of b.lignes) {
       const a = art.find(x => x.id === l.articleId); if (!a) continue;
