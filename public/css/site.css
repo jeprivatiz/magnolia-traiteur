@@ -2783,9 +2783,10 @@ html:has(body.page-entc) { background: #eef0f1; }
   .page-entc .ent-form, .page-entc .ent-faq, .page-entc main > .cta { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
 }
 
-/* ---------- Arrivée en fondu sur la page Entreprises (Jean-Luc, 2026-12-07) ----------
-   on voit d'abord le fond cocktail seul, puis tout le contenu de la page passe d'invisible à visible en 2 s.
-   Le menu du haut reste visible ; rien ne bouge si l'appareil demande moins d'animations. */
-@keyframes entcFondu { from { opacity: 0; } to { opacity: 1; } }
-.page-entc main > :not(.mer-fond) { animation: entcFondu 2s ease-in-out .3s both; }
-@media (prefers-reduced-motion: reduce) { .page-entc main > :not(.mer-fond) { animation: none; } }
+/* ---------- Arrivée en fondu sur toute page à vidéo de fond (Jean-Luc, 2026-12-07) ----------
+   règle : partout où il y a une vidéo de fond (.mer-fond : /grand-large, /entreprises, /plateaux-repas et les suivantes),
+   on voit d'abord la vidéo seule, puis tout le contenu de la page passe d'invisible à visible en 2 s.
+   Automatique dès qu'une page met un div .mer-fond dans <main> ; le menu du haut reste visible ; rien ne bouge si l'appareil demande moins d'animations. */
+@keyframes fonduArrivee { from { opacity: 0; } to { opacity: 1; } }
+main:has(> .mer-fond) > :not(.mer-fond) { animation: fonduArrivee 2s ease-in-out .3s both; }
+@media (prefers-reduced-motion: reduce) { main:has(> .mer-fond) > :not(.mer-fond) { animation: none; } }
