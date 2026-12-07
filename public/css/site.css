@@ -1198,8 +1198,9 @@ body.noscroll .partage { display: none; }
 .sm-globe .maplibregl-marker { z-index: 3; }
 
 /* La Maison Magnolia : toutes les photos en noir et blanc, pour un rendu plus classe (Jean-Luc, 2026-11-23).
-   Seulement dans le contenu de cette page : l’en-tête, le pied de page et les logos (Google, clients) gardent leurs couleurs. */
-.p-maison main img:not([src$=".svg"]):not(.marquee img), .p-maison main video, .p-maison main [style*="background-image"] { filter: grayscale(1); }
+   Seulement dans le contenu de cette page : l’en-tête, le pied de page et les logos (Google, clients) gardent leurs couleurs.
+   Exception (Jean-Luc, 2026-12-07) : le bandeau du haut (.phero) repasse en couleur ; la vidéo de fond (réunion d'équipe) est déjà grise. */
+.p-maison main img:not([src$=".svg"]):not(.marquee img):not(.phero img), .p-maison main video, .p-maison main [style*="background-image"]:not(.phero) { filter: grayscale(1); }
 /* globe : la Lune (photo Pexels 596134, en noir et blanc), discrète */
 .sm-lune { opacity: .92; filter: grayscale(1) drop-shadow(0 3px 6px rgba(0, 0, 0, .3)); }
 /* Saveurs du monde : sous-titre discret sous « Choisissez votre destination culinaire » */
@@ -2886,4 +2887,11 @@ html:has(body.page-btq) { background: #eef0f1; }
   .compo-fr .compo-bs { justify-self: stretch; }
   .compo[open] > summary > span:nth-child(2) { flex: 1 1 calc(100% - 60px); }
   .compo > summary .compo-ann-s { margin-left: auto; }
+}
+
+/* La maison Magnolia : fond vidéo « réunion d'équipe » en gris clair (Jean-Luc, 2026-12-07) ; textes posés sur des cadres blancs pour rester lisibles */
+.p-maison.page-mer main > .prose, .p-maison.page-mer main > .etapes-sec { background: rgba(255, 255, 255, .92); border-radius: var(--rayon); padding: clamp(18px, 3vw, 40px); margin-top: clamp(18px, 3vw, 40px); margin-bottom: clamp(18px, 3vw, 40px); box-shadow: 0 18px 50px -24px rgba(20, 40, 50, .3); }
+.p-maison.page-mer main > .prose:empty { display: none; }
+@media (max-width: 700px) {
+  .p-maison.page-mer main > .prose, .p-maison.page-mer main > .etapes-sec { margin-left: 10px; margin-right: 10px; padding: 18px 14px; }
 }
