@@ -1,31 +1,66 @@
-name: Aperçu vidéos service (temporaire)
+name: Fond service (temporaire)
 on:
   push:
     paths: [.github/workflows/apercu-service.yml]
 permissions:
   contents: write
 jobs:
-  apercu:
+  fond:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-      - name: Planches
+      - name: Montage
         run: |
-          mkdir -p /tmp/src apercu-videos
-          for id in 6396298 6396300 6396297 6396321 6396299 6396317 6396315 6396318 6396292 6396287 8531389 8764331 8764786 8764582 8764330 8764340; do
-            curl -fsSL -A "Mozilla/5.0" -o /tmp/src/$id.mp4 "https://videos.pexels.com/video-files/$id/$id-hd_1280_720_25fps.mp4" || { echo "échec $id"; continue; }
-            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/src/$id.mp4)
-            echo "$id $d" >> apercu-videos/durees.txt
-            for k in 0 1 2 3 4 5 6 7; do
-              t=$(python3 -c "print(round($d*($k+0.5)/8,2))")
-              ffmpeg -nostdin -v error -ss $t -i /tmp/src/$id.mp4 -frames:v 1 -vf "scale=400:-2,drawtext=text='$t':x=5:y=5:fontsize=20:fontcolor=yellow" /tmp/f_$k.jpg
-            done
-            ffmpeg -nostdin -v error -pattern_type glob -i '/tmp/f_*.jpg' -vf "tile=4x2:padding=4" -frames:v 1 -q:v 4 apercu-videos/$id.jpg
-            rm -f /tmp/f_*.jpg
+          set -e
+          mkdir -p /tmp/s public/site/v/service apercu-videos
+          cd /tmp/s
+          for id in 6396298 6396300 8764340 8764786; do
+            curl -fsSL -A "Mozilla/5.0" -o $id.mp4 "https://videos.pexels.com/video-files/$id/$id-hd_1920_1080_25fps.mp4"
           done
-          cat apercu-videos/durees.txt
+          G="hue=s=0,curves=all='0/0.58 0.5/0.82 1/0.97'"
+          # ralenti x2 avec images intermédiaires calculées (minterpolate mci), noir et blanc éclairci
+          sl() { # source, début, fin, recadrage, W, H, sortie
+            ffmpeg -nostdin -v error -y -ss $2 -to $3 -i $1.mp4 -vf "$4,scale=$5:$6,setsar=1,setpts=2*PTS,minterpolate=fps=25:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,$G,format=yuv420p" -an -c:v libx264 -crf 16 -preset fast $7.mp4
+          }
+          mk() { # nom, W, H, duréeC, crf
+            n=$1; dC=$4
+            o3=$(python3 -c "print(20.5-1.5)"); L3=$(python3 -c "print(20.5+$dC-1.5)")
+            o4=$(python3 -c "print($L3-1.5)"); L4=$(python3 -c "print($L3+10-1.5)"); o5=$(python3 -c "print($L4-1.5)")
+            ffmpeg -nostdin -v error -y -i ${n}_a.mp4 -i ${n}_b.mp4 -i ${n}_c.mp4 -i ${n}_d.mp4 -filter_complex "
+              [0:v]settb=1/25,fps=25[a];[1:v]settb=1/25,fps=25[b];[2:v]settb=1/25,fps=25[c];[3:v]settb=1/25,fps=25[d];
+              [0:v]trim=0:1.5,setpts=PTS-STARTPTS,settb=1/25,fps=25[t];
+              [a][b]xfade=transition=fade:duration=1.5:offset=12.5[ab];
+              [ab][c]xfade=transition=fade:duration=1.5:offset=$o3[abc];
+              [abc][d]xfade=transition=fade:duration=1.5:offset=$o4[abcd];
+              [abcd][t]xfade=transition=fade:duration=1.5:offset=$o5,format=yuv420p[v]" \
+              -map "[v]" -an -c:v libx264 -profile:v high -preset slow -crf $5 -movflags +faststart $n.mp4
+            ffmpeg -nostdin -v error -y -ss 3 -i $n.mp4 -frames:v 1 -q:v 3 $n.jpg
+          }
+          # ordinateur 1280×720
+          sl 6396298 1 8 null 1280 720 fond-service_a &
+          sl 6396300 2.5 6.5 null 1280 720 fond-service_b &
+          wait
+          sl 8764340 10 19 null 1280 720 fond-service_c &
+          sl 8764786 1 6 null 1280 720 fond-service_d &
+          wait
+          mk fond-service 1280 720 18 26
+          # téléphone 540×958 (recadré sur la personne qui sert)
+          sl 6396298 1 8 "crop=608:1080:420:0" 540 958 fond-service-tel_a &
+          sl 6396300 2.5 6.5 "crop=608:1080:656:0" 540 958 fond-service-tel_b &
+          wait
+          sl 8764340 16 22 "crop=608:1080:880:0" 540 958 fond-service-tel_c &
+          sl 8764786 1 6 "crop=608:1080:700:0" 540 958 fond-service-tel_d &
+          wait
+          mk fond-service-tel 540 958 12 27
+          for f in fond-service fond-service-tel; do ffprobe -v error -show_entries format=duration,size -of csv=p=0 $f.mp4; done
+          cp fond-service.mp4 fond-service.jpg fond-service-tel.mp4 fond-service-tel.jpg $GITHUB_WORKSPACE/public/site/v/service/
+          for f in fond-service fond-service-tel; do
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $f.mp4)
+            for k in 0 1 2 3 4 5 6 7 8 9 10 11; do t=$(python3 -c "print(round($d*($k+0.5)/12,2))"); ffmpeg -nostdin -v error -y -ss $t -i $f.mp4 -frames:v 1 -vf "scale=-2:270" /tmp/p_$(printf %02d $k).jpg; done
+            ffmpeg -nostdin -v error -y -pattern_type glob -i '/tmp/p_*.jpg' -vf "tile=6x2:padding=4" -frames:v 1 -q:v 4 $GITHUB_WORKSPACE/apercu-videos/$f.jpg
+          done
       - run: |
           git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
-          git add apercu-videos && git commit -qm "Aperçu vidéos service (temporaire)" && git push
+          git add public/site/v/service apercu-videos && git commit -qm "Fond service (montage)" && git push
