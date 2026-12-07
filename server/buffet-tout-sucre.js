@@ -194,4 +194,15 @@ async function douceursBuffetToutSucre(store) {
   return true;
 }
 
-module.exports = { VIDEO2, douceursBuffetToutSucre, dernierBuffetToutSucre, completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
+/* 8e passage (Jean-Luc, 2026-12-07 : « rajoute une définition qui puisse s'afficher sur la vignette, tu mets une phrase ») :
+   la vignette affiche l'extrait (110 caractères), vide sur la fiche en ligne. Posé seulement s'il est vide. */
+const PHRASE_VIGNETTE = '8 mini-pièces sucrées par personne et une animation au choix pour finir la fête en douceur.';
+async function phraseBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre8')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p && !String(p.extrait || '').trim()) await store.set('produits/' + SLUG, { ...p, extrait: PHRASE_VIGNETTE, updatedAt: new Date().toISOString() });
+  await store.set('_migr/buffetToutSucre8', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { PHRASE_VIGNETTE, phraseBuffetToutSucre, VIDEO2, douceursBuffetToutSucre, dernierBuffetToutSucre, completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
