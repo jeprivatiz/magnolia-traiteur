@@ -12,7 +12,17 @@ const BANDEAUX = {
   'animations-salees': D + 'animations-salees-flambe.webp',
   douceurs: D + 'animations-sucrees-mignardises.webp',
 };
+/* Petits-déjeuners en page d'arrivée (Jean-Luc, 2026-12-07) : bandeau Pexels 27083015 (homme en costume, tasse à la main,
+   devant un petit-déjeuner), posé une fois (_migr/landingPdj1) seulement si aucun bandeau n'a été choisi au back-office. */
+const BANDEAU_PDJ = D + 'petits-dejeuners-cafe.webp';
+async function initPdj(store) {
+  if (await store.get('_migr/landingPdj1')) return;
+  const r = await store.get('rubriques/petits-dejeuners');
+  if (r && !r.bandeauPhoto && !r.bandeauVideo) await store.set('rubriques/petits-dejeuners', { ...r, bandeauPhoto: BANDEAU_PDJ });
+  await store.set('_migr/landingPdj1', { at: new Date().toISOString() });
+}
 async function init(store) {
+  await initPdj(store);
   if (await store.get('_migr/landingsRubriques1')) return;
   for (const [slug, photo] of Object.entries(BANDEAUX)) {
     const r = await store.get('rubriques/' + slug);
@@ -35,4 +45,4 @@ async function init(store) {
   }
   await store.set('_migr/landingsRubriques1', { at: new Date().toISOString() });
 }
-module.exports = { init, BANDEAUX, NOM };
+module.exports = { init, BANDEAUX, NOM, BANDEAU_PDJ };
