@@ -149,7 +149,7 @@
   }, true);
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
-  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
+  const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
   const voitEcran = r => { const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
@@ -179,6 +179,7 @@
     ['catalogue', 'Catalogue'],
     ['lieux', 'Lieux'],
     ['site', 'Photos & textes du site'],
+    ['pages', 'Pages du site'], /* activer / désactiver les pages des menus (Jean-Luc, 2026-12-07) */
     ['avis', 'Avis clients'],
     ['blog', 'Blog · reportages'],
     ['medias', 'Médiathèque'],
@@ -227,7 +228,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, stocks, statistiques, tarifs, prepa, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, avis, blog, medias, entreprise, equipe, outils, alertes };
+    const views = { '': dashboard, stocks, statistiques, tarifs, prepa, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -7484,6 +7485,28 @@
   };
 
   /* ---------- photos et textes du site ---------- */
+  /* ---------- Pages du site : interrupteur Activée / Désactivée (Jean-Luc, 2026-12-07, server/pages-site.js) ---------- */
+  const PGS = {};
+  const pgsLigne = p => `<div class="pgs-row${p.actif ? '' : ' off'}"><div class="pgs-tx"><b>${esc(p.nom)}</b><small>${esc(p.chemin)} · ${esc(p.ou)}</small></div>
+    <a class="btn ghost sm" href="${esc(p.chemin)}?apercu" target="_blank" rel="noopener">👁 Voir</a>
+    <button type="button" class="pvis pgs-sw${p.actif ? ' on' : ''}" data-pgs="${esc(p.chemin)}" role="switch" aria-checked="${p.actif}" aria-label="${esc(p.nom)} : ${p.actif ? 'activée' : 'désactivée'}"><span class="interr-b" aria-hidden="true"></span><small>${p.actif ? 'Activée' : 'Désactivée'}</small></button></div>`;
+  const pgsListe = () => `<section class="box"><h2>Les univers du catalogue</h2><p class="muted sm">Les rubriques de « Nos univers » (menu du téléphone, pied de page, vignettes de l’accueil). C’est le même réglage que l’interrupteur de la rubrique dans le Catalogue.</p><div class="pgs-l">${PGS.d.univers.map(pgsLigne).join('')}</div></section>
+    <section class="box"><h2>Les autres pages du site</h2><p class="muted sm">Les pages du menu du haut, du menu du téléphone et du pied de page.</p><div class="pgs-l">${PGS.d.pages.map(pgsLigne).join('')}</div></section>`;
+  async function pages() {
+    PGS.d = await api(A + '/pages-site');
+    return page('Pages du site', '<a class="btn ghost" href="/" target="_blank">Voir l’accueil ↗</a>', `<section class="box pgs-aide"><p><b>Un clic sur l’interrupteur suffit</b> : c’est enregistré tout de suite.</p>
+      <p class="sm">Une page <b>désactivée</b> disparaît des menus (ordinateur et iPhone), du pied de page, des vignettes et des idées de recherche de l’accueil, et de la recherche. Un client qui tape son adresse ne peut plus l’ouvrir (il arrive sur l’accueil, ou sur la page « introuvable » pour un univers du catalogue). Vous, connecté au back-office, pouvez toujours la regarder avec le bouton « 👁 Voir ».</p></section>
+      <div id="pgs">${pgsListe()}</div>`);
+  }
+  pages.after = () => {
+    $('#pgs').addEventListener('click', async e => {
+      const b = e.target.closest('[data-pgs]'); if (!b || b.disabled) return;
+      const actif = !b.classList.contains('on'), nom = $('.pgs-tx b', b.closest('.pgs-row')).textContent;
+      b.disabled = true;
+      try { PGS.d = await api(A + '/pages-site', { method: 'POST', body: { chemin: b.dataset.pgs, actif } }); cache.rubriques = null; $('#pgs').innerHTML = pgsListe(); toast(`${nom} : page ${actif ? 'activée' : 'désactivée'} sur le site.`); }
+      catch (err) { b.disabled = false; toast(err.message, true); }
+    });
+  };
   async function site() {
     const [R, prods, BD] = await Promise.all([api(A + '/site'), cache.produits || api(A + '/produits'), api(A + '/actions/bandeaux-defaut')]);
     cache.R = R; cache.produits = prods;
