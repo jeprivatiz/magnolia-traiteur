@@ -1,0 +1,43 @@
+name: Temporaire - vidéos Avis clients (à retirer)
+on:
+  push:
+    branches: [claude/project-thread-w4hezv]
+    paths: [.github/workflows/tmp-videos-avis.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/project-thread-w4hezv }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Télécharger et réduire
+        run: |
+          mkdir -p _tmp/avis
+          for u in \
+            https://videos.pexels.com/video-files/6967701/6967701-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/13929582/13929582-hd_720_1280_24fps.mp4 \
+            https://videos.pexels.com/video-files/4800108/4800108-hd_720_1280_30fps.mp4 \
+            https://videos.pexels.com/video-files/8400694/8400694-hd_1920_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/6951346/6951346-hd_720_1280_25fps.mp4 \
+            https://videos.pexels.com/video-files/6951355/6951355-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/12178361/12178361-hd_1920_1080_50fps.mp4 \
+            https://videos.pexels.com/video-files/5981973/5981973-hd_2048_1080_25fps.mp4 \
+            https://videos.pexels.com/video-files/13929681/13929681-hd_720_1280_24fps.mp4 \
+            https://videos.pexels.com/video-files/7971669/7971669-hd_720_1280_25fps.mp4 \
+            https://videos.pexels.com/video-files/3044826/3044826-hd_1920_1080_24fps.mp4 \
+            https://videos.pexels.com/video-files/6421409/6421409-hd_1920_1080_30fps.mp4 \
+            https://videos.pexels.com/video-files/7550765/7550765-hd_720_1280_30fps.mp4 \
+            https://videos.pexels.com/video-files/6446139/6446139-hd_720_1280_25fps.mp4 \
+            https://videos.pexels.com/video-files/4800010/4800010-hd_1920_1080_30fps.mp4 \
+            https://videos.pexels.com/video-files/7058618/7058618-hd_720_1280_24fps.mp4 ; do
+            id=$(basename "$u" | cut -d- -f1)
+            curl -sL -A "Mozilla/5.0" -o raw.mp4 "$u"
+            ls -la raw.mp4
+            ffmpeg -nostdin -v error -y -i raw.mp4 -t 30 -an -vf "scale='if(gt(iw,ih),1280,720)':-2,fps=25" -c:v libx264 -crf 21 -preset veryfast -pix_fmt yuv420p _tmp/avis/$id.mp4 || true
+          done
+          ls -la _tmp/avis
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add _tmp && git commit -m "apercu-videos avis (temporaire)" && git push
