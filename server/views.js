@@ -237,7 +237,7 @@ function regimeTag(p, cls = '') {
 function composerHtml() {
   const { SPECIALITES } = require('./composer');
   return `<details class="compo" data-compo>
-    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre buffet végétarien ou végan</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons un buffet complet en quelques secondes.</small></span><span class="compo-go">Essayer</span></summary>
+    <summary><span class="compo-ico">✨</span><span><b>Nous composons votre buffet végétarien ou végan</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons un buffet complet en quelques secondes.</small></span><span class="compo-go">Essayer</span><span class="compo-ann-h compo-ann-s" role="button" tabindex="0" data-compo-annuler>✕ Annuler</span></summary>
     <form class="compo-f" data-compo-f novalidate>
       <fieldset class="compo-reg"><legend>Votre buffet</legend>
         <label><input type="radio" name="regime" value="vegan"> 🌱 Végan</label>
@@ -247,7 +247,7 @@ function composerHtml() {
       <label>Nombre d’invités<input type="number" name="invites" min="10" max="1000" inputmode="numeric" value="20" required></label>
       <div class="compo-bud"><label>Budget TTC<input type="number" name="budget" min="0" step="1" inputmode="decimal" placeholder="ex. 25"></label>
         <label class="compo-bt"><span class="sr">Budget</span><select name="budgetType"><option value="pers">€ par personne</option><option value="total">€ au total</option></select></label></div>
-      <button type="submit" class="btn btn-or compo-b">Composer mon buffet</button>
+      <div class="compo-bs"><button type="submit" class="btn btn-or compo-b">Composer mon buffet</button><button type="button" class="btn btn-line compo-ann compo-ann-f" data-compo-annuler>✕ Annuler</button></div>
     </form>
     <div class="compo-share"><button type="button" class="compo-share-b" data-compo-partage>📤 Partager ce moteur par SMS, e-mail ou WhatsApp</button></div>
     <div class="compo-r" data-compo-r hidden></div>
@@ -268,7 +268,7 @@ function composerFrancaisHtml(c, { spe = '' } = {}) {
   const ouiNon = (name, t, aide) => `<fieldset class="compo-on"><legend>${t}${aide ? ` <small>${aide}</small>` : ''}</legend><label><input type="radio" name="${name}" value="oui"> Oui</label><label><input type="radio" name="${name}" value="non" checked> Non</label></fieldset>`;
   const chip = (p, k) => `<label class="compo-opt" data-href="${esc(prodHref(p))}"${k ? ' aria-hidden="true"' : ''}><input type="checkbox" ${k ? 'tabindex="-1" data-jumeau' : 'name="options"'} value="${esc(p.slug)}">${p.photos?.[0]?.src ? `<img src="${esc(p.photos[0].src)}" alt="" loading="lazy">` : ''}<span><b>${esc(titreTexte(p.titre))}</b><small>${esc(euros(p.prixCents))} / ${esc(p.unite || 'unité')}</small></span></label>`;
   return `<details class="compo compo-fr" data-compo data-compo-api="/api/composer-francais" id="composer">
-    <summary><span class="compo-ico">✨</span><span><b>${carte ? 'Nous composons votre menu Magnolia en quelques secondes' : spe ? `Nous composons votre buffet ${esc(cuisine)} en quelques secondes` : 'Nous composons votre cocktail ou buffet français en quelques secondes'}</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span></summary>
+    <summary><span class="compo-ico">✨</span><span><b>${carte ? 'Nous composons votre menu Magnolia en quelques secondes' : spe ? `Nous composons votre buffet ${esc(cuisine)} en quelques secondes` : 'Nous composons votre cocktail ou buffet français en quelques secondes'}</b><small>Indiquez le nombre d’invités et votre budget : nous vous proposons une réception complète. À vous ensuite de l’enrichir ou de l’alléger à votre goût : c’est simple, rapide, et vous gardez la main sur votre budget.</small></span><span class="compo-go">Essayer</span><span class="compo-ann-h compo-ann-s" role="button" tabindex="0" data-compo-annuler>✕ Annuler</span></summary>
     <form class="compo-f" data-compo-f novalidate>
       <fieldset class="compo-reg compo-sel"><legend>Votre sélection</legend>${carte ? `<input type="hidden" name="spe" value="${esc(spe)}">
         <label><input type="radio" name="formule" value="unite" checked> 🍽️ Entrée, plat, dessert</label>
@@ -289,7 +289,7 @@ ${choixSpe.map((v, i) => `
       ${carte ? `<fieldset class="compo-art"><legend>🍽️ Art de la table <small>assiettes, couverts et verres pour chaque invité : idéal pour un mariage</small></legend><label><input type="radio" name="artTable" value="oui" checked> Oui, une belle table complète</label><label><input type="radio" name="artTable" value="non"> Non merci</label></fieldset>` : ''}
       <div class="compo-ons">${ouiNon('boissons', 'Boissons', '(softs)')}${CF.BIERE_SPE[spe] ? ouiNon('biere', '🍺 Bière', `(${CF.BIERE_NOM[spe]})`) : ''}${CF.AVEC_PLANTEUR.has(spe) ? ouiNon('planteur', '🍹 Planteur', '(maison, 1 litre)') : ''}${ouiNon('vin', 'Vin')}${ouiNon('personnel', 'Personnel', '(service)')}</div>
       ${O.length ? `<fieldset class="compo-opts"><legend>Options <small>touchez une option pour la découvrir et l’ajouter (Les indispensables)</small></legend><div class="compo-defile" data-compo-defile><div class="compo-defile-t">${O.map(p => chip(p, 0)).join('')}${O.map(p => chip(p, 1)).join('')}</div></div></fieldset>` : ''}
-      <button type="submit" class="btn btn-or compo-b">Composer ma réception</button>
+      <div class="compo-bs"><button type="submit" class="btn btn-or compo-b">Composer ma réception</button><button type="button" class="btn btn-line compo-ann compo-ann-f" data-compo-annuler>✕ Annuler</button></div>
     </form>
     <div class="compo-share"><button type="button" class="compo-share-b" data-compo-partage>📤 Partager ce moteur par SMS, e-mail ou WhatsApp</button></div>
     <div class="compo-r" data-compo-r hidden></div>
@@ -1599,9 +1599,9 @@ function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique'
   /* fond « barman » de La cave de Magnolia (Jean-Luc, 2026-12-07) : barman en nœud papillon derrière son bar, lors d'une réception chic,
      qui prépare un cocktail élaboré et le sert ; vraie vidéo en gris très clair derrière toute la page (sources data/credits-videos-cave.md).
      Même mécanique que /grand-large, /plateaux-repas et /entreprises : div .mer-fond + video[data-mer] (public/js/site.js) ; fondu d'arrivée automatique (site.css). */
-  /* même fond vidéo pour Les indispensables (un DJ sur ses platines) et Musique & spectacles (une DJ femme sur ses platines),
+  /* même fond vidéo pour Les indispensables (invités qui posent au photobooth ; le DJ du 07/12 était trop « stroboscopique ») et Musique & spectacles (une DJ femme sur ses platines),
      Jean-Luc 2026-12-07 : noir et blanc / gris clair, au ralenti, fondu d'arrivée ; sources data/credits-videos-dj.md */
-  const FONDS_RUB = { boissons: ['/site/v/cave/fond-bar', 'page-cave'], indispensables: ['/site/v/musique/fond-dj', 'page-cave page-dj'], 'musique-animations': ['/site/v/musique/fond-dj-femme', 'page-cave page-dj'] };
+  const FONDS_RUB = { boissons: ['/site/v/cave/fond-bar', 'page-cave'], indispensables: ['/site/v/musique/fond-photobooth', 'page-cave page-dj'], 'musique-animations': ['/site/v/musique/fond-dj-femme', 'page-cave page-dj'] };
   const fr = r && path === '/' + r.slug ? FONDS_RUB[r.slug] : null;
   const FB = fr?.[0];
   const fondCave = fr ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FB}.jpg"><source src="${FB}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FB}.mp4?v=1" type="video/mp4"></video></div>` : '';

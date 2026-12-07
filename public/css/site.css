@@ -2873,3 +2873,17 @@ html:has(body.page-btq) { background: #eef0f1; }
 .page-btq .count { display: inline-block; background: rgba(255, 255, 255, .86); padding: 4px 12px; border-radius: 99px; color: var(--encre); }
 .page-btq .empty { background: rgba(255, 255, 255, .88); border-radius: var(--rayon); padding: 18px; }
 @media (max-width: 760px) { .page-btq .shop-intro { margin-left: 4px; margin-right: 4px; padding: 16px 14px; } }
+
+/* « ✕ Annuler » avant de composer (Jean-Luc, 2026-12-07) : en haut de l'encadré ouvert et à côté de « Composer » */
+.compo-ann-s { display: none; white-space: nowrap; }
+.compo[open] .compo-ann-s { display: inline-block; }
+.compo-bs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.compo-bs .compo-ann-f { margin-left: 0; }
+.compo-fr .compo-bs { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 860px) {
+  .compo-bs { grid-column: 1 / -1; }
+  .compo-bs > * { flex: 1 1 auto; }
+  .compo-fr .compo-bs { justify-self: stretch; }
+  .compo[open] > summary > span:nth-child(2) { flex: 1 1 calc(100% - 60px); }
+  .compo > summary .compo-ann-s { margin-left: auto; }
+}
