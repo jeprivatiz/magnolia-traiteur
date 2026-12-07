@@ -1,0 +1,41 @@
+name: Aperçu vidéos moisson (temporaire)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/apercu-moisson.yml
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Téléchargement
+        run: |
+          mkdir -p apercu-moisson && cd apercu-moisson
+          dl() { curl -fsSL -A "Mozilla/5.0" -o "$1.mp4" "$2" || echo "échec $1"; }
+          dl 39593971 https://videos.pexels.com/video-files/39593971/16877322_1920_1080_30fps.mp4
+          dl 38774693 https://videos.pexels.com/video-files/38774693/16475224_1920_1080_30fps.mp4
+          dl 35284394 https://videos.pexels.com/video-files/35284394/14948168_1920_1080_25fps.mp4
+          dl 38492260 https://videos.pexels.com/video-files/38492260/16347354_1920_1080_25fps.mp4
+          dl 37256222 https://videos.pexels.com/video-files/37256222/15783037_1920_1080_30fps.mp4
+          dl 38812935 https://videos.pexels.com/video-files/38812935/16497797_1920_1080_30fps.mp4
+          dl 14079551 https://videos.pexels.com/video-files/14079551/14079551-hd_1920_1080_50fps.mp4
+          dl 33557272 https://videos.pexels.com/video-files/33557272/14267291_1920_1080_25fps.mp4
+          dl 6685741 https://videos.pexels.com/video-files/6685741/6685741-hd_1920_1080_25fps.mp4
+          dl 26847571 https://videos.pexels.com/video-files/26847571/12021505_1920_1080_60fps.mp4
+          dl 18113968 https://videos.pexels.com/video-files/18113968/18113968-hd_1920_1080_60fps.mp4
+          dl 38344768 https://videos.pexels.com/video-files/38344768/16282953_1920_1080_60fps.mp4
+          dl 10213235 https://videos.pexels.com/video-files/10213235/10213235-hd_1920_1080_30fps.mp4
+          dl 41102673 https://videos.pexels.com/video-files/41102673/17597615_1920_1080_25fps.mp4
+          dl 35284392 https://videos.pexels.com/video-files/35284392/14948174_1920_1080_25fps.mp4
+          ls -la
+          find . -size +95M -print -delete
+      - name: Envoi
+        run: |
+          git config user.name "magnolia-bot"; git config user.email "bot@users.noreply.github.com"
+          git add apercu-moisson && git commit -m "Aperçu moisson (temporaire)" && git push
