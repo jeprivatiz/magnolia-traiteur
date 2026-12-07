@@ -12,20 +12,19 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: |
-          mkdir -p _tmp/bbq
+          mkdir -p _tmp/bbq && rm -f _tmp/bbq/*.mp4
           cat > /tmp/l.txt <<'L'
-          5780542 https://videos.pexels.com/video-files/5780542/5780542-uhd_2560_1440_24fps.mp4
+          2766738 https://videos.pexels.com/video-files/2766738/2766738-uhd_2560_1440_30fps.mp4
           2961911 https://videos.pexels.com/video-files/2961911/2961911-hd_1920_1080_25fps.mp4
-          36566890 https://videos.pexels.com/video-files/36566890/15503877_2560_1440_24fps.mp4
           4042722 https://videos.pexels.com/video-files/4042722/4042722-hd_1920_1080_24fps.mp4
-          32546598 https://videos.pexels.com/video-files/32546598/13879991_1920_1080_24fps.mp4
           27641728 https://videos.pexels.com/video-files/27641728/12192259_1080_1920_30fps.mp4
-          17551142 https://videos.pexels.com/video-files/17551142/17551142-uhd_1440_2560_24fps.mp4
-          8523253 https://videos.pexels.com/video-files/8523253/8523253-hd_1920_1080_30fps.mp4
+          6204702 https://videos.pexels.com/video-files/6204702/6204702-uhd_1440_2560_25fps.mp4
           L
           while read id url; do
             [ -z "$id" ] && continue
-            curl -sSL -A "Mozilla/5.0" -o /tmp/$id.mp4 "$url" || { echo "ECHEC $id"; continue; }
+            ok=0; for u in "$url" $(for r in hd_1920_1080 uhd_2560_1440 uhd_3840_2160 hd_1280_720 hd_1080_1920 uhd_1440_2560; do for f in 24 25 30 50 60; do echo "https://videos.pexels.com/video-files/$id/$id-${r}_${f}fps.mp4"; done; done); do
+              c=$(curl -sSL -A "Mozilla/5.0" -o /tmp/$id.mp4 -w "%{http_code}" "$u"); echo "$id $c $u"; if [ "$c" = 200 ]; then ok=1; echo "$u" > _tmp/bbq/$id.url; break; fi; done
+            [ $ok = 1 ] || continue
             ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 /tmp/$id.mp4 > _tmp/bbq/$id.txt || true
             d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/$id.mp4 | cut -d. -f1)
             [ -z "$d" ] && continue
