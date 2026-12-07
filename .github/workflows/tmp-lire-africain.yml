@@ -1,0 +1,21 @@
+name: tmp lire page africaine
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-lire-africain.yml
+permissions:
+  contents: write
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p tmp-africain
+          B=https://magnolia-traiteur-production.up.railway.app
+          curl -fsSL "$B/saveurs-du-monde/buffet-africain" -o tmp-africain/page.html || echo echec page
+          curl -fsSL "$B/api/apercu-produit/buffet-africain-entree-plat-ou-plat-dessert" -o tmp-africain/buffet.json || echo echec buffet
+          curl -fsSL "$B/saveurs-du-monde/buffet-africain-entree-plat-ou-plat-dessert" -o tmp-africain/buffet.html || echo echec fiche
+          ls -la tmp-africain
+          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add tmp-africain && git commit -m "tmp: page africaine en ligne" && git push
