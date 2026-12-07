@@ -4491,3 +4491,19 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .stk-vf-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 6px 0; }
 .stk-vf-l label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; min-width: 0; }
 .stk-v-px { color: #6b6f66; font-weight: 500; }
+/* Pages du site : interrupteur Activée / Désactivée (2026-12-07) */
+.pgs-aide { background: #f6f1e4; border-left: 4px solid #c9a24a; }
+.pgs-aide p { margin: 0 0 6px; }
+.pgs-l { display: flex; flex-direction: column; gap: 8px; }
+.pgs-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #ddd5c4; border-radius: 12px; background: #fffdf8; }
+.pgs-row.off { background: #f1ece2; border-style: dashed; }
+.pgs-row.off .pgs-tx b { color: #8a8073; text-decoration: line-through; text-decoration-thickness: 1px; }
+.pgs-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pgs-tx small { color: #6f675b; font-size: 12px; }
+.pgs-row .pvis { width: 92px; }
+.pgs-row .btn { flex: none; }
+@media (max-width: 600px) {
+  .pgs-row { flex-wrap: wrap; }
+  .pgs-tx { flex-basis: 100%; }
+  .pgs-row .btn { margin-right: auto; }
+}

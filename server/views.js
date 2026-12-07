@@ -121,7 +121,8 @@ const altMedias = (html, noms) => !noms || !Object.keys(noms).length ? html : ht
   if (/\salt="[^"]+"/.test(tag)) return tag;
   return /\salt=""/.test(tag) ? tag.replace(/\salt=""/, ` alt="${esc(nom)}"`) : tag.replace(/^<img\b/, `<img alt="${esc(nom)}"`);
 });
-function layout(...args) { return insecables(altMedias(layoutBrut(...args), args[0]?.medias?.noms)); }
+/* pages désactivées au back-office (server/pages-site.js) : leurs liens sont retirés de toutes les pages */
+function layout(...args) { return require('./pages-site').retirerLiens(args[0], insecables(altMedias(layoutBrut(...args), args[0]?.medias?.noms))); }
 function layoutBrut(c, { title, description = '', body, path = '/', schema = null, bodyClass = '', image = '', head = '', scripts = '', partage = '' }) {
   const R = c.reglages;
   /* un titre Google qui porte déjà la marque (« … | Magnolia Traiteur ») n'est pas doublé */
@@ -351,7 +352,7 @@ function universListe(c) {
   const l = c.rubriques.filter(r => r.statut !== 'masque' && !r.discret).flatMap(r => r.slug === 'lieux' ? [lieux]
     : sousVisibles(r).length ? sousVisibles(r).map(x => ({ slug: r.slug + '/' + x.slug, nom: String(x.nom || '').split(' · ')[0], href: `/${r.slug}/${x.slug}`, photo: x.photo, prods: prodsDeSous(c, r, x.slug) }))
     : [{ slug: r.slug, nom: r.nom, href: rubHref(r), photo: r.photoAccueil || r.photo || r.bandeauPhoto, prods: c.byRub.get(r.slug) || [] }]);
-  return l.some(u => u.slug === 'lieux') ? l : [...l, lieux];
+  return l.some(u => u.slug === 'lieux') || c.rubriques.some(r => r.slug === 'lieux' && r.statut === 'masque') ? l : [...l, lieux];
 }
 /* Vignette « La carte Magnolia » : sur une table ronde de mariage, un menu en carton se relève, s'ouvre sur
    « Entrée · Plat · Dessert », se referme et se repose, en boucle (Jean-Luc, 2026-11-24). Dessiné en HTML/CSS (pas d'image),
@@ -554,7 +555,7 @@ function bandeauHtml(c, B, fil) {
 
 /* suggestions de recherche (petits rectangles) : texte simple ou { label, lien } ; sans lien = recherche du mot */
 /* lien vers une vignette d'univers masquée au back-office (ex. /plateaux-repas, /lieux) : la bulle n'est pas affichée */
-const lienMasque = (c, href) => { const s = String(href || '').split(/[?#]/)[0].split('/')[1]; return !!s && !!c?.rubriques?.some(r => r.slug === s && r.statut === 'masque'); };
+const lienMasque = (c, href) => require('./pages-site').lienOff(c, href); /* univers masqué ou page désactivée (Back-office › Pages du site) */
 const suggestions = (R, c) => (R.accueil?.suggestions || []).map(x => typeof x === 'string' ? { label: x, lien: '' } : x).filter(x => x && x.label && !lienMasque(c, x.lien))
   .map(x => ({ label: x.label, href: x.lien || '/boutique?q=' + encodeURIComponent(x.label) }));
 const AIDE_RECH = 'Écrivez ou dites un mot ou deux pour trouver ce que vous voulez. Exemples : paëlla, couscous, libanais.';
@@ -996,7 +997,7 @@ const LANDINGS = {
     avis: ['mt_49389', 'mt_59324', 'mt_51843', 'mt_55207', 'mt_59255', 'mt_44855'],
     avisTitre: 'Ils se sont mis à table avec nous',
     equipe: {
-      photo: '/site/c/carte-magnolia-bandeau-chef.webp', format: 'paysage',
+      photo: '/site/c/carte-magnolia-chef-toque.webp', format: 'paysage', /* chef en toque et veste blanche, manches baissées, qui finit les assiettes avant le service (Jean-Luc 2026-12-07 : jamais de bras nu poilu ; Pexels 16018410) */
       surtitre: 'Notre cuisine',
       titre: 'Des plats de chef, prêts à servir',
       texte: ['Carpaccios, foie gras aux figues, bœuf bourguignon, blanquette de veau, magret de canard, Paris-Brest : nos chefs cuisinent les grands classiques français dans notre laboratoire de Villebon-sur-Yvette.', 'Pour un déjeuner d’entreprise, un dîner de famille, une communion ou un mariage, nous livrons prêt à servir, ou nous dressons et servons à table avec notre personnel.'],
