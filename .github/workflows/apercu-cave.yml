@@ -1,0 +1,52 @@
+name: Apercu videos cave (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-ikpgrn]
+    paths: [.github/workflows/apercu-cave.yml]
+permissions:
+  contents: write
+jobs:
+  apercu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/project-thread-ikpgrn }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Planches
+        run: |
+          mkdir -p apercu-videos/cave /tmp/v && cd /tmp/v
+          while read id url; do
+            [ -z "$id" ] && continue
+            curl -fsSL -A "Mozilla/5.0" -o $id.mp4 "$url" || { echo "echec $id"; continue; }
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $id.mp4)
+            echo "$id $d $(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 $id.mp4)" >> $GITHUB_WORKSPACE/apercu-videos/cave/infos.txt
+            ffmpeg -nostdin -v error -i $id.mp4 -vf "fps=6/$d,scale=320:-2,tile=6x1" -frames:v 1 -y $GITHUB_WORKSPACE/apercu-videos/cave/$id.jpg || true
+          done <<'L'
+          3783144 https://videos.pexels.com/video-files/3783144/3783144-sd_960_540_25fps.mp4
+          6174432 https://videos.pexels.com/video-files/6174432/6174432-sd_960_540_30fps.mp4
+          6174445 https://videos.pexels.com/video-files/6174445/6174445-sd_960_540_30fps.mp4
+          11268027 https://videos.pexels.com/video-files/11268027/11268027-sd_640_360_30fps.mp4
+          28931116 https://videos.pexels.com/video-files/28931116/12520478_640_360_24fps.mp4
+          28931125 https://videos.pexels.com/video-files/28931125/12520450_640_360_24fps.mp4
+          13063134 https://videos.pexels.com/video-files/13063134/13063134-sd_960_540_25fps.mp4
+          7608901 https://videos.pexels.com/video-files/7608901/7608901-sd_360_640_25fps.mp4
+          7608909 https://videos.pexels.com/video-files/7608909/7608909-sd_360_640_25fps.mp4
+          7608984 https://videos.pexels.com/video-files/7608984/7608984-sd_360_640_25fps.mp4
+          10375031 https://videos.pexels.com/video-files/10375031/10375031-sd_640_360_30fps.mp4
+          14058799 https://videos.pexels.com/video-files/14058799/14058799-sd_426_224_24fps.mp4
+          14058820 https://videos.pexels.com/video-files/14058820/14058820-sd_960_506_24fps.mp4
+          30197643 https://videos.pexels.com/video-files/30197643/12948122_360_640_30fps.mp4
+          30197464 https://videos.pexels.com/video-files/30197464/12947940_360_640_30fps.mp4
+          3772392 https://videos.pexels.com/video-files/3772392/3772392-sd_960_540_25fps.mp4
+          6236909 https://videos.pexels.com/video-files/6236909/6236909-sd_640_360_25fps.mp4
+          19229595 https://videos.pexels.com/video-files/19229595/19229595-sd_640_360_24fps.mp4
+          32054975 https://videos.pexels.com/video-files/32054975/13663342_640_360_60fps.mp4
+          34539652 https://videos.pexels.com/video-files/34539652/14635217_640_360_24fps.mp4
+          16696554 https://videos.pexels.com/video-files/16696554/16696554-hd_1366_572_24fps.mp4
+          7593094 https://videos.pexels.com/video-files/7593094/7593094-uhd_2732_1318_30fps.mp4
+          L
+          cat $GITHUB_WORKSPACE/apercu-videos/cave/infos.txt
+      - run: |
+          git config user.name magnolia-bot; git config user.email magnolia-bot@users.noreply.github.com
+          git add apercu-videos && git commit -qm "Aperçus vidéos cave (temporaire)" && git push
