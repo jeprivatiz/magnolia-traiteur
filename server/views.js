@@ -2325,8 +2325,13 @@ function temoignages(c) {
   <div class="f2"><label>Votre note<select name="note"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Très bien</option><option value="3">★★★ Bien</option><option value="2">★★ Moyen</option><option value="1">★ Décevant</option></select></label><label>E-mail (jamais publié)<input type="email" name="email" required autocomplete="email"></label></div>
   <label>Votre avis<textarea name="texte" rows="4" required minlength="20" maxlength="1500"></textarea></label><input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true"><button class="btn btn-vert">Envoyer mon avis</button></form></section>`;
   const B = bandeauDe(c, 'temoignages');
-  const body = `${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${html}${form}</section>`;
-  return layout(c, { title: B.titre, description: B.chapo, body, path: '/temoignages', image: B.photo });
+  /* fond vidéo (Jean-Luc 2026-12-07) : une femme souriante qui donne son avis sur son téléphone ; noir et blanc éclairci, fondus enchaînés,
+     même mécanique que les pages d'arrivée (.mer-fond + video[data-mer], public/js/site.js, fondu d'arrivée automatique) ;
+     sources data/credits-videos-avis.md. Ne reprend pas la vidéo du bandeau du haut (temoignages-table.mp4). */
+  const FA = '/site/v/avis/fond-avis';
+  const fond = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FA}.jpg"><source src="${FA}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FA}.mp4?v=1" type="video/mp4"></video></div>`;
+  const body = `${fond}${bandeau(c, 'temoignages')}${bande}<section class="wrap avis-page" id="avis"><p class="avis-compte"><b>${avis.length}</b> avis publiés · <a href="${esc(R.avisGoogle?.url || '#')}" target="_blank" rel="noopener">voir aussi nos avis Google</a></p>${html}${form}</section>`;
+  return layout(c, { title: B.titre, description: B.chapo, body, path: '/temoignages', image: B.photo, bodyClass: 'p-avis page-mer' });
 }
 
 function contact(c) {
