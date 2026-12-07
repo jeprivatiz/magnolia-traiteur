@@ -236,6 +236,7 @@ async function initPlateauxRepas(store) {
   await vinsFichesCave2(store);
   await brouillyAppellation(store);
   await demiRougeRavatys(store);
+  await demiBlancChablis(store);
   /* Jean-Luc (2026-12-02) : dix plateaux froids + plateau chaud ou froid */
   { const M = require('./plateaux-froids-monde'); await M.creerPlateauxFroidsMonde(store); await M.bandeauEstimation(store); await M.temperatures(store); }
   await vinsPlateaux(store);
@@ -1642,6 +1643,40 @@ async function demiRougeRavatys(store) {
   const d = await store.get('produits/demi-bouteille-vin-rouge-37-5-cl');
   if (d && d.titre === 'Demi-bouteille de vin rouge (37,5 cl)') await store.set('produits/demi-bouteille-vin-rouge-37-5-cl', { ...d, ...DEMI_ROUGE, sousPhoto: '', sousPhotoAuto: false, updatedAt: new Date().toISOString() });
   await store.set('_migr/demiRougeRavatys', { at: new Date().toISOString() });
+}
+/* Jean-Luc (2026-12-07) : la demi-bouteille de vin blanc de La cave = Chablis AOP 2023 de l'Union des Viticulteurs de
+   Chablis, photo de la bouteille envoyée par Jean-Luc, texte tiré de la fiche de son fournisseur. 9,90 € TTC, achat 6,50 €
+   (Jean-Luc), 37,5 cl. Seulement si la fiche porte encore son titre de départ. Une fois. */
+const DEMI_BLANC = { titre: 'Demi-bouteille Chablis 2023, Union des Viticulteurs de Chablis (37,5 cl)', prixCents: 990, coutCents: 650, prixTexte: null,
+  extrait: 'Blanc sec · Bourgogne · Chablis AOP · 2023 · 100 % chardonnay · Demi-bouteille de 37,5 cl.',
+  description: ['Un Chablis AOP de l’Union des Viticulteurs de Chablis, 100 % chardonnay, au cœur de la Bourgogne. Sa robe est brillante ; au nez, des notes légèrement toastées, des épices douces et fruitées et une touche de fleurs blanches.',
+    'En bouche, il est énergique et juteux, avec une jolie rondeur et une belle longueur. Parfait avec des viandes blanches, à servir bien frais à 12 °C.',
+    'Blanc sec · Bourgogne · Chablis AOP · millésime 2023 · demi-bouteille de 37,5 cl, la bonne mesure pour un repas individuel, un plateau repas ou un dîner en amoureux.',
+    'Comprise au choix dans notre plateau repas Prestige.', 'À consommer avec modération.'],
+  sousPhoto: ['Un Chablis frais et élégant, en demi-bouteille : la bonne mesure pour un repas à deux ou un plateau repas.', '',
+    '**LE VIN**',
+    '- **Appellation** : Chablis AOP, Bourgogne (France)',
+    '- **Domaine** : Union des Viticulteurs de Chablis',
+    '- **Millésime** : 2023',
+    '- **Cépage** : 100 % chardonnay',
+    '- **Couleur** : blanc sec',
+    '- **Contenance** : demi-bouteille de 37,5 cl', '',
+    '**LA DÉGUSTATION**',
+    '- **Robe** : brillante',
+    '- **Nez** : intense, notes légèrement toastées, épices douces et fruitées, fleurs blanches',
+    '- **Bouche** : énergique et juteuse, jolie rondeur et belle longueur', '',
+    '**LES CONSEILS**',
+    '- **Accords** : viandes blanches',
+    '- **Service** : à 12 °C',
+    '- **Garde** : à boire dans les 2 ans',
+    '- **Allergène** : sulfites'],
+  sousPhotoAuto: false, allergenes: ['Sulfites'],
+  photos: [{ src: '/site/c/cave/demi-blanc-chablis-uvc-v2.webp', alt: 'Demi-bouteille de Chablis de l’Union des Viticulteurs de Chablis' }] };
+async function demiBlancChablis(store) {
+  if (await store.get('_migr/demiBlancChablis')) return;
+  const d = await store.get('produits/demi-bouteille-vin-blanc-37-5-cl');
+  if (d && /^Demi-bouteille de vin blanc/.test(d.titre || '')) await store.set('produits/demi-bouteille-vin-blanc-37-5-cl', { ...d, ...DEMI_BLANC, updatedAt: new Date().toISOString() });
+  await store.set('_migr/demiBlancChablis', { at: new Date().toISOString() });
 }
 async function vinsPlateaux(store) {
   /* pas une migration unique : relancé au démarrage et à chaque enregistrement d'une boisson, pour que le prix corrigé
