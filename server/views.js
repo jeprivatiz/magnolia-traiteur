@@ -731,7 +731,7 @@ const LANDINGS = {
       ['/site/c/antilles-menus/christophines-client-20261101.webp.webp', 'Gratin de christophines'] /* buffet-complet et colombo sont désormais en tête du Festin et du Prestige (2026-12-07) : pas deux fois sur la page */,
       ['/site/c/antilles-menus/dombres-crevettes-client-20261101.webp.webp', 'Dombrés aux crevettes'],
       ['/site/flotte/camion-traiteur-antillais.jpg', 'Livraison du Traiteur Antillais'],
-      ['/site/c/antilles-unit/produit-19.webp.webp', 'Plateau d’accras, boudins créoles et samoussas'],
+      ['/site/c/antilles-vraies/grand-assortiment.webp', 'Accras de morue et sauce piquante'],
     ],
     fin: 'Prêt à faire voyager vos invités ?',
     /* fond « marché antillais » (Jean-Luc, 2026-12-07 : un marché antillais en noir et blanc en fond, plans enchaînés) :
