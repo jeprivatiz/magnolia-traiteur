@@ -2789,3 +2789,22 @@ html:has(body.page-entc) { background: #eef0f1; }
 @keyframes entcFondu { from { opacity: 0; } to { opacity: 1; } }
 .page-entc main > :not(.mer-fond) { animation: entcFondu 2s ease-in-out .3s both; }
 @media (prefers-reduced-motion: reduce) { .page-entc main > :not(.mer-fond) { animation: none; } }
+
+/* ---------- Fond « réception petits fours » derrière la page Cocktails & buffets français (Jean-Luc, 2026-12-07) ----------
+   même principe que /grand-large et /entreprises : vraie vidéo en gris clair, fixe derrière la page (L.mer de 'cocktails-buffets' dans server/views.js,
+   sources data/credits-videos-cocktails-buffets.md). Les blocs deviennent des cartes blanches lisibles ; on voit la vidéo entre les cartes.
+   Arrivée en fondu comme la page Entreprises : la vidéo seule d'abord, puis tout le contenu (formules, menus) passe d'invisible à visible en 2 s. */
+.page-cbf .lp-top, .page-cbf .lp-avis > .wrap, .page-cbf .lp-ig {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  padding: clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); margin-top: 28px; margin-bottom: 28px;
+}
+.page-cbf .lp-avis { padding-top: 0; padding-bottom: 0; }
+.page-cbf .lp-avis-h, .page-cbf .lp-ig-h { background: transparent; padding: 0; }
+.page-cbf .lp-eq-t { background: rgba(255, 255, 255, .9); }
+.page-cbf .lp-fin { margin-top: 28px; margin-bottom: 28px; }
+@media (max-width: 760px) {
+  .page-cbf .lp-top, .page-cbf .lp-avis > .wrap, .page-cbf .lp-ig, .page-cbf .lp-fin { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
+  .page-cbf .lp-top { margin-left: 6px; margin-right: 6px; padding: 12px 4px; }
+}
+.page-cbf main > :not(.mer-fond) { animation: entcFondu 2s ease-in-out .3s both; }
+@media (prefers-reduced-motion: reduce) { .page-cbf main > :not(.mer-fond) { animation: none; } }
