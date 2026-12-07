@@ -135,3 +135,15 @@ test('Buffet tout sucré (2026-12-07) : fiche en ligne déplacée dans Animation
   for (const x of [B.VIDEO2.src, B.VIDEO2.poster]) assert.ok(fs.existsSync(path.join(__dirname, '../public', x)), x);
   assert.equal(await B.douceursBuffetToutSucre(st), false);
 });
+
+test('Buffet tout sucré (2026-12-07) : une phrase sur la vignette si l\'extrait est vide, jamais sur un texte tapé', async () => {
+  const m = new Map(), st = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  await st.set('produits/' + B.SLUG, { slug: B.SLUG, extrait: '' });
+  assert.equal(await B.phraseBuffetToutSucre(st), true);
+  assert.equal(m.get('produits/' + B.SLUG).extrait, B.PHRASE_VIGNETTE);
+  assert.ok(B.PHRASE_VIGNETTE.length <= 110);
+  const m2 = new Map(), st2 = { get: async k => m2.get(k) ?? null, set: async (k, v) => { m2.set(k, v); } };
+  await st2.set('produits/' + B.SLUG, { slug: B.SLUG, extrait: 'Son texte' });
+  await B.phraseBuffetToutSucre(st2);
+  assert.equal(m2.get('produits/' + B.SLUG).extrait, 'Son texte');
+});
