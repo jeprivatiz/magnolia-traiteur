@@ -169,4 +169,29 @@ async function dernierBuffetToutSucre(store) {
   return true;
 }
 
-module.exports = { dernierBuffetToutSucre, completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };
+/* 7e passage (Jean-Luc, 2026-12-07 : « retire-le de Cocktail et buffet français, tu le mets dans les animations sucrées » et
+   « la photo qui tourne ne doit pas être la même que celle de l'animation churros ») :
+   - rubrique principale = Animations sucrées (/douceurs), section Animations ; plus du tout dans Cocktails & buffets.
+     L'ancienne adresse /cocktails-buffets/buffet-tout-sucre renvoie (301) vers /douceurs/buffet-tout-sucre (route produit).
+   - vidéo : montage mini-pièces sucrées → fontaine à chocolat → barbe à papa → gaufres (vidéos Pexels déjà sur le site, sources dans
+     data/credits-videos-animations.md) au lieu de la vidéo churros de la fiche Stand de churros ; la photo churros de cette
+     fiche (Pexels 36361401) sort aussi de la galerie. Une vidéo choisie à la main au back-office (autre que churros) est gardée. */
+const VIDEO2 = { src: '/site/v/animations/buffet-sucre.mp4', poster: '/site/v/animations/buffet-sucre.jpg' };
+const PHOTO_CHURROS = /pexels-photo-36361401/;
+async function douceursBuffetToutSucre(store) {
+  if (await store.get('_migr/buffetToutSucre7')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const ordres = { ...(p.ordres || {}) }; delete ordres['cocktails-buffets'];
+    const autres = (p.autresRubriques || []).filter(r => r !== 'cocktails-buffets' && r !== 'douceurs');
+    const rangements = { ...(p.rangements || {}) }; delete rangements.douceurs;
+    const photos = (p.photos || []).filter(x => !PHOTO_CHURROS.test(x?.src || ''));
+    const video = !p.video?.src || /\/churros\.mp4/.test(p.video.src) ? { ...VIDEO2 } : p.video;
+    await store.set('produits/' + SLUG, { ...p, rubrique: 'douceurs', autresRubriques: autres, rangement: 'animations', rangements, ordres,
+      photos: photos.length ? photos : p.photos, video, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/buffetToutSucre7', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { VIDEO2, douceursBuffetToutSucre, dernierBuffetToutSucre, completerBuffetToutSucre, VIDEO, videoBuffetToutSucre, ANIMATEUR, ligneAnimateur, animateurBuffetToutSucre, SLUG, NOM, PRIX, PIECES, MIN, ANIMATIONS, PHOTOS_DEBUT, fiche, creerBuffetToutSucre };

@@ -6298,7 +6298,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { const CT = require('./chiffres-textes'); if ((await CT.reprendreTextes(store)) | (await CT.brochettesPoids(store)) | (await CT.boeufCouscous590(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] chiffres des textes / brochettes', e); }
   /* Accueil café ou petit-déjeuner de base (Jean-Luc, 2026-12-07) : vrai prix, minimum 10, description (server/petit-dejeuner-base.js) */
   try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
-  try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
+  try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */

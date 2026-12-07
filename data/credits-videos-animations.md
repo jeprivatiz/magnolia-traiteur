@@ -24,6 +24,7 @@ Recadrées en 4:3 (800 × 600), muettes, en boucle avec un fondu, dans `public/s
 | Stand de churros | churros | https://www.pexels.com/video/40304302/ (Delicious Churros with Powdered Sugar), recadrée sans le gobelet imprimé |
 | Brioche perdue | brioche-perdue | https://www.pexels.com/video/5542105/ (Cooking Bread In a Pan) |
 | Animation pop-corn | pop-corn | https://www.pexels.com/video/6148577/ (A Close-Up Shot of Popcorn) |
+| Buffet tout sucré avec une animation au choix (07/12/2026, pour ne plus avoir la même vidéo que le Stand de churros) | buffet-sucre | montage : photo du site « assortiment de mini-pièces sucrées » (public/site/c/cocktail7-photos/assortiment-sucre, léger zoom) puis 3 vidéos ci-dessous : fontaine-chocolat (Pexels 4367397), barbe-a-papa (Pexels 34445164), gaufres (Pexels 37210937), fondus enchaînés, 14 s ; image d’attente = les mini-pièces |
 | Animation de gaufre | gaufres | https://www.pexels.com/video/37210937/ (Delicious Waffles with Fresh Berries and Mint) |
 
 Non trouvé en vidéo libre correcte : meule de parmesan flambée (Pexels, Pixabay, Mixkit vérifiés) ; sorbet coco (photo gardée) à l'ancienne
