@@ -1,0 +1,31 @@
+name: Temporaire - vidéos fête La maison (à retirer)
+on:
+  push:
+    branches: [claude/project-thread-byim8o]
+    paths: [.github/workflows/tmp-videos-fete.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/project-thread-byim8o }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Télécharger et réduire
+        run: |
+          mkdir -p _tmp/fete
+          for id in 6174259 6396217 6174253 6396162 6174519 6396290 6396169 6174256 6396212 6396292; do
+            ok=
+            for q in hd_1920_1080 uhd_2560_1440 uhd_3840_2160 hd_1280_720; do for f in 25 30 24 50 60; do
+              u="https://videos.pexels.com/video-files/$id/$id-${q}_${f}fps.mp4"
+              c=$(curl -sL -A "Mozilla/5.0" -o raw.mp4 -w "%{http_code}" "$u")
+              if [ "$c" = 200 ] && [ $(stat -c%s raw.mp4) -gt 100000 ]; then ok=1; echo "$id <- $u"; break 2; fi
+            done; done
+            [ -n "$ok" ] || { echo "$id introuvable"; continue; }
+            ffmpeg -v error -y -i raw.mp4 -t 25 -an -vf "scale=1280:-2,fps=25" -c:v libx264 -crf 20 -preset veryfast -pix_fmt yuv420p _tmp/fete/$id.mp4
+          done
+          ls -la _tmp/fete
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git add _tmp && git commit -m "apercu-videos fête (temporaire)" && git push
