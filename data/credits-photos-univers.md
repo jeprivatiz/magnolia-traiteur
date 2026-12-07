@@ -400,3 +400,4 @@ Vraies photos Pexels (licence Pexels : usage commercial gratuit), 2600 px de lar
 Photos regardées avant usage (vraies photos, sans texte ni logo), licence Pexels (usage commercial libre), affichées depuis Pexels :
 - Bandeau : bruschettas aux légumes sur plateaux, Pexels 41063196 (https://www.pexels.com/photo/41063196/), prise en 2400 px de large
 - Bloc « Un buffet où personne n'est mis de côté » : bar à crudités coloré, Pexels 32121345 (https://www.pexels.com/photo/32121345/)
+| La carte Magnolia, bloc Notre cuisine (chef en toque, manches baissées — 2026-12-07) | public/site/c/carte-magnolia-chef-toque.webp | https://www.pexels.com/photo/16018410/ | Pexels |
