@@ -11,18 +11,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: claude/project-thread-2i6drd }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - run: |
-          mkdir -p tmp-marche
-          for id in 8094295 33082269 32554441 38849195 39208658 39729792 36149381 32791193 32718297 33327598 40369216 15293579 36437264 36149452 33933028 32856624 38882618 38478217 32376685 34209216 39812801; do
-            ok=""
-            for res in hd_1920_1080 hd_1080_1920 uhd_2560_1440 uhd_1440_2560 hd_1280_720 hd_720_1280 uhd_3840_2160 uhd_2160_3840 hd_1366_720 hd_2048_1080; do
-              for fps in 30 25 24 60 50 29 23 59; do
-                u="https://videos.pexels.com/video-files/$id/$id-${res}_${fps}fps.mp4"
-                c=$(curl -s -o /dev/null -r 0-0 -w "%{http_code}" -A "Mozilla/5.0" "$u")
-                if [ "$c" = "206" -o "$c" = "200" ]; then ok=$u; break 2; fi
-              done
-            done
-            if [ -n "$ok" ]; then echo "$id $ok"; curl -sSL -A "Mozilla/5.0" -o tmp-marche/$id.mp4 "$ok"; else echo "$id introuvable"; fi
+          mkdir -p tmp-marche brut
+          for u in \
+            https://videos.pexels.com/video-files/33082269/14101566_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/32554441/13882453_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/15293579/15293579-hd_1920_818_24fps.mp4 \
+            https://videos.pexels.com/video-files/32718297/13948647_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/32791193/13980371_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/38849195/16514273_2560_1440_50fps.mp4 \
+            https://videos.pexels.com/video-files/39208658/16683931_2560_1440_50fps.mp4 \
+            https://videos.pexels.com/video-files/39729792/16941542_2560_1440_50fps.mp4 \
+            https://videos.pexels.com/video-files/36149381/15333135_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/36437264/15451214_2560_1440_50fps.mp4 \
+            https://videos.pexels.com/video-files/32295790/13773098_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/32718290/13948861_2560_1440_60fps.mp4 \
+            https://videos.pexels.com/video-files/32856624/14004503_2560_1440_60fps.mp4 ; do
+            id=$(echo $u | cut -d/ -f5)
+            curl -sSL -A "Mozilla/5.0" -o brut/$id.mp4 "$u" || { echo "echec $id"; continue; }
+            ffmpeg -v error -y -i brut/$id.mp4 -an -vf "scale=1920:-2,fps=30" -c:v libx264 -crf 21 -preset veryfast -pix_fmt yuv420p tmp-marche/$id.mp4 || echo "conv $id"
+            rm -f brut/$id.mp4
           done
           ls -la tmp-marche
           git config user.name "github-actions" && git config user.email "actions@github.com"
