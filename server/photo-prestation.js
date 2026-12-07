@@ -1,0 +1,402 @@
+'use strict';
+/* Photo prestation (Jean-Luc, 2026-12-07)
+   Pendant une prestation (bateau, péniche, salle…), une personne désignée (régisseur, serveur, intervenant extérieur sans compte)
+   reçoit un SMS avec le lien d'une mini-application téléphone : 10 photos à faire, envoyées une par une PENDANT la soirée.
+   Chaque photo arrive aussitôt dans le back-office (Prépa de commande › l'événement › cadre « 📸 Photo prestation ») et sur le
+   portable de Jean-Luc (SMS avec le lien de la galerie). Prime de 15 € si les 10 photos sont faites ET envoyées au fur et à mesure.
+   Rangé dans la collection `photoPresta/<id du devis>` ; les photos vont dans les médias (/media/pp-…jpg), visibles aussi dans la Médiathèque. */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { esc, nomPropre } = require('./util');
+const { normTel } = require('./import-clients');
+
+const PRIME_CENTS = 1500;
+const RETARD_MAX = 30; /* minutes : une photo doit arriver au plus 30 min après avoir été prise */
+const ECART_MIN = 90; /* minutes : entre la 1re et la dernière photo (ou la moitié de la soirée si elle est plus courte) */
+const MAX_RAPPELS = 5;
+
+/* les 10 photos, dans l'ordre de la soirée : les 7 demandées par Jean-Luc (buffet, groupe, soirée, organisateur, 2 originales, fin)
+   + 3 qui complètent logiquement (détail gourmand, le lieu, l'équipe en service) */
+const PHOTOS = [
+  { cle: 'buffet', titre: 'Le buffet dressé', conseil: 'Avant l’arrivée des invités : tout le buffet, bien rangé, de face, sans personne devant.' },
+  { cle: 'detail', titre: 'Un détail gourmand', conseil: 'Gros plan sur quelques pièces ou un plat : on doit avoir envie de goûter.' },
+  { cle: 'lieu', titre: 'Le lieu', conseil: 'La salle, la péniche ou le bateau avec la déco en place, ou la vue (la Seine, la tour Eiffel…).' },
+  { cle: 'equipe', titre: 'L’équipe Magnolia en service', conseil: 'Un serveur, le chef ou le barman en action, souriant, en tenue.' },
+  { cle: 'soiree', titre: 'La soirée', conseil: 'Les invités qui se servent, trinquent, discutent : de l’ambiance, des sourires.' },
+  { cle: 'groupe', titre: 'La photo de groupe', conseil: 'Tous les invités ou une belle tablée : demandez-leur de se regrouper et de sourire.' },
+  { cle: 'organisateur', titre: 'L’organisateur ou l’organisatrice', conseil: 'La personne qui a organisé la soirée, avec son accord. Profitez-en pour lui demander si tout lui plaît.' },
+  { cle: 'originale1', titre: 'Photo originale n° 1', conseil: 'Une idée à vous : vue insolite, coucher de soleil, reflet sur l’eau, verres qui trinquent…' },
+  { cle: 'originale2', titre: 'Photo originale n° 2', conseil: 'Une autre idée, différente de la première.' },
+  { cle: 'fin', titre: 'La fin de soirée', conseil: 'La piste de danse, le dernier verre, l’ambiance de la fin (pas le rangement).' },
+];
+const CLES = PHOTOS.map(p => p.cle);
+const titreDe = cle => PHOTOS.find(p => p.cle === cle)?.titre || cle;
+
+/* heure tapée dans les Horaires du bon (« 19 h 30 », « 19 h », « 19:30 ») → minutes ; null si vide */
+function minutesHeure(v) {
+  const m = /^\s*(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*$/i.exec(String(v || ''));
+  if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null;
+  return +m[1] * 60 + +(m[2] || 0);
+}
+/* début et fin de la soirée, en minutes depuis minuit du jour de l'événement ; par défaut 19 h → minuit */
+function horairesSoiree(bon = {}) {
+  const h = bon.horaires || {};
+  const debut = minutesHeure(h.debut) ?? minutesHeure(h.livraison) ?? 19 * 60;
+  let fin = minutesHeure(h.fin);
+  if (fin == null) fin = debut + 5 * 60; else if (fin <= debut) fin += 24 * 60;
+  return { debut, fin, connus: minutesHeure(h.debut) != null && minutesHeure(h.fin) != null };
+}
+/* minutes écoulées depuis minuit (heure de Paris) du jour `date` (AAAA-MM-JJ) */
+function minutesDepuis(date, quand = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(quand)).map(x => [x.type, x.value]));
+  const jours = Math.round((Date.parse(`${p.year}-${p.month}-${p.day}T12:00:00Z`) - Date.parse(date + 'T12:00:00Z')) / 864e5);
+  return jours * 1440 + +p.hour * 60 + +p.minute;
+}
+const hParis = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
+const dureeTxt = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
+
+/* bilan de la prime : 10 photos, aucune envoyée plus de 30 min après la prise, et étalées sur la soirée.
+   La décision du manager (« accordée » / « refusée ») passe avant le calcul. */
+function bilan(rec = {}, bon = {}, now = Date.now()) {
+  const ph = rec.photos || {};
+  const faites = CLES.filter(k => ph[k]?.src);
+  const liste = faites.map(k => ({ cle: k, ...ph[k], retard: Math.max(0, (Date.parse(ph[k].recuLe) - Date.parse(ph[k].prisLe || ph[k].recuLe)) / 6e4) }));
+  const retards = liste.filter(x => x.retard > RETARD_MAX);
+  const t = liste.map(x => Date.parse(x.prisLe || x.recuLe)).filter(Boolean).sort((a, b) => a - b);
+  const ecart = t.length > 1 ? (t[t.length - 1] - t[0]) / 6e4 : 0;
+  const h = horairesSoiree(bon);
+  const requis = Math.min(ECART_MIN, Math.round((h.fin - h.debut) / 2));
+  const raisons = [];
+  if (faites.length < 10) raisons.push(`il manque ${10 - faites.length} photo${10 - faites.length > 1 ? 's' : ''}`);
+  if (retards.length) raisons.push(`${retards.length} photo${retards.length > 1 ? 's' : ''} envoyée${retards.length > 1 ? 's' : ''} plus de ${RETARD_MAX} min après avoir été prise${retards.length > 1 ? 's' : ''} (${retards.map(x => titreDe(x.cle)).join(', ')})`);
+  if (faites.length >= 2 && ecart < requis) raisons.push(`photos toutes prises en ${dureeTxt(ecart)} : il faut au moins ${dureeTxt(requis)} entre la première et la dernière`);
+  const calcul = faites.length === 10 && !retards.length && ecart >= requis;
+  const decision = rec.prime?.decision || '';
+  const acquise = decision === 'accordee' ? true : decision === 'refusee' ? false : calcul;
+  /* soirée finie (2 h après la fin prévue, ou lien coupé) : un bilan non acquis devient définitif */
+  const date = rec.date || bon.evenement?.date || '';
+  const finie = !!rec.coupe || (date ? minutesDepuis(date, now) > h.fin + 120 : false);
+  const etat = acquise ? 'acquise' : decision === 'refusee' || finie ? 'non' : 'encours';
+  return { faites: faites.length, total: 10, retards: retards.length, ecartMin: Math.round(ecart), requisMin: requis, calcul, decision, acquise, etat, raisons, montantCents: PRIME_CENTS, payee: !!rec.prime?.payee, payeeLe: rec.prime?.payeeLe || '' };
+}
+const primeTexte = b => b.acquise ? 'Prime de 15 € acquise' : b.etat === 'encours' ? `En cours : ${b.faites}/10 photos` : 'Prime non acquise' + (b.raisons.length ? ' : ' + b.raisons.join(' ; ') : '');
+
+/* prochaine photo conseillée : la première de la liste qui manque */
+const prochaine = rec => PHOTOS.find(p => !rec.photos?.[p.cle]?.src) || null;
+
+/* rappel SMS à envoyer maintenant (ou null). Vérifié toutes les 5 minutes.
+   - jour J, 10 h : si le lien a été envoyé un autre jour
+   - 15 min avant le début : la photo du buffet dressé
+   - pendant la soirée : si rien n'est arrivé depuis 60 min (au plus toutes les 70 min)
+   - 30 min avant la fin : la fin de soirée et ce qui manque */
+function rappelDu(rec = {}, bon = {}, now = Date.now()) {
+  const date = rec.date || bon.evenement?.date;
+  if (!rec.token || rec.coupe || !date || !rec.personne?.tel) return null;
+  const B = bilan(rec, bon, now);
+  if (B.faites >= 10) return null;
+  const faits = rec.rappels || [];
+  if (faits.length >= MAX_RAPPELS) return null;
+  const n = minutesDepuis(date, now), h = horairesSoiree(bon);
+  const deja = type => faits.some(r => r.type === type);
+  const dernierRappel = Math.max(0, ...faits.map(r => Date.parse(r.at) || 0));
+  const derniere = Math.max(Date.parse(rec.envoyeLe) || 0, ...Object.values(rec.photos || {}).map(p => Date.parse(p.recuLe) || 0));
+  const prenom = String(rec.personne.nom || '').split(' ')[0];
+  const reste = 10 - B.faites, suiv = prochaine(rec);
+  const lien = rec.lien || '';
+  if (n >= 600 && n < h.debut - 30 && !deja('jourJ') && minutesDepuis(date, rec.envoyeLe) < 0)
+    return { type: 'jourJ', texte: `Magnolia Traiteur : bonjour ${prenom}, c'est aujourd'hui ! Pendant la prestation, faites les 10 photos et envoyez-les au fur et à mesure (prime de 15 €) : ${lien}` };
+  if (n >= h.debut - 15 && n < h.debut + 30 && !deja('debut') && !rec.photos?.buffet?.src)
+    return { type: 'debut', texte: `Magnolia Traiteur : ${prenom}, c'est parti dans 15 min ! 1re photo : le buffet dressé, avant l'arrivée des invités. Envoyez-la tout de suite : ${lien}` };
+  if (n >= h.fin - 30 && n < h.fin + 30 && !deja('fin'))
+    return { type: 'fin', texte: `Magnolia Traiteur : ${prenom}, la soirée se termine dans 30 min. Il reste ${reste} photo${reste > 1 ? 's' : ''} à envoyer${rec.photos?.fin?.src ? '' : ', dont la fin de soirée'}. Envoyez-les maintenant pour la prime de 15 € : ${lien}` };
+  if (n >= h.debut + 45 && n < h.fin - 30 && now - derniere >= 60 * 6e4 && now - dernierRappel >= 70 * 6e4)
+    return { type: 'milieu', texte: `Magnolia Traiteur : ${prenom}, vous en êtes à ${B.faites}/10 photos. Prochaine conseillée : ${suiv ? suiv.titre.replace(/’/g, "'") : 'une photo originale'}. Envoyez-la dès qu'elle est prise : ${lien}` };
+  return null;
+}
+
+/* ---------- mini-application téléphone (/photos/<jeton>) ---------- */
+const CSS = `:root{--vert:#1f3b2d;--vert2:#2d5640;--creme:#f6f1e6;--or:#b8913a;--txt:#1d2a22;--gris:#5d6a62;--rouge:#b3261e}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}body{background:var(--creme);color:var(--txt);font:16px/1.45 Poppins,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+header{background:var(--vert);color:#fff;padding:20px 18px 16px;border-bottom:3px solid var(--or)}header small{color:#e8d7a9;letter-spacing:.08em;text-transform:uppercase;font-size:12px}header h1{font:600 23px/1.2 Jost,sans-serif;margin:4px 0 2px}header p{margin:0;color:#dfe9e2;font-size:14px}
+main{padding:14px;max-width:560px;margin:0 auto}.carte{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 2px 10px rgba(31,59,45,.08);margin-bottom:14px}
+h2{font:600 18px Jost,sans-serif;margin:0 0 8px;color:var(--vert)}
+.prime{display:flex;gap:12px;align-items:center;background:#fbf4e2;border:2px solid #e3d3a8}.prime .m{font:700 26px Jost,sans-serif;color:var(--or);flex:none}.prime b{color:var(--vert)}.prime p{margin:2px 0 0;font-size:14px;color:#5b5034}
+.prime.ok{background:#e5f2e8;border-color:#9cc7a8}.prime.ok .m{color:#1f5130}.prime.non{background:#fbe9e6;border-color:#e6b3ab}.prime.non .m{color:var(--rouge)}
+.barre{height:12px;border-radius:99px;background:#e9e1cc;overflow:hidden;margin:10px 0 4px}.barre i{display:block;height:100%;background:linear-gradient(90deg,var(--vert2),var(--or));transition:width .4s}
+.regles{margin:0;padding-left:18px;font-size:14px;color:var(--gris)}.regles li{margin:3px 0}
+.ph{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:12px 0;border-top:1px solid #ece6d6}.ph:first-of-type{border-top:0}
+.num{width:34px;height:34px;border-radius:50%;background:#efe6cf;color:var(--vert);font:600 16px Jost,sans-serif;display:flex;align-items:center;justify-content:center}.ph.fait .num{background:var(--vert);color:#fff}
+.ph h3{margin:4px 0 2px;font:600 17px Jost,sans-serif;color:var(--vert)}.ph .c{margin:0;font-size:14px;color:var(--gris)}
+.ph .etat{font-size:14px;margin-top:6px;font-weight:500}.ph.fait .etat{color:#1f5130}.ph .etat.late{color:var(--rouge)}
+.ph img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-top:8px;background:#eee}
+.bts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.bt{display:flex;align-items:center;justify-content:center;gap:6px;font:600 15px Poppins,sans-serif;border-radius:12px;padding:13px 8px;background:var(--vert);color:#fff;border:0;text-align:center;cursor:pointer}
+.bt.g{background:#fff;color:var(--vert);border:2px solid #cfd8d2}.bt input{display:none}
+.ph.fait .bt{background:#fff;color:var(--vert);border:2px solid #cfd8d2;font-size:14px;padding:10px 6px}
+.ph.suiv{background:#fffaf0;margin:0 -16px;padding:12px 16px;border-left:4px solid var(--or)}
+.envoi{font-size:14px;color:var(--vert2);margin-top:8px;font-weight:500}.envoi.err{color:var(--rouge)}
+.astuce{font-size:13px;color:var(--gris);text-align:center;margin:10px 0 0}`;
+function pageMobile({ jeton = '', invalide = false, titre = '' } = {}) {
+  const tete = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Photo prestation · Magnolia</title>
+<meta name="theme-color" content="#1f3b2d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Photos"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" sizes="180x180" href="/heures-icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>`;
+  if (invalide) return tete + `<header><small>Magnolia Traiteur</small><h1>Lien coupé</h1></header><main><div class="carte"><p>Ce lien n’existe pas ou n’est plus actif. Demandez à votre responsable de vous renvoyer le lien par SMS.</p></div></main></body></html>`;
+  return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1 id="titre">${esc(titre || 'Vos 10 photos de la soirée')}</h1><p id="sous"></p></header>
+<main>
+<div class="carte prime" id="prime"><span class="m">15 €</span><div><b id="primeT">Prime de 15 €</b><p id="primeD">Faites les 10 photos et envoyez chacune dès qu’elle est prise.</p></div></div>
+<div class="carte"><h2>Comment faire</h2><div class="barre"><i id="barre" style="width:0"></i></div><p id="compte" style="margin:0 0 8px;font-weight:600;color:var(--vert)"></p>
+<ul class="regles"><li>Prenez chaque photo <b>au bon moment de la soirée</b> et envoyez-la <b>tout de suite</b> (pas toutes à la fin).</li><li>Téléphone <b>à l’horizontale</b>, sans flash si possible.</li><li>Demandez l’accord des personnes que vous photographiez.</li><li>Pas de réseau sur le bateau ? Prenez la photo quand même : elle partira toute seule dès que le réseau revient (laissez cette page ouverte).</li></ul></div>
+<div class="carte" id="liste"><p>Chargement…</p></div>
+<p class="astuce">Sur iPhone : Partager puis « Sur l’écran d’accueil » pour retrouver cette page en un geste.</p>
+</main>
+<script>
+(function(){
+var API='/api/photos/${esc(jeton)}',$=function(s){return document.querySelector(s)};
+var S={photos:{},liste:[],file:{}};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hh(iso){var d=new Date(iso);return d.getHours()+' h '+String(d.getMinutes()).padStart(2,'0')}
+/* heure de prise lue dans la photo (EXIF DateTimeOriginal) ; sinon la date du fichier */
+function exifDate(buf){try{var v=new DataView(buf),o=2;if(v.getUint16(0)!==0xFFD8)return null;while(o<v.byteLength-4){var m=v.getUint16(o),l=v.getUint16(o+2);if(m===0xFFE1&&v.getUint32(o+4)===0x45786966){var t=o+10,le=v.getUint16(t)===0x4949;var u16=function(p){return v.getUint16(p,le)},u32=function(p){return v.getUint32(p,le)};
+var lire=function(ifd,tags){var n=u16(t+ifd),r={};for(var i=0;i<n;i++){var e=t+ifd+2+i*12,tag=u16(e);if(tags.indexOf(tag)>=0){if(tag===0x8769)r[tag]=u32(e+8);else{var off=t+u32(e+8),s='';for(var k=0;k<19;k++)s+=String.fromCharCode(v.getUint8(off+k));r[tag]=s}}}return r};
+var i0=lire(u32(t+4),[0x8769,0x0132]),dt=null;if(i0[0x8769]){var ex=lire(i0[0x8769],[0x9003]);dt=ex[0x9003]}dt=dt||i0[0x0132];var p=/^(\\d{4}):(\\d\\d):(\\d\\d) (\\d\\d):(\\d\\d):(\\d\\d)/.exec(dt||'');if(!p)return null;return new Date(+p[1],+p[2]-1,+p[3],+p[4],+p[5],+p[6])}
+if((m&0xFF00)!==0xFF00)break;o+=2+l}}catch(e){}return null}
+function reduire(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var M=2000,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,M/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?ok(b):ko(new Error('photo illisible'))},'image/jpeg',.86)};im.onerror=function(){URL.revokeObjectURL(u);ko(new Error('Photo illisible : reprenez-la avec l’appareil photo.'))};im.src=u})}
+function charger(){return fetch(API,{cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Erreur');return j})}).then(function(j){S=Object.assign(S,j);dessiner()}).catch(function(e){$('#liste').innerHTML='<p class="envoi err">'+esc(e.message)+'</p>'})}
+function dessiner(){var p=S.photos||{},n=S.liste.filter(function(x){return p[x.cle]}).length,suiv=S.liste.filter(function(x){return !p[x.cle]})[0];
+$('#sous').textContent=S.sous||'';$('#barre').style.width=(n*10)+'%';$('#compte').textContent=n+' photo'+(n>1?'s':'')+' envoyée'+(n>1?'s':'')+' sur 10';
+var B=S.bilan||{},pr=$('#prime');pr.className='carte prime'+(B.acquise?' ok':B.etat==='non'?' non':'');$('#primeT').textContent=B.acquise?'Bravo, prime de 15 € acquise !':B.etat==='non'?'Prime non acquise':'Prime de 15 €';
+$('#primeD').textContent=B.acquise?'Les 10 photos sont arrivées au fil de la soirée. Merci !':(B.raisons&&B.raisons.length&&(B.etat==='non'||B.retards)?B.raisons.join(' ; ')+'.':'Faites les 10 photos et envoyez chacune dès qu’elle est prise.');
+$('#liste').innerHTML='<h2>Vos 10 photos</h2>'+S.liste.map(function(x,i){var f=p[x.cle],q=S.file[x.cle];return '<div class="ph'+(f?' fait':'')+(suiv&&suiv.cle===x.cle?' suiv':'')+'" id="ph-'+x.cle+'"><span class="num">'+(f?'✓':i+1)+'</span><div><h3>'+esc(x.titre)+'</h3><p class="c">'+esc(x.conseil)+'</p>'+
+(f?'<p class="etat'+(f.retard?' late':'')+'">✓ Envoyée à '+hh(f.recuLe)+(f.retard?' (prise à '+hh(f.prisLe)+' : envoyée trop tard)':'')+'</p><img src="'+esc(f.src)+'" alt="" loading="lazy">':'')+
+(q?'<p class="envoi'+(q.err?' err':'')+'">'+esc(q.msg)+'</p>':'')+
+'<div class="bts"><label class="bt">📷 '+(f?'Refaire':'Prendre la photo')+'<input type="file" accept="image/*" capture="environment" data-k="'+x.cle+'"></label><label class="bt g">🖼 '+(f?'Remplacer':'Mes photos')+'<input type="file" accept="image/*" data-k="'+x.cle+'"></label></div></div></div>'}).join('')}
+document.addEventListener('change',function(e){var i=e.target;if(!i.dataset||!i.dataset.k||!i.files||!i.files[0])return;var k=i.dataset.k,f=i.files[0];i.value='';preparer(k,f)});
+function preparer(k,f){S.file[k]={msg:'Préparation de la photo…'};dessiner();
+f.slice(0,262144).arrayBuffer().then(function(b){var d=exifDate(b);var pris=d&&!isNaN(d)?d:new Date(f.lastModified||Date.now());return reduire(f).then(function(bl){S.file[k]={msg:'Envoi en cours…',blob:bl,pris:pris.toISOString(),src:d?'photo':'fichier'};dessiner();envoyer(k)})}).catch(function(e){S.file[k]={msg:e.message,err:true};dessiner()})}
+function envoyer(k){var q=S.file[k];if(!q||!q.blob||q.enCours)return;q.enCours=true;var fd=new FormData();fd.append('cle',k);fd.append('prisLe',q.pris);fd.append('source',q.src);fd.append('photo',q.blob,k+'.jpg');
+fetch(API,{method:'POST',headers:{'x-mg':'1'},body:fd}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Erreur');e.definitif=r.status<500;throw e}return j})}).then(function(j){delete S.file[k];S=Object.assign(S,j);dessiner();var el=document.getElementById('ph-'+k);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'center'})})
+.catch(function(e){q.enCours=false;if(e.definitif){S.file[k]={msg:e.message,err:true}}else{q.msg='Pas de réseau : la photo est gardée, elle partira toute seule dès que le réseau revient. Laissez cette page ouverte.';q.err=true}dessiner()})}
+setInterval(function(){for(var k in S.file)if(S.file[k].blob&&!S.file[k].enCours)envoyer(k)},20000);
+addEventListener('online',function(){for(var k in S.file)if(S.file[k].blob)envoyer(k)});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)charger()});
+charger();
+})();
+</script></body></html>`;
+}
+
+/* ---------- galerie (lien envoyé à Jean-Luc par SMS, /galerie-prestation/<jeton>) ---------- */
+function pageGalerie({ rec, bon = {}, B, invalide = false }) {
+  const tete = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Photos de la prestation · Magnolia</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;max-width:1100px;margin:0 auto}.gal figure{margin:0;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(31,59,45,.08)}.gal img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.gal figcaption{padding:8px 12px 10px;font-size:14px}.gal figcaption b{display:block;color:var(--vert);font-family:Jost,sans-serif;font-size:16px}.gal .vide{aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;background:#efe9da;color:var(--gris)}.late{color:var(--rouge)}main.l{max-width:1100px}</style></head><body>`;
+  if (invalide) return tete + '<header><small>Magnolia Traiteur</small><h1>Lien inconnu</h1></header></body></html>';
+  const ph = rec.photos || {}, e = bon.evenement || {};
+  const date = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+  return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1>${esc(bon.client?.nom || 'Prestation')}${date ? ' · ' + esc(date) : ''}</h1><p>${esc([e.lieu, e.ville].filter(Boolean).join(', '))}${rec.personne?.nom ? ' · photos de ' + esc(rec.personne.nom) : ''}</p></header>
+<main class="l"><div class="carte prime${B.acquise ? ' ok' : B.etat === 'non' ? ' non' : ''}"><span class="m">${B.faites}/10</span><div><b>${esc(primeTexte(B))}</b><p>Mise à jour à chaque photo : rechargez la page pour voir les nouvelles.</p></div></div>
+<div class="gal">${PHOTOS.map(p => { const f = ph[p.cle]; if (!f?.src) return `<figure><div class="vide">Pas encore reçue</div><figcaption><b>${esc(p.titre)}</b></figcaption></figure>`;
+    const r = (Date.parse(f.recuLe) - Date.parse(f.prisLe || f.recuLe)) / 6e4 > RETARD_MAX;
+    return `<figure><a href="${esc(f.src)}" target="_blank"><img src="${esc(f.src)}" alt="${esc(p.titre)}" loading="lazy"></a><figcaption><b>${esc(p.titre)}</b>Prise à ${esc(hParis(f.prisLe || f.recuLe))} · reçue à ${esc(hParis(f.recuLe))}${r ? ' <span class="late">(en retard)</span>' : ''}</figcaption></figure>`; }).join('')}</div>
+<p class="astuce">Sur iPhone : appuyez longuement sur une photo puis « Enregistrer dans Photos ».</p></main></body></html>`;
+}
+
+/* ---------- routes ---------- */
+function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log = console }) {
+  const COL = 'photoPresta';
+  const jeton = () => crypto.randomBytes(18).toString('base64url');
+  const lienDe = t => SITE + '/photos/' + t;
+  const galerieDe = t => SITE + '/galerie-prestation/' + t;
+  const idOk = id => /^[\w-]{1,80}$/.test(String(id || ''));
+  const noStore = res => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').set('Referrer-Policy', 'no-referrer');
+  async function contexte(id) {
+    const [rec, bon, dv] = await Promise.all([store.get(COL + '/' + id), store.get('prepas/' + id), store.get('devis/' + id)]);
+    const b = bon || { client: { nom: dv?.clientNom || '' }, evenement: { ...(dv?.evenement || {}) }, horaires: {} };
+    return { rec, bon: b, devis: dv };
+  }
+  /* ce que voit le back-office */
+  const vue = (rec, bon) => rec ? {
+    personne: rec.personne, notifier: rec.notifier || {}, envoyeLe: rec.envoyeLe, envoyePar: rec.envoyePar, coupe: !!rec.coupe, lien: rec.token ? lienDe(rec.token) : '', galerie: rec.gtoken ? galerieDe(rec.gtoken) : '',
+    photos: rec.photos || {}, rappels: rec.rappels || [], bilan: bilan(rec, bon), envois: (rec.envois || []).slice(-30),
+  } : null;
+  const sousTitre = bon => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : ''; return [d, e.lieu || e.ville].filter(Boolean).join(' · '); };
+
+  /* liste de toutes les prestations photographiées (écran CRM › Photo prestation) */
+  A.get('/photo-prestation', wrap(async (req, res) => {
+    const L = [];
+    for (const { id, data: rec } of await store.list(COL)) {
+      if (!rec) continue;
+      const { bon } = await contexte(id);
+      const B = bilan(rec, bon), ph = rec.photos || {};
+      L.push({ devisId: id, client: bon.client?.nom || '', date: bon.evenement?.date || '', lieu: bon.evenement?.lieu || bon.evenement?.ville || '', personne: rec.personne, envoyeLe: rec.envoyeLe, coupe: !!rec.coupe, galerie: rec.gtoken ? galerieDe(rec.gtoken) : '', bilan: B, apercu: CLES.map(k => ph[k]?.src).filter(Boolean).slice(0, 4) });
+    }
+    L.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    noStore(res).json({ liste: L, photos: PHOTOS, primeCents: PRIME_CENTS });
+  }));
+
+  A.get('/photo-prestation/:id', wrap(async (req, res) => {
+    if (!idOk(req.params.id)) return res.status(400).json({ error: 'Événement inconnu.' });
+    const { rec, bon } = await contexte(req.params.id);
+    const moi = req.ctx.uid ? await store.get('_users/' + req.ctx.uid) : null;
+    /* personnes proposées : celles du bon (régisseurs d'abord), avec leur portable */
+    const gens = [];
+    for (const [k, lab] of [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livraison']]) for (const p of bon[k] || []) if (p.nom && !gens.some(g => g.nom === p.nom)) gens.push({ nom: p.nom, tel: p.tel || '', role: lab });
+    noStore(res).json({ photo: vue(rec, bon), photos: PHOTOS, gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
+  }));
+
+  const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 10 photos PENDANT la soirée et de les envoyer au fur et à mesure avec ce lien (la liste des photos y est) : ${lien} Prime de 15 € si les 10 photos arrivent au fil de la soirée. Merci !`; };
+
+  /* désigner la personne + envoyer le SMS (une nouvelle personne = nouveau lien ; les photos déjà reçues restent) */
+  A.post('/photo-prestation/:id/envoyer', sameSite, json, wrap(async (req, res) => {
+    const id = req.params.id; if (!idOk(id)) return res.status(400).json({ error: 'Événement inconnu.' });
+    const { rec: avant, bon, devis } = await contexte(id);
+    if (!devis && !avant) return res.status(404).json({ error: 'Événement introuvable.' });
+    const b = req.body || {}, nom = nomPropre(String(b.nom || '').trim().slice(0, 80)), t = normTel(b.tel);
+    if (!nom) return res.status(400).json({ error: 'Choisissez la personne qui fera les photos.' });
+    if (!t?.ok) return res.status(400).json({ error: 'Il faut un numéro de portable valable pour lui envoyer le SMS.' });
+    const nt = normTel(b.notifierTel);
+    if (b.notifierTel && !nt?.ok) return res.status(400).json({ error: 'Le portable qui reçoit les photos n’est pas valable.' });
+    const memePers = avant?.personne?.tel === t.tel && !avant?.coupe;
+    const rec = { ...(avant || {}), devisId: id, date: bon.evenement?.date || avant?.date || '', personne: { nom, tel: t.tel }, notifier: { nom: s80(b.notifierNom) || req.ctx.name || '', tel: nt?.ok ? nt.tel : '' },
+      token: memePers && avant.token ? avant.token : jeton(), gtoken: avant?.gtoken || jeton(), envoyeLe: new Date().toISOString(), envoyePar: req.ctx.name || '', coupe: false,
+      photos: avant?.photos || {}, rappels: memePers ? avant.rappels || [] : [], prime: avant?.prime || {} };
+    rec.lien = lienDe(rec.token);
+    const texte = String(b.texte || '').trim() ? String(b.texte).replace(/\{prénom\}/g, nom.split(' ')[0]).replace(/\{lien\}/g, rec.lien).slice(0, 600) : smsTexte({ nom }, bon, rec.lien);
+    if (!texte.includes(rec.lien)) return res.status(400).json({ error: 'Le message doit garder le lien {lien}.' });
+    const r = await brevo.sendSms({ to: t.tel, content: texte, tag: 'photo-prestation' }).catch(e => ({ error: e.message }));
+    if (r?.error || r?.skipped) return res.status(502).json({ error: 'SMS non envoyé : ' + (r.error || r.skipped) });
+    rec.envois = [...(avant?.envois || []), { at: rec.envoyeLe, par: req.ctx.name || '', a: nom + ' · ' + t.tel, texte }].slice(-50);
+    await store.set(COL + '/' + id, rec);
+    audit(req.ctx, 'photo prestation : lien envoyé par SMS', COL + '/' + id, `${nom} · ${t.tel}`);
+    res.json({ ok: true, photo: vue(rec, bon), test: !!r?.test });
+  }));
+  const s80 = v => String(v || '').trim().slice(0, 80);
+
+  /* portable qui reçoit chaque photo (sans renvoyer le SMS à la personne) */
+  A.post('/photo-prestation/:id/notifier', sameSite, json, wrap(async (req, res) => {
+    const { rec, bon } = await contexte(req.params.id);
+    if (!rec) return res.status(404).json({ error: 'Envoyez d’abord le lien à la personne.' });
+    const nt = normTel(req.body?.tel);
+    if (req.body?.tel && !nt?.ok) return res.status(400).json({ error: 'Numéro de portable non valable.' });
+    rec.notifier = { nom: s80(req.body?.nom) || rec.notifier?.nom || '', tel: nt?.ok ? nt.tel : '' };
+    await store.set(COL + '/' + req.params.id, rec);
+    res.json({ ok: true, photo: vue(rec, bon) });
+  }));
+
+  /* prime : accordée / refusée à la main (ou retour au calcul automatique), payée */
+  A.post('/photo-prestation/:id/prime', sameSite, json, wrap(async (req, res) => {
+    const { rec, bon } = await contexte(req.params.id);
+    if (!rec) return res.status(404).json({ error: 'Aucune photo prestation sur cet événement.' });
+    const b = req.body || {}, p = { ...(rec.prime || {}) };
+    if ('decision' in b) p.decision = ['accordee', 'refusee'].includes(b.decision) ? b.decision : '';
+    if ('payee' in b) { p.payee = !!b.payee; p.payeeLe = b.payee ? new Date().toISOString() : ''; p.payeePar = b.payee ? req.ctx.name || '' : ''; }
+    rec.prime = p; await store.set(COL + '/' + req.params.id, rec);
+    audit(req.ctx, 'photo prestation : prime', COL + '/' + req.params.id, `${rec.personne?.nom || ''} · ${p.decision || 'calcul auto'}${p.payee ? ' · payée' : ''}`);
+    res.json({ ok: true, photo: vue(rec, bon) });
+  }));
+
+  /* couper le lien (la personne ne peut plus envoyer) / retirer une photo */
+  A.post('/photo-prestation/:id/couper', sameSite, json, wrap(async (req, res) => {
+    const { rec, bon } = await contexte(req.params.id);
+    if (!rec) return res.status(404).json({ error: 'Rien à couper.' });
+    rec.coupe = !req.body?.rouvrir; await store.set(COL + '/' + req.params.id, rec);
+    audit(req.ctx, rec.coupe ? 'photo prestation : lien coupé' : 'photo prestation : lien rouvert', COL + '/' + req.params.id, rec.personne?.nom || '');
+    res.json({ ok: true, photo: vue(rec, bon) });
+  }));
+  A.delete('/photo-prestation/:id/photo/:cle', sameSite, wrap(async (req, res) => {
+    const { rec, bon } = await contexte(req.params.id);
+    if (!rec?.photos?.[req.params.cle]) return res.status(404).json({ error: 'Photo introuvable.' });
+    delete rec.photos[req.params.cle]; await store.set(COL + '/' + req.params.id, rec);
+    audit(req.ctx, 'photo prestation : photo retirée', COL + '/' + req.params.id, titreDe(req.params.cle));
+    res.json({ ok: true, photo: vue(rec, bon) });
+  }));
+
+  /* ---------- côté téléphone, sans connexion : le jeton suffit ---------- */
+  const parJeton = async t => {
+    if (!/^[\w-]{20,40}$/.test(String(t || ''))) return null;
+    const d = (await store.list(COL)).find(x => x.data?.token === t);
+    return d && !d.data.coupe ? { id: d.id, rec: d.data } : null;
+  };
+  const etatTel = async (id, rec) => {
+    const { bon } = await contexte(id);
+    const ph = {};
+    for (const k of CLES) { const f = rec.photos?.[k]; if (f?.src) ph[k] = { src: f.src, prisLe: f.prisLe, recuLe: f.recuLe, retard: (Date.parse(f.recuLe) - Date.parse(f.prisLe || f.recuLe)) / 6e4 > RETARD_MAX }; }
+    return { liste: PHOTOS, photos: ph, bilan: bilan(rec, bon), sous: sousTitre(bon) };
+  };
+  app.get('/photos/:t', wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    noStore(res).type('html');
+    if (!p) return res.status(404).send(pageMobile({ invalide: true }));
+    res.send(pageMobile({ jeton: req.params.t, titre: `Bonjour ${String(p.rec.personne?.nom || '').split(' ')[0]}, vos 10 photos` }));
+  }));
+  app.get('/api/photos/:t', wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    if (!p) return res.status(404).json({ error: 'Lien coupé : demandez un nouveau lien à votre responsable.' });
+    noStore(res).json(await etatTel(p.id, p.rec));
+  }));
+  const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+  const envoisParLien = new Map();
+  app.post('/api/photos/:t', sameSite, (req, res, next) => up.single('photo')(req, res, err => err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Photo trop lourde (15 Mo maximum).' : 'Envoi impossible.' }) : next()), wrap(async (req, res) => {
+    const p = await parJeton(req.params.t);
+    if (!p) return res.status(404).json({ error: 'Lien coupé : demandez un nouveau lien à votre responsable.' });
+    const cle = String(req.body?.cle || ''), f = req.file;
+    if (!CLES.includes(cle)) return res.status(400).json({ error: 'Photo inconnue.' });
+    if (!f || !/^image\/(jpeg|png|webp)$/.test(f.mimetype) || f.size < 2000) return res.status(400).json({ error: 'Ce fichier n’est pas une photo.' });
+    const n = (envoisParLien.get(p.id) || 0) + 1; envoisParLien.set(p.id, n);
+    if (n > 80) return res.status(429).json({ error: 'Trop d’envois sur ce lien.' });
+    const rec = (await store.get(COL + '/' + p.id)) || p.rec;
+    const hash = crypto.createHash('sha1').update(f.buffer).digest('hex');
+    const autre = Object.entries(rec.photos || {}).find(([k, x]) => k !== cle && x?.hash === hash);
+    if (autre) return res.status(400).json({ error: `Cette photo a déjà été envoyée pour « ${titreDe(autre[0])} » : prenez-en une autre.` });
+    const maintenant = new Date(), recu = maintenant.toISOString();
+    /* heure de prise : celle de la photo, jamais dans le futur ni plus de 2 jours avant */
+    let pris = Date.parse(req.body?.prisLe);
+    if (!pris || pris > maintenant.getTime() + 2 * 6e4 || pris < maintenant.getTime() - 2 * 864e5) pris = maintenant.getTime();
+    const ext = f.mimetype === 'image/png' ? 'png' : f.mimetype === 'image/webp' ? 'webp' : 'jpg';
+    const nom = `pp-${String(p.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(-12)}-${cle}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+    fs.writeFileSync(path.join(uploadDir, nom), f.buffer);
+    await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type: f.mimetype, octets: f.size, at: recu, par: 'Photo prestation · ' + (rec.personne?.nom || '') });
+    const ancienne = rec.photos?.[cle];
+    rec.photos = { ...(rec.photos || {}), [cle]: { src: '/media/' + nom, prisLe: new Date(pris).toISOString(), source: String(req.body?.source || '').slice(0, 10), recuLe: recu, hash, octets: f.size } };
+    if (ancienne?.src) rec.remplacees = [...(rec.remplacees || []), { cle, ...ancienne, remplaceeLe: recu }].slice(-30);
+    const { bon } = await contexte(p.id);
+    const B = bilan(rec, bon);
+    if (B.faites === 10 && !rec.complet) rec.complet = recu;
+    await store.set(COL + '/' + p.id, rec);
+    audit({ name: rec.personne?.nom || 'téléphone', uid: '' }, 'photo prestation reçue', COL + '/' + p.id, `${titreDe(cle)} (${B.faites}/10)`);
+    /* la photo arrive tout de suite sur le portable du responsable */
+    if (rec.notifier?.tel) {
+      const prenom = String(rec.personne?.nom || '').split(' ')[0];
+      const fin = B.faites === 10 && rec.complet === recu ? ` Les 10 photos sont arrivées : ${B.acquise ? 'prime de 15 € acquise' : 'prime NON acquise'}.` : '';
+      brevo.sendSms({ to: rec.notifier.tel, content: `Magnolia : photo ${B.faites}/10 de ${prenom} (${bon.client?.nom || 'prestation'}) : ${titreDe(cle).replace(/’/g, "'")}.${fin} Voir : ${galerieDe(rec.gtoken)}`, tag: 'photo-prestation' }).catch(e => log.error?.('[photo prestation] sms', e.message));
+    }
+    noStore(res).json({ ok: true, ...(await etatTel(p.id, rec)) });
+  }));
+  app.get('/galerie-prestation/:g', wrap(async (req, res) => {
+    noStore(res).type('html');
+    const g = String(req.params.g || '');
+    const d = /^[\w-]{20,40}$/.test(g) ? (await store.list(COL)).find(x => x.data?.gtoken === g) : null;
+    if (!d) return res.status(404).send(pageGalerie({ invalide: true }));
+    const { bon } = await contexte(d.id);
+    res.send(pageGalerie({ rec: d.data, bon, B: bilan(d.data, bon) }));
+  }));
+
+  /* rappels SMS pendant la soirée (toutes les 5 minutes) */
+  async function tour(now = Date.now()) {
+    let n = 0;
+    for (const { id, data: rec } of await store.list(COL)) {
+      if (!rec?.token || rec.coupe) continue;
+      const { bon } = await contexte(id);
+      const r = rappelDu({ ...rec, lien: lienDe(rec.token) }, bon, now);
+      if (!r) continue;
+      const x = await brevo.sendSms({ to: rec.personne.tel, content: r.texte, tag: 'photo-prestation' }).catch(e => ({ error: e.message }));
+      rec.rappels = [...(rec.rappels || []), { at: new Date(now).toISOString(), type: r.type, texte: r.texte, ...(x?.error || x?.skipped ? { erreur: x.error || x.skipped } : {}) }];
+      await store.set(COL + '/' + id, rec); n++;
+    }
+    return n;
+  }
+  return { tour };
+}
+
+module.exports = { PHOTOS, CLES, PRIME_CENTS, RETARD_MAX, minutesHeure, horairesSoiree, minutesDepuis, bilan, rappelDu, primeTexte, pageMobile, pageGalerie, routes };

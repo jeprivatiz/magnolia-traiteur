@@ -154,7 +154,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'photos', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
@@ -166,6 +166,7 @@
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
     ['prepa', 'Prépa de commande'],
+    ['photos', 'Photo prestation'], /* 10 photos par soirée + prime de 15 € (Jean-Luc, 2026-12-07) */
     ['gplateaux', 'Gestion des plateaux'], /* plateaux des cocktails et buffets (Jean-Luc, 2026-12-03), même page que Prépa de commande › Plateaux */
     ['plateaux', 'Plateaux repas'], /* commandes de plateaux et qui prévenir (Jean-Luc, 2026-12-01) */
     ['promos', 'Offre promo'],
@@ -194,7 +195,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Photo prestation, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -228,7 +229,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, stocks, statistiques, tarifs, prepa, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
+    const views = { '': dashboard, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -2642,6 +2643,88 @@
     const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); if (plus) plus(ferme); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
     $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
   }
+  /* ---------- Photo prestation (Jean-Luc, 2026-12-07) : server/photo-prestation.js ----------
+     Cadre « 📸 Photo prestation » de l'événement (Prépa de commande) : on désigne la personne (équipe du bon ou intervenant extérieur),
+     elle reçoit un SMS avec le lien de la mini-application (/photos/<jeton>), envoie ses 10 photos une à une ; elles arrivent ici
+     et sur le portable choisi. Prime de 15 € calculée toute seule. Écran CRM › Photo prestation = toutes les prestations + primes. */
+  const PP = { autre: false, form: false };
+  const ppH = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ') : '';
+  const ppDuree = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
+  const ppHeure = m => { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
+  const ppEtat = B => B.acquise ? `<span class="pp-tag ok">✓ Prime de 15 € acquise${B.decision === 'accordee' ? ' (accordée à la main)' : ''}</span>` : B.etat === 'non' ? `<span class="pp-tag non">✕ Prime non acquise${B.decision === 'refusee' ? ' (refusée à la main)' : ''}</span>` : `<span class="pp-tag cours">⏳ En cours · ${B.faites}/10</span>`;
+  function ppHtml(d) {
+    const p = d.photo, B = p?.bilan, gens = d.gens || [];
+    const formulaire = !p || PP.form;
+    const choix = `<div class="pp-form"><div class="g2"><label>Qui fait les photos ?<select data-ppqui>${gens.map((g, i) => `<option value="${i}"${p?.personne?.nom === g.nom ? ' selected' : ''}>${esc(g.role)} · ${esc(g.nom)}${g.tel ? ' · ' + esc(g.tel) : ' · ⚠ sans portable'}</option>`).join('')}<option value="autre"${!gens.length || PP.autre ? ' selected' : ''}>Une autre personne (intervenant extérieur…)</option></select></label>
+      <label>📱 Recevoir chaque photo sur le portable<input type="tel" data-ppnot value="${esc(p?.notifier?.tel || d.notifierDefaut?.tel || '')}" placeholder="06 …"><small class="muted">Un SMS avec le lien de la galerie à chaque photo. Laissez vide pour ne rien recevoir.</small></label></div>
+      <div class="g2" data-ppautre${!gens.length || PP.autre ? '' : ' hidden'}><label>Prénom NOM<input data-ppnom name="pp-search-nom" autocomplete="off" data-1p-ignore placeholder="ex. Romain GOUJON"></label><label>Portable<input type="tel" data-pptel placeholder="06 …"></label></div>
+      <details class="pp-sms"><summary>Voir ou modifier le SMS</summary><textarea data-ppsms rows="4">${esc(d.sms || '')}</textarea><small class="muted">{prénom} et {lien} sont remplacés à l’envoi. Gardez {lien}.</small></details>
+      <div class="row"><button type="button" class="btn vt-or" data-ppenv>📲 Envoyer le SMS avec le lien</button>${p ? '<button type="button" class="btn ghost" data-ppann>Annuler</button>' : ''}<span class="muted sm">Pas besoin de compte : un régisseur, un serveur ou un intervenant extérieur peut le faire.</span></div></div>`;
+    const h = d.horaires || {};
+    const intro = `<p class="muted sm">La personne choisie reçoit un SMS avec un lien : elle a une liste de <b>10 photos</b> à faire pendant la soirée (buffet, groupe, organisateur, fin de soirée…) et les envoie <b>une par une</b> depuis son téléphone. Chaque photo arrive ici et sur votre portable. <b>Prime de 15 €</b> si les 10 photos arrivent au fil de la soirée.</p>`;
+    if (!p) return intro + choix + ppRegles(h);
+    const ph = p.photos || {};
+    const ok = (b, t) => `<li class="${b ? 'ok' : ''}">${b ? '✓' : '○'} ${t}</li>`;
+    return `${p.coupe ? '<p class="gal-err">⛔ Lien coupé : la personne ne peut plus envoyer de photos.</p>' : ''}
+      <div class="pp-tete"><div><b>📲 ${esc(p.personne?.nom || '')}</b> <span class="muted">${esc(p.personne?.tel || '')}</span><br><small class="muted">Lien envoyé le ${esc(dateH(p.envoyeLe))}${p.envoyePar ? ' par ' + esc(p.envoyePar) : ''}${p.notifier?.tel ? ` · chaque photo arrive sur le ${esc(p.notifier.tel)}` : ' · aucune alerte SMS pour les photos'}</small></div>
+        <div class="pp-act"><button type="button" class="btn sm" data-ppre>📲 Renvoyer le SMS</button><button type="button" class="btn ghost sm" data-ppchg>👤 Changer de personne</button><a class="btn ghost sm" href="${esc(p.galerie)}" target="_blank" rel="noopener">🖼 Galerie (comme sur votre portable)</a><a class="btn ghost sm" href="${esc(p.lien)}" target="_blank" rel="noopener">📱 Voir l’appli de la personne</a><button type="button" class="btn ghost sm" data-ppcoupe="${p.coupe ? 0 : 1}">${p.coupe ? '↺ Rouvrir le lien' : '⛔ Couper le lien'}</button></div></div>
+      ${PP.form ? choix : ''}
+      <div class="pp-prime ${B.acquise ? 'ok' : B.etat === 'non' ? 'non' : ''}"><div class="pp-pm">${B.faites}<small>/10</small></div><div class="pp-pt">${ppEtat(B)}
+        <ul class="pp-cr">${ok(B.faites === 10, `10 photos faites (${B.faites}/10)`)}${ok(B.faites && !B.retards, `chaque photo envoyée moins de 30 min après avoir été prise${B.retards ? ` : <b>${B.retards} en retard</b>` : ''}`)}${ok(B.faites > 1 && B.ecartMin >= B.requisMin, `photos étalées sur la soirée : ${ppDuree(B.ecartMin)} entre la 1re et la dernière (il faut ${ppDuree(B.requisMin)})`)}</ul>
+        <div class="pp-dec"><label>Décision<select data-ppdec><option value="">Calcul automatique</option><option value="accordee"${B.decision === 'accordee' ? ' selected' : ''}>Accorder la prime quand même</option><option value="refusee"${B.decision === 'refusee' ? ' selected' : ''}>Refuser la prime</option></select></label>
+        <label class="pc-ck"><input type="checkbox" data-pppaye${B.payee ? ' checked' : ''}${B.acquise ? '' : ' disabled'}> 💶 Prime payée${B.payeeLe ? ' le ' + esc(dateFr(B.payeeLe)) : ''}</label></div></div></div>
+      <div class="pp-gal">${d.photos.map((x, i) => { const f = ph[x.cle]; const late = f && (Date.parse(f.recuLe) - Date.parse(f.prisLe || f.recuLe)) / 6e4 > 30;
+        return `<figure class="${f ? 'on' : ''}">${f ? `<a href="${esc(f.src)}" target="_blank" rel="noopener"><img src="${esc(f.src)}" alt="${esc(x.titre)}" loading="lazy"></a>` : `<div class="pp-vide">${i + 1}</div>`}<figcaption><b>${i + 1}. ${esc(x.titre)}</b>${f ? `<small>Prise à ${esc(ppH(f.prisLe))} · reçue à ${esc(ppH(f.recuLe))}${late ? ' · <span class="pp-late">en retard</span>' : ''}</small><span class="pp-fa"><a href="${esc(f.src)}" download>⬇ Télécharger</a><button type="button" class="lnk" data-ppdel="${esc(x.cle)}">✕ Retirer</button></span>` : '<small class="muted">Pas encore reçue</small>'}</figcaption></figure>`; }).join('')}</div>
+      <div class="row">${peut('site') && B.faites ? '<button type="button" class="btn ghost" data-ppblog>📝 Faire un reportage de blog avec ces photos</button>' : ''}<span class="muted sm">Les photos sont aussi rangées dans la Médiathèque (nom « pp-… »).</span></div>
+      ${ppRegles(h, p.rappels)}`;
+  }
+  const ppRegles = (h, rappels = []) => `<details class="pp-rap"><summary>⏰ Rappels SMS automatiques à la personne${rappels.length ? ` · ${rappels.length} envoyé${rappels.length > 1 ? 's' : ''}` : ''}</summary>
+    <p class="muted sm">Soirée prévue de <b>${ppHeure(h.debut || 1140)}</b> à <b>${ppHeure(h.fin || 1440)}</b>${h.connus ? ' (Horaires du bon : début et fin du service).' : ' : <b>remplissez « Début du service » et « Fin du service » dans Horaires</b> pour des rappels au bon moment.'}</p>
+    <ul class="muted sm"><li>le jour J à 10 h, si le lien a été envoyé un autre jour ;</li><li>15 min avant le début : la photo du buffet dressé ;</li><li>pendant la soirée : si aucune photo n’est arrivée depuis 1 heure ;</li><li>30 min avant la fin : la fin de soirée et les photos qui manquent.</li><li>5 rappels au plus, aucun quand les 10 photos sont arrivées.</li></ul>
+    ${rappels.length ? `<ul class="pp-rl">${rappels.map(r => `<li><b>${esc(dateH(r.at))}</b> · ${esc(r.texte || r.type)}${r.erreur ? ` <span class="pp-late">(non envoyé : ${esc(r.erreur)})</span>` : ''}</li>`).join('')}</ul>` : ''}</details>`;
+  async function ppCadre(id) {
+    const z = $('[data-ppc]'); if (!z) return;
+    let d;
+    try { d = await api(A + '/photo-prestation/' + encodeURIComponent(id)); } catch (e) { z.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    PP.d = d; PP.id = id;
+    const dessiner = () => { z.innerHTML = ppHtml(PP.d); const nb = $('[data-ppnb]'); if (nb) nb.textContent = PP.d.photo ? `${PP.d.photo.bilan.faites}/10 photos` : ''; };
+    dessiner();
+    if (!z.dataset.lie) {
+      z.dataset.lie = '1';
+      for (const ev of ['input', 'change']) z.addEventListener(ev, e => { e.stopPropagation(); if (e.target.matches('[data-ppqui]')) { PP.autre = e.target.value === 'autre'; $('[data-ppautre]', z).hidden = !PP.autre; } if (e.type === 'change' && e.target.matches('[data-ppdec]')) prime({ decision: e.target.value }); if (e.type === 'change' && e.target.matches('[data-pppaye]')) prime({ payee: e.target.checked }); });
+      const prime = async body => { try { const r = await api(A + `/photo-prestation/${encodeURIComponent(PP.id)}/prime`, { method: 'POST', body }); PP.d.photo = r.photo; dessiner(); toast('Prime mise à jour.'); } catch (e) { toast(e.message, true); } };
+      z.addEventListener('click', async e => {
+        const t = e.target.closest('button'); if (!t) return;
+        const run = async (url, body, msg) => { t.disabled = true; try { const r = await api(A + `/photo-prestation/${encodeURIComponent(PP.id)}` + url, { method: 'POST', body }); PP.d.photo = r.photo; PP.form = false; dessiner(); toast(msg + (r.test ? ' (mode essai : SMS non envoyé)' : '')); } catch (err) { toast(err.message, true); t.disabled = false; } };
+        if (t.matches('[data-ppenv]')) {
+          const q = $('[data-ppqui]', z).value, g = q === 'autre' ? { nom: $('[data-ppnom]', z).value, tel: $('[data-pptel]', z).value } : PP.d.gens[+q];
+          if (!g?.nom) return toast('Choisissez la personne qui fera les photos.', true);
+          if (!g.tel) return toast(`${g.nom} n’a pas de portable sur le bon : choisissez « Une autre personne » et tapez son portable.`, true);
+          return run('/envoyer', { nom: g.nom, tel: g.tel, notifierTel: $('[data-ppnot]', z).value, notifierNom: session?.nom || '', texte: $('[data-ppsms]', z).value }, `SMS envoyé à ${g.nom}.`);
+        }
+        if (t.matches('[data-ppre]')) { const p = PP.d.photo; if (!confirm(`Renvoyer le SMS avec le lien à ${p.personne.nom} ?`)) return; return run('/envoyer', { nom: p.personne.nom, tel: p.personne.tel, notifierTel: p.notifier?.tel || '', notifierNom: p.notifier?.nom || '' }, 'SMS renvoyé.'); }
+        if (t.matches('[data-ppchg]')) { PP.form = true; PP.autre = false; return dessiner(); }
+        if (t.matches('[data-ppann]')) { PP.form = false; return dessiner(); }
+        if (t.matches('[data-ppcoupe]')) { const c = t.dataset.ppcoupe === '1'; if (c && !confirm('Couper le lien ? La personne ne pourra plus envoyer de photos (celles reçues restent).')) return; return run('/couper', { rouvrir: !c }, c ? 'Lien coupé.' : 'Lien rouvert.'); }
+        if (t.matches('[data-ppdel]')) { if (!confirm('Retirer cette photo de la prestation ? (Elle reste dans la Médiathèque.)')) return; try { const r = await api(A + `/photo-prestation/${encodeURIComponent(PP.id)}/photo/${encodeURIComponent(t.dataset.ppdel)}`, { method: 'DELETE' }); PP.d.photo = r.photo; dessiner(); toast('Photo retirée.'); } catch (err) { toast(err.message, true); } return; }
+        if (t.matches('[data-ppblog]')) {
+          const b = PC.x?.bon || {}, e2 = b.evenement || {}, ph = PP.d.photo.photos || {};
+          mem.set('mg_blog_nouveau', JSON.stringify({ notes: [`Prestation pour ${b.client?.societe || b.client?.nom || 'un client'}`, e2.type, e2.lieu || e2.ville, e2.invites ? e2.invites + ' invités' : ''].filter(Boolean).join(', ') + '. ', dateEvenement: e2.date || '', lieu: [e2.lieu, e2.ville].filter(Boolean).join(', '), invites: e2.invites || '', photos: PP.d.photos.map(x => ph[x.cle]).filter(Boolean).map(f => ({ src: f.src })) }));
+          location.hash = '#/blog/nouveau';
+        }
+      });
+    }
+  }
+  /* écran CRM › Photo prestation : toutes les prestations photographiées, primes à payer */
+  async function photos() {
+    const r = await api(A + '/photo-prestation'); const L = r.liste;
+    const aPayer = L.filter(x => x.bilan.acquise && !x.bilan.payee);
+    return page('📸 Photo prestation', '<a class="btn ghost" href="#/prepa">📋 Prépa de commande</a>', `
+      <p class="muted">Pour lancer les photos d’une soirée : <b>Prépa de commande</b> › l’événement › cadre <b>📸 Photo prestation</b> (la personne est choisie parmi l’équipe du bon, ou tapée à la main). Ici, toutes les prestations photographiées et les primes de 15 €.</p>
+      <section class="box pp-sum"><div><b>${L.length}</b><small>prestation${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + x.bilan.faites, 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length}</b><small>primes acquises</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.length * r.primeCents)} €</b><small>à payer (${aPayer.length})</small></div></section>
+      <section class="box"><h2>Prestations</h2>${L.length ? `<div class="pp-liste">${L.map(x => `<a class="pp-li" href="#/prepa/${esc(encodeURIComponent(x.devisId))}"><span class="pp-ap4">${x.apercu.map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('') || '<span class="muted sm">Aucune photo</span>'}</span><span class="pp-lt"><b>${esc(x.client || '—')}</b><small>${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${x.lieu ? ' · ' + esc(x.lieu) : ''}</small><small>📲 ${esc(x.personne?.nom || '')}</small></span><span class="pp-lr">${ppEtat(x.bilan)}${x.bilan.acquise ? (x.bilan.payee ? '<small class="muted">💶 payée</small>' : '<small class="pp-late">💶 à payer</small>') : ''}</span></a>`).join('')}</div>` : '<p class="muted">Aucune prestation photographiée pour l’instant.</p>'}</section>
+      <section class="box"><h2>Les 10 photos demandées</h2><ol class="pp-ol">${r.photos.map(p => `<li><b>${esc(p.titre)}</b> <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
+  }
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
     PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
@@ -2684,6 +2767,7 @@
         <p class="muted sm">Tapez un nom, un prénom ou un métier : la recherche porte sur toute la base Magnolia (équipe, livreurs, prestataires et contacts). Si la personne n’y est pas, « Ajouter » la crée sur ce bon. ${b.personnelDevis.length ? `<b>Prévu au devis :</b> ${esc(b.personnelDevis.join(' · '))}` : ''}</p>
         <div class="pc-roles">${x.roles.map(([k, lab]) => pcRole(k, lab)).join('')}</div>
       </section>
+      <section class="box pc-box pp-box" data-ppbox><h2>📸 Photo prestation <small class="muted pc-nb" data-ppnb></small></h2><div data-ppc><p class="muted">Chargement…</p></div></section>
       <section class="box pc-box"><h2>📋 À préparer <small class="muted pc-nb" data-pcnb></small></h2>
         <div class="pc-kits" data-pckits></div>
         <p class="muted sm">Toutes les lignes du devis (sans les prix, la livraison et le personnel). La colonne <b>Quantité à préparer</b> est prête pour les quantités détaillées de la cuisine.</p>
@@ -2736,6 +2820,7 @@
     };
     majRecup();
     pcRepliables('mg_prepa_plis', '#pcF .pc-box');
+    ppCadre(id);
     const nb = () => { const n = b().lignes.filter(l => l.type !== 'titre').length; $('[data-pcnb]').textContent = `${n} produit${n > 1 ? 's' : ''}`; };
     const majMetro = () => { const z = $('[data-pcmetroc]'); if (z) z.innerHTML = pmBonHtml(b().lignes, PC.x.metro || {}); };
     const redessiner = () => { $('[data-pclignes]').innerHTML = pcLignesHtml(b()); nb(); pcLire(); majRecup(); majMetro(); const kz = $('[data-pckits]'); if (kz) kz.innerHTML = pcKitsHtml(b()); };

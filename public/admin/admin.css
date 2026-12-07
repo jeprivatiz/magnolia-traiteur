@@ -4553,3 +4553,37 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 @media (max-width: 700px) { .stk-tb-bar { padding: 8px 10px; gap: 8px; flex-wrap: nowrap; font-size: .9rem; } .stk-tb-bar .btn { padding: 8px 12px; min-height: 0; white-space: nowrap; } }
 .stk-tb-box { padding-bottom: 90px; }
 @media (max-width: 700px) { .stk-tb .stk-tb-nom { min-width: 120px; max-width: 140px; font-size: .82rem; } .stk-tb .stk-tb-nom small { display: none; } .stk-tb-ph { display: none; } .stk-tb th:first-child { display: none; } }
+
+/* ---------- Photo prestation (Jean-Luc, 2026-12-07) ---------- */
+.pp-form { background: color-mix(in srgb, var(--doux) 60%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.pp-form .row { align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.pp-sms summary, .pp-rap summary { cursor: pointer; font-weight: 600; color: var(--vert, #1f3b2d); margin: 8px 0; }
+.pp-sms textarea { width: 100%; }
+.pp-tete { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-start; background: color-mix(in srgb, var(--doux) 50%, var(--carte)); border-radius: 12px; padding: 10px 14px; }
+.pp-act { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-prime { color: #1d2a22; display: flex; gap: 16px; align-items: flex-start; margin: 12px 0; padding: 12px 16px; border-radius: 14px; background: #fbf4e2; border: 2px solid #e3d3a8; }
+.pp-prime.ok { background: #e5f2e8; border-color: #9cc7a8; } .pp-prime.non { background: #fbe9e6; border-color: #e6b3ab; }
+.pp-pm { font: 700 2.2rem/1 Jost, sans-serif; color: #1f3b2d; flex: none; } .pp-pm small { font-size: 1rem; color: #6b6b5a; }
+.pp-pt { flex: 1; min-width: 0; }
+.pp-tag { display: inline-block; font-weight: 600; border-radius: 99px; padding: 3px 10px; font-size: .9rem; background: #f1e6c6; color: #6b5317; }
+.pp-tag.ok { background: #d6ecdc; color: #1f5130; } .pp-tag.non { background: #f6d5cf; color: #8a2e22; }
+.pp-cr { list-style: none; margin: 8px 0; padding: 0; font-size: .92rem; color: #5d6a62; } .pp-cr li { margin: 3px 0; } .pp-cr li.ok { color: #1f5130; }
+.pp-dec { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; } .pp-dec label { margin: 0; }
+.pp-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+.pp-gal figure { margin: 0; background: var(--carte, #fff); border: 1.5px solid color-mix(in srgb, var(--or) 30%, var(--ligne)); border-radius: 12px; overflow: hidden; }
+.pp-gal img, .pp-vide { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.pp-vide { display: flex; align-items: center; justify-content: center; background: #efe9da; color: #b8a77a; font: 700 1.8rem Jost, sans-serif; }
+.pp-gal figcaption { padding: 6px 9px 8px; font-size: .85rem; } .pp-gal figcaption b { display: block; color: var(--vert); } .pp-gal figcaption small { display: block; }
+.pp-fa { display: flex; gap: 10px; margin-top: 4px; font-size: .82rem; } .pp-fa .lnk { color: #8a2e22; }
+.pp-late { color: #b3261e; font-weight: 600; }
+.pp-rl { font-size: .88rem; padding-left: 18px; }
+.pp-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.pp-sum div { background: color-mix(in srgb, var(--doux) 60%, var(--carte)); border-radius: 12px; padding: 12px; text-align: center; } .pp-sum b { display: block; font: 700 1.6rem Jost, sans-serif; color: var(--vert); } .pp-sum .pp-ap { background: #fbf4e2; outline: 2px solid #e3d3a8; }
+.pp-liste { display: grid; gap: 8px; }
+.pp-li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--doux) 40%, var(--carte)); text-decoration: none; color: inherit; border: 1.5px solid transparent; }
+.pp-li:hover { border-color: color-mix(in srgb, var(--or) 45%, var(--ligne)); }
+.pp-ap4 { display: flex; gap: 3px; } .pp-ap4 img { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; }
+.pp-lt small, .pp-lr small { display: block; } .pp-lr { text-align: right; }
+.pp-ol li { margin: 4px 0; }
+@media (max-width: 700px) { .pp-li { grid-template-columns: 1fr; } .pp-lr { text-align: left; } .pp-ap4 img { width: 64px; height: 64px; } .pp-prime { flex-direction: column; gap: 6px; } }
+.pp-form [hidden] { display: none !important; }
