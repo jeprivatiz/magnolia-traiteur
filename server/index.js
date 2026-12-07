@@ -6295,6 +6295,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { if (await require('./pack-eco').textePackEco(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] texte pack éco', e); }
   /* prix écrits dans les descriptions remis au prix de la fiche, puis poids des brochettes à l'unité (2026-12-05) : server/chiffres-textes.js */
   try { const CT = require('./chiffres-textes'); if ((await CT.reprendreTextes(store)) | (await CT.brochettesPoids(store)) | (await CT.boeufCouscous590(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] chiffres des textes / brochettes', e); }
+  /* Accueil café ou petit-déjeuner de base (Jean-Luc, 2026-12-07) : vrai prix, minimum 10, description (server/petit-dejeuner-base.js) */
+  try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
