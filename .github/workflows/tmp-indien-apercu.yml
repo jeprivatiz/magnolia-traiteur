@@ -1,25 +1,26 @@
-name: Temporaire - vidéos HD cuisinier indien
+name: Temporaire - aperçus vidéos cuisinier indien
 on:
   push:
     branches: [claude/project-thread-4pqtml]
-    paths: [tmp-indien/hd.tsv]
+    paths: [tmp-indien/liste.tsv]
 permissions:
   contents: write
 jobs:
-  hd:
+  apercu:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-      - name: HD
+      - name: Planches
         run: |
-          mkdir -p tmp-indien/hd /tmp/v
-          while IFS=$'\t' read -r id url a b; do
-            curl -fsSL -A "Mozilla/5.0" -o /tmp/v/$id.mp4 "$url" || { echo "échec $id"; continue; }
-            ffmpeg -nostdin -v error -y -ss $a -to $b -i /tmp/v/$id.mp4 -an -c:v libx264 -crf 19 -preset slow -pix_fmt yuv420p tmp-indien/hd/$id.mp4
-            ls -la tmp-indien/hd/$id.mp4
-          done < tmp-indien/hd.tsv
+          mkdir -p tmp-indien/planches2 /tmp/v
+          while IFS=$'\t' read -r id url; do
+            curl -fsSL -A "Mozilla/5.0" -o /tmp/v/$id.mp4 "$url" < /dev/null || { echo "échec $id"; continue; }
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/v/$id.mp4 < /dev/null)
+            echo "$id $d" >> tmp-indien/durees.txt
+            ffmpeg -nostdin -v error -i /tmp/v/$id.mp4 -vf "fps=1,scale=-2:180,drawtext=text='%{pts\:hms}':x=4:y=4:fontsize=14:fontcolor=yellow:box=1:boxcolor=black,tile=8x3" -frames:v 1 -q:v 4 tmp-indien/planches2/$id.jpg
+          done < tmp-indien/liste.tsv
       - run: |
           git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
-          git add tmp-indien; git commit -m "Temporaire : vidéos HD indiennes"; git push
+          git add tmp-indien; git commit -m "Temporaire : planches 2 des vidéos indiennes"; git push
