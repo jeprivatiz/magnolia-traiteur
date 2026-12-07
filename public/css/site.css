@@ -2827,6 +2827,12 @@ html:has(body.page-lieuxf) { background: #eef0f1; }
 main:has(> .mer-fond) > :not(.mer-fond) { animation: fonduArrivee 2s ease-in-out .3s both; }
 @media (prefers-reduced-motion: reduce) { main:has(> .mer-fond) > :not(.mer-fond) { animation: none; } }
 
+/* ---------- Fond « moisson » de la page végétarienne (Jean-Luc, 2026-12-07) ----------
+   texte d'introduction et titres des spécialités sur fond blanc, pour rester lisibles devant la vidéo grise */
+.page-moisson .spe-intro { background: rgba(255, 255, 255, .92); border-radius: var(--rayon); padding: clamp(18px, 3vw, 30px); }
+.page-moisson .spe-intro p { color: #3d3d3d; }
+.page-moisson .spe-bloc > h2 { display: inline-block; background: rgba(255, 255, 255, .92); border-radius: var(--rayon); padding: 8px 16px; }
+.page-moisson .spe-bloc > .count { display: table; background: rgba(255, 255, 255, .88); border-radius: 999px; padding: 3px 12px; }
 /* ---------- Fond « barman » derrière La cave de Magnolia (/boissons, Jean-Luc, 2026-12-07) ----------
    même principe que /grand-large, /plateaux-repas et /entreprises : vraie vidéo en gris très clair, fixe derrière la page
    (barman en nœud papillon lors d'une réception chic ; sources data/credits-videos-cave.md). Les blocs deviennent des cartes blanches lisibles. */
