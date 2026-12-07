@@ -2738,7 +2738,10 @@ html:has(body.page-mer) { background: #eef0f1; }
 .page-mer .ent-q { background: rgba(255, 255, 255, .94); }
 .page-mer .card { background: #fff; }
 .page-mer .lp-unite-h, .page-mer .lp-avis-h, .page-mer .lp-ig-h { background: rgba(255, 255, 255, .9); border-radius: var(--rayon); padding: 14px 18px; }
+/* pages à vidéo de fond qui commencent par une présentation et des vignettes (Petits-déjeuners, 2026-12-07) : carte blanche lisible */
+.page-mer .lp-top:has(.spe-intro, .spe-bloc) { background: rgba(255, 255, 255, .9); border-radius: var(--rayon); padding: clamp(18px, 3vw, 36px); margin-top: clamp(18px, 3vw, 36px); margin-bottom: clamp(18px, 3vw, 36px); }
 @media (max-width: 860px) {
+  .page-mer .lp-top:has(.spe-intro, .spe-bloc) { margin-left: 10px; margin-right: 10px; padding: 18px 14px; }
   .page-mer .p3-texte { padding: 16px 14px; }
   .page-mer .p3-photo { background: transparent; }
 }
@@ -2854,3 +2857,18 @@ html:has(body.page-cave) { background: #eef0f1; }
 .page-apero #prestations .spe-bloc { background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon); padding: clamp(14px, 2vw, 22px) clamp(18px, 3vw, 34px) clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); }
 .page-apero .bande-clients { background: rgba(255, 255, 255, .9); }
 @media (max-width: 760px) { .page-apero #prestations .spe-bloc { margin-left: -6px; margin-right: -6px; padding: 14px 12px 16px; } }
+
+/* ---------- Fond « soirée dansante » derrière la boutique (Jean-Luc, 2026-12-07) ----------
+   gens bien habillés qui dansent à une soirée chic (gala, soirée d'entreprise), en gris très clair, fixe derrière la page,
+   comme /grand-large, /plateaux-repas et /entreprises (sources data/credits-videos-boutique.md).
+   Les vignettes produits restent blanches ; barre de filtres et texte d'intro sur fond blanc translucide ; on voit la vidéo entre les cartes. */
+.page-btq { background: transparent; }
+html:has(body.page-btq) { background: #eef0f1; }
+.page-btq .shop-bar { background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-bottom-color: transparent;
+  padding-left: 12px; padding-right: 12px; border-radius: 0 0 var(--rayon) var(--rayon); }
+.page-btq .shop-intro { background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  padding: clamp(18px, 3vw, 30px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); margin-top: 28px; }
+.page-btq .shop-intro p { color: var(--encre); }
+.page-btq .count { display: inline-block; background: rgba(255, 255, 255, .86); padding: 4px 12px; border-radius: 99px; color: var(--encre); }
+.page-btq .empty { background: rgba(255, 255, 255, .88); border-radius: var(--rayon); padding: 18px; }
+@media (max-width: 760px) { .page-btq .shop-intro { margin-left: 4px; margin-right: 4px; padding: 16px 14px; } }

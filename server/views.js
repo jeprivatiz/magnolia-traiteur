@@ -1067,6 +1067,9 @@ const LANDINGS = {
     signature: 'Le sucré en spectacle',
     chapo: 'Fontaine à chocolat, crêpes, gaufres, barbe à papa, churros, pièces montées et corbeilles de fruits : la fête se termine en beauté.',
     sections: true,
+    /* fond « barbe à papa » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, le bâton tourne et la barbe à papa
+       se forme, plans enchaînés en fondu (sources data/credits-videos-barbe-a-papa.md) ; même mécanique que la mer de /grand-large */
+    mer: { video: '/site/v/douceurs/fond-barbe.mp4', tel: '/site/v/douceurs/fond-barbe-tel.mp4', poster: '/site/v/douceurs/fond-barbe.jpg' },
     buffetsDansSections: true, // « Nos buffets » reste à sa place parmi les sections (pas en tête de page)
     uniteApresBuffets: true,
     uniteSurtitre: 'Nos douceurs',
@@ -1129,6 +1132,9 @@ const LANDINGS = {
     uniteApresBuffets: true,
     uniteSurtitre: 'À la location',
     uniteTitre: 'Choisissez votre matériel',
+    /* fond « mise en place » (Jean-Luc, 2026-12-07) : la brigade prépare la réception (nappe posée, verres disposés,
+       salle de tables rondes prête), vraie vidéo en gris clair au ralenti derrière la page, comme /grand-large (sources data/credits-videos-mise-en-place.md) */
+    mer: { video: '/site/v/mobilier/fond-mise-en-place.mp4', tel: '/site/v/mobilier/fond-mise-en-place-tel.mp4', poster: '/site/v/mobilier/fond-mise-en-place.jpg' },
     voir: 'Voir le matériel',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison et reprise'], ['{n}', 'articles à louer']],
@@ -1201,6 +1207,60 @@ const LANDINGS = {
     autre: ['/saveurs-du-monde', 'Découvrir aussi nos saveurs du monde'],
     fin: 'Prêt à régaler tous vos invités ?',
   },
+  /* Personnel de réception en page d'arrivée Google Ads (Jean-Luc, 2026-12-07) : univers entier ; bandeau = photo Pexels 3769740
+     (serveur souriant au plateau) ; derrière la page, vraie vidéo de service en noir et blanc au ralenti (plateaux de flûtes,
+     maître d'hôtel à table), sources data/credits-videos-service-personnel.md ; fondu d'arrivée automatique (.mer-fond). */
+  personnel: {
+    surtitre: 'Personnel de réception · par Magnolia Traiteur',
+    signature: 'Vous recevez, nous servons',
+    chapo: 'Maîtres d’hôtel, serveurs, régisseur, grilladin et pizzaïolo : une équipe élégante et souriante qui sert vos invités, pour que vous profitiez de votre soirée.',
+    blocTitre: 'Notre personnel de réception',
+    voir: 'Voir notre personnel',
+    mer: { video: '/site/v/service/fond-service.mp4', poster: '/site/v/service/fond-service.jpg', tel: '/site/v/service/fond-service-tel.mp4' },
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['4 h', 'minimum par personne']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Maîtres d’hôtel, serveurs, régisseur', 'Service au plateau, buffet et cocktail', 'Tenue élégante, sourire compris', 'Livraison 7 j/7', 'Mariages · anniversaires · soirées d’entreprise'],
+    /* avis du site qui parlent des serveurs et du personnel (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_59466', 'mt_59482', 'mt_53943', 'mt_49360', 'mt_28520', 'mt_41795'],
+    avisTitre: 'Leurs invités ont été servis comme des rois',
+    equipe: {
+      photo: '/site/c/personnel80-client-20261102.webp.webp', // serveuse qui passe un plateau de pièces cocktail (photo Magnolia)
+      surtitre: 'Le service à la française',
+      titre: 'Une équipe qui connaît nos buffets par cœur',
+      texte: ['Nos serveurs et maîtres d’hôtel arrivent avant vos invités : ils installent le buffet, dressent les tables et préparent le bar. Pendant la réception, ils passent les plateaux, servent le champagne, réapprovisionnent les plats et débarrassent au fil de la soirée.', 'Votre régisseur, en costume, reste à vos côtés : il accueille vos invités, vérifie la liste à l’entrée et donne les consignes à l’équipe. En fin de soirée, tout est rangé.'],
+      points: ['Tenue soignée et élégante', 'Installation, service et rangement', '4 heures minimum, heures en plus au même tarif', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/cocktails-buffets', 'Ajouter un cocktail ou un buffet à votre réception'],
+    fin: 'Prêt à profiter de votre soirée ?',
+  },
+  /* Petits-déjeuners et pauses café en page d'arrivée Google Ads (Jean-Luc, 2026-12-07) : univers entier (adresse /petits-dejeuners),
+     bandeau photo (Pexels 27083015, homme en costume, tasse à la main devant un petit-déjeuner), et derrière toute la page
+     une vraie vidéo en gris clair (café versé, pause café d'entreprise, viennoiseries) : sources data/credits-videos-petits-dejeuners.md */
+  'petits-dejeuners': {
+    surtitre: 'Petit-déjeuner d’entreprise · par Magnolia Traiteur',
+    titre: 'Petits-déjeuners et pauses café',
+    signature: 'Bien commencer la journée de vos équipes',
+    chapo: 'Café chaud, thés, jus de fruits et viennoiseries : pour une réunion, un séminaire ou l’accueil de vos clients, livrés tôt le matin et installés avant l’arrivée de vos invités.',
+    chapoFixe: true,
+    blocTitre: 'Nos petits-déjeuners et pauses café',
+    mer: { video: '/site/v/petits-dejeuners/fond-cafe.mp4', poster: '/site/v/petits-dejeuners/fond-cafe.jpg', tel: '/site/v/petits-dejeuners/fond-cafe-tel.mp4' },
+    voir: 'Voir nos formules',
+    logos: 'Les entreprises nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livré tôt le matin'], ['{n}', 'formules au choix']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Café, thés, jus de fruits et viennoiseries', 'Livré et installé avant vos invités', 'Réunions · séminaires · formations · accueil clients', 'Livraison 7 j/7'],
+    /* avis du site laissés par des entreprises : ponctualité, organisation, équipes (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_59299', 'mt_56169', 'mt_41879', 'mt_26352', 'mt_28562', 'mt_45480'],
+    avisTitre: 'Ce que disent les entreprises',
+    equipe: {
+      photo: '/site/c/bandeaux-lp/petits-dejeuners-croissants.webp', format: 'paysage',
+      surtitre: 'Dès le matin',
+      titre: 'Vos invités arrivent, le café est prêt',
+      texte: ['Nous livrons tôt le matin et nous installons tout : thermos de café et d’eau chaude, sélection de thés, jus de fruits, viennoiseries, tasses et serviettes. Vos invités n’ont plus qu’à se servir.', 'Pour une réunion, une formation, un séminaire ou l’accueil de vos clients, nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
+      points: ['Livré et installé avant l’arrivée de vos invités', 'Café, thés, jus de fruits et viennoiseries', 'Facture et virement pour les entreprises', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/entreprises', 'Découvrir toutes nos offres pour les entreprises'],
+    fin: 'Prêt à bien commencer la journée ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -1212,7 +1272,7 @@ function gBadge(c, cls = '') {
    (trop grande pour le zoom lent du bandeau : bandeau gris, vu sur Mobilier et matériel à la location, 2026-12-05) */
 const pexelsSrcset = src => /^https:\/\/images\.pexels\.com\/.*[?&]w=\d+/.test(src || '') ? ` srcset="${esc(src.replace(/([?&]w=)\d+/, '$11200'))} 1200w, ${esc(src.replace(/([?&]w=)\d+/, '$12400'))} 2400w" sizes="100vw"` : ''
 /* même chose pour nos bandeaux copiés en local (Coffrets, Animations salées et sucrées, 2026-12-05) : fichier -1200.webp à côté */
-const bandeauSrcset = src => /^\/site\/c\/bandeaux-lp\/[\w-]+\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
+const bandeauSrcset = src => /^\/site\/c\/(bandeaux-lp\/[\w-]+|personnel-bandeau-serveur)\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
 function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
@@ -1465,9 +1525,9 @@ function pagePlateaux(c, r) {
   const rappelZone = `<div class="wrap lpp-rz"><a href="#zone-de-livraison"><span class="lpp-rz-i" aria-hidden="true">📍</span><span class="lpp-rz-t"><h2 class="lpp-rz-h">Zones de livraison et conditions</h2><span class="lpp-rz-v1">Villebon, Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…</span><span class="lpp-rz-s">Commande minimum : 3 plateaux ou 100 €. Livraison offerte à 8 km · 15 € de 8 à 15 km · 29 € de 15 à 25 km. Commande la veille avant midi pour le lendemain.</span></span><span class="lpp-rz-v">Voir où nous livrons ${icon.arrow}</span><span class="rz-route" aria-hidden="true">${['Villebon', 'Massy', 'Palaiseau', 'Les Ulis', 'Saclay', 'Orsay'].map((v, i) => `<span class="rz-pan" style="left:${6 + i * 16}%"><b><i>${v}</i></b></span>`).join('')}<span class="rz-piste rz-a">${camionSvg('vert')}</span><span class="rz-piste rz-b">${camionSvg('creme')}</span></span></a></div>`;
   const blocsPlus = blocs.includes('<div class="spe-bloc" id="coffrets-a-partager">') ? blocs.replace('<div class="spe-bloc" id="coffrets-a-partager">', pavesPlus + '<div class="spe-bloc" id="coffrets-a-partager">') : blocs.replace(/<\/section>$/, pavesPlus + '</section>');
   /* fond « livraison » (Jean-Luc, 2026-12-06), comme l'ambiance mer de /grand-large : vraie vidéo en gris très clair derrière toute la page,
-     camionnette Magnolia qui roule puis livreur qui remet le sac (logo incrusté avec suivi de mouvement, sources data/credits-videos-livraison.md).
+     camionnette qui roule puis livreur qui remet le sac (sources data/credits-videos-livraison.md ; logo incrusté retiré le 2026-12-07).
      Même mécanique que la mer : div .mer-fond + video[data-mer] (public/js/site.js), image seule si animations réduites ou économie de données. */
-  const FL = '/site/v/livraison/fond-livraison';
+  const FL = '/site/v/livraison/fond-livraison-2'; /* sans logo incrusté (Jean-Luc, 2026-12-07 : le logo « tremble », « fait trop IA ») */
   const fondLivr = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FL}.jpg"><source src="${FL}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FL}.mp4?v=1" type="video/mp4"></video></div>`;
   const body = `${fondLivr}${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
@@ -1544,7 +1604,13 @@ function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique'
   const FB = fr?.[0];
   const fondCave = fr ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FB}.jpg"><source src="${FB}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FB}.mp4?v=1" type="video/mp4"></video></div>` : '';
   if (fr) bodyClass = (bodyClass ? bodyClass + ' ' : '') + fr[1];
-  const body = `${fondCave}
+  /* fond « soirée dansante » de la boutique (Jean-Luc, 2026-12-07) : gens bien habillés à une soirée chic, ambiance corporate,
+     en gris très clair derrière toute la page, comme /grand-large, /plateaux-repas et /entreprises (.mer-fond + video[data-mer], public/js/site.js).
+     Sources : data/credits-videos-boutique.md. Le fondu d'arrivée de 2 s est automatique (fin de public/css/site.css). */
+  const btq = path === '/boutique';
+  const FBT = '/site/v/boutique/fond-soiree';
+  const fondBtq = btq ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FBT}.jpg"><source src="${FBT}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FBT}.mp4?v=1" type="video/mp4"></video></div>` : '';
+  const body = `${fondCave}${fondBtq}
 ${hero || (path === '/boutique' && !q ? bandeau(c, 'boutique') : photo ? bandeauHtml(c, { photo: r?.bandeauPhoto || photo, video: r?.bandeauVideo || '', poster: r?.bandeauPoster || '', position: r?.bandeauPosition || '', titre: r?.titrePage || titre, chapo, bouton: 'Voir les prestations', ancre: '#prestations' }, fil || (r ? [['La boutique', '/boutique'], [r.nom]] : [[titre]]))
     : `<section class="wrap page-h">${crumbs([[titre]])}<h1>${esc(titre)}</h1><p class="lead">${esc(chapo || 'Toute la brochure, avec ses prix. Ajoutez vos choix à votre sélection, puis demandez votre devis.')}</p></section>`)}
 ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rubm' : ''}>
@@ -1567,7 +1633,7 @@ ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" 
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}
   ${!prods.length ? `<div class="empty"><p>Aucune prestation ne correspond à « ${esc(q)} ».</p><p>Appelez-nous au <a href="tel:${esc(c.reglages.telephone)}">${esc(c.reglages.telephone)}</a> : nous trouvons toujours une solution.</p></div>` : ''}
 </section>${apres}`;
-  return layout(c, { title: seo?.title || (r && path === '/' + r.slug && r.seoTitre) || titre, description: seo?.description || (r && path === '/' + r.slug && r.seoDescription) || chapo || (path === '/boutique' && !q ? bandeauDe(c, 'boutique').chapo : ''), body, path, scripts, bodyClass, image: path === '/boutique' && !q ? bandeauDe(c, 'boutique').photo : photo });
+  return layout(c, { title: seo?.title || (r && path === '/' + r.slug && r.seoTitre) || titre, description: seo?.description || (r && path === '/' + r.slug && r.seoDescription) || chapo || (path === '/boutique' && !q ? bandeauDe(c, 'boutique').chapo : ''), body, path, scripts, bodyClass: [bodyClass, btq ? 'page-btq' : ''].filter(Boolean).join(' '), image: path === '/boutique' && !q ? bandeauDe(c, 'boutique').photo : photo });
 }
 
 /* Plateau de fruits de mer (Jean-Luc, 2026-11-23) : le client choisit ses produits à l'unité, nous les dressons.
