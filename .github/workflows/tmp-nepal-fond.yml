@@ -1,0 +1,31 @@
+name: Temporaire - sources fond népalais
+on:
+  push:
+    branches: [claude/project-thread-6aa14t]
+    paths: [.github/workflows/tmp-nepal-fond.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: |
+          mkdir -p tmp-nepal && cd tmp-nepal
+          dl() { curl -fsSL -A "Mozilla/5.0" -o "raw-$1.mp4" "$2" && ffmpeg -loglevel error -y -i "raw-$1.mp4" -an -c:v libx264 -crf 20 -preset veryfast -pix_fmt yuv420p "$1.mp4" && rm "raw-$1.mp4" || echo "échec $1"; }
+          dl 37678996 https://videos.pexels.com/video-files/37678996/15974738_1080_1920_60fps.mp4
+          dl 35409972 https://videos.pexels.com/video-files/35409972/15003033_1080_1920_30fps.mp4
+          dl 40382699 https://videos.pexels.com/video-files/40382699/17254178_1080_1920_30fps.mp4
+          dl 40772953 https://videos.pexels.com/video-files/40772953/17414279_1920_1080_30fps.mp4
+          dl 33607844 https://videos.pexels.com/video-files/33607844/14285217_1920_1080_30fps.mp4
+          dl 32354211 https://videos.pexels.com/video-files/32354211/13803613_1920_1080_24fps.mp4
+          dl 39330411 https://videos.pexels.com/video-files/39330411/16737195_1080_1920_60fps.mp4
+          dl 36131744 https://videos.pexels.com/video-files/36131744/15322570_1920_1080_30fps.mp4
+          dl 13336517 https://videos.pexels.com/video-files/13336517/13336517-hd_1080_1920_25fps.mp4
+          dl 5091096 https://videos.pexels.com/video-files/5091096/5091096-hd_1920_1080_24fps.mp4
+          ls -la
+      - run: |
+          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add tmp-nepal && git commit -m "temp: sources fond népalais" && git push
