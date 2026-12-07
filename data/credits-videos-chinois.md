@@ -1,18 +1,20 @@
 # Fond vidéo de la page Buffet chinois (/saveurs-du-monde/buffet-chinois)
 
-Demande de Jean-Luc (2026-12-07) : une vidéo en noir et blanc, très classe, d'un cuisinier qui travaille ses produits
-(pas de marché), en fondu enchaîné comme les autres pages. Le fond ne reprend pas le bandeau du haut de la page
-(buffet en chafing-dish) ni la vidéo 8094327 du bandeau Saveurs du monde.
-Vraies vidéos Pexels (licence Pexels, usage libre, pas d'IA), muettes, fondus d'1 s, ralenti ×1,25 à ×1,4,
-noir et blanc éclairci (ffmpeg : hue=s=0, curves 0/0.58 0.5/0.82 1/0.97). Boucle sans saut : le 1er plan est coupé
-en deux (2e moitié au début, 1re moitié à la fin). Fichiers public/site/v/saveurs/fond-chinois[-tel].mp4/.jpg
-(ordinateur 1280×720, téléphone 540×958, recadrage choisi plan par plan), yuv420p pour l'iPhone. Durée 63,4 s.
-Aucun texte ni logo à l'écran (bouteille sans étiquette, natte de bambou).
+2026-12-07, 2e version. La 1re (chef en veste noire qui pétrit la pâte et prépare des raviolis, série Mikhail Nilov)
+a été refusée par Jean-Luc : « la personne n'est pas chinoise, elle fait des viennoiseries ou de la farine ».
+Il veut à la place un marché chinois en noir et blanc, « ça fera plus ambiance Chine ». Aucun plan de pâte.
 
-1. Chef en veste noire qui pétrit la pâte à raviolis (2 → 10 s, ×1,4) — Pexels 8135845, Mikhail Nilov
-2. Mains qui plissent un ravioli, paniers vapeur (2 → 9 s, ×1,4) — Pexels 8094234, Mikhail Nilov
-3. Raviolis posés aux baguettes dans le panier vapeur (12 → 19 s, ×1,4) — Pexels 8094282, Mikhail Nilov
-4. Wok sauté dans les flammes (1,5 → 8,5 s, ×1,4) — Pexels 4926209, ROMAN ODINTSOV
-5. Couvercle du panier vapeur soulevé, vapeur (0 → 7 s, ×1,4) — Pexels 8094296, Mikhail Nilov
-6. Riz sauté au wok à feu vif, ralenti (0,5 → 7,5 s, ×1,25) — Pexels 2894888, K
-7. Le chef ouvre le panier vapeur dans la vapeur (2 → 10 s, ×1,4) — Pexels 8094295, Mikhail Nilov
+Vraies vidéos Pexels tournées en Chine (licence Pexels, usage libre, pas d'IA), muettes, fondus d'1 s, ralenti ×1,3 à ×1,5,
+noir et blanc éclairci (ffmpeg : hue=s=0, curves 0/0.58 0.5/0.82 1/0.97). Boucle sans saut : le 1er plan est coupé en deux.
+Plans choisis pour avoir le moins d'enseignes lisibles possible ; plans 4 et 5 recadrés (zoom) pour sortir les menus des bords.
+Fichiers public/site/v/saveurs/fond-chinois-marche[-tel].mp4/.jpg (ordinateur 1280×720, téléphone 540×958), 56 s.
+Ne reprend pas le bandeau du haut (buffet en chafing-dish).
+
+1. Rue piétonne de nuit sous une guirlande de lanternes rouges (×1,4) — Pexels 33082269, LayG Traveller
+2. Marmites fumantes et marchands dans un marché de rue (0 → 10 s, ×1,3) — Pexels 15293579, Anuj Mishra
+3. Paniers vapeur de brioches, puis le marchand dans la vapeur, Canton (0 → 10,4 s, ×1,3) — Pexels 32718290, LayG Traveller
+4. Vitrine de canards laqués, marché de rue (0 → 7,4 s, ×1,4, zoom 72 %) — Pexels 32554441, LayG Traveller
+5. Sacs d'herbes et produits secs, marché de Canton (×1,5, zoom 85 %) — Pexels 32791193, LayG Traveller
+6. Cuves de bouillon fumantes d'un stand de rue, Canton (2,5 → 8 s, ×1,4) — Pexels 32718297, LayG Traveller
+
+Écartés (enseignes lumineuses trop lisibles) : 32295790, 38849195, 36149381, 36437264, 32856624, 39208658, 39729792.
