@@ -1054,6 +1054,9 @@ const LANDINGS = {
     signature: 'Le sucré en spectacle',
     chapo: 'Fontaine à chocolat, crêpes, gaufres, barbe à papa, churros, pièces montées et corbeilles de fruits : la fête se termine en beauté.',
     sections: true,
+    /* fond « barbe à papa » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, le bâton tourne et la barbe à papa
+       se forme, plans enchaînés en fondu (sources data/credits-videos-barbe-a-papa.md) ; même mécanique que la mer de /grand-large */
+    mer: { video: '/site/v/douceurs/fond-barbe.mp4', tel: '/site/v/douceurs/fond-barbe-tel.mp4', poster: '/site/v/douceurs/fond-barbe.jpg' },
     buffetsDansSections: true, // « Nos buffets » reste à sa place parmi les sections (pas en tête de page)
     uniteApresBuffets: true,
     uniteSurtitre: 'Nos douceurs',
@@ -1246,7 +1249,7 @@ function pageLanding(c, r, x) {
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
   const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
   /* fond « ambiance mer » : vidéo fixe derrière tout le contenu ; image seule si animations réduites ou économie de données (public/js/site.js, data-mer) */
-  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}"><source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
+  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}">${L.mer.tel ? `<source src="${esc(L.mer.tel)}?v=${V}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
   const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
