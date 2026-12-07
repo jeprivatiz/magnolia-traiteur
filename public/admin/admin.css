@@ -4587,3 +4587,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .pp-ol li { margin: 4px 0; }
 @media (max-width: 700px) { .pp-li { grid-template-columns: 1fr; } .pp-lr { text-align: left; } .pp-ap4 img { width: 64px; height: 64px; } .pp-prime { flex-direction: column; gap: 6px; } }
 .pp-form [hidden] { display: none !important; }
+/* photos de prestation dans la Médiathèque : client, lieu, ville sous la vignette + filtres (Jean-Luc, 2026-12-07) */
+.mt-pp { display: block; font-size: .74rem; line-height: 1.3; color: var(--vert); background: color-mix(in srgb, var(--or) 14%, var(--carte)); border-radius: 6px; padding: 3px 6px; margin: 3px 0 2px; text-align: left; }
+.mq-pp { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--doux) 60%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 35%, var(--ligne)); }
+.mq-pp label { margin: 0; } .mq-pp select { min-width: 200px; }
