@@ -89,7 +89,7 @@ const REGLAGES_DEFAUT = {
     { nom: 'Romain Goujon', role: 'Directeur commercial', photo: '/site/equipe/romain-goujon.webp', citation: '« Merci Romain de m’avoir guidée dans l’organisation de la soirée d’anniversaire de mes 50 ans, avec 75 invités on a besoin des conseils d’un vrai professionnel ! »', auteur: 'Marie Line Ricard, septembre 2025' },
     { nom: 'Hermine', role: 'Responsable opérationnelle', photo: '/site/equipe/hermine-nb.webp', citation: '« Le jour J, Hermine et son équipe ont été aux petits soins : du buffet aux boissons, en passant par le personnel et l’animation musicale, tout était impeccable. »', auteur: 'Julie Triolet-Bigueur, juin 2025' },
     { nom: 'Stéphanie de Campos', role: 'Directrice administrative', photo: '/site/equipe/stephanie-de-campos.webp', citation: '« Devis, contrats, factures et paiements : je veille à ce que tout soit clair et en ordre, pour que vous n’ayez à penser qu’à votre événement. »', auteur: '' },
-    { nom: 'Liam Coudurier', role: 'Président', photo: '/site/equipe/liam-bernard.webp', citation: '« Chaque événement que nous préparons doit être une réussite dont nos clients et leurs invités parleront longtemps. C’est l’exigence que je donne à toute l’équipe. »', auteur: '' },
+    { nom: 'Liam Bernard', role: 'Président', photo: '/site/equipe/liam-bernard.webp', citation: '« Chaque événement que nous préparons doit être une réussite dont nos clients et leurs invités parleront longtemps. C’est l’exigence que je donne à toute l’équipe. »', auteur: '' },
   ],
   alertes: { emails: 'infos@magnoliatraiteur.fr', sms: '' },
 };
@@ -718,16 +718,16 @@ async function initSousRubriques(store, { log = console } = {}) {
   const RSl = await store.get('site/reglages');
   if (RSl && !RSl.equipeStephLiam) {
     const eq = [...(RSl.equipe || [])];
-    for (const n of REGLAGES_DEFAUT.equipe.filter(e => /st[ée]phanie de campos|liam coudurier/i.test(e.nom))) if (!eq.some(e => (e.nom || '').toLowerCase() === n.nom.toLowerCase())) eq.push({ ...n });
+    for (const n of REGLAGES_DEFAUT.equipe.filter(e => /st[ée]phanie de campos|liam bernard/i.test(e.nom))) if (!eq.some(e => (e.nom || '').toLowerCase() === n.nom.toLowerCase())) eq.push({ ...n });
     await store.set('site/reglages', { ...RSl, equipe: eq, equipeStephLiam: true });
   }
 
-  /* Le président s'appelle Liam Coudurier, pas Liam Bernard (Jean-Luc, 2026-12-07) : nom corrigé une fois sur la page La maison
-     (pavés « Vos interlocuteurs » seulement ; les comptes du back-office ne changent pas). */
-  const RLc = await store.get('site/reglages');
-  if (RLc && !RLc.equipeCoudurier) {
-    const equipe = (RLc.equipe || []).map(e => /^liam bernard$/i.test((e.nom || '').trim()) ? { ...e, nom: 'Liam Coudurier' } : e);
-    await store.set('site/reglages', { ...RLc, equipe, equipeCoudurier: true });
+  /* Le président s'appelle bien Liam Bernard (Jean-Luc, 2026-12-07, après midi) : le nom « Liam Coudurier » mis le matin même
+     sur la page La maison est remis une fois en « Liam Bernard » (pavés « Vos interlocuteurs » seulement). */
+  const RLb2 = await store.get('site/reglages');
+  if (RLb2 && !RLb2.equipeBernard2) {
+    const equipe = (RLb2.equipe || []).map(e => /^liam coudurier$/i.test((e.nom || '').trim()) ? { ...e, nom: 'Liam Bernard' } : e);
+    await store.set('site/reglages', { ...RLb2, equipe, equipeBernard2: true });
   }
 
   /* « Buffet libanais · 8 mezzés » devient « Buffet libanais » (Jean-Luc, 2026-11-22). Une fois. */
