@@ -17,7 +17,7 @@ jobs:
             [ -z "$id" ] && continue
             [ -f "_tmp-italien/src/$id.mp4" ] && continue
             curl -sL -A "Mozilla/5.0" -o /tmp/$id.mp4 "$url" || continue
-            ffmpeg -v error -y -i /tmp/$id.mp4 -t 20 -an -vf "scale=1920:-2" -c:v libx264 -crf 20 -preset veryfast -pix_fmt yuv420p "_tmp-italien/src/$id.mp4" || true
+            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -t 20 -an -vf "scale=1920:-2" -c:v libx264 -crf 20 -preset veryfast -pix_fmt yuv420p "_tmp-italien/src/$id.mp4" || true
           done < _tmp-italien/liste.txt
           ls -la _tmp-italien/src
       - run: |
