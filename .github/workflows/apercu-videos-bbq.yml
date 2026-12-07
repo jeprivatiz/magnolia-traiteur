@@ -1,8 +1,8 @@
-name: temp apercu videos barbecue
+name: temp montage barbecue
 on:
   push:
     branches: [claude/project-thread-ynxj00]
-    paths: ['.github/workflows/apercu-videos-bbq.yml']
+    paths: ['.github/workflows/apercu-videos-bbq.yml', '_tmp/bbq/montage.sh']
 permissions:
   contents: write
 jobs:
@@ -10,38 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg bc
       - run: |
-          mkdir -p _tmp/bbq && rm -f _tmp/bbq/*.mp4
-          cat > /tmp/l.txt <<'L'
-          px312398 https://cdn.pixabay.com/video/2025/10/28/312398_large.mp4
-          px223044 https://cdn.pixabay.com/video/2024/07/25/223044_large.mp4
-          px4403 https://cdn.pixabay.com/video/2016/08/13/4403-178741041_large.mp4
-          px11620 https://cdn.pixabay.com/video/2017/08/29/11620-231571928_large.mp4
-          px124830 https://cdn.pixabay.com/video/2022/07/20/124830-732633115_large.mp4
-          px124823 https://cdn.pixabay.com/video/2022/07/20/124823-732633111_large.mp4
-          px124829 https://cdn.pixabay.com/video/2022/07/20/124829-732633113_large.mp4
-          px11666 https://cdn.pixabay.com/video/2017/08/30/11666-231758785_large.mp4
-          px11696 https://cdn.pixabay.com/video/2017/08/30/11696-231758968_large.mp4
-          px152831 https://cdn.pixabay.com/video/2023/03/02/152831-804130717_large.mp4
-          px152830 https://cdn.pixabay.com/video/2023/03/02/152830-804130714_large.mp4
-          px4352 https://cdn.pixabay.com/video/2016/08/10/4352-178434910_large.mp4
-          px15735 https://cdn.pixabay.com/video/2018/04/22/15735-266043619_large.mp4
-          px11679 https://cdn.pixabay.com/video/2017/08/30/11679-231758858_large.mp4
-          px12334 https://cdn.pixabay.com/video/2017/10/05/12334-237438720_large.mp4
-          L
-          while read -u 3 id url; do
-            [ -z "$id" ] && continue
-            ok=0; for u in "$url" $([ "${id#px}" != "$id" ] || for r in hd_1920_1080 uhd_2560_1440 uhd_3840_2160 hd_1280_720 hd_1080_1920 uhd_1440_2560; do for f in 24 25 30 50 60; do echo "https://videos.pexels.com/video-files/$id/$id-${r}_${f}fps.mp4"; done; done); do
-              c=$(curl -sSL -A "Mozilla/5.0" -o /tmp/$id.mp4 -w "%{http_code}" "$u"); echo "$id $c $u"; if [ "$c" = 200 ]; then ok=1; echo "$u" > _tmp/bbq/$id.url; break; fi; done
-            [ $ok = 1 ] || continue
-            ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 /tmp/$id.mp4 > _tmp/bbq/$id.txt || true
-            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/$id.mp4 | cut -d. -f1)
-            [ -z "$d" ] && continue
-            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -vf "fps=8/$d,scale=320:-2,tile=4x2" -frames:v 1 _tmp/bbq/$id.jpg || true
-            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -t 25 -an -vf "scale=-2:540,fps=30" -c:v libx264 -crf 24 -preset fast -pix_fmt yuv420p _tmp/bbq/$id.mp4 || true
-          done 3< /tmp/l.txt
-          ls -la _tmp/bbq
+          mkdir -p /tmp/src
+          curl -sSLf -A "Mozilla/5.0" -o /tmp/src/5780542.mp4 https://videos.pexels.com/video-files/5780542/5780542-uhd_2560_1440_24fps.mp4
+          curl -sSLf -A "Mozilla/5.0" -o /tmp/src/2766738.mp4 https://videos.pexels.com/video-files/2766738/2766738-uhd_2560_1440_30fps.mp4
+          curl -sSLf -A "Mozilla/5.0" -o /tmp/src/px4403.mp4 https://cdn.pixabay.com/video/2016/08/13/4403-178741041_large.mp4
+          curl -sSLf -A "Mozilla/5.0" -o /tmp/src/px312398.mp4 https://cdn.pixabay.com/video/2025/10/28/312398_large.mp4
+          bash _tmp/bbq/montage.sh /tmp/src public/site/v/animations
       - run: |
+          rm -f _tmp/bbq/*.mp4
           git config user.name "github-actions" && git config user.email "actions@github.com"
-          git add _tmp && git commit -m "temp: apercus videos barbecue (a retirer)" && git push
+          git add -A public/site/v/animations _tmp && git commit -m "temp: montage fond barbecue" && git push
