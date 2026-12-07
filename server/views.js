@@ -1204,6 +1204,32 @@ const LANDINGS = {
     autre: ['/saveurs-du-monde', 'Découvrir aussi nos saveurs du monde'],
     fin: 'Prêt à régaler tous vos invités ?',
   },
+  /* Personnel de réception en page d'arrivée Google Ads (Jean-Luc, 2026-12-07) : univers entier ; bandeau = photo Pexels 3769740
+     (serveur souriant au plateau) ; derrière la page, vraie vidéo de service en noir et blanc au ralenti (plateaux de flûtes,
+     maître d'hôtel à table), sources data/credits-videos-service-personnel.md ; fondu d'arrivée automatique (.mer-fond). */
+  personnel: {
+    surtitre: 'Personnel de réception · par Magnolia Traiteur',
+    signature: 'Vous recevez, nous servons',
+    chapo: 'Maîtres d’hôtel, serveurs, régisseur, grilladin et pizzaïolo : une équipe élégante et souriante qui sert vos invités, pour que vous profitiez de votre soirée.',
+    blocTitre: 'Notre personnel de réception',
+    voir: 'Voir notre personnel',
+    mer: { video: '/site/v/service/fond-service.mp4', poster: '/site/v/service/fond-service.jpg', tel: '/site/v/service/fond-service-tel.mp4' },
+    logos: 'Particuliers et entreprises : ils nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['4 h', 'minimum par personne']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Maîtres d’hôtel, serveurs, régisseur', 'Service au plateau, buffet et cocktail', 'Tenue élégante, sourire compris', 'Livraison 7 j/7', 'Mariages · anniversaires · soirées d’entreprise'],
+    /* avis du site qui parlent des serveurs et du personnel (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_59466', 'mt_59482', 'mt_53943', 'mt_49360', 'mt_28520', 'mt_41795'],
+    avisTitre: 'Leurs invités ont été servis comme des rois',
+    equipe: {
+      photo: '/site/c/personnel80-client-20261102.webp.webp', // serveuse qui passe un plateau de pièces cocktail (photo Magnolia)
+      surtitre: 'Le service à la française',
+      titre: 'Une équipe qui connaît nos buffets par cœur',
+      texte: ['Nos serveurs et maîtres d’hôtel arrivent avant vos invités : ils installent le buffet, dressent les tables et préparent le bar. Pendant la réception, ils passent les plateaux, servent le champagne, réapprovisionnent les plats et débarrassent au fil de la soirée.', 'Votre régisseur, en costume, reste à vos côtés : il accueille vos invités, vérifie la liste à l’entrée et donne les consignes à l’équipe. En fin de soirée, tout est rangé.'],
+      points: ['Tenue soignée et élégante', 'Installation, service et rangement', '4 heures minimum, heures en plus au même tarif', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/cocktails-buffets', 'Ajouter un cocktail ou un buffet à votre réception'],
+    fin: 'Prêt à profiter de votre soirée ?',
+  },
   /* Petits-déjeuners et pauses café en page d'arrivée Google Ads (Jean-Luc, 2026-12-07) : univers entier (adresse /petits-dejeuners),
      bandeau photo (Pexels 27083015, homme en costume, tasse à la main devant un petit-déjeuner), et derrière toute la page
      une vraie vidéo en gris clair (café versé, pause café d'entreprise, viennoiseries) : sources data/credits-videos-petits-dejeuners.md */
@@ -1243,7 +1269,7 @@ function gBadge(c, cls = '') {
    (trop grande pour le zoom lent du bandeau : bandeau gris, vu sur Mobilier et matériel à la location, 2026-12-05) */
 const pexelsSrcset = src => /^https:\/\/images\.pexels\.com\/.*[?&]w=\d+/.test(src || '') ? ` srcset="${esc(src.replace(/([?&]w=)\d+/, '$11200'))} 1200w, ${esc(src.replace(/([?&]w=)\d+/, '$12400'))} 2400w" sizes="100vw"` : ''
 /* même chose pour nos bandeaux copiés en local (Coffrets, Animations salées et sucrées, 2026-12-05) : fichier -1200.webp à côté */
-const bandeauSrcset = src => /^\/site\/c\/bandeaux-lp\/[\w-]+\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
+const bandeauSrcset = src => /^\/site\/c\/(bandeaux-lp\/[\w-]+|personnel-bandeau-serveur)\.webp$/.test(src || '') && !/-1200\.webp$/.test(src) ? ` srcset="${esc(src.replace(/\.webp$/, '-1200.webp'))} 1200w, ${esc(src)} 2600w" sizes="100vw"` : pexelsSrcset(src);
 function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
