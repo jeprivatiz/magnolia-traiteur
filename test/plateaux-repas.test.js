@@ -87,7 +87,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
     assert.equal(c.bySlug.get('plateau-repas-prestige').prixCents, 4500);
     { const g = c.bySlug.get('plateau-repas-prestige').groupes; assert.deepEqual(g.slice(0, 2).map(y => y.options.length), [2, 2]); assert.ok(g[0].options.some(o => /[Ss]aumon/.test(o.label))); assert.deepEqual(g[1].options.map(o => o.label.split(' :')[0]), ['Viande', 'Poisson']);
       const b = g[2]; assert.equal(b.id, 'boisson'); assert.ok(!b.libre && !b.facultatif); assert.ok(b.options.every(o => !o.supCents), 'boisson incluse'); assert.equal(b.options.filter(o => /^Demi-bouteille de vin (rouge|blanc|rosé)/.test(o.label)).length, 3);
-      for (const sl of ['demi-bouteille-vin-rouge-37-5-cl', 'demi-bouteille-vin-blanc-37-5-cl', 'demi-bouteille-vin-rose-37-5-cl']) { const d = c.bySlug.get(sl); assert.equal(d.rubrique, 'boissons'); assert.equal(d.prixCents, /rouge/.test(sl) ? 1290 : 890); assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', d.photos[0].src)), sl); }
+      for (const sl of ['demi-bouteille-vin-rouge-37-5-cl', 'demi-bouteille-vin-blanc-37-5-cl', 'demi-bouteille-vin-rose-37-5-cl']) { const d = c.bySlug.get(sl); assert.equal(d.rubrique, 'boissons'); assert.equal(d.prixCents, /rouge/.test(sl) ? 1290 : /blanc/.test(sl) ? 990 : 890); assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', d.photos[0].src)), sl); }
       assert.ok(c.bySlug.get('plateau-repas-prestige').sousPhoto.some(l => /^- \*\*Boisson incluse/.test(l)) && !c.bySlug.get('plateau-repas-prestige').sousPhoto.some(l => /supplément/.test(l))); } assert.equal(c.bySlug.get('plateau-repas-prestige').photosOrigine[0].src, '/site/c/plateaux-repas/prestige-belle-epoque.webp', 'photo de Jean-Luc'); assert.equal(c.bySlug.get('plateau-repas-prestige').photos[0].src, '/site/c/plateaux-repas/tradition-francaise-v3.webp', 'brouillon : même photo pour tous les plateaux (2026-12-01)'); assert.equal(c.bySlug.get('plateau-repas-du-jour').photos[0].src, '/site/c/plateaux-repas/tradition-francaise-v2.webp', 'le plateau du jour garde sa photo'); assert.equal(c.bySlug.get('plateau-repas-prestige').rangement, 'plateaux-froids'); assert.ok(c.bySlug.get('plateau-repas-prestige').chaud); assert.equal(c.bySlug.get('plateau-repas-prestige').titre, 'Plateau Prestige (français)'); assert.equal(c.bySlug.get('plateau-repas-riviera').titre, 'Plateau Riviera (français)'); assert.equal(c.bySlug.get('plateau-repas-jardin-potager').regime, 'vegetarien');
     for (const x of TOUS.filter(p => !INC.includes(p.slug) && p.slug !== 'plateau-repas-du-jour' && p.slug !== 'plateau-fruits-de-mer-pour-2' && p.slug !== 'plateau-repas-saveurs-de-katmandou' && !require('../server/plateaux-vegetariens').SLUGS.includes(p.slug) && !p.bientot)) assert.equal(x.rangement, 'plateaux-froids');
     const ANC = c.produits.filter(p => p.rubrique === 'plateaux-repas' && !require('../server/plateaux-froids-monde').SLUGS.includes(p.slug) && !require('../server/plateaux-vegetariens').SLUGS.includes(p.slug) && !PRm.FROIDS_SLUGS.includes(p.slug) && p.slug !== PRm.BISTROT_SLUG && p.slug !== PRm.INDIEN_SLUG && p.slug !== PRm.LIBANAIS_SLUG && p.slug !== PRm.ESPAGNOL_SLUG && p.slug !== PRm.JAPONAIS_SLUG && p.slug !== PRm.NEPALAIS_SLUG && p.slug !== 'plateau-repas-panier-de-bambou' && p.slug !== 'plateau-repas-pause-lotus' && p.slug !== PRm.DU_JOUR_SLUG && p.slug !== 'plateau-fruits-de-mer-pour-2' && !p.bientot && !PRm.horsDuMois(p));
@@ -365,6 +365,18 @@ test('demi-bouteille de vin rouge = Brouilly 2022 Château des Ravatys, 12,90 �
   assert.equal(d.titre, 'Demi-bouteille Brouilly 2022, Château des Ravatys (37,5 cl)');
   assert.equal(d.prixCents, 1290); assert.equal(d.coutCents, 890); assert.equal(d.photos[0].src, '/site/c/cave/demi-rouge-brouilly-ravatys.webp');
   assert.match(d.extrait, /37,5 cl/);
+});
+
+test('demi-bouteille de vin blanc = Chablis 2023 Union des Viticulteurs de Chablis, 9,90 € TTC, achat 6,50 € (Jean-Luc, 2026-12-07)', async () => {
+  const PR = require('../server/plateaux-repas');
+  const db = new Map();
+  const store = { get: async k => db.get(k) ?? null, set: async (k, v) => { db.set(k, v); }, list: async col => [...db].filter(([k]) => k.startsWith(col + '/')).map(([k, data]) => ({ id: k.slice(col.length + 1), data })) };
+  await PR.initPlateauxRepas(store);
+  const d = await store.get('produits/demi-bouteille-vin-blanc-37-5-cl');
+  assert.match(d.titre, /Chablis 2023/);
+  assert.equal(d.prixCents, 990); assert.equal(d.coutCents, 650); assert.equal(d.photos[0].src, '/site/c/cave/demi-blanc-chablis-uvc-v2.webp');
+  assert.ok(d.sousPhoto.some(l => /^- \*\*Service\*\* : à 12 °C/.test(l)));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', d.photos[0].src)));
 });
 
 test('plateaux indien et népalais jamais vendus à perte (2026-12-07)', async () => {
