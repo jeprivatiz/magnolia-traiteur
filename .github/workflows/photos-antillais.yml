@@ -1,0 +1,21 @@
+name: Photos antillaises (temporaire)
+# Planches d'aperçu Pexels + Wikimedia Commons pour remplacer les photos IA des fiches antillaises. À retirer avant fusion.
+on:
+  push:
+    branches: [claude/project-thread-cudtsv]
+    paths: [tmp-ph/pexels.txt, tmp-ph/commons.txt, .github/workflows/photos-antillais.yml]
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow
+      - name: Planches
+        run: cd tmp-ph && python3 planches.py && ls out | wc -l
+      - name: Envoi
+        run: |
+          git config user.name "magnolia-bot"; git config user.email "bot@users.noreply.github.com"
+          git add tmp-ph && git commit -m "Planches photos antillaises (temporaire)" && git push
