@@ -589,3 +589,17 @@ test('unités du stock : une seule forme (« Plateaux » = « plateau », « kil
   assert.equal(u('Bouteilles'), 'bouteille'); assert.equal(u('Barquette'), 'barquette');
   assert.equal(S.nettoyerArticle({ nom: 'X', unite: 'Plateaux' }).unite, 'plateau');
 });
+
+test('fiche : retirer un endroit au nom hors liste remet bien ce stock à zéro (« ça revient encore à 20 »)', () => {
+  const art = [S.nettoyerArticle({ id: 'club', nom: 'Mini clubs apéro', categorie: 'congele', unite: 'plateau', emplacement: 'Congel 1' })];
+  const bons = [], E = ['Congel 1', 'Congel 2'];
+  const passe = b => { const p = S.preparerBon(b, { articles: art, bons, emplacements: E, aujourdhui: '2026-12-07' }); assert.ok(p.bon, p.erreur); bons.push(p.bon); return p.bon; };
+  /* stock ancien rangé sous un nom qui n'est plus dans la liste (et qu'on écrirait autrement) */
+  bons.push({ id: 'b0', type: 'entree', date: '2026-12-01', lignes: [{ articleId: 'club', qte: 20, effets: [{ emplacement: 'Frigo positif', delta: 20 }] }] });
+  assert.deepEqual(S.calculer(bons).club.parEmpl, { 'Frigo positif': 20 });
+  /* la fiche envoie : Congel 1 = 13, et l'ancien endroit retiré = 0 */
+  passe({ type: 'inventaire', lignes: [{ articleId: 'club', qte: 13, emplacement: 'Congel 1' }, { articleId: 'club', qte: 0, emplacement: 'Frigo positif' }] });
+  const x = S.calculer(bons).club;
+  assert.equal(x.total, 13);
+  assert.deepEqual(Object.fromEntries(Object.entries(x.parEmpl).filter(([, n]) => n)), { 'Congel 1': 13 });
+});
