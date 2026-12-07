@@ -791,6 +791,9 @@ const LANDINGS = {
   },
   /* toutes les autres spécialités (Jean-Luc, 2026-11-28) : photos Instagram prises automatiquement dans les fiches de la page (instaAuto) */
   'paella-party': {
+    /* fond vidéo « paëlla géante qu'on prépare » (Jean-Luc, 2026-12-07 : noir et blanc, ralenti, fondu enchaîné), même mécanique que /grand-large ;
+       sources data/credits-videos-paella-couscous.md */
+    mer: { video: '/site/v/saveurs/fond-paella.mp4', tel: '/site/v/saveurs/fond-paella-tel.mp4', poster: '/site/v/saveurs/fond-paella.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur paëlla · par Magnolia Traiteur',
     signature: 'Le soleil de l’Espagne à votre table',
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur paëlla sur Paris et l’Île-de-France', 'Matériel fourni pour la présentation', 'Livraison 7 j/7', 'Anniversaires · mariages · fêtes d’été · entreprises'],
@@ -832,6 +835,9 @@ const LANDINGS = {
     fin: 'Prêt à faire voyager vos invités ?',
   },
   'couscous-party': {
+    /* fond vidéo « couscous qu'on prépare et qu'on sert » (Jean-Luc, 2026-12-07 : noir et blanc, ralenti, fondu enchaîné), même mécanique que /grand-large ;
+       sources data/credits-videos-paella-couscous.md */
+    mer: { video: '/site/v/saveurs/fond-couscous.mp4', tel: '/site/v/saveurs/fond-couscous-tel.mp4', poster: '/site/v/saveurs/fond-couscous.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur couscous · par Magnolia Traiteur',
     formules: true, formulesTitre: 'Nos formules couscous', /* cartes de formules (Jean-Luc, 2026-12-05) */
     signature: 'L’hospitalité du Maghreb à votre table',
