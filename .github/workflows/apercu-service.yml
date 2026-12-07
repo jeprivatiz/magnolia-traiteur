@@ -39,21 +39,15 @@ jobs:
             ffmpeg -nostdin -v error -y -ss 3 -i $n.mp4 -frames:v 1 -q:v 3 $n.jpg
           }
           # ordinateur 1280×720
-          sl 6396298 1 8 null 1280 720 fond-service_a &
-          sl 6396300 2.5 6.5 null 1280 720 fond-service_b &
-          wait
-          sl 8764340 10 19 null 1280 720 fond-service_c &
-          sl 8764786 1 6 null 1280 720 fond-service_d &
-          wait
-          mk fond-service 1280 720 18 26
+          cp $GITHUB_WORKSPACE/public/site/v/service/fond-service.mp4 $GITHUB_WORKSPACE/public/site/v/service/fond-service.jpg .
           # téléphone 540×958 (recadré sur la personne qui sert)
-          sl 6396298 1 8 "crop=608:1080:420:0" 540 958 fond-service-tel_a &
-          sl 6396300 2.5 6.5 "crop=608:1080:656:0" 540 958 fond-service-tel_b &
+          sl 6396298 1 8 "crop=608:1080:480:0" 540 958 fond-service-tel_a &
+          sl 6396300 2.5 6.5 "crop=608:1080:250:0" 540 958 fond-service-tel_b &
           wait
-          sl 8764340 16 22 "crop=608:1080:880:0" 540 958 fond-service-tel_c &
-          sl 8764786 1 6 "crop=608:1080:700:0" 540 958 fond-service-tel_d &
+          sl 8764340 18.5 23.5 "crop=608:1080:1050:0" 540 958 fond-service-tel_c &
+          sl 8764786 1 6 "crop=608:1080:850:0" 540 958 fond-service-tel_d &
           wait
-          mk fond-service-tel 540 958 12 27
+          mk fond-service-tel 540 958 10 27
           for f in fond-service fond-service-tel; do ffprobe -v error -show_entries format=duration,size -of csv=p=0 $f.mp4; done
           cp fond-service.mp4 fond-service.jpg fond-service-tel.mp4 fond-service-tel.jpg $GITHUB_WORKSPACE/public/site/v/service/
           for f in fond-service fond-service-tel; do
