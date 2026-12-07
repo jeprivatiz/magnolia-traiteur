@@ -734,6 +734,10 @@ const LANDINGS = {
       ['/site/c/antilles-menus/colombo.jpg.webp', 'Colombo de poulet'],
     ],
     fin: 'Prêt à faire voyager vos invités ?',
+    /* fond « marché antillais » (Jean-Luc, 2026-12-07 : un marché antillais en noir et blanc en fond, plans enchaînés) :
+       halle aux fruits, étal de bananes et canne, ananas, papayes, noix de coco à la machette ; même mécanique que /grand-large
+       (.mer-fond + video[data-mer]) ; sources data/credits-videos-marche-antillais.md. Le bandeau et la vidéo des 3 serveurs ne changent pas. */
+    mer: { video: '/site/v/antillais/fond-marche.mp4', tel: '/site/v/antillais/fond-marche-tel.mp4', poster: '/site/v/antillais/fond-marche.jpg', classe: 'page-marche' },
     noel: 'menu-de-noel', /* petit pavé animé « Menu de Noël » sous la bande défilante (Jean-Luc, 2026-11-28) ; disparaît avec la rubrique le 5 janvier 2027 */
   },
   /* même présentation pour le chinois et le libanais (Jean-Luc, 2026-11-28) ; fournisseurs jamais nommés */
