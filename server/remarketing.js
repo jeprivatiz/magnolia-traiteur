@@ -11,7 +11,7 @@
  * une sélection est effacée 90 jours après (RGPD : durée de conservation limitée).
  */
 const DIF = require('./diffusion');
-const { totaux } = require('./devis');
+const { totaux, lignesDepuisDemande, marge, estimerLigne: estimerDevis } = require('./devis');
 const { rid, sha, esc, euros, nomPropre, titreTexte } = require('./util');
 const SR = require('./sans-relance'); /* plateaux repas : jamais de relance (Jean-Luc, 2026-12-06) */
 
@@ -127,6 +127,39 @@ function message(etape, p, { site, lien, finOffre }) {
     site,
   };
 }
+
+/* remise choisie à la main pour UNE relance d'UNE sélection (Jean-Luc, 2026-12-07 : « gros devis, on peut faire 15, 50… »),
+   p.offresPerso[i] ; les textes suivent : une remise sur un simple rappel prend les textes d'une relance avec offre,
+   et « sans remise » sur une relance avec offre prend ceux du simple rappel (sinon « {offre} » resterait vide) */
+const PCTS_LISTE = [3, 5, 7, 10, 15, 20, 25, 30, 40, 50];
+function etapeDe(p, i, e, R) {
+  const o = p?.offresPerso?.[i];
+  if (!o || !e) return e;
+  const offre = normaliserOffre(o, e.offre);
+  const parle = t => /\{offre\}/i.test(t || '');
+  const textes = x => ({ objet: x.objet, titre: x.titre, corps: x.corps, bouton: x.bouton, sms: x.sms });
+  const etapes = (R?.etapes || DEFAUT.etapes);
+  let t = {};
+  if (offre.type === 'aucune' && [e.objet, e.titre, e.corps, e.sms].some(parle)) t = textes(etapes.find(x => x.offre.type === 'aucune' && ![x.objet, x.titre, x.corps, x.sms].some(parle)) || DEFAUT.etapes[0]);
+  if (offre.type !== 'aucune' && !parle(e.corps)) t = textes(etapes.find(x => parle(x.corps)) || DEFAUT.etapes[1]);
+  return { ...e, ...t, offre };
+}
+const nomRelance = o => !o || o.type === 'aucune' ? 'Simple rappel, sans remise' : o.type === 'pct' ? `−${String(o.valeur).replace('.', ',')} %` : o.type === 'eur' ? `${euros(o.valeur)} offerts` : 'Livraison offerte';
+
+/* devis estimé d'une sélection, aux prix ET prix d'achat du catalogue (jamais ceux envoyés par le navigateur),
+   pour voir la marge avant de choisir une remise (Jean-Luc, 2026-12-07). Marge HORS TAXES, comme sur les devis. */
+function devisEstime(p, c) {
+  const T = c.reglages?.tarifs || {};
+  const lignes = lignesDepuisDemande({ lignes: (p.lignes || []).map(l => {
+    const pr = c.bySlug.get(String(l.slug || ''));
+    const { prixCents: _x, supCents: _y, promo: _z, ...reste } = l || {};
+    return { ...reste, titre: pr ? pr.titre : String(l?.titre || ''), qte: estimerDevis(l || {}, pr, T).qte, supCents: estimerDevis(l || {}, pr, T).supCents };
+  }) }, c, T);
+  const doc = { lignes, remiseCents: 0 };
+  return { lignes, totaux: totaux(doc), marge: marge(doc) };
+}
+/* marge qui resterait avec une remise de x % sur tout (HT) */
+const margeAvecRemise = (m, pct) => { const v = Math.round(m.venteHtCents * (1 - pct / 100)); const mc = v - m.achatHtCents; return { pct, margeCents: mc, margePct: v ? Math.round(1000 * mc / v) / 10 : null }; };
 
 /* ---------- état d'une sélection ---------- */
 function prochaine(p, R, now = Date.now()) {
@@ -329,7 +362,7 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
       /* au moins 12 h entre deux relances d'une même sélection */
       const dernier = Object.values(p.envois || {}).flatMap(e => [e.emailAt, e.smsAt]).filter(Boolean).sort().pop();
       if (dernier && !x.enCours && now - Date.parse(dernier) < 12 * H) continue;
-      try { const f = await envoyerEtape(p, x.i, x.etape, R, { now }); if (f.emailAt || f.smsAt) { n++; bilan.envoyes++; } }
+      try { const f = await envoyerEtape(p, x.i, etapeDe(p, x.i, x.etape, R), R, { now }); if (f.emailAt || f.smsAt) { n++; bilan.envoyes++; } }
       catch (e) { log.error?.('[remarketing]', e); }
     }
     if (bilan.envoyes) log.log?.(`[remarketing] ${bilan.envoyes} relance(s) envoyée(s)`);
@@ -369,7 +402,9 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
     app.post('/relance/stop', wrap((req, res) => pageStop(req, res, true)));
 
     /* ---------- back-office ---------- */
-    const vue = async (p, R, now, bySlug) => {
+    const vue = async (p, R, now, bySlug, c) => {
+      let mg = null;
+      try { const e = devisEstime(p, c); mg = { cents: e.marge.margeHtCents, pct: e.marge.pct, venteHt: e.marge.venteHtCents, achatHt: e.marge.achatHtCents, manquants: e.marge.manquants.length, connu: e.marge.connu }; } catch (err) { log.error?.('[remarketing marge]', err); }
       const type = SR.classer(p.lignes, bySlug), sansRel = p.statut === 'ouvert' && SR.sansRelance(type, p.evenement?.date, now);
       const x = sansRel ? null : prochaine(p, R, now);
       return {
@@ -377,6 +412,11 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
         consentement: !!p.consentement, envois: p.envois || {}, offre: p.offre || null, clics: p.clics || 0, demandeId: p.demandeId || '', apresRelance: !!p.apresRelance,
         clientId: (await store.get('_clientemail/' + sha(p.contact?.email || '')))?.id || '',
         prochaine: x ? { etape: x.i + 1, quand: new Date(x.quand).toISOString() } : null, lien: lienReprise(p),
+        aVenir: p.statut === 'ouvert' && !sansRel ? R.etapes.map((e, i) => ({ e, i })).filter(({ e, i }) => e.actif && !p.envois?.[i]?.fini).map(({ e, i }) => {
+          const o = etapeDe(p, i, e, R).offre;
+          return { i, etape: i + 1, quand: new Date(Date.parse(p.majLe || p.creeLe) + e.delaiH * H).toISOString(), offre: o, nom: nomRelance(o), perso: !!p.offresPerso?.[i], general: nomRelance(e.offre) };
+        }) : [],
+        marge: mg,
         type, sansRelance: sansRel ? (type === 'plateaux' ? 'Plateaux repas : pas de relance' : 'Plateaux repas pour une date trop proche : pas de relance') : '',
       };
     };
@@ -385,11 +425,11 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
       const jours = [7, 30, 90, 0].includes(+req.query.jours) ? +req.query.jours : 30;
       const [l, dem, dv] = await Promise.all([tous(), store.list('demandes'), store.list('devis')]);
       l.sort((a, b) => String(b.majLe).localeCompare(String(a.majLe)));
-      const paniers = [], bySlug = (await cat.get()).bySlug;
-      for (const p of l) paniers.push(await vue(p, R, now, bySlug));
+      const c = await cat.get(), paniers = [], bySlug = c.bySlug;
+      for (const p of l) paniers.push(await vue(p, R, now, bySlug, c));
       res.set('Cache-Control', 'no-store').json({
         reglages: R, paniers, stats: statistiques({ paniers: l, demandes: dem.map(x => x.data).filter(Boolean), devis: dv.map(x => x.data).filter(Boolean), jours, now }),
-        listes: { DELAIS, CANAUX, OFFRES, PCTS, EURS, MINS, VALIDITES }, brevo: brevo.live, creneauSms: DIF.creneauSms(new Date(now)),
+        listes: { DELAIS, CANAUX, OFFRES, PCTS, EURS, MINS, VALIDITES, PCTS_LISTE }, brevo: brevo.live, creneauSms: DIF.creneauSms(new Date(now)),
         moi: { email: req.ctx.email || '', tel: String((await cat.get()).reglages.alertes?.sms || '').split(/[,;]/)[0].trim() },
       });
     }));
@@ -425,6 +465,56 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
       const r = await envoyerEtape(exemple(), i, e, R, { essai: { email, tel } });
       res.json({ ok: true, ...r, brevo: brevo.live });
     }));
+    /* « Voir son devis » : la sélection en devis, avec prix d'achat et marge par ligne, et la marge qui resterait avec chaque remise */
+    A.get('/remarketing/:id/devis', wrap(async (req, res) => {
+      const p = await store.get('paniers/' + s(req.params.id, 40));
+      if (!p) return res.status(404).type('html').send('<p style="font-family:sans-serif;padding:2em">Sélection introuvable.</p>');
+      const c = await cat.get(), e = devisEstime(p, c), m = e.marge, R = await reglages();
+      const pc = v => v == null ? '—' : String(v).replace('.', ',') + ' %';
+      const ht = (cents, tva) => Math.round(cents / (1 + Number(tva ?? 10) / 100));
+      const rows = e.lignes.filter(l => l.type !== 'titre').map(l => {
+        const q = Number(l.qte) || 0, v = Math.round((l.puCents || 0) * q), a = l.coutCents == null ? null : Math.round(l.coutCents * q);
+        const mh = a == null ? null : ht(v, l.tva) - ht(a, l.tva), mp = a == null || !ht(v, l.tva) ? null : Math.round(1000 * mh / ht(v, l.tva)) / 10;
+        return `<tr><td>${esc(titreTexte(l.designation))}${l.detail ? `<small>${esc(titreTexte(l.detail))}</small>` : ''}</td><td class="n">${q} ${esc(l.unite || '')}</td><td class="n">${euros(l.puCents || 0)}</td><td class="n"><b>${euros(v)}</b></td><td class="n">${a == null ? '<span class="manq">prix d’achat manquant</span>' : euros(a)}</td><td class="n${mh != null && mh < 0 ? ' neg' : ''}">${mh == null ? '—' : euros(mh) + `<small>${pc(mp)}</small>`}</td></tr>`;
+      }).join('');
+      const remises = PCTS_LISTE.map(x => margeAvecRemise(m, x));
+      const prevues = R.etapes.map((et, i) => ({ i, o: etapeDe(p, i, et, R).offre, actif: et.actif })).filter(x => x.actif);
+      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Devis estimé · ${esc(p.contact?.nom || 'sélection')}</title>
+<style>body{margin:0;font-family:Poppins,Jost,system-ui,sans-serif;background:#f6f1e7;color:#1f2a24}main{max-width:980px;margin:0 auto;padding:20px 14px 60px}
+.hd{background:#1f3a2e;color:#f6f1e7;border-radius:14px;padding:18px 20px;margin-bottom:14px}.hd small{color:#d9c08b;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem}.hd h1{margin:4px 0 6px;font-size:1.35rem}.hd p{margin:0;opacity:.9;font-size:.9rem}
+.box{background:#fff;border:1px solid #e3d8c2;border-radius:14px;padding:14px;margin-bottom:14px;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:640px}th{text-align:left;font-size:.75rem;color:#6b7280;font-weight:600;border-bottom:2px solid #e3d8c2;padding:6px}td{padding:8px 6px;border-bottom:1px solid #efe7d6;vertical-align:top}td small{display:block;color:#6b7280;font-size:.76rem}.n{text-align:right;white-space:nowrap}.neg{color:#b42318}.manq{color:#b42318;font-size:.78rem}
+.kp{display:flex;flex-wrap:wrap;gap:10px}.kp div{flex:1 1 160px;background:#fbf7ee;border:1px solid #ecdfc2;border-radius:12px;padding:10px 12px}.kp b{display:block;font-size:1.25rem;color:#1f3a2e}.kp span{font-size:.78rem;color:#6b7280}.kp .or b{color:#7a5a22}
+.rm{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.rm div{border:1px solid #e3d8c2;border-radius:10px;padding:8px 10px;font-size:.85rem}.rm div.on{background:#f7ecd6;border-color:#b8924a}.rm b{display:block}.rm .neg b{color:#b42318}
+h2{font-size:1rem;margin:0 0 10px;color:#1f3a2e}.muted{color:#6b7280;font-size:.8rem}a.btn{display:inline-block;margin-top:6px;color:#1f3a2e}</style></head><body><main>
+<div class="hd"><small>Interne · jamais montré au client</small><h1>Devis estimé de ${esc(p.contact?.nom || 'Sans nom')}</h1><p>${esc([p.evenement?.type, p.evenement?.date ? dateLongue(p.evenement.date) : '', p.evenement?.invites ? p.evenement.invites + ' invités' : ''].filter(Boolean).join(' · ') || 'Sélection commencée sur le site')} · commencée le ${esc(dateLongue(p.creeLe))}</p></div>
+<div class="box"><div class="kp"><div><b>${euros(e.totaux.ttcCents)}</b><span>total TTC estimé (hors livraison)</span></div><div><b>${euros(m.venteHtCents)}</b><span>vente HT des lignes avec prix d’achat</span></div><div class="or"><b>${pc(m.pct)} · ${euros(m.margeHtCents)}</b><span>marge HT</span></div></div>
+${m.manquants.length ? `<p class="manq">Prix d’achat manquant (ligne hors du calcul de marge) : ${esc(m.manquants.join(', '))}</p>` : ''}</div>
+<div class="box"><h2>Marge qui resterait avec une remise</h2><div class="rm">${remises.map(r => `<div class="${prevues.some(x => x.o.type === 'pct' && x.o.valeur === r.pct) ? 'on' : ''}${r.margeCents < 0 ? ' neg' : ''}"><span>Remise −${r.pct} %</span><b>${pc(r.margePct)} · ${euros(r.margeCents)}</b></div>`).join('')}</div>
+<p class="muted">En doré : remise prévue pour une relance de ce client (${esc(prevues.map(x => 'relance ' + (x.i + 1) + ' : ' + nomRelance(x.o)).join(' · ') || 'aucune')}). Remise appliquée à toute la commande.</p></div>
+<div class="box"><h2>Détail de la sélection</h2><table><thead><tr><th>Prestation</th><th class="n">Qté</th><th class="n">Prix unit. TTC</th><th class="n">Total TTC</th><th class="n">Achat TTC</th><th class="n">Marge HT</th></tr></thead><tbody>${rows}</tbody></table></div>
+<a class="btn" href="/admin#/remarketing">← Revenir au Remarketing</a></main></body></html>`;
+      res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(html);
+    }));
+    /* remise de UNE relance de UNE sélection, changée depuis la liste (null = revenir au réglage général) */
+    A.post('/remarketing/:id/offre', sameSite, json, peut('diffusion'), wrap(async (req, res) => {
+      const p = await store.get('paniers/' + s(req.params.id, 40));
+      if (!p) return res.status(404).json({ error: 'Sélection introuvable.' });
+      const R = await reglages(), i = +req.body?.i;
+      if (!(i >= 0 && i < R.etapes.length) || !Number.isInteger(i)) return res.status(400).json({ error: 'Relance inconnue.' });
+      if (p.envois?.[i]?.emailAt || p.envois?.[i]?.smsAt) return res.status(400).json({ error: 'Cette relance est déjà partie : sa remise ne peut plus changer.' });
+      const o = req.body?.offre;
+      const offresPerso = { ...(p.offresPerso || {}) };
+      if (!o) delete offresPerso[i];
+      else {
+        const offre = normaliserOffre({ type: o.type, valeur: o.type === 'eur' ? Math.round(+o.valeur || 0) : +o.valeur, minCents: R.etapes[i].offre.minCents, jours: R.etapes[i].offre.jours }, R.etapes[i].offre);
+        if (offre.type === 'pct' && !PCTS_LISTE.includes(offre.valeur)) return res.status(400).json({ error: 'Remise non prévue.' });
+        offresPerso[i] = offre;
+      }
+      await store.set('paniers/' + p.id, { ...p, offresPerso });
+      const nom = nomRelance(offresPerso[i] || R.etapes[i].offre);
+      audit(req.ctx, 'remarketing', 'paniers/' + p.id, `relance ${i + 1} : ${nom}${o ? '' : ' (réglage général)'}`);
+      res.json({ ok: true, nom });
+    }));
     A.post('/remarketing/:id/action', sameSite, json, peut('diffusion'), wrap(async (req, res) => {
       const p = await store.get('paniers/' + s(req.params.id, 40));
       if (!p) return res.status(404).json({ error: 'Sélection introuvable.' });
@@ -438,7 +528,7 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
         const R = await reglages();
         const x = prochaine({ ...p, majLe: '1970-01-01T00:00:00Z' }, R) || null;
         if (!x) return res.status(400).json({ error: 'Toutes les relances prévues sont déjà parties.' });
-        const f = await envoyerEtape(p, x.i, x.etape, R, {});
+        const f = await envoyerEtape(p, x.i, etapeDe(p, x.i, x.etape, R), R, {});
         audit(req.ctx, 'remarketing', 'paniers/' + p.id, 'relance ' + (x.i + 1) + ' envoyée à la main');
         return res.json({ ok: true, etape: x.i + 1, email: f.emailAt ? 'envoyé' : f.email || '', sms: f.smsAt ? 'envoyé' : f.fini ? f.sms || '' : 'en attente du prochain créneau autorisé (8 h – 22 h, pas le dimanche)' });
       }
@@ -450,4 +540,4 @@ function creerRemarketing({ store, cat, brevo, SITE, isEmail, limiter, secret, l
   return { reglages, enregistrer, converti, offreValable, reprise, tour, routes, envoyerEtape };
 }
 
-module.exports = { creerRemarketing, normaliser, message, texteOffre, nomOffre, prochaine, statistiques, dateLongue, DEFAUT, DELAIS, CANAUX, OFFRES, heureParis };
+module.exports = { creerRemarketing, devisEstime, margeAvecRemise, etapeDe, nomRelance, PCTS_LISTE, normaliser, message, texteOffre, nomOffre, prochaine, statistiques, dateLongue, DEFAUT, DELAIS, CANAUX, OFFRES, heureParis };

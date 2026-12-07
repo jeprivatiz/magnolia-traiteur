@@ -115,6 +115,26 @@ test('parcours : sélection abandonnée, deux relances, reprise avec l’offre, 
     await fetch(base + '/relance/stop?p=' + id2 + '&t=' + jt, { method: 'POST' });
     assert.equal((await store.get('paniers/' + id2)).statut, 'stop');
     assert.equal((await call('/api/admin/remarketing/' + id2 + '/action', { method: 'POST', body: { quoi: 'relancer' } })).status, 400);
+    /* remise choisie pour UNE relance d'UN client depuis la liste + marge + « Voir son devis » (Jean-Luc, 2026-12-07) */
+    await call('/api/paniers', { method: 'POST', sansCookie: true, body: { cle: 'cle-gros-devis-123', nom: 'Marie Gros', email: 'marie@exemple.fr', tel: '0622222222', offres: true, date: '2027-09-01', lignes: [{ ...ligne, qte: qte * 10 }] } });
+    let lg = (await call('/api/admin/remarketing')).j.paniers.find(x => x.contact.email === 'marie@exemple.fr');
+    assert.deepEqual(lg.aVenir.map(a => [a.etape, a.nom, a.perso]), [[1, 'Simple rappel, sans remise', false], [2, '−10 %', false]]);
+    if (p.coutCents != null) { assert.ok(lg.marge.connu); assert.equal(typeof lg.marge.pct, 'number'); }
+    assert.equal((await call('/api/admin/remarketing/' + lg.id + '/offre', { method: 'POST', body: { i: 1, offre: { type: 'pct', valeur: 33 } } })).status, 400, 'remise hors liste refusée');
+    assert.equal((await call('/api/admin/remarketing/' + lg.id + '/offre', { method: 'POST', body: { i: 1, offre: { type: 'pct', valeur: 50 } } })).j.nom, '−50 %');
+    assert.equal((await call('/api/admin/remarketing/' + lg.id + '/offre', { method: 'POST', body: { i: 0, offre: { type: 'pct', valeur: 15 } } })).j.nom, '−15 %');
+    lg = (await call('/api/admin/remarketing')).j.paniers.find(x => x.contact.email === 'marie@exemple.fr');
+    assert.deepEqual(lg.aVenir.map(a => [a.nom, a.perso]), [['−15 %', true], ['−50 %', true]]);
+    const tg = Date.parse((await store.get('paniers/' + lg.id)).majLe), nAv = (await outbox()).length;
+    await rmk.tour(creneau(tg + 25 * 36e5));
+    const mails = (await outbox()).slice(nAv).filter(x => x.kind === 'email');
+    assert.equal(mails.length, 1); assert.match(mails[0].payload.htmlContent, /−15 % sur votre commande/, 'le simple rappel devient une relance avec la remise choisie');
+    assert.equal((await call('/api/admin/remarketing/' + lg.id + '/offre', { method: 'POST', body: { i: 0, offre: null } })).status, 400, 'relance déjà partie : plus modifiable');
+    assert.equal((await call('/api/admin/remarketing/' + lg.id + '/offre', { method: 'POST', body: { i: 1, offre: null } })).j.nom, '−10 %', 'retour au réglage général');
+    const dv = await call('/api/admin/remarketing/' + lg.id + '/devis');
+    const dvh = await dv.r.text();
+    assert.equal(dv.status, 200); assert.match(dvh, /Devis estimé de Marie GROS/); assert.match(dvh, /Remise −50 %/); assert.match(dvh, /Marge HT/);
+    assert.equal((await fetch(base + '/api/admin/remarketing/' + lg.id + '/devis')).status, 401, 'interne : connexion obligatoire');
     /* plateaux repas : jamais de relance, ni automatique ni à la main (Jean-Luc, 2026-12-06) */
     const SR = require('../server/sans-relance');
     const pl = c.produits.find(x => x.statut !== 'masque' && x.prixCents > 0 && SR.estLignePlateau({}, x) && x.rubrique === 'plateaux-repas');
@@ -122,9 +142,10 @@ test('parcours : sélection abandonnée, deux relances, reprise avec l’offre, 
     await call('/api/paniers', { method: 'POST', sansCookie: true, body: { cle: 'cle-plateaux-12345', nom: 'Jean Test', email: 'jean@exemple.fr', tel: '0611111111', offres: true, date: '2027-06-12', lignes: [{ slug: pl.slug, qte: 10 }] } });
     const lp = (await call('/api/admin/remarketing')).j.paniers.find(x => x.contact.email === 'jean@exemple.fr');
     assert.equal(lp.type, 'plateaux'); assert.equal(lp.prochaine, null); assert.match(lp.sansRelance, /Plateaux repas/);
-    const avantPl = (await outbox()).length, tp = Date.parse((await store.get('paniers/' + lp.id)).majLe);
+    const pourJean = async () => (await outbox()).filter(x => JSON.stringify(x.payload).match(/jean@exemple|611111111/)).length;
+    const avantPl = await pourJean(), tp = Date.parse((await store.get('paniers/' + lp.id)).majLe);
     await rmk.tour(creneau(tp + 25 * 36e5)); await rmk.tour(creneau(tp + 73 * 36e5));
-    assert.equal((await outbox()).length, avantPl, 'aucun e-mail ni SMS pour des plateaux repas');
+    assert.equal(await pourJean(), avantPl, 'aucun e-mail ni SMS pour des plateaux repas');
     assert.equal((await call('/api/admin/remarketing/' + lp.id + '/action', { method: 'POST', body: { quoi: 'relancer' } })).status, 400);
     /* page Confidentialité : paragraphe RGPD */
     assert.match(await fetch(base + '/confidentialite').then(x => x.text()), /Sélections non envoyées et rappels/);

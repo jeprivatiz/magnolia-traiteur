@@ -2919,6 +2919,21 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .rk-env { font-size: .8rem; padding: 4px 10px; border-radius: 8px; background: var(--bo-tint, #eef2ef); color: var(--bo-ink); }
 .rk-env.ok { background: #e3f1e8; color: #1f5c38; }
 .rk-env.or { background: #f7ecd6; color: #7a5a22; }
+/* relances à venir, remise modifiable par client (Jean-Luc, 2026-12-07) */
+.rk-mg { display: block; margin-top: 4px; font-size: .8rem; font-weight: 600; color: #7a5a22; background: #f7ecd6; border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+.rk-mg.neg { color: #8a2d24; background: #fbeceb; }
+.rk-av { margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; background: #fbf7ee; border: 1px solid #ecdfc2; }
+.rk-av-t { margin: 0 0 6px; font-weight: 600; font-size: .85rem; color: var(--bo-ink); }
+.rk-av-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0; border-top: 1px dashed #e6d6b3; }
+.rk-av-l:first-of-type { border-top: 0; }
+.rk-av-n { display: flex; flex-direction: column; min-width: 120px; font-weight: 600; font-size: .9rem; }
+.rk-av-n small { font-weight: 400; color: var(--bo-muted, #6b7280); font-size: .78rem; }
+.rk-av-s select { min-width: 220px; max-width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid #c9b78f; background: #fff; font-weight: 600; color: #7a5a22; font-size: .9rem; }
+.rk-av-l.perso .rk-av-s select { background: #f7ecd6; border-color: #b8924a; }
+.rk-av-s .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rk-av-g { font-size: .78rem; color: var(--bo-muted, #6b7280); }
+.rk-av-g .lien { background: none; border: 0; padding: 0; color: #7a5a22; text-decoration: underline; cursor: pointer; font-size: .78rem; }
+@media (max-width: 600px) { .rk-av-s, .rk-av-s select { width: 100%; min-width: 0; } }
 .rk-p-a { display: flex; flex-wrap: wrap; gap: 6px; }
 .rk-del { color: #a3402c !important; }
 .rk-det { margin: 4px 0 12px; padding: 10px 12px; background: #faf6ee; border-radius: 10px; }
