@@ -1729,10 +1729,15 @@ function lieux(c, query = {}) {
   const pers = n => n > 1 ? 's' : '';
   const resume = actif ? `<p class="ls-res" id="resultats" role="status">${L.length ? `<b>${L.length} lieu${L.length > 1 ? 'x' : ''}</b> correspond${L.length > 1 ? 'ent' : ''} à votre recherche` : '<b>Aucun lieu</b> ne correspond à tous ces critères'}${f.n ? ` pour ${f.n} convive${pers(f.n)}` : ''}. <a class="lnk" href="/lieux#resultats">Voir tous les lieux</a></p>` : '<span id="resultats"></span>';
   const vide = actif && !L.length ? `<div class="ls-vide"><p>Essayez d’enlever un critère, ou appelez-nous : nous connaissons aussi d’autres lieux, hors de cette sélection.</p><p class="row"><a class="btn btn-vert" href="/lieux#resultats">Voir tous les lieux</a><a class="btn" href="tel:+33763669892">07 63 66 98 92</a><a class="btn" href="/contact">Nous écrire</a></p></div>` : '';
-  const body = `${bandeau(c, 'lieux')}
+  /* fond « péniche sur la Seine » (Jean-Luc, 2026-12-07) : vraie vidéo en noir et blanc très clair derrière toute la page, tour Eiffel,
+     comme /grand-large, /plateaux-repas et /entreprises (mécanique .mer-fond + video[data-mer], sources data/credits-videos-seine-lieux.md) ;
+     le fondu d'arrivée de 2 s est automatique (main:has(> .mer-fond) dans site.css) */
+  const FS = '/site/v/lieux/fond-seine';
+  const fondSeine = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FS}.jpg"><source src="${FS}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FS}.mp4?v=1" type="video/mp4"></video></div>`;
+  const body = `${fondSeine}${bandeau(c, 'lieux')}
   <section class="wrap ls-wrap" id="lieux">${form}${actif ? '' : introHtml(RL.introTitre, RL.introTexte)}${resume}${vide}<div class="cards grid">${L.map(l => `<a class="card" href="/lieux/${esc(l.slug)}"><div class="card-img">${img(l.photos?.[0], l.nom)}${l.capacite ? `<span class="tag">Jusqu’à ${l.capacite} pers.</span>` : ''}</div><div class="card-b">${l.type ? `<p class="card-type">${esc(l.type)}</p>` : ''}<h3>${esc(l.nom)}</h3><p>${esc(l.ville || '')}</p><p>${esc(trunc(l.description, 110))}</p><div class="card-f"><span class="prix">${esc(l.prixTexte || 'Sur devis')}</span><span class="more">Découvrir ${icon.arrow}</span></div></div></a>`).join('')}</div></section>`;
   const B = bandeauDe(c, 'lieux');
-  return layout(c, { title: B.titre, description: B.chapo, body, path: '/lieux', image: B.photo });
+  return layout(c, { title: B.titre, description: B.chapo, body, path: '/lieux', image: B.photo, bodyClass: 'page-lieuxf' });
 }
 
 function lieu(c, l) {

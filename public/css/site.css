@@ -2783,6 +2783,25 @@ html:has(body.page-entc) { background: #eef0f1; }
   .page-entc .ent-form, .page-entc .ent-faq, .page-entc main > .cta { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
 }
 
+/* ---------- Fond « péniche sur la Seine » derrière la page Lieux (Jean-Luc, 2026-12-07) ----------
+   même principe que /grand-large, /plateaux-repas et /entreprises : vraie vidéo en noir et blanc très clair, fixe derrière la page,
+   tour Eiffel (sources data/credits-videos-seine-lieux.md). La recherche et les fiches restent sur fond blanc, l'introduction passe en carte blanche. */
+.page-lieuxf { background: transparent; }
+html:has(body.page-lieuxf) { background: #eef0f1; }
+.page-lieuxf .band-creme { background: transparent; }
+.page-lieuxf .lsearch { background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+.page-lieuxf .ls-wrap .shop-intro, .page-lieuxf .ls-res, .page-lieuxf .ls-vide {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35);
+}
+.page-lieuxf .ls-wrap .shop-intro { max-width: 820px; padding: clamp(18px, 3vw, 30px); }
+.page-lieuxf .ls-res { margin-top: 0; padding: 12px 18px; color: var(--encre); }
+.page-lieuxf .ls-wrap .card { box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 8px 22px -12px rgba(0, 0, 0, .25); }
+.page-lieuxf .ls-wrap { padding-bottom: 40px; }
+@media (max-width: 760px) {
+  .page-lieuxf .ls-wrap .shop-intro { padding: 16px 14px; }
+}
+
 /* ---------- Arrivée en fondu sur toute page à vidéo de fond (Jean-Luc, 2026-12-07) ----------
    règle : partout où il y a une vidéo de fond (.mer-fond : /grand-large, /entreprises, /plateaux-repas et les suivantes),
    on voit d'abord la vidéo seule, puis tout le contenu de la page passe d'invisible à visible en 2 s.
