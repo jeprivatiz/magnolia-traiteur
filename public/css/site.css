@@ -2783,6 +2783,42 @@ html:has(body.page-entc) { background: #eef0f1; }
   .page-entc .ent-form, .page-entc .ent-faq, .page-entc main > .cta { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
 }
 
+/* ---------- Fond « réception petits fours » derrière la page Cocktails & buffets français (Jean-Luc, 2026-12-07) ----------
+   même principe que /grand-large et /entreprises : vraie vidéo en gris clair, fixe derrière la page (L.mer de 'cocktails-buffets' dans server/views.js,
+   sources data/credits-videos-cocktails-buffets.md). Les blocs deviennent des cartes blanches lisibles ; on voit la vidéo entre les cartes.
+   Arrivée en fondu : règle commune « main:has(> .mer-fond) » plus bas (vidéo seule, puis le contenu apparaît en 2 s). */
+.page-cbf .lp-top, .page-cbf .lp-avis > .wrap, .page-cbf .lp-ig {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  padding: clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); margin-top: 28px; margin-bottom: 28px;
+}
+.page-cbf .lp-avis { padding-top: 0; padding-bottom: 0; }
+.page-cbf .lp-avis-h, .page-cbf .lp-ig-h { background: transparent; padding: 0; }
+.page-cbf .lp-eq-t { background: rgba(255, 255, 255, .9); }
+.page-cbf .lp-fin { margin-top: 28px; margin-bottom: 28px; }
+@media (max-width: 760px) {
+  .page-cbf .lp-top, .page-cbf .lp-avis > .wrap, .page-cbf .lp-ig, .page-cbf .lp-fin { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
+  .page-cbf .lp-top { margin-left: 6px; margin-right: 6px; padding: 12px 4px; }
+}
+
+/* ---------- Fond « péniche sur la Seine » derrière la page Lieux (Jean-Luc, 2026-12-07) ----------
+   même principe que /grand-large, /plateaux-repas et /entreprises : vraie vidéo en noir et blanc très clair, fixe derrière la page,
+   tour Eiffel (sources data/credits-videos-seine-lieux.md). La recherche et les fiches restent sur fond blanc, l'introduction passe en carte blanche. */
+.page-lieuxf { background: transparent; }
+html:has(body.page-lieuxf) { background: #eef0f1; }
+.page-lieuxf .band-creme { background: transparent; }
+.page-lieuxf .lsearch { background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+.page-lieuxf .ls-wrap .shop-intro, .page-lieuxf .ls-res, .page-lieuxf .ls-vide {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35);
+}
+.page-lieuxf .ls-wrap .shop-intro { max-width: 820px; padding: clamp(18px, 3vw, 30px); }
+.page-lieuxf .ls-res { margin-top: 0; padding: 12px 18px; color: var(--encre); }
+.page-lieuxf .ls-wrap .card { box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 8px 22px -12px rgba(0, 0, 0, .25); }
+.page-lieuxf .ls-wrap { padding-bottom: 40px; }
+@media (max-width: 760px) {
+  .page-lieuxf .ls-wrap .shop-intro { padding: 16px 14px; }
+}
+
 /* ---------- Arrivée en fondu sur toute page à vidéo de fond (Jean-Luc, 2026-12-07) ----------
    règle : partout où il y a une vidéo de fond (.mer-fond : /grand-large, /entreprises, /plateaux-repas et les suivantes),
    on voit d'abord la vidéo seule, puis tout le contenu de la page passe d'invisible à visible en 2 s.
@@ -2790,3 +2826,18 @@ html:has(body.page-entc) { background: #eef0f1; }
 @keyframes fonduArrivee { from { opacity: 0; } to { opacity: 1; } }
 main:has(> .mer-fond) > :not(.mer-fond) { animation: fonduArrivee 2s ease-in-out .3s both; }
 @media (prefers-reduced-motion: reduce) { main:has(> .mer-fond) > :not(.mer-fond) { animation: none; } }
+
+/* ---------- Fond « barman » derrière La cave de Magnolia (/boissons, Jean-Luc, 2026-12-07) ----------
+   même principe que /grand-large, /plateaux-repas et /entreprises : vraie vidéo en gris très clair, fixe derrière la page
+   (barman en nœud papillon lors d'une réception chic ; sources data/credits-videos-cave.md). Les blocs deviennent des cartes blanches lisibles. */
+.page-cave { background: transparent; }
+html:has(body.page-cave) { background: #eef0f1; }
+.page-cave .band-creme { background: transparent; }
+.page-cave #prestations, .page-cave main > section.wrap:not(#prestations):not(.phero) {
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon);
+  padding: clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); margin-top: 28px; margin-bottom: 28px;
+}
+.page-cave .card { background: #fff; }
+@media (max-width: 760px) {
+  .page-cave #prestations, .page-cave main > section.wrap:not(#prestations):not(.phero) { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
+}

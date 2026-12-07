@@ -940,6 +940,10 @@ const LANDINGS = {
     blocTitre: 'Nos cocktails et buffets',
     composer: 'francais', // encadré « Nous composons votre cocktail ou buffet français » (2026-11-29)
     anime: true, // toutes les photos de la page bougent doucement : vignettes en fondu + zoom lent, photos Instagram (Jean-Luc, 2026-11-29)
+    /* fond « réception petits fours » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, comme /grand-large et /entreprises
+       (serveur au plateau au milieu des invités, invités en costume qui prennent des petits fours ; sources data/credits-videos-cocktails-buffets.md) ;
+       classe page-cbf : contenu qui apparaît en fondu par-dessus la vidéo (fin de public/css/site.css) */
+    mer: { video: '/site/v/cocktails/fond-petits-fours.mp4', tel: '/site/v/cocktails/fond-petits-fours-tel.mp4', poster: '/site/v/cocktails/fond-petits-fours.jpg', classe: 'page-cbf' },
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur français sur Paris et l’Île-de-France', 'Canapés, verrines, mini-burgers et petits fours', 'Livraison 7 j/7', 'Anniversaires · mariages · cocktails d’entreprise'],
     avis: ['mt_44818', 'mt_45461', 'mt_55647', 'mt_45061', 'mt_46233', 'mt_41523'],
     avisTitre: 'Ils ont trinqué avec nous',
@@ -1257,7 +1261,7 @@ ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.
 ${require('./blog-pages').blocSpecialite(c, x)}
 <section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   const SA = x.seoAuto || {}, aLaMain = (v, a, i) => v && v !== a && v !== (L.seoAncien || [])[i]; /* texte tapé dans le back-office : il gagne toujours */
-  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
+  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' + (L.mer.classe ? ' ' + L.mer.classe : '') : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
@@ -1521,7 +1525,14 @@ function boutique(c, { q = '', rub = '', titre, chapo, photo, path = '/boutique'
   const r = rubs.find(x => x.slug === rub);
   /* têtes de rubrique sur téléphone, sauf si la rubrique a déjà ses propres vignettes (La cave de Magnolia) */
   const rubm = !!sections && !r?.tuilesSections && rubmActif(sections);
-  const body = `
+  /* fond « barman » de La cave de Magnolia (Jean-Luc, 2026-12-07) : barman en nœud papillon derrière son bar, lors d'une réception chic,
+     qui prépare un cocktail élaboré et le sert ; vraie vidéo en gris très clair derrière toute la page (sources data/credits-videos-cave.md).
+     Même mécanique que /grand-large, /plateaux-repas et /entreprises : div .mer-fond + video[data-mer] (public/js/site.js) ; fondu d'arrivée automatique (site.css). */
+  const cave = r?.slug === 'boissons' && path === '/boissons';
+  const FB = '/site/v/cave/fond-bar';
+  const fondCave = cave ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FB}.jpg"><source src="${FB}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FB}.mp4?v=1" type="video/mp4"></video></div>` : '';
+  if (cave) bodyClass = (bodyClass ? bodyClass + ' ' : '') + 'page-cave';
+  const body = `${fondCave}
 ${hero || (path === '/boutique' && !q ? bandeau(c, 'boutique') : photo ? bandeauHtml(c, { photo: r?.bandeauPhoto || photo, video: r?.bandeauVideo || '', poster: r?.bandeauPoster || '', position: r?.bandeauPosition || '', titre: r?.titrePage || titre, chapo, bouton: 'Voir les prestations', ancre: '#prestations' }, fil || (r ? [['La boutique', '/boutique'], [r.nom]] : [[titre]]))
     : `<section class="wrap page-h">${crumbs([[titre]])}<h1>${esc(titre)}</h1><p class="lead">${esc(chapo || 'Toute la brochure, avec ses prix. Ajoutez vos choix à votre sélection, puis demandez votre devis.')}</p></section>`)}
 ${avant}<section class="wrap shop" id="prestations" data-shop${rubm ? ' data-rubm' : ''}>
@@ -1733,10 +1744,15 @@ function lieux(c, query = {}) {
   const pers = n => n > 1 ? 's' : '';
   const resume = actif ? `<p class="ls-res" id="resultats" role="status">${L.length ? `<b>${L.length} lieu${L.length > 1 ? 'x' : ''}</b> correspond${L.length > 1 ? 'ent' : ''} à votre recherche` : '<b>Aucun lieu</b> ne correspond à tous ces critères'}${f.n ? ` pour ${f.n} convive${pers(f.n)}` : ''}. <a class="lnk" href="/lieux#resultats">Voir tous les lieux</a></p>` : '<span id="resultats"></span>';
   const vide = actif && !L.length ? `<div class="ls-vide"><p>Essayez d’enlever un critère, ou appelez-nous : nous connaissons aussi d’autres lieux, hors de cette sélection.</p><p class="row"><a class="btn btn-vert" href="/lieux#resultats">Voir tous les lieux</a><a class="btn" href="tel:+33763669892">07 63 66 98 92</a><a class="btn" href="/contact">Nous écrire</a></p></div>` : '';
-  const body = `${bandeau(c, 'lieux')}
+  /* fond « péniche sur la Seine » (Jean-Luc, 2026-12-07) : vraie vidéo en noir et blanc très clair derrière toute la page, tour Eiffel,
+     comme /grand-large, /plateaux-repas et /entreprises (mécanique .mer-fond + video[data-mer], sources data/credits-videos-seine-lieux.md) ;
+     le fondu d'arrivée de 2 s est automatique (main:has(> .mer-fond) dans site.css) */
+  const FS = '/site/v/lieux/fond-seine';
+  const fondSeine = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FS}.jpg"><source src="${FS}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FS}.mp4?v=1" type="video/mp4"></video></div>`;
+  const body = `${fondSeine}${bandeau(c, 'lieux')}
   <section class="wrap ls-wrap" id="lieux">${form}${actif ? '' : introHtml(RL.introTitre, RL.introTexte)}${resume}${vide}<div class="cards grid">${L.map(l => `<a class="card" href="/lieux/${esc(l.slug)}"><div class="card-img">${img(l.photos?.[0], l.nom)}${l.capacite ? `<span class="tag">Jusqu’à ${l.capacite} pers.</span>` : ''}</div><div class="card-b">${l.type ? `<p class="card-type">${esc(l.type)}</p>` : ''}<h3>${esc(l.nom)}</h3><p>${esc(l.ville || '')}</p><p>${esc(trunc(l.description, 110))}</p><div class="card-f"><span class="prix">${esc(l.prixTexte || 'Sur devis')}</span><span class="more">Découvrir ${icon.arrow}</span></div></div></a>`).join('')}</div></section>`;
   const B = bandeauDe(c, 'lieux');
-  return layout(c, { title: B.titre, description: B.chapo, body, path: '/lieux', image: B.photo });
+  return layout(c, { title: B.titre, description: B.chapo, body, path: '/lieux', image: B.photo, bodyClass: 'page-lieuxf' });
 }
 
 function lieu(c, l) {
