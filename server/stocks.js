@@ -99,7 +99,7 @@ function nettoyerArticle(a = {}, id) {
     id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, ...(autres.length ? { autresCats: autres } : {}), unite: s(a.unite, 30) || 'unité',
     fournisseur: fours[0] || '', ...(fours.length > 1 ? { fournisseurs: fours } : {}), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: INTERNES.includes(categorie) ? false : categorie === 'materiel' ? a.location !== false : !!a.location, ...(dateOk(a.dateAchat) ? { dateAchat: a.dateAchat } : {}), produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
-    ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
+    ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(a.gout === 'sale' || a.gout === 'sucre' ? { gout: a.gout } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
     ...(a.masque ? { masque: true } : {}), ...(a.horsStock ? { horsStock: true, masque: true } : {}), ...(photoOk(a.photo) ? { photo: s(a.photo, 400) } : {}), ...(places.length ? { photoPlace: places[0], photosPlace: places } : {}),
   };
 }
@@ -982,7 +982,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     if (Array.isArray(rb.fournisseurs)) b.fournisseur = rb.fournisseurs[0] || '';
     if (!Array.isArray(rb.photosPlace) && 'photoPlace' in rb) { const L = [...(avant.photosPlace || (avant.photoPlace ? [avant.photoPlace] : []))]; if (rb.photoPlace) L[0] = rb.photoPlace; else L.shift(); b.photosPlace = L; } /* ancienne façon : change la 1re photo */
     const a = nettoyerArticle(b, avant.id);
-    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.autresCats) delete neuf.autresCats; if (!a.fournisseurs) delete neuf.fournisseurs; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
+    const neuf = { ...avant, ...a, majLe: new Date().toISOString(), majPar: req.ctx.name || '' }; if (!a.photo) delete neuf.photo; if (!a.photoPlace) { delete neuf.photoPlace; delete neuf.photosPlace; } if (!a.autresCats) delete neuf.autresCats; if (!a.gout) delete neuf.gout; if (!a.fournisseurs) delete neuf.fournisseurs; if (!a.prixHt) delete neuf.prixHt; if (!a.dateAchat) delete neuf.dateAchat; if (INTERNES.includes(a.categorie)) { neuf.produits = []; neuf.location = false; } if (!a.remarque) delete neuf.remarque; if (!a.horsStock) delete neuf.horsStock; if (!a.masque) delete neuf.masque; /* photo de l'endroit, en plan large */
     await store.set('stockArticles/' + a.id, neuf);
     audit(req.ctx, 'stock : article modifié', 'stockArticles/' + a.id, a.nom); res.json({ ok: true, article: a });
   }));
