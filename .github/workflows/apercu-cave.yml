@@ -15,7 +15,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - name: Planches
         run: |
-          mkdir -p apercu-videos/cave /tmp/v && cd /tmp/v
+          rm -rf apercu-videos/cave; mkdir -p apercu-videos/cave /tmp/v && cd /tmp/v
           while read id url; do
             [ -z "$id" ] && continue
             curl -fsSL -A "Mozilla/5.0" -o $id.mp4 "$url" || { echo "echec $id"; continue; }
@@ -23,28 +23,19 @@ jobs:
             echo "$id $d $(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 $id.mp4)" >> $GITHUB_WORKSPACE/apercu-videos/cave/infos.txt
             ffmpeg -nostdin -v error -i $id.mp4 -vf "fps=6/$d,scale=320:-2,tile=6x1" -frames:v 1 -y $GITHUB_WORKSPACE/apercu-videos/cave/$id.jpg || true
           done <<'L'
-          3783144 https://videos.pexels.com/video-files/3783144/3783144-sd_960_540_25fps.mp4
-          6174432 https://videos.pexels.com/video-files/6174432/6174432-sd_960_540_30fps.mp4
-          6174445 https://videos.pexels.com/video-files/6174445/6174445-sd_960_540_30fps.mp4
-          11268027 https://videos.pexels.com/video-files/11268027/11268027-sd_640_360_30fps.mp4
-          28931116 https://videos.pexels.com/video-files/28931116/12520478_640_360_24fps.mp4
-          28931125 https://videos.pexels.com/video-files/28931125/12520450_640_360_24fps.mp4
-          13063134 https://videos.pexels.com/video-files/13063134/13063134-sd_960_540_25fps.mp4
-          7608901 https://videos.pexels.com/video-files/7608901/7608901-sd_360_640_25fps.mp4
-          7608909 https://videos.pexels.com/video-files/7608909/7608909-sd_360_640_25fps.mp4
-          7608984 https://videos.pexels.com/video-files/7608984/7608984-sd_360_640_25fps.mp4
-          10375031 https://videos.pexels.com/video-files/10375031/10375031-sd_640_360_30fps.mp4
-          14058799 https://videos.pexels.com/video-files/14058799/14058799-sd_426_224_24fps.mp4
-          14058820 https://videos.pexels.com/video-files/14058820/14058820-sd_960_506_24fps.mp4
-          30197643 https://videos.pexels.com/video-files/30197643/12948122_360_640_30fps.mp4
-          30197464 https://videos.pexels.com/video-files/30197464/12947940_360_640_30fps.mp4
-          3772392 https://videos.pexels.com/video-files/3772392/3772392-sd_960_540_25fps.mp4
-          6236909 https://videos.pexels.com/video-files/6236909/6236909-sd_640_360_25fps.mp4
-          19229595 https://videos.pexels.com/video-files/19229595/19229595-sd_640_360_24fps.mp4
-          32054975 https://videos.pexels.com/video-files/32054975/13663342_640_360_60fps.mp4
-          34539652 https://videos.pexels.com/video-files/34539652/14635217_640_360_24fps.mp4
-          16696554 https://videos.pexels.com/video-files/16696554/16696554-hd_1366_572_24fps.mp4
-          7593094 https://videos.pexels.com/video-files/7593094/7593094-uhd_2732_1318_30fps.mp4
+          7608910 https://videos.pexels.com/video-files/7608910/7608910-sd_960_540_25fps.mp4
+          7608911 https://videos.pexels.com/video-files/7608911/7608911-sd_640_360_25fps.mp4
+          7608912 https://videos.pexels.com/video-files/7608912/7608912-sd_640_360_25fps.mp4
+          7608903 https://videos.pexels.com/video-files/7608903/7608903-sd_640_360_25fps.mp4
+          13063143 https://videos.pexels.com/video-files/13063143/13063143-sd_960_540_25fps.mp4
+          8938539 https://videos.pexels.com/video-files/8938539/8938539-uhd_2732_1440_25fps.mp4
+          8942667 https://videos.pexels.com/video-files/8942667/8942667-hd_2048_1080_25fps.mp4
+          9199135 https://videos.pexels.com/video-files/9199135/9199135-sd_960_506_25fps.mp4
+          7061355 https://videos.pexels.com/video-files/7061355/7061355-sd_640_360_30fps.mp4
+          5816532 https://videos.pexels.com/video-files/5816532/5816532-sd_960_540_25fps.mp4
+          28931119 https://videos.pexels.com/video-files/28931119/12520457_640_360_24fps.mp4
+          41234586 https://videos.pexels.com/video-files/41234586/17668154_640_360_60fps.mp4
+          7608913 https://videos.pexels.com/video-files/7608913/7608913-sd_960_540_25fps.mp4
           L
           cat $GITHUB_WORKSPACE/apercu-videos/cave/infos.txt
       - run: |
