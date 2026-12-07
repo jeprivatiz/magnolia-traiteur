@@ -2733,7 +2733,7 @@ html:has(body.page-mer) { background: #eef0f1; }
 .page-mer .p3 { background: transparent; border-bottom-color: rgba(0, 0, 0, .06); }
 /* la sélection : carte blanche, bien lisible par-dessus la mer */
 .page-mer .p3-texte { background: #fff; border-radius: var(--rayon); padding: clamp(18px, 2.6vw, 30px); box-shadow: 0 18px 50px -24px rgba(20, 40, 50, .35); }
-.page-mer .lp-chiffres, .page-mer .lp-avis-h, .page-mer .lp-avis-tous, .page-mer .lp-fin, .page-mer .lp-eq, .page-mer .lp-ig-h, .page-mer #prestations .shop-bar { position: relative; }
+.page-mer .lp-chiffres, .page-mer .lp-avis-h, .page-mer .lp-avis-tous, .page-mer .lp-fin, .page-mer .lp-eq, .page-mer .lp-ig-h, .page-mer #prestations .shop-bar { position: relative; top: auto; }
 .page-mer .lp-chiffres, .page-mer .lp-eq-t, .page-mer .lp-fin { background: rgba(255, 255, 255, .9); border-radius: var(--rayon); padding: clamp(18px, 3vw, 32px); }
 .page-mer .ent-q { background: rgba(255, 255, 255, .94); }
 .page-mer .card { background: #fff; }
