@@ -1,0 +1,51 @@
+name: apercu-videos-carte (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-qq8w16]
+    paths: [.github/workflows/apercu-videos-carte.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: |
+          mkdir -p apercu-videos
+          cd apercu-videos
+          for u in \
+            https://videos.pexels.com/video-files/8922362/8922362-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8922363/8922363-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8921927/8921927-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8921931/8921931-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8922355/8922355-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8922356/8922356-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8922357/8922357-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/8922780/8922780-hd_1366_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/34506427/14620253_1280_720_30fps.mp4 \
+            https://videos.pexels.com/video-files/33462592/14237422_1280_720_30fps.mp4 \
+            https://videos.pexels.com/video-files/40548600/17324517_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/5820011/5820011-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/5223106/5223106-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/5498746/5498746-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/5765844/5765844-hd_1280_720_30fps.mp4 \
+            https://videos.pexels.com/video-files/6328272/6328272-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/36581777/15509871_1280_720_60fps.mp4 \
+            https://videos.pexels.com/video-files/3209765/3209765-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/3209012/3209012-hd_1280_720_25fps.mp4 \
+            https://videos.pexels.com/video-files/39453091/16802842_1280_720_50fps.mp4 \
+            https://videos.pexels.com/video-files/39453040/16803041_1280_720_50fps.mp4 \
+            https://videos.pexels.com/video-files/39498949/16826545_1280_720_50fps.mp4 \
+            https://videos.pexels.com/video-files/19905887/19905887-hd_1280_720_24fps.mp4 \
+            https://videos.pexels.com/video-files/28743417/12463076_1280_720_30fps.mp4 ; do
+            id=$(echo "$u" | cut -d/ -f5)
+            curl -sSL -A "Mozilla/5.0" -o "$id.mp4" "$u" || echo "echec $id"
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$id.mp4")
+            ffmpeg -nostdin -v error -i "$id.mp4" -vf "fps=8/$d,scale=320:-2,tile=4x2" -frames:v 1 -y "$id-planche.jpg" || true
+            echo "$id $d" >> durees.txt
+          done
+          ls -la
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add apercu-videos && git commit -m "apercu-videos carte (temporaire)" && git push
