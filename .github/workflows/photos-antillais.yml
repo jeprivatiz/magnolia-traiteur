@@ -1,5 +1,5 @@
 name: Photos antillaises (temporaire)
-# Planches d'aperçu Pexels + Wikimedia Commons pour remplacer les photos IA des fiches antillaises. À retirer avant fusion.
+# Planches d'aperçu Pexels + Wikimedia Commons pour remplacer les photos IA des fiches antillaises. À retirer avant fusion. (v2)
 on:
   push:
     branches: [claude/project-thread-cudtsv]
