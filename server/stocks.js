@@ -328,10 +328,14 @@ function commandes({ devis = [], facturees = new Set(), articles = [], bons = []
    Même liste de mots que le back-office (STK_SALE / STK_SUCRE dans public/admin/admin.js) : les deux à garder ensemble. */
 const ALIM = new Set(['congele', 'plateauxCocktail', 'traiteur', 'frais', 'epicerie', 'cuisine', 'plateaux']);
 const MOTS_SALE = /\b(foie gras|chevre|saumon|fromage|jambon|poulet|boeuf|canard|magret|crevettes?|legumes?|piment|truffe|tartufo|canapes?|wraps?|quiche|pizza|tomates?|olives?|thon|crabe|cabillaud|porc|agneau|veau|chorizo|lardons?|oeufs?|epinards?|champignons?|parmesan|mozzarella|feta|ricotta|roquefort|comte|emmental|brie|camembert|basilic|pesto|tapenade|houmous|falafels?|samoussas?|accras|nems?|sushis?|makis?|blinis?|tartare|tartines?|club|sandwichs?|bagels?|burgers?|croque|feuilletes?|gougeres?|brochettes?|krokini|sale|salee?s?|aumonieres?|escargots?|saint jacques|homard|langoustines?|caviar|anchois|sardines?|asperges?|courgettes?|aubergines?|poivrons?|oignons?|curry|pommes? de terre|frites|riz|pates|soupe|veloute|terrine|pate en croute|rillettes|charcuterie|saucisses?|merguez|kebab|tacos|fajitas|panini|focaccia|bruschetta|gaspacho|vegetarien|vege)\b/;
-const MOTS_SUCRE = /\b(chocolat|vanille|caramel|framboises?|fraises?|citron|fruits? rouges?|mangue|passion|coco|praline|nougat|meringues?|guimauves?|beignets?|crepes?|gaufres?|sorbets?|glaces?|baba|madeleines?|sables?|muffins?|donuts?|patisseries?|mignardises?|desserts?|tartes?|tartelettes?|gateaux?|cakes?|cookies?|brownies?|financiers?|eclairs?|choux|creme brulee|mousse|tiramisu|panna cotta|cheesecake|sucres?|sucree?s?|macarons?|canneles?|opera|fondants?|moelleux|pommes?|poires?|abricots?|myrtilles?|cerises?|pistache|noisettes?|amandes?|marrons?|miel|crumble|clafoutis|flan|profiteroles?|religieuses?|paris brest|millefeuilles?|entremets?|cupcakes?|bonbons?|confiseries?|viennoiseries?|croissants?|pains? au chocolat|brioches?|chouquettes?|cannoli|churros|tropeziennes?|petits? fours?|savarins?|kouign|far breton|galettes? des rois|buches?|charlottes?|bavarois|fruits?|ananas|banane|kiwi|agrumes?|orange|speculoos|nutella|praline|calissons?|dragees?|truffes? au chocolat)\b/;
+const MOTS_SUCRE = /\b(chocolat|vanille|caramel|framboises?|fraises?|citron|fruits? rouges?|mangue|passion|coco|praline|nougat|meringues?|guimauves?|beignets?|crepes?|gaufres?|sorbets?|glaces?|baba|madeleines?|sables?|muffins?|donuts?|patisseries?|mignardises?|desserts?|tartes?|tartelettes?|gateaux?|cakes?|cookies?|brownies?|financiers?|eclairs?|choux|creme brulee|mousse|tiramisu|panna cotta|cheesecake|sucres?|sucree?s?|macarons?|canneles?|opera|fondants?|moelleux|pommes?|poires?|abricots?|myrtilles?|cerises?|pistache|noisettes?|amandes?|marrons?|miel|crumble|clafoutis|flan|profiteroles?|religieuses?|paris brest|millefeuilles?|entremets?|cupcakes?|bonbons?|confiseries?|viennoiseries?|croissants?|pains? au chocolat|brioches?|chouquettes?|cannoli|churros|tropeziennes?|petits? fours?|savarins?|kouign|far breton|galettes? des rois|buches?|charlottes?|bavarois|fruits?|ananas|banane|kiwi|agrumes?|orange|speculoos|nutella|praline|calissons?|dragees?|truffes? au chocolat|canneles?|caneles?|baklavas?|mirlitons?|aquarelles?|loukoums?|cornes? de gazelle|makrouts?|mendiants?|florentins?|tuiles?|palmiers?|nonnettes?|pastel de nata|pasteis|tropeziennes?)\b/;
+/* ordre : choix fait à la main (gout) > avis de l'IA sur le nom ou la photo de la boîte (goutIa, tant que le nom n'a pas changé) > mots du nom */
+const goutIaDe = a => (a.goutIa === 'sale' || a.goutIa === 'sucre') && a.goutIaNom === a.nom ? a.goutIa : '';
+const estAlim = a => ALIM.has(a.categorie) || (a.autresCats || []).some(c => ALIM.has(c));
 function goutDe(a = {}) {
   if (a.gout === 'sale' || a.gout === 'sucre') return a.gout;
-  if (!(ALIM.has(a.categorie) || (a.autresCats || []).some(c => ALIM.has(c)))) return '';
+  if (!estAlim(a)) return '';
+  if (goutIaDe(a)) return goutIaDe(a);
   const n = norm(a.nom || '').replace(/[^a-z0-9]+/g, ' ');
   if (/\btruffes? au chocolat\b/.test(n)) return 'sucre';
   return MOTS_SALE.test(n) ? 'sale' : MOTS_SUCRE.test(n) ? 'sucre' : 'sale';
@@ -345,7 +349,7 @@ function etat({ articles = [], bons = [], cmd = [] }) {
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
-    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], gout: goutDe(a), unite: a.unite, fournisseur: a.fournisseur || '', fournisseurs: a.fournisseurs || (a.fournisseur ? [a.fournisseur] : []), photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
+    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], gout: goutDe(a), goutSource: a.gout === 'sale' || a.gout === 'sucre' ? 'main' : goutIaDe(a) ? (a.goutPhoto ? 'photo' : 'ia') : '', unite: a.unite, fournisseur: a.fournisseur || '', fournisseurs: a.fournisseurs || (a.fournisseur ? [a.fournisseur] : []), photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
       enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: !S[a.id] ? '' /* pas encore compté : pas d'alerte (Jean-Luc, 2026-12-06) */ : dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
   }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
 }
@@ -499,6 +503,19 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
 /* « dans le Frigo 4 », « au Local 2 · Étagère 10 », « sur l'Étagère 3 », « dans la Cave » */
 const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congel|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à : ' + e; };
 
+/* Salé / sucré par l'IA (Jean-Luc 2026-12-07 : baklavas, canelés, petits fours classés salés) : la liste de mots ne connaît pas tout,
+   l'IA classe d'après le nom (et la marque) ; le choix fait à la main gagne toujours */
+function promptGout(L) {
+  return `Tu aides un traiteur à classer ses produits alimentaires en stock : SALÉ ou SUCRÉ.
+Pour chaque produit ci-dessous (id | nom | fournisseur | catégorie), dis s'il est salé ou sucré. Un plateau ou assortiment de pâtisseries, petits fours sucrés, macarons, baklavas, canelés, mignardises, tropéziennes, fruits, desserts = "sucre". Canapés, verrines, wraps, mini-burgers, fromages, charcuterie, petits fours salés = "sale". Si le nom est un nom de gamme peu clair (ex. « Aquarelle », « Symphonie »), décide d'après ce que vend habituellement ce fournisseur sous ce nom ; mais si le nom dit « salé », c'est salé.
+${L.map(a => `${a.id} | ${a.nom} | ${a.fournisseur || ''} | ${a.categorie}`).join('\n')}
+Réponds UNIQUEMENT avec un objet JSON {"id": "sale" ou "sucre", ...}, sans texte autour.`;
+}
+function lireGout(r, L) {
+  const ids = new Set(L.map(a => a.id)), out = {};
+  for (const [id, g] of Object.entries(r && typeof r === 'object' ? r : {})) if (ids.has(id) && (g === 'sale' || g === 'sucre')) out[id] = g;
+  return out;
+}
 /* « plateaux sucrés », « desserts », « produits salés » restés dans l'article : on en fait le goût (le sucre, produit, reste un article) */
 function goutQuestion(q = {}) {
   const brut = String(q.article || '').toLowerCase(), a = cle(brut);
@@ -900,7 +917,36 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     await store.delete('stockArticles/' + req.params.id); await noterEfface(req.params.id, a.nom);
     audit(req.ctx, 'stock : article effacé', 'stockArticles/' + req.params.id, a.nom); res.json({ ok: true });
   }));
+  /* classement salé / sucré par l'IA des produits alimentaires pas encore classés (en fond, au plus toutes les 10 min) */
+  let goutEnCours = false, goutDernier = 0;
+  async function classerGout() {
+    if (!ia?.actif || goutEnCours || Date.now() - goutDernier < 6e5) return 0;
+    goutEnCours = true; goutDernier = Date.now(); let n = 0;
+    try {
+      const L = (await articles()).filter(a => !a.horsStock && estAlim(a) && !(a.gout === 'sale' || a.gout === 'sucre') && !goutIaDe(a));
+      for (let i = 0; i < L.length; i += 150) {
+        const lot = L.slice(i, i + 150);
+        let r; try { r = lireGout(IAjson(await ia.demander(promptGout(lot), { effort: 'low', maxTokens: 6000 })), lot); } catch (e) { log.error?.('[stocks] salé/sucré', e.message); break; }
+        for (const [id, g] of Object.entries(r)) { const a = await store.get('stockArticles/' + id); if (a && !a.gout) { await store.set('stockArticles/' + id, { ...a, goutIa: g, goutIaNom: a.nom }); n++; } }
+      }
+      if (n) log.info?.(`[stocks] salé / sucré classés par l'IA : ${n}`);
+    } finally { goutEnCours = false; }
+    return n;
+  }
+  /* photo de la boîte : l'IA lit l'emballage (« petits fours sucrés », « canapés salés »…) et propose le choix */
+  A.post('/stocks/articles/:id/gout-photo', sameSite, require('express').json({ limit: '6mb' }), wrap(async (req, res) => {
+    const a = await store.get('stockArticles/' + req.params.id); if (!a) return res.status(404).json({ error: 'Article introuvable.' });
+    const img = String(req.body?.image || '').replace(/^data:image\/\w+;base64,/, '');
+    if (!img || img.length > 4e6 || !/^[A-Za-z0-9+/=]+$/.test(img)) return res.status(400).json({ error: 'Photo illisible.' });
+    if (!ia.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée.' });
+    let r; try { r = IAjson(await ia.demander(`Photo de l'emballage (ou du produit) « ${a.nom} » d'un traiteur. Ce produit est-il SALÉ ou SUCRÉ ? Lis ce qui est écrit sur la boîte s'il y a quelque chose (ex. « petits fours sucrés »), sinon regarde le produit. Réponds UNIQUEMENT avec {"gout":"sale" ou "sucre","lu":"les mots lus sur la boîte qui t'ont décidé, ou vide"}.`, { effort: 'low', maxTokens: 800, images: [img] })); }
+    catch (e) { return res.status(502).json({ error: 'L’IA n’a pas pu lire la photo.' }); }
+    const g = r?.gout === 'sale' || r?.gout === 'sucre' ? r.gout : '';
+    if (g && !a.gout) await store.set('stockArticles/' + a.id, { ...a, goutIa: g, goutIaNom: a.nom, goutPhoto: true });
+    res.json({ gout: g, lu: s(r?.lu, 120) });
+  }));
   A.get('/stocks', wrap(async (req, res) => {
+    classerGout().catch(e => log.error?.('[stocks] salé/sucré', e.message));
     if (await gourmandingCongel3()) { /* rangés une fois */ }
     await frigosPositifs();
     let x = await contexte();
@@ -1118,4 +1164,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { goutDe, goutQuestion, repondre, commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { promptGout, lireGout, goutDe, goutQuestion, repondre, commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };

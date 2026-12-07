@@ -4507,3 +4507,11 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
   .pgs-tx { flex-basis: 100%; }
   .pgs-row .btn { margin-right: auto; }
 }
+
+/* Salé / Sucré : deux gros boutons (Jean-Luc 2026-12-07) */
+.stk-gout-choix { grid-column: 1 / -1; margin: 8px 0; padding: 10px 12px; border: 1.5px solid var(--or, #c9a45c); border-radius: 12px; background: #fffaf0; }
+.stk-gout-t { margin: 0 0 8px; font-weight: 600; }
+.stk-gout-b2 { display: flex; gap: 10px; }
+.stk-gout-b { flex: 1; min-height: 52px; font-size: 1.1rem; font-weight: 600; border: 2px solid #d8cfbf; border-radius: 12px; background: #fff; color: #2b3a2e; cursor: pointer; }
+.stk-gout-b.on { border-color: #1f4d36; background: #1f4d36; color: #fff; }
+.stk-gout-choix .sm { margin: 6px 0 0; }
