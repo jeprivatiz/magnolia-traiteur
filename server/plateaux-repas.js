@@ -29,8 +29,8 @@ const PH = n => `/site/c/plateaux-repas/${n}.webp`;
 const INTRO_BOIS = 'Réunion, séminaire, formation ou déjeuner d’équipe : chaque plateau est un vrai repas complet, avec entrée, plat, fromage et dessert, des recettes de saison et des portions généreuses.\nTout arrive prêt à déguster, dans un plateau et des contenants en bois aussi élégants qu’écologiques, avec couverts en bambou, serviette, condiments et pain individuel. Des plateaux végétariens et véganes sont proposés pour que chacun trouve son bonheur.';
 const LIVRE_BOIS = 'Livré dans un plateau et des contenants en bois, avec couverts en bambou, serviette, condiments et pain individuel.';
 const LIVRE_CH_BOIS = 'Livré dans un plateau et des contenants en bois, avec couverts, serviette et baguettes.';
-const LIVRE_CH = 'Livré dans un plateau individuel fermé, avec couverts, serviette et baguettes.';
-const LIVRE = 'Livré dans un plateau individuel fermé, avec couverts, serviette, condiments et pain.';
+const LIVRE_CH = 'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, couverts, serviette et baguettes.';
+const LIVRE = 'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, couverts, serviette, condiments et pain.';
 const DELAI_200 = 'À commander au moins 48 h à l’avance. Livraison dès 200 € de commande.';
 const DELAI = 'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 3 plateaux ou 100 € de commande.';
 const DELAI_2 = 'À commander au moins 48 h à l’avance. Minimum 3 plateaux.';
@@ -1178,7 +1178,7 @@ async function biereSupplement(store) {
 /* Jean-Luc (2026-11-30) : sur les incontournables (Soleil des îles, Jardin de Canton, Bistrot du chef), la mention
    « Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats » : sous le titre de la section
    (pagePlateaux) et en tête de la description de chaque fiche. Une fois. */
-const MENTION_MICRO_ONDES = 'Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats';
+const MENTION_MICRO_ONDES = 'Plats livrés en bols kraft qui passent au micro-ondes, couvercle retiré : 2 minutes de chauffe'; /* bols kraft (Jean-Luc, 2026-12-07), ancien texte : plateaux-bols-kraft.js */
 async function mentionMicroOndes(store) {
   if (await store.get('_migr/plateauxMicroOndes')) return;
   for (const slug of ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', BISTROT_SLUG]) {
@@ -1793,7 +1793,7 @@ async function plateauDuJour(store) {
   if (pr) {
     const sp = (pr.sousPhoto || []).filter(l => !/100 % froid|rien à réchauffer/.test(l));
     const iL = sp.findIndex(l => /^Livré dans/.test(l));
-    sp.splice(iL >= 0 ? iL : sp.length, 0, 'Le plat chaud arrive dans une barquette qui passe au micro-ondes : 2 minutes de chauffe.');
+    sp.splice(iL >= 0 ? iL : sp.length, 0, 'Le plat chaud arrive dans un bol kraft qui passe au micro-ondes : 2 minutes de chauffe.');
     await store.set('produits/' + PRESTIGE_SLUG, { ...pr, rangement: 'plateaux-froids', chaud: true, sousPhoto: sp, updatedAt: now });
   }
   for (const { id, data: p } of await store.list('produits')) {

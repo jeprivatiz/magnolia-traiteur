@@ -2907,3 +2907,17 @@ html:has(body.page-btq) { background: #eef0f1; }
 .p-avis.page-mer .avis-form { background: rgba(255, 255, 255, .94); border-radius: var(--rayon); padding: clamp(18px, 3vw, 40px); box-shadow: 0 18px 50px -24px rgba(20, 40, 50, .3); }
 .p-avis.page-mer .avis-page { padding-bottom: clamp(24px, 4vw, 56px); }
 @media (max-width: 700px) { .p-avis.page-mer .avis-form { padding: 18px 14px; } }
+
+/* Cadre « bols kraft » de la page Plateaux repas (Jean-Luc, 2026-12-07) : bolsKraftHtml dans server/views.js */
+.lbk { display: grid; grid-template-columns: minmax(0, 1.05fr) 1fr; gap: clamp(20px, 3vw, 44px); align-items: center; margin-top: 56px; margin-bottom: 56px; background: #fff; border: 1.5px solid var(--or-2); border-radius: 18px; padding: clamp(16px, 2.4vw, 28px); box-shadow: 0 10px 30px rgba(29, 59, 47, .07); }
+.lbk-ph { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 10px; }
+.lbk-ph img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block; aspect-ratio: 1 / 1; }
+.lbk-ph .lbk-g { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+.lbk-t h2 { margin: 0 0 .5em; }
+.lbk-t p { color: #3d4a44; line-height: 1.6; }
+.lbk-l { list-style: none; padding: 0; margin: 1em 0 1.1em; display: grid; gap: 8px; }
+.lbk-l li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; background: var(--creme); border-left: 4px solid #b98b5a; border-radius: 8px; padding: 9px 14px; }
+.lbk-l b { color: var(--vert); font-weight: 600; min-width: 11.5em; }
+.lbk-l span { color: #5a5148; }
+.lbk .row { margin-top: 1em; align-items: center; }
+@media (max-width: 860px) { .lbk { grid-template-columns: 1fr; } .lbk-l b { min-width: 0; } }

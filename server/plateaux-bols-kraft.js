@@ -1,0 +1,86 @@
+'use strict';
+/* Plateaux repas en bols kraft (Jean-Luc, 2026-12-07) : fini les plateaux « à compartiments » (trop cantine).
+   Entrée en bol kraft de 500 ml, viande ou poisson en 500 ml, accompagnement (300 g) en 750 ml, dessert en barquette
+   kraft rectangulaire d'environ 750 ml (pour les parts de tarte), couvercles transparents ; le tout réuni dans un sac
+   ou plateau kraft au logo, avec couverts, serviette et carte du menu (effet coffret). Bols pas encore achetés : rien
+   sur les marques. Prix inchangés.
+   - Textes des fiches (« Livré dans un plateau individuel fermé, avec … » et mention micro-ondes) réécrits une fois.
+   - Une photo d'exemple de bol kraft ajoutée à la fin de la galerie de chaque plateau (Pexels, data/credits-photos-bols-kraft.md).
+   - Fiches techniques des plateaux (back-office) : « compartiment » / « barquette micro-ondable » → bols kraft.
+   Les plateaux japonais (sushis) gardent leur plateau. */
+
+const DOSSIER = '/site/c/plateaux-repas/bols-kraft/';
+const PHOTOS = {
+  plat: { src: DOSSIER + 'bol-kraft-plat-boeuf-riz.webp', alt: 'Exemple de présentation : plat chaud et riz dans un bol kraft' },
+  poulet: { src: DOSSIER + 'bol-kraft-plat-poulet-riz.webp', alt: 'Bol kraft de poulet sauté aux poivrons et riz' },
+  salade: { src: DOSSIER + 'barquette-kraft-salade.webp', alt: 'Exemple de présentation : salade composée dans une barquette kraft' },
+  sac: { src: DOSSIER + 'sac-kraft-barquette.webp', alt: 'Barquette kraft à fenêtre glissée dans un sac kraft' },
+};
+
+/* « Livré dans … avec » : la suite de la phrase (couverts, serviette, pain…) est gardée telle quelle */
+const AVANT_LIVRE = 'Livré dans un plateau individuel fermé, avec ';
+const LIVRE_BOLS = 'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, ';
+const ANCIENNE_MENTION = 'Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats';
+
+/* photos génériques de plateaux à compartiments (pas une photo du plat) */
+const COMPARTIMENTS = /\/plateaux-repas\/(tradition-francaise-v3|plateau-du-jour)\.webp$/;
+const exclu =slug => /japon|sushi|tokyo|sakura|kyoto|osaka/i.test(slug);
+
+/* phrase d'un texte de fiche → version bols kraft */
+function versBols(t) {
+  if (typeof t !== 'string') return t;
+  const PR = require('./plateaux-repas');
+  return t
+    .split(AVANT_LIVRE).join(LIVRE_BOLS)
+    .split(ANCIENNE_MENTION).join(PR.MENTION_MICRO_ONDES)
+    .replace(/en barquette qui passe au micro-ondes/g, 'en bol kraft qui passe au micro-ondes')
+    .replace(/dans une barquette qui passe au micro-ondes/g, 'dans un bol kraft qui passe au micro-ondes')
+    .replace(/en barquette prévue pour/g, 'en bol kraft prévu pour');
+}
+
+/* consignes des fiches techniques (cuisine) */
+function versBolsCuisine(t) {
+  if (typeof t !== 'string') return t;
+  return versBols(t)
+    .replace(/Dresser chaque élément dans son compartiment/g, 'Dresser chaque élément dans son bol kraft (entrée 500 ml, plat 500 ml, accompagnement 750 ml), le dessert en barquette kraft')
+    .replace(/dans son compartiment/g, 'dans son bol kraft')
+    .replace(/dans leurs compartiments ou ramequins fermés/g, 'dans leurs bols kraft ou ramequins fermés')
+    .replace(/dans la barquette micro-ondable/g, 'dans le bol kraft micro-ondable')
+    .replace(/barquette du plat 2 minutes au micro-ondes, couvercle entrouvert/g, 'bol du plat 2 minutes au micro-ondes, couvercle retiré')
+    .replace(/barquette des dim sum 2 minutes au micro-ondes, couvercle entrouvert/g, 'bol des dim sum 2 minutes au micro-ondes, couvercle retiré');
+}
+function profond(v, f) {
+  if (typeof v === 'string') return f(v);
+  if (Array.isArray(v)) return v.map(x => profond(x, f));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, profond(x, f)]));
+  return v;
+}
+
+async function bolsKraft(store) {
+  if (await store.get('_migr/plateauxBolsKraft')) return false;
+  const FM = require('./plateaux-froids-monde'), now = new Date().toISOString(), faits = [];
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || !/^plateau-repas-/.test(id) || exclu(id)) continue;
+    const sousPhoto = (p.sousPhoto || []).map(versBols);
+    const description = versBols(p.description);
+    const ph = (FM.vegeDe(p) || FM.veganDe(p)) ? PHOTOS.salade : id === 'plateau-repas-du-jour' ? PHOTOS.poulet : PHOTOS.plat; /* plateau de la semaine = volaille */
+    /* les photos génériques de plateau à compartiments (plateau kraft à boîtes noires, plateau noir) sont retirées :
+       le bol kraft passe en tête ; sinon il s'ajoute à la fin, après les vraies photos des plats */
+    const avant = (p.photos || []).slice();
+    let photos = avant.filter(x => !COMPARTIMENTS.test(String(x.src || '')));
+    if (!photos.some(x => String(x.src || '').startsWith(DOSSIER))) {
+      if (!photos.length || id === 'plateau-repas-du-jour') photos.unshift({ ...ph });
+      else photos.push({ ...ph });
+    }
+    await store.set('produits/' + id, { ...p, sousPhoto, ...(p.description != null ? { description } : {}), photos, photosAvantBols: avant, updatedAt: now });
+    faits.push(id);
+  }
+  for (const { id, data: f } of await store.list('fichesTechniques')) {
+    if (!f || !/^plateau-repas-/.test(id) || exclu(id)) continue;
+    await store.set('fichesTechniques/' + id, profond(f, versBolsCuisine));
+  }
+  await store.set('_migr/plateauxBolsKraft', { at: now, faits });
+  return faits.length > 0;
+}
+
+module.exports = { bolsKraft, versBols, versBolsCuisine, PHOTOS, LIVRE_BOLS, AVANT_LIVRE, ANCIENNE_MENTION };
