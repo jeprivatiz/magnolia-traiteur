@@ -2898,3 +2898,12 @@ html:has(body.page-btq) { background: #eef0f1; }
 /* La maison : 4 interlocuteurs (Romain, Hermine, Stéphanie, Liam, 2026-12-07) → 2 par ligne sur ordinateur, 1 sur téléphone */
 .p-maison .prose-l .equipe { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
 .avis-tem { margin: 4px 0 14px; font-size: 1.05rem; }
+
+
+
+/* Avis clients : fond vidéo « cliente qui donne son avis sur son téléphone » en gris clair (Jean-Luc, 2026-12-07) ; textes sur cadres blancs pour rester lisibles */
+.p-avis.page-mer .avis-compte { display: inline-block; background: rgba(255, 255, 255, .92); border-radius: 999px; padding: 8px 16px; color: var(--encre); }
+.p-avis.page-mer .quote { background: #fff; box-shadow: 0 14px 40px -26px rgba(20, 40, 50, .35); }
+.p-avis.page-mer .avis-form { background: rgba(255, 255, 255, .94); border-radius: var(--rayon); padding: clamp(18px, 3vw, 40px); box-shadow: 0 18px 50px -24px rgba(20, 40, 50, .3); }
+.p-avis.page-mer .avis-page { padding-bottom: clamp(24px, 4vw, 56px); }
+@media (max-width: 700px) { .p-avis.page-mer .avis-form { padding: 18px 14px; } }
