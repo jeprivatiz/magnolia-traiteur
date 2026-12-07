@@ -84,3 +84,19 @@ async function bolsKraft(store) {
 }
 
 module.exports = { bolsKraft, versBols, versBolsCuisine, PHOTOS, LIVRE_BOLS, AVANT_LIVRE, ANCIENNE_MENTION };
+
+/* Le plateau de la semaine (plateau-repas-du-jour) : photo envoyée par Jean-Luc (2026-12-07) en tête de la fiche :
+   poulet colombo et riz dans un bol kraft, salade de fruits, part de tarte, couverts en bois. Une fois. */
+const PHOTO_SEMAINE = { src: DOSSIER + 'plateau-semaine-colombo-bol-kraft.webp', alt: 'Plateau repas Magnolia en bols kraft : poulet colombo et riz, salade de fruits frais et part de tarte, couverts en bois' };
+async function photoSemaine(store) {
+  if (await store.get('_migr/plateauSemaineBolKraft')) return false;
+  const id = 'plateau-repas-du-jour', p = await store.get('produits/' + id);
+  if (p) {
+    const photos = [{ ...PHOTO_SEMAINE }, ...(p.photos || []).filter(x => x.src !== PHOTO_SEMAINE.src && x.src !== PHOTOS.poulet.src)];
+    await store.set('produits/' + id, { ...p, photos, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauSemaineBolKraft', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports.photoSemaine = photoSemaine;
+module.exports.PHOTO_SEMAINE = PHOTO_SEMAINE;
