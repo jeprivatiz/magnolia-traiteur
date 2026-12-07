@@ -1040,9 +1040,10 @@ const LANDINGS = {
     uniteApresBuffets: true,
     uniteSurtitre: 'À partager',
     uniteTitre: 'Choisissez vos coffrets et vos plateaux',
-    /* fond « apéro entre amis » (Jean-Luc, 2026-12-07) : amis sur un canapé qui discutent, se servent sur la table basse et trinquent au champagne,
-       vraie vidéo en gris très clair derrière la page, comme /grand-large (sources data/credits-videos-apero-coffrets.md) */
-    mer: { classe: 'page-apero', video: '/site/v/coffrets/fond-apero.mp4', tel: '/site/v/coffrets/fond-apero-tel.mp4', poster: '/site/v/coffrets/fond-apero.jpg' },
+    /* fond « déjeuner d'équipe » (Jean-Luc, 2026-12-07) : collègues d'origines variées qui mangent autour de plateaux posés au milieu de la table,
+       au bureau ou en séminaire (remplace l'apéro entre amis sur un canapé, jugé trop « famille ») ; vraie vidéo en gris très clair derrière la page,
+       comme /grand-large (sources data/credits-videos-bureau-coffrets.md) */
+    mer: { classe: 'page-apero', video: '/site/v/coffrets/fond-bureau.mp4', tel: '/site/v/coffrets/fond-bureau-tel.mp4', poster: '/site/v/coffrets/fond-bureau.jpg' },
     voir: 'Voir nos coffrets et plateaux',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison en Île-de-France'], ['{n}', 'coffrets et plateaux']],
