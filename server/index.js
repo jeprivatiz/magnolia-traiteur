@@ -15,6 +15,7 @@ const { createBrevo, isEmail } = require('./brevo');
 const { createCatalogue } = require('./catalogue');
 const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
+const PSITE = require('./pages-site');
 const BROCHURE = require('./brochure');
 const { preparerAlerte } = require('./relances');
 const STATS = require('./statistiques');
@@ -1417,14 +1418,23 @@ async function createApp(opts = {}) {
   }));
   app.use(express.static(PUBLIC, { maxAge: prod ? '7d' : 0, index: false, setHeaders: (res, p) => { if (/\.(webp|jpe?g|png|svg|mp4|woff2?)$/.test(p)) res.set('Cache-Control', 'public, max-age=2592000'); } }));
   app.use('/media', express.static(uploadDir, { maxAge: '30d' }));
+  /* pages désactivées au back-office (Pages du site, server/pages-site.js) : le visiteur arrive sur l'accueil ;
+     l'équipe connectée les voit encore avec ?apercu */
+  app.use(wrap(async (req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/admin')) return next();
+    if ('apercu' in req.query && (req.ctx.role === 'manager' || req.ctx.role === 'collab')) return next();
+    const c = await cat.get();
+    if (!PSITE.redirigeVersAccueil(c, req.path)) return next();
+    res.set('Cache-Control', 'no-store').redirect(302, '/');
+  }));
   app.get('/robots.txt', (req, res) => env.SITE_NOINDEX === '1' ? res.type('text/plain').send('User-agent: *\nDisallow: /\n') : res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /devis/\nDisallow: /facture/\nDisallow: /espace-client\nSitemap: ${SITE}/sitemap.xml\n`));
   app.get('/sitemap.xml', wrap(async (req, res) => {
     const c = await cat.get();
     const urls = ['/', '/boutique', '/lieux', '/maison', '/zone-de-livraison', '/comment-commander', '/temoignages', '/contact',
-      ...c.rubriques.filter(r => r.statut !== 'masque').map(r => '/' + r.slug),
+      ...c.rubriques.filter(r => r.statut !== 'masque' && r.slug !== 'lieux').map(r => '/' + r.slug),
       ...c.produits.filter(p => p.statut !== 'masque').map(p => `/${p.rubrique}/${p.slug}`),
       ...c.lieux.filter(l => l.statut !== 'masque').map(l => '/lieux/' + l.slug),
-      ...(c.blog.length ? ['/blog', ...c.blog.map(a => '/blog/' + a.slug)] : [])];
+      ...(c.blog.length ? ['/blog', ...c.blog.map(a => '/blog/' + a.slug)] : [])].filter(u => !PSITE.fermee(c, u));
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
   }));
 
@@ -1442,18 +1452,18 @@ async function createApp(opts = {}) {
     { titre: 'Mon espace client', href: '/espace-client', info: 'Vos devis et factures', mots: ['espace client', 'mon espace', 'mon compte', 'compte', 'facture', 'factures'] },
   ];
   /* page visée : tous les mots tapés appartiennent à un des mots-clés (ex. « zone livraison », « livraison ») */
-  function pageRecherchee(q) {
+  function pageRecherchee(q, c) {
     const n = norm(q); if (n.length < 3) return null;
-    return PAGES_RECHERCHE.find(p => p.mots.map(norm).some(m => m === n || (n.length >= 4 && m.split(' ').length > 1 && n.split(' ').every(w => w.length < 3 || m.split(' ').includes(w))))) || null;
+    return PAGES_RECHERCHE.filter(p => !c || !PSITE.lienOff(c, p.href)).find(p => p.mots.map(norm).some(m => m === n || (n.length >= 4 && m.split(' ').length > 1 && n.split(' ').every(w => w.length < 3 || m.split(' ').includes(w))))) || null;
   }
-  function pagesTrouvees(q) {
+  function pagesTrouvees(q, c) {
     const n = norm(q); if (n.length < 3) return [];
-    return PAGES_RECHERCHE.filter(p => p.mots.map(norm).some(m => m.startsWith(n) || n.includes(m) && m.length >= 4));
+    return PAGES_RECHERCHE.filter(p => !c || !PSITE.lienOff(c, p.href)).filter(p => p.mots.map(norm).some(m => m.startsWith(n) || n.includes(m) && m.length >= 4));
   }
   app.get('/api/recherche', wrap(async (req, res) => {
     const c = await cat.get();
     const q = String(req.query.q || '').slice(0, 80);
-    const pages = pagesTrouvees(q).map(p => ({ titre: p.titre, href: p.href, photo: '', prix: p.info, rubrique: 'Page du site', page: true }));
+    const pages = pagesTrouvees(q, c).map(p => ({ titre: p.titre, href: p.href, photo: '', prix: p.info, rubrique: 'Page du site', page: true }));
     const r = pages.concat(cat.search(c, q, 8).map(p => ({ titre: p.titre, href: `/${p.rubrique}/${p.slug}`, photo: p.photos?.[0]?.src || '', prix: p.prixCents == null ? 'Sur devis' : euros(p.prixCents) + (p.unite ? ' / ' + p.unite : ''), rubrique: c.rubriques.find(x => x.slug === p.rubrique)?.nom || '' })));
     res.set('Cache-Control', 'public, max-age=60').json({ q, resultats: r.slice(0, 10) });
   }));
@@ -2225,6 +2235,30 @@ async function createApp(opts = {}) {
   }));
 
   A.get('/stripe-etat', wrap(async (req, res) => res.json({ actif: PC.actif(), test: /^(sk|rk)_test_/.test(String(env.STRIPE_SECRET_KEY || '').trim()) })));
+  /* Pages du site : interrupteur Activée / Désactivée (Jean-Luc, 2026-12-07, server/pages-site.js) */
+  const etatPagesSite = async () => {
+    const c = await cat.get(), off = PSITE.pagesOff(c.reglages);
+    return {
+      pages: PSITE.PAGES.map(p => ({ ...p, actif: !off.includes(p.chemin) })),
+      univers: c.rubriques.slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).map(r => ({ slug: r.slug, chemin: '/' + r.slug, nom: r.nom, actif: r.statut !== 'masque', discret: !!r.discret,
+        ou: r.slug === 'lieux' ? 'Menu du haut, menu du téléphone, pied de page, vignette de l’accueil, et toutes les fiches des lieux' : r.discret ? 'Hors menu (page à part)' : 'Menu du téléphone, pied de page, vignette de l’accueil' })),
+    };
+  };
+  A.get('/pages-site', peut('site'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etatPagesSite())));
+  A.post('/pages-site', sameSite, json, peut('site'), wrap(async (req, res) => {
+    const chemin = String(req.body?.chemin || ''), actif = req.body?.actif !== false;
+    if (PSITE.CHEMINS.has(chemin)) {
+      const R = (await store.get('site/reglages')) || {};
+      const off = PSITE.pagesOff(R).filter(x => x !== chemin); if (!actif) off.push(chemin);
+      await store.set('site/reglages', { ...R, pagesOff: off, updatedAt: new Date().toISOString() });
+    } else {
+      const slug = chemin.replace(/^\//, ''), r = /^[a-z0-9-]+$/.test(slug) ? await store.get('rubriques/' + slug) : null;
+      if (!r) return res.status(404).json({ error: 'Page introuvable.' });
+      await store.set('rubriques/' + slug, { ...r, statut: actif ? 'visible' : 'masque' });
+    }
+    cat.invalidate(); audit(req.ctx, actif ? 'page du site activée' : 'page du site désactivée', 'pages-site', chemin);
+    res.json({ ok: true, ...(await etatPagesSite()) });
+  }));
   A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
   const GARDE_SITE = { vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
@@ -6485,7 +6519,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
         texte: `Vous avez choisi ${liste2} : excellent choix ! ${us.length > 1 ? 'Toutes les propositions de ces univers vous attendent ici, côte à côte, pour composer votre événement d’un seul coup d’œil.' : 'Toutes ses propositions vous attendent ici.'}\nFaites votre choix${us.length > 1 ? ' : un clic sur une pastille pour n’afficher qu’un univers' : ''}, ouvrez les fiches pour découvrir photos, prix et détails, puis ajoutez vos coups de cœur à votre sélection. Quand tout vous plaît, demandez votre devis : un seul interlocuteur s’occupe de tout, de la première idée jusqu’au dernier invité.` };
       return views.boutique(c, { intro, titre: 'Vos univers', chapo: us.map(u => u.nom).join(', '), liste, chips, path: '/boutique?u=' + us.map(u => u.slug).join(','), photo: us[0].photo });
     }
-    const pg = req.query.q && pageRecherchee(req.query.q);
+    const pg = req.query.q && pageRecherchee(req.query.q, c);
     if (pg) return res.redirect(302, pg.href); /* « zone de livraison » tapé dans la recherche → la page */
     return views.boutique(c, { q: s(req.query.q, 80), titre: req.query.q ? 'Recherche' : 'La boutique' });
   }));
