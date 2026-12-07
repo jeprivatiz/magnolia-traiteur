@@ -59,3 +59,13 @@ Fichiers : public/site/c/antilles-vraies/<nom>.webp (1400 px max). Correspondanc
 | vivaneau-curcuma.webp | https://www.pexels.com/photo/17321130/ | Licence Pexels (libre, attribution facultative) |
 
 Recadrages : assiette-creole et petit-assortiment (seulement le bas : accras, pain, boudins ; le verre à logo et la nappe à texte retirés), gratin-igname (partie droite retirée : décor avec lettres).
+
+## Sans accompagnement (Jean-Luc, 2026-12-07)
+| Fichier | Source |
+|---|---|
+| vivaneau-curcuma-2.webp | https://www.pexels.com/photo/35532828/ |
+| banane-plantain.webp | https://www.pexels.com/photo/27556971/ |
+| poulet-boucane-2.webp | https://www.pexels.com/photo/25388918/ (haut recadré) |
+| colombo-poulet-2.webp | https://www.pexels.com/photo/9567078/ |
+| chatrou-2.webp | https://www.pexels.com/photo/36430382/ (recadré sur la poêle, pain retiré) |
+| rougail-saucisses-2.webp | https://www.pexels.com/photo/34442361/ (recadré, bol de riz retiré) |
