@@ -1132,6 +1132,9 @@ const LANDINGS = {
     uniteApresBuffets: true,
     uniteSurtitre: 'À la location',
     uniteTitre: 'Choisissez votre matériel',
+    /* fond « mise en place » (Jean-Luc, 2026-12-07) : la brigade prépare la réception (nappe posée, verres disposés,
+       salle de tables rondes prête), vraie vidéo en gris clair au ralenti derrière la page, comme /grand-large (sources data/credits-videos-mise-en-place.md) */
+    mer: { video: '/site/v/mobilier/fond-mise-en-place.mp4', tel: '/site/v/mobilier/fond-mise-en-place-tel.mp4', poster: '/site/v/mobilier/fond-mise-en-place.jpg' },
     voir: 'Voir le matériel',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison et reprise'], ['{n}', 'articles à louer']],
