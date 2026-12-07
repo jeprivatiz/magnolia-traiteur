@@ -287,4 +287,30 @@ async function aperoCreoleApero(store) {
   return true;
 }
 
-module.exports = { APERO_CONSEIL, aperoCreoleApero, plateauBokits65, miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
+/* Vraies photos en tête des 3 formules de la page antillaise (Jean-Luc, 2026-12-07) : « surtout pas une photo d'IA… je préfère une photo
+   moche mais vraie » ; la photo des 3 serveurs était 2 fois sur la page (Prestige + équipe/Instagram) ; l'image du Festin
+   (buffet tropical aux hibiscus + vidéo de vignette) était faite par IA. Ses propres photos de buffet, avec le travelling des
+   vignettes « Nos buffets » (kb-anim) : Escale = colombo de poulet en chafing-dish, Festin = buffet complet en chafing-dish,
+   Prestige = colombo dans sa cocotte. L'image IA et la vidéo du Festin sont retirées de la fiche ; les autres photos restent après.
+   Une fois (_migr/antillaisVraiesPhotos1). */
+const VRAIES = [
+  ['buffet-antillais-entree-et-plat-ou-plat-et-dessert', M + 'buffet-colombo-chafing.webp', 'Colombo de poulet, haricots rouges et gratins sur notre buffet'],
+  ['buffet-antillais-entree-plat-dessert', M + 'buffet-complet.jpg.webp', 'Buffet antillais complet servi en chafing-dish'],
+  ['buffet-antillais-creole-prestige', M + 'colombo.jpg.webp', 'Colombo antillais mijoté en cocotte'],
+];
+const IA_FESTIN = /vibrant-caribbean-tropical-buffet|antillais-buffet-7ehdd4/;
+async function antillaisVraiesPhotos(store) {
+  if (await store.get('_migr/antillaisVraiesPhotos1')) return false;
+  const now = new Date().toISOString();
+  for (const [slug, src, alt] of VRAIES) {
+    const p = await store.get('produits/' + slug); if (!p) continue;
+    const autres = (p.photos || []).filter(ph => ph?.src && ph.src !== src && !IA_FESTIN.test(ph.src));
+    const q = { ...p, photos: [{ src, alt }, ...autres], photoBuffet: src, diapo: false, updatedAt: now };
+    if (q.video?.src && (IA_FESTIN.test(q.video.src) || IA_FESTIN.test(q.video.poster || '') || slug === 'buffet-antillais-entree-plat-dessert')) delete q.video;
+    await store.set('produits/' + slug, q);
+  }
+  await store.set('_migr/antillaisVraiesPhotos1', { at: now });
+  return true;
+}
+
+module.exports = { antillaisVraiesPhotos, APERO_CONSEIL, aperoCreoleApero, plateauBokits65, miniBokitNoel350, aperoCreoleMin5, miniBokit350, aperoCreoleGalerie, aperoCreoleFixe, creerFormulesAntillaises, renommerBuffetsAntillais, photoPrestigeTabliers, sansSauceChien, NOMS, FORMULES, MIN };
