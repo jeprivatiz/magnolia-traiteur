@@ -327,8 +327,19 @@
       $('[data-compo-copie]', m).onclick = async () => { fermeMenu(); toast(await copier(url) ? 'Lien copié : collez-le dans un SMS, un e-mail ou WhatsApp.' : 'Copiez ce lien : ' + url); };
       $$('a', m).forEach(a => a.addEventListener('click', () => setTimeout(fermeMenu, 300)));
     };
+    /* Annuler (Jean-Luc, 2026-11-29, et 2026-12-07 : aussi avant de composer, en haut et à côté de « Composer ») :
+       l'encadré se vide, redevient comme à l'ouverture de la page et se referme ; le client regarde ensuite librement */
+    const annuler = () => {
+      vider(); essai = 0; numero = 0; avant = null; f.reset(); majSp();
+      $$('.compo-opt', compo).forEach(x => x.classList.toggle('on', !!$('input', x)?.checked));
+      compo.open = false;
+      if (location.hash.startsWith('#compo:')) history.replaceState(null, '', location.pathname + location.search);
+      const top = compo.getBoundingClientRect().top + scrollY - 200; scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    };
+    compo.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.compo-ann-s')) { e.preventDefault(); annuler(); } });
     compo.addEventListener('click', e => {
       const b = e.target.closest('[data-compo-partage]');
+      if (e.target.closest('[data-compo-annuler]')) { e.preventDefault(); annuler(); return; }
       if (b) { e.preventDefault(); partage(b, b.dataset.compoPartage === '1'); return; }
       if (!e.target.closest('.compo-share-m')) fermeMenu();
     });
@@ -395,14 +406,6 @@
       const x = e.target.closest('[data-cx]');
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
       if (e.target.closest('[data-compo-autre]')) { essai++; lance(true); return; }
-      /* Annuler (Jean-Luc, 2026-11-29) : l'encadré redevient comme à l'ouverture de la page, le client choisit ensuite librement */
-      if (e.target.closest('[data-compo-annuler]')) {
-        vider(); essai = 0; numero = 0; avant = null; f.reset();
-        $$('.compo-opt', compo).forEach(x => x.classList.toggle('on', !!$('input', x)?.checked));
-        compo.open = false;
-        const top = compo.getBoundingClientRect().top + scrollY - 200; scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-        return;
-      }
       if (e.target.closest('[data-compo-add]')) {
         const note = res.note || `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
         res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: l.choix || {}, supCents: 0, supplements: [], resume: l.resume || '', note, personnel: null, pack: null, lieu: false }));
