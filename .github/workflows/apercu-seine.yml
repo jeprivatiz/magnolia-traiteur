@@ -1,0 +1,51 @@
+name: Aperçu vidéos Seine (temporaire)
+on:
+  push:
+    paths: [.github/workflows/apercu-seine.yml]
+permissions:
+  contents: write
+jobs:
+  apercu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Planches
+        run: |
+          mkdir -p /tmp/src apercu-videos
+          while read id url; do
+            [ -z "$id" ] && continue
+            curl -fsSL -A "Mozilla/5.0" -o /tmp/src/$id.mp4 "$url" || { echo "échec $id"; continue; }
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/src/$id.mp4)
+            echo "$id $d" >> apercu-videos/durees.txt
+            n=8; i=0; args=""
+            for k in $(seq 0 $((n-1))); do
+              t=$(python3 -c "print(round($d*($k+0.5)/$n,2))")
+              ffmpeg -nostdin -v error -ss $t -i /tmp/src/$id.mp4 -frames:v 1 -vf "scale=480:-2" /tmp/f_$k.jpg
+            done
+            ffmpeg -nostdin -v error -pattern_type glob -i '/tmp/f_*.jpg' -vf "tile=4x2:padding=4" -frames:v 1 -q:v 4 apercu-videos/$id.jpg
+            rm -f /tmp/f_*.jpg
+          done <<'LIST'
+          13315638 https://videos.pexels.com/video-files/13315638/13315638-hd_1920_1080_25fps.mp4
+          28483183 https://videos.pexels.com/video-files/28483183/12394990_1920_1080_30fps.mp4
+          28751185 https://videos.pexels.com/video-files/28751185/12465720_1920_1080_30fps.mp4
+          37767711 https://videos.pexels.com/video-files/37767711/16019496_1920_1080_24fps.mp4
+          37767715 https://videos.pexels.com/video-files/37767715/16019537_1920_1080_24fps.mp4
+          37767721 https://videos.pexels.com/video-files/37767721/16019527_1920_1080_24fps.mp4
+          37767723 https://videos.pexels.com/video-files/37767723/16019558_1920_1080_24fps.mp4
+          37767724 https://videos.pexels.com/video-files/37767724/16019544_1920_1080_24fps.mp4
+          39410914 https://videos.pexels.com/video-files/39410914/16781435_1920_1080_30fps.mp4
+          34718049 https://videos.pexels.com/video-files/34718049/14716601_1920_1080_50fps.mp4
+          37539936 https://videos.pexels.com/video-files/37539936/15906181_1920_1080_50fps.mp4
+          3521448 https://videos.pexels.com/video-files/3521448/3521448-hd_1920_1080_30fps.mp4
+          35275188 https://videos.pexels.com/video-files/35275188/14943531_1920_1080_25fps.mp4
+          35039924 https://videos.pexels.com/video-files/35039924/14843129_1920_1080_25fps.mp4
+          38534010 https://videos.pexels.com/video-files/38534010/16366522_1920_1080_25fps.mp4
+          19093029 https://videos.pexels.com/video-files/19093029/19093029-hd_1920_1080_24fps.mp4
+          31916290 https://videos.pexels.com/video-files/31916290/13595143_1920_1080_30fps.mp4
+          LIST
+          ls -la apercu-videos; cat apercu-videos/durees.txt
+      - run: |
+          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add apercu-videos && git commit -qm "Aperçu vidéos Seine (temporaire)" && git push
