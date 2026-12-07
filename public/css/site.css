@@ -2897,3 +2897,4 @@ html:has(body.page-btq) { background: #eef0f1; }
 }
 /* La maison : 4 interlocuteurs (Romain, Hermine, Stéphanie, Liam, 2026-12-07) → 2 par ligne sur ordinateur, 1 sur téléphone */
 .p-maison .prose-l .equipe { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+.avis-tem { margin: 4px 0 14px; font-size: 1.05rem; }
