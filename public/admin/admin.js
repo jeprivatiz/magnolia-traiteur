@@ -345,6 +345,16 @@
   const RK = { data: null, filtre: 'ouverts', jours: 30, vue: 'email', etape: 0, ouvert: '' };
   const RK_STATUTS = { ouvert: ['À relancer', 'rk-s-o'], converti: ['Devenue une demande', 'rk-s-c'], stop: ['Relances arrêtées', 'rk-s-s'], expire: ['Expirée (30 jours)', 'rk-s-e'] };
   const rkOpts = (liste, v) => liste.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  /* nature d'une relance : simple rappel, −10 %, 20 € offerts, livraison offerte (Jean-Luc, 2026-12-07) */
+  const rkNomOffre = o => !o || o.type === 'aucune' ? 'simple rappel' : o.type === 'pct' ? `−${String(o.valeur).replace('.', ',')} %` : o.type === 'eur' ? `${euros(o.valeur)} offerts` : 'livraison offerte';
+  /* marge HT qui resterait avec x % de remise (montrée dans la liste déroulante, pour choisir) */
+  const rkMargeApres = (m, x) => { if (!m || !m.connu || !m.venteHt) return ''; const v = Math.round(m.venteHt * (1 - x / 100)), mc = v - m.achatHt; return ` → marge ${String(Math.round(1000 * mc / v) / 10).replace('.', ',')} % · ${euros(mc)}${mc < 0 ? ' ⚠' : ''}`; };
+  const rkOptionsOffre = (a, L = {}, m = null) => {
+    const o = a.offre || {}, cle = o.type === 'pct' || o.type === 'eur' ? o.type + ':' + o.valeur : o.type || 'aucune';
+    const opts = [['aucune', 'Simple rappel (sans remise)'], ...(L.PCTS_LISTE || [5, 10, 15, 20, 30, 50]).map(v => ['pct:' + v, `Remise de −${v} %${rkMargeApres(m, v)}`]), ...(L.EURS || []).map(v => ['eur:' + v * 100, `${v} € offerts`]), ['livraison', 'Livraison offerte']];
+    if (!opts.some(x => x[0] === cle)) opts.push([cle, rkNomOffre(o)]);
+    return opts.map(([v, t]) => `<option value="${esc(v)}"${v === cle ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  };
   async function remarketing(onglet) {
     const d = RK.garder && RK.data ? RK.data : (RK.data = await api(A + '/remarketing?jours=' + RK.jours)); RK.garder = false;
     const ecrit = peut('diffusion'), R = d.reglages, st = d.stats;
@@ -369,7 +379,7 @@
       const env = p => [0, 1, 2].map(i => {
         const e = p.envois[i]; if (!e) return '';
         const ok = [e.emailAt ? '✉ e-mail' : '', e.smsAt ? '💬 SMS' : ''].filter(Boolean).join(' + ');
-        return `<span class="rk-env${ok ? ' ok' : ''}" title="${esc([e.email, e.sms].filter(x => x && x !== 'non prévu').join(' · '))}">Relance ${i + 1} : ${ok ? '✓ ' + ok + ' le ' + esc(dateH(e.emailAt || e.smsAt)) : esc(e.email === 'trop tard' ? 'non envoyée (trop tard)' : [e.email, e.sms].filter(x => x && x !== 'non prévu').join(', ') || '—')}${!e.fini ? ' · SMS en attente du créneau autorisé' : ''}</span>`;
+        return `<span class="rk-env${ok ? ' ok' : ''}" title="${esc([e.email, e.sms].filter(x => x && x !== 'non prévu').join(' · '))}">Relance ${i + 1} : ${ok ? '✓ ' + ok + ' le ' + esc(dateH(e.emailAt || e.smsAt)) + ' · ' + esc(rkNomOffre(e.offre)) : esc(e.email === 'trop tard' ? 'non envoyée (trop tard)' : [e.email, e.sms].filter(x => x && x !== 'non prévu').join(', ') || '—')}${!e.fini ? ' · SMS en attente du créneau autorisé' : ''}</span>`;
       }).join('');
       const ligne = p => {
         const S = RK_STATUTS[p.statut] || ['', ''];
@@ -378,11 +388,14 @@
         return `<article class="rk-p${ouvert ? ' open' : ''}" data-rk="${esc(p.id)}">
           <div class="rk-p-h"><div class="rk-p-n"><b>${esc(p.contact?.nom || 'Sans nom')}</b>${p.contact?.societe ? `<small>${esc(p.contact.societe)}</small>` : ''}
             <span class="rk-p-c">${p.contact?.email ? `<a href="mailto:${esc(p.contact.email)}">${esc(p.contact.email)}</a>` : ''}${p.contact?.tel ? ` · <a href="tel:${esc(p.contact.tel)}">${esc(p.contact.tel)}</a>` : ''}${p.consentement ? ' · <span class="rk-ok" title="A coché la case des offres">✓ accepte les offres</span>' : ''}</span></div>
-            <div class="rk-p-m"><b>${p.totalCents ? euros(p.totalCents) : '—'}</b><small>TTC estimé</small></div></div>
+            <div class="rk-p-m"><b>${p.totalCents ? euros(p.totalCents) : '—'}</b><small>TTC estimé</small>${p.marge && p.marge.connu ? `<span class="rk-mg${p.marge.cents < 0 ? ' neg' : ''}" title="Marge hors taxes, aux prix d’achat du catalogue${p.marge.manquants ? ' (' + p.marge.manquants + ' ligne(s) sans prix d’achat, hors calcul)' : ''}">Marge HT ${String(p.marge.pct ?? '—').replace('.', ',')} % · ${euros(p.marge.cents)}${p.marge.manquants ? ' *' : ''}</span>` : ''}</div></div>
           <p class="rk-p-i"><span class="rk-s ${S[1]}">${S[0]}</span> Commencée le ${esc(dateH(p.creeLe))}${ev ? ' · ' + esc(ev) : ''} · ${p.resume.length} prestation${p.resume.length > 1 ? 's' : ''}${p.clics ? ` · 👆 lien ouvert ${p.clics} fois` : ''}</p>
-          <p class="rk-p-r">${env(p)}${p.sansRelance ? `<span class="rk-env">🥡 ${esc(p.sansRelance)}</span>` : ''}${p.statut === 'ouvert' && p.prochaine ? `<span class="rk-env">Relance ${p.prochaine.etape} ${R.actif ? 'prévue' : 'prévue (relances arrêtées)'} le ${esc(dateH(p.prochaine.quand))}</span>` : ''}${p.offre ? `<span class="rk-env or">🎁 Offre envoyée valable jusqu’au ${esc(dateFr(p.offre.jusquau))}</span>` : ''}</p>
+          <p class="rk-p-r">${env(p)}${p.sansRelance ? `<span class="rk-env">🥡 ${esc(p.sansRelance)}</span>` : ''}${p.offre ? `<span class="rk-env or">🎁 Offre envoyée valable jusqu’au ${esc(dateFr(p.offre.jusquau))}</span>` : ''}</p>
+          ${(p.aVenir || []).length ? `<div class="rk-av"><p class="rk-av-t">Relances à venir <small class="muted">${R.actif ? '' : '(envoi automatique arrêté)'}</small></p>${p.aVenir.map(a => `<div class="rk-av-l${a.perso ? ' perso' : ''}"><span class="rk-av-n">Relance ${a.etape}<small>${esc(dateH(a.quand))}</small></span>
+            ${ecrit ? `<label class="rk-av-s"><span class="sr-only">Remise de la relance ${a.etape}</span><select data-rk-offre="${a.i}">${rkOptionsOffre(a, d.listes, p.marge)}</select></label>` : `<b class="rk-av-o">${esc(a.nom)}</b>`}
+            ${a.perso ? `<span class="rk-av-g">choisie pour ce client · réglage général : ${esc(a.general)}${ecrit ? ` <button type="button" class="lien" data-rk-gen="${a.i}">↺ revenir au réglage général</button>` : ''}</span>` : `<span class="rk-av-g">réglage général</span>`}</div>`).join('')}</div>` : ''}
           ${ouvert ? `<div class="rk-det"><ul>${p.resume.map(x => `<li>${x.photo ? `<img src="${esc(x.photo)}" alt="">` : '<span class="noimg"></span>'}<span>${esc(x.titre)}<small>${esc(String(x.qte || ''))} ${esc(x.unite || '')}</small></span><b>${x.totalCents == null ? 'Sur devis' : euros(x.totalCents)}</b></li>`).join('')}</ul><p class="muted sm">Lien envoyé au client pour retrouver sa sélection : <a href="${esc(p.lien)}" target="_blank" rel="noopener">${esc(p.lien)}</a></p></div>` : ''}
-          <div class="rk-p-a"><button type="button" class="btn sm ghost" data-rk-voir>${ouvert ? '▲ Masquer' : '👁 Voir la sélection'}</button>
+          <div class="rk-p-a"><a class="btn sm or" href="${A}/remarketing/${esc(p.id)}/devis" target="_blank" rel="noopener">📄 Voir son devis</a><button type="button" class="btn sm ghost" data-rk-voir>${ouvert ? '▲ Masquer' : '👁 Voir la sélection'}</button>
             ${p.clientId ? `<a class="btn sm ghost" href="#/clients/${esc(p.clientId)}">👤 Fiche client</a>` : ''}${p.demandeId ? `<a class="btn sm ghost" href="#/demandes/${esc(p.demandeId)}">📄 Voir la demande</a>` : ''}
             ${ecrit && p.statut === 'ouvert' && !p.sansRelance ? `<button type="button" class="btn sm or" data-rk-act="relancer">✉ Relancer maintenant</button><button type="button" class="btn sm ghost" data-rk-act="stop">⏸ Ne plus relancer</button>` : ''}
             ${ecrit && (p.statut === 'stop' || p.statut === 'expire') ? `<button type="button" class="btn sm ghost" data-rk-act="reprendre">▶ Reprendre les relances</button>` : ''}
@@ -446,9 +459,22 @@
     });
     $('[data-rk-jours]')?.addEventListener('change', e => { RK.jours = +e.target.value; render(); });
     $('[data-rk-filtre]')?.addEventListener('change', e => { RK.filtre = e.target.value; render(); });
+    /* remise d'une relance changée directement dans la liste */
+    const changerOffre = async (id, i, offre) => {
+      try {
+        const r = await api(A + '/remarketing/' + encodeURIComponent(id) + '/offre', { method: 'POST', body: { i, offre } });
+        toast(`Relance ${i + 1} : ${r.nom}`); RK.data = null; render();
+      } catch (err) { toast(err.message, true); RK.data = null; render(); }
+    };
+    $('.rk-liste')?.addEventListener('change', e => {
+      const sel = e.target.closest('[data-rk-offre]'); if (!sel) return;
+      const [type, v] = sel.value.split(':');
+      changerOffre(sel.closest('[data-rk]').dataset.rk, +sel.dataset.rkOffre, { type, valeur: +v || 0 });
+    });
     $('.rk-liste')?.addEventListener('click', async e => {
       const art = e.target.closest('[data-rk]'); if (!art) return;
       const id = art.dataset.rk;
+      const gen = e.target.closest('[data-rk-gen]'); if (gen) { changerOffre(id, +gen.dataset.rkGen, null); return; }
       if (e.target.closest('[data-rk-voir]')) { RK.ouvert = RK.ouvert === id ? '' : id; render(); return; }
       const b = e.target.closest('[data-rk-act]'); if (!b) return;
       const quoi = b.dataset.rkAct;
