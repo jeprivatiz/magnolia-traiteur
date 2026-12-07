@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Photos (1600 px, webp)
         run: |
-          sudo apt-get install -y -qq webp >/dev/null
+          sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq webp ffmpeg >/dev/null
           mkdir -p public/site/c/italien-buffets /tmp/src
           dl() { curl -fsSL -A "Mozilla/5.0 (magnolia-recuperation)" -o "/tmp/src/$1.jpg" "https://images.pexels.com/photos/$2/pexels-photo-$2.jpeg?auto=compress&cs=tinysrgb&w=1600" && cwebp -quiet -q 80 -resize 1400 0 "/tmp/src/$1.jpg" -o "public/site/c/italien-buffets/$1.webp" || echo "ECHEC $1 $2"; }
           dl buffet-trattoria 38376794; dl buffet-festa-toscana 8360220; dl buffet-nuit-venise 17294719; dl buffet-caprese 34307854
