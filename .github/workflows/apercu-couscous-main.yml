@@ -17,19 +17,9 @@ jobs:
         run: |
           mkdir -p apercu-cm && cd apercu-cm
           dl() { curl -fsSL -A "Mozilla/5.0" -o "$1" "$2" || echo "échec $1"; }
-          dl 8233034.mp4 https://videos.pexels.com/video-files/8233034/8233034-hd_1080_2048_25fps.mp4
-          dl 8233039.mp4 https://videos.pexels.com/video-files/8233039/8233039-hd_1080_2048_25fps.mp4
-          dl 8189762.mp4 https://videos.pexels.com/video-files/8189762/8189762-hd_2048_1080_30fps.mp4
-          dl 8189927.mp4 https://videos.pexels.com/video-files/8189927/8189927-hd_2048_1080_30fps.mp4
-          dl 8189757.mp4 https://videos.pexels.com/video-files/8189757/8189757-hd_2048_1080_30fps.mp4
-          dl 14610898.mp4 https://videos.pexels.com/video-files/14610898/14610898-hd_1920_1080_30fps.mp4
-          dl 16057793.mp4 https://videos.pexels.com/video-files/16057793/16057793-hd_1920_1080_25fps.mp4
-          dl 39963098.mp4 https://videos.pexels.com/video-files/39963098/17051772_1920_1080_50fps.mp4
-          dl 39713505.mp4 https://videos.pexels.com/video-files/39713505/16932429_1080_1920_30fps.mp4
-          dl 31560881.mp4 https://videos.pexels.com/video-files/31560881/13450707_1920_1080_60fps.mp4
-          for p in 36916123 38785621 21531388 21531369; do dl p$p.jpg "https://images.pexels.com/photos/$p/pexels-photo-$p.jpeg?auto=compress&cs=tinysrgb&w=3000"; done
+          for p in 36984667; do dl p$p.jpg "https://images.pexels.com/photos/$p/pexels-photo-$p.jpeg?auto=compress&cs=tinysrgb&w=3000"; done
           ls -la
       - name: Envoi
         run: |
           git config user.name "magnolia-bot"; git config user.email "bot@users.noreply.github.com"
-          git add apercu-cm && git commit -m "Aperçu couscous à la main (temporaire)" && git push
+          git add apercu-cm && git commit -m "Aperçu couscous photo (temporaire)" && git push
