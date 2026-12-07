@@ -746,8 +746,8 @@ const LANDINGS = {
   /* même présentation pour le chinois et le libanais (Jean-Luc, 2026-11-28) ; fournisseurs jamais nommés */
   'buffet-chinois': {
     surtitre: 'Traiteur chinois · par Magnolia Traiteur',
-    /* fond noir et blanc : cuisinier qui prépare raviolis, paniers vapeur et wok (Jean-Luc, 2026-12-07), sources data/credits-videos-chinois.md */
-    mer: { video: '/site/v/saveurs/fond-chinois.mp4', tel: '/site/v/saveurs/fond-chinois-tel.mp4', poster: '/site/v/saveurs/fond-chinois.jpg', classe: 'page-moisson' },
+    /* fond noir et blanc : marché chinois (lanternes, marmites fumantes, paniers vapeur, canards laqués) ; le cuisinier qui pétrit a été refusé par Jean-Luc (2026-12-07). Sources data/credits-videos-chinois.md */
+    mer: { video: '/site/v/saveurs/fond-chinois-marche.mp4', tel: '/site/v/saveurs/fond-chinois-marche-tel.mp4', poster: '/site/v/saveurs/fond-chinois-marche.jpg', classe: 'page-moisson' },
     instaApresUnite: true, // bandeau Instagram (6 photos) après tous les produits à l'unité, après les desserts : moins de texte avant les produits (Jean-Luc, 2026-12-04)
     composer: 'specialite', // même compositeur que le Buffet antillais, sans planteur (Jean-Luc, 2026-11-30)
     signature: 'Les saveurs de la Chine à votre table',
