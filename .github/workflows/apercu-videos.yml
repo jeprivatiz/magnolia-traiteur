@@ -1,0 +1,20 @@
+name: apercu-videos (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-uaco2m]
+    paths: [.github/workflows/apercu-videos.yml, outils-tmp/**]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/project-thread-uaco2m }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: bash outils-tmp/fond.sh
+      - run: |
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A apercu-videos public/site/v/coffrets || true
+          git commit -m "apercu videos (temporaire)" || exit 0
+          git push
