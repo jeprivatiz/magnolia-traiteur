@@ -774,6 +774,8 @@ const LANDINGS = {
   },
   'buffet-libanais': {
     surtitre: 'Traiteur libanais · par Magnolia Traiteur',
+    /* fond noir et blanc : cuisiniers libanais qui tranchent le chawarma, cuisent le pain saj, hachent le persil, grillent les brochettes, dressent les mezzés (Jean-Luc, 2026-12-07), sources data/credits-videos-libanais.md */
+    mer: { video: '/site/v/saveurs/fond-libanais.mp4', tel: '/site/v/saveurs/fond-libanais-tel.mp4', poster: '/site/v/saveurs/fond-libanais.jpg', classe: 'page-moisson' },
     instaApresUnite: true, // bandeau Instagram juste après les produits à l'unité (mezzés, plats, accompagnements, desserts) (Jean-Luc, 2026-11-30)
     composer: 'specialite', // même compositeur que le Buffet antillais, avec « Sans porc », sans planteur (Jean-Luc, 2026-11-30)
     signature: 'La générosité libanaise à votre table',
