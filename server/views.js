@@ -932,6 +932,9 @@ const LANDINGS = {
     uniteSurtitre: 'À partager', // ce sont des plateaux en assortiment pour 8 à 40 invités, pas un menu (Jean-Luc, 2026-12-05)
     uniteTitre: 'Choisissez vos plateaux pour 8 à 40 invités',
     signature: 'Le Japon à votre table',
+    /* fond « invités qui dégustent des sushis » (Jean-Luc, 2026-12-07) : baguettes, sushi trempé dans la sauce soja, noir et blanc éclairci,
+       fondus enchaînés comme /grand-large ; JAMAIS de couteau ni le sushiman du bandeau du haut (sources data/credits-videos-sushi.md) */
+    mer: { video: '/site/v/saveurs/fond-sushi.mp4', tel: '/site/v/saveurs/fond-sushi-tel.mp4', poster: '/site/v/saveurs/fond-sushi.jpg', classe: 'page-moisson' },
     defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Votre traiteur japonais sur Paris et l’Île-de-France', 'Sushis, makis et plateaux à partager', 'Livraison 7 j/7', 'Cocktails · anniversaires · séminaires · entreprises'],
     avis: ['mt_59271', 'mt_56173', 'mt_53738', 'mt_53558', 'mt_56169', 'mt_55207'],
     avisTitre: 'Ce que nos clients disent de nous',
