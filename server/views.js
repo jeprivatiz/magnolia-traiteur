@@ -1185,6 +1185,34 @@ const LANDINGS = {
     autre: ['/saveurs-du-monde', 'Découvrir aussi nos saveurs du monde'],
     fin: 'Prêt à régaler tous vos invités ?',
   },
+  /* Petits-déjeuners et pauses café en page d'arrivée Google Ads (Jean-Luc, 2026-12-07) : univers entier (adresse /petits-dejeuners),
+     bandeau photo (Pexels 27083015, homme en costume, tasse à la main devant un petit-déjeuner), et derrière toute la page
+     une vraie vidéo en gris clair (café versé, pause café d'entreprise, viennoiseries) : sources data/credits-videos-petits-dejeuners.md */
+  'petits-dejeuners': {
+    surtitre: 'Petit-déjeuner d’entreprise · par Magnolia Traiteur',
+    titre: 'Petits-déjeuners et pauses café',
+    signature: 'Bien commencer la journée de vos équipes',
+    chapo: 'Café chaud, thés, jus de fruits et viennoiseries : pour une réunion, un séminaire ou l’accueil de vos clients, livrés tôt le matin et installés avant l’arrivée de vos invités.',
+    chapoFixe: true,
+    blocTitre: 'Nos petits-déjeuners et pauses café',
+    mer: { video: '/site/v/petits-dejeuners/fond-cafe.mp4', poster: '/site/v/petits-dejeuners/fond-cafe.jpg', tel: '/site/v/petits-dejeuners/fond-cafe-tel.mp4' },
+    voir: 'Voir nos formules',
+    logos: 'Les entreprises nous font confiance',
+    chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livré tôt le matin'], ['{n}', 'formules au choix']],
+    defile: ['Plus de 800 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', 'Café, thés, jus de fruits et viennoiseries', 'Livré et installé avant vos invités', 'Réunions · séminaires · formations · accueil clients', 'Livraison 7 j/7'],
+    /* avis du site laissés par des entreprises : ponctualité, organisation, équipes (ids mt_ = data/avis-magnolia.json) */
+    avis: ['mt_59299', 'mt_56169', 'mt_41879', 'mt_26352', 'mt_28562', 'mt_45480'],
+    avisTitre: 'Ce que disent les entreprises',
+    equipe: {
+      photo: '/site/c/bandeaux-lp/petits-dejeuners-croissants.webp', format: 'paysage',
+      surtitre: 'Dès le matin',
+      titre: 'Vos invités arrivent, le café est prêt',
+      texte: ['Nous livrons tôt le matin et nous installons tout : thermos de café et d’eau chaude, sélection de thés, jus de fruits, viennoiseries, tasses et serviettes. Vos invités n’ont plus qu’à se servir.', 'Pour une réunion, une formation, un séminaire ou l’accueil de vos clients, nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
+      points: ['Livré et installé avant l’arrivée de vos invités', 'Café, thés, jus de fruits et viennoiseries', 'Facture et virement pour les entreprises', 'Devis sous 24 h, sans paiement en ligne'],
+    },
+    autre: ['/entreprises', 'Découvrir toutes nos offres pour les entreprises'],
+    fin: 'Prêt à bien commencer la journée ?',
+  },
 };
 const G_LOGO = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 /* bouton « 4,9 ★★★★★ Avis Google » des pages d'arrivée */
@@ -1246,7 +1274,7 @@ function pageLanding(c, r, x) {
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
   const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
   /* fond « ambiance mer » : vidéo fixe derrière tout le contenu ; image seule si animations réduites ou économie de données (public/js/site.js, data-mer) */
-  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}"><source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
+  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}">${L.mer.tel ? `<source src="${esc(L.mer.tel)}?v=${V}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
   const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}

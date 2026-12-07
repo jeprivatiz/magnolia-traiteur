@@ -2738,7 +2738,10 @@ html:has(body.page-mer) { background: #eef0f1; }
 .page-mer .ent-q { background: rgba(255, 255, 255, .94); }
 .page-mer .card { background: #fff; }
 .page-mer .lp-unite-h, .page-mer .lp-avis-h, .page-mer .lp-ig-h { background: rgba(255, 255, 255, .9); border-radius: var(--rayon); padding: 14px 18px; }
+/* pages à vidéo de fond qui commencent par une présentation et des vignettes (Petits-déjeuners, 2026-12-07) : carte blanche lisible */
+.page-mer .lp-top:has(.spe-intro, .spe-bloc) { background: rgba(255, 255, 255, .9); border-radius: var(--rayon); padding: clamp(18px, 3vw, 36px); margin-top: clamp(18px, 3vw, 36px); margin-bottom: clamp(18px, 3vw, 36px); }
 @media (max-width: 860px) {
+  .page-mer .lp-top:has(.spe-intro, .spe-bloc) { margin-left: 10px; margin-right: 10px; padding: 18px 14px; }
   .page-mer .p3-texte { padding: 16px 14px; }
   .page-mer .p3-photo { background: transparent; }
 }
