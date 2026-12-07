@@ -2841,3 +2841,10 @@ html:has(body.page-cave) { background: #eef0f1; }
 @media (max-width: 760px) {
   .page-cave #prestations, .page-cave main > section.wrap:not(#prestations):not(.phero) { margin-left: 10px; margin-right: 10px; padding: 16px 14px; }
 }
+
+/* ---------- Fond « apéro entre amis » derrière la page Coffrets et plateaux à partager (Jean-Luc, 2026-12-07) ----------
+   amis sur un canapé qui discutent, se servent et trinquent (sources data/credits-videos-apero-coffrets.md) ; mécanique de l'ambiance mer
+   (LANDINGS mer + classe page-apero) : les sections de coffrets et de plateaux deviennent des cartes blanches, on voit la vidéo entre elles. */
+.page-apero #prestations .spe-bloc { background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); border-radius: var(--rayon); padding: clamp(14px, 2vw, 22px) clamp(18px, 3vw, 34px) clamp(18px, 3vw, 34px); box-shadow: 0 18px 50px -28px rgba(20, 40, 50, .35); }
+.page-apero .bande-clients { background: rgba(255, 255, 255, .9); }
+@media (max-width: 760px) { .page-apero #prestations .spe-bloc { margin-left: -6px; margin-right: -6px; padding: 14px 12px 16px; } }
