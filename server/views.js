@@ -1030,6 +1030,9 @@ const LANDINGS = {
     signature: 'Le chef cuisine devant vos invités',
     chapo: 'Pizzaïolo et son four, pâtes flambées dans la meule de parmesan, barbecue, chef sushi, bar à huîtres, Saint-Jacques à la plancha : le repas devient un spectacle.',
     blocTitre: 'Nos animations salées',
+    /* fond « animation burger » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, comme /grand-large :
+       le cuisinier à la plancha devant les invités, les pains qui dorent, les burgers servis (sources data/credits-videos-burger.md) */
+    mer: { video: '/site/v/animations/fond-burger.mp4', tel: '/site/v/animations/fond-burger-tel.mp4', poster: '/site/v/animations/fond-burger.jpg' },
     voir: 'Voir nos animations',
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'en Île-de-France'], ['{n}', 'animations salées']],
@@ -1246,7 +1249,7 @@ function pageLanding(c, r, x) {
   /* logos clients et chiffres sous la bande défilante (option L.logos / L.chiffres ; {n} = nombre de prestations de la page) */
   const chiffresHtml = L.chiffres ? `<section class="chiffres wrap lp-chiffres">${L.chiffres.map(([v, t]) => { v = v.replace('{n}', String(liste.length)); return `<div><b>${esc(v)}</b>${/\/\s*5\s*$/.test(v) ? '<i class="etoiles" aria-hidden="true">★★★★★</i>' : ''}<span>${esc(t)}</span></div>`; }).join('')}</section>` : '';
   /* fond « ambiance mer » : vidéo fixe derrière tout le contenu ; image seule si animations réduites ou économie de données (public/js/site.js, data-mer) */
-  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}"><source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
+  const mer = L.mer ? `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${esc(L.mer.poster)}">${L.mer.tel ? `<source src="${esc(L.mer.tel)}?v=${V}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${esc(L.mer.video)}?v=${V}" type="video/mp4"></video></div>` : '';
   const body = `${mer}${hero}${defile}${L.logos ? bandeLogos(c, { lien: true, titre: L.logos }) : ''}${paveNoel(c, L.noel)}
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
