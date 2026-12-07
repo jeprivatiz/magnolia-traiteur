@@ -646,7 +646,8 @@ function poser(){clearTimeout(G.suite);stopEcoute();$('#gmic').classList.remove(
  $('#grep').value=G.rep[G.i]||'';majX();$('#gprec').style.visibility=G.i?'visible':'hidden';$('#gsuiv').textContent=G.i===Q.length-1?'Terminer →':'Suivant →';gmsg('');
  Array.prototype.forEach.call(document.querySelectorAll('#gpuces .puce'),function(b){b.classList.toggle('on',!!b.dataset.obs&&$('#grep').value.indexOf(b.dataset.obs)>=0)});
  if(D.clavier&&!G.mains){gmsg(D.AIDE);D.ouvrirClavier($('#grep'))}
- parler(q.dit,function(){if(!G.ouvert||D.clavier||G.mains)return;ecouter()})}
+ /* 1re question : toujours lue (Jean-Luc, 2026-12-07) ; la dictée n'est pas encore lancée, rien à couper */
+ parler(q.dit,function(){if(!G.ouvert||D.clavier||G.mains)return;ecouter()},G.i===0&&!G.relu);G.relu=true}
 /* plusieurs jours dans la réponse au jour (« lundi et mardi », « du 3 au 5 », « tout le week-end ») */
 var JRS='lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|hier|avant-hier|aujourd.hui';
 function plusieursJours(v){var t=' '+v.toLowerCase()+' ',j=(t.match(new RegExp('('+JRS+')','g'))||[]).length;
@@ -679,7 +680,7 @@ function finir(){if(window.MGVoix)MGVoix.stop();else if(window.speechSynthesis)s
   $('#gok').disabled=!!manque;$('#gmsg2').className=manque||G.plusieurs?'err':'';$('#gmsg2').textContent=manque?manque+' Touchez « Corriger sur la fiche » ou « Recommencer les questions ».':G.plusieurs?'Vous avez cité plusieurs jours : cette fiche est pour le '+dateLong(j.date)+'. Après l’enregistrement, touchez « Déclarer un autre jour » pour les suivants.':'';
   parler(manque?manque+' Corrigez sur la fiche, ou recommencez les questions.':'Voici votre fiche. '+dateLong(j.date)+', '+P.map(function(p){return 'de '+hDit(p.debut)+' à '+hDit(p.fin)}).join(', puis ')+', soit '+(P.length>1?'au total ':'')+duree(c.mins).replace(' h ',' heures ').replace(/ h$/,' heures')+'. '+(T.length?'Travail : '+T.join(', ')+'. ':libre?'Travail : '+$('#quoi').value.trim()+'. ':'')+($('#obs').value.trim()?'Observation : '+$('#obs').value.trim()+' ':'')+(G.mains?'Si tout est juste, dites valider.':'Si tout est juste, touchez Oui, enregistrer.'));
  }).catch(function(){$('#gdl').innerHTML='';$('#gmsg2').className='err';$('#gmsg2').textContent='Pas de connexion : réessayez.'})}
-function ouvrir(){G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();poser();
+function ouvrir(){G.relu=false;G.i=0;G.rep=['','','',''];G.ouvert=true;$('#guide').hidden=false;document.body.classList.add('fige');voix();poser();
  if(window.MGEcoute)MGEcoute.dispo().then(function(ok){$('#gmains').hidden=!ok})}
 /* mains libres (public/js/ecoute.js, Google) : le micro reste ouvert, « question suivante » passe à la suite, « valider » enregistre */
 G.mains=false;
