@@ -1,0 +1,28 @@
+name: apercu-videos-petits-fours (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-4obh1m]
+    paths: [.github/workflows/apercu-videos-petits-fours.yml]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p apercu-videos
+          cd apercu-videos
+          for e in \
+            6761141:25:1280_720 6761146:25:1280_720 6761149:25:1280_720 6761139:25:1280_720 \
+            6829134:25:1280_720 6829135:25:1280_720 6948636:25:1280_720 \
+            8922362:25:1366_720 8922363:25:1366_720 8922357:25:1366_720 \
+            12350362:24:1280_720 12350372:24:1280_720 6760602:25:1280_720 8503573:24:1280_720 ; do
+            id=${e%%:*}; r=${e#*:}; fps=${r%%:*}; sz=${r#*:}
+            u="https://videos.pexels.com/video-files/$id/$id-hd_${sz}_${fps}fps.mp4"
+            curl -fsSL -A "Mozilla/5.0" -o "$id.mp4" "$u" || { u2="https://videos.pexels.com/video-files/$id/$id-sd_960_540_${fps}fps.mp4"; curl -fsSL -A "Mozilla/5.0" -o "$id.mp4" "$u2" || echo "echec $id"; }
+          done
+          ls -la
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add apercu-videos && git commit -m "apercu-videos petits fours (temporaire)" && git push
