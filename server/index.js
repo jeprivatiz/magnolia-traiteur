@@ -6289,6 +6289,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* 4 menus servis à table de La carte Magnolia (Jean-Luc, 2026-12-07) : server/carte-menus.js ; prix d'achat recalculé à chaque démarrage */
   try { const CM = require('./carte-menus'); if ((await CM.creerMenusCarte(store)) | (await CM.coutsMenusCarte(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] menus de La carte Magnolia', e); }
   try { if (await require('./italien-formules').enrichirBuffetItalien(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet italien', e); }
+  /* Gamme de 4 buffets africains (Jean-Luc, 2026-12-07) : server/africain-formules.js */
+  try { if (await require('./africain-formules').gammeBuffetAfricain(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets africains', e); }
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
   try { { const SL = require('./sushi-love'); if ((await SL.sushiLove(store)) | (await SL.sushiGourmet(store)) | (await SL.photoSushiLove(store)) | (await SL.photoSushiGourmet(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] plateau Sushi Love', e); }
   try { const BL = require('./buffets-choix-libres'); if ((await BL.buffetsChoixLibres(store)) | (await BL.chinoisPortionsSansMin(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets choix libres', e); }
