@@ -830,9 +830,10 @@ const LANDINGS = {
     fin: 'Prêt à régaler vos invités ?',
   },
   'buffet-africain': {
-    /* fond vidéo « cuisinier africain qui travaille ses produits » (Jean-Luc, 2026-12-07 : noir et blanc, très classe, fondu enchaîné),
-       même mécanique que /grand-large ; jamais les chafing dishes du bandeau du haut ; sources data/credits-videos-cuisinier-africain.md */
-    mer: { video: '/site/v/saveurs/fond-cuisinier-africain.mp4', tel: '/site/v/saveurs/fond-cuisinier-africain-tel.mp4', poster: '/site/v/saveurs/fond-cuisinier-africain.jpg', classe: 'page-moisson' },
+    /* fond vidéo « cuisine africaine typique » (Jean-Luc, 2026-12-07 : cuisinier·ère noir·e, pas métis, scènes typiques, noir et blanc classe, fondu enchaîné) :
+       foufou pilé, beignets, poisson braisé, sauce mijotée, foyer en terre ; même mécanique que /grand-large ;
+       jamais les chafing dishes du bandeau du haut ; sources data/credits-videos-cuisine-africaine.md */
+    mer: { video: '/site/v/saveurs/fond-cuisine-africaine.mp4', tel: '/site/v/saveurs/fond-cuisine-africaine-tel.mp4', poster: '/site/v/saveurs/fond-cuisine-africaine.jpg', classe: 'page-moisson' },
     surtitre: 'Traiteur africain · par Magnolia Traiteur',
     composer: 'specialite', // même compositeur que le Buffet antillais (Buffet ou Produits à l'unité), sans planteur ni bière (Jean-Luc, 2026-11-30)
     signature: 'La chaleur de l’Afrique à votre table',
