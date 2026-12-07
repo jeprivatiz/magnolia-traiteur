@@ -2325,6 +2325,9 @@ async function createApp(opts = {}) {
   app.locals.relanceAnniv = ANNIV;
   ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
+  /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant la soirée, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
+  const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log });
+  app.locals.photoPrestaTour = PHOTO_PRESTA.tour;
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
     const vis = await visibles(req);
@@ -6687,6 +6690,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
+    setInterval(() => PHOTO_PRESTA.tour().catch(e => log.error?.('[photo prestation]', e)), 5 * 6e4).unref();
   }
 
   app.locals.store = store;
