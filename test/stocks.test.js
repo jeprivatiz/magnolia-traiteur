@@ -544,3 +544,26 @@ test('stock : indien, népalais, chinois, libanais et fruits de mer jamais dans 
     assert.ok(autres.some(p => noms.has(titre(p))), 'les autres spécialités restent');
   } finally { srv.close(); }
 });
+
+test('stock à la voix : « plateaux sucrés », « desserts », « produits salés » utilisent le classement Salé / Sucré', () => {
+  assert.equal(S.goutDe({ nom: 'Plateau de tropéziennes', categorie: 'plateauxCocktail' }), 'sucre');
+  assert.equal(S.goutDe({ nom: 'Plateau Canapé saveur évasion', categorie: 'plateauxCocktail' }), 'sale');
+  assert.equal(S.goutDe({ nom: 'Coca-Cola 1,5 L', categorie: 'soft' }), '');
+  assert.equal(S.goutDe({ nom: 'Plateau mystère', categorie: 'plateauxCocktail', gout: 'sucre' }), 'sucre');
+  const L = [
+    { id: 'tro', nom: 'Plateau de tropéziennes', categorie: 'plateauxCocktail', enStock: 2, dispo: 2, parEmpl: { 'Congel 3': 2 } },
+    { id: 'mac', nom: 'Macarons x 48', categorie: 'congele', autresCats: ['plateauxCocktail'], enStock: 1, dispo: 1, parEmpl: { 'Congel 3': 1 } },
+    { id: 'suc', nom: 'Sucre en poudre', categorie: 'cuisine', enStock: 5, dispo: 5, parEmpl: { 'Local 1': 5 } },
+    { id: 'can', nom: 'Plateau Canapé saveur évasion', categorie: 'plateauxCocktail', enStock: 3, dispo: 3, parEmpl: { 'Congel 2': 3 } },
+  ];
+  const ids = a => S.repondre(S.goutQuestion({ article: a }), L).lignes.map(l => l.id || l).sort();
+  assert.deepEqual(S.goutQuestion({ article: 'plateaux sucrés' }), { article: 'plateaux', gout: 'sucre' });
+  assert.deepEqual(ids('plateaux sucrés'), ['mac', 'tro']);
+  assert.deepEqual(ids('quels sont les produits sucres'), ['mac', 'tro']);
+  assert.deepEqual(ids('desserts'), ['mac', 'tro']);
+  assert.deepEqual(ids('les canapés salés'), ['can']);
+  assert.deepEqual(ids('plateaux salés'), ['can']);
+  /* le sucre (produit) reste un produit */
+  assert.equal(S.goutQuestion({ article: 'sucre' }).gout, undefined);
+  assert.deepEqual(ids('du sucre'), ['suc']);
+});

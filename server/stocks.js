@@ -324,6 +324,18 @@ function commandes({ devis = [], facturees = new Set(), articles = [], bons = []
 }
 
 /* état du stock du jour : une ligne par article */
+/* Salé / sucré (Jean-Luc, 2026-12-07) : choix de la fiche (gout), sinon deviné d'après le nom, pour la nourriture seulement.
+   Même liste de mots que le back-office (STK_SALE / STK_SUCRE dans public/admin/admin.js) : les deux à garder ensemble. */
+const ALIM = new Set(['congele', 'plateauxCocktail', 'traiteur', 'frais', 'epicerie', 'cuisine', 'plateaux']);
+const MOTS_SALE = /\b(foie gras|chevre|saumon|fromage|jambon|poulet|boeuf|canard|magret|crevettes?|legumes?|piment|truffe|tartufo|canapes?|wraps?|quiche|pizza|tomates?|olives?|thon|crabe|cabillaud|porc|agneau|veau|chorizo|lardons?|oeufs?|epinards?|champignons?|parmesan|mozzarella|feta|ricotta|roquefort|comte|emmental|brie|camembert|basilic|pesto|tapenade|houmous|falafels?|samoussas?|accras|nems?|sushis?|makis?|blinis?|tartare|tartines?|club|sandwichs?|bagels?|burgers?|croque|feuilletes?|gougeres?|brochettes?|krokini|sale|salee?s?|aumonieres?|escargots?|saint jacques|homard|langoustines?|caviar|anchois|sardines?|asperges?|courgettes?|aubergines?|poivrons?|oignons?|curry|pommes? de terre|frites|riz|pates|soupe|veloute|terrine|pate en croute|rillettes|charcuterie|saucisses?|merguez|kebab|tacos|fajitas|panini|focaccia|bruschetta|gaspacho|vegetarien|vege)\b/;
+const MOTS_SUCRE = /\b(chocolat|vanille|caramel|framboises?|fraises?|citron|fruits? rouges?|mangue|passion|coco|praline|nougat|meringues?|guimauves?|beignets?|crepes?|gaufres?|sorbets?|glaces?|baba|madeleines?|sables?|muffins?|donuts?|patisseries?|mignardises?|desserts?|tartes?|tartelettes?|gateaux?|cakes?|cookies?|brownies?|financiers?|eclairs?|choux|creme brulee|mousse|tiramisu|panna cotta|cheesecake|sucres?|sucree?s?|macarons?|canneles?|opera|fondants?|moelleux|pommes?|poires?|abricots?|myrtilles?|cerises?|pistache|noisettes?|amandes?|marrons?|miel|crumble|clafoutis|flan|profiteroles?|religieuses?|paris brest|millefeuilles?|entremets?|cupcakes?|bonbons?|confiseries?|viennoiseries?|croissants?|pains? au chocolat|brioches?|chouquettes?|cannoli|churros|tropeziennes?|petits? fours?|savarins?|kouign|far breton|galettes? des rois|buches?|charlottes?|bavarois|fruits?|ananas|banane|kiwi|agrumes?|orange|speculoos|nutella|praline|calissons?|dragees?|truffes? au chocolat)\b/;
+function goutDe(a = {}) {
+  if (a.gout === 'sale' || a.gout === 'sucre') return a.gout;
+  if (!(ALIM.has(a.categorie) || (a.autresCats || []).some(c => ALIM.has(c)))) return '';
+  const n = norm(a.nom || '').replace(/[^a-z0-9]+/g, ' ');
+  if (/\btruffes? au chocolat\b/.test(n)) return 'sucre';
+  return MOTS_SALE.test(n) ? 'sale' : MOTS_SUCRE.test(n) ? 'sucre' : 'sale';
+}
 function etat({ articles = [], bons = [], cmd = [] }) {
   const S = calculer(bons), res = {}, prix = {};
   for (const b of bons) if (!b.annule && b.type === 'entree') for (const l of b.lignes || []) if (l.prixHt > 0) prix[l.articleId] = l.prixHt; /* dernier prix d'achat connu */
@@ -333,7 +345,7 @@ function etat({ articles = [], bons = [], cmd = [] }) {
   return articles.filter(a => !a.masque || (S[a.id] && S[a.id].total)).map(a => {
     const x = S[a.id] || { parEmpl: {}, total: 0, client: 0 };
     const reserve = Math.round((res[a.id] || 0) * 100) / 100, dispo = Math.round((x.total - reserve) * 100) / 100;
-    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], unite: a.unite, fournisseur: a.fournisseur || '', fournisseurs: a.fournisseurs || (a.fournisseur ? [a.fournisseur] : []), photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
+    return { id: a.id, nom: a.nom, categorie: a.categorie, autresCats: a.autresCats || [], gout: goutDe(a), unite: a.unite, fournisseur: a.fournisseur || '', fournisseurs: a.fournisseurs || (a.fournisseur ? [a.fournisseur] : []), photo: a.photo || '', photoPlace: a.photoPlace || '', photosPlace: a.photosPlace || (a.photoPlace ? [a.photoPlace] : []), photoCatalogue: a.photoCatalogue || '', dateAchat: a.dateAchat || '', vu: !!S[a.id], /* au moins un bon : quantité déjà comptée ou entrée */ emplacementHabituel: a.emplacement || '', location: !!a.location, seuil: a.seuil,
       enStock: x.total, parEmpl: x.parEmpl, reserve, dispo, chezClients: x.client, alerte: !S[a.id] ? '' /* pas encore compté : pas d'alerte (Jean-Luc, 2026-12-06) */ : dispo < 0 ? 'manque' : a.seuil != null && dispo <= a.seuil ? 'bas' : '', relie: (a.produits || []).length > 0, ...(prix[a.id] ? { prixHt: prix[a.id], valeurHt: Math.round(prix[a.id] * Math.max(0, x.total) * 100) / 100 } : {}) };
   }).concat(Object.keys(S).filter(id => !vus.has(id)).map(id => ({ id, nom: id, categorie: 'autre', unite: 'unité', fournisseur: '', enStock: S[id].total, parEmpl: S[id].parEmpl, reserve: 0, dispo: S[id].total, chezClients: S[id].client, alerte: '' })));
 }
@@ -435,7 +447,7 @@ ${phrase ? `Phrase dictée (reconnaissance vocale, peut contenir des fautes) : �
 ${photos ? `${photos > 1 ? `${photos} photos jointes` : 'Une photo jointe'} : facture, bon de livraison ou bon de commande d'un fournisseur (scan ou photo de téléphone). Lis-y CHAQUE ligne de produit : c'est une ENTRÉE de stock (sauf si la phrase dit autre chose). Prends le fournisseur, la date et le numéro du document (n° de facture ou de bon de livraison, dans "numeroDoc") . Quantité = nombre d'unités livrées (colonne quantité / colis × unités si c'est clair) ; si un prix d'achat unitaire HT est lisible, mets-le dans "prixHt" (nombre en euros). Ignore les lignes de consigne, de remise, de frais de livraison et les totaux. La phrase, si elle existe, complète la photo (ex. l'emplacement : « tout au congélateur 5 »).
 ` : ''}
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"type":"entree|sortie|retour|perte|deplacement|inventaire|question","date":"AAAA-MM-JJ","fournisseur":"","numeroDoc":"","devisId":"","lignes":[{"articleId":"","nouveau":null,"qte":0,"emplacement":"","vers":"","casse":0,"prixHt":null}],"question":{"article":"","categorie":"","emplacement":"","fournisseur":""},"reponse":"phrase courte au vouvoiement, lue à voix haute (15 mots max)"}
+{"type":"entree|sortie|retour|perte|deplacement|inventaire|question","date":"AAAA-MM-JJ","fournisseur":"","numeroDoc":"","devisId":"","lignes":[{"articleId":"","nouveau":null,"qte":0,"emplacement":"","vers":"","casse":0,"prixHt":null}],"question":{"article":"","gout":"","categorie":"","emplacement":"","fournisseur":""},"reponse":"phrase courte au vouvoiement, lue à voix haute (15 mots max)"}
 
 Règles :
 - type : "entree" = achat ou livraison reçue (« on a reçu », « j'ai acheté », « livraison Metro ») ; "sortie" = produit utilisé ou parti sur une prestation ; "retour" = matériel revenu d'une prestation (« les verres de Dupont sont revenus, 3 cassés » → casse) ; "perte" = cassé, périmé, jeté ; "deplacement" = changé d'endroit (emplacement → vers) ; "inventaire" = « on a compté », « il reste exactement » ; "question" = on demande ce qu'il y a en stock (« combien il reste de Coca ? », « qu'est-ce qu'il y a dans le congélateur 4 ? ») : remplis "question" avec ce qui est demandé et laisse "lignes" vide.
@@ -443,6 +455,7 @@ Règles :
 - qte : un nombre. « deux packs de 6 » = 12 si l'unité de l'article est la bouteille. « une palette », « un carton » sans nombre de pièces : garde l'unité dite dans "nouveau.unite" ou mets la quantité en cartons si l'article est compté en cartons.
 - emplacement : si la phrase en parle, le nom EXACT d'un emplacement existant (« congèle quatre », « congélateur 4 » ou « congel 4 » = « Congel 4 » ; « frigo positif 2 » = « Frigo positif 2 ») : ${emplacements.join(', ')}. Si c'est un endroit qui n'existe pas encore, crée son nom court et propre, du plus grand au plus petit, séparé par « · » (« congélateur 14 » = « Congel 14 » ; « local 2, étagère 10 » = « Local 2 · Étagère 10 »). Sinon vide.
 - question « où est… ? », « on cherche le sel » : type "question" avec question.article = le produit cherché.
+- question sur le goût : « quels sont les plateaux sucrés ? », « les desserts », « ce qu'on a de sucré » → question.gout = "sucre" ; « les produits salés », « les canapés salés » → question.gout = "sale". Le mot sucré / salé ne va JAMAIS dans question.article (« plateaux sucrés » → article "plateau", gout "sucre" ; « desserts » → article vide, gout "sucre"). « du sucre » (le produit) reste article "sucre".
 - fournisseur : un nom de cette liste si possible : ${fournisseurs.join(', ')}. Sinon le nom entendu, ou vide.
 - prixHt : le prix d'achat HORS TAXES à l'unité s'il est dit (« à 1,20 la bouteille » = 1.2 ; « le carton de 6 à 12 euros » compté en bouteilles = 2). Sinon null.
 - date : la date dite (« hier », « lundi »), sinon aujourd'hui.
@@ -480,22 +493,35 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
   const c = cmd.find(x => x.devisId === r.devisId);
   const q = r.question || {};
   return { type, date: dateOk(r.date) ? r.date : aujourdhui, fournisseur: four(r.fournisseur), numeroDoc: s(r.numeroDoc, 40), devisId: c?.devisId || '', devisNumero: c?.numero || '', client: c?.client || '', adresse: c?.adresse || '', tel: c?.tel || '', lignes,
-    ...(type === 'question' ? { question: { article: s(q.article, 80), categorie: CAT_IDS.includes(q.categorie) ? q.categorie : '', emplacement: empl(q.emplacement), fournisseur: four(q.fournisseur) } } : {}), reponse: s(r.reponse, 200) };
+    ...(type === 'question' ? { question: goutQuestion({ article: s(q.article, 80), gout: q.gout === 'sale' || q.gout === 'sucre' ? q.gout : '', categorie: CAT_IDS.includes(q.categorie) ? q.categorie : '', emplacement: empl(q.emplacement), fournisseur: four(q.fournisseur) }) } : {}), reponse: s(r.reponse, 200) };
 }
 
 /* « dans le Frigo 4 », « au Local 2 · Étagère 10 », « sur l'Étagère 3 », « dans la Cave » */
 const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congel|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à : ' + e; };
 
+/* « plateaux sucrés », « desserts », « produits salés » restés dans l'article : on en fait le goût (le sucre, produit, reste un article) */
+function goutQuestion(q = {}) {
+  const brut = String(q.article || '').toLowerCase(), a = cle(brut);
+  /* « sucré » avec accent, ou « plateaux sucres » (un nom avant) = le goût ; « sucre », « du sucre » seul = le produit */
+  const apresNom = m => new RegExp(`\\b(?!(du|de|le|la|les|des|en|au|un|une|sans|avec)\\b)[a-z]{3,}\\s+${m}\\b`).test(a);
+  if (!q.gout) {
+    if (/sucr(é|ée|és|ées)(?![a-z])/.test(brut) || apresNom('sucree?s?') || /^(les )?desserts?$/.test(a)) q.gout = 'sucre';
+    else if (/sal(é|ée|és|ées)(?![a-z])/.test(brut) || apresNom('salee?s?')) q.gout = 'sale';
+  }
+  if (q.gout) q.article = a.replace(/\b(sucree?s?|salee?s?|produits?|choses?|articles?|desserts?|trucs?|les|des|de|du|quels?|quelles?|sont|est|ce|qu|que|on|a|il|y|nous|stock|en|dans|le|la|avons|reste|restent)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  return q;
+}
 /* question posée à la voix : la réponse vient du VRAI stock (jamais inventée par l'IA) */
 function repondre(q = {}, lignes = [], sansRepli = false) {
   let L = lignes.filter(l => l.enStock || l.chezClients || l.reserve);
   const titre = [];
-  if (q.article) { const M = cle(q.article).split(' ').filter(m => m.length > 2).map(m => m.replace(/(s|x)$/, '')); L = L.filter(l => M.every(m => cle(l.nom).split(' ').some(x => x.startsWith(m) || m.startsWith(x.replace(/(s|x)$/, ''))))); titre.push(q.article); }
+  if (q.article) { const M = cle(q.article).split(' ').filter(m => m.length > 2).map(m => m.replace(/(s|x)$/, '')); const plat = c => /^plateau/.test(c || ''); /* « les plateaux sucrés » : aussi les produits des catégories plateaux */ L = L.filter(l => M.every(m => cle(l.nom).split(' ').some(x => x.startsWith(m) || (x.length > 2 && m.startsWith(x.replace(/(s|x)$/, '')))) || (m === 'plateau' && (plat(l.categorie) || (l.autresCats || []).some(plat))))); titre.push(q.article); }
+  if (q.gout === 'sale' || q.gout === 'sucre') { L = L.filter(l => (l.gout || goutDe(l)) === q.gout && (l.categorie !== 'cuisine' || q.categorie === 'cuisine')); /* ingrédients (sucre, sel) : pas des produits sucrés / salés */ titre.push(q.gout === 'sucre' ? 'sucré' : 'salé'); }
   if (q.categorie) { L = L.filter(l => l.categorie === q.categorie); titre.push(catNom(q.categorie).toLowerCase()); }
   if (q.fournisseur) { L = L.filter(l => cle(l.fournisseur) === cle(q.fournisseur)); titre.push('de chez ' + q.fournisseur); }
   if (q.emplacement) { L = L.filter(l => (l.parEmpl || {})[q.emplacement] > 0).map(l => ({ ...l, ici: l.parEmpl[q.emplacement] })); titre.push('dans ' + q.emplacement); }
   /* « quel est le stock global ? » (Jean-Luc, 2026-12-06) : on n'énumère pas 500 produits, on demande d'abord la catégorie */
-  if (!q.article && !q.categorie && !q.fournisseur && !q.emplacement && L.length > 6) {
+  if (!q.article && !q.gout && !q.categorie && !q.fournisseur && !q.emplacement && L.length > 6) {
     const n = new Map(); for (const l of L) n.set(l.categorie || 'autre', (n.get(l.categorie || 'autre') || 0) + 1);
     const choix = CATEGORIES.filter(c => n.has(c.id)).map(c => ({ categorie: c.id, nom: c.nom, ico: c.ico, n: n.get(c.id) }));
     return { texte: `Il y a ${L.length} articles en stock. Quelle catégorie voulez-vous voir ? ${choix.map(c => c.nom.toLowerCase()).join(', ')}.`, lignes: [], choix };
@@ -1092,4 +1118,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { goutDe, goutQuestion, repondre, commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
