@@ -8882,7 +8882,13 @@
   const stkQ = (n, u) => `${stkNb(n)} ${stkU(u, n)}`;
   const stkCat = id => (STK.d?.categories || []).find(c => c.id === id) || { nom: 'Autre', ico: '📦' };
   /* listes déroulantes des endroits et fournisseurs (iPhone : la datalist ne s'affiche pas) + « ＋ Nouveau… » */
-  const stkSel = (attr, v, liste, vide) => { const L = (liste === 'four' ? STK.d.fournisseurs : STK.d.emplacements) || [], o = [...L]; v = v || ''; if (v && !o.includes(v)) o.unshift(v); return `<select ${attr} data-stk-liste="${liste}"><option value="">${esc(vide || '— Choisir —')}</option>${o.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}<option value="__neuf__">＋ ${liste === 'four' ? 'Nouveau fournisseur…' : 'Nouvel endroit…'}</option></select>`; };
+  /* unités : liste à choisir (Jean-Luc 2026-12-07), avec un libellé clair */
+  const STK_U_LIB = { 'unité': 'À l’unité', plateau: 'Par plateau', 'pièce': 'À la pièce', kg: 'En kilos (kg)', litre: 'En litres', bouteille: 'Par bouteille', carton: 'Par carton', 'boîte': 'Par boîte', sachet: 'Par sachet', paquet: 'Par paquet', lot: 'Par lot' };
+  const stkUniteNorm = u => { const t = String(u || '').trim().toLowerCase(); if (!t) return 'unité'; const L = STK.d?.unites || []; return L.find(x => x === t) || L.find(x => rechNorm(x) === rechNorm(t.replace(/(s|x)$/, ''))) || t; };
+  const stkSel = (attr, v, liste, vide) => {
+    const U = liste === 'unite', L = (U ? STK.d.unites : liste === 'four' ? STK.d.fournisseurs : STK.d.emplacements) || [], o = [...L]; v = U ? stkUniteNorm(v) : v || ''; if (v && !o.includes(v)) o.unshift(v);
+    return `<select ${attr} data-stk-liste="${liste}">${U ? '' : `<option value="">${esc(vide || '— Choisir —')}</option>`}${o.map(x => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(U ? STK_U_LIB[x] || x : x)}</option>`).join('')}<option value="__neuf__">＋ ${U ? 'Autre unité…' : liste === 'four' ? 'Nouveau fournisseur…' : 'Nouvel endroit…'}</option></select>`;
+  };
   const stkDl = () => `<datalist id="stk-empl">${STK.d.emplacements.map(e => `<option value="${esc(e)}">`).join('')}</datalist><datalist id="stk-four">${STK.d.fournisseurs.map(e => `<option value="${esc(e)}">`).join('')}</datalist>`;
   /* un produit est dans sa catégorie ET dans ses catégories en plus (autresCats) */
   const stkDans = (l, id) => { if (l.categorie === id) return true; const a = l.autresCats ? l : STK.d.articles.find(x => x.id === l.id); return !!a?.autresCats?.includes(id); };
@@ -9052,7 +9058,7 @@
     const f = STK.fiche, T = STK.d.types, t = f.type;
     const cmdOpts = STK.d.commandes.map(c => `<option value="${esc(c.devisId)}"${c.devisId === f.devisId ? ' selected' : ''}>${esc(c.numero)} · ${esc(c.client)} · ${esc(dateFr(c.date))}</option>`).join('');
     const ligne = (l, i) => `<div class="stk-l" data-i="${i}">
-      ${l.nouveau ? `<div class="stk-nv"><span class="stk-badge">🏷 Nouvel article</span><input data-k="nnom" value="${esc(l.nouveau.nom)}" aria-label="Nom du nouvel article"><select data-k="ncat" aria-label="Catégorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === l.nouveau.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select><input data-k="nunite" value="${esc(l.nouveau.unite)}" aria-label="Unité" placeholder="unité"><button type="button" class="lnk" data-k="choisir">ou choisir dans la liste</button></div>`
+      ${l.nouveau ? `<div class="stk-nv"><span class="stk-badge">🏷 Nouvel article</span><input data-k="nnom" value="${esc(l.nouveau.nom)}" aria-label="Nom du nouvel article"><select data-k="ncat" aria-label="Catégorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === l.nouveau.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select>${stkSel('data-k="nunite" aria-label="Unité"', l.nouveau.unite, 'unite')}<button type="button" class="lnk" data-k="choisir">ou choisir dans la liste</button></div>`
         : `<label class="stk-art">Article<select data-k="articleId"><option value="">— Choisir —</option>${stkArtOptions(l.articleId)}</select><button type="button" class="lnk sm" data-k="creer">+ article qui n’est pas dans la liste</button></label>`}
       <label class="stk-q">${t === 'inventaire' ? 'Quantité comptée' : 'Quantité'}<input data-k="qte" inputmode="decimal" value="${esc(stkNb(l.qte))}"></label>
       ${t === 'entree' ? `<label class="stk-q">Prix d’achat HT <small>(à l’unité)</small><input data-k="prixHt" inputmode="decimal" value="${esc(l.prixHt ? (Math.round(l.prixHt * 100) / 100).toFixed(2).replace('.', ',') : '')}"></label>` : ''}
@@ -9154,7 +9160,7 @@
     const i = document.createElement('input');
     for (const at of s.attributes) if (at.name !== 'data-stk-liste') i.setAttribute(at.name, at.value);
     i.setAttribute('data-stk-neuf', s.dataset.stkListe);
-    i.placeholder = s.dataset.stkListe === 'four' ? 'Nom du nouveau fournisseur' : 'ex. Congel 13, Local 2 étagère 4';
+    i.placeholder = s.dataset.stkListe === 'four' ? 'Nom du nouveau fournisseur' : s.dataset.stkListe === 'unite' ? 'ex. barquette, rouleau' : 'ex. Congel 13, Local 2 étagère 4';
     i.autocomplete = 'off';
     s.replaceWith(i); i.focus();
   }, true);
@@ -9178,7 +9184,7 @@
           <div class="stk-fours" data-fours><span class="stk-fours-t">Fournisseurs <small class="muted">(6 au plus ; le 1er = habituel)</small></span>${(a.fournisseurs?.length ? a.fournisseurs : [a.fournisseur || '']).map(f => stkFourLigne(f)).join('')}<button type="button" class="btn ghost sm" data-four-plus>＋ Un autre fournisseur</button></div>
           <label>Date d’achat<input type="date" data-f="dateAchat" value="${esc(a.dateAchat || '')}"></label>
           <label>Prix d’achat HT<input data-f="prixHt" inputmode="decimal" value="${a.prixHt ? esc(stkNb(a.prixHt)) : ''}" placeholder="€ l’unité"></label>
-          <label>Unité<input data-f="unite" value="${esc(a.unite || '')}"></label>
+          <label>Unité${stkSel('data-f="unite"', a.unite, 'unite')}</label>
           ${stkAlim(a) ? stkGoutChoix(a) : ''}
           <label>Alerte quand il reste<input data-f="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
         </div>
@@ -9493,7 +9499,7 @@
       <div class="stk-tete"><label>Catégorie<select data-stk-e="fc"><option value="">Toutes</option>${STK.d.categories.map(c => `<option value="${c.id}"${c.id === STK.fc ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Chercher<input type="search" data-stk-e="q" value="${esc(STK.q)}"></label><button type="button" class="btn or sm" data-stk-nouvel>+ Nouvel article</button></div>
       ${L.length ? `<p class="stk-act"><button type="button" class="btn ghost sm" data-stk-tout-cocher>☑ Tout cocher (${L.length})</button><button type="button" class="btn ghost sm" data-stk-photos-dbl>🔍 Photos en double</button></p>` : ''}
       <div class="stk-arts">${L.map(a => `<details class="stk-a" data-id="${esc(a.id)}"><summary><span class="stk-nomc">${stkX(a)}${stkVignette(a.photo, a.nom)}<span>${stkCat(a.categorie).ico} <b>${esc(a.nom)}</b></span></span><small class="muted">${esc(a.unite)}${a.fournisseur ? ' · ' + esc(a.fournisseur) : ''}${a.emplacement ? ' · 📍 ' + esc(a.emplacement) : ''}${a.produits.length ? ' · 🔗' : ''}</small></summary>
-        <div class="stk-tete"><label>Nom<input data-a="nom" value="${esc(a.nom)}"></label><label>Catégorie<select data-a="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Unité<input data-a="unite" value="${esc(a.unite)}"></label>
+        <div class="stk-tete"><label>Nom<input data-a="nom" value="${esc(a.nom)}"></label><label>Catégorie<select data-a="categorie">${STK.d.categories.map(c => `<option value="${c.id}"${c.id === a.categorie ? ' selected' : ''}>${c.ico} ${esc(c.nom)}</option>`).join('')}</select></label><label>Unité${stkSel('data-a="unite"', a.unite, 'unite')}</label>
         <label>Fournisseur habituel${stkSel('data-a="fournisseur"', a.fournisseur, 'four', '— Choisir le fournisseur —')}</label><label>Rangé d’habitude à${stkSel('data-a="emplacement"', a.emplacement, 'empl', '— Choisir l’endroit —')}</label><label>Alerte quand il reste<input data-a="seuil" inputmode="decimal" value="${a.seuil == null ? '' : esc(stkNb(a.seuil))}" placeholder="ex. 10"></label>
         <label>🔗 Fiche du catalogue<input data-a="produit" list="stk-prod" value="${esc(tp.get(a.produits[0]?.slug) || '')}" placeholder="Aucune"></label><label>1 vendu = combien d’articles ?<input data-a="facteur" inputmode="decimal" value="${esc(stkNb(a.produits[0]?.facteur || 1))}"></label>
         <label class="ck"><input type="checkbox" data-a="location"${a.location ? ' checked' : ''}> Matériel qui sort puis revient</label></div>
