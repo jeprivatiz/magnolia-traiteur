@@ -1067,6 +1067,9 @@ const LANDINGS = {
     signature: 'Le sucré en spectacle',
     chapo: 'Fontaine à chocolat, crêpes, gaufres, barbe à papa, churros, pièces montées et corbeilles de fruits : la fête se termine en beauté.',
     sections: true,
+    /* fond « barbe à papa » (Jean-Luc, 2026-12-07) : vraie vidéo en gris clair derrière toute la page, le bâton tourne et la barbe à papa
+       se forme, plans enchaînés en fondu (sources data/credits-videos-barbe-a-papa.md) ; même mécanique que la mer de /grand-large */
+    mer: { video: '/site/v/douceurs/fond-barbe.mp4', tel: '/site/v/douceurs/fond-barbe-tel.mp4', poster: '/site/v/douceurs/fond-barbe.jpg' },
     buffetsDansSections: true, // « Nos buffets » reste à sa place parmi les sections (pas en tête de page)
     uniteApresBuffets: true,
     uniteSurtitre: 'Nos douceurs',
