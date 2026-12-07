@@ -166,7 +166,7 @@
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
     ['prepa', 'Prépa de commande'],
-    ['photos', 'Photo prestation'], /* 10 photos par soirée + prime de 15 € (Jean-Luc, 2026-12-07) */
+    ['photos', 'Photo prestation'], /* 9 photos par soirée = 15 € + bonus 5 € photo de l'organisateur (Jean-Luc, 2026-12-07) */
     ['gplateaux', 'Gestion des plateaux'], /* plateaux des cocktails et buffets (Jean-Luc, 2026-12-03), même page que Prépa de commande › Plateaux */
     ['plateaux', 'Plateaux repas'], /* commandes de plateaux et qui prévenir (Jean-Luc, 2026-12-01) */
     ['promos', 'Offre promo'],
@@ -2651,7 +2651,9 @@
   const ppH = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ') : '';
   const ppDuree = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
   const ppHeure = m => { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
-  const ppEtat = B => B.acquise ? `<span class="pp-tag ok">✓ Prime de 15 € acquise${B.decision === 'accordee' ? ' (accordée à la main)' : ''}</span>` : B.etat === 'non' ? `<span class="pp-tag non">✕ Prime non acquise${B.decision === 'refusee' ? ' (refusée à la main)' : ''}</span>` : `<span class="pp-tag cours">⏳ En cours · ${B.faites}/10</span>`;
+  /* 15 € pour les 9 photos + bonus de 5 € pour la photo de l'organisateur·rice = 20 € (Jean-Luc, 2026-12-07) */
+  const ppBonus = B => B.bonus ? '<span class="pp-tag bon">⭐ + bonus 5 €</span>' : B.bonusRetard ? '<span class="pp-tag non">⭐ bonus : photo envoyée trop tard</span>' : '';
+  const ppEtat = B => (B.acquise ? `<span class="pp-tag ok">✓ Prime de 15 € acquise${B.decision === 'accordee' ? ' (accordée à la main)' : ''}</span>` : B.etat === 'non' ? `<span class="pp-tag non">✕ Prime de 15 € non acquise${B.decision === 'refusee' ? ' (refusée à la main)' : ''}</span>` : `<span class="pp-tag cours">⏳ En cours · ${B.faites}/${B.total || 9}</span>`) + ' ' + ppBonus(B) + (B.montantCents ? ` <span class="pp-tag tot">= ${fromCents(B.montantCents).replace(',00', '')} €</span>` : '');
   function ppHtml(d) {
     const p = d.photo, B = p?.bilan, gens = d.gens || [];
     const formulaire = !p || PP.form;
@@ -2661,7 +2663,7 @@
       <details class="pp-sms"><summary>Voir ou modifier le SMS</summary><textarea data-ppsms rows="4">${esc(d.sms || '')}</textarea><small class="muted">{prénom} et {lien} sont remplacés à l’envoi. Gardez {lien}.</small></details>
       <div class="row"><button type="button" class="btn vt-or" data-ppenv>📲 Envoyer le SMS avec le lien</button>${p ? '<button type="button" class="btn ghost" data-ppann>Annuler</button>' : ''}<span class="muted sm">Pas besoin de compte : un régisseur, un serveur ou un intervenant extérieur peut le faire.</span></div></div>`;
     const h = d.horaires || {};
-    const intro = `<p class="muted sm">La personne choisie reçoit un SMS avec un lien : elle a une liste de <b>10 photos</b> à faire pendant la soirée (buffet, groupe, organisateur, fin de soirée…) et les envoie <b>une par une</b> depuis son téléphone. Chaque photo arrive ici et sur votre portable. <b>Prime de 15 €</b> si les 10 photos arrivent au fil de la soirée.</p>`;
+    const intro = `<p class="muted sm">La personne choisie reçoit un SMS avec un lien : elle a une liste de <b>9 photos</b> à faire pendant la soirée (buffet, groupe, fin de soirée…) <b>+ une photo bonus</b> de l’organisateur ou de l’organisatrice, et les envoie <b>une par une</b> depuis son téléphone. Chaque photo arrive ici et sur votre portable. <b>Prime de 15 €</b> si les 9 photos arrivent au fil de la soirée, <b>+ 5 € de bonus</b> pour la photo de l’organisateur : <b>20 € en tout</b>.</p>`;
     if (!p) return intro + choix + ppRegles(h);
     const ph = p.photos || {};
     const ok = (b, t) => `<li class="${b ? 'ok' : ''}">${b ? '✓' : '○'} ${t}</li>`;
@@ -2669,12 +2671,12 @@
       <div class="pp-tete"><div><b>📲 ${esc(p.personne?.nom || '')}</b> <span class="muted">${esc(p.personne?.tel || '')}</span><br><small class="muted">Lien envoyé le ${esc(dateH(p.envoyeLe))}${p.envoyePar ? ' par ' + esc(p.envoyePar) : ''}${p.notifier?.tel ? ` · chaque photo arrive sur le ${esc(p.notifier.tel)}` : ' · aucune alerte SMS pour les photos'}</small></div>
         <div class="pp-act"><button type="button" class="btn sm" data-ppre>📲 Renvoyer le SMS</button><button type="button" class="btn ghost sm" data-ppchg>👤 Changer de personne</button><a class="btn ghost sm" href="${esc(p.galerie)}" target="_blank" rel="noopener">🖼 Galerie (comme sur votre portable)</a><a class="btn ghost sm" href="${esc(p.lien)}" target="_blank" rel="noopener">📱 Voir l’appli de la personne</a><button type="button" class="btn ghost sm" data-ppcoupe="${p.coupe ? 0 : 1}">${p.coupe ? '↺ Rouvrir le lien' : '⛔ Couper le lien'}</button></div></div>
       ${PP.form ? choix : ''}
-      <div class="pp-prime ${B.acquise ? 'ok' : B.etat === 'non' ? 'non' : ''}"><div class="pp-pm">${B.faites}<small>/10</small></div><div class="pp-pt">${ppEtat(B)}
-        <ul class="pp-cr">${ok(B.faites === 10, `10 photos faites (${B.faites}/10)`)}${ok(B.faites && !B.retards, `chaque photo envoyée moins de 30 min après avoir été prise${B.retards ? ` : <b>${B.retards} en retard</b>` : ''}`)}${ok(B.faites > 1 && B.ecartMin >= B.requisMin, `photos étalées sur la soirée : ${ppDuree(B.ecartMin)} entre la 1re et la dernière (il faut ${ppDuree(B.requisMin)})`)}</ul>
-        <div class="pp-dec"><label>Décision<select data-ppdec><option value="">Calcul automatique</option><option value="accordee"${B.decision === 'accordee' ? ' selected' : ''}>Accorder la prime quand même</option><option value="refusee"${B.decision === 'refusee' ? ' selected' : ''}>Refuser la prime</option></select></label>
-        <label class="pc-ck"><input type="checkbox" data-pppaye${B.payee ? ' checked' : ''}${B.acquise ? '' : ' disabled'}> 💶 Prime payée${B.payeeLe ? ' le ' + esc(dateFr(B.payeeLe)) : ''}</label></div></div></div>
+      <div class="pp-prime ${B.acquise ? 'ok' : B.etat === 'non' ? 'non' : ''}"><div class="pp-pm">${B.faites}<small>/${B.total || 9}</small>${B.bonusPhoto ? '<small class="pp-pmb">+ ⭐</small>' : ''}</div><div class="pp-pt">${ppEtat(B)}
+        <ul class="pp-cr">${ok(B.faites === B.total, `les ${B.total} photos de la soirée faites (${B.faites}/${B.total})`)}${ok(B.faites && !B.retards, `chaque photo envoyée moins de 30 min après avoir été prise${B.retards ? ` : <b>${B.retards} en retard</b>` : ''}`)}${ok(B.faites > 1 && B.ecartMin >= B.requisMin, `photos étalées sur la soirée : ${ppDuree(B.ecartMin)} entre la 1re et la dernière (il faut ${ppDuree(B.requisMin)})`)}<li class="${B.bonus ? 'ok' : ''}">${B.bonus ? '⭐' : '○'} <b>bonus de 5 €</b> : la photo de l’organisateur ou de l’organisatrice${B.bonusRetard ? ' : <b>envoyée trop tard</b>' : ''}</li></ul>
+        <div class="pp-dec"><label>Décision<select data-ppdec><option value="">Calcul automatique</option><option value="accordee"${B.decision === 'accordee' ? ' selected' : ''}>Accorder la prime de 15 € quand même</option><option value="refusee"${B.decision === 'refusee' ? ' selected' : ''}>Refuser la prime</option></select></label>
+        <label class="pc-ck"><input type="checkbox" data-pppaye${B.payee ? ' checked' : ''}${B.montantCents ? '' : ' disabled'}> 💶 Prime payée${B.montantCents ? ` (${fromCents(B.montantCents).replace(',00', '')} €)` : ''}${B.payeeLe ? ' le ' + esc(dateFr(B.payeeLe)) : ''}</label></div></div></div>
       <div class="pp-gal">${d.photos.map((x, i) => { const f = ph[x.cle]; const late = f && (Date.parse(f.recuLe) - Date.parse(f.prisLe || f.recuLe)) / 6e4 > 30;
-        return `<figure class="${f ? 'on' : ''}">${f ? `<a href="${esc(f.src)}" target="_blank" rel="noopener"><img src="${esc(f.src)}" alt="${esc(x.titre)}" loading="lazy"></a>` : `<div class="pp-vide">${i + 1}</div>`}<figcaption><b>${i + 1}. ${esc(x.titre)}</b>${f ? `<small>Prise à ${esc(ppH(f.prisLe))} · reçue à ${esc(ppH(f.recuLe))}${late ? ' · <span class="pp-late">en retard</span>' : ''}</small><span class="pp-fa"><a href="${esc(f.src)}" download>⬇ Télécharger</a><button type="button" class="lnk" data-ppdel="${esc(x.cle)}">✕ Retirer</button></span>` : '<small class="muted">Pas encore reçue</small>'}</figcaption></figure>`; }).join('')}</div>
+        return `<figure class="${f ? 'on' : ''}${x.bonus ? ' pp-fb' : ''}">${f ? `<a href="${esc(f.src)}" target="_blank" rel="noopener"><img src="${esc(f.src)}" alt="${esc(x.titre)}" loading="lazy"></a>` : `<div class="pp-vide">${x.bonus ? '⭐' : i + 1}</div>`}<figcaption><b>${x.bonus ? '⭐ Bonus + 5 € · ' : (i + 1) + '. '}${esc(x.titre)}</b>${f ? `<small>Prise à ${esc(ppH(f.prisLe))} · reçue à ${esc(ppH(f.recuLe))}${late ? ' · <span class="pp-late">en retard</span>' : ''}</small><span class="pp-fa"><a href="${esc(f.src)}" download>⬇ Télécharger</a><button type="button" class="lnk" data-ppdel="${esc(x.cle)}">✕ Retirer</button></span>` : '<small class="muted">Pas encore reçue</small>'}</figcaption></figure>`; }).join('')}</div>
       <div class="row">${peut('site') && B.faites ? '<button type="button" class="btn ghost" data-ppblog>📝 Faire un reportage de blog avec ces photos</button>' : ''}<span class="muted sm">Les photos sont aussi rangées dans la Médiathèque (nom « pp-… »).</span></div>
       ${ppRegles(h, p.rappels)}`;
   }
@@ -2687,7 +2689,7 @@
     let d;
     try { d = await api(A + '/photo-prestation/' + encodeURIComponent(id)); } catch (e) { z.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     PP.d = d; PP.id = id;
-    const dessiner = () => { z.innerHTML = ppHtml(PP.d); const nb = $('[data-ppnb]'); if (nb) nb.textContent = PP.d.photo ? `${PP.d.photo.bilan.faites}/10 photos` : ''; };
+    const dessiner = () => { z.innerHTML = ppHtml(PP.d); const nb = $('[data-ppnb]'); if (nb) nb.textContent = PP.d.photo ? `${PP.d.photo.bilan.recues}/10 photos` : ''; };
     dessiner();
     if (!z.dataset.lie) {
       z.dataset.lie = '1';
@@ -2718,12 +2720,12 @@
   /* écran CRM › Photo prestation : toutes les prestations photographiées, primes à payer */
   async function photos() {
     const r = await api(A + '/photo-prestation'); const L = r.liste;
-    const aPayer = L.filter(x => x.bilan.acquise && !x.bilan.payee);
+    const aPayer = L.filter(x => x.bilan.montantCents && !x.bilan.payee);
     return page('📸 Photo prestation', '<a class="btn ghost" href="#/prepa">📋 Prépa de commande</a>', `
-      <p class="muted">Pour lancer les photos d’une soirée : <b>Prépa de commande</b> › l’événement › cadre <b>📸 Photo prestation</b> (la personne est choisie parmi l’équipe du bon, ou tapée à la main). Ici, toutes les prestations photographiées et les primes de 15 €.</p>
-      <section class="box pp-sum"><div><b>${L.length}</b><small>prestation${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + x.bilan.faites, 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length}</b><small>primes acquises</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.length * r.primeCents)} €</b><small>à payer (${aPayer.length})</small></div></section>
-      <section class="box"><h2>Prestations</h2>${L.length ? `<div class="pp-liste">${L.map(x => `<a class="pp-li" href="#/prepa/${esc(encodeURIComponent(x.devisId))}"><span class="pp-ap4">${x.apercu.map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('') || '<span class="muted sm">Aucune photo</span>'}</span><span class="pp-lt"><b>${esc(x.client || '—')}</b><small>${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${x.lieu ? ' · ' + esc(x.lieu) : ''}</small><small>📲 ${esc(x.personne?.nom || '')}</small></span><span class="pp-lr">${ppEtat(x.bilan)}${x.bilan.acquise ? (x.bilan.payee ? '<small class="muted">💶 payée</small>' : '<small class="pp-late">💶 à payer</small>') : ''}</span></a>`).join('')}</div>` : '<p class="muted">Aucune prestation photographiée pour l’instant.</p>'}</section>
-      <section class="box"><h2>Les 10 photos demandées</h2><ol class="pp-ol">${r.photos.map(p => `<li><b>${esc(p.titre)}</b> <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
+      <p class="muted">Pour lancer les photos d’une soirée : <b>Prépa de commande</b> › l’événement › cadre <b>📸 Photo prestation</b> (la personne est choisie parmi l’équipe du bon, ou tapée à la main). Ici, toutes les prestations photographiées et les primes : <b>15 €</b> pour les 9 photos de la soirée <b>+ 5 € de bonus</b> pour la photo de l’organisateur ou de l’organisatrice (20 € en tout).</p>
+      <section class="box pp-sum"><div><b>${L.length}</b><small>prestation${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + (x.bilan.recues || 0), 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length} + ${L.filter(x => x.bilan.bonus).length} ⭐</b><small>primes de 15 € + bonus de 5 €</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.reduce((s, x) => s + x.bilan.montantCents, 0))} €</b><small>à payer (${aPayer.length})</small></div></section>
+      <section class="box"><h2>Prestations</h2>${L.length ? `<div class="pp-liste">${L.map(x => `<a class="pp-li" href="#/prepa/${esc(encodeURIComponent(x.devisId))}"><span class="pp-ap4">${x.apercu.map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('') || '<span class="muted sm">Aucune photo</span>'}</span><span class="pp-lt"><b>${esc(x.client || '—')}</b><small>${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${x.lieu ? ' · ' + esc(x.lieu) : ''}</small><small>📲 ${esc(x.personne?.nom || '')}</small></span><span class="pp-lr">${ppEtat(x.bilan)}${x.bilan.montantCents ? (x.bilan.payee ? '<small class="muted">💶 payée</small>' : '<small class="pp-late">💶 à payer</small>') : ''}</span></a>`).join('')}</div>` : '<p class="muted">Aucune prestation photographiée pour l’instant.</p>'}</section>
+      <section class="box"><h2>Les photos demandées : 9 + 1 bonus</h2><ol class="pp-ol">${r.photos.map(p => `<li${p.bonus ? ' class="pp-olb"' : ''}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b> <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
   }
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
