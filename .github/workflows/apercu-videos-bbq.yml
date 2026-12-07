@@ -19,8 +19,9 @@ jobs:
           4042722 https://videos.pexels.com/video-files/4042722/4042722-hd_1920_1080_24fps.mp4
           27641728 https://videos.pexels.com/video-files/27641728/12192259_1080_1920_30fps.mp4
           6204702 https://videos.pexels.com/video-files/6204702/6204702-uhd_1440_2560_25fps.mp4
+          5780542 https://videos.pexels.com/video-files/5780542/5780542-uhd_2560_1440_24fps.mp4
           L
-          while read id url; do
+          while read -u 3 id url; do
             [ -z "$id" ] && continue
             ok=0; for u in "$url" $(for r in hd_1920_1080 uhd_2560_1440 uhd_3840_2160 hd_1280_720 hd_1080_1920 uhd_1440_2560; do for f in 24 25 30 50 60; do echo "https://videos.pexels.com/video-files/$id/$id-${r}_${f}fps.mp4"; done; done); do
               c=$(curl -sSL -A "Mozilla/5.0" -o /tmp/$id.mp4 -w "%{http_code}" "$u"); echo "$id $c $u"; if [ "$c" = 200 ]; then ok=1; echo "$u" > _tmp/bbq/$id.url; break; fi; done
@@ -28,9 +29,9 @@ jobs:
             ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 /tmp/$id.mp4 > _tmp/bbq/$id.txt || true
             d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/$id.mp4 | cut -d. -f1)
             [ -z "$d" ] && continue
-            ffmpeg -v error -y -i /tmp/$id.mp4 -vf "fps=8/$d,scale=320:-2,tile=4x2" -frames:v 1 _tmp/bbq/$id.jpg || true
-            ffmpeg -v error -y -i /tmp/$id.mp4 -t 25 -an -vf "scale=-2:720,fps=30" -c:v libx264 -crf 24 -preset fast -pix_fmt yuv420p _tmp/bbq/$id.mp4 || true
-          done < /tmp/l.txt
+            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -vf "fps=8/$d,scale=320:-2,tile=4x2" -frames:v 1 _tmp/bbq/$id.jpg || true
+            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -t 25 -an -vf "scale=-2:720,fps=30" -c:v libx264 -crf 24 -preset fast -pix_fmt yuv420p _tmp/bbq/$id.mp4 || true
+          done 3< /tmp/l.txt
           ls -la _tmp/bbq
       - run: |
           git config user.name "github-actions" && git config user.email "actions@github.com"
