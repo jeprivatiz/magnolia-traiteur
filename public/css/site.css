@@ -2710,6 +2710,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .cf-vedette .cf-prix small, .cf-vedette .cf-prix span { color: rgba(255, 255, 255, .75); }
 .cf-vedette .cf-cases div { background: #fff; color: var(--encre); }
 .cf-vedette .cf-badge { background: var(--or); color: #fff; }
+.cf-vedette .cf-b h3 .formule { color: rgba(255, 255, 255, .8); } /* menus de La carte Magnolia : formule lisible sur la carte verte */
 @media (max-width: 560px) { .cf-grid { grid-template-columns: 1fr; } .cf-b h3 { font-size: 1.45rem; } }
 .credit-ph { font-size: .72rem; color: var(--gris); margin: 8px 0 0; line-height: 1.4; }
 .cf-poids { margin: 14px 0 0; font-size: .92rem; color: var(--vert, #1f3a2e); }

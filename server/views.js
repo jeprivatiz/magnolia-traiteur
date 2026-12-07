@@ -971,6 +971,8 @@ const LANDINGS = {
     signature: 'Les grands classiques français, servis à votre table',
     chapo: 'Entrées, plats, fromages et desserts de la tradition française, cuisinés dans notre laboratoire et commandés à la portion, dès 5 parts.',
     sections: true, // les sections de la rubrique (sectionsRub) au lieu d'un seul bloc de formules
+    /* 4 menus servis à table en grandes cartes en tête de page (Jean-Luc, 2026-12-07, server/carte-menus.js) */
+    formules: true, formulesTitre: 'Nos menus servis à table', formulesMot: ['menu', 'menus'], formulesTexte: 'servis à table, le même menu pour tous vos invités',
     /* fond « service à table » (Jean-Luc, 2026-12-07) : vraie vidéo de serveurs qui servent des invités à table, en gris clair derrière toute la page
        (même mécanique que la mer de /grand-large ; sources data/credits-videos-carte-magnolia.md) */
     mer: { video: '/site/v/carte/fond-service.mp4', tel: '/site/v/carte/fond-service-tel.mp4', poster: '/site/v/carte/fond-service.jpg' },
@@ -1295,7 +1297,7 @@ function pageLanding(c, r, x) {
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
-  const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} formules · tarifs TTC</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
+  const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
     : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
