@@ -1378,6 +1378,8 @@ ${require('./blog-pages').blocSpecialite(c, x)}
 const LP_PLATEAUX = {
   surtitre: 'Plateaux repas · Essonne (91), Paris et Île-de-France',
   signature: 'Le déjeuner de bureau, livré et à déguster', /* Jean-Luc, 2026-12-03 */
+  /* présentation sous le titre (Jean-Luc, 2026-12-07) : bols kraft éco-responsables, micro-ondes, parts généreuses */
+  bols: 'Livrés dans des bols kraft éco-responsables, qui passent au micro-ondes, avec des parts généreusement servies.',
   defile: ['★★★★★ 4,9/5 sur Google', 'Plateaux chinois, antillais, indien et libanais faits maison', 'Livraison offerte à 8 km dès 3 plateaux', 'Commandez la veille avant midi pour le lendemain', 'Livré le matin, entre 10 h et 12 h', 'Massy · Palaiseau · Saclay · Courtabœuf · Les Ulis · Orsay', 'Réunions · séminaires · formations'],
   atouts: [
     ['🚚', 'Livraison offerte', 'Dès 3 plateaux ou 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
@@ -1484,6 +1486,7 @@ function pagePlateaux(c, r) {
   const prixMin = Math.min(...liste.filter(p => /plateau/i.test(p.unite || '') && +p.prixCents > 0 && !p.rupture).map(p => +p.prixCents)); const prixMinOk = isFinite(prixMin) ? prixMin : 0;
   const hero = `<section class="phero land lp-hero lpv">${mediaV}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(r.titrePage || r.nom)}</h1><p class="phero-sig">${esc(L.signature)}</p>
+    <p class="lp-bols"><span aria-hidden="true">🌿</span> ${esc(L.bols)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}${prixMinOk ? `<p class="lp-livr lp-prix">À partir de ${esc(euros(prixMinOk))} le plateau</p>` : ''}<p class="lp-livr lp-cmdmin">Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux ou 100 €</p><p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
