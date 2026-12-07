@@ -580,3 +580,12 @@ test('salé / sucré : baklavas, canelés, petits fours, mirlitons sucrés ; avi
   assert.match(S.promptGout(L), /a \| Symphonie \| Metro \| congele/);
   assert.deepEqual(S.lireGout({ a: 'sucre', b: 'sale', z: 'sucre', c: 'bof' }, L), { a: 'sucre', b: 'sale' });
 });
+
+test('unités du stock : une seule forme (« Plateaux » = « plateau », « kilos » = « kg »)', () => {
+  const u = S.uniteNorm;
+  assert.equal(u('Plateaux'), 'plateau'); assert.equal(u(' plateau '), 'plateau'); assert.equal(u('par plateau'), 'plateau');
+  assert.equal(u('Kilos'), 'kg'); assert.equal(u('kg'), 'kg'); assert.equal(u('L'), 'litre'); assert.equal(u('Litres'), 'litre');
+  assert.equal(u(''), 'unité'); assert.equal(u('Unités'), 'unité'); assert.equal(u('à l’unité'), 'unité'); assert.equal(u('Pièces'), 'pièce');
+  assert.equal(u('Bouteilles'), 'bouteille'); assert.equal(u('Barquette'), 'barquette');
+  assert.equal(S.nettoyerArticle({ nom: 'X', unite: 'Plateaux' }).unite, 'plateau');
+});

@@ -72,6 +72,18 @@ const cleEmpl = t => cle(String(t || '').replace(/n°\s*/gi, ' ')).replace(/\b(n
 const idDe = t => cle(t).replace(/ /g, '-').slice(0, 60) || 'article';
 /* « 3 bouteilles », « 1 bouteille », abréviations laissées telles quelles */
 const unitePl = (u, n) => { u = s(u, 30) || 'unité'; return Number(n) > 1 && !/[sx]$|\.$|^(kg|g|l|cl|ml)$/i.test(u) ? u.replace(/^(\S+)/, m => m + (/(eau|au)$/.test(m) ? 'x' : 's')) : u; };
+/* unités du stock (Jean-Luc 2026-12-07 : « plateau », « Plateaux »… tapés à la main faisaient des doublons) :
+   une liste à choisir ; tout ce qui est tapé est ramené à la forme simple (minuscule, singulier, kg, litre) */
+const UNITES_STOCK = ['unité', 'plateau', 'pièce', 'kg', 'litre', 'bouteille', 'carton', 'boîte', 'sachet', 'paquet', 'lot'];
+const UNITES_SYN = { u: 'unité', unite: 'unité', unites: 'unité', unité: 'unité', unités: 'unité', piece: 'pièce', pieces: 'pièce', pièces: 'pièce', pce: 'pièce', pcs: 'pièce', plateaux: 'plateau', plateaus: 'plateau', kilo: 'kg', kilos: 'kg', kgs: 'kg', kilogramme: 'kg', kilogrammes: 'kg', l: 'litre', litres: 'litre', lt: 'litre', boite: 'boîte', boites: 'boîte', boîtes: 'boîte', bouteilles: 'bouteille', btl: 'bouteille', cartons: 'carton', sachets: 'sachet', paquets: 'paquet', lots: 'lot' };
+function uniteNorm(u) {
+  const t = String(u || '').trim().replace(/\s+/g, ' ').replace(/^(par|à l'|à l’|a l'|a l’|en|au|à la|a la)\s*/i, '').toLowerCase().slice(0, 30);
+  if (!t) return 'unité';
+  if (UNITES_SYN[t]) return UNITES_SYN[t];
+  if (UNITES_STOCK.includes(t)) return t;
+  const sg = t.replace(/(s|x)$/, ''); const k = UNITES_STOCK.find(x => norm(x) === norm(sg) || norm(x) === norm(t));
+  return k || t;
+}
 const qteTxt = (n, u) => `${nb(n)} ${unitePl(u, n)}`;
 
 /* ---------- articles ---------- */
@@ -96,7 +108,7 @@ function nettoyerArticle(a = {}, id) {
   const places = [...new Set((Array.isArray(a.photosPlace) ? a.photosPlace : [a.photoPlace]).filter(photoOk).map(u => s(u, 400)))].slice(0, PLACES_MAX);
   const produits = INTERNES.includes(categorie) ? [] : (Array.isArray(a.produits) ? a.produits : []).map(x => ({ slug: s(x?.slug, 160), facteur: qteOk(x?.facteur) || 1 })).filter(x => x.slug).slice(0, 20);
   return {
-    id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, ...(autres.length ? { autresCats: autres } : {}), unite: s(a.unite, 30) || 'unité',
+    id: id || a.id || idDe(a.nom), nom: s(a.nom, 140) || 'Article sans nom', categorie, ...(autres.length ? { autresCats: autres } : {}), unite: uniteNorm(s(a.unite, 30)),
     fournisseur: fours[0] || '', ...(fours.length > 1 ? { fournisseurs: fours } : {}), emplacement: s(a.emplacement, 60), seuil: qteOk(a.seuil),
     location: INTERNES.includes(categorie) ? false : categorie === 'materiel' ? a.location !== false : !!a.location, ...(dateOk(a.dateAchat) ? { dateAchat: a.dateAchat } : {}), produits, ...(a.origine ? { origine: s(a.origine, 40) } : {}),
     ...(qteOk(a.prixHt) > 0 ? { prixHt: qteOk(a.prixHt) } : {}), ...(a.gout === 'sale' || a.gout === 'sucre' ? { gout: a.gout } : {}), ...(s(a.remarque, 600) ? { remarque: s(a.remarque, 600) } : {}), ...(photoOk(a.photoCatalogue) ? { photoCatalogue: s(a.photoCatalogue, 400) } : {}),
@@ -949,10 +961,14 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     classerGout().catch(e => log.error?.('[stocks] salé/sucré', e.message));
     if (await gourmandingCongel3()) { /* rangés une fois */ }
     await frigosPositifs();
+    if (!(await store.get('_migr/stockUnites1'))) { /* une fois : unités en double harmonisées (« Plateaux » → « plateau ») */
+      let n = 0; for (const a of await articles()) { const u = uniteNorm(a.unite); if (u !== a.unite) { await store.set('stockArticles/' + a.id, { ...a, unite: u }); n++; } }
+      await store.set('_migr/stockUnites1', { at: new Date().toISOString(), n }); if (n) log.info?.(`[stocks] unités harmonisées : ${n}`);
+    }
     let x = await contexte();
     if (await sortiesAuto(x)) x = await contexte();
     const lignes = etat({ articles: x.art, bons: x.bons, cmd: x.cmd });
-    res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro(), photosAuto: ((await store.get('stock/photosAuto')) || {}).poses || [] });
+    res.set('Cache-Control', 'no-store').json({ unites: (() => { const n = {}; for (const a of x.art) if (!a.masque) { const u = uniteNorm(a.unite); n[u] = (n[u] || 0) + 1; } return [...new Set([...UNITES_STOCK, ...Object.keys(n).filter(u => n[u] >= 3).sort((a, b) => n[b] - n[a])])]; })(), /* la liste : les unités prévues + celles d'au moins 3 produits (la valeur d'un produit reste toujours affichée) */ aujourdhui: aujourdhui(), categories: CATEGORIES, types: TYPES, emplacements: x.R.emplacements, infosEmpl: await infosEmpl(), effaces: Object.entries((await effaces()).ids).map(([id, nom]) => ({ id, nom })), fournisseurs: x.R.fournisseurs.concat(x.art.flatMap(a => a.fournisseurs || [a.fournisseur]).filter((f, i, L) => f && L.indexOf(f) === i && !x.R.fournisseurs.some(y => cle(y) === cle(f)))), smsAlerte: x.R.smsAlerte, debut: x.R.debut, articles: x.art, etat: lignes, commandes: x.cmd, bons: x.bons.slice(-300).reverse().map(resume), iaActive: !!ia.actif, voixPro: voixPro(), photosAuto: ((await store.get('stock/photosAuto')) || {}).poses || [] });
   }));
   /* phrase dite → proposition à vérifier (rien n'est enregistré) ; une question reçoit sa réponse tout de suite */
   const essais = new Map();
@@ -1164,4 +1180,4 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }));
 }
 
-module.exports = { promptGout, lireGout, goutDe, goutQuestion, repondre, commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
+module.exports = { uniteNorm, UNITES_STOCK, promptGout, lireGout, goutDe, goutQuestion, repondre, commandeExterieure, FRIGOS_POSITIFS, estGourmanding, cleEmpl, routes, photosAuto, produitGourmanding, motsSig, doublonBon, plateauAssortiment, estPlateauAssortiment, photosFournisseur, photoGourmanding, photosPlateauxMetro, photoMetro, CATEGORIES, CAT_IDS, catNom, EMPLACEMENTS, FOURNISSEURS, NON_RANGE, TYPES, nettoyerArticle, articlesDepuisCatalogue, categorieBoisson, calculer, besoinsDevis, commandeFerme, commandes, etat, grouper, preparerBon, bonSortieCommande, bonRetourCommande, articlesProches, promptDictee, nomEmplacement, nouveauxEmplacements, aOuDans, lireDictee, repondre, documentBon, documentEtat, qteTxt, idDe, dateOk };
