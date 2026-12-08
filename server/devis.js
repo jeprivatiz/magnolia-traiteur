@@ -173,7 +173,7 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
     }
     if (l.pack?.id) {
       const pk = (tarifs.packs || []).find(x => x.id === l.pack.id);
-      if (pk) out.push({ designation: pk.label, detail: pk.detail, qte: l.pack.nb || l.qte, unite: 'personne', puCents: pk.prixCents, coutCents: null, tva: 20 });
+      if (pk) out.push({ designation: pk.label, detail: pk.detail, qte: l.pack.nb || l.qte, unite: 'personne', puCents: pk.prixCents, coutCents: pk.coutCents ?? null, tva: 20 });
     }
   }
   /* offre promo en euros (« 20 € offerts dès 300 € ») : une ligne en négatif, hors remise globale */
