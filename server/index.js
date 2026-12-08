@@ -6214,7 +6214,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const retire = new Set(ret.map(x => x.id)), etats = new Map((await store.list('prepasEtat')).map(x => [x.id, x.data || {}]));
     const facDe = new Map(), regDe = new Map(), payeeDe = new Set(); for (const f of fa.map(x => x.data).filter(f => f?.devisId && f.type !== 'avoir' && !f.annuleeParAvoir)) { facDe.set(f.devisId, f.numero); const e = FAC.etat(f); regDe.set(f.devisId, (regDe.get(f.devisId) || 0) + (e.regleCents || 0)); if (e.payee && f.type !== 'acompte') payeeDe.add(f.devisId); }
     /* « Payé » / « À régler » (Jean-Luc, 2026-12-03) : le paiement ne décide pas de l'arrivée dans la liste, il est seulement affiché */
-    const paiementPrepa = d => { const ttc = totaux(d).ttcCents, reste = Math.max(0, ttc - (regDe.get(d.id) || 0)); return d.regle || d.commandeDirecte?.payeLe || payeeDe.has(d.id) || (ttc > 0 && reste === 0) ? { paye: true } : { paye: false, resteCents: reste, partiel: reste < ttc }; };
+    /* 4 états (Jean-Luc, 2026-12-08) : ✅ Payé · Acompte reçu + Solde à devoir · Aucun règlement (+ « payé après la livraison » si coché) */
+    const paiementPrepa = d => {
+      const ttc = totaux(d).ttcCents, recu = regDe.get(d.id) || 0, reste = Math.max(0, ttc - recu), apres = !!d.payeApres;
+      if (d.regle || d.commandeDirecte?.payeLe || payeeDe.has(d.id) || (ttc > 0 && reste === 0)) return { paye: true, etat: 'paye' };
+      return recu > 0 ? { paye: false, etat: 'acompte', recuCents: recu, resteCents: reste, partiel: true, apres } : { paye: false, etat: 'aucun', recuCents: 0, resteCents: reste, partiel: false, apres };
+    };
     const demSt = new Map(dem.map(x => [x.data?.id || x.id, x.data?.statut]));
     const bonDe = new Map(bons.map(b => [b.id, b.data]));
     const L = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(d => !vis || vis.devis.has(d.id)).filter(d => d.statut !== 'refuse').map(d => {
