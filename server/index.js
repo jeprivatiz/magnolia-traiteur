@@ -4076,17 +4076,19 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const d = await store.get('demandes/' + req.params.id);
     if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
     const texte = s(req.body?.texte, 2000).trim(), par = req.ctx.name || req.ctx.email || '', now = new Date().toISOString();
-    if (!texte && d.statut === 'discussion') return res.status(400).json({ error: 'Écrivez ou dictez où vous en êtes avec le client.' });
-    if (['termine'].includes(d.statut)) return res.status(400).json({ error: 'Cet événement est terminé.' });
-    let x = { ...d, observations: [...(d.observations || []), ...(texte ? [{ id: rid(6), at: now, par, texte }] : [])] };
-    if (d.statut !== 'discussion') x = { ...x, statut: 'discussion', ...(d.statut === 'refuse' ? { reactiveeLe: now, motifRefus: '' } : {}), historique: [...(d.historique || []), { at: now, statut: 'discussion', par }] };
-    x = priseDe(x, par, 'en discussion');
+    /* même fenêtre sur « Accord client » (Jean-Luc, 2026-12-08) : comment et quand le client va régler */
+    const etape = req.body?.etape === 'accord' ? 'accord' : 'discussion', deja = etape === 'accord' ? ['accord', 'reserve', 'termine'].includes(d.statut) : d.statut === 'discussion';
+    if (!texte && deja) return res.status(400).json({ error: etape === 'accord' ? 'Écrivez ou dictez comment le client va régler.' : 'Écrivez ou dictez où vous en êtes avec le client.' });
+    if (d.statut === 'termine' && etape === 'discussion') return res.status(400).json({ error: 'Cet événement est terminé.' });
+    let x = { ...d, observations: [...(d.observations || []), ...(texte ? [{ id: rid(6), at: now, par, texte, etape }] : [])] };
+    if (!deja) x = { ...x, statut: etape, ...(d.statut === 'refuse' ? { reactiveeLe: now, motifRefus: '' } : {}), historique: [...(d.historique || []), { at: now, statut: etape, par }] };
+    x = priseDe(x, par, etape === 'accord' ? 'accord client' : 'en discussion');
     await store.set('demandes/' + d.id, x);
     if (texte && d.clientId) {
       const c = await store.get('clients/' + d.clientId);
-      if (c) await store.set('clients/' + d.clientId, { ...c, derniereActivite: now, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: '💬 En discussion : ' + texte, par }] });
+      if (c) await store.set('clients/' + d.clientId, { ...c, derniereActivite: now, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: (etape === 'accord' ? '✅ Accord client : ' : '💬 En discussion : ') + texte, par }] });
     }
-    audit(req.ctx, 'en discussion', 'demandes/' + d.id, texte.slice(0, 80));
+    audit(req.ctx, etape === 'accord' ? 'accord client' : 'en discussion', 'demandes/' + d.id, texte.slice(0, 80));
     let rappel = null;
     if (texte) {
       if (ia.actif) { try { rappel = DISC.nettoyerRappel(IA.json(await ia.demander(DISC.promptRappel(texte), { effort: 'low', maxTokens: 1500 }))); } catch (e) { log.warn?.('[discussion] IA', e.message); rappel = DISC.lireRappel(texte); } }
