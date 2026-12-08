@@ -24,9 +24,9 @@ const ELEMENTS = [
   ['Entrée', 'Salade de chou croquante, carottes et sésame, sauce au vinaigre de riz', 150,
     [['Chou blanc émincé', 80, 'g', 120], ['Chou rouge émincé', 20, 'g', 150], ['Carottes en julienne', 30, 'g', 120], ['Sauce vinaigre de riz, huile de sésame et sucre', 17, 'ml', 650], ['Graines de sésame grillées', 2, 'g', 800], ['Coriandre fraîche', 1, 'g', 2500]],
     'Émincer finement les choux, carottes en julienne. Mélanger, parsemer de sésame et de coriandre ; sauce à part en ramequin fermé (le chou reste croquant).'],
-  ['12 dim sum vapeur', '3 har gow aux crevettes, 3 siu mai au porc et aux crevettes, 2 brioches vapeur au porc laqué, 2 raviolis au poulet et à la ciboulette, 2 raviolis aux légumes', 330,
-    [['Har gow (ravioli de crevettes, 22 g)', 3, 'pièce', 32], ['Siu mai porc-crevettes (25 g)', 3, 'pièce', 28], ['Char siu bao, brioche vapeur au porc laqué (45 g)', 2, 'pièce', 45], ['Ravioli poulet-ciboulette (25 g)', 2, 'pièce', 25], ['Ravioli aux légumes (25 g)', 2, 'pièce', 20]],
-    'Cuire les dim sum surgelés 8 à 10 minutes à la vapeur (brioches 12 minutes), sur papier perforé. Refroidir rapidement en cellule (+3 °C en moins de 2 h). Ranger les 12 pièces sans qu’elles se touchent dans le bol kraft micro-ondable, sur une feuille de papier cuisson.'],
+  ['14 dim sum vapeur', '3 har gow aux crevettes, 3 siu mai au porc et aux crevettes, 2 brioches vapeur au porc laqué, 3 raviolis au poulet et à la ciboulette, 3 raviolis aux légumes', 380,
+    [['Har gow (ravioli de crevettes, 22 g)', 3, 'pièce', 32], ['Siu mai porc-crevettes (25 g)', 3, 'pièce', 28], ['Char siu bao, brioche vapeur au porc laqué (45 g)', 2, 'pièce', 45], ['Ravioli poulet-ciboulette (25 g)', 3, 'pièce', 25], ['Ravioli aux légumes (25 g)', 3, 'pièce', 20]],
+    'Cuire les dim sum surgelés 8 à 10 minutes à la vapeur (brioches 12 minutes), sur papier perforé. Refroidir rapidement en cellule (+3 °C en moins de 2 h). Ranger les 14 pièces sans qu’elles se touchent dans le bol kraft micro-ondable, sur une feuille de papier cuisson.'],
   ['Sauces', 'Sauce soja, vinaigre noir au gingembre et huile pimentée', 45,
     [['Sauce soja', 20, 'ml', 350], ['Vinaigre noir de Chinkiang et gingembre en julienne', 15, 'ml', 500], ['Huile pimentée', 10, 'ml', 1200]],
     'En trois ramequins fermés.'],
@@ -45,7 +45,7 @@ function ficheTechnique(emballage = FT.EMBALLAGE_PLATEAU) {
     conservation: 'Entre 0 °C et +3 °C, du laboratoire jusqu’à la livraison. À réchauffer chez le client : bol des dim sum 2 minutes au micro-ondes, couvercle retiré, avec une cuillère à soupe d’eau. À consommer le jour de la livraison.',
     assemblage: [
       'Travailler sur un plan de travail propre et désinfecté, avec gants et charlotte.',
-      'Cuire les dim sum à la vapeur par fournées, refroidir en cellule, puis peser : 12 pièces par plateau (3 har gow, 3 siu mai, 2 brioches, 2 raviolis poulet, 2 raviolis légumes).',
+      'Cuire les dim sum à la vapeur par fournées, refroidir en cellule, puis peser : 14 pièces par plateau (3 har gow, 3 siu mai, 2 brioches, 3 raviolis poulet, 3 raviolis légumes).',
       'Dresser les dim sum dans le bol kraft micro-ondable, la salade de chou dans son bol kraft, les perles de coco en caissettes.',
       'Ajouter les trois sauces en ramequins fermés et les accessoires : ' + ACCESSOIRES.charAt(0).toLowerCase() + ACCESSOIRES.slice(1),
       'Fermer le plateau et coller l’étiquette : nom du plateau, « À réchauffer », date de fabrication, date limite, allergènes.',
@@ -57,7 +57,7 @@ function ficheTechnique(emballage = FT.EMBALLAGE_PLATEAU) {
 const coutHt = () => { const c = FT.calculs(ficheTechnique(), { prixCents: PRIX, tva: 10 }); return c.matiere + c.emballage; };
 const poidsTotal = () => ELEMENTS.reduce((t, e) => t + e[2], 0);
 
-const EXTRAIT = '12 dim sum vapeur : har gow, siu mai, brioches au porc laqué, raviolis au poulet et aux légumes · Salade de chou · 3 perles de coco.';
+const EXTRAIT = '14 dim sum vapeur : har gow, siu mai, brioches au porc laqué, raviolis au poulet et aux légumes · Salade de chou · 3 perles de coco.';
 const PHOTOS = [
   { src: DOSSIER + 'har-gow-vapeur.webp', alt: 'Har gow aux crevettes fumants dans leur panier vapeur en bambou' },
   { src: DOSSIER + 'siu-mai-panier.webp', alt: 'Siu mai au porc et aux crevettes dans un panier vapeur' },
@@ -84,7 +84,7 @@ async function creerPlateauDimSum(store) {
       sousPhoto: ['Un déjeuner 100 % vapeur, comme dans une maison de thé de Hong Kong :', '',
         '**🔥 ' + PR.MENTION_MICRO_ONDES + '.**', '',
         `- **Entrée** : salade de chou croquante, carottes et sésame, sauce au vinaigre de riz (${g(150)})`,
-        `- **12 dim sum vapeur** : 3 har gow aux crevettes, 3 siu mai au porc et aux crevettes, 2 brioches vapeur au porc laqué (char siu bao), 2 raviolis au poulet et à la ciboulette, 2 raviolis aux légumes (${g(330)})`,
+        `- **14 dim sum vapeur** : 3 har gow aux crevettes, 3 siu mai au porc et aux crevettes, 2 brioches vapeur au porc laqué (char siu bao), 3 raviolis au poulet et à la ciboulette, 3 raviolis aux légumes (${g(380)})`,
         '- **Dessert** : 3 perles de coco, petits gâteaux de riz gluant cuits à la vapeur (105 g)',
         '- **Sauces** : sauce soja, vinaigre noir au gingembre et huile pimentée, chacune dans son petit pot',
         ...boissons, '',
@@ -103,4 +103,33 @@ async function creerPlateauDimSum(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX, ELEMENTS, PHOTOS, ficheTechnique, coutHt, poidsTotal, creerPlateauDimSum };
+/* Jean-Luc, 2026-12-08 : « c'est 14 dim sum et non pas 12 » : 3 raviolis au poulet et 3 raviolis aux légumes (au lieu de 2 + 2).
+   Corrige une fois la fiche déjà en ligne (textes, prix d'achat, fiche technique) ; prix de vente inchangé. */
+function vers14(t) {
+  return String(t).replace(/12 dim sum/g, '14 dim sum').replace(/12 pièces/g, '14 pièces')
+    .replace(/2 raviolis au poulet/g, '3 raviolis au poulet').replace(/2 raviolis aux légumes/g, '3 raviolis aux légumes')
+    .replace(/2 raviolis poulet, 2 raviolis légumes/g, '3 raviolis poulet, 3 raviolis légumes')
+    .replace(/(aux légumes \()330 g\)/g, '$1380 g)').replace(/Environ (\d+) g par plateau/, (m, n) => `Environ ${Number(n) + 50} g par plateau`);
+}
+const v14 = x => typeof x === 'string' ? vers14(x) : Array.isArray(x) ? x.map(v14) : x;
+async function dimSum14(store) {
+  if (await store.get('_migr/plateauDimSum14')) return false;
+  const p = await store.get('produits/' + SLUG), now = new Date().toISOString();
+  if (p && JSON.stringify(p).includes('12 dim sum')) await store.set('produits/' + SLUG, { ...p, extrait: v14(p.extrait), description: v14(p.description), sousPhoto: v14(p.sousPhoto),
+    coutCents: Math.round(coutHt() * 1.1), updatedAt: now });
+  const f = await store.get('fichesTechniques/' + SLUG);
+  if (f && JSON.stringify(f).includes('12 dim sum')) {
+    const neuve = ficheTechnique(f.emballageCents ?? FT.EMBALLAGE_PLATEAU);
+    const elements = (f.elements || []).map(e => {
+      if (!/dim sum/i.test(e.titre || '')) return e;
+      const n = neuve.elements.find(x => /dim sum/i.test(x.titre));
+      return { ...e, titre: n.titre, nom: n.nom, grammes: n.grammes, preparation: n.preparation,
+        ingredients: (e.ingredients || []).map(i => /^Ravioli/.test(i.nom) ? { ...i, qte: 3 } : i) };
+    });
+    await store.set('fichesTechniques/' + SLUG, { ...f, elements, assemblage: v14(f.assemblage), majLe: now });
+  }
+  await store.set('_migr/plateauDimSum14', { at: now });
+  return !!p;
+}
+
+module.exports = { SLUG, NOM, PRIX, ELEMENTS, PHOTOS, ficheTechnique, coutHt, poidsTotal, creerPlateauDimSum, dimSum14, vers14 };
