@@ -801,8 +801,13 @@
     const nb = (sauf, f) => G.filter(p => passe(p, sauf) && f(p)).length;
     const bulle = (attr, k, t, on, n) => `<button type="button" class="pl-b${on ? ' on' : ''}${n ? '' : ' vide'}" aria-pressed="${on}" data-${attr}="${esc(k)}">${esc(t)} <small>${n}</small></button>`;
     const spes = [...new Set(G.map(p => p.specialite).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-    const L = G.filter(p => passe(p)).sort((a, b) => ({ vente: 0, rupture: 1, masque: 2 }[a.etat] - { vente: 0, rupture: 1, masque: 2 }[b.etat]));
-    const actifs = F.etat !== 'site' || F.type || F.reg.length || F.temp || F.spe || F.q;
+    /* tri par prix croissant / décroissant (Jean-Luc, 2026-12-08) ; sinon en vente, puis rupture, puis masqués */
+    const rangEtat = p => ({ vente: 0, rupture: 1, masque: 2 }[p.etat] ?? 3), prix = p => p.prixCents == null ? null : Number(p.prixCents);
+    const L = G.filter(p => passe(p)).sort((a, b) => {
+      if (F.tri === 'asc' || F.tri === 'desc') { const x = prix(a), y = prix(b); if (x == null || y == null) return (x == null) - (y == null); return (F.tri === 'asc' ? x - y : y - x) || rangEtat(a) - rangEtat(b); }
+      return rangEtat(a) - rangEtat(b);
+    });
+    const actifs = F.etat !== 'site' || F.type || F.reg.length || F.temp || F.spe || F.q || F.tri;
     const chip = (p, k, t, on) => ed ? `<button type="button" class="pl-tag${on ? ' on' : ''}" data-plgtag="${k}" title="${on ? 'Retirer' : 'Ajouter'} l’étiquette « ${esc(t.replace(/^\S+ /, ''))} »">${esc(t)}</button>` : on ? `<span class="pl-tag on">${esc(t)}</span>` : '';
     const carte = p => `<div class="pl-vit-i${p.etat !== 'vente' ? ' off' : ''}${p.etat === 'masque' ? ' masque' : ''}" data-plgs="${esc(p.slug)}">
         <a class="pl-g-ph" href="#/catalogue/${esc(p.id)}" title="Ouvrir la fiche du plateau (contenu, photos, prix)">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="pl-vit-ph"></span>'}</a>
@@ -818,6 +823,7 @@
         <div class="plg-l"><span class="plg-t">Régime</span>${PLG_REG.map(([k, t, f]) => bulle('plgr', k, t, F.reg.includes(k), nb('reg', f))).join('')}</div>
         <div class="plg-l"><span class="plg-t">Service</span>${PLG_TEMP.map(([k, t]) => bulle('plgt', k, t, F.temp === k, nb('temp', p => p.temp === k))).join('')}</div>
         <div class="plg-l"><span class="plg-t">Spécialité</span>${spes.map(k => bulle('plgsp', k, plgMaj(k), F.spe === k, nb('spe', p => p.specialite === k))).join('')}</div>
+        <div class="plg-l"><span class="plg-t">Trier par</span>${[['asc', '💶 Prix croissant ↑'], ['desc', '💶 Prix décroissant ↓']].map(([k, t]) => `<button type="button" class="pl-b${F.tri === k ? ' on' : ''}" aria-pressed="${F.tri === k}" data-plgtri="${k}">${t}</button>`).join('')}</div>
 </div>
       <div class="pl-vit-l">${L.map(carte).join('') || `<p class="muted">Aucun plateau ne correspond à ce choix.${F.reg.includes('casher') && !G.some(p => p.casher) ? ' Aucun plateau n’est encore casher : ouvrez la fiche d’un plateau certifié (ou créez-le avec « + Nouveau plateau ») et cochez « Casher ».' : ''}</p>`}</div>`;
     const q = $('[data-plgq]', box);
@@ -1637,6 +1643,7 @@
         if (d.plgty) { F.type = F.type === d.plgty ? '' : d.plgty; return plGestRendre(); }
         if (d.plgt) { F.temp = F.temp === d.plgt ? '' : d.plgt; return plGestRendre(); }
         if (d.plgsp) { F.spe = F.spe === d.plgsp ? '' : d.plgsp; return plGestRendre(); }
+        if (d.plgtri) { F.tri = F.tri === d.plgtri ? '' : d.plgtri; return plGestRendre(); }
         if (b.hasAttribute('data-plgraz')) { PL.gf = null; return plGestRendre(); }
         const sl = b.closest('[data-plgs]')?.dataset.plgs, p = sl && gp(sl);
         try {
