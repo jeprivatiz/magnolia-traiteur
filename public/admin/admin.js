@@ -4181,12 +4181,12 @@
       return `<button type="button" class="qs-obs${k === 'accord' ? ' acc' : ''}" data-qobs="${o.d.id}" data-etape="${k}" title="Voir et ajouter des notes"><span class="qs-obs-i" aria-hidden="true">${k === 'accord' ? '✅' : '💬'}</span><span class="qs-obs-t"><em>${k === 'accord' ? 'Accord client · règlement' : 'En discussion'}</em><b>${esc(x.texte.length > 180 ? x.texte.slice(0, 180) + '…' : x.texte)}</b><small>${esc(dateH(x.at))}${x.par ? ' · ' + esc(x.par) : ''}${ll.length > 1 ? ` · ${ll.length} notes` : ''}</small></span><span class="qs-obs-go">+ Ajouter</span></button>`; }).join('');
   }
   const JOUR_LONG = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  function ouvrirDiscussion(x, etape = 'discussion') {
+  function ouvrirDiscussion(x, etape = 'discussion', apres) {
     const acc = etape === 'accord', nom = x.d.contact?.nom || 'le client', enCours = acc ? ['accord', 'reserve', 'termine'].includes(x.d.statut) : x.d.statut === 'discussion';
     const obs = (x.d.observations || []).filter(y => (y.etape === 'accord') === acc).reverse();
     const m = document.createElement('div'); m.className = 'modal df-modal disc-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     let fini = false;
-    const fermer = async () => { m.remove(); if (fini) { const [dem, devisL] = await Promise.all([api(A + '/demandes'), api(A + '/devis')]); cache.devisL = devisL; cache.demTout = dem; cache.opps = dem.filter(y => y.type !== 'contact').map(y => opportunite(y, devisL)); suiviDessin(); } };
+    const fermer = async () => { m.remove(); if (fini && apres) return apres(); if (fini) { const [dem, devisL] = await Promise.all([api(A + '/demandes'), api(A + '/devis')]); cache.devisL = devisL; cache.demTout = dem; cache.opps = dem.filter(y => y.type !== 'contact').map(y => opportunite(y, devisL)); suiviDessin(); } };
     m.innerHTML = `<div class="modal-in disc-in${acc ? ' acc' : ''}"><div class="bh"><h2>${acc ? `✅ Accord de ${esc(nom)} : comment va-t-il régler ?` : `💬 Où en êtes-vous avec ${esc(nom)} ?`}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
       <p class="muted sm">${acc ? (enCours ? 'Le client a donné son accord.' : 'La fiche passe en « Accord client » et le compteur jusqu’à la réservation démarre.') + ' Écrivez ou dictez avec le micro 🎤 : comment et quand il paie (virement, espèces, chèque…), ce qu’il attend de vous.'
         : (enCours ? `En discussion depuis le ${esc(dateH(x.at('discussion')))}.` : 'La fiche passe « En discussion » et le chronomètre démarre.') + ' Écrivez ou dictez avec le micro 🎤 : sur quoi vous discutez, ce que le client veut changer, quand le rappeler.'}</p>
@@ -4224,7 +4224,7 @@
     });
     m.addEventListener('click', async e => {
       if (e.target === m || e.target.closest('[data-x]')) return fermer();
-      if (e.target.closest('[data-discsort]')) { m.remove(); const avant = acc && x.at('discussion') ? 'discussion' : x.relances.length ? 'relance' : x.envoyeLe ? 'devis_envoye' : 'demande'; return majDemande(x.d.id, d => ({ ...d, statut: avant }), 'Étape : ' + STATUTS[avant]); }
+      if (e.target.closest('[data-discsort]')) { m.remove(); const avant = acc && x.at('discussion') ? 'discussion' : x.relances.length ? 'relance' : x.envoyeLe ? 'devis_envoye' : 'demande'; return majDemande(x.d.id, d => ({ ...d, statut: avant }), 'Étape : ' + STATUTS[avant]).then(() => apres?.()); }
       const go = e.target.closest('[data-discrdv]'); if (!go) return;
       const date = $('[name=date]', res).value, heure = $('[name=heure]', res).value, type = $('[name=type]', res).value;
       if (!date || !heure) return toast('Choisissez la date et l’heure du rappel.', true);
@@ -4685,6 +4685,22 @@
   document.addEventListener('click', e => { if (e.target.closest('[data-aiq]')) commandeIa(); });
 
   /* ---------- devis ---------- */
+  const DVP = { d1: '', d2: '' }; /* période de création choisie dans la liste des devis (gardée en changeant d'écran) */
+  const jourIso = x => { const t = new Date(x); return isNaN(t) ? '' : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+  const dvRaccourcis = () => { const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+    return [['tout', 'Tout', '', ''], ['mois', 'Ce mois', jourIso(new Date(y, m, 1)), jourIso(new Date(y, m + 1, 0))], ['mprec', 'Mois dernier', jourIso(new Date(y, m - 1, 1)), jourIso(new Date(y, m, 0))], ['an', 'Cette année', jourIso(new Date(y, 0, 1)), jourIso(new Date(y, 11, 31))], ['aprec', 'Année dernière', jourIso(new Date(y - 1, 0, 1)), jourIso(new Date(y - 1, 11, 31))]]; };
+  /* totaux de la liste affichée (période + commercial), pour les stats — 🔒 équipe seulement */
+  const dvTotaux = (list, qui) => {
+    const c = list.map(d => chiffres(d)), sum = (L, f) => L.reduce((t, x) => t + (f(x) || 0), 0);
+    const ht = sum(c, x => x.ht), mg = sum(c, x => x.marge), partiel = c.some(x => x.ttc && (x.marge == null || x.manq.length));
+    const sg = list.map((d, i) => d.statut === 'accepte' ? c[i] : null).filter(Boolean);
+    const pct = (a, b) => b ? String(Math.round(1000 * a / b) / 10).replace('.', ',') + ' %' : '—';
+    const per = DVP.d1 || DVP.d2 ? `créés ${DVP.d1 ? 'du ' + dateFr(DVP.d1) : ''} ${DVP.d2 ? 'au ' + dateFr(DVP.d2) : 'à aujourd’hui'}` : 'depuis le début';
+    return `<div class="dv-tot" title="🔒 Visible seulement par l’équipe"><p class="dv-tot-t">📊 Statistiques · ${esc(qui === '—' ? 'Sans commercial' : qui || 'Toute l’équipe')} · devis ${per}</p><div class="dv-tot-g">
+      <div><small>Devis</small><b>${list.length}</b></div><div><small>Total HT</small><b>${euros(ht)}</b></div><div><small>Total TTC</small><b>${euros(sum(c, x => x.ttc))}</b></div>
+      <div><small>Marge HT${partiel ? ' *' : ''}</small><b>${euros(mg)}</b><i>${pct(mg, ht)}</i></div>
+      <div class="ok"><small>Signés</small><b>${sg.length}</b><i>${pct(sg.length, list.length)} des devis</i></div><div class="ok"><small>Signés HT</small><b>${euros(sum(sg, x => x.ht))}</b><i>${euros(sum(sg, x => x.ttc))} TTC</i></div></div>${partiel ? '<p class="muted sm">* Marge partielle : certains produits n’ont pas de prix d’achat (point d’exclamation rouge sur la ligne).</p>' : ''}</div>`;
+  };
   async function devis(id) {
     if (id === 'nouveau') { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: {} }); location.replace('#/devis/' + r.id + (/[?&]anciens=1/.test(location.hash) ? '?anciens=1' : '')); return ''; }
     if (id) return devisEdit(id);
@@ -4696,15 +4712,20 @@
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     const noms = [...new Set([...commerciaux(), ...tous.map(comDe)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const qui = SV.o && (SV.o === '—' || noms.includes(SV.o)) ? SV.o : '';
-    const list = tous.filter(d => !qui || (qui === '—' ? !comDe(d) : comDe(d) === qui)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    /* période de création « Du … Au … » (Jean-Luc, 2026-12-08 : stats de date à date, combinées avec le commercial) */
+    const dans = d => { const j = jourIso(d.createdAt); return (!DVP.d1 || j >= DVP.d1) && (!DVP.d2 || j <= DVP.d2); };
+    const list = tous.filter(d => (!qui || (qui === '—' ? !comDe(d) : comDe(d) === qui)) && dans(d)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const effacable = d => d.statut !== 'accepte';
-    const filtre = `<div class="dv-who"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-dvcom aria-label="Choisir le commercial"><option value=""${!qui ? ' selected' : ''}>Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${qui === '—' ? ' selected' : ''}>Sans commercial</option></select></label><span class="muted sm">${list.length} devis${qui ? ` · ${euros(list.reduce((t, d) => t + tot(d).ttc, 0))} TTC` : ''}</span></div>`;
-    if (tous.length && !list.length) return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', filtre + '<div class="vide"><p>Aucun devis pour ce commercial.</p></div>');
-    return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', list.length ? `${filtre}<div class="row sel-bar">${peut('effacerDevis') ? '<button type="button" class="btn danger sm" data-effacer disabled>🗑 Effacer</button>' : ''}<span class="muted sm" data-nbsel>Cochez les devis à effacer.</span></div><div class="table dvl"><table><thead><tr><th class="ck"><input type="checkbox" data-tout aria-label="Tout cocher" title="Tout cocher"></th><th>N°</th><th>Client</th><th>Nature de l’événement</th><th>Date</th><th class="n">Personnes</th><th>Commercial</th><th class="n">Montants 🔒</th><th>Statut</th><th>Vu par le client</th></tr></thead><tbody>
+    const rac = dvRaccourcis(), choisi = rac.find(([, , a, b]) => a === DVP.d1 && b === DVP.d2);
+    const filtre = `<div class="dv-who"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-dvcom aria-label="Choisir le commercial"><option value=""${!qui ? ' selected' : ''}>Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${qui === '—' ? ' selected' : ''}>Sans commercial</option></select></label></div>
+      <div class="dv-who dv-per"><span class="qs-olab">Date de création</span><span class="qs-dates">du <input type="date" data-dvd="d1" value="${esc(DVP.d1)}" aria-label="Créés à partir du"> au <input type="date" data-dvd="d2" value="${esc(DVP.d2)}" aria-label="Créés jusqu’au"></span>${rac.map(([k, l]) => `<button type="button" class="qs-own-b${choisi && choisi[0] === k ? ' on' : ''}" data-dvp="${k}">${l}</button>`).join('')}</div>
+      ${dvTotaux(list, qui)}`;
+    if (tous.length && !list.length) return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', filtre + `<div class="vide"><p>Aucun devis${DVP.d1 || DVP.d2 ? ' créé sur cette période' : ''}${qui ? ' pour ce commercial' : ''}.</p></div>`);
+    return page('Devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', list.length ? `${filtre}${peut('effacerDevis') ? `<div class="row sel-bar"><button type="button" class="btn ghost sm" data-toutb>☑ Tout cocher</button><button type="button" class="btn danger sm" data-effacer disabled>🗑 Effacer</button><span class="muted sm" data-nbsel>Cochez les devis à effacer (les devis signés 🔒 ne peuvent pas l’être).</span></div>` : ''}<div class="table dvl"><table><thead><tr><th class="ck">${peut('effacerDevis') ? '<label class="ck-tout" title="Cocher tous les devis effaçables de la liste"><input type="checkbox" data-tout aria-label="Tout cocher"><span>Tout</span></label>' : ''}</th><th>N°</th><th class="dv-cree-h">Date de création</th><th>Client</th><th>Nature de l’événement</th><th>Date</th><th class="n">Personnes</th><th>Commercial</th><th class="n">Montants 🔒</th><th>Statut</th><th>Vu par le client</th></tr></thead><tbody>
       ${list.map(d => { /* sur téléphone : carte compacte (lignes « dv-meta » et « dv-pied », cachées sur ordinateur) ; jamais de « — » vide */
         const ev = d.evenement || {}, meta = [ev.type ? esc(ev.type) : '', ev.date ? '📅 ' + dateFr(ev.date) : '', ev.invites ? '👥 ' + esc(ev.invites) + ' pers.' : ''].filter(Boolean);
-        const pied = [comDe(d) ? '👤 ' + esc(comDe(d)) : d.auto ? '<span class="pill ia-pill">✨ IA</span>' : '', d.vuLe ? '👁 Vu le ' + dateH(d.vuLe) : ''].filter(Boolean);
-        return `<tr data-href="#/devis/${d.id}"><td class="ck">${effacable(d) ? `<input type="checkbox" data-sel="${esc(d.id)}" data-num="${esc(d.numero)}" data-st="${esc(d.statut)}" aria-label="Sélectionner ${esc(d.numero)}">` : '<span title="Devis signé : ne peut pas être effacé">🔒</span>'}</td><td class="nw dv-num"><b>${esc(d.numero)}</b>${d.modele ? ' <span title="Modèle de l’équipe">⭐</span>' : ''}${(d.commentaires || []).length ? ` <span title="${d.commentaires.length} commentaire(s) du client">💬</span>` : ''}</td><td class="dv-cli">${esc(d.clientNom)}${canalDe(d) ? `<small>${pillSource(canalDe(d))}</small>` : ''}</td><td class="dv-x">${esc(d.evenement?.type || '—')}</td><td class="nw dv-x">${d.evenement?.date ? dateFr(d.evenement.date) : '—'}</td><td class="n nw dv-x">${d.evenement?.invites ? esc(d.evenement.invites) + ' pers.' : '—'}</td><td class="dv-x">${comDe(d) ? esc(comDe(d)) : d.auto ? '<span class="pill ia-pill" title="Devis créé et envoyé automatiquement par l’IA">✨ IA</span>' : '—'}</td><td class="k4c">${k4Html(chiffres(d), '#/devis/' + d.id)}</td><td class="dv-st"><span class="pill d-${d.statut}">${DSTAT[d.statut]}</span></td><td class="dv-vu">${d.vuLe ? dateH(d.vuLe) : '—'}</td>${meta.length ? `<td class="dv-meta">${meta.map(x => `<span>${x}</span>`).join('')}</td>` : ''}${pied.length ? `<td class="dv-pied">${pied.map(x => `<span>${x}</span>`).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun devis.</p><p class="muted">Créez un devis depuis une demande (les lignes sont reprises) ou partez d’un devis vierge.</p></div>');
+        const pied = ['🕓 Créé le ' + dateFr(d.createdAt), comDe(d) ? '👤 ' + esc(comDe(d)) : d.auto ? '<span class="pill ia-pill">✨ IA</span>' : '', d.vuLe ? '👁 Vu le ' + dateH(d.vuLe) : ''].filter(Boolean);
+        return `<tr data-href="#/devis/${d.id}"><td class="ck">${effacable(d) && peut('effacerDevis') ? `<input type="checkbox" data-sel="${esc(d.id)}" data-num="${esc(d.numero)}" data-st="${esc(d.statut)}" aria-label="Sélectionner ${esc(d.numero)}">` : '<span title="Devis signé : ne peut pas être effacé">🔒</span>'}</td><td class="nw dv-num"><b>${esc(d.numero)}</b>${d.modele ? ' <span title="Modèle de l’équipe">⭐</span>' : ''}${(d.commentaires || []).length ? ` <span title="${d.commentaires.length} commentaire(s) du client">💬</span>` : ''}</td><td class="nw dv-x dv-cree" title="${esc(dateH(d.createdAt))}">${dateFr(d.createdAt)}</td><td class="dv-cli">${esc(d.clientNom)}${canalDe(d) ? `<small>${pillSource(canalDe(d))}</small>` : ''}</td><td class="dv-x">${esc(d.evenement?.type || '—')}</td><td class="nw dv-x">${d.evenement?.date ? dateFr(d.evenement.date) : '—'}</td><td class="n nw dv-x">${d.evenement?.invites ? esc(d.evenement.invites) + ' pers.' : '—'}</td><td class="dv-x">${comDe(d) ? esc(comDe(d)) : d.auto ? '<span class="pill ia-pill" title="Devis créé et envoyé automatiquement par l’IA">✨ IA</span>' : '—'}</td><td class="k4c">${k4Html(chiffres(d), '#/devis/' + d.id)}</td><td class="dv-st"><span class="pill d-${d.statut}">${DSTAT[d.statut]}</span></td><td class="dv-vu">${d.vuLe ? dateH(d.vuLe) : '—'}</td>${meta.length ? `<td class="dv-meta">${meta.map(x => `<span>${x}</span>`).join('')}</td>` : ''}${pied.length ? `<td class="dv-pied">${pied.map(x => `<span>${x}</span>`).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun devis.</p><p class="muted">Créez un devis depuis une demande (les lignes sont reprises) ou partez d’un devis vierge.</p></div>');
   }
   devis.after = id => {
     if (id && id !== 'nouveau') return devisEdit.after(id);
@@ -4712,9 +4733,15 @@
     $$('tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('.ck')) return; location.hash = tr.dataset.href; }));
     /* cases à cocher + « Effacer » (le devis part dans la corbeille ; signés et facturés protégés) */
     const coches = () => $$('[data-sel]').filter(x => x.checked);
-    const maj = () => { const n = coches().length; const b = $('[data-effacer]'); if (!b) return; b.disabled = !n; b.textContent = n ? `🗑 Effacer ${n} devis` : '🗑 Effacer'; $('[data-nbsel]').textContent = n ? `${n} devis coché${n > 1 ? 's' : ''}` : 'Cochez les devis à effacer.'; const t = $('[data-tout]'); const all = $$('[data-sel]'); t.checked = all.length > 0 && n === all.length; t.indeterminate = n > 0 && n < all.length; };
+    const maj = () => { const n = coches().length; const b = $('[data-effacer]'); if (!b) return; const all = $$('[data-sel]'), plein = all.length > 0 && n === all.length; b.disabled = !n; b.textContent = n ? `🗑 Effacer ${n} devis` : '🗑 Effacer'; $('[data-nbsel]').textContent = n ? `${n} devis coché${n > 1 ? 's' : ''}` : 'Cochez les devis à effacer (les devis signés 🔒 ne peuvent pas l’être).'; const t = $('[data-tout]'); if (t) { t.checked = plein; t.indeterminate = n > 0 && !plein; } const tb = $('[data-toutb]'); if (tb) { tb.textContent = plein ? '☐ Tout décocher' : `☑ Tout cocher (${all.length})`; tb.disabled = !all.length; } };
+    const toutCocher = v => { $$('[data-sel]').forEach(x => { x.checked = v; }); maj(); };
     $$('[data-sel]').forEach(x => x.addEventListener('change', maj));
-    $('[data-tout]')?.addEventListener('change', e => { $$('[data-sel]').forEach(x => { x.checked = e.target.checked; }); maj(); });
+    $('[data-tout]')?.addEventListener('change', e => toutCocher(e.target.checked));
+    $('[data-toutb]')?.addEventListener('click', () => { const all = $$('[data-sel]'); toutCocher(!(all.length && all.every(x => x.checked))); });
+    maj();
+    /* période de création : dates tapées ou raccourcis */
+    $$('[data-dvd]').forEach(i => i.addEventListener('change', () => { DVP[i.dataset.dvd] = i.value; render(); }));
+    $$('[data-dvp]').forEach(b => b.addEventListener('click', () => { const r = dvRaccourcis().find(x => x[0] === b.dataset.dvp); if (r) { DVP.d1 = r[2]; DVP.d2 = r[3]; render(); } }));
     $('[data-effacer]')?.addEventListener('click', async () => {
       const L = coches(); if (!L.length) return;
       const envoyes = L.filter(x => x.dataset.st !== 'brouillon').length;
@@ -5028,6 +5055,13 @@
     const [modeles, R0, tous, facsL, lieuxD] = await Promise.all([api(A + '/modeles'), cache.R ? cache.R : api(A + '/site'), api(A + '/devis'), api(A + '/actions/factures').catch(() => []), api(A + '/lieux').catch(() => [])]);
     cache.lieuxDevis = lieuxD;
     cache.R = R0; cache.tousDevis = tous;
+    /* Pavé bleu « En discussion » recopié au-dessus des lignes du devis (Jean-Luc, 2026-12-08) : il reste aussi sur la carte du Suivi client */
+    const demDv = d.demandeId ? await api(A + '/demandes/' + d.demandeId).catch(() => null) : null; cache.demDv = demDv;
+    const discDv = (demDv?.observations || []).filter(y => y.etape !== 'accord');
+    const discHtml = demDv && (discDv.length || demDv.statut === 'discussion') ? (() => { const der = discDv[discDv.length - 1];
+      return `<section class="dv-disc" data-dvdisc><div class="dv-disc-h"><span class="dv-disc-i" aria-hidden="true">💬</span><b>${demDv.statut === 'discussion' ? 'Discussion en cours' : 'Discussion avec le client'}</b>${discDv.length ? `<small>${discDv.length} note${discDv.length > 1 ? 's' : ''}</small>` : ''}<button type="button" class="btn sm dv-disc-add" data-dvdiscadd>+ Ajouter une note</button></div>
+        ${der ? `<div class="dv-disc-der"><p>${esc(der.texte)}</p><small>${esc(dateH(der.at))}${der.par ? ' · ' + esc(der.par) : ''}</small></div>` : '<p class="dv-disc-der muted sm">Aucune note pour l’instant : cliquez sur « + Ajouter une note » pour écrire ou dicter où vous en êtes.</p>'}
+        ${discDv.length > 1 ? `<details class="dv-disc-all"><summary>Voir toute la discussion (${discDv.length})</summary><ol>${discDv.slice().reverse().map(y => `<li><small>${esc(dateH(y.at))}${y.par ? ' · ' + esc(y.par) : ''}</small><p>${esc(y.texte)}</p></li>`).join('')}</ol></details>` : ''}</section>`; })() : '';
     const facsDv = facsL.filter(x => x.devisId === d.id);
     const signe = d.statut === 'accepte';
     const lock = signe && !peut('devisSignes');
@@ -5050,12 +5084,12 @@
       <section class="box"><label>Nom de la proposition <small>(facultatif, ex. « Formule buffet antillais » : affiché dans l’e-mail quand vous envoyez plusieurs devis)</small><input name="titre" value="${esc(d.titre || '')}" maxlength="120"></label><label>Texte d’introduction<textarea name="intro" rows="2">${esc(d.intro || '')}</textarea></label></section>
       ${lock ? '' : `<section class="box ia-modif"><h2>✨ Demander à l’IA de modifier ce devis</h2><p class="muted sm">Écrivez ou dictez ce qu’il faut changer, par exemple : « Supprime le DJ et mets une contorsionniste à la place », « passe à 80 invités », « ajoute 2 serveurs pendant 5 h ». L’IA vous montre les changements avant de les appliquer. Vous pouvez toujours modifier les lignes vous-même.</p>
         <textarea id="iam-t" rows="2" placeholder="Ex. : supprime le DJ et mets une contorsionniste à la place"></textarea><div class="row"><button type="button" class="btn aq-btn" data-iam>✨ Proposer la modification</button><button type="button" class="btn ghost sm" data-iam-mic>🎤 Dicter</button><span id="iam-msg" class="muted sm"></span></div><div id="iam-res"></div></section>`}
-      <section class="box" id="dvLignes"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button><button type="button" class="btn ghost sm" data-dvranger title="Regrouper les lignes sous Buffet & cocktail, Boissons, Personnel, Options, Livraison… (Observation en bas)">🗂 Ranger en sections</button></div></div>${rpHtml()}
+      ${discHtml}<section class="box" id="dvLignes"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button><button type="button" class="btn ghost sm" data-dvranger title="Regrouper les lignes sous Buffet & cocktail, Boissons, Personnel, Options, Livraison… (Observation en bas)">🗂 Ranger en sections</button></div></div>${rpHtml()}
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n mg" title="Marge de la ligne — interne, jamais montrée au client">Marge 🔒</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
-      <section class="box dph-box" id="dph"><div class="bh"><div><h2>🖼 Photos sous le devis</h2><p class="muted sm">Une grande photo et deux petites, juste après le total, sur la page du devis, le PDF et l’e-mail. Choisies automatiquement d’après les produits du devis ; cliquez sur une photo pour la changer.</p></div><label class="chk dph-on"><input type="checkbox" data-dphon ${d.photosDevis?.masque ? '' : 'checked'}${lock ? ' disabled' : ''}> Afficher les photos</label></div>
+      <section class="box dph-box" id="dph"><div class="bh"><div><h2>🖼 Photos sous le devis</h2><p class="muted sm">Une grande photo et deux petites, juste après le total, sur la page du devis, le PDF et l’e-mail. Choisies automatiquement d’après les produits du devis ; pour en changer, choisissez dans les photos des produits juste en dessous.</p></div><label class="chk dph-on"><input type="checkbox" data-dphon ${d.photosDevis?.masque ? '' : 'checked'}${lock ? ' disabled' : ''}> Afficher les photos</label></div>
         <div class="dph-zone"><div class="dph-slide" data-dphslide></div><div class="dph-side"><p class="sm" data-dphmode></p>${lock ? '' : '<button type="button" class="btn ghost sm" data-dphauto>↺ Revenir au choix automatique</button>'}</div></div>
-        <div class="dph-pick" data-dphpick hidden></div></section>
+        <div class="dph-pick" data-dphpick></div></section>
       <section class="box"><label>Conditions particulières<textarea name="conditions" rows="2">${esc(d.conditions || '')}</textarea></label></section>
       <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button><span class="muted" id="dirty"></span></div>
       </form>
@@ -5304,6 +5338,7 @@
       const st = e.target.closest('[data-ancstar]'); if (st) { const on = !st.classList.contains('on'); if (await ancStar(st.dataset.ancstar, on)) { st.classList.toggle('on', on); st.textContent = on ? '⭐' : '☆'; st.closest('.anc-c')?.classList.toggle('star', on); } }
     });
     if (boxP) { proches(); form.ev_type.addEventListener('change', proches); form.ev_invites.addEventListener('change', proches); }
+    $('[data-dvdiscadd]')?.addEventListener('click', () => cache.demDv && ouvrirDiscussion(opportunite(cache.demDv, cache.tousDevis || []), 'discussion', () => render()));
     if (/[?&]anciens=1/.test(location.hash)) { history.replaceState(null, '', '#/devis/' + id); setTimeout(() => ouvrirAnciens(), 50); }
     /* « ✏️ Modifier le devis » du Suivi client (Jean-Luc, 2026-12-08) : on arrive directement sur les lignes du devis */
     if (/[?&]lignes=1/.test(location.hash)) { history.replaceState(null, '', '#/devis/' + id); setTimeout(() => { const s = $('#dvLignes'); if (!s) return; s.scrollIntoView({ block: 'start', behavior: 'smooth' }); s.classList.add('dv-flash'); setTimeout(() => s.classList.remove('dv-flash'), 1800); }, 120); }
@@ -5365,34 +5400,58 @@
       phBox.classList.toggle('off', phD.masque);
       const sl = $('[data-dphslide]');
       sl.className = 'dph-slide n' + L.length;
-      sl.innerHTML = L.length ? L.map((x, i) => `<button type="button" class="dph-ph${i ? '' : ' g'}${phSlot === i ? ' sel' : ''}" data-dphslot="${i}"${verrou ? ' disabled' : ''}><img src="${esc(x.src)}" alt=""><span>${esc(x.titre || '')}</span><em>✎ Changer</em></button>`).join('')
+      sl.innerHTML = L.length ? L.map((x, i) => `<button type="button" class="dph-ph${i ? '' : ' g'}${phSlot === i ? ' sel' : ''}" data-dphslot="${i}"${verrou ? ' disabled' : ''}><img src="${esc(x.src)}" alt=""><span>${esc(x.titre || '')}</span><em>${['★ Principale', 'Compl. 1', 'Compl. 2'][i]}</em></button>`).join('')
         : '<p class="muted sm dph-vide">Ajoutez des produits du catalogue au devis : leurs photos apparaîtront ici.</p>';
       $('[data-dphmode]').innerHTML = phD.masque ? '🚫 <b>Pas de photos</b> sur ce devis.' : phD.choix.length ? '✋ <b>Photos choisies</b> par vous.' : '✨ <b>Choix automatique</b> : les plats du devis d’abord, les lignes les plus importantes en premier.';
       const ra = $('[data-dphauto]'); if (ra) ra.hidden = !phD.choix.length || phD.masque;
-      $$('[data-dphslot]').forEach(b => b.addEventListener('click', () => { phSlot = phSlot === +b.dataset.dphslot ? -1 : +b.dataset.dphslot; phDraw(); phPick(); }));
+      $$('[data-dphslot]').forEach(b => b.addEventListener('click', () => { phSlot = phSlot === +b.dataset.dphslot ? -1 : +b.dataset.dphslot; phDraw(); phPick(); if (phSlot >= 0) $('[data-dphpick]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }));
     };
-    const phPick = (q = '') => {
+    /* Jean-Luc, 2026-12-08 : sous la diapo, TOUJOURS visibles, toutes les photos des galeries des produits du devis
+       (filtre par produit + recherche ; la recherche fouille aussi tout le catalogue) ; sur chaque photo, 3 boutons :
+       « ★ Principale » (grande), « Compl. 1 », « Compl. 2 » (petites). Clic sur une photo de la diapo = cette place est visée. */
+    const PLACES = ['Principale', 'Compl. 1', 'Compl. 2'], PLACES_L = ['Photo principale (grande)', 'Photo complémentaire 1 (petite)', 'Photo complémentaire 2 (petite)'];
+    let phQ = '', phProd = '';
+    const phPlacer = async (src, i) => {
+      const ch = phR.montrees.map(x => x.src); while (ch.length < 3) ch.push(null);
+      const deja = ch.indexOf(src);
+      if (deja === i) { phSlot = -1; phDraw(); phPick(); return; }
+      if (deja >= 0) ch[deja] = ch[i]; /* déjà à une autre place : les deux photos échangent leur place */
+      ch[i] = src;
+      phD.choix = ch.filter(Boolean).slice(0, 3); phSlot = -1; dirty(); await majPhotos();
+      toast(`${PLACES_L[i]} changée. Pensez à enregistrer le devis.`);
+    };
+    const phPick = () => {
       const box = $('[data-dphpick]'); if (!box) return;
-      if (phSlot < 0 || phD.masque) { box.hidden = true; box.innerHTML = ''; return; }
-      const qn = sansAcc(q).trim(), vus = new Set();
-      const L = qn.length >= 2 ? (cache.produits || []).filter(p => p.statut !== 'masque' && sansAcc(titreTexte(p.titre)).includes(qn)).flatMap(p => (p.photos || []).map(ph => ({ src: ph?.src, titre: titreTexte(p.titre) }))).filter(x => x.src && !/photo-a-venir|\.svg|\/media\/capture|logo/i.test(x.src) && !vus.has(x.src) && vus.add(x.src)).slice(0, 48) : phR.candidats;
-      const cur = phR.montrees[phSlot]?.src;
+      if (phD.masque || form.classList.contains('lock')) { box.hidden = true; box.innerHTML = ''; return; }
       box.hidden = false;
-      box.innerHTML = `<div class="dph-ph-h"><b>Choisir la ${phSlot ? (phSlot === 1 ? '1re petite' : '2e petite') : 'grande'} photo</b><input type="search" data-dphq placeholder="🔍 Chercher dans tout le catalogue (ex. huîtres, champagne)" value="${esc(q)}" autocomplete="off"><button type="button" class="btn ghost sm" data-dphclose>Fermer</button></div>
-        <p class="muted sm">${qn.length >= 2 ? `${L.length} photo${L.length > 1 ? 's' : ''} trouvée${L.length > 1 ? 's' : ''} dans le catalogue` : 'Photos des produits de ce devis'} :</p>
-        <div class="dph-grid">${L.map(x => `<button type="button" class="dph-c${x.src === cur ? ' sel' : ''}" data-dphsrc="${esc(x.src)}" title="${esc(x.titre)}"><img src="${esc(x.src)}" alt="" loading="lazy"><span>${esc(x.titre)}</span></button>`).join('') || '<p class="muted sm">Aucune photo : cherchez un produit du catalogue ci-dessus.</p>'}</div>`;
+      const qn = sansAcc(phQ).trim(), mots = qn.split(/\s+/).filter(m => m.length >= 2);
+      const ok = x => !mots.length || mots.every(m => sansAcc(x.titre).includes(m));
+      const prods = []; for (const x of phR.candidats) { const e = prods.find(y => y.slug === x.produit); if (e) e.n++; else prods.push({ slug: x.produit, titre: x.titre, n: 1 }); }
+      if (phProd && !prods.some(y => y.slug === phProd)) phProd = '';
+      const L = phR.candidats.filter(x => (!phProd || x.produit === phProd) && ok(x));
+      /* recherche tapée : aussi les photos des autres produits du catalogue */
+      const dansDevis = new Set(phR.candidats.map(x => x.src)), vus = new Set();
+      const C = mots.length ? (cache.produits || []).filter(p => p.statut !== 'masque' && mots.every(m => sansAcc(titreTexte(p.titre)).includes(m)))
+        .flatMap(p => (p.photos || []).map(ph => ({ src: ph?.src, titre: titreTexte(p.titre) }))).filter(x => x.src && !dansDevis.has(x.src) && !/photo-a-venir|\.svg|\/media\/capture|logo/i.test(x.src) && !vus.has(x.src) && vus.add(x.src)).slice(0, 48) : [];
+      const pos = new Map(phR.montrees.map((x, i) => [x.src, i]));
+      const tuile = x => { const i = pos.get(x.src); return `<div class="dph-c${i != null ? ' sel' : ''}${phSlot >= 0 ? ' vise' : ''}" data-dphsrc="${esc(x.src)}"><div class="dph-im"><img src="${esc(x.src)}" alt="" loading="lazy">${i != null ? `<b class="dph-badge">${['★ Principale', 'Compl. 1', 'Compl. 2'][i]}</b>` : ''}<span>${esc(x.titre)}</span></div><div class="dph-act">${PLACES.map((t, k) => `<button type="button" data-dphput="${k}" class="${i === k ? 'on' : ''}${phSlot === k ? ' cible' : ''}" title="Mettre en ${PLACES_L[k].toLowerCase()}">${k ? '' : '★ '}${t}</button>`).join('')}</div></div>`; };
+      box.innerHTML = `<div class="dph-ph-h"><h3>📸 Photos des produits du devis <small class="muted">(${phR.candidats.length})</small></h3><input type="search" data-dphq placeholder="🔍 Chercher une photo (ex. burger, champagne, huîtres)" value="${esc(phQ)}" autocomplete="off"></div>
+        <p class="muted sm dph-aide">${phSlot >= 0 ? `👉 Cliquez sur la photo qui doit devenir la <b>${PLACES_L[phSlot].toLowerCase()}</b>. <button type="button" class="btn ghost sm" data-dphclose>Annuler</button>` : 'Toutes les photos des galeries des produits de ce devis. Sous chaque photo : <b>★ Principale</b> = la grande photo, <b>Compl. 1</b> et <b>Compl. 2</b> = les deux petites. Pour avoir plus de choix, ajoutez des photos dans la galerie du produit (Catalogue).'}</p>
+        ${prods.length > 1 ? `<div class="dph-fil"><button type="button" data-dphprod=""${phProd ? '' : ' class="on"'}>Tous les produits (${phR.candidats.length})</button>${prods.map(y => `<button type="button" data-dphprod="${esc(y.slug)}"${phProd === y.slug ? ' class="on"' : ''}>${esc(y.titre)} (${y.n})</button>`).join('')}</div>` : ''}
+        <div class="dph-grid">${L.map(tuile).join('') || `<p class="muted sm">${phR.candidats.length ? 'Aucune photo de ce devis ne correspond à la recherche.' : 'Ajoutez des produits du catalogue au devis : les photos de leurs galeries apparaîtront ici.'}</p>`}</div>
+        ${C.length ? `<p class="sm dph-cat"><b>Dans tout le catalogue</b> <small class="muted">(${C.length} photo${C.length > 1 ? 's' : ''} d’autres produits)</small></p><div class="dph-grid">${C.map(tuile).join('')}</div>` : ''}`;
       const qi = $('[data-dphq]');
-      qi.addEventListener('input', () => { clearTimeout(qi._t); qi._t = setTimeout(() => { phPick(qi.value); const n = $('[data-dphq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); });
-      $('[data-dphclose]').addEventListener('click', () => { phSlot = -1; phDraw(); phPick(); });
-      $$('[data-dphsrc]').forEach(b => b.addEventListener('click', async () => {
-        const choix = phR.montrees.map(x => x.src); choix[phSlot] = b.dataset.dphsrc;
-        phD.choix = [...new Set(choix.filter(Boolean))].slice(0, 3); phSlot = -1; dirty(); await majPhotos(); phPick();
-      }));
+      qi.addEventListener('input', () => { clearTimeout(qi._t); qi._t = setTimeout(() => { phQ = qi.value; phPick(); const n = $('[data-dphq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); });
+      $('[data-dphclose]')?.addEventListener('click', () => { phSlot = -1; phDraw(); phPick(); });
+      $$('[data-dphprod]').forEach(b => b.addEventListener('click', () => { phProd = b.dataset.dphprod; phPick(); }));
+      $$('[data-dphput]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); phPlacer(b.closest('[data-dphsrc]').dataset.dphsrc, +b.dataset.dphput); }));
+      /* une place est visée (clic sur la diapo) : un clic sur la photo suffit */
+      $$('[data-dphsrc] .dph-im').forEach(t => t.addEventListener('click', () => { if (phSlot >= 0) phPlacer(t.closest('[data-dphsrc]').dataset.dphsrc, phSlot); }));
     };
     const majPhotos = async () => {
       if (!phBox) return;
       try { phR = await api(A + '/devis-photos', { method: 'POST', body: { lignes, choix: phD.choix } }); } catch (e) { return; }
-      phDraw();
+      phDraw(); phPick();
     };
     $('[data-dphon]')?.addEventListener('change', e => { phD.masque = !e.target.checked; phSlot = -1; phDraw(); phPick(); dirty(); });
     $('[data-dphauto]')?.addEventListener('click', async () => { phD.choix = []; phSlot = -1; dirty(); await majPhotos(); phPick(); });

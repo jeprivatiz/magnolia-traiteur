@@ -3314,7 +3314,7 @@ async function createApp(opts = {}) {
     const DP = require('./devis-photos'), c = await cat.get();
     const lignes = (Array.isArray(req.body?.lignes) ? req.body.lignes : []).slice(0, 300).map(l => ({ type: l?.type, produit: s(l?.produit, 140), puCents: +l?.puCents || 0, qte: +l?.qte || 0, unite: s(l?.unite, 30), livraison: !!l?.livraison }));
     const choix = (Array.isArray(req.body?.choix) ? req.body.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3);
-    res.json({ auto: DP.auto(c, lignes), candidats: DP.candidats(c, lignes).slice(0, 60), montrees: DP.photosDuDevis(c, { lignes, photosDevis: { choix } }) });
+    res.json({ auto: DP.auto(c, lignes), candidats: DP.candidats(c, lignes).slice(0, 400), montrees: DP.photosDuDevis(c, { lignes, photosDevis: { choix } }) });
   }));
   /* e-mail de devis : la « diapo » de photos (une grande + deux petites) qui donne envie de signer (Jean-Luc, 2026-12-02) */
   function photosMailHtml(c, d) {
