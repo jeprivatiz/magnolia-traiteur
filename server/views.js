@@ -2431,7 +2431,7 @@ function espaceMotDePasse(c, { token, client, deja }) {
   return espaceAuth(c, { titre: `Bonjour ${esc(String(client.nom || '').split(' ')[0])}`, lead: deja ? 'Choisissez votre nouveau mot de passe.' : 'Créez votre mot de passe : il vous servira à chaque connexion.', inner, title: 'Mot de passe' });
 }
 
-const STATUTS = { demande: 'Demande reçue', devis_envoye: 'Devis envoyé', relance: 'Devis envoyé', accord: 'Devis accepté', reserve: 'Réservé', refuse: 'Clôturé', termine: 'Événement passé' };
+const STATUTS = { demande: 'Demande reçue', devis_envoye: 'Devis envoyé', relance: 'Devis envoyé', discussion: 'Devis envoyé', accord: 'Devis accepté', reserve: 'Réservé', refuse: 'Clôturé', termine: 'Événement passé' };
 function espace(c, { client, demandes, devis, factures, onglet = '', aMotDePasse = true }) {
   const R = c.reglages, today = new Date().toISOString().slice(0, 10);
   const expire = d => d.statut === 'envoye' && d.validiteJusquau && d.validiteJusquau < today;

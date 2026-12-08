@@ -135,7 +135,7 @@ input[type=search] { max-width: 260px; }
 .list li small { display: block; color: var(--gris); }
 
 /* étiquettes de statut */
-.st-demande { --c: var(--or); } .st-devis_envoye { --c: var(--bleu); } .st-relance { --c: var(--orange); } .st-accord { --c: var(--violet); }
+.st-demande { --c: var(--or); } .st-devis_envoye { --c: var(--bleu); } .st-relance { --c: var(--orange); } .st-discussion { --c: #2b7a8c; } .st-accord { --c: var(--violet); }
 .st-reserve { --c: var(--vert-ok); } .st-refuse { --c: var(--rouge); } .st-termine { --c: var(--gris); } .st-contact { --c: var(--gris); } .st-rdv { --c: var(--vert-2); }
 .d-brouillon { --c: var(--gris); } .d-envoye { --c: var(--bleu); } .d-accepte { --c: var(--vert-ok); } .d-refuse { --c: var(--rouge); } .d-expire { --c: var(--orange); }
 .pill { display: inline-block; font-size: .74rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; color: var(--c, var(--gris)); background: color-mix(in srgb, var(--c, var(--gris)) 13%, transparent); white-space: nowrap; letter-spacing: .01em; }
@@ -1182,12 +1182,12 @@ td.nw { white-space: nowrap; }
 .db-pipe-bar { display: flex; gap: 4px; height: 14px; border-radius: 999px; overflow: hidden; }
 .db-pipe-bar i { display: block; min-width: 10px; border-radius: 3px; }
 .db-pipe-bar i:first-child { border-radius: 999px 3px 3px 999px; } .db-pipe-bar i:last-child { border-radius: 3px 999px 999px 3px; } .db-pipe-bar i:only-child { border-radius: 999px; }
-.db-pipe-l { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.db-pipe-l { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 .db-pipe-l a { display: flex; flex-direction: column; gap: 1px; text-decoration: none; color: var(--db-soft); font-size: 12.5px; padding: 10px 12px; border-radius: 12px; background: var(--db-tint); transition: background .15s; position: relative; }
 .db-pipe-l a:hover { background: #ebe3d1; }
 .db-pipe-l a span { width: 10px; height: 10px; border-radius: 50%; position: absolute; top: 12px; right: 12px; }
 .db-pipe-l b { font: 600 24px/1.1 'Jost', system-ui, sans-serif; color: var(--db-ink); }
-.p-demande { --c: #b8955a; } .p-devis_envoye { --c: #3b6aa0; } .p-relance { --c: #d9822b; } .p-accord { --c: #7a4f9c; } .p-reserve { --c: #23704a; } .p-refuse { --c: #b8382b; } .p-vide { --c: #e9e2d2; }
+.p-demande { --c: #b8955a; } .p-devis_envoye { --c: #3b6aa0; } .p-relance { --c: #d9822b; } .p-discussion { --c: #2b7a8c; } .p-accord { --c: #7a4f9c; } .p-reserve { --c: #23704a; } .p-refuse { --c: #b8382b; } .p-vide { --c: #e9e2d2; }
 .db-pipe-bar i, .db-pipe-l a span { background: var(--c); }
 /* listes */
 .db-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
@@ -1221,7 +1221,7 @@ td.nw { white-space: nowrap; }
 
 @media (max-width: 1250px) { .db-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .db-k.db-ca { grid-column: 1 / -1; } }
 @media (min-width: 760px) and (max-width: 1250px) { .db-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .db-pipe-l { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .db-pipe-l { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .db { gap: 14px; }
   .db-hero { border-radius: 18px; min-height: 0; background-position: 0 0, 70% 50%, 0 0; background-image: linear-gradient(180deg, rgba(20, 40, 34, .35) 0%, rgba(20, 40, 34, .85) 55%, rgba(20, 40, 34, .97) 100%), url(/site/c/accueil/website-home-cocktail-20261110.webp); }
@@ -4654,3 +4654,13 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .rs-saisie textarea { width: 100%; box-sizing: border-box; border: 1px solid #c7c7cc; border-radius: 16px; padding: 9px 12px; font: 15px/1.35 -apple-system, system-ui, sans-serif; background: #fff; resize: vertical; }
 .rs-bs { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px 16px; background: #f7f7fa; }
 .rs-go { background: #34c759 !important; border-color: #34c759 !important; color: #fff !important; }
+/* « En discussion » + compteurs sur chaque étape de la frise (Jean-Luc, 2026-12-08) */
+.qs-st.disc .qs-dot{border-color:#2b7a8c}
+.qs-st.now.disc .qs-dot{background:#2b7a8c;border-color:#2b7a8c;color:#fff;font-size:11px;box-shadow:0 0 0 5px #2b7a8c26;animation:qpulse 2.4s ease-in-out infinite}
+.qs-st.done.disc .qs-dot{background:#2b7a8c;border-color:#2b7a8c}
+.qs-st.disc b,.qs-st.now.disc i{color:#1f5f6d}
+.qs-stb:has(.qs-st.now.disc){background:light-dark(#e3f1f4,#14303a);border-radius:10px}
+.qs-chrono.run{background:light-dark(#eef5ff,#16263a);border-color:light-dark(#b9cfee,#2e4a70);color:#2b5d95}
+.qs-chrono.disc{background:light-dark(#e3f1f4,#14303a);border-color:light-dark(#9fcdd8,#2b5e6b);color:#1f5f6d}
+.qs-chrono.fige{background:light-dark(#f3efe6,#2a2721);border-color:light-dark(#e2d9c6,#4a4436);color:#7a705e;font-weight:600}
+.qs-tag.t-disc{background:light-dark(#e3f1f4,#14303a);color:#1f5f6d;border-color:light-dark(#9fcdd8,#2b5e6b)}

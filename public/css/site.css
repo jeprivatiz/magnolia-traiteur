@@ -548,7 +548,7 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .lignes small { display: block; color: var(--gris); }
 .pill { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: .74rem; font-weight: 500; background: var(--creme-2); white-space: nowrap; }
 .p-accepte, .p-accord, .p-reserve { background: #dcefe3; color: #1d5b3a; }
-.p-envoye, .p-devis_envoye, .p-relance { background: #fdf0d9; color: #845a12; }
+.p-envoye, .p-devis_envoye, .p-relance, .p-discussion { background: #fdf0d9; color: #845a12; }
 .p-refuse { background: #f6dede; color: #8a2525; }
 .doc { max-width: 900px; background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: clamp(20px, 4vw, 48px); margin-top: 30px; }
 .doc-h { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--ligne); padding-bottom: 20px; margin-bottom: 20px; }
