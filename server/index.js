@@ -3244,9 +3244,9 @@ async function createApp(opts = {}) {
     const aLivraison = gardees.some(l => l.type !== 'titre' && estLivraison(l));
     let neuves = lignesDepuisDemande(demande, c, T).filter(l => !(aLivraison && estLivraison(l)));
     if (!articles.length) { /* seulement du personnel ou de la vaisselle : lignes posées sans produit d'appui */
-      if (f.serveurs) { const h = Math.max(T.personnel?.minHeures || 4, +f.heures || 0); neuves.unshift({ designation: T.personnel?.label || 'Personnel de service', detail: `${f.serveurs} pers. × ${h} h`, qte: f.serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: null, tva: 20 }); }
+      if (f.serveurs) { const h = Math.max(T.personnel?.minHeures || 4, +f.heures || 0); neuves.unshift({ designation: T.personnel?.label || 'Personnel de service', detail: `${f.serveurs} pers. × ${h} h`, qte: f.serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 }); }
       const pk = (T.packs || []).find(x => x.id === f.vaisselle);
-      if (pk && f.invites) neuves.unshift({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: pk.coutCents ?? null, tva: 20 });
+      if (pk && f.invites) neuves.unshift({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: require('./devis').achatPack(pk, c), tva: 20 });
     }
     /* salle demandée : si c'est un de nos lieux à privatiser, ligne « Privatisation » (ses 3 photos vont sur le devis) */
     let lieuTrouve = null;
@@ -7065,6 +7065,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 10 * 6e4).unref();
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
+    setTimeout(() => require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat lignes libres]', e)), 60e3).unref(); /* prix d'achat du catalogue sur les lignes libres (personnel, packs…) */
     setInterval(() => PHOTO_PRESTA.tour().catch(e => log.error?.('[photo prestation]', e)), 5 * 6e4).unref();
     setTimeout(() => PHOTO_PRESTA.completerAnciennes().then(n => n && log.log?.(`[photo prestation] ${n} photo(s) complétée(s) : client, lieu, ville`)).catch(e => log.error?.('[photo prestation] anciennes', e)), 20e3).unref();
   }

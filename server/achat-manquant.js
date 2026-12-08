@@ -48,6 +48,7 @@ async function appliquer(store, body = {}) {
     });
     if (n) { await store.set('devis/' + id, { ...v, lignes, updatedAt: now }); r.lignes += n; r.devis++; }
   }
+  if (r.fiches) r.lignes += (await completerDevis(store)).lignes; /* lignes libres du même produit (personnel, packs…) */
   if (!r.fiches && !r.lignes) return { error: 'Rien à mettre à jour : ligne introuvable.' };
   return { ok: true, ...r };
 }
@@ -79,4 +80,25 @@ async function softsAchat(store) {
   return n > 0;
 }
 
-module.exports = { appliquer, softsAchat, SOFT_ACHAT_HT, ttcDe };
+/* Lignes libres des devis (sans fiche) encore sans prix d'achat alors que le catalogue en a un (Jean-Luc, 2026-12-08 :
+   « Personnel de service polyvalent », « Grand Pack Traiteur · vaisselle en dur »…) : elles prennent le prix d'achat de la
+   fiche qui leur correspond (server/devis.js, achatLigneLibre). Passé à chaque démarrage et après chaque prix tapé depuis le
+   point d'exclamation rouge, pour rattraper aussi les prix d'achat ajoutés plus tard. Seules les lignes SANS prix d'achat
+   bougent ; factures et avoirs jamais ; un devis déjà facturé ne reçoit que ce prix interne (montants client inchangés). */
+async function completerDevis(store) {
+  const D = require('./devis');
+  const produits = (await store.list('produits')).map(x => x.data).filter(Boolean);
+  const reglages = await store.get('site/reglages');
+  const c = { bySlug: new Map(produits.map(p => [p.slug, p])), reglages: reglages || {} };
+  let devis = 0, lignes = 0;
+  for (const { id, data: v } of await store.list('devis')) {
+    if (!v || ['facture', 'avoir'].includes(v.type) || !Array.isArray(v.lignes)) continue;
+    const L = D.completerAchatLibres(v.lignes, c);
+    const m = L.filter((l, i) => l !== v.lignes[i]).length;
+    if (m) { await store.set('devis/' + id, { ...v, lignes: L }); devis++; lignes += m; }
+  }
+  if (lignes) console.log(`[achat] ${lignes} ligne(s) libre(s) de ${devis} devis ont repris le prix d'achat du catalogue`);
+  return { devis, lignes };
+}
+
+module.exports = { appliquer, softsAchat, completerDevis, SOFT_ACHAT_HT, ttcDe };
