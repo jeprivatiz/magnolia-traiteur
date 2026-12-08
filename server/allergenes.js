@@ -56,4 +56,9 @@ function allergenesProbables(p) {
   return ORDRE.filter(a => l.has(a));
 }
 
-module.exports = { allergenesProbables, texteProduit };
+/* liste nette : seulement les 14 allergènes réglementaires, dans l'ordre habituel, sans doublon */
+const netteAllergenes = L => { const v = new Set((Array.isArray(L) ? L : []).map(String)); return ORDRE.filter(a => v.has(a)); };
+/* allergènes probables d'un plateau acheté (Gestion des plateaux) d'après son nom et sa composition (Jean-Luc, 2026-12-08) */
+const allergenesTexte = (nom, composition) => allergenesProbables({ titre: nom, description: [composition || ''], tva: 10 });
+
+module.exports = { allergenesProbables, texteProduit, ORDRE, netteAllergenes, allergenesTexte };

@@ -1866,7 +1866,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -5780,7 +5780,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       gestion: (FM => c.produits.filter(p => PCMD.estPlateau(p) || CMDP.estCoffret(p)).map(p => ({ id: p.id || p.slug, slug: p.slug, nom: PCMD.nomPlateau(p.titre), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null,
         /* coffrets et plateaux à partager vendus avec les plateaux repas (Jean-Luc, 2026-12-03) : « rupture » = retiré de la page Plateaux repas seulement */
         type: PCMD.estPlateau(p) ? 'plateau' : CMDP.partageDe(p) === 'coffret' ? 'coffret' : 'partage',
-        etat: p.enRupture ? 'rupture' : p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') ? 'masque' : !PCMD.estPlateau(p) && (p.horsPlateaux === true || p.prixCents == null) ? 'rupture' : 'vente', sansPrix: p.prixCents == null, regime: p.regime || '', halal: FM.halalDe(p), casher: FM.casherDe(p),
+        etat: p.enRupture ? 'rupture' : p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') ? 'masque' : !PCMD.estPlateau(p) && (p.horsPlateaux === true || p.prixCents == null) ? 'rupture' : 'vente', sansPrix: p.prixCents == null, regime: p.regime || '', halal: FM.halalDe(p), casher: FM.casherDe(p), allergenes: p.allergenes || [], sansAllergene: !!p.sansAllergene, allergenesAuto: !!p.allergenesAuto,
         temp: FM.temperatureDe(p), specialite: FM.specialiteDe(p), mois: (p.moisPlateau || []).filter(m => m !== 'aucun'),
         /* stock (Jean-Luc, 2026-12-05) */ stock: PCMD.estPlateau(p) ? SPL.normStock(p.stock) : undefined, stockCompteur: p.stockCompteur !== false, sansStock: !!p.sansStock })))(require('./plateaux-froids-monde')), contenus: PCMD.CONTENUS, capacite: await pcCapacite(), parJour: Object.fromEntries([...(await pcParJour())].filter(([k]) => k >= auj)), parJourPlateau: Object.fromEntries([...(await pcParJourPlateau())].filter(([k]) => k >= auj)), recapHeure: PCMD.RECAP_HEURE, brevo: !!brevo.live,
       plateaux: pcPlateauxCatalogue(c).map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), origine: CMDP.origineDe(p) || 'autre' })),
@@ -6175,7 +6175,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
       .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
     const animCouts = (await store.get('metro/animationsCout'))?.couts || {};
-    res.set('Cache-Control', 'no-store').json({ compoMetro: [...require('./metro-compositions'), ...require('./gourmanding-compositions')], animations, animationsSalees, familles: PM.FAMILLES, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ compoMetro: [...require('./metro-compositions'), ...require('./gourmanding-compositions')], animations, animationsSalees, familles: PM.FAMILLES, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), allergenesReprise: await store.get('metro/allergenesReprise'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
      effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */
@@ -6193,6 +6193,10 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     }
     audit(req.ctx, `formules de plateaux : ${action}`, 'metro/formules', slugs.join(', ').slice(0, 300));
     res.json({ ok: true, n: slugs.length });
+  }));
+  /* « ✨ Cocher d'après la composition » d'un plateau acheté (Jean-Luc, 2026-12-08) : allergènes probables, à vérifier */
+  A.post('/metro/allergenes-proposes', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    res.json({ allergenes: require('./allergenes').allergenesTexte(String(req.body?.nom || '').slice(0, 200), String(req.body?.composition || '').slice(0, 4000)) });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
@@ -6213,6 +6217,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       const c = PM.nette(f); c.plateaux = c.plateaux.filter(x => ids.has(x.id));
       await store.set('metroFormules/' + slug, { ...c, majLe: at, majPar: qui }); n++;
     }
+    cat.invalidate?.(); /* allergènes des formules recalculés pour le site et les devis */
     audit(req.ctx, 'plateaux des cocktails et buffets enregistrés', 'metro/plateaux', `${n} enregistrement${n > 1 ? 's' : ''}`);
     res.json({ ok: true });
   }));
@@ -6256,7 +6261,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const p = x.bySlug.get(String(req.body?.produit || ''));
     if (!p || p.fusionneDans) return res.status(400).json({ error: 'Produit introuvable dans le catalogue.' });
     const qte = Number(String(req.body?.qte ?? '').replace(',', '.')) || '';
-    const [ligne] = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug);
+    const ligne = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug).find(l => l.type !== 'titre');
     const lignes = [...((await store.get('prepas/' + req.params.id))?.lignes || []), ligne];
     const mg = await metroGrilles([ligne], x.bySlug);
     res.json({ ligne, choix: PM.choixAnimations(PREP.choixProduits([ligne], x.bySlug), mg), metro: mg, accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
@@ -6306,7 +6311,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
     bon.metro = await metroBon(bon.lignes, x.bySlug);
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: x.bySlug }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
   const ROLE_OK = r => PREP.ROLES_MSG.some(([k]) => k === r);
@@ -6642,6 +6647,34 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       await store.set('_migr/plateauxDescriptions1', { at, crees: r.crees.length, formules: r.coches.length });
       console.log(`[demarrage] Plateaux repris des descriptions : ${r.crees.length} créés, ${r.coches.length} formules cochées`);
     } catch (e) { console.error('[demarrage] plateaux des descriptions', e); }
+  }
+
+  /* allergènes des plateaux (Jean-Luc, 2026-12-08 : « ajouter à chaque fiche de plateau un champ pour renseigner les allergènes,
+     pour que le client connaisse exactement les allergènes ») — une seule fois :
+     1) plateaux achetés (Gestion des plateaux) : cochés d'après leur composition quand elle est remplie, « à vérifier » ; les autres restent
+        vides et sont listés en haut de Gestion des plateaux (metro/allergenesReprise) ;
+     2) plateaux repas, coffrets et plateaux à partager du catalogue encore sans allergènes : cochés d'après le nom et le contenu, « à vérifier ». */
+  if (!(await store.get('_migr/plateauxAllergenes1'))) {
+    try {
+      const at = new Date().toISOString(), avant = await store.get('metro/plateaux');
+      let r = { remplis: [], vides: [] };
+      if (avant?.plateaux) {
+        r = PM.preRemplirAllergenes(await metroListe());
+        if (r.remplis.length) await store.set('metro/plateaux', { ...(await store.get('metro/plateaux')), plateaux: r.liste });
+      }
+      const AL = require('./allergenes'), fiches = [], videsCat = [];
+      for (const { id, data: p } of await store.list('produits')) {
+        if (!p || !(PCMD.estPlateau(p) || CMDP.estCoffret(p)) || (p.allergenes || []).length || p.sansAllergene) continue;
+        const a = AL.allergenesProbables(p);
+        if (!a.length) { videsCat.push(String(p.titre || id).replace(/\*\*/g, '')); continue; }
+        await store.set('produits/' + id, { ...p, allergenes: a, allergenesAuto: true });
+        fiches.push(String(p.titre || id).replace(/\*\*/g, ''));
+      }
+      await store.set('metro/allergenesReprise', { at, remplis: r.remplis, vides: r.vides, fiches, videsCatalogue: videsCat });
+      await store.set('_migr/plateauxAllergenes1', { at, plateaux: r.remplis.length, vides: r.vides.length, fiches: fiches.length });
+      if (fiches.length) cat.invalidate?.();
+      console.log(`[demarrage] Allergènes des plateaux : ${r.remplis.length} plateaux achetés cochés (${r.vides.length} vides), ${fiches.length} fiches du catalogue`);
+    } catch (e) { console.error('[demarrage] allergènes des plateaux', e); }
   }
 
   /* prix déjà tapés avant l'historique (Jean-Luc, 2026-12-04 : « qui a mis le prix des plateaux ») : une ligne par prix, avec la

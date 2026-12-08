@@ -118,11 +118,11 @@ test('bon de préparation : choix du client d’un buffet avec le nombre de chaq
   const p = { slug: 'buffet', titre: 'Buffet antillais — Plat seul', groupes: [
     { id: 'g1', titre: 'Vos plats', mode: 'quantites', options: [{ id: 'a', label: 'Colombo de poulet' }, { id: 'b', label: 'Colombo de porc' }] },
     { id: 'g2', titre: 'Vos accompagnements', mode: null, options: [{ id: 'r', label: 'Riz nature' }] }] };
-  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'buffet', designation: p.titre, detail: 'Plats : …', qte: 40, unite: 'personne', choix: { g1: ['a:25', 'b:15'], g2: ['r'] } }, { produit: 'pack-softs-en-individuel', designation: 'Pack softs en individuel', qte: 40 }, { produit: 'materiel-traiteur', designation: 'Matériel traiteur', qte: 1 }] }, new Map([['buffet', p]]));
+  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'buffet', designation: p.titre, detail: 'Plats : …', qte: 40, unite: 'personne', choix: { g1: ['a:25', 'b:15'], g2: ['r'] } }, { produit: 'pack-softs-en-individuel', designation: 'Pack softs en individuel', qte: 40 }, { produit: 'materiel-traiteur', designation: 'Matériel traiteur', qte: 1 }] }, new Map([['buffet', p]])).filter(l => l.type !== 'titre');
   assert.equal(L[0].liste, 'compo');
   assert.equal(L[0].detail, '');
   assert.deepEqual(L[0].items, [{ groupe: 'Plats', nom: 'Colombo de poulet', n: 25 }, { groupe: 'Plats', nom: 'Colombo de porc', n: 15 }, { groupe: 'Accompagnements', nom: 'Riz nature', n: 40 }]);
-  assert.equal(L[1].liste, 'softs'); assert.equal(L[2].liste, 'materiel');
+  assert.equal(L[1].liste, 'materiel'); assert.equal(L[2].liste, 'softs'); /* Options avant Boissons (Jean-Luc, 2026-12-08) */
   const html = P.documentHtml({ ...P.nettoyer({ lignes: L, client: {}, evenement: {}, horaires: {} }), personnelDevis: [] });
   assert.match(html, /Plats · 40 au total/);
 });
@@ -146,7 +146,7 @@ test('prépa : formule entrée/plat/dessert sans choix → listes par groupe', (
   const P = require('../server/prepa');
   const p = { slug: 'buffet-x', groupes: [{ id: 'entrees', titre: 'Vos entrées', options: [{ id: 'a', label: 'Accras' }] }, { id: 'plats', titre: 'Vos plats', options: [{ id: 'b', label: 'Colombo' }] }, { id: 'duree', titre: 'Durée', options: [{ id: 'h', label: '4 h' }] }] };
   const by = new Map([['buffet-x', p]]);
-  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'buffet-x', designation: 'Buffet', qte: 20, unite: 'personne' }] }, by);
+  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'buffet-x', designation: 'Buffet', qte: 20, unite: 'personne' }] }, by).filter(l => l.type !== 'titre');
   assert.equal(L[0].liste, 'compo'); assert.deepEqual(L[0].items, []);
   assert.deepEqual(P.choixProduits(L, by), { 'buffet-x': [{ groupe: 'Entrées', options: ['Accras'] }, { groupe: 'Plats', options: ['Colombo'] }] });
 });
@@ -160,7 +160,7 @@ test('prépa : quantité à préparer remplie d’après les choix', () => {
 
 test('prépa : ligne de nappes du devis → taille, couleur, extensible, nombre', () => {
   const P = require('../server/prepa');
-  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'nappage-170-250-cm', designation: 'Nappage — 170 × 250 cm', qte: 3, unite: 'nappe' }] }, new Map());
+  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'nappage-170-250-cm', designation: 'Nappage — 170 × 250 cm', qte: 3, unite: 'nappe' }] }, new Map()).filter(l => l.type !== 'titre');
   assert.equal(L[0].liste, 'nappes');
   assert.deepEqual(L[0].items, [{ nom: '170 × 250 cm', couleur: 'Blanche', type: 'Non extensible', n: 3 }]);
   assert.equal(L[0].qtePrepa, '3 nappes');
@@ -174,7 +174,7 @@ test('prépa : bon de récupération = lignes « À récupérer » seulement', (
   const by = new Map([['tables', { slug: 'tables', rubrique: 'mobilier-a-la-location', titre: 'Tables rectangulaires' }], ['champ', { slug: 'champ', rubrique: 'boissons', titre: 'Champagne' }]]);
   const d = { id: 'd1', numero: 'D-1', evenement: { date: '2026-12-12', adresse: '1 rue A', cp: '91300', ville: 'Massy' }, lignes: [{ produit: 'tables', designation: 'Tables rectangulaires', qte: 5, unite: 'table' }, { produit: 'champ', designation: 'Champagne', qte: 10, unite: 'bouteille' }, { produit: 'nappage-170-250-cm', designation: 'Nappage 170 × 250 cm', qte: 3, unite: 'nappe' }] };
   const b = P.bonDepuis({ devis: d, bySlug: by });
-  assert.deepEqual(b.lignes.map(l => l.recup), [true, false, true]);
+  assert.deepEqual(b.lignes.filter(l => l.type !== 'titre').map(l => [l.designation, l.recup]), [['Tables rectangulaires', true], ['Nappage 170 × 250 cm', true], ['Champagne', false]]);
   const n = P.nettoyer({ ...b, recuperation: { date: '2026-12-13', heure: '10 h', lieu: '' }, recuperateurs: [{ nom: 'paul durand', tel: '0612345678' }] }, {}, by);
   assert.equal(n.recuperation.heure, '10 h'); assert.equal(n.recuperateurs[0].nom, 'Paul DURAND');
   const html = P.documentHtml(n, { recup: true });
@@ -206,7 +206,7 @@ test('tout ce qui est écrit sur le devis devient une ligne à cocher (« il ne 
   const P = require('../server/prepa');
   const p = { groupes: [{ titre: 'Vos plats', options: [{ id: 'x', label: 'Colombo de poulet' }, { id: 'y', label: 'Coq roussi' }] }, { titre: 'Vos accompagnements', options: [{ id: 'z', label: 'Riz nature' }] }] };
   const detail = 'Colombo de poulet × 30, Coq roussi × 22, Riz nature, Gâteau à l’ananas × 28 — Note : sans piment';
-  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'buffet', designation: 'Buffet antillais', detail, qte: 52, unite: 'personne', choix: { vieux: ['inconnu'] } }] }, new Map([['buffet', p]]));
+  const L = P.lignesDepuisDevis({ lignes: [{ produit: 'buffet', designation: 'Buffet antillais', detail, qte: 52, unite: 'personne', choix: { vieux: ['inconnu'] } }] }, new Map([['buffet', p]])).filter(l => l.type !== 'titre');
   const l = L.find(x => x.produit === 'buffet');
   assert.equal(l.liste, 'compo');
   assert.deepEqual(l.items.map(x => [x.groupe, x.nom, x.n]), [['Plats', 'Colombo de poulet', 30], ['Plats', 'Coq roussi', 22], ['Accompagnements', 'Riz nature', 52], ['', 'Gâteau à l’ananas', 28]]);
@@ -216,4 +216,34 @@ test('tout ce qui est écrit sur le devis devient une ligne à cocher (« il ne 
   assert.deepEqual(v.items.map(x => x.nom), ['Flan coco', 'Coq roussi', 'Colombo de poulet', 'Riz nature', 'Gâteau à l’ananas']);
   // une simple phrase de description reste telle quelle
   assert.equal(P.itemsDepuisDetail({ detail: 'Dressé sur notre plateau, avec citrons et pain de seigle' }, {}), null);
+});
+
+test('bon de préparation regroupé : Traiteur, Options, Boissons, puis prestations sans préparation culinaire', () => {
+  const PREP = require('../server/prepa');
+  const bySlug = new Map([
+    ['dj', { slug: 'dj', rubrique: 'musique-animations', titre: 'DJ' }],
+    ['photobooth', { slug: 'photobooth', rubrique: 'musique-animations', titre: 'Photobooth' }],
+    ['champ', { slug: 'champ', rubrique: 'boissons', rangement: 'champagne', titre: 'Champagne', allergenes: ['Sulfites'] }],
+    ['buffet', { slug: 'buffet', rubrique: 'cocktails-buffets', titre: 'Buffet', allergenes: ['Gluten'] }],
+    ['tables', { slug: 'tables', rubrique: 'mobilier-a-la-location', titre: 'Table ronde' }],
+  ]);
+  const L = [
+    { type: 'titre', designation: 'Options' }, { type: 'produit', produit: 'dj', designation: 'DJ' },
+    { type: 'produit', produit: 'champ', designation: 'Champagne', allergenes: ['Sulfites'] },
+    { type: 'produit', produit: 'tables', designation: 'Table ronde' },
+    { type: 'titre', designation: 'Buffet & cocktail' }, { type: 'produit', produit: 'buffet', designation: 'Buffet', allergenes: ['Gluten'] },
+    { type: 'produit', designation: 'Pack softs', liste: 'softs', items: [] },
+    { type: 'produit', produit: 'photobooth', designation: 'Photobooth' },
+    { type: 'produit', designation: 'Pain de campagne' },
+  ];
+  const G = PREP.grouperLignes(L, bySlug);
+  assert.deepEqual(G.map(l => l.type === 'titre' ? '# ' + l.designation : l.designation), ['# Traiteur', 'Buffet', 'Pain de campagne', '# Options', 'Table ronde', '# Boissons', 'Champagne', 'Pack softs', '# Prestations sans préparation culinaire', 'DJ', 'Photobooth']);
+  assert.deepEqual(PREP.grouperLignes(G, bySlug).map(l => l.designation), G.map(l => l.designation), 'stable');
+  // allergènes : seulement le récapitulatif du haut, plus de rappel rouge sous chaque produit
+  const b = PREP.bonDepuis({ devis: { id: 'd1', lignes: L.filter(l => l.type !== 'titre').map(l => ({ ...l, qte: 2 })) }, bySlug });
+  const html = PREP.documentHtml(b, { bySlug });
+  assert.match(html, /Allergènes présents dans la commande :<\/b> Gluten, Sulfites/);
+  assert.doesNotMatch(html, /class="al"/);
+  assert.ok(html.indexOf('>Traiteur<') < html.indexOf('>Options<') && html.indexOf('>Boissons<') < html.indexOf('>Prestations sans préparation culinaire<'));
+  assert.match(html, /Télécharger le PDF/);
 });

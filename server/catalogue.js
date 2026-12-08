@@ -9,6 +9,27 @@ const finie = x => (finAtteinte(x) ? { ...x, statut: 'masque', finie: true } : x
    prestations numérotées, dans l'ordre habituel (champ ordre) */
 const ordreDans = (p, r) => p?.ordres?.[r] != null && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : 1000 + (+p?.ordre || 0);
 
+async function allergenesPlateauxParFormule(store) {
+  const out = new Map();
+  try {
+    const liste = (await store.get('metro/plateaux'))?.plateaux || [];
+    if (!liste.some(x => (x.allergenes || []).length)) return out;
+    const PM = require('./plateaux-metro');
+    for (const { id, data } of await store.list('metroFormules')) {
+      if (!data || data.efface) continue;
+      const a = PM.allergenesFormule(data, liste);
+      if (a.length) out.set(id, a);
+    }
+  } catch { /* sans les plateaux, la fiche garde ses propres allergènes */ }
+  return out;
+}
+/* tous les allergènes d'une fiche : ceux cochés sur la fiche + ceux de ses plateaux */
+function allergenesTous(p) {
+  const L = [...(p?.allergenes || [])];
+  for (const a of p?.allergenesPlateaux || []) if (!L.includes(a)) L.push(a);
+  return L;
+}
+
 function createCatalogue(store) {
   let cache = null, loading = null;
 
@@ -28,7 +49,11 @@ function createCatalogue(store) {
     const rupt = p => p.statut !== 'masque' && p.rupture ? { ...p, statut: 'masque', enRupture: true } : p;
     /* stock des plateaux (Jean-Luc, 2026-12-05, server/stock-plateaux.js) : option générale « un plateau sans stock renseigné n'est pas affiché » */
     const SP = require('./stock-plateaux'), sansStock = p => p.statut !== 'masque' && SP.masqueSansStock(p, reglages) ? { ...p, statut: 'masque', sansStock: true } : p;
-    const produits = prod.map(d => sansStock(rupt(duMois(horsRub(finie(d.data)))))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    /* allergènes des plateaux achetés cochés dans une formule (Gestion des plateaux, Jean-Luc 2026-12-08) : ajoutés à ceux de la fiche
+       sur le site, le devis et le bon de préparation (champ calculé `allergenesPlateaux`, jamais enregistré) */
+    const AP = await allergenesPlateauxParFormule(store);
+    const avecAP = p => AP.has(p.slug) ? { ...p, allergenesPlateaux: AP.get(p.slug) } : p;
+    const produits = prod.map(d => avecAP(sansStock(rupt(duMois(horsRub(finie(d.data))))))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {
@@ -87,4 +112,4 @@ function prixCourt(p, euros) {
   return { prix: euros(p.prixCents), unite: p.unite ? '/ ' + p.unite + (p.contenuPortion ? ` (${p.contenuPortion})` : '') : '' };
 }
 
-module.exports = { createCatalogue, prixCourt, ordreDans };
+module.exports = { allergenesTous, allergenesPlateauxParFormule, createCatalogue, prixCourt, ordreDans };

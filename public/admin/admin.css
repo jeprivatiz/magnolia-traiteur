@@ -4930,6 +4930,23 @@ p.dv-disc-der{color:#5a7495}
 .pc-cauon input:checked + span { border-color: #1d3b2f; background: #1d3b2f; color: #fff; }
 .pc-cauon input[value="oui"]:checked + span { border-color: #b4412f; background: #b4412f; }
 .pc-cauon input:focus-visible + span { outline: 3px solid #c9a56b; outline-offset: 2px; }
+.pc-docs { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid #e2d8c2; border-radius: 999px; background: #fbf8f1; }
+.pc-docl { font-size: .8rem; font-weight: 600; color: #5b4a2e; margin-right: 2px; }
+
+/* allergènes des plateaux achetés (Gestion des plateaux, 2026-12-08) */
+.pm-al { margin-top: 6px; }
+.pm-al.vide > summary { border-color: #e0a3a3; background: #fff4f2; }
+.pm-al .pm-alv { color: #b4412f; }
+.pm-al .pm-alc { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 10px; margin: 8px 0 6px; padding: 10px; background: #fffdf8; border: 1px solid #d9cfb8; border-radius: 10px; }
+.pm-al .pm-alc .chk, .pm-al .pm-alsans { font-size: .86rem; }
+.pm-al .pm-alsans { display: block; margin: 0 0 6px; font-weight: 600; }
+.pm-al .pm-alauto { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: #fff3dc; color: #8a5a00; font-size: .84rem; }
+.pm-alf { margin: 6px 0 10px; font-size: .9rem; }
+.pm-alf span { display: inline-block; margin: 2px 3px 2px 0; padding: 2px 9px; border-radius: 999px; background: #fff3dc; border: 1px solid #e8c98a; color: #6b4a12; font-size: .8rem; }
+.pl-al { display: block; margin-top: 4px; font-size: .8rem; color: #6b4a12; }
+.pl-al.vide { color: #b4412f; font-weight: 600; }
+.pm-al > summary { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
+.pm-al > summary small { font-weight: 500; }
 /* composants des menus et animations salées (Jean-Luc, 2026-12-08) */
 .pm-fam { display: inline-block; font-size: .78rem; padding: 1px 7px; border-radius: 999px; background: #eef4ef; color: #2f4a3b; border: 1px solid #cfe0d3; margin-right: 4px; white-space: nowrap; }
 .pm-etats select[data-pk="famille"] { max-width: 210px; }
