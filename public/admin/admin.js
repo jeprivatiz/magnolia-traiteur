@@ -3942,7 +3942,9 @@
   /* compteurs sur chaque étape de la frise (Jean-Luc, 2026-12-08) : celui de l'étape en cours tourne,
      ceux des étapes passées restent figés sur le temps qu'a duré l'étape */
   const dureeCourte = ms => { const mn = Math.max(0, Math.floor(ms / 6e4)), h = Math.floor(mn / 60), j = Math.floor(h / 24); return j ? `${j} j${h % 24 ? ' ' + (h % 24) + ' h' : ''}` : h ? `${h} h${mn % 60 ? ' ' + String(mn % 60).padStart(2, '0') : ''}` : `${mn} min`; };
-  const chronoFige = (de, a, quoi) => { const t0 = Date.parse(de), t1 = Date.parse(a); return isNaN(t0) || isNaN(t1) || t1 < t0 ? '' : `<span class="qs-chrono fige ${chronoCoul(t1 - t0)}" title="${esc(quoi)} : ${esc(dureeCourte(t1 - t0))}">⏱ ${esc(dureeCourte(t1 - t0))}</span>`; };
+  /* durée figée d'une étape passée, précise (Jean-Luc, 2026-12-08 : « devis envoyé 1 j 14 h, relance 1 h 38 ») */
+  const dureePrecise = ms => { const mn = Math.max(0, Math.floor(ms / 6e4)), h = Math.floor(mn / 60), j = Math.floor(h / 24), m = String(mn % 60).padStart(2, '0'); return j ? `${j} j ${h % 24} h ${m} min` : h ? `${h} h ${m} min` : `${mn} min`; };
+  const chronoFige = (de, a, quoi) => { const t0 = Date.parse(de), t1 = Date.parse(a); return isNaN(t0) || isNaN(t1) || t1 < t0 ? '' : `<span class="qs-chrono fige" title="${esc(quoi)} : ${esc(dureePrecise(t1 - t0))}">⏱ ${esc(dureePrecise(t1 - t0))}</span>`; };
   setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-chrono]').forEach(e => { const ms = now - +e.dataset.chrono; e.querySelector('.chr-l').textContent = chronoTexte(ms); e.querySelector('.chr-c').textContent = chronoTexte(ms, 1); const r = ms > CHRONO_ROUGE_MS; e.classList.toggle('rouge', r); e.classList.toggle('vert', !r); }); }, 1000);
   const etape = (cls, label, sub, mark, plus = '') => `<div class="qs-st ${cls}"><div class="qs-dot">${mark || ''}</div><b>${esc(label)}</b><i>${esc(sub || '—')}</i>${plus}</div>`;
   const btnEtape = (o, k, html) => o.d.statut === 'refuse' ? html : `<button type="button" class="qs-stb" data-qstep="${k}" data-q="${o.d.id}" title="Cliquer pour mettre à jour">${html}</button>`;

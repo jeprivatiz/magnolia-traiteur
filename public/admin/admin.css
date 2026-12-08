@@ -4672,3 +4672,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* compteurs : vert jusqu'à 48 h, fond rouge au-delà (Jean-Luc, 2026-12-08) */
 .qs-chrono.vert,.qs-chrono.fige.vert{background:light-dark(#e6f4ea,#173222);border-color:light-dark(#a8d5b5,#2f6b45);color:#1f7a3f}
 .qs-chrono.rouge,.qs-chrono.fige.rouge{background:#c0392b;border-color:#a93226;color:#fff}
+/* durée figée d'une étape passée : texte noir dans un carré blanc (Jean-Luc, 2026-12-08) ; vert / rouge = seulement le compteur qui tourne */
+.qs-chrono.fige{background:#fff;border-color:#cfc6b4;color:#1a1a1a;font-weight:700}
