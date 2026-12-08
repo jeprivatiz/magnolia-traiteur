@@ -226,6 +226,6 @@ test('l’IA vérifie chaque photo : hors sujet = à refaire, hors prime, sauf �
     /* la page de l'appli reste un script valable */
     const page = await fetch(base + '/photos/' + t).then(r => r.text());
     new Function(page.split('<script>')[1].split('</script>')[0]);
-    assert.match(page, /selfie de vous avec l’organisateur/);
+    assert.match(page, /selfie de vous avec l’organisateur/); assert.match(page, /tablier avec le logo Magnolia/); assert.match(PP.PHOTOS[9].conseil, /TABLIER avec le LOGO MAGNOLIA/); assert.match(vus.find(v => /SELFIE/.test(v.prompt)).prompt, /tablier avec le logo Magnolia/);
   } finally { srv.close(); }
 });
