@@ -4674,3 +4674,33 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .qs-chrono.rouge,.qs-chrono.fige.rouge{background:#c0392b;border-color:#a93226;color:#fff}
 /* durée figée d'une étape passée : texte noir dans un carré blanc (Jean-Luc, 2026-12-08) ; vert / rouge = seulement le compteur qui tourne */
 .qs-chrono.fige{background:#fff;border-color:#cfc6b4;color:#1a1a1a;font-weight:700}
+/* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) */
+.disc-in{width:min(640px,100%);overflow:auto;gap:10px}
+.disc-in h2{font-size:1.15rem;margin:0}
+.disc-f textarea{width:100%;min-height:120px;font-size:16px;padding:12px;border:1.5px solid var(--bo-line,#d9d0bd);border-radius:12px;background:#fffdf8;color:#1a1a1a;box-sizing:border-box}
+.disc-f .row{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.disc-sp{flex:1}
+.disc-ok{color:#1f7a3f;font-weight:700;margin:0 0 8px}
+.disc-rdv{background:light-dark(#e3f1f4,#14303a);border:1px solid light-dark(#9fcdd8,#2b5e6b);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.disc-rdv>b{color:#1f5f6d;font-size:15px}
+.disc-rdv-g{display:flex;gap:10px;flex-wrap:wrap}.disc-rdv-g label{display:flex;flex-direction:column;font-size:12px;gap:3px}
+.disc-rdv-g input,.disc-rdv-g select{font-size:15px;padding:7px 9px;border:1.5px solid #9fcdd8;border-radius:9px;background:#fff;color:#1a1a1a}
+.disc-rdv .row{display:flex;gap:8px;flex-wrap:wrap}
+.disc-h{font-size:13px;margin:6px 0 0;color:var(--bo-soft)}
+.disc-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.disc-l li{background:light-dark(#f6f2e9,#24211b);border-radius:10px;padding:8px 11px}.disc-l small{color:var(--bo-soft)}.disc-l p{margin:3px 0 0;white-space:pre-wrap}
+.qs-obs{grid-column:1/-1;display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid light-dark(#9fcdd8,#2b5e6b);background:light-dark(#eef7f9,#14303a);cursor:pointer;font:inherit;color:inherit}
+.qs-obs:hover{background:light-dark(#e3f1f4,#183842)}
+.qs-obs-i{font-size:18px}.qs-obs-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.qs-obs-t b{font-weight:500;font-size:13px;color:#1a3a42}.qs-obs-t small{color:var(--bo-soft);font-size:11.5px}
+.qs-obs-go{font-size:12px;font-weight:700;color:#1f5f6d;white-space:nowrap}
+/* grand pavé = seulement l'étape en cours (Jean-Luc, 2026-12-08) : « En discussion » en vert, rouge au-delà de 48 h */
+.qs-st.now.disc .qs-dot{background:#1f7a3f;border-color:#1f7a3f;box-shadow:0 0 0 5px #1f7a3f26}
+.qs-st.disc b,.qs-st.now.disc i{color:#1f6b3a}
+.qs-stb:has(.qs-st.now.disc){background:light-dark(#e6f4ea,#173222)}
+.qs-st.now.disc.rouge .qs-dot{background:#c0392b;border-color:#c0392b;box-shadow:0 0 0 5px #c0392b26}
+.qs-st.disc.rouge b,.qs-st.now.disc.rouge i{color:#a93226}
+.qs-stb:has(.qs-st.now.disc.rouge){background:light-dark(#fdecea,#3a1d1a)}
+.qs-st.done.disc .qs-dot{background:var(--bo-green);border-color:var(--bo-green)}
+.qs-st.done.disc b{color:var(--bo-ink)}
+.qs-tag.t-disc{background:#e6f4ea;color:#1f6b3a}.qs-tag.t-disc.rouge{background:#c0392b;color:#fff}
+.disc-in .bh{display:flex;align-items:flex-start;gap:8px}.disc-in .bh h2{flex:1}
+.disc-mic{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}.disc-mic-b{font-size:15px}.disc-mic-b.on{background:#c0392b;color:#fff;border-color:#c0392b}
