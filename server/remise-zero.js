@@ -24,6 +24,8 @@ const EFFACEES = [
   ['_devistoken', 'Liens des devis envoyés'],
   ['_facturetoken', 'Liens des factures envoyées'],
 ];
+/* fiches techniques sans intérêt pour Jean-Luc : effacées aussi, mais pas montrées dans la liste */
+const TECH = new Set(['prepasEtat', 'prepasRetires', '_devistoken', '_facturetoken']);
 const GARDEES = [
   ['clients', 'Fiches clients et prestataires (import MADER compris)'],
   ['entreprises', 'Entreprises'],
@@ -47,7 +49,7 @@ function routes(app, A, { store, wrap, json, sameSite, audit, peut, rid }) {
     const effacees = [];
     for (const [coll, libelle] of EFFACEES) {
       const l = await fiches(coll);
-      const x = { coll, libelle, n: l.length };
+      const x = { coll, libelle, n: l.length, ...(TECH.has(coll) ? { tech: true } : {}) };
       if (coll === 'devis') x.signes = l.filter(d => d.data.statut === 'accepte').length;
       if (coll === 'factures') { x.avoirs = l.filter(d => d.data.type === 'avoir').length; x.numeros = l.map(d => d.data.numero).filter(Boolean).sort(); }
       effacees.push(x);
