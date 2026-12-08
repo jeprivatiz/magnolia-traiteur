@@ -242,6 +242,7 @@ async function initPlateauxRepas(store) {
   await vinsPlateaux(store);
   /* Jean-Luc (2026-12-03) : plateau chinois 100 % vapeur « Panier de Bambou » (server/plateau-dim-sum.js), une fois */
   await require('./plateau-dim-sum').creerPlateauDimSum(store);
+  await require('./plateau-dim-sum').dimSum14(store); /* Jean-Luc 2026-12-08 : 14 dim sum */
   /* Jean-Luc (2026-12-03) : formule midi chinoise « Pause Lotus » (server/formule-midi-chinoise.js), une fois */
   await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
   await require('./formule-midi-chinoise').platAuChoix(store);
