@@ -4759,3 +4759,23 @@ textarea.mic-cible{background-image:none}
   .rp-r { left: 0; right: 0; max-height: 55vh; }
   .rp-r li { grid-template-areas: "n n" "r p"; }
 }
+/* 🔒 colonne Marge des lignes du devis (Jean-Luc, 2026-12-08) */
+.lines td.mg { width: 84px; text-align: right; white-space: nowrap; }
+.lines .mg-v { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.15; padding: 4px 8px; border-radius: 8px; background: #f3efe6; color: var(--bo-soft, #6b6b6b); min-width: 58px; }
+.lines .mg-v b { font-size: 14px; }
+.lines .mg-v small { font-size: 11px; font-weight: 500; opacity: .85; }
+.lines .mg-v.pos { background: #e6f2e8; color: #2d6a3e; }
+.lines .mg-v.neg { background: #fbe6e2; color: #b3412e; }
+@media (max-width: 700px) {
+  /* lignes du devis sur iPhone : désignation, puis Qté / Unité / PU, Remise / Marge / Achat, TVA / Total, chaque case avec son nom */
+  #lines tr:not(.t) { grid-template-columns: 24px 1fr 1fr 1fr 34px; grid-template-areas: "h des des des del" "h qte un pu ." "h rem mg ach ." "h tva tot tot ."; align-items: end; }
+  #lines td.c-h { grid-area: h; } #lines td.c-des { grid-area: des; } #lines td.c-del { grid-area: del; align-self: start; }
+  #lines td.c-qte { grid-area: qte; } #lines td.c-un { grid-area: un; } #lines td.c-pu { grid-area: pu; }
+  #lines td.rem { grid-area: rem; text-align: left; } #lines td.mg { grid-area: mg; text-align: left; } #lines td.c-ach { grid-area: ach; }
+  #lines td.c-tva { grid-area: tva; } #lines td.tot { grid-area: tot; text-align: right; font-weight: 600; align-self: center; }
+  #lines td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--gris); margin-bottom: 2px; text-align: left; font-weight: 500; }
+  #lines td.tot::before { text-align: right; }
+  #lines td input, #lines td select { width: 100%; }
+  #lines td.rem .remi { display: flex; width: 100%; } #lines td.rem input.pct { flex: 1 1 auto; width: auto; min-width: 0; } #lines td.c-h { align-self: start; padding-top: 10px; }
+  #lines .mg-v { align-items: flex-start; width: 100%; box-sizing: border-box; min-height: 36px; justify-content: center; }
+}
