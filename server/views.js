@@ -1804,7 +1804,9 @@ function propositionsDe(c, p, ctxPl = false) {
       return { slug: x.slug, titre: x.titre, nom: titreTexte(x.titre), photo: x.photos?.[0]?.src || x.video?.poster || '', prixCents: x.prixCents ?? null, prixAffiche: x.prixAffiche || null, unite: x.unite || '', min: x.min || 1, contenuPortion: x.contenuPortion || '', rubrique: rr.nom, href: prodHref(x),
         /* dans le parcours des plateaux repas, une proposition garde le même parcours (plateau, ou coffret pris avec les plateaux) */
         ...(ctxPl && +x.minCommandeCents > 0 ? { minCmd: +x.minCommandeCents } : ctxPl && CMDP.coffretAvecPlateaux(x) ? { minCmd: CMDP.MIN_CMD_COFFRETS, avecPl: true, href: hrefAvecPlateaux(x) } : {}),
-        choix: (x.variantes || []).length > 0 || (x.groupes || []).some(g => !g.facultatif && !g.compris && (g.options || []).length) };
+        choix: (x.variantes || []).length > 0 || (x.groupes || []).some(g => !g.facultatif && !g.compris && (g.options || []).length),
+        /* personnel à l'heure (animateur, pizzaïolo, grilladin… Jean-Luc 2026-12-08) : le client choisit le nombre de personnes et d'heures */
+        ...(/^heures?$/i.test(String(x.unite || '').trim()) && x.prixCents != null ? { horaire: true, persNom: titreTexte(x.titre).split(/\s+·\s+/)[0].replace(/\s*[-–]\s*personnel$/i, '').toLowerCase() } : {}) };
     }),
   })).filter(b => b.items.length);
 }
