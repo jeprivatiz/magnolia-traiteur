@@ -1402,6 +1402,14 @@
       }
       catch (err) { $('[data-accept-msg]').textContent = err.message; }
     });
+    /* « 📞 Rappelez-moi » (Jean-Luc, 2026-12-08) : le commercial est prévenu, bandeau rouge sur la fiche du client */
+    $('[data-rappel]', acc)?.addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Envoi…';
+      try {
+        await post(`/api/devis/${token}/rappel`, {});
+        const ok = $('[data-rappel-ok]', acc); ok.textContent = '✓ C’est noté : votre conseiller vous rappelle très vite pour parler de votre devis.'; ok.hidden = false; b.remove();
+      } catch (err) { b.disabled = false; b.textContent = '📞 Rappelez-moi pour en parler'; $('[data-accept-msg]').textContent = err.message; }
+    });
     $('[data-refuse]', acc)?.addEventListener('click', async () => {
       if (!confirm('Confirmez-vous ne pas donner suite à ce devis ?')) return;
       try { await post(`/api/devis/${token}/refuser`, {}); location.reload(); } catch (err) { $('[data-accept-msg]').textContent = err.message; }

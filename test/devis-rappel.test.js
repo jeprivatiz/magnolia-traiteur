@@ -1,0 +1,67 @@
+'use strict';
+/* « 📞 Rappelez-moi » sur la page du devis (2026-12-08) : demande gardée, commercial prévenu, bandeau jusqu'au « ✔ Rappelé ». */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+test('« Rappelez-moi » → commercial prévenu, bandeau « Le client demande à être rappelé » jusqu’au ✔ Rappelé', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const envois = [];
+  const brevo = { live: false, async sendEmail(o) { envois.push({ k: 'email', ...o }); return { test: true }; }, async sendSms(o) { envois.push({ k: 'sms', ...o }); return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, anonyme } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  try {
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+    await call('/api/admin/site', { method: 'PUT', body: { alertes: { personnes: [{ nom: 'Jean-Luc Bernard', tel: '0600000000', email: 'jl@example.test' }, { nom: 'Romain Goujon', tel: '0611111111', email: 'romain@example.test' }] } } });
+    const cl = await call('/api/admin/clients', { method: 'POST', body: { nom: 'sophie durand', email: 'sophie@example.test', tel: '0699999999' } });
+    const id = (await call('/api/admin/actions/devis-vierge', { method: 'POST', body: { clientId: cl.j.id } })).j.id;
+    const d = (await call('/api/admin/devis/' + id)).j;
+    await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...d, commercial: { nom: 'Romain Goujon', tel: '0611111111' }, lignes: [{ designation: 'Colombo de poulet', qte: 10, unite: 'portion', puCents: 1250, tva: 10 }] } });
+    assert.equal((await call(`/api/devis/${d.token}/rappel`, { method: 'POST', body: {}, anonyme: true })).status, 404, 'brouillon : rien');
+    assert.equal((await call('/api/admin/actions/envoyer-devis/' + id, { method: 'POST', body: { canaux: ['email'] } })).status, 200);
+    let page = (await call('/devis/' + d.token, { anonyme: true })).j;
+    assert.match(page, /data-rappel>📞 Rappelez-moi pour en parler/);
+    assert.match(page, /Je ne donne pas suite/);
+    envois.length = 0;
+    const r = await call(`/api/devis/${d.token}/rappel`, { method: 'POST', body: {}, anonyme: true });
+    assert.equal(r.status, 200, JSON.stringify(r.j));
+    const mail = envois.find(e => e.k === 'email'), sms = envois.find(e => e.k === 'sms');
+    assert.equal(mail?.to, 'romain@example.test'); assert.match(mail.subject, /Sophie DURAND demande à être rappelé/);
+    assert.equal(sms?.to, '0611111111'); assert.match(sms.content, /demande à être rappelé.*06 99 99 99 99/);
+    // deuxième clic : pas de second envoi
+    envois.length = 0;
+    assert.equal((await call(`/api/devis/${d.token}/rappel`, { method: 'POST', body: {}, anonyme: true })).j.deja, true);
+    assert.equal(envois.length, 0);
+    page = (await call('/devis/' + d.token, { anonyme: true })).j;
+    assert.doesNotMatch(page, /data-rappel>/); assert.match(page, /votre conseiller vous rappelle très vite/);
+    // back-office : liste des rappels + fiche client
+    let l = (await call('/api/admin/actions/rappels')).j;
+    assert.equal(l.length, 1); assert.equal(l[0].nom, 'Sophie DURAND'); assert.equal(l[0].numero, d.numero);
+    let h = (await call('/api/admin/actions/historique-client/' + cl.j.id)).j;
+    assert.ok(h.devis.find(x => x.id === id).rappel, 'la fiche sait que le client attend un rappel');
+    assert.ok(JSON.stringify(h.events).includes('demande à être rappelé'));
+    // un enregistrement du back-office ne l'efface pas
+    const apres = (await call('/api/admin/devis/' + id)).j;
+    await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...apres, rappels: [], titre: 'Mariage' } });
+    assert.equal((await call('/api/admin/actions/rappels')).j.length, 1);
+    // ✔ Rappelé
+    assert.equal((await call('/api/admin/actions/rappel-traite/' + id, { method: 'POST' })).status, 200);
+    assert.equal((await call('/api/admin/actions/rappels')).j.length, 0);
+    h = (await call('/api/admin/actions/historique-client/' + cl.j.id)).j;
+    assert.equal(h.devis.find(x => x.id === id).rappel, null);
+    assert.ok(JSON.stringify(h.events).includes('Client rappelé'));
+    page = (await call('/devis/' + d.token, { anonyme: true })).j;
+    assert.match(page, /data-rappel>/, 'le client peut redemander un rappel');
+  } finally { srv.close(); }
+});

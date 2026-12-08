@@ -2956,6 +2956,11 @@ html:has(body.page-btq) { background: #eef0f1; }
 .sel-mixte { border-color: #c0392b !important; color: #8e2a1f; }
 .mixte-a .btn { white-space: normal; }
 
+/* « 📞 Rappelez-moi » sur la page du devis (2026-12-08) */
+.btn.btn-rappel { background: #fff; color: #9b2c1f; border: 1.5px solid #c0392b; }
+.btn.btn-rappel:hover { background: #fdecea; }
+.rappel-ok { margin-top: 12px; }
+@media (max-width: 600px) { .sign .card-form .row .btn { width: 100%; } }
 /* confirmation de la demande en fenêtre (Jean-Luc, 2026-12-08) */
 .merci-pop .mixte-b { text-align: center; max-height: 90vh; overflow: auto; }
 .merci-pop .eyebrow { margin: 0 0 6px; }
