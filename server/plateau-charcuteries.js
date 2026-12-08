@@ -160,3 +160,30 @@ async function caseCreoleAccras(store) {
   return !!p;
 }
 module.exports.caseCreoleAccras = caseCreoleAccras;
+
+/* Jean-Luc (2026-12-08) : « toutes les bières seront à 3 € TTC et pas à 1 € ou 2 € » : bières en supplément des plateaux repas
+   (Heineken, Tsingtao, Asahi, Kingfisher…) à 3 € TTC, prix d'achat inchangés ; textes sous la photo et aides mis à jour.
+   Bière comprise d'un plateau (supplément 0 €, ex. Prestige) : inchangée. Une fois. */
+const RE_BIERE = /^(?:biere|bière)|asahi|tsingtao|kingfisher|heineken/i;
+const biereA3 = t => typeof t === 'string' ? t.replace(/(bières? [^;,()]*?(?:\([^)]*\))?)(?: :)? \d+(?:,\d+)? €( TTC)?/gi, (m, a, ttc) => a + ' 3 €' + (ttc || '')) : t;
+async function bieres3(store) {
+  if (await store.get('_migr/plateauxBieres3')) return false;
+  let n = 0;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== 'plateaux-repas') continue;
+    let change = false;
+    const groupes = (p.groupes || []).map(g => {
+      const options = (g.options || []).map(o => (RE_BIERE.test(o.id || '') && o.supCents > 0 && o.supCents !== 300) ? (change = true, { ...o, supCents: 300 }) : o);
+      const aide = biereA3(g.aide); if (aide !== g.aide) change = true;
+      return { ...g, options, aide };
+    });
+    const sousPhoto = (p.sousPhoto || []).map(biereA3);
+    if (sousPhoto.some((l, i) => l !== p.sousPhoto[i])) change = true;
+    if (!change) continue;
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() }); n++;
+  }
+  await store.set('_migr/plateauxBieres3', { at: new Date().toISOString(), n });
+  return n > 0;
+}
+module.exports.bieres3 = bieres3;
+module.exports.biereA3 = biereA3;

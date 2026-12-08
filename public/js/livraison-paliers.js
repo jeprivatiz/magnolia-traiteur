@@ -69,11 +69,11 @@
   function plateauxOfferts(km) { const k = +km || 0; return k > 0 && k <= ZONE_PLATEAUX.kmAR; }
   /* Plateaux repas : frais FIXES par zone autour du laboratoire (Jean-Luc, 2026-12-03), à vol d'oiseau :
      jusqu'à 8 km offerte (dès le minimum de commande) · de 8 à 15 km 15 € TTC, offerte dès 250 € ·
-     de 15 à 25 km 29 € TTC, offerte dès 400 € · au-delà de 25 km : sur devis (pas de commande directe). */
+     de 15 à 25 km 29 € TTC, offerte dès 600 € (Jean-Luc 2026-12-08, avant 400 €) · au-delà de 25 km : sur devis (pas de commande directe). */
   const ZONES_PLATEAUX = [
     { jusquaKm: 8, fraisCents: 0, offerteDesCents: 0, minCents: 0 },
     { jusquaKm: 15, fraisCents: 1500, offerteDesCents: 25000, minCents: 0 },
-    { jusquaKm: 25, fraisCents: 2900, offerteDesCents: 40000, minCents: 0 } /* minimum 100 € comme partout pour le démarrage (Jean-Luc, 2026-12-03) */,
+    { jusquaKm: 25, fraisCents: 2900, offerteDesCents: 60000, minCents: 0 } /* minimum 100 € comme partout pour le démarrage (Jean-Luc, 2026-12-03) */,
   ];
   /* km aller-retour estimé (vol d'oiseau × 1,3 × 2) → zone ; -1 = au-delà de la dernière zone */
   function zonePlateaux(kmAR) {

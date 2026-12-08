@@ -1392,7 +1392,7 @@ const LP_PLATEAUX = {
   ],
   etapes: [
     ['Choisissez vos plateaux', 'Le plateau de la semaine, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons sans alcool en supplément : 1,50 €.'],
-    ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant midi pour le lendemain. Vous recevez aussitôt votre devis.'],
+    ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et validez votre commande, la veille avant midi pour le lendemain. Vous réglez directement en ligne, sans attendre de devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent dans le créneau choisi, entre 10 h et 11 h ou entre 11 h et 12 h, prêts à déguster, avec couverts, serviette et pain.'],
   ],
   /* avis du site qui parlent de déjeuners d'entreprise (ids mt_ = data/avis-magnolia.json) */
@@ -1405,20 +1405,21 @@ const LP_PLATEAUX = {
     photoPlateau: 'plateau-repas-fiesta-de-valence',
     surtitre: 'Pour vos équipes',
     titre: 'Le déjeuner de réunion, sans souci',
-    texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, servi dans des bols kraft à couvercle transparent, livré avec couverts, serviette, condiments et la carte du menu.', 'Devis immédiat, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
-    points: ['Livrés le matin, en caisses frigorifiques', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
+    texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, servi dans des bols kraft à couvercle transparent, livré avec couverts, serviette, condiments et la carte du menu.', 'Commande et paiement en ligne en quelques minutes, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
+    points: ['Livrés le matin, en caisses frigorifiques', 'Allergènes indiqués sur chaque plateau', 'Paiement en ligne, facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
-    ['Où livrez-vous vos plateaux repas ?', 'Jusqu’à 25 km autour de notre laboratoire de Villebon-sur-Yvette. À moins de 8 km (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC, offerte dès 250 €. De 15 à 25 km : 29 € TTC, offerte dès 400 €. Au-delà de 25 km : sur devis, faites-nous une demande.'],
+    ['Où livrez-vous vos plateaux repas ?', 'À moins de 8 km de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC, offerte dès 250 €. De 15 à 25 km : 29 € TTC, offerte dès 600 €. Au-delà de 25 km : sur devis, faites-nous une demande.'],
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol et japonais) et notre plateau de fruits de mer. Les autres plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, dans le créneau que vous choisissez à la commande : entre 10 h et 11 h, ou entre 11 h et 12 h. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
     ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, dans son bol kraft, couvercle retiré, en remuant à mi-chauffe.'],
     ['Comment sont présentés les plateaux ?', 'Chaque plat a son bol kraft à couvercle transparent : l’entrée en bol de 500 ml, la viande ou le poisson en 500 ml, l’accompagnement en 750 ml, et le dessert dans une barquette kraft. Nous vous livrons le tout avec couverts, serviette, condiments et la carte du menu. Un vrai repas, loin du plateau de cantine.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 3 plateaux ou 100 € de commande. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
-    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1,50 € TTC les boissons sans alcool (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange), 1 € TTC la bière Heineken et 2 € TTC la bière chinoise Tsingtao, avec nos plateaux chinois (Jardin de Canton et Panier de Bambou). Un petit pain de plus : 1 € TTC.'],
+    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1,50 € TTC les boissons sans alcool (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange), 3 € TTC les bières (Heineken, et selon le plateau la bière chinoise Tsingtao, japonaise Asahi ou indienne Kingfisher). Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
-    ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
+    /* plateaux repas = commande directe, pas de devis ni d'acompte (Jean-Luc, 2026-12-08 : la règle 800 € / 50 % est celle du traiteur) */
+    ['Comment payer ?', 'Directement en ligne, au moment de la commande : par carte bancaire. Vous êtes client en compte ? Réglez sur facture, avec votre code client. Vous pouvez aussi payer en espèces au livreur, à la livraison (1 000 € au plus, merci de prévoir l’appoint).'],
   ],
   fin: 'Votre prochaine réunion mérite un bon déjeuner',
 };
@@ -1960,7 +1961,7 @@ function selection(c) {
       <label>Ville${ET}<select name="ville" required data-ville><option value="">D’abord le code postal</option></select></label></div>
       <label data-pl hidden>Créneau de livraison${ET}<select name="creneau" required><option value="">Choisissez votre créneau</option>${CMDP_V.CRENEAUX.map(h => `<option>${esc(h)}</option>`).join('')}</select></label>
       <p class="livr sel-min" data-pl hidden><b>🧾 Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux ou 100 €</b> (l’un ou l’autre suffit).</p>
-      <p class="livr" data-pl hidden>🎁 Livraison offerte à moins de 8 km de notre laboratoire de Villebon-sur-Yvette, dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC (offerte dès 250 €). De 15 à 25 km : 29 € TTC (offerte dès 400 €). Au-delà : sur devis. Les frais s’affichent dès que vous indiquez votre ville.</p>
+      <p class="livr" data-pl hidden>🎁 Livraison offerte à moins de 8 km de notre laboratoire de Villebon-sur-Yvette, dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC (offerte dès 250 €). De 15 à 25 km : 29 € TTC (offerte dès 600 €). Au-delà : sur devis. Les frais s’affichent dès que vous indiquez votre ville.</p>
       <p class="livr" data-livr data-ev>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
       <h2>Vos coordonnées</h2>
       <div class="f2"><label>Prénom${ET}<input name="prenom" required autocomplete="given-name" data-nom2></label><label>Nom${ET}<input name="nomFamille" required autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label>
