@@ -4930,3 +4930,5 @@ p.dv-disc-der{color:#5a7495}
 .pc-cauon input:checked + span { border-color: #1d3b2f; background: #1d3b2f; color: #fff; }
 .pc-cauon input[value="oui"]:checked + span { border-color: #b4412f; background: #b4412f; }
 .pc-cauon input:focus-visible + span { outline: 3px solid #c9a56b; outline-offset: 2px; }
+.pc-docs { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid #e2d8c2; border-radius: 999px; background: #fbf8f1; }
+.pc-docl { font-size: .8rem; font-weight: 600; color: #5b4a2e; margin-right: 2px; }
