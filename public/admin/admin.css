@@ -4664,3 +4664,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .qs-chrono.disc{background:light-dark(#e3f1f4,#14303a);border-color:light-dark(#9fcdd8,#2b5e6b);color:#1f5f6d}
 .qs-chrono.fige{background:light-dark(#f3efe6,#2a2721);border-color:light-dark(#e2d9c6,#4a4436);color:#7a705e;font-weight:600}
 .qs-tag.t-disc{background:light-dark(#e3f1f4,#14303a);color:#1f5f6d;border-color:light-dark(#9fcdd8,#2b5e6b)}
+/* compteurs : vert jusqu'à 48 h, fond rouge au-delà (Jean-Luc, 2026-12-08) */
+.qs-chrono.vert,.qs-chrono.fige.vert{background:light-dark(#e6f4ea,#173222);border-color:light-dark(#a8d5b5,#2f6b45);color:#1f7a3f}
+.qs-chrono.rouge,.qs-chrono.fige.rouge{background:#c0392b;border-color:#a93226;color:#fff}
