@@ -6352,6 +6352,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { const BL = require('./buffets-choix-libres'); if ((await BL.buffetsChoixLibres(store)) | (await BL.chinoisPortionsSansMin(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets choix libres', e); }
   try { const CS = require('./couscous-supplements'); if ((await CS.supplementsCouscous(store)) | (await CS.videoDeuxViandes(store)) | (await CS.sansCreditCouscous(store)) | (await CS.poidsCouscous(store)) | (await CS.photoBarquette(store)) | (await CS.dessertsCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] suppléments couscous', e); }
   try { if (await require('./pack-eco').textePackEco(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] texte pack éco', e); }
+  try { if (await require('./pack-eco').prixPetitPack(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] prix petit pack', e); }
   /* prix écrits dans les descriptions remis au prix de la fiche, puis poids des brochettes à l'unité (2026-12-05) : server/chiffres-textes.js */
   try { const CT = require('./chiffres-textes'); if ((await CT.reprendreTextes(store)) | (await CT.brochettesPoids(store)) | (await CT.boeufCouscous590(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] chiffres des textes / brochettes', e); }
   /* Accueil café ou petit-déjeuner de base (Jean-Luc, 2026-12-07) : vrai prix, minimum 10, description (server/petit-dejeuner-base.js) */
