@@ -279,6 +279,20 @@ function totauxDoc(prod) {
   return `<div class="rq tot"><h3>Totaux pour la cuisine</h3>${L.map(e => `<p><b>${esc(e.nom)}</b> : ${e.n} plateaux</p><ul>${[...e.g].map(([k, m]) => `<li>${k ? `<em>${esc(k)}</em> : ` : ''}${[...m].map(([nm, q]) => `${q} × ${esc(nm)}`).join(', ')}</li>`).join('')}</ul>`).join('')}</div>`;
 }
 
+/* « Caution à récupérer » (Jean-Luc, 2026-12-08) : Oui / Non par commande, montant (centimes) et note facultatifs */
+function cautionNette(c = {}) {
+  const oui = c.oui === true || c.oui === 'oui' || c.oui === '1' || c.oui === 1;
+  const m = Math.round((+String(c.montant ?? '').replace(',', '.').replace(/[^\d.]/g, '') || 0) * 100);
+  const montantCents = c.montantCents != null && c.montant == null ? Math.max(0, Math.round(+c.montantCents || 0)) : m;
+  return { oui, montantCents: oui ? Math.min(montantCents, 100000000) : 0, note: oui ? s(c.note, 300) : '' };
+}
+const eurosC = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: c % 100 ? 2 : 0 });
+/* encadré du bon de commande et du bon de livraison : le livreur ne repart pas sans la caution */
+function cautionDoc(c) {
+  if (!c?.oui) return '';
+  return `<div class="cau"><div class="cau-i">🔐</div><div class="cau-t"><p class="cau-h">CAUTION À RÉCUPÉRER : <b>OUI</b>${c.montantCents ? ` <span class="cau-m">${esc(eurosC(c.montantCents))}</span>` : ''}</p>${c.note ? `<p class="cau-n">${nl(c.note)}</p>` : ''}<p class="cau-s">Le livreur récupère la caution auprès du client à la livraison et la rapporte au laboratoire.</p></div><div class="cau-ok"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="Caution récupérée"></span><small>Caution récupérée</small></div></div>`;
+}
+
 /* le bon en A4 (aperçu, impression, PDF, lien envoyé à la cuisine) — sans aucun prix */
 /* liv = bon de livraison (Jean-Luc, 2026-11-28) : les produits livrés au client (sans les packs internes), à faire signer à la livraison */
 function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '', recup = false, liv = false } = {}) {
@@ -374,6 +388,17 @@ th.nt, td.nt { width: 52mm; } td.nt { position: relative; font-size: 8.6pt; }
 .rq h3 { margin: 0 0 1mm; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .08em; color: #b08a4f; }
 .rq p { margin: 0; }
 ${PM.CSS_DOC}
+.cau { display: flex; align-items: center; gap: 3mm; border: .9mm solid #b4412f; background: #fff4e8; border-radius: 2.4mm; padding: 2.6mm 3.4mm; margin-bottom: 3mm; break-inside: avoid; }
+.cau-i { font-size: 18pt; line-height: 1; }
+.cau-t { flex: 1; min-width: 0; }
+.cau p { margin: 0; }
+.cau-h { font-size: 13pt; font-weight: 600; color: #b4412f; letter-spacing: .03em; }
+.cau-h b { font-weight: 700; }
+.cau-m { display: inline-block; margin-left: 2mm; padding: .4mm 2.4mm; border-radius: 999px; background: #b4412f; color: #fff; font-size: 12pt; }
+.cau-n { margin-top: 1mm !important; font-size: 10pt; color: #1d2a24; font-weight: 500; }
+.cau-s { margin-top: .8mm !important; font-size: 8pt; color: #6b5a40; }
+.cau-ok { display: flex; flex-direction: column; align-items: center; gap: .8mm; text-align: center; font-size: 7.4pt; color: #6b5a40; }
+.cau-ok .cbp { width: 7mm !important; height: 7mm !important; }
 .sig { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 3.4mm; break-inside: avoid; }
 .sig div { border: .3mm solid #b08a4f; border-radius: 2mm; padding: 1.8mm 3mm; height: 17mm; font-size: 8pt; color: #7a7d75; }
 .sig b { display: block; color: #1d3b2f; font-size: 8.6pt; }
@@ -391,6 +416,7 @@ footer { margin-top: 3mm; display: flex; justify-content: space-between; font-si
 <div class="bl"><h3>Événement</h3><p class="date">${b.evenement.date ? esc(dateLongue(b.evenement.date)) : v('')}</p><p class="l"><i>Type</i> ${v(b.evenement.type)}</p><p class="l"><i>Invités</i> ${b.evenement.invites ? `<b>${esc(b.evenement.invites)} personnes</b>` : v('')}</p><p class="l"><i>Lieu / livraison</i> <span>${v(lieuTexte(b))}</span></p>${b.acces ? `<p class="l"><i>Accès</i> <span>${nl(b.acces)}</span></p>` : ''}</div>
 </div>
 ${!recup && b.especesCents ? `<div class="alerte"><p><b>💵 À ENCAISSER EN ESPÈCES À LA LIVRAISON : ${(b.especesCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</b></p><p>Sans règlement remis à la livraison, la marchandise ne doit pas être livrée : appeler le commercial.${b.cautionCents ? ` Caution par empreinte de carte bancaire à prendre : ${(b.cautionCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}.` : b.sansCaution ? '' : ' Caution par empreinte de carte bancaire à prendre.'}</p></div>` : ''}
+${!recup ? cautionDoc(b.cautionRecup) : ''}
 ${!recup && (b.allergies || b.allergenesProduits.length) ? `<div class="alerte">${b.allergies ? `<p><b>⚠ Allergies / régimes signalés :</b> ${nl(b.allergies)}</p>` : ''}${b.allergenesProduits.length ? `<p><b>Allergènes présents dans la commande :</b> ${esc(b.allergenesProduits.join(', '))}</p>` : ''}</div>` : ''}
 ${recup ? `<div class="hor" style="grid-template-columns:1fr 1fr 2fr"><div><small>Jour de la récupération</small><b>${esc(RI.quand)}</b></div><div><small>Heure</small><b>${RI.heure ? esc(RI.heure) : '<span class="pt"></span>'}</b></div><div class="lr"><small>Lieu de la récupération</small><b>${esc(RI.lieu)}</b></div></div>` : hor.length ? `<div class="hor">${hor.map(([k, lab]) => `<div><small>${esc(lab)}</small><b>${esc(HV[k])}</b></div>`).join('')}</div>` : ''}
 <div class="equipe${recup || liv ? ' eq2' : ''}">${roles.map(([k, lab]) => equipe(k, lab)).join('')}</div>
@@ -484,5 +510,6 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
 module.exports = {
+  cautionNette, cautionDoc,
   catalogueAjout,
   totauxDoc, itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };
