@@ -4779,6 +4779,16 @@ textarea.mic-cible{background-image:none}
   #lines td.rem .remi { display: flex; width: 100%; } #lines td.rem input.pct { flex: 1 1 auto; width: auto; min-width: 0; } #lines td.c-h { align-self: start; padding-top: 10px; }
   #lines .mg-v { align-items: flex-start; width: 100%; box-sizing: border-box; min-height: 36px; justify-content: center; }
 }
+/* 👁 aperçu d'un devis / d'une facture dans le back-office (Jean-Luc, 2026-12-08) */
+.apd { padding: 12px; z-index: 200; }
+.apd-in { background: var(--carte, #fff); border-radius: 14px; width: min(1180px, 100%); height: calc(100vh - 24px); height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+.apd-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #1d3b2f; color: #fff; }
+.apd-h b { font-size: 15px; } .apd-sp { flex: 1; }
+.apd-h .btn.ghost { color: #fff; border-color: rgba(255,255,255,.5); background: transparent; }
+.apd-h [data-apdx] { background: #b8955a; border-color: #b8955a; color: #fff; font-weight: 700; }
+.apd iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+html.apd-ouvert, html.apd-ouvert body { overflow: hidden; }
+@media (max-width: 560px) { .apd { padding: 0; } .apd-in { border-radius: 0; height: 100vh; height: 100dvh; } .apd-h .btn.ghost { display: none; } }
 /* correctif (Jean-Luc, 2026-12-08) : le repère micro se répétait en motif dans certaines zones (cadre Relance) dont le style
    remet « background » à zéro ; il reste maintenant un seul rond dans le coin, partout */
 textarea:not([data-mic-propre]):not(.mic-cible){background-repeat:no-repeat !important;background-size:30px 30px !important;background-position:right 10px bottom 10px !important}
