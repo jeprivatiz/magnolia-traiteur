@@ -1960,7 +1960,7 @@ function selection(c) {
       <p class="livr" data-pl hidden>🎁 Livraison offerte à moins de 8 km de notre laboratoire de Villebon-sur-Yvette, dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC (offerte dès 250 €). De 15 à 25 km : 29 € TTC (offerte dès 400 €). Au-delà : sur devis. Les frais s’affichent dès que vous indiquez votre ville.</p>
       <p class="livr" data-livr data-ev>Frais de livraison au km aller-retour depuis ${esc(R.origine?.nom || '')}, d’autant moins chers que votre commande est importante : ${esc(LIVR.tranches(R.tarifs).map(t => `${t.libelle.toLowerCase()} : ${t.prix.toLowerCase()}`).join(' · '))}. Hors Île-de-France : nous consulter.</p>
       <h2>Vos coordonnées</h2>
-      <div class="f2"><label>Prénom et nom${ET}<input name="nom" autocomplete="name" required></label><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label></div>
+      <div class="f2"><label>Prénom${ET}<input name="prenom" required autocomplete="given-name" data-nom2></label><label>Nom${ET}<input name="nomFamille" required autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label>Société <small>(facultatif)</small><input name="societe" autocomplete="organization"></label>
       <div class="f2"><label>E-mail${ET}<input type="email" name="email" autocomplete="email" required></label><label>Téléphone${ET}<input type="tel" name="tel" autocomplete="tel" required></label></div>
       <p class="small sel-garde">Votre sélection est gardée dès que vous écrivez votre e-mail ou votre téléphone, pour pouvoir vous la renvoyer si vous n’avez pas le temps de terminer. Vous pouvez refuser en un clic dans chaque message (<a href="/confidentialite">confidentialité</a>).</p>
       <label>Votre message <small><span data-ev>(allergies, déroulé, accès…)</span><span data-pl hidden>(allergies, accès, personne à prévenir…)</span></small><textarea name="message" rows="3"></textarea></label>
@@ -2221,7 +2221,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <a class="hero-g ent-g" href="${esc(G.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(G.note || '4,9')}/5 sur Google${G.nombre ? ` · ${esc(G.nombre)} avis` : ''}</a>
     <div class="ent-ph">${img(B.photoForm || '/site/c/entreprises/soiree-champagne.webp', 'Soirée d’entreprise : collègues qui trinquent au champagne')}</div></div>
   <form class="card-form" data-entreprise novalidate>
-    <div class="f2"><label>Société<input name="societe" required maxlength="120" autocomplete="organization"></label><label>Prénom et nom<input name="nom" required maxlength="120" autocomplete="name"></label></div>
+    <label>Société<input name="societe" required maxlength="120" autocomplete="organization"></label><div class="f2"><label>Prénom<input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2></label><label>Nom<input name="nomFamille" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom">
     <div class="f2"><label>E-mail professionnel<input type="email" name="email" required autocomplete="email"></label><label>Téléphone<input type="tel" name="tel" required autocomplete="tel"></label></div>
     <label>Type d’événement<select name="evenement">${EVTS_ENT.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
     <div class="f2 ent-2"><label>Personnes<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre de personnes"></label><label>Date<input type="date" name="date" required></label></div>
@@ -2330,7 +2330,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     ${gBadge(c, 'clair')}
     ${B.photoForm ? `<div class="ent-ph">${img(B.photoForm, 'Fête d’anniversaire')}</div>` : ''}</div>
   <form class="card-form" data-anniversaire novalidate>
-    <div class="f2"><label>Prénom et nom<input name="nom" required maxlength="120" autocomplete="name"></label><label>Téléphone<input type="tel" name="tel" required autocomplete="tel"></label></div>
+    <div class="f2"><label>Prénom<input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2></label><label>Nom<input name="nomFamille" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><label>Téléphone<input type="tel" name="tel" required autocomplete="tel"></label>
     <label>E-mail<input type="email" name="email" required autocomplete="email"></label>
     <label>Quel anniversaire ?<select name="evenement">${AGES_ANNIV.map(e => `<option>${esc(e)}</option>`).join('')}</select></label>
     <div class="f2 ent-2"><label>Invités<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="40" required aria-label="Nombre d’invités"></label><label>Date<input type="date" name="date" required></label></div>
@@ -2385,7 +2385,7 @@ function temoignages(c) {
 function contact(c) {
   const R = c.reglages;
   const html = `<div class="cols2"><div><h2>Parlons de votre événement</h2><p><a class="big-tel" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${esc(R.telephone)}</a></p><p><a href="mailto:${esc(R.email)}">${esc(R.email)}</a></p><p>${esc(R.adresse)}</p><p class="small">${esc(R.horaires)}</p></div>
-  <form class="card-form" data-contact novalidate><label>Prénom et nom<input name="nom" required autocomplete="name"></label><div class="f2"><label>E-mail<input type="email" name="email" required autocomplete="email"></label><label>Téléphone<input type="tel" name="tel" autocomplete="tel"></label></div>
+  <form class="card-form" data-contact novalidate><div class="f2"><label>Prénom<input name="prenom" required autocomplete="given-name" data-nom2></label><label>Nom<input name="nomFamille" required autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom"><div class="f2"><label>E-mail<input type="email" name="email" required autocomplete="email"></label><label>Téléphone<input type="tel" name="tel" autocomplete="tel"></label></div>
   <label>Sujet<select name="sujet"><option>Demande d’information</option><option>Devis sur mesure</option><option>Un devis en cours</option><option>Partenariat / lieu</option><option>Autre</option></select></label>
   <label>Message<textarea name="message" rows="5" required></textarea></label><label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label><button class="btn btn-vert">Envoyer</button></form></div>`;
   return texte(c, { titre: 'Contact', chapo: 'Une question, un devis sur mesure ? Nous vous répondons vite.', html, path: '/contact' });

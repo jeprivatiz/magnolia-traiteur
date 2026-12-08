@@ -16,6 +16,18 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navigation privée */ } },
   };
+  /* Prénom et Nom en deux cases (Jean-Luc, 2026-12-08) : la case cachée « nom » reçoit « Prénom NOM » pour le serveur.
+     Les anciens « Prénom NOM » gardés (mg_contact, panier repris) sont recoupés dans les deux cases. */
+  const majPrenom = w => w.toLocaleLowerCase('fr-FR').replace(/(^|[-'’\s])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('fr-FR'));
+  const toutMaj = x => /\p{L}{2}/u.test(x) && x === x.toLocaleUpperCase('fr-FR') && x !== x.toLocaleLowerCase('fr-FR');
+  const decoupeNom = n => { const w = String(n || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean); if (w.length < 2) return { prenom: w[0] || '', nom: '' }; let i = w.findIndex((x, k) => k >= 1 && toutMaj(x)); if (i < 1) i = 1; return { prenom: w.slice(0, i).join(' '), nom: w.slice(i).join(' ') }; };
+  const prenomDe = n => decoupeNom(n).prenom;
+  const caseNom = f => f && f.querySelector('input[type=hidden][name=nom]');
+  const casesVersNom = f => { const h = caseNom(f); if (!h || !f.prenom || !f.nomFamille) return; const p = f.prenom.value.replace(/\s+/g, ' ').trim(), n = f.nomFamille.value.replace(/\s+/g, ' ').trim(); h.value = [p && majPrenom(p), n && n.toLocaleUpperCase('fr-FR')].filter(Boolean).join(' '); };
+  const nomVersCases = f => { const h = caseNom(f); if (!h || !h.value || !f.prenom || f.prenom.value || f.nomFamille.value) return; const d = decoupeNom(h.value); f.prenom.value = d.prenom; f.nomFamille.value = d.nom; };
+  document.addEventListener('input', e => { if (e.target.matches?.('[data-nom2]')) casesVersNom(e.target.form); });
+  document.addEventListener('change', e => { if (e.target.matches?.('[data-nom2]')) casesVersNom(e.target.form); });
+  document.addEventListener('submit', e => casesVersNom(e.target), true);
   /* ---------- offres promo (Back-office > CRM > Offre promo) : même calcul que server/promos.js « calculer » ---------- */
   const PROMOS = (MG.promos || []);
   const promoVise = (p, l) => !l.lieu && l.prixCents != null && (p.tout ? !(p.sauf || []).includes(l.slug) : (p.slugs || []).includes(l.slug));
@@ -1018,7 +1030,7 @@
     if (evt.date) form.date.value = evt.date;
     if (evt.invites) form.invites.value = evt.invites;
     form.date.min = new Date().toISOString().slice(0, 10);
-    for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (contact[k]) form[k].value = contact[k];
+    for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (contact[k]) form[k].value = contact[k]; nomVersCases(form);
     let km = 0, hors = false, zonePl = null;
     /* ---------- remarketing (Back-office > CRM > Remarketing) ----------
        la sélection est gardée dès qu'un e-mail ou un portable est écrit, pour pouvoir la renvoyer au visiteur s'il part sans envoyer sa demande ;
@@ -1206,7 +1218,7 @@
       if (!j) return;
       if (j.lignes?.length && !sel.all().length) sel.save(j.lignes);
       if (j.cle && /^[\w-]{12,40}$/.test(j.cle)) { pcle = j.cle; store.set('mg_panier', pcle); }
-      for (const k of ['nom', 'email', 'tel', 'societe']) if (j.contact?.[k] && !form[k].value) form[k].value = j.contact[k];
+      for (const k of ['nom', 'email', 'tel', 'societe']) if (j.contact?.[k] && !form[k].value) form[k].value = j.contact[k]; nomVersCases(form);
       if (j.evenement?.type && [...form.evenement.options].some(o => o.value === j.evenement.type)) form.evenement.value = j.evenement.type;
       if (j.evenement?.date && !form.date.value && j.evenement.date >= form.date.min) form.date.value = j.evenement.date;
       if (j.evenement?.invites && !form.invites.value) form.invites.value = j.evenement.invites;
@@ -1241,7 +1253,7 @@
         selPage.hidden = true;
         const done = $('[data-done]');
         done.hidden = false;
-        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(f.nom.split(' ')[0])} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Un conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
+        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Un conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
         done.scrollIntoView({ block: 'start' });
         /* même message en fenêtre au milieu de l'écran, pour qu'on le voie tout de suite (Jean-Luc, 2026-12-08) */
         $('.mixte')?.remove();
@@ -1270,7 +1282,7 @@
   const entForm = $('[data-entreprise]');
   if (entForm) {
     const ed = entForm.querySelector('[name=date]'); if (ed) ed.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-    try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (c0[k] && entForm[k] && !entForm[k].value) entForm[k].value = c0[k]; } catch { /* */ }
+    try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'societe', 'cp']) if (c0[k] && entForm[k] && !entForm[k].value) entForm[k].value = c0[k]; nomVersCases(entForm); } catch { /* */ }
     entForm.addEventListener('submit', async e => {
       e.preventDefault();
       if (!entForm.checkValidity()) { entForm.reportValidity(); return; }
@@ -1280,7 +1292,7 @@
       try {
         const r = await post('/api/demandes', { ...f, entreprise: true, lignes: [] });
         conversion('demande', r.ref);
-        entForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(String(f.nom).split(' ')[0])} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> pour ${esc(f.societe)} est bien reçue. Un conseiller Magnolia vous rappelle et vous envoie votre devis sous 24 h.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#besoins">Continuer à découvrir nos propositions</a></p></div>`;
+        entForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> pour ${esc(f.societe)} est bien reçue. Un conseiller Magnolia vous rappelle et vous envoie votre devis sous 24 h.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#besoins">Continuer à découvrir nos propositions</a></p></div>`;
         entForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
     });
@@ -1289,7 +1301,7 @@
   const annForm = $('[data-anniversaire]');
   if (annForm) {
     const ad = annForm.querySelector('[name=date]'); if (ad) ad.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-    try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'cp']) if (c0[k] && annForm[k] && !annForm[k].value) annForm[k].value = c0[k]; } catch { /* */ }
+    try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'cp']) if (c0[k] && annForm[k] && !annForm[k].value) annForm[k].value = c0[k]; nomVersCases(annForm); } catch { /* */ }
     annForm.addEventListener('submit', async e => {
       e.preventDefault();
       if (!annForm.checkValidity()) { annForm.reportValidity(); return; }
@@ -1299,7 +1311,7 @@
       try {
         const r = await post('/api/demandes', { ...f, anniversaire: true, lignes: [] });
         conversion('demande', r.ref);
-        annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(String(f.nom).split(' ')[0])} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Un conseiller Magnolia vous rappelle et vous envoie votre devis sous 24 h.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
+        annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Un conseiller Magnolia vous rappelle et vous envoie votre devis sous 24 h.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
         annForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
     });

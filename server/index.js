@@ -29,7 +29,7 @@ const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
 const SL = require('./stock-lien');
-const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
+const { rid, sha, esc, euros, limiter, dateFr, slugify, nomPropre, prenomDe, dateNaissance, titreTexte, pourRecherche, sansEspaces, motsRecherche, motTrouve } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
@@ -1486,7 +1486,8 @@ async function createApp(opts = {}) {
       if (cl) { await store.set('clients/' + idx.id, { ...cl, nom: cl.nom || nom, tel: cl.tel || tel, societe: cl.societe || societe, ...(cl.genre || !ev || (cl.metiers || []).length || (cl.djStyles || []).length || cl.independant || cl.remuneration ? {} : { genre: 'client' }), ...livDe(cl), derniereActivite: now }); return { id: idx.id, nouveau: false }; }
     }
     const id = 'c_' + rid(8);
-    await store.set('clients/' + id, { id, nom, email, tel, societe, genre: 'client', ...livDe(null), notes: '', creeLe: now, derniereActivite: now, source: 'site', canal: 'Site' });
+    const dn = decoupeNomClient(nom);
+    await store.set('clients/' + id, { id, nom, ...(dn.prenom ? { prenom: dn.prenom, nomFamille: dn.nomFamille } : {}), email, tel, societe, genre: 'client', ...livDe(null), notes: '', creeLe: now, derniereActivite: now, source: 'site', canal: 'Site' });
     await store.set('_clientemail/' + sha(email), { id });
     return { id, nouveau: true };
   }
@@ -1578,7 +1579,7 @@ async function createApp(opts = {}) {
     const b = req.body || {};
     const c = await cat.get();
     const T = c.reglages.tarifs || {};
-    const contact = { nom: nomPropre(s(b.nom, 120)), email: s(b.email, 160).toLowerCase(), tel: s(b.tel, 30), societe: s(b.societe, 120) };
+    const contact = { nom: s(b.prenom, 60) || s(b.nomFamille, 60) ? nomPropre(s(b.prenom, 60), s(b.nomFamille, 60)) : nomPropre(s(b.nom, 120)), email: s(b.email, 160).toLowerCase(), tel: s(b.tel, 30), societe: s(b.societe, 120) };
     if (!contact.nom || !isEmail(contact.email)) return res.status(400).json({ error: 'Merci d’indiquer votre nom et un e-mail valide.' });
     const lignesIn = Array.isArray(b.lignes) ? b.lignes.slice(0, 80) : [];
     /* demande de la page Entreprises (Jean-Luc 2026-11-28) : sans sélection, société obligatoire, marquée « Entreprise » */
@@ -1682,6 +1683,8 @@ async function createApp(opts = {}) {
     }
     let { id: clientId, nouveau } = await upsertClient(contact, b.type === 'contact' ? null : { cp: s(b.cp, 5), ville: s(b.ville, 80), horaire: s(b.horaire, 60) });
     if (compteCl) { clientId = compteCl.id; nouveau = false; } /* la commande va sur le compte de l'entreprise */
+    /* prénom pour « Merci Jean-Luc ! » : celui de la fiche client (un client connu garde son nom), sinon celui tapé (Jean-Luc, 2026-12-08) */
+    const prenomCl = compteCl ? prenomDe(contact.nom) : await store.get('clients/' + clientId).then(x => String(x?.prenom || prenomDe(x?.nom || contact.nom) || '')).catch(() => prenomDe(contact.nom));
     if (b.offres === true || b.offres === '1' || b.offres === 'on') { const cl = await store.get('clients/' + clientId); if (cl && !cl.consentement?.email) await store.set('clients/' + clientId, { ...cl, consentement: { email: true, sms: true, le: new Date().toISOString(), source: 'case cochée sur le site', base: 'consentement' } }); }
     const visite = SRC.visiteDe(b.visite);
     /* nouveau client venu par une annonce : sa fiche prend l'origine « Google Ads » */
@@ -1723,16 +1726,16 @@ async function createApp(opts = {}) {
       const d0 = (await store.get('demandes/' + id)) || demande;
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
     }
-    if (auto?.envoye) return res.json({ ok: true, ref, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
+    if (auto?.envoye) return res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
     /* Gestion des alertes : si la règle qui correspond a un e-mail pour le client, il remplace cet accusé de réception */
     const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
     const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, demandeId: id, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(contact.nom.split(' ')[0])},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
     alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */
-    res.json({ ok: true, ref, totalEstimeCents: demande.totalEstimeCents, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
+    res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: demande.totalEstimeCents, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
   }));
 
   /* ---------- désinscription des e-mails d'information (lien en bas de chaque e-mail groupé, et bouton « Se désinscrire » de Gmail / Apple Mail) ---------- */
@@ -3398,7 +3401,7 @@ async function createApp(opts = {}) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;background:#f6f1e8;border:1px solid #d9c6a2;border-radius:6px;border-collapse:separate"><tr><td style="padding:10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${photos}</table></td></tr><tr><td style="padding:2px 16px 14px">${cap}</td></tr></table>`;
   }
   function messageDevis(cl, liste, msg, R, c = null) {
-    const prenom = esc((cl.nom || '').split(' ')[0]);
+    const prenom = esc(cl.prenom || prenomDe(cl.nom));
     const plusieurs = liste.length > 1, ev = liste[0].evenement || {};
     const intro = msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>${plusieurs ? `Voici nos ${liste.length} propositions` : 'Voici votre devis'} pour votre ${esc(String(ev.type || 'événement').toLowerCase())}${ev.date ? ' du ' + esc(dateFr(ev.date)) : ''}${plusieurs ? ' : choisissez celle qui vous convient et signez-la en ligne.' : '.'}</p>`;
     const bloc = (d, i) => { const lien = `${SITE}/devis/${d.token}`, nom = d.titre || (plusieurs ? 'Proposition ' + LETTRES[i] : 'Votre devis');
@@ -3565,7 +3568,7 @@ async function createApp(opts = {}) {
       await store.set('demandes/' + demande.id, { ...demande });
       return { ...auto, envoye: false, devisId: id, raisons: err.length ? err : ['devis vide'] };
     }
-    const prenom = (cl.nom || '').split(' ')[0];
+    const prenom = cl.prenom || prenomDe(cl.nom);
     const { lien, ttcCents } = await envoyerDevis(d, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true,
       message: `Merci pour votre demande${demande.evenement?.date ? ' pour le ' + dateFr(demande.evenement.date) : ''}. Votre devis est prêt : ${euros(totaux(d).ttcCents)} TTC. Vous pouvez le consulter en ligne dès maintenant.\nUn conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous${prenom ? ', ' + prenom : ''}.` });
     audit(IA_CTX, 'devis envoyé automatiquement', 'devis/' + id, d.numero);
@@ -3871,7 +3874,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }));
   /* e-mail de la facture : chaque acompte versé avec sa date, puis le solde restant dû */
   function factureMail(f, R, { message = '', relance = false } = {}) {
-    const e = FAC.etat(f), regs = FAC.libelles(f), lien = `${SITE}/facture/${f.token}`, prenom = esc((f.client?.nom || '').split(' ')[0]);
+    const e = FAC.etat(f), regs = FAC.libelles(f), lien = `${SITE}/facture/${f.token}`, prenom = esc(prenomDe(f.client?.nom));
     const ech = FAC.echeance(f, R.tarifs || {});
     const avoir = f.type === 'avoir';
     const ligne = (a, b, gras) => `<tr><td style="padding:6px 10px;border-bottom:1px solid #e7e1d3${gras ? ';font-weight:700' : ''}">${a}</td><td style="padding:6px 10px;border-bottom:1px solid #e7e1d3;text-align:right;white-space:nowrap${gras ? ';font-weight:700' : ''}">${b}</td></tr>`;
@@ -3977,7 +3980,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const r = { id, clientId: c.id, clientNom: c.nom || '', type, date: b.date, heure: b.heure, duree, motif: s(b.motif, 600), commerciaux, lien,
       titre: `${b.heure} · ${type === 'visio' ? '🎥 Visio' : '📞 Appel'} ${c.nom || ''}`.trim(), detail: s(b.motif, 600), statut: type, par: req.ctx.name || '', createdAt: new Date().toISOString(), envoye: {}, rappels: Object.fromEntries(RAPPELS.filter(([, ms]) => reste <= ms).map(([k]) => [k, 'inutile'])) };
     const ics = { name: 'rendez-vous-magnolia.ics', content: Buffer.from(icsRdv(r, R)).toString('base64') };
-    const prenom = c.prenom || String(c.nom || '').split(' ')[0] || '';
+    const prenom = c.prenom || prenomDe(c.nom);
     const avec = commerciaux.length === 1 ? ' avec ' + commerciaux[0] : '';
     if (b.envoyerEmail && c.email) {
       const x = await brevo.sendEmail({ to: c.email, name: c.nom, replyTo: R.email, subject: `Magnolia Traiteur : ${type === 'visio' ? 'notre visio' : 'notre appel'} ${quandFr(r)}`, attachment: [ics],
