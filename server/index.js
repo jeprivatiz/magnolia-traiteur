@@ -2344,6 +2344,8 @@ async function createApp(opts = {}) {
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
   /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant la soirée, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
   const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log, ia, delaiIa: opts.delaiIaPhoto });
+  /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08) : effacer demandes/devis/factures de test avant le lancement (server/remise-zero.js) */
+  require('./remise-zero').routes(app, A, { store, wrap, json, sameSite, audit, peut, rid });
   app.locals.photoPrestaTour = PHOTO_PRESTA.tour; app.locals.photoPrestaAnciennes = PHOTO_PRESTA.completerAnciennes;
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {

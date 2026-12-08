@@ -4600,3 +4600,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .pp-gal figure.pp-hs{outline:3px solid #d9534f;outline-offset:-3px}.pp-gal figure.pp-hs img{opacity:.75}
 .pp-vko{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:#fbe9e6;color:#8a1f17;font-size:13px;line-height:1.35}.pp-gal .pp-vko b{display:inline;font-size:inherit}.pp-vko .btn{display:block;width:100%;margin-top:6px;white-space:normal}
 .pp-vok{display:block;margin-top:4px;color:#1f5130;font-size:12.5px}
+/* Outils › Repartir de zéro (2026-12-08) */
+.rz .rz-et { display: grid; gap: 12px; padding-left: 20px; margin: 14px 0 6px; }
+.rz .rz-et input[data-rzmot] { max-width: 220px; background: #fff; border: 1.5px solid #c9b98f; }
+.rz h3 { margin: 10px 0 4px; font-size: 15px; }
