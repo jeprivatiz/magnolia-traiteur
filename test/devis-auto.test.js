@@ -87,7 +87,9 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     const mailDevis = ra.messages.find(m => m.kind === 'email' && /Votre devis/.test(m.sujet));
     assert.ok(mailDevis, 'e-mail du devis'); assert.match(mailDevis.html, /monogramme-email\.png/); assert.match(mailDevis.html, /Consulter mon devis/);
     assert.ok(ra.messages.some(m => m.kind === 'sms' && /votre devis/.test(m.texte)), 'SMS du devis');
-    assert.ok(!ra.messages.some(m => /envoyé par l’IA à Alice/.test(m.sujet || '')), 'pas les alertes de l’équipe');
+    assert.ok(!ra.messages.some(m => !m.equipe && /envoyé par l['’]IA/.test(m.sujet || m.texte || '')), 'alertes de l’équipe jamais comptées comme envois au client');
+    assert.ok(ra.messages.some(m => m.equipe && m.kind === 'sms' && /envoyé par l'IA\. Alice/.test(m.texte)), 'SMS de l’équipe montré, étiqueté');
+    assert.ok(!ra.messages.some(m => m.equipe && m.kind === 'email'), 'pas les e-mails de l’équipe');
     assert.equal(ra.devis[0].token, va.token);
     /* une 2e demande du même client : la 1re ne montre que ses propres envois (Jean-Luc, 2026-12-08) */
     assert.equal((await envoyer('Alice Complete', { invites: 50 })).j.devisEnvoye, true);
@@ -98,6 +100,13 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.ok(rx.messages.length >= 2 && rx.messages.every(m => !m.html || !m.html.includes(va.token)), 'la 2e ne montre pas le devis de la 1re');
     const rb = (await call('/api/admin/actions/messages-client/' + b.id)).j;
     assert.ok(rb.messages.some(m => m.kind === 'email' && /revient vers vous/.test(m.html)), 'accusé de réception');
+
+    /* client qui a le même portable que l'alerte de l'équipe (essai de Jean-Luc) : l'alerte n'apparaît pas */
+    assert.equal((await envoyer('Jeanluc Essai', { tel: '06 58 22 69 69' })).j.devisEnvoye, true);
+    const dj = (await call('/api/admin/demandes')).j.find(d => d.contact.nom.startsWith('Jeanluc'));
+    const rj = (await call('/api/admin/actions/messages-client/' + dj.id)).j;
+    assert.ok(rj.messages.some(m => m.kind === 'sms' && /votre devis/.test(m.texte)), 'SMS du client');
+    assert.ok(rj.messages.filter(m => /envoyé par l'IA|Tél\. client/.test(m.texte || '')).every(m => m.equipe), 'le SMS de l’équipe est marqué « équipe »');
 
     /* interrupteur : désactivé, tout attend l'équipe */
     assert.equal((await call('/api/admin/site', { method: 'PUT', body: { devisAuto: false } })).status, 200);
