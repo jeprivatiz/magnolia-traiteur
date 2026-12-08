@@ -4604,3 +4604,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .rz .rz-et { display: grid; gap: 12px; padding-left: 20px; margin: 14px 0 6px; }
 .rz .rz-et input[data-rzmot] { max-width: 220px; background: #fff; border: 1.5px solid #c9b98f; }
 .rz h3 { margin: 10px 0 4px; font-size: 15px; }
+.rz .rz-ck { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.rz .rz-et > li::marker { font-weight: 700; color: #8a6d2b; }
