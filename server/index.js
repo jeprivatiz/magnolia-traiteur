@@ -5993,12 +5993,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       .filter((x, i, L) => L.findIndex(y => PPR.norm(y.nom) === PPR.norm(x.nom)) === i);
     const livreurs = [...new Set([...(await plLivreurs()).map(l => l.nom), ...(await personnesPrepa()).filter(p => p.groupe !== 'Prestataires').map(p => p.nom)].filter(Boolean))];
     res.set('Cache-Control', 'no-store').json({
-      aujourdhui: auj, types: PPR.TYPES, prixDefautCents: PPR.PRIX_DEFAUT_CENTS, livreurs, propositions,
+      aujourdhui: auj, types: PPR.TYPES, prixDefautCents: PPR.PRIX_DEFAUT_CENTS, bols: CB.BOLS, statutsContrat: CB.STATUTS, livreurs, propositions,
       plateaux: tous.map(p => ({ slug: p.slug, nom: PCMD.nomPlateau(p.titre), masque: p.statut === 'masque' || (p.moisPlateau || []).includes('aucun') })).sort((a, b) => (a.masque - b.masque) || a.nom.localeCompare(b.nom, 'fr')),
       partenaires: parts.map(p => {
         const auto = PPR.plateauxAuto(p.nom, tous, reg.personnes || []);
         const slugs = (p.plateaux || []).length ? p.plateaux : auto;
-        return { ...p, auto: !(p.plateaux || []).length, slugs, etat: PPR.etat(p, cmds, { slugs, aujourdhui: auj }) };
+        return { ...p, contrats: (p.contrats || []).map(cbPublic), auto: !(p.plateaux || []).length, slugs, etat: PPR.etat(p, cmds, { slugs, aujourdhui: auj }) };
       }),
     });
   }));
@@ -6073,6 +6073,94 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!m) return res.status(404).json({ error: 'Ligne introuvable.' });
     await store.set('plateauxPrets/' + p.id, { ...p, mouvements: p.mouvements.filter(x => x.id !== m.id) });
     audit(req.ctx, 'plateaux prêtés : ligne effacée', 'plateauxPrets/' + p.id, `${p.nom} · ${m.type} ${m.date} · ${m.nombre}`);
+    res.json({ ok: true });
+  }));
+  /* ---------- Contrat de dépôt de bols kraft chez un restaurateur (Jean-Luc, 2026-12-08, server/contrat-bols.js) ----------
+     quantités par contenance (500 / 750 / 1 000 ml) saisies ici ; le restaurateur signe en ligne ; figé une fois signé */
+  const CB = require('./contrat-bols');
+  const cbPublic = c => { const { reponse, ...x } = c; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/depot-bols/' + c.token, total: CB.totalBols(c), valeurCents: CB.valeurCents(c) }; };
+  async function cbParToken(t) {
+    if (!/^[\w-]{16,40}$/.test(t || '')) return null;
+    for (const p of await pprListe()) { const c = (p.contrats || []).find(x => x.token === t); if (c) return { p, c }; }
+    return null;
+  }
+  A.post('/plateaux/prets/:id/contrats', sameSite, json, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    if (!p) return res.status(404).json({ error: 'Restaurateur introuvable.' });
+    const cid = String(req.body?.cid || ''), avant = cid ? (p.contrats || []).find(x => x.id === cid) : null;
+    if (cid && !avant) return res.status(404).json({ error: 'Contrat introuvable.' });
+    if (avant?.reponse) return res.status(400).json({ error: 'Ce contrat est signé : il ne peut plus changer. Faites un nouveau contrat pour un nouveau dépôt.' });
+    const c = CB.nettoyerContrat(req.body || {}, avant || { email: p.email || '' }, { aujourdhui: aujourdhui() });
+    if (!CB.totalBols(c)) return res.status(400).json({ error: 'Indiquez le nombre de bols kraft déposés (au moins une contenance).' });
+    if (!avant) { c.par = req.ctx.name || ''; c.parEmail = req.ctx.email || ''; c.parId = req.ctx.uid || ''; }
+    const p2 = (await store.get('plateauxPrets/' + p.id)) || p;
+    const L = avant ? (p2.contrats || []).map(x => x.id === c.id ? c : x) : [...(p2.contrats || []), c];
+    await store.set('plateauxPrets/' + p.id, { ...p2, contrats: L.slice(-100) });
+    audit(req.ctx, avant ? 'contrat bols kraft modifié' : 'contrat bols kraft créé', 'plateauxPrets/' + p.id, `${p.nom} · ${CB.resumeBols(c)}`);
+    res.json({ ok: true, contrat: cbPublic(c) });
+  }));
+  A.post('/plateaux/prets/:id/contrats/:cid/envoyer', sameSite, json, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    const c = p && (p.contrats || []).find(x => x.id === req.params.cid);
+    if (!c) return res.status(404).json({ error: 'Contrat introuvable.' });
+    if (c.reponse) return res.status(400).json({ error: 'Ce contrat est déjà signé.' });
+    if (c.statut === 'annule') return res.status(400).json({ error: 'Ce contrat est annulé.' });
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {}, lien = SITE + '/depot-bols/' + c.token;
+    const email = isEmail(c.email) ? c.email : isEmail(p.email) ? p.email : '';
+    if (!email && !p.tel) return res.status(400).json({ error: `Ajoutez l’e-mail ou le portable de ${p.nom} pour lui envoyer le contrat.` });
+    const envoi = { at: new Date().toISOString(), par: req.ctx.name || '', test: !brevo.live };
+    if (email) {
+      const r = await brevo.sendEmail({ to: email, name: p.contact || p.nom, replyTo: req.ctx.email || E.email || R.email, subject: `Contrat de dépôt de bols kraft · ${p.nom}`, html: CB.emailHtml({ c, p, R, lien, expediteur: req.ctx.name || '', siteUrl: SITE }), text: `Bonjour,\n\nContrat de dépôt de ${CB.totalBols(c)} bols kraft (${CB.resumeBols(c)}) à vérifier et signer : ${lien}\n\n${req.ctx.name || ''}` }).catch(e => ({ error: e.message }));
+      envoi.email = email; envoi.emailOk = !r?.error && !r?.skipped; if (!envoi.emailOk) envoi.erreur = r?.error || r?.skipped || '';
+    }
+    if (p.tel && req.body?.sms !== false) {
+      const r = await brevo.sendSms({ to: p.tel, content: CB.smsTexte(c, lien), lien: false }).catch(e => ({ error: e.message }));
+      envoi.tel = p.tel; envoi.smsOk = !r?.error && !r?.skipped; if (!envoi.smsOk) envoi.erreur = [envoi.erreur, r?.error || r?.skipped].filter(Boolean).join(' · ');
+    }
+    if (!envoi.emailOk && !envoi.smsOk) return res.status(502).json({ error: 'Le contrat n’est pas parti : ' + (envoi.erreur || 'erreur d’envoi') + '. Vous pouvez copier le lien et l’envoyer vous-même.' });
+    const p2 = (await store.get('plateauxPrets/' + p.id)) || p;
+    const c2 = { ...c, statut: 'envoye', envois: [...(c.envois || []), envoi].slice(-20) };
+    await store.set('plateauxPrets/' + p.id, { ...p2, contrats: (p2.contrats || []).map(x => x.id === c.id ? c2 : x) });
+    audit(req.ctx, 'contrat bols kraft envoyé', 'plateauxPrets/' + p.id, `${p.nom} · ${[envoi.email, envoi.tel].filter(Boolean).join(' · ')}`);
+    res.json({ ok: true, contrat: cbPublic(c2), envoi, brevo: !!brevo.live });
+  }));
+  A.delete('/plateaux/prets/:id/contrats/:cid', sameSite, wrap(async (req, res) => {
+    const p = await store.get('plateauxPrets/' + req.params.id);
+    const c = p && (p.contrats || []).find(x => x.id === req.params.cid);
+    if (!c) return res.status(404).json({ error: 'Contrat introuvable.' });
+    /* un contrat signé est gardé (annulé seulement) ; un brouillon ou un envoi non signé s'efface */
+    const L = c.reponse ? p.contrats.map(x => x.id === c.id ? { ...x, statut: 'annule', annuleLe: new Date().toISOString(), annulePar: req.ctx.name || '' } : x) : p.contrats.filter(x => x.id !== c.id);
+    await store.set('plateauxPrets/' + p.id, { ...p, contrats: L });
+    audit(req.ctx, c.reponse ? 'contrat bols kraft annulé' : 'contrat bols kraft effacé', 'plateauxPrets/' + p.id, `${p.nom} · ${CB.resumeBols(c)}`);
+    res.json({ ok: true });
+  }));
+  /* aperçu (équipe) d'un contrat type, sans rien enregistrer */
+  app.get('/depot-bols/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    if (req.params.token === 'apercu' && isTeam(req)) return res.set('Cache-Control', 'no-store').type('html').send(CB.pageHtml({ c: CB.nettoyerContrat({ bols: { 500: 200, 750: 100, 1000: 50 } }), p: { nom: 'Restaurant exemple', contact: 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }));
+    const x = await cbParToken(req.params.token);
+    if (!x) return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(CB.pageHtml({ c: x.c, p: x.p, R, token: x.c.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/depot-bols/:token', sameSite, express.json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const x = await cbParToken(req.params.token);
+    if (!x || x.c.statut === 'annule') return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (x.c.reponse) return res.status(409).json({ error: 'Ce contrat est déjà signé.' });
+    const r = CB.lireReponse(req.body || {});
+    if (r.erreur) return res.status(400).json({ error: r.erreur });
+    r.reponse.responsable = nomPropre(r.reponse.responsable);
+    const p2 = (await store.get('plateauxPrets/' + x.p.id)) || x.p;
+    const c2 = { ...x.c, reponse: r.reponse, statut: 'signe', rempliLe: new Date().toISOString(), rempliIp: req.ip || '' };
+    await store.set('plateauxPrets/' + x.p.id, { ...p2, contrats: (p2.contrats || []).map(k => k.id === c2.id ? c2 : k) });
+    log.log?.(`[bols kraft] contrat signé : ${x.p.nom}`);
+    const sms = `Contrat de depot de ${CB.totalBols(c2)} bols kraft signe par ${x.p.nom} (${r.reponse.signNom}).`;
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(SITE + '/admin#/plateaux/prets')}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/depot-bols/' + c2.token)}">Voir le contrat signé</a></p>`;
+    try {
+      if (c2.parEmail && isEmail(c2.parEmail)) await brevo.sendEmail({ to: c2.parEmail, name: c2.par, subject: `Contrat de dépôt de bols kraft signé : ${x.p.nom}`, html, text: sms });
+      const u = c2.parId ? await store.get('_users/' + c2.parId).catch(() => null) : null;
+      if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
+    } catch (e) { log.error?.(e); }
     res.json({ ok: true });
   }));
   const plFicheParToken = async token => /^[\w-]{16,40}$/.test(token) ? (await store.list('plateauxCommandes')).map(x => x.data).find(x => x?.token === token) : null;
