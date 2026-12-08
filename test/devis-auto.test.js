@@ -84,7 +84,7 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
        Bruno (incomplet) a reçu l'accusé « revient vers vous » ; rien de l'équipe */
     const ra = (await call('/api/admin/actions/messages-client/' + a.id)).j;
     const mailDevis = ra.messages.find(m => m.kind === 'email' && /Votre devis/.test(m.sujet));
-    assert.ok(mailDevis, 'e-mail du devis'); assert.match(mailDevis.html, /monogramme-email\.png/); assert.match(mailDevis.html, /Consulter et signer mon devis/);
+    assert.ok(mailDevis, 'e-mail du devis'); assert.match(mailDevis.html, /monogramme-email\.png/); assert.match(mailDevis.html, /Consulter mon devis/);
     assert.ok(ra.messages.some(m => m.kind === 'sms' && /votre devis/.test(m.texte)), 'SMS du devis');
     assert.ok(!ra.messages.some(m => /envoyé par l’IA à Alice/.test(m.sujet || '')), 'pas les alertes de l’équipe');
     assert.equal(ra.devis[0].token, va.token);
