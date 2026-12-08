@@ -15,3 +15,5 @@ Photos d'exemple en attendant les photos des vrais bols Magnolia (pas encore ach
 ## Bandeau de /plateaux-repas (2026-12-08)
 
 `public/site/v/plateaux-repas/bandeau-plateaux[.mp4|-tel.mp4|.jpg]` : image fournie par Jean-Luc (table de bols kraft, fichier `bols-kraft/bandeau-bols-kraft.webp`), animée en travelling lent aller-retour (24 s ordinateur 1600x900, 30 s iPhone 540x960 en portrait), H.264 High yuv420p. Remplace la vidéo Adobe Stock (barquettes noires).
+
+- plateau-du-jour-volaille-bol-kraft.webp : image fournie par Jean-Luc (2026-12-08), plateau du jour (quiche, suprême de volaille, brie, tarte aux pommes) ; remplace la photo colombo.
