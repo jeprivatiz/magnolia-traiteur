@@ -91,7 +91,7 @@
      celui-ci compris (demandes et opportunités, hors messages et hors refusés) */
   const prestasDuJour = (date, liste) => date ? (liste || []).filter(x => x && x.type !== 'contact' && x.statut !== 'refuse' && x.evenement?.date === date).length : 0;
   const prestaHtml = (date, liste) => { const n = prestasDuJour(date, liste); return n ? ` <span class="presta-j" title="${n} prestation${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''} ce jour-là (hors refusées)">(Presta ${n})</span>` : ''; };
-  const STATUTS = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', accord: 'Accord', reserve: 'Réservé', refuse: 'Refusé', termine: 'Terminé' };
+  const STATUTS = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', discussion: 'En discussion', accord: 'Accord', reserve: 'Réservé', refuse: 'Refusé', termine: 'Terminé' };
   const DSTAT = { brouillon: 'Brouillon', envoye: 'Envoyé', accepte: 'Signé', refuse: 'Refusé' };
   const UNITES = ['personne', 'pièce', 'portion', 'plateau', 'coffret', 'corbeille', 'gâteau', 'forfait', 'prestation', 'heure', 'location', 'bouteille', 'cocktail', 'lot de 6', 'conditionnement', 'litre', 'table', 'chaise', 'km', 'unité'];
   const ALLERGENES = ['Gluten', 'Crustacés', 'Œufs', 'Poissons', 'Arachides', 'Soja', 'Lait', 'Fruits à coque', 'Céleri', 'Moutarde', 'Sésame', 'Sulfites', 'Lupin', 'Mollusques'];
@@ -1971,7 +1971,7 @@
     const anneau = `<svg class="db-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R}"/><circle class="v" cx="32" cy="32" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - (taux || 0) / 100)).toFixed(1)}"/></svg>`;
     const kpi = (href, k, v, l, sub, cls = '') => `<a class="db-k ${cls}" href="${href}"><span class="db-k-i">${ico(k)}</span><b>${v}</b><span class="db-k-l">${l}</span>${sub ? `<small>${sub}</small>` : ''}</a>`;
     /* frise du suivi client */
-    const ETAPES = [['demande', 'Demandes'], ['devis_envoye', 'Devis envoyés'], ['relance', 'Relances'], ['accord', 'Accords'], ['reserve', 'Réservés'], ['refuse', 'Refusés']];
+    const ETAPES = [['demande', 'Demandes'], ['devis_envoye', 'Devis envoyés'], ['relance', 'Relances'], ['discussion', 'En discussion'], ['accord', 'Accords'], ['reserve', 'Réservés'], ['refuse', 'Refusés']];
     const tot = ETAPES.reduce((t, [k]) => t + (s.parStatut[k] || 0), 0);
     const frise = `<div class="db-pipe-bar">${tot ? ETAPES.filter(([k]) => s.parStatut[k]).map(([k]) => `<i class="p-${k}" style="flex:${s.parStatut[k]}"></i>`).join('') : '<i class="p-vide" style="flex:1"></i>'}</div>
       <div class="db-pipe-l">${ETAPES.map(([k, l]) => `<a href="#/suivi" class="p-${k}"><span></span><b>${s.parStatut[k] || 0}</b>${l}</a>`).join('')}</div>`;
@@ -3780,7 +3780,7 @@
     const age = (Date.now() - Date.parse(last)) / H1;
     const late = OUVERT.includes(d.statut) && age >= (envoyeLe ? DELAI_RELANCE_H : 24) && age < 720 ? Math.floor(age) : 0;
     const montant = main ? tot(main).ttc : d.totalEstimeCents;
-    const cat = d.statut === 'refuse' ? 'ko' : ['reserve', 'termine'].includes(d.statut) ? 'ok' : d.statut === 'accord' ? 'acc' : !envoyeLe ? 'draft' : late ? 'late' : 'sent';
+    const cat = d.statut === 'refuse' ? 'ko' : ['reserve', 'termine'].includes(d.statut) ? 'ok' : d.statut === 'accord' ? 'acc' : d.statut === 'discussion' ? 'disc' : !envoyeLe ? 'draft' : late ? 'late' : 'sent';
     const e0 = (main?.envois || [])[0], envoyePar = e0 ? (e0.ia ? 'l’IA ✨' : e0.par || '') : '';
     const nRel = Math.max(0, relances.filter(r => r.envoi && (!d.reactiveeLe || String(r.at) > d.reactiveeLe)).length);
     return { d, dv, main, envoyeLe, nRel, envoyePar, relances, late, last, montant, cat, at, estime: !main, com: String(d.commercial || main?.commercial?.nom || '').trim() };
@@ -3924,7 +3924,7 @@
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
       <div class="kpis qk">${kpis.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
       <div class="qs-top"><div class="qs-chips">${arch ? `<button type="button" class="qs-chip" data-qf="all">← Opportunités en cours <b>${cnt('all')}</b></button><span class="qs-title">${SV.f === 'ok' ? 'Opportunités réservées' : 'Opportunités refusées (classées)'}</span>${SV.f === 'ko' ? (() => { const m = new Map(); all.filter(o => inF(o, 'ko')).forEach(o => { const k = o.d.motifRefus || 'Sans raison'; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `<div class="qs-motifs"><span class="muted sm">Raisons :</span>${[...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="qs-chip${SV.motif === k ? ' on' : ''}" data-qmotif="${esc(k)}">${esc(k)} <b>${n}</b></button>`).join('')}</div>` : ''; })() : ''}`
-        : [['all', 'En cours'], ['late', '⚠ À relancer'], ['sent', 'Envoyées'], ['acc', 'Attente d’acompte'], ['draft', 'Devis à envoyer']].map(([k, l]) => `<button type="button" class="qs-chip${SV.f === k ? ' on' : ''}${k === 'late' && cnt('late') ? ' hot' : ''}" data-qf="${k}">${esc(l)} <b>${cnt(k)}</b></button>`).join('')
+        : [['all', 'En cours'], ['late', '⚠ À relancer'], ['sent', 'Envoyées'], ['disc', '💬 En discussion'], ['acc', 'Attente d’acompte'], ['draft', 'Devis à envoyer']].map(([k, l]) => `<button type="button" class="qs-chip${SV.f === k ? ' on' : ''}${k === 'late' && cnt('late') ? ' hot' : ''}" data-qf="${k}">${esc(l)} <b>${cnt(k)}</b></button>`).join('')
           + `<span class="qs-sp"></span><button type="button" class="qs-arch ok" data-qf="ok">Voir les opportunités réservées <b>${cnt('ok')}</b></button><button type="button" class="qs-arch ko" data-qf="ko">Voir les opportunités refusées <b>${cnt('ko')}</b></button>`}</div>
         <input class="qs-search" type="search" data-qs placeholder="🔍 Rechercher : nom, société, n° de devis…" aria-label="Rechercher un client" value="${esc(SV.s)}"></div>
       <div id="qsList">${list.length ? list.map(carte).join('') : `<div class="vide"><p>${all.length ? 'Aucune opportunité ici.' : 'Aucune demande pour l’instant. Les demandes envoyées depuis le site et les devis créés ici apparaissent dans ce suivi.'}</p></div>`}</div>`;
@@ -3932,10 +3932,17 @@
   const d1 = x => x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
   /* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) : depuis combien de temps le client a envoyé sa demande,
      en heures, minutes, secondes ; il tourne en direct et disparaît dès que le devis est envoyé */
-  const chronoTexte = (ms, court) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = String(Math.floor(t / 60) % 60).padStart(2, '0'), s = String(t % 60).padStart(2, '0'); return court ? `${h}:${m}:${s}` : `${h} h ${m} min ${s} s`; };
-  const chronoHtml = (depuis, avant = '') => { const t0 = Date.parse(depuis); return isNaN(t0) ? '' : `<span class="qs-chrono" data-chrono="${t0}" title="Temps écoulé depuis la demande du client (heures : minutes : secondes)">⏱ ${avant}<span class="chr-l">${chronoTexte(Date.now() - t0)}</span><span class="chr-c">${chronoTexte(Date.now() - t0, 1)}</span></span>`; };
+  /* au-delà de 24 h, le compteur passe en jours (Jean-Luc, 2026-12-08 : « depuis 1 jour, 2 jours, 3 jours ») */
+  const chronoTexte = (ms, court) => { const t = Math.max(0, Math.floor(ms / 1000)), j = Math.floor(t / 86400), h = Math.floor(t / 3600), m = String(Math.floor(t / 60) % 60).padStart(2, '0'), s = String(t % 60).padStart(2, '0');
+    if (j) return court ? `${j} j ${String(h % 24).padStart(2, '0')}:${m}` : `${j} jour${j > 1 ? 's' : ''} ${h % 24} h ${m} min`;
+    return court ? `${h}:${m}:${s}` : `${h} h ${m} min ${s} s`; };
+  const chronoHtml = (depuis, avant = '', cls = '', titre = 'Temps écoulé depuis la demande du client') => { const t0 = Date.parse(depuis); return isNaN(t0) ? '' : `<span class="qs-chrono${cls ? ' ' + cls : ''}" data-chrono="${t0}" title="${esc(titre)}">⏱ ${avant}<span class="chr-l">${chronoTexte(Date.now() - t0)}</span><span class="chr-c">${chronoTexte(Date.now() - t0, 1)}</span></span>`; };
+  /* compteurs sur chaque étape de la frise (Jean-Luc, 2026-12-08) : celui de l'étape en cours tourne,
+     ceux des étapes passées restent figés sur le temps qu'a duré l'étape */
+  const dureeCourte = ms => { const mn = Math.max(0, Math.floor(ms / 6e4)), h = Math.floor(mn / 60), j = Math.floor(h / 24); return j ? `${j} j${h % 24 ? ' ' + (h % 24) + ' h' : ''}` : h ? `${h} h${mn % 60 ? ' ' + String(mn % 60).padStart(2, '0') : ''}` : `${mn} min`; };
+  const chronoFige = (de, a, quoi) => { const t0 = Date.parse(de), t1 = Date.parse(a); return isNaN(t0) || isNaN(t1) || t1 < t0 ? '' : `<span class="qs-chrono fige" title="${esc(quoi)} : ${esc(dureeCourte(t1 - t0))}">⏱ ${esc(dureeCourte(t1 - t0))}</span>`; };
   setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-chrono]').forEach(e => { const ms = now - +e.dataset.chrono; e.querySelector('.chr-l').textContent = chronoTexte(ms); e.querySelector('.chr-c').textContent = chronoTexte(ms, 1); }); }, 1000);
-  const etape = (cls, label, sub, mark) => `<div class="qs-st ${cls}"><div class="qs-dot">${mark || ''}</div><b>${esc(label)}</b><i>${esc(sub || '—')}</i></div>`;
+  const etape = (cls, label, sub, mark, plus = '') => `<div class="qs-st ${cls}"><div class="qs-dot">${mark || ''}</div><b>${esc(label)}</b><i>${esc(sub || '—')}</i>${plus}</div>`;
   const btnEtape = (o, k, html) => o.d.statut === 'refuse' ? html : `<button type="button" class="qs-stb" data-qstep="${k}" data-q="${o.d.id}" title="Cliquer pour mettre à jour">${html}</button>`;
   /* sous « Accord client » : validé en ligne par le client, ou validé par le commercial qui a cliqué (Jean-Luc, 2026-11-27) */
   function accordPar(o) {
@@ -3947,20 +3954,31 @@
   }
   function frise(o) {
     const st = o.d.statut, decided = ['accord', 'reserve', 'termine', 'refuse'].includes(st), sent = !!o.envoyeLe;
+    const disc = st === 'discussion', apres = decided || disc, rel = o.relances[o.relances.length - 1];
+    const sig = o.main?.statut === 'accepte' && o.main.signature, tDisc = o.at('discussion'), tAcc = sig ? o.main.signature.at : o.at('accord'), tRes = o.at('reserve'), tRef = o.at('refuse');
+    /* fin d'une étape = la première étape franchie après elle (relance, discussion, accord, réservé, refusé) */
+    const fin = t0 => [rel?.at, tDisc, tAcc, tRes, tRef].filter(x => x && Date.parse(x) > Date.parse(t0)).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     const out = [etape('done', 'Demande', d1(o.d.createdAt) + (o.d.source ? ' · ' + (/IA/.test(o.d.source) ? '✨ IA' : 'tél.') : o.d.lignes ? ' · site' : ''), '✓')];
-    out.push(sent ? etape('done', 'Devis envoyé', d1(o.envoyeLe) + (o.envoyePar ? ' · par ' + o.envoyePar : ''), '✓') : `<button type="button" class="qs-stb" data-qdevis="${o.d.id}" title="Préparer le devis">${etape('now todo', 'Devis à envoyer', o.main ? 'brouillon, pas encore envoyé' : 'à préparer').replace(/<\/i><\/div>$/, decided ? '</i></div>' : `</i>${chronoHtml(o.d.createdAt)}</div>`)}</button>`);
-    const rel = o.relances[o.relances.length - 1];
+    out.push(sent ? etape('done', 'Devis envoyé', d1(o.envoyeLe) + (o.envoyePar ? ' · par ' + o.envoyePar : ''), '✓', !apres && !(rel && Date.parse(rel.at) > Date.parse(o.envoyeLe)) ? chronoHtml(o.envoyeLe, '', 'run', 'Temps écoulé depuis l’envoi du devis') : chronoFige(o.envoyeLe, fin(o.envoyeLe), 'Temps entre l’envoi du devis et l’étape suivante')) : `<button type="button" class="qs-stb" data-qdevis="${o.d.id}" title="Préparer le devis">${etape('now todo', 'Devis à envoyer', o.main ? 'brouillon, pas encore envoyé' : 'à préparer').replace(/<\/i><\/div>$/, decided ? '</i></div>' : `</i>${chronoHtml(o.d.createdAt)}</div>`)}</button>`);
+    const relC = () => !rel ? '' : !apres ? chronoHtml(rel.at, '', 'run', 'Temps écoulé depuis la dernière relance') : chronoFige(rel.at, fin(rel.at), 'Temps entre la dernière relance et l’étape suivante');
     const relB = h => `<button type="button" class="qs-stb" data-qrel="${o.d.id}" title="Choisir un modèle et envoyer une relance">${h}</button>`;
     out.push(relB(o.late && sent ? etape('warn', 'À relancer', 'depuis ' + (o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'), '!')
-      : o.nRel ? etape('done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !decided ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${d1(Date.parse(rel.at) + DELAI_RELANCE_H * H1)}` : ''), '✓')
-      : rel ? etape('done relok', '✓ Relance notée', d1(rel.at) + ' · ' + rel.how, '✓')
-      : etape(decided ? 'skip' : 'opt', 'Relance', decided ? 'si besoin' : sent ? 'relance 1 le ' + d1(Date.parse(o.envoyeLe) + DELAI_RELANCE_H * H1) : '+ relancer')));
+      : o.nRel ? etape('done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !apres ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${d1(Date.parse(rel.at) + DELAI_RELANCE_H * H1)}` : ''), '✓', relC())
+      : rel ? etape('done relok', '✓ Relance notée', d1(rel.at) + ' · ' + rel.how, '✓', relC())
+      : etape(apres ? 'skip' : 'opt', 'Relance', apres ? 'si besoin' : sent ? 'relance 1 le ' + d1(Date.parse(o.envoyeLe) + DELAI_RELANCE_H * H1) : '+ relancer')));
+    /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial échange avec le client et lui refait ses devis ;
+       un chronomètre tourne depuis le clic, jusqu'à « Accord client » (ou Réservé / Refusé) */
+    const parDisc = (o.d.historique || []).filter(x => x.statut === 'discussion').pop()?.par || '';
+    out.push(btnEtape(o, 'discussion', disc ? etape('now disc', 'En discussion', 'depuis le ' + d1(tDisc) + (parDisc ? ' · ' + parDisc : ''), '💬', chronoHtml(tDisc, '', 'disc', 'Temps écoulé depuis le début de la discussion'))
+      : decided && tDisc ? etape('done disc', 'En discussion', 'le ' + d1(tDisc), '✓', chronoFige(tDisc, fin(tDisc), 'Durée de la discussion'))
+      : etape(decided ? 'skip' : 'opt', 'En discussion', decided ? '—' : '+ en échange avec le client')));
     if (st === 'refuse') out.push(etape('lost', 'Refusé', (o.d.motifRefus ? o.d.motifRefus + ' · ' : 'classé · ') + d1(o.at('refuse')), '✕'));
     else {
-      const acc = ['accord', 'reserve', 'termine'].includes(st), sig = o.main?.statut === 'accepte' && o.main.signature;
+      const acc = ['accord', 'reserve', 'termine'].includes(st);
       out.push(btnEtape(o, 'accord', acc ? etape('done acc', 'Accord client', sig ? 'validé en ligne · ' + d1(o.main.signature.at) : accordPar(o), '✓') : etape('opt', 'Accord client', '+ en attente d’acompte')));
-      out.push(btnEtape(o, 'reserve', ['reserve', 'termine'].includes(st) ? etape('done', 'Réservé', 'acompte reçu · ' + d1(o.at('reserve')), '✓') : (acc ? etape('opt', 'Réservé', 'en attente d’acompte').replace(/<\/i><\/div>$/, `</i>${chronoHtml(sig ? o.main.signature.at : o.at('accord') || o.d.updatedAt)}</div>`) : etape('opt', 'Réservé', '+ réserver'))));
-      if (!acc) out.push(btnEtape(o, 'refuse', etape('opt refuse', 'Refusé', 'si le client refuse')));
+      out.push(btnEtape(o, 'reserve', ['reserve', 'termine'].includes(st) ? etape('done', 'Réservé', 'acompte reçu · ' + d1(tRes), '✓', chronoFige(tAcc, tRes, 'Temps entre l’accord du client et la réservation')) : (acc ? etape('opt', 'Réservé', 'en attente d’acompte', '', chronoHtml(tAcc || o.d.updatedAt, '', '', 'Temps écoulé depuis l’accord du client')) : etape('opt', 'Réservé', '+ réserver'))));
+      /* le client change d'avis après son accord (Jean-Luc, 2026-12-08) : « Refusé » reste cliquable jusqu'à l'événement */
+      if (st !== 'termine') out.push(btnEtape(o, 'refuse', etape('opt refuse', 'Refusé', acc ? 'si le client change d’avis' : 'si le client refuse')));
     }
     let lastI = -1; out.forEach((x, i) => { if (/class="qs-st (done|now|warn|lost)/.test(x)) lastI = i; });
     for (let i = 1; i <= lastI; i++) out[i] = out[i].replace('class="qs-st ', 'class="qs-st reach ');
@@ -3970,6 +3988,7 @@
     if (o.cat === 'ko') return '<span class="qs-tag t-ko">Refusé · classé</span>';
     if (o.cat === 'ok') return `<span class="qs-tag t-ok">${o.d.statut === 'termine' ? 'Terminé' : 'Réservé'}</span>`;
     if (o.cat === 'acc') return '<span class="qs-tag t-acc">En attente d’acompte</span>';
+    if (o.cat === 'disc') { const t = Date.parse(o.at('discussion')); return `<span class="qs-tag t-disc">💬 En discussion${isNaN(t) ? '' : ' · ' + dureeCourte(Date.now() - t)}</span>`; }
     if (o.late) return `<span class="qs-tag t-late">${o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'} sans nouvelles</span>`;
     if (o.cat === 'draft') return `<span class="qs-tag t-draft">Devis à envoyer</span>`;
     return `<span class="qs-tag t-sent">${o.relances.length ? 'Relancé' : 'Envoyé'}</span>`;
@@ -4039,7 +4058,7 @@
   function carte(o) {
     const c = o.d.contact || {}, e = o.d.evenement || {}, tel = String(c.tel || '').replace(/[^\d+]/g, ''), first = (c.nom || '').split(' ')[0];
     const ini = (c.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    const ouvert = OUVERT.includes(o.d.statut) || o.d.statut === 'accord';
+    const ouvert = OUVERT.includes(o.d.statut) || ['discussion', 'accord'].includes(o.d.statut);
     const icons = `${tel ? `<a class="qs-ic" href="tel:${esc(tel)}" data-qappel="${o.d.id}" title="Appeler ${esc(c.tel)}" aria-label="Appeler">📞</a>` : ''}${o.envoyeLe && ouvert && c.email ? `<button class="qs-ic" type="button" data-qrel="${o.d.id}" data-canal="mail" title="Relancer par e-mail" aria-label="Relancer par e-mail">✉</button>` : ''}${o.envoyeLe && ouvert && tel ? `<button class="qs-ic" type="button" data-qrel="${o.d.id}" data-canal="sms" title="Relancer par SMS" aria-label="Relancer par SMS">💬</button>` : ''}`;
     const quand = e.date ? dateFr(e.date, { day: 'numeric', month: 'short', year: 'numeric' }) : 'date à définir', src = canalDe(o.main) || canalDe(o.d);
     /* Carte rangée en 4 colonnes titrées (Jean-Luc, 2026-12-01) : Client · Événement · Suivi · Montant, puis la frise (inchangée),
@@ -4183,7 +4202,8 @@
       }
       if (t?.dataset.qstep) {
         const k = t.dataset.qstep, x = o(t.dataset.q), cur = x.d.statut;
-        const next = k === cur ? (k === 'reserve' ? 'accord' : x.envoyeLe ? 'devis_envoye' : 'demande') : k;
+        const avant = x.relances.length ? 'relance' : x.envoyeLe ? 'devis_envoye' : 'demande';
+        const next = k === cur ? (k === 'reserve' ? 'accord' : k === 'accord' && x.at('discussion') ? 'discussion' : avant) : k;
         return majDemande(x.d.id, d => ({ ...d, statut: next }), 'Étape : ' + STATUTS[next]);
       }
       if (t?.dataset.qback) { const x = o(t.dataset.qback); return majDemande(x.d.id, d => ({ ...d, statut: x.envoyeLe ? 'devis_envoye' : 'demande', ...(d.statut === 'refuse' ? { reactiveeLe: new Date().toISOString(), motifRefus: '' } : {}) }), x.d.statut === 'refuse' ? 'Fiche réactivée : elle revient dans les opportunités en cours.' : 'Remis dans les opportunités en cours.'); }

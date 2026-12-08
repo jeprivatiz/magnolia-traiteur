@@ -66,7 +66,7 @@ function loadDotEnv(file = path.join(ROOT, '.env')) {
 }
 
 const COLLECTIONS = ['produits', 'rubriques', 'lieux', 'avis', 'demandes', 'clients', 'devis', 'factures', 'rdv', 'modeles', 'pages'];
-const PIPELINE = ['demande', 'devis_envoye', 'relance', 'accord', 'reserve', 'refuse', 'termine'];
+const PIPELINE = ['demande', 'devis_envoye', 'relance', 'discussion', 'accord', 'reserve', 'refuse', 'termine'];
 
 /* « /ancienne-page /nouvelle-page » par ligne ; une ancienne adresse finissant par * couvre tout ce qui commence pareil */
 function redirectionPour(texte, chemin) {
@@ -2040,6 +2040,9 @@ async function createApp(opts = {}) {
   async function changerStatut(demandeId, statut, par) {
     const d = await store.get('demandes/' + demandeId);
     if (!d || d.statut === statut) return;
+    /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial refait les devis pendant l'échange ; un nouvel envoi
+       ne fait pas revenir la fiche à « Devis envoyé » (le chronomètre de la discussion continue) */
+    if (statut === 'devis_envoye' && d.statut === 'discussion') return;
     const h = { ...d, statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par }] };
     /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
        jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
@@ -2265,7 +2268,7 @@ async function createApp(opts = {}) {
       prochains: demandes.filter(d => d.evenement?.date >= aujourdHui && ['accord', 'reserve'].includes(d.statut)).sort((a, b) => a.evenement.date.localeCompare(b.evenement.date)).slice(0, 6).map(d => { const m = devisDe(d.id).find(x => x.statut === 'accepte'); return { id: d.id, date: d.evenement.date, nom: d.contact?.nom, type: d.evenement.type || '', ville: d.evenement.ville || '', invites: d.evenement.invites, statut: d.statut, montantCents: m ? totaux(m).ttcCents : d.totalEstimeCents || null, commercial: comDem(d) }; }),
       anniversaires: await anniversaires(14),
       rdvJour: rdvDuJour.sort((a, b) => a.heure.localeCompare(b.heure)).map(r => ({ id: r.id, clientId: r.clientId, clientNom: r.clientNom, type: r.type, heure: r.heure, motif: r.motif, lien: r.lien, commerciaux: r.commerciaux })),
-      aRelancer: devis.filter(d => d.statut === 'envoye' && d.envoyeLe && Date.now() - Date.parse(d.derniereRelance || d.envoyeLe) > 3 * 86400e3 && !require('./sans-relance').devisSansRelance(d, catSR.bySlug)).map(d => ({ id: d.id, numero: d.numero, client: d.clientNom, envoyeLe: d.envoyeLe, jours: Math.floor((Date.now() - Date.parse(d.derniereRelance || d.envoyeLe)) / 86400e3), montantCents: totaux(d).ttcCents, commercial: comDevis(d) })),
+      aRelancer: devis.filter(d => d.statut === 'envoye' && d.envoyeLe && demById.get(d.demandeId)?.statut !== 'discussion' && Date.now() - Date.parse(d.derniereRelance || d.envoyeLe) > 3 * 86400e3 && !require('./sans-relance').devisSansRelance(d, catSR.bySlug)).map(d => ({ id: d.id, numero: d.numero, client: d.clientNom, envoyeLe: d.envoyeLe, jours: Math.floor((Date.now() - Date.parse(d.derniereRelance || d.envoyeLe)) / 86400e3), montantCents: totaux(d).ttcCents, commercial: comDevis(d) })),
     });
   }));
 
@@ -2908,6 +2911,16 @@ async function createApp(opts = {}) {
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
+    /* le client change d'avis après son accord (Jean-Luc, 2026-12-08) : « Refusé » avec une raison annule aussi le devis signé ;
+       « ↺ Réactiver la fiche » le remet comme avant */
+    if (coll === 'demandes' && before && data.statut !== before.statut && (data.statut === 'refuse' || before.statut === 'refuse')) {
+      const at = new Date().toISOString(), par = req.ctx.name || req.ctx.email;
+      for (const v of (await store.list('devis')).map(x => x.data).filter(v => v && v.demandeId === id)) {
+        if (data.statut === 'refuse' && ['accord', 'reserve', 'termine'].includes(before.statut) && ['accepte', 'envoye'].includes(v.statut))
+          await store.set('devis/' + v.id, { ...v, statut: 'refuse', annulation: { at, par, motif: s(data.motifRefus || '', 120), ancien: v.statut } });
+        else if (before.statut === 'refuse' && v.statut === 'refuse' && v.annulation?.ancien) { const { annulation, ...w } = v; await store.set('devis/' + v.id, { ...w, statut: annulation.ancien }); }
+      }
+    }
     if (coll === 'demandes' && before) {
       if (before.priseEnCharge && !data.priseEnCharge) data.priseEnCharge = before.priseEnCharge;
       const bouge = (data.statut && data.statut !== before.statut) || (data.commercial || '') !== (before.commercial || '') || (data.notes || '') !== (before.notes || '') || (data.relancesNotees || []).length !== (before.relancesNotees || []).length;
@@ -3967,7 +3980,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const tels = [c.tel, ...demandes.map(d => d.contact?.tel)].map(telCourt).filter(x => x.length >= 8);
     const ev = [];
     const add = (at, type, titre, o = {}) => { if (at) ev.push({ at, type, titre, ...o }); };
-    const lbl = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', accord: 'Accord du client', reserve: 'Réservé (acompte reçu)', refuse: 'Refusé', termine: 'Terminé' };
+    const lbl = { demande: 'Demande', devis_envoye: 'Devis envoyé', relance: 'Relance', discussion: 'En discussion', accord: 'Accord du client', reserve: 'Réservé (acompte reçu)', refuse: 'Refusé', termine: 'Terminé' };
     for (const d of demandes) {
       const e = d.evenement || {};
       add(d.createdAt, 'demande', d.type === 'contact' ? `Message reçu : ${d.sujet || 'question'}` : `Demande de devis ${d.ref || ''}`.trim(), { detail: [e.type, e.date ? dateFr(e.date) : '', e.invites ? e.invites + ' pers.' : '', e.ville].filter(Boolean).join(' · ') + (d.message ? '\n« ' + String(d.message).slice(0, 400) + ' »' : ''), montantCents: d.totalEstimeCents || null, montantLib: 'estimé', par: d.source || (d.lignes?.length ? 'site' : ''), lien: '#/demandes/' + d.id });
