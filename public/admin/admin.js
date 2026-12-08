@@ -950,6 +950,31 @@
   /* corrections d'une ligne : avant → après, qui, quand, pourquoi */
   const PPR_CHAMP = { nombre: 'nombre', date: 'date', livreur: 'livreur', note: 'remarque' };
   const pprCorrections = l => (l.corrections || []).map(c => `<br><small class="ppr-corr">✏ Corrigé le ${esc(pprHeure(c.at))}${c.par ? ' par ' + esc(c.par) : ''} : ${Object.keys(c.apres || {}).map(k => `${PPR_CHAMP[k] || k} ${esc(k === 'date' ? pprJour(c.avant[k]) : String(c.avant[k] ?? '') || '—')} → <b>${esc(k === 'date' ? pprJour(c.apres[k]) : String(c.apres[k] ?? '') || '—')}</b>`).join(', ')}${c.motif ? ` · « ${esc(c.motif)} »` : ''}</small>`).join('');
+  /* ---------- Contrat de dépôt de bols kraft (Jean-Luc, 2026-12-08) : nombre de bols par contenance, signé en ligne par le restaurateur ---------- */
+  const CBP_PILL = { brouillon: 'd-envoye', envoye: 'd-relance', signe: 'd-accepte', annule: 'd-refuse' };
+  const cbpForm = (D, p, c) => {
+    const fig = !!c?.reponse || c?.statut === 'annule';
+    const q = k => c ? (c.bols?.[k] ?? 0) : '';
+    const pu = b => ((c?.prix?.[b.k] ?? b.prixCents) / 100).toFixed(2).replace('.', ',');
+    const lignes = D.bols.map(b => `<tr><td><b>${esc(b.l)}</b><br><small class="muted">${esc(b.usage)}</small></td><td class="n">${fig ? `<b>${q(b.k)}</b>` : `<input name="q${esc(b.k)}" inputmode="numeric" value="${esc(String(q(b.k)))}" placeholder="0" aria-label="Nombre de ${esc(b.l)}" class="cbp-q">`}</td><td class="n">${fig ? esc(pu(b)) + ' €' : `<input name="p${esc(b.k)}" inputmode="decimal" value="${esc(pu(b))}" aria-label="Prix d’un ${esc(b.l)} manquant" class="cbp-p"> €`}</td></tr>`).join('');
+    return `<form class="ppr-f cbp-f" data-cbpf="${esc(p.id)}|${esc(c?.id || '')}">
+      <div class="ppr-tw"><table class="pl-cpt-t cbp-t"><thead><tr><th>Contenance</th><th class="n">Nombre de bols déposés</th><th class="n">Prix d’un bol manquant (HT)</th></tr></thead><tbody>${lignes}</tbody>
+      <tfoot><tr><td><b>Total</b></td><td class="n"><b data-cbptot>${c ? c.total : 0}</b> bols</td><td class="n"><span data-cbpval>${euros(c?.valeurCents || 0)}</span> HT</td></tr></tfoot></table></div>
+      ${fig ? '' : `<div class="ppr-fl"><label>Date du dépôt<input type="date" name="date" value="${esc(c?.date || D.aujourdhui)}"></label><label>E-mail du restaurateur<input type="email" name="email" value="${esc(c?.email || p.email || '')}" placeholder="pour lui envoyer le contrat"></label></div>
+      <div class="row pl-btns">${c ? `<button type="button" class="btn ghost sm" data-cbpdel="${esc(p.id)}|${esc(c.id)}">🗑 Effacer</button>` : ''}<span class="pc-sp"></span><button type="submit" class="btn ghost" name="voir" value="1">👁 Enregistrer et voir le contrat</button><button type="submit" class="btn vt-or" name="env" value="1">✉ Enregistrer et envoyer à signer</button></div>`}
+    </form>`;
+  };
+  const cbpBloc = (D, p) => {
+    const L = (p.contrats || []).slice().reverse(), cur = L.find(c => !c.reponse && c.statut !== 'annule');
+    const ligne = c => `<li class="cbp-l"><span class="pill ${CBP_PILL[c.statut] || ''}">${esc(D.statutsContrat[c.statut] || c.statut)}</span> <b>${c.total} bols</b> · ${esc(D.bols.filter(b => +c.bols?.[b.k]).map(b => `${c.bols[b.k]} × ${b.k === '1000' ? '1 000' : b.k} ml`).join(', '))} · déposés le ${esc(pprJour(c.date))}${c.reponse ? ` · signé le ${esc(pprJour(String(c.rempliLe || '').slice(0, 10)))} par ${esc(c.reponse.signNom)}` : ''}${(c.envois || []).length ? `<br><small class="muted">Envoyé le ${esc(pprHeure(c.envois[c.envois.length - 1].at))}${c.envois[c.envois.length - 1].test ? ' (mode test)' : ''}</small>` : ''}
+      <br><a class="lnk" href="${esc('/depot-bols/' + c.token)}" target="_blank" rel="noopener">👁 ${c.reponse ? 'Voir le contrat signé' : 'Voir le contrat'}</a> · <button type="button" class="lnk" data-cbpcopie="${esc(c.lien)}">🔗 Copier le lien</button>${!c.reponse && c.statut !== 'annule' ? ` · <button type="button" class="lnk" data-cbpenv="${esc(p.id)}|${esc(c.id)}">${(c.envois || []).length ? '↻ Renvoyer' : '✉ Envoyer'}</button>` : ''}${c.reponse && c.statut !== 'annule' ? ` · <button type="button" class="lnk" data-cbpdel="${esc(p.id)}|${esc(c.id)}">Annuler</button>` : ''}</li>`;
+    const signes = L.filter(c => c.reponse && c.statut !== 'annule');
+    return `<details class="ppr-fiche cbp"${cur ? ' open' : ''}><summary>📜 Contrat de dépôt des bols kraft${signes.length ? ` · ✅ ${signes.length} signé${signes.length > 1 ? 's' : ''}` : cur ? ' · en attente de signature' : ''}</summary>
+      <p class="muted sm">Indiquez le nombre de bols kraft vides déposés chez ${esc(p.nom)}, par contenance. Il reçoit le contrat par e-mail${p.tel ? ' et SMS' : ''}, le vérifie et le signe en ligne. Une fois signé, le contrat ne change plus : pour un nouveau dépôt, faites un nouveau contrat.</p>
+      ${L.length ? `<ul class="cbp-ls">${L.map(ligne).join('')}</ul>` : ''}
+      ${cur ? `<h4>✏ Contrat en cours</h4>${cbpForm(D, p, cur)}` : `<details class="cbp-new"${L.length ? '' : ' open'}><summary class="btn vt-or sm">➕ ${L.length ? 'Nouveau contrat (nouveau dépôt)' : 'Faire le contrat'}</summary>${cbpForm(D, p, null)}</details>`}
+    </details>`;
+  };
   function plPrets(D) {
     if (!D) return '';
     const P = D.partenaires, nomPl = new Map(D.plateaux.map(x => [x.slug, x.nom]));
@@ -995,6 +1020,7 @@
         <details class="ppr-h"${e.historique.length ? ' open' : ''}><summary>📜 Historique (${e.historique.length} ligne${e.historique.length > 1 ? 's' : ''})</summary>${e.historique.length ? `<div class="ppr-tw"><table class="pl-cpt-t"><thead><tr><th>Date</th><th>Quoi</th><th class="n">Plateaux</th><th class="n">Chez lui après</th><th></th></tr></thead><tbody>${e.historique.map(l => ligne(p, l)).join('')}</tbody></table></div>` : '<p class="muted">Rien pour l’instant : enregistrez le premier dépôt de plateaux.</p>'}
           ${e.avenir.length ? `<p class="muted sm" style="margin-top:10px">À venir (commandes validées) : ${e.avenir.map(c => `${esc(pprJour(c.date))} · ${pprN(c.nombre)}${c.devisId ? ` (<a href="#/devis/${esc(c.devisId)}">${esc(c.numero || 'devis')}</a>)` : ''}`).join(' ; ')}</p>` : ''}</details>
         ${pprEchanges(p)}
+        ${D.bols ? cbpBloc(D, p) : ''}
         <details class="ppr-fiche"><summary>✏ Sa fiche (coordonnées, plateaux qu’il prépare, prix d’un plateau vide)</summary><form data-pprfiche="${esc(p.id)}">
           <div class="ppr-fl"><label>Nom du restaurateur<input name="nom" value="${esc(p.nom)}" required></label><label>Contact<input name="contact" value="${esc(p.contact || '')}" placeholder="Prénom NOM"></label><label>Portable<input name="tel" value="${esc(p.tel || '')}" inputmode="tel"></label><label>E-mail<input name="email" type="email" value="${esc(p.email || '')}"></label><label>Prix d’un plateau vide (€ HT)<input name="prix" inputmode="decimal" value="${esc(((p.prixCents ?? D.prixDefautCents) / 100).toFixed(2).replace('.', ','))}"></label></div>
           <p class="sm"><b>Plateaux qu’il remplit pour nous</b> <small class="muted">(seules nos commandes de ces plateaux sont comptées)</small></p>
@@ -1117,6 +1143,42 @@
         render();
       } catch (err) { toast(err.message, true); b.disabled = false; }
     }));
+    /* contrat de dépôt des bols kraft */
+    $$('[data-cbpf]').forEach(f => {
+      const maj = () => {
+        let t = 0, v = 0;
+        D.bols.forEach(b => { const q = parseInt(f['q' + b.k]?.value, 10) || 0, pu = parseFloat(String(f['p' + b.k]?.value || '').replace(',', '.')) || 0; t += q; v += q * Math.round(pu * 100); });
+        const T = f.querySelector('[data-cbptot]'), V = f.querySelector('[data-cbpval]'); if (T) T.textContent = t; if (V) V.textContent = euros(v);
+      };
+      if (f.querySelector('.cbp-q')) { f.addEventListener('input', maj); maj(); }
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const [id, cid] = f.dataset.cbpf.split('|'), quoi = e.submitter?.name || 'voir';
+        const voir = quoi === 'voir' ? window.open('', '_blank') : null;
+        const bols = {}, prix = {};
+        D.bols.forEach(b => { bols[b.k] = f['q' + b.k].value; prix[b.k] = f['p' + b.k].value; });
+        const bts = [...f.querySelectorAll('button')]; bts.forEach(x => { x.disabled = true; });
+        try {
+          const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/contrats`, { method: 'POST', body: { cid, bols, prix, date: f.date.value, email: f.email.value.trim() } });
+          if (quoi === 'env') {
+            const s = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/contrats/${encodeURIComponent(r.contrat.id)}/envoyer`, { method: 'POST' });
+            toast(`Contrat envoyé${s.envoi.email ? ' par e-mail' : ''}${s.envoi.tel ? (s.envoi.email ? ' et SMS' : ' par SMS') : ''}${s.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.`);
+          } else { if (voir) voir.location = '/depot-bols/' + r.contrat.token; toast('Contrat enregistré.'); }
+          render();
+        } catch (err) { if (voir) voir.close(); toast(err.message, true); bts.forEach(x => { x.disabled = false; }); }
+      });
+    });
+    $$('[data-cbpenv]').forEach(b => b.addEventListener('click', async () => {
+      const [id, cid] = b.dataset.cbpenv.split('|'); b.disabled = true;
+      try { const s = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/contrats/${encodeURIComponent(cid)}/envoyer`, { method: 'POST' }); toast(`Contrat envoyé${s.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.`); render(); }
+      catch (e) { toast(e.message, true); b.disabled = false; }
+    }));
+    $$('[data-cbpdel]').forEach(b => b.addEventListener('click', async () => {
+      const [id, cid] = b.dataset.cbpdel.split('|'), c = D.partenaires.find(x => x.id === id)?.contrats?.find(x => x.id === cid);
+      if (!confirm(c?.reponse ? 'Annuler ce contrat signé ? Il reste gardé, marqué « Annulé ».' : 'Effacer ce contrat (pas encore signé) ?')) return;
+      try { await api(A + `/plateaux/prets/${encodeURIComponent(id)}/contrats/${encodeURIComponent(cid)}`, { method: 'DELETE' }); toast(c?.reponse ? 'Contrat annulé.' : 'Contrat effacé.'); render(); } catch (e) { toast(e.message, true); }
+    }));
+    $$('[data-cbpcopie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.cbpcopie); toast('Lien copié : collez-le dans un SMS ou un e-mail.'); } catch { prompt('Copiez ce lien :', b.dataset.cbpcopie); } }));
     $$('[data-pprdelm]').forEach(b => b.addEventListener('click', async () => {
       const [id, mid] = b.dataset.pprdelm.split('|');
       if (!confirm('Effacer cette ligne ?')) return;
