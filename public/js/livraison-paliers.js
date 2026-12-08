@@ -47,13 +47,15 @@
       return { libelle, kmCents: x.kmCents, prix: x.kmCents === 0 ? 'Offerte' : `${eur(x.kmCents)} du km` };
     });
   }
-  /* phrase d'encouragement : « Plus que 50 € de commande (au-delà de 700 €) pour passer de 0,80 € à 0,50 € du km aller-retour. » */
+  /* phrase d'encouragement, simple et sans parler du km (Jean-Luc, 2026-12-08) :
+     « Plus que 1 497 € de commande pour une livraison offerte. » (montant arrondi à l'euro) */
+  const eurRond = c => Math.max(1, Math.round(c / 100)).toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0€';
   function message(T, totalCents) {
     const s = suivant(T, totalCents);
     if (!s) return kmCents(T, totalCents) === 0 ? 'La livraison vous est offerte.' : '';
     return s.suivantCents === 0
-      ? `Plus que ${eur(s.manqueCents)} de commande (au-delà de ${eur(s.seuilCents)} TTC) pour une livraison offerte.`
-      : `Plus que ${eur(s.manqueCents)} de commande (au-delà de ${eur(s.seuilCents)} TTC) pour passer de ${eur(s.actuelCents)} à ${eur(s.suivantCents)} TTC du km aller-retour.`;
+      ? `Plus que ${eurRond(s.manqueCents)} de commande pour une livraison offerte.`
+      : `Plus que ${eurRond(s.manqueCents)} de commande pour des frais de livraison réduits.`;
   }
   /* livraison hors Île-de-France : nous consulter (Jean-Luc, 2026-11-25) */
   const IDF = ['75', '77', '78', '91', '92', '93', '94', '95'];

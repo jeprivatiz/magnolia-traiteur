@@ -21,8 +21,10 @@ test('prix du km selon le montant de la commande', () => {
 });
 
 test('message du palier suivant', () => {
-  assert.match(L.message({}, 65000), /Plus que 50\s€ .*700\s€.*0,80\s€ à 0,50\s€/);
-  assert.match(L.message({}, 240000), /livraison offerte/);
+  assert.match(L.message({}, 65000), /^Plus que 50\s€ de commande pour des frais de livraison réduits\.$/);
+  /* phrase simple, montant arrondi à l'euro, sans km ni seuil entre parenthèses (Jean-Luc, 2026-12-08) */
+  assert.match(L.message({}, 100274), /^Plus que 1\s497\s€ de commande pour une livraison offerte\.$/);
+  assert.doesNotMatch(L.message({}, 100274), /km|au-delà|,/);
   assert.equal(L.message({}, 300000), 'La livraison vous est offerte.');
 });
 
