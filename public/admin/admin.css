@@ -4779,3 +4779,6 @@ textarea.mic-cible{background-image:none}
   #lines td.rem .remi { display: flex; width: 100%; } #lines td.rem input.pct { flex: 1 1 auto; width: auto; min-width: 0; } #lines td.c-h { align-self: start; padding-top: 10px; }
   #lines .mg-v { align-items: flex-start; width: 100%; box-sizing: border-box; min-height: 36px; justify-content: center; }
 }
+/* correctif (Jean-Luc, 2026-12-08) : le repère micro se répétait en motif dans certaines zones (cadre Relance) dont le style
+   remet « background » à zéro ; il reste maintenant un seul rond dans le coin, partout */
+textarea:not([data-mic-propre]):not(.mic-cible){background-repeat:no-repeat !important;background-size:30px 30px !important;background-position:right 10px bottom 10px !important}
