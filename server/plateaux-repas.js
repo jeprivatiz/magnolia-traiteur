@@ -247,6 +247,7 @@ async function initPlateauxRepas(store) {
   await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
   await require('./formule-midi-chinoise').platAuChoix(store);
   await require('./formule-midi-chinoise').titreOrigine(store);
+  await require('./formule-midi-chinoise').maitreChang(store);
   await semaineBoissonOfferte(store);
   await indienNepalaisSansPerte(store);
 }
