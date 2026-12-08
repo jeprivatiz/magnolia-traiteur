@@ -2967,3 +2967,13 @@ html:has(body.page-btq) { background: #eef0f1; }
 .merci-pop h2 { font-size: 1.9rem; }
 .merci-pop .row { justify-content: center; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
 .merci-pop .lnk { background: none; border: 0; color: #6b5a3a; text-decoration: underline; cursor: pointer; font: inherit; padding: 8px 4px; }
+/* « Je ne donne pas suite » : raison du refus choisie par le client (Jean-Luc, 2026-12-08) */
+.refus-pop .mixte-b { max-height: 92vh; overflow: auto; }
+.refus-l { display: grid; gap: 8px; margin: 14px 0 6px; }
+.refus-o { display: flex; gap: 10px; align-items: center; padding: 11px 14px; border: 1.5px solid #e3d6b8; border-radius: 12px; background: #fff; cursor: pointer; line-height: 1.35; transition: border-color .15s, background .15s; }
+.refus-o:hover { border-color: #c9a44c; }
+.refus-o input { accent-color: #1d3b2f; width: 18px; height: 18px; flex: none; margin: 0; }
+.refus-o:has(input:checked) { border-color: #1d3b2f; background: #f1f5ef; }
+.refus-autre textarea { width: 100%; box-sizing: border-box; border: 1.5px solid #c9a44c; border-radius: 10px; padding: 10px 12px; font: inherit; background: #fff; resize: vertical; margin-top: 4px; }
+.refus-err { color: #9b2c1f; min-height: 1em; margin: 6px 0 0 !important; font-size: .92rem; }
+.refus-pop .btn[disabled] { opacity: .5; cursor: not-allowed; }

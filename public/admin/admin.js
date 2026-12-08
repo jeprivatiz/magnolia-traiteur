@@ -3668,7 +3668,7 @@
       const c = d.contact || {}, e = d.evenement || {}, msg = d.type === 'contact';
       const ini = (c.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
       const auto = d.devisAuto?.envoye && !d.priseEnCharge;
-      const etats = auto ? `<span class="pill d-accepte da-ok">✅ Devis rempli correctement · envoyé automatiquement</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? '<span class="pill d-refuse da-ok">✖ Devis refusé en ligne · à appeler</span>' : ''}` : '';
+      const etats = auto ? `<span class="pill d-accepte da-ok">✅ Devis rempli correctement · envoyé automatiquement</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? `<span class="pill d-refuse da-ok">✖ Devis refusé en ligne${d.motifRefus ? ' · « ' + esc(d.motifRefus) + ' »' : ''} · à appeler</span>` : ''}` : '';
       const pourquoi = d.devisAuto && !d.devisAuto.envoye && (d.devisAuto.raisons || []).length ? `<small class="da-why" title="Pourquoi l’IA n’a pas envoyé le devis toute seule">À faire à la main : ${esc(d.devisAuto.raisons.slice(0, 2).join(' ; '))}${d.devisAuto.raisons.length > 2 ? '…' : ''}</small>` : '';
       const lieu = [[e.cp, e.ville].filter(Boolean).join(' '), e.horaire].filter(Boolean).join(' · ');
       const vRap = msg ? null : devisRappel(dv, d.id);
@@ -4035,7 +4035,7 @@
     out.push(btnEtape(o, 'discussion', disc ? etape('now disc' + (Date.now() - Date.parse(tDisc) > CHRONO_ROUGE_MS ? ' rouge' : ''), 'En discussion', 'depuis le ' + d1(tDisc) + (parDisc ? ' · ' + parDisc : ''), '💬', chronoHtml(tDisc, '', 'disc', 'Temps écoulé depuis le début de la discussion'))
       : decided && tDisc ? etape('done disc', 'En discussion', 'le ' + d1(tDisc), '✓', chronoFige(tDisc, fin(tDisc), 'Durée de la discussion'))
       : etape(decided ? 'skip' : 'opt', 'En discussion', decided ? '—' : '+ en échange avec le client')));
-    if (st === 'refuse') out.push(etape('lost', 'Refusé', (o.d.motifRefus ? o.d.motifRefus + ' · ' : 'classé · ') + d1(o.at('refuse')), '✕'));
+    if (st === 'refuse') out.push(etape('lost', o.d.motifRefus && o.d.motifRefusClient ? 'Refusé par le client' : 'Refusé', (o.d.motifRefus ? (o.d.motifRefusClient ? '💬 « ' + o.d.motifRefus + ' » · ' : o.d.motifRefus + ' · ') : 'classé · ') + d1(o.at('refuse')), '✕'));
     else {
       const acc = ['accord', 'reserve', 'termine'].includes(st);
       out.push(btnEtape(o, 'accord', acc ? etape('done acc', 'Accord client', sig ? 'validé en ligne · ' + d1(o.main.signature.at) : accordPar(o), '✓') : etape('opt', 'Accord client', '+ en attente d’acompte')));
@@ -4048,7 +4048,7 @@
     return `<div class="qs-tl">${out.join('')}</div>`;
   }
   function badge(o) {
-    if (o.cat === 'ko') return '<span class="qs-tag t-ko">Refusé · classé</span>';
+    if (o.cat === 'ko') return `<span class="qs-tag t-ko">${o.d.motifRefus && o.d.motifRefusClient ? 'Refusé par le client' : 'Refusé · classé'}</span>`;
     if (o.cat === 'ok') return `<span class="qs-tag t-ok">${o.d.statut === 'termine' ? 'Terminé' : 'Réservé'}</span>`;
     if (o.cat === 'acc') return '<span class="qs-tag t-acc">En attente d’acompte</span>';
     if (o.cat === 'disc') { const t = Date.parse(o.at('discussion')); return `<span class="qs-tag t-disc${Date.now() - t > CHRONO_ROUGE_MS ? ' rouge' : ''}">💬 En discussion${isNaN(t) ? '' : ' · ' + dureeCourte(Date.now() - t)}</span>`; }
@@ -4096,7 +4096,7 @@
      qui reviendra ensuite dans la liste (raisons déjà utilisées sur les fiches). */
   /* nombre de relances avant de classer la fiche : à la dernière, elle passe en « Refusé » toute seule (même valeur dans server/index.js) */
   const NB_RELANCES = 3, DELAI_RELANCE_H = 48; /* relance 1 = 48 h après le devis, puis 48 h entre chaque relance (Jean-Luc, 2026-11-27) */
-  const MOTIFS_REFUS = ['Sans réponse après ' + NB_RELANCES + ' relances', 'Pas de budget', 'Trop cher', 'Le client ne répond plus', 'Date indisponible', 'A choisi un autre traiteur', 'Événement annulé ou reporté', 'Hors zone de livraison'];
+  const MOTIFS_REFUS = ['Sans réponse après ' + NB_RELANCES + ' relances', 'Pas de budget', 'Trop cher', 'Le client ne répond plus', 'Date indisponible', 'A choisi un autre traiteur', 'Événement annulé ou reporté', 'Hors zone de livraison', 'Proposition ne correspond pas au besoin'];
   const motifsRefus = () => [...new Set([...MOTIFS_REFUS, ...(cache.opps || []).map(x => String(x.d.motifRefus || '').trim()).filter(Boolean)])];
   function formRefus(o) {
     return `<form class="qs-rsv qs-ref" data-refform="${o.d.id}"><input type="hidden" name="motif" value="">
@@ -4269,7 +4269,7 @@
         const motif = (rf.motif.value || rf.autre.value).trim().replace(/\s+/g, ' ');
         if (!motif) { toast('Choisissez une raison du refus.', true); return; }
         SV.refus = null;
-        return majDemande(rf.dataset.refform, d => ({ ...d, statut: 'refuse', motifRefus: motif.charAt(0).toUpperCase() + motif.slice(1) }), 'Classé en refusé · ' + motif);
+        return majDemande(rf.dataset.refform, d => ({ ...d, statut: 'refuse', motifRefus: motif.charAt(0).toUpperCase() + motif.slice(1), motifRefusClient: false }), 'Classé en refusé · ' + motif);
       }
       const g = e.target.closest('[data-relform]');
       if (g) {

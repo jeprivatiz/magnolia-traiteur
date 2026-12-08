@@ -1882,9 +1882,12 @@ async function createApp(opts = {}) {
     const accepte = req.params.action === 'accepter';
     const nom = s(req.body?.nom, 120);
     if (accepte && nom.length < 3) return res.status(400).json({ error: 'Merci d’indiquer votre nom.' });
-    const next = { ...d, statut: accepte ? 'accepte' : 'refuse', ...(accepte ? { signature: { nom, at: now, ip: req.ip, ua: s(req.get('user-agent'), 200) } } : { refuseLe: now }) };
+    /* raison du refus choisie par le client dans la fenêtre « Je ne donne pas suite » (Jean-Luc, 2026-12-08) */
+    const mt = accepte ? '' : s(req.body?.motif, 160).replace(/\s+/g, ' ').trim();
+    const motif = mt ? mt.charAt(0).toUpperCase() + mt.slice(1) : '';
+    const next = { ...d, statut: accepte ? 'accepte' : 'refuse', ...(accepte ? { signature: { nom, at: now, ip: req.ip, ua: s(req.get('user-agent'), 200) } } : { refuseLe: now, ...(motif ? { motifRefus: motif } : {}) }) };
     await store.set('devis/' + d.id, next);
-    if (d.demandeId) await changerStatut(d.demandeId, accepte ? 'accord' : 'refuse', 'client (en ligne)');
+    if (d.demandeId) await changerStatut(d.demandeId, accepte ? 'accord' : 'refuse', 'client (en ligne)', motif ? { motifRefus: motif, motifRefusClient: true } : null);
     const t = totaux(d);
     if (accepte) {
       const cl = await store.get('clients/' + d.clientId); const R = (await cat.get()).reglages;
@@ -1895,7 +1898,7 @@ async function createApp(opts = {}) {
     }
     if (accepte) alerterPlateaux(d.id).catch(e => log.error?.('[plateaux repas]', e)); /* commande de plateaux repas : prévenir la cuisine (CRM › Plateaux repas) */
     const libre = d.demandeId && !(await store.get('demandes/' + d.demandeId))?.priseEnCharge; /* aucun commercial encore : à appeler */
-    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Demandes de devis », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${libre ? ', client à appeler (Demandes de devis)' : ''}`).catch(() => {});
+    alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${!accepte ? `<p>Raison donnée par le client : <b>${motif ? esc(motif) : 'aucune'}</b></p>` : ''}${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Demandes de devis », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${!accepte && motif ? ' (« ' + motif.slice(0, 70) + ' »)' : ''}${libre ? ', client à appeler (Demandes de devis)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
   /* destinataire d'une alerte sur un devis : le commercial du devis (coordonnées à jour dans Équipe & activité), sinon null (→ alertes de l'équipe) */
@@ -2050,13 +2053,13 @@ async function createApp(opts = {}) {
     catch (e) { log.error?.('[stripe webhook]', e.message); res.status(500).json({ error: 'Erreur' }); }
   }));
 
-  async function changerStatut(demandeId, statut, par) {
+  async function changerStatut(demandeId, statut, par, extra) {
     const d = await store.get('demandes/' + demandeId);
     if (!d || d.statut === statut) return;
     /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial refait les devis pendant l'échange ; un nouvel envoi
        ne fait pas revenir la fiche à « Devis envoyé » (le chronomètre de la discussion continue) */
     if (statut === 'devis_envoye' && d.statut === 'discussion') return;
-    const h = { ...d, statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par }] };
+    const h = { ...d, ...(extra || {}), statut, historique: [...(d.historique || []), { at: new Date().toISOString(), statut, par, ...(extra?.motifRefus ? { motif: extra.motifRefus } : {}) }] };
     /* devis parti tout seul, signé (ou refusé) en ligne par le client : la demande RESTE dans « Demandes de devis »
        jusqu'à « Je prends ce client », car il faut appeler le client (Jean-Luc, 2026-12-01) */
     await store.set('demandes/' + demandeId, d.devisAuto?.envoye && !equipier(par) ? h : priseDe(h, par, 'étape : ' + statut));
@@ -4098,7 +4101,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       for (const m of d.commentaires || []) add(m.at, 'commentaire', `Commentaire du client sur le devis ${num}`, { detail: m.texte, lien: '#/devis/' + d.id });
       for (const r of d.rappels || []) { if (!r.smsSeul) add(r.at, 'rappel', `📞 Le client demande à être rappelé suite à son devis ${num}`, { lien: '#/devis/' + d.id }); for (const x of r.sms || []) { add(x.at, 'sms', `SMS envoyé au client pour le rappeler (devis ${num})`, { detail: x.texte, par: x.par }); lies.push([x.at, num, true]); } if (r.traiteLe && !r.smsSeul) add(r.traiteLe, 'appel', `✔ Client rappelé (devis ${num})`, { par: r.traitePar || '' }); }
       if (d.signature) add(d.signature.at, 'signe', `Devis ${num} signé en ligne`, { detail: 'Signé par ' + (d.signature.nom || ''), montantCents: t.ttcCents, lien: d.token ? '/devis/' + d.token : '' });
-      if (d.refuseLe) add(d.refuseLe, 'refus', `Devis ${num} refusé par le client`);
+      if (d.refuseLe) add(d.refuseLe, 'refus', `Devis ${num} refusé par le client`, d.motifRefus ? { detail: 'Raison : ' + d.motifRefus } : {});
     }
     const typeF = { acompte: 'd’acompte', solde: 'de solde', totale: '' };
     for (const f of facts) {
