@@ -4932,11 +4932,14 @@
     const m = vHt - aHt;
     return { vHt, aHt, aTtc, marge: m, pct: vHt ? Math.round(1000 * m / vHt) / 10 : null, manquants, connu: L.filter(l => +l.qte).length > manquants.length };
   }
+  /* règle Jean-Luc (2026-12-08) : marge en VERT à partir de 40 %, en ROUGE en dessous (objectif 40 à 50 %) */
+  const MARGE_MINI = 40;
+  const margeOk = (pct, cents = 0) => pct != null && pct >= MARGE_MINI && cents >= 0;
   const margeHtml = t => {
     const g = t.mg, pc = g.pct == null ? '' : String(g.pct).replace('.', ',') + ' %';
     return `<h3>💰 Marge du devis <small>🔒 visible seulement par l’équipe, jamais par le client</small></h3>
       ${g.connu ? `<dl><div><dt>Vente HT ${g.manquants.length ? '<small>(lignes avec prix d’achat)</small>' : ''}</dt><dd>${euros(g.vHt)}</dd></div><div><dt>Achat HT</dt><dd>${euros(g.aHt)} <small>(${euros(g.aTtc)} TTC)</small></dd></div>
-      <div class="big ${g.marge < 0 ? 'neg' : 'pos'}"><dt>Ce que l’on gagne (marge HT)</dt><dd>${euros(g.marge)}${pc ? ' · ' + pc : ''}</dd></div></dl>
+      <div class="big ${margeOk(g.pct, g.marge) ? 'pos' : 'neg'}" title="En vert à partir de ${MARGE_MINI} % de marge, en rouge en dessous"><dt>Ce que l’on gagne (marge HT)</dt><dd>${euros(g.marge)}${pc ? ' · ' + pc : ''}</dd></div></dl>${g.pct != null && !margeOk(g.pct, g.marge) ? `<p class="mg-sous sm">⚠ Marge sous ${MARGE_MINI} % : objectif ${MARGE_MINI} à 50 %.</p>` : ''}
       <p class="muted sm">Calcul hors taxes : la TVA collectée sur la vente est reversée à l’État, celle payée sur les achats est récupérée. Les prix restent saisis TTC.</p>` : '<p class="muted sm">Aucune ligne n’a encore de prix d’achat : la marge ne peut pas être calculée.</p>'}
       ${g.manquants.length ? `<p class="mg-manq">⚠ Prix d’achat manquant sur ${g.manquants.length} ligne${g.manquants.length > 1 ? 's' : ''} (non comptée${g.manquants.length > 1 ? 's' : ''} dans la marge) : ${g.manquants.map(esc).join(' · ')}. <small>Tapez-le dans la colonne « Achat HT », ou sur la fiche produit du catalogue.</small></p>` : g.connu ? '<p class="ok sm">✓ Toutes les lignes ont un prix d’achat.</p>' : ''}`;
   };
@@ -5212,7 +5215,7 @@
     const margeCase = l => {
       if (l.coutCents == null || l.coutCents === '' || !l.puCents) return `<span class="mg-v" title="Prix d’achat manquant : marge inconnue">—</span>`;
       const pct = Math.round(1000 * (l.puCents - l.coutCents) / l.puCents) / 10, ht = Math.round((l.puCents - l.coutCents) * (+l.qte || 0) / (1 + (+l.tva || 10) / 100));
-      return `<span class="mg-v ${pct >= 0 ? 'pos' : 'neg'}" title="Marge de cette ligne (interne)"><b>${String(pct).replace('.', ',')} %</b><small>${euros(ht)} HT</small></span>`;
+      return `<span class="mg-v ${margeOk(pct) ? 'pos' : 'neg'}" title="Marge de cette ligne (interne) : verte à partir de ${MARGE_MINI} %, rouge en dessous"><b>${String(pct).replace('.', ',')} %</b><small>${euros(ht)} HT</small></span>`;
     };
     /* draw(false) : seulement les totaux et la marge — pendant la frappe, on ne redessine pas les cases (sinon « 3 » devient « 3,00 » et le curseur saute) */
     const draw = (cases = true) => {
