@@ -4472,6 +4472,81 @@
       try { rec.start(); btn.classList.add('on'); dire('<span class="muted">🔴 Je vous écoute… parlez, puis appuyez à nouveau sur 🎤 pour arrêter.</span>'); } catch { rec = null; dire('<span class="err">Impossible de démarrer la dictée ici.</span>'); }
     };
   }
+  /* ---------- 🔍 Ajouter un produit au devis en tapant ou en dictant son nom (Jean-Luc, 2026-12-08) ----------
+     Recherche sans accents ni majuscules, dans le nom ET la rubrique, tolérante (pluriels, une ou deux fautes de frappe,
+     petits mots « de, du, la… » ignorés pour la dictée). Clic ou Entrée = la ligne est ajoutée. */
+  const RP_STOP = new Set('de du des la le les l d au aux a et un une en avec pour sur par'.split(' '));
+  const rpNorm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim();
+  const rpMots = t => rpNorm(t).split(' ').filter(w => w && !RP_STOP.has(w)).map(w => w.length > 3 ? w.replace(/[sx]$/, '') : w);
+  const rpLev = (a, b) => {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+    return p[b.length];
+  };
+  /* note d'un mot tapé contre les mots d'un texte : 3 = début de mot, 2 = au milieu, 1 = presque (faute de frappe), 0 = absent */
+  const rpNote = (q, mots, colle) => {
+    let best = 0;
+    for (const w of mots) {
+      if (w.startsWith(q)) return 3;
+      if (w.includes(q)) best = Math.max(best, 2);
+      else if (q.length >= 4 && w[0] === q[0]) { const tol = q.length >= 9 ? 2 : 1; if (rpLev(q, w) <= tol || (w.length > q.length && rpLev(q, w.slice(0, q.length)) <= tol)) best = Math.max(best, 1); }
+    }
+    if (!best && q.length >= 3 && colle.includes(q)) best = 2;
+    return best;
+  };
+  function rpChercher(items, texte) {
+    const Q = rpMots(texte); if (!Q.length) return [];
+    const res = [];
+    for (const it of items) {
+      if (!it._n) { it._n = rpMots(it.nom); it._r = rpMots(it.rub + ' ' + (it.plus || '')); it._c = it._n.join(''); }
+      let s = 0, ok = true, exact = true;
+      for (const q of Q) { const n = rpNote(q, it._n, it._c), r = n ? 0 : rpNote(q, it._r, ''); if (!n && !r) { ok = false; break; } if ((n || r) < 2) exact = false; s += n ? n * 2 : r; }
+      if (ok) res.push({ it, exact, s: s + (it._n[0]?.startsWith(Q[0]) ? 2 : 0) });
+    }
+    /* s'il existe des produits qui contiennent vraiment les mots tapés, on ne montre pas les « presque » (fautes de frappe) */
+    const vrais = res.filter(x => x.exact);
+    return (vrais.length ? vrais : res).sort((a, b) => b.s - a.s || a.it.nom.localeCompare(b.it.nom)).map(x => x.it);
+  }
+  const rpHtml = (txt = 'Ajouter un produit du catalogue') => `<div class="rp" data-rp><p class="rp-l">➕ ${txt}</p>
+    <div class="rp-row"><input type="search" data-rpq placeholder="Tapez ou dictez le nom : colombo, agneau, serveur…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><button type="button" class="btn rp-mic" data-rpmic title="Dicter le nom du produit">🎤 Dicter</button></div>
+    <ul class="rp-r" data-rpr role="listbox" hidden></ul><p class="rp-m sm" data-rpm></p></div>`;
+  /* items() : [{ v, nom, rub, prix, g }] ; choisir(v) : ajoute la ligne et renvoie true */
+  function rpBrancher(box, items, choisir) {
+    const q = box?.querySelector('[data-rpq]'), ul = box?.querySelector('[data-rpr]'), mic = box?.querySelector('[data-rpmic]'), msg = box?.querySelector('[data-rpm]');
+    if (!q || !ul) return;
+    let res = [], sel = -1; const MAX = 40;
+    const fermer = () => { ul.hidden = true; ul.innerHTML = ''; res = []; sel = -1; };
+    const badge = g => g === 'vegan' ? '<span class="rp-g v">🌱 Végan</span>' : g === 'vegetarien' ? '<span class="rp-g">🌿 Végétarien</span>' : '';
+    const montrer = () => {
+      if (!q.value.trim()) return fermer();
+      res = rpChercher(items(), q.value); sel = res.length ? 0 : -1;
+      ul.innerHTML = res.length ? res.slice(0, MAX).map((o, i) => `<li role="option" data-v="${esc(o.v)}"${i === sel ? ' class="on"' : ''}><span class="rp-n"><b>${esc(o.nom)}</b>${badge(o.g)}</span><small>${esc(o.rub || '')}</small><span class="rp-p">${esc(o.prix)}</span></li>`).join('') + (res.length > MAX ? `<li class="muted" data-none>… et ${res.length - MAX} autres : précisez le nom</li>` : '')
+        : `<li class="muted" data-none>Aucun produit ne ressemble à « ${esc(q.value.trim())} ». Essayez un autre mot, ou « + Ligne libre ».</li>`;
+      ul.hidden = false;
+    };
+    const prendre = v => { if (choisir(v)) { q.value = ''; fermer(); if (msg) msg.textContent = ''; } };
+    q.addEventListener('input', montrer);
+    q.addEventListener('focus', () => { if (q.value.trim()) montrer(); });
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { fermer(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); if (res[sel]) prendre(res[sel].v); return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && res.length) {
+        e.preventDefault(); const n = Math.min(res.length, MAX); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+        ul.querySelectorAll('li[data-v]').forEach((li, i) => li.classList.toggle('on', i === sel));
+        ul.querySelector('li.on')?.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    /* pointerdown + preventDefault : le clavier de l'iPhone ne se ferme pas avant le choix */
+    ul.addEventListener('pointerdown', e => e.preventDefault());
+    ul.addEventListener('click', e => { const li = e.target.closest('li[data-v]'); if (li) prendre(li.dataset.v); });
+    q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== q && !mic?.classList.contains('on')) fermer(); }, 200));
+    if (mic) {
+      /* une nouvelle dictée remplace la recherche précédente (sauf l'appui qui arrête l'écoute) */
+      mic.addEventListener('click', () => { if (!mic.classList.contains('on') && !IOS_DICTEE) { q.value = ''; fermer(); } });
+      micPour(mic, q, msg, () => { try { q.focus({ preventScroll: true }); } catch { q.focus(); } montrer(); });
+    }
+  }
   async function commandeIa() {
     document.querySelector('.aq-modal')?.remove();
     const conf = await api(A + '/ia/etat').catch(() => ({ actif: false, evenements: [], tarifs: {} }));
@@ -4531,10 +4606,11 @@
           ${st.base ? `<div class="anc-base"><p>📂 L’IA est partie de l’ancien devis <b>${esc(st.base.numero)}</b> <span class="pill d-${st.base.statut}">${DSTAT[st.base.statut] || ''}</span>${st.base.modele ? ' ⭐' : ''}, le plus proche de la demande, puis l’a adapté (invités, prix actuels du catalogue).</p><small class="muted">${esc([st.base.clientNom, st.base.type, st.base.invites ? st.base.invites + ' invités' : '', euros(st.base.ttcCents) + ' TTC à l’époque'].filter(Boolean).join(' · '))}${st.base.pourquoi?.length ? ' · ' + esc(st.base.pourquoi.join(', ')) : ''}</small></div>` : ''}
           <div class="aq-as">${st.art.map(ligne).join('') || '<p class="muted">L’IA n’a rien trouvé dans le catalogue : ajoutez les prestations ci-dessous.</p>'}</div>
           ${(() => { const C = (st.comp || []).filter(x => !st.art.some(a => a.slug === x.slug)); return C.length ? `<div class="anc-comp"><h3>🧩 Souvent pris avec <small class="muted">d’après les anciens devis signés</small></h3><div class="anc-cg">${C.map(x => `<div class="anc-ci">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : '<span class="anc-ph">🧩</span>'}<span><b>${esc(x.designation)}</b><small>${euros(x.puCents)}${x.unite ? ' / ' + esc(x.unite) : ''} · dans ${x.n} devis signé${x.n > 1 ? 's' : ''} sur ${x.sur}</small></span><button type="button" class="btn ghost sm" data-aqcomp="${esc(x.slug)}">+ Ajouter</button></div>`).join('')}</div></div>` : ''; })()}
-          <select class="aq-add" data-aqadd><option value="">+ Ajouter une prestation du catalogue…</option>${visibles.map(p => `<option value="${esc(p.slug)}">${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'prix à confirmer' : euros(p.prixCents)}</option>`).join('')}</select>
+          ${rpHtml('Ajouter une prestation du catalogue')}<select class="aq-add" data-aqadd><option value="">📋 Ou choisir dans toute la liste…</option>${visibles.map(p => `<option value="${esc(p.slug)}">${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'prix à confirmer' : euros(p.prixCents)}</option>`).join('')}</select>
           <dl class="aq-tot"><dt>Prestations</dt><dd>${euros(t.presta)}</dd>${t.pers ? `<dt>Personnel (${st.f.serveurs} × ${Math.max(T.personnel?.minHeures || 4, +st.f.heures || 0)} h)</dt><dd>${euros(t.pers)}</dd>` : ''}${t.pack ? `<dt>Pack vaisselle</dt><dd>${euros(t.pack)}</dd>` : ''}${st.km ? `<dt>Livraison (${st.km} km A/R)</dt><dd>${t.offerte ? 'offerte' : euros(t.liv)}</dd>` : ''}<dt class="g">Total estimé TTC</dt><dd class="g">${euros(t.total)}</dd></dl>
           <div class="aq-f"><button type="button" class="btn ghost" data-aqback="2">← Modifier la fiche</button><span class="aq-msg" id="aqMsg"></span><span class="aq-sp"></span><button type="button" class="btn" id="aqMake"${st.art.some(a => a.on) ? '' : ' disabled'}>Préparer le devis</button></div></div>`;
       }
+      if (st.step === 3) rpBrancher(m.querySelector('[data-rp]'), () => visibles.map(p => ({ v: p.slug, nom: titreTexte(p.titre), rub: (cache.rubriques || []).find(x => x.slug === p.rubrique)?.nom || String(p.rubrique || '').replace(/-/g, ' '), prix: p.prixCents == null ? 'prix à confirmer' : euros(p.prixCents) + ' TTC' + (p.unite ? ' / ' + p.unite : ''), g: p.regime || '' })), v => { const p = visibles.find(x => x.slug === v); if (!p) return false; if (!st.art.some(a => a.slug === p.slug)) st.art.push(ajout(p)); draw(); return true; });
       if (st.step === 1) { const ta = m.querySelector('#aqTexte'); ta.oninput = () => { st.texte = ta.value; }; micPour(m.querySelector('#aqMic'), ta, m.querySelector('#aqNMsg'), () => { st.texte = ta.value; }); }
     };
     const lireForm = () => { const f = new FormData(m.querySelector('#aqForm')), g = k => String(f.get(k) ?? '').trim(); st.f = { prenom: g('prenom'), nom: g('nom'), tel: g('tel'), email: g('email'), societe: g('societe'), type: g('type'), date: g('date'), horaire: g('horaire'), invites: +g('invites') || '', budget: +g('budget') || '', cp: g('cp'), ville: st.villes.length ? g('ville') : st.f.ville, adresse: g('adresse'), vaisselle: g('vaisselle'), serveurs: +g('serveurs') || '', heures: +g('heures') || '', notes: g('notes') }; st.km = +g('km') || ''; st.canal = g('canal') === NOUV_SRC ? '' : g('canal'); };
@@ -4946,7 +5022,7 @@
       ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" hidden></section>'}
       ${lock ? '' : `<section class="box ia-modif"><h2>✨ Demander à l’IA de modifier ce devis</h2><p class="muted sm">Écrivez ou dictez ce qu’il faut changer, par exemple : « Supprime le DJ et mets une contorsionniste à la place », « passe à 80 invités », « ajoute 2 serveurs pendant 5 h ». L’IA vous montre les changements avant de les appliquer. Vous pouvez toujours modifier les lignes vous-même.</p>
         <textarea id="iam-t" rows="2" placeholder="Ex. : supprime le DJ et mets une contorsionniste à la place"></textarea><div class="row"><button type="button" class="btn aq-btn" data-iam>✨ Proposer la modification</button><button type="button" class="btn ghost sm" data-iam-mic>🎤 Dicter</button><span id="iam-msg" class="muted sm"></span></div><div id="iam-res"></div></section>`}
-      <section class="box"><div class="bh"><h2>Lignes du devis</h2><div class="row"><div class="dv-pq"><input type="search" data-dvpq placeholder="🔍 Tapez un produit (ex. agneau)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><ul class="dv-pq-r" data-dvpqr role="listbox" hidden></ul></div><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide"><option value="">+ Ajouter une prestation du catalogue…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button></div></div>
+      <section class="box"><div class="bh"><h2>Lignes du devis</h2><div class="row"><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide dv-liste" aria-label="Voir toute la liste du catalogue"><option value="">📋 Ou choisir dans toute la liste…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button></div></div>${rpHtml()}
         <div class="table"><table class="lines"><thead><tr><th></th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU TTC</th><th class="n" title="Réduction sur cette ligne, en % — le client voit le prix barré et le prix remisé">Remise</th><th class="n" title="Prix d’achat HT à l’unité — interne, jamais montré au client">Achat HT 🔒</th><th>TVA</th><th class="n">Total TTC</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
         <div class="totbox"><div class="g2"><label>Remise sur le total du devis<span class="remg"><input name="remise" value="${d.remisePct ? String(d.remisePct).replace('.', ',') : fromCents(d.remiseCents || 0)}" inputmode="decimal" placeholder="0"><select name="remiseMode" aria-label="Remise en euros ou en pourcentage"><option value="eur">€ TTC</option><option value="pct"${d.remisePct ? ' selected' : ''}>%</option></select></span><small class="muted">Pour une remise sur un seul produit : colonne « Remise » de la ligne. La remise sur le total ne s’applique ni à la livraison ni au personnel. La marge 💰 ci-dessous se met à jour pendant que vous tapez. 🔒 Le client voit la remise, jamais la marge.</small></label></div><dl id="totaux"></dl></div><div class="mg-box" id="marge"></div>${lock ? '' : '<div class="anc-comp" id="ancComp" hidden></div>'}</section>
       <section class="box dph-box" id="dph"><div class="bh"><div><h2>🖼 Photos sous le devis</h2><p class="muted sm">Une grande photo et deux petites, juste après le total, sur la page du devis, le PDF et l’e-mail. Choisies automatiquement d’après les produits du devis ; cliquez sur une photo pour la changer.</p></div><label class="chk dph-on"><input type="checkbox" data-dphon ${d.photosDevis?.masque ? '' : 'checked'}${lock ? ' disabled' : ''}> Afficher les photos</label></div>
@@ -5131,46 +5207,24 @@
     selR?.addEventListener('change', () => {
       selP.innerHTML = '';
       toutesOpts.forEach(o => { if (o.tagName === 'OPTGROUP') { if (!selR.value) selP.appendChild(o.cloneNode(true)); } else if (regimeOk(o)) selP.appendChild(o.cloneNode(true)); });
-      selP.options[0].textContent = selR.value ? `+ Ajouter un produit ${selR.value === 'vegan' ? 'végan' : 'végétarien ou végan'} (${selP.options.length - 1})…` : '+ Ajouter une prestation du catalogue…';
+      selP.options[0].textContent = selR.value ? `📋 Ou choisir dans la liste ${selR.value === 'vegan' ? 'végane' : 'végétarienne'} (${selP.options.length - 1})…` : '📋 Ou choisir dans toute la liste…';
       selR.classList.toggle('on', !!selR.value);
-      if (pq?.value.trim()) pq.dispatchEvent(new Event('input'));
+      const rq = $('[data-rpq]'); if (rq?.value.trim()) rq.dispatchEvent(new Event('input'));
     });
-    /* 🔍 recherche tapée : filtre à chaque lettre, sans accents ni majuscules, n'importe où dans le nom */
-    const pq = $('[data-dvpq]'), pqr = $('[data-dvpqr]');
-    if (pq && pqr) {
-      const sansAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ');
-      const base0 = [...$('[data-addprod]').options].filter(o => o.value).map(o => ({ v: o.value, t: o.textContent, g: o.dataset.regime || '', k: sansAc(o.textContent.replace(/ · [^·]*$/, '').replace(/^(🌱|🌿) /u, '')) }));
-      const baseR = () => { const r = $('[data-dvregime]')?.value; return !r ? base0 : base0.filter(o => r === 'vegan' ? o.g === 'vegan' : o.g === 'vegan' || o.g === 'vegetarien'); };
-      let sel = -1, res = [];
-      const fermer = () => { pqr.hidden = true; pqr.innerHTML = ''; sel = -1; res = []; };
-      const montrer = () => {
-        const mots = sansAc(pq.value).trim().split(/\s+/).filter(Boolean);
-        if (!mots.length) return fermer();
-        res = baseR().filter(o => mots.every(m => o.k.includes(m)));
-        const q = mots[0];
-        res.sort((a, b) => (a.k.startsWith(q) ? 0 : 1) - (b.k.startsWith(q) ? 0 : 1) || a.k.localeCompare(b.k));
-        sel = res.length ? 0 : -1;
-        pqr.innerHTML = res.length ? res.slice(0, 60).map((o, i) => `<li role="option" data-v="${esc(o.v)}"${i === sel ? ' class="on"' : ''}>${esc(o.t)}</li>`).join('') + (res.length > 60 ? `<li class="muted" data-none>… ${res.length - 60} autres : tapez la suite du nom</li>` : '') : '<li class="muted" data-none>Aucun produit ne contient « ' + esc(pq.value.trim()) + ' »</li>';
-        pqr.hidden = false;
-      };
-      const choisir = v => { if (ajouterPrestation(v)) { pq.value = ''; fermer(); toast('Ligne ajoutée au devis.'); } };
-      pq.addEventListener('input', montrer);
-      pq.addEventListener('focus', () => { if (pq.value.trim()) montrer(); });
-      pq.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { fermer(); return; }
-        if (e.key === 'Enter') { e.preventDefault(); if (res[sel]) choisir(res[sel].v); return; }
-        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && res.length) {
-          e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + Math.min(res.length, 60)) % Math.min(res.length, 60);
-          pqr.querySelectorAll('li[data-v]').forEach((li, i) => li.classList.toggle('on', i === sel));
-          pqr.querySelector('li.on')?.scrollIntoView({ block: 'nearest' });
-        }
-      });
-      /* pointerdown + preventDefault : le clavier de l'iPhone ne se ferme pas avant le choix */
-      pqr.addEventListener('pointerdown', e => e.preventDefault());
-      pqr.addEventListener('click', e => { const li = e.target.closest('li[data-v]'); if (li) choisir(li.dataset.v); });
-      pq.addEventListener('blur', () => setTimeout(fermer, 150));
+    /* 🔍 recherche tapée ou dictée (Jean-Luc, 2026-12-08) : nom + rubrique, tolérante ; respecte le filtre 🌱 / 🌿 */
+    {
+      const rubN = p => { const r = (cache.rubriques || []).find(x => x.slug === p.rubrique); return r?.nom || String(p.rubrique || '').replace(/-/g, ' '); };
+      const prixL = p => p.prixCents == null ? 'sur devis' : euros(p.prixCents) + ' TTC' + (p.unite ? ' / ' + p.unite : '');
+      /* mots cachés aussi cherchés : rubrique d'origine (ex. « boissons »), sous-rubrique, autres rubriques, végétarien/végan */
+      const plusP = p => { const r = (cache.rubriques || []).find(x => x.slug === p.rubrique); return [p.rubrique, (r?.sous || []).find(x => x.slug === p.sous)?.nom, ...(p.autresRubriques || []), p.regime === 'vegan' ? 'vegan vegetarien' : p.regime || ''].filter(Boolean).join(' ').replace(/-/g, ' '); };
+      const construire = () => [...(cache.produits || []).filter(p => p.statut !== 'masque').map(p => ({ v: p.slug, nom: titreTexte(p.titre), rub: rubN(p), plus: plusP(p), prix: prixL(p), g: p.regime || '' })),
+        ...(cache.lieuxDevis || []).map(l => ({ v: 'lieu-' + l.slug, nom: '📍 ' + l.nom, rub: 'Lieux à privatiser' + (l.ville ? ' · ' + l.ville : ''), prix: l.capacite ? 'jusqu’à ' + l.capacite + ' pers.' : '', g: '' }))];
+      let tous = construire();
+      if (!cache.rubriques) api(A + '/rubriques').then(r => { cache.rubriques = r.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)); tous = construire(); }).catch(() => {});
+      const items = () => { const r = selR?.value; return !r ? tous : tous.filter(o => r === 'vegan' ? o.g === 'vegan' : o.g === 'vegan' || o.g === 'vegetarien'); };
+      rpBrancher($('[data-rp]'), items, v => { const ok = ajouterPrestation(v); if (ok) toast('Ligne ajoutée au devis.'); return ok; });
     }
-    form.addEventListener('input', e => { if (!e.target.closest('#lines, .ia-modif')) dirty(); });
+    form.addEventListener('input', e => { if (!e.target.closest('#lines, .ia-modif, [data-rp]')) dirty(); });
     /* ---------- 📂 Partir d'un ancien devis ---------- */
     const nbL = () => lignes.filter(l => l.type !== 'titre').length;
     const utiliserAncien = (r, mode) => {
