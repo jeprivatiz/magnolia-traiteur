@@ -6646,6 +6646,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { if (await require('./libanais-formules').renommerBuffetsLibanais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] noms des buffets libanais', e); }
   /* 4 menus servis à table de La carte Magnolia (Jean-Luc, 2026-12-07) : server/carte-menus.js ; prix d'achat recalculé à chaque démarrage */
   try { const CM = require('./carte-menus'); if ((await CM.creerMenusCarte(store)) | (await CM.coutsMenusCarte(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] menus de La carte Magnolia', e); }
+  /* Repas servi à table à composer : 6 entrées, 6 plats, 6 desserts au choix (Jean-Luc, 2026-12-08) : server/repas-servi.js */
+  try { const RS = require('./repas-servi'); if ((await RS.repasServiChoix(store)) | (await RS.coutRepasServi(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] repas servi à table', e); }
   try { if (await require('./italien-formules').enrichirBuffetItalien(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet italien', e); }
   /* Gamme de 4 buffets africains (Jean-Luc, 2026-12-07) : server/africain-formules.js */
   try { if (await require('./africain-formules').gammeBuffetAfricain(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets africains', e); }
