@@ -180,3 +180,52 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
     assert.ok((await store.list('_assets')).some(a => /^pp-/.test(a.data?.nom)));
   } finally { srv.close(); }
 });
+
+test('l’IA vérifie chaque photo : hors sujet = à refaire, hors prime, sauf « elle convient quand même »', async () => {
+  assert.match(PP.PHOTOS[9].titre, /Selfie/); assert.match(PP.PHOTOS[9].conseil, /selfie/i);
+  const B0 = PP.bilan({ photos: { buffet: { src: '/m/a.jpg', recuLe: new Date().toISOString(), verif: { ok: false, raison: 'On voit le parking.' } }, organisateur: { src: '/m/b.jpg', recuLe: new Date().toISOString(), verif: { ok: false } } } }, {});
+  assert.equal(B0.faites, 0); assert.equal(B0.bonus, false); assert.deepEqual(B0.refusees, ['buffet', 'organisateur']); assert.match(B0.raisons.join(), /ne correspondent pas/);
+  assert.equal(PP.bilan({ photos: { buffet: { src: '/m/a.jpg', recuLe: new Date().toISOString(), verif: { ok: false, force: true } } } }, {}).faites, 1);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', SITE_URL: 'https://essai.test' };
+  const vus = [];
+  const iaAsk = async (prompt, { images }) => { vus.push({ prompt, n: images.length, apercu: Buffer.from(images[0], 'base64')[5] }); if (/Selfie/.test(prompt) && /SELFIE/.test(prompt)) return '{"correspond": false, "raison": "On ne voit qu’une seule personne : faites un selfie avec l’organisatrice."}'; if (/« Le lieu »/.test(prompt)) return new Promise(ok => setTimeout(() => ok('{"correspond": false, "raison": "Photo noire."}'), 300)); return 'Voici : {"correspond": true, "raison": "On voit bien le buffet."}'; };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env, noTimers: true, iaAsk, delaiIaPhoto: 100, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const chef = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { status: r.status, j, t }; };
+  const store = app.locals.store;
+  try {
+    await chef('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    await store.set('devis/dv9', { id: 'dv9', numero: 'D-9', clientNom: 'Paul MARTIN', statut: 'accepte', evenement: { date: auj, ville: 'Paris' }, lignes: [] });
+    await store.set('prepas/dv9', { id: 'dv9', client: { nom: 'Paul MARTIN' }, evenement: { date: auj, ville: 'Paris' }, horaires: {}, regisseurs: [], personnel: [], livreurs: [], lignes: [] });
+    const t = (await chef('/api/admin/photo-prestation/dv9/envoyer', { method: 'POST', body: { nom: 'Romain GOUJON', tel: '06 22 22 22 22' } })).j.photo.lien.split('/photos/')[1];
+    const jpeg = n => { const b = Buffer.alloc(4000 + n, n); b[0] = 0xFF; b[1] = 0xD8; return new Blob([b], { type: 'image/jpeg' }); };
+    const envoyer = async (cle, n) => { const fd = new FormData(); fd.append('cle', cle); fd.append('prisLe', new Date().toISOString()); fd.append('photo', jpeg(n), cle + '.jpg'); fd.append('apercu', jpeg(200 + n), 'a.jpg'); const r = await fetch(base + '/api/photos/' + t, { method: 'POST', headers: { 'x-mg': '1' }, body: fd }); return { status: r.status, j: await r.json() }; };
+    const ok = await envoyer('buffet', 1);
+    assert.equal(ok.j.photos.buffet.horsSujet, false); assert.equal(ok.j.photos.buffet.verifiee, true); assert.equal(ok.j.bilan.faites, 1);
+    assert.equal(vus[0].apercu, 201, 'l’IA voit l’aperçu 800 px'); assert.match(vus[0].prompt, /Le buffet dressé/);
+    const ko = await envoyer('organisateur', 2);
+    assert.equal(ko.j.photos.organisateur.horsSujet, true); assert.match(ko.j.photos.organisateur.raison, /selfie/); assert.equal(ko.j.bilan.bonus, false);
+    /* l'IA répond après le délai : photo gardée sans avis, l'avis arrive ensuite */
+    const lent = await envoyer('lieu', 3);
+    assert.equal(lent.j.photos.lieu.verifiee, false);
+    await new Promise(r => setTimeout(r, 500));
+    assert.equal((await store.get('photoPresta/dv9')).photos.lieu.verif.ok, false);
+    /* back-office : marquée, puis acceptée à la main */
+    let a = (await chef('/api/admin/photo-prestation/dv9')).j.photo;
+    assert.equal(a.photos.organisateur.verif.ok, false); assert.deepEqual(a.bilan.refusees, ['lieu', 'organisateur']);
+    const f = await chef('/api/admin/photo-prestation/dv9/photo/organisateur/verif', { method: 'POST', body: { force: true } });
+    assert.equal(f.j.photo.bilan.bonus, true); assert.equal(f.j.photo.photos.organisateur.verif.forcePar !== undefined, true);
+    assert.equal((await chef('/api/admin/photo-prestation/dv9/photo/organisateur/verif', { method: 'POST', body: { force: false } })).j.photo.bilan.bonus, false);
+    const gal = await fetch(a.galerie.replace('https://essai.test', base)).then(r => r.text());
+    assert.match(gal, /Ne correspond pas à la demande/);
+    /* la page de l'appli reste un script valable */
+    const page = await fetch(base + '/photos/' + t).then(r => r.text());
+    new Function(page.split('<script>')[1].split('</script>')[0]);
+    assert.match(page, /selfie de vous avec l’organisateur/);
+  } finally { srv.close(); }
+});
