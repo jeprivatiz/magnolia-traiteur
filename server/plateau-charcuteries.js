@@ -33,3 +33,36 @@ async function prixSemaine23(store) {
   return !!p;
 }
 module.exports.prixSemaine23 = prixSemaine23;
+
+/* Plateau Fleur de Kyoto (Jean-Luc, 2026-12-08) : 22 pièces = 7 sushis saumon, 4 California rolls, 7 makis saumon, 4 makis avocat ;
+   prix de vente inchangé ; l'assortiment de 22 pièces s'achète 15 € (lu TTC, comme ses autres prix d'achat). Entrée : le client
+   garde le CHOIX salade de chou ou soupe miso (écrit en toutes lettres). Fiche technique : le plat devient l'assortiment acheté ;
+   prix d'achat du plateau recalculé (matière + emballage, TVA 10 %). Une fois. */
+const KYOTO = 'plateau-repas-fleur-de-kyoto';
+const KYOTO_PIECES = '22 pièces : 7 sushis saumon, 4 California rolls, 7 makis saumon et 4 makis avocat';
+const KYOTO_EXTRAIT = KYOTO_PIECES + ' · Salade de chou ou soupe miso, au choix · Dessert au choix.';
+const KYOTO_PLAT = '- **Plat** : assortiment de ' + KYOTO_PIECES + ', avec wasabi, sauce soja salée et sauce soja sucrée';
+const KYOTO_ENTREE = '- **Entrée au choix** : salade de chou à la japonaise, sauce sésame, ou soupe miso (à réchauffer 1 minute au micro-ondes)';
+const KYOTO_ACHAT_TTC = 1500;
+async function kyoto22(store) {
+  if (await store.get('_migr/kyoto22')) return false;
+  const FT = require('./fiches-techniques');
+  const p = await store.get('produits/' + KYOTO), now = new Date().toISOString();
+  if (p) {
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Plat\*\* : assortiment de \d+ pièces/.test(l) ? KYOTO_PLAT : /^- \*\*Entrée au choix\*\* : soupe miso/.test(l) ? KYOTO_ENTREE : l);
+    const groupes = (p.groupes || []).map(g => g.id !== 'entree' ? g : { ...g, options: [...(g.options || [])].sort((a, b) => (/salade/i.test(b.label) ? 1 : 0) - (/salade/i.test(a.label) ? 1 : 0)) });
+    let f = await store.get('fichesTechniques/' + KYOTO), coutCents = p.coutCents;
+    if (f) {
+      const elements = (f.elements || []).map(e => e.titre !== 'Plat' ? e : { ...e, nom: 'Assortiment de ' + KYOTO_PIECES + ', avec wasabi, sauce soja salée et sauce soja sucrée',
+        ingredients: [{ nom: 'Assortiment 22 pièces (acheté 15 € TTC)', qte: 1, unite: 'pièce', prixCents: Math.round(KYOTO_ACHAT_TTC / 1.1) },
+          ...(e.ingredients || []).filter(i => /gingembre|wasabi|sauce soja/i.test(i.nom))] });
+      f = { ...f, elements, majLe: now };
+      await store.set('fichesTechniques/' + KYOTO, f);
+      const c = FT.calculs(f, p); coutCents = Math.round((c.matiere + c.emballage) * 1.1);
+    }
+    await store.set('produits/' + KYOTO, { ...p, extrait: KYOTO_EXTRAIT, description: (p.description || []).map(d => d === p.extrait ? KYOTO_EXTRAIT : d), sousPhoto, groupes, coutCents, coutAvant: p.coutCents ?? null, updatedAt: now });
+  }
+  await store.set('_migr/kyoto22', { at: now });
+  return !!p;
+}
+module.exports.kyoto22 = kyoto22;
