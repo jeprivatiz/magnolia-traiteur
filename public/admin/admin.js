@@ -3745,11 +3745,11 @@
   async function demande(id) {
     const d = await api(A + '/demandes/' + id);
     const dv = (await api(A + '/devis')).filter(x => x.demandeId === id);
-    cache.demande = d;
+    cache.demande = d; cache.demandeDevis = dv;
     return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
       <div class="cols">
-        <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}<p><b>${esc(d.contact?.nom)}</b>${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite)}<p><a class="lnk" href="#/clients/${d.clientId}">Fiche client → (corriger le nom, la société, l’e-mail ou le téléphone)</a></p></section>
-        <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}</p></section>
+        <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite)}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
+        <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}${d.evenement?.adresse ? `<br><span class="muted sm">📍 ${esc(d.evenement.adresse)}</span>` : ''}</p>${d.type !== 'contact' ? '<button type="button" class="btn sm dm-evb" data-modevt>✏ Modifier l’événement</button>' : ''}${(d.modifsEvenement || []).length ? `<ul class="dm-mods">${d.modifsEvenement.slice(-5).reverse().map(m => `<li><small>${dateH(m.at)} · ${esc(m.par || '')}</small>${esc(m.texte)}</li>`).join('')}</ul>` : ''}</section>
         <section class="box"><h2>Suivi</h2><label>Statut<select data-statut>${Object.entries(STATUTS).map(([k, l]) => `<option value="${k}"${d.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${STATUTS[h.statut] || h.statut}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
       </div>
@@ -3764,7 +3764,65 @@
     $('[data-savenotes]')?.addEventListener('click', async () => { await api(`${A}/demandes/${id}`, { method: 'PUT', body: { ...cache.demande, notes: $('[data-notes]').value } }); toast('Note enregistrée.'); });
     $('[data-mkdevis]')?.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${id}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; });
     $('[data-mkdevisanc]')?.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${id}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; });
+    $('[data-modevt]')?.addEventListener('click', () => modifierEvenement(cache.demande, cache.demandeDevis || []));
   };
+  /* « ✏ Modifier l'événement » (Jean-Luc, 2026-12-08) : le client change la date, le nombre d'invités, l'adresse ou le créneau.
+     La demande ET ses devis non signés suivent ; frais de livraison recalculés si la commune change ; devis signé jamais touché. */
+  async function kmDepuisMagnolia(cp, ville) {
+    const O = cache.R?.origine?.lat ? cache.R.origine : { lat: 48.692674, lon: 2.212317 };
+    let communes = []; try { communes = await fetch(`https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom,centre&format=json`).then(x => x.json()); } catch { }
+    const sans = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+    const v = communes.find(x => sans(x.nom) === sans(ville)) || communes[0], ctr = v?.centre?.coordinates;
+    if (!ctr) return null;
+    const r = x => x * Math.PI / 180, lat = ctr[1], lon = ctr[0];
+    return { nom: v.nom, km: Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2)) };
+  }
+  function modifierEvenement(d, dv) {
+    const ouverts = dv.filter(x => ['brouillon', 'envoye'].includes(x.statut)), signes = dv.filter(x => x.statut === 'accepte');
+    const evD = ouverts[0]?.evenement || {}, e = d.evenement || {};
+    const ev0 = { type: e.type || evD.type || '', date: e.date || evD.date || '', invites: e.invites || evD.invites || '', adresse: e.adresse || evD.adresse || '', cp: e.cp || evD.cp || '', ville: e.ville || evD.ville || '', horaire: e.horaire || evD.horaire || '' };
+    const types = [...new Set([...(cache.R?.evenements || []), 'Anniversaire', 'Mariage', 'Baptême', 'Communion', 'Fête de famille', 'Séminaire', 'Soirée d’entreprise', 'Cocktail', 'Repas de fin d’année', 'Pot de départ', 'Inauguration', 'Funérailles', 'Plateau repas', 'Autre', ev0.type].filter(Boolean))];
+    const hor = [...new Set([...LIV_HORAIRES, ...(ev0.horaire ? [ev0.horaire] : [])])];
+    const nbs = [...new Set([...Array.from({ length: 30 }, (_, i) => 10 + i * 5), ...Array.from({ length: 16 }, (_, i) => 200 + i * 50), ...(ev0.invites ? [+ev0.invites] : [])])].sort((a, b) => a - b);
+    const md = document.createElement('div'); md.className = 'modal dm-evm';
+    md.innerHTML = `<div class="modal-in"><div class="bh"><h2>✏ Modifier l’événement · ${esc(d.ref || '')}</h2><button class="x" data-close aria-label="Fermer">×</button></div>
+      <form class="dm-evf">
+        <div class="g2"><label>Type d’événement<select name="type">${types.map(t => `<option${t === ev0.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label>Date<input type="date" name="date" value="${esc(ev0.date)}"></label>
+        <label>Nombre d’invités<select name="invites"><option value="0">À préciser</option>${nbs.map(n => `<option value="${n}"${n === +ev0.invites ? ' selected' : ''}>${n} invités</option>`).join('')}</select></label>
+        <label>🕐 Créneau horaire<select name="horaire"><option value="">À préciser</option>${hor.map(h => `<option${h === ev0.horaire ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></label></div>
+        <label>Adresse de livraison<textarea name="adresse" rows="2" placeholder="N° et rue, bâtiment…">${esc(ev0.adresse)}</textarea></label>
+        <div class="g2"><label>Code postal<input name="cp" value="${esc(ev0.cp)}" inputmode="numeric" maxlength="5"></label><label>Ville<input name="ville" value="${esc(ev0.ville)}"></label></div>
+        <p class="muted sm">${ouverts.length ? `Le${ouverts.length > 1 ? 's' : ''} devis ${ouverts.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} ${ouverts.length > 1 ? 'seront mis' : 'sera mis'} à jour en même temps (date, invités, adresse, créneau ; frais de livraison recalculés si la ville change). Les quantités des prestations ne changent pas : ajustez-les dans le devis si le nombre d’invités change.` : 'Aucun devis à mettre à jour : seule la demande change.'}</p>
+        ${signes.length ? `<p class="dm-warn">⚠ Le devis ${signes.map(x => `<b>${esc(x.numero)}</b>`).join(', ')} est déjà <b>signé</b> : il ne sera pas modifié. Si l’événement change, faites un nouveau devis (bouton « Nouveau devis ») et faites-le signer au client.</p>` : ''}
+        <p class="sm" data-evmsg></p>
+        <div class="row"><button class="btn">Enregistrer les changements</button><button type="button" class="btn ghost" data-close>Annuler</button></div>
+      </form></div>`;
+    document.body.append(md);
+    md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
+    const f = md.querySelector('form'), msg = md.querySelector('[data-evmsg]');
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const nv = { type: f.type.value, date: f.date.value, invites: +f.invites.value || 0, horaire: f.horaire.value, adresse: f.adresse.value.trim(), cp: f.cp.value.replace(/\D/g, ''), ville: f.ville.value.trim() };
+      const body = {}; for (const k of Object.keys(nv)) if (String(nv[k] ?? '') !== String(ev0[k] ?? '')) body[k] = nv[k];
+      if (!Object.keys(body).length) { msg.textContent = 'Rien n’a changé.'; return; }
+      if ('cp' in body && nv.cp && nv.cp.length !== 5) { msg.textContent = 'Le code postal doit avoir 5 chiffres.'; return; }
+      const btn = f.querySelector('.btn'); btn.disabled = true;
+      if (('cp' in body || 'ville' in body) && nv.cp.length === 5) {
+        msg.textContent = 'Calcul de la nouvelle distance de livraison…';
+        const k = await kmDepuisMagnolia(nv.cp, nv.ville);
+        if (k) { body.km = k.km; if (!nv.ville) body.ville = k.nom; }
+      }
+      try {
+        const r = await api(`${A}/actions/evenement-demande/${d.id}`, { method: 'POST', body });
+        md.remove();
+        const dvTxt = r.devis?.length ? ` Devis mis à jour : ${r.devis.map(x => x.numero + (x.livraison ? ` (livraison ${x.livraison})` : '')).join(', ')}.` : '';
+        toast(r.rien ? 'Rien n’a changé.' : `Événement modifié.${dvTxt}${r.signes?.length ? ` Le devis signé ${r.signes.join(', ')} n’a pas été touché.` : ''}${r.devis?.some(x => x.statut === 'envoye') ? ' Pensez à renvoyer le devis au client.' : ''}`);
+        render();
+      } catch (err) { btn.disabled = false; msg.textContent = err.message; }
+    });
+  }
+
 
   /* ---------- suivi client : une fiche par opportunité et sa frise (Demande → Devis envoyé → Relance → Accord client → Réservé / Refusé), comme Je Privatise ---------- */
   const H1 = 36e5;

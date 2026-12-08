@@ -4071,6 +4071,73 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : observation écrite ou dictée au clic sur « En discussion » ;
      la fiche passe « En discussion » (si elle n'y est pas), l'observation va sur la demande (carte du Suivi client) et dans
      l'historique du client ; si elle parle d'un rappel, la date est lue (IA, sinon lecture simple) et proposée pour l'agenda */
+  /* « ✏ Modifier l'événement » depuis la page d'une demande (Jean-Luc, 2026-12-08) : le client change la date, le nombre
+     d'invités, l'adresse ou le créneau → la demande ET ses devis non signés suivent (frais de livraison recalculés si la
+     commune change), une note dans l'historique du client. Un devis signé n'est jamais touché : on prévient. */
+  A.post('/actions/evenement-demande/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('demandes/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    if (!(await voitDoc(req, 'demandes', d.id))) return res.status(404).json({ error: 'Introuvable : ce dossier est suivi par un autre commercial.' });
+    const b = req.body || {}, par = req.ctx.name || req.ctx.email || '', now = new Date().toISOString();
+    const nv = {};
+    if ('type' in b) nv.type = s(b.type, 80);
+    if ('date' in b) { if (b.date && !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return res.status(400).json({ error: 'Date incorrecte.' }); nv.date = b.date || ''; }
+    if ('invites' in b) nv.invites = Math.min(10000, Math.max(0, +b.invites | 0));
+    if ('adresse' in b) nv.adresse = String(b.adresse ?? '').trim().slice(0, 300);
+    if ('cp' in b) { nv.cp = s(b.cp, 5).replace(/\D/g, ''); if (nv.cp && nv.cp.length !== 5) return res.status(400).json({ error: 'Le code postal doit avoir 5 chiffres.' }); }
+    if ('ville' in b) nv.ville = s(b.ville, 80);
+    if ('horaire' in b) nv.horaire = s(b.horaire, 80);
+    const tous = (await store.list('devis')).map(x => x.data).filter(v => v && v.demandeId === d.id);
+    const ouverts = tous.filter(v => ['brouillon', 'envoye'].includes(v.statut)), signes = tous.filter(v => v.statut === 'accepte');
+    const ev0 = { ...(ouverts[0]?.evenement || {}), ...Object.fromEntries(Object.entries(d.evenement || {}).filter(([, v]) => v !== '' && v != null)) };
+    const champs = Object.keys(nv).filter(k => String(nv[k] ?? '') !== String(ev0[k] ?? ''));
+    if (!champs.length) return res.json({ ok: true, rien: true, signes: signes.map(v => v.numero) });
+    const NOMS = { type: 'Type', date: 'Date', invites: 'Nombre d’invités', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', horaire: 'Créneau' };
+    const jour = v => v ? new Date(v + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—';
+    const val = (k, v) => k === 'date' ? jour(v) : k === 'invites' ? (v ? v + ' invités' : '—') : (v === '' || v == null ? '—' : String(v));
+    const phrases = champs.map(k => `${NOMS[k]} changé${k === 'date' || k === 'ville' || k === 'adresse' ? 'e' : ''} : ${val(k, ev0[k])} → ${val(k, nv[k])}`);
+    /* frais de livraison : seulement si la commune change et qu'une distance a été calculée */
+    const km = Math.min(2000, Math.max(0, Math.round(+b.km || 0)));
+    const commune = champs.includes('cp') || champs.includes('ville');
+    const T = (await cat.get()).reglages?.tarifs || {};
+    const modifs = { at: now, par, champs, texte: phrases.join(' · ') };
+    let x = { ...d, evenement: { ...(d.evenement || {}), ...Object.fromEntries(champs.map(k => [k, nv[k]])) }, modifsEvenement: [...(d.modifsEvenement || []), modifs] };
+    if (commune && d.livraison && km) {
+      const hz = LIVR.horsZone(nv.cp ?? x.evenement.cp), sous = d.sousTotalCents || 0, kmC = hz ? 0 : LIVR.kmCents(T, sous), cents = km * kmC;
+      x.livraison = { km, kmCents: kmC, cents, ...(km && !hz && kmC === 0 ? { offerte: true } : {}), ...(hz ? { horsZone: true } : {}) };
+      x.totalEstimeCents = sous + cents;
+    }
+    x = priseDe(x, par, 'événement modifié');
+    await store.set('demandes/' + d.id, x);
+    const majDevis = [];
+    for (const v of ouverts) {
+      const ev = { ...(v.evenement || {}) };
+      for (const k of champs) ev[k] = nv[k];
+      let lignes = v.lignes;
+      const iL = (lignes || []).findIndex(l => l && (l.livraison || l.unite === 'km'));
+      let liv = '';
+      if (commune && km && iL >= 0) {
+        const cp = ev.cp || '', hz = LIVR.horsZone(cp);
+        lignes = lignes.slice();
+        if (hz) { lignes[iL] = { designation: 'Livraison hors Île-de-France (sur consultation)', detail: `${ev.ville || ''} · tarif à préciser par l’équipe`, qte: 1, unite: 'forfait', puCents: 0, coutCents: null, tva: 20 }; liv = 'hors Île-de-France, tarif à proposer'; }
+        else {
+          const horsLiv = lignes.filter((l, i) => i !== iL && l && l.type !== 'titre').reduce((t, l) => t + Math.round((l.puCents || 0) * (+l.qte || 0)), 0);
+          const pu = LIVR.kmCents(T, horsLiv), cout = LIVR.coutKmCents(T), base = Math.max(pu, cout), remisePct = base > pu ? Math.round(1000 * (1 - pu / base)) / 10 : 0;
+          lignes[iL] = { designation: pu === 0 ? 'Livraison et reprise (offerte)' : 'Livraison et reprise', detail: `${ev.ville || ''} · ${km} km aller-retour${pu === 0 ? '' : remisePct ? ' · remise selon le montant de la commande' : ''}`, qte: km, unite: 'km', puCents: pu, coutCents: cout, tva: 20, livraison: true, ...(remisePct ? { puBaseCents: base, remisePct } : {}) };
+          liv = `${km} km × ${euros(pu)} = ${euros(km * pu)}`;
+        }
+      }
+      await store.set('devis/' + v.id, { ...v, evenement: ev, lignes, modifsEvenement: [...(v.modifsEvenement || []), modifs] });
+      majDevis.push({ numero: v.numero, statut: v.statut, livraison: liv, livraisonAbsente: commune && iL < 0 });
+    }
+    if (d.clientId) {
+      const c = await store.get('clients/' + d.clientId);
+      if (c) await store.set('clients/' + d.clientId, { ...c, derniereActivite: now, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: `📅 Événement ${d.ref || ''} modifié : ${phrases.join(' · ')}${majDevis.length ? ` (devis ${majDevis.map(m => m.numero).join(', ')} mis à jour)` : ''}`, par }] });
+    }
+    audit(req.ctx, 'événement modifié', 'demandes/' + d.id, phrases.join(' · ').slice(0, 120));
+    res.json({ ok: true, phrases, devis: majDevis, signes: signes.map(v => v.numero) });
+  }));
+
   A.post('/actions/discussion/:id', sameSite, json, wrap(async (req, res) => {
     const DISC = require('./discussion');
     const d = await store.get('demandes/' + req.params.id);
