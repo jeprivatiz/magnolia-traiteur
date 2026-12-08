@@ -1503,9 +1503,14 @@ input.verrou { background: var(--doux); color: var(--gris); cursor: not-allowed;
 .k4 .mg.pos b{color:var(--ok,#23704a)}.k4 .mg.neg b{color:var(--ko,#b8382b)}
 .k4.partiel .mg b{opacity:.75}
 .k4m{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#d0261b;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;text-transform:none;letter-spacing:0}
-.k4pop{display:none;position:absolute;right:-8px;top:calc(100% + 6px);z-index:30;width:270px;max-width:80vw;background:var(--bo-card,#fff);color:var(--bo-ink);border:1px solid #e8b4ae;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:10px 12px;text-align:left;white-space:normal;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px}
+.k4pop{display:none;position:absolute;right:-8px;top:calc(100% + 6px);z-index:30;width:300px;max-width:80vw;background:var(--bo-card,#fff);color:var(--bo-ink);border:1px solid #e8b4ae;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:10px 12px;text-align:left;white-space:normal;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px}
 .k4pop b{display:block;color:#b21f15;font-size:13px}.k4pop>small{display:block;text-transform:none;font-weight:400;letter-spacing:0;margin-bottom:6px}
 .k4pop a,.k4pop>span{display:block;padding:6px 0;border-top:1px solid var(--bo-line);color:var(--bo-ink);text-decoration:none}
+.k4pop .k4it{display:block;padding:8px 0;border-top:1px solid var(--bo-line)}.k4pop .k4n{display:block;font-weight:600;color:var(--bo-ink)}
+.k4pop .k4in{display:flex;align-items:flex-end;gap:6px;margin-top:6px;padding:0;border:0}.k4pop .k4in label{display:flex;flex-direction:column;font-size:11.5px;color:var(--bo-muted,#6b6b6b);gap:2px}
+.k4pop .k4eu{display:inline-flex;align-items:center;gap:4px;color:var(--bo-ink)}.k4pop .k4in input{width:82px;height:34px;margin:0;box-sizing:border-box;padding:4px 8px;border:1.5px solid #c9b98f;border-radius:8px;background:#fffdf7;font-size:14px;color:var(--bo-ink)}
+.k4pop .k4in input:focus{outline:2px solid var(--bo-green,#2f5d3a);outline-offset:1px}.k4pop .k4in .btn{padding:0 14px;height:34px;min-height:0;margin:0}
+.k4pop a.k4f{display:inline-block;border:0;padding:6px 0 0;font-size:12px;color:var(--bo-green);text-decoration:underline}
 .k4pop i{display:block;font-style:normal;font-size:11.5px;color:var(--bo-green)}.k4pop a:hover i{text-decoration:underline}
 .k4m.on .k4pop{display:block}
 @media (hover:hover){.k4m:hover .k4pop{display:block}}

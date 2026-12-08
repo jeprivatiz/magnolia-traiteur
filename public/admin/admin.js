@@ -4449,7 +4449,8 @@
   async function devis(id) {
     if (id === 'nouveau') { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: {} }); location.replace('#/devis/' + r.id + (/[?&]anciens=1/.test(location.hash) ? '?anciens=1' : '')); return ''; }
     if (id) return devisEdit(id);
-    const [tous, eq, R0] = await Promise.all([api(A + '/devis'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site')]);
+    const [tous, eq, R0, prods] = await Promise.all([api(A + '/devis'), cache.equipe ? null : api(A + '/actions/equipe').catch(() => []), cache.R ? null : api(A + '/site'), cache.produits ? null : api(A + '/produits').catch(() => null)]);
+    if (prods) cache.produits = prods; /* fiches : prix d'achat des produits et des suppléments pour la marge (point d'exclamation rouge) */
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
     /* commercial du devis : celui choisi dans le devis ; ancien devis sans choix = premier de la liste (comme sur le devis client) */
     const comDe = d => d.commercial === null ? '' : String(d.commercial?.nom || (cache.R?.alertes?.personnes || []).find(x => x.nom)?.nom || '').trim();
@@ -4501,7 +4502,10 @@
     return c;
   };
   /* lignes d'un devis, avec le prix d'achat repris de la fiche s'il a été tapé après la création du devis (comme à l'ouverture du devis) */
+  /* option payante (supplément d'une fiche : boisson d'un plateau repas…) : fiche et option, prix d'achat de préférence connu */
+  const optionDe = oid => { let r = null; if (!oid) return r; for (const p of cache.produits || []) for (const g of p.groupes || []) for (const o of g.options || []) if (o.id === oid && o.supCents > 0 && (!r || (r.o.coutCents == null && o.coutCents != null))) r = { p, o }; return r; };
   const lignesChiffrees = d => (d.lignes || []).map(l => {
+    if (l.type !== 'titre' && l.coutCents == null && l.supplement) { const x = optionDe(l.supplement); return x && x.o.coutCents != null ? { ...l, coutCents: x.o.coutCents } : l; }
     if (l.type === 'titre' || l.coutCents != null || !l.produit) return l;
     const p = ficheDe(l.produit);
     return p && p.coutCents != null && (p.prixCents == null || l.puCents === p.prixCents) ? { ...l, coutCents: p.coutCents } : l;
@@ -4519,14 +4523,27 @@
     const t = tot({ ...d, lignes: L }); const g = t.mg;
     let ht = t.ht, ttc = t.ttc;
     if (opt.ttc != null && opt.ttc > ttc) { ht += Math.round((opt.ttc - ttc) / 1.2); ttc = opt.ttc; } /* livraison, etc. de l'estimation du site (TVA 20 %) */
-    const manq = L.filter(l => +l.qte && (l.coutCents == null || l.coutCents === '')).map(l => ({ nom: String(l.designation || 'Ligne sans nom').replace(/\*\*/g, ''), p: ficheDe(l.produit) }));
+    const devis = d.numero && d.lignes && !opt.lignes ? d.id : null;
+    const manq = L.filter(l => +l.qte && (l.coutCents == null || l.coutCents === '')).map(l => {
+      const nom = String(l.designation || 'Ligne sans nom').replace(/\*\*/g, ''), x = optionDe(l.supplement), p = x ? x.p : ficheDe(l.produit);
+      /* fiche qui a déjà son prix d'achat : c'est une option payante choisie qui n'a pas le sien → à corriger sur la fiche */
+      const option = !x && p && p.coutCents != null;
+      return { nom, p, slug: l.produit || '', opt: x ? x.o.id : '', tva: l.tva ?? p?.tva ?? 10, devis, saisie: !!(x || (p && !option) || (!p && devis)), option };
+    });
     return { ht, ttc, marge: g.connu ? g.marge : null, pct: g.connu && g.vHt ? Math.round(1000 * g.marge / g.vHt) / 10 : null, manq };
   }
   const SEUIL_MARGE = 35;
+  /* une ligne de la liste : nom + case « Prix d'achat HT » à taper tout de suite (Jean-Luc, 2026-12-08) + lien vers la fiche */
+  const achatPopItem = lien => x => {
+    const fiche = x.p ? `<a class="k4f" href="#/catalogue/${esc(x.p.id || x.p.slug)}">✏ Ouvrir la fiche</a>` : (lien ? `<a class="k4f" href="${lien}">Ouvrir le devis</a>` : '');
+    const quoi = x.opt ? `supplément de « ${esc(titreTexte(x.p?.titre || ''))} »` : x.option ? 'une option payante choisie n’a pas de prix d’achat' : x.p ? 'produit du catalogue' : x.devis ? 'ligne libre du devis' : 'ligne libre : à taper dans le devis';
+    const form = x.saisie && peut('prix') ? `<span class="k4in" data-k4in data-nom="${esc(x.nom)}" data-produit="${esc(x.p ? x.p.slug || x.p.id : x.slug || '')}" data-option="${esc(x.opt)}" data-devis="${esc(x.devis || '')}" data-tva="${esc(x.tva)}"><label>Prix d’achat HT<span class="k4eu"><input inputmode="decimal" placeholder="ex. 0,55" aria-label="Prix d’achat HT de ${esc(x.nom)}"> €</span></label><button type="button" class="btn sm">OK</button></span>` : '';
+    return `<span class="k4it"><span class="k4n">${esc(x.nom)}</span><i>${quoi}</i>${form}${fiche}</span>`;
+  };
   const k4Html = (c, lien) => {
     if (!c || !c.ttc) return '<div class="k4 vide"><span class="muted sm">Montant à définir</span></div>';
     const pc = c.pct == null ? '—' : String(c.pct).replace('.', ',') + ' %', cl = c.marge == null ? '' : (c.pct != null ? c.pct < SEUIL_MARGE : c.marge < 0) ? ' neg' : ' pos'; /* marge en rouge sous 35 %, en vert à partir de 35 % (Jean-Luc, 2026-12-01) */
-    const pop = c.manq.length ? `<span class="k4m" data-k4m tabindex="0" role="button" aria-label="Produits sans prix d’achat" title="${c.manq.length} produit${c.manq.length > 1 ? 's' : ''} sans prix d’achat : ${esc(c.manq.map(x => x.nom).join(', '))}">!<span class="k4pop"><b>⚠ ${c.manq.length} produit${c.manq.length > 1 ? 's' : ''} sans prix d’achat</b><small>non compté${c.manq.length > 1 ? 's' : ''} dans la marge : elle est partielle</small>${c.manq.map(x => x.p ? `<a href="#/catalogue/${esc(x.p.id || x.p.slug)}">${esc(x.nom)} <i>✏ corriger la fiche</i></a>` : `<span>${esc(x.nom)} <i>${lien ? `<a href="${lien}">ligne libre : à taper dans le devis</a>` : 'ligne libre'}</i></span>`).join('')}</span></span>` : '';
+    const pop = c.manq.length ? `<span class="k4m" data-k4m tabindex="0" role="button" aria-label="Produits sans prix d’achat" title="${c.manq.length} produit${c.manq.length > 1 ? 's' : ''} sans prix d’achat : ${esc(c.manq.map(x => x.nom).join(', '))}">!<span class="k4pop"><b>⚠ ${c.manq.length} produit${c.manq.length > 1 ? 's' : ''} sans prix d’achat</b><small>non compté${c.manq.length > 1 ? 's' : ''} dans la marge : elle est partielle</small>${c.manq.map(achatPopItem(lien)).join('')}</span></span>` : '';
     return `<div class="k4${c.manq.length ? ' partiel' : ''}" title="🔒 Visible seulement par l’équipe">
       <div><small>HT</small><b>${euros(c.ht)}</b></div><div class="ttc"><small>TTC</small><b>${euros(c.ttc)}</b></div>
       <div class="mg${cl}"><small>Marge HT${pop}</small><b>${c.marge == null ? '—' : euros(c.marge)}</b></div><div class="mg${cl}"><small>Marge</small><b>${pc}</b></div></div>`;
@@ -4537,8 +4554,28 @@
     if (!m) { $$('[data-k4m].on').forEach(x => x.classList.remove('on')); return; }
     e.stopPropagation();
     if (e.target.closest('.k4pop a')) return;
+    if (e.target.closest('.k4pop')) { m.classList.add('on'); const b = e.target.closest('[data-k4in] button'); if (b) achatManquant(b.closest('[data-k4in]')); else e.target.closest('input')?.focus(); return; }
     e.preventDefault(); const on = !m.classList.contains('on'); $$('[data-k4m].on').forEach(x => x.classList.remove('on')); m.classList.toggle('on', on);
+    if (on) placerK4(m);
   }, true);
+  /* liste posée par-dessus la page (jamais coupée par le bord d'un tableau ou d'une carte), sous le point d'exclamation */
+  const placerK4 = m => { const pop = m.querySelector('.k4pop'); if (!pop) return; const r = m.getBoundingClientRect(), w = Math.min(300, innerWidth - 16), top = Math.min(r.bottom + 6, innerHeight - 140);
+    Object.assign(pop.style, { position: 'fixed', width: w + 'px', top: top + 'px', left: Math.max(8, Math.min(r.right + 8 - w, innerWidth - w - 8)) + 'px', right: 'auto', maxHeight: (innerHeight - top - 8) + 'px', overflowY: 'auto' }); };
+  document.addEventListener('pointerover', e => { const m = e.pointerType === 'mouse' && e.target.closest?.('[data-k4m]'); if (m && !m.classList.contains('on') && !e.target.closest('.k4pop')) placerK4(m); });
+  addEventListener('scroll', () => { if (!document.activeElement?.closest?.('[data-k4in]')) $$('[data-k4m].on').forEach(x => x.classList.remove('on')); }, { passive: true });
+  document.addEventListener('keydown', e => { const f = e.key === 'Enter' && e.target.closest?.('[data-k4in]'); if (f) { e.preventDefault(); e.stopPropagation(); achatManquant(f); } }, true);
+  /* enregistre le prix d'achat (fiche, option sur toutes les fiches, ou ligne du devis), puis recalcule l'écran */
+  async function achatManquant(f) {
+    const v = f.querySelector('input').value.trim(), b = f.querySelector('button');
+    if (toCents(v) == null || toCents(v) < 0) { toast('Tapez le prix d’achat hors taxes, ex. 0,55', true); f.querySelector('input').focus(); return; }
+    b.disabled = true; b.textContent = '…';
+    try {
+      const r = await api(A + '/actions/achat-manquant', { method: 'POST', body: { nom: f.dataset.nom, produit: f.dataset.produit, option: f.dataset.option, devis: f.dataset.devis, achatHt: v } });
+      cache.produits = await api(A + '/produits').catch(() => cache.produits);
+      toast(`Prix d’achat enregistré (${v.replace('.', ',')} € HT)${r.fiches > 1 ? ` sur ${r.fiches} fiches` : ''}${r.lignes ? ` · ${r.lignes} ligne${r.lignes > 1 ? 's' : ''} de devis` : ''}. Marge recalculée.`);
+      render();
+    } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = 'OK'; }
+  }
   /* ligne de livraison (même règle que server/devis.js) : hors remise globale, verrouillée sans le droit Administrateur */
   const estLivraison = l => !!(l && (l.livraison || l.unite === 'km'));
   /* ligne de personnel (serveurs, barman, maître d'hôtel, régisseur…) : prix et remise réservés à l'administrateur, hors remise globale */
