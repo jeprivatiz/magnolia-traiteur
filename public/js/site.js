@@ -698,6 +698,8 @@
       html += `<details class="conf-x conf-prop" open><summary>${esc(B.titre)} <small>${B.coche ? 'à prévoir · déjà coché, ajouté à votre sélection' : 'facultatif · à ajouter à votre sélection'}</small></summary><div class="props-l">${B.items.map(x => {
         const prix = x.prixCents == null ? esc(x.prixAffiche || 'Sur devis') : `${euros(x.prixCents)} TTC${x.unite ? ' / ' + esc(x.unite) : ''}`;
         const im = x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : '<span class="ph"></span>';
+        if (x.horaire) { const hMin = Math.max(1, x.min || 1), hs = [...new Set([hMin, 4, 5, 6, 7, 8, 9, 10, 12].filter(n => n >= hMin))].sort((a, b) => a - b);
+          return `<div class="prop-i prop-h" data-prop="${esc(x.slug)}"><label class="prop-c"><input type="checkbox" data-prop-on aria-label="Ajouter : ${esc(x.nom)}"${B.coche ? ' checked' : ''}>${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix} · ${hMin} heures minimum par personne</small></span></label><div class="prop-hs"><label>Nombre<select data-ph-nb aria-label="Nombre : ${esc(x.nom)}">${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label><label>Heures<select data-ph-h aria-label="Heures : ${esc(x.nom)}">${hs.map(n => `<option>${n}</option>`).join('')}</select></label></div></div>`; }
         if (x.choix) return `<a class="prop-i lien" href="${esc(x.href)}" target="_blank" rel="noopener">${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix}</small></span><em>Choisir ›</em></a>`;
         return `<div class="prop-i" data-prop="${esc(x.slug)}"><label class="prop-c"><input type="checkbox" data-prop-on aria-label="Ajouter : ${esc(x.nom)}"${B.coche ? ' checked' : ''}>${im}<span class="prop-t"><b>${esc(x.nom)}</b><small>${prix}${x.contenuPortion ? ` (${esc(x.contenuPortion)})` : ''}${x.min > 1 ? ` · dès ${x.min}` : ''}</small></span></label><div class="qty sm"><button type="button" data-pq="-1" aria-label="Moins">−</button><input type="number" min="${x.min}" value="${x.min}" inputmode="numeric" data-pq-n aria-label="Quantité : ${esc(x.nom)}"><button type="button" data-pq="1" aria-label="Plus">+</button></div></div>`;
       }).join('')}</div></details>`;
@@ -728,7 +730,10 @@
       if (total != null && persNb) total += T.personnel.heureCents * persNb * persH;
       const pk = (T.packs || []).find(x => x.id === pack);
       if (total != null && pk) total += pk.prixCents * qte;
-      const props = $$('[data-prop]', form).filter(d => $('[data-prop-on]', d).checked).map(d => { const x = (P.propositions || []).flatMap(B => B.items).find(y => y.slug === d.dataset.prop); return x && { x, n: Math.max(x.min || 1, Math.round(+$('[data-pq-n]', d).value || 0)) }; }).filter(Boolean);
+      const props = $$('[data-prop]', form).filter(d => $('[data-prop-on]', d).checked).map(d => { const x = (P.propositions || []).flatMap(B => B.items).find(y => y.slug === d.dataset.prop); if (!x) return null;
+        /* personnel à l'heure : nombre de personnes × heures (ex. 2 animateurs × 5 h = 10 heures) */
+        if (x.horaire) { const nb = Math.max(1, +$('[data-ph-nb]', d).value || 1), h = Math.max(x.min || 1, +$('[data-ph-h]', d).value || 0); return { x, n: nb * h, resume: `${nb} ${/\(trice\)/.test(x.persNom || '') ? (nb > 1 ? 'animateurs ou animatrices' : 'animateur ou animatrice') : (x.persNom || 'personne') + (nb > 1 && !/[sx]$/.test(x.persNom || '') ? 's' : '')} × ${h} h` }; }
+        return { x, n: Math.max(x.min || 1, Math.round(+$('[data-pq-n]', d).value || 0)) }; }).filter(Boolean);
       props.forEach(({ x, n }) => { if (total != null && x.prixCents != null) total += x.prixCents * n; });
       return { props, qte, sup, supps, choix, labels, persNb, persH, pack, total, variante: form.variante?.value || '', note: form.note?.value.trim() || '' };
     };
@@ -855,6 +860,8 @@
         }
       });
     };
+    /* nombre ou heures de l'animateur changés : la proposition se coche d'elle-même */
+    form.addEventListener('change', e => { if (e.target.matches?.('[data-ph-nb], [data-ph-h]')) { const c = $('[data-prop-on]', e.target.closest('[data-prop]')); if (c) c.checked = true; } }, true);
     form.addEventListener('input', refresh); form.addEventListener('change', refresh);
     /* « Mettre 52 personnes » : la ligne reste à sa place (rien ne bouge sous le doigt), le lien devient une simple confirmation */
     $('[data-inv]', form)?.addEventListener('click', e => { const b = e.currentTarget; q.value = b.dataset.inv; b.blur(); const ok = document.createElement('span'); ok.className = 'inv-ok'; ok.textContent = `✓ ${b.dataset.inv} ${plur(P.unite || '', +b.dataset.inv)} (vos invités)`; b.replaceWith(ok); refresh(); });
@@ -930,7 +937,7 @@
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
       if (unParUn) dernier = { prenom: form.convive?.value.trim(), slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
       sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
-      r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
+      r.props.forEach(({ x, n, resume }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: resume || '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
       else toast(r.props.length ? `Ajouté à votre sélection, avec ${r.props.length > 1 ? r.props.length + ' propositions' : '1 proposition'}.` : 'Ajouté à votre sélection.', ['Voir ma sélection', '/ma-selection']);
