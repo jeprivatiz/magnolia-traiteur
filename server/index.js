@@ -18,6 +18,7 @@ const views = require('./views');
 const PSITE = require('./pages-site');
 const BROCHURE = require('./brochure');
 const { preparerAlerte } = require('./relances');
+const MRL = require('./mail-relance');
 const STATS = require('./statistiques');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
@@ -3453,7 +3454,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* texte relu / modifié dans le cadre « Relancer » du Suivi client : il remplace celui du modèle */
     const texte = remplirR(s(req.body?.texte, 5000) || m.texte, vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, vars);
     if (m.canal === 'sms') { if (!cl?.tel) return res.status(400).json({ error: 'Pas de portable sur la fiche du client.' }); await brevo.sendSms({ to: cl.tel, content: texte }); }
-    else { if (!cl?.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); await brevo.sendEmail({ to: cl.email, name: cl.nom, subject: sujet, html: esc(texte).replace(/\n/g, '<br>'), text: texte }); }
+    else { if (!cl?.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); const R = (await cat.get()).reglages; await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }); }
     const now = new Date().toISOString();
     await store.set('devis/' + d.id, { ...d, derniereRelance: now, relances: [...(d.relances || []), { at: now, modele: m.nom, canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name }] });
     if (d.demandeId) await relanceStatut(d.demandeId, req.ctx.name);
@@ -3498,8 +3499,18 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const m = c.devis ? await store.get('modeles/' + id) : MODELES_SANS_DEVIS.find(x => x.id === id);
     if (!m) return res.status(404).json({ error: 'Modèle introuvable.' });
     const texte = remplirR(s(req.body?.texte, 5000) || m.texte, c.vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, c.vars);
+    /* même html pour l'envoi, l'aperçu et l'essai : l'aperçu est exactement le vrai e-mail */
+    const R = (await cat.get()).reglages, html = m.canal === 'sms' ? '' : MRL.emailHtml({ texte, R, siteUrl: SITE, lien: c.devis ? c.vars.lien : '' });
+    if (req.body?.apercu) return res.json({ apercu: true, html, sujet, texte });
+    if (req.body?.essai) {
+      if (m.canal === 'sms') return res.status(400).json({ error: 'L’essai ne concerne que les e-mails.' });
+      if (!isEmail(req.ctx.email)) return res.status(400).json({ error: 'Votre compte n’a pas d’adresse e-mail.' });
+      const r = await brevo.sendEmail({ to: req.ctx.email, name: req.ctx.name, replyTo: R.email, subject: '[Essai] ' + sujet, html, text: texte });
+      if (r?.error) return res.status(502).json({ error: 'Envoi refusé : ' + r.error });
+      return res.json({ ok: true, essai: true, a: req.ctx.email, test: !!r?.test });
+    }
     if (m.canal === 'sms') { if (!c.cl.tel) return res.status(400).json({ error: 'Pas de portable sur la fiche du client.' }); await brevo.sendSms({ to: c.cl.tel, content: texte }); }
-    else { if (!c.cl.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); await brevo.sendEmail({ to: c.cl.email, name: c.cl.nom, subject: sujet, html: esc(texte).replace(/\n/g, '<br>'), text: texte }); }
+    else { if (!c.cl.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); await brevo.sendEmail({ to: c.cl.email, name: c.cl.nom, replyTo: R.email, subject: sujet, html, text: texte }); }
     const now = new Date().toISOString(), trace = { at: now, modele: m.nom, canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name };
     if (c.devis) {
       const d = await store.get('devis/' + c.devis.id);

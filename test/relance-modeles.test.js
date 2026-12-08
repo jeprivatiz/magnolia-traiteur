@@ -54,5 +54,22 @@ test('relance : modèles remplis, texte modifié, historique', async () => {
     await call('/api/admin/demandes/' + dem.id, { method: 'PUT', body: { ...dem3, statut: 'demande', motifRefus: '', reactiveeLe: new Date(Date.now() + 1000).toISOString() } });
     await new Promise(r => setTimeout(r, 1100));
     rr = await rel(); assert.equal(rr.j.relances, 1); assert.ok(!rr.j.refuse); assert.equal(dem2.relancesNotees.length, 1); assert.equal(dem2.relancesNotees[0].how, 'e-mail');
+    // aperçu « Le mail tel que le client le recevra » (2026-12-08) : le vrai html habillé (logo, pied), rien d'envoyé ni noté ; l'essai part à l'équipe
+    const ap = await call('/api/admin/actions/relancer-demande/' + dem.id, { method: 'POST', body: { modele: 'demande-suivi', texte: 'Bonjour {prenom},\n\nVoir https://exemple.test/x.' , apercu: true } });
+    assert.equal(ap.status, 200); assert.match(ap.j.html, /monogramme-email\.png/); assert.match(ap.j.html, /Bonjour Lina/); assert.match(ap.j.html, /<a href="https:\/\/exemple\.test\/x"/);
+    const es = await call('/api/admin/actions/relancer-demande/' + dem.id, { method: 'POST', body: { modele: 'demande-suivi', essai: true } });
+    assert.equal(es.status, 200, JSON.stringify(es.j)); assert.equal(es.j.a, 'chef@magnolia.test');
+    rr = await rel(); assert.equal(rr.j.relances, 2, 'aperçu et essai ne comptent pas comme des relances');
   } finally { srv.close(); }
+});
+
+test('e-mail de relance habillé : logo, bouton vers le devis, texte échappé', () => {
+  const { emailHtml } = require('../server/mail-relance');
+  const lien = 'https://site.test/devis/abc';
+  const h = emailHtml({ texte: 'Bonjour <Tara>,\n\nVotre devis : ' + lien, R: { entreprise: { telephone: '07 63 66 98 92' } }, siteUrl: 'https://site.test', lien });
+  assert.match(h, /https:\/\/site\.test\/brand\/monogramme-email\.png/);
+  assert.match(h, /Bonjour &lt;Tara&gt;/);
+  assert.match(h, />Consulter mon devis</);
+  assert.match(h, /07 63 66 98 92/);
+  assert.ok(!emailHtml({ texte: 'x' }).includes('Consulter mon devis'));
 });

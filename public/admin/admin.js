@@ -4063,14 +4063,26 @@
       if (t?.dataset.relvoir != null) {
         const f = t.closest('form'), D = SV.rel.data, m = D.modeles.find(y => y.id === f.modele.value), sms = m.canal === 'sms';
         const corps = esc(f.texte.value).replace(/\n/g, '<br>');
+        /* e-mail : le serveur fabrique le MÊME html que celui envoyé au client (logo, en-tête, bouton, pied) */
+        const corpsMail = { modele: f.modele.value, sujet: f.sujet?.value || '', texte: f.texte.value };
+        let vrai = null;
+        if (!sms) { try { vrai = await api(`${A}/actions/relancer-demande/${f.dataset.relform}`, { method: 'POST', body: { ...corpsMail, apercu: true } }); } catch (err) { return toast(err.message, true); } }
         const md = document.createElement('div'); md.className = 'modal';
         md.innerHTML = `<div class="modal-in apm"><div class="bh"><h2>${sms ? 'Le SMS tel que le client le recevra' : 'Le mail tel que le client le recevra'}</h2><button class="x" data-close aria-label="Fermer">×</button></div>
           <p class="sm"><b>De :</b> Magnolia Traiteur${sms ? '' : ' &lt;' + esc(cache.R?.email || 'infos@magnoliatraiteur.fr') + '&gt;'}<br><b>À :</b> ${esc(sms ? D.tel : D.email) || '—'}${sms ? '' : `<br><b>Objet :</b> ${esc(f.sujet.value)}`}</p>
           ${sms ? `<div class="apm-sms"><div>${corps}</div></div>` : '<iframe class="apm-f" sandbox title="Aperçu du mail"></iframe>'}
-          <div class="row"><button class="btn" type="button" data-envoyer>📨 Envoyer la relance</button><button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
+          <div class="row"><button class="btn" type="button" data-envoyer>📨 Envoyer la relance</button>${sms ? '' : `<button class="btn ghost" type="button" data-essai title="Recevoir ce mail sur votre propre adresse, pour le voir dans votre messagerie">✉️ M’envoyer un essai</button>`}<button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
         document.body.append(md);
-        if (!sms) md.querySelector('iframe').srcdoc = `<meta charset="utf-8"><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#222;padding:8px 14px">${corps}</body>`;
-        md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); else if (ev.target.closest('[data-envoyer]')) { md.remove(); f.requestSubmit(); } });
+        if (!sms) md.querySelector('iframe').srcdoc = vrai.html;
+        md.addEventListener('click', async ev => {
+          if (ev.target === md || ev.target.closest('[data-close]')) md.remove();
+          else if (ev.target.closest('[data-envoyer]')) { md.remove(); f.requestSubmit(); }
+          else if (ev.target.closest('[data-essai]')) {
+            const b = ev.target.closest('[data-essai]'); b.disabled = true; b.textContent = 'Envoi…';
+            try { const r = await api(`${A}/actions/relancer-demande/${f.dataset.relform}`, { method: 'POST', body: { ...corpsMail, essai: true } }); toast(r.test ? 'Mode test : aucun e-mail réellement envoyé (Brevo non branché).' : '✓ Essai envoyé à ' + r.a + ' (le client n’a rien reçu).'); b.textContent = '✓ Essai envoyé'; }
+            catch (err) { toast(err.message, true); b.disabled = false; b.textContent = '✉️ M’envoyer un essai'; }
+          }
+        });
         return;
       }
       if (t?.dataset.relia != null) {
