@@ -1866,7 +1866,7 @@ async function createApp(opts = {}) {
     const b = (await store.list('prepas')).map(x => x.data).find(x => x?.token === req.params.token);
     if (!b) return next();
     const dvP = b.devisId ? await store.get('devis/' + b.devisId) : null;
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(require('./prepa').documentHtml({ ...b, metro: await metroBon(b.lignes, (await cat.get()).bySlug), especesCents: dvP?.paiementDemande?.especesCents || 0, cautionCents: dvP?.paiementDemande?.cautionCents || 0, sansCaution: !!dvP?.paiementDemande?.sansCaution, cautionRecup: b.devisId ? await store.get('prepasCaution/' + b.devisId) : null }, { R: (await cat.get()).reglages || {}, par: b.majPar || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: (await cat.get()).bySlug }));
   }));
   app.get('/devis/:token', wrap(async (req, res, next) => {
     const d = await devisParToken(req.params.token);
@@ -6254,7 +6254,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const p = x.bySlug.get(String(req.body?.produit || ''));
     if (!p || p.fusionneDans) return res.status(400).json({ error: 'Produit introuvable dans le catalogue.' });
     const qte = Number(String(req.body?.qte ?? '').replace(',', '.')) || '';
-    const [ligne] = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug);
+    const ligne = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug).find(l => l.type !== 'titre');
     const lignes = [...((await store.get('prepas/' + req.params.id))?.lignes || []), ligne];
     res.json({ ligne, choix: PREP.choixProduits([ligne], x.bySlug), metro: await metroGrilles([ligne], x.bySlug), accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
   }));
@@ -6303,7 +6303,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!x) return res.status(404).send('Devis introuvable.');
     const b0 = (await store.get('prepas/' + req.params.id)) || PREP.bonDepuis(x), bon = { ...b0, lignes: PREP.completerLignes(b0.lignes, x.bySlug) };
     bon.metro = await metroBon(bon.lignes, x.bySlug);
-    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1' }));
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').type('html').send(PREP.documentHtml({ ...bon, especesCents: x.devis.paiementDemande?.especesCents || 0, cautionCents: x.devis.paiementDemande?.cautionCents || 0, sansCaution: !!x.devis.paiementDemande?.sansCaution, cautionRecup: await store.get('prepasCaution/' + req.params.id) }, { R: x.R, retour: '/admin#/prepa/' + encodeURIComponent(req.params.id), par: bon.majPar || req.ctx.name || '', recup: req.query.recup === '1', liv: req.query.livraison === '1', bySlug: x.bySlug }));
   }));
   /* message à un groupe de l'équipe (régisseurs, livraison, personnel) : modèle, rédaction par l'IA, envoi SMS ou e-mail */
   const ROLE_OK = r => PREP.ROLES_MSG.some(([k]) => k === r);

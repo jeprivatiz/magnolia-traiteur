@@ -6,6 +6,48 @@ const { esc, nomPropre } = require('./util');
 const LC = require('./livraison-client');
 const { estLivraison } = require('./devis');
 const PM = require('./plateaux-metro');
+const SEC = require('../public/js/devis-sections.js');
+
+/* Bon de préparation regroupé par thème (Jean-Luc, 2026-12-08) : Traiteur, puis Options, puis Boissons, et à la fin
+   les prestations sans préparation culinaire (DJ, photobooth, lieu…). Le personnel reste dans son encadré « Équipe ». */
+const THEMES = [
+  ['traiteur', 'Traiteur'],
+  ['options', 'Options'],
+  ['boissons', 'Boissons'],
+  ['sanscuisine', 'Prestations sans préparation culinaire'],
+];
+const RUB_SANS_CUISINE = new Set(['musique-animations', 'lieux']);
+const normT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const TITRES_THEME = new Set(THEMES.map(([, t]) => normT(t)));
+function themeDe(l, bySlug = new Map()) {
+  if (l.liste === 'softs') return 'boissons';
+  if (['materiel', 'nappes', 'kit'].includes(l.liste)) return 'options';
+  const p = bySlug.get(l.produit);
+  if (/^lieu-/.test(l.produit || '') || (p && (RUB_SANS_CUISINE.has(p.rubrique) || (!SEC.sectionDe(l, x => bySlug.get(x)) && false)))) return 'sanscuisine';
+  if (p && (p.autresRubriques || []).some(r => RUB_SANS_CUISINE.has(r)) && !['cocktails-buffets', 'animations-salees', 'douceurs'].includes(p.rubrique)) return 'sanscuisine';
+  const k = SEC.sectionDe(l, x => bySlug.get(x));
+  if (k === 'alcool' || k === 'softs') return 'boissons';
+  if (k === 'options') return 'options';
+  if (k === 'lieu') return 'sanscuisine';
+  return 'traiteur';
+}
+/* range les lignes sous les 4 thèmes (ordre gardé dans chaque thème) ; les intertitres du devis (« Buffet & cocktail »…) et les anciens titres de thème
+   sont remplacés, un intertitre écrit à la main reste devant la ligne qui le suit */
+function grouperLignes(lignes = [], bySlug = new Map()) {
+  const G = new Map(THEMES.map(([k]) => [k, []]));
+  let attente = [];
+  for (const l of lignes) {
+    if (l.type === 'titre') {
+      const n = normT(l.designation);
+      if (!n || TITRES_THEME.has(n) || SEC.cleTitre({ designation: l.designation })) continue;
+      attente.push(l); continue;
+    }
+    G.get(themeDe(l, bySlug)).push(...attente, l); attente = [];
+  }
+  const out = [];
+  for (const [k, t] of THEMES) { const L = G.get(k); if (L.length) out.push({ id: 'th-' + k, type: 'titre', theme: k, designation: t }, ...L); }
+  return out;
+}
 
 const ROLES = [
   ['regisseurs', 'Régisseur(s)'],
@@ -174,7 +216,7 @@ function lignesDepuisDevis(devis, bySlug = new Map()) {
     out.push({ id: 'l' + rid6(), type: 'produit', produit: s(l.produit, 160), designation, detail: lu ? lu.detail : items.length ? '' : txt(l.detail, 600), qteDevis: Number(l.qte) || '', unite: s(l.unite, 40), qtePrepa: qteAuto({ liste, items }), qteAuto: true, note: txt(l.note, 400), allergenes: [...(p?.allergenes || [])], liste: liste || (items.length || choixProduit(p).length ? 'compo' : ''), items, recup: recupDefaut({ produit: l.produit, designation, liste }, p) });
   }
   /* un intertitre sans produit en dessous ne sert à rien */
-  return out.filter((x, i) => x.type !== 'titre' || (out[i + 1] && out[i + 1].type !== 'titre'));
+  return grouperLignes(out.filter((x, i) => x.type !== 'titre' || (out[i + 1] && out[i + 1].type !== 'titre')), bySlug);
 }
 const personnelDuDevis = (devis, bySlug = new Map()) => (devis?.lignes || []).filter(l => l.type !== 'titre' && !estLivraison(l) && estPersonnelL(l, bySlug)).map(l => `${String(l.designation || '').replace(/\*\*/g, '')}${l.qte ? ' × ' + String(l.qte).replace('.', ',') + (l.unite ? ' ' + nomUnite(l.qte, l.unite) : '') : ''}`.trim());
 
@@ -295,8 +337,12 @@ function cautionDoc(c) {
 
 /* le bon en A4 (aperçu, impression, PDF, lien envoyé à la cuisine) — sans aucun prix */
 /* liv = bon de livraison (Jean-Luc, 2026-11-28) : les produits livrés au client (sans les packs internes), à faire signer à la livraison */
-function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '', recup = false, liv = false } = {}) {
+function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '', recup = false, liv = false, bySlug = new Map() } = {}) {
   if (recup) liv = false;
+  if (!recup) b = { ...b, lignes: grouperLignes(b.lignes || [], bySlug) };
+  /* allergènes (Jean-Luc, 2026-12-08) : le récapitulatif du haut suffit ; sous un produit, seulement un allergène qui n'y figure pas */
+  const pcsDe = new Map(((b.metro || {}).formules || []).map(f => [f.produit, PM.piecesTexte(f)]));
+  const alHaut = new Set(b.allergenesProduits || []), alEnPlus = l => (l.allergenes || []).filter(a => !alHaut.has(a));
   const E = R.entreprise || {};
   const nomM = E.raisonSociale || 'Magnolia Traiteur';
   const v = x => x ? esc(x) : '<span class="pt"></span>';
@@ -306,8 +352,8 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   const prod = lignesDoc.filter(l => l.type !== 'titre');
   let n = 0;
   const rows = recup ? lignesDoc.map(l => `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>`).join('') : lignesDoc.map(l => l.type === 'titre'
-    ? `<tr class="ti"><td colspan="5">${esc(l.designation)}</td></tr>`
-    : `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}${(l.allergenes || []).length ? `<small class="al">⚠ ${esc(l.allergenes.join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${liv ? '' : nl(l.note)}</td></tr>`).join('');
+    ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="5">${esc(l.designation)}</td></tr>`
+    : `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}${!recup && pcsDe.get(l.produit) ? `<small class="pcs">🧺 ${esc(pcsDe.get(l.produit))}</small>` : ''}${alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${liv ? '' : nl(l.note)}</td></tr>`).join('');
   const HV = horairesVus(b), hor = HORAIRES.filter(([k]) => HV[k] && (!recup || ['fin', 'reprise'].includes(k)));
   const roles = recup ? [ROLE_RECUP] : liv ? ROLES.filter(([k]) => k === 'livreurs') : ROLES;
   const RI = recupInfos(b);
@@ -359,6 +405,7 @@ thead { display: table-header-group; }
 th { background: #efe8d8; color: #1d3b2f; font-weight: 600; font-size: 7.6pt; text-align: left; padding: 1.4mm 1.8mm; text-transform: uppercase; letter-spacing: .04em; }
 td { border: .25mm solid #cfc6b3; padding: 1.6mm 1.8mm; vertical-align: top; }
 tr { break-inside: avoid; }
+tr.ti.th td { background: #e4dac3; color: #1d3b2f; font-size: 9pt; letter-spacing: .08em; border-top: .6mm solid #b08a4f; }
 tr.ti td { background: #f6f1e5; font-weight: 600; color: #5b4a2e; text-transform: uppercase; letter-spacing: .05em; font-size: 8pt; }
 .no { width: 7mm; text-align: center; color: #888; }
 .nm b { font-weight: 600; font-size: 9.6pt; }
@@ -368,6 +415,7 @@ tr.ti td { background: #f6f1e5; font-weight: 600; color: #5b4a2e; text-transform
 .cbp.on::after { font-size: 4.6mm !important; }
 .nm small { display: block; color: #5d5f58; font-size: 8pt; margin-top: .6mm; }
 .nm small.al { color: #b4412f; }
+.nm small.pcs { color: #1d3b2f; font-weight: 600; font-size: 9pt; }
 .it { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin-top: 1mm; }
 .it em { display: block; font-style: normal; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .05em; color: #b08a4f; }
 .it ul { margin: .4mm 0 0; padding: 0; list-style: none; font-size: 8.8pt; }
@@ -404,10 +452,11 @@ ${PM.CSS_DOC}
 .sig b { display: block; color: #1d3b2f; font-size: 8.6pt; }
 .pt { display: inline-block; width: 40mm; border-bottom: .25mm dotted #8a8a80; height: 3mm; vertical-align: -.4mm; }
 footer { margin-top: 3mm; display: flex; justify-content: space-between; font-size: 7.2pt; color: #8a8d85; border-top: .2mm solid #e3dccb; padding-top: 1mm; }
+body.pdf .pg { margin: 0; box-shadow: none; zoom: 1; min-height: 0; }
 @media print { body { background: #fff; } .barre { display: none; } .pg { margin: 0; padding: 0; box-shadow: none; width: auto; min-height: 0; } }
 @media screen and (max-width: 820px) { .pg { zoom: .46; } }
 </style></head><body>
-<div class="barre"><span>${recup ? 'Bon de récupération' : liv ? 'Bon de livraison' : 'Bon de préparation'} · ${prod.length} produit${prod.length > 1 ? 's' : ''} · sans prix</span><button type="button" onclick="window.print()">🖨 Imprimer ou enregistrer en PDF</button>${retour ? `<a class="g" href="${esc(retour)}">← Retour au back-office</a>` : ''}</div>
+<div class="barre"><span>${recup ? 'Bon de récupération' : liv ? 'Bon de livraison' : 'Bon de préparation'} · ${prod.length} produit${prod.length > 1 ? 's' : ''} · sans prix</span><button type="button" data-pdf onclick="telechargerPdf(this)">⬇ Télécharger le PDF</button><button type="button" class="g" onclick="window.print()">🖨 Imprimer</button>${retour ? `<a class="g" href="${esc(retour)}">← Retour au back-office</a>` : ''}</div>
 <section class="pg">
 <header><div class="logo"><img src="${esc(E.logo || '/brand/monogramme.svg')}" alt=""></div><div class="tx"><h1>${recup ? 'BON DE RÉCUPÉRATION' : liv ? 'BON DE LIVRAISON' : 'BON DE PRÉPARATION DE COMMANDE'}</h1><p class="st">${esc(nomM)} · ${recup ? 'à l’attention du livreur : tout ce qu’il faut reprendre après l’événement' : liv ? 'produits livrés, à vérifier et signer à la réception' : 'à l’attention de la cuisine et du service préparation'}</p></div>
 <div class="rf">${b.devisNumero ? `<b>Devis ${esc(b.devisNumero)}</b>` : ''}${b.factureNumero ? `<span>Facture ${esc(b.factureNumero)}</span>` : ''}<span>Édité le ${esc(dateCourte(maintenant))}${par ? ' par ' + esc(par) : ''}</span></div></header>
@@ -427,6 +476,55 @@ ${!recup && !liv ? totauxDoc(prod) + PM.docHtml(b.metro) : ''}${b.remarques && !
 <footer><span>${liv ? `${esc(nomM)} · bon de livraison · sans prix` : `Document interne · ${esc(nomM)} · ne pas remettre au client`}</span><span>${esc(b.client.nom)}${b.evenement.date ? ' · ' + esc(dateCourte(b.evenement.date)) : ''}</span></footer>
 </section>
 <script>if (/[?&]imprimer=1/.test(location.search)) addEventListener('load', () => setTimeout(() => print(), 300));</script>
+<script>
+/* « Télécharger le PDF » (Jean-Luc, 2026-12-08) : un vrai fichier PDF A4 enregistré au clic, sans passer par l'impression ; ?pdf=1 le lance à l'ouverture.
+   Les pages sont coupées entre deux lignes du tableau ou deux cadres, jamais au milieu. */
+function charger(u) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { ko(new Error('Chargement impossible : ' + u)); }; document.head.appendChild(s); }); }
+async function versPdf(b0) {
+  if (!window.html2canvas) await charger('/vendor/pdf/html2canvas.min.js');
+  if (!window.jspdf) await charger('/vendor/pdf/jspdf.umd.min.js');
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  document.body.classList.add('pdf');
+  var pg = document.querySelector('.pg');
+  /* logo SVG : html2canvas le dessine mal → remplacé un instant par une image PNG dessinée par le navigateur */
+  var remis = [];
+  [].forEach.call(pg.querySelectorAll('img'), function (im) { if (!/[.]svg([?]|$)/i.test(im.currentSrc || im.src) || !im.naturalWidth) return; try { var w = im.getBoundingClientRect().width * 4, h = im.getBoundingClientRect().height * 4, cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im, 0, 0, w, h); remis.push([im, im.src, im.style.width]); im.style.width = im.getBoundingClientRect().width + 'px'; im.src = cv.toDataURL('image/png'); } catch (e) {} });
+  if (remis.length) await new Promise(function (r) { setTimeout(r, 60); });
+  var r0 = pg.getBoundingClientRect();
+  var coupes = [].map.call(pg.querySelectorAll('tr, header, .blocs, .cau, .alerte, .hor, .equipe, h2, table, .rq, .sig, footer, .pm-g, .pm-b'), function (e) { return e.getBoundingClientRect().bottom - r0.top; }).concat([r0.height]).sort(function (a, b) { return a - b; });
+  var sc = 2, c = await window.html2canvas(pg, { scale: sc, useCORS: true, backgroundColor: '#ffffff', logging: false });
+  remis.forEach(function (x) { x[0].src = x[1]; x[0].style.width = x[2]; });
+  var k = c.width / r0.width, hA4 = c.width * 297 / 210, marge = c.width * 10 / 210;
+  var pied = pg.querySelector('footer'), finC = Math.min(c.height, pied ? (pied.getBoundingClientRect().bottom - r0.top) * k + marge : c.height);
+  var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), y = 0, n = 0;
+  /* à peine plus long qu'une page (pied de page seul sur la 2e) : tout est réduit pour tenir sur une seule feuille */
+  if (finC > hA4 && finC <= hA4 * 1.15) {
+    var t1 = document.createElement('canvas'); t1.width = c.width; t1.height = Math.round(hA4); var x1 = t1.getContext('2d'); x1.fillStyle = '#fff'; x1.fillRect(0, 0, t1.width, t1.height);
+    var f = hA4 / finC; x1.drawImage(c, 0, 0, c.width, finC, (c.width - c.width * f) / 2, 0, c.width * f, hA4);
+    pdf.addImage(t1.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297); y = finC;
+  }
+  while (y < finC - 4) {
+    var dispo = n ? hA4 - 2 * marge : hA4, fin = Math.min(finC, y + dispo);
+    if (fin < finC) { var best = 0; coupes.forEach(function (v) { v *= k; if (v > y + dispo * 0.4 && v <= y + dispo) best = v; }); if (best) fin = best; }
+    var t = document.createElement('canvas'); t.width = c.width; t.height = Math.round(hA4); var x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height);
+    x.drawImage(c, 0, y, c.width, fin - y, 0, n ? marge : 0, c.width, fin - y);
+    if (n) pdf.addPage(); pdf.addImage(t.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297);
+    y = fin; n++; b0 && (b0.textContent = 'PDF : page ' + n + '…');
+  }
+  document.body.classList.remove('pdf');
+  return pdf.output('blob');
+}
+async function telechargerPdf(b) {
+  var t = b.textContent; b.disabled = true; b.textContent = 'Préparation du PDF…';
+  try {
+    var blob = await versPdf(b), nom = document.title.replace(/[^0-9A-Za-zÀ-ÿ' -]+/g, ' ').replace(/ +/g, ' ').trim() + '.pdf';
+    var url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nom;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 8000);
+  } catch (e) { alert('Le PDF n’a pas pu être préparé : ' + e.message); }
+  b.disabled = false; b.textContent = t;
+}
+if (/[?&]pdf=1/.test(location.search)) addEventListener('load', function () { setTimeout(function () { telechargerPdf(document.querySelector('[data-pdf]')); }, 400); });
+</script>
 <script>
 (() => {
   const K = 'mg_prep_coche_' + location.pathname + location.search.replace(/[?&]t=\d+/, ''), cases = [...document.querySelectorAll('.cb')];
@@ -510,6 +608,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
 }
 
 module.exports = {
+  THEMES, themeDe, grouperLignes,
   cautionNette, cautionDoc,
   catalogueAjout,
   totauxDoc, itemsDepuisDetail, ACC_G, accompsPour, horairesVus, ROLE_RECUP, ROLES_MSG, aRecuperer, completerLignes, itemsNappe, qteAuto, choixProduit, choixProduits, NOM_ROLE, modeleMessage, promptMessage, infosRole, LISTES, listesPrepa, compoDe, listeDe, itemsTexte, ROLES, HORAIRES, bonDepuis, lignesDepuisDevis, nettoyer, documentHtml, emailHtml, messageDefaut, smsTexte, titreBon, dateCourte, allergenesDe };
