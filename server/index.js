@@ -923,6 +923,8 @@ async function createApp(opts = {}) {
   { const f = await require('./plateaux-froids-monde').halalPlateaux(store); if (f.length) log.log?.('[demarrage] Plateaux halal (à vérifier) : ' + f.join(', ')); }
   /* quatre plateaux végétariens et deux végans, tout composés, avec fiche technique (Jean-Luc, 2026-12-03), une fois */
   { const f = await require('./plateaux-vegetariens').creerPlateauxVegetariens(store); if (f.length) log.log?.('[demarrage] Plateaux végétariens / végans créés : ' + f.join(', ')); }
+  /* deux plateaux végétariens froids de plus, à côté du Jardin potager (Jean-Luc, 2026-12-08), une fois */
+  { const f = await require('./plateaux-vegetariens-froids').creer(store); if (f.length) log.log?.('[demarrage] Plateaux végétariens froids créés : ' + f.join(', ')); }
   if (await require('./plateaux-repas').soleilPhotos(store)) log.log?.('[demarrage] Photos du Soleil des îles : accras en premier, fondant retiré');
   /* plateaux repas : plat 200 g (antillais 250 g), accompagnement 300 g, composition + fiches techniques (Jean-Luc, 2026-12-03), une fois */
   await require('./plateaux-grammages').plateauxGrammages(store);
