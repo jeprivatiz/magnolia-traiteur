@@ -23,12 +23,12 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
   const smsSender = (env.SMS_SENDER || 'Magnolia').replace(/[^A-Za-z0-9]/g, '').slice(0, 11) || 'Magnolia';
   const live = !!key;
 
-  async function record(kind, payload, result) {
+  async function record(kind, payload, result, demandeId) {
     try {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       /* une grosse pièce jointe (PDF) n'est pas recopiée dans le journal : seulement son nom et sa taille */
       const p = payload?.attachment ? { ...payload, attachment: payload.attachment.map(x => String(x.content || '').length > 50000 ? { name: x.name, content: '[' + Math.round(String(x.content).length * 0.75 / 1024) + ' Ko]' } : x) } : payload;
-      await store?.set('_outbox/' + id, { kind, at: new Date().toISOString(), live, payload: p, result });
+      await store?.set('_outbox/' + id, { kind, at: new Date().toISOString(), live, payload: p, result, ...(demandeId ? { demandeId: String(demandeId) } : {}) });
     } catch { /* le journal ne doit jamais bloquer un envoi */ }
   }
 
@@ -44,7 +44,7 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     return data;
   }
 
-  async function sendEmail({ to, name = '', subject, html, text, replyTo, bcc, attachment, headers, tags, journal = true }) {
+  async function sendEmail({ to, name = '', subject, html, text, replyTo, bcc, attachment, headers, tags, journal = true, demandeId }) {
     if (!isEmail(to)) return { skipped: 'adresse invalide' };
     const body = { sender: from, to: [{ email: String(to).trim(), name: name || undefined }], subject, htmlContent: html, textContent: text };
     if (headers && typeof headers === 'object') body.headers = headers;
@@ -52,18 +52,18 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     if (replyTo && isEmail(replyTo)) body.replyTo = { email: replyTo };
     if (Array.isArray(attachment) && attachment.length) body.attachment = attachment.slice(0, 3).map(x => ({ name: String(x.name || 'piece-jointe').slice(0, 80), content: String(x.content || '') }));
     if (bcc && isEmail(bcc) && String(bcc).trim().toLowerCase() !== String(to).trim().toLowerCase()) body.bcc = [{ email: String(bcc).trim() }];
-    const rec = journal ? record : async () => {};
+    const rec = journal ? (k, b, r) => record(k, b, r, demandeId) : async () => {};
     if (!live) { await rec('email', body, 'test'); return { test: true }; }
     try { const res = await call('/smtp/email', body); await rec('email', body, res); return res; }
     catch (e) { log.error?.('[brevo] e-mail', e.message); await rec('email', body, { error: e.message }); return { error: e.message }; }
   }
 
-  async function sendSms({ to, content, type = 'transactional', tag, unicode, journal = true }) {
+  async function sendSms({ to, content, type = 'transactional', tag, unicode, journal = true, demandeId }) {
     const recipient = normPhone(to);
     if (!recipient) return { skipped: 'numéro invalide' };
     const body = { sender: smsSender, recipient, content: String(content).slice(0, 612), type: type === 'marketing' ? 'marketing' : 'transactional', unicodeEnabled: unicode ?? /[^\x00-\x7F€éèêàâùûôîïçÉÈÀ]/.test(content) };
     if (tag) body.tag = String(tag).slice(0, 60);
-    const rec = journal ? record : async () => {};
+    const rec = journal ? (k, b, r) => record(k, b, r, demandeId) : async () => {};
     if (!live) { await rec('sms', body, 'test'); return { test: true }; }
     try {
       let res;
