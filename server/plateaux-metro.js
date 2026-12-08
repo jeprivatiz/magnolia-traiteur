@@ -81,6 +81,33 @@ function depart(p) {
   return { piecesParPers: piecesDuProduit(p), piecesSalees: cle ? SALEES_DEPART[cle] ?? null : null, plateaux: cle ? FORMULES_DEPART[cle].map(([id, parPers]) => ({ id, parPers })) : [], prerempli: true };
 }
 
+/* allergènes d'un plateau acheté (Jean-Luc, 2026-12-08 : « que le client connaisse exactement les allergènes ») : les 14 cases
+   réglementaires ; sansAllergene = « aucun des 14 » ; allergenesAuto = cochés d'après la composition, à vérifier */
+const AL = require('./allergenes');
+function allergenesDe(x) {
+  const allergenes = AL.netteAllergenes(x?.allergenes);
+  return { ...(allergenes.length ? { allergenes } : {}), ...(x?.sansAllergene && !allergenes.length ? { sansAllergene: true } : {}), ...(x?.allergenesAuto && allergenes.length ? { allergenesAuto: true } : {}) };
+}
+/* allergènes d'une formule = ceux de tous ses plateaux cochés (sauf archivés) */
+function allergenesFormule(f, liste = []) {
+  const parId = new Map((liste || []).map(x => [x.id, x])), v = new Set();
+  for (const c of f?.plateaux || []) { const x = parId.get(c.id); if (x && !x.archive) for (const a of x.allergenes || []) v.add(a); }
+  return AL.netteAllergenes([...v]);
+}
+/* pré-remplissage unique : plateaux sans allergènes qui ont une composition ; les autres restent vides (listés à Jean-Luc) */
+function preRemplirAllergenes(liste = []) {
+  const remplis = [], vides = [];
+  const L = (liste || []).map(x => {
+    if ((x.allergenes || []).length || x.sansAllergene) return x;
+    if (!String(x.composition || '').trim()) { if (!x.archive) vides.push(x.nom); return x; }
+    const a = AL.allergenesTexte(x.nom, x.composition);
+    if (!a.length) { if (!x.archive) vides.push(x.nom); return x; }
+    if (!x.archive) remplis.push(x.nom);
+    return { ...x, allergenes: a, allergenesAuto: true };
+  });
+  return { liste: L, remplis, vides };
+}
+
 const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
 /* composition d'un plateau (Jean-Luc, 2026-12-04 : « en cas de rupture de stock, trouver des pièces similaires ») : texte libre, une pièce par ligne */
 const composition = v => String(v ?? '').replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[\t ]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, 4000);
@@ -91,7 +118,7 @@ function netteListe(L) {
   /* ancienne forme (un seul « fournisseur ») reprise comme une offre */
   const offres = x => (Array.isArray(x?.offres) ? x.offres : x?.fournisseur ? [{ fournisseur: x.fournisseur }] : []).slice(0, 12)
     .map(o => ({ fournisseur: texte(o?.fournisseur, 60), prixCents: centimes(o?.prixCents), pieces: nombre(o?.pieces) })).filter(o => o.fournisseur || o.prixCents != null);
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...(x?.archive ? { archive: true } : {}) }))
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...allergenesDe(x), ...(x?.archive ? { archive: true } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
@@ -199,4 +226,4 @@ function changementsPrix(avant = [], apres = [], { at = new Date().toISOString()
   return out;
 }
 
-module.exports = { changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { allergenesDe, allergenesFormule, preRemplirAllergenes, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };

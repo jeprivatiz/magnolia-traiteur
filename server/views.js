@@ -1,5 +1,5 @@
 'use strict';
-const { ordreDans } = require('./catalogue');
+const { ordreDans, allergenesTous } = require('./catalogue');
 const _fs = require('fs'), _path = require('path');
 const _logos = new Map();
 
@@ -1760,13 +1760,28 @@ function plateau3dHtml(c, r, liste) {
 /* bloc « Allergènes » de la fiche : les cases cochées dans le back-office (fiche › Allergènes), en pastilles ;
    rien de coché sur un produit alimentaire = « sur demande ». Les services (personnel, musique, lieux, matériel à 20 %) n'ont pas ce bloc. */
 function allergenesHtml(p) {
-  const l = p.allergenes || [];
+  const l = allergenesTous(p);
   if (!l.length && (p.tva || 10) !== 10) return '';
   /* `sansAllergene` (case « Aucun des 14 allergènes » du back-office) : la recette n'en contient aucun, on le dit clairement */
   return `<section class="allerg-f" aria-label="Allergènes"><h2>Allergènes</h2>${l.length
     ? `<p class="pastilles">${l.map(a => `<span>${esc(a)}</span>`).join('')}</p>`
     : p.sansAllergene ? '<p class="pastilles"><span class="aucun">Aucun des 14 allergènes réglementaires dans la recette</span></p>'
     : '<p class="small">Liste détaillée sur simple demande.</p>'}<p class="small">Préparé dans un laboratoire qui travaille aussi les 14 allergènes réglementaires : des traces sont possibles. <a href="/allergenes">En savoir plus</a></p><p class="allerg-contact">Merci de nous contacter pour parler des produits qui vous sont contre-indiqués avant validation de votre devis.</p></section>`;
+}
+/* allergènes de chaque produit du devis (Jean-Luc, 2026-12-08 : « que le client connaisse exactement les allergènes ») : fiche + plateaux
+   de la formule ; les services (personnel, lieux, matériel…) sont laissés de côté. Même phrase que sur les fiches du site. */
+function devisAllergenesHtml(c, d) {
+  const vus = new Set(), L = [];
+  for (const l of d.lignes || []) {
+    if (l.type === 'titre' || !l.produit || vus.has(l.produit)) continue;
+    const p = c.bySlug?.get(l.produit); if (!p) continue;
+    const a = allergenesTous(p);
+    if (!a.length && ((p.tva || 10) !== 10 || /^(personnel|musique-animations|lieux|indispensables|mobilier)/.test(p.rubrique || ''))) continue;
+    vus.add(l.produit);
+    L.push({ nom: String(p.titre || l.designation || '').replace(/\*\*/g, '').split('\n')[0], a, sans: !a.length && p.sansAllergene });
+  }
+  if (!L.length) return '';
+  return `<section class="allerg-f doc-allerg" aria-label="Allergènes"><h2>Allergènes de votre commande</h2><table class="tab-al">${L.map(x => `<tr><td>${esc(x.nom)}</td><td><p class="pastilles">${x.a.length ? x.a.map(a => `<span>${esc(a)}</span>`).join('') : x.sans ? '<span class="aucun">Aucun des 14 allergènes réglementaires</span>' : '<small>Liste détaillée sur simple demande</small>'}</p></td></tr>`).join('')}</table><p class="small">Préparé dans un laboratoire qui travaille aussi les 14 allergènes réglementaires : des traces sont possibles.</p><p class="allerg-contact">Merci de nous contacter pour parler des produits qui vous sont contre-indiqués avant validation de votre devis.</p></section>`;
 }
 /* Fiches liées (Jean-Luc, 2026-11-25, modèle : Open bar vins et champagnes) : au lieu d'afficher le prix des barmans ou des verres,
    une vignette mène à la fiche correspondante, où le client choisit lui-même (nombre de barmans et d'heures, verres) et l'ajoute à sa demande.
@@ -2592,6 +2607,7 @@ function devisPage(c, d0, t, { client, demande, apercu = false, merci = false, e
   ${devisLieuxHtml(c, d)}
   ${devisLignesHtml(d)}
   ${totauxHtml(t)}
+  ${devisAllergenesHtml(c, d)}
   ${devisPhotosHtml(c, d)}
   ${d.conditions ? `<p class="small">${esc(d.conditions)}</p>` : ''}
   <div class="sign" id="bon"${apercu ? ' data-apercu' : ` data-sign="${esc(d.token)}" data-ttc="${+t.ttcCents || 0}"`}>
