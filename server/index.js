@@ -1803,6 +1803,28 @@ async function createApp(opts = {}) {
     await ouvrirSessionClient(res, idx.id);
     res.json({ ok: true });
   }));
+  /* « ✏ Modifier mes coordonnées » dans Mon espace (Jean-Luc, 2026-12-08) : le client change lui-même Prénom, Nom, Société, Téléphone, Adresse.
+     L'e-mail reste l'identifiant de connexion : non modifiable ici (« contactez-nous »). La fiche client est mise à jour comme au back-office
+     (Prénom NOM, téléphone au format SMS, département, entreprise reliée) et le changement est noté dans l'historique du client. */
+  app.post('/api/client/coordonnees', sameSite, json, wrap(async (req, res) => {
+    if (!req.client) return res.status(401).json({ error: 'Connectez-vous d’abord.' });
+    const before = await store.get('clients/' + req.client.id);
+    if (!before) return res.status(401).json({ error: 'Connectez-vous d’abord.' });
+    const b = req.body || {}, t = (k, n) => String(b[k] ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const data = { prenom: t('prenom', 60), nomFamille: t('nomFamille', 60), societe: t('societe', 120), tel: t('tel', 30), adresse: t('adresse', 200), cp: t('cp', 10), ville: t('ville', 80) };
+    if (!data.prenom || !data.nomFamille) return res.status(400).json({ error: 'Merci d’indiquer votre prénom et votre nom.' });
+    if (data.tel && !normTel(data.tel)?.ok) return res.status(400).json({ error: 'Ce numéro de téléphone ne semble pas valide.' });
+    nomsClient(data, before); ficheClientNette(data, before);
+    const ETIQ = { nom: 'Nom', societe: 'Société', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville' };
+    const chg = Object.keys(ETIQ).filter(k => String(data[k] ?? '') !== String(before[k] ?? ''));
+    if (!chg.length) return res.json({ ok: true, rien: true });
+    const now = new Date().toISOString();
+    const next = { ...before, ...data, derniereActivite: now,
+      journal: [...(before.journal || []), { id: rid(6), at: now, type: 'note', texte: '✏ Coordonnées modifiées par le client dans Mon espace : ' + chg.map(k => `${ETIQ[k]} « ${before[k] || '—'} » → « ${data[k] || '—'} »`).join(' ; '), par: 'Client (Mon espace)' }] };
+    await ENT.avantClient(next, before);
+    await store.set('clients/' + before.id, next);
+    res.json({ ok: true });
+  }));
   /* création / changement du mot de passe : avec le lien reçu par e-mail (t) ou une fois connecté */
   app.post('/api/client/mot-de-passe', sameSite, json, wrap(async (req, res) => {
     const mdp = String(req.body?.password || '');

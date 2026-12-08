@@ -3013,3 +3013,13 @@ html:has(body.page-btq) { background: #eef0f1; }
   .page-anniv .esp-aide { display: block; border-radius: var(--rayon); }
   .page-anniv .esp { padding-bottom: 90px; }
 }
+
+/* Mon espace › Mes coordonnées : bouton « ✏ Modifier mes coordonnées » et formulaire (Jean-Luc 2026-12-08) */
+.esp-coord-h { display: flex; justify-content: space-between; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.esp-coord-h h3 { margin: 0; }
+.esp-modif { min-height: 40px; font-size: .78rem; padding: 0 16px; }
+.esp-modif[hidden] { display: none; }
+.esp-ok { background: #e6f2ea; color: #1d4a32; border-radius: 10px; padding: 10px 14px; margin: 8px 0 4px; font-weight: 500; }
+[data-coord-form] .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+[data-coord-form] .row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+@media (max-width: 520px) { [data-coord-form] .f2 { grid-template-columns: 1fr; } }
