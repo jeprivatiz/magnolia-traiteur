@@ -2925,3 +2925,7 @@ html:has(body.page-btq) { background: #eef0f1; }
 /* présentation « bols kraft » sous le titre de /plateaux-repas (Jean-Luc, 2026-12-07) */
 .phero .lp-bols { margin: 0 0 1.1em; max-width: 34em; padding: .55em 1em; border-left: 3px solid #e2c495; background: rgba(15, 32, 25, .45); border-radius: 0 10px 10px 0; color: #fff; font-size: clamp(.98rem, 1.5vw, 1.12rem); line-height: 1.5; }
 @media (max-width: 700px) { .phero .lp-bols { font-size: .95rem; } }
+
+/* bandeau Plateaux repas = photo claire des bols kraft (Jean-Luc, 2026-12-08) : filtre sombre plus marqué pour lire le texte */
+.lpv.phero.land::after { background: linear-gradient(180deg, rgba(8, 12, 10, .15) 0%, rgba(8, 12, 10, .1) 50%, rgba(8, 12, 10, .6) 100%), linear-gradient(90deg, rgba(8, 12, 10, .88) 0%, rgba(8, 12, 10, .7) 50%, rgba(8, 12, 10, .45) 100%); }
+@media (max-width: 900px) { .lpv > video { object-position: 50% 50%; } .lpv.phero.land::after { background: linear-gradient(180deg, rgba(8, 12, 10, .62) 0%, rgba(8, 12, 10, .62) 40%, rgba(8, 12, 10, .9) 100%); } }
