@@ -126,7 +126,8 @@ test('à partir de 100 personnes : 10 % de pièces en moins, nombre normal affic
   const v = PM.ventiler(g, 100)[0];
   assert.deepEqual([v.normal, v.besoin, v.plateaux], [1000, 900, 23]);
   const B = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
-  assert.match(PM.docHtml(B), /nombre normal 1000 pièces, retenu 900 pièces \(−10 % à partir de 100 personnes\)/);
+  assert.equal(PM.piecesTexte(B.formules[0]), '900 pièces : 900 salées + 0 sucrées (−10 % à partir de 100 personnes, au lieu de 1\u202f000)');
+  assert.doesNotMatch(PM.docHtml(B), /nombre normal/); // récapitulatif retiré du cadre (Jean-Luc, 2026-12-08)
 });
 
 test('salé / sucré : 22 pièces dont 16 salées, réparties dans chaque rubrique', () => {
@@ -140,7 +141,8 @@ test('salé / sucré : 22 pièces dont 16 salées, réparties dans chaque rubriq
   // totaux salés / sucrés pour vérifier (Jean-Luc, 2026-12-03)
   const B = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 50 }], { x: g });
   assert.deepEqual([B.formules[0].retenu, B.formules[0].salees, B.formules[0].sucrees], [1100, 800, 300]);
-  assert.match(PM.docHtml(B), /1100 pièces dont 800 salées et 300 sucrées/);
+  assert.match(PM.piecesTexte(B.formules[0]), /^1\s100 pièces : 800 salées \+ 300 sucrées$/);
+  assert.match(PM.piecesTexte(PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g }).formules[0]), /^1\s980 pièces : 1\s440 salées \+ 540 sucrées \(−10 %/);
   const B2 = PM.pourBon([{ produit: 'x', designation: 'Grand cocktail', qteDevis: 100 }], { x: g });
   assert.deepEqual([B2.formules[0].salees, B2.formules[0].sucrees], [1440, 540]);
 });
