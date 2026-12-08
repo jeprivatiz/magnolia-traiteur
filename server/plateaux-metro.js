@@ -72,7 +72,23 @@ function offreRetenue(x) {
   return L[i] ? { ...L[i], index: i } : null;
 }
 /* fournisseurs proposés (Jean-Luc, 2026-12-03 : « on n'a pas que du Metro ») ; on peut en taper un autre */
-const FOURNISSEURS = ['Metro', 'DS Distribution', 'Gourmanding', 'Transgourmet'];
+const FOURNISSEURS = ['Metro', 'DS Distribution', 'Gourmanding', 'Transgourmet', 'Fait maison'];
+/* familles de références (Jean-Luc, 2026-12-08 : « ajouter ou relier les références des salades de toutes sortes, cakes, quiches,
+   buffets, plateaux et autres composants de chaque menu ») : la liste des plateaux devient la liste de TOUS les composants des menus ;
+   « pièces » = portions par unité achetée ou préparée (un saladier de 10 portions, un cake de 12 tranches…) */
+const FAMILLES = [['plateau', '🧺 Plateau'], ['salade', '🥗 Salade'], ['cake', '🍞 Cake'], ['quiche', '🥧 Quiche / tarte salée'], ['pieces', '🍢 Pièces cocktail'], ['charcuterie', '🧀 Charcuterie / fromage'], ['buffet', '🍽 Buffet / plat'], ['pain', '🥖 Pain'], ['dessert', '🍰 Dessert'], ['autre', '📦 Autre']];
+const FAM_IDS = FAMILLES.map(f => f[0]);
+const familleDe = x => {
+  if (FAM_IDS.includes(x?.famille)) return x.famille;
+  const n = String(x?.nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\bsalade|taboul|coleslaw/.test(n)) return 'salade';
+  if (/\bcakes?\b/.test(n)) return 'cake';
+  if (/quiche|tarte salee|pissaladiere|feuillete/.test(n)) return 'quiche';
+  if (/charcut|fromage|jambon/.test(n)) return 'charcuterie';
+  if (/\bpain\b|baguette|focaccia/.test(n) && !/surprise/.test(n)) return 'pain';
+  if (/\bbuffet\b/.test(n)) return 'buffet';
+  return 'plateau';
+};
 /* Petit cocktail Magnolia : 18 pièces = 14 salées (canapés, mini clubs, mini wraps, pain surprise) + 4 sucrées */
 const SALEES_DEPART = { 'petit-cocktail-magnolia': 14 };
 const FORMULES_DEPART = { 'petit-cocktail-magnolia': [['saveurs-regions', 4], ['saveurs-vegetariennes', 3], ['mini-wraps', 3], ['mini-clubs', 2], ['pain-surprise', 2], ['petits-fours', 4]] };
@@ -118,7 +134,7 @@ function netteListe(L) {
   /* ancienne forme (un seul « fournisseur ») reprise comme une offre */
   const offres = x => (Array.isArray(x?.offres) ? x.offres : x?.fournisseur ? [{ fournisseur: x.fournisseur }] : []).slice(0, 12)
     .map(o => ({ fournisseur: texte(o?.fournisseur, 60), prixCents: centimes(o?.prixCents), pieces: nombre(o?.pieces) })).filter(o => o.fournisseur || o.prixCents != null);
-  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...allergenesDe(x), ...(x?.archive ? { archive: true } : {}) }))
+  return (Array.isArray(L) ? L : []).slice(0, 200).map(x => ({ id: /^[\w-]{2,40}$/.test(x?.id || '') ? x.id : rid(), nom: texte(x?.nom), type: typeDe(x), famille: familleDe(x), pieces: nombre(x?.pieces), offres: offres(x), retenu: Number.isInteger(x?.retenu) && x.retenu >= 0 ? x.retenu : null, aVerifier: !!x?.aVerifier, ...(composition(x?.composition) ? { composition: composition(x.composition) } : {}), ...allergenesDe(x), ...(x?.archive ? { archive: true } : {}) }))
     .filter(x => x.nom && !vus.has(x.id) && vus.add(x.id));
 }
 /* composition d'une formule : les plateaux cochés (id) et, si on le sait, les pièces par personne de chacun */
@@ -131,7 +147,10 @@ function nette(b = {}) {
   const animations = [...new Set((Array.isArray(b.animations) ? b.animations : []).map(String).filter(s => /^[\w-]{1,160}$/.test(s)))].slice(0, 40);
   /* nombre d'animations retenues par le client (« 4 au choix » = 1 retenue) : sert au coût d'achat (Jean-Luc, 2026-12-04) */
   const animChoix = Math.round(+b.animChoix);
-  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre0(b.piecesSalees), plateaux, ...(animations.length ? { animations } : {}), ...(animChoix >= 2 && animChoix <= 40 ? { animChoix } : {}), ...(b.masque ? { masque: true } : {}) };
+  /* animations salées, choix distinct des sucrées (Jean-Luc, 2026-12-08 : « bar à saumon, bar à foie gras ou bar à huîtres, au choix ») */
+  const animationsSalees = [...new Set((Array.isArray(b.animationsSalees) ? b.animationsSalees : []).map(String).filter(s => /^[\w-]{1,160}$/.test(s)))].slice(0, 40);
+  const animChoixSalees = Math.round(+b.animChoixSalees);
+  return { piecesParPers: nombre(b.piecesParPers), piecesSalees: nombre0(b.piecesSalees), plateaux, ...(animations.length ? { animations } : {}), ...(animChoix >= 2 && animChoix <= 40 ? { animChoix } : {}), ...(animationsSalees.length ? { animationsSalees } : {}), ...(animChoixSalees >= 2 && animChoixSalees <= 40 ? { animChoixSalees } : {}), ...(b.masque ? { masque: true } : {}) };
 }
 /* formule + liste → grille complète (nom et pièces de chaque plateau coché) */
 function grille(f, liste = []) {
@@ -180,13 +199,13 @@ function pourBon(lignes = [], grilles = {}) {
   const F = new Map();
   for (const l of lignes || []) {
     if (l?.type === 'titre' || !l?.produit) continue;
-    const g = grilles[l.produit]; if (!g || !((g.plateaux || []).some(x => x.nom) || (g.animations || []).length)) continue;
+    const g = grilles[l.produit]; if (!g || !((g.plateaux || []).some(x => x.nom) || (g.animations || []).length || (g.animationsSalees || []).length)) continue;
     const n = +String(l.qteDevis ?? '').replace(',', '.') || 0; if (!n) continue;
     if (!F.has(l.produit)) F.set(l.produit, { produit: l.produit, nom: titreNet(l.designation), n: 0, g });
     F.get(l.produit).n += n;
   }
   const formules = [...F.values()].map(f => { const lignes = ventiler(f.g, f.n), ok = lignes.filter(x => x.besoin != null);
-    return { produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, animations: f.g.animations || [], lignes, reduction: reduction(f.n), normal: ok.reduce((t, x) => t + x.normal, 0), retenu: ok.reduce((t, x) => t + x.besoin, 0), salees: ok.filter(x => x.type !== 'sucre').reduce((t, x) => t + x.besoin, 0), sucrees: ok.filter(x => x.type === 'sucre').reduce((t, x) => t + x.besoin, 0) }; });
+    return { produit: f.produit, nom: f.nom, n: f.n, aVerifier: !!f.g.aVerifier, animations: f.g.animations || [], animationsSalees: f.g.animationsSalees || [], lignes, reduction: reduction(f.n), normal: ok.reduce((t, x) => t + x.normal, 0), retenu: ok.reduce((t, x) => t + x.besoin, 0), salees: ok.filter(x => x.type !== 'sucre').reduce((t, x) => t + x.besoin, 0), sucrees: ok.filter(x => x.type === 'sucre').reduce((t, x) => t + x.besoin, 0) }; });
   const T = new Map();
   for (const f of formules) for (const x of f.lignes) {
     const k = (x.fournisseur || '').toLowerCase() + '|' + x.nom.toLowerCase() + '|' + (x.pieces || '');
@@ -205,7 +224,7 @@ function docHtml(M) {
   const li = t => `<li><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Préparé"></span><b>${t.plateaux != null ? t.plateaux : '…'}</b> plateau${t.plateaux > 1 ? 'x' : ''} <b>${esc(t.nom)}</b>${t.pieces ? ` <small>(${q(t.pieces)} pièces par plateau · ${t.manque ? 'pièces par personne à compléter' : t.besoin + ' pièces nécessaires'})</small>` : ' <small>(nombre de pièces du plateau à compléter)</small>'}</li>`;
   return `<div class="rq metro"><h3>🧺 Plateaux à préparer</h3>${M.aVerifier ? '<p class="mv">⚠ Nombre de pièces de certains plateaux à vérifier (back-office › Prépa de commande › Plateaux des cocktails et buffets).</p>' : ''}
 ${[...F].map(([f, L]) => `<p class="mf">${esc(f)}</p><ul class="mt">${L.map(li).join('')}</ul>`).join('')}
-${/* récapitulatif par formule retiré (Jean-Luc, 2026-12-08 : « il répète les informations ») ; pièces salées / sucrées sous le produit dans « À préparer » */ M.formules.map(f => f.animations?.length ? `<p class="md">🍫 <b>${esc(f.nom)}</b> : animations sucrées de la formule : <b>${f.animations.map(esc).join(' · ')}</b></p>` : '').join('')}</div>`;
+${/* récapitulatif par formule retiré (Jean-Luc, 2026-12-08 : « il répète les informations ») ; pièces salées / sucrées sous le produit dans « À préparer » */ M.formules.map(f => (f.animationsSalees?.length ? `<p class="md">🔥 <b>${esc(f.nom)}</b> : animations salées de la formule : <b>${f.animationsSalees.map(esc).join(' · ')}</b></p>` : '') + (f.animations?.length ? `<p class="md">🍫 <b>${esc(f.nom)}</b> : animations sucrées de la formule : <b>${f.animations.map(esc).join(' · ')}</b></p>` : '')).join('')}</div>`;
 }
 const CSS_DOC = `.metro h3 { margin-bottom: 4px; } .metro .mv { color: #9a3b1b; margin: 0 0 4px; } .metro ul.mt { list-style: none; margin: 0 0 6px; padding: 0; columns: 2; column-gap: 18px; } .metro ul.mt li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin: 3px 0; font-size: 10.5pt; } .metro ul.mt small { color: #5b6a62; font-size: 8.4pt; } .metro .mf { margin: 6px 0 2px; font-weight: 600; text-transform: uppercase; font-size: 8.6pt; letter-spacing: .04em; color: #5b4a2e; } .metro .md { margin: 2px 0; font-size: 8.8pt; color: #33453c; }`;
 
@@ -226,6 +245,19 @@ function changementsPrix(avant = [], apres = [], { at = new Date().toISOString()
   return out;
 }
 
+/* choix « Animation salée » / « Animation sucrée » dans la Prépa de commande (Jean-Luc, 2026-12-08) : pour chaque formule dont la grille
+   a des animations cochées, une liste déroulante distincte, sauf si la fiche a déjà son propre groupe d'animations */
+function choixAnimations(choix = {}, grilles = {}) {
+  const out = { ...choix };
+  for (const [slug, g] of Object.entries(grilles || {})) {
+    const G = [...(out[slug] || [])], a = t => G.some(x => /animation/i.test(x.groupe) && (t === 'sale' ? /sal[ée]/i.test(x.groupe) : !/sal[ée]/i.test(x.groupe)));
+    if ((g.animationsSalees || []).length && !a('sale')) G.push({ groupe: 'Animation salée', options: [...g.animationsSalees] });
+    if ((g.animations || []).length && !a('sucre')) G.push({ groupe: 'Animation sucrée', options: [...g.animations] });
+    if (G.length) out[slug] = G;
+  }
+  return out;
+}
+
 /* « 1 980 pièces : 1 620 salées + 360 sucrées » (Jean-Luc, 2026-12-08) pour la ligne du produit dans « À préparer » */
 const piecesTexte = f => { if (!f?.retenu) return ''; const n = v => v.toLocaleString('fr-FR'); return `${n(f.retenu)} pièces : ${n(f.salees)} salées + ${n(f.sucrees)} sucrées${f.reduction ? ` (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes, au lieu de ${n(f.normal)})` : ''}`; };
-module.exports = { allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { FAMILLES, familleDe, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };

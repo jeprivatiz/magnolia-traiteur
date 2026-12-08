@@ -4947,3 +4947,13 @@ p.dv-disc-der{color:#5a7495}
 .pl-al.vide { color: #b4412f; font-weight: 600; }
 .pm-al > summary { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
 .pm-al > summary small { font-weight: 500; }
+/* composants des menus et animations salées (Jean-Luc, 2026-12-08) */
+.pm-fam { display: inline-block; font-size: .78rem; padding: 1px 7px; border-radius: 999px; background: #eef4ef; color: #2f4a3b; border: 1px solid #cfe0d3; margin-right: 4px; white-space: nowrap; }
+.pm-etats select[data-pk="famille"] { max-width: 210px; }
+.pm-newref { margin: 10px 0 4px; }
+.pm-newref > summary { list-style: none; cursor: pointer; display: inline-flex; }
+.pm-newref > summary::-webkit-details-marker { display: none; }
+.pm-nrf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 4px; padding: 10px; background: #fbf8ef; border: 1px solid #e6dcc2; border-radius: 10px; }
+.pm-nrf input[data-nr="nom"] { flex: 1 1 220px; }
+.pm-nrf input[data-nr="fournisseur"] { width: 150px; }
+.pm-anim-sal > summary { border-color: #e2b59a; }

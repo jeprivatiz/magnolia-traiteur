@@ -6147,8 +6147,11 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (!f && !PM.estFormule(p)) continue;
       const gr = PM.grille(f ? PM.nette(f) : PM.depart(p), L);
       /* animations sucrées cochées dans la formule (Jean-Luc, 2026-12-04) : affichées sur la prépa et le bon à préparer */
-      gr.animations = (f?.efface ? [] : PM.nette(f || {}).animations || []).map(s => bySlug.get(s)).filter(Boolean).map(a => String(a.titre || '').replace(/\*\*/g, ''));
-      if (gr.plateaux.length || gr.animations.length) g[l.produit] = gr;
+      const nf = f?.efface ? {} : PM.nette(f || {}), titres = L2 => (L2 || []).map(s => bySlug.get(s)).filter(Boolean).map(a => String(a.titre || '').replace(/\*\*/g, ''));
+      gr.animations = titres(nf.animations);
+      /* animations salées (Jean-Luc, 2026-12-08) : choix distinct des sucrées */
+      gr.animationsSalees = titres(nf.animationsSalees);
+      if (gr.plateaux.length || gr.animations.length || gr.animationsSalees.length) g[l.produit] = gr;
     }
     return g;
   }
@@ -6167,8 +6170,12 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const animations = prod.filter(p => p.slug && p.titre && !p.fusionneDans && (p.rubrique === 'douceurs' || (p.autresRubriques || []).includes('douceurs')) && p.rangement === 'animations' && !PM.estFormule(p))
       .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
       .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
+    /* toutes les animations salées du catalogue (rubrique Animations salées : bar à saumon, bar à foie gras, bar à huîtres…), Jean-Luc 2026-12-08 */
+    const animationsSalees = prod.filter(p => p.slug && p.titre && !p.fusionneDans && (p.rubrique === 'animations-salees' || (p.autresRubriques || []).includes('animations-salees')) && !PM.estFormule(p) && !/^\s*(pack|forfait)\b/i.test(String(p.titre)))
+      .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
+      .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
     const animCouts = (await store.get('metro/animationsCout'))?.couts || {};
-    res.set('Cache-Control', 'no-store').json({ compoMetro: [...require('./metro-compositions'), ...require('./gourmanding-compositions')], animations, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), allergenesReprise: await store.get('metro/allergenesReprise'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ compoMetro: [...require('./metro-compositions'), ...require('./gourmanding-compositions')], animations, animationsSalees, familles: PM.FAMILLES, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), allergenesReprise: await store.get('metro/allergenesReprise'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
      effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */
@@ -6245,7 +6252,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* ?reprendre=1 : on repart des lignes du devis (le reste du bon est gardé) */
     const bon = avant ? (req.query.reprendre ? { ...avant, lignes: neuf.lignes, personnelDevis: neuf.personnelDevis, allergenesProduits: neuf.allergenesProduits } : { ...avant, lignes: PREP.completerLignes(avant.lignes, x.bySlug) }) : neuf;
     const metroG = await metroGrilles(bon.lignes, x.bySlug);
-    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PREP.choixProduits(bon.lignes, x.bySlug), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
+    res.set('Cache-Control', 'no-store').json({ metro: metroG, bon, existe: !!avant, etat: (await store.get('prepasEtat/' + req.params.id)) || {}, caution: (await store.get('prepasCaution/' + req.params.id)) || null, devis: { numero: x.devis.numero, statut: x.devis.statut, facture: x.facture?.numero || '' }, personnes: await personnesPrepa(), roles: PREP.ROLES, roleRecup: PREP.ROLE_RECUP, horaires: PREP.HORAIRES, listes: PREP.listesPrepa(x.produits), kits: await kitsListe(), choix: PM.choixAnimations(PREP.choixProduits(bon.lignes, x.bySlug), metroG), accomps: PREP.accompsPour(bon.lignes, x.produits, x.bySlug), accG: PREP.ACC_G, iaActive: ia.actif, message: PREP.messageDefaut(bon, req.ctx.name || ''), catalogue: PREP.catalogueAjout(x.produits, (await cat.get()).rubriques) });
   }));
   /* ajouter au bon un produit du catalogue (Jean-Luc, 2026-12-03) : même ligne que si elle venait du devis (fiche, choix, allergènes, plateaux) ; rien n'est enregistré */
   A.post('/prepa/:id/ligne', sameSite, json, wrap(async (req, res) => {
@@ -6256,7 +6263,8 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const qte = Number(String(req.body?.qte ?? '').replace(',', '.')) || '';
     const ligne = PREP.lignesDepuisDevis({ lignes: [{ produit: p.slug, designation: p.titre, qte, unite: p.unite || '' }] }, x.bySlug).find(l => l.type !== 'titre');
     const lignes = [...((await store.get('prepas/' + req.params.id))?.lignes || []), ligne];
-    res.json({ ligne, choix: PREP.choixProduits([ligne], x.bySlug), metro: await metroGrilles([ligne], x.bySlug), accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
+    const mg = await metroGrilles([ligne], x.bySlug);
+    res.json({ ligne, choix: PM.choixAnimations(PREP.choixProduits([ligne], x.bySlug), mg), metro: mg, accomps: PREP.accompsPour(lignes, x.produits, x.bySlug) });
   }));
   A.put('/prepa/:id', sameSite, json, wrap(async (req, res) => {
     const x = await contextePrepa(req.params.id);
