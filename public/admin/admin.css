@@ -2709,14 +2709,6 @@ tr.rem-det > td { padding: 4px 0 12px 14px; }
 .pc-effb:disabled { opacity: .45; cursor: not-allowed; }
 
 /* 🔍 recherche tapée d'un produit dans les lignes du devis */
-.dv-pq { position: relative; flex: 2 1 360px; min-width: 240px; }
-.dv-pq input { width: 100%; margin: 0; font-size: 16px; background: var(--carte); color: var(--texte); border: 2px solid var(--or); }
-.dv-pq-r { position: absolute; z-index: 60; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0; padding: 4px 0; list-style: none; background: var(--carte); color: var(--texte); border: 1px solid var(--ligne); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.16); }
-.dv-pq-r li { padding: 10px 12px; cursor: pointer; line-height: 1.3; border-bottom: 1px solid var(--ligne); }
-.dv-pq-r li:last-child { border-bottom: 0; }
-.dv-pq-r li.on, .dv-pq-r li[data-v]:hover { background: var(--doux); }
-.dv-pq-r li[data-none] { cursor: default; background: none; font-style: italic; }
-@media (max-width: 700px) { .dv-pq { flex-basis: 100%; } .dv-pq-r { max-height: 50vh; } }
 
 /* Horaires : reprise du matériel = jour + heure (peut être le lendemain) */
 .pc-hor { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -4738,3 +4730,32 @@ textarea.mic-cible{background-image:none}
 /* bouton « Modifier le devis » des cartes du Suivi client + arrivée sur les lignes (Jean-Luc, 2026-12-08) */
 .qs-back.qs-mod{background:#b8955a;color:#fff;border-color:#b8955a;font-weight:600}.qs-back.qs-mod:hover{background:#a5824a}
 #dvLignes{scroll-margin-top:12px;transition:box-shadow .4s}#dvLignes.dv-flash{box-shadow:0 0 0 4px #b8955a}
+
+/* 🔍 Ajouter un produit en tapant ou en dictant son nom (Jean-Luc, 2026-12-08) */
+.rp { position: relative; margin: 6px 0 14px; padding: 12px 14px 10px; background: #fffaf0; border: 2px solid #b8955a; border-radius: 14px; }
+.rp-l { margin: 0 0 8px; font-weight: 700; color: #1d3b2f; font-size: 16px; }
+.rp-row { display: flex; gap: 8px; align-items: stretch; }
+.rp-row input { flex: 1 1 auto; min-width: 0; margin: 0; height: 50px; padding: 0 14px; font-size: 17px; background: #fff; color: #1f2a24; border: 2px solid #1d3b2f; border-radius: 10px; }
+.rp-row input:focus { outline: 3px solid rgba(184,149,90,.45); outline-offset: 1px; }
+.rp-mic { flex: 0 0 auto; height: 50px; padding: 0 16px; border-radius: 10px; background: #1d3b2f; color: #fff; border: 2px solid #b8955a; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.rp-mic.on { background: #b3412e; border-color: #b3412e; animation: micPouls 1.2s ease-in-out infinite; }
+.rp-r { position: absolute; z-index: 60; left: 14px; right: 14px; top: calc(100% - 10px); max-height: 380px; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0; padding: 4px 0; list-style: none; background: #fff; color: #1f2a24; border: 1px solid #d9cfbd; border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.2); }
+.rp-r li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "n p" "r p"; gap: 2px 12px; align-items: center; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #eee6d8; }
+.rp-r li:last-child { border-bottom: 0; }
+.rp-r li.on, .rp-r li[data-v]:hover { background: #f6efe1; }
+.rp-r li[data-none] { display: block; cursor: default; background: none; font-style: italic; }
+.rp-n { grid-area: n; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.rp-r small { grid-area: r; color: #6b6b6b; }
+.rp-p { grid-area: p; font-weight: 700; color: #1d3b2f; white-space: nowrap; text-align: right; }
+.rp-g { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: #e8f3e8; color: #2d6a3e; font-weight: 600; white-space: nowrap; }
+.rp-g.v { background: #2d6a3e; color: #fff; }
+.rp-m { margin: 6px 0 0; min-height: 0; }
+.rp-m:empty { display: none; }
+.dv-liste { opacity: .9; }
+.aq-in .rp { margin-top: 14px; }
+@media (max-width: 700px) {
+  .rp { padding: 10px; }
+  .rp-mic { padding: 0 12px; }
+  .rp-r { left: 0; right: 0; max-height: 55vh; }
+  .rp-r li { grid-template-areas: "n n" "r p"; }
+}
