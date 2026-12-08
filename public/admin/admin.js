@@ -4472,6 +4472,20 @@
       try { rec.start(); btn.classList.add('on'); dire('<span class="muted">🔴 Je vous écoute… parlez, puis appuyez à nouveau sur 🎤 pour arrêter.</span>'); } catch { rec = null; dire('<span class="err">Impossible de démarrer la dictée ici.</span>'); }
     };
   }
+  /* ---------- 👁 aperçu d'un devis / d'une facture dans une fenêtre du back-office (Jean-Luc, 2026-12-08) ----------
+     « Fermer » (en haut, ou dans la page) referme la fenêtre : on reste sur l'écran d'où l'on vient. */
+  function apercuDoc(url, titre) {
+    document.querySelector('.apd')?.remove();
+    const m = document.createElement('div'); m.className = 'modal apd'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', titre);
+    m.innerHTML = `<div class="apd-in"><div class="apd-h"><b>👁 ${esc(titre)}</b><span class="apd-sp"></span><a class="btn ghost sm" href="${esc(url)}" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet (pour imprimer, par exemple)">↗ Nouvel onglet</a><button type="button" class="btn sm" data-apdx>✕ Fermer l’aperçu</button></div><iframe src="${esc(url)}" title="${esc(titre)}"></iframe></div>`;
+    const fermer = () => { m.remove(); removeEventListener('message', msg); document.removeEventListener('keydown', echap); document.documentElement.classList.remove('apd-ouvert'); };
+    const msg = e => { if (e.origin === location.origin && e.data === 'mg-fermer-apercu') fermer(); };
+    const echap = e => { if (e.key === 'Escape') fermer(); };
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-apdx]')) fermer(); });
+    addEventListener('message', msg); document.addEventListener('keydown', echap);
+    document.body.appendChild(m); document.documentElement.classList.add('apd-ouvert');
+  }
+  document.addEventListener('click', e => { const a = e.target.closest?.('a[data-apercudoc]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); apercuDoc(a.href, a.dataset.apercudoc); });
   /* ---------- 🔍 Ajouter un produit au devis en tapant ou en dictant son nom (Jean-Luc, 2026-12-08) ----------
      Recherche sans accents ni majuscules, dans le nom ET la rubrique, tolérante (pluriels, une ou deux fautes de frappe,
      petits mots « de, du, la… » ignorés pour la dictée). Clic ou Entrée = la ligne est ajoutée. */
@@ -5406,13 +5420,13 @@
       try { await enregistrer(); toast('Devis enregistré.'); } catch (err) { toast(err.message, true); }
     });
     /* « Voir le devis » : enregistre si besoin, puis ouvre le devis tel que le client le recevra (rien n'est envoyé) */
+    /* Jean-Luc, 2026-12-08 : l'aperçu s'ouvre DANS le back-office (fenêtre par-dessus le devis) ; « Fermer » ramène toujours au devis.
+       Avant, il s'ouvrait dans un onglet : en le fermant, le navigateur affichait l'onglet voisin (une page du site). */
     $$('[data-voir]').forEach(b => b.addEventListener('click', async () => {
-      const w = window.open('about:blank', '_blank'); // ouvert tout de suite, sinon Safari bloque la fenêtre
       try {
         if ($('#dirty').textContent && !form.classList.contains('lock')) { await enregistrer(); toast('Devis enregistré.'); }
-        const url = `${A}/devis/${id}/apercu?t=${Date.now()}`;
-        if (w) w.location.href = url; else location.href = url;
-      } catch (err) { if (w) w.close(); toast(err.message, true); }
+        apercuDoc(`${A}/devis/${id}/apercu?t=${Date.now()}`, 'Aperçu du devis');
+      } catch (err) { toast(err.message, true); }
     }));
     /* envoi groupé */
     const grpIds = () => $$('[data-grp]').filter(x => x.checked).map(x => x.dataset.grp);
@@ -5533,7 +5547,7 @@
       [f.createdAt, `${avoir ? 'Avoir' : 'Facture'} créé${avoir ? '' : 'e'}${f.creePar ? ' par ' + esc(f.creePar) : ''}`], /* en dernier : à la même minute, la création reste sous le 1er règlement */
     ].filter(h => h[0]).sort((a, b) => String(b[0]).localeCompare(String(a[0])));
     const moyens = f.moyens || ['Virement', 'Carte bancaire', 'Chèque', 'Espèces'];
-    return page(`${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)} ${pillF(f)}`, `<a class="btn ghost" href="#/factures">← Factures</a><a class="btn ghost" href="${A}/factures/${f.id}/apercu" target="_blank" rel="noopener">👁 Voir la facture</a>`, `
+    return page(`${avoir ? 'Avoir' : 'Facture'} ${esc(f.numero)} ${pillF(f)}`, `<a class="btn ghost" href="#/factures">← Factures</a><a class="btn ghost" href="${A}/factures/${f.id}/apercu" target="_blank" rel="noopener" data-apercudoc="${avoir ? 'Aperçu de l’avoir' : 'Aperçu de la facture'}">👁 Voir ${avoir ? 'l’avoir' : 'la facture'}</a>`, `
       <section class="box hl fa-tete"><div class="fa-qui"><p><b><a href="#/clients/${esc(f.clientId || '')}">${esc(f.client?.nom || '')}</a></b>${f.client?.societe ? ' · ' + esc(f.client.societe) : ''}</p><p class="muted sm">${esc(f.objet || '')}${f.devis ? ` · <a href="#/devis/${f.devis.id}">Devis ${esc(f.devis.numero)}</a>` : ''}${avoir && f.factureId ? ` · <a href="#/factures/${f.factureId}">Facture ${esc(f.factureNumero)}</a>` : ''}${f.commercial ? ' · ' + esc(f.commercial) : ''}</p></div>
         <div class="kpis qk fa-k"><div><b>${avoir ? '− ' : ''}${euros(e.dueCents)}</b><span>${avoir ? 'montant de l’avoir' : 'total de la facture (TTC)'}</span></div>${avoir ? '' : `<div><b>${euros(e.regleCents)}</b><span>déjà réglé${(f.reglements || []).length > 1 ? ` (${f.reglements.length} règlements)` : ''}</span></div><div class="${e.resteCents && f.echeance && f.echeance < today && !fermee ? 'fa-alerte' : ''}"><b>${fermee ? '—' : euros(e.resteCents)}</b><span>solde restant dû</span></div><div><b>${f.echeance && e.resteCents && !fermee ? dateFr(f.echeance) : '—'}</b><span>échéance du solde</span></div>`}</div>
         ${e.tropPercuCents ? `<p class="err">Attention : ${euros(e.tropPercuCents)} reçus en trop.</p>` : ''}</section>
