@@ -30,7 +30,7 @@ test('Pause Lotus : en ligne dans Plateaux repas, choix et prix sur la fiche', a
     const page = await (await fetch(base + '/plateaux-repas')).text();
     assert.match(page, new RegExp(`href="/plateaux-repas/${F.SLUG}"`));
     const fiche = await (await fetch(base + '/plateaux-repas/' + F.SLUG)).text();
-    assert.match(fiche, /Plateau Bambou d’Or/);
+    assert.match(fiche, /Plateau de Maître Chang/); assert.doesNotMatch(fiche, /Bambou d’Or/);
     assert.match(fiche, /<span class="orig">\(chinois <svg[^>]*drapeau chinois/, 'drapeau chinois dans le titre');
     assert.doesNotMatch(fiche, /Pause Lotus/);
     assert.match(fiche, /Votre plat/);

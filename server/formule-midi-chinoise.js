@@ -14,7 +14,7 @@
    Créé une fois (_migr/formuleMidiChinoise) ; une fiche déjà présente n'est jamais réécrite. */
 
 const SLUG = 'plateau-repas-pause-lotus';
-const NOM = 'Plateau Bambou d’Or'; /* nom choisi par Jean-Luc (2026-12-03), à la place de « Pause Lotus » */
+const NOM = 'Plateau de Maître Chang'; /* nom choisi par Jean-Luc : « Pause Lotus » → « Plateau Bambou d’Or » (2026-12-03) → « Plateau de Maître Chang » (2026-12-08) */
 const PRIX = 2290;
 const ACHAT_TTC = 1090;
 const M = '/site/c/chinois-menus/';
@@ -121,4 +121,17 @@ async function titreOrigine(store) {
   await store.set('_migr/bambouDorChinois', { at: new Date().toISOString() });
   return !!p;
 }
-module.exports = { titreOrigine, SLUG, NOM, PRIX, ACHAT_TTC, CHOIX, GROUPES, PHOTOS, creerFormuleMidiChinoise, platAuChoix };
+/* Jean-Luc (2026-12-08) : « changer le nom du plateau Bambou d'Or chinois par le plateau de Maître Chang ». Une fois ; adresse inchangée. */
+async function maitreChang(store) {
+  if (await store.get('_migr/maitreChang')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const r = v => typeof v === 'string' ? v.replace(/Plateau Bambou d[’']Or/g, NOM).replace(/Bambou d[’']Or/g, 'Maître Chang') : v;
+    const rs = v => Array.isArray(v) ? v.map(r) : r(v);
+    await store.set('produits/' + SLUG, { ...p, titre: NOM + ' (chinois)', extrait: r(p.extrait), description: rs(p.description), sousPhoto: rs(p.sousPhoto),
+      photos: (p.photos || []).map(x => ({ ...x, alt: r(x.alt) })), seoTitre: null, seoDescription: null, seoAuto: null, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/maitreChang', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports = { maitreChang, titreOrigine, SLUG, NOM, PRIX, ACHAT_TTC, CHOIX, GROUPES, PHOTOS, creerFormuleMidiChinoise, platAuChoix };
