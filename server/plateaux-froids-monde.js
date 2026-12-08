@@ -180,7 +180,7 @@ async function creerPlateauxFroidsMonde(store) {
         delaiCommande: 'la veille avant midi pour le lendemain', minCommandeCents: PR.MIN_CMD,
         extrait, description: [extrait],
         sousPhoto: [d.accroche, '', ...lignes(d), ...boissons, '', 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.',
-          'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, couverts, serviette et condiments.',
+          'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), avec la carte du menu, couverts, serviette et condiments.',
           'À commander la veille avant midi pour le lendemain. Livraison offerte dans un rayon de 8 km autour de notre laboratoire, dès 3 plateaux ou 100 € de commande.'],
         sousPhotoAuto: false,
         photos: [d.photo, d.photo2].filter(Boolean).map(([n, alt]) => ({ src: `/site/c/plateaux-repas/froids/${n}.webp`, alt })),

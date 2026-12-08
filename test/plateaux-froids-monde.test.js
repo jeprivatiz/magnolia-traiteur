@@ -58,7 +58,7 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
     assert.match(page, /<span class="card-pave">Prêt à déguster<\/span>/);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-jardin-potager" data-card( data-cuisine="[^"]+")? data-temp="froid"( data-halal="1")? data-vege="1"/);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-soleil-accras" data-card( data-cuisine="[^"]+")? data-temp="chaud" data-halal="1"/);
-    assert.match(page, /href="\/plateaux-repas\/plateau-repas-case-creole" data-card( data-cuisine="[^"]+")? data-temp="chaud" data-rub=/, 'boudin : pas halal');
+    assert.match(page, /href="\/plateaux-repas\/plateau-repas-case-creole" data-card( data-cuisine="[^"]+")? data-temp="chaud"( data-prix="\d+")? data-rub=/, 'boudin : pas halal');
     for (const d of M.PLATEAUX) assert.match(page, new RegExp(`href="/plateaux-repas/${d.slug}" data-card( data-cuisine="[^"]+")? data-temp="froid"`), d.slug);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-bistrot-du-chef" data-card( data-cuisine="[^"]+")? data-temp="chaud"/);
     assert.match(page, /href="\/plateaux-repas\/plateau-repas-fleur-de-kyoto" data-card( data-cuisine="[^"]+")? data-temp="froid"/);

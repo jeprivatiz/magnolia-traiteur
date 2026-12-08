@@ -88,7 +88,7 @@ async function creerPlateauDimSum(store) {
         '- **Dessert** : 3 perles de coco, petits gâteaux de riz gluant cuits à la vapeur (105 g)',
         '- **Sauces** : sauce soja, vinaigre noir au gingembre et huile pimentée, chacune dans son petit pot',
         ...boissons, '',
-        `Environ ${poidsTotal()} g par plateau. Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, baguettes, cuillère chinoise, fourchette, serviette et lingette.`,
+        `Environ ${poidsTotal()} g par plateau. Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), avec la carte du menu, baguettes, cuillère chinoise, fourchette, serviette et lingette.`,
         commande],
       sousPhotoAuto: false,
       photos: PHOTOS.map(p => ({ ...p })), photosOrigine: [],

@@ -1812,6 +1812,19 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     if (!defile) { const d = barre.getBoundingClientRect().top - avant; if (Math.abs(d) > 1) window.scrollBy({ top: d, left: 0, behavior: 'instant' }); }
     if (defile) barre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   };
+  /* tri par prix croissant / décroissant (Jean-Luc, 2026-12-08) : réordonne les vignettes de chaque grille ; 2e clic = ordre d'origine */
+  let tri = '';
+  const trier = () => {
+    for (const b of barre.querySelectorAll('[data-tri]')) { const on = b.dataset.tri === tri; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    for (const g of zone.querySelectorAll('.cards')) {
+      const L = [...g.children]; if (!L.some(x => x.dataset.prix)) continue;
+      L.forEach((x, i) => { if (x.dataset.rang == null) x.dataset.rang = i; });
+      const px = x => x.dataset.prix ? +x.dataset.prix : null;
+      L.sort((a, b) => { if (!tri) return a.dataset.rang - b.dataset.rang; const x = px(a), y = px(b); if (x == null || y == null) return (x == null) - (y == null); return (tri === 'asc' ? x - y : y - x) || a.dataset.rang - b.dataset.rang; });
+      for (const x of L) g.appendChild(x);
+    }
+  };
+  barre.addEventListener('click', e => { const b = e.target.closest('[data-tri]'); if (!b) return; tri = tri === b.dataset.tri ? '' : b.dataset.tri; trier(); });
   zone.addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b || !(barre.contains(b) || vide?.contains(b))) return;
     const f = b.dataset.f; S.seuls = null;

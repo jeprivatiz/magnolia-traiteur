@@ -13,13 +13,13 @@ const DOSSIER = '/site/c/plateaux-repas/bols-kraft/';
 const PHOTOS = {
   plat: { src: DOSSIER + 'bol-kraft-plat-boeuf-riz.webp', alt: 'Exemple de présentation : plat chaud et riz dans un bol kraft' },
   poulet: { src: DOSSIER + 'bol-kraft-plat-poulet-riz.webp', alt: 'Bol kraft de poulet sauté aux poivrons et riz' },
-  salade: { src: DOSSIER + 'barquette-kraft-salade.webp', alt: 'Exemple de présentation : salade composée dans une barquette kraft' },
+  salade: { src: DOSSIER + 'bol-kraft-salade.webp', alt: 'Exemple de présentation : salade composée dans un bol kraft' },
   sac: { src: DOSSIER + 'sac-kraft-barquette.webp', alt: 'Barquette kraft à fenêtre glissée dans un sac kraft' },
 };
 
 /* « Livré dans … avec » : la suite de la phrase (couverts, serviette, pain…) est gardée telle quelle */
 const AVANT_LIVRE = 'Livré dans un plateau individuel fermé, avec ';
-const LIVRE_BOLS = 'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), le tout réuni dans un coffret kraft Magnolia avec la carte du menu, ';
+const LIVRE_BOLS = 'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), avec la carte du menu, ';
 const ANCIENNE_MENTION = 'Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats';
 
 /* photos génériques de plateaux à compartiments (pas une photo du plat) */
@@ -116,3 +116,25 @@ async function photoJourVolaille(store) {
 }
 module.exports.photoJourVolaille = photoJourVolaille;
 module.exports.PHOTO_JOUR = PHOTO_JOUR;
+
+/* Jean-Luc (2026-12-08) : « on n'a pas de coffret kraft Magnolia… on oublie l'histoire du sac » : plus de « coffret kraft Magnolia »
+   dans les textes des fiches (« …, avec la carte du menu, couverts… ») ; la photo de salade en barquette devient une salade en bol
+   kraft rond (Pexels 5112561). Une fois. */
+const COFFRET = /,? ?le tout (?:est )?réuni dans un coffret kraft Magnolia,? avec /g;
+const PHOTO_BARQUETTE = DOSSIER + 'barquette-kraft-salade.webp';
+const sansCoffretT = x => typeof x === 'string' ? x.replace(COFFRET, ', avec ') : Array.isArray(x) ? x.map(sansCoffretT) : x;
+async function sansCoffret(store) {
+  if (await store.get('_migr/plateauxSansCoffret')) return false;
+  const now = new Date().toISOString(); let n = 0;
+  for (const { id, data: p } of await store.list('produits')) {
+    const avant = JSON.stringify([p.sousPhoto, p.description, p.extrait, p.photos]);
+    if (!/coffret kraft Magnolia|barquette-kraft-salade/.test(avant)) continue;
+    const photos = (p.photos || []).map(ph => ph && ph.src === PHOTO_BARQUETTE ? { ...PHOTOS.salade } : ph);
+    await store.set('produits/' + id, { ...p, sousPhoto: sansCoffretT(p.sousPhoto), description: sansCoffretT(p.description), extrait: sansCoffretT(p.extrait), photos, updatedAt: now });
+    n++;
+  }
+  await store.set('_migr/plateauxSansCoffret', { at: now, n });
+  return n > 0;
+}
+module.exports.sansCoffret = sansCoffret;
+module.exports.sansCoffretT = sansCoffretT;
