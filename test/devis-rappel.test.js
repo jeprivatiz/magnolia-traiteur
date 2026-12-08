@@ -55,6 +55,17 @@ test('« Rappelez-moi » → commercial prévenu, bandeau « Le client demande �
     const apres = (await call('/api/admin/devis/' + id)).j;
     await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...apres, rappels: [], titre: 'Mariage' } });
     assert.equal((await call('/api/admin/actions/rappels')).j.length, 1);
+    // 💬 SMS tout prêt : un seul SMS, prénom du client, adresse du site
+    const D = require('../server/diffusion');
+    const pr = (await call('/api/admin/actions/rappel-sms/' + id)).j;
+    assert.match(pr.texte, /^Bonjour Sophie, /); assert.match(pr.texte, /magnoliatraiteur\.fr/); assert.match(pr.texte, /0611111111/, 'numéro du commercial pour répondre');
+    assert.equal(D.comptage(pr.texte).sms, 1, pr.texte + ' : ' + JSON.stringify(D.comptage(pr.texte)));
+    envois.length = 0;
+    const rs = await call('/api/admin/actions/rappel-sms/' + id, { method: 'POST', body: { texte: pr.texte } });
+    assert.equal(rs.status, 200, JSON.stringify(rs.j)); assert.equal(rs.j.sms, 1);
+    const smsC = envois.find(e => e.k === 'sms'); assert.equal(smsC?.to, '06 99 99 99 99'); assert.equal(smsC.content.match(/magnoliatraiteur\.fr/g).length, 1, 'adresse du site une seule fois');
+    assert.ok(JSON.stringify((await call('/api/admin/actions/historique-client/' + cl.j.id)).j.events).includes('SMS envoyé au client pour le rappeler'));
+    assert.equal((await call('/api/admin/actions/rappels')).j.length, 1, 'le SMS ne ferme pas la demande');
     // ✔ Rappelé
     assert.equal((await call('/api/admin/actions/rappel-traite/' + id, { method: 'POST' })).status, 200);
     assert.equal((await call('/api/admin/actions/rappels')).j.length, 0);

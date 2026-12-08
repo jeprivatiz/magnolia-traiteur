@@ -2194,7 +2194,7 @@ async function createApp(opts = {}) {
   const voitDoc = async (req, coll, id) => { const v = OPP.includes(coll) ? await visibles(req) : null; return !v || v[coll].has(id); };
   /* droits par écran, et opportunités des autres commerciaux introuvables par leur adresse */
   const ROUTES_DOC = [
-    [/^\/actions\/(?:rappel-traite|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
+    [/^\/actions\/(?:rappel-traite|rappel-sms|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
     [/^\/devis\/([^/]+)\/apercu/, 'devis'],
     [/^\/prepa\/([^/]+)/, 'devis'],
     [/^\/factures\/([^/]+)\/apercu/, 'factures'],
@@ -2532,6 +2532,44 @@ async function createApp(opts = {}) {
       out.push({ devisId: d.id, numero: d.numero, demandeId: d.demandeId || '', clientId: d.clientId || '', nom: nomPropre(cl?.nom || d.clientNom || '') || 'Client', societe: cl?.societe || '', tel: cl?.tel || '', at: r.at, commercial: d.commercial?.nom || '', ttcCents: totaux(d).ttcCents });
     }
     res.json(out.sort((a, b) => String(a.at).localeCompare(String(b.at))));
+  }));
+  /* « 💬 Envoyer un SMS » du bandeau rouge (Jean-Luc, 2026-12-08) : SMS tout prêt, UN seul SMS (≤ 160 caractères GSM), modifiable */
+  async function smsRappel(d, req) {
+    const cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
+    const R = (await cat.get()).reglages, lien = await lienSms().catch(() => 'magnoliatraiteur.fr');
+    const users = (await store.list('_users')).map(x => x.data).filter(Boolean);
+    const moi = users.find(u => u.email && String(u.email).toLowerCase() === String(req.ctx.email || '').toLowerCase());
+    const com = await commercialDuDevis(d);
+    const P = (R.alertes?.personnes || []).find(x => x.nom && nomCle(x.nom) === nomCle(req.ctx.name));
+    const telCom = String(moi?.portable || P?.tel || com?.tel || R.telephone || '').replace(/[^\d+]/g, '');
+    const qui = String(moi?.prenom || (req.ctx.name || '').split(' ')[0] || '').trim();
+    const prenom = DIF.prenomDe ? DIF.prenomDe(cl?.prenom || nomPropre(cl?.nom || d.clientNom || '')) : String(cl?.prenom || cl?.nom || '').split(' ')[0];
+    const fin = `${qui ? ' ' + qui : ''}${telCom ? ' ' + telCom : ''}\n${lien}`;
+    let t = `Bonjour${prenom ? ' ' + prenom : ''}, vous souhaitez un rappel pour votre devis. Je vous appelle maintenant ? Sinon, dites-moi quand.${fin}`;
+    if (DIF.comptage(DIF.versGsm(t)).sms > 1) t = `Bonjour${prenom ? ' ' + prenom : ''}, je vous appelle maintenant ? Sinon, dites-moi quand.${fin}`;
+    return { texte: DIF.versGsm(t), tel: cl?.tel || '', nom: nomPropre(cl?.nom || d.clientNom || '') || 'Client', lien };
+  }
+  A.get('/actions/rappel-sms/:id', wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Devis introuvable.' });
+    res.json(await smsRappel(d, req));
+  }));
+  A.post('/actions/rappel-sms/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Devis introuvable.' });
+    const p = await smsRappel(d, req);
+    if (!p.tel) return res.status(400).json({ error: 'Pas de téléphone sur la fiche du client.' });
+    const texte = DIF.versGsm(String(req.body?.texte || '').replace(/\r/g, '').trim()).slice(0, 600);
+    if (texte.length < 5) return res.status(400).json({ error: 'Écrivez le SMS.' });
+    const r = await brevo.sendSms({ to: p.tel, content: texte, tag: 'rappel-devis' });
+    if (r?.error) return res.status(502).json({ error: 'SMS refusé : ' + r.error });
+    const now = new Date().toISOString(), par = req.ctx.name || req.ctx.email || '';
+    const frais = await store.get('devis/' + d.id);
+    const i = (frais.rappels || []).findIndex(x => !x.traiteLe), rap = [...(frais.rappels || [])];
+    if (i >= 0) rap[i] = { ...rap[i], sms: [...(rap[i].sms || []), { at: now, texte, par }] };
+    else rap.push({ at: now, nom: p.nom, sms: [{ at: now, texte, par }], traiteLe: now, traitePar: par, smsSeul: true });
+    await store.set('devis/' + d.id, { ...frais, rappels: rap });
+    res.json({ ok: true, ...DIF.comptage(texte) });
   }));
   A.post('/actions/rappel-traite/:id', sameSite, wrap(async (req, res) => {
     const d = await store.get('devis/' + req.params.id);
@@ -3945,7 +3983,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (d.vuLe) add(d.vuLe, 'vu', `Le client a ouvert le devis ${num}`);
       for (const r of d.relances || []) { add(r.at, 'relance', `Relance : ${r.modele || ''}`.trim(), { detail: 'Devis ' + num, par: r.par }); lies.push([r.at, num, true]); }
       for (const m of d.commentaires || []) add(m.at, 'commentaire', `Commentaire du client sur le devis ${num}`, { detail: m.texte, lien: '#/devis/' + d.id });
-      for (const r of d.rappels || []) { add(r.at, 'rappel', `📞 Le client demande à être rappelé suite à son devis ${num}`, { lien: '#/devis/' + d.id }); if (r.traiteLe) add(r.traiteLe, 'appel', `✔ Client rappelé (devis ${num})`, { par: r.traitePar || '' }); }
+      for (const r of d.rappels || []) { if (!r.smsSeul) add(r.at, 'rappel', `📞 Le client demande à être rappelé suite à son devis ${num}`, { lien: '#/devis/' + d.id }); for (const x of r.sms || []) { add(x.at, 'sms', `SMS envoyé au client pour le rappeler (devis ${num})`, { detail: x.texte, par: x.par }); lies.push([x.at, num, true]); } if (r.traiteLe && !r.smsSeul) add(r.traiteLe, 'appel', `✔ Client rappelé (devis ${num})`, { par: r.traitePar || '' }); }
       if (d.signature) add(d.signature.at, 'signe', `Devis ${num} signé en ligne`, { detail: 'Signé par ' + (d.signature.nom || ''), montantCents: t.ttcCents, lien: d.token ? '/devis/' + d.token : '' });
       if (d.refuseLe) add(d.refuseLe, 'refus', `Devis ${num} refusé par le client`);
     }

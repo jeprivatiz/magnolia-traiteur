@@ -3789,15 +3789,44 @@
      bandeau rouge clignotant sur la fiche client, le Suivi client et le tableau de bord, jusqu'au « ✔ Rappelé » */
   function rappelsHtml(l, fiche) {
     if (!l?.length) return '';
-    return `<section class="rap-box" role="alert">${l.map(r => { const tel = String(r.tel || '').replace(/[^\d+]/g, ''); return `<div class="rap-l"><span class="rap-ic" aria-hidden="true">📞</span><div class="rap-t"><b>Le client demande à être rappelé</b><span>${fiche ? '' : `<b>${esc(r.nom || 'Client')}</b>${r.societe ? ' (' + esc(r.societe) + ')' : ''} · `}suite à son devis <a href="#/devis/${esc(r.devisId)}">${esc(r.numero || '')}</a>${r.ttcCents ? ' · ' + euros(r.ttcCents) + ' TTC' : ''}</span><small>Demandé le ${dateH(r.at)}${!fiche && r.commercial ? ' · commercial : ' + esc(r.commercial) : ''}</small></div><div class="rap-bs">${tel ? `<a class="rap-b" href="tel:${esc(tel)}">📞 Appeler ${esc(r.tel)}</a>` : ''}${!fiche && r.clientId ? `<a class="rap-b" href="#/clients/${esc(r.clientId)}">Voir la fiche</a>` : ''}<button type="button" class="rap-b ok" data-rappelok="${esc(r.devisId)}">✔ Rappelé</button></div></div>`; }).join('')}</section>`;
+    return `<section class="rap-box" role="alert">${l.map(r => { const tel = String(r.tel || '').replace(/[^\d+]/g, ''); return `<div class="rap-l"><span class="rap-ic" aria-hidden="true">📞</span><div class="rap-t"><b>Le client demande à être rappelé</b><span>${fiche ? '' : `<b>${esc(r.nom || 'Client')}</b>${r.societe ? ' (' + esc(r.societe) + ')' : ''} · `}suite à son devis <a href="#/devis/${esc(r.devisId)}">${esc(r.numero || '')}</a>${r.ttcCents ? ' · ' + euros(r.ttcCents) + ' TTC' : ''}</span><small>Demandé le ${dateH(r.at)}${!fiche && r.commercial ? ' · commercial : ' + esc(r.commercial) : ''}</small></div><div class="rap-bs">${tel ? `<a class="rap-b" href="tel:${esc(tel)}">📞 Appeler ${esc(r.tel)}</a>` : ''}${!fiche && r.clientId ? `<a class="rap-b" href="#/clients/${esc(r.clientId)}">Voir la fiche</a>` : ''}<button type="button" class="rap-b" data-rappelsms="${esc(r.devisId)}">💬 Envoyer un SMS</button><button type="button" class="rap-b ok" data-rappelok="${esc(r.devisId)}">✔ Rappelé</button></div></div>`; }).join('')}</section>`;
   }
   /* étiquette clignotante des cartes (Demandes de devis, Suivi client) avec Appeler + ✔ Rappelé */
   const devisRappel = (devisL, demandeId) => (devisL || []).find(v => v.demandeId === demandeId && (v.rappels || []).some(r => !r.traiteLe));
   function rapTag(v, tel) {
     if (!v) return '';
     const r = v.rappels.find(x => !x.traiteLe), t = String(tel || '').replace(/[^\d+]/g, '');
-    return `<div class="rap-tag"><span>📞 Le client demande à être rappelé <small>· devis ${esc(v.numero || '')} · ${dateH(r.at)}</small></span><span class="rap-tag-bs">${t ? `<a class="rap-b" href="tel:${esc(t)}">📞 Appeler</a>` : ''}<button type="button" class="rap-b ok" data-rappelok="${esc(v.id)}">✔ Rappelé</button></span></div>`;
+    return `<div class="rap-tag"><span>📞 Le client demande à être rappelé <small>· devis ${esc(v.numero || '')} · ${dateH(r.at)}</small></span><span class="rap-tag-bs">${t ? `<a class="rap-b" href="tel:${esc(t)}">📞 Appeler</a>` : ''}<button type="button" class="rap-b" data-rappelsms="${esc(v.id)}">💬 Envoyer un SMS</button><button type="button" class="rap-b ok" data-rappelok="${esc(v.id)}">✔ Rappelé</button></span></div>`;
   }
+  /* SMS au client qui demande à être rappelé : téléphone façon iPhone, texte tout prêt et modifiable, compteur (1 SMS = 160 caractères) */
+  const SMS_GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà', SMS_EXT = '^{}\\[~]|€';
+  const smsGsm = t => String(t || '').replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[\u00a0\u202f]/g, ' ').replace(/ç/g, 'c').replace(/[êë]/g, 'e').replace(/[îï]/g, 'i').replace(/[ôö]/g, 'o').replace(/û/g, 'u').replace(/â/g, 'a').replace(/[ÊË]/g, 'E').replace(/[ÎÏ]/g, 'I').replace(/Ô/g, 'O').replace(/[ÛÙ]/g, 'U').replace(/[ÂÀ]/g, 'A');
+  const rsCompte = t => { const x = [...smsGsm(t)], uni = x.some(c => !SMS_GSM.includes(c) && !SMS_EXT.includes(c)), car = uni ? x.length : x.reduce((n, c) => n + (SMS_EXT.includes(c) ? 2 : 1), 0), un = uni ? 70 : 160; return { car, un, sms: !car ? 0 : car <= un ? 1 : Math.ceil(car / (uni ? 67 : 153)), uni }; };
+  async function smsRappelFenetre(id) {
+    let p; try { p = await api(A + '/actions/rappel-sms/' + encodeURIComponent(id)); } catch (err) { return toast(err.message, true); }
+    if (!p.tel) return toast('Pas de numéro de téléphone sur la fiche du client.', true);
+    const m = document.createElement('div'); m.className = 'modal df-modal rs-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="rs-phone"><div class="rs-encoche"></div><div class="rs-tete"><span class="rs-av">${esc(initiales(p.nom))}</span><b>${esc(p.nom)}</b><small>${esc(p.tel)}</small></div>
+      <div class="rs-fil"><div class="rs-bulle" data-rsb></div><small class="rs-cpt" data-rscpt></small></div>
+      <div class="rs-saisie"><textarea rows="5" data-rst aria-label="Texte du SMS">${esc(p.texte)}</textarea></div>
+      <div class="rs-bs"><button type="button" class="btn ghost sm" data-x>Annuler</button><button type="button" class="btn sm rs-go" data-rsgo>💬 Envoyer le SMS</button></div></div>`;
+    document.body.appendChild(m);
+    const ta = $('[data-rst]', m), maj = () => { const c = rsCompte(ta.value); $('[data-rsb]', m).textContent = smsGsm(ta.value); const k = $('[data-rscpt]', m); k.textContent = `${c.car} / ${c.un} caractères · ${c.sms} SMS${c.sms > 1 ? ' (payé ' + c.sms + ' fois)' : ''}${c.uni ? ' · un emoji ou un signe spécial réduit à 70 caractères' : ''}`; k.classList.toggle('trop', c.sms > 1); };
+    maj(); ta.addEventListener('input', maj); setTimeout(() => ta.focus(), 50);
+    m.addEventListener('click', async e => {
+      if (e.target === m || e.target.closest('[data-x]')) return m.remove();
+      const go = e.target.closest('[data-rsgo]'); if (!go) return;
+      const c = rsCompte(ta.value);
+      if (c.sms > 1 && !confirm(`Ce message fait ${c.sms} SMS (payés ${c.sms} fois). L’envoyer quand même ?`)) return;
+      go.disabled = true; go.textContent = 'Envoi…';
+      try { await api(A + '/actions/rappel-sms/' + encodeURIComponent(id), { method: 'POST', body: { texte: ta.value } }); m.remove(); toast('SMS envoyé à ' + p.nom + '. Il est noté dans son historique.'); }
+      catch (err) { go.disabled = false; go.textContent = '💬 Envoyer le SMS'; toast(err.message, true); }
+    });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-rappelsms]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); smsRappelFenetre(b.dataset.rappelsms);
+  }, true);
   document.addEventListener('click', async e => {
     const b = e.target.closest?.('[data-rappelok]'); if (!b) return;
     e.preventDefault(); e.stopPropagation(); b.disabled = true;
