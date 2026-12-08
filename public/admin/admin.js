@@ -3934,7 +3934,7 @@
      en heures, minutes, secondes ; il tourne en direct et disparaît dès que le devis est envoyé */
   /* au-delà de 24 h, le compteur passe en jours (Jean-Luc, 2026-12-08 : « depuis 1 jour, 2 jours, 3 jours ») */
   const chronoTexte = (ms, court) => { const t = Math.max(0, Math.floor(ms / 1000)), j = Math.floor(t / 86400), h = Math.floor(t / 3600), m = String(Math.floor(t / 60) % 60).padStart(2, '0'), s = String(t % 60).padStart(2, '0');
-    if (j) return court ? `${j} j ${String(h % 24).padStart(2, '0')}:${m}` : `${j} jour${j > 1 ? 's' : ''} ${h % 24} h ${m} min`;
+    if (j) return court ? `${j} j ${String(h % 24).padStart(2, '0')}:${m}:${s}` : `${j} jour${j > 1 ? 's' : ''} ${h % 24} h ${m} min ${s} s`; /* secondes partout (Jean-Luc, 2026-12-08) */
     return court ? `${h}:${m}:${s}` : `${h} h ${m} min ${s} s`; };
   /* couleur des compteurs (Jean-Luc, 2026-12-08) : vert jusqu'à 48 h, fond rouge au-delà */
   const CHRONO_ROUGE_MS = 48 * 36e5, chronoCoul = ms => ms > CHRONO_ROUGE_MS ? 'rouge' : 'vert';
