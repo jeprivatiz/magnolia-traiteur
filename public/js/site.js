@@ -1355,6 +1355,25 @@
     catch (err) { msg.textContent = err.message; }
     occupe(lien, false);
   });
+  /* Mon espace › Mes informations : « ✏ Modifier mes coordonnées » (Jean-Luc 2026-12-08) → POST /api/client/coordonnees */
+  $$('[data-coord]').forEach(box => {
+    const f = $('[data-coord-form]', box), vue = $('[data-coord-vue]', box), btn = $('[data-coord-ouvrir]', box);
+    const ouvrir = on => { f.hidden = !on; vue.hidden = on; btn.hidden = on; if (on) f.prenom.focus(); };
+    btn.addEventListener('click', () => ouvrir(true));
+    if (new URLSearchParams(location.search).get('maj')) { const ok = document.createElement('p'); ok.className = 'esp-ok'; ok.textContent = '✓ Vos coordonnées sont enregistrées.'; vue.prepend(ok); history.replaceState(null, '', '/espace-client?o=infos'); }
+    $('[data-coord-annuler]', box).addEventListener('click', () => { f.reset(); $('[data-msg]', f).textContent = ''; ouvrir(false); });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const msg = $('[data-msg]', f);
+      if (!f.prenom.value.trim() || !f.nomFamille.value.trim()) { msg.textContent = 'Merci d’indiquer votre prénom et votre nom.'; return; }
+      occupe(f, true);
+      try {
+        const d = Object.fromEntries(['prenom', 'nomFamille', 'societe', 'tel', 'adresse', 'cp', 'ville'].map(k => [k, f[k].value]));
+        await post('/api/client/coordonnees', d);
+        location.replace('/espace-client?o=infos&maj=1');
+      } catch (err) { msg.textContent = err.message; occupe(f, false); }
+    });
+  });
   $$('[data-mdp]').forEach(f => f.addEventListener('submit', async e => {
     e.preventDefault();
     const msg = $('[data-msg]', f), p1 = f.password.value, p2 = f.password2.value;
