@@ -1406,7 +1406,7 @@ const LP_PLATEAUX = {
     surtitre: 'Pour vos équipes',
     titre: 'Le déjeuner de réunion, sans souci',
     texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, servi dans des bols kraft à couvercle transparent, livré avec couverts, serviette, condiments et la carte du menu.', 'Commande et paiement en ligne en quelques minutes, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
-    points: ['Livrés le matin, en caisses frigorifiques', 'Allergènes indiqués sur chaque plateau', 'Paiement en ligne, facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
+    points: ['Livrés le matin, en caisses frigorifiques', 'Allergènes indiqués sur notre site pour chaque plateau', 'Paiement en ligne, facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
     ['Où livrez-vous vos plateaux repas ?', 'À moins de 8 km de notre laboratoire de Villebon-sur-Yvette (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC, offerte dès 250 €. De 15 à 25 km : 29 € TTC, offerte dès 600 €. Au-delà de 25 km : sur devis, faites-nous une demande.'],
