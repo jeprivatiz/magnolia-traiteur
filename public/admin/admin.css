@@ -4792,3 +4792,22 @@ html.apd-ouvert, html.apd-ouvert body { overflow: hidden; }
 /* correctif (Jean-Luc, 2026-12-08) : le repère micro se répétait en motif dans certaines zones (cadre Relance) dont le style
    remet « background » à zéro ; il reste maintenant un seul rond dans le coin, partout */
 textarea:not([data-mic-propre]):not(.mic-cible){background-repeat:no-repeat !important;background-size:30px 30px !important;background-position:right 10px bottom 10px !important}
+/* Pavé « En discussion » au-dessus des lignes du devis (Jean-Luc, 2026-12-08) : même bleu que sur la carte du Suivi client */
+.dv-disc{background:#eaf2fd;border:1px solid #9cc0ec;border-left:5px solid #2f6fbf;border-radius:12px;padding:12px 16px;margin:0 0 16px;color:#17365d}
+.dv-disc-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dv-disc-h b{font-size:1.02rem;color:#17365d}
+.dv-disc-h small{color:#3d5f8a;background:#d5e5fa;border-radius:20px;padding:2px 9px;font-size:.78rem}
+.dv-disc-i{font-size:1.2rem}
+.dv-disc-add{margin-left:auto;background:#2f6fbf !important;border-color:#2f6fbf !important;color:#fff !important}
+.dv-disc-der{margin-top:8px;background:#fff;border:1px solid #c9dcf3;border-radius:9px;padding:9px 12px}
+.dv-disc-der p{margin:0 0 4px;white-space:pre-wrap;color:#1b2c40;line-height:1.45}
+.dv-disc-der small{color:#5a7495}
+p.dv-disc-der{color:#5a7495}
+.dv-disc-all{margin-top:8px}
+.dv-disc-all summary{cursor:pointer;color:#2f6fbf;font-weight:600;font-size:.9rem}
+.dv-disc-all ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.dv-disc-all li{background:#fff;border:1px solid #d6e4f5;border-radius:8px;padding:7px 11px}
+.dv-disc-all li small{color:#5a7495}
+.dv-disc-all li p{margin:3px 0 0;white-space:pre-wrap;color:#1b2c40}
+@media (prefers-color-scheme:dark){.dv-disc{background:#13243a;border-color:#2c4c75;color:#d8e6f7}.dv-disc-h b{color:#d8e6f7}.dv-disc-h small{background:#1f3a5c;color:#bcd3ef}.dv-disc-der,.dv-disc-all li{background:#0f1c2d;border-color:#2c4c75}.dv-disc-der p,.dv-disc-all li p{color:#e2ecf8}}
+@media (max-width:640px){.dv-disc{padding:10px 12px}.dv-disc-add{margin-left:0;width:100%}}
