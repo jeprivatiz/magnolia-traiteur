@@ -81,3 +81,29 @@ async function valence1990(store) {
   return n > 0;
 }
 module.exports.valence1990 = valence1990;
+
+/* Jean-Luc (2026-12-08) : « toutes les boissons pour les plateaux repas, Coca normal, Evian, eau pétillante et jus d'orange à 1,50 €
+   au lieu de 1 € ». Boissons SANS ALCOOL en supplément (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d'orange) : 1 € → 1,50 € TTC,
+   prix d'achat inchangés. Bières, bouteilles, boisson offerte du plateau de la semaine et boisson incluse du Prestige : inchangées. Une fois. */
+const softA150 = t => typeof t === 'string' ? t.replace(/(Boissons sans alcool en supplément\*\* : )1 € TTC/, '$11,50 € TTC').replace(/(boissons( sans alcool)? sont en supplément : )1 € TTC/i, '$11,50 € TTC') : t;
+async function softs150(store) {
+  if (await store.get('_migr/plateauxSofts150')) return false;
+  let n = 0;
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== 'plateaux-repas') continue;
+    let change = false;
+    const groupes = (p.groupes || []).map(g => {
+      if (g.id !== 'boisson' || !g.libre) return g;
+      const options = (g.options || []).map(o => (!/biere|asahi|tsingtao|kingfisher/i.test(o.id) && o.supCents === 100) ? (change = true, { ...o, supCents: 150 }) : o);
+      const aide = softA150(g.aide); if (aide !== g.aide) change = true;
+      return { ...g, options, aide };
+    });
+    const sousPhoto = (p.sousPhoto || []).map(softA150);
+    if (sousPhoto.some((l, i) => l !== p.sousPhoto[i])) change = true;
+    if (!change) continue;
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, updatedAt: new Date().toISOString() }); n++;
+  }
+  await store.set('_migr/plateauxSofts150', { at: new Date().toISOString(), n });
+  return n > 0;
+}
+module.exports.softs150 = softs150;

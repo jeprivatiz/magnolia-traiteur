@@ -1391,7 +1391,7 @@ const LP_PLATEAUX = {
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
-    ['Choisissez vos plateaux', 'Le plateau de la semaine, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons en supplément : 1 €.'],
+    ['Choisissez vos plateaux', 'Le plateau de la semaine, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons sans alcool en supplément : 1,50 €.'],
     ['Envoyez votre demande', 'Ajoutez vos plateaux à votre sélection et envoyez-la, la veille avant midi pour le lendemain. Vous recevez aussitôt votre devis.'],
     ['Nous livrons le matin', 'Vos plateaux arrivent dans le créneau choisi, entre 10 h et 11 h ou entre 11 h et 12 h, prêts à déguster, avec couverts, serviette et pain.'],
   ],
@@ -1414,7 +1414,7 @@ const LP_PLATEAUX = {
     ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, dans son bol kraft, couvercle retiré.'],
     ['Comment sont présentés les plateaux ?', 'Chaque plat a son bol kraft à couvercle transparent : l’entrée en bol de 500 ml, la viande ou le poisson en 500 ml, l’accompagnement en 750 ml, et le dessert dans une barquette kraft. Nous vous livrons le tout avec couverts, serviette, condiments et la carte du menu. Un vrai repas, loin du plateau de cantine.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 3 plateaux ou 100 € de commande. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
-    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1 € TTC (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange ou bière Heineken) et 2 € TTC la bière chinoise Tsingtao, avec nos plateaux chinois (Jardin de Canton et Panier de Bambou). Un petit pain de plus : 1 € TTC.'],
+    ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1,50 € TTC les boissons sans alcool (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange), 1 € TTC la bière Heineken et 2 € TTC la bière chinoise Tsingtao, avec nos plateaux chinois (Jardin de Canton et Panier de Bambou). Un petit pain de plus : 1 € TTC.'],
     ['Avez-vous des plateaux végétariens ou sans porc ?', 'Oui : le Jardin potager est végétarien, et aucun de nos plateaux froids ne contient de porc. Pour une allergie, appelez-nous : nous vous conseillons.'],
     ['Comment payer ?', 'Après votre demande, vous recevez votre devis par e-mail. Sous 800 € TTC, la commande se règle en une fois à la validation ; au-delà, un acompte de 50 % suffit.'],
   ],
