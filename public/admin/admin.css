@@ -4789,3 +4789,6 @@ textarea.mic-cible{background-image:none}
 .apd iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 html.apd-ouvert, html.apd-ouvert body { overflow: hidden; }
 @media (max-width: 560px) { .apd { padding: 0; } .apd-in { border-radius: 0; height: 100vh; height: 100dvh; } .apd-h .btn.ghost { display: none; } }
+/* correctif (Jean-Luc, 2026-12-08) : le repère micro se répétait en motif dans certaines zones (cadre Relance) dont le style
+   remet « background » à zéro ; il reste maintenant un seul rond dans le coin, partout */
+textarea:not([data-mic-propre]):not(.mic-cible){background-repeat:no-repeat !important;background-size:30px 30px !important;background-position:right 10px bottom 10px !important}
