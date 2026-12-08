@@ -1885,6 +1885,23 @@ async function createApp(opts = {}) {
     alerterEquipe(`Devis ${d.numero} ${accepte ? 'SIGNÉ' : 'refusé'} par le client`, `<p>Le devis ${esc(d.numero)} (${euros(t.ttcCents)} TTC) a été ${accepte ? 'signé en ligne par <b>' + esc(nom) + '</b>' : 'refusé'}.</p>${libre ? '<p><b>Aucun commercial ne l’a encore pris : la demande attend dans « Demandes de devis », il faut appeler le client (« Je prends ce client »).</b></p>' : ''}<p><a href="${SITE}/admin#/devis/${d.id}">Ouvrir</a></p>`, `Magnolia : devis ${d.numero} ${accepte ? 'signé' : 'refusé'}${libre ? ', client à appeler (Demandes de devis)' : ''}`).catch(() => {});
     res.json({ ok: true });
   }));
+  /* destinataire d'une alerte sur un devis : le commercial du devis (coordonnées à jour dans Équipe & activité), sinon null (→ alertes de l'équipe) */
+  async function commercialDuDevis(d) {
+    const R = (await cat.get()).reglages, P = (R.alertes?.personnes || []).filter(x => x.nom);
+    const c0 = d.commercial === null ? null : (d.commercial || P[0] || null);
+    const users = c0?.nom ? (await store.list('_users')).map(x => x.data).filter(u => u && !u.disabled) : [];
+    const memeNom = n => x => nomCle(x) === nomCle(n);
+    const uCom = c0?.nom ? users.find(u => nomCle(u.name) === nomCle(c0.nom)) : null;
+    return c0?.nom ? { nom: c0.nom, email: P.find(memeNom(c0.nom))?.email || c0.email || uCom?.email || '', tel: P.find(memeNom(c0.nom))?.tel || c0.tel || uCom?.portable || '' } : null;
+  }
+  async function prevenirCommercial(com, { sujet, html, sms, replyTo }) {
+    try {
+      if (com?.email || com?.tel) {
+        if (com.email) await brevo.sendEmail({ to: com.email, name: com.nom, replyTo: replyTo || undefined, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
+        if (com.tel) await brevo.sendSms({ to: com.tel, content: sms });
+      } else await alerterEquipe(sujet, html, sms);
+    } catch (e) { log.error?.(e); }
+  }
   /* commentaire laissé par le client sur son devis : gardé sur le devis et envoyé au commercial du devis (e-mail + SMS) */
   app.post('/api/devis/:token/commentaire', sameSite, json, wrap(async (req, res) => {
     if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
@@ -1897,24 +1914,35 @@ async function createApp(opts = {}) {
     const nom = nomPropre(cl?.nom || d.clientNom || '') || 'Le client';
     const now = new Date().toISOString();
     await store.set('devis/' + d.id, { ...d, commentaires: [...(d.commentaires || []), { at: now, texte, nom }] });
-    /* destinataire : le commercial du devis (coordonnées à jour dans Équipe & activité), sinon les alertes de l'équipe */
-    const R = (await cat.get()).reglages, P = (R.alertes?.personnes || []).filter(x => x.nom);
-    const c0 = d.commercial === null ? null : (d.commercial || P[0] || null);
-    const users = c0?.nom ? (await store.list('_users')).map(x => x.data).filter(u => u && !u.disabled) : [];
-    const memeNom = n => x => nomCle(x) === nomCle(n);
-    const uCom = c0?.nom ? users.find(u => nomCle(u.name) === nomCle(c0.nom)) : null;
-    const com = c0?.nom ? { nom: c0.nom, email: P.find(memeNom(c0.nom))?.email || c0.email || uCom?.email || '', tel: P.find(memeNom(c0.nom))?.tel || c0.tel || uCom?.portable || '' } : null;
+    const com = await commercialDuDevis(d);
     const t = totaux(d), lien = `${SITE}/admin#/devis/${d.id}`;
     const sujet = `Commentaire de ${nom} sur le devis ${d.numero}`;
     const html = `<p>Bonjour${com?.nom ? ' ' + esc(com.nom.split(' ')[0]) : ''},</p><p><b>${esc(nom)}</b>${cl?.societe ? ' (' + esc(cl.societe) + ')' : ''} a laissé un commentaire sur le devis <b>${esc(d.numero)}</b> (${euros(t.ttcCents)} TTC) :</p><blockquote style="border-left:3px solid #c9a45c;margin:12px 0;padding:8px 14px;background:#f7f3ea">${esc(texte).replace(/\n/g, '<br>')}</blockquote><p>${cl?.tel ? `Téléphone : <a href="tel:${esc(cl.tel.replace(/\s/g, ''))}">${esc(cl.tel)}</a><br>` : ''}${cl?.email ? `E-mail : <a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a><br>` : ''}<a href="${lien}">Ouvrir le devis dans le back-office</a></p>`;
     const court = texte.replace(/\s+/g, ' ');
     const sms = `Magnolia : ${nom} a commenté le devis ${d.numero} : « ${court.length > 200 ? court.slice(0, 197) + '…' : court} »${cl?.tel ? ' Tél. ' + cl.tel : ''}`;
-    try {
-      if (com?.email || com?.tel) {
-        if (com.email) await brevo.sendEmail({ to: com.email, name: com.nom, replyTo: cl?.email || undefined, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
-        if (com.tel) await brevo.sendSms({ to: com.tel, content: sms });
-      } else await alerterEquipe(sujet, html, sms);
-    } catch (e) { log.error?.(e); }
+    await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
+    res.json({ ok: true });
+  }));
+  /* « 📞 Rappelez-moi » sur la page du devis (Jean-Luc, 2026-12-08) : demande gardée sur le devis (rappels[]), bandeau rouge clignotant
+     « Le client demande à être rappelé » dans le back-office jusqu'au « ✔ Rappelé », et alerte au commercial du devis (e-mail + SMS) */
+  app.post('/api/devis/:token/rappel', sameSite, json, wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const d = await devisParToken(req.params.token);
+    if (!d || d.statut === 'brouillon') return res.status(404).json({ error: 'Devis introuvable.' });
+    const enCours = (d.rappels || []).find(r => !r.traiteLe);
+    if (enCours) return res.json({ ok: true, deja: true });
+    if ((d.rappels || []).length >= 30) return res.status(400).json({ error: 'Appelez-nous directement, merci.' });
+    const cl = await store.get('clients/' + d.clientId);
+    const nom = nomPropre(cl?.nom || d.clientNom || '') || 'Le client';
+    const now = new Date().toISOString();
+    await store.set('devis/' + d.id, { ...d, rappels: [...(d.rappels || []), { at: now, nom }] });
+    if (cl) await store.set('clients/' + cl.id, { ...cl, derniereActivite: now });
+    const com = await commercialDuDevis(d);
+    const t = totaux(d), lien = `${SITE}/admin#/clients/${d.clientId || ''}`;
+    const sujet = `📞 ${nom} demande à être rappelé(e) suite au devis ${d.numero}`;
+    const html = `<p>Bonjour${com?.nom ? ' ' + esc(com.nom.split(' ')[0]) : ''},</p><p><b style="color:#c0392b">${esc(nom)}${cl?.societe ? ' (' + esc(cl.societe) + ')' : ''} demande à être rappelé(e) suite à son devis ${esc(d.numero)}</b> (${euros(t.ttcCents)} TTC).</p><p>${cl?.tel ? `Téléphone : <a href="tel:${esc(cl.tel.replace(/\s/g, ''))}"><b>${esc(cl.tel)}</b></a><br>` : ''}${cl?.email ? `E-mail : <a href="mailto:${esc(cl.email)}">${esc(cl.email)}</a><br>` : ''}<a href="${lien}">Ouvrir sa fiche dans le back-office</a></p><p>Une fois le client rappelé, cliquez sur « ✔ Rappelé » sur sa fiche : le bandeau rouge disparaît.</p>`;
+    const sms = `Magnolia : ${nom} demande à être rappelé(e) suite au devis ${d.numero}.${cl?.tel ? ' Tél. ' + cl.tel : ''}`;
+    await prevenirCommercial(com, { sujet, html, sms, replyTo: cl?.email });
     res.json({ ok: true });
   }));
   app.get('/facture/:token', wrap(async (req, res, next) => {
@@ -2166,7 +2194,7 @@ async function createApp(opts = {}) {
   const voitDoc = async (req, coll, id) => { const v = OPP.includes(coll) ? await visibles(req) : null; return !v || v[coll].has(id); };
   /* droits par écran, et opportunités des autres commerciaux introuvables par leur adresse */
   const ROUTES_DOC = [
-    [/^\/actions\/(?:envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
+    [/^\/actions\/(?:rappel-traite|envoyer-devis|envoyer-paiement|paiement-devis|relancer|relance-modeles|dupliquer-devis|facture-depuis-devis|reglement-devis)\/([^/]+)/, 'devis'],
     [/^\/devis\/([^/]+)\/apercu/, 'devis'],
     [/^\/prepa\/([^/]+)/, 'devis'],
     [/^\/factures\/([^/]+)\/apercu/, 'factures'],
@@ -2494,6 +2522,24 @@ async function createApp(opts = {}) {
   /* supprimer des produits cochés dans le catalogue (Jean-Luc 2026-11-25) : fiches gardées dans un lot pour « Annuler »,
      pierre tombale pour qu'elles ne reviennent jamais (redémarrage, reprises) ; retirées des incontournables de l'accueil */
   /* ordre des prestations d'une rubrique (Jean-Luc, 2026-12-04) : position 1, 2, 3… enregistrée dans ordres[rubrique] de chaque fiche */
+  /* « Le client demande à être rappelé » (Jean-Luc, 2026-12-08) : demandes en attente, puis « ✔ Rappelé » */
+  A.get('/actions/rappels', wrap(async (req, res) => {
+    const vis = await visibles(req);
+    const dv = (await store.list('devis')).map(x => x.data).filter(d => d && (d.rappels || []).some(r => !r.traiteLe) && (!vis || vis.devis.has(d.id)));
+    const out = [];
+    for (const d of dv) {
+      const r = d.rappels.find(x => !x.traiteLe), cl = d.clientId ? await store.get('clients/' + d.clientId) : null;
+      out.push({ devisId: d.id, numero: d.numero, demandeId: d.demandeId || '', clientId: d.clientId || '', nom: nomPropre(cl?.nom || d.clientNom || '') || 'Client', societe: cl?.societe || '', tel: cl?.tel || '', at: r.at, commercial: d.commercial?.nom || '', ttcCents: totaux(d).ttcCents });
+    }
+    res.json(out.sort((a, b) => String(a.at).localeCompare(String(b.at))));
+  }));
+  A.post('/actions/rappel-traite/:id', sameSite, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Devis introuvable.' });
+    const now = new Date().toISOString(), par = req.ctx.name || req.ctx.email || '';
+    await store.set('devis/' + d.id, { ...d, rappels: (d.rappels || []).map(r => r.traiteLe ? r : { ...r, traiteLe: now, traitePar: par }) });
+    res.json({ ok: true });
+  }));
   A.post('/actions/ordre-rubrique', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const r = String(req.body?.rubrique || '');
     if (!/^[\w-]{1,80}$/.test(r) || !(await store.get('rubriques/' + r))) return res.status(400).json({ error: 'Rubrique inconnue.' });
@@ -2821,6 +2867,7 @@ async function createApp(opts = {}) {
       if (before) { if (before.modele) data.modele = true; else delete data.modele; } /* ⭐ Modèle : changé seulement par son bouton (un devis ouvert avant ne l'efface pas) */
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (!data.photosDevis.masque && !data.photosDevis.choix.length) delete data.photosDevis; } /* photos sous le devis (2026-12-02) */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
+      if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
     if (coll === 'demandes' && before) {
@@ -3898,6 +3945,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       if (d.vuLe) add(d.vuLe, 'vu', `Le client a ouvert le devis ${num}`);
       for (const r of d.relances || []) { add(r.at, 'relance', `Relance : ${r.modele || ''}`.trim(), { detail: 'Devis ' + num, par: r.par }); lies.push([r.at, num, true]); }
       for (const m of d.commentaires || []) add(m.at, 'commentaire', `Commentaire du client sur le devis ${num}`, { detail: m.texte, lien: '#/devis/' + d.id });
+      for (const r of d.rappels || []) { add(r.at, 'rappel', `📞 Le client demande à être rappelé suite à son devis ${num}`, { lien: '#/devis/' + d.id }); if (r.traiteLe) add(r.traiteLe, 'appel', `✔ Client rappelé (devis ${num})`, { par: r.traitePar || '' }); }
       if (d.signature) add(d.signature.at, 'signe', `Devis ${num} signé en ligne`, { detail: 'Signé par ' + (d.signature.nom || ''), montantCents: t.ttcCents, lien: d.token ? '/devis/' + d.token : '' });
       if (d.refuseLe) add(d.refuseLe, 'refus', `Devis ${num} refusé par le client`);
     }
@@ -3950,7 +3998,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       historique: affaires.length ? { ...HIST.resumeClient(affaires), affaires: affaires.map(a => ({ id: a.id, statut: a.statut, evenement: a.evenement, age: a.age, dateEvt: a.dateEvt, accepteLe: a.accepteLe, refuseLe: a.refuseLe, invites: a.invites, lieu: a.lieu, montantHtCents: a.montantHtCents, margeHtCents: a.margeHtCents, facture: a.facture, source: a.source, commercial: a.commercial, motif: a.motif })) } : null,
       rdv: rdv.filter(r => r.clientId === c.id && r.type).sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure)),
       demandes: demandes.map(d => ({ id: d.id, ref: d.ref, statut: d.statut, type: d.type, evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial || '', canal: SRC.canalDemande(d, c) })),
-      devis: devisL.map(d => ({ id: d.id, numero: d.numero, statut: d.statut, ttcCents: totaux(d).ttcCents, token: d.statut !== 'brouillon' ? d.token : '', evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial?.nom || '' })),
+      devis: devisL.map(d => ({ id: d.id, numero: d.numero, statut: d.statut, rappel: (d.rappels || []).find(r => !r.traiteLe) || null, ttcCents: totaux(d).ttcCents, token: d.statut !== 'brouillon' ? d.token : '', evenement: d.evenement, createdAt: d.createdAt, commercial: d.commercial?.nom || '' })),
       factures: facts.map(f => { const e = FAC.etat(f); return { id: f.id, numero: f.numero, type: f.type, totalCents: f.totalCents, regleCents: e.regleCents, resteCents: e.resteCents, nbReglements: e.reglements.length, payee: e.payee, annulee: !!f.annuleeParAvoir, archivee: !!f.archivee, payeeLe: f.payeeLe, moyen: f.moyen }; }),
       resume: { signeCents: signes.reduce((s2, d) => s2 + totaux(d).ttcCents, 0), regleCents: facts.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((s2, f) => s2 + FAC.etat(f).regleCents, 0), aEncaisserCents: facts.filter(f => f.type !== 'avoir' && !f.annuleeParAvoir).reduce((s2, f) => s2 + FAC.etat(f).resteCents, 0), nbDevis: devisL.length, nbSignes: signes.length, nbDemandes: demandes.filter(d => d.type !== 'contact').length },
     });

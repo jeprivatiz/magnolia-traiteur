@@ -1950,7 +1950,8 @@
   const eurosRond = c => c == null ? '—' : Math.round(c / 100).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' €';
   async function dashboard() {
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
-    const [s, blogE] = await Promise.all([api(A + '/stats' + (SV.o ? '?com=' + encodeURIComponent(SV.o) : '')), peut('site') ? api(A + '/blog/etat').catch(() => null) : null]);
+    const [s, blogE, rap0] = await Promise.all([api(A + '/stats' + (SV.o ? '?com=' + encodeURIComponent(SV.o) : '')), peut('site') ? api(A + '/blog/etat').catch(() => null) : null, api(A + '/actions/rappels').catch(() => [])]);
+    const rap = !SV.o ? rap0 : rap0.filter(r => SV.o === '—' ? !r.commercial : r.commercial === SV.o);
     cache.nouvelles = s.nouvellesTous;
     const noms = s.commerciaux || [];
     if (SV.o && SV.o !== '—' && !noms.includes(SV.o)) noms.push(SV.o);
@@ -1981,6 +1982,7 @@
     const evts = s.prochains.map(p => `<li><a class="db-row" href="#/demandes/${p.id}">${jour(p.date)}<span class="db-t"><b>${esc(p.nom)}</b><small>${esc([p.type, p.ville, p.invites ? p.invites + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span><span class="db-r">${p.montantCents ? `<b>${eurosRond(p.montantCents)}</b>` : ''}<span class="pill st-${p.statut}">${STATUTS[p.statut]}</span></span></a></li>`).join('');
     const relances = s.aRelancer.sort((a, b) => b.jours - a.jours).map(d => `<li><a class="db-row" href="#/devis/${d.id}"><span class="db-jours${d.jours >= 7 ? ' chaud' : ''}"><b>${d.jours}</b>j</span><span class="db-t"><b>${esc(d.client || '—')}</b><small>${esc(d.numero)} · envoyé le ${dateFr(d.envoyeLe, { day: 'numeric', month: 'short' })}${!SV.o && d.commercial ? ' · ' + esc(d.commercial) : ''}</small></span><span class="db-r"><b>${eurosRond(d.montantCents)}</b><span class="db-go">Relancer ${ico('arrow')}</span></span></a></li>`).join('');
     return `<div class="db">
+      ${rappelsHtml(rap)}
       <section class="db-hero">
         <div class="db-hero-in">
           <p class="db-jour">${esc(auj)}</p>
@@ -3781,14 +3783,27 @@
     const nRel = Math.max(0, relances.filter(r => r.envoi && (!d.reactiveeLe || String(r.at) > d.reactiveeLe)).length);
     return { d, dv, main, envoyeLe, nRel, envoyePar, relances, late, last, montant, cat, at, estime: !main, com: String(d.commercial || main?.commercial?.nom || '').trim() };
   }
+  /* « Le client demande à être rappelé » (Jean-Luc, 2026-12-08) : bouton « 📞 Rappelez-moi » de la page du devis →
+     bandeau rouge clignotant sur la fiche client, le Suivi client et le tableau de bord, jusqu'au « ✔ Rappelé » */
+  function rappelsHtml(l, fiche) {
+    if (!l?.length) return '';
+    return `<section class="rap-box" role="alert">${l.map(r => { const tel = String(r.tel || '').replace(/[^\d+]/g, ''); return `<div class="rap-l"><span class="rap-ic" aria-hidden="true">📞</span><div class="rap-t"><b>Le client demande à être rappelé</b><span>${fiche ? '' : `<b>${esc(r.nom || 'Client')}</b>${r.societe ? ' (' + esc(r.societe) + ')' : ''} · `}suite à son devis <a href="#/devis/${esc(r.devisId)}">${esc(r.numero || '')}</a>${r.ttcCents ? ' · ' + euros(r.ttcCents) + ' TTC' : ''}</span><small>Demandé le ${dateH(r.at)}${!fiche && r.commercial ? ' · commercial : ' + esc(r.commercial) : ''}</small></div><div class="rap-bs">${tel ? `<a class="rap-b" href="tel:${esc(tel)}">📞 Appeler ${esc(r.tel)}</a>` : ''}${!fiche && r.clientId ? `<a class="rap-b" href="#/clients/${esc(r.clientId)}">Voir la fiche</a>` : ''}<button type="button" class="rap-b ok" data-rappelok="${esc(r.devisId)}">✔ Rappelé</button></div></div>`; }).join('')}</section>`;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-rappelok]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); b.disabled = true;
+    try { await api(A + '/actions/rappel-traite/' + encodeURIComponent(b.dataset.rappelok), { method: 'POST' }); toast('C’est noté : client rappelé.'); render(); }
+    catch (err) { b.disabled = false; toast(err.message, true); }
+  }, true);
   async function suivi() {
-    const [dem, devisL, eq, cl, fac, R, prods] = await Promise.all([api(A + '/demandes'), api(A + '/devis'), api(A + '/actions/equipe').catch(() => []), api(A + '/clients?vue=actifs').catch(() => []), api(A + '/factures').catch(() => []), cache.R ? Promise.resolve(cache.R) : api(A + '/site').catch(() => ({})), cache.produits || api(A + '/produits').catch(() => null)]);
+    const [dem, devisL, eq, cl, fac, R, prods, rap] = await Promise.all([api(A + '/demandes'), api(A + '/devis'), api(A + '/actions/equipe').catch(() => []), api(A + '/clients?vue=actifs').catch(() => []), api(A + '/factures').catch(() => []), cache.R ? Promise.resolve(cache.R) : api(A + '/site').catch(() => ({})), cache.produits || api(A + '/produits').catch(() => null), api(A + '/actions/rappels').catch(() => [])]);
     if (prods) cache.produits = prods;
     cache.devisL = devisL; cache.equipe = eq.filter(u => !u.desactive); cache.R = cache.R || R;
     cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     return page('Suivi client', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
+      ${rappelsHtml(rap)}
       <div class="cf-box"><label class="cf-lab" for="cfQ">Retrouver un client et tout son historique</label><div class="cf-in"><input id="cfQ" type="search" data-cf autocomplete="off" placeholder="🔍 Nom, prénom, téléphone, e-mail, société ou n° de devis…" aria-label="Rechercher un client"><div class="cf-res" id="cfRes" hidden></div></div></div>
       <div id="qs"></div>`);
   }
@@ -3991,7 +4006,9 @@
     const quand = e.date ? dateFr(e.date, { day: 'numeric', month: 'short', year: 'numeric' }) : 'date à définir', src = canalDe(o.main) || canalDe(o.d);
     /* Carte rangée en 4 colonnes titrées (Jean-Luc, 2026-12-01) : Client · Événement · Suivi · Montant, puis la frise (inchangée),
        l'alerte éventuelle et une seule rangée de boutons en bas. Sur iPhone les colonnes passent les unes sous les autres. */
-    return `<article class="qs-card qs-v2${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}" data-open="${o.d.id}">
+    const rap = (o.dv || []).some(x => (x.rappels || []).some(r => !r.traiteLe));
+    return `<article class="qs-card qs-v2${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}${rap ? ' rap' : ''}" data-open="${o.d.id}">
+      ${rap ? '<div class="rap-tag">📞 Le client demande à être rappelé</div>' : ''}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${badge(o)}
@@ -5996,7 +6013,7 @@
   /* ---------- fiche client : coordonnées + tout l'historique en frise (comme un CRM) ---------- */
   const HTYPES = {
     demande: ['📥', 'Demande', 'dem'], statut: ['➜', 'Étape', 'st'], devis: ['📄', 'Devis', 'dv'], envoi: ['📨', 'Envoi', 'dv'], vu: ['👁', 'Vu', 'dv'], relance: ['🔔', 'Relance', 'msg'],
-    signe: ['✍', 'Signature', 'ok'], commentaire: ['💬', 'Commentaire client', 'msg'], refus: ['✕', 'Refus', 'ko'], facture: ['🧾', 'Facture', 'pay'], paiement: ['💶', 'Règlement', 'ok'], email: ['✉', 'E-mail', 'msg'], sms: ['💬', 'SMS', 'msg'],
+    signe: ['✍', 'Signature', 'ok'], commentaire: ['💬', 'Commentaire client', 'msg'], rappel: ['📞', 'Demande de rappel', 'note'], refus: ['✕', 'Refus', 'ko'], facture: ['🧾', 'Facture', 'pay'], paiement: ['💶', 'Règlement', 'ok'], email: ['✉', 'E-mail', 'msg'], sms: ['💬', 'SMS', 'msg'],
     appel: ['📞', 'Appel', 'note'], note: ['🗒', 'Note', 'note'], rdv: ['📅', 'Rendez-vous', 'note'], client: ['👤', 'Client', 'st'],
     affaire: ['🛍', 'Commande (ancien CRM)', 'crm'], factureTl: ['🧾', 'Facture (ancien CRM)', 'crm'], affairePerdue: ['✕', 'Affaire perdue (ancien CRM)', 'crm'],
   };
@@ -6123,6 +6140,7 @@
     return page(esc(c.nom || 'Client'), `<a class="btn ghost" href="#/suivi">← Suivi client</a><button type="button" class="btn hc-editbtn" data-hedit>✏ Modifier la fiche</button><button type="button" class="btn ghost hc-rdvbtn" data-hrdv>📞 Programmer un appel / une visio</button><button class="btn anc-btn" data-newdvanc>📂 Partir d’un ancien devis</button><button class="btn" data-newdv>+ Devis pour ce client</button>`, `
       <section class="box hc-edit" id="hcEdit"${/[?&]edit=1/.test(location.hash) ? '' : ' hidden'}><div class="hc-th"><h2>✏ Modifier la fiche de ${esc(c.nom || 'ce client')}</h2><button type="button" class="lnk" data-hcancel>Fermer</button></div><p class="muted sm">Corrigez ce qui a changé (nom, téléphone, e-mail, adresse…) puis « Enregistrer ». Les demandes et le suivi client sont mis à jour en même temps.</p><form id="cf">${formClient(c)}<div class="row"><button class="btn">Enregistrer la fiche</button><button type="button" class="btn ghost" data-hcancel>Annuler</button></div></form></section>
       ${formRdv(c)}
+      ${rappelsHtml(h.devis.filter(x => x.rappel).map(x => ({ devisId: x.id, numero: x.numero, at: x.rappel.at, ttcCents: x.ttcCents, tel: c.tel })), true)}
       <section class="box hc-head"><div class="hc-who"><span class="qs-av hc-av">${esc(initiales(c.nom))}</span><div><div class="hc-nm">${esc(c.nom || '—')} <button type="button" class="hc-pen" data-hedit title="Modifier la fiche" aria-label="Modifier la fiche">✏</button></div>${c.societe ? `<div class="hc-co">${c.entrepriseId ? `<a class="hc-ent" href="#/clients/entreprises/${esc(c.entrepriseId)}" title="Ouvrir la fiche de l’entreprise">🏢 ${esc(c.societe)} ›</a>` : esc(c.societe)}${c.fonction ? ' · ' + esc(c.fonction) : ''}</div>` : c.fonction ? `<div class="hc-co">${esc(c.fonction)}</div>` : ''}
         <div class="hc-ct">${tel ? `<a class="qs-pill" href="tel:${esc(tel)}" data-happel>📞 ${esc(c.tel)}</a>` : ''}${c.email ? `<a class="qs-pill" href="mailto:${esc(c.email)}">✉ ${esc(c.email)}</a>` : ''}</div>
         ${an ? `<div class="hc-anniv${an.dans <= 14 ? ' bientot' : ''}">🎂 Né(e) le ${dateFr(c.naissance, { day: 'numeric', month: 'long', year: 'numeric' })} · ${an.age - (an.dans ? 1 : 0)} ans · ${an.dans === 0 ? '<b>anniversaire aujourd’hui !</b>' : an.dans <= 14 ? `<b>anniversaire dans ${an.dans} jour${an.dans > 1 ? 's' : ''}</b>` : 'anniversaire le ' + dateFr(an.date, { day: 'numeric', month: 'long' })}${an.dans <= 14 ? ` <button type="button" class="qs-pill" data-anniv="${esc(c.id)}" data-canal="email">✉ Souhaiter par e-mail</button><button type="button" class="qs-pill" data-anniv="${esc(c.id)}" data-canal="sms">💬 par SMS</button>` : ''}</div>` : `<div class="hc-since"><button type="button" class="lnk" data-hedit>🎂 Ajouter sa date de naissance</button></div>`}<div class="hc-since">Client depuis le ${dateFr(c.creeLe || h.events[h.events.length - 1]?.at)}${coms.length ? ' · suivi par ' + esc(coms.join(', ')) : ''}</div><div class="hc-since hc-src">${canalDe(c) ? `${pillSource(canalDe(c))}${(() => { const a = [...new Set((h.demandes || []).filter(d => d.type !== 'contact').map(d => d.canal).filter(x => x && x !== canalDe(c)))]; return a.length ? ` <small class="muted">puis aussi : ${esc(a.join(', '))}</small>` : ''; })()}` : '<button type="button" class="lnk" data-hedit>🧭 Indiquer l’origine du contact (Site, Bouche à oreille…)</button>'}</div>${c.source === 'import CRM' || c.consentement ? `<div class="hc-since hc-cons">${c.source === 'import CRM' ? '📥 Repris du fichier clients de l’ancien CRM' : '✓ Client existant'}${c.consentement ? ` · accepte nos ${[c.consentement.email && !c.desinscrit?.email ? 'e-mails' : '', c.consentement.sms && !c.desinscrit?.sms ? 'SMS' : ''].filter(Boolean).join(' et ') || '—'}` : ''}${c.desinscrit?.email || c.desinscrit?.sms ? ` · <b>désinscrit des ${[c.desinscrit.email ? 'e-mails' : '', c.desinscrit.sms ? 'SMS' : ''].filter(Boolean).join(' et ')}</b>` : ''}${c.caCrmCents ? ` · déjà commandé (ancien CRM) : ${euros(c.caCrmCents)}` : ''}${c.derniereCommande ? ` · dernière commande le ${dateFr(c.derniereCommande)}` : ''}</div>` : ''}</div></div>
