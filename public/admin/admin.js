@@ -4147,18 +4147,33 @@
       </div>
       ${frise(o)}${obsCarte(o)}${SV.rsv === o.d.id ? formReserver(o) : ''}${SV.rel?.id === o.d.id ? formRelance(o) : ''}${SV.refus === o.d.id ? formRefus(o) : ''}
       ${o.late ? `<div class="qs-alert"><b>⚠ Plus de ${o.envoyeLe ? DELAI_RELANCE_H : 24} h sans nouvelles.</b> <span>${o.envoyeLe ? `Rappelez ${esc(first || 'ce client')} ou relancez-le.` : `La demande de ${esc(first || 'ce client')} attend son devis.`}</span><span class="sp"></span>${tel ? `<a class="qs-pill dark" href="tel:${esc(tel)}" data-qappel="${o.d.id}">📞 Appeler</a>` : ''}${o.envoyeLe && c.email ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="mail">✉ Relancer par e-mail</button>` : ''}${o.envoyeLe && tel ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="sms">💬 Relancer par SMS</button>` : ''}${o.envoyeLe ? '' : `<button class="qs-pill dark" type="button" data-qdevis="${o.d.id}">✎ Préparer le devis</button>`}<button class="qs-pill" type="button" data-qfait="${o.d.id}">✓ Relance faite (noter)</button></div>` : ''}
-      <div class="qs-foot"><div class="qs-info">${o.d.notes ? `<div class="qs-note">📝 ${esc(String(o.d.notes).slice(0, 140))}</div>` : ''}</div><div class="qs-acts">${o.late ? '' : icons}${o.main && o.d.statut !== 'refuse' ? `<a class="qs-back qs-mod" href="#/devis/${esc(o.main.id)}?lignes=1" title="Ouvrir directement les lignes du devis">✏️ Modifier le devis</a>` : ''}${['refuse', 'reserve', 'termine'].includes(o.d.statut) ? `<button class="qs-back" type="button" data-qback="${o.d.id}" title="Remettre dans les opportunités en cours">${o.d.statut === 'refuse' ? '↺ Réactiver la fiche' : '↺ Remettre en cours'}</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? `<a class="qs-back" href="/devis/${esc(o.main.token)}" target="_blank" title="Le devis tel que le client le voit">${o.main.statut === 'accepte' ? '✍️' : '📨'} ${esc(nomDevis(o))}${o.main.statut === 'accepte' ? ' · signé' : ''}</a>` : ''}${!o.main && !['refuse', 'termine'].includes(o.d.statut) ? `<button class="qs-back anc-q" type="button" data-qanc="${o.d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${o.d.clientId ? `<a class="qs-back" href="#/clients/${esc(o.d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}<button class="qs-open" type="button" data-qopen="${o.d.id}">${o.cat === 'draft' ? 'Terminer' : 'Ouvrir'}</button></div></div>
+      <div class="qs-foot"><div class="qs-info">${o.d.notes ? `<div class="qs-note">📝 ${esc(String(o.d.notes).slice(0, 140))}</div>` : ''}</div><div class="qs-acts">${o.late ? '' : icons}${o.main && o.d.statut !== 'refuse' ? `<a class="qs-back qs-mod" href="#/devis/${esc(o.main.id)}?lignes=1" title="Ouvrir directement les lignes du devis">✏️ Modifier le devis</a>` : ''}${['refuse', 'reserve', 'termine'].includes(o.d.statut) ? `<button class="qs-back" type="button" data-qback="${o.d.id}" title="Remettre dans les opportunités en cours">${o.d.statut === 'refuse' ? '↺ Réactiver la fiche' : '↺ Remettre en cours'}</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? boutonsDevis(o) : ''}${!o.main && !['refuse', 'termine'].includes(o.d.statut) ? `<button class="qs-back anc-q" type="button" data-qanc="${o.d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${o.d.clientId ? `<a class="qs-back" href="#/clients/${esc(o.d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}<button class="qs-open" type="button" data-qopen="${o.d.id}">${o.cat === 'draft' ? 'Terminer' : 'Ouvrir'}</button></div></div>
     </article>`;
   }
   /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : fenêtre ouverte au clic sur « En discussion » ;
      observation écrite ou dictée (micro 🎤 de la case), puis rappel proposé tout prêt pour l'agenda du commercial */
   /* sous la frise : la dernière note « En discussion » (bleu-vert) et la dernière note « Accord client » (or), chacune cliquable */
   /* qui a fait le devis envoyé (Jean-Luc, 2026-12-08) : « Devis IA », « Devis Romain »… sinon « Devis commercial » */
-  function nomDevis(o) {
-    const e = (o.main?.envois || []).at(-1);
-    if (e?.ia) return 'Devis IA';
-    const n = String(e?.par || o.com || '').trim().split(/\s+/)[0];
-    return n ? 'Devis ' + n : 'Devis commercial';
+  /* puis (Jean-Luc, 2026-12-08) : le 1er bouton = le 1er devis reçu par le client (« Devis IA »), qui ne bouge plus ;
+     chaque commercial qui modifie et RENVOIE le devis ajoute un bouton « Devis Prénom NOM » (sa dernière version envoyée).
+     Chaque bouton ouvre la copie figée de l'envoi dans la fenêtre d'aperçu ; envois d'avant le 8/12 sans copie = devis actuel. */
+  function boutonsDevis(o) {
+    const m = o.main, E = m.envois || [], signe = m.statut === 'accepte';
+    const qui = e => e.ia ? 'IA' : String(e.par || o.com || '').trim();
+    const nom = e => e.ia ? 'Devis IA' : qui(e) ? 'Devis ' + qui(e) : 'Devis commercial';
+    const choix = E.length ? [0] : [];
+    for (let i = 1; i < E.length; i++) {
+      const k = choix.findIndex((j, n) => n > 0 && qui(E[j]) === qui(E[i]));
+      if (k > 0) choix[k] = i; else choix.push(i);
+    }
+    if (!choix.length) return `<a class="qs-back" href="/devis/${esc(m.token)}" target="_blank" title="Le devis tel que le client le voit">${signe ? '✍️' : '📨'} ${esc(nom({ par: o.com }))}${signe ? ' · signé' : ''}</a>`;
+    const der = Math.max(...choix);
+    return choix.map((i, n) => {
+      const e = E[i], t = n > 0 && qui(e) === qui(E[0]) ? nom(e) + ' (modifié)' : nom(e), s = signe && i === der;
+      const quand = new Date(e.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return e.version ? `<a class="qs-back${n ? ' qs-ver' : ''}" href="${A}/devis/${esc(m.id)}/apercu?envoi=${i}" data-apercudoc="${esc(t)} · envoyé le ${esc(quand)}" title="Le devis tel que le client l’a reçu le ${esc(quand)}">${s ? '✍️' : '📨'} ${esc(t)}${s ? ' · signé' : ''}</a>`
+        : `<a class="qs-back${n ? ' qs-ver' : ''}" href="/devis/${esc(m.token)}" target="_blank" title="Envoyé le ${esc(quand)} · version non gardée : ouvre le devis actuel">${s ? '✍️' : '📨'} ${esc(t)}${s ? ' · signé' : ''}</a>`;
+    }).join('');
   }
   function obsCarte(o) {
     const l = o.d.observations || [], et = y => y.etape === 'accord' ? 'accord' : 'discussion';

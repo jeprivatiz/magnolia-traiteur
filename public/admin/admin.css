@@ -4830,6 +4830,7 @@ html.apd-ouvert, html.apd-ouvert body { overflow: hidden; }
 /* correctif (Jean-Luc, 2026-12-08) : le repère micro se répétait en motif dans certaines zones (cadre Relance) dont le style
    remet « background » à zéro ; il reste maintenant un seul rond dans le coin, partout */
 textarea:not([data-mic-propre]):not(.mic-cible){background-repeat:no-repeat !important;background-size:30px 30px !important;background-position:right 10px bottom 10px !important}
+.qs-back.qs-ver{border-color:#c9a45c;background:#fbf6ea;font-weight:600}
 /* Pavé « En discussion » au-dessus des lignes du devis (Jean-Luc, 2026-12-08) : même bleu que sur la carte du Suivi client */
 .dv-disc{background:#eaf2fd;border:1px solid #9cc0ec;border-left:5px solid #2f6fbf;border-radius:12px;padding:12px 16px;margin:0 0 16px;color:#17365d}
 .dv-disc-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
