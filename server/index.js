@@ -1815,7 +1815,9 @@ async function createApp(opts = {}) {
     if (!data.prenom || !data.nomFamille) return res.status(400).json({ error: 'Merci d’indiquer votre prénom et votre nom.' });
     if (data.tel && !normTel(data.tel)?.ok) return res.status(400).json({ error: 'Ce numéro de téléphone ne semble pas valide.' });
     nomsClient(data, before); ficheClientNette(data, before);
-    const ETIQ = { nom: 'Nom', societe: 'Société', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville' };
+    /* prénom et nom comparés case par case : « Jean » → « Jean-Luc » peut laisser le « Prénom NOM » complet identique
+       (fiche « Jean-Luc BERNARD » mais case Prénom « Jean ») : sans ça, rien n'était enregistré (Jean-Luc, 2026-12-08) */
+    const ETIQ = { prenom: 'Prénom', nomFamille: 'Nom', societe: 'Société', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville' };
     const chg = Object.keys(ETIQ).filter(k => String(data[k] ?? '') !== String(before[k] ?? ''));
     if (!chg.length) return res.json({ ok: true, rien: true });
     const now = new Date().toISOString();
