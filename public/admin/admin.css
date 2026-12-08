@@ -4873,3 +4873,4 @@ p.dv-disc-der{color:#5a7495}
 .ap-cr summary { cursor: pointer; }
 .ap-cr p { margin: 8px 0 0; padding: 8px 10px; background: #fff; border-radius: 8px; border: 1px solid #ecd9ac; color: #333; font-size: .93rem; }
 @media (max-width: 640px) { .ap-mic { flex-basis: 60px; } .ap-act { flex-wrap: wrap; } .ap-go { width: 100%; } }
+.mg-box .mg-sous { color: var(--rouge, #b3261e); font-weight: 600; }
