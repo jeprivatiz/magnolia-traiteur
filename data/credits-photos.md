@@ -88,3 +88,9 @@ Photos Pexels (licence Pexels : usage commercial gratuit, sans attribution oblig
 - Stéphanie de Campos, directrice administrative : Pexels 38375445 (femme brune en blazer, recadrée, noir et blanc) → public/site/equipe/stephanie-de-campos.webp
 - Liam Bernard, président : Pexels 30522891 (jeune homme en veste sombre, recadré, noir et blanc) → public/site/equipe/liam-bernard.webp
 Remplaçables dans Back-office › Photos & textes du site › « La maison : vos interlocuteurs ».
+
+## Paëlla végétarienne (2026-12-08)
+| Où | Photo | Source | Auteur | Licence |
+| --- | --- | --- | --- | --- |
+| Fiche `/saveurs-du-monde/paella-vegetarienne`, photo 1 (public/site/c/paella-vegetarienne/paella-legumes-1.webp, recadrée sans les convives ni la boisson) | Paëlla de légumes (poivrons, courgettes, aubergines, petits pois) | https://commons.wikimedia.org/wiki/File:Paella_de_verduras_o_arroz_viudo.jpg | Avicentegil | CC BY-SA 4.0 (crédit affiché en bas de la fiche) |
+| Même fiche, photo 2 (paella-legumes-2.webp) | Paëlla de légumes aux champignons et asperges | https://commons.wikimedia.org/wiki/File:Paella_de_verdures_-_Ca_Els_Bellesos.jpg | Francesc Fort | CC BY-SA 4.0 (crédit affiché en bas de la fiche) |
