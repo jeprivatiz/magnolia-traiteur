@@ -233,4 +233,32 @@ async function emballagePlateau(store) {
   await store.set('_migr/fichesEmballage460', { at: new Date().toISOString(), faits });
   return faits;
 }
-module.exports = { emballagePlateau, ficheEstimee, appliquer, SLUGS, NOTE, TAUX };
+/* Jean-Luc (2026-12-08) : avec les bols kraft, « le tout nous revient à 2,10 € au niveau des couverts, des plateaux, du sac »
+   (au lieu de 4,60 € HT). Toutes les fiches techniques de plateaux à 4,60 € passent à 2,10 € HT, SAUF le plateau de fruits de mer
+   (plateau polyester + glace, emballage à part). Les prix d'achat qui comptaient l'ancien emballage baissent de 2,50 € HT
+   (2,75 € TTC) : ceux calculés « matière + emballage » et les plateaux indien / népalais (PR « sans perte »). Un prix d'achat
+   tapé à la main autrement n'est pas touché. Prix de vente inchangés. Avant/après gardés dans le drapeau. Une fois. */
+const SANS_EMBALLAGE_KRAFT = ['plateau-fruits-de-mer-pour-2'];
+async function emballageBolsKraft(store) {
+  if (await store.get('_migr/fichesEmballage210')) return [];
+  const FT = require('./fiches-techniques');
+  const ecart = FT.EMBALLAGE_ANCIEN - FT.EMBALLAGE_PLATEAU, faits = [], now = new Date().toISOString();
+  const sansPerte = { 'plateau-repas-palais-de-jaipur': 3141, 'plateau-repas-saveurs-de-katmandou': 3439 };
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!FT.estPlateau(p) || SANS_EMBALLAGE_KRAFT.includes(id)) continue;
+    const f = await store.get('fichesTechniques/' + id), ligne = { id, coutAvant: p.coutCents ?? null };
+    if (f && f.emballageCents === FT.EMBALLAGE_ANCIEN) {
+      await store.set('fichesTechniques/' + id, { ...f, emballageCents: FT.EMBALLAGE_PLATEAU, majLe: now });
+      ligne.fiche = true;
+      const tva = +(p.tva ?? 10) || 10, k = 1 + tva / 100, matiere = FT.calculs(f, p).matiere;
+      if (p.coutCents != null && Math.abs(p.coutCents - Math.round((matiere + FT.EMBALLAGE_ANCIEN) * k)) <= 1)
+        ligne.coutApres = Math.round((matiere + FT.EMBALLAGE_PLATEAU) * k);
+    }
+    if (ligne.coutApres == null && sansPerte[id] === p.coutCents) ligne.coutApres = p.coutCents - Math.round(ecart * 1.1);
+    if (ligne.coutApres != null) await store.set('produits/' + id, { ...p, coutCents: ligne.coutApres, updatedAt: now });
+    if (ligne.fiche || ligne.coutApres != null) faits.push(ligne);
+  }
+  await store.set('_migr/fichesEmballage210', { at: now, faits });
+  return faits;
+}
+module.exports = { emballagePlateau, emballageBolsKraft, ficheEstimee, appliquer, SLUGS, NOTE, TAUX };

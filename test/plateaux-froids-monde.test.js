@@ -97,7 +97,7 @@ test('page Plateaux repas : boutons chauds / froids, drapeaux, fiches techniques
 
 test('emballage de chaque plateau = plateau 4 € + couverts 0,60 € HT, remplace l’ancien chiffre une fois', async () => {
   const FE = require('../server/fiches-estimations'), FT = require('../server/fiches-techniques');
-  assert.equal(FT.EMBALLAGE_PLATEAU, 460);
+  assert.equal(FT.EMBALLAGE_PLATEAU, 210, 'bols kraft + sac + couverts, 2026-12-08');
   const d = M.PLATEAUX[0], db = new Map();
   const store = { get: async k => db.get(k), set: async (k, v) => { db.set(k, v); }, list: async c => [...db].filter(([k]) => k.startsWith(c + '/')).map(([k, data]) => ({ id: k.slice(c.length + 1), data })) };
   db.set('produits/' + d.slug, { slug: d.slug, rubrique: 'plateaux-repas', unite: 'plateau', coutCents: Math.round(M.coutHt(d, 150) * 1.1) });
@@ -106,8 +106,8 @@ test('emballage de chaque plateau = plateau 4 € + couverts 0,60 € HT, rempla
   db.set('fichesTechniques/plateau-repas-prestige', { elements: [], emballageCents: 160 });
   db.set('produits/glacons', { slug: 'glacons', rubrique: 'boissons', unite: 'paquet' });
   assert.deepEqual((await FE.emballagePlateau(store)).sort(), [d.slug, 'plateau-repas-prestige'].sort());
-  assert.equal(db.get('fichesTechniques/' + d.slug).emballageCents, 460);
-  assert.equal(db.get('fichesTechniques/plateau-repas-prestige').emballageCents, 460);
+  assert.equal(db.get('fichesTechniques/' + d.slug).emballageCents, FT.EMBALLAGE_PLATEAU);
+  assert.equal(db.get('fichesTechniques/plateau-repas-prestige').emballageCents, FT.EMBALLAGE_PLATEAU);
   assert.equal(db.get('produits/' + d.slug).coutCents, Math.round(M.coutHt(d) * 1.1), 'prix d’achat recalculé');
   assert.equal(db.get('produits/plateau-repas-prestige').coutCents, 2700, 'prix d’achat des autres plateaux inchangé');
   db.get('fichesTechniques/' + d.slug).emballageCents = 300;
@@ -130,4 +130,27 @@ test('Soleil des îles : fondant au chocolat retiré, accras en premier ; halal 
   assert.equal(db.get('produits/plateau-repas-case-creole').halal, undefined);
   db.set('produits/plateau-repas-soleil-accras', { ...db.get('produits/plateau-repas-soleil-accras'), halal: false });
   assert.deepEqual(await M.halalPlateaux(store), [], 'jamais remis');
+});
+
+test('bols kraft (2026-12-08) : emballage 4,60 € → 2,10 € HT, prix d’achat calculés baissés, fruits de mer et prix tapés gardés, une fois', async () => {
+  const FE = require('../server/fiches-estimations'), FT = require('../server/fiches-techniques');
+  const d = M.PLATEAUX[0], db = new Map();
+  const store = { get: async k => db.get(k), set: async (k, v) => { db.set(k, v); }, list: async c => [...db].filter(([k]) => k.startsWith(c + '/')).map(([k, data]) => ({ id: k.slice(c.length + 1), data })) };
+  const f = M.ficheTechnique(d, 460), mat = FT.calculs(f, {}).matiere;
+  db.set('produits/' + d.slug, { slug: d.slug, rubrique: 'plateaux-repas', unite: 'plateau', tva: 10, coutCents: Math.round((mat + 460) * 1.1) });
+  db.set('fichesTechniques/' + d.slug, f);
+  db.set('produits/plateau-repas-prestige', { slug: 'plateau-repas-prestige', rubrique: 'plateaux-repas', unite: 'plateau', coutCents: 2700 });
+  db.set('fichesTechniques/plateau-repas-prestige', { elements: [], emballageCents: 460 });
+  db.set('produits/plateau-repas-palais-de-jaipur', { slug: 'plateau-repas-palais-de-jaipur', rubrique: 'plateaux-repas', unite: 'plateau', coutCents: 3141 });
+  db.set('produits/plateau-fruits-de-mer-pour-2', { slug: 'plateau-fruits-de-mer-pour-2', rubrique: 'plateaux-repas', unite: 'plateau', coutCents: 5300 });
+  db.set('fichesTechniques/plateau-fruits-de-mer-pour-2', { elements: [], emballageCents: 460 });
+  const faits = await FE.emballageBolsKraft(store);
+  assert.equal(faits.length, 3);
+  assert.equal(db.get('fichesTechniques/' + d.slug).emballageCents, 210);
+  assert.equal(db.get('produits/' + d.slug).coutCents, Math.round((mat + 210) * 1.1));
+  assert.equal(db.get('fichesTechniques/plateau-repas-prestige').emballageCents, 210);
+  assert.equal(db.get('produits/plateau-repas-prestige').coutCents, 2700, 'prix d’achat tapé gardé');
+  assert.equal(db.get('produits/plateau-repas-palais-de-jaipur').coutCents, 3141 - 275);
+  assert.equal(db.get('fichesTechniques/plateau-fruits-de-mer-pour-2').emballageCents, 460, 'fruits de mer : emballage à part');
+  assert.deepEqual(await FE.emballageBolsKraft(store), [], 'une seule fois');
 });

@@ -10,8 +10,10 @@
 const { esc, titreTexte } = require('./util');
 
 const RUBRIQUE = 'plateaux-repas';
-/* emballage de chaque plateau (Jean-Luc, 2026-12-02) : le plateau 4,00 € HT + les couverts 0,60 € HT = 4,60 € HT */
-const PLATEAU_HT = 400, COUVERTS_HT = 60, EMBALLAGE_PLATEAU = PLATEAU_HT + COUVERTS_HT;
+/* emballage de chaque plateau : depuis le passage aux bols kraft (Jean-Luc, 2026-12-08), bols + sac + couverts = 2,10 € HT
+   en tout (avant, 2026-12-02 : plateau 4,00 € HT + couverts 0,60 € HT = 4,60 € HT, gardé dans EMBALLAGE_ANCIEN).
+   Le plateau de fruits de mer (plateau polyester + glace) n'est pas en bols kraft : son emballage reste à part. */
+const PLATEAU_HT = 150, COUVERTS_HT = 60, EMBALLAGE_PLATEAU = PLATEAU_HT + COUVERTS_HT, EMBALLAGE_ANCIEN = 460;
 const UNITES = ['g', 'kg', 'ml', 'cl', 'l', 'pièce'];
 /* unité de la quantité → [unité du prix, quantité convertie dans l'unité du prix] */
 const BASE = { g: ['kg', 1 / 1000], kg: ['kg', 1], ml: ['l', 1 / 1000], cl: ['l', 1 / 100], l: ['l', 1], 'pièce': ['pièce', 1] };
@@ -179,7 +181,7 @@ function pagesFiche({ p, f, R = {}, cuisine = false }) {
     return `<tr class="gr${ce.auChoix && !ce.compte ? ' nc' : ''}"><td colspan="3">${esc(e.titre ? e.titre + ' · ' : '')}${esc(e.nom || '')}${ce.auChoix ? (ce.compte ? ' <small>✓ compté (le choix le plus cher)</small>' : ' <small>non compté</small>') : ''}</td><td class="n">${eu(ce.cout)}</td></tr>` + L.map(i => { const c = coutIngredient(i); return `<tr><td>${esc(i.nom)}</td><td class="n">${qteTxt(i)}</td><td class="n">${i.prixCents == null ? '<span class="vd">à compléter</span>' : `${eu(i.prixCents)} / ${esc(parUnite(i.unite))}`}</td><td class="n">${c == null ? '—' : eu(c)}</td></tr>`; }).join('');
   }).join('')}
     <tr class="tot"><td colspan="3">Coût matière${C.auChoix ? ' <small>(pour chaque choix, le plus cher est compté)</small>' : ''}</td><td class="n">${eu(C.matiere)}</td></tr>
-    <tr class="tot2"><td colspan="3">Emballage : plateau et couverts</td><td class="n">${f.emballageCents != null ? eu(C.emballage) : '<span class="vd">à compléter</span>'}</td></tr>
+    <tr class="tot2"><td colspan="3">Emballage : bols kraft, sac et couverts</td><td class="n">${f.emballageCents != null ? eu(C.emballage) : '<span class="vd">à compléter</span>'}</td></tr>
     <tr class="tot2"><td colspan="3">Main d’œuvre${f.moMinutes != null && f.tauxHoraireCents != null ? ` (${nb(f.moMinutes)} min à ${eu(f.tauxHoraireCents)} / h)` : ''}</td><td class="n">${f.moMinutes != null && f.tauxHoraireCents != null ? eu(C.mo) : '<span class="vd">à compléter</span>'}</td></tr>
     <tr class="tot"><td colspan="3">Prix de revient du plateau</td><td class="n">${eu(C.revient)}</td></tr></tbody></table>`;
 
@@ -330,4 +332,4 @@ if (IOS) { var a = document.getElementById('aideIos'); if (a) a.hidden = false; 
 </body></html>`;
 }
 
-module.exports = { PLATEAU_HT, COUVERTS_HT, EMBALLAGE_PLATEAU, RUBRIQUE, UNITES, BASE, parUnite, estPlateau, coutIngredient, calculs, preRemplir, nette, documentHtml, decouper };
+module.exports = { PLATEAU_HT, COUVERTS_HT, EMBALLAGE_PLATEAU, EMBALLAGE_ANCIEN, RUBRIQUE, UNITES, BASE, parUnite, estPlateau, coutIngredient, calculs, preRemplir, nette, documentHtml, decouper };

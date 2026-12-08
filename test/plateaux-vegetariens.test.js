@@ -50,7 +50,7 @@ test('page Plateaux repas : les 6 plateaux en vente, filtre Végétarien, fiche 
     assert.match((await call('/plateaux-repas/plateau-repas-maharani')).j, /2 minutes/);
     assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
     const ft = (await call('/api/admin/fiches-techniques/plateau-repas-portofino')).j;
-    assert.equal(ft.fiche.emballageCents, 460);
+    assert.equal(ft.fiche.emballageCents, require("../server/fiches-techniques").EMBALLAGE_PLATEAU);
     assert.match(ft.fiche.estimee, /à vérifier/);
     assert.equal(ft.fiche.elements.length, 4);
     const p = (await call('/api/admin/produits/plateau-repas-portofino')).j;
