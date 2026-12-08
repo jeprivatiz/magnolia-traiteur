@@ -1,4 +1,4 @@
-name: TEMP chercher photos paella végétarienne
+name: TEMP télécharger photos paella végétarienne
 on:
   push:
     branches: [claude/project-thread-0dwdw7]
@@ -6,62 +6,16 @@ on:
 permissions:
   contents: write
 jobs:
-  chercher:
+  dl:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Recherche
-        run: |
-          mkdir -p tmp-paella && cd tmp-paella
+      - run: |
+          mkdir -p tmp-paella/hd && cd tmp-paella/hd
           UA="Mozilla/5.0 (magnolia-recuperation)"
-          for q in "vegetable paella" "vegetarian paella" "paella de verduras" "paella verdura" "paella vegana"; do
-            curl -sSL -A "$UA" "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$q")&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=500" >> commons.jsonl || true
-            echo >> commons.jsonl
-            curl -sSL -A "$UA" "https://api.openverse.org/v1/images/?q=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$q")&license_type=commercial,modification&page_size=30" >> openverse.jsonl || true
-            echo >> openverse.jsonl
-          done
-          curl -sSL -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36" "https://www.pexels.com/search/vegetable%20paella/" -o pexels.html || true
-          grep -o 'images.pexels.com/photos/[0-9]*' pexels.html | sort -u > pexels-ids.txt || true
-          wc -c *
-      - name: Vignettes
-        run: |
-          cd tmp-paella
-          python3 - <<'PY'
-          import json, urllib.request, os
-          os.makedirs('v', exist_ok=True)
-          vus=set(); n=0
-          def get(u, f):
-            try:
-              r=urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent':'Mozilla/5.0 (magnolia-recuperation)'}), timeout=20)
-              open(f,'wb').write(r.read()); return True
-            except Exception as e: print('échec', u, e); return False
-          lignes=[]
-          for l in open('commons.jsonl'):
-            l=l.strip()
-            if not l: continue
-            try: d=json.loads(l)
-            except: continue
-            for p in (d.get('query',{}).get('pages',{}) or {}).values():
-              ii=(p.get('imageinfo') or [{}])[0]; t=p['title']
-              if t in vus or not ii.get('thumburl'): continue
-              vus.add(t); n+=1; f=f'v/c{n:02d}.jpg'
-              m=ii.get('extmetadata',{})
-              if get(ii['thumburl'], f): lignes.append({'f':f,'titre':t,'url':ii.get('url'),'page':ii.get('descriptionurl'),'w':ii.get('width'),'h':ii.get('height'),'licence':m.get('LicenseShortName',{}).get('value'),'auteur':m.get('Artist',{}).get('value','')[:200]})
-          for l in open('openverse.jsonl'):
-            l=l.strip()
-            if not l: continue
-            try: d=json.loads(l)
-            except: continue
-            for r in d.get('results',[]):
-              if r['url'] in vus or r.get('source')=='wikimedia': continue
-              vus.add(r['url']); n+=1; f=f'v/o{n:02d}.jpg'
-              if get(r.get('thumbnail') or r['url'], f): lignes.append({'f':f,'titre':r.get('title'),'url':r['url'],'page':r.get('foreign_landing_url'),'w':r.get('width'),'h':r.get('height'),'licence':(r.get('license') or '')+' '+(r.get('license_version') or ''),'auteur':r.get('creator'),'source':r.get('source')})
-          json.dump(lignes, open('liste.json','w'), ensure_ascii=False, indent=1)
-          print(len(lignes))
-          PY
-          rm -f commons.jsonl openverse.jsonl pexels.html
-      - name: Enregistrer
-        run: |
-          git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
-          git add tmp-paella; git commit -m "TEMP recherche photos paella végétarienne" && git push
+          curl -fsSL -A "$UA" -o c59.jpg "https://upload.wikimedia.org/wikipedia/commons/2/24/Paella_de_verduras_o_arroz_viudo.jpg"
+          curl -fsSL -A "$UA" -o c31.jpg "https://upload.wikimedia.org/wikipedia/commons/5/52/Paella_de_verdures_-_Ca_Els_Bellesos.jpg"
+          ls -la
+          cd ../..; git config user.name "magnolia-bot"; git config user.email "magnolia-bot@users.noreply.github.com"
+          git add tmp-paella; git commit -m "TEMP photos HD paella végétarienne" && git push
