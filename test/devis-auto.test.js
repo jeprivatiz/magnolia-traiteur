@@ -79,6 +79,7 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.ok(envois.includes('envoyé par l’IA à Alice'), 'alerte équipe');
     assert.ok(envois.includes('0658226969') || envois.includes('06 58 22 69 69') || envois.includes('33658226969'), 'SMS au 06 58 22 69 69');
     assert.ok(envois.includes('devis envoyé par l\'IA. Alice'), 'texte du SMS');
+    assert.ok(/devis envoyé par l'IA. Alice[^"]*Devis : http[^"]*\/devis\//.test(envois), 'lien du devis dans le SMS de l’équipe');
 
     /* « Voir ce que le client a reçu » (2026-12-08) : le vrai e-mail du devis (habillé Magnolia) et le SMS d'Alice ;
        Bruno (incomplet) a reçu l'accusé « revient vers vous » ; rien de l'équipe */
