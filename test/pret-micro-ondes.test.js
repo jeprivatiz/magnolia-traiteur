@@ -66,7 +66,7 @@ test('contrat envoyé → signé en ligne → appareil figé → pose → retour
     r = await call(`/api/admin/micro-ondes/${p.id}/etape`, { method: 'POST', body: { etape: 'retour', date: '2027-03-01', etat: 'bon état', memeAppareil: true } });
     assert.equal(r.j.pret.statut, 'restitue');
     const L = await call('/api/admin/micro-ondes');
-    assert.equal(L.j.prets.length, 1); assert.equal(L.j.commandesMin, 5);
+    assert.equal(L.j.prets.length, 1); assert.equal(L.j.commandesMin, 10);
     assert.equal((await call(`/api/admin/micro-ondes/${p.id}`, { method: 'DELETE' })).status, 400);
     assert.equal((await call('/pret-micro-ondes/' + 'x'.repeat(24), { anonyme: true })).status, 404);
   } finally { srv.close(); }

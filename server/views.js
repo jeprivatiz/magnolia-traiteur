@@ -1388,7 +1388,7 @@ const LP_PLATEAUX = {
     ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain, chacun dans son bol kraft : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes, en remuant à mi-chauffe.'],
     /* Jean-Luc (2026-12-02) : à la place de la caisse réfrigérée, montrer qu'il n'y a pas que du français */
     ['🌍', 'Le tour du monde à midi', 'Pas que du français : chinois, libanais, antillais, indien… Changez de saveurs chaque jour avec nos plateaux du monde.'],
-    ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
+    ['🎁', 'Micro-ondes offert', 'Après 10 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
   ],
   etapes: [
     ['Choisissez vos plateaux', 'Le plateau de la semaine, ou l’un de nos plateaux repas : à composer, froids ou avec un plat chaud à réchauffer. Boissons sans alcool en supplément : 1,50 €.'],
@@ -1570,11 +1570,11 @@ function pagePlateaux(c, r) {
   /* logos des entreprises clientes sous la bande défilante orange (Jean-Luc, 2026-11-30 : la page s'adresse aux entreprises) */
   /* Jean-Luc (2026-12-01) : arriver plus vite aux plateaux : petit rappel des zones de livraison juste avant le plateau du jour
      (lien vers la carte), puis plateaux ; avis entreprises, puis « Pourquoi Magnolia » collé à la carte des zones, sous les plateaux */
-  /* Jean-Luc (2026-12-01) : deux pavés juste avant « Nos coffrets à partager » : micro-ondes prêté après 5 commandes, caisse réfrigérée à 15 € */
+  /* Jean-Luc (2026-12-01) : deux pavés juste avant « Nos coffrets à partager » : micro-ondes prêté après 10 commandes (Jean-Luc 2026-12-08, avant 5), caisse réfrigérée à 15 € */
   const pavesPlus = `<div class="lpp-plus">
     <article class="lpp-off"><div class="lpp-off-v"><img src="/site/c/plateaux-repas/micro-ondes-pret.webp" alt="Micro-ondes blanc posé sur un plan de travail" loading="lazy" width="1200" height="900"><span class="lpp-off-b">Offert</span></div>
       <div class="lpp-off-t"><p class="eyebrow">Clients fidèles</p><h2>Un micro-ondes offert chez vous</h2>
-      <p>Après 5 commandes de plateaux repas, nous installons <b>gratuitement</b> un micro-ondes dans vos locaux, si vous le souhaitez : pratique pour nos plats à réchauffer.</p>
+      <p>Après 10 commandes de plateaux repas, nous installons <b>gratuitement</b> un micro-ondes dans vos locaux, si vous le souhaitez : pratique pour nos plats à réchauffer.</p>
       <p>Il reste chez vous tant que vous commandez. Sans commande pendant 3 mois, nous passons simplement le récupérer : chaque nouvelle commande repousse ce délai.</p>
       <ul class="ent-ok"><li>Prêt gratuit, sans engagement</li><li>Installé et repris par nos livreurs</li></ul>
       <p class="lpp-off-a"><a class="lnk" href="tel:${esc(tel)}">Demandez-le au ${esc(R.telephone || '')} ${icon.arrow}</a></p></div></article></div>`; /* caisse réfrigérée retirée de la page (Jean-Luc, 2026-12-02 : « ils le verront bien assez vite » ; elle reste proposée sur la fiche de chaque plateau) */
