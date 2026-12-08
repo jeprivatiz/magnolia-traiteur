@@ -1213,9 +1213,9 @@ const LANDINGS = {
     sections: true,
     buffetsCle: 'veg-formules', // « Nos buffets et cocktails végétariens » en tête, comme « Nos buffets » des spécialités
     composer: 'vegetarien', // « Nous composons votre buffet végétarien ou végan » (server/composer.js)
-    /* fond « moisson » (Jean-Luc, 2026-12-07 : agriculteur sur son tracteur, moisson, noir et blanc, ralenti, « des produits de la terre »),
-       même mécanique que la mer de /grand-large ; sources data/credits-videos-moisson.md */
-    mer: { video: '/site/v/vegetarien/fond-moisson.mp4', tel: '/site/v/vegetarien/fond-moisson-tel.mp4', poster: '/site/v/vegetarien/fond-moisson.jpg', classe: 'page-moisson' },
+    /* fond « champ de blé » (Jean-Luc, 2026-12-08 : à la place de la vidéo du tracteur, un champ de blé en noir et blanc ; avant : moisson du 2026-12-07),
+       même mécanique que la mer de /grand-large ; sources data/credits-videos-ble.md */
+    mer: { video: '/site/v/vegetarien/fond-ble.mp4', tel: '/site/v/vegetarien/fond-ble-tel.mp4', poster: '/site/v/vegetarien/fond-ble.jpg', classe: 'page-moisson' },
     logos: 'Particuliers et entreprises : ils nous font confiance',
     chiffres: [['800', 'prestations par an'], ['4,9/5', 'sur Google'], ['7 j/7', 'livraison en Île-de-France'], ['{n}', 'recettes sans viande ni poisson']],
     regimes: true, // boutons « Végan uniquement / Végétarien / Les deux » au-dessus des spécialités
