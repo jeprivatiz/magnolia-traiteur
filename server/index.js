@@ -4493,6 +4493,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
      des fiches qui n'en ont pas = prix de vente ÷ (1 + pct %) — les prix d'achat déjà tapés ne changent jamais */
   /* prix d'achat de toute une catégorie : prix d'achat HT = prix de vente HT − pct % (même TVA des deux côtés, gardé en TTC dans coutCents).
      Le pourcentage est tapé dans le back-office : il n'est jamais écrit dans le code. Prix de vente inchangés. */
+  /* prix d'achat manquant tapé depuis le point d'exclamation rouge de la marge (server/achat-manquant.js) */
+  A.post('/actions/achat-manquant', sameSite, json, peut('prix'), wrap(async (req, res) => {
+    const r = await require('./achat-manquant').appliquer(store, req.body || {});
+    if (r.error) return res.status(400).json({ error: r.error });
+    cat.invalidate(); audit(req.ctx, 'prix d’achat saisi depuis la marge', 'produits', String(req.body?.nom || '').slice(0, 80) + ' · ' + String(req.body?.achatHt || '') + ' € HT');
+    res.json(r);
+  }));
   A.post('/actions/achats/categorie', sameSite, json, peut('prix'), wrap(async (req, res) => {
     const rubrique = String(req.body?.rubrique || ''), sous = String(req.body?.sous || ''), pct = Number(req.body?.pct), remplacer = req.body?.remplacer !== false;
     if (!rubrique) return res.status(400).json({ error: 'Catégorie manquante.' });
@@ -6445,7 +6452,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store)) | (await BTS.phraseBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
   /* plateaux repas en bols kraft (Jean-Luc, 2026-12-07) : textes des fiches, photo d'exemple, fiches techniques, une fois */
-  try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store)) | (await require("./plateau-charcuteries").prixSemaine23(store)) | (await require("./plateau-charcuteries").kyoto22(store)) | (await require("./plateau-charcuteries").valence1990(store)) | (await require("./plateau-charcuteries").softs150(store)) | (await require("./plateau-charcuteries").remuerMiChauffe(store)) | (await require("./plateau-charcuteries").caseCreoleAccras(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
+  try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store)) | (await require("./plateau-charcuteries").prixSemaine23(store)) | (await require("./plateau-charcuteries").kyoto22(store)) | (await require("./plateau-charcuteries").valence1990(store)) | (await require("./plateau-charcuteries").softs150(store)) | (await require('./achat-manquant').softsAchat(store)) | (await require("./plateau-charcuteries").remuerMiChauffe(store)) | (await require("./plateau-charcuteries").caseCreoleAccras(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */
