@@ -86,7 +86,9 @@
     for (let i = 0; i < actions.length; i++) {
       const a = actions[i], reste = actions.slice(i + 1);
       if (a.type === 'ajouter') {
-        const l = panier();
+        const l = panier(), cote = window.MGSelCote;
+        /* plateaux repas et carte événementielle : jamais dans la même sélection (Jean-Luc, 2026-12-08) */
+        if (cote && l.length && l.some(x => cote(x) !== cote(a.ligne || {}))) { montrerBulle('<p class="mv-rep">Votre sélection contient déjà des prestations de notre carte événementielle. Les plateaux repas se commandent à part : envoyez d’abord cette demande, ou videz votre sélection.</p>', { garder: true }); continue; }
         l.push({ variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, ...a.ligne, qte: a.qte, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) });
         ecrire('mg_sel', l); badge(); panierChange = true;
       } else if (a.type === 'retirer') { ecrire('mg_sel', panier().filter(x => x.slug !== a.slug)); badge(); panierChange = true; }

@@ -117,4 +117,9 @@ const COMPTE_INFO = ['en signant un mandat de prélèvement SEPA : vos factures 
    dans « Nos coffrets à partager » de la page Plateaux repas et ne demande pas de prénom par sac. */
 const A_PARTAGER = ['plateau-fruits-de-mer-pour-2'];
 const aPartager = p => !!p && (p.aPartager === true || A_PARTAGER.includes(p.slug || p.id));
-module.exports = { A_PARTAGER, aPartager, RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, compteActif, dateMin, moyens, blocHtml };
+/* plateaux repas OU carte événementielle (Jean-Luc, 2026-12-08) : jamais les deux sur une même demande ni un même devis.
+   Côté plateaux = plateau repas (minimum de commande) ou coffret pris avec les plateaux. */
+const MIXTE = 'Les plateaux repas et notre carte événementielle se commandent séparément : retirez l’un ou l’autre de votre sélection, puis envoyez une demande pour chacun.';
+const cotePlateaux = (l, p) => minCmdLigne(l, p) > 0;
+const mixte = paires => new Set(paires.filter(([, p]) => p).map(([l, p]) => cotePlateaux(l, p))).size > 1;
+module.exports = { MIXTE, cotePlateaux, mixte, A_PARTAGER, aPartager, RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, compteActif, dateMin, moyens, blocHtml };

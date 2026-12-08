@@ -1591,6 +1591,8 @@ async function createApp(opts = {}) {
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv) return res.status(400).json({ error: 'Votre sélection est vide.' });
     const enRupture = lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).find(p => p?.enRupture || p?.bientot); /* « bientôt disponible » : pas encore commandable */
     if (enRupture) return res.status(400).json({ error: `Le ${PCMD.nomPlateau(enRupture.titre).replace(/^Plateau /i, 'plateau ')} n’est plus disponible pour le moment : retirez-le de votre sélection, puis validez à nouveau.`, rupture: enRupture.slug });
+    /* plateaux repas et carte événementielle : jamais mélangés sur une même demande (Jean-Luc, 2026-12-08) */
+    if (CMDP.mixte(lignesIn.map(l => [l, c.bySlug.get(s(l.slug, 120))]))) return res.status(400).json({ error: CMDP.MIXTE, mixte: true });
     /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : pas de devis à étudier, commande ferme + paiement (server/commande-plateaux.js) */
     const plat = !ent && !anniv && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
     if (plat) {
