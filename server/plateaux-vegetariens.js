@@ -131,15 +131,15 @@ const coutHt = (d, emballage = EMBALLAGE) => { const c = FT.calculs(ficheTechniq
 const titre = d => `${d.nom} (${d.origine})`;
 const ligne = ([t, nom, grammes]) => `- **${t}** : ${nom.charAt(0).toLowerCase() + nom.slice(1)} (${g(grammes)})`;
 
-async function creerPlateauxVegetariens(store) {
-  if (await store.get('_migr/plateauxVegetariens')) return [];
+async function creerPlateauxVegetariens(store, liste = PLATEAUX, drapeau = '_migr/plateauxVegetariens', photosLocales = false) {
+  if (await store.get(drapeau)) return [];
   const now = new Date().toISOString(), faits = [];
   const PR = require('./plateaux-repas');
   const ref = (await store.get('produits/plateau-repas-riviera')) || {};
   const groupesRef = (ref.groupes || []).length ? ref.groupes : [PR.GROUPE_BOISSON, PR.GROUPE_PAIN, PR.GROUPE_SAC];
   const boissons = (ref.sousPhoto || []).filter(l => /^- \*\*Boissons?|abus d’alcool/.test(l));
   const commande = (ref.sousPhoto || []).find(l => /^À commander/.test(l)) || 'À commander la veille avant midi pour le lendemain.';
-  for (const [i, d] of PLATEAUX.entries()) {
+  for (const [i, d] of liste.entries()) {
     if (!(await store.get('produits/' + d.slug))) {
       const chaud = d.temperature === 'chaud', sansPain = !d.elements.some(e => e[0] === 'Pain');
       const extrait = d.elements.filter(([t]) => t !== 'Pain').map(([, n]) => n.replace(/\s*\([^)]*\)/g, '')).join(' · ') + '.';
@@ -156,10 +156,10 @@ async function creerPlateauxVegetariens(store) {
           'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), avec la carte du menu, ' + (d.origine === 'chinois' ? 'baguettes, ' : '') + 'couverts, serviette et condiments.',
           commande],
         sousPhotoAuto: false,
-        photos: d.photos.map(([id, alt]) => ({ src: pexels(id), alt })), photosOrigine: [],
+        photos: d.photos.map(([id, alt]) => ({ src: photosLocales ? id : pexels(id), alt })), photosOrigine: [],
         video: null, sections: [], details: [], variantes: [], regles: {},
         groupes: groupesRef.filter(x => !(sansPain && x.id === 'pain')).map(x => ({ ...x })),
-        ordre: 50 + i, statut: 'visible', maison: false, tva: 10, allergenes: d.allergenes, allergenesAuto: false,
+        ordre: d.ordre ?? 50 + i, statut: 'visible', maison: false, tva: 10, allergenes: d.allergenes, allergenesAuto: false,
         regime: d.regime, ...(d.regime === 'vegan' ? { halal: true } : {}), aCompleter: false,
         creeLe: now, updatedAt: now,
       });
@@ -167,7 +167,7 @@ async function creerPlateauxVegetariens(store) {
     }
     if (!(await store.get('fichesTechniques/' + d.slug))) await store.set('fichesTechniques/' + d.slug, { ...ficheTechnique(d), majLe: now, majPar: 'Claude (estimations)' });
   }
-  await store.set('_migr/plateauxVegetariens', { at: now, faits });
+  await store.set(drapeau, { at: now, faits });
   return faits;
 }
 
