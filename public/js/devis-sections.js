@@ -31,10 +31,14 @@
   Object.assign(PAR_TITRE, { 'buffet': 'buffet', 'cocktail': 'buffet', 'buffets': 'buffet', 'boissons': 'alcool', 'softs': 'softs', 'soft': 'softs', 'option': 'options', 'lieu': 'lieu', 'observations': 'observation' });
   const titreDe = k => (SECTIONS.find(s => s[0] === k) || SECTIONS[SECTIONS.length - 1])[1];
   /* clé de section d'un titre déjà présent dans le devis (null = titre écrit à la main) */
-  const cleTitre = l => PAR_TITRE[norm(l && l.designation)] || null;
+  const cleTitre = l => (l && l.note) ? null : PAR_TITRE[norm(l && l.designation)] || null;
+  /* « Observation » sans prix (Jean-Luc, 2026-12-08) : { type: 'titre', note: true, designation } — rangée comme une ligne, jamais comme un titre */
+  const estNote = l => !!(l && l.type === 'titre' && l.note);
+  const estTitre = l => !!(l && l.type === 'titre' && !l.note);
 
   /* section d'une ligne ; trouver(slug) renvoie la fiche du catalogue (ou rien) */
   function sectionDe(l, trouver) {
+    if (estNote(l)) return 'observation';
     if (!l || l.type === 'titre') return null;
     if (l.livraison || l.unite === 'km' || /^livraison/i.test(norm(l.designation))) return 'livraison';
     if (l.personnel) return 'personnel';
@@ -60,19 +64,19 @@
   function inserer(lignes, ligne, cle) {
     const L = [...(lignes || [])];
     const k = cle || 'observation';
-    const i0 = L.findIndex(l => l.type === 'titre' && cleTitre(l) === k);
+    const i0 = L.findIndex(l => estTitre(l) && cleTitre(l) === k);
     if (i0 >= 0) {
-      let j = i0 + 1; while (j < L.length && L[j].type !== 'titre') j++;
+      let j = i0 + 1; while (j < L.length && !estTitre(L[j])) j++;
       L.splice(j, 0, ligne); return L;
     }
-    let j = L.findIndex(l => l.type === 'titre' && cleTitre(l) && RANG[cleTitre(l)] > RANG[k]);
+    let j = L.findIndex(l => estTitre(l) && cleTitre(l) && RANG[cleTitre(l)] > RANG[k]);
     if (j < 0) j = L.length;
     L.splice(j, 0, { type: 'titre', designation: titreDe(k) }, ligne);
     return L;
   }
 
   /* devis sans aucun titre mais avec des lignes : à ranger avant d'ajouter */
-  const aRanger = lignes => (lignes || []).length > 0 && !(lignes || []).some(l => l.type === 'titre');
+  const aRanger = lignes => (lignes || []).some(l => !estTitre(l)) && !(lignes || []).some(estTitre);
 
   /* range toutes les lignes en sections. Les titres connus sont refaits ; un titre écrit à la main garde ses lignes
      sans section (lignes libres), placé juste avant « Observation ». Un supplément suit la ligne qu'il complète. */
@@ -81,8 +85,10 @@
     const persos = [];
     let perso = null, derniere = 'observation';
     for (const l of lignes || []) {
+      /* une observation reste dans la section où elle a été placée (sous le titre ou la ligne qui la précède) */
+      if (estNote(l)) { if (perso) perso.lignes.push(l); else groupes.get(derniere).push(l); continue; }
       if (l.type === 'titre') {
-        if (cleTitre(l)) { perso = null; continue; }
+        if (cleTitre(l)) { perso = null; derniere = cleTitre(l); continue; }
         perso = { titre: l, lignes: [] }; persos.push(perso); continue;
       }
       let k = l.supplement ? derniere : sectionDe(l, trouver);
@@ -98,5 +104,5 @@
     return out;
   }
 
-  return { SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe };
+  return { SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
 });

@@ -187,6 +187,10 @@ tr.new td:first-child { box-shadow: inset 3px 0 var(--or); font-weight: 600; }
 .lines .h { cursor: grab; color: var(--gris); text-align: center; width: 24px; user-select: none; }
 .lines tr.t td { background: var(--doux); }
 .lines tr.t input { font-weight: 600; font-family: var(--serif); font-size: 1.05rem; background: transparent; border-color: transparent; }
+.lines tr.t.obs td { background: #fbf4e2; }
+.lines tr.t.obs .obs-l { display: block; font-size: .8rem; font-weight: 600; color: #8a6a2f; margin-bottom: 4px; }
+.lines tr.t.obs .obs-l small { font-weight: 400; color: #8a7a5c; margin-left: 6px; }
+.lines tr.t.obs textarea { width: 100%; box-sizing: border-box; font: inherit; font-style: italic; background: #fff; border: 1px solid #e2cf9f; border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .lines tr.neg td { background: color-mix(in srgb, var(--rouge) 9%, transparent); }
 .lines tr.neg input[data-f=puCents] { border-color: var(--rouge); color: var(--rouge); }
 .lines tr.drag { opacity: .4; }
