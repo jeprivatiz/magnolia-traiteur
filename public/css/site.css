@@ -2961,3 +2961,9 @@ html:has(body.page-btq) { background: #eef0f1; }
 .btn.btn-rappel:hover { background: #fdecea; }
 .rappel-ok { margin-top: 12px; }
 @media (max-width: 600px) { .sign .card-form .row .btn { width: 100%; } }
+/* confirmation de la demande en fenêtre (Jean-Luc, 2026-12-08) */
+.merci-pop .mixte-b { text-align: center; max-height: 90vh; overflow: auto; }
+.merci-pop .eyebrow { margin: 0 0 6px; }
+.merci-pop h2 { font-size: 1.9rem; }
+.merci-pop .row { justify-content: center; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+.merci-pop .lnk { background: none; border: 0; color: #6b5a3a; text-decoration: underline; cursor: pointer; font: inherit; padding: 8px 4px; }

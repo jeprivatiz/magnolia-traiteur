@@ -1169,7 +1169,7 @@
       const rest = $('[data-sel-offerte]');
       if (rest) {
         const msg = pl && !km ? '' : hors ? 'Livraison hors Île-de-France : nous consulter, le tarif sera précisé dans votre devis.' : livR ? '🎁 Livraison offerte grâce à votre offre.' : fp ? L.messagePlateaux(fp) : L ? L.message(T, sub) : '';
-        rest.innerHTML = msg ? `${hors || offerte || !L || fp ? '' : `Livraison à <b>${euros(pu)} TTC du km</b> aller-retour pour ce montant. `}${esc(msg)}` : '';
+        rest.innerHTML = msg ? `${hors || offerte || !L || fp ? '' : (km ? `Frais de livraison : <b>${euros(fl)}</b>. ` : '')}${esc(msg)}` : '';
         rest.classList.toggle('proche', fp ? !!(fpOk && !fpOk.offerte && fpOk.manqueOfferteCents <= 10000) : !!(L && !hors && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
       /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
@@ -1242,7 +1242,17 @@
         const done = $('[data-done]');
         done.hidden = false;
         done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(f.nom.split(' ')[0])} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter et le signer en ligne dès maintenant.</p><p>Un conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
-        scrollTo({ top: 0, behavior: 'smooth' });
+        done.scrollIntoView({ block: 'start' });
+        /* même message en fenêtre au milieu de l'écran, pour qu'on le voie tout de suite (Jean-Luc, 2026-12-08) */
+        $('.mixte')?.remove();
+        const pop = document.createElement('div');
+        pop.className = 'mixte merci-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true');
+        pop.innerHTML = `<div class="mixte-b">${done.querySelector('.merci').innerHTML.replace('<a class="lnk" href="/">Retour à l’accueil</a>', '<button type="button" class="lnk" data-mixte-x>Fermer</button>')}</div>`;
+        const fermerPop = () => { pop.remove(); document.removeEventListener('keydown', echap); };
+        const echap = e => { if (e.key === 'Escape') fermerPop(); };
+        pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-mixte-x]')) fermerPop(); });
+        document.addEventListener('keydown', echap);
+        document.body.append(pop); $('.btn', pop)?.focus();
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = pl ? 'Valider ma commande' : 'Envoyer ma demande de devis'; if (pl) verifDispo(); }
     });
   }
