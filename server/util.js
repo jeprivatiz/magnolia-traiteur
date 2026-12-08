@@ -67,6 +67,15 @@ function nomPropre(a, b) {
   return [majPrenom(w.slice(0, i).join(' ')), majNom(w.slice(i).join(' '))].join(' ');
 }
 
+/* prénom d'un « Prénom NOM » (Jean-Luc, 2026-12-08 : « Merci Jean » au lieu de « Merci Jean-Luc ») :
+   tous les mots avant le nom en MAJUSCULES (« Jean Luc BERNARD » → « Jean Luc ») ; sinon le premier mot ; prénom composé gardé. */
+function prenomDe(nom) {
+  const w = String(nom ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean); if (!w.length) return '';
+  const tout = x => /\p{L}{2}/u.test(x) && x === x.toLocaleUpperCase('fr-FR') && x !== x.toLocaleLowerCase('fr-FR');
+  const i = w.findIndex((x, k) => k >= 1 && tout(x));
+  return i >= 1 ? w.slice(0, i).join(' ') : w[0];
+}
+
 /* date de naissance : « 1980-03-12 » ou « 12/03/1980 » → « 1980-03-12 », sinon vide */
 function dateNaissance(v) {
   const t = String(v ?? '').trim(); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) { const f = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); if (f) m = [0, f[3], f[2].padStart(2, '0'), f[1].padStart(2, '0')]; }
@@ -91,4 +100,4 @@ const pourRecherche = t => String(t || '').normalize('NFD').replace(/[\u0300-\u0
 const sansEspaces = t => pourRecherche(t).replace(/[\s.,;:/()]+/g, '');
 const motsRecherche = q => pourRecherche(q).trim().split(/\s+/).filter(Boolean);
 const motTrouve = (hay, hayC, w) => hay.includes(w) || hayC.includes(w.replace(/[.,;:/()]+/g, ''));
-module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine };
+module.exports = { pourRecherche, sansEspaces, motsRecherche, motTrouve, avecPortion, coupeTitre, titreHtml, titreTexte, dateNaissance, nomPropre, prenomDe, rid, sha, esc, euros, parseEuros, slugify, norm, limiter, dateFr, haversine };
