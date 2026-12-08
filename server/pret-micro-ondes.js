@@ -1,6 +1,6 @@
 'use strict';
 /* Contrat de prêt gratuit de micro-ondes (Jean-Luc, 2026-12-03) — CRM › Plateaux repas › « Micro-ondes prêtés ».
-   Le site promet : « Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ;
+   Le site promet : « Après 10 commandes (5 jusqu’au 2026-12-08), nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ;
    repris après 3 mois sans commande. » Même parcours que l'ouverture de compte (server/compte-client.js) :
    le commercial pré-remplit l'entreprise et l'appareil (marque, modèle, n° de série, valeur, photo), envoie une lettre
    par e-mail avec un lien vers le contrat en ligne (/pret-micro-ondes/:token) ; l'entreprise complète, signe à l'écran ;
@@ -9,7 +9,7 @@
 const { esc, euros } = require('./util');
 const { siretValide, siretJoli, coordMagnolia } = require('./compte-client');
 
-const COMMANDES_MIN = 5, MOIS_SANS_COMMANDE = 3, VALEUR_DEFAUT_CENTS = 15000, DELAI_REPRISE_JOURS = 15;
+const COMMANDES_MIN = 10, MOIS_SANS_COMMANDE = 3, VALEUR_DEFAUT_CENTS = 15000, DELAI_REPRISE_JOURS = 15;
 const ETATS = ['Neuf', 'Très bon état', 'Bon état', 'État d’usage'];
 const STATUTS = { envoye: 'Envoyé, en attente de signature', signe: 'Signé : à installer', installe: 'Installé chez le client', restitue: 'Rendu', annule: 'Annulé' };
 
