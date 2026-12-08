@@ -668,7 +668,7 @@
     if (unParUn) {
       const cq = $('.conf-q', body); if (cq) { cq.hidden = true; cq.style.display = 'none'; }
       numPl = sel.all().filter(l => l.slug === P.slug).length + 1;
-      body.insertAdjacentHTML('afterbegin', `<div class="pl-un" data-pl-un><p class="pl-un-t">🍱 Vous composez <b>un plateau à la fois</b> : chaque plateau garde son entrée, son plat et son dessert. Ensuite, composez le suivant.</p><label class="conf-l pl-un-l"><span><b>Plateau <span data-pl-n>${numPl}</span></b> · prénom de la personne <small>(facultatif)</small></span><input name="convive" maxlength="40" placeholder="Ex. Marie" autocomplete="off"></label></div>`);
+      body.insertAdjacentHTML('afterbegin', `<div class="pl-un" data-pl-un><p class="pl-un-t">🍱 Vous composez <b>un plateau à la fois</b> : chaque plateau garde son entrée, son plat et son dessert. Ensuite, composez le suivant.</p><label class="conf-l pl-un-l"><span><b>Plateau <span data-pl-n>${numPl}</span></b> · prénom de la personne <abbr class="req" title="obligatoire">*</abbr></span><input name="convive" maxlength="40" placeholder="Ex. Marie" autocomplete="off" required></label><p class="pl-un-why">🛍 Chaque plateau est livré dans son propre sac kraft, marqué au prénom de la personne : c’est ainsi que chacun reçoit le bon plateau à la livraison.</p></div>`);
       $$('button[type=submit][value=add]', form).forEach(b => { b.textContent = 'Ajouter ce plateau'; });
       $$('button[type=submit][value=devis]', form).forEach(b => { b.textContent = 'Ajouter ce plateau et demander mon devis'; });
     }
@@ -845,7 +845,7 @@
       let ok = $('[data-pl-ok]', box);
       if (!ok) { box.insertAdjacentHTML('beforeend', '<div class="pl-ok" data-pl-ok aria-live="polite"></div>'); ok = $('[data-pl-ok]', box); }
       const nb = sel.all().filter(l => l.slug === P.slug).length;
-      ok.innerHTML = `<p>✓ <b>${esc(etiq)}</b> ajouté${resume ? ' : ' + esc(resume) : ''}.<br><small>${nb} plateau${nb > 1 ? 'x' : ''} ${esc(String(P.titre || '').split(' · ').pop())} dans votre sélection.</small></p><div class="row"><button type="button" class="btn btn-or sm" data-pl-next>Composer le plateau suivant</button><button type="button" class="btn btn-line sm" data-pl-dup>Ajouter le même plateau</button><a class="btn btn-line sm" href="/ma-selection">Voir ma sélection</a></div>`;
+      ok.innerHTML = `<p>✓ <b>${esc(etiq)}</b> ajouté${resume ? ' : ' + esc(resume) : ''}.<br><small>${nb} plateau${nb > 1 ? 'x' : ''} ${esc(String(P.titre || '').split(' · ').pop())} dans votre sélection.</small></p><div class="row"><button type="button" class="btn btn-or sm" data-pl-next>Composer le plateau suivant</button><button type="button" class="btn btn-line sm" data-pl-dup>Ajouter le même plateau</button><small class="pl-dup-aide">Pour le même plateau, tapez d’abord le prénom de la personne ci-dessus.</small><a class="btn btn-line sm" href="/ma-selection">Voir ma sélection</a></div>`;
       numPl = nb + 1;
       $('[data-pl-next]', ok).onclick = () => {
         $$('[data-oq]', form).forEach(i => { i.value = 0; }); if (form.convive) form.convive.value = ''; if (form.note) form.note.value = '';
@@ -853,8 +853,11 @@
       };
       $('[data-pl-dup]', ok).onclick = () => {
         if (!dernier) return;
-        const e2 = `Plateau ${numPl}`; sel.add({ ...dernier, note: [e2, dernier.note].filter(Boolean).join(' · ') });
-        platSuivant(e2, dernier.resume);
+        /* prénom obligatoire, un nouveau pour chaque plateau (un sac au prénom par plateau, Jean-Luc 2026-12-08) */
+        const nom = (form.convive?.value || '').trim();
+        if (!nom || nom === dernier.prenom) { form.convive.value = ''; $('[data-pl-n]', form).textContent = numPl; signalerManques(form); return; }
+        const e2 = `Plateau ${numPl} : ${nom}`; sel.add({ ...dernier, prenom: undefined, prenoms: [nom.slice(0, 30)], note: [e2, dernier.note].filter(Boolean).join(' · ') });
+        dernier.prenom = nom; platSuivant(e2, dernier.resume);
       };
       ok.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
@@ -879,9 +882,10 @@
         if (!g.facultatif && n === 0) { toast('Choisissez au moins une option : ' + (g.titre || '')); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
         if (g.exact && n !== +fs.dataset.max) { toast(`Choisissez exactement ${fs.dataset.max} options : ${g.titre || ''}`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
+      if (unParUn && form.convive && !form.convive.value.trim()) { form.convive.value = ''; signalerManques(form); return; } /* prénom obligatoire : un sac au prénom par plateau (Jean-Luc, 2026-12-08) */
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
-      if (unParUn) dernier = { slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
-      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
+      if (unParUn) dernier = { prenom: form.convive?.value.trim(), slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
+      sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
       r.props.forEach(({ x, n }) => sel.add({ slug: x.slug, titre: x.titre, photo: x.photo, rubrique: x.rubrique, unite: x.unite, min: x.min, minCmd: x.minCmd || 0, ...(x.avecPl ? { avecPlateaux: true } : {}), prixCents: x.prixCents, qte: n, variante: '', choix: {}, supCents: 0, supplements: [], resume: '', note: '', personnel: null, pack: null, lieu: false, avec: P.titre }));
       if (go === 'devis') location.href = '/ma-selection';
       else if (unParUn) platSuivant(etiq, r.labels.join(', '));
@@ -933,6 +937,7 @@
      au lieu de la petite bulle du navigateur (en anglais, à peine visible sur iPhone) : chaque case manquante est
      entourée de rouge avec une phrase en dessous, la page remonte sur la première et un message dit combien il en reste. */
   const MANQUE_TXT = {
+    convive: 'Indiquez le prénom de la personne : il sera écrit sur son sac.',
     cgv: 'Cochez cette case pour accepter les conditions générales de vente.',
     rgpd: 'Cochez cette case pour que nous puissions traiter votre commande.',
     paiement: 'Choisissez votre moyen de paiement.',
