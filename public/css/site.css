@@ -830,6 +830,13 @@ body.noscroll .partage { display: none; }
 .allerg-f .pastilles span.aucun { background: #eaf4ec; border-color: #9cc5a5; color: #1f5130; }
 .allerg-f .small { margin: 0; }
 .allerg-f .small + .small { margin-top: 6px; }
+.doc-allerg { break-inside: avoid; }
+.doc-allerg .tab-al { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: .88rem; }
+.doc-allerg .tab-al td { padding: 6px 8px 6px 0; border-top: 1px solid #ece5d8; vertical-align: top; }
+.doc-allerg .tab-al td:first-child { width: 38%; font-weight: 600; color: #1b211e; }
+.doc-allerg .tab-al .pastilles { margin: 0; gap: 4px; }
+.doc-allerg .tab-al .pastilles span { padding: 2px 9px; font-size: .76rem; }
+@media (max-width: 600px) { .doc-allerg .tab-al td { display: block; width: auto !important; padding: 4px 0; border: 0; } .doc-allerg .tab-al tr { display: block; border-top: 1px solid #ece5d8; padding: 6px 0; } }
 .allerg-f .allerg-contact { margin: 8px 0 0; font-weight: 600; font-size: .86rem; color: #1b211e; }
 /* choix avec quantités (ex. parfums du lassi : au moins 5 par parfum) */
 .opts-q { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }

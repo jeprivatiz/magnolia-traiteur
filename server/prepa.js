@@ -78,7 +78,7 @@ const estPersonnelL = (l, bySlug) => l.personnel === true || (() => { const p = 
 /* allergènes des produits de la commande (fiches du catalogue) */
 function allergenesDe(lignes, bySlug) {
   const set = new Set();
-  for (const l of lignes || []) for (const a of bySlug.get(l.produit)?.allergenes || []) set.add(a);
+  for (const l of lignes || []) { const p = bySlug.get(l.produit); for (const a of [...(p?.allergenes || []), ...(p?.allergenesPlateaux || [])]) set.add(a); } /* + plateaux achetés de la formule (2026-12-08) */
   return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
