@@ -795,7 +795,7 @@ function zoneHtml() {
     <h2>Zone de livraison de nos plateaux repas</h2>
     <p>Nos plateaux partent chaque matin de notre laboratoire de Villebon-sur-Yvette. Dans un rayon de <b>8 km</b>, la <b>livraison est offerte</b> dès 3 plateaux ou ${min} de commande.</p>
     ${matinHtml()}
-    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li><b>Moins de 8 km</b> (cercle vert) : livraison <b>offerte</b>, dès 3 plateaux ou ${min} de commande</li><li><b>De 8 à 15 km</b> : livraison <b>15 € TTC</b>, offerte dès 250 €</li><li><b>De 15 à 25 km</b> : livraison <b>29 € TTC</b>, offerte dès 400 €</li><li><b>Au-delà de 25 km</b> : sur devis, faites-nous une demande</li></ul>
+    <ul class="zp-pts"><li>Commande la veille avant midi pour le lendemain</li><li><b>Moins de 8 km</b> (cercle vert) : livraison <b>offerte</b>, dès 3 plateaux ou ${min} de commande</li><li><b>De 8 à 15 km</b> : livraison <b>15 € TTC</b>, offerte dès 250 €</li><li><b>De 15 à 25 km</b> : livraison <b>29 € TTC</b>, offerte dès 600 €</li><li><b>Au-delà de 25 km</b> : sur devis, faites-nous une demande</li></ul>
     <div class="zp-q"><label for="zp-q">Vérifier mon adresse</label>
       <div class="zp-row"><input id="zp-q" type="search" autocomplete="street-address" placeholder="Ex. : 10 rue de la Paix, Massy" data-zp-q><button type="button" class="btn btn-or" data-zp-go>Vérifier</button></div>
       <ul class="zp-sugg" data-zp-sugg role="listbox" hidden></ul></div>

@@ -100,7 +100,7 @@
       out.className = 'zp-res loin';
       out.innerHTML = `<b>${esc(ville)} est hors Île-de-France.</b> Faites-nous une demande : nous vous dirons si nous pouvons vous livrer. <a class="btn btn-or" href="/contact">Faire une demande</a>`;
     } else {
-      /* frais fixes par zone (Jean-Luc, 2026-12-03) : 8-15 km 15 € (offerte dès 250 €), 15-25 km 29 € (offerte dès 400 €), au-delà sur devis */
+      /* frais fixes par zone (Jean-Luc, 2026-12-03) : 8-15 km 15 € (offerte dès 250 €), 15-25 km 29 € (offerte dès 600 €), au-delà sur devis */
       const fp = L && L.fraisPlateaux ? L.fraisPlateaux(Math.max(1, Math.round(d * 1.3 * 2)), 0) : null, km = Math.round(d);
       out.className = !fp || fp.devis ? 'zp-res loin' : 'zp-res ok';
       out.innerHTML = !fp || fp.devis
