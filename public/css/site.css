@@ -479,6 +479,12 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .sel-i { display: grid; grid-template-columns: 96px 1fr auto; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--ligne); align-items: start; }
 .sel-i > img, .sel-i > .noimg { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
 .sel-c h3 { font-size: 1.25rem; margin-bottom: .2em; }
+.sel-sacs { margin: 10px 0 4px; padding: 10px 12px; background: #f7f1e3; border: 1px solid #e6d8b8; border-radius: 10px; }
+.sel-sacs-t { margin: 0 0 8px; font-size: .9rem; line-height: 1.4; }
+.sel-sacs-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sel-sacs-l label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: #6b5222; font-weight: 600; }
+.sel-sacs-l input { padding: 8px 10px; border: 1.5px solid #d9c9a3; border-radius: 8px; font: inherit; font-size: 16px; background: #fff; }
+.sel-sacs-l label.manque input { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.15); }
 .sel-c .small { margin: 0 0 4px; }
 .sel-a { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
 .sel-p { font-weight: 500; color: var(--vert); white-space: nowrap; }

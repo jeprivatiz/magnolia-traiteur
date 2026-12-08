@@ -1628,6 +1628,20 @@ async function createApp(opts = {}) {
     const promo = PROMOS.calculer(lignes.map((l, i) => ({ ...l, lieu: !!lignesIn[i]?.lieu })), PROMOS.enCours(c.promos), c);
     lignes.forEach((l, i) => { const x = promo.lignes[i]; if (x) { l.promo = { id: x.promo.id, nom: x.promo.nom, pct: x.pct, remiseCents: x.remiseCents }; l.totalCents -= x.remiseCents; } });
     const promoMontants = promo.montants;
+    /* sacs individuels (Jean-Luc, 2026-12-08) : chaque plateau repas part dans son sac kraft marqué au prénom de la personne.
+       Un prénom par plateau (obligatoire pour une commande de plateaux en ligne), ajouté à la note de la ligne : il suit sur le devis,
+       le bon de préparation et le bon de livraison (« Sacs au prénom de : Marie, Paul »). */
+    { const manque = [];
+      lignes.forEach((l, i) => {
+        const p = c.bySlug.get(l.slug);
+        if (!PCMD.estPlateau(p) || !/plateau/i.test(l.unite || '') || l.avecPlateaux) return;
+        const n = Math.min(200, Math.max(0, Math.round(+l.qte || 0)));
+        const P = (Array.isArray(lignesIn[i]?.prenoms) ? lignesIn[i].prenoms : []).slice(0, n).map(x => nomPropre(s(x, 30)).trim());
+        const ok = P.filter(Boolean);
+        if (ok.length < n) manque.push(titreTexte(l.titre));
+        if (ok.length) { l.prenoms = P; l.note = s([l.note, 'Sacs au prénom de : ' + ok.join(', ')].filter(Boolean).join(' · '), 1500); }
+      });
+      if (plat && manque.length) return res.status(400).json({ error: `Indiquez le prénom de chaque personne (un sac kraft individuel par plateau, marqué à son prénom) : ${manque.join(', ')}.` }); }
     /* offre du remarketing (lien « /r/<code> » d'une relance, Back-office > CRM > Remarketing) : montant offert ou livraison offerte */
     const offreR = b.type === 'contact' || ent ? null : await RMK.offreValable(s(b.reprise, 20)).catch(() => null);
     let remiseR = 0;
@@ -6306,7 +6320,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store)) | (await BTS.phraseBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
   /* plateaux repas en bols kraft (Jean-Luc, 2026-12-07) : textes des fiches, photo d'exemple, fiches techniques, une fois */
-  try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
+  try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store)) | (await require("./plateau-charcuteries").prixSemaine23(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */

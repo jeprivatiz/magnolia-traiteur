@@ -1,4 +1,6 @@
 'use strict';
+/* sacs individuels (2026-12-08) : un prénom par plateau, obligatoire pour une commande de plateaux en ligne */
+const sacs = b => b && b.plateaux && Array.isArray(b.lignes) && !b.sansSacs ? { ...b, lignes: b.lignes.map(l => l && !l.prenoms ? { ...l, prenoms: Array.from({ length: Math.max(0, Math.round(+l.qte || 0)) }, (_, i) => 'Invité ' + (i + 1)) } : l) } : b;
 /* Stock des plateaux repas (Jean-Luc, 2026-12-05) : stock par fiche décompté par les commandes, compteur à 10 et moins,
    alerte clignotante à 5 et moins, « Tous nos plateaux ont été commandés » à 0, compteur activable par plateau,
    option générale « un plateau sans stock renseigné n'est pas affiché ». */
@@ -38,7 +40,7 @@ test('stock des plateaux : back-office, site, commandes', async () => {
   const base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
   const call = async (u, { method = 'GET', body } = {}) => {
-    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(sacs(body)) : undefined });
     const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
     return { status: r.status, j };

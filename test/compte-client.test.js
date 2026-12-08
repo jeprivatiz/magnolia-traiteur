@@ -1,4 +1,6 @@
 'use strict';
+/* sacs individuels (2026-12-08) : un prénom par plateau, obligatoire pour une commande de plateaux en ligne */
+const sacs = b => b && b.plateaux && Array.isArray(b.lignes) && !b.sansSacs ? { ...b, lignes: b.lignes.map(l => l && !l.prenoms ? { ...l, prenoms: Array.from({ length: Math.max(0, Math.round(+l.qte || 0)) }, (_, i) => 'Invité ' + (i + 1)) } : l) } : b;
 /* Demande d'ouverture de compte client (Jean-Luc, 2026-12-02) : lettre + formulaire en ligne, réponse dans le CRM,
    plafond = caution ; paiement « client en compte » des plateaux sur le site avec un code. */
 const test = require('node:test');
@@ -36,7 +38,7 @@ test('demande envoyée → formulaire rempli et signé → compte ouvert (plafon
   const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
   let cookie = '';
   const call = async (u, { method = 'GET', body, anonyme } = {}) => {
-    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', ...(anonyme ? {} : { cookie }) }, body: body ? JSON.stringify(sacs(body)) : undefined });
     const sc = r.headers.get('set-cookie'); if (sc && !anonyme) cookie = sc.split(';')[0];
     const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
     return { status: r.status, j };
