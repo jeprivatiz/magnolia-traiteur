@@ -1422,9 +1422,41 @@
         const ok = $('[data-rappel-ok]', acc); ok.textContent = '✓ C’est noté : votre conseiller vous rappelle très vite pour parler de votre devis.'; ok.hidden = false; b.remove();
       } catch (err) { b.disabled = false; b.textContent = '📞 Rappelez-moi pour en parler'; $('[data-accept-msg]').textContent = err.message; }
     });
-    $('[data-refuse]', acc)?.addEventListener('click', async () => {
-      if (!confirm('Confirmez-vous ne pas donner suite à ce devis ?')) return;
-      try { await post(`/api/devis/${token}/refuser`, {}); location.reload(); } catch (err) { $('[data-accept-msg]').textContent = err.message; }
+    /* « Je ne donne pas suite » (Jean-Luc, 2026-12-08) : petite fenêtre où le client choisit sa raison (liste courte + « Autre »),
+       envoyée avec le refus : elle arrive dans l'alerte de l'équipe et sur la fiche (Suivi client). Les valeurs = raisons du back-office. */
+    $('[data-refuse]', acc)?.addEventListener('click', () => {
+      const RAISONS = [
+        ['Trop cher', 'Le prix est au-dessus de ce que j’avais prévu'],
+        ['Pas de budget', 'Je n’ai finalement pas le budget pour cet événement'],
+        ['A choisi un autre traiteur', 'J’ai choisi un autre traiteur'],
+        ['Événement annulé ou reporté', 'Mon événement est annulé ou reporté'],
+        ['Proposition ne correspond pas au besoin', 'La proposition ne correspond pas à ce que je cherche'],
+        ['', 'Autre raison']
+      ];
+      $('.mixte')?.remove();
+      const pop = document.createElement('div');
+      pop.className = 'mixte refus-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'refus-t');
+      pop.innerHTML = `<form class="mixte-b" novalidate><h2 id="refus-t">Vous ne donnez pas suite à ce devis</h2><p>Merci de nous avoir consultés. Pouvez-vous nous dire pourquoi ? Cela nous aide à mieux vous répondre la prochaine fois.</p>
+        <div class="refus-l" role="radiogroup">${RAISONS.map(([v, t], i) => `<label class="refus-o"><input type="radio" name="raison" value="${esc(v)}" data-i="${i}"><span>${esc(t)}</span></label>`).join('')}</div>
+        <label class="refus-autre" hidden><span class="sr">Précisez la raison</span><textarea name="autre" rows="2" maxlength="160" placeholder="Dites-nous en quelques mots…"></textarea></label>
+        <p class="refus-err" role="alert"></p>
+        <div class="mixte-a"><button class="btn btn-vert" type="submit" disabled>Confirmer</button><button type="button" class="lnk" data-mixte-x>Annuler</button></div></form>`;
+      const f = $('form', pop), au = $('.refus-autre', pop), ok = $('[type=submit]', pop), err = $('.refus-err', pop);
+      const fermer = () => { pop.remove(); document.removeEventListener('keydown', echap); };
+      const echap = e => { if (e.key === 'Escape') fermer(); };
+      const motif = () => { const r = f.raison.value; return r || (f.querySelector('[data-i="5"]').checked ? f.autre.value.trim() : ''); };
+      f.addEventListener('change', () => { const autre = f.querySelector('[data-i="5"]').checked; au.hidden = !autre; if (autre && document.activeElement?.name === 'raison') f.autre.focus(); ok.disabled = !motif(); err.textContent = ''; });
+      f.autre.addEventListener('input', () => { ok.disabled = !motif(); });
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const m = motif(); if (!m) { err.textContent = 'Choisissez une raison (ou écrivez-la).'; return; }
+        ok.disabled = true; ok.textContent = 'Envoi…';
+        try { await post(`/api/devis/${token}/refuser`, { motif: m }); location.reload(); }
+        catch (x) { err.textContent = x.message; ok.disabled = false; ok.textContent = 'Confirmer'; }
+      });
+      pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-mixte-x]')) fermer(); });
+      document.addEventListener('keydown', echap);
+      document.body.append(pop); $('input', pop)?.focus();
     });
   }
 })();
