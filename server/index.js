@@ -1553,8 +1553,8 @@ async function createApp(opts = {}) {
       const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
       const texte = GA.remplir(e.message, v).trim();
       for (const x of GA.destinataires(e, ROUT.annuaire(R, users))) {
-        if (x.tel) { const r = await brevo.sendSms({ to: x.tel, content: `${texte} ${lienSms || lienDemande}`, lien: false }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'sms', a: x.tel, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'sms:' + GA.cleTel(x.tel), nom: x.nom, tel: x.tel }); }
-        if (x.email) { const r = await brevo.sendEmail({ to: x.email, name: x.nom, subject: texte.slice(0, 150), html: `<p>${esc(texte)}</p><p><a href="${lienDemande}">Ouvrir la demande dans le back-office</a></p><p style="color:#7a6a4f;font-size:12px">Alerte de la règle « ${esc(rg.nom)} » (Back-office › Gestion des alertes).</p>`, text: texte + '\n' + lienDemande }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'email', a: x.email, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'email:' + x.email.toLowerCase(), nom: x.nom }); }
+        if (x.tel) { const r = await brevo.sendSms({ to: x.tel, equipe: true, demandeId: demande.id, content: `${texte} ${lienSms || lienDemande}`, lien: false }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'sms', a: x.tel, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'sms:' + GA.cleTel(x.tel), nom: x.nom, tel: x.tel }); }
+        if (x.email) { const r = await brevo.sendEmail({ to: x.email, name: x.nom, equipe: true, demandeId: demande.id, subject: texte.slice(0, 150), html: `<p>${esc(texte)}</p><p><a href="${lienDemande}">Ouvrir la demande dans le back-office</a></p><p style="color:#7a6a4f;font-size:12px">Alerte de la règle « ${esc(rg.nom)} » (Back-office › Gestion des alertes).</p>`, text: texte + '\n' + lienDemande }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'email', a: x.email, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'email:' + x.email.toLowerCase(), nom: x.nom }); }
       }
     }
     await gaNoter(notes).catch(er => log.error?.('[gestion des alertes]', er));
@@ -1574,8 +1574,8 @@ async function createApp(opts = {}) {
       if (deja.has('sms:' + GA.cleTel(x.tel))) x.canaux = x.canaux.filter(c => c !== 'sms');
       if (x.email && deja.has('email:' + x.email.toLowerCase())) x.canaux = x.canaux.filter(c => c !== 'email');
       const pq = `<p style="color:#7a6a4f;font-size:12px">Vous recevez cette alerte au titre de : ${esc(x.regles.join(', '))} (Équipe &amp; activité › Qui prévenir selon la demande).</p>`;
-      if (x.canaux.includes('email') && isEmail(x.email)) await brevo.sendEmail({ to: x.email, name: x.nom, subject: sujet, html: html + pq, text: html.replace(/<[^>]+>/g, ' ') }).catch(e => log.error?.(e));
-      if (x.canaux.includes('sms') && x.tel) await brevo.sendSms({ to: x.tel, content: smsTxt, lien: false }).catch(e => log.error?.(e));
+      if (x.canaux.includes('email') && isEmail(x.email)) await brevo.sendEmail({ to: x.email, name: x.nom, equipe: true, demandeId: demande.id, subject: sujet, html: html + pq, text: html.replace(/<[^>]+>/g, ' ') }).catch(e => log.error?.(e));
+      if (x.canaux.includes('sms') && x.tel) await brevo.sendSms({ to: x.tel, equipe: true, demandeId: demande.id, content: smsTxt, lien: false }).catch(e => log.error?.(e));
     }
     for (const p of prevenus) if (p.tel) r.destinataires.push({ nom: p.nom, tel: p.tel, email: '', canaux: ['sms'], regles: ['Gestion des alertes'], manque: [] });
     return r;
@@ -3591,7 +3591,7 @@ async function createApp(opts = {}) {
     const deja = new Set((routage?.destinataires || []).filter(x => x.canaux.includes('sms')).map(x => String(x.tel).replace(/\D/g, '').slice(-9)).filter(Boolean));
     for (const t of String(R.devisAutoSms ?? DEVIS_AUTO_SMS).split(/[,;]+/).map(x => x.trim()).filter(Boolean)) {
       if (deja.has(t.replace(/\D/g, '').slice(-9))) continue; /* déjà prévenu par les alertes de l'équipe */
-      await brevo.sendSms({ to: t, lien: false, content: `Magnolia Traiteur : demande de devis reçue sur le site, devis envoyé par l'IA. ${ct.nom}, ${euros(ttcCents)} TTC, ${e.invites} pers. le ${dateFr(e.date)}. Tél. client : ${ct.tel}. Devis : ${lien}` }).catch(() => {});
+      await brevo.sendSms({ to: t, lien: false, equipe: true, demandeId: demande.id, content: `Magnolia Traiteur : demande de devis reçue sur le site, devis envoyé par l'IA. ${ct.nom}, ${euros(ttcCents)} TTC, ${e.invites} pers. le ${dateFr(e.date)}. Tél. client : ${ct.tel}. Devis : ${lien}` }).catch(() => {});
     }
     /* la demande RESTE dans « Demandes de devis » (« devis rempli correctement, envoyé automatiquement ») jusqu'à ce qu'un commercial
        clique « Je prends ce client » : elle passe alors dans son Suivi client (Jean-Luc, 2026-12-01) */
@@ -3612,12 +3612,17 @@ async function createApp(opts = {}) {
     /* seulement CETTE demande (Jean-Luc, 2026-12-08), pas tout l'historique du client : envoi marqué à son nom (demandeId),
        ou, pour les envois d'avant ce marquage, un message qui cite sa référence, le numéro ou le lien de son devis */
     const cles = [dem.ref, ...devis.flatMap(d => [d.numero, d.token])].filter(x => x && String(x).length >= 6);
-    const deCetteDemande = o => o.demandeId ? o.demandeId === dem.id : cles.some(k => [o.payload?.subject, o.payload?.htmlContent, o.payload?.textContent, o.payload?.content].some(t => t && String(t).includes(k)));
-    const l = (await store.list('_outbox')).map(x => x.data).filter(o => o && String(o.at) >= depuis && deCetteDemande(o) && (
-      o.kind === 'email' ? (o.payload?.to || []).some(t => mails.has(String(t.email || '').trim().toLowerCase())) : o.kind === 'sms' && tels.has(String(o.payload?.recipient || ''))));
+    /* jamais les alertes de l'équipe, même quand le client a le même numéro qu'elle (essais de Jean-Luc, 2026-12-08) */
+    const ALERTE_EQUIPE = /^Magnolia : |devis envoyé par l['’]IA|Rappelez le client|Tél\. client|nouvelle (?:demande|question)|\/admin#\//i;
+    /* les alertes de l'équipe sur cette demande restent visibles, mais étiquetées « envoyé à l'équipe » (Jean-Luc, 2026-12-08) */
+    const estEquipe = o => !!o.equipe || [o.payload?.subject, o.payload?.content].some(t => t && ALERTE_EQUIPE.test(String(t)));
+    const cite = o => [o.payload?.subject, o.payload?.htmlContent, o.payload?.textContent, o.payload?.content].some(t => t && (cles.some(k => String(t).includes(k)) || String(t).includes('/admin#/demandes/' + dem.id)));
+    const deCetteDemande = o => o.demandeId ? o.demandeId === dem.id : cite(o);
+    const auClient = o => o.kind === 'email' ? (o.payload?.to || []).some(t => mails.has(String(t.email || '').trim().toLowerCase())) : o.kind === 'sms' && tels.has(String(o.payload?.recipient || ''));
+    const l = (await store.list('_outbox')).map(x => x.data).filter(o => o && String(o.at) >= depuis && deCetteDemande(o) && (estEquipe(o) ? o.kind === 'sms' : auClient(o))).map(o => ({ ...o, _equipe: estEquipe(o) }));
     res.json({ email: [...mails][0] || '', tel: dem.contact?.tel || cl?.tel || '', live: brevo.live,
       devis: devis.map(d => ({ id: d.id, numero: d.numero, token: d.token, statut: d.statut })),
-      messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, erreur: o.result?.error || '',
+      messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, equipe: o._equipe, erreur: o.result?.error || '',
         ...(o.kind === 'email' ? { a: o.payload.to?.[0]?.email || '', sujet: o.payload.subject || '', html: o.payload.htmlContent || '', texte: o.payload.textContent || '' } : { a: o.payload.recipient, texte: o.payload.content || '' }) })) });
   }));
   A.post('/actions/prendre-demande/:id', sameSite, wrap(async (req, res) => {
