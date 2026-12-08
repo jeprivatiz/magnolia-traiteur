@@ -59,6 +59,11 @@ test('étape « En discussion » : statistiques, historique, devis renvoyé', as
     assert.equal((await call('/api/admin/actions/rdv-client/' + d.clientId, { method: 'POST', body: { type: 'appel', date: ob.rappel.date, heure: ob.rappel.heure, commerciaux: ['Liam Bernard'], motif: 'En discussion' } })).status, 200);
     assert.equal((await call('/api/admin/actions/discussion/' + d.id, { method: 'POST', body: { texte: '' } })).status, 400, 'déjà en discussion : une note est demandée');
 
+    /* accord client par la même fenêtre : note de règlement */
+    const ac = (await call('/api/admin/actions/discussion/' + d.id, { method: 'POST', body: { texte: 'OK, virement vendredi, il attend le RIB', etape: 'accord' } })).j;
+    assert.equal(ac.statut, 'accord'); assert.equal((await de()).observations.at(-1).etape, 'accord');
+    await call('/api/admin/demandes/' + d.id, { method: 'PUT', body: { ...(await de()), statut: 'discussion' } });
+
     /* accord du client : la discussion s'arrête */
     await call('/api/admin/demandes/' + d.id, { method: 'PUT', body: { ...(await de()), statut: 'accord' } });
     assert.equal((await de()).statut, 'accord');
