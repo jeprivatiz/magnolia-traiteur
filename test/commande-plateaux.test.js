@@ -46,6 +46,12 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     let date = CMDP.dateMin(); while ([0, 6].includes(CMDP.jourSemaine(date))) date = new Date(Date.parse(date + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10); /* plateaux français : pas livrés le samedi ni le dimanche */
     const ligne = { slug: p.slug, titre: p.titre, qte: 6, choix: {}, unite: 'plateau' };
     const base0 = { nom: 'marie dupont', email: 'marie@example.test', tel: '0611223344', societe: 'ACME', cp: '91140', ville: 'Villebon-sur-Yvette', km: 6, date, plateaux: true, lignes: [ligne] };
+    /* plateaux repas et carte événementielle : jamais sur une même demande (Jean-Luc, 2026-12-08), avec ou sans commande directe */
+    { const evt = c.produits.find(x => x.rubrique !== 'plateaux-repas' && x.statut !== 'masque' && x.prixCents > 0 && !CMDP.estCoffret(x));
+      const lEvt = { slug: evt.slug, titre: evt.titre, qte: evt.min || 10, choix: {} };
+      for (const pl of [true, false]) { const r = await post('/api/demandes', { ...base0, plateaux: pl, sansSacs: true, lignes: [{ ...ligne, prenoms: Array(6).fill('Marie') }, lEvt], adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: true });
+        assert.equal(r.status, 400, 'mélange refusé'); assert.match(r.j.error, /séparément/); }
+      assert.ok(!CMDP.mixte([[lEvt, evt], [lEvt, evt]]) && !CMDP.mixte([[ligne, p], [ligne, p]]) && CMDP.mixte([[ligne, p], [lEvt, evt]])); }
     assert.equal((await post('/api/demandes', { ...base0, adresse: '' , paiement: 'virement', cgv: true })).status, 400, 'adresse obligatoire');
     assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: false })).status, 400, 'CGV à accepter');
     assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'carte', cgv: true })).status, 400, 'pas de carte sans lien de paiement');

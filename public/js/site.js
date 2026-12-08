@@ -238,7 +238,34 @@
     all: () => store.get('mg_sel', []),
     save(list) { store.set('mg_sel', list); badge(); },
     add(item) { const l = sel.all(); l.push({ ...item, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }); sel.save(l); conversionAjout(); },
+    /* plateaux repas OU carte événementielle, jamais les deux dans la même sélection (Jean-Luc, 2026-12-08) :
+       renvoie true si l'ajout peut se faire ; sinon ouvre la fenêtre de choix, et `suite` est rappelée une fois la sélection vidée */
+    garde(item, suite) {
+      const l = sel.all(); if (!l.length || l.every(x => coteDe(x) === coteDe(item))) return true;
+      choixMixte(coteDe(item), () => { sel.save([]); suite && suite(); });
+      return false;
+    },
   };
+  /* côté « plateaux repas » : plateau (minimum de commande) ou coffret pris avec les plateaux */
+  const coteDe = l => (+l.minCmd > 0 || l.avecPlateaux || l.avecPl) ? 'pl' : 'evt';
+  window.MGSelCote = coteDe;
+  const MIXTE_TXT = {
+    titre: 'Plateaux repas et carte événementielle se commandent séparément',
+    pl: 'Votre sélection contient déjà des prestations de notre carte événementielle (buffets, cocktail, personnel, lieux…). Les plateaux repas sont livrés à domicile et se commandent à part, sans devis : ils ne peuvent pas être mélangés avec le reste sur une même demande.',
+    evt: 'Votre sélection contient déjà des plateaux repas. Notre carte événementielle (buffets, cocktail, personnel, lieux…) fait l’objet d’un devis à part : elle ne peut pas être mélangée avec les plateaux repas sur une même demande.',
+  };
+  function choixMixte(cote, vider) {
+    $('.mixte')?.remove();
+    const d = document.createElement('div');
+    d.className = 'mixte'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'mixte-t');
+    d.innerHTML = `<div class="mixte-b"><h2 id="mixte-t">${esc(MIXTE_TXT.titre)}</h2><p>${esc(MIXTE_TXT[cote])}</p><p>Envoyez d’abord votre sélection actuelle, puis revenez ajouter ce produit. Ou videz votre sélection pour commencer avec ce produit.</p><div class="mixte-a"><a class="btn btn-or" href="/ma-selection">Voir ma sélection actuelle</a><button type="button" class="btn btn-line" data-mixte-vider>Vider et ajouter ce produit</button><button type="button" class="lnk" data-mixte-x>Annuler</button></div></div>`;
+    const fermer = () => { d.remove(); document.removeEventListener('keydown', esc1); };
+    const esc1 = e => { if (e.key === 'Escape') fermer(); };
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-mixte-x]')) fermer(); });
+    $('[data-mixte-vider]', d).addEventListener('click', () => { fermer(); vider(); });
+    document.addEventListener('keydown', esc1);
+    document.body.append(d); $('[data-mixte-vider]', d).focus();
+  }
   function badge() {
     const n = sel.all().length;
     $$('[data-sel-count]').forEach(b => { b.textContent = n; b.hidden = !n; });
@@ -407,6 +434,7 @@
       if (x) { res.lignes.splice(+x.dataset.cx, 1); dessine(); return; }
       if (e.target.closest('[data-compo-autre]')) { essai++; lance(true); return; }
       if (e.target.closest('[data-compo-add]')) {
+        if (!sel.garde({ minCmd: 0 }, () => e.target.closest('[data-compo-add]').click())) return;
         const note = res.note || `Buffet ${res.regime === 'vegan' ? 'végan' : 'végétarien'} composé pour ${res.invites} invités`;
         res.lignes.forEach(l => sel.add({ slug: l.slug, titre: l.titre, photo: l.photo, rubrique: l.rubrique, unite: l.unite, min: l.min, prixCents: l.prixCents, qte: l.qte, variante: '', choix: l.choix || {}, supCents: 0, supplements: [], resume: l.resume || '', note, personnel: null, pack: null, lieu: false }));
         /* nombre d'invités repris dans la demande de devis */
@@ -886,6 +914,7 @@
         if (g.exact && n !== +fs.dataset.max) { toast(`Choisissez exactement ${fs.dataset.max} options : ${g.titre || ''}`); fs.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
       if (unParUn && form.convive && !form.convive.value.trim()) { form.convive.value = ''; signalerManques(form); return; } /* prénom obligatoire : un sac au prénom par plateau (Jean-Luc, 2026-12-08) */
+      if (!sel.garde({ minCmd: P.minCmd || 0, avecPl: !!P.avecPl }, () => (form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }))))) return; /* plateaux et carte événementielle : jamais ensemble */
       const etiq = unParUn ? `Plateau ${numPl}${form.convive?.value.trim() ? ' : ' + form.convive.value.trim() : ''}` : '';
       if (unParUn) dernier = { prenom: form.convive?.value.trim(), slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', prixCents: P.prixCents, qte: 1, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: r.note, personnel: null, pack: null, lieu: false };
       sel.add({ slug: P.slug, titre: P.titre, photo: P.photo, rubrique: P.rubrique, unite: P.unite, min: P.min, minCmd: P.minCmd || 0, minSpe: P.minSpe || 0, speNom: P.speNom || '', ...(P.avecPl ? { avecPlateaux: true } : {}), ...(P.partage ? { partage: true } : {}), prixCents: P.prixCents, qte: r.qte, variante: r.variante, choix: r.choix, supCents: r.sup, supplements: r.supps, resume: r.labels.join(', '), note: [etiq, r.note].filter(Boolean).join(' · '), ...(unParUn && form.convive?.value.trim() ? { prenoms: [form.convive.value.trim().slice(0, 30)] } : {}), personnel: r.persNb ? { nb: r.persNb, heures: r.persH } : null, pack: r.pack ? { id: r.pack, nb: r.qte } : null, lieu: !!P.lieu });
@@ -1144,9 +1173,13 @@
         rest.classList.toggle('proche', fp ? !!(fpOk && !fpOk.offerte && fpOk.manqueOfferteCents <= 10000) : !!(L && !hors && L.suivant(T, sub) && L.suivant(T, sub).manqueCents <= 10000));
       }
       /* minimum de commande pour la livraison (Plateaux repas : 100 € depuis le 2026-12-01) : message et envoi bloqué tant qu'il manque */
+      /* plateaux repas et carte événementielle mélangés (ancienne sélection, assistant vocal…) : on le dit et l'envoi est bloqué */
+      const bx = $('[data-sel-mixte]') || (() => { const x = document.createElement('p'); x.className = 'wrap'; x.innerHTML = '<p class="sel-mincmd sel-mixte"></p>'; selPage.before(x); x.dataset.selMixte = ''; return x; })();
+      bx.hidden = new Set(items.map(coteDe)).size < 2;
+      if (!bx.hidden) bx.firstChild.innerHTML = '⚠ <b>Les plateaux repas et notre carte événementielle se commandent séparément.</b> Retirez l’un ou l’autre de votre sélection : envoyez d’abord une demande, puis faites la seconde.';
       const mc = minCmdManque(items), bm = $('[data-sel-mincmd]') || (() => { const x = document.createElement('p'); x.className = 'sel-mincmd'; x.dataset.selMincmd = ''; list.after(x); return x; })();
       const ms = mc ? null : minSpeManque(items);
-      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> d’autres prestations.`;
+      bm.hidden = !mc && !ms; if (mc) bm.innerHTML = `⚠ Les plateaux repas sont livrés <b>dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min).replace(',00', '')} de commande</b>. Ajoutez encore <b>${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}</b>, ou <b>${euros(mc.manque)}</b> de plateaux ou de coffrets à partager.`;
       else if (ms) bm.innerHTML = `⚠ Commande minimum <b>${euros(ms.min).replace(',00', '')} TTC</b> pour ${esc(ms.nom)}. Il manque encore <b>${euros(ms.manque)}</b> : ajoutez des plats ou d’autres prestations.`;
       $('[data-sel-total]').textContent = euros(sub + fl) + (items.some(l => l.prixCents == null) ? ' + sur devis' : '');
       modePlateaux(items);
@@ -1185,6 +1218,7 @@
       e.preventDefault();
       const items = sel.all();
       if (!items.length) { toast('Ajoutez au moins une prestation.'); return; }
+      if (new Set(items.map(coteDe)).size > 1) { toast('Les plateaux repas et notre carte événementielle se commandent séparément : retirez l’un ou l’autre de votre sélection.'); $('[data-sel-mixte]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const mc = minCmdManque(items);
       if (mc) { toast(`Livraison des plateaux repas dès ${(window.MGLivr && window.MGLivr.MIN_PLATEAUX) || 3} plateaux ou ${euros(mc.min)} de commande : ajoutez encore ${mc.manquePl} plateau${mc.manquePl > 1 ? 'x' : ''}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const ms = minSpeManque(items);
