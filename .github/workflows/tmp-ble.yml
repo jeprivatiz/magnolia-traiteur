@@ -12,7 +12,9 @@ jobs:
       - run: |
           mkdir -p media
           while read id url; do
-            curl -sSL -A "Mozilla/5.0" -o media/$id.mp4 "$url" || echo "fail $id"
+            curl -sSL -A "Mozilla/5.0" -o /tmp/$id.mp4 "$url" || echo "fail $id"
+            ffmpeg -nostdin -loglevel error -y -i /tmp/$id.mp4 -t 30 -an -vf "scale='if(gt(iw,ih),1280,-2)':'if(gt(iw,ih),-2,1280)'" -c:v libx264 -crf 22 -preset fast media/$id.mp4 || echo "ffail $id"
+            rm -f /tmp/$id.mp4
           done < liens.txt
           ls -la media
           git config user.name bot && git config user.email bot@example.com
