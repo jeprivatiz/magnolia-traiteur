@@ -160,7 +160,7 @@
     ['crm', 'CRM'],
     ['demandes', 'Demandes de devis'],
     ['suivi', 'Suivi client'],
-    ['devis', 'Devis'],
+    ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
     ['clients', 'Contacts'],
