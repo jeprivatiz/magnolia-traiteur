@@ -66,3 +66,18 @@ async function kyoto22(store) {
   return !!p;
 }
 module.exports.kyoto22 = kyoto22;
+
+/* Prix fixés par Jean-Luc le 2026-12-08 (prix d'achat lus TTC, comme ses autres) : Fiesta de Valence 19,90 € / achat 9,90 € ;
+   Jardin potager 21,90 € / achat 9 €. Exceptions voulues à « aucun plateau sous 23,90 € ». Une fois. */
+const PRIX_1208 = { 'plateau-repas-fiesta-de-valence': [1990, 990], 'plateau-repas-jardin-potager': [2190, 900] };
+async function valence1990(store) {
+  if (await store.get('_migr/valence1990')) return false;
+  let n = 0;
+  for (const [id, [prixCents, coutCents]] of Object.entries(PRIX_1208)) {
+    const p = await store.get('produits/' + id); if (!p) continue;
+    await store.set('produits/' + id, { ...p, prixCents, coutCents, prixAvant: { prixCents: p.prixCents, coutCents: p.coutCents ?? null }, updatedAt: new Date().toISOString() }); n++;
+  }
+  await store.set('_migr/valence1990', { at: new Date().toISOString() });
+  return n > 0;
+}
+module.exports.valence1990 = valence1990;
