@@ -4611,3 +4611,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .rc-h { font-size: 13px; margin-bottom: 6px; }
 .rc-i .apm-f { height: min(70vh, 640px); }
 .rc-m .btn { white-space: normal; max-width: 100%; }
+.rz .rz-ck { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.rz .rz-et > li::marker { font-weight: 700; color: #8a6d2b; }
