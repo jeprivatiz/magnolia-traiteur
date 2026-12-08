@@ -4885,3 +4885,11 @@ p.dv-disc-der{color:#5a7495}
 .mg-box .mg-sous { color: var(--rouge, #b3261e); font-weight: 600; }
 .rc-i.rc-eq { background: #e8f1ea; border-color: #9cc2a6; }
 .rc-i.rc-eq .rc-h b { color: #1d3b2f; }
+
+/* Prépa de commande : état du paiement (2026-12-08) */
+.pp-etats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pp { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .76rem; font-weight: 600; line-height: 1.4; border: 1px solid; max-width: 100%; white-space: nowrap; }
+.pp-paye { color: var(--vert-ok); background: color-mix(in srgb, var(--vert-ok) 12%, #fff); border-color: color-mix(in srgb, var(--vert-ok) 35%, #fff); }
+.pp-acompte, .pp-solde { color: #8a5410; background: color-mix(in srgb, var(--orange) 13%, #fff); border-color: color-mix(in srgb, var(--orange) 40%, #fff); }
+.pp-aucun { color: var(--rouge); background: color-mix(in srgb, var(--rouge) 10%, #fff); border-color: color-mix(in srgb, var(--rouge) 35%, #fff); }
+.pp-apres { color: var(--bleu); background: color-mix(in srgb, var(--bleu) 10%, #fff); border-color: color-mix(in srgb, var(--bleu) 35%, #fff); }
