@@ -2514,6 +2514,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .rz-piste { position: absolute; inset: 0 0 4px 0; animation: rz-drive 14s linear infinite both; will-change: transform; }
 .rz-piste svg { position: absolute; left: 0; bottom: 0; width: 150px; height: auto; overflow: visible; }
 .rz-piste .rz-van { position: absolute; left: 0; bottom: -2px; width: 200px; height: auto; max-width: none; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .22)); animation: rz-bosse .42s ease-in-out infinite alternate; }
+.rz-piste .rz-scoot { width: 78px; bottom: -1px; animation-duration: .3s; }
 .lpp-rz a:has(.rz-van) { padding-bottom: 112px; }
 .rz-route:has(.rz-van) { height: 100px; background: linear-gradient(180deg, transparent 0 86px, #e8dcc2 86px 100px); }
 .rz-route:has(.rz-van) .rz-pan { bottom: 14px; }
@@ -2528,7 +2529,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .rz-fumee circle + circle { animation-delay: .5s; }
 @keyframes rz-fumee { 0% { opacity: .7; transform: translate(0, 0) scale(.6); } 100% { opacity: 0; transform: translate(-14px, -6px) scale(1.6); } }
 .rz-phare { opacity: .85; }
-@media (max-width: 700px) { .lpp-rz a { padding-bottom: 70px; } .rz-route { height: 60px; background: linear-gradient(180deg, transparent 0 49px, #e8dcc2 49px 60px); } .rz-piste svg { width: 124px; } .rz-piste .rz-van { width: 150px; } .lpp-rz a:has(.rz-van) { padding-bottom: 92px; } .rz-route:has(.rz-van) { height: 82px; background: linear-gradient(180deg, transparent 0 70px, #e8dcc2 70px 82px); } @keyframes rz-drive { 0% { transform: translateX(-160px); } 50%, 100% { transform: translateX(calc(100% + 30px)); } } }
+@media (max-width: 700px) { .lpp-rz a { padding-bottom: 70px; } .rz-route { height: 60px; background: linear-gradient(180deg, transparent 0 49px, #e8dcc2 49px 60px); } .rz-piste svg { width: 124px; } .rz-piste .rz-van { width: 150px; } .rz-piste .rz-scoot { width: 60px; } .lpp-rz a:has(.rz-van) { padding-bottom: 92px; } .rz-route:has(.rz-van) { height: 82px; background: linear-gradient(180deg, transparent 0 70px, #e8dcc2 70px 82px); } @keyframes rz-drive { 0% { transform: translateX(-160px); } 50%, 100% { transform: translateX(calc(100% + 30px)); } } }
 @media (prefers-reduced-motion: reduce) {
   .rz-piste, .rz-van, .rz-w, .rz-caisse, .rz-fumee circle, .rz-route::after { animation: none; }
   .rz-a { transform: translateX(calc(50% - 100px)); } .rz-b { display: none; } .rz-fumee { display: none; }
