@@ -3670,7 +3670,9 @@
       const etats = auto ? `<span class="pill d-accepte da-ok">✅ Devis rempli correctement · envoyé automatiquement</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? '<span class="pill d-refuse da-ok">✖ Devis refusé en ligne · à appeler</span>' : ''}` : '';
       const pourquoi = d.devisAuto && !d.devisAuto.envoye && (d.devisAuto.raisons || []).length ? `<small class="da-why" title="Pourquoi l’IA n’a pas envoyé le devis toute seule">À faire à la main : ${esc(d.devisAuto.raisons.slice(0, 2).join(' ; '))}${d.devisAuto.raisons.length > 2 ? '…' : ''}</small>` : '';
       const lieu = [[e.cp, e.ville].filter(Boolean).join(' '), e.horaire].filter(Boolean).join(' · ');
-      return `<article class="qs-card qs-v2 da-card${d.statut === 'demande' && !d.vue ? ' new' : ''}" data-href="#/demandes/${d.id}">
+      const vRap = msg ? null : devisRappel(dv, d.id);
+      return `<article class="qs-card qs-v2 da-card${d.statut === 'demande' && !d.vue ? ' new' : ''}${vRap ? ' rap' : ''}" data-href="#/demandes/${d.id}">
+      ${rapTag(vRap, c.tel)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}
@@ -3788,6 +3790,13 @@
   function rappelsHtml(l, fiche) {
     if (!l?.length) return '';
     return `<section class="rap-box" role="alert">${l.map(r => { const tel = String(r.tel || '').replace(/[^\d+]/g, ''); return `<div class="rap-l"><span class="rap-ic" aria-hidden="true">📞</span><div class="rap-t"><b>Le client demande à être rappelé</b><span>${fiche ? '' : `<b>${esc(r.nom || 'Client')}</b>${r.societe ? ' (' + esc(r.societe) + ')' : ''} · `}suite à son devis <a href="#/devis/${esc(r.devisId)}">${esc(r.numero || '')}</a>${r.ttcCents ? ' · ' + euros(r.ttcCents) + ' TTC' : ''}</span><small>Demandé le ${dateH(r.at)}${!fiche && r.commercial ? ' · commercial : ' + esc(r.commercial) : ''}</small></div><div class="rap-bs">${tel ? `<a class="rap-b" href="tel:${esc(tel)}">📞 Appeler ${esc(r.tel)}</a>` : ''}${!fiche && r.clientId ? `<a class="rap-b" href="#/clients/${esc(r.clientId)}">Voir la fiche</a>` : ''}<button type="button" class="rap-b ok" data-rappelok="${esc(r.devisId)}">✔ Rappelé</button></div></div>`; }).join('')}</section>`;
+  }
+  /* étiquette clignotante des cartes (Demandes de devis, Suivi client) avec Appeler + ✔ Rappelé */
+  const devisRappel = (devisL, demandeId) => (devisL || []).find(v => v.demandeId === demandeId && (v.rappels || []).some(r => !r.traiteLe));
+  function rapTag(v, tel) {
+    if (!v) return '';
+    const r = v.rappels.find(x => !x.traiteLe), t = String(tel || '').replace(/[^\d+]/g, '');
+    return `<div class="rap-tag"><span>📞 Le client demande à être rappelé <small>· devis ${esc(v.numero || '')} · ${dateH(r.at)}</small></span><span class="rap-tag-bs">${t ? `<a class="rap-b" href="tel:${esc(t)}">📞 Appeler</a>` : ''}<button type="button" class="rap-b ok" data-rappelok="${esc(v.id)}">✔ Rappelé</button></span></div>`;
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest?.('[data-rappelok]'); if (!b) return;
@@ -4006,9 +4015,9 @@
     const quand = e.date ? dateFr(e.date, { day: 'numeric', month: 'short', year: 'numeric' }) : 'date à définir', src = canalDe(o.main) || canalDe(o.d);
     /* Carte rangée en 4 colonnes titrées (Jean-Luc, 2026-12-01) : Client · Événement · Suivi · Montant, puis la frise (inchangée),
        l'alerte éventuelle et une seule rangée de boutons en bas. Sur iPhone les colonnes passent les unes sous les autres. */
-    const rap = (o.dv || []).some(x => (x.rappels || []).some(r => !r.traiteLe));
+    const vRap = devisRappel(o.dv, o.d.id), rap = !!vRap;
     return `<article class="qs-card qs-v2${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}${rap ? ' rap' : ''}" data-open="${o.d.id}">
-      ${rap ? '<div class="rap-tag">📞 Le client demande à être rappelé</div>' : ''}
+      ${rapTag(vRap, c.tel)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${badge(o)}
