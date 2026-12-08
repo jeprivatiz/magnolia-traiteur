@@ -275,7 +275,7 @@
       box.classList.add('bp-box'); box.dataset.bp = cle;
       h2.classList.add('bp-h'); h2.setAttribute('role', 'button'); h2.tabIndex = 0; h2.title = 'Ouvrir ou fermer ce cadre';
       h2.insertAdjacentHTML('beforeend', '<span class="bp-chev" aria-hidden="true">▾</span>');
-      bpMettre(box, cle in etat ? !!etat[cle] : defaut, false);
+      bpMettre(box, cle in etat ? !!etat[cle] : defaut || box.dataset.bpFerme === '1', false); /* data-bp-ferme : cadre fermé au premier passage (Devis proches, Jean-Luc 2026-12-08) */
     });
     if (bpCadres().length >= 2 && !$('.bp-tout', ct)) {
       const barre = document.createElement('div'); barre.className = 'bp-tout';
@@ -4943,7 +4943,6 @@
           <label>Lien de paiement de l’acompte <small>(SumUp, Stripe, banque…)</small><input name="lienPaiement" value="${esc(d.lienPaiement || '')}" placeholder="https://"></label></section>
       </div>
       <section class="box"><label>Nom de la proposition <small>(facultatif, ex. « Formule buffet antillais » : affiché dans l’e-mail quand vous envoyez plusieurs devis)</small><input name="titre" value="${esc(d.titre || '')}" maxlength="120"></label><label>Texte d’introduction<textarea name="intro" rows="2">${esc(d.intro || '')}</textarea></label></section>
-      ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" hidden></section>'}
       ${lock ? '' : `<section class="box ia-modif"><h2>✨ Demander à l’IA de modifier ce devis</h2><p class="muted sm">Écrivez ou dictez ce qu’il faut changer, par exemple : « Supprime le DJ et mets une contorsionniste à la place », « passe à 80 invités », « ajoute 2 serveurs pendant 5 h ». L’IA vous montre les changements avant de les appliquer. Vous pouvez toujours modifier les lignes vous-même.</p>
         <textarea id="iam-t" rows="2" placeholder="Ex. : supprime le DJ et mets une contorsionniste à la place"></textarea><div class="row"><button type="button" class="btn aq-btn" data-iam>✨ Proposer la modification</button><button type="button" class="btn ghost sm" data-iam-mic>🎤 Dicter</button><span id="iam-msg" class="muted sm"></span></div><div id="iam-res"></div></section>`}
       <section class="box"><div class="bh"><h2>Lignes du devis</h2><div class="row"><div class="dv-pq"><input type="search" data-dvpq placeholder="🔍 Tapez un produit (ex. agneau)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un produit du catalogue"><ul class="dv-pq-r" data-dvpqr role="listbox" hidden></ul></div><select data-dvregime class="dv-regime" aria-label="Produits végétariens ou véganes"><option value="">🍽 Tous les produits</option><option value="vegan">🌱 Végan uniquement (${cat.filter(p => p.statut !== 'masque' && p.regime === 'vegan').length})</option><option value="vegetarien">🌿 Végétarien, végan compris (${cat.filter(p => p.statut !== 'masque' && (p.regime === 'vegan' || p.regime === 'vegetarien')).length})</option></select><select data-addprod class="wide"><option value="">+ Ajouter une prestation du catalogue…</option>${cat.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${p.regime ? ` data-regime="${esc(p.regime)}"` : ''}>${p.regime === 'vegan' ? '🌱 ' : p.regime === 'vegetarien' ? '🌿 ' : ''}${esc(titreTexte(p.titre))} · ${p.prixCents == null ? 'sur devis' : euros(p.prixCents)}</option>`).join('')}${lieuxD.length ? `<optgroup label="Lieux à privatiser (3 photos sur le devis)">${lieuxD.sort((a, b) => a.nom.localeCompare(b.nom)).map(l => `<option value="lieu-${esc(l.slug)}">📍 ${esc(l.nom)}${l.capacite ? ' · ' + l.capacite + ' pers.' : ''}${l.statut === 'masque' ? ' (masqué)' : ''}</option>`).join('')}</optgroup>` : ''}</select><button type="button" class="btn ghost sm" data-addline>+ Ligne libre</button><button type="button" class="btn ghost sm" data-addtitle>+ Titre</button></div></div>
@@ -4973,7 +4972,8 @@
             return `${fx ? `<p class="sm"><a href="#/factures/${fx.id}"><b>Facture ${esc(fx.numero)}</b></a> ${pillF(fx)} · réglé ${euros(fx.etat.regleCents)} · <b>reste ${euros(reste)}</b></p>${(fx.reglements || []).length ? `<ul class="histo">${fx.reglements.map(r => `<li>${dateFr(r.date)} · ${euros(r.montantCents)} · ${esc(r.moyen)}</li>`).join('')}</ul>` : ''}` : `<p class="muted sm">Le premier règlement crée la facture dans <a href="#/factures">Factures</a> (à envoyer au client). ${ac.total ? 'Totalité attendue' : 'Acompte de ' + ac.pct + ' % attendu'} : <b>${euros(ac.cents)}</b>.</p>`}
             ${fx && !reste ? '<p class="ok sm">✓ Devis entièrement réglé.</p>' : `<div class="g2 dv-rg"><label>Montant reçu (€)<input id="rg-m" inputmode="decimal" value="${fromCents(prop)}"></label><label>Date<input type="date" id="rg-d" value="${today}" max="${today}"></label><label>Moyen<select id="rg-mo">${['Virement', 'Carte bancaire', 'Lien de paiement', 'Chèque', 'Espèces', 'Chèques vacances / CESU', 'Autre'].map(m => `<option>${m}</option>`).join('')}</select></label><label>Note<input id="rg-n" placeholder="facultatif"></label></div><button class="btn" type="button" data-rgdv>+ Enregistrer le règlement</button>`}
             <details class="fa-avoir"><summary>Autres factures (acompte seul, solde)</summary><div class="row"><button class="btn ghost sm" data-fac="acompte">Facture d’acompte</button><button class="btn ghost sm" data-fac="solde">Facture de solde</button><button class="btn ghost sm" data-fac="totale">Facture totale</button></div>${facsDv.filter(x => x !== fx).map(x => `<p class="sm"><a href="#/factures/${x.id}">${esc(x.numero)}</a> ${pillF(x)}</p>`).join('')}</details>`; })() : '<p class="muted">Possible dès que le client a signé.</p>'}</section>
-      </div>`);
+      </div>
+      ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" data-bp-ferme="1" hidden></section>'}`);
   }
   devisEdit.after = id => {
     const d = cache.devis, form = $('#dv');
@@ -5194,7 +5194,7 @@
         const r = await api(A + '/anciens-devis?' + q);
         const P = (r.proches || []).slice(0, 3);
         boxP.hidden = !P.length && nbL() > 0;
-        boxP.innerHTML = `<div class="bh"><h2>💡 Devis proches de cette demande</h2><button type="button" class="btn anc-btn sm" data-ancall>📂 Chercher dans tous les anciens devis${r.total ? ` (${r.total})` : ''}</button></div>
+        boxP.innerHTML = `<h2>💡 Devis proches de cette demande</h2><div class="row"><button type="button" class="btn anc-btn sm" data-ancall>📂 Chercher dans tous les anciens devis${r.total ? ` (${r.total})` : ''}</button></div>
           ${P.length ? `<p class="muted sm">Trouvés automatiquement d’après le type d’événement, le nombre d’invités et les produits, signés en premier. « Utiliser ce devis » reprend ses lignes aux prix actuels, sans les remises.</p><div class="anc-g">${P.map(x => ancCarte(x)).join('')}</div>` : '<p class="muted sm">Aucun ancien devis vraiment proche pour l’instant : indiquez le type d’événement et le nombre d’invités, ou cherchez par mot-clé.</p>'}`;
       } catch { boxP.hidden = true; }
     };
