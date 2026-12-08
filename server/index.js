@@ -22,6 +22,8 @@ const MRL = require('./mail-relance');
 const STATS = require('./statistiques');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
+/* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
+const SECTIONS = require('../public/js/devis-sections.js');
 const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
@@ -3047,7 +3049,7 @@ async function createApp(opts = {}) {
       id, numero, token, demandeId: d.id, clientId: d.clientId, clientNom: d.contact?.nom || '', statut: 'brouillon',
       evenement: { type: d.evenement?.type, date: d.evenement?.date, invites: d.evenement?.invites, ...evLivraison(d, await store.get('clients/' + d.clientId).catch(() => null)) },
       intro: `Madame, Monsieur, suite à votre demande, voici notre proposition pour votre ${String(d.evenement?.type || 'événement').toLowerCase()}.`,
-      lignes: lignesDepuisDemande(d, c, T), remiseCents: 0, acomptePct: null, validiteJusquau: validite,
+      lignes: SECTIONS.ranger(lignesDepuisDemande(d, c, T), slug => c.bySlug.get(slug)), remiseCents: 0, acomptePct: null, validiteJusquau: validite,
       conditions: 'Prix TTC. Acompte à la signature, solde au plus tard 7 jours avant l’événement. Nombre définitif d’invités à confirmer 7 jours avant.',
       lienPaiement: '', createdAt: new Date().toISOString(), creePar: ctx.name,
     };
