@@ -1181,7 +1181,7 @@ async function biereSupplement(store) {
 /* Jean-Luc (2026-11-30) : sur les incontournables (Soleil des îles, Jardin de Canton, Bistrot du chef), la mention
    « Produits livrés en barquettes micro-ondables, 2 minutes de chauffe pour les plats » : sous le titre de la section
    (pagePlateaux) et en tête de la description de chaque fiche. Une fois. */
-const MENTION_MICRO_ONDES = 'Plats livrés en bols kraft qui passent au micro-ondes, couvercle retiré : 2 minutes de chauffe'; /* bols kraft (Jean-Luc, 2026-12-07), ancien texte : plateaux-bols-kraft.js */
+const MENTION_MICRO_ONDES = 'Plats livrés en bols kraft qui passent au micro-ondes, couvercle retiré : 2 minutes de chauffe, en remuant à mi-chauffe'; /* bols kraft (Jean-Luc, 2026-12-07), ancien texte : plateaux-bols-kraft.js */
 async function mentionMicroOndes(store) {
   if (await store.get('_migr/plateauxMicroOndes')) return;
   for (const slug of ['plateau-repas-soleil-des-iles', 'plateau-repas-jardin-de-canton', BISTROT_SLUG]) {
@@ -2108,9 +2108,9 @@ const ANTILLAIS_DEUX = [
   { slug: SOLEIL_ACCRAS_SLUG, nom: 'Soleil des îles', ordre: -1, entree: '5 accras de morue croustillants (100 g)', court: '5 accras de morue', photo: 'accras',
     autre: 'Vous préférez le boudin ? Choisissez notre plateau Case créole : 2 boudins créoles, le même colombo et le même dessert.',
     allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'] },
-  { slug: CASE_CREOLE_SLUG, nom: 'Case créole', ordre: -0.9, entree: '2 boudins créoles (80 g)', court: '2 boudins créoles', photo: 'boudin',
-    autre: 'Vous préférez les accras ? Choisissez notre plateau Soleil des îles : 5 accras de morue, le même colombo et le même dessert.',
-    allergenes: ['Gluten', 'Œufs', 'Lait', 'Céleri', 'Moutarde'] },
+  { slug: CASE_CREOLE_SLUG, nom: 'Case créole', ordre: -0.9, entree: '5 accras de morue croustillants (100 g)', court: '5 accras de morue', photo: 'accras', /* accras à la place des 2 boudins (Jean-Luc, 2026-12-08) */
+    autre: '',
+    allergenes: ['Gluten', 'Œufs', 'Poissons', 'Lait', 'Céleri', 'Moutarde'] },
 ];
 const TEXTE_JOUR_AVANT = 'Le Soleil des îles, le Jardin de Canton';
 const TEXTE_JOUR_APRES = 'Le Soleil des îles et la Case créole, nos deux plateaux antillais déjà composés ; le Jardin de Canton';
@@ -2140,7 +2140,7 @@ async function antillaisDeux(store) {
         '- **Plat, à réchauffer 2 minutes** : colombo de poulet mijoté aux épices créoles, et son riz (340 g)',
         '- **Pain** : petit pain individuel',
         '- **Dessert** : gâteau à l’ananas fait maison (100 g)',
-        ...boissons, '', d.autre, '', ...fin],
+        ...boissons, '', ...(d.autre ? [d.autre, ''] : []), ...fin],
       sousPhotoAuto: false, groupes,
       photos: [PH_ANT[d.photo], PH_ANT.colombo, PH_ANT.gateau].map(x => ({ ...x })),
       allergenes: d.allergenes, seoTitre, seoDescription, seoAuto: { titre: seoTitre, description: seoDescription },

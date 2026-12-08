@@ -1636,7 +1636,7 @@ async function createApp(opts = {}) {
     { const manque = [];
       lignes.forEach((l, i) => {
         const p = c.bySlug.get(l.slug);
-        if (!PCMD.estPlateau(p) || !/plateau/i.test(l.unite || '') || l.avecPlateaux) return;
+        if (!PCMD.estPlateau(p) || !/plateau/i.test(l.unite || '') || l.avecPlateaux || CMDP.aPartager(p)) return;
         const n = Math.min(200, Math.max(0, Math.round(+l.qte || 0)));
         const P = (Array.isArray(lignesIn[i]?.prenoms) ? lignesIn[i].prenoms : []).slice(0, n).map(x => nomPropre(s(x, 30)).trim());
         const ok = P.filter(Boolean);
@@ -6322,7 +6322,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store)) | (await BTS.phraseBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
   /* plateaux repas en bols kraft (Jean-Luc, 2026-12-07) : textes des fiches, photo d'exemple, fiches techniques, une fois */
-  try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store)) | (await require("./plateau-charcuteries").prixSemaine23(store)) | (await require("./plateau-charcuteries").kyoto22(store)) | (await require("./plateau-charcuteries").valence1990(store)) | (await require("./plateau-charcuteries").softs150(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
+  try { const BK = require('./plateaux-bols-kraft'); if ((await BK.bolsKraft(store)) | (await BK.photoSemaine(store)) | (await BK.photoJourVolaille(store)) | (await BK.sansCoffret(store)) | (await require("./plateau-charcuteries").composition(store)) | (await require("./plateau-charcuteries").prixSemaine23(store)) | (await require("./plateau-charcuteries").kyoto22(store)) | (await require("./plateau-charcuteries").valence1990(store)) | (await require("./plateau-charcuteries").softs150(store)) | (await require("./plateau-charcuteries").remuerMiChauffe(store)) | (await require("./plateau-charcuteries").caseCreoleAccras(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] plateaux en bols kraft', e); }
 
   /* Comparatif (Jean-Luc, 2026-11-26) : pour chaque produit, les tarifs de chaque fournisseur côte à côte et le meilleur.
      On compare le tarif préférentiel accordé ; à défaut (aucun accordé), le tarif client habituel. */

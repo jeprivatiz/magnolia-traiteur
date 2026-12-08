@@ -113,4 +113,8 @@ const quoiCommande = (nbPl, nbAutres) => [nbPl ? `${nbPl} plateau${nbPl > 1 ? 'x
 /* « Comment devenir client en compte ? » (Jean-Luc, 2026-12-03 : les règles « 20 commandes » et « 20 plateaux » sont supprimées),
    affiché au règlement des plateaux */
 const COMPTE_INFO = ['en signant un mandat de prélèvement SEPA : vos factures sont prélevées automatiquement à leur échéance, sans chèque à déposer,', 'ou en déposant à notre service comptabilité un chèque de caution, qui n’est pas encaissé, du montant des commandes que vous souhaitez passer chaque mois (1 000 € minimum).'];
-module.exports = { RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, compteActif, dateMin, moyens, blocHtml };
+/* plateau À PARTAGER (Jean-Luc, 2026-12-08) : le plateau de fruits de mer pour 2 n'est pas un plateau individuel : il est montré
+   dans « Nos coffrets à partager » de la page Plateaux repas et ne demande pas de prénom par sac. */
+const A_PARTAGER = ['plateau-fruits-de-mer-pour-2'];
+const aPartager = p => !!p && (p.aPartager === true || A_PARTAGER.includes(p.slug || p.id));
+module.exports = { A_PARTAGER, aPartager, RUB_COFFRETS, MIN_CMD_COFFRETS, estCoffret, partageDe, coffretAvecPlateaux, minCmdLigne, quoiCommande, CRENEAUX, creneau, COMPTE_INFO, JOURS_TEXTE, origineDe, duMonde, livreSamedi, jourSemaine, regleJour, HORAIRE, HEURE_LIMITE, ESPECES, APPOINT, PLAFOND_ESPECES_CENTS, nomPaiement, especesActif, virementActif, carteActif, compteActif, dateMin, moyens, blocHtml };

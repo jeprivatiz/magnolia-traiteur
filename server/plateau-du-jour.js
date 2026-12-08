@@ -11,7 +11,7 @@
  */
 const { DU_JOUR_SLUG } = require('./plateaux-repas');
 
-const CHAMPS = [['entree', 'Entrée'], ['plat', 'Plat, à réchauffer 2 min'], ['fromage', 'Fromage'], ['pain', 'Pain'], ['dessert', 'Dessert']];
+const CHAMPS = [['entree', 'Entrée'], ['plat', 'Plat, à réchauffer 2 minutes, en remuant à mi-chauffe'], ['fromage', 'Fromage'], ['pain', 'Pain'], ['dessert', 'Dessert']];
 const COURT = { entree: 'Entrée', plat: 'Plat', fromage: 'Fromage', pain: 'Pain', dessert: 'Dessert' };
 /* composition d'origine de la fiche (server/plateaux-repas.js, plateauDuJour) */
 const DEFAUT = {

@@ -107,3 +107,56 @@ async function softs150(store) {
   return n > 0;
 }
 module.exports.softs150 = softs150;
+
+/* Jean-Luc (2026-12-08) : partout où l'on dit de réchauffer le plat 2 minutes au micro-ondes, ajouter « en remuant à mi-chauffe ».
+   Textes des fiches plateaux repas (extrait, description, texte sous la photo) et textes de la rubrique. Une fois ; texte déjà complété gardé. */
+const MI_CHAUFFE = ', en remuant à mi-chauffe';
+const RE_2MIN = /2 minutes de chauffe|2 min(?:utes)?\b(?: au micro-ondes)?(?:,? dans (?:son|leur) bol(?: kraft)?)?(?:, couvercle retiré)?/;
+const miChauffe = t => (typeof t !== 'string' || /mi-chauffe/.test(t) || !/micro-ondes|réchauff|chauffe/i.test(t)) ? t
+  : t.replace(RE_2MIN, m => m.replace(/^2 min\b(?!utes)/, '2 minutes') + MI_CHAUFFE);
+async function remuerMiChauffe(store) {
+  if (await store.get('_migr/plateauxMiChauffe')) return false;
+  let n = 0;
+  const L = v => Array.isArray(v) ? v.map(miChauffe) : miChauffe(v);
+  for (const { id, data: p } of await store.list('produits')) {
+    if (!p || p.rubrique !== 'plateaux-repas') continue;
+    const q = { ...p, extrait: L(p.extrait), description: L(p.description), sousPhoto: L(p.sousPhoto) };
+    if (JSON.stringify([q.extrait, q.description, q.sousPhoto]) === JSON.stringify([p.extrait, p.description, p.sousPhoto])) continue;
+    await store.set('produits/' + id, { ...q, updatedAt: new Date().toISOString() }); n++;
+  }
+  const r = await store.get('rubriques/plateaux-repas');
+  if (r && r.textesSections) {
+    const ts = Object.fromEntries(Object.entries(r.textesSections).map(([k, v]) => [k, miChauffe(v)]));
+    if (JSON.stringify(ts) !== JSON.stringify(r.textesSections)) await store.set('rubriques/plateaux-repas', { ...r, textesSections: ts });
+  }
+  await store.set('_migr/plateauxMiChauffe', { at: new Date().toISOString(), n });
+  return true;
+}
+module.exports.remuerMiChauffe = remuerMiChauffe;
+module.exports.miChauffe = miChauffe;
+
+/* Jean-Luc (2026-12-08) : plateau Case créole : les 2 boudins créoles sont remplacés par 5 accras de morue (fiche, texte, allergènes,
+   fiche technique). La phrase « Vous préférez les accras ? … » est retirée, et celle du Soleil des îles qui renvoyait aux boudins aussi. Une fois. */
+const CASE = 'plateau-repas-case-creole';
+async function caseCreoleAccras(store) {
+  if (await store.get('_migr/caseCreoleAccras')) return false;
+  const p = await store.get('produits/' + CASE), now = new Date().toISOString();
+  const rb = t => typeof t === 'string' ? t.replace(/2 boudins créoles(?: \([^)]*\))?/g, m => /\(/.test(m) ? '5 accras de morue croustillants (100 g)' : '5 accras de morue') : t;
+  if (p) {
+    const sousPhoto = (p.sousPhoto || []).filter(l => !/^Vous préférez les accras/.test(l))
+      .map(l => /^- \*\*Entrée\*\*/.test(l) ? '- **Entrée** : 5 accras de morue croustillants (100 g)' : rb(l))
+      .filter((l, i, a) => !(l === '' && a[i - 1] === ''));
+    const allergenes = [...new Set([...(p.allergenes || []), 'Poissons'])];
+    await store.set('produits/' + CASE, { ...p, extrait: rb(p.extrait), description: Array.isArray(p.description) ? p.description.map(rb) : rb(p.description), sousPhoto, allergenes,
+      seoDescription: rb(p.seoDescription), ...(p.seoAuto ? { seoAuto: { ...p.seoAuto, description: rb(p.seoAuto.description) } } : {}),
+      photos: (p.photos || []).filter(x => !/boudin/i.test(`${x?.src || x || ''} ${x?.alt || ''}`)), avantAccras: { extrait: p.extrait, sousPhoto: p.sousPhoto }, updatedAt: now });
+    const f = await store.get('fichesTechniques/' + CASE);
+    if (f) await store.set('fichesTechniques/' + CASE, { ...f, majLe: now, elements: (f.elements || []).map(e => !/^Entrée/.test(e.titre || '') ? e
+      : { ...e, nom: '5 accras de morue', grammes: 100, ingredients: [{ nom: 'Accras de morue', qte: 5, unite: 'pièce', prixCents: 18 }] }) });
+  }
+  const s = await store.get('produits/plateau-repas-soleil-accras');
+  if (s && (s.sousPhoto || []).some(l => /^Vous préférez le boudin/.test(l))) await store.set('produits/plateau-repas-soleil-accras', { ...s, sousPhoto: s.sousPhoto.filter(l => !/^Vous préférez le boudin/.test(l)).filter((l, i, a) => !(l === '' && a[i - 1] === '')), updatedAt: now });
+  await store.set('_migr/caseCreoleAccras', { at: now });
+  return !!p;
+}
+module.exports.caseCreoleAccras = caseCreoleAccras;

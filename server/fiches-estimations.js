@@ -73,7 +73,7 @@ const E = {
     ANTILLAIS_SUITE[1], ANTILLAIS_SUITE[2]] },
 
   'plateau-repas-case-creole': { mo: 8, temps: '8 min par plateau (plat en barquette à réchauffer)', el: [
-    ['Entrée', '2 boudins créoles', 80, [['Boudin créole (40 g)', 2, 'pièce', 0.43]]],
+    ['Entrée', '5 accras de morue', 100, [['Accras de morue', 5, 'pièce', 0.18]]], /* 5 accras à la place des 2 boudins (Jean-Luc, 2026-12-08) */
     ...ANTILLAIS_SUITE] },
 
   'plateau-repas-jardin-de-canton': { mo: 9, temps: '9 min par plateau', el: [
