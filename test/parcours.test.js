@@ -44,7 +44,9 @@ test('parcours demande → devis → signature → facture', async () => {
     assert.ok(devis.lignes.some(l => /livraison/i.test(l.designation)), 'ligne de livraison');
 
     // marge négative refusée à l'enregistrement
-    const mauvais = { ...devis, lignes: devis.lignes.map((l, i) => i === 0 ? { ...l, coutCents: (l.puCents || 0) + 100 } : l) };
+    assert.strictEqual(devis.lignes[0].type, 'titre', 'sections automatiques : le devis commence par un titre');
+    const i0 = devis.lignes.findIndex(l => l.type !== 'titre');
+    const mauvais = { ...devis, lignes: devis.lignes.map((l, i) => i === i0 ? { ...l, coutCents: (l.puCents || 0) + 100 } : l) };
     assert.equal((await call('/api/admin/devis/' + devis.id, { method: 'PUT', body: mauvais })).status, 400);
 
     // 4. envoi (mode test) puis signature par le client
