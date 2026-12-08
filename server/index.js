@@ -2909,6 +2909,7 @@ async function createApp(opts = {}) {
       data.token = before?.token || data.token;
       if (before) { if (before.modele) data.modele = true; else delete data.modele; } /* ⭐ Modèle : changé seulement par son bouton (un devis ouvert avant ne l'efface pas) */
       if (data.photosDevis) { const DP = require('./devis-photos'), P = data.photosDevis; data.photosDevis = P.masque ? { masque: true } : { choix: (Array.isArray(P.choix) ? P.choix : []).map(x => s(x, 600)).filter(DP.bonne).slice(0, 3) }; if (!data.photosDevis.masque && !data.photosDevis.choix.length) delete data.photosDevis; } /* photos sous le devis (2026-12-02) */
+      if (before?.envois) data.envois = before.envois; /* envois (et leurs copies figées) : écrits seulement à l'envoi, jamais par un onglet resté ouvert */
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
@@ -3273,6 +3274,12 @@ async function createApp(opts = {}) {
     const d = await store.get('devis/' + req.params.id);
     if (!d) return res.status(404).send('Devis introuvable.');
     const c = await cat.get();
+    /* ?envoi=N : la copie figée de ce que le client a reçu à cet envoi (bouton « Devis IA » / « Devis Prénom NOM » du Suivi client) */
+    if (req.query.envoi != null) {
+      const e = (d.envois || [])[+req.query.envoi], v = e?.version && await store.get('devisVersions/' + e.version);
+      if (!v) return res.status(404).send('Cette version n’a pas été gardée (envoi antérieur au 8 décembre 2026) : ouvrez le devis actuel.');
+      return res.set('Cache-Control', 'no-store').send(views.devisPage(c, v, totaux(v), { apercu: true, envoi: { at: e.at, titre: e.ia ? 'Devis IA' : 'Devis ' + (e.par || 'commercial') }, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
+    }
     res.set('Cache-Control', 'no-store').send(views.devisPage(c, d, totaux(d), { apercu: true, client: await store.get('clients/' + d.clientId), demande: d.demandeId ? await store.get('demandes/' + d.demandeId) : null }));
   }));
   A.get('/factures/:id/apercu', wrap(async (req, res) => {
@@ -3283,6 +3290,14 @@ async function createApp(opts = {}) {
   /* envoi groupé (comme Team Leader) : plusieurs devis du même client dans UN e-mail / SMS,
      chaque devis gardant son propre lien et sa propre signature. « apercu » = rien n'est envoyé. */
   const LETTRES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  /* copie figée du devis tel qu'il part chez le client (Jean-Luc, 2026-12-08) : le Suivi client montre « Devis IA » (1er envoi)
+     puis « Devis Prénom NOM » (version renvoyée par le commercial), même si le devis est modifié ensuite. Rend l'envoi complété. */
+  async function figerEnvoi(d, envoi, statut) {
+    const cle = d.id + '-' + (d.envois || []).length + '-' + Date.parse(envoi.at).toString(36);
+    const { envois, commentaires, relances, historique, ...reste } = d;
+    await store.set('devisVersions/' + cle, { ...reste, statut, envoyeLe: d.envoyeLe || envoi.at, figeLe: envoi.at });
+    return { ...envoi, version: cle };
+  }
   /* e-mail de devis : chaque lieu à privatiser du devis en 3 photos (une grande, deux petites), avec son nom et sa capacité */
   function lieuxMailHtml(c, d) {
     const abs = u => /^https?:\/\//.test(u) ? u : SITE + (String(u).startsWith('/') ? '' : '/') + u;
@@ -3350,7 +3365,8 @@ async function createApp(opts = {}) {
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: m.sms });
     const now = new Date().toISOString();
     for (const d of liste) {
-      await store.set('devis/' + d.id, { ...d, statut: d.statut === 'accepte' ? 'accepte' : 'envoye', envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), { at: now, canaux, par: req.ctx.name, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined }] });
+      const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi(d, { at: now, canaux, par: req.ctx.name, groupe: liste.length > 1 ? liste.map(x => x.numero) : undefined }, st);
+      await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), ev] });
       if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', req.ctx.name);
       audit(req.ctx, 'devis envoyé', 'devis/' + d.id, liste.length > 1 ? `${d.numero} (envoi groupé de ${liste.length})` : d.numero);
     }
@@ -3368,8 +3384,9 @@ async function createApp(opts = {}) {
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
-    const envoi = { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) };
-    await store.set('devis/' + d.id, { ...d, statut: d.statut === 'accepte' ? 'accepte' : 'envoye', envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
+    const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
+    const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) }, st);
+    await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
     if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
     return { lien, ttcCents: t.ttcCents };
   }
@@ -3415,7 +3432,8 @@ async function createApp(opts = {}) {
     if (canaux.includes('sms')) await brevo.sendSms({ to: cl.tel, content: m.sms });
     const now = new Date().toISOString();
     const paiementDemande = { ...p, at: now, par: req.ctx.name || '' };
-    await store.set('devis/' + d.id, { ...d, statut: d.statut === 'accepte' ? 'accepte' : 'envoye', envoyeLe: d.envoyeLe || now, paiementDemande, envois: [...(d.envois || []), { at: now, canaux, par: req.ctx.name, paiement: paiementDemande }] });
+    const st = d.statut === 'accepte' ? 'accepte' : 'envoye', ev = await figerEnvoi({ ...d, paiementDemande }, { at: now, canaux, par: req.ctx.name, paiement: paiementDemande }, st);
+    await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, paiementDemande, envois: [...(d.envois || []), ev] });
     if (d.demandeId && d.statut !== 'accepte') await changerStatut(d.demandeId, 'devis_envoye', req.ctx.name);
     audit(req.ctx, 'devis renvoyé avec paiement', 'devis/' + d.id, `${d.numero} · ${PAY.resume(p)}`);
     res.json({ ok: true, lien, test: !brevo.live });

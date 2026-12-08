@@ -4792,3 +4792,4 @@ html.apd-ouvert, html.apd-ouvert body { overflow: hidden; }
 /* correctif (Jean-Luc, 2026-12-08) : le repère micro se répétait en motif dans certaines zones (cadre Relance) dont le style
    remet « background » à zéro ; il reste maintenant un seul rond dans le coin, partout */
 textarea:not([data-mic-propre]):not(.mic-cible){background-repeat:no-repeat !important;background-size:30px 30px !important;background-position:right 10px bottom 10px !important}
+.qs-back.qs-ver{border-color:#c9a45c;background:#fbf6ea;font-weight:600}
