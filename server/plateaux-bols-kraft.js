@@ -100,3 +100,19 @@ async function photoSemaine(store) {
 }
 module.exports.photoSemaine = photoSemaine;
 module.exports.PHOTO_SEMAINE = PHOTO_SEMAINE;
+
+/* 2026-12-08 : nouvelle photo de Jean-Luc pour le plateau du jour, conforme au menu (quiche, suprême de volaille
+   sauce champignons + flan de légumes, brie, tarte fine aux pommes, pain, canette). Remplace la photo colombo. Une fois. */
+const PHOTO_JOUR = { src: DOSSIER + 'plateau-du-jour-volaille-bol-kraft.webp', alt: 'Plateau repas Magnolia en bols kraft : quiche et salade, suprême de volaille sauce champignons et flan de légumes, brie, tarte fine aux pommes, pain' };
+async function photoJourVolaille(store) {
+  if (await store.get('_migr/plateauJourVolaille')) return false;
+  const id = 'plateau-repas-du-jour', p = await store.get('produits/' + id);
+  if (p) {
+    const photos = [{ ...PHOTO_JOUR }, ...(p.photos || []).filter(x => ![PHOTO_JOUR.src, PHOTO_SEMAINE.src, PHOTOS.poulet.src].includes(x.src))];
+    await store.set('produits/' + id, { ...p, photos, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/plateauJourVolaille', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports.photoJourVolaille = photoJourVolaille;
+module.exports.PHOTO_JOUR = PHOTO_JOUR;
