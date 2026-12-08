@@ -11,3 +11,7 @@ Dossier : `public/site/c/plateaux-repas/bols-kraft/` (webp 1600 px).
 | sac-kraft-barquette.webp | cadre « bols kraft » (sac kraft) | https://www.pexels.com/photo/6969882/ |
 
 Photos d'exemple en attendant les photos des vrais bols Magnolia (pas encore achetés).
+
+## Bandeau de /plateaux-repas (2026-12-08)
+
+`public/site/v/plateaux-repas/bandeau-plateaux[.mp4|-tel.mp4|.jpg]` : image fournie par Jean-Luc (table de bols kraft, fichier `bols-kraft/bandeau-bols-kraft.webp`), animée en travelling lent aller-retour (24 s ordinateur 1600x900, 30 s iPhone 540x960 en portrait), H.264 High yuv420p. Remplace la vidéo Adobe Stock (barquettes noires).
