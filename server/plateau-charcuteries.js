@@ -187,3 +187,35 @@ async function bieres3(store) {
 }
 module.exports.bieres3 = bieres3;
 module.exports.biereA3 = biereA3;
+
+/* Jean-Luc (2026-12-08) : plateau Saveurs de Beyrouth vendu 22,90 € TTC, prix d'achat 12 € (saisi comme ses autres prix d'achat). Une fois. */
+async function beyrouth2290(store) {
+  if (await store.get('_migr/beyrouth2290')) return false;
+  const id = 'plateau-repas-saveurs-de-beyrouth', p = await store.get('produits/' + id);
+  if (p) await store.set('produits/' + id, { ...p, prixCents: 2290, coutCents: 1200, prixAvant: { prixCents: p.prixCents, coutCents: p.coutCents ?? null }, updatedAt: new Date().toISOString() });
+  await store.set('_migr/beyrouth2290', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports.beyrouth2290 = beyrouth2290;
+
+/* Jean-Luc (2026-12-08) : plateau Fleur de Kyoto (sushis et makis), dessert au choix = fondant au chocolat (2 pièces), litchis
+   ou salade de fruits ; gâteau au chocolat et cheesecake japonais retirés. Module de commande + texte sous la photo + extrait. Une fois. */
+const KYOTO_DESSERTS = [
+  { id: 'fondant-au-chocolat', label: '2 fondants au chocolat', supCents: 0 },
+  { id: 'litchis', label: 'Litchis', supCents: 0 },
+  { id: 'salade-de-fruits', label: 'Salade de fruits', supCents: 0 },
+];
+const KYOTO_LIGNE_DESSERT = '- **Dessert au choix** : 2 fondants au chocolat, litchis ou salade de fruits';
+async function kyotoDesserts(store) {
+  if (await store.get('_migr/kyotoDesserts')) return false;
+  const id = 'plateau-repas-fleur-de-kyoto', p = await store.get('produits/' + id);
+  if (p) {
+    const groupes = (p.groupes || []).map(g => g.id === 'dessert' ? { ...g, options: KYOTO_DESSERTS.map(o => ({ ...o })) } : g);
+    const sousPhoto = (p.sousPhoto || []).map(l => /^- \*\*Dessert/.test(l) ? KYOTO_LIGNE_DESSERT : l);
+    const ext = t => typeof t === 'string' ? t.replace(/Gâteau au chocolat, fondant ou cheesecake japonais/, '2 fondants au chocolat, litchis ou salade de fruits') : t;
+    await store.set('produits/' + id, { ...p, groupes, sousPhoto, extrait: ext(p.extrait), description: Array.isArray(p.description) ? p.description.map(ext) : p.description, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/kyotoDesserts', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports.kyotoDesserts = kyotoDesserts;
