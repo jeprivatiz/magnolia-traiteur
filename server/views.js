@@ -1401,10 +1401,12 @@ const LP_PLATEAUX = {
   equipe: {
     photo: '/site/c/plateaux-repas/bols-kraft/bol-kraft-plat-poulet-riz.webp', /* bols kraft (Jean-Luc, 2026-12-07) : plus de plateau à compartiments */
     photoAlt: 'Bol kraft de poulet sauté aux poivrons et riz, prêt à être livré',
+    /* Jean-Luc (2026-12-08) : à la place du bol, la photo principale du plateau Fiesta de Valence (paella), lue sur sa fiche du catalogue */
+    photoPlateau: 'plateau-repas-fiesta-de-valence',
     surtitre: 'Pour vos équipes',
     titre: 'Le déjeuner de réunion, sans souci',
     texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, servi dans des bols kraft à couvercle transparent, livré avec couverts, serviette, condiments et la carte du menu.', 'Devis immédiat, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
-    points: ['Un plateau végétarien, le Jardin potager', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
+    points: ['Livrés le matin, en caisses frigorifiques', 'Allergènes indiqués sur chaque plateau', 'Devis et facture par e-mail', 'Un interlocuteur au 07 63 66 98 92'],
   },
   faq: [
     ['Où livrez-vous vos plateaux repas ?', 'Jusqu’à 25 km autour de notre laboratoire de Villebon-sur-Yvette. À moins de 8 km (Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay, Villebon…), la livraison est offerte dès 3 plateaux ou 100 € de commande. De 8 à 15 km : 15 € TTC, offerte dès 250 €. De 15 à 25 km : 29 € TTC, offerte dès 400 €. Au-delà de 25 km : sur devis, faites-nous une demande.'],
@@ -1560,7 +1562,8 @@ function pagePlateaux(c, r) {
     <div class="lp-av">${avis.map(a => `<figure class="ent-q"><p class="stars" aria-label="${a.note || 5} sur 5">${'★'.repeat(a.note || 5)}</p>${a.titre ? `<h3>${esc(titreAvis(a.titre))}</h3>` : ''}<blockquote>« ${esc(trunc(String(a.texte).replace(/\s*\n+\s*/g, ' ').replace(/\s*Avis (du )?client.*$|\s*Avis reçu.*$/i, ''), 240))} »</blockquote>${a.auteur ? `<figcaption>${esc(a.auteur)}</figcaption>` : ''}</figure>`).join('')}</div>
     <p class="center lp-avis-tous"><a class="lnk" href="/temoignages">Lire tous nos avis clients ${icon.arrow}</a></p></div></section>` : '';
   const E = L.equipe;
-  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${img(E.photo, E.photoAlt || 'Plateau repas Magnolia')}</div>
+  const pE = E.photoPlateau && c.bySlug?.get(E.photoPlateau), phE = pE?.photos?.find(y => y?.src);
+  const equipe = `<section class="wrap lp-eq paysage"><div class="lp-eq-v">${phE ? img(phE.src, phE.alt || titreTexte(pE.titre)) : img(E.photo, E.photoAlt || 'Plateau repas Magnolia')}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre)}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>`;
   const faq = `<section class="wrap lpp-faq" id="questions"><p class="eyebrow center">Questions fréquentes</p><h2 class="center">Tout savoir sur nos plateaux repas</h2>
