@@ -144,7 +144,9 @@ function nettoyerArticles(liste, c, visibles) {
    et répond par une liste d'opérations. Le serveur applique ces opérations lui-même : prix, coût et TVA
    viennent toujours du catalogue, quantité jamais sous le minimum. Rien n'est enregistré : l'équipe valide. */
 function promptModif({ lignes, evenement, remiseCents, consigne, compact, tarifs }) {
-  const L = (lignes || []).map((l, i) => l.type === 'titre'
+  const L = (lignes || []).map((l, i) => l.type === 'titre' && l.note
+    ? `${i} | OBSERVATION (sans prix, à garder) | ${str(l.designation, 200)}`
+    : l.type === 'titre'
     ? `${i} | TITRE | ${str(l.designation, 120)}`
     : `${i} | ${str(l.designation, 120)}${l.detail ? ' (' + str(l.detail, 120) + ')' : ''} | qte ${l.qte} ${l.unite || ''} | ${euro(l.puCents || 0)} TTC l'unité${l.produit ? ' | catalogue : ' + l.produit : ' | ligne libre'}`).join('\n');
   return `Tu es conseiller commercial chez Magnolia Traiteur. Voici un devis en cours. L'équipe te demande une modification. Applique EXACTEMENT ce qui est demandé, rien de plus.

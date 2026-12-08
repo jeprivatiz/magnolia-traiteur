@@ -164,6 +164,7 @@ const itemsTexte = l => (l.items || []).filter(x => x.nom).map(x => `${x.n !== '
 function lignesDepuisDevis(devis, bySlug = new Map()) {
   const out = [];
   for (const l of devis?.lignes || []) {
+    if (l.type === 'titre' && l.note) continue; /* observation pour le client : pas un intertitre de cuisine */
     if (l.type === 'titre') { if (s(l.designation)) out.push({ id: 'l' + rid6(), type: 'titre', designation: s(l.designation, 300) }); continue; }
     if (estLivraison(l) || estPersonnelL(l, bySlug)) continue;
     const p = bySlug.get(l.produit), designation = s(String(l.designation || p?.titre || '').replace(/\*\*/g, ''), 300);

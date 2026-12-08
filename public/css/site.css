@@ -563,6 +563,8 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .tab td small { display: block; color: var(--gris); }
 .tab .n { text-align: right; white-space: nowrap; }
 .tab tr.t td { font-family: var(--serif); font-size: 1.2rem; padding-top: 18px; border-bottom: 0; }
+.tab tr.obs td { background: #fbf4e2; border-left: 3px solid #b08a4f; font-style: italic; color: #3a3324; padding: 10px 14px; }
+.tab tr.obs td span { display: block; font-style: normal; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8a6a2f; margin-bottom: 2px; }
 .totaux { margin: 0 0 20px auto; max-width: 340px; }
 .totaux div { display: flex; justify-content: space-between; padding: 4px 0; }
 .totaux dt, .totaux dd { margin: 0; }

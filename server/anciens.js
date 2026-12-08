@@ -48,7 +48,7 @@ function carte(d, { masquer = false, c = null } = {}) {
     commercial: d.commercial?.nom || d.creePar || '', createdAt: d.createdAt || '', signeLe: d.signature?.at || '',
     type: d.evenement?.type || '', date: d.evenement?.date || '', invites: +d.evenement?.invites || null, lieu: masquer ? '' : (d.evenement?.lieu || [d.evenement?.cp, d.evenement?.ville].filter(Boolean).join(' ')),
     ttcCents: t.ttcCents, marge: margeDe(d, c), nbLignes: L.filter(l => String(l.designation || '').replace(/\*\*/g, '').trim()).length, produits: cles4,
-    lignes: (d.lignes || []).slice(0, 60).map(l => l.type === 'titre' ? { titre: true, designation: l.designation } : { designation: l.designation, qte: l.qte, unite: l.unite || '', puCents: l.puBaseCents ?? l.puCents ?? 0 }),
+    lignes: (d.lignes || []).slice(0, 60).map(l => l.type === 'titre' ? { titre: true, designation: l.designation, ...(l.note ? { note: true } : {}) } : { designation: l.designation, qte: l.qte, unite: l.unite || '', puCents: l.puBaseCents ?? l.puCents ?? 0 }),
   };
 }
 
@@ -137,7 +137,7 @@ function reprendre(src, { invites } = {}, c, T = {}) {
   const persLabel = net(T.personnel?.label || 'Personnel de service');
   const lignes = [];
   for (const l0 of src.lignes || []) {
-    if (l0.type === 'titre') { lignes.push({ type: 'titre', designation: l0.designation }); continue; }
+    if (l0.type === 'titre') { lignes.push({ type: 'titre', designation: l0.designation, ...(l0.note ? { note: true } : {}) }); continue; }
     const { puBaseCents, remisePct, ...l } = { ...l0 };
     if (remisePct || puBaseCents != null) { rapport.remises = true; l.puCents = puBaseCents ?? l.puCents; }
     const nom = titreTexte(String(l.designation || '').replace(/\*\*/g, ''));
