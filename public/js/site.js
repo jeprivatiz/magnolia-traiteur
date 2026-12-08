@@ -1067,6 +1067,27 @@
       } catch { /* le serveur vérifie de toute façon à l'envoi */ }
     };
     form.date.addEventListener('change', verifDispo);
+    /* sacs individuels (Jean-Luc, 2026-12-08) : chaque plateau repas part dans son sac kraft, marqué au marqueur du prénom de la
+       personne. Un prénom par plateau, obligatoire pour une commande de plateaux ; gardé sur la ligne (l.prenoms) et envoyé au serveur. */
+    const estSac = l => +l.minCmd > 0 && /plateau/i.test(l.unite || '') && !l.avecPlateaux;
+    const prenomsDe = l => {
+      const n = Math.min(200, Math.max(0, Math.round(+l.qte || 0))), P = Array.isArray(l.prenoms) ? l.prenoms.slice(0, n) : [];
+      const m = /Plateau \d+ : ([^·]+)/.exec(l.note || ''); if (!P[0] && m) P[0] = m[1].trim(); /* plateau composé : prénom déjà tapé */
+      while (P.length < n) P.push('');
+      return P;
+    };
+    const sacsHtml = l => {
+      if (!estSac(l)) return '';
+      const P = prenomsDe(l);
+      return `<div class="sel-sacs" data-sacs><p class="sel-sacs-t">🛍 <b>Un sac kraft individuel par plateau</b>, marqué au prénom de la personne. Indiquez le prénom de chacun :</p><div class="sel-sacs-l">${P.map((v, j) => `<label><span>Sac ${j + 1}${P.length > 1 ? '' : ''}</span><input data-prenom="${j}" value="${esc(v)}" maxlength="30" placeholder="Prénom" autocomplete="off" aria-label="Prénom pour le sac ${j + 1}"></label>`).join('')}</div></div>`;
+    };
+    const sacsManquants = () => $$('[data-prenom]', list).filter(i => !i.value.trim());
+    list.addEventListener('input', e => {
+      const i = e.target.closest('[data-prenom]'); if (!i) return;
+      const items = sel.all(), it = items.find(x => x.key === i.closest('[data-k]').dataset.k); if (!it) return;
+      const P = prenomsDe(it); P[+i.dataset.prenom] = i.value.slice(0, 30); it.prenoms = P; sel.save(items);
+      if (i.value.trim()) { i.closest('label').classList.remove('manque'); }
+    });
     const render = () => {
       const items = sel.all();
       if (!items.length) {
@@ -1081,6 +1102,7 @@
             <div class="sel-c"><p class="eyebrow">${esc(l.rubrique || '')}</p><h3>${titreHtml(l.titre)}${l.variante ? ` <small>· ${esc(l.variante)}</small>` : ''}</h3>
             ${l.resume ? `<p class="small">${esc(l.resume)}</p>` : ''}${(l.supplements || []).map(x => `<p class="small sel-supp">+ ${x.ligne ? esc(x.ligne) : `Supplément ${esc(x.label.toLowerCase())}`} : ${x.n} ${esc(x.unite || 'part')}${x.n > 1 ? 's' : ''} × ${euros(x.puCents)} = <b>${euros(x.n * x.puCents)}</b></p>`).join('')}
             ${l.personnel ? `<p class="small">+ Personnel : ${l.personnel.nb} pers. × ${l.personnel.heures} h</p>` : ''}${pk ? `<p class="small">+ ${esc(pk.label)}</p>` : ''}${l.note ? `<p class="small">Note : ${esc(l.note)}</p>` : ''}
+            ${sacsHtml(l)}
             <div class="sel-a">${l.lieu ? '' : `<div class="qty sm"><button type="button" data-d="-1" aria-label="Moins">−</button><input type="number" value="${l.qte}" min="${l.min || 1}" data-qte aria-label="Quantité"><button type="button" data-d="1" aria-label="Plus">+</button></div><span class="small">${esc(l.unite || '')}</span>`}
             <button type="button" class="lnk" data-del>Retirer</button></div></div>
             <b class="sel-p">${t == null ? 'Sur devis' : pr ? `<s>${euros(t)}</s>${euros(t - pr.remiseCents)}<small class="sel-pr">🎁 −${String(pr.pct).replace('.', ',')} %</small>` : euros(t)}</b></article>`;
@@ -1160,6 +1182,7 @@
       const ms = minSpeManque(items);
       if (ms) { toast(`Commande minimum ${euros(ms.min)} TTC pour ${ms.nom} : il manque ${euros(ms.manque)}.`); $('[data-sel-mincmd]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!form.checkValidity()) { signalerManques(form); return; }
+      if (pl) { const vides = sacsManquants(); if (vides.length) { vides.forEach(i => i.closest('label').classList.add('manque')); vides[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => vides[0].focus({ preventScroll: true }), 400); toast(vides.length > 1 ? `Indiquez le prénom de chaque personne : il manque ${vides.length} prénoms, entourés en rouge.` : 'Indiquez le prénom de la personne pour le sac entouré en rouge.'); return; } }
       if (pl && zonePl && zonePl.devis) { toast(window.MGLivr.messagePlateaux(zonePl)); $('[data-sel-offerte]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (pl && dispoKo) { toast(dispoKo); $('[data-pl-dispo]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const btn = $('[data-send]', form); btn.disabled = true; btn.textContent = 'Envoi…';

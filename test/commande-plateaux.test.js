@@ -1,4 +1,6 @@
 'use strict';
+/* sacs individuels (2026-12-08) : un prénom par plateau, obligatoire pour une commande de plateaux en ligne */
+const sacs = b => b && b.plateaux && Array.isArray(b.lignes) && !b.sansSacs ? { ...b, lignes: b.lignes.map(l => l && !l.prenoms ? { ...l, prenoms: Array.from({ length: Math.max(0, Math.round(+l.qte || 0)) }, (_, i) => 'Invité ' + (i + 1)) } : l) } : b;
 /* Commande directe des plateaux repas (Jean-Luc, 2026-12-01) : pas de demande de devis ; adresse complète, livraison entre 9 h et
    midi, commande la veille avant midi, paiement par virement (carte dès qu'un lien est branché) ; la cuisine est prévenue. */
 const test = require('node:test');
@@ -21,7 +23,7 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
   const app = await createApp({ brevo, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
-  const post = async (u, body) => { const r = await fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify(body) }); return { status: r.status, j: await r.json() }; };
+  const post = async (u, body) => { const r = await fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify(sacs(body)) }); return { status: r.status, j: await r.json() }; };
   const store = app.locals.store;
   try {
     const c = await app.locals.catalogue.get();
@@ -49,10 +51,14 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     assert.equal((await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', paiement: 'carte', cgv: true })).status, 400, 'pas de carte sans lien de paiement');
     const veille = new Date(Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
     assert.equal((await post('/api/demandes', { ...base0, date: veille, adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: true })).status, 400, 'pas de livraison le jour même');
-    const r = await post('/api/demandes', { ...base0, adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true, creneau: 'Livraison entre 11 h et 12 h' });
+    /* sacs individuels (Jean-Luc, 2026-12-08) : un prénom par plateau, obligatoire */
+    const sansP = await post('/api/demandes', { ...base0, sansSacs: true, lignes: [{ ...ligne, prenoms: ['Marie', '', 'Paul'] }], adresse: '12 avenue de la Baltique', paiement: 'virement', cgv: true });
+    assert.equal(sansP.status, 400, 'prénoms obligatoires'); assert.match(sansP.j.error, /prénom de chaque personne/);
+    const r = await post('/api/demandes', { ...base0, lignes: [{ ...ligne, prenoms: ['marie', 'paul', 'Léa', 'Tom', 'Inès', 'jean-luc'] }], adresse: '12 avenue de la Baltique', complement: 'Bâtiment B, 2e étage', paiement: 'virement', cgv: true, creneau: 'Livraison entre 11 h et 12 h' });
     assert.equal(r.status, 200, JSON.stringify(r.j)); assert.ok(r.j.commande); assert.match(r.j.lien, /^\/devis\//);
     const dv = (await store.list('devis')).map(x => x.data).find(d => d.commandeDirecte);
     assert.equal(dv.statut, 'accepte'); assert.equal(dv.evenement.type, 'Plateau repas'); assert.equal(dv.evenement.invites, 6);
+    assert.match(dv.lignes.find(l => l.produit === p.slug).detail, /Sacs au prénom de : Marie, Paul, Léa, Tom, Inès, Jean-Luc/, 'prénoms sur le devis');
     assert.equal(dv.evenement.horaire, 'Livraison entre 11 h et 12 h', 'créneau choisi (Jean-Luc, 2026-12-03)'); assert.match(dv.conditions, /entre 11 h et 12 h/); assert.match(dv.evenement.adresse, /Baltique · Bâtiment B/);
     assert.ok(dv.lignes.some(l => l.livraison && l.puCents === 0), 'livraison offerte dans les 8 km');
     const page = await (await fetch(base + r.j.lien)).text();
