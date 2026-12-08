@@ -154,13 +154,14 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'photos', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'photos', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
     ['demandes', 'Demandes de devis'],
     ['suivi', 'Suivi client'],
     ['devis', 'Devis'],
+    ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
     ['clients', 'Contacts'],
     ['recherche', 'Recherche multicritère'],
@@ -229,7 +230,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
+    const views = { '': dashboard, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -4684,6 +4685,66 @@
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-aiq]')) commandeIa(); });
 
+  /* ---------- 📞 Créer un devis suite à un appel téléphonique (Jean-Luc, 2026-12-08) ----------
+     Page à part (menu CRM, sous « Devis ») : le commercial tape ou dicte le compte rendu de l'appel (client, origine, événement,
+     date, invités, salle, adresse, ce qu'il veut). « Créer le devis » : l'IA lit la fiche (/ia/fiche), compose la commande avec le
+     catalogue (/ia/produits), puis le devis brouillon est créé et rempli (/actions/remplir-devis-ia). Rien n'est envoyé au client. */
+  const APPEL_MEM = 'mg_appel_brouillon';
+  async function appel() {
+    const conf = await api(A + '/ia/etat').catch(() => ({ actif: false }));
+    cache.appelConf = conf;
+    const etapes = ['L’IA lit le compte rendu : client, origine, événement, livraison', 'L’IA compose la commande avec le catalogue Magnolia', 'Création du devis et calcul de la livraison'];
+    return page('📞 Créer un devis suite à un appel téléphonique', '<a class="btn ghost" href="#/devis">← Devis</a>', `
+      <section class="box ap-box">
+        <h2>🗒 Compte rendu de l’appel</h2>
+        <p class="muted">Pendant ou juste après l’appel, <b>tapez ou dictez</b> ce que le client vous a dit, en vrac et dans l’ordre que vous voulez. Puis « ✨ Créer le devis » : la fiche client, l’événement, la livraison et les lignes du devis se remplissent toutes seules. <b>Rien n’est envoyé au client</b> : vous relisez le devis avant de l’envoyer.</p>
+        ${conf.actif ? '' : '<p class="aq-warn">L’IA n’est pas encore activée sur le site : il faut la clé <b>ANTHROPIC_API_KEY</b> dans les variables Railway.</p>'}
+        <div class="aq-nrow ap-nrow"><textarea id="apTexte" rows="9" placeholder="Ex. : C’est Marc Intel, société Intel France, 06 12 34 56 78, marc.intel@intel.fr. Il nous a trouvés par Google. Soirée d’entreprise le 14 mars, 80 personnes, à la salle Les Jardins, 12 rue de la Paix 75002 Paris, livraison 18 h 30. Il veut 20 colombos de poulet, des accras, 2 serveurs pendant 5 heures et la vaisselle en dur."></textarea><button type="button" class="aq-mic ap-mic" id="apMic" title="Dicter" aria-label="Dicter le compte rendu">🎤</button></div>
+        <p class="aq-nmsg" id="apNMsg"></p>
+        <div class="row ap-act"><button type="button" class="btn ap-go" id="apGo"${conf.actif ? '' : ' disabled'}>✨ Créer le devis</button><button type="button" class="btn ghost sm" id="apVide">Effacer le texte</button><span class="muted sm" id="apMsg"></span></div>
+        <ol class="ap-steps" id="apSteps" hidden>${etapes.map((t, i) => `<li data-apst="${i}"><span class="ap-i">${i + 1}</span>${t}</li>`).join('')}</ol>
+      </section>
+      <section class="box ap-aide"><h2>💡 Ce que l’IA sait remplir</h2>
+        <div class="ap-g"><div><h3>👤 Client</h3><p>Prénom, nom, société, téléphone, e-mail et <b>origine du contact</b> (Google, bouche à oreille, ancien client…). S’il existe déjà (même e-mail), sa fiche est reprise.</p></div>
+        <div><h3>📅 Événement</h3><p>Nature (anniversaire, mariage, soirée d’entreprise…), date, nombre de personnes, <b>salle ou lieu</b> (un de nos lieux à privatiser est ajouté au devis avec ses photos).</p></div>
+        <div><h3>🚚 Livraison</h3><p>Adresse, code postal, ville et heure. Les frais de livraison sont calculés avec nos paliers.</p></div>
+        <div><h3>🍽 Lignes du devis</h3><p>Les produits du catalogue avec les quantités dites (« 20 colombos de poulet »), jamais sous le minimum, le personnel (nombre et heures) et la vaisselle. Rangées en sections.</p></div></div></section>`);
+  }
+  appel.after = () => {
+    const ta = $('#apTexte'), msg = $('#apMsg'), go = $('#apGo'), steps = $('#apSteps');
+    ta.value = mem.get(APPEL_MEM) || '';
+    ta.addEventListener('input', () => mem.set(APPEL_MEM, ta.value));
+    micPour($('#apMic'), ta, $('#apNMsg'), () => mem.set(APPEL_MEM, ta.value));
+    $('#apVide').addEventListener('click', () => { ta.value = ''; mem.set(APPEL_MEM, ''); ta.focus(); });
+    const etape = (i, etat) => { const li = steps.querySelector(`[data-apst="${i}"]`); if (!li) return; li.className = etat; li.querySelector('.ap-i').textContent = etat === 'done' ? '✓' : etat === 'err' ? '!' : String(i + 1); };
+    /* km aller-retour depuis le laboratoire (même calcul que « 🚚 Calculer les frais de livraison ») */
+    const kmPour = async (cp, ville) => {
+      if (!/^\d{5}$/.test(cp || '') || window.MGLivr?.horsZone(cp)) return 0;
+      const O = cache.appelConf?.origine?.lat ? cache.appelConf.origine : { lat: 48.692674, lon: 2.212317 };
+      let L = []; try { L = await fetch(`https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom,centre&format=json`).then(x => x.json()); } catch { return 0; }
+      const sans = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+      const v = L.find(x => sans(x.nom) === sans(ville)) || L[0], c = v?.centre?.coordinates; if (!c) return 0;
+      const r = x => x * Math.PI / 180, lat = c[1], lon = c[0];
+      return Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2));
+    };
+    go.addEventListener('click', async () => {
+      const texte = ta.value.trim();
+      if (texte.length < 10) { msg.innerHTML = '<span class="err">Tapez ou dictez d’abord le compte rendu de l’appel.</span>'; ta.focus(); return; }
+      go.disabled = true; msg.textContent = ''; steps.hidden = false; [0, 1, 2].forEach(i => etape(i, ''));
+      let i = 0;
+      try {
+        etape(0, 'on'); const fiche = (await api(A + '/ia/fiche', { method: 'POST', body: { texte } })).fiche; etape(0, 'done');
+        i = 1; etape(1, 'on'); const r = await api(A + '/ia/produits', { method: 'POST', body: { fiche, texte } }); etape(1, 'done');
+        i = 2; etape(2, 'on');
+        const km = await kmPour(fiche.cp, fiche.ville);
+        const v = await api(A + '/actions/devis-vierge', { method: 'POST', body: {} });
+        const f = await api(A + '/actions/remplir-devis-ia/' + v.id, { method: 'POST', body: { fiche, texte, km, articles: (r.articles || []).map(a => ({ slug: a.slug, qte: a.qte, note: a.note })) } });
+        etape(2, 'done'); mem.set(APPEL_MEM, '');
+        toast(`📞 Devis prêt${f.client ? ' pour ' + f.client : ''} : ${f.nbLignes} ligne${f.nbLignes > 1 ? 's' : ''}. Relisez-le, enregistrez, puis envoyez.`);
+        location.hash = '#/devis/' + v.id;
+      } catch (err) { etape(i, 'err'); msg.innerHTML = `<span class="err">${esc(err.message)}</span>`; go.disabled = false; }
+    });
+  };
   /* ---------- devis ---------- */
   const DVP = { d1: '', d2: '' }; /* période de création choisie dans la liste des devis (gardée en changeant d'écran) */
   const jourIso = x => { const t = new Date(x); return isNaN(t) ? '' : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
@@ -5066,7 +5127,8 @@
     const signe = d.statut === 'accepte';
     const lock = signe && !peut('devisSignes');
     return page(`Devis ${esc(d.numero)} <span class="pill d-${d.statut}">${DSTAT[d.statut]}</span>`, `<a class="btn ghost" href="#/devis">← Devis</a>${lock ? '' : '<button class="btn anc-btn" type="button" data-ancopen>📂 Partir d’un ancien devis</button>'}<button class="btn ghost" type="button" data-dvstar title="Les modèles sont proposés en tête quand on part d’un ancien devis">${d.modele ? '⭐ Modèle' : '☆ Marquer comme modèle'}</button><button class="btn ghost" type="button" data-dup>⧉ Dupliquer ce devis</button>${d.clientId ? `<button class="btn ghost" type="button" data-newcl>+ Nouveau devis pour ce client</button>` : ''}${d.statut !== 'brouillon' ? `<a class="btn ghost" href="/devis/${d.token}" target="_blank">Voir comme le client ↗</a>` : ''}`, `
-      ${d.iaDraft && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
+      ${d.compteRendu ? `<details class="aq-info ap-cr"${d.statut === 'brouillon' ? ' open' : ''}><summary>📞 Devis rempli à partir du compte rendu de l’appel${d.compteRendu.par ? ' noté par <b>' + esc(d.compteRendu.par) + '</b>' : ''} le ${dateH(d.compteRendu.at)} : vérifiez le client, l’événement, les lignes et les quantités, enregistrez, puis envoyez.</summary><p>${esc(d.compteRendu.texte).replace(/\n/g, '<br>')}</p></details>` : ''}
+      ${d.iaDraft && !d.compteRendu && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
       ${(d.commentaires || []).length ? `<section class="box dv-coms"><h2>💬 Commentaires du client <small class="muted">(${d.commentaires.length})</small></h2><p class="muted sm">Laissés sur la page du devis : le commercial les reçoit par e-mail et SMS.</p><ul>${d.commentaires.slice().reverse().map(m => `<li><p>${esc(m.texte).replace(/\n/g, '<br>')}</p><small>${esc(m.nom || 'Client')} · ${dateH(m.at)}</small></li>`).join('')}</ul></section>` : ''}
       ${signe ? `<p class="okbox">✓ ${d.signature ? `Signé en ligne par <b>${esc(d.signature.nom)}</b> le ${dateH(d.signature.at)}` : d.accordManuel ? `Accepté : ${esc(String(d.accordManuel.comment || 'acompte reçu').toLowerCase())}, noté par <b>${esc(d.accordManuel.par || 'l’équipe')}</b> le ${dateH(d.accordManuel.at)}` : 'Accepté par le client'}.${lock ? ' Il faut le droit « Modifier un devis signé » pour le changer.' : ''}</p>` : ''}
       <form id="dv" class="${lock ? 'lock' : ''}">

@@ -4850,3 +4850,26 @@ p.dv-disc-der{color:#5a7495}
 .dv-disc-all li p{margin:3px 0 0;white-space:pre-wrap;color:#1b2c40}
 @media (prefers-color-scheme:dark){.dv-disc{background:#13243a;border-color:#2c4c75;color:#d8e6f7}.dv-disc-h b{color:#d8e6f7}.dv-disc-h small{background:#1f3a5c;color:#bcd3ef}.dv-disc-der,.dv-disc-all li{background:#0f1c2d;border-color:#2c4c75}.dv-disc-der p,.dv-disc-all li p{color:#e2ecf8}}
 @media (max-width:640px){.dv-disc{padding:10px 12px}.dv-disc-add{margin-left:0;width:100%}}
+
+/* 📞 Créer un devis suite à un appel téléphonique (Jean-Luc, 2026-12-08) */
+.ap-box { border: 2px solid #d9c49a; background: #fffdf7; }
+.ap-box h2 { font-size: 1.3rem; }
+.ap-nrow textarea { min-height: 210px; font-size: 1.05rem; line-height: 1.5; background: #fff; border: 1.5px solid #c9b78f; }
+.ap-mic { flex-basis: 76px; font-size: 34px; }
+.ap-act { margin-top: 12px; gap: 12px; align-items: center; }
+.ap-go { font-size: 1.08rem; padding: 12px 26px; background: linear-gradient(135deg, #c9a24a, #a8842f); border-color: #a8842f; color: #fff; }
+.ap-go:disabled { opacity: .55; }
+.ap-steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.ap-steps li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #f3efe4; color: #6b6656; }
+.ap-steps li .ap-i { flex: 0 0 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1px solid #d6cdb6; font-weight: 700; }
+.ap-steps li.on { background: #fff4d6; color: #5f4614; font-weight: 600; }
+.ap-steps li.on .ap-i { border-color: #c9a24a; animation: aqmic 1.2s ease-in-out infinite; }
+.ap-steps li.done { background: #e6f2ea; color: #1f5a3a; }
+.ap-steps li.done .ap-i { background: #1f5a3a; color: #fff; border-color: #1f5a3a; }
+.ap-steps li.err { background: #fbe9e6; color: #8a2a1e; }
+.ap-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.ap-g h3 { margin: 0 0 4px; font-size: 1rem; }
+.ap-g p { margin: 0; font-size: .92rem; color: #4d5a54; }
+.ap-cr summary { cursor: pointer; }
+.ap-cr p { margin: 8px 0 0; padding: 8px 10px; background: #fff; border-radius: 8px; border: 1px solid #ecd9ac; color: #333; font-size: .93rem; }
+@media (max-width: 640px) { .ap-mic { flex-basis: 60px; } .ap-act { flex-wrap: wrap; } .ap-go { width: 100%; } }

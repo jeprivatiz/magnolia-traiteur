@@ -24,7 +24,7 @@ const ANC = require('./anciens');
 const PROMOS = require('./promos');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
-const { verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
+const { estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
 const PC = require('./paiement-carte');
@@ -3069,7 +3069,8 @@ async function createApp(opts = {}) {
     const texte = s(req.body?.texte, 6000);
     if (texte.length < 5) return res.status(400).json({ error: 'Écrivez ou dictez d’abord les infos du client.' });
     const R = (await cat.get()).reglages, evts = R.evenements || [];
-    try { res.json({ fiche: IA.nettoyerFiche(IA.json(await ia.demander(IA.promptFiche(texte, evts, new Date().toISOString().slice(0, 10)))), evts) }); }
+    const srcs = (await SOURCES.liste().catch(() => [])).filter(x => x && x !== 'Site' && x !== 'Import');
+    try { res.json({ fiche: IA.nettoyerFiche(IA.json(await ia.demander(IA.promptFiche(texte, evts, new Date().toISOString().slice(0, 10), srcs))), evts, srcs) }); }
     catch (e) { iaErreur(res, e); }
   }));
   A.post('/ia/produits', sameSite, json, wrap(async (req, res) => {
@@ -3147,6 +3148,46 @@ async function createApp(opts = {}) {
       res.json(IA.appliquerModif(rep, etat, c, compact.visibles, T));
     } catch (e) { iaErreur(res, e); }
   }));
+  /* client d'une commande prise au téléphone : celui déjà choisi, sinon retrouvé par son e-mail (seules les cases vides sont complétées), sinon créé */
+  async function clientDepuisFiche(f, nom, canalIa, dejaId = null) {
+    const now = new Date().toISOString();
+    let clientId = null;
+    const idx = dejaId ? { id: dejaId } : f.email ? await store.get('_clientemail/' + sha(f.email)) : null, cl = idx && await store.get('clients/' + idx.id);
+    if (cl) {
+      const lv0 = cl.livraison, livVide = !lv0 || !(lv0.identique || lv0.adresse || lv0.cp || lv0.ville || lv0.horaire);
+      clientId = idx.id;
+      await store.set('clients/' + clientId, { ...cl, nom: cl.nom || nom, email: cl.email || f.email, tel: cl.tel || f.tel, societe: cl.societe || f.societe, adresse: cl.adresse || f.adresse, ...(livVide && (f.adresse || f.cp || f.horaire) ? { livraison: LC.nette({ adresse: f.adresse, cp: f.cp, ville: f.ville, horaire: f.horaire }) } : {}), derniereActivite: now, ...(canalIa && !SRC.canalClient(cl) ? { canal: canalIa } : {}) });
+      if (!cl.email && f.email && !(await store.get('_clientemail/' + sha(f.email)))) await store.set('_clientemail/' + sha(f.email), { id: clientId });
+    }
+    if (!clientId) {
+      clientId = 'c_' + rid(8);
+      await store.set('clients/' + clientId, { id: clientId, nom, prenom: nomPropre(f.prenom || '', ''), nomFamille: String(f.nom || '').trim().toLocaleUpperCase('fr-FR'), genre: 'client', email: f.email, tel: f.tel, societe: f.societe, adresse: f.adresse, cp: f.cp || '', ville: f.ville || '', livraison: LC.nette({ identique: true, horaire: f.horaire }), notes: '', creeLe: now, derniereActivite: now, source: 'téléphone (IA)', ...(canalIa ? { canal: canalIa } : {}) });
+      if (f.email) await store.set('_clientemail/' + sha(f.email), { id: clientId });
+    }
+    return clientId;
+  }
+  /* commande prise au téléphone → demande « Téléphone (IA) » prise en charge (visible dans Suivi client) */
+  async function demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: kmIn, texte, ctx, c, T, intro, source, sauver = true }) {
+    /* plats à supplément (coq roussi + 5 € la part) retrouvés dans la note de l'IA : ligne « Supplément » sur le devis */
+    const lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
+      return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, unite: a.unite, qte: a.qte, prixCents: a.prixCents, supCents: 0, supplements: est.supplements,
+        totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: '', note: a.note, personnel: null, pack: null }; });
+    if (f.serveurs && lignes[0]) lignes[0].personnel = { nb: f.serveurs, heures: Math.max(T.personnel?.minHeures || 4, +f.heures || 0) };
+    if (lignes[0] && f.vaisselle && (T.packs || []).some(x => x.id === f.vaisselle)) lignes[0].pack = { id: f.vaisselle, nb: +f.invites || lignes[0].qte };
+    const km = Math.min(2000, Math.max(0, Math.round(+kmIn || 0)));
+    const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0), hz = LIVR.horsZone(f.cp), kmC = hz ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0);
+    const id = 'd_' + rid(8), ref = sauver ? await prochainNumero(store, 'demande') : '', par = ctx.name || ctx.email || 'équipe', now = new Date().toISOString();
+    const demande = {
+      id, ref, type: 'devis', source: source || 'Téléphone (IA)', ...(canalIa ? { canal: canalIa } : {}), clientId, contact: { nom, email: f.email, tel: f.tel, societe: f.societe },
+      evenement: { type: f.type, date: f.date, invites: +f.invites || 0, cp: f.cp, ville: f.ville, adresse: f.adresse, horaire: f.horaire },
+      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
+      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC,
+      message: [f.notes, (intro || 'Commande préparée avec l’IA à partir de : ') + s(texte, 6000)].filter(Boolean).join('\n\n'), statut: 'demande',
+      historique: [{ at: now, statut: 'demande', par }], createdAt: now, commercial: par, priseEnCharge: { at: now, par, quoi: 'commande prise par l’équipe' },
+    };
+    if (sauver) { await store.set('demandes/' + id, demande); audit(ctx, 'commande préparée avec l’IA', 'demandes/' + id, ref); }
+    return demande;
+  }
   A.post('/actions/commande-ia', sameSite, json, wrap(async (req, res) => {
     const c = await cat.get(), T = c.reglages.tarifs || {};
     const f = IA.nettoyerFiche(req.body?.fiche || {}, c.reglages.evenements || []);
@@ -3156,40 +3197,68 @@ async function createApp(opts = {}) {
     const { visibles } = IA.catalogueCompact(c);
     const articles = IA.nettoyerArticles(req.body?.articles, c, visibles);
     if (!articles.length) return res.status(400).json({ error: 'Cochez au moins une prestation.' });
-    /* client : retrouvé par son e-mail (seules les cases vides sont complétées), sinon créé */
     const now = new Date().toISOString(), canalIa = SRC.propre(req.body?.canal);
-    let clientId = null;
-    if (f.email) {
-      const idx = await store.get('_clientemail/' + sha(f.email)), cl = idx && await store.get('clients/' + idx.id);
-      const lv0 = cl?.livraison, livVide = !lv0 || !(lv0.identique || lv0.adresse || lv0.cp || lv0.ville || lv0.horaire);
-      if (cl) { clientId = idx.id; await store.set('clients/' + clientId, { ...cl, nom: cl.nom || nom, tel: cl.tel || f.tel, societe: cl.societe || f.societe, adresse: cl.adresse || f.adresse, ...(livVide && (f.adresse || f.cp || f.horaire) ? { livraison: LC.nette({ adresse: f.adresse, cp: f.cp, ville: f.ville, horaire: f.horaire }) } : {}), derniereActivite: now, ...(canalIa && !SRC.canalClient(cl) ? { canal: canalIa } : {}) }); }
-    }
-    if (!clientId) {
-      clientId = 'c_' + rid(8);
-      await store.set('clients/' + clientId, { id: clientId, nom, prenom: nomPropre(f.prenom || '', ''), nomFamille: String(f.nom || '').trim().toLocaleUpperCase('fr-FR'), genre: 'client', email: f.email, tel: f.tel, societe: f.societe, adresse: f.adresse, cp: f.cp || '', ville: f.ville || '', livraison: LC.nette({ identique: true, horaire: f.horaire }), notes: '', creeLe: now, derniereActivite: now, source: 'téléphone (IA)', ...(canalIa ? { canal: canalIa } : {}) });
-      if (f.email) await store.set('_clientemail/' + sha(f.email), { id: clientId });
-    }
-    /* plats à supplément (coq roussi + 5 € la part) retrouvés dans la note de l'IA : ligne « Supplément » sur le devis */
-    const lignes = articles.map(a => { const p = c.bySlug.get(a.slug), choix = choixDepuisNote(a.note, p, a.qte), est = estimerLigne({ qte: a.qte, choix }, p, T);
-      return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, unite: a.unite, qte: a.qte, prixCents: a.prixCents, supCents: 0, supplements: est.supplements,
-        totalCents: (a.prixCents || 0) * a.qte + totalSupplements(est.supplements), surDevis: a.prixCents == null, variante: '', choix, resume: '', note: a.note, personnel: null, pack: null }; });
-    if (f.serveurs) lignes[0].personnel = { nb: f.serveurs, heures: Math.max(T.personnel?.minHeures || 4, +f.heures || 0) };
-    if (f.vaisselle && (T.packs || []).some(x => x.id === f.vaisselle)) lignes[0].pack = { id: f.vaisselle, nb: +f.invites || lignes[0].qte };
-    const km = Math.min(2000, Math.max(0, Math.round(+req.body?.km || 0)));
-    const sousTotal = lignes.reduce((t, l) => t + l.totalCents, 0), hz = LIVR.horsZone(f.cp), kmC = hz ? 0 : LIVR.kmCents(T, sousTotal), offerte = !!(km && !hz && kmC === 0);
-    const id = 'd_' + rid(8), ref = await prochainNumero(store, 'demande'), par = req.ctx.name || req.ctx.email || 'équipe';
-    const demande = {
-      id, ref, type: 'devis', source: 'Téléphone (IA)', ...(canalIa ? { canal: canalIa } : {}), clientId, contact: { nom, email: f.email, tel: f.tel, societe: f.societe },
-      evenement: { type: f.type, date: f.date, invites: +f.invites || 0, cp: f.cp, ville: f.ville, adresse: f.adresse, horaire: f.horaire },
-      livraison: km ? { km, kmCents: kmC, cents: km * kmC, ...(offerte ? { offerte: true } : {}), ...(hz ? { horsZone: true } : {}) } : null,
-      lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + km * kmC,
-      message: [f.notes, 'Commande préparée avec l’IA à partir de : ' + s(req.body?.texte, 6000)].filter(Boolean).join('\n\n'), statut: 'demande',
-      historique: [{ at: now, statut: 'demande', par }], createdAt: now, commercial: par, priseEnCharge: { at: now, par, quoi: 'commande prise par l’équipe' },
-    };
-    await store.set('demandes/' + id, demande);
-    audit(req.ctx, 'commande préparée avec l’IA', 'demandes/' + id, ref);
+    const clientId = await clientDepuisFiche(f, nom, canalIa);
+    const demande = await demandeCommandeIa({ f, nom, clientId, canalIa, articles, km: req.body?.km, texte: req.body?.texte, ctx: req.ctx, c, T });
     const devisId = await devisDepuisDemande(demande, req.ctx, { iaDraft: true, ...(req.body?.base ? { inspireDe: s(req.body.base, 40) } : {}) });
-    res.json({ ok: true, demandeId: id, devisId, ref });
+    res.json({ ok: true, demandeId: demande.id, devisId, ref: demande.ref });
+  }));
+  /* « 📞 Compte rendu de l'appel » en haut d'un devis (Jean-Luc, 2026-12-08) : le commercial tape ou dicte ce que le client demande
+     au téléphone ; l'IA a déjà lu la fiche (/ia/fiche) et composé la commande (/ia/produits). Ici on remplit CE devis :
+     client (retrouvé ou créé), origine, événement, livraison, lignes du catalogue rangées en sections. Rien n'est envoyé au client.
+     Refaire avec un autre compte rendu remplace seulement les lignes posées par le compte rendu précédent (`cr`). */
+  A.post('/actions/remplir-devis-ia/:id', sameSite, json, wrap(async (req, res) => {
+    const d = await store.get('devis/' + req.params.id);
+    if (!d || !(await voitDoc(req, 'devis', req.params.id))) return res.status(404).json({ error: 'Devis introuvable.' });
+    if (d.statut === 'accepte') return res.status(403).json({ error: 'Ce devis est signé : il ne peut pas être rempli à nouveau.' });
+    const c = await cat.get(), T = c.reglages.tarifs || {};
+    const srcs = (await SOURCES.liste().catch(() => [])).filter(x => x && x !== 'Site' && x !== 'Import');
+    const f = IA.nettoyerFiche(req.body?.fiche || {}, c.reglages.evenements || [], srcs);
+    if (req.body?.fiche?.type && !f.type) f.type = s(req.body.fiche.type, 80); /* nature tapée hors liste : gardée telle quelle sur le devis */
+    const nom = nomPropre(f.prenom || '', f.nom || ''), texte = s(req.body?.texte, 6000);
+    if (f.email && !isEmail(f.email)) f.email = '';
+    const { visibles: vis } = IA.catalogueCompact(c);
+    const articles = IA.nettoyerArticles(req.body?.articles, c, vis);
+    const canalIa = SRC.propre(f.source || '');
+    const clientId = nom || d.clientId ? await clientDepuisFiche(f, nom, canalIa, d.clientId || null) : null;
+    const cl = clientId ? await store.get('clients/' + clientId) : null;
+    /* demande « Téléphone » prise en charge : le dossier apparaît dans Suivi client (seulement si le devis n'en a pas déjà une) */
+    const nouvelle = !d.demandeId && !!clientId;
+    const demande = await demandeCommandeIa({ f, nom: nom || cl?.nom || '', clientId, canalIa, articles, km: req.body?.km, texte, ctx: req.ctx, c, T, intro: 'Devis rempli à partir du compte rendu de l’appel : ', source: 'Téléphone (compte rendu)', sauver: nouvelle });
+    /* lignes : celles écrites à la main restent ; celles du compte rendu précédent sont remplacées */
+    const gardees = (d.lignes || []).filter(l => !l.cr);
+    const aLivraison = gardees.some(l => l.type !== 'titre' && estLivraison(l));
+    let neuves = lignesDepuisDemande(demande, c, T).filter(l => !(aLivraison && estLivraison(l)));
+    if (!articles.length) { /* seulement du personnel ou de la vaisselle : lignes posées sans produit d'appui */
+      if (f.serveurs) { const h = Math.max(T.personnel?.minHeures || 4, +f.heures || 0); neuves.unshift({ designation: T.personnel?.label || 'Personnel de service', detail: `${f.serveurs} pers. × ${h} h`, qte: f.serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: null, tva: 20 }); }
+      const pk = (T.packs || []).find(x => x.id === f.vaisselle);
+      if (pk && f.invites) neuves.unshift({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: pk.coutCents ?? null, tva: 20 });
+    }
+    /* salle demandée : si c'est un de nos lieux à privatiser, ligne « Privatisation » (ses 3 photos vont sur le devis) */
+    let lieuTrouve = null;
+    if (f.lieu) {
+      const n = x => pourRecherche(String(x || '')).replace(/\s+/g, ' ').trim(), q = n(f.lieu);
+      lieuTrouve = q.length >= 3 ? (c.lieux || []).filter(l => l.statut !== 'masque').find(l => { const m = n(l.nom); return m && (m === q || (m.length >= 4 && q.includes(m)) || (q.length >= 4 && m.includes(q))); }) : null;
+      if (lieuTrouve && !gardees.some(l => l.produit === 'lieu-' + lieuTrouve.slug)) {
+        const pr = /(\d[\d\s]*)/.exec(String(lieuTrouve.prixTexte || '').replace(/ /g, ' '));
+        neuves.push({ designation: 'Privatisation · ' + lieuTrouve.nom, detail: [lieuTrouve.ville, lieuTrouve.capacite ? 'jusqu’à ' + lieuTrouve.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? +pr[1].replace(/\s/g, '') * 100 : 0, coutCents: null, tva: 20, produit: 'lieu-' + lieuTrouve.slug });
+      }
+    }
+    neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), c);
+    const lignes = SECTIONS.ranger([...gardees, ...neuves], slug => c.bySlug.get(slug));
+    /* événement : ce qui a été dit au téléphone remplace, le reste du devis ne bouge pas */
+    const ev0 = d.evenement || {}, liv = evLivraison({ evenement: { adresse: f.adresse, cp: f.cp, ville: f.ville, horaire: f.horaire } }, cl);
+    const evenement = { ...ev0, ...(f.type ? { type: f.type } : {}), ...(f.date ? { date: f.date } : {}), ...(f.invites ? { invites: +f.invites } : {}), ...(f.lieu ? { lieu: lieuTrouve?.nom || f.lieu } : {}),
+      adresse: f.adresse || ev0.adresse || liv.adresse || '', cp: f.cp || ev0.cp || liv.cp || '', ville: f.ville || ev0.ville || liv.ville || '', horaire: f.horaire || ev0.horaire || liv.horaire || '', livreurs: ev0.livreurs || liv.livreurs || '' };
+    const now = new Date().toISOString(), par = req.ctx.name || req.ctx.email || 'équipe';
+    const suite = { ...d, clientId: clientId || d.clientId || null, clientNom: cl?.nom || d.clientNom || '', evenement, lignes, iaDraft: true,
+      ...(canalIa ? { canal: canalIa } : {}), ...(nouvelle ? { demandeId: demande.id } : {}),
+      intro: d.intro || `Madame, Monsieur, suite à notre échange téléphonique, voici notre proposition pour votre ${String(evenement.type || 'événement').toLowerCase()}.`,
+      conditions: d.conditions || 'Prix TTC. Acompte à la signature, solde au plus tard 7 jours avant l’événement. Nombre définitif d’invités à confirmer 7 jours avant.',
+      compteRendu: { texte, at: now, par }, updatedAt: now };
+    await store.set('devis/' + d.id, suite);
+    audit(req.ctx, 'devis rempli depuis le compte rendu de l’appel', 'devis/' + d.id, d.numero);
+    res.json({ ok: true, client: cl?.nom || '', nbLignes: neuves.length, lieu: lieuTrouve?.nom || '', demande: nouvelle ? demande.ref : '' });
   }));
   /* plusieurs devis pour un même client : copie d'un devis (lignes, événement, textes) en nouveau brouillon */
   A.post('/actions/dupliquer-devis/:id', sameSite, json, wrap(async (req, res) => {
