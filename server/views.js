@@ -1461,7 +1461,8 @@ function camionSvg(k) {
     ${roue(34)}${roue(124)}
     <g class="rz-fumee" fill="#b9b3a6"><circle cx="2" cy="50" r="2.6"/><circle cx="-4" cy="47" r="2"/></g></svg>`;
 }
-const PARTAGE_PLATEAUX = '/site/c/plateaux-repas/partage-plateaux-repas.jpg';
+/* aperçu du lien = plateau Case créole en bols kraft, titre écrit sur la photo (Jean-Luc, 2026-12-08) */
+const PARTAGE_PLATEAUX = '/site/c/plateaux-repas/partage-plateaux-case-creole.jpg';
 /* coffret à partager vu depuis la page Plateaux repas (Jean-Luc, 2026-12-03) : sa fiche s'ouvre à /plateaux-repas/<fiche>
    et se commande comme les plateaux (server/commande-plateaux.js, coffretAvecPlateaux) ; adresse canonique inchangée */
 const hrefAvecPlateaux = p => require('./commande-plateaux').coffretAvecPlateaux(p) ? '/plateaux-repas/' + p.slug : prodHref(p);
