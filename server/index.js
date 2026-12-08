@@ -900,6 +900,7 @@ async function createApp(opts = {}) {
   /* fiches techniques des plateaux : grammages et prix moyens d'Île-de-France estimés, une fois (Jean-Luc, 2026-12-02) */
   { const f = await require('./fiches-estimations').appliquer(store); if (f.length) log.log?.('[demarrage] Fiches techniques estimées : ' + f.length + ' plateaux'); }
   { const f = await require('./fiches-estimations').emballagePlateau(store); if (f.length) log.log?.('[demarrage] Fiches techniques : emballage plateau + couverts 4,60 € HT sur ' + f.length + ' plateaux'); }
+  { const f = await require('./fiches-estimations').emballageBolsKraft(store); if (f.length) log.log?.('[demarrage] Fiches techniques : emballage bols kraft 2,10 € HT sur ' + f.length + ' plateaux'); }
   /* plateaux trop légers remontés à 550-600 g (Jean-Luc, 2026-12-02), une fois */
   { const f = await require('./plateaux-froids-monde').poids550(store); if (f.length) log.log?.('[demarrage] Plateaux remontés à 550-600 g : ' + f.join(', ')); }
   /* nouveaux prix des plateaux repas : 23,90 € minimum, +1 € pour les autres jusqu'à 29,90 € (Jean-Luc, 2026-12-03), une fois */

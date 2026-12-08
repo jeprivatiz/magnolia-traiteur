@@ -77,7 +77,7 @@ async function creerFormuleMidiChinoise(store) {
     const commande = (canton.sousPhoto || []).find(l => /^À commander/.test(l)) || 'À commander la veille avant midi pour le lendemain.';
     await store.set('produits/' + SLUG, {
       id: SLUG, slug: SLUG, rubrique: PR.SLUG, autresRubriques: [], rangement: 'plateaux-jour', moisPlateau: [],
-      titre: NOM, origine: 'chinois', temperature: 'chaud',
+      titre: NOM + ' (chinois)', origine: 'chinois', temperature: 'chaud',
       prixCents: PRIX, coutCents: ACHAT_TTC, prixTexte: null, unite: 'plateau', min: 1, minimumTexte: null,
       delaiCommande: 'la veille avant midi pour le lendemain', minCommandeCents: PR.MIN_CMD,
       extrait: EXTRAIT, description: [EXTRAIT],
@@ -104,7 +104,7 @@ async function platAuChoix(store) {
     const ancien = (p.sousPhoto || []).filter(l => /^- \*\*Boissons?|abus d’alcool/.test(l));
     const commande = (p.sousPhoto || []).find(l => /^À commander/.test(l)) || 'À commander la veille avant midi pour le lendemain.';
     const mention = (p.sousPhoto || []).some(l => /^\*\*🔥/.test(l)) ? require('./plateaux-repas').MENTION_MICRO_ONDES : '';
-    await store.set('produits/' + SLUG, { ...p, titre: NOM, extrait: EXTRAIT, description: [EXTRAIT],
+    await store.set('produits/' + SLUG, { ...p, titre: NOM + ' (chinois)', extrait: EXTRAIT, description: [EXTRAIT],
       groupes: [...GROUPES.map(g => ({ ...g })), ...autres], sousPhoto: sousPhoto(ancien, commande, mention), sousPhotoAuto: false,
       photos: PHOTOS.map(x => ({ ...x })), seoTitre: null, seoDescription: null, seoAuto: null, updatedAt: new Date().toISOString() });
   }
@@ -112,4 +112,13 @@ async function platAuChoix(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX, ACHAT_TTC, CHOIX, GROUPES, PHOTOS, creerFormuleMidiChinoise, platAuChoix };
+/* Jean-Luc (2026-12-08) : « tu as oublié de mettre le drapeau chinois pour le plateau Bambou d'Or » : l'origine entre parenthèses
+   manquait dans le titre (règle du 2026-12-02 : « Plateau Nom (origine) », le drapeau suit). Une fois ; un titre déjà avec parenthèse est gardé. */
+async function titreOrigine(store) {
+  if (await store.get('_migr/bambouDorChinois')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p && !/\(/.test(p.titre || '')) await store.set('produits/' + SLUG, { ...p, titre: String(p.titre || NOM).trim() + ' (chinois)', updatedAt: new Date().toISOString() });
+  await store.set('_migr/bambouDorChinois', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports = { titreOrigine, SLUG, NOM, PRIX, ACHAT_TTC, CHOIX, GROUPES, PHOTOS, creerFormuleMidiChinoise, platAuChoix };

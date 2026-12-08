@@ -45,7 +45,7 @@ test('Panier de Bambou : en ligne, à réchauffer, drapeau chinois, Tsingtao, fi
     const ft = (await call('/api/admin/fiches-techniques/' + D.SLUG)).j;
     assert.equal(ft.fiche.prerempli, false);
     assert.match(ft.fiche.estimee, /à vérifier/);
-    assert.equal(ft.fiche.emballageCents, 460);
+    assert.equal(ft.fiche.emballageCents, require("../server/fiches-techniques").EMBALLAGE_PLATEAU);
     assert.equal(ft.fiche.elements.length, 4);
   } finally { srv.close(); }
 });

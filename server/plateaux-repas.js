@@ -246,6 +246,7 @@ async function initPlateauxRepas(store) {
   /* Jean-Luc (2026-12-03) : formule midi chinoise « Pause Lotus » (server/formule-midi-chinoise.js), une fois */
   await require('./formule-midi-chinoise').creerFormuleMidiChinoise(store);
   await require('./formule-midi-chinoise').platAuChoix(store);
+  await require('./formule-midi-chinoise').titreOrigine(store);
   await semaineBoissonOfferte(store);
   await indienNepalaisSansPerte(store);
 }
