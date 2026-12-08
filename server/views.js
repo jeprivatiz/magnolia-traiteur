@@ -72,7 +72,7 @@ const kb = (c, photo, cle = '') => photo && c.reglages?.effetBandeaux !== false 
 /* « Description sous la photo » : **gras**, lignes « - … » = puces (groupées en une liste), ligne vide = petit espace */
 const PUCE = /^[-•]\s+/;
 /* pluriel d'une unité : « 3 plateaux », « 5 gâteaux », « 4 pièces » ; « lot de 6 » et mots déjà au pluriel inchangés */
-const plurUnite = (u, n) => { u = String(u || ''); if (!(n > 1) || !u || / de /.test(u)) return u; const m = /^(\S+)(.*)$/.exec(u); const w = m[1];
+const plurUnite = (u, n) => { u = String(u || ''); if (!(n > 1) || !u || (/ de /.test(u) && !/^rack /.test(u))) return u; const m = /^(\S+)(.*)$/.exec(u); const w = m[1];
   return /[sxz]$/i.test(w) ? u : (/(au|eu)$/i.test(w) && !/^(bleu|pneu)$/i.test(w) ? w + 'x' : w + 's') + m[2]; };
 /* contenu de portion qui n'est qu'un poids (« 250 g ») : « par portion de 250 g » après le prix ; sinon entre parenthèses */
 const poidsSeul = t => /^\d+(,\d+)?\s*(g|kg|gr|cl|l)$/i.test(String(t || '').trim());
