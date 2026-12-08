@@ -661,7 +661,7 @@
     const propInv = perPers && nbInv > qte0 ? nbInv : 0;
     const R = P.regles || {};
     /* pluriel : « 3 plateaux » (mots en -au / -eu : x), sinon s ; « lot de 6 » inchangé */
-    const plur = (u, n) => (n > 1 && u && !/[sxz]$/.test(u) && !/ de /.test(u) ? u + (/(au|eu)$/.test(u) && !/^(bleu|pneu)$/.test(u) ? 'x' : 's') : u);
+    const plur = (u, n) => (n > 1 && /^rack /.test(u) ? u.replace(/^rack/, 'racks') /* « 2 racks de 49 flûtes » */ : n > 1 && u && !/[sxz]$/.test(u) && !/ de /.test(u) ? u + (/(au|eu)$/.test(u) && !/^(bleu|pneu)$/.test(u) ? 'x' : 's') : u);
     const MASC = g => !!g.masc || /^(plat|dessert|accompagnement|fromage)$/.test(g.singulier || g.unite || ''); /* « un par plateau », « 1 plat restant » */
     let html = '';
     if (!P.lieu) html += `<div class="conf-q"><span class="lab">Quantité</span><div class="qty"><button type="button" data-q="-1" aria-label="Moins">−</button><input type="number" name="qte" min="${P.min || 1}" value="${qte0}" inputmode="numeric" aria-label="Quantité"><button type="button" data-q="1" aria-label="Plus">+</button></div><span class="unit" data-unit>${esc(plur(P.unite || '', qte0))}</span></div>${P.min > 1 || P.delai || P.minCmd ? `<p class="small">${[P.min > 1 ? `Minimum : ${P.min} ${esc(plur(P.unite || '', P.min))}` : '', P.delai ? `<b class="delai-cmd">À commander ${esc(P.delai)}${/^\d/.test(P.delai) ? ' à l’avance' : ''}</b>` : '', P.minCmd ? `<b class="delai-cmd">Livraison dès ${euros(P.minCmd).replace(',00', '')} de commande</b>` : ''].filter(Boolean).join(' · ')}</p>` : ''}${propInv ? `<p class="small"><button type="button" class="lnk-inv" data-inv="${propInv}">Mettre ${propInv} ${esc(plur(P.unite || '', propInv))} (vos invités)</button></p>` : ''}`;

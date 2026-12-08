@@ -834,6 +834,14 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/verresTroisRacks', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-12-08) : les clients ne savaient pas combien de flûtes contient un rack : l'unité devient « rack de 49 flûtes »
+     → « 36,00 € TTC / rack de 49 flûtes » partout (fiche, vignettes liées, Ma sélection, devis). Prix inchangé. */
+  if (!(await store.get('_migr/flutesRack49'))) {
+    const p = await store.get('produits/flutes-a-champagne');
+    if (p && /^rack$/i.test(p.unite || '')) await store.set('produits/flutes-a-champagne', { ...p, unite: 'rack de 49 flûtes',
+      sousPhoto: (p.sousPhoto || []).map(t => String(t).replace('flûtes à champagne en verre sont loués', 'flûtes à champagne en verre sont louées')) });
+    await store.set('_migr/flutesRack49', { at: new Date().toISOString() });
+  }
   /* une seule fois (Jean-Luc, 2026-11-25) : photos de SON tumbler (verre droit haut), vide puis avec citronnade, sur fond blanc */
   if (!(await store.get('_migr/tumblerPhotos'))) {
     const p = await store.get('produits/verres-tumbler');
