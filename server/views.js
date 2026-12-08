@@ -435,9 +435,9 @@ function avisBloc(c, { temoignagesDabord = false } = {}) {
 }
 
 function etapes(c) {
-  return `<section class="wrap etapes-sec"><div class="etapes-txt"><p class="eyebrow">Sans paiement en ligne</p><h2>Comment commander</h2>
+  return `<section class="wrap etapes-sec"><div class="etapes-txt"><p class="eyebrow">Devis en quelques minutes</p><h2>Comment commander</h2>
     <ol class="etapes"><li><b>Composez</b><span>Choisissez vos formules et vos plats, avec les prix TTC, les unités et les minimums.</span></li>
-    <li><b>Précisez</b><span>Date, nombre d’invités, lieu de livraison : quelques champs, sans paiement.</span></li>
+    <li><b>Précisez</b><span>Date, nombre d’invités, lieu de livraison : quelques champs suffisent.</span></li>
     <li><b>Validons ensemble</b><span>L’équipe vérifie les disponibilités et le montant, puis vous envoie votre devis à signer en ligne.</span></li></ol>
     <a class="btn btn-vert" href="/boutique">Composer mon événement</a></div>
     <div class="etapes-img">${img(c.reglages.accueil?.photoCommande, 'Cliente qui compose sa commande traiteur en ligne depuis son bureau')}</div></section>`;
@@ -516,16 +516,16 @@ const BANDEAUX_DEFAUT = {
   temoignages: { photo: '/site/v/temoignages-table.jpg', video: '/site/v/temoignages-table.mp4', titre: 'Avis clients', chapo: 'Mariages, anniversaires, séminaires, fêtes de famille : ils nous ont confié leur événement et le racontent.', bouton: 'Lire les avis', ancre: '#avis' },
   /* page d'arrivée des entreprises (publicité Google Ads « traiteur entreprise », Jean-Luc 2026-11-28) */
   /* seulement la scène de soirée, en boucle sans coupure (Jean-Luc, 2026-11-28) */
-  entreprises: { photo: '/site/v/entreprises/soiree.jpg', video: '/site/v/entreprises/soiree.mp4', titre: 'Magnolia Traiteur\nle partenaire des entreprises', chapo: 'Petits-déjeuners, plateaux repas, cocktails, séminaires et soirées d’entreprise : un seul interlocuteur pour tout votre événement, du café d’accueil au dernier verre.', bouton: 'Recevoir mon devis sous 24 h', ancre: '#devis-entreprise',
+  entreprises: { photo: '/site/v/entreprises/soiree.jpg', video: '/site/v/entreprises/soiree.mp4', titre: 'Magnolia Traiteur\nle partenaire des entreprises', chapo: 'Petits-déjeuners, plateaux repas, cocktails, séminaires et soirées d’entreprise : un seul interlocuteur pour tout votre événement, du café d’accueil au dernier verre.', bouton: 'Recevoir mon devis en quelques minutes', ancre: '#devis-entreprise',
     fiches: ['cocktail-corporate-magnolia', 'petit-dejeuner-classique', 'pause-cafe', 'coffret-italien-mamma-mia', 'plateau-japonais-38-pieces', 'grand-cocktail-magnolia', 'repas-servi-a-table-elabore-par-le-chef', 'open-bar-vins-et-champagnes'],
-    introTitre: 'Tout ce dont votre entreprise a besoin, au même endroit', introTexte: 'Réunion du matin, déjeuner de travail, séminaire, inauguration, pot de départ ou soirée de fin d’année : choisissez votre besoin ci-dessous, vous arrivez directement sur nos propositions, avec leurs prix TTC. Vous pouvez aussi nous décrire votre projet en quelques lignes : un conseiller vous envoie votre devis sous 24 h, au nom de votre société.' },
+    introTitre: 'Tout ce dont votre entreprise a besoin, au même endroit', introTexte: 'Réunion du matin, déjeuner de travail, séminaire, inauguration, pot de départ ou soirée de fin d’année : choisissez votre besoin ci-dessous, vous arrivez directement sur nos propositions, avec leurs prix TTC. Vous pouvez aussi nous décrire votre projet en quelques lignes : votre devis vous arrive en quelques minutes, au nom de votre société.' },
   /* page d'arrivée des anniversaires, particuliers (publicité Google Ads « traiteur anniversaire », Jean-Luc 2026-11-30).
      Photo Pexels 32333375 (licence Pexels, usage commercial libre) : femme qui souffle les bougies entourée de ses amis, voir data/credits-photos-univers.md */
   anniversaire: { photo: 'https://images.pexels.com/photos/32333375/pexels-photo-32333375.jpeg?auto=compress&cs=tinysrgb&w=2400', video: '', position: 'center 40%', alt: 'Une femme souffle les bougies de son gâteau d’anniversaire, entourée de ses amis',
-    surtitre: 'Traiteur anniversaire · par Magnolia Traiteur', titre: 'Votre anniversaire\nmérite une vraie fête', chapo: 'Buffets du monde, cocktails, coffrets à partager, gâteau, boissons, serveurs et DJ : nous préparons tout, vous profitez de vos invités.', bouton: 'Recevoir mon devis sous 24 h', ancre: '#devis-anniversaire',
+    surtitre: 'Traiteur anniversaire · par Magnolia Traiteur', titre: 'Votre anniversaire\nmérite une vraie fête', chapo: 'Buffets du monde, cocktails, coffrets à partager, gâteau, boissons, serveurs et DJ : nous préparons tout, vous profitez de vos invités.', bouton: 'Recevoir mon devis en quelques minutes', ancre: '#devis-anniversaire',
     fiches: ['grand-cocktail-magnolia', 'buffet-antillais-entree-plat-dessert', 'buffet-libanais-6-mezzes-1-plat', 'paella-royale', 'coffret-italien-mamma-mia', 'buffet-italien-entree-plat-dessert', 'pizzaiolo-a-domicile', 'nos-open-bars'],
-    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', '18 ans · 30 ans · 40 ans · 50 ans · 60 ans', 'Buffet, gâteau, boissons, serveurs et DJ', 'Livraison 7 j/7', 'Votre devis sous 24 h'],
-    introTitre: 'Une fête à votre image, sans rien avoir à gérer', introTexte: 'Les 18 ans de votre fille, vos 50 ans, les 70 ans de votre père ou une soirée surprise : chaque anniversaire est unique. Choisissez vos idées ci-dessous, avec leurs prix TTC, ou décrivez-nous simplement votre fête : un conseiller vous envoie votre devis sous 24 h, du buffet jusqu’au gâteau.' },
+    defile: ['Plus de 700 prestations par an', '★★★★★ 4,9/5 sur Google', '{avis} avis clients vérifiés', '18 ans · 30 ans · 40 ans · 50 ans · 60 ans', 'Buffet, gâteau, boissons, serveurs et DJ', 'Livraison 7 j/7', 'Votre devis en quelques minutes'],
+    introTitre: 'Une fête à votre image, sans rien avoir à gérer', introTexte: 'Les 18 ans de votre fille, vos 50 ans, les 70 ans de votre père ou une soirée surprise : chaque anniversaire est unique. Choisissez vos idées ci-dessous, avec leurs prix TTC, ou décrivez-nous simplement votre fête : votre devis vous arrive en quelques minutes, du buffet jusqu’au gâteau.' },
   maison: { photo: '/site/c/personnel80-client-20261102.webp.webp', video: '', titre: 'La maison Magnolia', chapo: 'Votre événement commence ici.', bouton: 'Découvrir nos propositions', ancre: '/boutique' },
 };
 function bandeauDe(c, cle) {
@@ -726,7 +726,7 @@ const LANDINGS = {
       surtitre: 'Notre maison antillaise',
       titre: 'Une équipe dédiée à la cuisine des îles',
       texte: ['Notre département « Le Traiteur Antillais » cuisine pour vous accras, boudins, colombos, fricassées et douceurs au coco, avec les recettes et les épices des Antilles.', 'Nos camions livrent 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet, le réchauffent et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Chafing-dish pour servir chaud', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Chafing-dish pour servir chaud', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/antilles-menus/equipe-3-serveurs-mt.webp', 'Nos serveurs en tablier Magnolia devant un buffet antillais'] /* image tirée de la vidéo antillais-boucle : le logo sur les tabliers (Jean-Luc, 2026-11-28) */,
@@ -760,7 +760,7 @@ const LANDINGS = {
       surtitre: 'Servi chaud, chez vous',
       titre: 'Un buffet chinois comme au restaurant',
       texte: ['Bouchées vapeur, nems croustillants, poulet aux noix de cajou, porc laqué, nouilles sautées et riz : chacun compose son assiette, comme au restaurant.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet, le gardent au chaud et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Chafing-dish pour servir chaud', 'Serveurs et maîtres d’hôtel sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Chafing-dish pour servir chaud', 'Serveurs et maîtres d’hôtel sur demande', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/chinois-menus/buffet-chafing-video.webp', 'Buffet chinois en chafing-dish'],
@@ -788,7 +788,7 @@ const LANDINGS = {
       surtitre: 'L’art du partage',
       titre: 'Des mezzés à partager, comme au Liban',
       texte: ['Houmous, moutabal, taboulé, falafels, feuilles de vigne, puis chich taouk, kefta et chawarma : une table colorée où chacun se sert et partage.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs dressent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Végétariens et vegans faciles à servir', 'Serveurs et maîtres d’hôtel sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Végétariens et vegans faciles à servir', 'Serveurs et maîtres d’hôtel sur demande', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/libanais-produits/houmous-sans-logo-20261106.webp.webp', 'Houmous'],
@@ -817,7 +817,7 @@ const LANDINGS = {
       surtitre: 'Préparée par nos cuisiniers, livrée chez vous',
       titre: 'Une paëlla de 10 à plus de 300 personnes',
       texte: ['Safran, fruits de mer, poulet et chorizo : nous préparons votre paëlla et nous vous la livrons dans une grande poêle ou en chafing dish, pour le plus grand bonheur de vos invités.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/paella-royale/client-1.webp.webp', 'Paëlla royale'],
@@ -845,7 +845,7 @@ const LANDINGS = {
       surtitre: 'Généreux et épicé',
       titre: 'Une cuisine africaine qui réchauffe le cœur',
       texte: ['Mafé, yassa, poulet braisé, kedjenou, alloco et attiéké : des plats mijotés, parfumés et généreux, à partager en famille ou entre collègues.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     fin: 'Prêt à faire voyager vos invités ?',
   },
@@ -864,7 +864,7 @@ const LANDINGS = {
       surtitre: 'Le plat du partage',
       titre: 'Un couscous comme à la maison',
       texte: ['Semoule fine, légumes fondants, bouillon parfumé, merguez, poulet et agneau : un plat généreux qui rassemble toute la table.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/couscous-menus/couscous-royal-sans-logo-20261106.webp.webp', 'Couscous royal'],
@@ -887,7 +887,7 @@ const LANDINGS = {
       surtitre: 'Buon appetito',
       titre: 'Toute l’Italie sur un buffet',
       texte: ['Antipasti, charcuterie, mozzarella et tomates, lasagnes, pâtes et douceurs : les saveurs italiennes que tout le monde aime, à partager.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/italien22-produits/buffet-menu.webp.webp', 'Buffet italien'],
@@ -916,7 +916,7 @@ const LANDINGS = {
       surtitre: 'Épicé, parfumé, coloré',
       titre: 'Un voyage en Inde, sans quitter la table',
       texte: ['Samoussas et pakoras, poulet tandoori, tikka massala, curry d’agneau, riz basmati et naans, puis lassi et gulab jamun : un buffet aux mille parfums.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     fin: 'Prêt à faire voyager vos invités ?',
   },
@@ -933,7 +933,7 @@ const LANDINGS = {
       surtitre: 'Parfumé, généreux, réconfortant',
       titre: 'Un voyage au Népal, sans quitter la table',
       texte: ['Momos vapeur, chicken 65, côtelettes d’agneau grillées, bhutuwa et chow chow : des plats à partager, à marier avec nos currys indiens pour un grand buffet.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs installent le buffet et le servent si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     /* fond « cuisinier népalais » (Jean-Luc, 2026-12-07) : vraie vidéo noir et blanc en gris clair derrière toute la page, comme /grand-large
        et la page antillaise (momos plissés à la main, marmites en terre au feu de bois) ; sources data/credits-videos-nepalais.md ;
@@ -963,7 +963,7 @@ const LANDINGS = {
       surtitre: 'Préparé avec précision',
       titre: 'Sushis et makis, faits avec soin',
       texte: ['Sushis, makis, california rolls et sashimis : des bouchées fines et colorées, en plateaux à partager ou préparées devant vos invités par un sushiman.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; vos plateaux arrivent prêts à poser sur la table, et nos serveurs peuvent les présenter si vous le souhaitez.'],
-      points: ['Plateaux livrés prêts à présenter', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Plateaux livrés prêts à présenter', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     fin: 'Prêt à faire voyager vos invités ?',
   },
@@ -986,7 +986,7 @@ const LANDINGS = {
       surtitre: 'Du cocktail au dîner',
       titre: 'Des pièces fines pour recevoir avec élégance',
       texte: ['Canapés, verrines, mini-burgers, plateaux à partager, buffet froid ou chaud, puis mignardises : des bouchées soignées, à la française, pour 10 ou 500 invités.', 'Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France ; nos serveurs et maîtres d’hôtel dressent le buffet et servent vos invités si vous le souhaitez.'],
-      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison et installation du buffet', 'Serveurs et maîtres d’hôtel sur demande', 'Végétariens et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/cocktail7-photos/canapes-evasion.webp.webp', 'Canapés du cocktail Magnolia'],
@@ -1024,7 +1024,7 @@ const LANDINGS = {
       surtitre: 'Notre cuisine',
       titre: 'Des plats de chef, prêts à servir',
       texte: ['Carpaccios, foie gras aux figues, bœuf bourguignon, blanquette de veau, magret de canard, Paris-Brest : nos chefs cuisinent les grands classiques français dans notre laboratoire de Villebon-sur-Yvette.', 'Pour un déjeuner d’entreprise, un dîner de famille, une communion ou un mariage, nous livrons prêt à servir, ou nous dressons et servons à table avec notre personnel.'],
-      points: ['Livraison 7 j/7, prêt à servir', 'Service à table sur demande', 'Sans porc et allergies : dites-le-nous', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison 7 j/7, prêt à servir', 'Service à table sur demande', 'Sans porc et allergies : dites-le-nous', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/carte-magnolia-photos/boeuf-bourguignon.webp.webp', 'Bœuf bourguignon de la carte Magnolia'],
@@ -1066,7 +1066,7 @@ const LANDINGS = {
       surtitre: 'Sans service ni installation',
       titre: 'Le buffet, déjà prêt dans sa boîte',
       texte: ['Chaque coffret est garni à la main dans notre laboratoire de Villebon-sur-Yvette : on l’ouvre, on le pose sur la table, et chacun se sert. Nos plateaux de mini-burgers, de wraps, de mini-clubs, de fromages ou de charcuteries suivent la même idée.', 'Pour une réunion, un séminaire, un anniversaire ou un apéritif entre amis, nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
-      points: ['Livrés prêts à servir', 'Pour 8 à 12 personnes par coffret', 'À marier avec nos buffets et nos plateaux repas', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livrés prêts à servir', 'Pour 8 à 12 personnes par coffret', 'À marier avec nos buffets et nos plateaux repas', 'Devis en quelques minutes'],
     },
     autre: ['/plateaux-repas', 'Découvrir aussi nos plateaux repas individuels'],
     fin: 'Prêt à régaler vos invités ?',
@@ -1093,7 +1093,7 @@ const LANDINGS = {
       surtitre: 'Le spectacle dans l’assiette',
       titre: 'Un chef qui cuisine sous vos yeux',
       texte: ['Nos cuisiniers arrivent avec leur matériel (four à pizza, barbecue, plancha, meule de parmesan) et préparent tout devant vos invités, qui se servent chaud et échangent avec le chef.', 'Nous intervenons 7 jours sur 7 sur Paris et toute l’Île-de-France, pour un mariage, un anniversaire, un séminaire ou une soirée d’entreprise.'],
-      points: ['Chef et matériel compris', 'Servi chaud, à volonté selon la formule', 'À marier avec un cocktail ou un buffet', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Chef et matériel compris', 'Servi chaud, à volonté selon la formule', 'À marier avec un cocktail ou un buffet', 'Devis en quelques minutes'],
     },
     autre: ['/douceurs', 'Découvrir aussi nos animations sucrées'],
     fin: 'Prêt à mettre le feu à votre soirée ?',
@@ -1124,7 +1124,7 @@ const LANDINGS = {
       surtitre: 'Pour les petits et les grands',
       titre: 'Des douceurs préparées devant vos invités',
       texte: ['Crêpes et gaufres minute, barbe à papa, churros, pop-corn ou fontaine à chocolat : nos animations sucrées sont installées et servies par notre équipe, au milieu de vos invités.', 'Nos desserts et pièces montées arrivent prêts à être découpés. Nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
-      points: ['Animateur et matériel compris', 'Desserts prêts à découper', 'Pièces montées pour mariages et baptêmes', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Animateur et matériel compris', 'Desserts prêts à découper', 'Pièces montées pour mariages et baptêmes', 'Devis en quelques minutes'],
     },
     autre: ['/animations-salees', 'Découvrir aussi nos animations salées'],
     fin: 'Prêt à régaler vos invités ?',
@@ -1148,7 +1148,7 @@ const LANDINGS = {
       surtitre: 'Notre écailler',
       titre: 'Ouvert le jour même, livré prêt à poser',
       texte: ['Huîtres Gillardeau, Utah Beach ou pleine mer, homard de Bretagne, langoustines, crevettes, bulots, praires et caviar : nous ouvrons et dressons votre plateau le jour même, pour garder tout l’iode et la fraîcheur.', 'Il arrive sur un lit de glace pilée, avec citrons et rince-doigts, emballé comme un grand paquet cadeau : en plateau à partager, en bar à huîtres ou en complément d’un buffet.'],
-      points: ['Dressage, glace, citrons et emballage compris', 'Livraison 7 j/7 en Île-de-France', 'Écailler sur place sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Dressage, glace, citrons et emballage compris', 'Livraison 7 j/7 en Île-de-France', 'Écailler sur place sur demande', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/seafood30/gillardeau.webp.webp', 'Huîtres Gillardeau sur glace'],
@@ -1185,7 +1185,7 @@ const LANDINGS = {
       surtitre: 'Livré, installé, repris',
       titre: 'Vous recevez, nous nous occupons du reste',
       texte: ['Tables, chaises, mange-debout, nappes, tente de réception, vaisselle, verres, chafing-dish, sono, écrans, jeux et photobooth : tout le matériel de votre fête, au même endroit, avec un seul interlocuteur.', 'Nos équipes livrent 7 jours sur 7, installent si vous le souhaitez, puis reprennent tout après l’événement : vous n’avez rien à transporter ni à laver.'],
-      points: ['Livraison avec votre traiteur ou seule', 'Installation sur demande', 'Rien à transporter, rien à laver', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livraison avec votre traiteur ou seule', 'Installation sur demande', 'Rien à transporter, rien à laver', 'Devis en quelques minutes'],
     },
     /* photos de Jean-Luc et du catalogue, sans texte ni logo */
     insta: [
@@ -1232,7 +1232,7 @@ const LANDINGS = {
       surtitre: 'Pour tous vos invités',
       titre: 'Un buffet où personne n’est mis de côté',
       texte: ['Houmous, falafels, taboulé, samoussas, palak paneer, nems et raviolis aux légumes, gratins antillais, mini pennes à la mozzarella, Paris-Brest : des recettes du monde entier, sans viande ni poisson, que tous vos invités ont envie de goûter.', 'Pour une fête entièrement végétarienne, ou pour compléter un buffet classique : chaque produit porte son étiquette 🌱 Végan ou 🌿 Végétarien, et nous vous conseillons pour les allergies.'],
-      points: ['Végan et végétarien signalés sur chaque produit', 'Livraison et installation du buffet, 7 j/7', 'Serveurs et maîtres d’hôtel sur demande', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Végan et végétarien signalés sur chaque produit', 'Livraison et installation du buffet, 7 j/7', 'Serveurs et maîtres d’hôtel sur demande', 'Devis en quelques minutes'],
     },
     insta: [
       ['/site/c/libanais-produits/houmous-sans-logo-20261106.webp.webp', 'Houmous'],
@@ -1266,7 +1266,7 @@ const LANDINGS = {
       surtitre: 'Le service à la française',
       titre: 'Une équipe qui connaît nos buffets par cœur',
       texte: ['Nos serveurs et maîtres d’hôtel arrivent avant vos invités : ils installent le buffet, dressent les tables et préparent le bar. Pendant la réception, ils passent les plateaux, servent le champagne, réapprovisionnent les plats et débarrassent au fil de la soirée.', 'Votre régisseur, en costume, reste à vos côtés : il accueille vos invités, vérifie la liste à l’entrée et donne les consignes à l’équipe. En fin de soirée, tout est rangé.'],
-      points: ['Tenue soignée et élégante', 'Installation, service et rangement', '4 heures minimum, heures en plus au même tarif', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Tenue soignée et élégante', 'Installation, service et rangement', '4 heures minimum, heures en plus au même tarif', 'Devis en quelques minutes'],
     },
     autre: ['/cocktails-buffets', 'Ajouter un cocktail ou un buffet à votre réception'],
     fin: 'Prêt à profiter de votre soirée ?',
@@ -1294,7 +1294,7 @@ const LANDINGS = {
       surtitre: 'Dès le matin',
       titre: 'Vos invités arrivent, le café est prêt',
       texte: ['Nous livrons tôt le matin et nous installons tout : thermos de café et d’eau chaude, sélection de thés, jus de fruits, viennoiseries, tasses et serviettes. Vos invités n’ont plus qu’à se servir.', 'Pour une réunion, une formation, un séminaire ou l’accueil de vos clients, nous livrons 7 jours sur 7 sur Paris et toute l’Île-de-France.'],
-      points: ['Livré et installé avant l’arrivée de vos invités', 'Café, thés, jus de fruits et viennoiseries', 'Facture et virement pour les entreprises', 'Devis sous 24 h, sans paiement en ligne'],
+      points: ['Livré et installé avant l’arrivée de vos invités', 'Café, thés, jus de fruits et viennoiseries', 'Facture et virement pour les entreprises', 'Devis en quelques minutes'],
     },
     autre: ['/entreprises', 'Découvrir toutes nos offres pour les entreprises'],
     fin: 'Prêt à bien commencer la journée ?',
@@ -2176,7 +2176,7 @@ const ATOUTS_ENT = [
   [pic('M3 10h18M5 10V8l7-4 7 4v2M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18'), 'Virement ou Chorus Pro', 'Paiement par virement bancaire. Administrations et établissements publics : nous déposons la facture sur Chorus Pro.'],
   [pic('M3 7h11v9H3zM14 10h4l3 3v3h-7M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01'), 'Livraison 7 j/7', 'Sur Paris et toute l’Île-de-France, tôt le matin comme en soirée, avec installation et reprise du matériel.'],
   [pic('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.4-4 4.4-6 8-6s6.6 2 8 6M17 4l1.5 1.5L21 3'), 'Un interlocuteur dédié', 'Une seule personne suit votre dossier, de la première idée jusqu’au jour J : vous savez toujours qui appeler.'],
-  [pic('M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5 6.8 15M17.2 9l2.6-1.5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'), 'Devis sous 24 h', 'Votre devis détaillé, en euros TTC, à signer en ligne en un clic, sans paiement sur le site.'],
+  [pic('M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5 6.8 15M17.2 9l2.6-1.5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'), 'Devis en quelques minutes', 'Votre devis détaillé, en euros TTC, à signer en ligne en un clic.'],
   [pic('M12 21s-7-4.5-7-11a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 6.5-7 11-7 11z'), 'Tous les régimes', 'Menus végétariens et vegan, allergènes indiqués sur chaque fiche : chacun de vos invités est servi.'],
 ];
 const FAQ_ENT = [
@@ -2236,8 +2236,8 @@ ${avisEnt.length ? `<section class="wrap ent-avis"><div class="sec-h"><div><p cl
 ${require('./blog-pages').encart(c, { entreprises: true })}
 ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>` : ''}
 <section class="wrap ent-form" id="devis-entreprise"><div class="ent-form-in">
-  <div class="ent-form-t"><p class="eyebrow">Devis entreprise</p><h2>Décrivez-nous votre événement</h2><p class="lead">Quelques champs suffisent : un conseiller vous rappelle et vous envoie votre devis sous 24 h, au nom de votre société.</p>
-    <ul class="ent-ok"><li>Sans engagement, sans paiement en ligne</li><li>Facture au nom de la société, virement ou Chorus Pro</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
+  <div class="ent-form-t"><p class="eyebrow">Devis entreprise</p><h2>Décrivez-nous votre événement</h2><p class="lead">Quelques champs suffisent : votre devis en quelques minutes, au nom de votre société, et un conseiller vous rappelle.</p>
+    <ul class="ent-ok"><li>Sans engagement</li><li>Facture au nom de la société, virement ou Chorus Pro</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
     <p class="ent-tel">Pressé ? <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
     <a class="hero-g ent-g" href="${esc(G.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(G.note || '4,9')}/5 sur Google${G.nombre ? ` · ${esc(G.nombre)} avis` : ''}</a>
     <div class="ent-ph">${img(B.photoForm || '/site/c/entreprises/soiree-champagne.webp', 'Soirée d’entreprise : collègues qui trinquent au champagne')}</div></div>
@@ -2250,7 +2250,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label>Votre projet <small class="muted">(facultatif)</small><textarea name="message" rows="4" maxlength="3000" placeholder="Ex. : cocktail pour 80 personnes à 18 h 30, avec 2 serveurs et du champagne."></textarea></label>
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-    <button class="btn btn-vert wide" data-send>Recevoir mon devis sous 24 h</button>
+    <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Questions fréquentes des entreprises</h2>${FAQ_ENT.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
 <section class="cta wrap"><h2>Votre prochain événement d’entreprise commence ici</h2><div class="row"><a class="btn btn-vert" href="#devis-entreprise">Demander mon devis</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></section>`;
@@ -2284,7 +2284,7 @@ const AVIS_ANNIV = ['mt_53920', 'mt_46166', 'mt_46649', 'mt_53582', 'mt_40693', 
 const GATEAUX_ANNIV = ['fraisier-32-parts', 'framboisine-32-parts', 'gateau-chocolat-32-parts', 'croquant-caramel-16-parts', 'macarons-36-pieces', 'croquembouche-50-parts-200-choux'];
 const AGES_ANNIV = ['Anniversaire', '18 ans', '20 ans', '30 ans', '40 ans', '50 ans', '60 ans', '70 ans et plus', 'Anniversaire d’enfant', 'Anniversaire surprise', 'Anniversaire de mariage'];
 const ATOUTS_ANNIV = [
-  [pic('M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5 6.8 15M17.2 9l2.6-1.5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'), 'Votre devis sous 24 h', 'Détaillé, en euros TTC, à signer en ligne en un clic. Sans engagement et sans paiement sur le site.'],
+  [pic('M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5 6.8 15M17.2 9l2.6-1.5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'), 'Votre devis en quelques minutes', 'Détaillé, en euros TTC, à signer en ligne en un clic. Sans engagement.'],
   [pic('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.4-4 4.4-6 8-6s6.6 2 8 6M17 4l1.5 1.5L21 3'), 'Un conseiller pour votre fête', 'Une seule personne vous accompagne, de la première idée jusqu’au jour J : vous savez toujours qui appeler.'],
   [pic('M4 7h16M4 12h16M4 17h10'), 'Tout au même endroit', 'Buffet, gâteau, boissons, serveurs, DJ, décoration et même le lieu : une seule demande, un seul devis.'],
   [pic('M3 7h11v9H3zM14 10h4l3 3v3h-7M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01'), 'Livraison 7 j/7', 'Sur Paris et toute l’Île-de-France, le samedi comme le dimanche, avec installation et reprise du matériel.'],
@@ -2345,8 +2345,8 @@ ${avisHtml}
   <div class="ent-a">${ATOUTS_ANNIV.map(([ic, t, x]) => `<div class="ent-a-i"><span class="ent-ic">${ic}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></div></section>
 ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>` : ''}
 <section class="wrap ent-form" id="devis-anniversaire"><div class="ent-form-in">
-  <div class="ent-form-t"><p class="eyebrow">Devis anniversaire</p><h2>Parlez-nous de votre fête</h2><p class="lead">Quelques champs suffisent : un conseiller vous rappelle et vous envoie votre devis sous 24 h.</p>
-    <ul class="ent-ok"><li>Sans engagement, sans paiement en ligne</li><li>Buffet, gâteau, boissons, personnel, DJ et lieu dans un seul devis</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
+  <div class="ent-form-t"><p class="eyebrow">Devis anniversaire</p><h2>Parlez-nous de votre fête</h2><p class="lead">Quelques champs suffisent : votre devis en quelques minutes, et un conseiller vous rappelle.</p>
+    <ul class="ent-ok"><li>Sans engagement</li><li>Buffet, gâteau, boissons, personnel, DJ et lieu dans un seul devis</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
     <p class="ent-tel">Une question ? <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
     ${gBadge(c, 'clair')}
     ${B.photoForm ? `<div class="ent-ph">${img(B.photoForm, 'Fête d’anniversaire')}</div>` : ''}</div>
@@ -2359,7 +2359,7 @@ ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>`
     <label>Vos envies <small class="muted">(facultatif)</small><textarea name="message" rows="4" maxlength="3000" placeholder="Ex. : les 50 ans de ma femme, 60 invités, buffet antillais, gâteau, un serveur et un DJ."></textarea></label>
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
     <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-    <button class="btn btn-vert wide" data-send>Recevoir mon devis sous 24 h</button>
+    <button class="btn btn-vert wide" data-send>Recevoir mon devis en quelques minutes</button>
   </form></div></section>
 <section class="wrap prose ent-faq"><h2>Vos questions sur votre anniversaire</h2>${FAQ_ANNIV.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</section>
 <section class="cta wrap lp-fin"><h2>Votre plus bel anniversaire commence ici</h2><div class="row"><a class="btn btn-vert" href="#devis-anniversaire">Demander mon devis</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBadge(c)}</section>
