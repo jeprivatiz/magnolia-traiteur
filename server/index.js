@@ -6221,12 +6221,13 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
       return recu > 0 ? { paye: false, etat: 'acompte', recuCents: recu, resteCents: reste, partiel: true, apres } : { paye: false, etat: 'aucun', recuCents: 0, resteCents: reste, partiel: false, apres };
     };
     const demSt = new Map(dem.map(x => [x.data?.id || x.id, x.data?.statut]));
-    const bonDe = new Map(bons.map(b => [b.id, b.data]));
+    const bonDe = new Map(bons.map(b => [b.id, b.data])), bySlugP = (await cat.get()).bySlug;
+    const estPlat = d => { try { return !!PCMD.estCommandePlateaux(d, bySlugP); } catch { return false; } };
     const L = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(d => !vis || vis.devis.has(d.id)).filter(d => d.statut !== 'refuse').map(d => {
       const b = bonDe.get(d.id), st = demSt.get(d.demandeId);
       const confirme = d.statut === 'accepte' || facDe.has(d.id) || ['accord', 'reserve', 'termine'].includes(st);
       const env = (b?.envois || []).slice(-1)[0];
-      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
+      return { devisId: d.id, numero: d.numero, client: b?.client?.nom || d.clientNom || '', date: b?.evenement?.date || d.evenement?.date || '', type: d.evenement?.type || '', invites: b?.evenement?.invites || d.evenement?.invites || '', ville: d.evenement?.ville || '', lieu: d.evenement?.lieu || '', statut: d.statut, reserve: st === 'reserve', facture: facDe.get(d.id) || '', confirme, plateaux: estPlat(d), paiement: confirme ? paiementPrepa(d) : null, retire: retire.has(d.id), etat: etats.get(d.id) || {}, bon: b ? { par: b.creePar || b.majPar || '', majPar: b.majPar || '', maj: b.updatedAt || b.creeLe, envoyeLe: env?.at || '', envoyeA: env?.a || '' } : null };
     });
     res.set('Cache-Control', 'no-store').json({ aujourdhui: aujourdhui(), devis: L.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) });
   }));

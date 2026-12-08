@@ -4893,3 +4893,19 @@ p.dv-disc-der{color:#5a7495}
 .pp-acompte, .pp-solde { color: #8a5410; background: color-mix(in srgb, var(--orange) 13%, #fff); border-color: color-mix(in srgb, var(--orange) 40%, #fff); }
 .pp-aucun { color: var(--rouge); background: color-mix(in srgb, var(--rouge) 10%, #fff); border-color: color-mix(in srgb, var(--rouge) 35%, #fff); }
 .pp-apres { color: var(--bleu); background: color-mix(in srgb, var(--bleu) 10%, #fff); border-color: color-mix(in srgb, var(--bleu) 35%, #fff); }
+
+/* Prépa de commande : bandeau rouge doux = plateaux repas, vert doux = événementiel / traiteur (Jean-Luc 2026-12-08) ; le liseré gauche garde l'avancement */
+.pc-carte.pc-ty-plat { --bg: #fbe4e1; }
+.pc-carte.pc-ty-evt { --bg: #e3f1e5; }
+.pc-carte.pc-ty-plat .pc-ch { border-bottom-color: #ecbdb6; }
+.pc-carte.pc-ty-evt .pc-ch { border-bottom-color: #b9dbc0; }
+.pc-ty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.pc-tyl { font-weight: 600; color: var(--texte, #2a2a2a); margin-right: 4px; }
+.pc-tyb { font: inherit; font-weight: 600; font-size: .95rem; padding: 8px 18px; border-radius: 999px; border: 1.5px solid #c9bfa9; background: #fff; color: #3a3a3a; cursor: pointer; }
+.pc-tyb-plat { border-color: #e0a59c; color: #9a3527; background: #fdf1ef; }
+.pc-tyb-evt { border-color: #a9d2b2; color: #2b6b3e; background: #f1f8f2; }
+.pc-tyb.on { color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.pc-tyb-tout.on { background: #1f3b2d; border-color: #1f3b2d; }
+.pc-tyb-plat.on { background: #b8473a; border-color: #b8473a; }
+.pc-tyb-evt.on { background: #2f7a4f; border-color: #2f7a4f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pc-carte.pc-ty-plat { --bg: color-mix(in srgb, #c0503f 22%, var(--carte)); } :root:not([data-theme="light"]) .pc-carte.pc-ty-evt { --bg: color-mix(in srgb, #2f8a4c 22%, var(--carte)); } }
