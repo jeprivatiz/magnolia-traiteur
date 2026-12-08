@@ -8947,7 +8947,45 @@
       <div class="row">${[['catalogue', 'Catalogue'], ['demandes', 'Demandes'], ['clients', 'Clients'], ['devis', 'Devis'], ['factures', 'Factures'], ['reglements', 'Règlements']].filter(([k]) => peut('factures') || !['factures', 'reglements'].includes(k)).map(([k, l]) => `<a class="btn ghost sm" href="${A}/actions/export/${k}">⬇ ${l}</a>`).join('')}${peut('prix') ? '<label class="btn sm up">⬆ Mettre à jour le catalogue<input type="file" accept=".csv,text/csv" hidden data-importcat></label>' : ''}</div><div id="impres"></div></section>` : ''}
       ${peut('outils') ? `<section class="box"><h2>Modèles de relance</h2><p class="muted sm">Variables : {prenom} {nom} {numero} {evenement} {date} {lien} {montant}</p>${mods.map(m => `<form class="mod" data-id="${m.id}"><div class="g3"><label>Nom<input name="nom" value="${esc(m.nom)}"></label><label>Canal<select name="canal"><option value="email">E-mail</option><option value="sms"${m.canal === 'sms' ? ' selected' : ''}>SMS</option></select></label><label>Sujet<input name="sujet" value="${esc(m.sujet || '')}"></label></div><textarea name="texte" rows="5">${esc(m.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form>`).join('')}<button class="btn ghost" data-newm>+ Nouveau modèle</button></section>
       <section class="box"><h2>Pages administratives</h2><p class="muted sm">CGV, mentions légales, confidentialité, allergènes… Une ligne courte devient un intertitre.</p>${pages.map(p => `<details><summary>${esc(p.titre)} <small class="muted">${esc(p.url)}</small></summary><form class="pg" data-id="${p.id}"><label>Titre<input name="titre" value="${esc(p.titre)}"></label><textarea name="texte" rows="14">${esc(p.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form></details>`).join('')}</section>` : ''}
+      ${peut('admin') ? `<section class="box rz" id="rzero"><h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box"><h2>Reprendre le catalogue du brouillon</h2><p class="muted sm">Remplace les prestations, rubriques et lieux par ceux du brouillon (data/brouillon.json). Les demandes, devis, factures et clients ne sont pas touchés. À n’utiliser qu’avant l’ouverture.</p><button class="btn ghost" data-reimp>Réimporter le brouillon</button></section>` : ''}`);
+  }
+  /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08, server/remise-zero.js) : 1) sauvegarde complète 2) EFFACER 3) vérification */
+  async function rzero() {
+    const box = $('#rzero'); if (!box) return;
+    let d; try { d = await api(A + '/remise-a-zero'); } catch (e) { box.innerHTML = `<h2>🧹 Repartir de zéro</h2><p class="errbox">${esc(e.message)}</p>`; return; }
+    const tot = d.effacees.reduce((t, x) => t + x.n, 0), dv = d.effacees.find(x => x.coll === 'devis') || {}, fa = d.effacees.find(x => x.coll === 'factures') || {};
+    const cpt = d.compteurs.map(c => `${c.id.replace(/-(\d{4})$/, ' $1')} : ${c.n}`).join(' · ');
+    const sauve = sessionStorage.getItem('mg_rz_sauve') === '1';
+    box.innerHTML = `<h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2>
+      <p class="muted sm">À utiliser une seule fois, avant le lancement : efface toutes les demandes de devis, tous les devis (même signés) et les factures de test, puis la numérotation des devis repart à D-${new Date().getFullYear()}-0001.</p>
+      <div class="g2"><div><h3>Sera effacé</h3><ul class="journal">${d.effacees.filter(x => x.n).map(x => `<li><b>${x.n}</b> ${esc(x.libelle)}${x.coll === 'devis' && x.signes ? ` <span class="muted">(dont ${x.signes} signé${x.signes > 1 ? 's' : ''})</span>` : ''}${x.coll === 'factures' && x.avoirs ? ` <span class="muted">(dont ${x.avoirs} avoir${x.avoirs > 1 ? 's' : ''})</span>` : ''}</li>`).join('') || '<li>Rien : tout est déjà vide.</li>'}</ul></div>
+      <div><h3>Gardé, on n’y touche pas</h3><ul class="journal">${d.gardees.map(x => `<li><b>${x.n.toLocaleString('fr-FR')}</b> ${esc(x.libelle)}</li>`).join('')}<li>Catalogue, réglages, photos, pages du site, stock, journal d’activité</li></ul></div></div>
+      ${cpt ? `<p class="muted sm">Compteurs actuels : ${esc(cpt)}</p>` : ''}
+      ${tot ? `<ol class="rz-et">
+        <li><a class="btn ghost" data-rzsauve href="${A}/remise-a-zero/sauvegarde">⬇ 1. Télécharger la sauvegarde complète</a> <span class="muted sm" data-rzok>${sauve ? '✓ téléchargée' : ''}</span></li>
+        <li><label class="ck"><input type="checkbox" data-rzfac${fa.n ? ' checked' : ''}> Remettre aussi les factures à F-${new Date().getFullYear()}-0001 (seulement si aucune de ces factures n’a été remise à un vrai client)</label></li>
+        <li><label>2. Tapez <b>EFFACER</b> pour confirmer<input data-rzmot autocomplete="off" placeholder="EFFACER"></label></li>
+        <li><button class="btn danger" data-rzgo disabled>🧹 Effacer ${tot} élément${tot > 1 ? 's' : ''}</button></li></ol>
+        <p class="muted sm">Une copie de tout ce qui est effacé est aussi gardée sur le serveur : le bouton « Tout remettre » ci-dessous annule l’effacement.</p>` : ''}
+      ${d.lots.length ? `<h3>Déjà fait</h3><ul class="journal">${d.lots.map(l => `<li>${esc(new Date(l.at).toLocaleString('fr-FR'))} par ${esc(l.par)} : ${Object.entries(l.nb || {}).filter(([, n]) => n).map(([k, n]) => `${n} ${esc(k)}`).join(', ')} ${l.statut === 'remis' ? '<span class="muted">(remis)</span>' : `<button class="btn ghost sm" data-rzremet="${esc(l.id)}">↩ Tout remettre</button>`}</li>`).join('')}</ul>` : ''}`;
+    const go = $('[data-rzgo]', box), mot = $('[data-rzmot]', box);
+    const maj = () => { if (go) go.disabled = !(sessionStorage.getItem('mg_rz_sauve') === '1' && mot.value.trim().toUpperCase() === 'EFFACER'); };
+    $('[data-rzsauve]', box)?.addEventListener('click', () => { sessionStorage.setItem('mg_rz_sauve', '1'); $('[data-rzok]', box).textContent = '✓ téléchargement lancé'; maj(); });
+    mot?.addEventListener('input', maj);
+    go?.addEventListener('click', async () => {
+      go.disabled = true; go.textContent = 'Effacement…';
+      try {
+        const r = await api(A + '/remise-a-zero', { method: 'POST', body: { confirmer: mot.value, numerosFactures: $('[data-rzfac]', box).checked } });
+        const reste = r.effacees.reduce((t, x) => t + x.n, 0);
+        toast(reste ? `Effacé, mais il reste ${reste} élément(s).` : 'C’est fait : demandes, devis et factures de test effacés.', !!reste);
+        sessionStorage.removeItem('mg_rz_sauve'); rzero();
+      } catch (e) { toast(e.message, true); go.disabled = false; go.textContent = '🧹 Effacer'; }
+    });
+    $$('[data-rzremet]', box).forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Remettre tout ce qui a été effacé ce jour-là ?')) return;
+      try { const r = await api(`${A}/remise-a-zero/${encodeURIComponent(b.dataset.rzremet)}/remettre`, { method: 'POST', body: {} }); toast(`${r.remis} élément(s) remis.`); rzero(); } catch (e) { toast(e.message, true); }
+    }));
   }
   /* lecture d'un CSV « ; » ou « , » (Excel) avec guillemets */
   function lireCsv(txt) {
@@ -8963,6 +9001,7 @@
     return rows.filter(r => r.some(x => x.trim()));
   }
   outils.after = () => {
+    rzero();
     $('[data-importcat]')?.addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const rows = lireCsv(await f.text()); const h = rows.shift() || [];
