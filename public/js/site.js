@@ -511,7 +511,10 @@
       && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const chips = $$('.chip', row);
       const slug = a => a.hasAttribute('data-filter') ? a.dataset.filter : (a.getAttribute('href') || '').slice(1);
-      const GESTES = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin'];
+      /* Depuis le grand bandeau vidéo (2026-12-07), les boutons sont sous l'écran à l'arrivée : il faut descendre
+         pour les voir. Faire défiler (molette, doigt) ne compte donc PAS comme un geste (2026-12-08) : seuls un vrai
+         clic, le clavier, la recherche ou le tri arrêtent la démo, ou le fait de descendre au-delà des boutons. */
+      const GESTES = ['click', 'keydown', 'focusin', 'input', 'change'];
       const PAS = 3500, FONDU = 380;
       let k = 0, timer = null, vu = false, fini = false;
       const montre = a => {
