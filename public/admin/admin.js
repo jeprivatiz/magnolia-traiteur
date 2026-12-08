@@ -2034,7 +2034,7 @@
      Bon de préparation pour la cuisine / le service préparation, à partir d'un devis signé (ou d'une facture) :
      infos client, horaires de livraison, régisseurs, livreurs, personnel, et « À préparer » (lignes du devis, sans prix).
      Colonne « Quantité à préparer » prévue pour les quantités détaillées que Jean-Luc donnera plus tard. Serveur : server/prepa.js, routes /api/admin/prepa/*. */
-  const PC = { sel: new Set(), retires: false, q: '', vue: 'avenir', tous: false, x: null, sale: false };
+  const PC = { sel: new Set(), retires: false, q: '', vue: 'avenir', ty: 'tout', tous: false, x: null, sale: false };
   /* période (Jean-Luc, 2026-11-27) : « Du … au … » sur la date de l'événement, avec raccourcis ; mémorisée sur cet appareil */
   try { const m = JSON.parse(mem.get('mg_prepa_per') || 'null'); if (m) Object.assign(PC, { du: m.du || '', au: m.au || '', per: m.per || '' }); } catch { /* */ }
   const pcIso = d => d.toLocaleDateString('sv-SE');
@@ -2065,6 +2065,7 @@
       <section class="box pc-box"><div class="pc-lbar"><input type="search" data-pcq placeholder="🔍 Rechercher un client, un n° de devis, une ville…" aria-label="Rechercher" value="${esc(PC.q)}">
         <div class="pc-seg" role="group" aria-label="Période">${[['avenir', 'À venir'], ['passes', 'Passés'], ['tout', 'Tous']].map(([k, l]) => `<button type="button" data-pcvue="${k}" class="${PC.vue === k ? 'on' : ''}" aria-pressed="${PC.vue === k}">${l}</button>`).join('')}</div>
         <label class="pc-ck"><input type="checkbox" data-pctous${PC.tous ? ' checked' : ''}> Montrer aussi les devis pas encore signés</label><label class="pc-ck"><input type="checkbox" data-pcret${PC.retires ? ' checked' : ''}> Afficher les événements retirés</label></div>
+        <div class="pc-ty" role="group" aria-label="Type de commande"><span class="pc-tyl">Afficher :</span>${[['tout', 'Tout'], ['plat', '🍱 Plateaux repas'], ['evt', '🎉 Traiteur']].map(([k, l]) => `<button type="button" class="pc-tyb pc-tyb-${k}${PC.ty === k ? ' on' : ''}" data-pcty="${k}" aria-pressed="${PC.ty === k}">${l}</button>`).join('')}</div>
         <div class="pc-per"><span class="pc-perl">📅 Événements</span><label>du <input type="date" data-pcdu value="${esc(PC.du || '')}"></label><label>au <input type="date" data-pcau value="${esc(PC.au || '')}"></label><button type="button" class="btn ghost sm" data-pceff${PC.du || PC.au ? '' : ' hidden'}>✕ Effacer les dates</button>
           <div class="pc-perr">${PC_PER.map(([k, l]) => `<button type="button" class="pc-pchip${PC.per === k ? ' on' : ''}" data-pcper="${k}">${l}</button>`).join('')}</div></div>
         <div class="pc-selbar" data-pcsel hidden><b data-pcseln></b><button type="button" class="btn sm pc-effb" data-pceffsel>🗑 Effacer</button><button type="button" class="btn ghost sm" data-pcdesel>Tout décocher</button><span class="muted sm">Le bon est effacé et la ligne quitte la liste. Le devis et la facture ne sont jamais touchés ; « Afficher les événements retirés » permet de les remettre.</span></div>
@@ -2119,6 +2120,7 @@
   function prepaLignes() {
     const L = PC.liste, auj = L.aujourdhui, q = rechNorm(PC.q.trim());
     let l = L.devis.filter(d => PC.retires ? d.retire : !d.retire && (PC.tous || d.confirme || d.bon));
+    if (PC.ty !== 'tout') l = l.filter(d => PC.ty === 'plat' ? d.plateaux : !d.plateaux);
     if (PC.du || PC.au) l = l.filter(d => d.date && (!PC.du || d.date >= PC.du) && (!PC.au || d.date <= PC.au));
     else if (!q) l = l.filter(d => PC.vue === 'tout' || (PC.vue === 'avenir' ? !d.date || d.date >= auj : d.date && d.date < auj));
     else l = l.filter(d => rechNorm([d.client, d.numero, d.ville, d.lieu, d.type, d.facture].join(' ')).includes(q));
@@ -2136,7 +2138,7 @@
     const st = d => d.retire ? 'retire' : (d.etat || {}).commande && (d.etat || {}).livraison ? 'fait' : d.bon ? (d.bon.envoyeLe ? 'envoye' : 'enreg') : 'aprep';
     const jour = d => d.date ? `<span class="pc-dj">${esc(dateFr(d.date, { weekday: 'short' }).replace('.', ''))}</span><span class="pc-dn">${esc(dateFr(d.date, { day: 'numeric' }))}</span><span class="pc-dm">${esc(dateFr(d.date, { month: 'short', year: 'numeric' }).replace('.', ''))}</span>` : '<span class="pc-dj">Date</span><span class="pc-dm">à fixer</span>';
     const carte = d => { const s = st(d), lien = `${A}/prepa/${encodeURIComponent(d.devisId)}/document`;
-      return `<article class="pc-carte pc-st-${s}" data-href="#/prepa/${esc(d.devisId)}">
+      return `<article class="pc-carte pc-st-${s} ${d.plateaux ? 'pc-ty-plat' : 'pc-ty-evt'}" data-href="#/prepa/${esc(d.devisId)}">
         <div class="pc-ch">${d.retire ? '<span class="pc-cbc"></span>' : `<label class="pc-cbc" title="Cocher"><input type="checkbox" class="pc-cbl" data-pcsl="${esc(d.devisId)}"${PC.sel.has(d.devisId) ? ' checked' : ''} aria-label="Cocher ${esc(d.client || '')}"></label>`}
           <div class="pc-date">${jour(d)}</div>
           <div class="pc-qui"><b class="pc-nom">${esc(d.client || '—')}</b><span class="pc-evt">${esc(d.type || '')}${d.invites ? ` · <b>${esc(d.invites)} pers.</b>` : ''}</span>${d.lieu || d.ville ? `<small class="pc-ou">📍 ${esc([d.lieu, d.ville].filter(Boolean).join(' · '))}</small>` : ''}</div>
@@ -2173,6 +2175,7 @@
     $('[data-pcdesel]').addEventListener('click', () => { PC.sel.clear(); $$('[data-pcsl]').forEach(x => { x.checked = false; }); selMaj(); });
     maj();
     $('[data-pcq]').addEventListener('input', e => { PC.q = e.target.value; maj(); });
+    $$('[data-pcty]').forEach(b => b.addEventListener('click', () => { PC.ty = b.dataset.pcty; PC.sel.clear(); $$('[data-pcty]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); maj(); }));
     $$('[data-pcvue]').forEach(b => b.addEventListener('click', () => { PC.vue = b.dataset.pcvue; $$('[data-pcvue]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); maj(); }));
     $('[data-pctous]').addEventListener('change', e => { PC.tous = e.target.checked; maj(); });
     const garder = () => { mem.set('mg_prepa_per', JSON.stringify({ du: PC.du || '', au: PC.au || '', per: PC.per || '' })); $('[data-pcdu]').value = PC.du || ''; $('[data-pcau]').value = PC.au || ''; $('[data-pceff]').hidden = !(PC.du || PC.au); $$('[data-pcper]').forEach(b => b.classList.toggle('on', b.dataset.pcper === PC.per)); $('.pc-seg')?.classList.toggle('pc-off', !!(PC.du || PC.au)); maj(); };

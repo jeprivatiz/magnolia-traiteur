@@ -29,7 +29,7 @@ test('commande non payée : « paie après la livraison » sur la liste, le bon 
     assert.ok(k, 'la commande non payée est bien dans la liste'); assert.equal(k.etatPaiement, 'nonpaye');
     /* Prépa de commande : présente aussi, « À régler » */
     let p = (await call('/api/admin/prepa')).j.devis.find(d => d.devisId === k.devisId);
-    assert.ok(p && p.confirme); assert.equal(p.paiement.paye, false); assert.equal(p.paiement.resteCents, k.ttcCents); assert.equal(p.paiement.etat, 'aucun'); assert.equal(p.paiement.recuCents, 0);
+    assert.ok(p && p.confirme); assert.equal(p.paiement.paye, false); assert.equal(p.paiement.resteCents, k.ttcCents); assert.equal(p.paiement.etat, 'aucun'); assert.equal(p.plateaux, true); assert.equal(p.paiement.recuCents, 0);
     /* il paie après la livraison */
     assert.equal((await call(`/api/admin/plateaux/${k.devisId}/paye-apres`, { method: 'POST', body: { on: true } })).status, 200);
     k = (await call('/api/admin/plateaux')).j.commandes.find(x => x.devisId === k.devisId);

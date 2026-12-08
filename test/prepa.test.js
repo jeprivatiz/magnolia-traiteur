@@ -33,7 +33,7 @@ test('bon de préparation de commande', async () => {
     // la liste propose l'événement signé
     const L = (await call('/api/admin/prepa')).j;
     const it = L.devis.find(d => d.devisId === id);
-    assert.ok(it && it.confirme && !it.bon && it.date === '2027-06-12');
+    assert.ok(it && it.confirme && !it.bon && it.date === '2027-06-12'); assert.equal(it.plateaux, false);
     // bon pré-rempli : client, événement, lignes du devis, sans prix
     const g = (await call('/api/admin/prepa/' + id)).j;
     assert.equal(g.existe, false);
