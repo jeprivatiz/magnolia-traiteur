@@ -265,14 +265,13 @@ const MONDE = [
     vignettes: ['plateau-japonais-75-pieces', 'chef-sushi-a-domicile'] },
 ];
 
-const REPAS = { slug: 'repas-servi-a-table-elabore-par-le-chef', tags: ['Menu composé avec le chef', 'Dès 20 personnes'], accroche: 'Un vrai repas de chef, servi à l’assiette.',
-  chapo: 'Un repas servi à table, composé avec le chef selon vos envies et les produits de saison : cuisine de marché, avec autant que possible des produits d’Île-de-France. Le menu se construit lors d’un échange entre vous, le chef et votre conseiller.',
-  compo: [['Entrées', 'Deux ou trois entrées différentes au maximum par réception, définies avec le chef.'],
-    ['Plat de résistance', 'Un ou deux plats au maximum, définis avec le chef, pour un service simultané de tous les convives.'],
-    ['Plateau de fromages AOP', 'Brie de Meaux, Comté affiné, Saint-Nectaire, Fourme d’Ambert, Crottin de Chavignol, avec raisin frais, baguettes et petits pains variés : une assiette par table.'],
-    ['Dessert', 'Un ou deux desserts différents au maximum, définis avec le chef pâtissier.'],
-    ['Boissons', 'Softs à discrétion (eaux plates et gazeuses, Coca-Cola, Coca-Cola Zéro), café et thé en fin de repas.'],
-    ['Compris dans la prestation', 'Le chef, les nappages, les assiettes, les couverts, les serviettes et la verrerie. Personnel de service en option.']],
+const REPAS = { slug: 'repas-servi-a-table-elabore-par-le-chef', tags: ['6 entrées, 6 plats, 6 desserts au choix', 'Dès 20 personnes'], accroche: 'Un vrai repas de chef, servi à l’assiette.',
+  chapo: 'Repas servi à table selon votre choix, proposé par le chef : à vous de sélectionner ce que vous désirez. Chaque convive est servi d’une entrée, d’un plat et d’un dessert parmi ceux que vous avez retenus.',
+  compo: [['6 entrées au choix', 'Foie gras et douceur de figues, salade de jeunes pousses aux gambas, tartare de noix de Saint-Jacques, tartare de saumon, carpaccio de bœuf, carpaccio de tomates et burrata.'],
+    ['6 plats au choix', 'Magret de canard, souris d’agneau confite, noix de Saint-Jacques, saumon au beurre blanc, blanquette de veau, rôti de bœuf, avec leurs accompagnements.'],
+    ['6 desserts au choix', 'Paris-Brest praliné, millefeuille, opéra chocolat-café, entremets chocolat-praliné, douceur vanille-passion, entremets poire-caramel.'],
+    ['Compris dans la prestation', 'Le chef, les nappages, les assiettes, les couverts, les serviettes et la verrerie.'],
+    ['En option', 'Les boissons et le personnel de service.']],
   vignettes: ['souris-d-agneau-confite', 'plateau-de-fromages'] };
 
 const GRILLES = {
