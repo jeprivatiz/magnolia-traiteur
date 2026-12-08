@@ -772,7 +772,7 @@
     if (tab === 'ouvertures') PL.dc = await api(A + '/comptes-demandes');
     if (tab === 'microondes') PL.mo = await api(A + '/micro-ondes');
     if (tab === 'sepa') PL.ms = await api(A + '/mandats-sepa');
-    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prets' ? ' on' : ''}" href="#/plateaux/prets">🤝 Plateaux chez les restaurateurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><a class="df-tab${tab === 'sepa' ? ' on' : ''}" href="#/plateaux/sepa">🏦 Mandats SEPA</a><a class="df-tab${tab === 'microondes' ? ' on' : ''}" href="#/plateaux/microondes">🔌 Micro-ondes prêtés</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
+    const tabs = `<nav class="df-tabs"><a class="df-tab${tab === 'commandes' ? ' on' : ''}" href="#/plateaux">📦 Commandes</a><a class="df-tab${tab === 'dujour' ? ' on' : ''}" href="#/plateaux/dujour">🍽 Plateau du jour</a><a class="df-tab${tab === 'livreurs' ? ' on' : ''}" href="#/plateaux/livreurs">🚚 Livreurs</a><a class="df-tab${tab === 'prets' ? ' on' : ''}" href="#/plateaux/prets">🤝 Bols chez les restaurateurs</a><a class="df-tab${tab === 'prevenir' ? ' on' : ''}" href="#/plateaux/prevenir">📲 Qui prévenir</a><a class="df-tab${tab === 'fiches' ? ' on' : ''}" href="#/plateaux/fiches">📋 Fiches techniques</a><a class="df-tab${tab === 'comptes' ? ' on' : ''}" href="#/plateaux/comptes">💳 Clients en compte</a><a class="df-tab${tab === 'ouvertures' ? ' on' : ''}" href="#/plateaux/ouvertures">📝 Ouvertures de compte${PL.dcAValider ? ` <b class="dc-badge">${PL.dcAValider}</b>` : ''}</a><a class="df-tab${tab === 'sepa' ? ' on' : ''}" href="#/plateaux/sepa">🏦 Mandats SEPA</a><a class="df-tab${tab === 'microondes' ? ' on' : ''}" href="#/plateaux/microondes">🔌 Micro-ondes prêtés</a><span class="plx-tout"><button type="button" class="btn ghost sm" data-plxtout="1">▾ Tout déplier</button><button type="button" class="btn ghost sm" data-plxtout="0">▸ Tout replier</button></span></nav>`;
     const actifs = PL.pers.filter(p => p.actif !== false);
     const etat = `<section class="box hl pl-etat"><div><p class="rk-eye">Alerte « commande validée »</p><h2>${d.reglages.actif === false ? '⏸ Arrêtée' : actifs.length ? '✅ En marche' : '⚠ Personne n’est prévenu'}</h2>
       <p class="muted sm">${d.reglages.actif === false ? 'Aucun message ne part quand une commande de plateaux est validée.' : actifs.length ? `Dès qu’une commande de plateaux repas est validée (devis signé en ligne, ou accord / acompte enregistré), <b>${actifs.map(p => esc(p.nom || p.tel || p.email)).join(', ')}</b> ${actifs.length > 1 ? 'reçoivent' : 'reçoit'} le détail pour préparer achats, production et livraison.` : 'Ajoutez au moins une personne dans « Qui prévenir » pour que chaque commande validée parte aussitôt par SMS.'}${d.brevo ? '' : ' <b>Mode test :</b> Brevo n’est pas branché, les messages sont seulement notés.'}</p></div>
@@ -935,11 +935,16 @@
      Plateaux vides déposés chez chaque restaurateur (date, nombre, livreur), comptages sur place, reprises,
      comparés aux plateaux qu'on lui a fait remplir pour nos commandes validées. */
   const PPR_ETAT = {
-    ok: ['✅ Ça correspond', 'd-accepte'], verifier: ['🔍 À vérifier sur place', 'd-relance'], manque: ['⚠ Des plateaux manquent', 'd-refuse'],
-    negatif: ['⚠ Plus de plateaux remplis que déposés', 'd-refuse'], vide: ['Aucun dépôt enregistré', 'd-envoye'],
+    ok: ['✅ Ça correspond', 'd-accepte'], verifier: ['🔍 À vérifier sur place', 'd-relance'], manque: ['⚠ Des bols manquent', 'd-refuse'],
+    negatif: ['⚠ Plus de bols remplis que déposés', 'd-refuse'], vide: ['Aucun dépôt de bols enregistré', 'd-envoye'],
   };
   const pprJour = d => d ? dateFr(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const pprN = n => `${n} plateau${Math.abs(n) > 1 ? 'x' : ''}`;
+  const pprN = n => `${n} bol${Math.abs(n) > 1 ? 's' : ''}`;
+  /* bols kraft par contenance (Jean-Luc, 2026-12-08) */
+  const PPR_T = ['500', '750', '1000'], PPR_TT = { 500: '500 ml', 750: '750 ml', 1000: '1 000 ml' };
+  const pprB = b => PPR_T.filter(k => +b?.[k]).map(k => `${b[k]} × ${PPR_TT[k]}`).join(' · ');
+  const pprBolsIn = (v = {}, { req = false, cl = '' } = {}) => `<div class="ppr-bols${cl}">${PPR_T.map(k => `<label>Bols ${PPR_TT[k]}<input type="number" name="b${k}" min="0" step="1" inputmode="numeric" value="${v?.[k] ?? ''}" placeholder="0"${req ? '' : ''}></label>`).join('')}</div>`;
+  const pprLitBols = f => Object.fromEntries(PPR_T.map(k => [k, f['b' + k]?.value || '0']));
   /* SMS envoyés au restaurateur (Jean-Luc, 2026-12-03) : statut sur chaque ligne, et la liste des échanges */
   const pprHeure = at => `${dateFr(at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} à ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
   const pprSmsLigne = (p, l) => {
@@ -949,8 +954,8 @@
   };
   const pprEchanges = p => (p.echanges || []).length ? `<details class="ppr-h"><summary>💬 Échanges avec le restaurateur (${p.echanges.length} SMS)</summary><ul class="ppr-ech">${p.echanges.slice().reverse().map(x => `<li><small class="muted">${esc(pprHeure(x.at))} · au ${esc(x.a)}${x.par ? ' · par ' + esc(x.par) : ''} · ${x.ok ? (x.test ? '✅ mode test, rien n’est vraiment parti' : '✅ envoyé') : `<span class="pl-sans">⚠ non parti${x.erreur ? ' : ' + esc(x.erreur) : ''}</span>`}</small><p>${esc(x.texte)}</p></li>`).join('')}</ul></details>` : '';
   /* corrections d'une ligne : avant → après, qui, quand, pourquoi */
-  const PPR_CHAMP = { nombre: 'nombre', date: 'date', livreur: 'livreur', note: 'remarque' };
-  const pprCorrections = l => (l.corrections || []).map(c => `<br><small class="ppr-corr">✏ Corrigé le ${esc(pprHeure(c.at))}${c.par ? ' par ' + esc(c.par) : ''} : ${Object.keys(c.apres || {}).map(k => `${PPR_CHAMP[k] || k} ${esc(k === 'date' ? pprJour(c.avant[k]) : String(c.avant[k] ?? '') || '—')} → <b>${esc(k === 'date' ? pprJour(c.apres[k]) : String(c.apres[k] ?? '') || '—')}</b>`).join(', ')}${c.motif ? ` · « ${esc(c.motif)} »` : ''}</small>`).join('');
+  const PPR_CHAMP = { nombre: 'nombre', date: 'date', livreur: 'livreur', note: 'remarque', bols: 'bols' };
+  const pprCorrections = l => (l.corrections || []).map(c => `<br><small class="ppr-corr">✏ Corrigé le ${esc(pprHeure(c.at))}${c.par ? ' par ' + esc(c.par) : ''} : ${Object.keys(c.apres || {}).map(k => `${PPR_CHAMP[k] || k} ${esc(k === 'date' ? pprJour(c.avant[k]) : k === 'bols' ? pprB(c.avant[k]) : String(c.avant[k] ?? '') || '—')} → <b>${esc(k === 'date' ? pprJour(c.apres[k]) : k === 'bols' ? pprB(c.apres[k]) : String(c.apres[k] ?? '') || '—')}</b>`).join(', ')}${c.motif ? ` · « ${esc(c.motif)} »` : ''}</small>`).join('');
   /* ---------- Contrat de dépôt de bols kraft (Jean-Luc, 2026-12-08) : nombre de bols par contenance, signé en ligne par le restaurateur ---------- */
   const CBP_PILL = { brouillon: 'd-envoye', envoye: 'd-relance', signe: 'd-accepte', annule: 'd-refuse' };
   const cbpForm = (D, p, c) => {
@@ -982,65 +987,77 @@
     const tot = P.reduce((a, p) => ({ deposes: a.deposes + p.etat.deposes - p.etat.repris, utilises: a.utilises + p.etat.utilises, solde: a.solde + p.etat.solde, disparus: a.disparus + p.etat.disparus, valeur: a.valeur + p.etat.valeurDisparusCents }), { deposes: 0, utilises: 0, solde: 0, disparus: 0, valeur: 0 });
     const optsType = D.types.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('');
     const ligne = (p, l) => {
-      if (l.type === 'commande') return `<tr class="ppr-cmd"><td>${esc(pprJour(l.date))}</td><td>🍱 Notre commande ${l.devisId ? `<a href="#/devis/${esc(l.devisId)}">${esc(l.numero || 'devis')}</a>` : ''}${l.client ? ` · <small>${esc(l.client)}</small>` : ''}</td><td class="n">− ${l.nombre}</td><td class="n">${l.solde}</td><td></td></tr>`;
-      const quoi = l.type === 'livraison' ? `🚚 <b>Dépôt de plateaux vides</b>${l.livreur ? ` · livrés par <b>${esc(l.livreur)}</b>` : ''}`
-        : l.type === 'reprise' ? `↩ <b>Plateaux repris</b>${l.livreur ? ` par ${esc(l.livreur)}` : ''}`
-        : `🔍 <b>Comptage sur place</b> : ${pprN(l.nombre)} vides${l.livreur ? ` (compté par ${esc(l.livreur)})` : ''}<br><small class="${l.ecart > 0 ? 'pl-sans' : 'muted'}">${l.ecart > 0 ? `<b>⚠ Il en manque ${l.ecart}</b> : on en attendait ${l.attendu}. Utilisés pour d’autres clients ?` : l.ecart < 0 ? `${-l.ecart} de plus que prévu (on en attendait ${l.attendu}).` : `✅ Exactement le nombre attendu (${l.attendu}).`}</small>`;
+      if (l.type === 'commande') return `<tr class="ppr-cmd"><td>${esc(pprJour(l.date))}</td><td>🍱 Notre commande ${l.devisId ? `<a href="#/devis/${esc(l.devisId)}">${esc(l.numero || 'devis')}</a>` : ''}${l.client ? ` · <small>${esc(l.client)}</small>` : ''}<br><small class="muted">${l.plateaux} plateau${l.plateaux > 1 ? 'x' : ''} repas = ${esc(pprB(l.bols))}</small></td><td class="n">− ${l.nombre}</td><td class="n">${l.solde}</td><td></td></tr>`;
+      const det = l.bols ? `<br><small class="ppr-det">${esc(pprB(l.bols) || '0 bol')}</small>` : '';
+      const ecartsTxt = l.ecarts ? PPR_T.filter(k => l.ecarts[k] > 0).map(k => `${l.ecarts[k]} × ${PPR_TT[k]}`).join(', ') : '';
+      const quoi = l.ancien ? `🗄 <b>${l.type === 'livraison' ? 'Dépôt de plateaux vides' : l.type === 'reprise' ? 'Plateaux repris' : 'Comptage de plateaux'}</b> : ${l.nombre} plateau${l.nombre > 1 ? 'x' : ''}${l.livreur ? ` · ${esc(l.livreur)}` : ''}<br><small class="muted">Avant les bols kraft : gardé pour mémoire, ne compte plus dans le stock.</small>`
+        : l.type === 'livraison' ? `🚚 <b>Dépôt de bols kraft vides</b>${l.livreur ? ` · livrés par <b>${esc(l.livreur)}</b>` : ''}${det}`
+        : l.type === 'reprise' ? `↩ <b>Bols kraft repris</b>${l.livreur ? ` par ${esc(l.livreur)}` : ''}${det}`
+        : `🔍 <b>Comptage sur place</b> : ${pprN(l.nombre)} vides${l.livreur ? ` (compté par ${esc(l.livreur)})` : ''}${det}<br><small class="${l.ecart > 0 ? 'pl-sans' : 'muted'}">${l.ecart > 0 ? `<b>⚠ Il en manque ${l.ecart}</b> (${esc(ecartsTxt)}) : on en attendait ${esc(pprB(l.attendus) || '0')}. Utilisés pour d’autres clients ?` : l.ecart < 0 ? `${-l.ecart} de plus que prévu (on en attendait ${l.attendu}).` : `✅ Exactement le nombre attendu (${l.attendu}).`}</small>`;
       const nb = l.type === 'livraison' ? '+ ' + l.nombre : l.type === 'reprise' ? '− ' + l.nombre : `= ${l.nombre}`;
-      return `<tr class="ppr-${esc(l.type)}${l.ecart > 0 ? ' pl-retard' : ''}"><td>${esc(pprJour(l.date))}</td><td>${quoi}${l.note ? `<br><small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.par ? `<br><small class="muted">Saisi par ${esc(l.par)}</small>` : ''}${pprCorrections(l)}${pprSmsLigne(p, l)}</td><td class="n">${nb}</td><td class="n">${l.solde}</td><td class="ppr-act"><button type="button" class="btn ghost sm" data-pprmod="${esc(p.id)}|${esc(l.id)}" title="Corriger cette ligne">✏</button> <button type="button" class="btn ghost sm" data-pprdelm="${esc(p.id)}|${esc(l.id)}" title="Effacer cette ligne">🗑</button></td></tr>
+      return `<tr class="ppr-${esc(l.type)}${l.ancien ? ' ppr-ancien' : ''}${l.ecart > 0 ? ' pl-retard' : ''}"><td>${esc(pprJour(l.date))}</td><td>${quoi}${l.note ? `<br><small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.par ? `<br><small class="muted">Saisi par ${esc(l.par)}</small>` : ''}${pprCorrections(l)}${pprSmsLigne(p, l)}</td><td class="n">${nb}</td><td class="n">${l.ancien ? '—' : l.solde}</td><td class="ppr-act"><button type="button" class="btn ghost sm" data-pprmod="${esc(p.id)}|${esc(l.id)}" title="Corriger cette ligne">✏</button> <button type="button" class="btn ghost sm" data-pprdelm="${esc(p.id)}|${esc(l.id)}" title="Effacer cette ligne">🗑</button></td></tr>
         <tr class="ppr-modl" data-pprmodl="${esc(l.id)}" hidden><td colspan="5"><form class="ppr-f ppr-mod" data-pprmodf="${esc(p.id)}|${esc(l.id)}"><h4>✏ Corriger cette ligne</h4><div class="ppr-fl">
           <label>Date<input type="date" name="date" value="${esc(l.date)}" max="${esc(D.aujourdhui)}" required></label>
-          <label>Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${l.nombre}" required></label>
+          ${l.bols ? '' : `<label>Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${l.nombre}" required></label>`}
           <label>${l.type === 'comptage' ? 'Compté par' : l.type === 'reprise' ? 'Repris par' : 'Livreur'}<input name="livreur" list="ppr-livreurs" value="${esc(l.livreur || '')}" autocomplete="off"></label>
           <label class="ppr-note">Pourquoi cette correction ?<input name="motif" maxlength="200" placeholder="Ex. erreur de saisie, il n’y en avait que 5"></label></div>
+          ${l.bols ? pprBolsIn(l.bols) : ''}
           <input type="hidden" name="note" value="${esc(l.note || '')}">
           <label class="chk ppr-chk"><input type="checkbox" name="sms"${p.tel ? ' checked' : ' disabled'}> 📲 Envoyer un SMS rectificatif au restaurateur${p.tel ? '' : ' (pas de portable dans sa fiche)'}</label>
           <div class="row pl-btns"><button type="button" class="btn ghost sm" data-pprmodx="${esc(l.id)}">Annuler</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer la correction</button></div></form></td></tr>`;
     };
     const carte = p => {
       const e = p.etat, [et, cl] = PPR_ETAT[e.statut] || ['', ''];
-      /* replié par défaut (Jean-Luc, 2026-12-03) : seulement le nom et « (N plateaux en stock) » */
+      /* replié par défaut (Jean-Luc, 2026-12-03) : seulement le nom et « (N bols en stock) » */
       const stock = `(${pprN(e.solde)} en stock)`;
-      const alerte = e.statut === 'manque' ? `<p class="ppr-alerte"><b>⚠ Au comptage du ${esc(pprJour(e.dernierComptage.date))}, il manquait ${pprN(e.dernierComptage.ecart)}</b> : on en attendait ${e.dernierComptage.attendu} (dépôts moins nos commandes), il y en avait ${e.dernierComptage.nombre}. Ils ont sans doute servi à d’autres clients que Magnolia.${p.prixCents ? ` Soit environ <b>${euros(e.dernierComptage.ecart * p.prixCents)} HT</b> de plateaux.` : ''}</p>`
-        : e.statut === 'negatif' ? `<p class="ppr-alerte">⚠ Nos commandes ont utilisé <b>${pprN(-e.solde)} de plus</b> que les plateaux déposés : un dépôt n’a peut-être pas été enregistré, ou le restaurateur a utilisé ses propres plateaux.</p>`
-        : e.statut === 'verifier' ? `<p class="ppr-info">🔍 ${e.dernierComptage ? `Dernier comptage il y a ${e.joursDepuisComptage} jours.` : 'Aucun comptage pour l’instant.'} Lors du prochain passage, comptez les plateaux vides chez lui et enregistrez « Comptage sur place » : l’écart avec les ${e.solde} attendus dira s’il les utilise pour ses propres clients.</p>` : '';
-      const besoin = e.manque ? `<p class="ppr-alerte">📦 <b>Prévoir ${pprN(e.manque)} de plus</b> avant le ${esc(pprJour(e.manqueLe))} : nos commandes validées à venir en demandent ${e.aVenir}, il n’en reste que ${Math.max(0, e.solde)} chez lui.</p>` : '';
+      const dc = e.dernierComptage, manquants = dc?.ecarts ? PPR_T.filter(k => dc.ecarts[k] > 0).map(k => `${dc.ecarts[k]} × ${PPR_TT[k]}`).join(', ') : '';
+      const alerte = e.statut === 'manque' ? `<p class="ppr-alerte"><b>⚠ Au comptage du ${esc(pprJour(dc.date))}, il manquait ${pprN(dc.ecart)}</b> (${esc(manquants)}) : on en attendait ${dc.attendu} (dépôts moins nos commandes), il y en avait ${dc.nombre}. Ils ont sans doute servi à d’autres clients que Magnolia.${e.valeurDisparusCents ? ` Soit environ <b>${euros(e.valeurDisparusCents)} HT</b> de bols disparus au total.` : ''}</p>`
+        : e.statut === 'negatif' ? `<p class="ppr-alerte">⚠ Nos commandes ont utilisé <b>plus de bols que ceux déposés</b> (${esc(PPR_T.filter(k => e.soldes[k] < 0).map(k => `${-e.soldes[k]} × ${PPR_TT[k]}`).join(', '))}) : un dépôt n’a peut-être pas été enregistré, ou le restaurateur a utilisé ses propres bols.</p>`
+        : e.statut === 'verifier' ? `<p class="ppr-info">🔍 ${dc ? `Dernier comptage il y a ${e.joursDepuisComptage} jours.` : 'Aucun comptage pour l’instant.'} Lors du prochain passage, comptez les bols kraft vides chez lui, taille par taille, et enregistrez « Comptage sur place » : l’écart avec les ${e.solde} attendus dira s’il les utilise pour ses propres clients.</p>` : '';
+      const besoin = e.manque ? `<p class="ppr-alerte">📦 <b>Prévoir ${esc(PPR_T.filter(k => e.manques[k] > 0).map(k => `${e.manques[k]} bols de ${PPR_TT[k]}`).join(' et '))} de plus</b> avant le ${esc(pprJour(e.manqueLe))} : nos commandes validées à venir en demandent ${e.aVenir}, il n’en reste que ${Math.max(0, e.solde)} chez lui.</p>` : '';
+      const parT = `<div class="ppr-tw"><table class="pl-cpt-t ppr-tailles"><thead><tr><th>Contenance</th><th class="n">Déposés</th><th class="n">Remplis pour nos commandes</th><th class="n">Devraient être chez lui</th><th class="n">Pour nos commandes à venir</th></tr></thead><tbody>${PPR_T.map(k => { const t = e.parTaille[k]; return `<tr><td><b>Bol ${PPR_TT[k]}</b><br><small class="muted">${e.usage[k]} par plateau repas</small></td><td class="n">${t.deposes - t.repris}</td><td class="n">${t.utilises}</td><td class="n"><b class="${t.solde < 0 || t.manque ? 'pl-sans' : ''}">${t.solde}</b></td><td class="n">${t.aVenir}</td></tr>`; }).join('')}</tbody></table></div>`;
       const suivis = p.slugs.map(x => nomPl.get(x) || x);
       return `<article class="pl-cpt ppr${e.statut === 'manque' || e.statut === 'negatif' ? ' bloque' : ''}" data-plx="r-${esc(p.id)}" data-resume=""><div class="pl-cpt-h"><div><h3><input type="checkbox" class="ppr-sel" data-pprsel="${esc(p.id)}" aria-label="Sélectionner ${esc(p.nom)}"> 🤝 ${esc(p.nom)} <span class="ppr-stock${e.solde <= 0 ? ' zero' : ''}">${esc(stock)}</span></h3><small class="muted">${[p.contact, p.tel, p.email].filter(Boolean).map(esc).join(' · ') || 'Pas de coordonnées'}${e.debut ? ` · suivi depuis le ${esc(pprJour(e.debut))}` : ''}</small></div><span class="pill ${cl}">${et}</span></div>
-        <div class="ppr-k"><div><b>${e.deposes - e.repris}</b><small>déposés chez lui${e.repris ? ` (dont ${e.repris} repris)` : ''}</small></div><div><b>${e.utilises}</b><small>remplis pour nos commandes</small></div><div class="ppr-sol"><b>${e.solde}</b><small>devraient être chez lui</small></div><div><b>${e.aVenir}</b><small>pour nos commandes à venir</small></div>${e.disparus ? `<div class="ppr-dis"><b>${e.disparus}</b><small>disparus au total${p.prixCents ? ` · ≈ ${euros(e.disparus * p.prixCents)} HT` : ''}</small></div>` : ''}</div>
+        <div class="ppr-k"><div><b>${e.deposes - e.repris}</b><small>bols déposés chez lui${e.repris ? ` (${e.repris} repris)` : ''}</small></div><div><b>${e.utilises}</b><small>remplis pour nos commandes</small></div><div class="ppr-sol"><b>${e.solde}</b><small>devraient être chez lui</small></div><div><b>${e.aVenir}</b><small>pour nos commandes à venir</small></div>${e.disparus ? `<div class="ppr-dis"><b>${e.disparus}</b><small>disparus au total${e.valeurDisparusCents ? ` · ≈ ${euros(e.valeurDisparusCents)} HT` : ''}</small></div>` : ''}</div>
+        ${e.debut ? parT : ''}
         ${alerte}${besoin}
         <p class="muted sm">Plateaux qu’il prépare pour nous : ${suivis.length ? `<b>${suivis.map(esc).join(', ')}</b>${p.auto ? ' <small>(trouvés d’après les fiches produits / Qui prévenir)</small>' : ''}` : '<b class="pl-sans">aucun choisi : cochez-les dans « Sa fiche » pour que nos commandes soient comptées</b>'}.</p>
         <form class="ppr-f" data-pprmv="${esc(p.id)}"><h4>➕ Enregistrer</h4><div class="ppr-fl">
           <label>Quoi<select name="type">${optsType}</select></label>
           <label>Date<input type="date" name="date" value="${esc(D.aujourdhui)}" max="${esc(D.aujourdhui)}" required></label>
-          <label>Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" placeholder="Ex. 50" required></label>
           <label><span data-pprliv>Livreur (qui les a livrés)</span><input name="livreur" list="ppr-livreurs" placeholder="Tapez ou choisissez" autocomplete="off"></label>
-          <label class="ppr-note">Remarque<input name="note" maxlength="300" placeholder="Facultatif"></label>
-          <button type="submit" class="btn vt-or">💾 Enregistrer</button></div>
-          <label class="chk ppr-chk"><input type="checkbox" name="sms"${p.tel ? ' checked' : ' disabled'}> 📲 Envoyer aussitôt un SMS au restaurateur (nombre, date, livreur et son téléphone)${p.tel ? ` au <b>${esc(p.tel)}</b>` : ' : <span class="pl-sans">ajoutez son portable dans « Sa fiche »</span>'}</label></form>
-        <details class="ppr-h"${e.historique.length ? ' open' : ''}><summary>📜 Historique (${e.historique.length} ligne${e.historique.length > 1 ? 's' : ''})</summary>${e.historique.length ? `<div class="ppr-tw"><table class="pl-cpt-t"><thead><tr><th>Date</th><th>Quoi</th><th class="n">Plateaux</th><th class="n">Chez lui après</th><th></th></tr></thead><tbody>${e.historique.map(l => ligne(p, l)).join('')}</tbody></table></div>` : '<p class="muted">Rien pour l’instant : enregistrez le premier dépôt de plateaux.</p>'}
-          ${e.avenir.length ? `<p class="muted sm" style="margin-top:10px">À venir (commandes validées) : ${e.avenir.map(c => `${esc(pprJour(c.date))} · ${pprN(c.nombre)}${c.devisId ? ` (<a href="#/devis/${esc(c.devisId)}">${esc(c.numero || 'devis')}</a>)` : ''}`).join(' ; ')}</p>` : ''}</details>
+          <label class="ppr-note">Remarque<input name="note" maxlength="300" placeholder="Facultatif"></label></div>
+          ${pprBolsIn()}
+          <div class="row pl-btns"><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer</button></div>
+          <label class="chk ppr-chk"><input type="checkbox" name="sms"${p.tel ? ' checked' : ' disabled'}> 📲 Envoyer aussitôt un SMS au restaurateur (nombre de bols par taille, date, livreur et son téléphone)${p.tel ? ` au <b>${esc(p.tel)}</b>` : ' : <span class="pl-sans">ajoutez son portable dans « Sa fiche »</span>'}</label></form>
+        <details class="ppr-h"${e.historique.length ? ' open' : ''}><summary>📜 Historique (${e.historique.length} ligne${e.historique.length > 1 ? 's' : ''})</summary>${e.historique.length ? `<div class="ppr-tw"><table class="pl-cpt-t"><thead><tr><th>Date</th><th>Quoi</th><th class="n">Bols</th><th class="n">Chez lui après</th><th></th></tr></thead><tbody>${e.historique.map(l => ligne(p, l)).join('')}</tbody></table></div>` : '<p class="muted">Rien pour l’instant : enregistrez le premier dépôt de bols kraft.</p>'}
+          ${e.avenir.length ? `<p class="muted sm" style="margin-top:10px">À venir (commandes validées) : ${e.avenir.map(c => `${esc(pprJour(c.date))} · ${pprN(c.nombre)} (${esc(pprB(c.bols))})${c.devisId ? ` (<a href="#/devis/${esc(c.devisId)}">${esc(c.numero || 'devis')}</a>)` : ''}`).join(' ; ')}</p>` : ''}</details>
         ${pprEchanges(p)}
         ${D.bols ? cbpBloc(D, p) : ''}
-        <details class="ppr-fiche"><summary>✏ Sa fiche (coordonnées, plateaux qu’il prépare, prix d’un plateau vide)</summary><form data-pprfiche="${esc(p.id)}">
-          <div class="ppr-fl"><label>Nom du restaurateur<input name="nom" value="${esc(p.nom)}" required></label><label>Contact<input name="contact" value="${esc(p.contact || '')}" placeholder="Prénom NOM"></label><label>Portable<input name="tel" value="${esc(p.tel || '')}" inputmode="tel"></label><label>E-mail<input name="email" type="email" value="${esc(p.email || '')}"></label><label>Prix d’un plateau vide (€ HT)<input name="prix" inputmode="decimal" value="${esc(((p.prixCents ?? D.prixDefautCents) / 100).toFixed(2).replace('.', ','))}"></label></div>
+        <details class="ppr-fiche"><summary>✏ Sa fiche (coordonnées, plateaux qu’il prépare, bols par plateau, prix d’un bol)</summary><form data-pprfiche="${esc(p.id)}">
+          <div class="ppr-fl"><label>Nom du restaurateur<input name="nom" value="${esc(p.nom)}" required></label><label>Contact<input name="contact" value="${esc(p.contact || '')}" placeholder="Prénom NOM"></label><label>Portable<input name="tel" value="${esc(p.tel || '')}" inputmode="tel"></label><label>E-mail<input name="email" type="email" value="${esc(p.email || '')}"></label></div>
+          <p class="sm"><b>Bols kraft par plateau repas</b> <small class="muted">(ce qu’une commande d’un plateau consomme chez lui ; dessert en barquette, pas compté)</small></p>
+          <div class="ppr-bols">${PPR_T.map(k => `<label>Bols ${PPR_TT[k]}<input type="number" name="u${k}" min="0" max="20" step="1" inputmode="numeric" value="${e.usage[k]}"></label>`).join('')}</div>
+          <p class="sm"><b>Prix d’un bol vide</b> <small class="muted">(€ HT, pour chiffrer les bols disparus)</small></p>
+          <div class="ppr-bols">${PPR_T.map(k => `<label>Bol ${PPR_TT[k]}<input name="x${k}" inputmode="decimal" value="${esc((e.prixBols[k] / 100).toFixed(2).replace('.', ','))}"></label>`).join('')}</div>
           <p class="sm"><b>Plateaux qu’il remplit pour nous</b> <small class="muted">(seules nos commandes de ces plateaux sont comptées)</small></p>
           <div class="ppr-pl">${D.plateaux.map(x => `<label class="chk"><input type="checkbox" name="pl" value="${esc(x.slug)}"${p.slugs.includes(x.slug) ? ' checked' : ''}> ${esc(x.nom)}${x.masque ? ' <small class="muted">(plus en vente)</small>' : ''}</label>`).join('')}</div>
           <label class="ppr-note">Remarque<input name="note" value="${esc(p.note || '')}" maxlength="500"></label>
           <div class="row pl-btns"><button type="button" class="btn ghost sm" data-pprdel="${esc(p.id)}">🗑 Retirer ce restaurateur</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer la fiche</button></div></form></details></article>`;
     };
-    return `<section class="box hl pl-cpt-tot"><div><p class="rk-eye">Plateaux vides chez nos restaurateurs</p><h2>${pprN(tot.solde)}</h2><p class="muted sm">devraient être chez eux en ce moment : ${tot.deposes} déposés, ${tot.utilises} remplis pour nos commandes${tot.disparus ? ` · <b class="pl-sans">${tot.disparus} disparus aux comptages (≈ ${euros(tot.valeur)} HT)</b>` : ''}.</p></div><div class="pl-cpt-n"><b>${P.length}</b><small>restaurateur${P.length > 1 ? 's' : ''} suivi${P.length > 1 ? 's' : ''}</small></div></section>
+    return `<section class="box hl pl-cpt-tot"><div><p class="rk-eye">Bols kraft vides chez nos restaurateurs</p><h2>${pprN(tot.solde)}</h2><p class="muted sm">devraient être chez eux en ce moment : ${tot.deposes} déposés, ${tot.utilises} remplis pour nos commandes${tot.disparus ? ` · <b class="pl-sans">${tot.disparus} disparus aux comptages (≈ ${euros(tot.valeur)} HT)</b>` : ''}.</p></div><div class="pl-cpt-n"><b>${P.length}</b><small>restaurateur${P.length > 1 ? 's' : ''} suivi${P.length > 1 ? 's' : ''}</small></div></section>
       <section class="box" data-plx="ppr-aide" data-resume="Comment ça marche"><h2>💡 Comment ça marche</h2><ol class="sm ppr-aide">
-        <li>À chaque <b>dépôt de plateaux vides</b> chez un restaurateur, enregistrez la date, le nombre et le livreur.</li>
-        <li>Chaque commande validée de <b>ses plateaux</b> (à partir du premier dépôt) est déduite toute seule, le jour de la livraison.</li>
-        <li>De temps en temps, <b>comptez les plateaux vides</b> chez lui et enregistrez « Comptage sur place » : s’il en manque par rapport au chiffre attendu, ils ont servi à autre chose que nos commandes.</li></ol></section>
-      ${P.length ? `<section class="box ppr-dic"><h2>🎤 Dicter un dépôt</h2><p class="muted sm">Appuyez sur 🎤 et dites par exemple : <i>« Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard »</i>. Vous pouvez aussi l’écrire, ou utiliser le micro du clavier de l’iPhone. Vous vérifiez, puis un clic enregistre et envoie le SMS.</p>
-        <div class="ppr-dic-l"><textarea id="ppr-dic" rows="2" placeholder="Au Grand Large, le 3 décembre, 4 plateaux déposés par Liam Bernard"></textarea><div class="ppr-dic-b"><button type="button" class="btn vt-or ppr-mic" id="ppr-mic" title="Dicter">🎤</button><button type="button" class="btn ghost sm" id="ppr-lire">Analyser ›</button></div></div><p id="ppr-dicmsg" class="sm"></p><div id="ppr-dicres"></div></section>` : ''}
+        <li>À chaque <b>dépôt de bols kraft vides</b> chez un restaurateur, enregistrez la date, le nombre de bols de 500, 750 et 1 000 ml, et le livreur.</li>
+        <li>Chaque commande validée de <b>ses plateaux</b> (à partir du premier dépôt de bols) est déduite toute seule, le jour de la livraison : par défaut 2 bols de 500 ml et 1 bol de 750 ml par plateau (réglable dans « Sa fiche »).</li>
+        <li>De temps en temps, <b>comptez les bols vides</b> chez lui, taille par taille, et enregistrez « Comptage sur place » : s’il en manque par rapport au chiffre attendu, ils ont servi à autre chose que nos commandes.</li>
+        <li>Les anciennes lignes en plateaux restent dans l’historique, marquées 🗄, mais ne comptent plus.</li></ol></section>
+      ${P.length ? `<section class="box ppr-dic"><h2>🎤 Dicter un dépôt</h2><p class="muted sm">Appuyez sur 🎤 et dites par exemple : <i>« Au Grand Large, le 3 décembre, 200 bols de 500, 100 de 750 et 50 de 1000 déposés par Liam Bernard »</i>. Vous pouvez aussi l’écrire, ou utiliser le micro du clavier de l’iPhone. Vous vérifiez, puis un clic enregistre et envoie le SMS.</p>
+        <div class="ppr-dic-l"><textarea id="ppr-dic" rows="2" placeholder="Au Grand Large, le 3 décembre, 200 bols de 500, 100 de 750 déposés par Liam Bernard"></textarea><div class="ppr-dic-b"><button type="button" class="btn vt-or ppr-mic" id="ppr-mic" title="Dicter">🎤</button><button type="button" class="btn ghost sm" id="ppr-lire">Analyser ›</button></div></div><p id="ppr-dicmsg" class="sm"></p><div id="ppr-dicres"></div></section>` : ''}
       <section class="box" data-plx="ppr-liste" data-plx-def="1" data-resume="${P.length} restaurateur${P.length > 1 ? 's' : ''}"><h2>🤝 Restaurateur par restaurateur</h2>
         <form class="ppr-add" data-ppradd><label for="ppr-nom">Ajouter un restaurateur : tapez son nom</label><div class="row"><input id="ppr-nom" name="nom" list="ppr-props" placeholder="Nom du restaurant ou du traiteur" autocomplete="off" required><button type="submit" class="btn vt-or">➕ Ajouter</button></div>
         ${D.propositions.length ? `<p class="muted sm">Déjà connus : ${D.propositions.slice(0, 12).map(x => `<button type="button" class="lnk" data-pprprop="${esc(x.nom)}">${esc(x.nom)}</button>`).join(' · ')}</p>` : ''}</form>
         ${P.length ? `<div class="ppr-selbar"><label class="chk"><input type="checkbox" id="ppr-tout"> Tout cocher</label><button type="button" class="btn ghost sm ppr-selret" id="ppr-retirer" disabled>🗑 Retirer la sélection</button></div>` : ''}
-        ${P.length ? P.map(carte).join('') : '<p class="muted">Aucun restaurateur pour l’instant : ajoutez celui chez qui vous déposez des plateaux.</p>'}</section>
+        ${P.length ? P.map(carte).join('') : '<p class="muted">Aucun restaurateur pour l’instant : ajoutez celui chez qui vous déposez des bols kraft.</p>'}</section>
       <datalist id="ppr-livreurs">${D.livreurs.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="ppr-props">${D.propositions.map(x => `<option value="${esc(x.nom)}">${esc(x.source)}</option>`).join('')}</datalist>`;
   }
   /* dictée : la phrase lue par le serveur → récapitulatif à vérifier (champs manquants en rouge) → enregistrer + SMS */
@@ -1055,8 +1072,9 @@
         <label class="${manque('partenaireId')}">Restaurateur<select name="partenaire"><option value="">— Choisir —</option>${D.partenaires.map(p => `<option value="${esc(p.id)}"${p.id === x.partenaireId ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label>
         <label>Quoi<select name="type">${D.types.map(([k, l]) => `<option value="${esc(k)}"${k === x.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <label class="${x.date > D.aujourdhui ? ' ppr-manque' : ''}">Date<input type="date" name="date" value="${esc(x.date)}" max="${esc(D.aujourdhui)}" required></label>
-        <label class="${manque('nombre')}">Nombre de plateaux<input type="number" name="nombre" min="0" step="1" inputmode="numeric" value="${x.nombre ?? ''}" required></label>
         <label class="${manque('livreur')}">Livreur<input name="livreur" list="ppr-livreurs" value="${esc(x.livreur)}" autocomplete="off"></label></div>
+        ${pprBolsIn(x.bols || {}, { cl: x.bols ? '' : ' ppr-manque' })}
+        ${!x.bols ? `<p class="pl-sans sm">⚠ Indiquez le nombre de bols par taille${x.nombre ? ` (${x.nombre} entendu au total)` : ''}.</p>` : ''}
         ${x.date > D.aujourdhui ? '<p class="pl-sans sm">⚠ Cette date est dans le futur : corrigez-la.</p>' : ''}
         <label class="chk ppr-chk"><input type="checkbox" name="sms" checked> 📲 Envoyer aussitôt le SMS au restaurateur</label>
         <div class="row pl-btns"><button type="button" class="btn ghost sm" id="ppr-recapx">Annuler</button><span class="pc-sp"></span><button type="submit" class="btn vt-or">💾 Enregistrer${P?.tel ? ' et envoyer le SMS' : ''}</button></div></form>`;
@@ -1067,7 +1085,7 @@
         if (!f.partenaire.value) { toast('Choisissez le restaurateur.', true); return; }
         const b = f.querySelector('button[type=submit]'); b.disabled = true;
         try {
-          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.partenaire.value) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: '🎤 ' + texte.slice(0, 280), sms: !!f.sms.checked } });
+          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.partenaire.value) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, bols: pprLitBols(f), livreur: f.livreur.value.trim(), note: '🎤 ' + texte.slice(0, 280), sms: !!f.sms.checked } });
           const s = r.sms?.echange;
           toast(`Enregistré pour ${D.partenaires.find(p => p.id === f.partenaire.value)?.nom || 'le restaurateur'}.` + (s ? (s.ok ? ` SMS envoyé${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : r.sms?.erreur ? ' Pas de SMS : son portable n’est pas dans sa fiche.' : ''), !!s && !s.ok);
           render();
@@ -1087,7 +1105,7 @@
     btR?.addEventListener('click', async () => {
       const ids = cases.filter(c => c.checked).map(c => c.dataset.pprsel), L = D.partenaires.filter(p => ids.includes(p.id));
       const enStock = L.filter(p => p.etat.solde > 0);
-      if (!confirm(`Retirer ${L.length > 1 ? `ces ${L.length} restaurateurs` : L[0]?.nom || 'ce restaurateur'} du suivi des plateaux, avec leur historique ?\n${L.map(p => '• ' + p.nom).join('\n')}${enStock.length ? `\n\n⚠ Attention, encore des plateaux en stock chez : ${enStock.map(p => `${p.nom} (${p.etat.solde})`).join(', ')}.` : ''}\n\nLeurs fiches contacts et fournisseurs ne sont pas touchées.`)) return;
+      if (!confirm(`Retirer ${L.length > 1 ? `ces ${L.length} restaurateurs` : L[0]?.nom || 'ce restaurateur'} du suivi des plateaux, avec leur historique ?\n${L.map(p => '• ' + p.nom).join('\n')}${enStock.length ? `\n\n⚠ Attention, encore des bols kraft en stock chez : ${enStock.map(p => `${p.nom} (${p.etat.solde})`).join(', ')}.` : ''}\n\nLeurs fiches contacts et fournisseurs ne sont pas touchées.`)) return;
       btR.disabled = true;
       try { const r = await api(A + '/plateaux/prets/retirer', { method: 'POST', body: { ids } }); toast(`${r.retires} restaurateur${r.retires > 1 ? 's' : ''} retiré${r.retires > 1 ? 's' : ''} du suivi.`); render(); }
       catch (e) { toast(e.message, true); majSel(); }
@@ -1095,7 +1113,7 @@
     pprDictee(D);
     const ajouter = async nom => {
       const pr = D.propositions.find(x => x.nom.toLowerCase() === nom.trim().toLowerCase()) || {};
-      try { await api(A + '/plateaux/prets', { method: 'POST', body: { nom, contact: pr.contact || '', tel: pr.tel || '', email: pr.email || '', plateaux: pr.plateaux || [] } }); toast(`${nom} ajouté : enregistrez maintenant le premier dépôt de plateaux.`); render(); }
+      try { await api(A + '/plateaux/prets', { method: 'POST', body: { nom, contact: pr.contact || '', tel: pr.tel || '', email: pr.email || '', plateaux: pr.plateaux || [] } }); toast(`${nom} ajouté : enregistrez maintenant le premier dépôt de bols kraft.`); render(); }
       catch (e) { toast(e.message, true); }
     };
     $('[data-ppradd]')?.addEventListener('submit', e => { e.preventDefault(); const v = e.target.nom.value.trim(); if (v) ajouter(v); });
@@ -1107,18 +1125,19 @@
         e.preventDefault();
         const b = f.querySelector('button[type=submit]'); b.disabled = true;
         try {
-          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.dataset.pprmv) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: f.note.value.trim(), sms: !!f.sms.checked } });
+          const r = await api(A + '/plateaux/prets/' + encodeURIComponent(f.dataset.pprmv) + '/mouvements', { method: 'POST', body: { type: f.type.value, date: f.date.value, bols: pprLitBols(f), livreur: f.livreur.value.trim(), note: f.note.value.trim(), sms: !!f.sms.checked } });
           const s = r.sms?.echange, smsTxt = s ? (s.ok ? ` SMS envoyé au restaurateur${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : '';
-          toast((f.type.value === 'livraison' ? `Dépôt de ${pprN(+f.nombre.value)} enregistré.` : f.type.value === 'comptage' ? 'Comptage enregistré : l’écart est calculé.' : 'Reprise enregistrée.') + smsTxt, !!s && !s.ok);
+          toast((f.type.value === 'livraison' ? `Dépôt de ${pprN(r.mouvement.nombre)} kraft enregistré.` : f.type.value === 'comptage' ? 'Comptage enregistré : l’écart est calculé.' : 'Reprise enregistrée.') + smsTxt, !!s && !s.ok);
           render();
         } catch (err) { toast(err.message, true); b.disabled = false; }
       });
     });
     $$('[data-pprfiche]').forEach(f => f.addEventListener('submit', async e => {
       e.preventDefault();
-      const prix = Math.round(parseFloat(String(f.prix.value).replace(',', '.')) * 100);
+      const usage = Object.fromEntries(PPR_T.map(k => [k, f['u' + k].value || '0']));
+      const prixBols = Object.fromEntries(PPR_T.map(k => [k, String(Math.round(parseFloat(String(f['x' + k].value).replace(',', '.')) * 100) || 0)]));
       try {
-        await api(A + '/plateaux/prets', { method: 'POST', body: { id: f.dataset.pprfiche, nom: f.nom.value.trim(), contact: f.contact.value.trim(), tel: f.tel.value.trim(), email: f.email.value.trim(), prixCents: Number.isFinite(prix) ? prix : undefined, note: f.note.value.trim(), plateaux: [...f.querySelectorAll('[name=pl]:checked')].map(i => i.value) } });
+        await api(A + '/plateaux/prets', { method: 'POST', body: { id: f.dataset.pprfiche, nom: f.nom.value.trim(), contact: f.contact.value.trim(), tel: f.tel.value.trim(), email: f.email.value.trim(), usage, prixBols, note: f.note.value.trim(), plateaux: [...f.querySelectorAll('[name=pl]:checked')].map(i => i.value) } });
         toast('Fiche enregistrée.'); render();
       } catch (err) { toast(err.message, true); }
     }));
@@ -1132,13 +1151,13 @@
       try { const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}/sms`, { method: 'POST' }); toast(r.echange.ok ? `SMS envoyé au restaurateur${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : '⚠ Le SMS n’est pas parti.', !r.echange.ok); render(); }
       catch (e) { toast(e.message, true); b.disabled = false; }
     }));
-    $$('[data-pprmod]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmod.split('|')[1]}"]`); if (tr) { tr.hidden = !tr.hidden; if (!tr.hidden) tr.querySelector('[name=nombre]').focus(); } }));
+    $$('[data-pprmod]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmod.split('|')[1]}"]`); if (tr) { tr.hidden = !tr.hidden; if (!tr.hidden) tr.querySelector('[name=nombre],[name=b500]').focus(); } }));
     $$('[data-pprmodx]').forEach(b => b.addEventListener('click', () => { const tr = $(`[data-pprmodl="${b.dataset.pprmodx}"]`); if (tr) tr.hidden = true; }));
     $$('[data-pprmodf]').forEach(f => f.addEventListener('submit', async e => {
       e.preventDefault();
       const [id, mid] = f.dataset.pprmodf.split('|'), b = f.querySelector('button[type=submit]'); b.disabled = true;
       try {
-        const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}`, { method: 'PUT', body: { date: f.date.value, nombre: f.nombre.value, livreur: f.livreur.value.trim(), note: f.note.value, motif: f.motif.value.trim(), sms: !!f.sms.checked } });
+        const r = await api(A + `/plateaux/prets/${encodeURIComponent(id)}/mouvements/${encodeURIComponent(mid)}`, { method: 'PUT', body: { date: f.date.value, ...(f.b500 ? { bols: pprLitBols(f) } : { nombre: f.nombre.value }), livreur: f.livreur.value.trim(), note: f.note.value, motif: f.motif.value.trim(), sms: !!f.sms.checked } });
         const s = r.sms?.echange;
         toast('Correction enregistrée : le stock est recalculé.' + (s ? (s.ok ? ` SMS rectificatif envoyé${r.brevo ? '' : ' (mode test, rien n’est vraiment parti)'}.` : ' ⚠ Le SMS n’est pas parti.') : ''), !!s && !s.ok);
         render();

@@ -4968,3 +4968,12 @@ p.dv-disc-der{color:#5a7495}
 .pm-nrf input[data-nr="nom"] { flex: 1 1 220px; }
 .pm-nrf input[data-nr="fournisseur"] { width: 150px; }
 .pm-anim-sal > summary { border-color: #e2b59a; }
+/* Bols kraft par contenance dans le suivi des restaurateurs (2026-12-08) */
+.ppr-bols { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0; }
+.ppr-bols label { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; color: #4d4535; font-weight: 600; }
+.ppr-bols input { background: #fff; border: 1.5px solid #cfc3a6; border-radius: 8px; padding: 7px 9px; width: 110px; font-size: 1rem; font-weight: 700; text-align: right; }
+.ppr-bols.ppr-manque input { border-color: #c0392b; background: #fff5f3; }
+.ppr-det { color: #6d5a33; font-weight: 600; }
+.ppr-tailles { margin: 8px 0; } .ppr-tailles td.n, .ppr-tailles th.n { text-align: right; }
+tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
+@media (max-width: 600px) { .ppr-bols label { flex: 1 1 30%; } .ppr-bols input { width: 100%; box-sizing: border-box; } }
