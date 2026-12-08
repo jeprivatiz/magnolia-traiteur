@@ -10,21 +10,47 @@
  * à partir du premier dépôt) : ce qui devrait encore être chez lui, et, à chaque comptage, l'écart = plateaux disparus
  * (utilisés pour ses propres clients ?). Après un comptage, le stock compté devient la référence.
  * Données : `plateauxPrets/<id>` (une fiche par restaurateur, jamais lue par les pages du site).
+ *
+ * Bols kraft (Jean-Luc, 2026-12-08) : les plateaux repas sont servis en bols kraft. Chaque dépôt, reprise ou comptage
+ * se saisit en bols par contenance (`bols: { 500, 750, 1000 }`, `nombre` = le total). Une commande de N plateaux
+ * consomme N × « bols par plateau » de chaque taille (réglable par restaurateur, par défaut 2 × 500 ml + 1 × 750 ml :
+ * entrée et plat en 500, accompagnement en 750, dessert en barquette). Les anciennes lignes en plateaux (sans `bols`)
+ * restent dans l'historique, marquées « avant les bols kraft », mais ne comptent plus dans le stock.
  */
 const { rid, nomPropre } = require('./util');
 
 const TYPES = [
-  ['livraison', '🚚 Plateaux déposés chez lui'],
+  ['livraison', '🚚 Bols kraft déposés chez lui'],
   ['comptage', '🔍 Comptage sur place'],
-  ['reprise', '↩ Plateaux repris'],
+  ['reprise', '↩ Bols kraft repris'],
 ];
-const PRIX_DEFAUT_CENTS = 400; /* ~4 € HT le plateau vide (Jean-Luc) */
+const PRIX_DEFAUT_CENTS = 400; /* ~4 € HT le plateau vide (Jean-Luc) : anciennes lignes en plateaux */
+/* bols kraft : contenances, bols utilisés par plateau repas, prix HT d'un bol vide (le même que dans le contrat de dépôt) */
+const TAILLES = ['500', '750', '1000'];
+const TAILLE_TXT = { 500: '500 ml', 750: '750 ml', 1000: '1 000 ml' };
+const USAGE_DEFAUT = { 500: 2, 750: 1, 1000: 0 };
+const PRIX_BOLS_DEFAUT = { 500: 25, 750: 30, 1000: 35 };
 /* le même jour : nos commandes d'abord (remplies le matin), puis les mouvements dans l'ordre où ils ont été saisis */
 const ORDRE = { commande: 0, livraison: 1, reprise: 1, comptage: 1 };
 
 const s = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const estDate = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
 const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const totalBols = b => TAILLES.reduce((t, k) => t + (Number(b?.[k]) || 0), 0);
+const bolsTxt = b => TAILLES.filter(k => Number(b?.[k]) > 0).map(k => `${b[k]} × ${TAILLE_TXT[k]}`).join(', ');
+/* { 500, 750, 1000 } d'entiers ≥ 0 ; null si un nombre est faux */
+function lireBols(o, max = 100000) {
+  if (!o || typeof o !== 'object') return null;
+  const r = {};
+  for (const k of TAILLES) {
+    const v = String(o?.[k] ?? '').trim(), n = v === '' ? 0 : Number(v.replace(/\s/g, '').replace(',', '.'));
+    if (!Number.isInteger(n) || n < 0 || n > max) return null;
+    r[k] = n;
+  }
+  return r;
+}
+const usageDe = p => ({ ...USAGE_DEFAUT, ...(lireBols(p?.usage, 20) || {}) });
+const prixBolsDe = p => ({ ...PRIX_BOLS_DEFAUT, ...(lireBols(p?.prixBols, 100000) || {}) });
 
 function nettoyerPartenaire(b = {}, avant = {}) {
   const prix = Math.round(Number(String(b.prixCents ?? avant.prixCents ?? PRIX_DEFAUT_CENTS).replace(',', '.')));
@@ -37,22 +63,33 @@ function nettoyerPartenaire(b = {}, avant = {}) {
     email: s(b.email ?? avant.email, 160).toLowerCase(),
     plateaux: [...new Set((Array.isArray(b.plateaux) ? b.plateaux : avant.plateaux || []).map(x => s(x, 120)).filter(Boolean))].slice(0, 80),
     prixCents: Number.isFinite(prix) && prix >= 0 && prix < 100000 ? prix : PRIX_DEFAUT_CENTS,
+    usage: (b.usage && lireBols(b.usage, 20)) || usageDe(avant),
+    prixBols: (b.prixBols && lireBols(b.prixBols)) || prixBolsDe(avant),
     note: s(b.note ?? avant.note, 500),
     mouvements: Array.isArray(avant.mouvements) ? avant.mouvements : [],
     creeLe: avant.creeLe || new Date().toISOString(),
   };
 }
 
-/* un mouvement saisi ; renvoie { erreur } si incomplet */
-function nettoyerMouvement(b = {}, { par = '', aujourdhui = '' } = {}) {
+/* un mouvement saisi ; renvoie { erreur } si incomplet.
+   En bols kraft (b.bols) ; une ancienne ligne en plateaux (ancien: true) se corrige encore en « nombre ». */
+function nettoyerMouvement(b = {}, { par = '', aujourdhui = '', ancien = false } = {}) {
   const type = TYPES.some(([k]) => k === b.type) ? b.type : '';
   if (!type) return { erreur: 'Choisissez ce que vous enregistrez (dépôt, comptage ou reprise).' };
   const date = estDate(b.date) ? b.date : '';
   if (!date) return { erreur: 'Indiquez la date.' };
   if (aujourdhui && date > aujourdhui) return { erreur: 'La date ne peut pas être dans le futur.' };
+  const base = { id: 'mv' + rid(8), type, date, livreur: s(b.livreur, 80), note: s(b.note, 300), par: s(par, 80), at: new Date().toISOString() };
+  if (!ancien || (b.bols && typeof b.bols === 'object')) {
+    const bols = lireBols(b.bols);
+    if (!bols) return { erreur: 'Le nombre de bols doit être un nombre entier (0 si aucun).' };
+    const n = totalBols(bols);
+    if (type !== 'comptage' && n === 0) return { erreur: 'Indiquez le nombre de bols kraft (au moins une contenance).' };
+    return { ...base, nombre: n, bols };
+  }
   const n = Number(String(b.nombre ?? '').replace(',', '.'));
   if (!Number.isInteger(n) || n < 0 || n > 100000 || (type !== 'comptage' && n === 0)) return { erreur: type === 'comptage' ? 'Indiquez le nombre de plateaux vides comptés (0 si aucun).' : 'Indiquez le nombre de plateaux.' };
-  return { id: 'mv' + rid(8), type, date, nombre: n, livreur: s(b.livreur, 80), note: s(b.note, 300), par: s(par, 80), at: new Date().toISOString() };
+  return { ...base, nombre: n };
 }
 
 /* plateaux du catalogue que ce restaurateur prépare, trouvés d'après les fiches produits (fournisseur) ou « Qui prévenir » */
@@ -65,53 +102,65 @@ function plateauxAuto(nom, produits = [], personnes = []) {
 }
 
 /*
- * L'état d'un restaurateur.
+ * L'état d'un restaurateur, en bols kraft par contenance (totaux = somme des contenances).
  *   commandes : [{ devisId, numero, statut, date, client, plateaux: [{ slug, qte }] }] (toutes les commandes de plateaux)
  *   slugs     : les plateaux qu'il prépare
  */
 function etat(part, commandes = [], { slugs = [], aujourdhui = '' } = {}) {
-  const S = new Set(slugs);
-  const mv = (part.mouvements || []).filter(m => m && estDate(m.date));
+  const S = new Set(slugs), U = usageDe(part), PX = prixBolsDe(part);
+  const tous = (part.mouvements || []).filter(m => m && estDate(m.date));
+  const mv = tous.filter(m => m.bols), anciens = tous.filter(m => !m.bols).map(m => ({ ...m, ancien: true }));
   const depots = mv.filter(m => m.type === 'livraison');
   const debut = depots.reduce((m, x) => !m || x.date < m ? x.date : m, '');
   const cmds = [];
   if (debut && S.size) for (const c of commandes) {
     if (c.statut !== 'accepte' || !estDate(c.date) || c.date < debut) continue;
-    const n = (c.plateaux || []).filter(x => S.has(x.slug)).reduce((t, x) => t + (Number(x.qte) || 0), 0);
-    if (n > 0) cmds.push({ type: 'commande', date: c.date, nombre: n, devisId: c.devisId, numero: c.numero || '', client: c.client?.societe || c.client?.nom || '', avenir: !!aujourdhui && c.date > aujourdhui });
+    const pl = (c.plateaux || []).filter(x => S.has(x.slug)).reduce((t, x) => t + (Number(x.qte) || 0), 0);
+    const bols = Object.fromEntries(TAILLES.map(k => [k, pl * U[k]])), n = totalBols(bols);
+    if (n > 0) cmds.push({ type: 'commande', date: c.date, plateaux: pl, bols, nombre: n, devisId: c.devisId, numero: c.numero || '', client: c.client?.societe || c.client?.nom || '', avenir: !!aujourdhui && c.date > aujourdhui });
   }
   const lignes = [...mv.map(m => ({ ...m })), ...cmds.filter(c => !c.avenir)]
     .sort((a, b) => a.date.localeCompare(b.date) || ORDRE[a.type] - ORDRE[b.type] || String(a.at || '').localeCompare(String(b.at || '')));
-  let solde = 0, deposes = 0, repris = 0, utilises = 0, disparus = 0, surplus = 0, dernierComptage = null;
+  const z = () => Object.fromEntries(TAILLES.map(k => [k, 0]));
+  let st = z(), dernierComptage = null;
+  const T = { deposes: z(), repris: z(), utilises: z(), disparus: z(), surplus: z() };
   for (const l of lignes) {
-    if (l.type === 'livraison') { solde += l.nombre; deposes += l.nombre; }
-    else if (l.type === 'reprise') { solde -= l.nombre; repris += l.nombre; }
-    else if (l.type === 'commande') { solde -= l.nombre; utilises += l.nombre; }
+    const b = l.bols;
+    if (l.type === 'livraison') for (const k of TAILLES) { st[k] += b[k]; T.deposes[k] += b[k]; }
+    else if (l.type === 'reprise') for (const k of TAILLES) { st[k] -= b[k]; T.repris[k] += b[k]; }
+    else if (l.type === 'commande') for (const k of TAILLES) { st[k] -= b[k]; T.utilises[k] += b[k]; }
     else if (l.type === 'comptage') {
-      l.attendu = solde; l.ecart = solde - l.nombre; /* > 0 : il en manque ; < 0 : il y en a plus que prévu */
-      if (l.ecart > 0) disparus += l.ecart; else surplus -= l.ecart;
-      solde = l.nombre; dernierComptage = l;
+      l.attendus = { ...st }; l.ecarts = Object.fromEntries(TAILLES.map(k => [k, st[k] - b[k]])); /* > 0 : il en manque */
+      const manq = TAILLES.reduce((t, k) => t + Math.max(0, l.ecarts[k]), 0), plus = TAILLES.reduce((t, k) => t + Math.max(0, -l.ecarts[k]), 0);
+      l.attendu = totalBols(st); l.ecart = manq > 0 ? manq : -plus;
+      for (const k of TAILLES) { if (l.ecarts[k] > 0) T.disparus[k] += l.ecarts[k]; else T.surplus[k] -= l.ecarts[k]; }
+      st = { ...b }; dernierComptage = l;
     }
-    l.solde = solde;
+    l.soldes = { ...st }; l.solde = totalBols(st);
   }
   const avenir = cmds.filter(c => c.avenir).sort((a, b) => a.date.localeCompare(b.date));
-  const aVenir = avenir.reduce((t, c) => t + c.nombre, 0);
-  /* jour où le stock ne suffira plus pour nos commandes déjà validées */
-  let reste = solde, manqueLe = '', manque = 0;
-  for (const c of avenir) { reste -= c.nombre; if (reste < 0 && !manqueLe) manqueLe = c.date; }
-  if (reste < 0) manque = -reste;
+  /* jour où le stock d'une contenance ne suffira plus pour nos commandes déjà validées */
+  const reste = { ...st }, manqueParTaille = z(), aVenirParTaille = z();
+  let manqueLe = '';
+  for (const c of avenir) for (const k of TAILLES) { aVenirParTaille[k] += c.bols[k]; reste[k] -= c.bols[k]; if (reste[k] < 0 && !manqueLe) manqueLe = c.date; }
+  for (const k of TAILLES) manqueParTaille[k] = Math.max(0, -reste[k]);
+  const solde = totalBols(st), negatif = TAILLES.some(k => st[k] < 0);
   const joursDepuisComptage = dernierComptage && aujourdhui ? Math.round((Date.parse(aujourdhui) - Date.parse(dernierComptage.date)) / 864e5) : null;
   let statut = 'ok';
   if (!debut) statut = 'vide';
   else if (dernierComptage && dernierComptage.ecart > 0) statut = 'manque';
-  else if (solde < 0) statut = 'negatif';
+  else if (negatif) statut = 'negatif';
   else if (!dernierComptage || joursDepuisComptage > 30) statut = 'verifier';
+  const parTaille = Object.fromEntries(TAILLES.map(k => [k, { deposes: T.deposes[k], repris: T.repris[k], utilises: T.utilises[k], solde: st[k], aVenir: aVenirParTaille[k], manque: manqueParTaille[k], disparus: T.disparus[k] }]));
   return {
-    debut, deposes, repris, utilises, solde, aVenir, manque, manqueLe, disparus, surplus,
-    valeurDisparusCents: disparus * (part.prixCents ?? PRIX_DEFAUT_CENTS),
-    dernierComptage: dernierComptage ? { date: dernierComptage.date, nombre: dernierComptage.nombre, attendu: dernierComptage.attendu, ecart: dernierComptage.ecart } : null,
-    joursDepuisComptage, statut,
-    historique: [...lignes].reverse(), avenir,
+    debut, deposes: totalBols(T.deposes), repris: totalBols(T.repris), utilises: totalBols(T.utilises), solde, soldes: { ...st },
+    aVenir: totalBols(aVenirParTaille), manque: totalBols(manqueParTaille), manques: manqueParTaille, manqueLe,
+    disparus: totalBols(T.disparus), surplus: totalBols(T.surplus),
+    valeurDisparusCents: TAILLES.reduce((t, k) => t + T.disparus[k] * PX[k], 0),
+    dernierComptage: dernierComptage ? { date: dernierComptage.date, nombre: dernierComptage.nombre, bols: dernierComptage.bols, attendu: dernierComptage.attendu, attendus: dernierComptage.attendus, ecart: dernierComptage.ecart, ecarts: dernierComptage.ecarts } : null,
+    joursDepuisComptage, statut, parTaille, usage: U, prixBols: PX,
+    historique: [...lignes, ...anciens].sort((a, b) => b.date.localeCompare(a.date) || (ORDRE[b.type] ?? 1) - (ORDRE[a.type] ?? 1) || String(b.at || '').localeCompare(String(a.at || ''))),
+    anciens: anciens.length, avenir,
   };
 }
 
@@ -123,10 +172,16 @@ function smsTexte(m, opts = {}) {
   /* après une correction (Jean-Luc, 2026-12-03) : « CORRECTION … (et non 10) » */
   if (!opts.correction || !c) return t;
   const avant = c.avant?.nombre !== m.nombre ? ` (et non ${c.avant.nombre})` : '';
-  return t.replace(/^Magnolia Traiteur : /, 'Magnolia Traiteur, CORRECTION : ').replace(/(\d+ plateaux? repas vides)/, `$1${avant}`);
+  return t.replace(/^Magnolia Traiteur : /, 'Magnolia Traiteur, CORRECTION : ').replace(/(\d+ plateaux? repas vides|\d+ bols? kraft vides(?: \([^)]*\))?)/, `$1${avant}`);
 }
 function smsBase(m, { tel = '', attendu = null, ecart = null } = {}) {
   const qui = m.livreur ? `${m.livreur}${tel ? ' (' + tel + ')' : ''}` : '';
+  if (m.bols) {
+    const b = x => `${x} bol${Math.abs(x) > 1 ? 's' : ''} kraft`, det = bolsTxt(m.bols) ? ` (${bolsTxt(m.bols)})` : '';
+    if (m.type === 'livraison') return `Magnolia Traiteur : le ${jourTxt(m.date)}, vous avez reçu ${b(m.nombre)} vides${det}${qui ? `, livrés par ${qui}` : ''}. Ils sont réservés aux commandes Magnolia.${attendu != null ? ` Vous devez en avoir ${attendu} en stock.` : ''} Merci !`;
+    if (m.type === 'reprise') return `Magnolia Traiteur : le ${jourTxt(m.date)}, nous avons repris ${b(m.nombre)} vides${det} chez vous${qui ? ` (${qui})` : ''}.${attendu != null ? ` Il doit vous en rester ${attendu}.` : ''} Merci !`;
+    return `Magnolia Traiteur : le ${jourTxt(m.date)}, ${b(m.nombre)} vides${det} comptés chez vous${qui ? ` par ${qui}` : ''}.${ecart > 0 ? ` Il en manque ${ecart} par rapport au stock attendu. Merci de nous rappeler.` : ecart < 0 ? ` C'est ${-ecart} de plus que prévu.` : ecart === 0 ? ' Le compte est bon, merci !' : ''}`;
+  }
   const n = x => `${x} plateau${Math.abs(x) > 1 ? 'x' : ''}`;
   if (m.type === 'livraison') return `Magnolia Traiteur : le ${jourTxt(m.date)}, vous avez reçu ${n(m.nombre)} repas vides${qui ? `, livrés par ${qui}` : ''}. Ils sont réservés aux commandes Magnolia.${attendu != null ? ` Vous devez en avoir ${attendu} en stock.` : ''} Merci !`;
   if (m.type === 'reprise') return `Magnolia Traiteur : le ${jourTxt(m.date)}, nous avons repris ${n(m.nombre)} repas vides chez vous${qui ? ` (${qui})` : ''}.${attendu != null ? ` Il doit vous en rester ${attendu}.` : ''} Merci !`;
@@ -147,7 +202,7 @@ function lettres(mots) {
 }
 function analyserDictee(texte, { partenaires = [], livreurs = [], aujourdhui = '' } = {}) {
   const t = norm(texte), auj = estDate(aujourdhui) ? aujourdhui : new Date().toISOString().slice(0, 10);
-  const out = { texte: String(texte || '').slice(0, 500), partenaireId: '', type: 'livraison', date: '', nombre: null, livreur: '' };
+  const out = { texte: String(texte || '').slice(0, 500), partenaireId: '', type: 'livraison', date: '', nombre: null, bols: null, livreur: '' };
   if (!t) return out;
   /* type */
   if (/\b(compt|inventaire|reste|il y en a)/.test(t)) out.type = 'comptage';
@@ -168,12 +223,18 @@ function analyserDictee(texte, { partenaires = [], livreurs = [], aujourdhui = '
   const num = t.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/);
   if (!out.date && num) { const a = num[3] ? (num[3].length === 2 ? 2000 + Number(num[3]) : Number(num[3])) : an; out.date = `${a}-${num[2].padStart(2, '0')}-${num[1].padStart(2, '0')}`; }
   if (!out.date) out.date = auj;
+  /* bols par contenance : « 200 bols de 500, 100 de 750 et 50 de 1000 » (« 1 litre » = 1 000 ml) */
+  let sansDate = (dm ? t.replace(dm[0], ' ') : t).replace(/\b1 000\b/g, '1000').replace(/\b(un|1) litres?\b/g, '1000');
+  const reB = /\b(\d{1,5})\s+(?:bols?\s+)?(?:kraft\s+)?(?:de\s+|en\s+)?(500|750|1000)\b(?:\s*(?:ml|millilitres?))?/g;
+  let mb, vuB = false; const bols = { 500: 0, 750: 0, 1000: 0 };
+  while ((mb = reB.exec(sansDate))) { bols[mb[2]] += Number(mb[1]); vuB = true; }
+  if (vuB) { out.bols = bols; out.nombre = totalBols(bols); sansDate = sansDate.replace(reB, ' '); }
   /* nombre : « 4 plateaux », « quatre plateaux », sinon un nombre seul qui n'est ni le jour ni l'année */
-  const sansDate = dm ? t.replace(dm[0], ' ') : t;
-  const nb = sansDate.match(/\b(\d{1,5})\s+(?:plateaux?|boites?|contenants?)\b/);
-  if (nb) out.nombre = Number(nb[1]);
+  const nb = sansDate.match(/\b(\d{1,5})\s+(?:plateaux?|boites?|contenants?|bols?)\b/);
+  if (vuB) { /* déjà lu par contenance */ }
+  else if (nb) out.nombre = Number(nb[1]);
   else {
-    const mots = sansDate.split(' '), i = mots.findIndex(w => /^(plateaux?|boites?|contenants?)$/.test(w));
+    const mots = sansDate.split(' '), i = mots.findIndex(w => /^(plateaux?|boites?|contenants?|bols?)$/.test(w));
     if (i > 0) { let k = i - 1; while (k > 0 && mots[k - 1] in NOMBRES) k--; out.nombre = lettres(mots.slice(k, i)); }
     if (out.nombre == null) { const seul = sansDate.match(/\b(\d{1,5})\b/); if (seul) out.nombre = Number(seul[1]); }
   }
@@ -193,4 +254,4 @@ function analyserDictee(texte, { partenaires = [], livreurs = [], aujourdhui = '
   return out;
 }
 
-module.exports = { analyserDictee, smsTexte, TYPES, PRIX_DEFAUT_CENTS, nettoyerPartenaire, nettoyerMouvement, plateauxAuto, etat, norm };
+module.exports = { analyserDictee, smsTexte, TYPES, PRIX_DEFAUT_CENTS, TAILLES, TAILLE_TXT, USAGE_DEFAUT, PRIX_BOLS_DEFAUT, totalBols, bolsTxt, lireBols, nettoyerPartenaire, nettoyerMouvement, plateauxAuto, etat, norm };
