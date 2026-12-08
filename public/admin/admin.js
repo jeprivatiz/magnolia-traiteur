@@ -4094,24 +4094,27 @@
   }
   /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : fenêtre ouverte au clic sur « En discussion » ;
      observation écrite ou dictée (micro 🎤 de la case), puis rappel proposé tout prêt pour l'agenda du commercial */
+  /* sous la frise : la dernière note « En discussion » (bleu-vert) et la dernière note « Accord client » (or), chacune cliquable */
   function obsCarte(o) {
-    const l = o.d.observations || []; if (!l.length) return '';
-    const x = l[l.length - 1];
-    return `<button type="button" class="qs-obs" data-qobs="${o.d.id}" title="Voir et ajouter des observations"><span class="qs-obs-i" aria-hidden="true">💬</span><span class="qs-obs-t"><b>${esc(x.texte.length > 180 ? x.texte.slice(0, 180) + '…' : x.texte)}</b><small>${esc(dateH(x.at))}${x.par ? ' · ' + esc(x.par) : ''}${l.length > 1 ? ` · ${l.length} observations` : ''}</small></span><span class="qs-obs-go">+ Ajouter</span></button>`;
+    const l = o.d.observations || [], et = y => y.etape === 'accord' ? 'accord' : 'discussion';
+    return ['discussion', 'accord'].map(k => { const ll = l.filter(y => et(y) === k), x = ll[ll.length - 1]; if (!x) return '';
+      return `<button type="button" class="qs-obs${k === 'accord' ? ' acc' : ''}" data-qobs="${o.d.id}" data-etape="${k}" title="Voir et ajouter des notes"><span class="qs-obs-i" aria-hidden="true">${k === 'accord' ? '✅' : '💬'}</span><span class="qs-obs-t"><em>${k === 'accord' ? 'Accord client · règlement' : 'En discussion'}</em><b>${esc(x.texte.length > 180 ? x.texte.slice(0, 180) + '…' : x.texte)}</b><small>${esc(dateH(x.at))}${x.par ? ' · ' + esc(x.par) : ''}${ll.length > 1 ? ` · ${ll.length} notes` : ''}</small></span><span class="qs-obs-go">+ Ajouter</span></button>`; }).join('');
   }
   const JOUR_LONG = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  function ouvrirDiscussion(x) {
-    const nom = x.d.contact?.nom || 'le client', enCours = x.d.statut === 'discussion', obs = (x.d.observations || []).slice().reverse();
+  function ouvrirDiscussion(x, etape = 'discussion') {
+    const acc = etape === 'accord', nom = x.d.contact?.nom || 'le client', enCours = acc ? ['accord', 'reserve', 'termine'].includes(x.d.statut) : x.d.statut === 'discussion';
+    const obs = (x.d.observations || []).filter(y => (y.etape === 'accord') === acc).reverse();
     const m = document.createElement('div'); m.className = 'modal df-modal disc-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     let fini = false;
     const fermer = async () => { m.remove(); if (fini) { const [dem, devisL] = await Promise.all([api(A + '/demandes'), api(A + '/devis')]); cache.devisL = devisL; cache.demTout = dem; cache.opps = dem.filter(y => y.type !== 'contact').map(y => opportunite(y, devisL)); suiviDessin(); } };
-    m.innerHTML = `<div class="modal-in disc-in"><div class="bh"><h2>💬 Où en êtes-vous avec ${esc(nom)} ?</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
-      <p class="muted sm">${enCours ? `En discussion depuis le ${esc(dateH(x.at('discussion')))}.` : 'La fiche passe « En discussion » et le chronomètre démarre.'} Écrivez ou dictez avec le micro 🎤 : sur quoi vous discutez, ce que le client veut changer, quand le rappeler.</p>
-      <form class="disc-f"><textarea name="texte" rows="5" maxlength="2000" placeholder="Ex. : J’ai eu le client au téléphone, il est OK sur le devis mais veut du personnel de service. Je le rappelle mardi à 14 h."></textarea>
+    m.innerHTML = `<div class="modal-in disc-in${acc ? ' acc' : ''}"><div class="bh"><h2>${acc ? `✅ Accord de ${esc(nom)} : comment va-t-il régler ?` : `💬 Où en êtes-vous avec ${esc(nom)} ?`}</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
+      <p class="muted sm">${acc ? (enCours ? 'Le client a donné son accord.' : 'La fiche passe en « Accord client » et le compteur jusqu’à la réservation démarre.') + ' Écrivez ou dictez avec le micro 🎤 : comment et quand il paie (virement, espèces, chèque…), ce qu’il attend de vous.'
+        : (enCours ? `En discussion depuis le ${esc(dateH(x.at('discussion')))}.` : 'La fiche passe « En discussion » et le chronomètre démarre.') + ' Écrivez ou dictez avec le micro 🎤 : sur quoi vous discutez, ce que le client veut changer, quand le rappeler.'}</p>
+      <form class="disc-f"><textarea name="texte" rows="5" maxlength="2000" placeholder="${acc ? 'Ex. : J’ai eu le client, c’est OK. Il fait un virement vendredi, il attend nos coordonnées bancaires.' : 'Ex. : J’ai eu le client au téléphone, il est OK sur le devis mais veut du personnel de service. Je le rappelle mardi à 14 h.'}"></textarea>
         <div class="disc-mic"><button type="button" class="btn ghost disc-mic-b" data-discmic>🎤 Dicter</button><span class="sm disc-mic-m" data-discmsg></span></div>
-        <div class="row"><button class="btn" type="submit">✓ Enregistrer</button><button class="btn ghost" type="button" data-x>Annuler</button>${enCours ? '<span class="disc-sp"></span><button class="btn ghost sm" type="button" data-discsort title="Revenir à l’étape d’avant">↺ Sortir de « En discussion »</button>' : ''}</div></form>
+        <div class="row"><button class="btn" type="submit">✓ Enregistrer</button><button class="btn ghost" type="button" data-x>Annuler</button>${enCours && (!acc || x.d.statut === 'accord') ? `<span class="disc-sp"></span><button class="btn ghost sm" type="button" data-discsort title="Revenir à l’étape d’avant">${acc ? '↺ Annuler l’accord' : '↺ Sortir de « En discussion »'}</button>` : ''}</div></form>
       <div class="disc-res" hidden></div>
-      ${obs.length ? `<h3 class="disc-h">Observations précédentes</h3><ol class="disc-l">${obs.map(y => `<li><small>${esc(dateH(y.at))}${y.par ? ' · ' + esc(y.par) : ''}</small><p>${esc(y.texte)}</p></li>`).join('')}</ol>` : ''}</div>`;
+      ${obs.length ? `<h3 class="disc-h">${acc ? 'Notes précédentes' : 'Observations précédentes'}</h3><ol class="disc-l">${obs.map(y => `<li><small>${esc(dateH(y.at))}${y.par ? ' · ' + esc(y.par) : ''}</small><p>${esc(y.texte)}</p></li>`).join('')}</ol>` : ''}</div>`;
     document.body.appendChild(m);
     const f = $('.disc-f', m), res = $('.disc-res', m);
     micPour($('[data-discmic]', m), f.texte, $('[data-discmsg]', m));
@@ -4119,9 +4122,9 @@
     const propo = (rap, texte) => {
       const r = rap || { date: '', heure: '', type: 'appel' };
       res.hidden = false;
-      res.innerHTML = `<p class="disc-ok">✓ Observation enregistrée${enCours ? '' : ' · la fiche est « En discussion »'}.</p>
-        <div class="disc-rdv"><b>${rap ? `📅 Rappel à prévoir : ${esc(JOUR_LONG(r.date))}${r.heure ? ' à ' + esc(r.heure.replace(':', ' h ')) : ''}` : '📅 Programmer un rappel ?'}</b>
-          <span class="muted sm">${rap ? 'Vérifiez puis ajoutez-le à votre agenda : vous aurez les rappels SMS 24 h, 4 h et 1 h avant.' : 'Aucune date de rappel dans votre note. Vous pouvez en choisir une.'}</span>
+      res.innerHTML = `<p class="disc-ok">✓ ${acc ? 'Note enregistrée' : 'Observation enregistrée'}${enCours ? '' : acc ? ' · la fiche est en « Accord client »' : ' · la fiche est « En discussion »'}.</p>
+        <div class="disc-rdv"><b>${rap ? `📅 ${acc ? 'À vérifier' : 'Rappel à prévoir'} : ${esc(JOUR_LONG(r.date))}${r.heure ? ' à ' + esc(r.heure.replace(':', ' h ')) : ''}` : acc ? '📅 Programmer un rappel pour le paiement ?' : '📅 Programmer un rappel ?'}</b>
+          <span class="muted sm">${rap ? (acc ? 'Un rappel ce jour-là pour vérifier le paiement ? ' : '') + 'Vérifiez puis ajoutez-le à votre agenda : vous aurez les rappels SMS 24 h, 4 h et 1 h avant.' : 'Aucune date dans votre note. Vous pouvez en choisir une.'}</span>
           <div class="disc-rdv-g"><label>Date<input type="date" name="date" value="${esc(r.date)}"></label><label>Heure<input type="time" name="heure" value="${esc(r.heure || (rap ? '10:00' : ''))}"></label>
             <label>Type<select name="type"><option value="appel"${r.type !== 'visio' ? ' selected' : ''}>📞 Appel</option><option value="visio"${r.type === 'visio' ? ' selected' : ''}>🎥 Visio</option></select></label></div>
           <div class="row"><button class="btn" type="button" data-discrdv>✓ Ajouter à mon agenda</button><button class="btn ghost" type="button" data-x>${rap ? 'Non merci' : 'Fermer'}</button></div></div>`;
@@ -4131,24 +4134,24 @@
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const texte = f.texte.value.trim();
-      if (!texte && enCours) return toast('Écrivez ou dictez où vous en êtes avec le client.', true);
+      if (!texte && enCours) return toast(acc ? 'Écrivez ou dictez comment le client va régler.' : 'Écrivez ou dictez où vous en êtes avec le client.', true);
       const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = texte ? 'Lecture de la note…' : 'Enregistrement…';
       try {
-        const r = await api(`${A}/actions/discussion/${x.d.id}`, { method: 'POST', body: { texte } }); fini = true;
-        if (!texte) { toast('Étape : En discussion'); return fermer(); }
+        const r = await api(`${A}/actions/discussion/${x.d.id}`, { method: 'POST', body: { texte, etape } }); fini = true;
+        if (!texte) { toast('Étape : ' + STATUTS[etape]); return fermer(); }
         res.dataset.client = r.clientId || ''; propo(r.rappel, texte);
       } catch (err) { b.disabled = false; b.textContent = '✓ Enregistrer'; toast(err.message, true); }
     });
     m.addEventListener('click', async e => {
       if (e.target === m || e.target.closest('[data-x]')) return fermer();
-      if (e.target.closest('[data-discsort]')) { m.remove(); const avant = x.relances.length ? 'relance' : x.envoyeLe ? 'devis_envoye' : 'demande'; return majDemande(x.d.id, d => ({ ...d, statut: avant }), 'Étape : ' + STATUTS[avant]); }
+      if (e.target.closest('[data-discsort]')) { m.remove(); const avant = acc && x.at('discussion') ? 'discussion' : x.relances.length ? 'relance' : x.envoyeLe ? 'devis_envoye' : 'demande'; return majDemande(x.d.id, d => ({ ...d, statut: avant }), 'Étape : ' + STATUTS[avant]); }
       const go = e.target.closest('[data-discrdv]'); if (!go) return;
       const date = $('[name=date]', res).value, heure = $('[name=heure]', res).value, type = $('[name=type]', res).value;
       if (!date || !heure) return toast('Choisissez la date et l’heure du rappel.', true);
       if (!res.dataset.client) return toast('Cette demande n’a pas de fiche client.', true);
       go.disabled = true; go.textContent = 'Ajout…';
       try {
-        await api(`${A}/actions/rdv-client/${res.dataset.client}`, { method: 'POST', body: { type, date, heure, commerciaux: [session.nom || x.com].filter(Boolean), motif: 'En discussion : ' + res.dataset.motif } });
+        await api(`${A}/actions/rdv-client/${res.dataset.client}`, { method: 'POST', body: { type, date, heure, commerciaux: [session.nom || x.com].filter(Boolean), motif: (acc ? 'Paiement : ' : 'En discussion : ') + res.dataset.motif } });
         toast(`${type === 'visio' ? 'Visio' : 'Rappel'} ajouté à votre agenda : ${JOUR_LONG(date)} à ${heure.replace(':', ' h ')}.`); fermer();
       } catch (err) { go.disabled = false; go.textContent = '✓ Ajouter à mon agenda'; toast(err.message, true); }
     });
@@ -4258,7 +4261,8 @@
       if (t?.dataset.refx != null) { SV.refus = null; return suiviDessin(); }
       if (t?.dataset.refm != null) { const f = t.closest('form'); f.querySelectorAll('[data-refm]').forEach(b => b.classList.toggle('on', b === t)); f.motif.value = t.dataset.refm; const au = f.querySelector('.qs-ref-autre'); au.hidden = t.dataset.refm !== ''; if (!au.hidden) au.querySelector('input').focus(); f.querySelector('[type=submit]').disabled = t.dataset.refm === ''; return; }
       if (e.target.closest('.qs-rsv')) return;
-      if (t?.dataset.qstep === 'discussion' || t?.dataset.qobs) { const x = o(t.dataset.q || t.dataset.qobs); if (x) ouvrirDiscussion(x); return; }
+      if (t?.dataset.qstep === 'discussion' || t?.dataset.qobs) { const x = o(t.dataset.q || t.dataset.qobs); if (x) ouvrirDiscussion(x, t.dataset.etape || 'discussion'); return; }
+      if (t?.dataset.qstep === 'accord') { const x = o(t.dataset.q); if (x) ouvrirDiscussion(x, 'accord'); return; }
       if (t?.dataset.qstep === 'refuse') { SV.rel = null; SV.rsv = null; SV.refus = SV.refus === t.dataset.q ? null : t.dataset.q; suiviDessin(); $(`[data-refform="${t.dataset.q}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
       if (t?.dataset.qmotif != null) { SV.motif = SV.motif === t.dataset.qmotif ? '' : t.dataset.qmotif; return suiviDessin(); }
       if (t?.dataset.qstep === 'reserve' && !['reserve', 'termine'].includes(o(t.dataset.q)?.d.statut)) {
@@ -4313,7 +4317,7 @@
       return el.tagName === 'INPUT' && TYPES_OK.has((el.getAttribute('type') || '').toLowerCase()) && !/numeric|decimal|tel|email/.test(el.inputMode || '');
     };
     const bt = document.createElement('button');
-    bt.type = 'button'; bt.className = 'mic-flot'; bt.hidden = true; bt.title = 'Dicter dans cette case'; bt.setAttribute('aria-label', 'Dicter dans cette case'); bt.textContent = '🎤';
+    bt.type = 'button'; bt.className = 'mic-flot'; bt.hidden = true; bt.title = 'Dicter dans cette case'; bt.setAttribute('aria-label', 'Dicter dans cette case'); bt.innerHTML = '🎤 <span>Dicter</span>'; /* micro bien visible (Jean-Luc, 2026-12-08) */
     const bulle = document.createElement('div'); bulle.className = 'mic-bulle'; bulle.hidden = true; bulle.setAttribute('role', 'status');
     document.body.append(bt, bulle);
     let cible = null, rec = null;
@@ -4323,8 +4327,9 @@
       if (r.bottom < 0 || r.top > innerHeight || !r.width) { bt.hidden = true; return; }
       const grand = cible.tagName !== 'INPUT' && r.height > 60;
       bt.hidden = false;
-      bt.style.left = Math.max(4, r.right - 40) + 'px';
-      bt.style.top = (grand ? r.bottom - 40 : r.top + (r.height - 34) / 2) + 'px';
+      const lb = bt.offsetWidth || 96, hb = bt.offsetHeight || 38;
+      bt.style.left = Math.max(4, r.right - lb - 6) + 'px';
+      bt.style.top = (grand ? r.bottom - hb - 6 : r.top + (r.height - hb) / 2) + 'px';
       bulle.style.left = Math.max(8, Math.min(innerWidth - 268, r.right - 260)) + 'px';
       bulle.style.top = Math.max(8, r.top - 38) + 'px';
     };
