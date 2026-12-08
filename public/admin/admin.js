@@ -5458,7 +5458,7 @@
       iamT.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); proposer(); } });
     }
     /* 🖼 Photos sous le devis (Jean-Luc, 2026-12-02) : aperçu de la diapo, choix automatique, changement d'une photo, masquer */
-    let phD = { masque: !!d.photosDevis?.masque, choix: [...(d.photosDevis?.choix || [])] }, phR = { auto: [], candidats: [], montrees: [] }, phSlot = -1;
+    let phD = { masque: !!d.photosDevis?.masque, choix: [...(d.photosDevis?.choix || [])], ajouts: [...(d.photosDevis?.ajouts || [])] }, phR = { auto: [], candidats: [], montrees: [] }, phSlot = -1;
     const phBox = $('#dph');
     const sansAcc = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const phDraw = () => {
@@ -5487,6 +5487,19 @@
       phD.choix = ch.filter(Boolean).slice(0, 3); phSlot = -1; dirty(); await majPhotos();
       toast(`${PLACES_L[i]} changée. Pensez à enregistrer le devis.`);
     };
+    const phAjouter = urls => {
+      phD.ajouts = [...new Set([...urls, ...phD.ajouts])].slice(0, 30); phProd = ''; phQ = ''; dirty(); phPick();
+      toast(urls.length > 1 ? `${urls.length} photos téléchargées : choisissez leur place (★ Principale, Compl. 1 ou 2).` : 'Photo téléchargée : choisissez sa place (★ Principale, Compl. 1 ou 2).');
+    };
+    const phEnvoyer = async files => {
+      const imgs = [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name || ''));
+      if (!imgs.length) return toast('Choisissez une photo (JPG, PNG, WebP, photo iPhone…).', true);
+      const z = $('[data-dphdrop] b'); if (z) z.textContent = `Envoi de ${imgs.length} photo${imgs.length > 1 ? 's' : ''}…`;
+      const ok = [], refus = [];
+      for (const f of imgs) { try { ok.push(await uploadFile(f)); } catch (err) { refus.push(`« ${f.name} » : ${err.message}`); } }
+      if (ok.length) phAjouter(ok); else phPick();
+      if (refus.length) toast('Photo non ajoutée : ' + refus.join(' · '), true);
+    };
     const phPick = () => {
       const box = $('[data-dphpick]'); if (!box) return;
       if (phD.masque || form.classList.contains('lock')) { box.hidden = true; box.innerHTML = ''; return; }
@@ -5495,17 +5508,20 @@
       const ok = x => !mots.length || mots.every(m => sansAcc(x.titre).includes(m));
       const prods = []; for (const x of phR.candidats) { const e = prods.find(y => y.slug === x.produit); if (e) e.n++; else prods.push({ slug: x.produit, titre: x.titre, n: 1 }); }
       if (phProd && !prods.some(y => y.slug === phProd)) phProd = '';
-      const L = phR.candidats.filter(x => (!phProd || x.produit === phProd) && ok(x));
+      const dejaCat = new Set(phR.candidats.map(x => x.src));
+      const AJ = phD.ajouts.filter(src => !dejaCat.has(src)).map(src => ({ src, titre: 'Photo téléchargée pour ce devis', ajout: true }));
+      const L = [...(phProd || mots.length ? [] : AJ), ...phR.candidats.filter(x => (!phProd || x.produit === phProd) && ok(x))];
       /* recherche tapée : aussi les photos des autres produits du catalogue */
       const dansDevis = new Set(phR.candidats.map(x => x.src)), vus = new Set();
       const C = mots.length ? (cache.produits || []).filter(p => p.statut !== 'masque' && mots.every(m => sansAcc(titreTexte(p.titre)).includes(m)))
         .flatMap(p => (p.photos || []).map(ph => ({ src: ph?.src, titre: titreTexte(p.titre) }))).filter(x => x.src && !dansDevis.has(x.src) && !/photo-a-venir|\.svg|\/media\/capture|logo/i.test(x.src) && !vus.has(x.src) && vus.add(x.src)).slice(0, 48) : [];
       const pos = new Map(phR.montrees.map((x, i) => [x.src, i]));
-      const tuile = x => { const i = pos.get(x.src); return `<div class="dph-c${i != null ? ' sel' : ''}${phSlot >= 0 ? ' vise' : ''}" data-dphsrc="${esc(x.src)}"><div class="dph-im"><img src="${esc(x.src)}" alt="" loading="lazy">${i != null ? `<b class="dph-badge">${['★ Principale', 'Compl. 1', 'Compl. 2'][i]}</b>` : ''}<span>${esc(x.titre)}</span></div><div class="dph-act">${PLACES.map((t, k) => `<button type="button" data-dphput="${k}" class="${i === k ? 'on' : ''}${phSlot === k ? ' cible' : ''}" title="Mettre en ${PLACES_L[k].toLowerCase()}">${k ? '' : '★ '}${t}</button>`).join('')}</div></div>`; };
+      const tuile = x => { const i = pos.get(x.src); return `<div class="dph-c${i != null ? ' sel' : ''}${phSlot >= 0 ? ' vise' : ''}" data-dphsrc="${esc(x.src)}"><div class="dph-im"><img src="${esc(x.src)}" alt="" loading="lazy">${i != null ? `<b class="dph-badge">${['★ Principale', 'Compl. 1', 'Compl. 2'][i]}</b>` : ''}<span>${esc(x.titre)}</span>${x.ajout ? '<button type="button" class="dph-rm" data-dphrm title="Retirer cette photo du devis">✕</button>' : ''}</div><div class="dph-act">${PLACES.map((t, k) => `<button type="button" data-dphput="${k}" class="${i === k ? 'on' : ''}${phSlot === k ? ' cible' : ''}" title="Mettre en ${PLACES_L[k].toLowerCase()}">${k ? '' : '★ '}${t}</button>`).join('')}</div>${x.ajout && prods.length ? `<select class="dph-gal" data-dphgal aria-label="Ajouter aussi cette photo à la galerie d’un produit"><option value="">➕ Aussi dans la galerie d’un produit…</option>${prods.map(y => `<option value="${esc(y.slug)}">${esc(y.titre)}</option>`).join('')}</select>` : ''}</div>`; };
+      const caseUp = `<div class="dph-up"><label class="dph-upz" data-dphdrop><input type="file" accept="image/*,.heic,.heif" multiple hidden data-dphfile><span class="dph-upi">⬆</span><b>Télécharger une photo</b><small>Cliquez ou glissez une photo ici · iPhone : Photothèque ou appareil photo</small></label><button type="button" class="dph-upm" data-dphmed>🖼 Ou depuis la médiathèque</button></div>`;
       box.innerHTML = `<div class="dph-ph-h"><h3>📸 Photos des produits du devis <small class="muted">(${phR.candidats.length})</small></h3><input type="search" data-dphq placeholder="🔍 Chercher une photo (ex. burger, champagne, huîtres)" value="${esc(phQ)}" autocomplete="off"></div>
-        <p class="muted sm dph-aide">${phSlot >= 0 ? `👉 Cliquez sur la photo qui doit devenir la <b>${PLACES_L[phSlot].toLowerCase()}</b>. <button type="button" class="btn ghost sm" data-dphclose>Annuler</button>` : 'Toutes les photos des galeries des produits de ce devis. Sous chaque photo : <b>★ Principale</b> = la grande photo, <b>Compl. 1</b> et <b>Compl. 2</b> = les deux petites. Pour avoir plus de choix, ajoutez des photos dans la galerie du produit (Catalogue).'}</p>
+        <p class="muted sm dph-aide">${phSlot >= 0 ? `👉 Cliquez sur la photo qui doit devenir la <b>${PLACES_L[phSlot].toLowerCase()}</b>. <button type="button" class="btn ghost sm" data-dphclose>Annuler</button>` : 'Toutes les photos des galeries des produits de ce devis. Sous chaque photo : <b>★ Principale</b> = la grande photo, <b>Compl. 1</b> et <b>Compl. 2</b> = les deux petites. Une photo manque ? <b>⬆ Télécharger une photo</b> : elle sert à ce devis (et, si vous voulez, à la galerie d’un produit).'}</p>
         ${prods.length > 1 ? `<div class="dph-fil"><button type="button" data-dphprod=""${phProd ? '' : ' class="on"'}>Tous les produits (${phR.candidats.length})</button>${prods.map(y => `<button type="button" data-dphprod="${esc(y.slug)}"${phProd === y.slug ? ' class="on"' : ''}>${esc(y.titre)} (${y.n})</button>`).join('')}</div>` : ''}
-        <div class="dph-grid">${L.map(tuile).join('') || `<p class="muted sm">${phR.candidats.length ? 'Aucune photo de ce devis ne correspond à la recherche.' : 'Ajoutez des produits du catalogue au devis : les photos de leurs galeries apparaîtront ici.'}</p>`}</div>
+        <div class="dph-grid">${phProd || mots.length ? '' : caseUp}${L.map(tuile).join('') || `<p class="muted sm">${phR.candidats.length ? 'Aucune photo de ce devis ne correspond à la recherche.' : 'Ajoutez des produits du catalogue au devis : les photos de leurs galeries apparaîtront ici.'}</p>`}</div>
         ${C.length ? `<p class="sm dph-cat"><b>Dans tout le catalogue</b> <small class="muted">(${C.length} photo${C.length > 1 ? 's' : ''} d’autres produits)</small></p><div class="dph-grid">${C.map(tuile).join('')}</div>` : ''}`;
       const qi = $('[data-dphq]');
       qi.addEventListener('input', () => { clearTimeout(qi._t); qi._t = setTimeout(() => { phQ = qi.value; phPick(); const n = $('[data-dphq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); });
@@ -5513,7 +5529,30 @@
       $$('[data-dphprod]').forEach(b => b.addEventListener('click', () => { phProd = b.dataset.dphprod; phPick(); }));
       $$('[data-dphput]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); phPlacer(b.closest('[data-dphsrc]').dataset.dphsrc, +b.dataset.dphput); }));
       /* une place est visée (clic sur la diapo) : un clic sur la photo suffit */
-      $$('[data-dphsrc] .dph-im').forEach(t => t.addEventListener('click', () => { if (phSlot >= 0) phPlacer(t.closest('[data-dphsrc]').dataset.dphsrc, phSlot); }));
+      $$('[data-dphsrc] .dph-im').forEach(t => t.addEventListener('click', e => { if (e.target.closest('[data-dphrm]')) return; if (phSlot >= 0) phPlacer(t.closest('[data-dphsrc]').dataset.dphsrc, phSlot); }));
+      /* Jean-Luc, 2026-12-08 : « Télécharger une photo » qui n'est pas dans les galeries (pour ce devis seulement ; en option, aussi dans la galerie d'un produit) */
+      const fi = $('[data-dphfile]'), zone = $('[data-dphdrop]');
+      fi?.addEventListener('change', () => { phEnvoyer(fi.files); fi.value = ''; });
+      zone?.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('sur'); });
+      zone?.addEventListener('dragleave', () => zone.classList.remove('sur'));
+      zone?.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('sur'); phEnvoyer(e.dataTransfer.files); });
+      $('[data-dphmed]')?.addEventListener('click', async () => { const u = await pickMedia(); if (u) phAjouter([u]); });
+      $$('[data-dphrm]').forEach(b => b.addEventListener('click', async e => {
+        e.stopPropagation(); const src = b.closest('[data-dphsrc]').dataset.dphsrc;
+        phD.ajouts = phD.ajouts.filter(x => x !== src); const etait = phD.choix.includes(src); phD.choix = phD.choix.filter(x => x !== src); dirty();
+        if (etait) await majPhotos(); else phPick();
+      }));
+      $$('[data-dphgal]').forEach(sel => sel.addEventListener('change', async () => {
+        const slug = sel.value; if (!slug) return; const src = sel.closest('[data-dphsrc]').dataset.dphsrc, nom = sel.selectedOptions[0].textContent;
+        sel.disabled = true;
+        try {
+          const ref = (cache.produits || []).find(x => x.slug === slug), pid = encodeURIComponent(ref?.id || slug);
+          const prod = await api(A + '/produits/' + pid);
+          if (!(prod.photos || []).some(x => x?.src === src)) await api(A + '/produits/' + pid, { method: 'PUT', body: { ...prod, photos: [...(prod.photos || []), { src, alt: titreTexte(prod.titre || nom) }] } });
+          cache.produits = null; phD.ajouts = phD.ajouts.filter(x => x !== src); dirty();
+          toast(`Photo ajoutée à la galerie de « ${nom} ».`); await majPhotos();
+        } catch (err) { sel.disabled = false; sel.value = ''; toast(err.message, true); }
+      }));
     };
     const majPhotos = async () => {
       if (!phBox) return;
@@ -5526,7 +5565,7 @@
     const enregistrer = async () => {
       const f = Object.fromEntries(new FormData(form));
       const cl = cache.clients.find(c => c.id === f.clientId);
-      const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...(cache.R?.alertes?.personnes || []), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true } : phD.choix.length ? { choix: phD.choix } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes };
+      const next = { ...d, clientId: f.clientId || null, clientNom: cl?.nom || '', canal: f.canal === NOUV_SRC ? (d.canal || '') : (f.canal || ''), evenement: { ...(d.evenement || {}), type: f.ev_type, date: f.ev_date, invites: +f.ev_invites || null, lieu: f.ev_lieu, adresse: String(f.ev_adresse || '').trim(), cp: String(f.ev_cp || '').replace(/\D/g, '').slice(0, 5), ville: String(f.ev_ville || '').trim(), horaire: String(f.ev_horaire || '').trim(), livreurs: String(f.ev_livreurs || '').trim() }, validiteJusquau: f.validiteJusquau, titre: String(f.titre || '').trim(), acomptePct: f.acomptePct === '' ? null : +f.acomptePct, commercial: (() => { const x = [...(cache.R?.alertes?.personnes || []), d.commercial || {}].find(p => p.nom && p.nom === f.commercial); return x ? { nom: x.nom, tel: x.tel || '', email: x.email || '' } : null; })(), lienPaiement: f.lienPaiement, photosDevis: phD.masque ? { masque: true, ajouts: phD.ajouts } : phD.choix.length || phD.ajouts.length ? { choix: phD.choix, ajouts: phD.ajouts } : undefined, intro: f.intro, conditions: f.conditions, remiseCents: remiseCts(), remisePct: form.remiseMode.value === 'pct' && nombre(f.remise) ? Math.min(100, nombre(f.remise)) : null, lignes };
       await api(`${A}/devis/${id}`, { method: 'PUT', body: next }); cache.devis = next; $('#dirty').textContent = '';
     };
     form.addEventListener('submit', async e => {
