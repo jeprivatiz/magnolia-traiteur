@@ -2366,6 +2366,7 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
 .pl-un { margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: #fff8e8; border: 1.5px solid var(--or-2); }
 .pl-un-t { margin: 0 0 10px; font-size: .95rem; }
 .pl-un-l span b { color: var(--vert); font-size: 1.05rem; }
+.pl-un-why { margin: 8px 0 0; font-size: .86rem; line-height: 1.45; color: var(--encre); opacity: .85; }
 .pl-ok { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #eef6ef; border: 1px solid #9cc7a4; }
 .pl-ok p { margin: 0 0 10px; }
 .pl-ok .row { display: flex; flex-wrap: wrap; gap: 8px; }
