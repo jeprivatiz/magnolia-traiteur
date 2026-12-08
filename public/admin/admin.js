@@ -2110,6 +2110,27 @@
   /* cases vertes « Bon de commande préparé » / « Bon de livraison préparé » (Jean-Luc, 2026-11-28) */
   const PC_ET = { commande: 'Bon de commande préparé', livraison: 'Bon de livraison préparé' };
   const pcEtat = (d, k) => { const x = (d.etat || {})[k]; return `<button type="button" class="pc-et${x ? ' on' : ''}" data-pcet="${k}" data-id="${esc(d.devisId)}" aria-pressed="${!!x}" title="${x ? 'Cliquer pour retirer la validation' : 'Cliquer quand c’est terminé'}"><span class="pc-etb">${x ? '✓' : ''}</span><span>${PC_ET[k]}${x ? `<small class="pc-etp">par ${esc(x.par || '—')} · ${esc(dateFr(x.at, { day: 'numeric', month: 'short' }))}</small>` : ''}</span></button>`; };
+  /* « Caution à récupérer » Oui / Non (Jean-Luc, 2026-12-08) : par commande, montant et note facultatifs ; encadré rouge sur le bon de commande et le bon de livraison */
+  const pcCauTxt = c => c?.oui ? `Oui${c.montantCents ? ' · ' + euros(c.montantCents) : ''}` : 'Non';
+  const pcCauBtn = (id, c) => `<button type="button" class="pc-caub${c?.oui ? ' on' : ''}" data-pccau="${esc(id)}" title="Cliquer pour indiquer s’il y a une caution à récupérer à la livraison"><span>🔐 Caution à récupérer</span><b>${esc(pcCauTxt(c))}</b></button>`;
+  function pcCautionModale(id, c0) {
+    const c = c0 || {};
+    return new Promise(res => {
+      const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Caution à récupérer');
+      m.innerHTML = `<form class="modal-in df-conf pc-caum"><h2>🔐 Caution à récupérer ?</h2><p class="muted sm">Si « Oui », un encadré bien visible l’indique sur le bon de commande et sur le bon de livraison : le livreur récupère la caution auprès du client.</p>
+        <div class="pc-cauon" role="radiogroup" aria-label="Caution à récupérer"><label><input type="radio" name="pccau" value="non"${c.oui ? '' : ' checked'}><span>Non</span></label><label><input type="radio" name="pccau" value="oui"${c.oui ? ' checked' : ''}><span>Oui</span></label></div>
+        <div class="pc-caud"${c.oui ? '' : ' hidden'}><label>Montant de la caution <small class="muted">(facultatif, en € TTC)</small><input name="montant" inputmode="decimal" placeholder="ex. 300" value="${c.montantCents ? esc(String(c.montantCents / 100).replace('.', ',')) : ''}"></label>
+        <label>Note <small class="muted">(facultatif : chèque, espèces, empreinte de carte…)</small><input name="note" maxlength="300" placeholder="ex. chèque de caution à l’ordre de Magnolia" value="${esc(c.note || '')}"></label></div>
+        <div class="row df-cf"><button type="button" class="btn ghost" data-non>Annuler</button><button type="submit" class="btn">Enregistrer</button></div></form>`;
+      const f = m.querySelector('form'), fin = v => { m.remove(); res(v); };
+      f.addEventListener('change', () => { f.querySelector('.pc-caud').hidden = f.pccau.value !== 'oui'; });
+      m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-non]')) fin(null); });
+      f.addEventListener('submit', async e => { e.preventDefault();
+        try { const r = await api(`${A}/prepa/${encodeURIComponent(id)}/caution`, { method: 'POST', body: { oui: f.pccau.value === 'oui', montant: f.montant.value, note: f.note.value } }); toast(r.caution.oui ? 'Caution à récupérer : Oui. C’est noté sur le bon de commande et le bon de livraison.' : 'Pas de caution à récupérer.'); fin(r.caution); }
+        catch (err) { toast(err.message, true); } });
+      document.body.append(m); f.querySelector('input[name="pccau"]:checked').focus();
+    });
+  }
   /* validation avec fenêtre de confirmation (Jean-Luc, 2026-11-28 : « Votre commande est-elle terminée ? Voulez-vous la valider ? ») */
   async function pcEtatClic(d, k, btn) {
     const ok = !(d.etat || {})[k];
@@ -2141,12 +2162,12 @@
       return `<article class="pc-carte pc-st-${s} ${d.plateaux ? 'pc-ty-plat' : 'pc-ty-evt'}" data-href="#/prepa/${esc(d.devisId)}">
         <div class="pc-ch">${d.retire ? '<span class="pc-cbc"></span>' : `<label class="pc-cbc" title="Cocher"><input type="checkbox" class="pc-cbl" data-pcsl="${esc(d.devisId)}"${PC.sel.has(d.devisId) ? ' checked' : ''} aria-label="Cocher ${esc(d.client || '')}"></label>`}
           <div class="pc-date">${jour(d)}</div>
-          <div class="pc-qui"><b class="pc-nom">${esc(d.client || '—')}</b><span class="pc-evt">${esc(d.type || '')}${d.invites ? ` · <b>${esc(d.invites)} pers.</b>` : ''}</span>${d.lieu || d.ville ? `<small class="pc-ou">📍 ${esc([d.lieu, d.ville].filter(Boolean).join(' · '))}</small>` : ''}</div>
+          <div class="pc-qui"><b class="pc-nom">${esc(d.client || '—')}</b><span class="pc-evt">${esc(d.type || '')}${d.invites ? ` · <b>${esc(d.invites)} pers.</b>` : ''}</span>${d.lieu || d.ville ? `<small class="pc-ou">📍 ${esc([d.lieu, d.ville].filter(Boolean).join(' · '))}</small>` : ''}${d.caution?.oui ? `<span class="pc-caup" title="${esc(d.caution.note || 'Le livreur doit récupérer la caution')}">🔐 Caution à récupérer${d.caution.montantCents ? ' · ' + esc(euros(d.caution.montantCents)) : ''}</span>` : ''}</div>
           <div class="pc-dv">${dv(d)}</div>
           <div class="pc-st">${d.retire ? '<span class="pill d-refuse">Retiré de la liste</span>' : (s === 'fait' ? '<span class="pill d-accepte pc-pfait">✓ Préparé</span>' : '') + etat(d)}</div>
           <div class="pc-go">${d.retire ? `<button type="button" class="btn ghost sm" data-pcremet="${esc(d.devisId)}">↩ Remettre dans la liste</button>` : `<a class="btn sm ${d.bon ? 'ghost' : 'vt-or'}" href="#/prepa/${esc(d.devisId)}">${d.bon ? 'Ouvrir ›' : '📋 Préparer ›'}</a>`}</div>
         </div>${d.retire ? '' : `
-        <div class="pc-cpied pc-etc"><div class="pc-etl">${pcEtat(d, 'commande') + pcEtat(d, 'livraison')}<span class="pc-sp"></span><a class="btn ghost sm" target="_blank" rel="noopener" href="${lien}?imprimer=1">🖨 Imprimer le bon de commande</a><a class="btn ghost sm" target="_blank" rel="noopener" href="${lien}?livraison=1&imprimer=1">🖨 Imprimer le bon de livraison</a><button type="button" class="btn ghost sm pc-eff1" data-pceff1="${esc(d.devisId)}" title="Effacer et retirer de la liste" aria-label="Effacer et retirer de la liste">🗑</button></div></div>`}
+        <div class="pc-cpied pc-etc"><div class="pc-etl">${pcEtat(d, 'commande') + pcEtat(d, 'livraison') + pcCauBtn(d.devisId, d.caution)}<span class="pc-sp"></span><a class="btn ghost sm" target="_blank" rel="noopener" href="${lien}?imprimer=1">🖨 Imprimer le bon de commande</a><a class="btn ghost sm" target="_blank" rel="noopener" href="${lien}?livraison=1&imprimer=1">🖨 Imprimer le bon de livraison</a><button type="button" class="btn ghost sm pc-eff1" data-pceff1="${esc(d.devisId)}" title="Effacer et retirer de la liste" aria-label="Effacer et retirer de la liste">🗑</button></div></div>`}
       </article>`; };
     return l.length ? `<div class="pc-cartes">${PC.retires ? '' : `<label class="pc-tout"><input type="checkbox" class="pc-cbl" data-pctout> Tout cocher <span class="muted sm">· ${l.length} événement${l.length > 1 ? 's' : ''}</span></label>`}${l.map(carte).join('')}</div>`
       : `<div class="vide"><p>${PC.du || PC.au ? `Aucun événement ${PC.du && PC.au ? `du ${esc(dateFr(PC.du, { day: 'numeric', month: 'long' }))} au ${esc(dateFr(PC.au, { day: 'numeric', month: 'long', year: 'numeric' }))}` : PC.du ? 'à partir du ' + esc(dateFr(PC.du, { day: 'numeric', month: 'long', year: 'numeric' })) : 'jusqu’au ' + esc(dateFr(PC.au, { day: 'numeric', month: 'long', year: 'numeric' }))}${q ? ' pour cette recherche' : ''}.` : PC.retires ? 'Aucun événement retiré.' : q ? 'Aucun événement ne correspond à cette recherche.' : PC.vue === 'avenir' ? 'Aucun événement signé à venir.' : 'Aucun événement.'}</p><p class="muted sm">${PC.tous ? '' : 'Seuls les devis signés, réservés ou facturés sont proposés : cochez « Montrer aussi les devis pas encore signés » pour voir les autres.'}</p></div>`;
@@ -2169,6 +2190,7 @@
     });
     $('[data-pcliste]').addEventListener('click', async e => { const b = e.target.closest('[data-pceff1]'); if (b) { e.preventDefault(); effacer([b.dataset.pceff1]); return; }
       const et = e.target.closest('[data-pcet]'); if (et) { e.preventDefault(); const d = PC.liste.devis.find(x => x.devisId === et.dataset.id); if (d) await pcEtatClic(d, et.dataset.pcet, et); return; }
+      const cb = e.target.closest('[data-pccau]'); if (cb) { e.preventDefault(); const d = PC.liste.devis.find(x => x.devisId === cb.dataset.pccau); const r = d && await pcCautionModale(d.devisId, d.caution); if (r) { d.caution = r; maj(); } return; }
       const r = e.target.closest('[data-pcremet]'); if (r) { e.preventDefault(); try { await api(`${A}/prepa/${encodeURIComponent(r.dataset.pcremet)}/remettre`, { method: 'POST' }); PC.liste = await api(A + '/prepa'); maj(); toast('Remis dans la liste.'); } catch (err) { toast(err.message, true); } } });
     $('[data-pcret]').addEventListener('change', e => { PC.retires = e.target.checked; PC.sel.clear(); maj(); });
     $('[data-pceffsel]').addEventListener('click', () => effacer([...PC.sel]));
@@ -2769,7 +2791,7 @@
     return page(`📋 Prépa de commande <small class="pc-sub">${esc(c.nom || 'Client')}${e.date ? ' · ' + esc(dateFr(e.date, { day: 'numeric', month: 'long', year: 'numeric' })) : ''}</small>`,
       `<a class="btn ghost" href="#/prepa">← Tous les événements</a><button type="button" class="btn ghost pc-2l" data-pcdoc>🖨 Aperçu A4 · Imprimer<small>Bon de préparation</small></button><button type="button" class="btn ghost" data-pcdoc="recup">♻ Bon de récupération</button><button type="button" class="btn ghost" data-pcenv>✉ Envoyer</button><button type="button" class="btn vt-or" data-pcsave>💾 Enregistrer</button>`, `
       <p class="muted pc-intro">${x.existe ? `Bon enregistré${b.updatedAt ? ' le ' + esc(dateH(b.updatedAt)) : ''}${b.majPar ? ' par ' + esc(b.majPar) : ''}.` : '<b>Nouveau bon</b>, pré-rempli avec le devis et la fiche du client : vérifiez, complétez puis enregistrez.'} Devis <a href="#/devis/${esc(id)}">${esc(x.devis.numero)}</a>${x.devis.facture ? ` · facture ${esc(x.devis.facture)}` : ''}.${nonSigne ? ' <span class="pc-ns">Attention : ce devis n’est pas encore signé.</span>' : ''}</p>
-      <div class="pc-valid"><div class="pc-validq">${x.existe ? `✍ Bon préparé dans le back-office par <b>${esc(b.creePar || b.majPar || '—')}</b>${b.majPar && b.majPar !== b.creePar ? ` · dernière modification par <b>${esc(b.majPar)}</b>` : ''}${b.updatedAt ? ' le ' + esc(dateH(b.updatedAt)) : ''}` : '✍ Bon pas encore enregistré : votre nom sera noté à l’enregistrement.'}</div><div class="pc-valide" data-pcvalid>${pcEtat({ devisId: id, etat: x.etat || {} }, 'commande') + pcEtat({ devisId: id, etat: x.etat || {} }, 'livraison')}</div></div>
+      <div class="pc-valid"><div class="pc-validq">${x.existe ? `✍ Bon préparé dans le back-office par <b>${esc(b.creePar || b.majPar || '—')}</b>${b.majPar && b.majPar !== b.creePar ? ` · dernière modification par <b>${esc(b.majPar)}</b>` : ''}${b.updatedAt ? ' le ' + esc(dateH(b.updatedAt)) : ''}` : '✍ Bon pas encore enregistré : votre nom sera noté à l’enregistrement.'}</div><div class="pc-valide" data-pcvalid>${pcEtat({ devisId: id, etat: x.etat || {} }, 'commande') + pcEtat({ devisId: id, etat: x.etat || {} }, 'livraison') + pcCauBtn(id, x.caution)}</div></div>
       <div class="pc-plis" data-pcplis><span class="muted sm">Cadres :</span><button type="button" class="btn ghost sm" data-v="1">▸ Tout replier</button><button type="button" class="btn ghost sm" data-v="0">▾ Tout déplier</button><span class="muted sm">· cliquez sur le titre d’un cadre pour l’ouvrir ou le fermer</span></div>
       <form id="pcF" autocomplete="off">
       <div class="cols pc-cols">
@@ -2976,7 +2998,7 @@
       try { pcLire(); const r = await api(A + '/prepa/' + encodeURIComponent(id) + '?reprendre=1'); Object.assign(b(), { lignes: r.bon.lignes, personnelDevis: r.bon.personnelDevis, allergenesProduits: r.bon.allergenesProduits }); redessiner(); PC.sale = true; toast('Lignes du devis reprises : pensez à enregistrer.'); } catch (err) { toast(err.message, true); }
     });
     $$('[data-pcsave]').forEach(x => x.addEventListener('click', async () => { x.disabled = true; try { await pcSauver(); const d = { devisId: PC.id, etat: PC.x.etat || {} }; if (!d.etat.commande) await pcEtatClic(d, 'commande'); render(); } catch (err) { toast(err.message, true); } finally { x.disabled = false; } }));
-    $('[data-pcvalid]')?.addEventListener('click', async e => { const et = e.target.closest('[data-pcet]'); if (!et) return; e.preventDefault(); const d = { devisId: PC.id, etat: PC.x.etat || {} }; if (await pcEtatClic(d, et.dataset.pcet, et)) PC.x.etat = d.etat; });
+    $('[data-pcvalid]')?.addEventListener('click', async e => { const cb = e.target.closest('[data-pccau]'); if (cb) { e.preventDefault(); const r = await pcCautionModale(id, PC.x.caution); if (r) { PC.x.caution = r; cb.outerHTML = pcCauBtn(id, r); } return; } const et = e.target.closest('[data-pcet]'); if (!et) return; e.preventDefault(); const d = { devisId: PC.id, etat: PC.x.etat || {} }; if (await pcEtatClic(d, et.dataset.pcet, et)) PC.x.etat = d.etat; });
     $$('[data-pcdoc]').forEach(x => x.addEventListener('click', async () => {
       const w = window.open('', '_blank');
       const rec = x.dataset.pcdoc === 'recup';

@@ -4913,3 +4913,20 @@ p.dv-disc-der{color:#5a7495}
 .pc-tyb-plat.on { background: #b8473a; border-color: #b8473a; }
 .pc-tyb-evt.on { background: #2f7a4f; border-color: #2f7a4f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pc-carte.pc-ty-plat { --bg: color-mix(in srgb, #c0503f 22%, var(--carte)); } :root:not([data-theme="light"]) .pc-carte.pc-ty-evt { --bg: color-mix(in srgb, #2f8a4c 22%, var(--carte)); } }
+
+/* « Caution à récupérer » (Jean-Luc, 2026-12-08) */
+.pc-caub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 6px 0 0; padding: 6px 10px; font: inherit; font-size: .84rem; font-weight: 600; text-align: left; color: var(--texte); background: #fff; border: 1.5px dashed #cdbf9f; border-radius: 9px; cursor: pointer; line-height: 1.2; }
+.pc-caub b { font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #efe8d8; color: #5b4a2e; white-space: nowrap; }
+.pc-caub:hover { border-color: #b4412f; }
+.pc-caub.on { border: 2px solid #b4412f; background: #fff1ea; color: #8e2f20; }
+.pc-caub.on b { background: #b4412f; color: #fff; }
+.pc-caup { display: inline-block; align-self: flex-start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: #b4412f; color: #fff; font-size: .78rem; font-weight: 700; letter-spacing: .01em; }
+.pc-caum label { display: block; margin-top: 10px; }
+.pc-caum input[name="montant"], .pc-caum input[name="note"] { width: 100%; background: #fffdf7; border: 1.5px solid #cdbf9f; }
+.pc-cauon { display: flex; gap: 10px; margin: 12px 0 4px; }
+.pc-cauon label { flex: 1; margin: 0; }
+.pc-cauon input { position: absolute; opacity: 0; pointer-events: none; }
+.pc-cauon span { display: block; text-align: center; padding: 12px; border: 2px solid #cdbf9f; border-radius: 12px; font-weight: 700; font-size: 1.05rem; cursor: pointer; background: #fff; }
+.pc-cauon input:checked + span { border-color: #1d3b2f; background: #1d3b2f; color: #fff; }
+.pc-cauon input[value="oui"]:checked + span { border-color: #b4412f; background: #b4412f; }
+.pc-cauon input:focus-visible + span { outline: 3px solid #c9a56b; outline-offset: 2px; }

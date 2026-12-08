@@ -75,6 +75,21 @@ test('bon de préparation de commande', async () => {
     assert.match(html, /Marcel DURAND/); assert.doesNotMatch(html, /Retour au back-office/);
     assert.equal((await fetch(base + '/preparation/zzzzzzzzzzzzzzzzzzzzzzzz')).status, 404);
     assert.equal((await call('/api/admin/prepa/' + id)).j.bon.envois.length, 1);
+    // « Caution à récupérer » (Jean-Luc, 2026-12-08) : Non par défaut, Oui + montant + note → encadré sur le bon de commande et le bon de livraison, pastille dans la liste
+    assert.doesNotMatch(html, /CAUTION À RÉCUPÉRER/);
+    assert.equal((await call('/api/admin/prepa/' + id)).j.caution, null);
+    const ca = await call('/api/admin/prepa/' + id + '/caution', { method: 'POST', body: { oui: true, montant: '300,50', note: 'Chèque de caution' } });
+    assert.equal(ca.status, 200, JSON.stringify(ca.j));
+    assert.equal(ca.j.caution.montantCents, 30050); assert.equal(ca.j.caution.note, 'Chèque de caution');
+    assert.equal((await call('/api/admin/prepa')).j.devis.find(d => d.devisId === id).caution.oui, true);
+    assert.equal((await call('/api/admin/prepa/' + id)).j.caution.oui, true);
+    for (const q of ['', '?livraison=1']) { const d = (await call('/api/admin/prepa/' + id + '/document' + q)).j; assert.match(d, /CAUTION À RÉCUPÉRER : <b>OUI<\/b>/); assert.match(d, /300,50/); assert.match(d, /Chèque de caution/); }
+    assert.doesNotMatch((await call('/api/admin/prepa/' + id + '/document?recup=1')).j, /CAUTION À RÉCUPÉRER/);
+    assert.match(await (await fetch(base + '/preparation/' + tok + '?livraison=1')).text(), /CAUTION À RÉCUPÉRER/);
+    const cn = (await call('/api/admin/prepa/' + id + '/caution', { method: 'POST', body: { oui: false, montant: '300', note: 'x' } })).j.caution;
+    assert.equal(cn.oui, false); assert.equal(cn.montantCents, 0); assert.equal(cn.note, '');
+    assert.doesNotMatch((await call('/api/admin/prepa/' + id + '/document')).j, /CAUTION À RÉCUPÉRER/);
+    assert.equal((await call('/api/admin/prepa/zzz/caution', { method: 'POST', body: { oui: true } })).status, 404);
     // listes déroulantes : softs et matériel
     assert.ok(g.listes.softs.some(n => /Coca/i.test(n)), JSON.stringify(g.listes.softs));
     assert.ok(g.listes.materiel.some(n => /Bain-marie|chafing/i.test(n)));
