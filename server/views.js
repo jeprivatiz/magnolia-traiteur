@@ -1480,7 +1480,8 @@ function pagePlateaux(c, r) {
   void media;
   /* Jean-Luc (2026-12-01, 2e demande) : la vidéo Adobe Stock qu'il a fournie remplace la photo animée, en plein bandeau */
   const V = '/site/v/plateaux-repas/bandeau-plateaux';
-  const mediaV = `<video poster="${V}.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true" data-autoplay><source src="${V}-tel.mp4" type="video/mp4" media="(max-width: 700px)"><source src="${V}.mp4" type="video/mp4"></video>`;
+  /* ?v= (versionne) : sinon les téléphones gardent l'ancienne vidéo en cache (bandeau changé le 2026-12-08) */
+  const mediaV = `<video poster="${versionne(V + '.jpg')}" autoplay muted loop playsinline preload="auto" aria-hidden="true" data-autoplay><source src="${versionne(V + '-tel.mp4')}" type="video/mp4" media="(max-width: 700px)"><source src="${versionne(V + '.mp4')}" type="video/mp4"></video>`;
   void mediaK;
   /* « À partir de … le plateau » (Jean-Luc, 2026-12-03) : le plus petit prix des plateaux en vente sur la page */
   const prixMin = Math.min(...liste.filter(p => /plateau/i.test(p.unite || '') && +p.prixCents > 0 && !p.rupture).map(p => +p.prixCents)); const prixMinOk = isFinite(prixMin) ? prixMin : 0;
