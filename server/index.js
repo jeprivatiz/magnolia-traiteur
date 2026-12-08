@@ -4068,6 +4068,33 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     res.json({ ok: true });
   }));
 
+  /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : observation écrite ou dictée au clic sur « En discussion » ;
+     la fiche passe « En discussion » (si elle n'y est pas), l'observation va sur la demande (carte du Suivi client) et dans
+     l'historique du client ; si elle parle d'un rappel, la date est lue (IA, sinon lecture simple) et proposée pour l'agenda */
+  A.post('/actions/discussion/:id', sameSite, json, wrap(async (req, res) => {
+    const DISC = require('./discussion');
+    const d = await store.get('demandes/' + req.params.id);
+    if (!d) return res.status(404).json({ error: 'Demande introuvable.' });
+    const texte = s(req.body?.texte, 2000).trim(), par = req.ctx.name || req.ctx.email || '', now = new Date().toISOString();
+    if (!texte && d.statut === 'discussion') return res.status(400).json({ error: 'Écrivez ou dictez où vous en êtes avec le client.' });
+    if (['termine'].includes(d.statut)) return res.status(400).json({ error: 'Cet événement est terminé.' });
+    let x = { ...d, observations: [...(d.observations || []), ...(texte ? [{ id: rid(6), at: now, par, texte }] : [])] };
+    if (d.statut !== 'discussion') x = { ...x, statut: 'discussion', ...(d.statut === 'refuse' ? { reactiveeLe: now, motifRefus: '' } : {}), historique: [...(d.historique || []), { at: now, statut: 'discussion', par }] };
+    x = priseDe(x, par, 'en discussion');
+    await store.set('demandes/' + d.id, x);
+    if (texte && d.clientId) {
+      const c = await store.get('clients/' + d.clientId);
+      if (c) await store.set('clients/' + d.clientId, { ...c, derniereActivite: now, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: '💬 En discussion : ' + texte, par }] });
+    }
+    audit(req.ctx, 'en discussion', 'demandes/' + d.id, texte.slice(0, 80));
+    let rappel = null;
+    if (texte) {
+      if (ia.actif) { try { rappel = DISC.nettoyerRappel(IA.json(await ia.demander(DISC.promptRappel(texte), { effort: 'low', maxTokens: 1500 }))); } catch (e) { log.warn?.('[discussion] IA', e.message); rappel = DISC.lireRappel(texte); } }
+      else rappel = DISC.lireRappel(texte);
+    }
+    res.json({ ok: true, rappel, clientId: d.clientId || '', statut: x.statut });
+  }));
+
   /* ---------- envois groupés : Clients › « Envoyer un e-mail » / « Envoyer un SMS » ----------
      sélection multicritère faite ici (le fichier clients peut compter des dizaines de milliers de fiches),
      rédaction par l'IA, aperçu, envoi d'essai, envoi réel en arrière-plan, une trace par envoi (_campagnes) relue par l'historique client */

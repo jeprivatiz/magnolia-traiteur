@@ -3967,13 +3967,13 @@
     const relC = () => !rel ? '' : !apres ? chronoHtml(rel.at, '', 'run', 'Temps écoulé depuis la dernière relance') : chronoFige(rel.at, fin(rel.at), 'Temps entre la dernière relance et l’étape suivante');
     const relB = h => `<button type="button" class="qs-stb" data-qrel="${o.d.id}" title="Choisir un modèle et envoyer une relance">${h}</button>`;
     out.push(relB(o.late && sent ? etape('warn', 'À relancer', 'depuis ' + (o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'), '!')
-      : o.nRel ? etape('done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !apres ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${d1(Date.parse(rel.at) + DELAI_RELANCE_H * H1)}` : ''), '✓', relC())
-      : rel ? etape('done relok', '✓ Relance notée', d1(rel.at) + ' · ' + rel.how, '✓', relC())
+      : o.nRel ? etape(apres ? 'done' : 'done relok', `✓ Relance ${Math.min(o.nRel, NB_RELANCES)} envoyée`, d1(rel.at) + ' · ' + rel.how + (o.nRel < NB_RELANCES && !apres ? ` · relance ${o.nRel + 1}${o.nRel + 1 === NB_RELANCES ? ' (dernière)' : ''} le ${d1(Date.parse(rel.at) + DELAI_RELANCE_H * H1)}` : ''), '✓', relC())
+      : rel ? etape(apres ? 'done' : 'done relok', '✓ Relance notée', d1(rel.at) + ' · ' + rel.how, '✓', relC())
       : etape(apres ? 'skip' : 'opt', 'Relance', apres ? 'si besoin' : sent ? 'relance 1 le ' + d1(Date.parse(o.envoyeLe) + DELAI_RELANCE_H * H1) : '+ relancer')));
     /* « En discussion » (Jean-Luc, 2026-12-08) : le commercial échange avec le client et lui refait ses devis ;
        un chronomètre tourne depuis le clic, jusqu'à « Accord client » (ou Réservé / Refusé) */
     const parDisc = (o.d.historique || []).filter(x => x.statut === 'discussion').pop()?.par || '';
-    out.push(btnEtape(o, 'discussion', disc ? etape('now disc', 'En discussion', 'depuis le ' + d1(tDisc) + (parDisc ? ' · ' + parDisc : ''), '💬', chronoHtml(tDisc, '', 'disc', 'Temps écoulé depuis le début de la discussion'))
+    out.push(btnEtape(o, 'discussion', disc ? etape('now disc' + (Date.now() - Date.parse(tDisc) > CHRONO_ROUGE_MS ? ' rouge' : ''), 'En discussion', 'depuis le ' + d1(tDisc) + (parDisc ? ' · ' + parDisc : ''), '💬', chronoHtml(tDisc, '', 'disc', 'Temps écoulé depuis le début de la discussion'))
       : decided && tDisc ? etape('done disc', 'En discussion', 'le ' + d1(tDisc), '✓', chronoFige(tDisc, fin(tDisc), 'Durée de la discussion'))
       : etape(decided ? 'skip' : 'opt', 'En discussion', decided ? '—' : '+ en échange avec le client')));
     if (st === 'refuse') out.push(etape('lost', 'Refusé', (o.d.motifRefus ? o.d.motifRefus + ' · ' : 'classé · ') + d1(o.at('refuse')), '✕'));
@@ -3992,7 +3992,7 @@
     if (o.cat === 'ko') return '<span class="qs-tag t-ko">Refusé · classé</span>';
     if (o.cat === 'ok') return `<span class="qs-tag t-ok">${o.d.statut === 'termine' ? 'Terminé' : 'Réservé'}</span>`;
     if (o.cat === 'acc') return '<span class="qs-tag t-acc">En attente d’acompte</span>';
-    if (o.cat === 'disc') { const t = Date.parse(o.at('discussion')); return `<span class="qs-tag t-disc">💬 En discussion${isNaN(t) ? '' : ' · ' + dureeCourte(Date.now() - t)}</span>`; }
+    if (o.cat === 'disc') { const t = Date.parse(o.at('discussion')); return `<span class="qs-tag t-disc${Date.now() - t > CHRONO_ROUGE_MS ? ' rouge' : ''}">💬 En discussion${isNaN(t) ? '' : ' · ' + dureeCourte(Date.now() - t)}</span>`; }
     if (o.late) return `<span class="qs-tag t-late">${o.late >= 48 ? Math.floor(o.late / 24) + ' jours' : o.late + ' h'} sans nouvelles</span>`;
     if (o.cat === 'draft') return `<span class="qs-tag t-draft">Devis à envoyer</span>`;
     return `<span class="qs-tag t-sent">${o.relances.length ? 'Relancé' : 'Envoyé'}</span>`;
@@ -4087,10 +4087,71 @@
         </div>
         <div class="qs-col qs-mt"><small class="qs-lb">${o.main ? 'Devis n° ' + esc(o.main.numero) : 'Estimation du site'}</small>${k4Html(o.main ? chiffres(o.main) : chiffres(o.d, { lignes: lignesDemande(o.d), ttc: o.d.totalEstimeCents }), o.main ? '#/devis/' + o.main.id : '')}</div>
       </div>
-      ${frise(o)}${SV.rsv === o.d.id ? formReserver(o) : ''}${SV.rel?.id === o.d.id ? formRelance(o) : ''}${SV.refus === o.d.id ? formRefus(o) : ''}
+      ${frise(o)}${obsCarte(o)}${SV.rsv === o.d.id ? formReserver(o) : ''}${SV.rel?.id === o.d.id ? formRelance(o) : ''}${SV.refus === o.d.id ? formRefus(o) : ''}
       ${o.late ? `<div class="qs-alert"><b>⚠ Plus de ${o.envoyeLe ? DELAI_RELANCE_H : 24} h sans nouvelles.</b> <span>${o.envoyeLe ? `Rappelez ${esc(first || 'ce client')} ou relancez-le.` : `La demande de ${esc(first || 'ce client')} attend son devis.`}</span><span class="sp"></span>${tel ? `<a class="qs-pill dark" href="tel:${esc(tel)}" data-qappel="${o.d.id}">📞 Appeler</a>` : ''}${o.envoyeLe && c.email ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="mail">✉ Relancer par e-mail</button>` : ''}${o.envoyeLe && tel ? `<button class="qs-pill" type="button" data-qrel="${o.d.id}" data-canal="sms">💬 Relancer par SMS</button>` : ''}${o.envoyeLe ? '' : `<button class="qs-pill dark" type="button" data-qdevis="${o.d.id}">✎ Préparer le devis</button>`}<button class="qs-pill" type="button" data-qfait="${o.d.id}">✓ Relance faite (noter)</button></div>` : ''}
       <div class="qs-foot"><div class="qs-info">${o.d.notes ? `<div class="qs-note">📝 ${esc(String(o.d.notes).slice(0, 140))}</div>` : ''}</div><div class="qs-acts">${o.late ? '' : icons}${['refuse', 'reserve', 'termine'].includes(o.d.statut) ? `<button class="qs-back" type="button" data-qback="${o.d.id}" title="Remettre dans les opportunités en cours">${o.d.statut === 'refuse' ? '↺ Réactiver la fiche' : '↺ Remettre en cours'}</button>` : ''}${o.main && o.main.statut !== 'brouillon' ? `<a class="qs-back" href="/devis/${esc(o.main.token)}" target="_blank" title="Le devis tel que le client le voit">📨 ${o.main.statut === 'accepte' ? 'Devis signé' : 'Devis envoyé'}</a>` : ''}${!o.main && !['refuse', 'termine'].includes(o.d.statut) ? `<button class="qs-back anc-q" type="button" data-qanc="${o.d.id}" title="Créer le devis en reprenant un ancien devis proche">📂 Ancien devis</button>` : ''}${o.d.clientId ? `<a class="qs-back" href="#/clients/${esc(o.d.clientId)}" title="Tout ce qui s’est passé avec ce client">🕘 Historique</a>` : ''}<button class="qs-open" type="button" data-qopen="${o.d.id}">${o.cat === 'draft' ? 'Terminer' : 'Ouvrir'}</button></div></div>
     </article>`;
+  }
+  /* « Où en êtes-vous avec votre client ? » (Jean-Luc, 2026-12-08) : fenêtre ouverte au clic sur « En discussion » ;
+     observation écrite ou dictée (micro 🎤 de la case), puis rappel proposé tout prêt pour l'agenda du commercial */
+  function obsCarte(o) {
+    const l = o.d.observations || []; if (!l.length) return '';
+    const x = l[l.length - 1];
+    return `<button type="button" class="qs-obs" data-qobs="${o.d.id}" title="Voir et ajouter des observations"><span class="qs-obs-i" aria-hidden="true">💬</span><span class="qs-obs-t"><b>${esc(x.texte.length > 180 ? x.texte.slice(0, 180) + '…' : x.texte)}</b><small>${esc(dateH(x.at))}${x.par ? ' · ' + esc(x.par) : ''}${l.length > 1 ? ` · ${l.length} observations` : ''}</small></span><span class="qs-obs-go">+ Ajouter</span></button>`;
+  }
+  const JOUR_LONG = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  function ouvrirDiscussion(x) {
+    const nom = x.d.contact?.nom || 'le client', enCours = x.d.statut === 'discussion', obs = (x.d.observations || []).slice().reverse();
+    const m = document.createElement('div'); m.className = 'modal df-modal disc-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    let fini = false;
+    const fermer = async () => { m.remove(); if (fini) { const [dem, devisL] = await Promise.all([api(A + '/demandes'), api(A + '/devis')]); cache.devisL = devisL; cache.demTout = dem; cache.opps = dem.filter(y => y.type !== 'contact').map(y => opportunite(y, devisL)); suiviDessin(); } };
+    m.innerHTML = `<div class="modal-in disc-in"><div class="bh"><h2>💬 Où en êtes-vous avec ${esc(nom)} ?</h2><button type="button" class="x" data-x aria-label="Fermer">×</button></div>
+      <p class="muted sm">${enCours ? `En discussion depuis le ${esc(dateH(x.at('discussion')))}.` : 'La fiche passe « En discussion » et le chronomètre démarre.'} Écrivez ou dictez avec le micro 🎤 : sur quoi vous discutez, ce que le client veut changer, quand le rappeler.</p>
+      <form class="disc-f"><textarea name="texte" rows="5" maxlength="2000" placeholder="Ex. : J’ai eu le client au téléphone, il est OK sur le devis mais veut du personnel de service. Je le rappelle mardi à 14 h."></textarea>
+        <div class="disc-mic"><button type="button" class="btn ghost disc-mic-b" data-discmic>🎤 Dicter</button><span class="sm disc-mic-m" data-discmsg></span></div>
+        <div class="row"><button class="btn" type="submit">✓ Enregistrer</button><button class="btn ghost" type="button" data-x>Annuler</button>${enCours ? '<span class="disc-sp"></span><button class="btn ghost sm" type="button" data-discsort title="Revenir à l’étape d’avant">↺ Sortir de « En discussion »</button>' : ''}</div></form>
+      <div class="disc-res" hidden></div>
+      ${obs.length ? `<h3 class="disc-h">Observations précédentes</h3><ol class="disc-l">${obs.map(y => `<li><small>${esc(dateH(y.at))}${y.par ? ' · ' + esc(y.par) : ''}</small><p>${esc(y.texte)}</p></li>`).join('')}</ol>` : ''}</div>`;
+    document.body.appendChild(m);
+    const f = $('.disc-f', m), res = $('.disc-res', m);
+    micPour($('[data-discmic]', m), f.texte, $('[data-discmsg]', m));
+    setTimeout(() => f.texte.focus(), 60);
+    const propo = (rap, texte) => {
+      const r = rap || { date: '', heure: '', type: 'appel' };
+      res.hidden = false;
+      res.innerHTML = `<p class="disc-ok">✓ Observation enregistrée${enCours ? '' : ' · la fiche est « En discussion »'}.</p>
+        <div class="disc-rdv"><b>${rap ? `📅 Rappel à prévoir : ${esc(JOUR_LONG(r.date))}${r.heure ? ' à ' + esc(r.heure.replace(':', ' h ')) : ''}` : '📅 Programmer un rappel ?'}</b>
+          <span class="muted sm">${rap ? 'Vérifiez puis ajoutez-le à votre agenda : vous aurez les rappels SMS 24 h, 4 h et 1 h avant.' : 'Aucune date de rappel dans votre note. Vous pouvez en choisir une.'}</span>
+          <div class="disc-rdv-g"><label>Date<input type="date" name="date" value="${esc(r.date)}"></label><label>Heure<input type="time" name="heure" value="${esc(r.heure || (rap ? '10:00' : ''))}"></label>
+            <label>Type<select name="type"><option value="appel"${r.type !== 'visio' ? ' selected' : ''}>📞 Appel</option><option value="visio"${r.type === 'visio' ? ' selected' : ''}>🎥 Visio</option></select></label></div>
+          <div class="row"><button class="btn" type="button" data-discrdv>✓ Ajouter à mon agenda</button><button class="btn ghost" type="button" data-x>${rap ? 'Non merci' : 'Fermer'}</button></div></div>`;
+      res.dataset.motif = r.motif || texte.slice(0, 200);
+      f.hidden = true;
+    };
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const texte = f.texte.value.trim();
+      if (!texte && enCours) return toast('Écrivez ou dictez où vous en êtes avec le client.', true);
+      const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = texte ? 'Lecture de la note…' : 'Enregistrement…';
+      try {
+        const r = await api(`${A}/actions/discussion/${x.d.id}`, { method: 'POST', body: { texte } }); fini = true;
+        if (!texte) { toast('Étape : En discussion'); return fermer(); }
+        res.dataset.client = r.clientId || ''; propo(r.rappel, texte);
+      } catch (err) { b.disabled = false; b.textContent = '✓ Enregistrer'; toast(err.message, true); }
+    });
+    m.addEventListener('click', async e => {
+      if (e.target === m || e.target.closest('[data-x]')) return fermer();
+      if (e.target.closest('[data-discsort]')) { m.remove(); const avant = x.relances.length ? 'relance' : x.envoyeLe ? 'devis_envoye' : 'demande'; return majDemande(x.d.id, d => ({ ...d, statut: avant }), 'Étape : ' + STATUTS[avant]); }
+      const go = e.target.closest('[data-discrdv]'); if (!go) return;
+      const date = $('[name=date]', res).value, heure = $('[name=heure]', res).value, type = $('[name=type]', res).value;
+      if (!date || !heure) return toast('Choisissez la date et l’heure du rappel.', true);
+      if (!res.dataset.client) return toast('Cette demande n’a pas de fiche client.', true);
+      go.disabled = true; go.textContent = 'Ajout…';
+      try {
+        await api(`${A}/actions/rdv-client/${res.dataset.client}`, { method: 'POST', body: { type, date, heure, commerciaux: [session.nom || x.com].filter(Boolean), motif: 'En discussion : ' + res.dataset.motif } });
+        toast(`${type === 'visio' ? 'Visio' : 'Rappel'} ajouté à votre agenda : ${JOUR_LONG(date)} à ${heure.replace(':', ' h ')}.`); fermer();
+      } catch (err) { go.disabled = false; go.textContent = '✓ Ajouter à mon agenda'; toast(err.message, true); }
+    });
   }
   async function majDemande(id, f, msg) {
     const d = await api(`${A}/demandes/${id}`);
@@ -4197,6 +4258,7 @@
       if (t?.dataset.refx != null) { SV.refus = null; return suiviDessin(); }
       if (t?.dataset.refm != null) { const f = t.closest('form'); f.querySelectorAll('[data-refm]').forEach(b => b.classList.toggle('on', b === t)); f.motif.value = t.dataset.refm; const au = f.querySelector('.qs-ref-autre'); au.hidden = t.dataset.refm !== ''; if (!au.hidden) au.querySelector('input').focus(); f.querySelector('[type=submit]').disabled = t.dataset.refm === ''; return; }
       if (e.target.closest('.qs-rsv')) return;
+      if (t?.dataset.qstep === 'discussion' || t?.dataset.qobs) { const x = o(t.dataset.q || t.dataset.qobs); if (x) ouvrirDiscussion(x); return; }
       if (t?.dataset.qstep === 'refuse') { SV.rel = null; SV.rsv = null; SV.refus = SV.refus === t.dataset.q ? null : t.dataset.q; suiviDessin(); $(`[data-refform="${t.dataset.q}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
       if (t?.dataset.qmotif != null) { SV.motif = SV.motif === t.dataset.qmotif ? '' : t.dataset.qmotif; return suiviDessin(); }
       if (t?.dataset.qstep === 'reserve' && !['reserve', 'termine'].includes(o(t.dataset.q)?.d.statut)) {

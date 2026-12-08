@@ -49,6 +49,16 @@ test('étape « En discussion » : statistiques, historique, devis renvoyé', as
     const h = (await call('/api/admin/actions/historique-client/' + d.clientId)).j;
     assert.ok(h.events.some(e => /Étape : En discussion/.test(e.titre || e.texte || e.quoi || JSON.stringify(e))));
 
+    /* « Où en êtes-vous avec votre client ? » : observation + rappel proposé */
+    const ob = (await call('/api/admin/actions/discussion/' + d.id, { method: 'POST', body: { texte: 'Il est OK sur le devis, je le rappelle demain à 14h' } })).j;
+    assert.equal(ob.ok, true); assert.equal(ob.statut, 'discussion');
+    assert.equal(ob.rappel.heure, '14:00'); assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(ob.rappel.date));
+    assert.equal((await de()).observations.at(-1).texte, 'Il est OK sur le devis, je le rappelle demain à 14h');
+    const h2 = (await call('/api/admin/actions/historique-client/' + d.clientId)).j;
+    assert.ok(JSON.stringify(h2.events).includes('En discussion : Il est OK sur le devis'));
+    assert.equal((await call('/api/admin/actions/rdv-client/' + d.clientId, { method: 'POST', body: { type: 'appel', date: ob.rappel.date, heure: ob.rappel.heure, commerciaux: ['Liam Bernard'], motif: 'En discussion' } })).status, 200);
+    assert.equal((await call('/api/admin/actions/discussion/' + d.id, { method: 'POST', body: { texte: '' } })).status, 400, 'déjà en discussion : une note est demandée');
+
     /* accord du client : la discussion s'arrête */
     await call('/api/admin/demandes/' + d.id, { method: 'PUT', body: { ...(await de()), statut: 'accord' } });
     assert.equal((await de()).statut, 'accord');
@@ -73,4 +83,13 @@ test('le back-office connaît l’étape « En discussion » et ses compteurs', 
   assert.match(js, /data-qstep="\$\{k\}"/);
   assert.match(js, /btnEtape\(o, 'discussion'/);
   assert.match(js, /chronoFige/);
+});
+
+test('lecture de la date de rappel dans une note dictée', () => {
+  const D = require('../server/discussion'), now = Date.parse('2026-12-08T09:30:00Z'); /* mardi */
+  assert.deepEqual(D.lireRappel('J’ai eu le client ce matin à 10h, il est OK, je le rappelle mardi à 14h', now), { date: '2026-12-15', heure: '14:00', type: 'appel' });
+  assert.deepEqual(D.lireRappel('rappeler demain 9h30', now), { date: '2026-12-09', heure: '09:30', type: 'appel' });
+  assert.deepEqual(D.lireRappel('visio le 15 décembre à 15 h', now), { date: '2026-12-15', heure: '15:00', type: 'visio' });
+  assert.equal(D.lireRappel('il réfléchit, on en reparle', now), null);
+  assert.equal(D.nettoyerRappel({ rappel: true, date: '2026-12-01', heure: '10:00' }, now), null, 'date passée');
 });
