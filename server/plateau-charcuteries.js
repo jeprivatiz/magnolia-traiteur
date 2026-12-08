@@ -219,3 +219,14 @@ async function kyotoDesserts(store) {
   return !!p;
 }
 module.exports.kyotoDesserts = kyotoDesserts;
+
+/* Texte Google (seoDescription) du Saveurs de Beyrouth : encore « 27,90 € » après le passage à 22,90 € (2026-12-08). Une fois. */
+async function beyrouthSeo(store) {
+  if (await store.get('_migr/beyrouthSeo')) return false;
+  const id = 'plateau-repas-saveurs-de-beyrouth', p = await store.get('produits/' + id);
+  const ok = p && typeof p.seoDescription === 'string' && p.seoDescription.includes('27,90 €');
+  if (ok) await store.set('produits/' + id, { ...p, seoDescription: p.seoDescription.replace(/27,90 €/g, '22,90 €'), updatedAt: new Date().toISOString() });
+  await store.set('_migr/beyrouthSeo', { at: new Date().toISOString() });
+  return !!ok;
+}
+module.exports.beyrouthSeo = beyrouthSeo;
