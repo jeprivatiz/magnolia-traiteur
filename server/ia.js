@@ -67,10 +67,10 @@ function json(t) {
 const str = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
 const euro = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
 
-function promptFiche(texte, evenements, aujourdhui) {
+function promptFiche(texte, evenements, aujourdhui, sources = []) {
   return `Tu aides l'équipe de Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette, livraison 7 j/7 à Paris et dans toute l'Île-de-France) à créer une fiche client à partir de notes prises au téléphone. Aujourd'hui : ${aujourdhui}.
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour, avec ces clés (chaîne vide ou null si l'info n'est pas donnée, n'invente rien) :
-{"prenom":"","nom":"","tel":"","email":"","societe":"","type":une valeur EXACTE de ${JSON.stringify(evenements)} ou "","date":"AAAA-MM-JJ (date de l'événement ; si l'année manque, la prochaine occurrence)","horaire":"heure de livraison ou de début, ex. 19 h","invites":nombre d'invités,"cp":"code postal du lieu de livraison (5 chiffres)","ville":"ville de livraison","adresse":"adresse de livraison","serveurs":nombre de serveurs ou maîtres d'hôtel demandés (0 si rien),"heures":nombre d'heures de service (0 si rien),"vaisselle":"petit" (vaisselle jetable éco-responsable) ou "grand" (vaisselle en dur, nappage) ou "","budget":budget TTC en euros (nombre) ou null,"notes":"autres précisions utiles pour le devis (allergies, régimes, horaires, accès…)"}
+{"prenom":"","nom":"","tel":"","email":"","societe":"","type":une valeur EXACTE de ${JSON.stringify(evenements)} ou "","date":"AAAA-MM-JJ (date de l'événement ; si l'année manque, la prochaine occurrence)","horaire":"heure de livraison ou de début, ex. 19 h","invites":nombre d'invités,"cp":"code postal du lieu de livraison (5 chiffres)","ville":"ville de livraison","adresse":"adresse de livraison","serveurs":nombre de serveurs ou maîtres d'hôtel demandés (0 si rien),"heures":nombre d'heures de service (0 si rien),"vaisselle":"petit" (vaisselle jetable éco-responsable) ou "grand" (vaisselle en dur, nappage) ou "","budget":budget TTC en euros (nombre) ou null,"source":${sources.length ? `par où le client nous a connus : une valeur EXACTE de ${JSON.stringify(sources)} ou ""` : '""'},"lieu":"nom de la salle ou du lieu de réception s'il est donné (ex. une salle à privatiser), sinon \"\"","notes":"autres précisions utiles pour le devis (allergies, régimes, horaires, accès…)"}
 
 Notes du commercial :
 """${String(texte).slice(0, 6000)}"""`;
@@ -116,14 +116,15 @@ ${compact.texte}`;
 }
 
 /* fiche lue par l'IA → valeurs propres et sûres */
-function nettoyerFiche(j, evenements) {
+function nettoyerFiche(j, evenements, sources = []) {
   const n = v => Math.max(0, Math.round(+v || 0));
+  const src = sources.find(x => x.toLowerCase() === str(j.source, 60).toLowerCase()) || '';
   return {
     prenom: str(j.prenom, 60), nom: str(j.nom, 80), tel: str(j.tel, 30), email: str(j.email, 160).toLowerCase(), societe: str(j.societe, 120),
     type: evenements.includes(j.type) ? j.type : '', date: /^\d{4}-\d{2}-\d{2}$/.test(str(j.date)) ? str(j.date) : '', horaire: str(j.horaire, 60),
     invites: Math.min(10000, n(j.invites)) || '', cp: /^\d{5}$/.test(str(j.cp)) ? str(j.cp) : '', ville: str(j.ville, 80), adresse: str(j.adresse, 200),
     serveurs: Math.min(50, n(j.serveurs)) || '', heures: Math.min(24, n(j.heures)) || '', vaisselle: ['petit', 'grand'].includes(j.vaisselle) ? j.vaisselle : '',
-    budget: n(j.budget) || '', notes: str(j.notes, 1500),
+    budget: n(j.budget) || '', notes: str(j.notes, 1500), source: src, lieu: str(j.lieu, 120),
   };
 }
 
