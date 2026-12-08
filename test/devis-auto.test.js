@@ -88,6 +88,13 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.ok(ra.messages.some(m => m.kind === 'sms' && /votre devis/.test(m.texte)), 'SMS du devis');
     assert.ok(!ra.messages.some(m => /envoyé par l’IA à Alice/.test(m.sujet || '')), 'pas les alertes de l’équipe');
     assert.equal(ra.devis[0].token, va.token);
+    /* une 2e demande du même client : la 1re ne montre que ses propres envois (Jean-Luc, 2026-12-08) */
+    assert.equal((await envoyer('Alice Complete', { invites: 50 })).j.devisEnvoye, true);
+    const ra2 = (await call('/api/admin/actions/messages-client/' + a.id)).j;
+    assert.deepEqual(ra2.messages.map(m => m.at), ra.messages.map(m => m.at), 'pas les envois de l’autre demande');
+    const a2b = (await call('/api/admin/demandes')).j.find(d => d.contact.nom.startsWith('Alice') && d.id !== a.id);
+    const rx = (await call('/api/admin/actions/messages-client/' + a2b.id)).j;
+    assert.ok(rx.messages.length >= 2 && rx.messages.every(m => !m.html || !m.html.includes(va.token)), 'la 2e ne montre pas le devis de la 1re');
     const rb = (await call('/api/admin/actions/messages-client/' + b.id)).j;
     assert.ok(rb.messages.some(m => m.kind === 'email' && /revient vers vous/.test(m.html)), 'accusé de réception');
 
