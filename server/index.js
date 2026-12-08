@@ -1524,7 +1524,7 @@ async function createApp(opts = {}) {
   }
   const etatEnvoi = r => r?.error ? { statut: 'erreur', erreur: String(r.error).slice(0, 200) } : r?.skipped ? { statut: 'erreur', erreur: r.skipped } : r?.test ? { statut: 'test' } : { statut: 'envoye' };
   /* envois de la règle : au client (sauf si son devis est déjà parti tout seul) et à l'équipe ; rend les personnes prévenues */
-  async function gaEnvoyer(demande, auto, choix, { lien = '' } = {}) {
+  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '' } = {}) {
     const prevenus = [];
     if (!choix?.regle) return prevenus;
     const R = (await cat.get()).reglages, C = choix.conf, rg = choix.regle;
@@ -1542,7 +1542,7 @@ async function createApp(opts = {}) {
       const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
       const texte = GA.remplir(e.message, v).trim();
       for (const x of GA.destinataires(e, ROUT.annuaire(R, users))) {
-        if (x.tel) { const r = await brevo.sendSms({ to: x.tel, content: `${texte} ${lienDemande}`, lien: false }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'sms', a: x.tel, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'sms:' + GA.cleTel(x.tel), nom: x.nom, tel: x.tel }); }
+        if (x.tel) { const r = await brevo.sendSms({ to: x.tel, content: `${texte} ${lienSms || lienDemande}`, lien: false }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'sms', a: x.tel, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'sms:' + GA.cleTel(x.tel), nom: x.nom, tel: x.tel }); }
         if (x.email) { const r = await brevo.sendEmail({ to: x.email, name: x.nom, subject: texte.slice(0, 150), html: `<p>${esc(texte)}</p><p><a href="${lienDemande}">Ouvrir la demande dans le back-office</a></p><p style="color:#7a6a4f;font-size:12px">Alerte de la règle « ${esc(rg.nom)} » (Back-office › Gestion des alertes).</p>`, text: texte + '\n' + lienDemande }).catch(er => ({ error: er.message })); notes.push({ ...base, pour: 'equipe', canal: 'email', a: x.email, nom: x.nom, ...etatEnvoi(r) }); prevenus.push({ cle: 'email:' + x.email.toLowerCase(), nom: x.nom }); }
       }
     }
@@ -1558,7 +1558,7 @@ async function createApp(opts = {}) {
     const prevenus = await gaEnvoyer(demande, auto, await gaChoix(demande, auto).catch(() => null), opts).catch(e => { log.error?.('[gestion des alertes]', e); return []; });
     const deja = new Set(prevenus.map(x => x.cle));
     const lienBo = `${SITE}/admin#/demandes/${demande.id}`;
-    const smsTxt = `${sms || sujet} ${lienBo}`;
+    const smsTxt = `${sms || sujet} ${opts.lienSms || lienBo}`; /* devis parti tout seul : lien de la page devis du client (Jean-Luc, 2026-12-08) */
     for (const x of r.destinataires) {
       if (deja.has('sms:' + GA.cleTel(x.tel))) x.canaux = x.canaux.filter(c => c !== 'sms');
       if (x.email && deja.has('email:' + x.email.toLowerCase())) x.canaux = x.canaux.filter(c => c !== 'email');
@@ -3483,12 +3483,12 @@ async function createApp(opts = {}) {
     const ct = demande.contact || {}, e = demande.evenement || {};
     const routage = await alerterDemande(demande, { envoye: true, ttcCents }, `✨ Devis ${d.numero} envoyé par l’IA à ${ct.nom} : à rappeler`,
       `<p>La demande <b>${esc(demande.ref)}</b> était complète : l’IA a créé le devis <b>${esc(d.numero)}</b> (${euros(ttcCents)} TTC) et l’a envoyé tout de suite au client, par e-mail${cl.tel ? ' et SMS' : ''}.</p><p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${esc(ct.societe || '')} · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités · ${esc([e.cp, e.ville].filter(Boolean).join(' '))}</p>${demande.message ? `<p>Message du client : « ${esc(demande.message)} »</p>` : ''}<p><a href="${SITE}/admin#/devis/${id}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
-      `Magnolia : devis ${d.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}`).catch(() => null);
+      `Magnolia : devis ${d.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, { lienSms: lien }).catch(() => null);
     /* SMS d'avertissement (Jean-Luc, 2026-11-25) : chaque devis parti tout seul est signalé à ce numéro (modifiable dans Demandes de devis) */
     const deja = new Set((routage?.destinataires || []).filter(x => x.canaux.includes('sms')).map(x => String(x.tel).replace(/\D/g, '').slice(-9)).filter(Boolean));
     for (const t of String(R.devisAutoSms ?? DEVIS_AUTO_SMS).split(/[,;]+/).map(x => x.trim()).filter(Boolean)) {
       if (deja.has(t.replace(/\D/g, '').slice(-9))) continue; /* déjà prévenu par les alertes de l'équipe */
-      await brevo.sendSms({ to: t, lien: false, content: `Magnolia Traiteur : demande de devis reçue sur le site, devis envoyé par l'IA. ${ct.nom}, ${euros(ttcCents)} TTC, ${e.invites} pers. le ${dateFr(e.date)}. Tél. client : ${ct.tel}` }).catch(() => {});
+      await brevo.sendSms({ to: t, lien: false, content: `Magnolia Traiteur : demande de devis reçue sur le site, devis envoyé par l'IA. ${ct.nom}, ${euros(ttcCents)} TTC, ${e.invites} pers. le ${dateFr(e.date)}. Tél. client : ${ct.tel}. Devis : ${lien}` }).catch(() => {});
     }
     /* la demande RESTE dans « Demandes de devis » (« devis rempli correctement, envoyé automatiquement ») jusqu'à ce qu'un commercial
        clique « Je prends ce client » : elle passe alors dans son Suivi client (Jean-Luc, 2026-12-01) */
