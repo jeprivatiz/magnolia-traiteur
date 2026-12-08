@@ -4604,3 +4604,10 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .rz .rz-et { display: grid; gap: 12px; padding-left: 20px; margin: 14px 0 6px; }
 .rz .rz-et input[data-rzmot] { max-width: 220px; background: #fff; border: 1.5px solid #c9b98f; }
 .rz h3 { margin: 10px 0 4px; font-size: 15px; }
+/* « Voir ce que le client a reçu » (Demandes de devis) */
+.rc-m { max-height: 92vh; overflow: auto; }
+.rc-l { display: grid; gap: 16px; margin: 8px 0 12px; }
+.rc-i { background: #f7f2e7; border: 1px solid #e6dcc6; border-radius: 12px; padding: 10px 12px; }
+.rc-h { font-size: 13px; margin-bottom: 6px; }
+.rc-i .apm-f { height: min(70vh, 640px); }
+.rc-m .btn { white-space: normal; max-width: 100%; }
