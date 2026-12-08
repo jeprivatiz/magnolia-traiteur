@@ -1385,7 +1385,7 @@ const LP_PLATEAUX = {
     ['🚚', 'Livraison offerte', 'Dès 3 plateaux ou 100 € de commande autour de Villebon : Massy, Palaiseau, Saclay, Courtabœuf, Les Ulis, Orsay…'],
     ['⏰', 'Commande la veille avant midi', 'Une réunion demain ? Commandez avant midi : vos plateaux sont livrés le lendemain matin.'],
     ['🕙', 'Livré entre 10 h et 12 h', 'Vous choisissez votre créneau : 10 h – 11 h ou 11 h – 12 h. Livraison en caisses frigorifiques pour garder la fraîcheur.'],
-    ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain, chacun dans son bol kraft : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes.'],
+    ['🥗', 'Un vrai repas complet', 'Entrée, plat, fromage, dessert et pain, chacun dans son bol kraft : plateaux froids prêts à déguster, ou plat chaud à réchauffer 2 minutes au micro-ondes, en remuant à mi-chauffe.'],
     /* Jean-Luc (2026-12-02) : à la place de la caisse réfrigérée, montrer qu'il n'y a pas que du français */
     ['🌍', 'Le tour du monde à midi', 'Pas que du français : chinois, libanais, antillais, indien… Changez de saveurs chaque jour avec nos plateaux du monde.'],
     ['🎁', 'Micro-ondes offert', 'Après 5 commandes, nous vous prêtons un micro-ondes, gratuitement, tant que vous commandez ; repris après 3 mois sans commande.'],
@@ -1411,7 +1411,7 @@ const LP_PLATEAUX = {
     ['Quand faut-il commander ?', 'La veille avant midi, pour une livraison le lendemain matin. Pour un grand nombre de plateaux ou un séminaire, prévenez-nous quelques jours avant : nous nous organisons.'],
     ['Livrez-vous le week-end ?', 'Nous livrons du lundi au samedi, pas le dimanche. Le samedi, seulement nos plateaux du monde (chinois, indien, libanais, antillais, espagnol et japonais) et notre plateau de fruits de mer. Les autres plateaux français, dont le plateau du jour, sont livrés du lundi au vendredi.'],
     ['À quelle heure sont livrés les plateaux ?', 'Le matin, dans le créneau que vous choisissez à la commande : entre 10 h et 11 h, ou entre 11 h et 12 h. Ils voyagent en caisses frigorifiques ; gardez-les ensuite au frais jusqu’au déjeuner.'],
-    ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, dans son bol kraft, couvercle retiré.'],
+    ['Les plateaux sont-ils livrés froids ?', 'Oui : tous nos plateaux sont livrés froids, le matin, au frais, en caisses frigorifiques. Les plateaux froids sont prêts à déguster ; les plateaux à réchauffer ont un plat à passer 2 minutes au micro-ondes, dans son bol kraft, couvercle retiré, en remuant à mi-chauffe.'],
     ['Comment sont présentés les plateaux ?', 'Chaque plat a son bol kraft à couvercle transparent : l’entrée en bol de 500 ml, la viande ou le poisson en 500 ml, l’accompagnement en 750 ml, et le dessert dans une barquette kraft. Nous vous livrons le tout avec couverts, serviette, condiments et la carte du menu. Un vrai repas, loin du plateau de cantine.'],
     ['Y a-t-il un minimum de commande ?', 'La livraison se fait dès 3 plateaux ou 100 € de commande. Vous pouvez mélanger les plateaux comme vous le souhaitez.'],
     ['La boisson et le pain sont-ils compris ?', 'Le petit pain individuel est compris dans chaque plateau. Les boissons sont en supplément : 1,50 € TTC les boissons sans alcool (Coca-Cola, Coca-Cola Zéro, Evian, San Pellegrino, jus d’orange), 1 € TTC la bière Heineken et 2 € TTC la bière chinoise Tsingtao, avec nos plateaux chinois (Jardin de Canton et Panier de Bambou). Un petit pain de plus : 1 € TTC.'],
@@ -1514,6 +1514,11 @@ function pagePlateaux(c, r) {
   const iJ = sections.findIndex(x => x[0] === 'plateaux-jour'), iF = sections.findIndex(x => x[0] === 'plateaux-froids');
   if (iJ >= 0 && iF >= 0) { sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', [...sections[iJ][2], ...sections[iF][2]], ' ']; sections.splice(iF, 1); }
   else if (iJ >= 0) sections[iJ] = ['plateaux-jour', 'Nos plateaux repas', sections[iJ][2], ' '];
+  /* plateau de fruits de mer pour 2 : avec les coffrets à partager, pas dans les plateaux individuels (Jean-Luc, 2026-12-08) */
+  const aPart = [];
+  for (const sx of sections) { const garde = []; for (const p of sx[2]) (CMDP_V.aPartager(p) ? aPart : garde).push(p); sx[2] = garde; }
+  for (let i = sections.length - 1; i >= 0; i--) if (!sections[i][2].length) sections.splice(i, 1);
+  coffrets.unshift(...aPart);
   if (coffrets.length) sections.push(['coffrets-a-partager', 'Nos coffrets à partager', coffrets, 'Pour un déjeuner convivial à plusieurs, en réunion ou en séminaire : nos coffrets et plateaux à partager, prêts à poser au centre de la table.']);
   /* Filtre des plateaux (Jean-Luc, 2026-12-02 puis 2026-12-03) : petits boutons à droite de la mention « barquettes micro-ondables » :
      Tous / À réchauffer / Prêt à déguster / Halal / Végétarien, combinables (ex. À réchauffer + Halal). Champs `temperature`, `halal`
@@ -1606,7 +1611,7 @@ function bolsKraftHtml(tel, R, ancre) {
   <div class="lbk-t"><p class="eyebrow">Fini le plateau de cantine</p><h2>Chaque plat dans son bol kraft</h2>
     <p>Dans nos plateaux repas, chaque plat a son propre bol kraft, fermé par un couvercle transparent, pour voir tout de suite ce qu’il y a dedans. Rien ne se mélange, tout reste beau jusqu’au déjeuner.</p>
     <ul class="lbk-l">${BOLS_KRAFT.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('')}</ul>
-    <p>Nous vous livrons vos plateaux avec couverts, serviettes, condiments et la carte du menu. Les plats à réchauffer passent 2 minutes au micro-ondes, dans leur bol, couvercle retiré.</p>
+    <p>Nous vous livrons vos plateaux avec couverts, serviettes, condiments et la carte du menu. Les plats à réchauffer passent 2 minutes au micro-ondes, dans leur bol, couvercle retiré, en remuant à mi-chauffe.</p>
     <div class="row"><a class="btn btn-vert" href="${ancre}">Choisir mes plateaux</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div>
 </section>`;
 }
@@ -1827,7 +1832,7 @@ function produit(c, p, { avecPlateaux = false } = {}) {
     ${photos.length + (p.video ? 1 : 0) > 1 ? `<div class="gal-th">${p.video ? `<button type="button" data-gal-go="0" class="on vid">${icon.play}</button>` : ''}${photos.map((ph, i) => `<button type="button" data-gal-go="${i + (p.video ? 1 : 0)}"${!i && !p.video ? ' class="on"' : ''}><img src="${esc(ph.src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;
   const sections = (p.sections || []).map(s => `<section class="compo"><h2>${esc(s.titre || '')}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${(s.items || []).length ? `<ul class="items">${s.items.map(it => `<li>${esc(avecPortion(it))}</li>`).join('')}</ul>` : ''}${(s.paragraphes || []).map(t => `<p>${esc(t)}</p>`).join('')}${s.apres ? `<p class="note">${esc(s.apres)}</p>` : ''}</section>`).join('');
-  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, ...(stk ? { stock: stk.restants } : {}), delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
+  const conf = { slug: p.slug, titre: p.titre, prixCents: p.prixCents, unite: p.unite, min: p.min || 1, ...(stk ? { stock: stk.restants } : {}), delai: p.delaiCommande || '', minCmd: p.minCommandeCents || (avecPlateaux ? CMDP.MIN_CMD_COFFRETS : 0), ...(avecPlateaux ? { avecPl: true } : {}), ...(CMDP.aPartager(p) ? { partage: true } : {}), minSpe: p.minCommandeSpeCents || 0, speNom: p.minCommandeSpeCents ? (p.minCommandeSpeNom || '') : '', groupes: (p.groupes || []).map(g => ({ ...g, options: (g.options || []).map(({ coutCents, ...o }) => o) })) /* prix d'achat des options : jamais envoyé au navigateur du client */, variantes: p.variantes || [], regles: avecPlateaux ? { ...(p.regles || {}), personnel: false, packs: false } /* pas de personnel ni de pack dans une commande de plateaux */ : p.regles || {}, photo: photos[0]?.src || p.video?.poster || '', rubrique: r.nom, prixAffiche: p.prixAffiche || null, propositions: propositionsDe(c, p, ctxPl) };
   const body = `
 <section class="wrap fiche">
   ${rPl ? crumbs([['La boutique', '/boutique'], [rPl.nom, '/' + rPl.slug + '#coffrets-a-partager'], [titreTexte(p.titre)]]) : crumbs([['La boutique', '/boutique'], [r.nom, '/' + r.slug], ...(() => { const x = sousVisibles(c.rubriques.find(y => y.slug === p.rubrique)).find(y => y.slug === p.sous); return x ? [[x.nom, `/${p.rubrique}/${x.slug}`]] : []; })(), [titreTexte(p.titre)]])}

@@ -34,7 +34,7 @@ test('commande de plateaux repas : commande validée, page de règlement, cuisin
     /* deux plateaux antillais tout composés (2026-12-03) : l'ancien à composer masqué, gardé, son adresse mène au nouveau */
     assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').statut, 'masque'); assert.equal(c.bySlug.get('plateau-repas-soleil-des-iles').redirigeVers, '/plateaux-repas/plateau-repas-soleil-accras');
     for (const sl of ['plateau-repas-soleil-accras', 'plateau-repas-case-creole']) { const x = c.bySlug.get(sl); assert.equal(x.prixCents, 2390); assert.ok(!(x.groupes || []).some(g => ['entree', 'plat', 'dessert'].includes(g.id)), 'sans choix : ' + sl); }
-    assert.ok(!c.bySlug.get('plateau-repas-case-creole').allergenes.includes('Poissons'));
+    assert.ok(c.bySlug.get('plateau-repas-case-creole').allergenes.includes('Poissons'), 'accras de morue à la place des boudins (2026-12-08)');
     /* 2026-12-03 : plateau Marché créole (rougail saucisse) ; plateau à composer : « 2 samoussas » retiré, poulet boucané ajouté, photos des choix */
     assert.equal(c.bySlug.get('plateau-repas-marche-creole').prixCents, 2390);
     for (const sl of ['plateau-repas-case-creole', 'plateau-repas-marche-creole']) assert.ok(!c.bySlug.get(sl).photos.some(x => /gateau-a-lananas/.test(x.src)), 'pas de gâteau entier : ' + sl); { const ph = c.bySlug.get('plateau-repas-case-creole').photos.map(x => x.src); assert.equal(ph[0], '/site/c/antilles-vraies/colombo-poulet-2.webp'); assert.ok(!ph.some(x => /ananas|gateau|2-boudins/.test(x)), 'Case créole : ni gâteau ni retouche'); }

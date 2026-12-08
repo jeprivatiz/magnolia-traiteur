@@ -65,7 +65,7 @@ test('vignette, page et fiches des plateaux repas ; masquer puis réafficher', a
       assert.ok(!x.sousPhoto.some(l => /Tsingtao|boisson comprise/i.test(l))); assert.ok(x.sousPhoto.some(l => /pita/.test(l)) && x.sousPhoto.some(l => /houmous et taboulé/.test(l)));
       assert.ok(x.allergenes.includes('Sésame') && x.allergenes.includes('Gluten')); assert.ok(x.photos.concat(x.photosOrigine).every(ph => fs.existsSync(path.join(__dirname, '..', 'public', ph.src)))); assert.match(x.photos[0].src, /\/bols-kraft\//, 'photo en bol kraft (2026-12-07)'); }
     { const x = c.bySlug.get('plateau-repas-palais-de-jaipur'); assert.deepEqual(x.groupes.map(g => g.id), ['entree', 'plat', 'accompagnement', 'dessert', 'boisson', 'alcool', 'pain', 'sac']); assert.deepEqual(x.groupes.slice(0, 4).map(g => g.options.length), [3, 2, 3, 3], 'riz pulao ajouté (2026-12-03)'); assert.equal(x.coutCents, 3141 - 275, "prix d’achat réel du plateau le plus cher (2026-12-07)"); assert.ok(!x.sousPhoto.some(l => /Tsingtao|boisson comprise/i.test(l))); }
-    { const b = c.bySlug.get('plateau-repas-bistrot-du-chef'); assert.equal(b.coutCents, 1374); assert.ok(b.chaud); assert.match(b.extrait, /^À réchauffer 2 min au micro-ondes/); assert.deepEqual(b.groupes.map(g => g.id), ['boisson', 'alcool', 'pain', 'sac']); assert.ok(b.photos.every(x => fs.existsSync(path.join(__dirname, '..', 'public', x.src)))); }
+    { const b = c.bySlug.get('plateau-repas-bistrot-du-chef'); assert.equal(b.coutCents, 1374); assert.ok(b.chaud); assert.match(b.extrait, /^À réchauffer 2 min(utes)? au micro-ondes/); assert.deepEqual(b.groupes.map(g => g.id), ['boisson', 'alcool', 'pain', 'sac']); assert.ok(b.photos.every(x => fs.existsSync(path.join(__dirname, '..', 'public', x.src)))); }
     for (const s of INC) { const x = c.bySlug.get(s); assert.equal(x.statut, 'visible'); assert.ok(!x.redirigeVers); assert.equal(x.rangement, 'plateaux-jour'); assert.match(x.titre, /^Plateau (de )?[A-Z]/); assert.doesNotMatch(x.titre, /Plateau repas/); assert.equal(x.prixCents, { 'plateau-repas-bistrot-du-chef': 2390, 'plateau-repas-palais-de-jaipur': 4090, 'plateau-repas-saveurs-de-beyrouth': 2890, 'plateau-repas-fiesta-de-valence': 1990, 'plateau-repas-fleur-de-kyoto': 2890, 'plateau-repas-pause-lotus': 2290 }[x.slug] || 2390); }
     assert.equal(c.bySlug.get('plateau-repas-tradition-francaise').statut, 'masque');
     for (const sl of INC.filter(x => x !== 'plateau-repas-fleur-de-kyoto')) assert.ok(c.bySlug.get(sl).sousPhoto.some(l => l.includes(PRm.MENTION_MICRO_ONDES)), 'mention micro-ondes : ' + sl);
@@ -250,7 +250,8 @@ test('plateau de fruits de mer pour 2 : fiche, prix, section, livré le samedi',
     assert.match(CMDP.regleJour('2026-12-06', [p]), /dimanche/);
     assert.match(CMDP.regleJour('2026-12-05', [c.bySlug.get('plateau-repas-riviera')]), /samedi/);
     const page = await (await fetch(base + '/plateaux-repas')).text();
-    assert.match(page, /id="plateaux-mer"><h2>Notre/);
+    assert.doesNotMatch(page, /id="plateaux-mer"/, 'plus de section à part : avec les coffrets à partager (2026-12-08)');
+    { const i = page.indexOf('id="coffrets-a-partager"'), j = page.indexOf('href="/plateaux-repas/plateau-fruits-de-mer-pour-2"'); assert.ok(i > 0 && j > i, 'plateau de fruits de mer dans « Nos coffrets à partager »'); }
     const fiche = await (await fetch(base + '/plateaux-repas/plateau-fruits-de-mer-pour-2')).text();
     assert.match(fiche, /du lundi au samedi \(pas le dimanche\)/);
   } finally { srv.close(); }

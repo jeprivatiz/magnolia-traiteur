@@ -152,7 +152,7 @@ async function creerPlateauxVegetariens(store, liste = PLATEAUX, drapeau = '_mig
         extrait, description: [extrait],
         sousPhoto: [d.accroche, '', ...(chaud ? ['**🔥 ' + PR.MENTION_MICRO_ONDES + '.**', ''] : []), ...d.elements.map(ligne), ...boissons, '',
           regimeTxt,
-          `Environ ${poidsTotal(d)} g par plateau. ${chaud ? 'Le plat se réchauffe 2 minutes au micro-ondes.' : 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.'}`,
+          `Environ ${poidsTotal(d)} g par plateau. ${chaud ? 'Le plat se réchauffe 2 minutes au micro-ondes, en remuant à mi-chauffe.' : 'Un plateau 100 % froid, prêt à déguster : rien à réchauffer.'}`,
           'Livré dans des bols kraft à couvercle transparent (dessert en barquette kraft), avec la carte du menu, ' + (d.origine === 'chinois' ? 'baguettes, ' : '') + 'couverts, serviette et condiments.',
           commande],
         sousPhotoAuto: false,
