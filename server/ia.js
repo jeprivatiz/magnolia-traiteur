@@ -210,7 +210,7 @@ function appliquerModif(rep, { lignes, evenement, remiseCents }, c, visibles, ta
       inserer(o.apres, l); changes.push({ type: 'ajoute', texte: `${p.titre} · ${q} ${p.unite || ''} × ${p.prixCents == null ? 'prix à confirmer' : euro(p.prixCents)}`.replace(/\s+·/, ' ·') });
     } else if (op === 'personnel') {
       const nb = Math.max(1, Math.min(50, Math.round(+o.serveurs || 1))), h = Math.max(tarifs.personnel?.minHeures || 4, Math.min(24, Math.round(+o.heures || 0)));
-      inserer(o.apres, { designation: tarifs.personnel?.label || 'Personnel de service', detail: `${nb} pers. × ${h} h`, qte: nb * h, unite: 'heure', puCents: tarifs.personnel?.heureCents || 4188, coutCents: null, tva: 20 });
+      inserer(o.apres, { designation: tarifs.personnel?.label || 'Personnel de service', detail: `${nb} pers. × ${h} h`, qte: nb * h, unite: 'heure', puCents: tarifs.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 });
       changes.push({ type: 'ajoute', texte: `Personnel de service · ${nb} pers. × ${h} h` });
     } else if (op === 'libre') {
       const d = str(o.designation, 200), pu = Math.round(+String(o.puTTC).replace(',', '.') * 100); if (!d || !(pu >= 0)) continue;

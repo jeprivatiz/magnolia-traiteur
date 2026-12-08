@@ -28,6 +28,41 @@ const estLivraison = l => !!(l && (l.livraison || l.unite === 'km'));
 const RUB_PERSONNEL = 'personnel';
 const produitPersonnel = p => !!(p && (p.rubrique === RUB_PERSONNEL || (p.autresRubriques || []).includes(RUB_PERSONNEL)));
 const estPersonnel = (l, bySlug) => !!(l && l.type !== 'titre' && (l.personnel === true || (bySlug && produitPersonnel(bySlug.get(l.produit)))));
+/* Prix d'achat des lignes posées sans fiche (Jean-Luc, 2026-12-08 : « prix d'achat manquant » sur tous les devis alors que
+   la fiche en a un). L'option « Proposer le personnel de service » du site, le devis par l'IA, le compte rendu d'appel et
+   les packs traiteur écrivent une ligne libre (sans `produit`) : elle prend le prix d'achat de la fiche du catalogue
+   qui lui correspond — « Personnel de service polyvalent », la fiche du pack, ou une fiche au nom identique. */
+const SLUG_PERSONNEL_SERVICE = 'personnel-de-service-polyvalent';
+const SLUG_PACKS = { petit: 'petit-pack-traiteur-eco-responsable', grand: 'grand-pack-traiteur-vaisselle-en-dur' };
+const cle = t => norm(String(t || '').replace(/\*\*/g, '')).replace(/[^a-z0-9]+/g, ' ').trim();
+const sansAchat = l => l && (l.coutCents == null || l.coutCents === '');
+const ligneLibre = l => !!(l && l.type !== 'titre' && !l.produit && !l.supplement && !estLivraison(l));
+const ligneServiceLibre = l => ligneLibre(l) && l.unite === 'heure' && /^personnel de service\b/.test(cle(l.designation));
+function fichePersonnelService(catalogue = {}) {
+  const by = catalogue.bySlug; if (!by) return null;
+  if (by.get(SLUG_PERSONNEL_SERVICE)) return by.get(SLUG_PERSONNEL_SERVICE);
+  const lab = cle(catalogue.reglages?.tarifs?.personnel?.label || 'Personnel de service polyvalent');
+  for (const p of by.values()) if (p && cle(p.titre) === lab) return p;
+  return null;
+}
+/* coût TTC de la fiche « Personnel de service polyvalent » (null si elle n'a pas de prix d'achat) */
+const achatPersonnelService = (catalogue = {}) => fichePersonnelService(catalogue)?.coutCents ?? null;
+/* coût TTC d'un pack traiteur : celui du réglage « Tarifs communs », sinon celui de sa fiche produit */
+const achatPack = (pk, catalogue = {}) => pk ? (pk.coutCents ?? catalogue.bySlug?.get(pk.slug || SLUG_PACKS[pk.id])?.coutCents ?? null) : null;
+/* coût TTC trouvé pour une ligne libre sans prix d'achat, ou null */
+function achatLigneLibre(l, catalogue = {}) {
+  if (!ligneLibre(l) || !sansAchat(l)) return null;
+  if (ligneServiceLibre(l)) return achatPersonnelService(catalogue);
+  const k = cle(l.designation); if (!k) return null;
+  const pk = (catalogue.reglages?.tarifs?.packs || []).find(x => cle(x.label) === k);
+  if (pk) return achatPack(pk, catalogue);
+  let trouve = null;
+  for (const p of catalogue.bySlug?.values() || []) if (p && (cle(p.titre) === k || cle(avecPortion(p.titre)) === k)) { if (trouve && trouve !== p) return null; trouve = p; }
+  return trouve?.coutCents ?? null; /* deux fiches du même nom : on ne devine pas */
+}
+function completerAchatLibres(lignes, catalogue = {}) {
+  return (lignes || []).map(l => { const c = achatLigneLibre(l, catalogue); return c == null ? l : { ...l, coutCents: c }; });
+}
 /* lignes protégées : hors remise globale */
 const horsRemise = l => estLivraison(l) || l?.personnel === true || !!(l?.promo && (l.puCents || 0) < 0); /* ligne « Offre promo » en euros : déjà une remise */
 /* part de chaque ligne après la remise sur le total : la remise ne porte que sur les lignes hors livraison et hors personnel */
@@ -169,11 +204,11 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
       out.push({ designation: x.ligne || 'Supplément ' + x.label.toLowerCase(), detail: `${titreTexte(l.titre)} · ${x.n} ${x.unite || 'part'}${x.n > 1 ? 's' : ''} × ${(x.puCents / 100).toLocaleString('fr-FR')} € TTC`, qte: x.n, unite: x.unite || 'part', ...promoPu(x.puCents), coutCents: x.coutCents, tva: x.tva ?? p?.tva ?? 10, supplement: x.id });
     }
     if (l.personnel?.nb) {
-      out.push({ designation: tarifs.personnel?.label || 'Personnel de service', detail: `${l.personnel.nb} pers. × ${l.personnel.heures} h`, qte: l.personnel.nb * l.personnel.heures, unite: 'heure', personnel: true, puCents: tarifs.personnel?.heureCents || 4188, coutCents: null, tva: 20 });
+      out.push({ designation: tarifs.personnel?.label || 'Personnel de service', detail: `${l.personnel.nb} pers. × ${l.personnel.heures} h`, qte: l.personnel.nb * l.personnel.heures, unite: 'heure', personnel: true, puCents: tarifs.personnel?.heureCents || 4188, coutCents: achatPersonnelService(catalogue), tva: 20 });
     }
     if (l.pack?.id) {
       const pk = (tarifs.packs || []).find(x => x.id === l.pack.id);
-      if (pk) out.push({ designation: pk.label, detail: pk.detail, qte: l.pack.nb || l.qte, unite: 'personne', puCents: pk.prixCents, coutCents: pk.coutCents ?? null, tva: 20 });
+      if (pk) out.push({ designation: pk.label, detail: pk.detail, qte: l.pack.nb || l.qte, unite: 'personne', puCents: pk.prixCents, coutCents: achatPack(pk, catalogue), tva: 20 });
     }
   }
   /* offre promo en euros (« 20 € offerts dès 300 € ») : une ligne en négatif, hors remise globale */
@@ -259,7 +294,7 @@ function verrouPersonnel(avant, lignes, catalogue = {}, tarifs = {}) {
 /* drapeau `personnel` posé sur les lignes venues de la rubrique Personnel (pour la remise globale et l'écran Devis) */
 function marquerPersonnel(lignes, catalogue = {}) {
   const bySlug = catalogue.bySlug || new Map();
-  return (lignes || []).map(l => (l.personnel !== true && estPersonnel(l, bySlug) ? { ...l, personnel: true } : l));
+  return completerAchatLibres(lignes, catalogue).map(l => (l.personnel !== true && estPersonnel(l, bySlug) ? { ...l, personnel: true } : l));
 }
 
 /* estimation d'une ligne de sélection (contrôle serveur du total affiché au client) */
@@ -314,4 +349,4 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   return [...new Set(r)];
 }
 
-module.exports = { estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
+module.exports = { achatPersonnelService, achatPack, achatLigneLibre, completerAchatLibres, estLivraison, estPersonnel, verrouPersonnel, marquerPersonnel, verrouLivraison, prixLivraison, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, marge, coutLigne, supplementsParPart, totalSupplements, choixDepuisNote };
