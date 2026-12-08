@@ -3690,7 +3690,7 @@
         </div>
         <div class="qs-col qs-mt k4c">${msg ? '' : `<small class="qs-lb">Montant 🔒</small>${chiffresDemande(d)}`}</div>
       </div>
-      <div class="qs-foot da-foot"><div class="da-etats">${etats}${!auto && !d.classee && (msg || aTraiter(d, dv)) ? chronoHtml(d.createdAt, 'En attente depuis ') : ''}${pourquoi}</div><div class="qs-acts">${auto ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
+      <div class="qs-foot da-foot"><div class="da-etats">${etats}${!auto && !d.classee && (msg || aTraiter(d, dv)) ? chronoHtml(d.createdAt, 'En attente depuis ') : ''}${pourquoi}</div><div class="qs-acts">${msg ? '' : `<button class="btn ghost sm da-recu" type="button" data-recu="${esc(d.id)}" title="Les e-mails et SMS exactement tels que le client les a reçus">📨 Voir ce que le client a reçu</button>`}${auto ? `<button class="btn sm or da-prendre" type="button" data-prendre="${esc(d.id)}">👤 Je prends ce client</button>` : ''}${action(d)}</div></div>
     </article>`;
     };
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
@@ -3715,11 +3715,29 @@
       try { await api(A + '/site', { method: 'PUT', body: { devisAuto: on } }); if (cache.R) cache.R.devisAuto = on; toast(on ? 'Envoi automatique activé.' : 'Envoi automatique désactivé : toutes les demandes attendront l’équipe.'); render(); }
       catch (err) { e.target.checked = !on; toast(err.message, true); }
     });
+    $$('[data-recu]').forEach(b => b.addEventListener('click', () => voirRecu(b.dataset.recu)));
     $$('[data-prendre]').forEach(b => b.addEventListener('click', async () => { try { await api(`${A}/actions/prendre-demande/${b.dataset.prendre}`, { method: 'POST' }); toast('Client pris en charge : il est maintenant dans votre Suivi client.'); cache.nouvelles = null; render(); } catch (err) { toast(err.message, true); } }));
     $$('[data-mk]').forEach(b => b.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mk}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; }));
     $$('[data-mkanc]').forEach(b => b.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mkanc}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; }));
     $$('[data-classer]').forEach(b => b.addEventListener('click', async () => { const d = await api(`${A}/demandes/${b.dataset.classer}`); await api(`${A}/demandes/${d.id}`, { method: 'PUT', body: { ...d, classee: true } }); toast('Demande classée : elle reste visible dans « Déjà traitées ».'); render(); }));
   };
+  /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les vrais e-mails (même html) et SMS partis vers le client
+     depuis sa demande, lus dans le journal des envois ; e-mails dans un cadre isolé, comme dans sa messagerie */
+  async function voirRecu(id) {
+    let r; try { r = await api(`${A}/actions/messages-client/${id}`); } catch (err) { return toast(err.message, true); }
+    const quand = at => new Date(at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const msgs = r.messages.slice().reverse(); /* le plus récent en haut */
+    const md = document.createElement('div'); md.className = 'modal';
+    md.innerHTML = `<div class="modal-in apm rc-m"><div class="bh"><h2>Ce que le client a reçu</h2><button class="x" data-close aria-label="Fermer">×</button></div>
+      <p class="sm">${r.email ? `✉ ${esc(r.email)}` : ''}${r.tel ? ` · 📞 ${esc(r.tel)}` : ''}<br><span class="muted">${msgs.length ? `${msgs.length} message${msgs.length > 1 ? 's' : ''} envoyé${msgs.length > 1 ? 's' : ''} depuis sa demande, le plus récent en haut. C’est exactement ce qui est parti, sans retouche.` : 'Aucun e-mail ni SMS n’est parti vers ce client depuis sa demande.'}</span></p>
+      ${r.devis.length ? `<p class="sm">${r.devis.map(x => `<a class="btn ghost sm" href="/devis/${esc(x.token)}" target="_blank" rel="noopener">👁 Ouvrir la page du devis ${esc(x.numero)} que voit le client</a>`).join(' ')}</p>` : ''}
+      <div class="rc-l">${msgs.map((m, i) => `<section class="rc-i"><div class="rc-h"><b>${m.kind === 'sms' ? '💬 SMS' : '✉️ E-mail'}</b> · ${esc(quand(m.at))}${m.test ? ' <span class="pill">mode test : pas réellement parti</span>' : ''}${m.erreur ? ` <span class="pill d-refuse">⚠ refusé par Brevo : ${esc(m.erreur)}</span>` : ''}</div>
+        ${m.kind === 'sms' ? `<div class="apm-sms"><div>${esc(m.texte).replace(/\n/g, '<br>')}</div></div>` : `<p class="sm"><b>Objet :</b> ${esc(m.sujet)}</p><iframe class="apm-f" sandbox title="E-mail reçu" data-i="${i}"></iframe>`}</section>`).join('')}</div>
+      <div class="row"><button class="btn ghost" type="button" data-close>Fermer</button></div></div>`;
+    document.body.append(md);
+    md.querySelectorAll('iframe[data-i]').forEach(f => { const m = msgs[+f.dataset.i]; f.srcdoc = m.html || `<pre style="font-family:Helvetica,Arial,sans-serif;white-space:pre-wrap">${esc(m.texte)}</pre>`; });
+    md.addEventListener('click', ev => { if (ev.target === md || ev.target.closest('[data-close]')) md.remove(); });
+  }
   async function demande(id) {
     const d = await api(A + '/demandes/' + id);
     const dv = (await api(A + '/devis')).filter(x => x.demandeId === id);

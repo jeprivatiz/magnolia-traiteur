@@ -11,7 +11,7 @@ const bcrypt = require('bcryptjs');
 /* définition sous le prix du « Stand pour bar à cocktails » (Jean-Luc, 2026-11-30) */
 const STAND_BAR_DESC = 'Tout le matériel nécessaire pour monter un bar à cocktails à la hauteur de vos envies, pour le plaisir de vos invités : une table avec son nappage, des verres, une vasque, la décoration, ainsi qu’une planche, des couteaux et un shaker pour préparer les cocktails.';
 const { createStore } = require('./store');
-const { createBrevo, isEmail } = require('./brevo');
+const { createBrevo, isEmail, normPhone } = require('./brevo');
 const { createCatalogue } = require('./catalogue');
 const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
@@ -1724,7 +1724,7 @@ async function createApp(opts = {}) {
     const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
     const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
-      html: `<p>Bonjour ${esc(contact.nom.split(' ')[0])},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(contact.nom.split(' ')[0])},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
     alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */
@@ -2169,7 +2169,7 @@ async function createApp(opts = {}) {
     [/^\/prepa\/([^/]+)/, 'devis'],
     [/^\/factures\/([^/]+)\/apercu/, 'factures'],
     [/^\/actions\/(?:facture|facture-reglement|facture-reglement-retirer|facture-payee|envoyer-facture|relancer-facture|archiver-facture|avoir-facture)\/([^/]+)/, 'factures'],
-    [/^\/actions\/(?:devis-depuis-demande|reserver|relance-modeles-demande|relancer-demande)\/([^/]+)/, 'demandes'],
+    [/^\/actions\/(?:devis-depuis-demande|reserver|relance-modeles-demande|relancer-demande|messages-client)\/([^/]+)/, 'demandes'],
   ];
   A.use(wrap(async (req, res, next) => {
     const p = req.path, dr = req.ctx.droits || {};
@@ -3263,7 +3263,7 @@ async function createApp(opts = {}) {
     const now = new Date().toISOString();
     const msg = s(message, 2000);
     if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: `Votre devis Magnolia Traiteur ${d.numero}`,
-      html: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`,
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter et signer mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le et signez en ligne : ${lien}` });
     const envoi = { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) };
@@ -3396,6 +3396,23 @@ async function createApp(opts = {}) {
     await store.set('demandes/' + demande.id, { ...libre, commercial: demande.commercial || '' });
     return { ...auto, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [] };
   }
+  /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les e-mails et SMS réellement partis vers ce client depuis sa demande,
+     relus dans le journal des envois (_outbox), exactement tels que Brevo les a reçus (objet, html, texte du SMS) */
+  A.get('/actions/messages-client/:id', wrap(async (req, res) => {
+    const dem = await store.get('demandes/' + req.params.id);
+    if (!dem) return res.status(404).json({ error: 'Demande introuvable.' });
+    const cl = dem.clientId ? await store.get('clients/' + dem.clientId) : null;
+    const mails = new Set([dem.contact?.email, cl?.email].filter(Boolean).map(x => String(x).trim().toLowerCase()));
+    const tels = new Set([dem.contact?.tel, cl?.tel].map(normPhone).filter(Boolean));
+    const depuis = new Date(Date.parse(dem.createdAt || 0) - 120e3).toISOString();
+    const l = (await store.list('_outbox')).map(x => x.data).filter(o => o && String(o.at) >= depuis && (
+      o.kind === 'email' ? (o.payload?.to || []).some(t => mails.has(String(t.email || '').trim().toLowerCase())) : o.kind === 'sms' && tels.has(String(o.payload?.recipient || ''))));
+    const devis = (await store.list('devis')).map(x => x.data).filter(d => d && d.demandeId === dem.id && d.statut !== 'brouillon').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    res.json({ email: [...mails][0] || '', tel: dem.contact?.tel || cl?.tel || '', live: brevo.live,
+      devis: devis.map(d => ({ id: d.id, numero: d.numero, token: d.token, statut: d.statut })),
+      messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, erreur: o.result?.error || '',
+        ...(o.kind === 'email' ? { a: o.payload.to?.[0]?.email || '', sujet: o.payload.subject || '', html: o.payload.htmlContent || '', texte: o.payload.textContent || '' } : { a: o.payload.recipient, texte: o.payload.content || '' }) })) });
+  }));
   A.post('/actions/prendre-demande/:id', sameSite, wrap(async (req, res) => {
     const d = await store.get('demandes/' + req.params.id);
     if (!d) return res.status(404).json({ error: 'Demande introuvable.' });

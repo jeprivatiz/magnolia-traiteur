@@ -80,6 +80,17 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     assert.ok(envois.includes('0658226969') || envois.includes('06 58 22 69 69') || envois.includes('33658226969'), 'SMS au 06 58 22 69 69');
     assert.ok(envois.includes('devis envoyé par l\'IA. Alice'), 'texte du SMS');
 
+    /* « Voir ce que le client a reçu » (2026-12-08) : le vrai e-mail du devis (habillé Magnolia) et le SMS d'Alice ;
+       Bruno (incomplet) a reçu l'accusé « revient vers vous » ; rien de l'équipe */
+    const ra = (await call('/api/admin/actions/messages-client/' + a.id)).j;
+    const mailDevis = ra.messages.find(m => m.kind === 'email' && /Votre devis/.test(m.sujet));
+    assert.ok(mailDevis, 'e-mail du devis'); assert.match(mailDevis.html, /monogramme-email\.png/); assert.match(mailDevis.html, /Consulter et signer mon devis/);
+    assert.ok(ra.messages.some(m => m.kind === 'sms' && /votre devis/.test(m.texte)), 'SMS du devis');
+    assert.ok(!ra.messages.some(m => /envoyé par l’IA à Alice/.test(m.sujet || '')), 'pas les alertes de l’équipe');
+    assert.equal(ra.devis[0].token, va.token);
+    const rb = (await call('/api/admin/actions/messages-client/' + b.id)).j;
+    assert.ok(rb.messages.some(m => m.kind === 'email' && /revient vers vous/.test(m.html)), 'accusé de réception');
+
     /* interrupteur : désactivé, tout attend l'équipe */
     assert.equal((await call('/api/admin/site', { method: 'PUT', body: { devisAuto: false } })).status, 200);
     const r4 = await envoyer('Denis Arret');
