@@ -3603,9 +3603,8 @@ async function createApp(opts = {}) {
       await store.set('demandes/' + demande.id, { ...demande });
       return { ...auto, envoye: false, devisId: id, raisons: err.length ? err : ['devis vide'] };
     }
-    const prenom = cl.prenom || prenomDe(cl.nom);
     const { lien, ttcCents } = await envoyerDevis(d, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true,
-      message: `Merci pour votre demande${demande.evenement?.date ? ' pour le ' + dateFr(demande.evenement.date) : ''}. Votre devis est prêt : ${euros(totaux(d).ttcCents)} TTC. Vous pouvez le consulter en ligne dès maintenant.\nUn conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous${prenom ? ', ' + prenom : ''}.` });
+      message: `Merci pour votre demande${demande.evenement?.date ? ' pour le ' + dateFr(demande.evenement.date) : ''}. Votre devis est prêt : ${euros(totaux(d).ttcCents)} TTC. Vous pouvez le consulter et le signer en ligne dès maintenant.\nSurtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.` });
     audit(IA_CTX, 'devis envoyé automatiquement', 'devis/' + id, d.numero);
     const ct = demande.contact || {}, e = demande.evenement || {};
     const routage = await alerterDemande(demande, { envoye: true, ttcCents }, `✨ Devis ${d.numero} envoyé par l’IA à ${ct.nom} : à rappeler`,
