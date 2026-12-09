@@ -4033,6 +4033,14 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const l = (await store.list('factures')).map(x => x.data).filter(Boolean).filter(f => !vis || vis.factures.has(f.id)).map(f => { const e = FAC.etat(f); return { ...f, lignes: undefined, etat: { dueCents: e.dueCents, regleCents: e.regleCents, resteCents: e.resteCents, ttcCents: e.ttcCents, nb: e.reglements.length }, statutF: FAC.statut(f, T), echeance: FAC.echeance(f, T), reglements: e.reglements }; });
     res.json(l.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
   }));
+  /* clients en rouge : événement dans 20 jours ou moins et pas entièrement payé (Jean-Luc, 2026-12-09) */
+  A.get('/actions/alertes-paiement', wrap(async (req, res) => {
+    const vis = await visibles(req);
+    const [dv, fa, dem] = await Promise.all([store.list('devis'), store.list('factures'), store.list('demandes')]);
+    const V = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })).filter(v => !vis || vis.devis.has(v.id));
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    res.json(FAC.alertesPaiement(V, fa.map(x => x.data).filter(Boolean), dem.map(x => ({ ...x.data, id: x.data?.id || x.id })), today));
+  }));
   A.get('/actions/facture/:id', wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
     if (!f) return res.status(404).json({ error: 'Facture introuvable.' });

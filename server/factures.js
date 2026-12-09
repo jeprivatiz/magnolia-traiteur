@@ -96,4 +96,28 @@ function montantPropose(f, devis, T) {
   return e.resteCents;
 }
 
-module.exports = { MOYENS, STATUTS, etat, echeance, statut, correspond, centimesTexte, nouveauReglement, resume, libelles, montantPropose };
+/* Alerte rouge « paiement » (Jean-Luc, 2026-12-09) : devis signé (ou fiche réservée) dont l'événement est dans 20 jours
+   ou moins (ou passé depuis moins de 60 jours) et qui n'est pas entièrement payé : aucun acompte, ou solde non reçu. */
+const JOURS_ALERTE = 20;
+function alertesPaiement(devisL = [], factures = [], demandes = [], today = new Date().toISOString().slice(0, 10), jours = JOURS_ALERTE) {
+  const reserve = new Set(demandes.filter(d => d && d.statut === 'reserve').map(d => d.id));
+  const t0 = Date.parse(today + 'T12:00:00Z'), out = [];
+  for (const d of devisL) {
+    if (!d || !(d.statut === 'accepte' || (d.demandeId && reserve.has(d.demandeId) && d.statut !== 'refuse' && d.statut !== 'brouillon'))) continue;
+    const ev = String(d.evenement?.date || '');
+    if (!/^\d{4}-\d\d-\d\d$/.test(ev)) continue;
+    const n = Math.round((Date.parse(ev + 'T12:00:00Z') - t0) / 864e5);
+    if (n > jours || n < -60) continue;
+    const fs = factures.filter(f => f && f.devisId === d.id && f.type !== 'avoir' && !f.annuleeParAvoir);
+    let regle = 0, reste;
+    if (fs.length) { reste = 0; for (const f of fs) { const e = etat(f); regle += e.regleCents + (f.dejaRegleCents || 0); reste += e.resteCents; } }
+    else reste = totaux(d).ttcCents;
+    if (!(reste > 0)) continue;
+    const quand = n > 1 ? `Événement dans ${n} jours` : n === 1 ? 'Événement demain' : n === 0 ? 'Événement aujourd’hui' : `Événement passé depuis ${-n} jour${n < -1 ? 's' : ''}`;
+    out.push({ devisId: d.id, numero: d.numero, demandeId: d.demandeId || '', clientId: d.clientId || '', factureIds: fs.map(f => f.id), jours: n, regleCents: regle, resteCents: reste, aucun: !regle,
+      texte: `${quand} : ${regle ? 'solde non reçu' : 'aucun acompte reçu'}` });
+  }
+  return out.sort((a, b) => a.jours - b.jours);
+}
+
+module.exports = { JOURS_ALERTE, alertesPaiement, MOYENS, STATUTS, etat, echeance, statut, correspond, centimesTexte, nouveauReglement, resume, libelles, montantPropose };

@@ -5256,3 +5256,35 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .lg-row .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .lg-row .checks label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (max-width: 700px) { .lg-row .sousf { grid-template-columns: 1fr; } }
+
+/* Factures : chaque facture dans sa bulle arrondie, séparée des autres par un léger espace — comme Tous les devis (Jean-Luc 2026-12-09) */
+.table.fa-table { background: transparent; border: 0; box-shadow: none; padding: 0 4px; }
+@media (min-width: 701px) {
+  .table.fa-table table { width: 100%; border-collapse: separate; border-spacing: 0 10px; margin-top: -10px; }
+  .table.fa-table thead th { border-bottom: 0; padding-bottom: 2px; }
+  .table.fa-table tbody tr { filter: drop-shadow(0 2px 5px rgba(20, 40, 30, .08)); }
+  .table.fa-table tbody td { background: var(--bo-card, #fff); border-top: 1px solid var(--bo-line); border-bottom: 1px solid var(--bo-line); vertical-align: middle; padding-top: 14px; padding-bottom: 14px; }
+  .table.fa-table tbody tr:hover td { background: var(--bo-tint); }
+  .table.fa-table tbody td:first-child { border-left: 1px solid var(--bo-line); border-radius: 14px 0 0 14px; padding-left: 18px; }
+  .table.fa-table tbody td:last-child { border-right: 1px solid var(--bo-line); border-radius: 0 14px 14px 0; padding-right: 18px; }
+}
+@media (max-width: 700px) {
+  .table.fa-table tr { margin: 0 0 12px; background: var(--bo-card, #fff); border: 1px solid var(--bo-line); border-radius: 14px; background-image: linear-gradient(90deg, var(--bo-gold) 0 3px, transparent 3px); box-shadow: 0 1px 2px rgba(20, 30, 25, .05), 0 6px 18px -10px rgba(20, 30, 25, .18); }
+  .table.fa-table tr:active { background-color: var(--bo-tint); }
+}
+@media (max-width: 700px) {
+  .table.fa-table td[data-l] { display: flex !important; justify-content: space-between; gap: 10px; }
+  .table.fa-table td[data-l]::before { content: attr(data-l); color: var(--bo-soft); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .table.fa-table td[data-l] small { display: inline; margin-left: 6px; }
+}
+
+/* Alerte rouge paiement : événement dans 20 jours ou moins, pas tout réglé (Jean-Luc 2026-12-09) */
+.ap-rouge { display: block; width: fit-content; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #fbe3e1; color: #a3221a; font-size: 12.5px; font-weight: 650; line-height: 1.35; white-space: normal; }
+.ap-rouge.ap-bande { display: block; border-radius: 10px; padding: 8px 12px; margin: 10px 0 4px; font-size: 13.5px; border: 1px solid #efb4ae; }
+.ap-rouge.ap-fiche { margin: 0 0 12px; }
+.table.fa-table tbody tr.fa-rouge td { background: #fdf0ef !important; border-color: #efb4ae !important; }
+.table.fa-table tbody tr.fa-rouge td:first-child { box-shadow: inset 4px 0 #c8352a; }
+@media (max-width: 700px) { .table.fa-table tr.fa-rouge { background-color: #fdf0ef; border-color: #efb4ae; background-image: linear-gradient(90deg, #c8352a 0 4px, transparent 4px); } .table.fa-table tbody tr.fa-rouge td { background: transparent !important; } .table.fa-table tbody tr.fa-rouge td:first-child { box-shadow: none; } }
+.qs-card.ap-carte { border-color: #e59a92 !important; background: #fdf3f2; box-shadow: inset 4px 0 #c8352a, 0 1px 2px rgba(20, 30, 25, .05); }
+.box.hc-head.ap-carte { border: 1px solid #e59a92; background: #fdf3f2; box-shadow: inset 4px 0 #c8352a; }
+.ap-compte { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #c8352a; color: #fff; font-size: 11.5px; font-weight: 700; }
