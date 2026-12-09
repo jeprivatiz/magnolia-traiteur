@@ -1614,10 +1614,10 @@ ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bul
    Jean-Luc ; bols pas encore achetés, donc aucune marque. Photos Pexels d'exemple (data/credits-photos-bols-kraft.md),
    à remplacer par ses photos quand les bols seront arrivés. Styles « lbk- » dans site.css. */
 const BOLS_KRAFT = [
-  ['L’entrée', 'bol kraft de 500 ml'],
-  ['La viande ou le poisson', 'bol kraft de 500 ml'],
-  ['L’accompagnement', '300 g, en bol kraft de 750 ml'],
-  ['Le dessert', 'barquette kraft d’environ 750 ml, pour une belle part de tarte'],
+  ['L’entrée', '150 à 200 g, en bol kraft de 500 ml'], /* Jean-Luc (2026-12-09) : grammages ajoutés ; « 150 ml » dicté lu comme 500 ml (150-200 g n'y tiendraient pas) */
+  ['La viande ou le poisson', '200 à 250 g, en bol kraft de 500 ml'],
+  ['L’accompagnement', '300 à 350 g, en bol kraft de 750 ml'],
+  ['Le dessert', '100 à 150 g, en barquette kraft d’environ 750 ml, pour une belle part de tarte'],
 ];
 /* Jean-Luc (2026-12-09) : la grande photo = la 1re photo de la fiche Plateau Case créole (accras + colombo en bols kraft),
    lue sur la fiche : si elle change au back-office, elle change ici aussi. Ancienne photo (bœuf et riz) en secours. */
