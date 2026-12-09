@@ -384,7 +384,8 @@ function routes(app, A, deps) {
 
   /* ---------- back-office ---------- */
   const SEGMENTS = {
-    actifs: t => !t.archive, suspens: t => t.suspens && !t.archive, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis', portails: t => !!t.portail,
+    /* « Toute la boîte » = e-mails ouverts seulement ; les clôturés se voient avec « Voir les clôturés » (Jean-Luc 2026-12-09) */
+    actifs: t => !t.archive && t.statut !== 'cloture', suspens: t => t.suspens && !t.archive, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis', portails: t => !!t.portail,
     nouveau: t => t.statut === 'nouveau' && !t.archive, en_cours: t => t.statut === 'en_cours' && !t.archive, attente: t => t.statut === 'attente' && !t.archive, cloture: t => t.statut === 'cloture' && !t.archive,
     archives: t => t.archive && t.categorie !== 'spam', spam: t => t.categorie === 'spam' || t.categorie === 'prospection', tous: () => true,
   };
@@ -399,11 +400,13 @@ function routes(app, A, deps) {
     if (req.query.moi === '1') l = l.filter(t => t.responsable === moi);
     if (req.query.boite) l = l.filter(t => t.boite === String(req.query.boite));
     if (q.length) l = l.filter(t => cherche(t, q));
-    l.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    /* ouverts : en suspens en haut, puis nouveaux, en cours, en attente du client ; clôturés tout en bas ; du plus récent au plus ancien */
+    const rang = t => t.suspens && !t.archive ? 0 : ({ nouveau: 1, en_cours: 2, attente: 3, cloture: 5 })[t.statut] ?? 4;
+    l.sort((a, b) => rang(a) - rang(b) || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
     const par = [10, 20, 50, 100].includes(+req.query.par) ? +req.query.par : 20, pages = Math.max(1, Math.ceil(l.length / par)), pg = Math.min(pages, Math.max(1, +req.query.page || 1));
     const actifs = L.filter(t => !t.archive);
     res.set('Cache-Control', 'no-store').json({ liste: l.slice((pg - 1) * par, pg * par).map(ligneListe), total: l.length, page: pg, pages, par,
-      compteurs: { suspens: actifs.filter(t => t.suspens).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(t => t.statut === 'en_cours').length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
+      compteurs: { clotures: actifs.filter(t => t.statut === 'cloture').length, suspens: actifs.filter(t => t.suspens).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(t => t.statut === 'en_cours').length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
       config: vueConfig(c), categories: CATEGORIES, statuts: STATUTS });
   }));
   A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(t => t.suspens).length, nonlus: L.filter(t => t.nonLu).length }); }));

@@ -3065,6 +3065,57 @@ async function createApp(opts = {}) {
     res.json({ ok: true });
   }));
 
+  /* « 🗑 Supprimés » (Jean-Luc 2026-12-09, Équipe & activité, Administrateur seulement) : tout ce que l'équipe a supprimé, par qui et quand,
+     pour vérifier qu'aucune demande client n'est détournée. Les e-mails de la Boîte mail ne sont jamais effacés (simple marque « supprimé »),
+     le reste part dans la corbeille (_corbeille) avec son contenu : tout peut être restauré. */
+  const TYPES_SUPP = { demandes: '📥 Demande', devis: '📄 Devis', clients: '👤 Contact', entreprises: '🏢 Entreprise', blog: '📰 Article', factures: '🧾 Facture', ticket: '✉ E-mail (boîte partagée)' };
+  const titreSupp = (coll, d) => {
+    if (!d) return '';
+    if (coll === 'devis') return [d.numero, d.nomProposition, d.client?.nom || d.clientNom].filter(Boolean).join(' · ');
+    if (coll === 'demandes') return [d.ref, d.contact?.nom, d.evenement?.type, d.evenement?.date ? dateFr(d.evenement.date) : '', d.evenement?.invites ? d.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · ');
+    return d.nom || d.titre || d.raisonSociale || d.email || '';
+  };
+  A.get('/actions/supprimes', wrap(async (req, res) => {
+    if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
+    const out = [];
+    for (const x of await store.list('tickets')) {
+      const t = x.data; if (!t?.supprime) continue;
+      const m = (t.messages || []).find(y => y.sens === 'entrant') || {};
+      out.push({ type: 'ticket', libelle: TYPES_SUPP.ticket, cle: t.id, titre: `N° ${t.numero} · ${t.sujet || ''}`, qui: [t.clientNom || t.de?.nom, t.de?.email].filter(Boolean).join(' · '),
+        extrait: String(m.texte || '').slice(0, 600), par: t.supprimePar || '', le: t.supprimeLe || '', lien: '#/boite/' + t.id, categorie: t.categorie || '', portail: t.portail || '' });
+    }
+    for (const x of await store.list('_corbeille')) {
+      const c = x.data; if (!c?.path || c.restaure) continue;
+      const coll = c.path.split('/')[0];
+      out.push({ type: 'corbeille', libelle: TYPES_SUPP[coll] || coll, cle: x.id, titre: titreSupp(coll, c.data), qui: coll === 'demandes' ? [c.data?.contact?.email, c.data?.contact?.tel].filter(Boolean).join(' · ') : coll === 'devis' ? s(c.data?.client?.email || '', 120) : '',
+        extrait: s(c.data?.message || c.data?.contact?.message || c.data?.intro || '', 600), par: c.par || '', le: c.at || '', coll, montant: coll === 'devis' ? euros(totaux(c.data || {}).ttcCents) : '' });
+    }
+    out.sort((a, b) => String(b.le).localeCompare(String(a.le)));
+    res.set('Cache-Control', 'no-store').json({ liste: out, personnes: [...new Set(out.map(o => o.par).filter(Boolean))].sort() });
+  }));
+  A.post('/actions/supprimes/restaurer', sameSite, json, wrap(async (req, res) => {
+    if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
+    const { type, cle } = req.body || {}, now = new Date().toISOString();
+    if (type === 'ticket') {
+      const t = /^t_[\w-]{4,40}$/.test(String(cle)) && await store.get('tickets/' + cle);
+      if (!t) return res.status(404).json({ error: 'E-mail introuvable.' });
+      const { supprime: _s, ...r } = t;
+      await store.set('tickets/' + cle, { ...r, restaureLe: now, restaurePar: req.ctx.name || '', messages: [...(t.messages || []), { id: require('crypto').randomBytes(4).toString('hex'), at: now, sens: 'systeme', texte: `♻ ${req.ctx.name || 'L’administrateur'} a restauré cet e-mail (supprimé par ${t.supprimePar || '?'}).` }], updatedAt: now });
+      audit(req.ctx, 'suppression annulée (e-mail restauré)', 'tickets/' + cle, String(t.numero || ''));
+      return res.json({ ok: true, lien: '#/boite/' + cle });
+    }
+    const k = '_corbeille/' + String(cle || '');
+    const c = /^[\w.-]{3,120}$/.test(String(cle || '')) && await store.get(k);
+    if (!c?.path || !c.data) return res.status(404).json({ error: 'Élément introuvable dans la corbeille.' });
+    if (await store.get(c.path)) return res.status(409).json({ error: 'Cet élément existe déjà (il a déjà été restauré).' });
+    await store.set(c.path, c.data);
+    await store.set(k, { ...c, restaure: { le: now, par: req.ctx.name || '' } });
+    cat.invalidate?.();
+    audit(req.ctx, 'suppression annulée (restauré depuis la corbeille)', c.path, titreSupp(c.path.split('/')[0], c.data));
+    const [coll, id] = c.path.split('/');
+    res.json({ ok: true, lien: ({ demandes: '#/demandes/', devis: '#/devis/', clients: '#/clients/', entreprises: '#/clients/entreprises/' })[coll] ? ({ demandes: '#/demandes/', devis: '#/devis/', clients: '#/clients/', entreprises: '#/clients/entreprises/' })[coll] + id : '' });
+  }));
+
   /* devis à partir d'une demande */
   A.post('/actions/devis-depuis-demande/:id', sameSite, wrap(async (req, res) => {
     const d = await store.get('demandes/' + req.params.id);

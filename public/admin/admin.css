@@ -5115,3 +5115,40 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .bx-diag { margin: 10px 0; }
 .bx-diagl { margin: 8px 0 0; padding-left: 4px; list-style: none; }
 .bx-diagl li { margin: 4px 0; }
+
+/* Boîte mail : chaque e-mail dans sa bulle, séparée des autres par un léger espace (Jean-Luc 2026-12-09) */
+.table.bx-t { background: transparent; border: 0; box-shadow: none; }
+.bx-t table { border-collapse: separate; border-spacing: 0 10px; margin-top: -10px; }
+.bx-t thead th { border-bottom: 0; padding-bottom: 2px; }
+.bx-t tr[data-bx] { filter: drop-shadow(0 2px 5px rgba(20, 40, 30, .08)); }
+.bx-t tr[data-bx]:not(.bx-vert):not(.bx-sus) td { background: var(--carte, #fff); }
+.bx-t tr[data-bx]:not(.bx-vert):not(.bx-sus):hover td { background: var(--doux); }
+.bx-t tr[data-bx] td { border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); }
+.bx-t tr[data-bx] td:first-child { border-left: 1px solid var(--ligne); border-radius: 14px 0 0 14px; }
+.bx-t tr[data-bx] td:last-child { border-right: 1px solid var(--ligne); border-radius: 0 14px 14px 0; }
+.bx-t tr.bx-vert td { border-color: #bfe3c8 !important; }
+.bx-t tr.bx-sus td { border-color: #f1c6c6 !important; }
+.bx-t tr.bx-nl td:nth-child(2) { box-shadow: none; }
+.bx-t tr.bx-nl td:first-child { box-shadow: inset 4px 0 var(--bleu); }
+@media (max-width: 700px) {
+  .bx-t table { border-spacing: 0; margin-top: 0; }
+  .bx-t tr[data-bx] { display: block; margin: 0 0 12px; border: 1px solid var(--ligne); border-radius: 14px; overflow: hidden; }
+  .bx-t tr.bx-vert { border-color: #bfe3c8; } .bx-t tr.bx-sus { border-color: #f1c6c6; }
+  .bx-t tr[data-bx] td, .bx-t tr[data-bx] td:first-child, .bx-t tr[data-bx] td:last-child { border: 0; border-radius: 0; }
+  .bx-t tr.bx-nl { box-shadow: inset 4px 0 var(--bleu); }
+  .bx-t tr.bx-nl td:first-child { box-shadow: none; }
+}
+@media (min-width: 701px) {
+  .bx-t table { width: 100%; }
+  .bx-t th, .bx-t td { padding-left: 10px; padding-right: 10px; }
+  .bx-t .bx-s { min-width: 200px; max-width: 340px; }
+  .bx-t .bx-s b { max-width: 340px; }
+  .bx-t td:nth-child(5) { min-width: 110px; }
+}
+
+/* « 🗑 Supprimés » (Équipe & activité) */
+.sp-f { gap: 8px; margin: 8px 0 12px; } .sp-f select { width: auto; }
+.sp-list { display: grid; gap: 10px; }
+.sp-it { border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; background: var(--carte, #fff); }
+.sp-par { margin: 4px 0; color: var(--rouge); font-size: .9rem; }
+.sp-ex { white-space: pre-wrap; background: var(--doux); padding: 8px 10px; border-radius: 8px; }
