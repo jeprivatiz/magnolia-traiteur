@@ -5685,7 +5685,7 @@
     };
     /* draw(false) : seulement les totaux et la marge — pendant la frappe, on ne redessine pas les cases (sinon « 3 » devient « 3,00 » et le curseur saute) */
     const draw = (cases = true) => {
-      if (cases && !signe && window.MGSections?.lieuEnTete) lignes = window.MGSections.lieuEnTete(lignes); /* lieu toujours en haut (Jean-Luc 2026-12-09) */
+      if (cases && d.statut !== 'accepte' && window.MGSections?.lieuEnTete) lignes = window.MGSections.lieuEnTete(lignes); /* lieu toujours en haut (Jean-Luc 2026-12-09) */
       if (cases) body.innerHTML = lignes.map((l, i) => l.type === 'titre' && l.note
         ? `<tr class="t obs" data-i="${i}"><td class="h" title="Déplacer">⋮⋮</td><td colspan="9"><span class="obs-l">💬 Observation pour le client <small>sans prix · jamais dans la marge</small></span><textarea data-f="designation" rows="2" placeholder="Ex. : une seule personne de service prise au lieu des 2 recommandées · Caution à prévoir à la livraison du matériel">${esc(l.designation)}</textarea></td><td><button type="button" class="x" data-del aria-label="Supprimer">×</button></td></tr>`
         : l.type === 'titre'
