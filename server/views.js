@@ -1783,11 +1783,15 @@ function allergenesHtml(p) {
 }
 /* allergènes de chaque produit du devis (Jean-Luc, 2026-12-08 : « que le client connaisse exactement les allergènes ») : fiche + plateaux
    de la formule ; les services (personnel, lieux, matériel…) sont laissés de côté. Même phrase que sur les fiches du site. */
+const estBoisson = (p, l = {}) => p.rubrique === 'boissons' || (p.autresRubriques || []).includes('boissons') || /gla[cç]ons?\b/i.test(String(p.titre || '') + ' ' + String(l.designation || ''));
 function devisAllergenesHtml(c, d) {
   const vus = new Set(), L = [];
   for (const l of d.lignes || []) {
     if (l.type === 'titre' || !l.produit || vus.has(l.produit)) continue;
     const p = c.bySlug?.get(l.produit); if (!p) continue;
+    /* boissons (rubrique La cave de Magnolia : sodas, jus, eaux, vins, alcools, glaçons…) jamais dans ce tableau (Jean-Luc, 2026-12-09) :
+       seulement la nourriture (plats, gâteaux…) */
+    if (estBoisson(p, l)) continue;
     const a = allergenesTous(p);
     if (!a.length && ((p.tva || 10) !== 10 || /^(personnel|musique-animations|lieux|indispensables|mobilier)/.test(p.rubrique || ''))) continue;
     vus.add(l.produit);
