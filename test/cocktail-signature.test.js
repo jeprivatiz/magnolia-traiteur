@@ -28,7 +28,7 @@ test('Cocktail Signature : 34,90 € TTC, achat 22 € HT, 10 personnes, 20 piè
   assert.doesNotMatch(JSON.stringify(f), /confirmer|Repères/);
 });
 
-test('Cocktail Signature : en ligne dans Cocktails & buffets, après le Grand Cocktail, choix en listes déroulantes', async () => {
+test('Cocktail Signature : en ligne dans Cocktails & buffets, classé par prix (avant le Grand Cocktail, plus cher), choix en listes déroulantes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
   const app = await createApp({ env: envDe(dir), noTimers: true, log: silence });
@@ -38,7 +38,7 @@ test('Cocktail Signature : en ligne dans Cocktails & buffets, après le Grand Co
     const get = async u => (await fetch(base + u)).text();
     const liste = await get('/cocktails-buffets');
     assert.match(liste, /cocktail-signature-magnolia/);
-    assert.ok(liste.indexOf('/cocktails-buffets/grand-cocktail-magnolia') < liste.indexOf('/cocktails-buffets/cocktail-signature-magnolia'));
+    assert.ok(liste.indexOf('/cocktails-buffets/cocktail-signature-magnolia') < liste.indexOf('/cocktails-buffets/grand-cocktail-magnolia'));
     const h = await get('/cocktails-buffets/cocktail-signature-magnolia');
     assert.match(h, /Cocktail Signature Magnolia/);
     assert.match(h, /34,90/);

@@ -1,5 +1,5 @@
 'use strict';
-const { ordreDans, allergenesTous } = require('./catalogue');
+const { ordreDans, allergenesTous, compareRub, parPrix } = require('./catalogue');
 const _fs = require('fs'), _path = require('path');
 const _logos = new Map();
 
@@ -707,7 +707,7 @@ const rubmRetour = (bas = false) => `<button type="button" class="rubm-retour${b
 /* ---------- page de spécialité présentée en sections (modèle : Buffet chinois) ---------- */
 function pageSections(c, r, x, chips, hero) {
   const liste = prodsDeSous(c, r, x.slug).slice().sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
-  const blocs = RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const blocs = RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, (L => k === 'buffets' ? parPrix(L) : L)(liste.filter(p => rangementDe(p) === k))]).filter(b => b[2].length);
   const body = `${hero}
 <section class="wrap shop spe-sections" id="prestations"${rubmActif(blocs) ? ' data-rubm' : ''}>
   <div class="shop-bar">${chips}${rubmActif(blocs) ? rubmRetour() : ''}</div>
@@ -1328,8 +1328,8 @@ function pageLanding(c, r, x) {
   const rub = x === r; // univers entier en page d'arrivée (ex. Cocktails & buffets français)
   const L = LANDINGS[x.slug], R = c.reglages, G = R.avisGoogle || {};
   const tel = (R.telephone || '').replace(/\s/g, '');
-  const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => rub ? ordreDans(a, r.slug) - ordreDans(b, r.slug) : (a.ordre ?? 0) - (b.ordre ?? 0));
-  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]).map(b => L.buffetsCle && b[0] === L.buffetsCle ? ['buffets', b[1], b[2]] : b) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, liste.filter(p => rangementDe(p) === k)]).filter(b => b[2].length);
+  const liste = (rub ? (c.byRub.get(r.slug) || []) : prodsDeSous(c, r, x.slug)).slice().sort((a, b) => rub ? compareRub(a, b, r.slug) : (a.ordre ?? 0) - (b.ordre ?? 0));
+  const tous = L.p3 ? [] : rub && L.groupes ? L.groupes(liste) : rub && L.sections ? (sectionsRub(r, liste) || [['prestations-carte', r.nom, liste]]).map(b => L.buffetsCle && b[0] === L.buffetsCle ? ['buffets', b[1], b[2]] : b) : rub ? [['buffets', L.blocTitre || 'Nos formules', liste]] : RANGEMENTS.map(([k, t]) => [k, (x.titresSections || {})[k] || t, (L => k === 'buffets' ? parPrix(L) : L)(liste.filter(p => rangementDe(p) === k))]).filter(b => b[2].length);
   const buffets = L.buffetsDansSections ? null : tous.find(b => b[0] === 'buffets');
   const ancre = L.p3 ? '#composer' : buffets ? '#nos-buffets' : '#prestations', voirTxt = L.voir ? L.voir : rub ? 'Voir nos formules' : buffets ? 'Voir nos buffets' : 'Voir nos propositions';
   const blocs = tous.filter(b => b[0] !== 'buffets' || L.buffetsDansSections);
@@ -1665,7 +1665,7 @@ function crumbs(list) {
 /* rubrique présentée en sections (ex. La carte Magnolia : entrées, plats, fromages, desserts) */
 function sectionsRub(r, liste) {
   if (!r || !r.parSections) return null;
-  const L = (liste || []).slice().sort((a, b) => ordreDans(a, r.slug) - ordreDans(b, r.slug));
+  const L = (liste || []).slice().sort((a, b) => compareRub(a, b, r.slug));
   /* ordre des sections propre à la rubrique (Animations sucrées : animations, corbeilles, pièces montées, desserts, location) */
   const ordre = (r.ordreSections || []).filter(k => RANGEMENTS.some(([x]) => x === k));
   const R = [...ordre.map(k => RANGEMENTS.find(([x]) => x === k)), ...RANGEMENTS.filter(([x]) => !ordre.includes(x))];
@@ -1676,7 +1676,7 @@ function sectionsRub(r, liste) {
   const rang = p => { const i = RANGEMENTS.findIndex(([x]) => x === rangementDe(p)); return i < 0 ? 99 : i; };
   /* « {mois} » dans un titre de section = mois en cours (« Nos plateaux de décembre 2026 », Plateaux repas, Jean-Luc 2026-11-30) */
   const moisT = x => String(x).replace(/\{mois\}/g, require('./plateaux-repas').moisLibelle());
-  return R.map(([k, t]) => { const P = L.filter(p => sec(p) === k); return [k, moisT((r.titresSections || {})[k] || t), k.startsWith('veg-') ? P.sort((a, b) => rang(a) - rang(b)) : P]; }).filter(b => b[2].length);
+  return R.map(([k, t]) => { const P = L.filter(p => sec(p) === k); return [k, moisT((r.titresSections || {})[k] || t), k.startsWith('veg-') && k !== 'veg-formules' /* formules : prix croissant (2026-12-09) */ ? P.sort((a, b) => rang(a) - rang(b)) : P]; }).filter(b => b[2].length);
 }
 /* La cave de Magnolia (Jean-Luc, 2026-11-25) : la page s'ouvre sur ses catégories, une photo chacune. On touche une catégorie :
    seule celle-ci reste affichée (public/js/site.js, « catégories »), pour ne pas faire défiler toute la cave sur téléphone. */

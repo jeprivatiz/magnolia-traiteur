@@ -7095,6 +7095,20 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store)) | (await BTS.phraseBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
   /* Cocktail Signature Magnolia, 20 pièces avec cassolette (Jean-Luc, 2026-12-09) : server/cocktail-signature.js */
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
+  /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
+     sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */
+  if (!(await store.get('_migr/triPrix1'))) {
+    try {
+      const { RUB_PRIX } = require('./catalogue'); let n = 0;
+      for (const d of await store.list('produits')) {
+        const p = d.data, o = p?.ordres; if (!o || ![...RUB_PRIX].some(r => r in o)) continue;
+        const ordres = { ...o }; for (const r of RUB_PRIX) delete ordres[r];
+        await store.set('produits/' + d.id, { ...p, ordres }); n++;
+      }
+      await store.set('_migr/triPrix1', { at: new Date().toISOString(), fiches: n });
+      if (n) cat.invalidate?.();
+    } catch (e) { console.error('[demarrage] classement par prix', e); }
+  }
   /* Animateur proposé sur les animations vendues au produit, sans « Personnel de service » (Jean-Luc, 2026-12-08) : server/animateurs-animations.js */
   try { const AA = require('./animateurs-animations'); if ((await AA.animateursAnimations(store)) | (await AA.animateursAnimations2(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animateurs des animations', e); }
   /* plateaux repas en bols kraft (Jean-Luc, 2026-12-07) : textes des fiches, photo d'exemple, fiches techniques, une fois */
