@@ -3487,7 +3487,7 @@ async function createApp(opts = {}) {
   A.get('/factures/:id/apercu', wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
     if (!f) return res.status(404).send('Facture introuvable.');
-    res.set('Cache-Control', 'no-store').send(views.facturePage(await cat.get(), f, totaux(f), { apercu: true }));
+    res.set('Cache-Control', 'no-store').send(views.facturePage(await cat.get(), f, totaux(f), { apercu: true, barre: req.query.barre !== '0' }));
   }));
   /* envoi groupé (comme Team Leader) : plusieurs devis du même client dans UN e-mail / SMS,
      chaque devis gardant son propre lien et sa propre signature. « apercu » = rien n'est envoyé. */
@@ -4172,6 +4172,35 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
   }
   A.post('/actions/envoyer-facture/:id', sameSite, json, wrap((req, res) => envoiFacture(req, res, false)));
   A.post('/actions/relancer-facture/:id', sameSite, json, wrap((req, res) => envoiFacture(req, res, true)));
+  /* « 👁 Voir la facture » du cadre Envoyer au client (Jean-Luc, 2026-12-09) : l'e-mail avec le message saisi, le SMS
+     s'il est coché, puis la facture telle que le client l'ouvrira. Rien n'est envoyé. */
+  A.get('/factures/:id/apercu-envoi', wrap(async (req, res) => {
+    const f = await store.get('factures/' + req.params.id);
+    if (!f) return res.status(404).send('Facture introuvable.');
+    if (!f.client?.tel || !f.client?.email) { const cl = f.clientId && await store.get('clients/' + f.clientId); if (cl) f.client = { ...f.client, email: f.client?.email || cl.email || '', tel: f.client?.tel || cl.tel || '' }; }
+    const R = (await cat.get()).reglages, relance = req.query.relance === '1';
+    const canaux = String(req.query.canaux || 'email').split(',').filter(k => ['email', 'sms'].includes(k));
+    const m = factureMail(f, R, { message: s(req.query.message, 3000), relance });
+    const avoir = f.type === 'avoir', doc = avoir ? 'l’avoir' : 'la facture';
+    const attr = x => esc(String(x)).replace(/"/g, '&quot;');
+    const ajuste = "try{var h=this.contentDocument.documentElement.scrollHeight;this.style.height=(h+10)+'px'}catch(e){}";
+    res.set('Cache-Control', 'no-store').send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aperçu de l’envoi</title><style>
+body{margin:0;background:#f4efe4;font-family:Arial,sans-serif;color:#1f2a24}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px;background:#fff8e6;border-bottom:2px solid #b8955a;font-size:14px}
+.bar button{background:#1d3b2f;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+.w{max-width:900px;margin:0 auto;padding:16px}
+.c{background:#fff;border:1px solid #e2d8c3;border-radius:12px;padding:14px 16px;margin:0 0 16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.c h2{margin:0 0 8px;font-size:17px;color:#1d3b2f}.c p{margin:4px 0;font-size:14px}.m{color:#6b6b6b;font-size:13px}
+.c iframe{width:100%;border:1px solid #e7e1d3;border-radius:8px;background:#fff;display:block;margin-top:10px;min-height:220px}
+.sms{background:#e9f7ee;border-radius:14px;padding:10px 14px;max-width:420px;font-size:14px;margin-top:8px;word-break:break-word}
+.err{color:#b3261e;font-weight:700}
+.dedans .bar{display:none}
+</style></head><body><script>if(window.top!==window)document.body.className='dedans'</script><div class="bar"><span><b>👁 Ce que le client va recevoir</b> · rien n’est envoyé.</span><button type="button" onclick="if(window.top!==window){parent.postMessage('mg-fermer-apercu',location.origin)}else{window.close()}">Fermer l’aperçu</button></div><div class="w">
+${canaux.includes('email') ? `<section class="c"><h2>✉ L’e-mail</h2><p>À : <b>${m.to ? esc(m.to) : '<span class="err">pas d’adresse e-mail sur la fiche client</span>'}</b></p><p>Objet : <b>${esc(m.sujet)}</b></p><iframe sandbox="allow-same-origin allow-popups" title="E-mail" srcdoc="${attr(`<!doctype html><html><head><meta charset="utf-8"><base target="_blank"></head><body style="margin:12px">${m.html}</body></html>`)}" onload="${ajuste}"></iframe></section>` : ''}
+${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${m.tel ? esc(m.tel) : '<span class="err">pas de portable sur la fiche client</span>'}</b></p><div class="sms">${esc(m.sms)}</div></section>` : ''}
+<section class="c"><h2>🧾 ${avoir ? 'L’avoir' : 'La facture'}</h2><p class="m">C’est ${doc} que le client ouvre avec le bouton du message.</p><iframe title="${avoir ? 'Avoir' : 'Facture'}" src="/api/admin/factures/${encodeURIComponent(f.id)}/apercu?barre=0" onload="${ajuste}" style="min-height:900px"></iframe></section>
+</div></body></html>`);
+  }));
   A.post('/actions/archiver-facture/:id', sameSite, json, wrap(async (req, res) => {
     const f = await store.get('factures/' + req.params.id);
     if (!f) return res.status(404).json({ error: 'Facture introuvable.' });
