@@ -17,7 +17,8 @@ test('Cocktail Signature : 34,90 € TTC, achat 22 € HT, 10 personnes, 20 piè
   assert.equal(f.min, 10);
   assert.equal(require('../server/composer-francais').pieces(f), 20);
   assert.ok(f.allergenes.includes('Crustacés') && f.allergenes.includes('Mollusques') && f.allergenes.includes('Sulfites'));
-  for (const p of f.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', p.src)), p.src);
+  for (const p of f.photos) if (!/^https:/.test(p.src)) assert.ok(fs.existsSync(path.join(__dirname, '../public', p.src)), p.src);
+  assert.match(f.photos[0].alt, /cassolettes/i);
   const cas = f.groupes.find(g => g.id === 'cassolette');
   assert.equal(cas.options.find(o => o.id === 'risotto-saint-jacques').supCents, 100);
   /* homard dans les cassolettes (+ 5 €), plus de liste pour les mini-bouchées (Jean-Luc, 2026-12-09) */
@@ -75,4 +76,14 @@ test('Cocktail Signature : 3e passage met le homard dans les cassolettes et reti
   assert.ok(p.groupes[0].options.some(o => o.id === 'cassolette-homard'));
   assert.doesNotMatch(p.sousPhoto.join(' '), /ou à la place/);
   assert.deepEqual(p.photos, [{ src: '/a.webp', alt: 'a' }]);
+});
+
+test('Cocktail Signature : 4e passage met les 2 photos de cassolettes en tête, sans doublon, autres photos gardées', async () => {
+  const m = new Map();
+  const store = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  m.set('produits/' + C.SLUG, { ...C.fiche('2026-12-09'), photos: [{ src: '/a.webp', alt: 'a' }, { ...C.PHOTOS_CASSOLETTES[1] }] });
+  assert.equal(await C.photosCassolettes(store), true);
+  const p = m.get('produits/' + C.SLUG);
+  assert.deepEqual(p.photos.map(x => x.src), [C.PHOTOS_CASSOLETTES[0].src, C.PHOTOS_CASSOLETTES[1].src, '/a.webp']);
+  assert.equal(await C.photosCassolettes(store), false);
 });
