@@ -173,5 +173,25 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     const tg = await attendre(lg.liste[0].id);
     assert.equal(tg.archive, false); assert.equal(tg.suspens, true);
     assert.match(tg.raison, /715882094/);
+
+    /* 9) réception directe depuis Gmail (script Apps Script) : le script tourne avec un faux Gmail, ce qu'il envoie crée bien le ticket */
+    const script = (await call('/api/admin/boite/script-gmail')).j;
+    assert.match(script, /function installer\(\)/);
+    assert.ok(script.includes(cle), 'adresse secrète dans le script');
+    const envois = [], props = {};
+    const msgG = { getDate: () => new Date(), isInTrash: () => false, getAttachments: () => [{ copyBlob: () => ({ getBytes: () => [104, 105] }), getName: () => 'menu.txt', getContentType: () => 'text/plain' }],
+      getHeader: h => ({ 'Message-ID': '<gm1@mail.gmail.com>' })[h] || '', getId: () => 'x1', getFrom: () => 'Jean-Luc BERNARD <jlb@essai.test>', getTo: () => '"ia contact" <ia.contact.magnolia@gmail.com>', getCc: () => '', getReplyTo: () => '',
+      getSubject: () => 'Essai script Gmail', getBody: () => '<p>Bonjour, une question sur vos buffets</p>', getPlainBody: () => 'Bonjour, une question sur vos buffets' };
+    const G = { GmailApp: { search: () => [{ getMessages: () => [msgG] }] }, Session: { getEffectiveUser: () => ({ getEmail: () => 'ia.contact.magnolia@gmail.com' }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], setProperty: (k, v) => { props[k] = v; } }) },
+      ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
+      Utilities: { base64Encode: o => Buffer.from(o).toString('base64') }, UrlFetchApp: { fetch: (u, o) => { envois.push({ u, body: JSON.parse(o.payload) }); return { getResponseCode: () => 200, getContentText: () => '' }; } } };
+    new Function(...Object.keys(G), script + '\ninstaller();')(...Object.values(G));
+    assert.equal(envois.length, 1); assert.equal(envois[0].body.items[0].From.Address, 'jlb@essai.test');
+    assert.equal((await call(new URL(envois[0].u).pathname, { method: 'POST', body: envois[0].body })).status, 200);
+    const lgm = (await call('/api/admin/boite?q=' + encodeURIComponent('Essai script Gmail'))).j;
+    assert.equal(lgm.total, 1);
+    const tgm = await attendre(lgm.liste[0].id);
+    assert.equal(tgm.messages[0].pj[0].nom, 'menu.txt'); assert.equal(tgm.messages[0].pj[0].taille, 2);
   } finally { srv.close(); }
 });

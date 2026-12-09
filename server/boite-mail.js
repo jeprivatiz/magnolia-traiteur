@@ -138,6 +138,58 @@ ${consigne ? `Consigne de l'équipe : ${consigne}\n` : ''}Réponds UNIQUEMENT av
 }
 
 /* compteurs par portail sur une période (moteur demandé par Jean-Luc, 2026-12-09) */
+/* script Google Apps Script de la réception directe depuis Gmail */
+function scriptGmail(url) {
+  return `// Magnolia Traiteur : envoie les e-mails de cette boîte Gmail dans la Boîte mail partagée du back-office.
+// 1) Collez tout ce texte dans un nouveau projet sur script.google.com (connecté à la boîte Gmail à brancher).
+// 2) Enregistrez, choisissez la fonction « installer » en haut, cliquez sur Exécuter et autorisez.
+// C'est tout : toutes les minutes, les nouveaux e-mails partent dans le back-office.
+var URL_MAGNOLIA = ${JSON.stringify(url)};
+
+function installer() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('envoyer').timeBased().everyMinutes(1).create();
+  PropertiesService.getScriptProperties().setProperty('depuis', String(Date.now() - 2 * 3600 * 1000));
+  envoyer();
+}
+
+function adresse(s) {
+  var m = String(s || '').match(/^\\s*"?([^"<]*)"?\\s*<([^>]+)>/);
+  return m ? { Name: m[1].trim(), Address: m[2].trim() } : { Name: '', Address: String(s || '').trim() };
+}
+function liste(s) { return String(s || '').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(adresse).filter(function (x) { return x.Address; }); }
+
+function envoyer() {
+  var props = PropertiesService.getScriptProperties();
+  var depuis = Number(props.getProperty('depuis') || (Date.now() - 2 * 3600 * 1000));
+  var debut = Date.now(), moi = Session.getEffectiveUser().getEmail(), items = [], taille = 0;
+  var fils = GmailApp.search('in:inbox after:' + Math.floor((depuis - 10 * 60 * 1000) / 1000), 0, 50);
+  fils.forEach(function (fil) {
+    fil.getMessages().forEach(function (m) {
+      var d = m.getDate().getTime();
+      if (d < depuis - 10 * 60 * 1000 || m.isInTrash()) return;
+      var pj = [];
+      m.getAttachments({ includeInlineImages: false }).slice(0, 10).forEach(function (a) {
+        var b = a.copyBlob(), o = b.getBytes();
+        if (o.length > 10 * 1024 * 1024 || taille > 30 * 1024 * 1024) { pj.push({ Name: a.getName(), ContentType: a.getContentType(), ContentLength: o.length }); return; }
+        taille += o.length;
+        pj.push({ Name: a.getName(), ContentType: a.getContentType(), ContentLength: o.length, Content: Utilities.base64Encode(o) });
+      });
+      items.push({ MessageId: m.getHeader('Message-ID') || ('<' + m.getId() + '@gmail.magnolia>'), InReplyTo: m.getHeader('In-Reply-To') || '',
+        Headers: { References: m.getHeader('References') || '', 'Auto-Submitted': m.getHeader('Auto-Submitted') || '', 'List-Unsubscribe': m.getHeader('List-Unsubscribe') || '' },
+        From: adresse(m.getFrom()), To: liste(m.getTo()), Cc: liste(m.getCc()), ReplyTo: adresse(m.getReplyTo()), Recipients: [moi],
+        Subject: m.getSubject(), RawHtmlBody: m.getBody(), RawTextBody: m.getPlainBody(), SentAtDate: m.getDate().toUTCString(), Attachments: pj });
+    });
+  });
+  for (var i = 0; i < items.length; i += 5) {
+    var r = UrlFetchApp.fetch(URL_MAGNOLIA, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ items: items.slice(i, i + 5) }), muteHttpExceptions: true });
+    if (r.getResponseCode() >= 300) throw new Error('Back-office Magnolia : ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+  }
+  props.setProperty('depuis', String(debut));
+}
+`;
+}
+
 function statsPortails(tickets, du, au) {
   const dans = t => { const d = String(t.createdAt || '').slice(0, 10); return (!du || d >= du) && (!au || d <= au); };
   const L = tickets.filter(t => t && !t.supprime && dans(t));
@@ -196,6 +248,8 @@ function routes(app, A, deps) {
   async function telechargerPj(ticketId, atts) {
     const out = [];
     for (const x of (atts || []).slice(0, 12)) {
+      /* pièce jointe envoyée directement (script Gmail) : contenu en base64 */
+      if (x?.Content) { try { out.push(sauverPj(ticketId, x.Name, Buffer.from(String(x.Content), 'base64'), x.ContentType)); } catch (e) { out.push({ nom: nomFichier(x.Name), type: str(x.ContentType, 80), taille: 0, manquante: true }); } continue; }
       if (!x?.DownloadToken || !key) { out.push({ nom: nomFichier(x?.Name), type: str(x?.ContentType, 80), taille: +x?.ContentLength || 0, manquante: true }); continue; }
       try {
         const r = await fetch(API + '/inbound/attachments/' + encodeURIComponent(x.DownloadToken), { headers: { 'api-key': key } });
@@ -308,7 +362,7 @@ function routes(app, A, deps) {
   }
 
   /* ---------- réception Brevo (webhook public, protégé par la clé secrète de l'adresse) ---------- */
-  app.post('/api/boite/recevoir/:cle', express.json({ limit: '25mb' }), wrap(async (req, res) => {
+  app.post('/api/boite/recevoir/:cle', express.json({ limit: '40mb' }), wrap(async (req, res) => {
     const c = await config();
     if (String(req.params.cle) !== c.secret) return res.status(404).json({ error: 'introuvable' });
     const items = Array.isArray(req.body?.items) ? req.body.items : req.body?.MessageId ? [req.body] : [];
@@ -365,6 +419,12 @@ function routes(app, A, deps) {
     res.json(vueConfig(c));
   }));
   /* « Brancher la réception chez Brevo » : crée le webhook « inbound » (une fois les 2 MX ajoutés chez OVH) */
+  /* réception directe depuis Gmail, sans Brevo (2026-12-09) : petit script Google Apps Script à coller une fois dans la boîte Gmail.
+     Toutes les minutes, il envoie les nouveaux e-mails de la boîte de réception à /api/boite/recevoir/<clé> (doublons ignorés par Message-ID). */
+  A.get('/boite/script-gmail', wrap(async (req, res) => {
+    const c = await config(), url = SITE + '/api/boite/recevoir/' + c.secret;
+    res.set('Cache-Control', 'no-store').type('text/plain; charset=utf-8').send(scriptGmail(url));
+  }));
   /* état réel chez Brevo (diagnostic du branchement, 2026-12-09) : webhooks de réception + domaines du compte */
   A.get('/boite/brevo-etat', wrap(async (req, res) => {
     if (!key) return res.json({ cle: false });
@@ -388,6 +448,7 @@ function routes(app, A, deps) {
       else if (deja) { c.webhook = { id: deja.id, at: new Date().toISOString(), domaine: c.domaine }; await store.set('_boite/config', c); return res.json({ ok: true, deja: true, ...vueConfig(c) }); }
       const r = await fetch(API + '/webhooks', { method: 'POST', headers: h, body: JSON.stringify({ type: 'inbound', events: ['inboundEmailProcessed'], url, domain: c.domaine, description: 'Magnolia : boîte mail partagée du back-office' }) });
       const t = await r.text(); let d = null; try { d = JSON.parse(t); } catch { d = { message: t }; }
+      if (!r.ok && /not authorized|unauthori[sz]ed|permission/i.test(String(d?.message || ''))) return res.status(400).json({ error: 'Le compte Brevo n’autorise pas la réception des e-mails (« ' + (d?.message || r.status) + ' »). Utilisez plutôt la réception directe depuis Gmail, juste en dessous : rien à faire chez Brevo ni chez OVH.' });
       if (!r.ok) return res.status(400).json({ error: 'Brevo a refusé : ' + (d?.message || r.status) + '. Vérifiez que les 2 lignes MX du sous-domaine ' + c.domaine + ' sont bien enregistrées chez OVH (cela peut prendre quelques heures), puis réessayez.' });
       c.webhook = { id: d?.id || null, at: new Date().toISOString(), domaine: c.domaine };
       await store.set('_boite/config', c);
@@ -559,4 +620,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, promptReponse, noReply };
+module.exports = { scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, promptReponse, noReply };
