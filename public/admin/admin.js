@@ -222,6 +222,8 @@
     b.querySelector('button').addEventListener('click', () => location.reload());
     document.body.append(b);
   }
+  /* met à jour le chiffre du menu (Nouvelles opportunités + CRM) sans redessiner la page */
+  function badgeNouvelles(n) { cache.nouvelles = n; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = n || ''; }); }
   async function render() {
     if (versionPerimee) { location.reload(); return; }
     if (!session) {
@@ -239,7 +241,8 @@
     if (!cache.sources) await chargerSources();
     if (cache.blogDu == null && peut('site')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
-    if (!cache.nouvelles && cache.nouvelles !== 0) api(A + '/demandes').then(l => { cache.nouvelles = l.filter(d => aTraiter(d, cache.devisL || [])).length; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = cache.nouvelles || ''; }); }).catch(() => {});
+    /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
+    if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); }).catch(() => {});
     app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' ? 'catalogue' : route);
     bindShell();
     try {
@@ -2037,7 +2040,7 @@
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
     const [s, blogE, rap0] = await Promise.all([api(A + '/stats' + (SV.o ? '?com=' + encodeURIComponent(SV.o) : '')), peut('site') ? api(A + '/blog/etat').catch(() => null) : null, api(A + '/actions/rappels').catch(() => [])]);
     const rap = !SV.o ? rap0 : rap0.filter(r => SV.o === '—' ? !r.commercial : r.commercial === SV.o);
-    cache.nouvelles = s.nouvellesTous;
+    badgeNouvelles(s.nouvellesTous);
     const noms = s.commerciaux || [];
     if (SV.o && SV.o !== '—' && !noms.includes(SV.o)) noms.push(SV.o);
     const prenom = esc((session.nom || '').split(' ')[0] || '');
@@ -4114,7 +4117,7 @@
     const list = list0.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     cache.devisL = dv;
     const todo = list.filter(d => aTraiter(d, dv)), msgs = list.filter(d => d.type === 'contact' && !d.classee), done = list.filter(d => !todo.includes(d) && !msgs.includes(d));
-    cache.nouvelles = todo.length;
+    badgeNouvelles(todo.length); /* le menu est dessiné avant la page : on remet son chiffre au compte de la liste */
     const voir = demandes.voir || 'todo', shown = voir === 'done' ? done : voir === 'msg' ? msgs : todo;
     const tel = t => String(t || '').replace(/[^\d+]/g, '');
     const action = d => {
