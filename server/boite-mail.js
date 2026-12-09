@@ -267,6 +267,11 @@ function routes(app, A, deps) {
     };
     /* sans IA : messages évidents classés tout seuls, le reste attend l'équipe */
     if (nous.has(m.de?.email)) return maj({ categorie: t.categorie || 'interne', suspens: false, raison: '' });
+    /* confirmation du transfert Gmail : jamais en indésirable, code mis en évidence (branchement d'une boîte, 2026-12-09) */
+    if (/^forwarding-noreply@google\.com$/i.test(m.de?.email || '')) {
+      const code = ((m.texte || htmlVersTexte(m.html) || '') + ' ' + (t.sujet || '')).match(/(?:code|#)\D{0,40}?(\d{6,12})/i)?.[1] || (t.sujet || '').match(/#(\d{6,12})/)?.[1] || '';
+      return maj({ categorie: 'notification', suspens: true, archive: false, raison: code ? `Code de confirmation Gmail : ${code} (à recopier dans Gmail › Transfert)` : 'Confirmation du transfert Gmail : ouvrir et cliquer sur le lien' }, { texte: code ? `🔑 Code de confirmation du transfert Gmail : ${code}. Recopiez-le dans Gmail › Paramètres › Transfert et POP/IMAP, ou cliquez sur le lien de confirmation ci-dessous.` : '🔑 E-mail de confirmation du transfert Gmail : cliquez sur le lien de confirmation ci-dessous.' });
+    }
     if (m.spam >= 7) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
     if (m.auto) return maj({ categorie: t.categorie || 'notification', suspens: !!t.suspens, raison: t.raison || '' });
     let an;
