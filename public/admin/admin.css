@@ -5111,3 +5111,7 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
   .bx-t tr[data-bx] { position: relative; }
   .bx-t td.bx-d small { display: inline; margin-left: 6px; }
 }
+
+.bx-diag { margin: 10px 0; }
+.bx-diagl { margin: 8px 0 0; padding-left: 4px; list-style: none; }
+.bx-diagl li { margin: 4px 0; }
