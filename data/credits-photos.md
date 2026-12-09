@@ -94,3 +94,10 @@ Remplaçables dans Back-office › Photos & textes du site › « La maison : vo
 | --- | --- | --- | --- | --- |
 | Fiche `/saveurs-du-monde/paella-vegetarienne`, photo 1 (public/site/c/paella-vegetarienne/paella-legumes-1.webp, recadrée sans les convives ni la boisson) | Paëlla de légumes (poivrons, courgettes, aubergines, petits pois) | https://commons.wikimedia.org/wiki/File:Paella_de_verduras_o_arroz_viudo.jpg | Avicentegil | CC BY-SA 4.0 (crédit affiché en bas de la fiche) |
 | Même fiche, photo 2 (paella-legumes-2.webp) | Paëlla de légumes aux champignons et asperges | https://commons.wikimedia.org/wiki/File:Paella_de_verdures_-_Ca_Els_Bellesos.jpg | Francesc Fort | CC BY-SA 4.0 (crédit affiché en bas de la fiche) |
+
+## Cocktail végane (14 pièces) (`/traiteur-vegetarien-vegan/cocktail-vegane-14-pieces`, 2026-12-09)
+Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commercial gratuit, sans attribution obligatoire), choisies par Claude :
+- Mini-burgers aux pains colorés : https://www.pexels.com/photo/17369181/
+- Wraps aux légumes en bouchées : https://www.pexels.com/photo/5112589/
+- Plateau végane houmous, crudités, olives : https://www.pexels.com/photo/4374580/
+- Mini-cupcakes sur présentoir : https://www.pexels.com/photo/1179002/
