@@ -404,12 +404,13 @@ function univers(c) {
   const globe = r => { if (videoAccueil(r.slug, r)) return `<a class="tile" href="${rubHref(r)}">${videoAccueil(r.slug, r)}${videoPerso(r) ? '' : `<span class="tile-tag" data-tags='${esc(JSON.stringify(TAGS_CHEFS))}' data-pas="2.6">${TAGS_CHEFS[0]}</span>`}<span class="tile-t"><b>${esc(r.nom)}</b><small>${esc(r.accroche || 'Dix traiteurs, une seule maison')}</small></span></a>`;
     const ids = sousVisibles(r).map(x => (lieuDe(x)?.[2] || []).map(String)).filter(g => g.length).concat([['250']]); // un groupe de pays par spécialité (France en dernier)
     return `<a class="tile vg" href="${rubHref(r)}" data-vg='${esc(JSON.stringify(ids))}'>${img('/site/c/paysages/antilles.webp', '')}<canvas aria-hidden="true"></canvas><span class="tile-t"><b>${esc(r.nom)}</b><small>${esc(r.accroche || 'Dix traiteurs, une seule maison')}</small></span></a>`; };
-  /* grande vignette Anniversaire en tête des univers (Jean-Luc 2026-12-09 : un de nos meilleurs départements) : 2 colonnes × 2 rangées,
-     mini-galerie de personnes très différentes qui soufflent leurs bougies (public/site/v/accueil/anniversaire.mp4, sources dans data/credits-videos-anniversaire.md) */
+  /* vignette Anniversaire (Jean-Luc 2026-12-09) : même taille que les autres, juste avant « Les indispensables » (la nourriture d'abord) ;
+     vidéo = adultes qui soufflent leurs bougies entourés d'amis, ambiance soirée (public/site/v/accueil/anniversaire.mp4, sources dans data/credits-videos-anniversaire.md) */
   const vAnniv = videoAccueil('anniversaire', null);
-  const anniv = vAnniv ? `<a class="tile tile-anniv" href="/anniversaire">${vAnniv}<span class="tile-t"><b>Votre anniversaire</b><small>Tout pour fêter votre anniversaire</small><span class="voir">Buffets, gâteau, boissons, serveurs et DJ ${icon.arrow}</span></span></a>` : '';
-  return anniv + rubs.map(r => r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile" href="${rubHref(r)}">
-    ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`).join('')
+  const anniv = vAnniv ? `<a class="tile" href="/anniversaire">${vAnniv}<span class="tile-t"><b>Votre anniversaire</b><small>Tout pour fêter votre anniversaire</small></span></a>` : '';
+  const iAnniv = anniv ? (i => i < 0 ? rubs.length : i)(rubs.findIndex(r => r.slug === 'indispensables')) : -1;
+  return rubs.map((r, i) => (i === iAnniv ? anniv : '') + (r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile" href="${rubHref(r)}">
+    ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`)).join('') + (iAnniv === rubs.length ? anniv : '')
     + (rubs.some(r => r.slug === 'lieux') ? '' : lieux);
 }
 

@@ -1,20 +1,22 @@
 # Vignette Anniversaire de l'accueil (public/site/v/accueil/anniversaire.mp4)
 
-Mini-galerie de 11 plans de 3 s enchaînés en fondu (0,6 s), recadrés 4:5 (640×800), 27 s en boucle.
+Mini-galerie de 12 plans de 3 s enchaînés en fondu (0,6 s), recadrés 4:5 (640×800), 29,4 s en boucle.
 Toutes les vidéos viennent de Pexels (licence Pexels : usage gratuit, commercial compris, sans attribution obligatoire).
-Demande de Jean-Luc du 2026-12-09 : personnes très différentes qui soufflent leurs bougies.
+Demande de Jean-Luc du 2026-12-09 : des ADULTES (20 à 60 ans) qui soufflent leurs bougies entourés d'amis, ambiance soirée ;
+un seul enfant, l'anniversaire d'un bébé de 1 an ; pas de fête de famille à la maison.
 
 Ordre, id Pexels, début du plan :
-1. 7157155 petit garçon, bougies de couleur (3,5 s)
-2. 4920216 femme noire (1,6 s)
-3. 7424512 homme barbu au chapeau pointu (0,8 s)
-4. 7866825 dame aux cheveux blancs (2,0 s)
-5. 7955473 deux papas et leur bébé (0,5 s)
-6. 7509493 amies, femme asiatique (3,0 s)
-7. 6761387 monsieur âgé à lunettes (2,8 s)
-8. 8100969 petite fille blonde (1,0 s)
-9. 7331611 famille noire, bébé (7,5 s)
-10. 16455384 jeune femme, fraisier (6,0 s)
-11. 7419682 garçon à lunettes (3,5 s)
+1. 32333366 grande soirée, foule d'amis derrière (3 s)
+2. 18039506 soirée de nuit, bougies (1,2 s)
+3. 7826157 50 ans, amies avec cierges magiques (2 s)
+4. 5804937 jeune homme noir et ses amis (5 s)
+5. 7509493 amies, femme asiatique (3 s)
+6. 7955473 bébé de 1 an et ses deux papas (0,5 s)
+7. 9782098 jeune femme au restaurant (2,5 s)
+8. 7583357 60 ans (1 s)
+9. 8684625 femme noire entourée d'amies en plein air (5 s)
+10. 7337241 femme asiatique et amies (1 s)
+11. 5805063 confettis (0 s)
+12. 7583319 amies de 60 ans (1,5 s)
 
 Adresse d'une vidéo : https://www.pexels.com/video/<id>/
