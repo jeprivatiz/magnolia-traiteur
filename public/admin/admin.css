@@ -5249,3 +5249,10 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .lt-dlg h2 { margin: 0 0 4px; font-size: 1.15rem; }
 .lt-dlg textarea { width: 100%; font: inherit; padding: 10px; border: 1.5px solid #cfc6b4; border-radius: 8px; background: #fff; }
 .lt-dlg .ev-lieu { max-height: 55vh; overflow: auto; }
+
+/* 🗂 Regroupements des lieux (2026-12-09) */
+.lg-row .sousf { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(140px, 1fr); gap: 8px 14px; align-content: start; }
+.lg-row .sousf > p, .lg-row .sousf > .checks { grid-column: 1 / -1; margin: 4px 0; }
+.lg-row .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.lg-row .checks label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 700px) { .lg-row .sousf { grid-template-columns: 1fr; } }

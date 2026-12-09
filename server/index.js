@@ -2453,6 +2453,7 @@ async function createApp(opts = {}) {
   const ENT = creerEntreprises({ store, log, totaux, onNouvelle: id => { if (sirenAuto) SIREN.plusTard(id); } });
   ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   SIREN.routes(A, { sameSite, json, wrap, audit });
+  require('./lieux-groupes').routes(A, { store, cat, wrap, sameSite, json, audit });
   require('./lieux-tableau').routes(A, { store, cat, wrap, sameSite, json, audit, prixLieuCents: l => require('./boite-mail').prixLieuCents(l) }); /* 📊 Tableau des lieux (2026-12-09) */
   ENT.synchro().catch(e => log.warn?.('Entreprises : reprise impossible', e.message));
   /* ---------- clients : recherche et pages côté serveur (le fichier importé compte ~60 000 fiches) ---------- */
@@ -2988,6 +2989,7 @@ async function createApp(opts = {}) {
       delete data.stockSaisi;
     }
     if (coll === 'produits' && !data.slug) data.slug = id;
+    if (coll === 'rubriques' && before && 'groupesLieux' in before) data.groupesLieux = before.groupesLieux; /* regroupements des lieux : changés seulement par leur bouton (POST /lieux-groupes) */
     /* prix ou contenu changé : les chiffres recopiés dans les textes de la fiche suivent (Jean-Luc, 2026-12-05) */
     let textesMaj = false;
     if (coll === 'produits' && before) { const d2 = require('./chiffres-textes').suivreChiffres(data, before); textesMaj = d2 !== data && JSON.stringify(d2) !== JSON.stringify(data); data = d2; }
