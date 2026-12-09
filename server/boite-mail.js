@@ -505,7 +505,9 @@ function routes(app, A, deps) {
   A.get('/boite/:id', wrap(async (req, res) => {
     if (!idOk(req.params.id)) return res.status(404).json({ error: 'Ticket introuvable.' });
     let t = await lireT(req.params.id);
-    if (!t || t.supprime) return res.status(404).json({ error: 'Ticket introuvable.' });
+    if (!t || (t.supprime && !req.ctx.droits?.admin)) return res.status(404).json({ error: 'Ticket introuvable.' });
+    /* ticket supprimé : l'Administrateur le lit (Équipe & activité › Supprimés), sans le marquer lu */
+    if (t.supprime) return res.set('Cache-Control', 'no-store').json({ ...(await vue(t, req)), supprime: true, supprimePar: t.supprimePar || '', supprimeLe: t.supprimeLe || '' });
     if (t.nonLu) { t = { ...t, nonLu: false, luPar: req.ctx.name || '', luLe: new Date().toISOString() }; await store.set(COL + '/' + t.id, t); }
     res.set('Cache-Control', 'no-store').json(await vue(t, req));
   }));
