@@ -373,6 +373,8 @@ const VIDEOS_ACCUEIL = {
   'musique-animations': 'dj', lieux: 'soiree-dansante', 'grand-large': 'huitres', 'coffrets-plateaux': 'coffrets', 'plateaux-repas': 'plateaux-repas', 'mobilier-a-la-location': 'mobilier',
   /* Saveurs du monde = galerie de 10 cuisiniers d'âge mûr qui défilent, un par traiteur (« Dix traiteurs, une seule maison »), en cuisine (Jean-Luc 2026-11-27) */
   'saveurs-du-monde': 'saveurs-chefs',
+  /* pas une rubrique : grande vignette de la page /anniversaire (voir univers()) */
+  anniversaire: 'anniversaire',
 };
 const _empreintes = new Map();
 /* ?v= change dès que le fichier change : sinon téléphones et navigateurs gardent l'ancienne vidéo 30 jours en cache */
@@ -402,7 +404,11 @@ function univers(c) {
   const globe = r => { if (videoAccueil(r.slug, r)) return `<a class="tile" href="${rubHref(r)}">${videoAccueil(r.slug, r)}${videoPerso(r) ? '' : `<span class="tile-tag" data-tags='${esc(JSON.stringify(TAGS_CHEFS))}' data-pas="2.6">${TAGS_CHEFS[0]}</span>`}<span class="tile-t"><b>${esc(r.nom)}</b><small>${esc(r.accroche || 'Dix traiteurs, une seule maison')}</small></span></a>`;
     const ids = sousVisibles(r).map(x => (lieuDe(x)?.[2] || []).map(String)).filter(g => g.length).concat([['250']]); // un groupe de pays par spécialité (France en dernier)
     return `<a class="tile vg" href="${rubHref(r)}" data-vg='${esc(JSON.stringify(ids))}'>${img('/site/c/paysages/antilles.webp', '')}<canvas aria-hidden="true"></canvas><span class="tile-t"><b>${esc(r.nom)}</b><small>${esc(r.accroche || 'Dix traiteurs, une seule maison')}</small></span></a>`; };
-  return rubs.map(r => r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile" href="${rubHref(r)}">
+  /* grande vignette Anniversaire en tête des univers (Jean-Luc 2026-12-09 : un de nos meilleurs départements) : 2 colonnes × 2 rangées,
+     mini-galerie de personnes très différentes qui soufflent leurs bougies (public/site/v/accueil/anniversaire.mp4, sources dans data/credits-videos-anniversaire.md) */
+  const vAnniv = videoAccueil('anniversaire', null);
+  const anniv = vAnniv ? `<a class="tile tile-anniv" href="/anniversaire">${vAnniv}<span class="tile-t"><b>Votre anniversaire</b><small>Tout pour fêter votre anniversaire</small><span class="voir">Buffets, gâteau, boissons, serveurs et DJ ${icon.arrow}</span></span></a>` : '';
+  return anniv + rubs.map(r => r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile" href="${rubHref(r)}">
     ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`).join('')
     + (rubs.some(r => r.slug === 'lieux') ? '' : lieux);
 }
