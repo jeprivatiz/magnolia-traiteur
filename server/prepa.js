@@ -397,6 +397,10 @@ h1 { font-size: 15pt; letter-spacing: .04em; margin: 0; color: #1d3b2f; font-wei
 .date::first-letter { text-transform: uppercase; }
 .alerte { border: .5mm solid #b4412f; background: #fdf1ee; border-radius: 2mm; padding: 2mm 3mm; margin-bottom: 3mm; break-inside: avoid; }
 .alerte b { color: #b4412f; }
+/* encadré allergènes plus compact (Jean-Luc, 2026-12-09) : plus de marges de paragraphe en haut et en bas */
+.alerte { padding: 1.2mm 3mm; margin-bottom: 2.4mm; font-size: 9pt; }
+.alerte p { margin: 0; }
+.alerte p + p { margin-top: .6mm; }
 .hor { display: grid; grid-template-columns: repeat(${Math.max(1, hor.length)}, 1fr); gap: 2mm; margin-bottom: 3mm; }
 .hor div { border: .3mm solid #b08a4f; border-radius: 2mm; padding: 1.6mm 2.4mm; text-align: center; break-inside: avoid; }
 .hor small { display: block; font-size: 7pt; text-transform: uppercase; letter-spacing: .06em; color: #7a7d75; }
