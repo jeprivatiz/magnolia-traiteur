@@ -247,3 +247,18 @@ test('bon de préparation regroupé : Traiteur, Options, Boissons, puis prestati
   assert.ok(html.indexOf('>Traiteur<') < html.indexOf('>Options<') && html.indexOf('>Boissons<') < html.indexOf('>Prestations sans préparation culinaire<'));
   assert.match(html, /Télécharger le PDF/);
 });
+
+test('« Quantité à préparer » jamais vide : pièces du cocktail dans la colonne, remise dans la remarque, caution à remplir', () => {
+  const PREP = require('../server/prepa');
+  const by = new Map([['cocktail', { slug: 'cocktail', rubrique: 'cocktails-buffets', titre: 'Grand Cocktail Magnolia' }], ['champ', { slug: 'champ', rubrique: 'boissons', rangement: 'champagne', titre: 'Champagne' }]]);
+  const b = PREP.bonDepuis({ devis: { id: 'd1', lignes: [{ produit: 'cocktail', designation: 'Grand Cocktail Magnolia', qte: 100, unite: 'personne' }, { produit: 'champ', designation: 'Champagne', qte: 20, unite: 'bouteille' }, { designation: 'Livraison de glaçons (sac de 20 kg)', qte: 2, unite: 'sac' }] }, bySlug: by });
+  b.metro = { formules: [{ produit: 'cocktail', retenu: 1980, salees: 1440, sucrees: 540, reduction: 0.1, normal: 2200, lignes: [] }], total: [] };
+  const html = PREP.documentHtml(b, { bySlug: by });
+  const cell = nom => { const i = html.indexOf(`<b>${nom}</b>`); const t = html.slice(i, html.indexOf('</tr>', i)); return t.match(/<td class="q prep">([\s\S]*?)<\/td><td class="nt">([\s\S]*?)<\/td>/).slice(1); };
+  const [q1, n1] = cell('Grand Cocktail Magnolia');
+  assert.match(q1, /1\s980 pièces<\/b><br>1\s440 salées<br>540 sucrées/); assert.match(n1, /réduite de 10 % à partir de 100 personnes \(1\s980 pièces au lieu de 2\s200\)/);
+  assert.equal(cell('Champagne')[0], '20 bouteilles');
+  assert.ok(html.indexOf('>Boissons<') < html.indexOf('Livraison de glaçons'), 'glaçons avec les boissons');
+  assert.match(html, /CAUTION RÉCUPÉRÉE AUPRÈS DU CLIENT/); assert.match(html, /Montant récupéré/);
+  assert.match(PREP.documentHtml({ ...b, cautionRecup: { oui: true, montantCents: 30000 } }, { bySlug: by, liv: true }), /CAUTION À RÉCUPÉRER : <b>OUI[\s\S]*Montant récupéré/);
+});

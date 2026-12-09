@@ -21,6 +21,7 @@ const normT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const TITRES_THEME = new Set(THEMES.map(([, t]) => normT(t)));
 function themeDe(l, bySlug = new Map()) {
   if (l.liste === 'softs') return 'boissons';
+  if (/gla[cç]ons?\b/i.test(l.designation || '')) return 'boissons';
   if (['materiel', 'nappes', 'kit'].includes(l.liste)) return 'options';
   const p = bySlug.get(l.produit);
   if (/^lieu-/.test(l.produit || '') || (p && (RUB_SANS_CUISINE.has(p.rubrique) || (!SEC.sectionDe(l, x => bySlug.get(x)) && false)))) return 'sanscuisine';
@@ -330,9 +331,11 @@ function cautionNette(c = {}) {
 }
 const eurosC = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: c % 100 ? 2 : 0 });
 /* encadré du bon de commande et du bon de livraison : le livreur ne repart pas sans la caution */
+/* emplacement à remplir à la main (Jean-Luc, 2026-12-09) : caution récupérée, montant, mode */
+const CAU_REMPLIR = `<div class="cau-r"><span><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Caution récupérée : non"></span> Non</span><span><span class="cb" role="checkbox" aria-checked="false" tabindex="0" aria-label="Caution récupérée : oui"></span> Oui</span><span>Montant récupéré : <i class="pt cau-pt"></i> euros</span><span>Mode : chèque · espèces · carte <i class="pt cau-pt2"></i></span></div>`;
 function cautionDoc(c) {
-  if (!c?.oui) return '';
-  return `<div class="cau"><div class="cau-i">🔐</div><div class="cau-t"><p class="cau-h">CAUTION À RÉCUPÉRER : <b>OUI</b>${c.montantCents ? ` <span class="cau-m">${esc(eurosC(c.montantCents))}</span>` : ''}</p>${c.note ? `<p class="cau-n">${nl(c.note)}</p>` : ''}<p class="cau-s">Le livreur récupère la caution auprès du client à la livraison et la rapporte au laboratoire.</p></div><div class="cau-ok"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="Caution récupérée"></span><small>Caution récupérée</small></div></div>`;
+  if (!c?.oui) return `<div class="cau cau0"><div class="cau-t"><p class="cau-h0">🔐 CAUTION RÉCUPÉRÉE AUPRÈS DU CLIENT ?</p>${CAU_REMPLIR}</div></div>`;
+  return `<div class="cau"><div class="cau-i">🔐</div><div class="cau-t"><p class="cau-h">CAUTION À RÉCUPÉRER : <b>OUI</b>${c.montantCents ? ` <span class="cau-m">${esc(eurosC(c.montantCents))}</span>` : ''}</p>${c.note ? `<p class="cau-n">${nl(c.note)}</p>` : ''}<p class="cau-s">Le livreur récupère la caution auprès du client à la livraison et la rapporte au laboratoire.</p>${CAU_REMPLIR}</div><div class="cau-ok"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="Caution récupérée"></span><small>Caution récupérée</small></div></div>`;
 }
 
 /* le bon en A4 (aperçu, impression, PDF, lien envoyé à la cuisine) — sans aucun prix */
@@ -341,7 +344,14 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   if (recup) liv = false;
   if (!recup) b = { ...b, lignes: grouperLignes(b.lignes || [], bySlug) };
   /* allergènes (Jean-Luc, 2026-12-08) : le récapitulatif du haut suffit ; sous un produit, seulement un allergène qui n'y figure pas */
-  const pcsDe = new Map(((b.metro || {}).formules || []).map(f => [f.produit, PM.piecesTexte(f)]));
+  const pcsDe = new Map(((b.metro || {}).formules || []).map(f => [f.produit, PM.piecesQte(f)]).filter(x => x[1]));
+  /* « Quantité à préparer » jamais vide (Jean-Luc, 2026-12-09) : tapée à la main > pièces d'un cocktail (total, salées, sucrées) > choix du client > quantité du devis */
+  const qPrep = l => { const tape = l.qtePrepa && !l.qteAuto, pc = pcsDe.get(l.produit);
+    if (tape) return esc(l.qtePrepa).split(' · ').join('<br>');
+    if (pc) return `<b>${esc(pc.lignes[0])}</b><br>${pc.lignes.slice(1).map(esc).join('<br>')}`;
+    if (l.qtePrepa) return esc(l.qtePrepa).split(' · ').join('<br>');
+    return esc(qteTexte(l)); };
+  const noteP = l => [nl(l.note), pcsDe.get(l.produit)?.remise ? `<span class="rem">${esc(pcsDe.get(l.produit).remise)}</span>` : ''].filter(Boolean).join('<br>');
   const alHaut = new Set(b.allergenesProduits || []), alEnPlus = l => (l.allergenes || []).filter(a => !alHaut.has(a));
   const E = R.entreprise || {};
   const nomM = E.raisonSociale || 'Magnolia Traiteur';
@@ -353,7 +363,7 @@ function documentHtml(b, { R = {}, retour = '', maintenant = new Date(), par = '
   let n = 0;
   const rows = recup ? lignesDoc.map(l => `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${recup ? 'Récupéré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${nl(l.note)}</td></tr>`).join('') : lignesDoc.map(l => l.type === 'titre'
     ? `<tr class="ti${l.theme ? ' th' : ''}"><td colspan="5">${esc(l.designation)}</td></tr>`
-    : `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}${!recup && pcsDe.get(l.produit) ? `<small class="pcs">🧺 ${esc(pcsDe.get(l.produit))}</small>` : ''}${alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : esc(l.qtePrepa).split(' · ').join('<br>')}</td><td class="nt">${liv ? '' : nl(l.note)}</td></tr>`).join('');
+    : `<tr><td class="no">${++n}</td><td class="nm"><div class="nmt"><span class="cb cbp" role="checkbox" aria-checked="false" tabindex="0" aria-label="${liv ? 'Livré' : 'Préparé'} : ${esc(l.designation)}"></span><b>${esc(l.designation)}</b></div>${l.detail ? `<small>${nl(l.detail)}</small>` : ''}${itemsDoc(l)}${alEnPlus(l).length ? `<small class="al">⚠ ${esc(alEnPlus(l).join(', '))}</small>` : ''}</td><td class="q">${esc(qteTexte(l)) || '—'}</td><td class="q prep">${liv ? '' : qPrep(l)}</td><td class="nt">${liv ? '' : noteP(l)}</td></tr>`).join('');
   const HV = horairesVus(b), hor = HORAIRES.filter(([k]) => HV[k] && (!recup || ['fin', 'reprise'].includes(k)));
   const roles = recup ? [ROLE_RECUP] : liv ? ROLES.filter(([k]) => k === 'livreurs') : ROLES;
   const RI = recupInfos(b);
@@ -415,7 +425,7 @@ tr.ti td { background: #f6f1e5; font-weight: 600; color: #5b4a2e; text-transform
 .cbp.on::after { font-size: 4.6mm !important; }
 .nm small { display: block; color: #5d5f58; font-size: 8pt; margin-top: .6mm; }
 .nm small.al { color: #b4412f; }
-.nm small.pcs { color: #1d3b2f; font-weight: 600; font-size: 9pt; }
+.nt .rem { color: #8a5a1f; font-size: 8.2pt; }
 .it { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin-top: 1mm; }
 .it em { display: block; font-style: normal; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .05em; color: #b08a4f; }
 .it ul { margin: .4mm 0 0; padding: 0; list-style: none; font-size: 8.8pt; }
@@ -445,6 +455,12 @@ ${PM.CSS_DOC}
 .cau-m { display: inline-block; margin-left: 2mm; padding: .4mm 2.4mm; border-radius: 999px; background: #b4412f; color: #fff; font-size: 12pt; }
 .cau-n { margin-top: 1mm !important; font-size: 10pt; color: #1d2a24; font-weight: 500; }
 .cau-s { margin-top: .8mm !important; font-size: 8pt; color: #6b5a40; }
+.cau0 { border: .4mm dashed #b08a4f; background: #fbf8f1; padding: 2mm 3mm; }
+.cau-h0 { font-size: 9.6pt; font-weight: 600; color: #5b4a2e; letter-spacing: .03em; }
+.cau-r { display: flex; flex-wrap: wrap; align-items: center; gap: 2mm 6mm; margin-top: 1.6mm; font-size: 9.4pt; color: #1d2a24; }
+.cau-r > span { display: inline-flex; align-items: center; gap: 1.6mm; }
+.cau-r .cb { width: 5mm; height: 5mm; }
+.cau-pt { width: 24mm !important; } .cau-pt2 { width: 22mm !important; }
 .cau-ok { display: flex; flex-direction: column; align-items: center; gap: .8mm; text-align: center; font-size: 7.4pt; color: #6b5a40; }
 .cau-ok .cbp { width: 7mm !important; height: 7mm !important; }
 .sig { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 3.4mm; break-inside: avoid; }
