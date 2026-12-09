@@ -3622,6 +3622,109 @@ async function createApp(opts = {}) {
     await store.set('demandes/' + demande.id, { ...libre, commercial: demande.commercial || '' });
     return { ...auto, envoye: true, devisId: id, numero: d.numero, ttcCents, raisons: [] };
   }
+  /* ---------- Boîte mail partagée (Jean-Luc, 2026-12-09) : server/boite-mail.js ----------
+     Une demande de devis reçue par e-mail (ou par un portail : 1001 salles, ABC salles…) devient une demande « E-mail » dans
+     Demandes de devis + un devis construit par l'IA (lieu du catalogue avec son tarif, prestations, personnel) ; il part tout seul
+     quand il est complet et que la réponse automatique est allumée, sinon il reste en brouillon avec la raison. */
+  const BM = require('./boite-mail');
+  async function clientParEmail(email) {
+    const idx = email ? await store.get('_clientemail/' + sha(String(email).trim().toLowerCase())) : null;
+    const cl = idx && await store.get('clients/' + idx.id);
+    return cl ? { id: idx.id, ...cl } : null;
+  }
+  /* distance aller-retour depuis le laboratoire (même calcul que le back-office : vol d'oiseau × 1,3 × 2, 10 km minimum) */
+  async function kmServeur(cp, ville, R) {
+    if (!/^\d{5}$/.test(String(cp || '')) && !ville) return 0;
+    const O = R?.origine?.lat ? R.origine : { lat: 48.692674, lon: 2.212317 };
+    try {
+      const u = /^\d{5}$/.test(String(cp || '')) ? `https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom,centre&format=json` : `https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(ville)}&fields=nom,centre&format=json&limit=5`;
+      const L = await fetch(u, { signal: AbortSignal.timeout(5000) }).then(x => x.json());
+      const sans = t => pourRecherche(String(t || '')).replace(/[^a-z]/g, '');
+      const v = (Array.isArray(L) ? L : []).find(x => sans(x.nom) === sans(ville)) || L?.[0], ctr = v?.centre?.coordinates;
+      if (!ctr) return 0;
+      const r = x => x * Math.PI / 180, lat = ctr[1], lon = ctr[0];
+      return Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2));
+    } catch { return 0; }
+  }
+  async function devisDepuisMail({ ticket, an, texte, email, auto }) {
+    const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
+    const evts = R.evenements || [];
+    const f = IA.nettoyerFiche(BM.ficheDe(an), evts);
+    if (an.evenement?.type && !f.type) f.type = s(an.evenement.type, 80);
+    if (!f.email && email) f.email = email;
+    if (f.email && !isEmail(f.email)) f.email = '';
+    const canal = an.portail || 'E-mail';
+    if (an.portail) await SOURCES.ajouter(an.portail).catch(() => {});
+    const nom = nomPropre(f.prenom || '', f.nom || '');
+    if (!nom && !f.email && !ticket.clientId) return { envoye: false, raisons: ['ni nom ni e-mail du client dans le message'] };
+    const clientId = await clientDepuisFiche(f, nom || f.societe || f.email, canal, ticket.clientId || null);
+    const cl = await store.get('clients/' + clientId);
+    /* lieu demandé (portails) : un de nos lieux, avec son tarif */
+    const lieu = an.lieu ? BM.trouverLieu(c.lieux, an.lieu) : null, prixLieu = lieu ? BM.prixLieuCents(lieu) : null;
+    /* prestations demandées : l'IA compose la commande dans le catalogue (comme « Devis avec l'IA ») */
+    let articles = [];
+    if (an.prestations) {
+      const compact = IA.catalogueCompact(c);
+      const rep = IA.json(await ia.demander(IA.promptProduits({ type: f.type, date: f.date, horaire: f.horaire, invites: f.invites, ville: f.ville || lieu?.ville || '', budgetTTC: f.budget, precisions: f.notes }, [an.prestations, texte].join('\n\n'), compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
+    }
+    const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
+    const km = articles.length || f.serveurs ? await kmServeur(cpLiv, villeLiv, R) : 0;
+    const demande = await demandeCommandeIa({ f: { ...f, ville: villeLiv }, nom: cl?.nom || nom, clientId, canalIa: canal, articles, km, texte, ctx: IA_CTX, c, T,
+      intro: `Demande reçue par e-mail${an.portail ? ' (' + an.portail + ')' : ''} : `, source: 'E-mail (boîte partagée)' });
+    const devisId = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true,
+      intro: `Madame, Monsieur, merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}. Voici notre proposition pour votre ${String(f.type || 'événement').toLowerCase()}${lieu ? ' à « ' + lieu.nom + ' »' : ''}.` });
+    const d = await store.get('devis/' + devisId);
+    let lignes = d.lignes || [];
+    if (!articles.length) {
+      if (f.serveurs) { const h = Math.max(T.personnel?.minHeures || 4, +f.heures || 0); lignes.push({ designation: T.personnel?.label || 'Personnel de service', detail: `${f.serveurs} pers. × ${h} h`, qte: f.serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 }); }
+      const pk = (T.packs || []).find(x => x.id === f.vaisselle);
+      if (pk && f.invites) lignes.push({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: require('./devis').achatPack(pk, c), tva: 20 });
+    }
+    if (lieu) lignes.unshift({ designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: null, tva: 20, produit: 'lieu-' + lieu.slug });
+    lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
+    const ev = { ...(d.evenement || {}), ...(lieu ? { lieu: lieu.nom } : an.lieu ? { lieu: an.lieu } : {}) };
+    await store.set('devis/' + devisId, { ...d, lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now });
+    let dv = await store.get('devis/' + devisId);
+    /* ce qui empêche l'envoi automatique */
+    const r = [];
+    if (!auto) r.push('réponse automatique coupée dans la Boîte mail');
+    if (!isEmail(cl?.email)) r.push('pas d’e-mail du client dans le message');
+    const e = demande.evenement || {}, jours = +(T.devisAutoDelaiJours ?? 2);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) r.push('date de l’événement manquante');
+    else if ((Date.parse(e.date + 'T12:00:00') - Date.parse(now.slice(0, 10) + 'T12:00:00')) / 86400e3 < jours) r.push(`événement dans moins de ${jours} jours : disponibilité à vérifier`);
+    if (!(+e.invites > 0)) r.push('nombre d’invités manquant');
+    if (an.lieu && !lieu) r.push(`lieu « ${an.lieu} » introuvable dans nos lieux (ajoutez ce nom dans « Autres noms » de la fiche du lieu)`);
+    if (lieu && !prixLieu) r.push(`le lieu « ${lieu.nom} » n’a pas de tarif (Back-office › Lieux › Prix affiché)`);
+    if (lieu?.capacite && +e.invites > +lieu.capacite) r.push(`${e.invites} invités pour « ${lieu.nom} » (${lieu.capacite} personnes maximum)`);
+    if (!lieu && !articles.length) r.push(an.prestations ? 'prestations demandées introuvables dans le catalogue' : 'rien de précis à chiffrer (ni lieu ni prestation)');
+    if (articles.some(a => a.prixCents == null)) r.push('une prestation n’a pas de prix (sur devis)');
+    if (articles.length && !(km > 0)) r.push('adresse de livraison manquante (distance inconnue)');
+    if (LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
+    r.push(...controleMarge(dv));
+    if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
+    const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...extra }); };
+    const base = { demandeId: demande.id, ref: demande.ref, devisId, numero: dv.numero, clientId, clientNom: cl?.nom || '', lieu: lieu?.nom || '' };
+    if (r.length) {
+      await libre({ devisAuto: { essaye: now, envoye: false, devisId, raisons: [...new Set(r)], boite: true } });
+      return { ...base, envoye: false, raisons: [...new Set(r)] };
+    }
+    const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim();
+    const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true,
+      message: `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
+    audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
+    await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], boite: true } });
+    const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
+    alerterDemande({ ...demande, contact: ct }, { envoye: true, ttcCents }, `✨ E-mail${an.portail ? ' ' + an.portail : ''} : devis ${dv.numero} envoyé par l’IA à ${ct.nom}`,
+      `<p>Un e-mail${an.portail ? ' de <b>' + esc(an.portail) + '</b>' : ''} demandait un devis : l’IA a créé le devis <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC)${lieu ? ' pour <b>' + esc(lieu.nom) + '</b>' : ''} et l’a envoyé au client.</p><p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a></p>`,
+      `Magnolia : e-mail${an.portail ? ' ' + an.portail : ''}, devis ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}${ct.tel ? '. Tél. : ' + ct.tel : ''}. Devis :`, { lienSms: lien }).catch(() => null);
+    return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien, a: cl.email, sms: !!cl.tel };
+  }
+  const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe,
+    creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
+    priveDir: path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')) });
+  app.locals.boite = BOITE;
+
   /* « Voir ce que le client a reçu » (Jean-Luc, 2026-12-08) : les e-mails et SMS réellement partis vers ce client depuis sa demande,
      relus dans le journal des envois (_outbox), exactement tels que Brevo les a reçus (objet, html, texte du SMS) */
   A.get('/actions/messages-client/:id', wrap(async (req, res) => {

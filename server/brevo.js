@@ -44,13 +44,14 @@ function createBrevo({ env = process.env, store, log = console } = {}) {
     return data;
   }
 
-  async function sendEmail({ to, name = '', subject, html, text, replyTo, bcc, attachment, headers, tags, journal = true, demandeId, equipe }) {
+  async function sendEmail({ to, name = '', subject, html, text, replyTo, bcc, cc, attachment, headers, tags, journal = true, demandeId, equipe }) {
     if (!isEmail(to)) return { skipped: 'adresse invalide' };
     const body = { sender: from, to: [{ email: String(to).trim(), name: name || undefined }], subject, htmlContent: html, textContent: text };
     if (headers && typeof headers === 'object') body.headers = headers;
     if (Array.isArray(tags) && tags.length) body.tags = tags.map(String).slice(0, 5);
     if (replyTo && isEmail(replyTo)) body.replyTo = { email: replyTo };
-    if (Array.isArray(attachment) && attachment.length) body.attachment = attachment.slice(0, 3).map(x => ({ name: String(x.name || 'piece-jointe').slice(0, 80), content: String(x.content || '') }));
+    if (Array.isArray(attachment) && attachment.length) body.attachment = attachment.slice(0, 10).map(x => ({ name: String(x.name || 'piece-jointe').slice(0, 80), content: String(x.content || '') }));
+    if (Array.isArray(cc)) { const l = cc.filter(x => isEmail(x) && String(x).trim().toLowerCase() !== String(to).trim().toLowerCase()).slice(0, 20); if (l.length) body.cc = l.map(x => ({ email: String(x).trim() })); } /* boîte mail partagée : réponse à plusieurs */
     if (bcc && isEmail(bcc) && String(bcc).trim().toLowerCase() !== String(to).trim().toLowerCase()) body.bcc = [{ email: String(bcc).trim() }];
     const rec = journal ? (k, b, r) => record(k, b, r, demandeId, equipe) : async () => {};
     if (!live) { await rec('email', body, 'test'); return { test: true }; }

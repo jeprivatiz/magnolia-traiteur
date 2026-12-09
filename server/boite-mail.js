@@ -1,0 +1,544 @@
+'use strict';
+/*
+ * Boîte mail partagée (Jean-Luc, 2026-12-09), sur le modèle de Teamleader.
+ * Les e-mails de infos@magnoliatraiteur.fr (et des autres boîtes branchées) sont transférés par Gmail vers une adresse
+ * de réception <boîte>@<sous-domaine> dont les MX pointent chez Brevo (« Inbound parsing ») ; Brevo envoie chaque e-mail
+ * en JSON à /api/boite/recevoir/<clé secrète>. Les MX principaux de magnoliatraiteur.fr (Google) ne bougent pas.
+ *
+ * Chaque e-mail devient un « ticket » (collection `tickets`) : fil d'activité (e-mails reçus, réponses, transferts, notes internes),
+ * pièces jointes, client relié, responsable, statut, tâches. L'IA lit chaque e-mail reçu :
+ *  - demande de devis (y compris 1001 Salles, ABC Salles… qui donnent le nom d'un lieu) → demande + devis construits et envoyés
+ *    au client si tout est complet et si l'interrupteur « Réponse automatique » est allumé ; la demande va dans Demandes de devis ;
+ *  - sinon l'e-mail est classé (question, réponse d'un client, fournisseur, pub…).
+ * Un e-mail qui attend une réponse que l'IA n'a pas pu donner porte un point d'exclamation (`suspens`) jusqu'à ce qu'on y réponde.
+ */
+const fs = require('fs');
+const path = require('path');
+const { esc, rid, sha, pourRecherche } = require('./util');
+
+const API = 'https://api.brevo.com/v3';
+const COL = 'tickets';
+
+/* portails qui nous transmettent des demandes : nom = valeur de la liste « Origine du contact » quand elle existe */
+const PORTAILS = [
+  { nom: '1001 salles', re: /1001[\s.-]*salles/i },
+  { nom: 'ABC salles', re: /abc[\s.-]*salles/i },
+  { nom: 'Mariages.net', re: /mariages\.net/i },
+  { nom: 'Zankyou', re: /zankyou/i },
+  { nom: 'Bedouk', re: /bedouk/i },
+  { nom: 'Kactus', re: /kactus/i },
+  { nom: 'Privateaser', re: /privateaser/i },
+  { nom: 'Funbooker', re: /funbooker/i },
+  { nom: 'Click&Boat', re: /click\s*(?:&|and)\s*boat/i },
+  { nom: 'Lieux.com', re: /\blieux\.com/i },
+];
+const CATEGORIES = {
+  devis: '💶 Demande de devis', reponse: '↩ Réponse d’un client', question: '❓ Question d’un client', commande: '🧾 Commande / modification',
+  fournisseur: '🚚 Fournisseur', prospection: '📣 Prospection / pub', notification: '🔔 Notification', spam: '🚫 Indésirable', interne: '🏠 Interne', autre: '✉ Autre',
+};
+const STATUTS = { nouveau: 'Nouveau', en_cours: 'En cours', attente: 'En attente du client', cloture: 'Clôturé' };
+const A_REPONDRE = ['devis', 'reponse', 'question', 'commande'];
+
+const str = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
+const lower = v => str(v, 200).toLowerCase();
+const isEmail = s => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(s || '').trim());
+const noReply = e => /(?:^|[._-])(?:no-?reply|ne-?pas-?repondre|mailer-daemon|notifications?|postmaster|bounce)/i.test(String(e || '').split('@')[0]);
+
+/* HTML d'un e-mail → texte lisible (pour l'IA, la recherche et l'aperçu) */
+function htmlVersTexte(html) {
+  return String(html || '')
+    .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h\d|table)>/gi, '\n').replace(/<li[^>]*>/gi, '• ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n))
+    .replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+/* texte tapé dans le back-office → HTML de l'e-mail */
+const texteVersHtml = t => String(t || '').trim().split(/\n{2,}/).map(p => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+const sujetNu = s => String(s || '').replace(/^\s*((re|tr|fw|fwd|réf|ref)\s*(\[\d+\])?\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+function portailDe({ de = {}, sujet = '', texte = '' }) {
+  const tete = [de.email, de.nom, sujet].join(' ');
+  return (PORTAILS.find(p => p.re.test(tete)) || PORTAILS.find(p => p.re.test(String(texte).slice(0, 4000))) || {}).nom || '';
+}
+/* nom de portail donné par l'IA → nom de la liste (« 1001 Salles » → « 1001 salles ») */
+const nomPortail = n => { const x = str(n, 60); if (!x) return ''; return (PORTAILS.find(p => p.re.test(x)) || {}).nom || x; };
+
+/* lieux de Magnolia : correspondance par nom ou « autres noms » (noms des portails, vrais noms des bateaux…) */
+const normL = x => pourRecherche(String(x || '')).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(le|la|les|l|du|de|des|d)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const nomsLieu = l => [l.nom, ...String(l.autresNoms || '').split(/[\n,;]+/)].map(normL).filter(x => x.length >= 3);
+function trouverLieu(lieux, nom) {
+  const q = normL(nom); if (q.length < 3) return null;
+  const L = (lieux || []).filter(l => l.statut !== 'masque');
+  return L.find(l => nomsLieu(l).includes(q)) || L.find(l => nomsLieu(l).some(m => (m.length >= 5 && q.includes(m)) || (q.length >= 5 && m.includes(q)))) || null;
+}
+/* tarif d'un lieu : « 1 500 € » → 150000 ; « Sur devis » → null */
+function prixLieuCents(l) {
+  if (+l?.prixCents > 0) return Math.round(+l.prixCents);
+  const m = /(\d[\d\s  .]*)(?:,(\d{1,2}))?\s*€/.exec(String(l?.prixTexte || ''));
+  if (!m) return null;
+  const n = +m[1].replace(/[\s  .]/g, '');
+  return n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null;
+}
+
+/* ---------- l'IA lit l'e-mail ---------- */
+function promptAnalyse({ de, a, sujet, texte, portail, evenements = [], lieux = [], aujourdhui, fil = '' }) {
+  const L = (lieux || []).filter(l => l.statut !== 'masque').map(l => [l.nom, l.autresNoms ? String(l.autresNoms).replace(/\s*\n\s*/g, ', ') : '', l.ville, l.capacite ? l.capacite + ' pers.' : ''].filter(Boolean).join(' | '));
+  return `Tu tries la boîte mail partagée de Magnolia Traiteur : traiteur événementiel à Villebon-sur-Yvette (91), livraison 7 j/7 à Paris et dans toute l'Île-de-France, cuisines du monde, cocktails, buffets, plateaux repas, personnel de service, et lieux de réception à privatiser. Aujourd'hui : ${aujourdhui}.
+Lis l'e-mail ci-dessous et réponds UNIQUEMENT avec un objet JSON, sans texte autour (chaîne vide, 0 ou null si l'info n'est pas donnée ; n'invente rien) :
+{"categorie":"une valeur parmi devis, reponse, question, commande, fournisseur, prospection, notification, spam, autre","resume":"ce que veut l'expéditeur, en une phrase de 25 mots maximum","portail":"nom du site ou portail qui a transmis la demande (1001 Salles, ABC Salles, Mariages.net…) ou \\"\\"","aRepondre":true ou false (une personne attend-elle une réponse de Magnolia ?),"client":{"prenom":"","nom":"","email":"","tel":"","societe":""},"evenement":{"type":${evenements.length ? `une valeur EXACTE de ${JSON.stringify(evenements)} ou ""` : '""'},"date":"AAAA-MM-JJ (si l'année manque : la prochaine occurrence)","horaire":"","invites":0,"cp":"","ville":"","adresse":""},"lieu":"nom du lieu ou de la salle demandé, tel qu'écrit dans l'e-mail, sinon \\"\\"","prestations":"ce que le client demande en traiteur, boissons, animations ou matériel (une phrase), ou \\"\\" s'il ne demande qu'un lieu","serveurs":0,"heures":0,"vaisselle":"","budget":null,"notes":"précisions utiles pour le devis (message du client, allergies, horaires, accès)"}
+
+Catégories :
+- devis : toute demande de prix, de devis, de tarif ou de disponibilité d'un lieu ou d'une prestation pour un événement, y compris transmise par un portail ;
+- reponse : un client répond à un devis ou à un échange déjà en cours ;
+- question : question d'un client ou d'un futur client, sans demande de devis ;
+- commande : confirmation, modification, annulation ou paiement d'une commande ;
+- fournisseur : fournisseur, facture d'achat, livraison de marchandise ;
+- prospection : démarchage, publicité, partenariat proposé, newsletter ;
+- notification : message automatique (notification d'un site, accusé de réception, alerte, code de vérification) ;
+- spam : indésirable, arnaque ;
+- autre.
+Le client est la personne qui organise l'événement : si l'e-mail vient d'un portail ou d'une adresse « noreply », prends les coordonnées du client écrites DANS le message, jamais celles du portail. S'il n'y en a pas, laisse vide.
+${L.length ? `Nos lieux à privatiser (nom | autres noms | ville | capacité) : si le lieu demandé est l'un d'eux, écris son nom exact comme dans cette liste.
+${L.join('\n')}
+` : ''}${fil ? `Échanges précédents de ce dossier (du plus ancien au plus récent) :
+"""${String(fil).slice(0, 6000)}"""
+` : ''}
+E-mail reçu :
+De : ${de?.nom || ''} <${de?.email || ''}>
+À : ${(a || []).join(', ')}
+Objet : ${sujet || ''}
+${portail ? `Portail repéré : ${portail}\n` : ''}Texte :
+"""${String(texte || '').slice(0, 12000)}"""`;
+}
+function nettoyerAnalyse(j, evenements = []) {
+  const n = v => Math.max(0, Math.round(+v || 0));
+  const c = j?.client || {}, e = j?.evenement || {};
+  const cat = Object.keys(CATEGORIES).includes(j?.categorie) ? j.categorie : 'autre';
+  return {
+    categorie: cat, resume: str(j?.resume, 300), portail: nomPortail(j?.portail), aRepondre: j?.aRepondre === true || (j?.aRepondre !== false && A_REPONDRE.includes(cat)),
+    client: { prenom: str(c.prenom, 60), nom: str(c.nom, 80), email: lower(c.email).slice(0, 160), tel: str(c.tel, 30), societe: str(c.societe, 120) },
+    evenement: { type: evenements.includes(e.type) ? e.type : str(e.type, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(str(e.date)) ? str(e.date) : '', horaire: str(e.horaire, 60),
+      invites: Math.min(10000, n(e.invites)) || '', cp: /^\d{5}$/.test(str(e.cp)) ? str(e.cp) : '', ville: str(e.ville, 80), adresse: str(e.adresse, 200) },
+    lieu: str(j?.lieu, 120), prestations: str(j?.prestations, 1500), serveurs: Math.min(50, n(j?.serveurs)) || '', heures: Math.min(24, n(j?.heures)) || '',
+    vaisselle: ['petit', 'grand'].includes(j?.vaisselle) ? j.vaisselle : '', budget: n(j?.budget) || '', notes: str(j?.notes, 1500),
+  };
+}
+/* analyse → fiche au format du « Devis avec l'IA » (IA.nettoyerFiche) */
+const ficheDe = an => ({ ...an.client, ...an.evenement, serveurs: an.serveurs, heures: an.heures, vaisselle: an.vaisselle, budget: an.budget, notes: an.notes, lieu: an.lieu });
+
+function promptReponse({ fil, client, consigne, signature }) {
+  return `Tu rédiges, pour l'équipe de Magnolia Traiteur (traiteur événementiel, Villebon-sur-Yvette, livraison 7 j/7 à Paris et dans toute l'Île-de-France ; ton chaleureux, élégant, simple, vouvoiement), la réponse à envoyer au client ${client ? `« ${client} »` : ''}.
+Écris seulement le texte de l'e-mail (sans objet), commence par « Bonjour Prénom, » (prénom du client s'il est connu, sinon « Bonjour, »), réponds précisément à sa dernière demande, n'invente ni prix ni disponibilité : si une information manque, propose de l'appeler ou demande la précision. Termine par :
+${signature}
+${consigne ? `Consigne de l'équipe : ${consigne}\n` : ''}Réponds UNIQUEMENT avec un objet JSON : {"texte":"…"}
+Échanges (du plus ancien au plus récent) :
+"""${String(fil).slice(0, 10000)}"""`;
+}
+
+/* compteurs par portail sur une période (moteur demandé par Jean-Luc, 2026-12-09) */
+function statsPortails(tickets, du, au) {
+  const dans = t => { const d = String(t.createdAt || '').slice(0, 10); return (!du || d >= du) && (!au || d <= au); };
+  const L = tickets.filter(t => t && !t.supprime && dans(t));
+  const parP = new Map();
+  for (const t of L.filter(x => x.portail)) {
+    const p = parP.get(t.portail) || { portail: t.portail, recus: 0, devis: 0, envoyes: 0, suspens: 0 };
+    p.recus++; if (t.categorie === 'devis') p.devis++; if (t.ia?.devis?.envoye) p.envoyes++; if (t.suspens) p.suspens++;
+    parP.set(t.portail, p);
+  }
+  const parC = {}; for (const t of L) parC[t.categorie || 'autre'] = (parC[t.categorie || 'autre'] || 0) + 1;
+  return { total: L.length, portails: [...parP.values()].sort((a, b) => b.recus - a.recus), sansPortail: L.filter(t => !t.portail).length, categories: parC,
+    devisEnvoyes: L.filter(t => t.ia?.devis?.envoye).length, suspens: L.filter(t => t.suspens).length };
+}
+
+/* résumé d'un ticket pour la liste */
+const ligneListe = t => ({
+  id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
+  boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive,
+  resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '' } : null,
+  nb: (t.messages || []).length, pj: (t.messages || []).reduce((n, m) => n + (m.pj || []).length, 0), taches: (t.taches || []).filter(x => !x.fait).length, enCours: !!t.enCours,
+});
+
+function routes(app, A, deps) {
+  const { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log = console, express, multer, priveDir, env = {}, sources, clientParEmail, devisDepuisMail, creerClient, nomPropre, prenomDe } = deps;
+  const pjDir = path.join(priveDir, 'boite');
+  fs.mkdirSync(pjDir, { recursive: true });
+  const key = env.BREVO_API_KEY || '';
+  const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
+  const idOk = id => /^[\w-]{1,40}$/.test(String(id || ''));
+
+  /* ---------- réglages : boîtes branchées, adresse de réception, réponse automatique ---------- */
+  const DOMAINE_DEFAUT = 'recu.magnoliatraiteur.fr';
+  async function config() {
+    let c = await store.get('_boite/config');
+    if (!c) { c = { secret: rid(24), domaine: DOMAINE_DEFAUT, auto: true, boites: [{ adresse: 'ia.contact.magnolia@gmail.com', nom: 'Boîte d’essai', principale: true }] /* infos@magnoliatraiteur.fr sera branchée à la bascule du site (Jean-Luc, 2026-12-09) */, createdAt: new Date().toISOString() }; await store.set('_boite/config', c); }
+    return c;
+  }
+  const localDe = a => String(a || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'boite';
+  const adresseRecu = (c, b) => localDe(b.adresse) + '@' + c.domaine;
+  const vueConfig = c => ({ domaine: c.domaine, auto: c.auto !== false, webhook: c.webhook || null, url: SITE + '/api/boite/recevoir/' + c.secret, brevo: !!key,
+    boites: (c.boites || []).map(b => ({ ...b, recu: adresseRecu(c, b) })), dernierRecu: c.dernierRecu || null });
+
+  /* ---------- enregistrement ---------- */
+  let chaine = Promise.resolve();
+  const plusTard = fn => { chaine = chaine.then(fn).catch(e => log.error?.('[boîte mail]', e)); return chaine; };
+  async function numero() { const c = (await store.get('compteurs/ticket')) || { n: 1000 }; c.n += 1; await store.set('compteurs/ticket', c); return c.n; }
+  const lireT = id => store.get(COL + '/' + id);
+  const ecrireT = t => store.set(COL + '/' + t.id, { ...t, updatedAt: new Date().toISOString() });
+  const nomFichier = n => String(n || 'piece-jointe').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(-90) || 'piece-jointe';
+  function sauverPj(ticketId, nom, buf, type) {
+    const dir = path.join(pjDir, ticketId); fs.mkdirSync(dir, { recursive: true });
+    const fichier = rid(5) + '-' + nomFichier(nom);
+    fs.writeFileSync(path.join(dir, fichier), buf);
+    return { nom: nomFichier(nom), fichier, type: str(type, 80) || 'application/octet-stream', taille: buf.length };
+  }
+  async function telechargerPj(ticketId, atts) {
+    const out = [];
+    for (const x of (atts || []).slice(0, 12)) {
+      if (!x?.DownloadToken || !key) { out.push({ nom: nomFichier(x?.Name), type: str(x?.ContentType, 80), taille: +x?.ContentLength || 0, manquante: true }); continue; }
+      try {
+        const r = await fetch(API + '/inbound/attachments/' + encodeURIComponent(x.DownloadToken), { headers: { 'api-key': key } });
+        if (!r.ok) throw new Error('Brevo ' + r.status);
+        out.push(sauverPj(ticketId, x.Name, Buffer.from(await r.arrayBuffer()), x.ContentType));
+      } catch (e) { log.warn?.('[boîte mail] pièce jointe', e.message); out.push({ nom: nomFichier(x.Name), type: str(x.ContentType, 80), taille: +x.ContentLength || 0, manquante: true }); }
+    }
+    return out;
+  }
+  const entete = (item, n) => { const h = item?.Headers || {}; const k = Object.keys(h).find(x => x.toLowerCase() === n.toLowerCase()); const v = k ? h[k] : ''; return Array.isArray(v) ? v.join(' ') : String(v || ''); };
+  const ids = s => String(s || '').match(/<[^<>\s]+>/g) || [];
+
+  /* un e-mail reçu (JSON de Brevo, ou ajouté à la main) → ticket ; l'analyse se fait ensuite */
+  async function recevoir(item, { manuel = null } = {}) {
+    const c = await config();
+    const mid = str(item.MessageId, 300) || `<${rid(12)}@manuel.magnolia>`;
+    const kMid = '_boitemid/' + sha(mid.toLowerCase());
+    if (await store.get(kMid)) return { doublon: true };
+    const de = { nom: str(item.From?.Name, 120), email: lower(item.From?.Address) };
+    const a = (item.To || []).map(x => lower(x?.Address)).filter(Boolean), cc = (item.Cc || []).map(x => lower(x?.Address)).filter(Boolean);
+    const rcpt = (item.Recipients || []).map(x => lower(x?.Address || x)).filter(Boolean);
+    const boites = c.boites || [];
+    const boite = (boites.find(b => [...a, ...cc].includes(lower(b.adresse))) || boites.find(b => rcpt.some(r => r.split('@')[0] === localDe(b.adresse))) || boites.find(b => b.principale) || {}).adresse || a[0] || '';
+    const sujet = str(item.Subject, 300) || '(sans objet)';
+    const html = String(item.RawHtmlBody || '').slice(0, 400000);
+    const texte = str(item.RawTextBody || htmlVersTexte(html), 60000);
+    const at = (() => { const d = Date.parse(item.SentAtDate || ''); return Number.isNaN(d) ? new Date().toISOString() : new Date(d).toISOString(); })();
+    const refs = [...ids(item.InReplyTo), ...ids(entete(item, 'References'))];
+    let t = null;
+    for (const r of refs.reverse()) { const x = await store.get('_boitemid/' + sha(r.toLowerCase())); if (x?.ticketId) { t = await lireT(x.ticketId); if (t) break; } }
+    if (!t && de.email && sujetNu(sujet).length > 3) {
+      const depuis = new Date(Date.now() - 60 * 86400e3).toISOString(), sn = sujetNu(sujet);
+      t = (await store.list(COL)).map(x => x.data).filter(x => x && !x.supprime && x.updatedAt >= depuis && sujetNu(x.sujet) === sn && (x.de?.email === de.email || x.clientEmail === de.email)).sort((x, y) => String(y.updatedAt).localeCompare(String(x.updatedAt)))[0] || null;
+    }
+    const now = new Date().toISOString();
+    const spam = +(item.Spam?.Score ?? item.SpamScore ?? 0) || 0;
+    const msg = { id: rid(6), at, recuLe: now, sens: 'entrant', de, a, cc, replyTo: lower(item.ReplyTo?.Address), sujet, html, texte, extrait: str(item.ExtractedMarkdownMessage, 20000), messageId: mid, pj: [], spam,
+      auto: /^auto-(?:replied|generated)/i.test(entete(item, 'Auto-Submitted')) || !!entete(item, 'X-Autoreply') || /^(?:réponse automatique|automatic reply|out of office|absence)/i.test(sujet), liste: !!entete(item, 'List-Unsubscribe'), ...(manuel ? { par: manuel } : {}) };
+    if (!t) {
+      t = { id: 't_' + rid(8), numero: await numero(), createdAt: now, statut: 'nouveau', sujet, de, boite, responsable: '', categorie: '', portail: portailDe({ de, sujet, texte }), messages: [], taches: [], nonLu: true, enCours: true };
+    } else {
+      t = { ...t, nonLu: true, enCours: true, archive: false, ...(t.statut === 'cloture' || t.statut === 'attente' ? { statut: 'en_cours' } : {}) };
+    }
+    t.messages = [...(t.messages || []), msg];
+    await ecrireT(t);
+    await store.set(kMid, { ticketId: t.id });
+    await store.set('_boite/config', { ...(await config()), dernierRecu: now });
+    const suite = async () => {
+      if ((item.Attachments || []).length) { const pj = await telechargerPj(t.id, item.Attachments); const x = await lireT(t.id); const m = x.messages.find(y => y.id === msg.id); if (m) { m.pj = pj; await ecrireT(x); } }
+      await traiter(t.id, msg.id);
+    };
+    if (manuel) await suite(); else plusTard(suite);
+    return { ok: true, ticketId: t.id, numero: t.numero };
+  }
+
+  /* ---------- l'IA lit l'e-mail, relie le client, construit le devis ---------- */
+  const filTexte = (t, sauf) => (t.messages || []).filter(m => m.id !== sauf && m.sens !== 'systeme').slice(-6).map(m => `[${m.sens === 'entrant' ? 'Reçu de ' + (m.de?.nom || m.de?.email || '') : m.sens === 'note' ? 'Note interne de ' + (m.par || '') : 'Envoyé par Magnolia'} · ${String(m.at).slice(0, 10)}] ${m.sujet ? 'Objet : ' + m.sujet + '\n' : ''}${String(m.extrait || m.texte || htmlVersTexte(m.html)).slice(0, 2500)}`).join('\n\n');
+  async function traiter(ticketId, msgId, { forcerDevis = false } = {}) {
+    let t = await lireT(ticketId); if (!t) return;
+    const m = (t.messages || []).find(x => x.id === msgId) || [...(t.messages || [])].reverse().find(x => x.sens === 'entrant');
+    if (!m) return;
+    const c0 = await config(), C = await cat.get(), R = C.reglages || {};
+    const nous = new Set([lower(R.email), 'infos@magnoliatraiteur.fr', lower(env.MAIL_FROM), ...(c0.boites || []).map(b => lower(b.adresse))].filter(Boolean));
+    const maj = async (patch, sys) => {
+      t = await lireT(ticketId);
+      t = { ...t, ...patch, enCours: false };
+      if (sys) t.messages = [...t.messages, { id: rid(6), at: new Date().toISOString(), sens: 'systeme', texte: sys.texte, ...(sys.lien ? { lien: sys.lien } : {}), ...(sys.devis ? { devis: sys.devis } : {}) }];
+      await ecrireT(t);
+    };
+    /* sans IA : messages évidents classés tout seuls, le reste attend l'équipe */
+    if (nous.has(m.de?.email)) return maj({ categorie: t.categorie || 'interne', suspens: false, raison: '' });
+    if (m.spam >= 7) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
+    if (m.auto) return maj({ categorie: t.categorie || 'notification', suspens: !!t.suspens, raison: t.raison || '' });
+    let an;
+    if (!ia?.actif) an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, sansIa: true };
+    else {
+      try {
+        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : (m.texte || htmlVersTexte(m.html)), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: t.messages.length > 1 ? filTexte(t, m.id) : '' }), { effort: 'low', maxTokens: 3000 })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
+      } catch (e) { log.error?.('[boîte mail] analyse', e.message); an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, erreur: e.texte || e.message }; }
+    }
+    const portail = t.portail || an.portail || '';
+    /* client : celui écrit dans le message (portails), sinon l'expéditeur */
+    const emailCl = isEmail(an.client?.email) && !nous.has(an.client.email) ? an.client.email : (!portail && !noReply(m.de?.email) && !nous.has(m.de?.email) ? (isEmail(m.replyTo) && !nous.has(m.replyTo) ? m.replyTo : m.de?.email) : '');
+    let clientId = t.clientId || null, clientNom = t.clientNom || '';
+    if (!clientId && emailCl) { const cl = await clientParEmail(emailCl); if (cl) { clientId = cl.id; clientNom = cl.nom || ''; } }
+    const categorie = forcerDevis ? 'devis' : an.categorie;
+    /* une vraie personne qui écrit (question, réponse, commande) et qu'on ne connaît pas encore : sa fiche client est créée */
+    if (!clientId && emailCl && ['question', 'reponse', 'commande'].includes(categorie) && creerClient) {
+      try { const nomC = nomPropre(an.client?.prenom || '', an.client?.nom || '') || nomPropre(m.de?.nom || '') || emailCl; clientId = await creerClient({ ...ficheDe(an), email: emailCl }, nomC, portail || 'E-mail'); clientNom = nomC; }
+      catch (e) { log.warn?.('[boîte mail] fiche client', e.message); }
+    }
+    const premiere = !t.ia?.devis && !t.demandeId;
+    let patch = { categorie, portail, clientEmail: emailCl || t.clientEmail || '', ...(clientId ? { clientId, clientNom } : {}),
+      ia: { ...(t.ia || {}), resume: an.resume || t.ia?.resume || '', analyse: an, at: new Date().toISOString(), ...(an.erreur ? { erreur: an.erreur } : {}), ...(an.sansIa ? { sansIa: true } : {}) } };
+    if (categorie === 'devis' && premiere) {
+      let r;
+      try { r = await devisDepuisMail({ ticket: { ...t, ...patch }, an: { ...an, portail }, texte: m.texte || htmlVersTexte(m.html), email: emailCl, auto: c0.auto !== false }); }
+      catch (e) { log.error?.('[boîte mail] devis', e); r = { envoye: false, raisons: ['erreur pendant la préparation du devis : ' + (e.texte || e.message)] }; }
+      patch = { ...patch, ...(r.clientId ? { clientId: r.clientId, clientNom: r.clientNom || clientNom } : {}), demandeId: r.demandeId || null, ia: { ...patch.ia, devis: r } };
+      if (r.envoye) return maj({ ...patch, suspens: false, raison: '', statut: 'attente' }, { texte: `✨ L’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé au client ${r.a}${r.sms ? ' (e-mail + SMS)' : ' par e-mail'}. La demande est dans « Demandes de devis ».`, devis: { id: r.devisId, numero: r.numero, lien: r.lien } });
+      return maj({ ...patch, suspens: true, raison: (r.devisId ? 'Devis préparé, pas envoyé : ' : 'Devis à faire : ') + (r.raisons || []).join(' ; ') }, { texte: r.devisId ? `✨ L’IA a préparé le devis ${r.numero} (brouillon, rien n’est parti). À compléter puis envoyer : ${(r.raisons || []).join(' ; ')}.` : `✨ Demande de devis repérée, mais l’IA n’a rien pu préparer : ${(r.raisons || []).join(' ; ')}.`, ...(r.devisId ? { devis: { id: r.devisId, numero: r.numero } } : {}) });
+    }
+    const attend = an.aRepondre && A_REPONDRE.concat('autre').includes(categorie);
+    return maj({ ...patch, suspens: attend, raison: attend ? (an.sansIa ? 'IA non activée : à lire et à traiter' : an.erreur ? 'L’IA n’a pas pu lire cet e-mail : à traiter' : categorie === 'reponse' ? 'Le client a répondu : réponse à faire' : 'Réponse à faire par l’équipe') : '', ...(['spam', 'prospection', 'notification'].includes(categorie) && t.messages.length === 1 && t.statut === 'nouveau' ? { statut: 'cloture' } : {}) });
+  }
+
+  /* ---------- réception Brevo (webhook public, protégé par la clé secrète de l'adresse) ---------- */
+  app.post('/api/boite/recevoir/:cle', express.json({ limit: '25mb' }), wrap(async (req, res) => {
+    const c = await config();
+    if (String(req.params.cle) !== c.secret) return res.status(404).json({ error: 'introuvable' });
+    const items = Array.isArray(req.body?.items) ? req.body.items : req.body?.MessageId ? [req.body] : [];
+    for (const it of items.slice(0, 50)) await recevoir(it).catch(e => log.error?.('[boîte mail] réception', e));
+    res.json({ ok: true, recus: items.length });
+  }));
+
+  /* ---------- back-office ---------- */
+  const SEGMENTS = {
+    actifs: t => !t.archive, suspens: t => t.suspens && !t.archive, nonlus: t => t.nonLu && !t.archive, devis: t => t.categorie === 'devis', portails: t => !!t.portail,
+    nouveau: t => t.statut === 'nouveau' && !t.archive, en_cours: t => t.statut === 'en_cours' && !t.archive, attente: t => t.statut === 'attente' && !t.archive, cloture: t => t.statut === 'cloture' && !t.archive,
+    archives: t => t.archive && t.categorie !== 'spam', spam: t => t.categorie === 'spam' || t.categorie === 'prospection', tous: () => true,
+  };
+  const tous = async () => (await store.list(COL)).map(x => x.data).filter(t => t && !t.supprime);
+  const cherche = (t, q) => { const h = pourRecherche([t.numero, t.sujet, t.de?.nom, t.de?.email, t.clientNom, t.clientEmail, t.boite, t.responsable, t.portail, t.ia?.resume, CATEGORIES[t.categorie], ...(t.messages || []).map(m => (m.texte || '').slice(0, 3000) + ' ' + (m.de?.email || ''))].join(' ')); return q.every(w => h.includes(w)); };
+  A.get('/boite', wrap(async (req, res) => {
+    const c = await config(), L = await tous();
+    const seg = SEGMENTS[req.query.seg] ? String(req.query.seg) : 'actifs';
+    const q = pourRecherche(str(req.query.q, 120)).split(/\s+/).filter(Boolean);
+    const moi = String(req.ctx.name || '').trim();
+    let l = L.filter(SEGMENTS[seg]);
+    if (req.query.moi === '1') l = l.filter(t => t.responsable === moi);
+    if (req.query.boite) l = l.filter(t => t.boite === String(req.query.boite));
+    if (q.length) l = l.filter(t => cherche(t, q));
+    l.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const par = [10, 20, 50, 100].includes(+req.query.par) ? +req.query.par : 20, pages = Math.max(1, Math.ceil(l.length / par)), pg = Math.min(pages, Math.max(1, +req.query.page || 1));
+    const actifs = L.filter(t => !t.archive);
+    res.set('Cache-Control', 'no-store').json({ liste: l.slice((pg - 1) * par, pg * par).map(ligneListe), total: l.length, page: pg, pages, par,
+      compteurs: { suspens: actifs.filter(t => t.suspens).length, nonlus: actifs.filter(t => t.nonLu).length, nouveau: actifs.filter(t => t.statut === 'nouveau').length, en_cours: actifs.filter(t => t.statut === 'en_cours').length, attente: actifs.filter(t => t.statut === 'attente').length, total: L.length },
+      config: vueConfig(c), categories: CATEGORIES, statuts: STATUTS });
+  }));
+  A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(t => t.suspens).length, nonlus: L.filter(t => t.nonLu).length }); }));
+  A.get('/boite/stats', wrap(async (req, res) => {
+    const d = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+    res.set('Cache-Control', 'no-store').json({ du: d(req.query.du), au: d(req.query.au), ...statsPortails(await tous(), d(req.query.du), d(req.query.au)), categoriesNoms: CATEGORIES });
+  }));
+  A.get('/boite/reglages', wrap(async (req, res) => res.json(vueConfig(await config()))));
+  A.post('/boite/reglages', sameSite, json, wrap(async (req, res) => {
+    const c = await config(), b = req.body || {};
+    if (typeof b.auto === 'boolean') c.auto = b.auto;
+    if (Array.isArray(b.boites)) {
+      const L = b.boites.map(x => ({ adresse: lower(x?.adresse).slice(0, 160), nom: str(x?.nom, 60) })).filter(x => isEmail(x.adresse));
+      if (!L.length) return res.status(400).json({ error: 'Indiquez au moins une adresse e-mail valide.' });
+      const vus = new Set(), locs = new Set();
+      for (const x of L) { if (vus.has(x.adresse)) return res.status(400).json({ error: `L’adresse ${x.adresse} est en double.` }); if (locs.has(localDe(x.adresse))) return res.status(400).json({ error: `Deux boîtes commencent par « ${localDe(x.adresse)}@ » : l’adresse de réception serait la même. Changez l’une des deux.` }); vus.add(x.adresse); locs.add(localDe(x.adresse)); }
+      const p = lower(b.principale) || L[0].adresse;
+      c.boites = L.map(x => ({ ...x, principale: x.adresse === p }));
+      if (!c.boites.some(x => x.principale)) c.boites[0].principale = true;
+    }
+    if (b.domaine !== undefined) { const dm = lower(b.domaine).replace(/^@/, ''); if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dm)) return res.status(400).json({ error: 'Sous-domaine de réception invalide (ex. recu.magnoliatraiteur.fr).' }); if (dm !== c.domaine) { c.domaine = dm; c.webhook = null; } }
+    await store.set('_boite/config', c);
+    audit(req.ctx, 'boîte mail : réglages', '_boite/config', `${c.auto !== false ? 'réponse auto allumée' : 'réponse auto coupée'} · ${(c.boites || []).map(x => x.adresse).join(', ')}`);
+    res.json(vueConfig(c));
+  }));
+  /* « Brancher la réception chez Brevo » : crée le webhook « inbound » (une fois les 2 MX ajoutés chez OVH) */
+  A.post('/boite/activer', sameSite, json, wrap(async (req, res) => {
+    if (!key) return res.status(400).json({ error: 'La clé Brevo (BREVO_API_KEY) n’est pas dans Railway.' });
+    const c = await config(), url = SITE + '/api/boite/recevoir/' + c.secret;
+    if (!/^https:\/\//.test(url)) return res.status(400).json({ error: 'L’adresse du site (SITE_URL) doit commencer par https:// pour que Brevo puisse envoyer les e-mails.' });
+    const h = { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' };
+    try {
+      const l = await fetch(API + '/webhooks?type=inbound', { headers: h }).then(r => r.json()).catch(() => ({}));
+      const deja = (l.webhooks || []).find(w => w.url === url);
+      if (deja) { c.webhook = { id: deja.id, at: new Date().toISOString(), domaine: c.domaine }; await store.set('_boite/config', c); return res.json({ ok: true, deja: true, ...vueConfig(c) }); }
+      const r = await fetch(API + '/webhooks', { method: 'POST', headers: h, body: JSON.stringify({ type: 'inbound', events: ['inboundEmailProcessed'], url, domain: c.domaine, description: 'Magnolia : boîte mail partagée du back-office' }) });
+      const t = await r.text(); let d = null; try { d = JSON.parse(t); } catch { d = { message: t }; }
+      if (!r.ok) return res.status(400).json({ error: 'Brevo a refusé : ' + (d?.message || r.status) + '. Vérifiez que les 2 lignes MX du sous-domaine ' + c.domaine + ' sont bien enregistrées chez OVH (cela peut prendre quelques heures), puis réessayez.' });
+      c.webhook = { id: d?.id || null, at: new Date().toISOString(), domaine: c.domaine };
+      await store.set('_boite/config', c);
+      audit(req.ctx, 'boîte mail : réception branchée chez Brevo', '_boite/config', c.domaine);
+      res.json({ ok: true, ...vueConfig(c) });
+    } catch (e) { res.status(502).json({ error: 'Brevo ne répond pas : ' + e.message }); }
+  }));
+
+  /* ajouter un e-mail à la main (« Ajouter ticket » de Teamleader) : collé depuis la messagerie, avec ses pièces jointes */
+  A.post('/boite/nouveau', sameSite, up.array('pj', 10), wrap(async (req, res) => {
+    const b = req.body || {}, email = lower(b.email), texte = str(b.texte, 60000);
+    if (!isEmail(email)) return res.status(400).json({ error: 'Indiquez l’e-mail de l’expéditeur.' });
+    if (texte.length < 3) return res.status(400).json({ error: 'Collez le texte de l’e-mail.' });
+    const c = await config(), bx = (c.boites || []).find(x => x.adresse === lower(b.boite)) || (c.boites || []).find(x => x.principale) || {};
+    const r = await recevoir({ From: { Name: str(b.nom, 120), Address: email }, To: [{ Address: bx.adresse || 'infos@magnoliatraiteur.fr' }], Subject: str(b.sujet, 300), RawTextBody: texte, SentAtDate: new Date().toUTCString() }, { manuel: req.ctx.name || 'équipe' });
+    if (req.files?.length) { const t = await lireT(r.ticketId); const m = t.messages[t.messages.length - 1].sens === 'entrant' ? t.messages[t.messages.length - 1] : t.messages.find(x => x.sens === 'entrant'); m.pj = req.files.map(f => sauverPj(t.id, f.originalname, f.buffer, f.mimetype)); await ecrireT(t); }
+    audit(req.ctx, 'boîte mail : e-mail ajouté à la main', COL + '/' + r.ticketId, '');
+    res.json(r);
+  }));
+
+  async function vue(t, req) {
+    const L = (await tous()).filter(SEGMENTS[SEGMENTS[req.query.seg] ? req.query.seg : 'actifs']).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const i = L.findIndex(x => x.id === t.id);
+    const cl = t.clientId ? await store.get('clients/' + t.clientId) : null;
+    const dem = t.demandeId ? await store.get('demandes/' + t.demandeId) : null;
+    const dv = t.ia?.devis?.devisId ? await store.get('devis/' + t.ia.devis.devisId) : null;
+    return { ...t, messages: (t.messages || []).map(m => ({ ...m, html: m.html ? true : false })), prec: i > 0 ? L[i - 1].id : null, suiv: i >= 0 && i < L.length - 1 ? L[i + 1].id : null,
+      client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
+      devisDoc: dv ? { id: dv.id, numero: dv.numero, statut: dv.statut, token: dv.token } : null, categories: CATEGORIES, statuts: STATUTS, config: vueConfig(await config()) };
+  }
+  A.get('/boite/:id', wrap(async (req, res) => {
+    if (!idOk(req.params.id)) return res.status(404).json({ error: 'Ticket introuvable.' });
+    let t = await lireT(req.params.id);
+    if (!t || t.supprime) return res.status(404).json({ error: 'Ticket introuvable.' });
+    if (t.nonLu) { t = { ...t, nonLu: false, luPar: req.ctx.name || '', luLe: new Date().toISOString() }; await store.set(COL + '/' + t.id, t); }
+    res.set('Cache-Control', 'no-store').json(await vue(t, req));
+  }));
+  /* HTML d'origine d'un e-mail, affiché dans un cadre isolé (sandbox, sans script) */
+  A.get('/boite/:id/html/:mid', wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id), m = t && (t.messages || []).find(x => x.id === req.params.mid);
+    if (!m) return res.status(404).send('Introuvable');
+    res.set('Cache-Control', 'no-store').set('Content-Security-Policy', "default-src 'none'; img-src * data: cid:; style-src 'unsafe-inline' *; font-src *; sandbox").set('X-Frame-Options', 'SAMEORIGIN')
+      .type('html').send(`<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;color:#1f2a24;margin:10px;word-wrap:break-word}img{max-width:100%;height:auto}</style>${m.html || `<pre style="white-space:pre-wrap;font-family:inherit">${esc(m.texte || '')}</pre>`}`);
+  }));
+  A.get('/boite/:id/pj/:fichier', wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    const p = t && (t.messages || []).flatMap(m => m.pj || []).find(x => x.fichier === req.params.fichier);
+    if (!p) return res.status(404).send('Pièce jointe introuvable');
+    const f = path.join(pjDir, t.id, p.fichier);
+    if (!fs.existsSync(f)) return res.status(404).send('Fichier introuvable');
+    res.set('Cache-Control', 'private, max-age=3600').set('X-Content-Type-Options', 'nosniff');
+    const vu = /^image\/(png|jpe?g|gif|webp)$|^application\/pdf$/i.test(p.type) && req.query.dl !== '1';
+    res.type(p.type || 'application/octet-stream');
+    res.set('Content-Disposition', `${vu ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(p.nom)}`);
+    fs.createReadStream(f).pipe(res);
+  }));
+
+  /* actions sur un ou plusieurs tickets : statut, responsable, archiver, indésirable, lu / non lu, client, supprimer, relancer l'IA */
+  async function agir(t, quoi, v, ctx) {
+    const par = ctx.name || 'équipe', now = new Date().toISOString();
+    const trace = texte => ({ id: rid(6), at: now, sens: 'systeme', texte, par });
+    switch (quoi) {
+      case 'statut': if (!STATUTS[v]) throw Object.assign(new Error('Statut inconnu.'), { status: 400 }); return { ...t, statut: v, ...(v === 'cloture' ? { suspens: false } : {}), messages: [...t.messages, trace(`${par} : statut « ${STATUTS[v]} »`)] };
+      case 'responsable': return { ...t, responsable: str(v, 80), ...(str(v, 80) && t.statut === 'nouveau' ? { statut: 'en_cours' } : {}), messages: [...t.messages, trace(str(v, 80) ? `${par} a confié ce ticket à ${str(v, 80)}` : `${par} a retiré le responsable`)] };
+      case 'archiver': return { ...t, archive: true, suspens: false, messages: [...t.messages, trace(`${par} a archivé ce ticket`)] };
+      case 'desarchiver': return { ...t, archive: false, messages: [...t.messages, trace(`${par} a sorti ce ticket des archives`)] };
+      case 'spam': return { ...t, categorie: 'spam', archive: true, suspens: false, statut: 'cloture', messages: [...t.messages, trace(`${par} a classé ce ticket en indésirable`)] };
+      case 'categorie': if (!CATEGORIES[v]) throw Object.assign(new Error('Catégorie inconnue.'), { status: 400 }); return { ...t, categorie: v, messages: [...t.messages, trace(`${par} : classé « ${CATEGORIES[v]} »`)] };
+      case 'lu': return { ...t, nonLu: false };
+      case 'nonlu': return { ...t, nonLu: true };
+      case 'suspens': return { ...t, suspens: !!v, raison: v ? 'Marqué « à traiter » par ' + par : '', messages: [...t.messages, trace(v ? `${par} a remis le point d’exclamation (à traiter)` : `${par} a retiré le point d’exclamation (traité)`)] };
+      case 'client': { const cl = v ? await store.get('clients/' + str(v, 40)) : null; if (v && !cl) throw Object.assign(new Error('Client introuvable.'), { status: 404 }); return { ...t, clientId: cl ? str(v, 40) : null, clientNom: cl?.nom || '', messages: [...t.messages, trace(cl ? `${par} a relié ce ticket à la fiche de ${cl.nom}` : `${par} a détaché la fiche client`)] }; }
+      case 'supprimer': return { ...t, supprime: true, supprimeLe: now, supprimePar: par };
+      default: throw Object.assign(new Error('Action inconnue.'), { status: 400 });
+    }
+  }
+  A.post('/boite/lot', sameSite, json, wrap(async (req, res) => {
+    const L = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter(idOk).slice(0, 500);
+    let n = 0;
+    for (const id of L) { const t = await lireT(id); if (!t) continue; await ecrireT(await agir(t, str(req.body.quoi, 20), req.body.valeur, req.ctx)); n++; }
+    audit(req.ctx, 'boîte mail : action groupée', COL, `${req.body?.quoi} × ${n}`);
+    res.json({ ok: true, n });
+  }));
+  A.post('/boite/:id/action', sameSite, json, wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
+    const quoi = str(req.body?.quoi, 20);
+    if (quoi === 'reanalyser' || quoi === 'devis') {
+      if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas activée (variable ANTHROPIC_API_KEY dans Railway).' });
+      if (quoi === 'devis' && (t.ia?.devis?.devisId || t.demandeId)) return res.status(409).json({ error: 'Un devis a déjà été préparé pour ce ticket.' });
+      await ecrireT({ ...t, enCours: true });
+      await traiter(t.id, null, { forcerDevis: quoi === 'devis' });
+      audit(req.ctx, quoi === 'devis' ? 'boîte mail : devis demandé à l’IA' : 'boîte mail : nouvelle analyse IA', COL + '/' + t.id, String(t.numero));
+      return res.json(await vue(await lireT(t.id), req));
+    }
+    const n = await agir(t, quoi, req.body?.valeur, req.ctx);
+    if (quoi === 'supprimer') { await store.set(COL + '/' + t.id, n); audit(req.ctx, 'boîte mail : ticket supprimé', COL + '/' + t.id, String(t.numero)); return res.json({ ok: true, supprime: true }); }
+    await ecrireT(n);
+    res.json(await vue(await lireT(t.id), req));
+  }));
+
+  /* note interne, réponse au client, ou transfert (Teamleader : NOTE INTERNE / RÉPONSE PUBLIQUE / TIERS) */
+  const signature = (R, ctx) => `${ctx.name || 'L’équipe Magnolia Traiteur'}\nMagnolia Traiteur${R.telephone ? '\n' + R.telephone : ''}\n${(R.siteInternet || SITE).replace(/^https?:\/\//, '')}`;
+  A.post('/boite/:id/message', sameSite, up.array('pj', 10), wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
+    const b = req.body || {}, type = ['note', 'reponse', 'transfert'].includes(b.type) ? b.type : 'note', texte = str(b.texte, 20000);
+    const R = (await cat.get()).reglages || {}, par = req.ctx.name || req.ctx.email || 'équipe', now = new Date().toISOString();
+    const liste = v => String(v || '').split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    const a = liste(b.a), cc = liste(b.cc);
+    if (type !== 'note' && (!a.length || !a.every(isEmail))) return res.status(400).json({ error: type === 'transfert' ? 'Indiquez l’adresse à qui transférer.' : 'Indiquez l’adresse du client.' });
+    if (cc.some(x => !isEmail(x))) return res.status(400).json({ error: 'Une adresse en copie n’est pas valide.' });
+    if (!texte && type !== 'transfert') return res.status(400).json({ error: 'Écrivez votre message.' });
+    const pj = (req.files || []).map(f => sauverPj(t.id, f.originalname, f.buffer, f.mimetype));
+    /* pièces jointes du ticket à joindre (transfert : toutes celles de l'e-mail transféré par défaut) */
+    const reprises = [].concat(b.pjTicket || []).map(String).map(f => (t.messages || []).flatMap(m => m.pj || []).find(x => x.fichier === f)).filter(x => x && !x.manquante);
+    const toutes = [...pj, ...reprises];
+    const msg = { id: rid(6), at: now, sens: type === 'note' ? 'note' : 'sortant', type, par, texte, pj: toutes, ...(type !== 'note' ? { a, cc } : {}) };
+    if (type !== 'note') {
+      const orig = [...t.messages].reverse().find(m => m.sens === 'entrant') || {};
+      const base = (b.sujet ? str(b.sujet, 300) : '') || (type === 'transfert' ? 'TR : ' : 'RE : ') + String(t.sujet || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '');
+      const cite = type === 'transfert' || b.citer === '1' ? `<br><div style="border-left:3px solid #c9a96a;padding-left:12px;color:#555;margin-top:16px"><p style="margin:0 0 8px;font-size:13px">---------- ${type === 'transfert' ? 'Message transféré' : 'Message d’origine'} ----------<br>De : ${esc(orig.de?.nom || '')} &lt;${esc(orig.de?.email || '')}&gt;<br>Date : ${esc(new Date(orig.at || now).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }))}<br>Objet : ${esc(orig.sujet || t.sujet || '')}</p>${texteVersHtml(orig.texte || htmlVersTexte(orig.html)).slice(0, 60000)}</div>` : '';
+      const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2a24;line-height:1.5">${texteVersHtml(texte)}${cite}</div>`;
+      const attachment = toutes.slice(0, 10).map(x => { try { return { name: x.nom, content: fs.readFileSync(path.join(pjDir, t.id, x.fichier)).toString('base64') }; } catch { return null; } }).filter(Boolean);
+      const refs = [...new Set((t.messages || []).map(m => m.messageId).filter(Boolean))].slice(-10);
+      const r = await brevo.sendEmail({ to: a[0], subject: base, html, text: texte, replyTo: R.email || (await config()).boites?.find(x => x.principale)?.adresse, cc: [...a.slice(1), ...cc], attachment,
+        headers: type === 'reponse' && orig.messageId ? { 'In-Reply-To': orig.messageId, References: refs.join(' ') } : undefined });
+      if (r?.error) return res.status(502).json({ error: 'L’e-mail n’est pas parti : ' + r.error });
+      msg.sujet = base; msg.html = html; msg.messageId = r?.messageId || `<${rid(12)}@test.magnolia>`; msg.test = !!r?.test;
+      await store.set('_boitemid/' + sha(String(msg.messageId).toLowerCase()), { ticketId: t.id });
+    }
+    let n = { ...t, messages: [...t.messages, msg], nonLu: false };
+    if (type === 'reponse') n = { ...n, suspens: false, raison: '', statut: STATUTS[b.statut] ? b.statut : 'attente', clientEmail: t.clientEmail || a[0] };
+    else if (STATUTS[b.statut]) n.statut = b.statut;
+    if (b.responsable !== undefined && str(b.responsable, 80) !== (t.responsable || '')) n = await agir(n, 'responsable', b.responsable, req.ctx);
+    if (!n.responsable && type === 'reponse') n.responsable = par;
+    await ecrireT(n);
+    audit(req.ctx, type === 'note' ? 'boîte mail : note interne' : type === 'reponse' ? 'boîte mail : réponse au client' : 'boîte mail : e-mail transféré', COL + '/' + t.id, `${t.numero}${a.length ? ' → ' + a.join(', ') : ''}`);
+    res.json({ ...(await vue(await lireT(t.id), req)), test: !!msg.test });
+  }));
+  /* ✨ l'IA propose le texte de la réponse (rien n'est envoyé) */
+  A.post('/boite/:id/ia-reponse', sameSite, json, wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
+    if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas activée (variable ANTHROPIC_API_KEY dans Railway).' });
+    const R = (await cat.get()).reglages || {};
+    try {
+      const r = String(await ia.demander(promptReponse({ fil: filTexte(t), client: t.clientNom || t.de?.nom || '', consigne: str(req.body?.consigne, 600), signature: signature(R, req.ctx) }), { effort: 'low', maxTokens: 3000 }));
+      let texte = ''; try { texte = JSON.parse(r.replace(/^[^{]*/, '').replace(/[^}]*$/, '')).texte; } catch { texte = r; }
+      res.json({ texte: str(texte, 8000) });
+    } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas répondu. Réessayez.' }); }
+  }));
+  /* tâches du ticket */
+  A.post('/boite/:id/tache', sameSite, json, wrap(async (req, res) => {
+    const t = idOk(req.params.id) && await lireT(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
+    const b = req.body || {}, L = [...(t.taches || [])];
+    if (b.tacheId) {
+      const i = L.findIndex(x => x.id === b.tacheId); if (i < 0) return res.status(404).json({ error: 'Tâche introuvable.' });
+      if (b.supprimer) L.splice(i, 1); else L[i] = { ...L[i], fait: !!b.fait, faitLe: b.fait ? new Date().toISOString() : null, faitPar: b.fait ? req.ctx.name || '' : '' };
+    } else {
+      const titre = str(b.titre, 200); if (!titre) return res.status(400).json({ error: 'Écrivez le titre de la tâche.' });
+      L.push({ id: rid(6), titre, echeance: /^\d{4}-\d{2}-\d{2}$/.test(str(b.echeance)) ? str(b.echeance) : '', responsable: str(b.responsable, 80), fait: false, creeLe: new Date().toISOString(), creePar: req.ctx.name || '' });
+    }
+    await ecrireT({ ...t, taches: L });
+    res.json(await vue(await lireT(t.id), req));
+  }));
+
+  return { recevoir, traiter, config, prenomDe, nomPropre, sources };
+}
+
+module.exports = { routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, promptReponse, noReply };
