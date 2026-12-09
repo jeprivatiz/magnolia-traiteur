@@ -7080,6 +7080,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./africain-formules').gammeBuffetAfricain(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets africains', e); }
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
   try { if (await require('./paella-vegetarienne').creerPaellaVegetarienne(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] paëlla végétarienne', e); }
+  try { if (await require('./cocktail-vegane').creerCocktailVegane(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] cocktail végane', e); }
   try { { const SL = require('./sushi-love'); if ((await SL.sushiLove(store)) | (await SL.sushiGourmet(store)) | (await SL.photoSushiLove(store)) | (await SL.photoSushiGourmet(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] plateau Sushi Love', e); }
   /* 4 photos de Jean-Luc dans la galerie du Menu Élégance (2026-12-08) : server/menu-elegance-photos.js */
   try { if (await require('./menu-elegance-photos').photosMenuElegance(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos du Menu Élégance', e); }
