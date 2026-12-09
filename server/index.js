@@ -24,6 +24,7 @@ const ANC = require('./anciens');
 const PROMOS = require('./promos');
 /* sections automatiques des devis (Jean-Luc, 2026-12-08) : fichier partagé avec le back-office */
 const SECTIONS = require('../public/js/devis-sections.js');
+const devisModifiable = d => !['accepte', 'signe', 'refuse', 'annule'].includes(d.statut) && !d.signature && !d.factureId && !d.facture;
 const { estLivraison, verrouLivraison, verrouPersonnel, marquerPersonnel, raisonsDevisManuel, regleAcompte, totaux, controleMarge, prochainNumero, lignesDepuisDemande, estimerLigne, choixDepuisNote, totalSupplements } = require('./devis');
 const CMDP = require('./commande-plateaux');
 const PAY = require('./paiement-devis');
@@ -93,10 +94,22 @@ async function createApp(opts = {}) {
   const produitsSupprimes = new Set((await store.list('_produitsSupprimes')).map(d => d.id));
   if (!store._gardeSupprimes) {
     const setBrut = store.set.bind(store);
-    store.set = async (p, data) => { if (typeof p === 'string' && p.startsWith('produits/') && produitsSupprimes.has(p.slice(9))) return; return setBrut(p, data); };
+    store.set = async (p, data) => {
+      if (typeof p === 'string' && p.startsWith('produits/') && produitsSupprimes.has(p.slice(9))) return;
+      /* règle Jean-Luc (2026-12-09) : le lieu de réception toujours en haut du devis (IA, automatique ou à la main) ; jamais sur un devis signé */
+      if (typeof p === 'string' && p.startsWith('devis/') && data && Array.isArray(data.lignes) && devisModifiable(data)) { const l2 = SECTIONS.lieuEnTete(data.lignes); if (l2 !== data.lignes) data = { ...data, lignes: l2 }; }
+      return setBrut(p, data);
+    };
     store._gardeSupprimes = true;
   }
   await seed(store, { log });
+  /* reprise unique : lieu remonté en haut des devis non signés déjà enregistrés */
+  if (!(await store.get('_migr/lieuEnTete'))) {
+    let n = 0;
+    for (const { id, data: d } of await store.list('devis')) if (d && Array.isArray(d.lignes) && devisModifiable(d) && SECTIONS.lieuEnTete(d.lignes) !== d.lignes) { await store.set('devis/' + id, d); n++; }
+    await store.set('_migr/lieuEnTete', { at: new Date().toISOString(), n });
+    if (n) log.info?.(`Lieu remonté en haut de ${n} devis.`);
+  }
   await importerAvisAncienSite(store, { log });
   await initSousRubriques(store, { log });
   const cat = createCatalogue(store);

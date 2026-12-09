@@ -5,6 +5,7 @@
 (function (root, f) { const m = f(); if (typeof module === 'object' && module.exports) module.exports = m; else root.MGSections = m; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const SECTIONS = [
+    ['lieu', 'Lieu de réception'], /* toujours en haut du devis (Jean-Luc 2026-12-09) */
     ['buffet', 'Buffet & cocktail'],
     ['plateaux', 'Plateaux & coffrets'],
     ['animations', 'Animations culinaires & desserts'],
@@ -12,7 +13,6 @@
     ['softs', 'Softs & eaux'],
     ['personnel', 'Personnel'],
     ['options', 'Options'],
-    ['lieu', 'Lieu de réception'],
     ['livraison', 'Livraison'],
     ['observation', 'Observation'],
   ];
@@ -104,5 +104,29 @@
     return out;
   }
 
-  return { SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
+  /* règle Jean-Luc (2026-12-09) : quand le devis contient un lieu de réception, il est TOUJOURS en haut du devis.
+     Le bloc « Lieu de réception » (titre + ses lignes) passe en tête ; une ligne de lieu rangée ailleurs le rejoint. */
+  const estLieu = l => !!(l && l.type !== 'titre' && /^lieu-/.test(String(l.produit || '')));
+  function lieuEnTete(lignes) {
+    const L = [...(lignes || [])];
+    if (!L.some(estLieu)) return lignes || L;
+    const bloc = [], reste = [];
+    let dansLieu = false;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      if (estTitre(l)) { dansLieu = cleTitre(l) === 'lieu'; if (!dansLieu) reste.push(l); continue; }
+      if (dansLieu || estLieu(l)) {
+        bloc.push(l);
+        /* un supplément suit la ligne de lieu qu'il complète */
+        if (!dansLieu && estLieu(l)) while (L[i + 1] && L[i + 1].supplement) bloc.push(L[++i]);
+      } else reste.push(l);
+    }
+    /* titre resté vide (ses lignes sont parties avec le lieu) : retiré */
+    const propre = reste.filter((l, i) => !(estTitre(l) && cleTitre(l) && (!reste[i + 1] || estTitre(reste[i + 1]))));
+    const avecTitres = propre.some(estTitre);
+    const out = [...(avecTitres ? [{ type: 'titre', designation: titreDe('lieu') }] : []), ...bloc, ...propre];
+    return JSON.stringify(out) === JSON.stringify(L) ? lignes : out;
+  }
+
+  return { lieuEnTete, estLieu, SECTIONS, sectionDe, inserer, ranger, aRanger, cleTitre, titreDe, estNote, estTitre };
 });
