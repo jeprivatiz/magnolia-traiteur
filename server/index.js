@@ -3735,7 +3735,7 @@ async function createApp(opts = {}) {
       const pk = (T.packs || []).find(x => x.id === f.vaisselle);
       if (pk && f.invites) lignes.push({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: require('./devis').achatPack(pk, c), tva: 20 });
     }
-    if (lieu) lignes.unshift({ designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: null, tva: 20, produit: 'lieu-' + lieu.slug });
+    if (lieu) lignes.unshift({ ...(+lieu.capacite > 0 ? { capaciteMax: +lieu.capacite } : {}), designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: null, tva: 20, produit: 'lieu-' + lieu.slug });
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
     const ev = { ...(d.evenement || {}), ...(lieu ? { lieu: lieu.nom } : an.lieu ? { lieu: an.lieu } : {}) };
     await store.set('devis/' + devisId, { ...d, lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now });

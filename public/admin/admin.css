@@ -5173,3 +5173,9 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
   .table.dvl td.dv-cli small { margin-top: 4px; }
   .table.dvl td.k4c .k4.vide { padding: 0 6px; color: var(--bo-soft); font-style: italic; }
 }
+
+/* devis : ligne à corriger (Jean-Luc 2026-12-09) */
+tr.ln-alerte td { background: #fbe4e4 !important; }
+tr.ln-alerte td:first-child { box-shadow: inset 4px 0 #c0392b; }
+tr.ln-alerte input, tr.ln-alerte select { border-color: #e3a0a0; }
+.ln-al { display: block; margin-top: 4px; color: #b42318; font-weight: 600; font-size: .82rem; line-height: 1.3; }
