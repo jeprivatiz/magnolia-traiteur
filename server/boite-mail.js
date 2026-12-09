@@ -365,6 +365,17 @@ function routes(app, A, deps) {
     res.json(vueConfig(c));
   }));
   /* « Brancher la réception chez Brevo » : crée le webhook « inbound » (une fois les 2 MX ajoutés chez OVH) */
+  /* état réel chez Brevo (diagnostic du branchement, 2026-12-09) : webhooks de réception + domaines du compte */
+  A.get('/boite/brevo-etat', wrap(async (req, res) => {
+    if (!key) return res.json({ cle: false });
+    const c = await config(), url = SITE + '/api/boite/recevoir/' + c.secret, h = { 'api-key': key, accept: 'application/json' };
+    const lire = async u => { try { const r = await fetch(API + u, { headers: h }); const t = await r.text(); let d; try { d = JSON.parse(t); } catch { d = { message: t }; } return r.ok ? d : { erreur: (d?.message || 'erreur ' + r.status) }; } catch (e) { return { erreur: e.message }; } };
+    const [w, d] = await Promise.all([lire('/webhooks?type=inbound'), lire('/senders/domains')]);
+    const masque = u => String(u || '').replace(/(recevoir\/)[^/?#]+/, '$1•••');
+    res.set('Cache-Control', 'no-store').json({ cle: true, domaine: c.domaine,
+      webhooks: w.erreur ? { erreur: w.erreur } : (w.webhooks || []).map(x => ({ id: x.id, url: masque(x.url), nous: x.url === url, domaine: x.domain || '', evenements: x.events || [], creeLe: x.createdAt || '' })),
+      domaines: d.erreur ? { erreur: d.erreur } : (d.domains || []).map(x => ({ nom: x.domain_name || x.domain || '', authentifie: !!x.authenticated, verifie: !!x.verified })) });
+  }));
   A.post('/boite/activer', sameSite, json, wrap(async (req, res) => {
     if (!key) return res.status(400).json({ error: 'La clé Brevo (BREVO_API_KEY) n’est pas dans Railway.' });
     const c = await config(), url = SITE + '/api/boite/recevoir/' + c.secret;
@@ -373,7 +384,8 @@ function routes(app, A, deps) {
     try {
       const l = await fetch(API + '/webhooks?type=inbound', { headers: h }).then(r => r.json()).catch(() => ({}));
       const deja = (l.webhooks || []).find(w => w.url === url);
-      if (deja) { c.webhook = { id: deja.id, at: new Date().toISOString(), domaine: c.domaine }; await store.set('_boite/config', c); return res.json({ ok: true, deja: true, ...vueConfig(c) }); }
+      if (deja && deja.domain && deja.domain !== c.domaine) { await fetch(API + '/webhooks/' + deja.id, { method: 'DELETE', headers: h }).catch(() => {}); }
+      else if (deja) { c.webhook = { id: deja.id, at: new Date().toISOString(), domaine: c.domaine }; await store.set('_boite/config', c); return res.json({ ok: true, deja: true, ...vueConfig(c) }); }
       const r = await fetch(API + '/webhooks', { method: 'POST', headers: h, body: JSON.stringify({ type: 'inbound', events: ['inboundEmailProcessed'], url, domain: c.domaine, description: 'Magnolia : boîte mail partagée du back-office' }) });
       const t = await r.text(); let d = null; try { d = JSON.parse(t); } catch { d = { message: t }; }
       if (!r.ok) return res.status(400).json({ error: 'Brevo a refusé : ' + (d?.message || r.status) + '. Vérifiez que les 2 lignes MX du sous-domaine ' + c.domaine + ' sont bien enregistrées chez OVH (cela peut prendre quelques heures), puis réessayez.' });

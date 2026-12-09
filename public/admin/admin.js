@@ -2949,6 +2949,7 @@
           <li><b>Dans Gmail</b> (boîte <b>${esc(p.adresse || '')}</b>) : ⚙ › Voir tous les paramètres › <b>Transfert et POP/IMAP</b> › « Ajouter une adresse de transfert » › collez <code>${esc(p.recu || '')}</code> › Gmail envoie un <b>code de confirmation</b> : il arrive dans cette Boîte mail partagée en quelques secondes ; recopiez-le dans Gmail, puis choisissez « Transférer une copie… et conserver la copie dans la boîte de réception ». C’est tout : chaque e-mail reçu arrive ensuite ici.</li>
         </ol>
         <p class="muted sm">${c.dernierRecu ? `✓ Dernier e-mail reçu : ${esc(dateH(c.dernierRecu))}.` : 'Aucun e-mail reçu pour l’instant.'} ${c.brevo ? '' : '⚠ La clé Brevo n’est pas dans Railway : la réception et l’envoi des réponses ne marcheront pas.'}</p>
+        <div class="bx-diag"><button type="button" class="btn ghost sm" data-bxdiag>🔎 Vérifier l’état chez Brevo</button><div data-bxdiagres></div></div>
         <details class="sm"><summary>Détails techniques</summary><p class="muted sm">Sous-domaine de réception : <input data-bxdom value="${esc(c.domaine)}" style="max-width:260px"> <button type="button" class="btn ghost sm" data-bxdomok>Changer</button><br>Adresse que Brevo appelle (secrète, ne pas la diffuser) : <code>${esc(c.url)}</code></p></details></section>`);
   }
   boiteReglages.after = () => {
@@ -2959,6 +2960,20 @@
     $$('[data-bxdel]').forEach(b => b.addEventListener('click', () => { const l = lire(); if (l.length < 2) return toast('Gardez au moins une boîte.', true); if (!confirm(`Retirer la boîte ${l[+b.dataset.bxdel].adresse} ? (Les e-mails déjà reçus restent.)`)) return; l.splice(+b.dataset.bxdel, 1); sauver(l); }));
     $$('[data-copie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copie); toast('Adresse copiée : ' + b.dataset.copie); } catch { prompt('Copiez cette adresse :', b.dataset.copie); } }));
     $('[data-bxactiver]').addEventListener('click', async e => { e.target.disabled = true; try { const r = await api(A + '/boite/activer', { method: 'POST', body: {} }); toast(r.deja ? 'Déjà branché chez Brevo.' : 'Réception branchée chez Brevo.'); render(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
+    $('[data-bxdiag]').addEventListener('click', async e => {
+      const z = $('[data-bxdiagres]'); e.target.disabled = true; z.innerHTML = '<p class="muted sm">Lecture chez Brevo…</p>';
+      try {
+        const r = await api(A + '/boite/brevo-etat');
+        if (!r.cle) { z.innerHTML = '<p class="bx-ko">La clé Brevo n’est pas dans Railway.</p>'; return; }
+        const W = r.webhooks, D = r.domaines, nous = Array.isArray(W) ? W.filter(w => w.nous) : [], bon = nous.find(w => w.domaine === r.domaine);
+        const dom = Array.isArray(D) ? D.find(d => d.nom === r.domaine) : null, parent = Array.isArray(D) ? D.find(d => r.domaine.endsWith('.' + d.nom)) : null;
+        z.innerHTML = `<ul class="bx-diagl">
+          <li>${bon ? '✅' : '❌'} Réception de <b>${esc(r.domaine)}</b> branchée vers ce back-office : ${bon ? 'oui' : nous.length ? 'branchée mais sans le bon sous-domaine (cliquez sur « Brancher la réception chez Brevo »)' : 'non (cliquez sur « Brancher la réception chez Brevo »)'}</li>
+          <li>${dom ? (dom.authentifie ? '✅' : '⚠') : parent?.authentifie ? 'ℹ' : '❌'} Domaine dans Brevo : ${dom ? `<b>${esc(dom.nom)}</b> ${dom.authentifie ? 'authentifié' : 'ajouté mais pas encore authentifié'}` : parent ? `seulement <b>${esc(parent.nom)}</b> (${parent.authentifie ? 'authentifié' : 'non authentifié'}) ; le sous-domaine <b>${esc(r.domaine)}</b> n’est pas dans la liste` : 'aucun domaine lu'}</li>
+          ${Array.isArray(W) ? W.map(w => `<li class="muted sm">Webhook de réception n° ${esc(w.id)} : domaine « ${esc(w.domaine || '—')} » → ${esc(w.url)}${w.nous ? ' (ce back-office)' : ''}</li>`).join('') || '<li class="muted sm">Aucun webhook de réception chez Brevo.</li>' : `<li class="bx-ko">Webhooks : ${esc(W.erreur)}</li>`}
+          ${Array.isArray(D) ? '' : `<li class="bx-ko">Domaines : ${esc(D.erreur)}</li>`}</ul>`;
+      } catch (err) { z.innerHTML = `<p class="bx-ko">${esc(err.message)}</p>`; } finally { e.target.disabled = false; }
+    });
     $('[data-bxdomok]').addEventListener('click', async () => { try { await api(A + '/boite/reglages', { method: 'POST', body: { domaine: $('[data-bxdom]').value } }); toast('Sous-domaine changé : refaites les étapes 1 et 2.'); render(); } catch (e) { toast(e.message, true); } });
   };
 
