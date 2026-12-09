@@ -1960,6 +1960,7 @@ function lieu(c, l) {
   ${(l.photos || []).length > 1 ? `<div class="gal-th">${l.photos.map((s, i) => `<button type="button" data-gal-go="${i}"${!i ? ' class="on"' : ''}><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div></div>
   <div class="fiche-info"><p class="eyebrow"><a href="/lieux">Lieux de réception</a></p><h1>${esc(l.nom)}</h1>
   <p class="fiche-prix"><b>${esc(l.prixTexte || 'Sur devis')}</b>${l.capacite ? `<span class="min">· jusqu’à ${l.capacite} personnes</span>` : ''}</p>
+  ${[+l.capaciteAssis && `${l.capaciteAssis} places assises`, +l.capaciteDebout && `${l.capaciteDebout} debout`, +l.surface && `${l.surface} m²`].filter(Boolean).length ? `<p class="small">${[+l.capaciteAssis && `${l.capaciteAssis} places assises`, +l.capaciteDebout && `${l.capaciteDebout} debout`, +l.surface && `${l.surface} m²`].filter(Boolean).join(' · ')}</p>` : ''}
   ${String(l.description || '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p class="desc">${esc(x)}</p>`).join('')}<p class="small">${esc(l.ville || '')}</p>
   <form class="conf" data-conf='${esc(JSON.stringify(conf))}' novalidate><div data-conf-body></div><div class="conf-act"><button class="btn btn-vert" type="submit" name="go" value="devis">Ajouter ce lieu à ma demande</button></div></form>
   ${(l.equipements || []).length ? `<h2 class="h3">Sur place</h2><ul class="tags">${l.equipements.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}

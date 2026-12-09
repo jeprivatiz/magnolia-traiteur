@@ -2453,6 +2453,7 @@ async function createApp(opts = {}) {
   const ENT = creerEntreprises({ store, log, totaux, onNouvelle: id => { if (sirenAuto) SIREN.plusTard(id); } });
   ENT.routes(A, { sameSite, json, wrap, audit, peutEffacer: peut('effacerContacts') });
   SIREN.routes(A, { sameSite, json, wrap, audit });
+  require('./lieux-tableau').routes(A, { store, cat, wrap, sameSite, json, audit, prixLieuCents: l => require('./boite-mail').prixLieuCents(l) }); /* 📊 Tableau des lieux (2026-12-09) */
   ENT.synchro().catch(e => log.warn?.('Entreprises : reprise impossible', e.message));
   /* ---------- clients : recherche et pages côté serveur (le fichier importé compte ~60 000 fiches) ---------- */
   const sansAcc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -3371,7 +3372,7 @@ async function createApp(opts = {}) {
       lieuTrouve = q.length >= 3 ? (c.lieux || []).filter(l => l.statut !== 'masque').find(l => { const m = n(l.nom); return m && (m === q || (m.length >= 4 && q.includes(m)) || (q.length >= 4 && m.includes(q))); }) : null;
       if (lieuTrouve && !gardees.some(l => l.produit === 'lieu-' + lieuTrouve.slug)) {
         const pr = /(\d[\d\s]*)/.exec(String(lieuTrouve.prixTexte || '').replace(/ /g, ' '));
-        neuves.push({ designation: 'Privatisation · ' + lieuTrouve.nom, detail: [lieuTrouve.ville, lieuTrouve.capacite ? 'jusqu’à ' + lieuTrouve.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? +pr[1].replace(/\s/g, '') * 100 : 0, coutCents: null, tva: 20, produit: 'lieu-' + lieuTrouve.slug });
+        neuves.push({ designation: 'Privatisation · ' + lieuTrouve.nom, detail: [lieuTrouve.ville, lieuTrouve.capacite ? 'jusqu’à ' + lieuTrouve.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? +pr[1].replace(/\s/g, '') * 100 : 0, coutCents: lieuTrouve.coutCents ?? null, tva: 20, produit: 'lieu-' + lieuTrouve.slug });
       }
     }
     neuves = marquerPersonnel(neuves.map(l => ({ ...l, cr: true })), c);
@@ -3777,7 +3778,7 @@ async function createApp(opts = {}) {
       const pk = (T.packs || []).find(x => x.id === f.vaisselle);
       if (pk && f.invites) lignes.push({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: require('./devis').achatPack(pk, c), tva: 20 });
     }
-    if (lieu) lignes.unshift({ ...(+lieu.capacite > 0 ? { capaciteMax: +lieu.capacite } : {}), designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: null, tva: 20, produit: 'lieu-' + lieu.slug });
+    if (lieu) lignes.unshift({ ...(+lieu.capacite > 0 ? { capaciteMax: +lieu.capacite } : {}), designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: lieu.coutCents ?? null, tva: 20, produit: 'lieu-' + lieu.slug });
     if (lieu) lignes = lignes.filter(l => l.type === 'titre' || !estLivraison(l));
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
     /* adresse de livraison manquante (Jean-Luc 2026-12-09) : le devis est fait quand même, avec une observation pour le client */

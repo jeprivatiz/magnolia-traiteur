@@ -234,7 +234,7 @@
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
-    let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
+    let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
     if (CRM.includes(route)) mem.set('mg_crm_last', route);
@@ -5873,7 +5873,7 @@
     /* ajoute la prestation (ou le lieu « lieu-<slug> ») choisie dans la liste OU dans la recherche tapée */
     const ajouterPrestation = v => {
       const lv = (cache.lieuxDevis || []).find(x => 'lieu-' + x.slug === v);
-      if (lv) { const pr = /(\d[\d\s]*)/.exec(String(lv.prixTexte || '').replace(/\u202f/g, ' ')); placer({ designation: 'Privatisation · ' + lv.nom, detail: [lv.ville, lv.capacite ? 'jusqu’à ' + lv.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? Math.round(+pr[1].replace(/\s/g, '') * 100 / (/TTC/i.test(lv.prixTexte) ? 1.2 : 1)) : 0, coutCents: null, tva: 20, produit: 'lieu-' + lv.slug }); draw(); dirty(); toast('Lieu ajouté : ses 3 photos apparaîtront sur le devis du client.'); return true; }
+      if (lv) { const pr = /(\d[\d\s]*)/.exec(String(lv.prixTexte || '').replace(/\u202f/g, ' ')); placer({ designation: 'Privatisation · ' + lv.nom, detail: [lv.ville, lv.capacite ? 'jusqu’à ' + lv.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? Math.round(+pr[1].replace(/\s/g, '') * 100 / (/TTC/i.test(lv.prixTexte) ? 1.2 : 1)) : 0, coutCents: lv.coutCents ?? null, tva: 20, produit: 'lieu-' + lv.slug }); draw(); dirty(); toast('Lieu ajouté : ses 3 photos apparaîtront sur le devis du client.'); return true; }
       const p = cache.produits.find(x => x.slug === v); if (!p) return false;
       placer({ designation: avecPortion(p.titre), detail: '', qte: p.min || 1, unite: p.unite || 'unité', puCents: p.prixCents || 0, coutCents: p.coutCents ?? null, tva: p.tva ?? 10, produit: p.slug, ...(p.rubrique === 'personnel' || (p.autresRubriques || []).includes('personnel') ? { personnel: true } : {}) });
       draw(); dirty(); return true;
@@ -8618,13 +8618,159 @@
   const DEPTS_LIEU = { '75': 'Paris', '77': 'Seine-et-Marne', '78': 'Yvelines', '91': 'Essonne', '92': 'Hauts-de-Seine', '93': 'Seine-Saint-Denis', '94': 'Val-de-Marne', '95': 'Val-d’Oise' };
   async function lieux() {
     const list = (await api(A + '/lieux')).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
-    return page('Lieux de réception', '<button class="btn" data-newl>+ Nouveau lieu</button>', `<div class="plist">${list.map(l => `<a class="prow${l.statut === 'masque' ? ' hid' : ''}" href="#/lieux/${l.slug}">${l.photos?.[0] ? `<img src="${esc(l.photos[0])}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${esc(l.nom)}</b><small>${l.type ? esc(l.type) + ' · ' : ''}${esc(l.ville || '')} · ${l.capacite ? l.capacite + ' pers.' : ''} · ${esc(l.prixTexte || '')}</small></span><span class="pill ${l.statut === 'masque' ? 'd-refuse' : 'd-accepte'}">${l.statut === 'masque' ? 'Masqué' : 'Visible'}</span>${l.maison ? '<span class="pill">Maison</span>' : ''}</a>`).join('')}</div>`);
+    return page('Lieux de réception', '<a class="btn or" href="#/lieux/tableau" title="Tous les lieux sur une page, comme dans Excel : prix, capacité, description… modifiables directement">📊 Tableau</a><button class="btn" data-newl>+ Nouveau lieu</button>', `<div class="plist">${list.map(l => `<a class="prow${l.statut === 'masque' ? ' hid' : ''}" href="#/lieux/${l.slug}">${l.photos?.[0] ? `<img src="${esc(l.photos[0])}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<span><b>${esc(l.nom)}</b><small>${l.type ? esc(l.type) + ' · ' : ''}${esc(l.ville || '')} · ${l.capacite ? l.capacite + ' pers.' : ''} · ${esc(l.prixTexte || '')}</small></span><span class="pill ${l.statut === 'masque' ? 'd-refuse' : 'd-accepte'}">${l.statut === 'masque' ? 'Masqué' : 'Visible'}</span>${l.maison ? '<span class="pill">Maison</span>' : ''}</a>`).join('')}</div>`);
   }
   lieux.after = () => $('[data-newl]')?.addEventListener('click', async () => { const nom = prompt('Nom du lieu ?'); if (!nom) return; const r = await api(A + '/lieux', { method: 'POST', body: { nom } }); location.hash = '#/lieux/' + r.id; });
+  /* ---------- 📊 Tableau des lieux (Jean-Luc, 2026-12-09 : « plutôt que d'ouvrir chaque fiche… une liste comme un tableau Excel,
+     prix d'achat, prix de vente… » + « toutes les cases de la présentation du lieu, pour faire des présentations en copier-coller ») ----------
+     Une ligne par lieu, cases modifiables sur place ; textes longs (description, équipements, autres noms, événements) dans une grande fenêtre.
+     Lieux sans prix en rouge et en premier ; ✓ enregistre une ligne, la barre verte enregistre tout. server/lieux-tableau.js */
+  const LT = { f: { tri: 'sansprix' }, m: {} };
+  const ltNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  /* même lecture que le devis automatique (prixLieuCents de server/boite-mail.js) : « 1 500 € » → 1 500 € HT, « … € TTC » ÷ 1,2 */
+  const ltPrixDevis = t => { const m = /(\d[\d\s  .]*)(?:,(\d{1,2}))?\s*€/.exec(String(t || '')); if (!m) return null; const n = +m[1].replace(/[\s  .]/g, ''); const c = n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null; return c && /TTC/i.test(t) ? Math.round(c / 1.2) : c; };
+  const ltEur = c => (c == null || c === '' ? '' : (Math.round(c) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }).replace(/ /g, ' '));
+  const LT_LONGS = { description: ['Description (présentation du lieu)', 'Le texte de la page du lieu sur le site. Laissez une ligne vide entre deux paragraphes.'], equipements: ['Équipements', 'Un par ligne : cuisine, sonorisation, terrasse, vestiaire…'], autresNoms: ['📥 Autres noms', 'Équipe seulement, un par ligne : le nom du lieu sur 1001 Salles, ABC Salles, son vrai nom… La Boîte mail reconnaît le lieu sous ces noms.'], evenements: ['Types d’événements', 'Cochez les événements possibles dans ce lieu (recherche de la page Lieux).'] };
+  /* valeur affichée d'une case : la modification en cours, sinon la fiche */
+  const ltVal = (l, k) => { const m = LT.m[l.id] || {}; if (k in m) return m[k]; if (k === 'coutCents') return ltEur(l.coutCents); if (k === 'equipements' || k === 'evenements') return (l[k] || []).join('\n'); return l[k] ?? ''; };
+  const ltLieu = l => { const g = k => ltVal(l, k); return { ...l, ...Object.fromEntries(['nom', 'prixTexte', 'capacite', 'capaciteAssis', 'capaciteDebout', 'surface', 'type', 'departement', 'ville', 'cp', 'adresse', 'autresNoms', 'description', 'statut'].map(k => [k, g(k)])), equipements: String(g('equipements')).split('\n').map(x => x.trim()).filter(Boolean), evenements: String(g('evenements')).split('\n').map(x => x.trim()).filter(Boolean) }; };
+  const ltManque = l => { const x = ltLieu(l); return { prix: !ltPrixDevis(x.prixTexte), achat: String(ltVal(l, 'coutCents')).trim() === '', capacite: !+x.capacite, description: !String(x.description).trim(), dep: !x.departement }; };
+  function ltPresentation(l) {
+    const x = ltLieu(l), cap = [+x.capaciteAssis && `${x.capaciteAssis} assis`, +x.capaciteDebout && `${x.capaciteDebout} debout`].filter(Boolean).join(' · ');
+    return [x.nom, [x.type, [x.adresse, [x.cp, x.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+      [+x.capacite ? `Jusqu’à ${x.capacite} personnes` : '', cap ? `(${cap})` : '', +x.surface ? `· ${x.surface} m²` : ''].filter(Boolean).join(' '),
+      x.prixTexte ? `Tarif : ${x.prixTexte}` : '', '', String(x.description || '').trim(), x.equipements.length ? '\nSur place : ' + x.equipements.join(', ') : '', x.evenements.length ? 'Idéal pour : ' + x.evenements.join(', ') : ''].filter((v, i) => v || i === 4).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function ltLignes() {
+    const F = LT.f, q = ltNorm(F.q);
+    let L = LT.L.filter(l => {
+      const x = ltLieu(l), mq = ltManque(l);
+      if (q && !ltNorm([x.nom, x.ville, x.cp, x.type, x.autresNoms, x.adresse, x.prixTexte, x.departement && DEPTS_LIEU[x.departement]].join(' ')).includes(q)) return false;
+      if (F.dep && x.departement !== F.dep) return false;
+      if (F.type && x.type !== F.type) return false;
+      if (F.voir === 'visible' && x.statut === 'masque') return false;
+      if (F.voir === 'masque' && x.statut !== 'masque') return false;
+      if (F.voir === 'manque' && !Object.values(mq).some(Boolean)) return false;
+      if (F.voir && F.voir in mq && !mq[F.voir]) return false;
+      return true;
+    });
+    const nom = (a, b) => String(ltVal(a, 'nom')).localeCompare(String(ltVal(b, 'nom')), 'fr');
+    const px = l => ltPrixDevis(ltVal(l, 'prixTexte')), cap = l => +ltVal(l, 'capacite') || 0;
+    const cmp = { nom, sansprix: (a, b) => (px(a) ? 1 : 0) - (px(b) ? 1 : 0) || nom(a, b), prix: (a, b) => (px(a) ?? 1e12) - (px(b) ?? 1e12) || nom(a, b), prixd: (a, b) => (px(b) ?? -1) - (px(a) ?? -1) || nom(a, b), cap: (a, b) => cap(b) - cap(a) || nom(a, b), dep: (a, b) => String(ltVal(a, 'departement') || '~').localeCompare(String(ltVal(b, 'departement') || '~')) || String(ltVal(a, 'ville')).localeCompare(String(ltVal(b, 'ville')), 'fr') || nom(a, b) };
+    return L.sort(cmp[F.tri] || cmp.sansprix);
+  }
+  const ltTd = (cls, vide, html) => `<td class="${cls}${vide ? ' stk-tb-vide' : ''}">${html}</td>`;
+  const ltIn = (l, k, ph = '', mode = '') => `<input data-lt="${k}" value="${esc(ltVal(l, k))}" placeholder="${esc(ph)}"${mode ? ` inputmode="${mode}"` : ''} aria-label="${esc(ph || k)}">`;
+  const ltLong = (l, k) => { const v = String(ltVal(l, k) || '').trim(), n = v ? v.split('\n').filter(Boolean).length : 0; return `<button type="button" class="lt-long" data-ltlong="${k}" title="Cliquer pour ouvrir en grand">${v ? (k === 'description' ? esc(v.slice(0, 70)) + (v.length > 70 ? '…' : '') : k === 'evenements' ? `${n} coché${n > 1 ? 's' : ''}` : esc(v.split('\n').filter(Boolean).slice(0, 3).join(', ')) + (n > 3 ? '…' : '')) : '<i>+ Ajouter</i>'}</button>`; };
+  function ltRang(l) {
+    const mq = ltManque(l), mod = LT.m[l.id] && Object.keys(LT.m[l.id]).length, x = ltLieu(l), pd = ltPrixDevis(x.prixTexte);
+    const types = [...new Set([...TYPES_LIEU, x.type].filter(Boolean))];
+    return `<tr data-ltid="${esc(l.id)}" class="${mod ? 'stk-tb-modif' : ''}${x.statut === 'masque' ? ' lt-masque' : ''}">
+      <td class="stk-tb-ph">${l.photos?.[0] ? `<img class="stk-img" src="${esc(l.photos[0])}" alt="" loading="lazy">` : '<span class="stk-img">📍</span>'}</td>
+      ${ltTd('stk-tb-nom', !String(x.nom).trim(), ltIn(l, 'nom', 'Nom du lieu') + `<small class="muted">${x.statut === 'masque' ? '🙈 masqué' : ''}</small>`)}
+      ${ltTd('lt-st', false, `<select data-lt="statut" aria-label="Visible ou masqué"><option value="visible">👁 Visible</option><option value="masque"${x.statut === 'masque' ? ' selected' : ''}>🙈 Masqué</option></select>`)}
+      ${ltTd('lt-eur', mq.achat, ltIn(l, 'coutCents', '€ HT', 'decimal'))}
+      ${ltTd('lt-px', mq.prix, ltIn(l, 'prixTexte', 'Ex. : 1 500 € HT') + `<small class="lt-pd">${pd ? `devis : ${ltEur(pd)} € HT` : '⚠️ sans prix : « Sur devis »'}</small>`)}
+      ${ltTd('lt-n', mq.capacite, ltIn(l, 'capacite', 'max', 'numeric'))}
+      ${ltTd('lt-n', false, ltIn(l, 'capaciteAssis', 'assis', 'numeric'))}
+      ${ltTd('lt-n', false, ltIn(l, 'capaciteDebout', 'debout', 'numeric'))}
+      ${ltTd('lt-n', false, ltIn(l, 'surface', 'm²', 'numeric'))}
+      ${ltTd('lt-ty', !x.type, `<select data-lt="type" aria-label="Type de lieu"><option value="">— Type ? —</option>${types.map(t => `<option${x.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
+      ${ltTd('lt-dp', mq.dep, `<select data-lt="departement" aria-label="Département"><option value="">— Dépt ? —</option>${Object.entries(DEPTS_LIEU).map(([k, v]) => `<option value="${k}"${x.departement === k ? ' selected' : ''}>${k} ${esc(v)}</option>`).join('')}</select>`)}
+      ${ltTd('lt-vi', !String(x.ville).trim(), ltIn(l, 'ville', 'Ville'))}
+      ${ltTd('lt-cp', false, ltIn(l, 'cp', 'CP', 'numeric'))}
+      ${ltTd('lt-ad', false, ltIn(l, 'adresse', 'Adresse'))}
+      ${ltTd('lt-lg', false, ltLong(l, 'autresNoms'))}
+      ${ltTd('lt-lg lt-desc', mq.description, ltLong(l, 'description'))}
+      ${ltTd('lt-lg', false, ltLong(l, 'equipements'))}
+      ${ltTd('lt-lg', false, ltLong(l, 'evenements'))}
+      <td class="lt-act"><button type="button" class="btn sm" data-ltok${mod ? '' : ' disabled'} title="Enregistrer cette ligne">✓</button><button type="button" class="btn ghost sm" data-ltcopie title="Copier la présentation du lieu (à coller dans un e-mail, un document…)">📋</button><a class="btn ghost sm" href="#/lieux/${esc(l.slug || l.id)}" title="Ouvrir la fiche (photos…)">✏</a></td></tr>`;
+  }
+  function ltZone() {
+    const L = ltLignes(), nM = Object.keys(LT.m).filter(id => Object.keys(LT.m[id]).length).length, M = LT.L.map(ltManque);
+    LT.visibles = L.map(l => l.id);
+    return `<p class="stk-tb-res"><b>${L.length}</b> lieu${L.length > 1 ? 'x' : ''} · cases rouges = à remplir : <b>${M.filter(m => m.prix).length}</b> sans prix de vente, ${M.filter(m => m.achat).length} sans prix d’achat, ${M.filter(m => m.capacite).length} sans capacité, ${M.filter(m => m.description).length} sans description</p>
+      <div class="tw stk-tb-tw"><table class="tbl stk-tb lt-tb"><thead><tr><th></th><th>Nom du lieu</th><th>Sur le site</th><th>Prix d’achat HT 🔒</th><th>Prix de vente affiché</th><th>Capacité max</th><th>Assis</th><th>Debout</th><th>Surface m²</th><th>Type de lieu</th><th>Département</th><th>Ville</th><th>CP</th><th>Adresse</th><th>Autres noms 🔒</th><th>Description</th><th>Équipements</th><th>Événements</th><th></th></tr></thead>
+      <tbody>${L.map(ltRang).join('') || '<tr><td colspan="19" class="muted">Aucun lieu avec ces filtres.</td></tr>'}</tbody></table></div>
+      <div class="stk-tb-bar${nM ? '' : ' cache'}" data-ltbar><span><b>${nM}</b> lieu${nM > 1 ? 'x' : ''} modifié${nM > 1 ? 's' : ''}</span><button type="button" class="btn or" data-ltall>💾 Tout enregistrer</button><button type="button" class="btn ghost" data-ltannuler>Annuler</button></div>`;
+  }
+  async function lieuxTableau() {
+    LT.L = (await api(A + '/lieux')).map(l => ({ ...l, id: l.id || l.slug })); LT.m = {};
+    const F = LT.f, opt = (L, v) => L.map(([k, t]) => `<option value="${esc(k)}"${k === (v || '') ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    const types = [...new Set([...TYPES_LIEU, ...LT.L.map(l => l.type)].filter(Boolean))];
+    return page('📊 Tableau des lieux', '<a class="btn ghost" href="#/lieux">← Lieux de réception</a><button class="btn ghost" data-ltxlsx>⬇ Excel</button>', `<section class="box lt-box stk-tb-box">
+      <p class="muted sm">Tous les lieux sur une page, comme dans Excel. Tapez dans les cases ; les <b>rouges</b> sont vides. Cliquez sur un texte long (description, équipements…) pour l’ouvrir en grand. <b>✓</b> enregistre la ligne (ou <b>Entrée</b>), la barre verte enregistre tout. <b>📋</b> copie la présentation du lieu, prête à coller dans un e-mail ou un document. Le <b>prix de vente affiché</b> est celui du site et du devis automatique de la Boîte mail (« 1 500 € » = HT, « 1 800 € TTC » est converti) ; le prix d’achat et les autres noms ne sont jamais montrés au client.</p>
+      <div class="stk-tb-filtres">
+        <label class="stk-tb-qq">Chercher<input type="search" data-ltf="q" value="${esc(F.q || '')}" placeholder="Nom, ville, autre nom, type…" autocomplete="off"></label>
+        <label>Afficher<select data-ltf="voir">${opt([['', 'Tous les lieux'], ['manque', '⚠️ Il manque quelque chose'], ['prix', 'Sans prix de vente'], ['achat', 'Sans prix d’achat'], ['capacite', 'Sans capacité'], ['description', 'Sans description'], ['visible', '👁 Visibles'], ['masque', '🙈 Masqués']], F.voir)}</select></label>
+        <label>Département<select data-ltf="dep">${opt([['', 'Tous'], ...Object.entries(DEPTS_LIEU).map(([k, v]) => [k, k + ' ' + v])], F.dep)}</select></label>
+        <label>Type de lieu<select data-ltf="type">${opt([['', 'Tous'], ...types.map(t => [t, t])], F.type)}</select></label>
+        <label>Trier par<select data-ltf="tri">${opt([['sansprix', 'Sans prix d’abord'], ['nom', 'Nom (A → Z)'], ['prix', 'Prix ↑'], ['prixd', 'Prix ↓'], ['cap', 'Capacité ↓'], ['dep', 'Département, ville']], F.tri)}</select></label>
+        <p class="stk-tb-act"><button type="button" class="btn ghost sm" data-ltraz>Effacer les filtres</button></p>
+      </div><div data-ltzone>${ltZone()}</div></section>`);
+  }
+  function ltRedessine() { const z = $('[data-ltzone]'); if (z) z.innerHTML = ltZone(); }
+  function ltMarque(tr, k, v) {
+    const id = tr.dataset.ltid, l = LT.L.find(x => x.id === id), m = (LT.m[id] ||= {});
+    const orig = k === 'coutCents' ? ltEur(l.coutCents) : k === 'equipements' || k === 'evenements' ? (l[k] || []).join('\n') : String(l[k] ?? '');
+    if (String(v) === orig) delete m[k]; else m[k] = v;
+    if (!Object.keys(m).length) delete LT.m[id];
+    tr.classList.toggle('stk-tb-modif', !!LT.m[id]); const ok = $('[data-ltok]', tr); if (ok) ok.disabled = !LT.m[id];
+    const n = Object.keys(LT.m).length, bar = $('[data-ltbar]'); if (bar) { bar.classList.toggle('cache', !n); bar.querySelector('b').textContent = n; bar.querySelector('span').lastChild.textContent = ` lieu${n > 1 ? 'x' : ''} modifié${n > 1 ? 's' : ''}`; }
+  }
+  async function ltEnregistrer(ids) {
+    const lignes = ids.filter(id => LT.m[id]).map(id => ({ id, champs: LT.m[id] })); if (!lignes.length) return 0;
+    const r = await api(A + '/lieux-tableau', { method: 'POST', body: { lignes } });
+    for (const n of r.lieux) { const i = LT.L.findIndex(x => x.id === n.id); if (i >= 0) LT.L[i] = { ...LT.L[i], ...n }; delete LT.m[n.id]; }
+    cache.lieuxDevis = null;
+    return r.n;
+  }
+  function ltFenetre(tr, k) {
+    const l = LT.L.find(x => x.id === tr.dataset.ltid), [titre, aide] = LT_LONGS[k], v = String(ltVal(l, k) || '');
+    const d = document.createElement('dialog'); d.className = 'lt-dlg';
+    const coches = new Set(v.split('\n').filter(Boolean));
+    d.innerHTML = `<form onsubmit="return false"><h2>${esc(titre)} <small class="muted">· ${esc(ltVal(l, 'nom'))}</small></h2><p class="muted sm">${esc(aide)}</p><p class="row"><button type="button" class="btn" data-dlg="ok">OK</button><button type="button" class="btn ghost" data-dlg="non">Annuler</button></p>
+      ${k === 'evenements' ? `<div class="checks ev-lieu">${[...new Set([...EVENEMENTS_LIEU, ...coches])].map(e => `<label><input type="checkbox" value="${esc(e)}"${coches.has(e) ? ' checked' : ''}> ${esc(e)}</label>`).join('')}</div>` : `<textarea rows="${k === 'description' ? 16 : 8}">${esc(v)}</textarea>`}</form>`;
+    document.body.append(d); d.showModal(); $('textarea', d)?.focus();
+    d.addEventListener('click', e => { const b = e.target.closest('[data-dlg]'); if (b) d.close(b.dataset.dlg); });
+    d.addEventListener('close', () => {
+      if (d.returnValue === 'ok') { const nv = k === 'evenements' ? $$('input:checked', d).map(x => x.value).join('\n') : $('textarea', d).value.replace(/\r/g, '').trim(); ltMarque(tr, k, nv); const td = $(`[data-ltlong="${k}"]`, tr).closest('td'); td.innerHTML = ltLong(l, k); if (k === 'description') td.classList.toggle('stk-tb-vide', !nv); }
+      d.remove();
+    });
+  }
+  lieuxTableau.after = () => {
+    const w = $('.lt-box'); if (!w || w.dataset.ok) return; w.dataset.ok = '1';
+    $('[data-ltxlsx]')?.addEventListener('click', lieuxTableau.xlsx);
+    let t0;
+    w.addEventListener('input', e => {
+      const f = e.target.closest('[data-ltf]'); if (f) { if (f.dataset.ltf === 'q') { clearTimeout(t0); t0 = setTimeout(() => { LT.f.q = f.value; ltRedessine(); }, 250); } return; }
+      const c = e.target.closest('[data-lt]'); if (!c) return;
+      const tr = c.closest('[data-ltid]'); ltMarque(tr, c.dataset.lt, c.value);
+      const td = c.closest('td'), k = c.dataset.lt, vide = !c.value.trim();
+      if (k === 'prixTexte') { const pd = ltPrixDevis(c.value); td.classList.toggle('stk-tb-vide', !pd); $('.lt-pd', td).textContent = pd ? `devis : ${ltEur(pd)} € HT` : '⚠️ sans prix : « Sur devis »'; }
+      else if (['coutCents', 'capacite', 'type', 'departement', 'ville', 'nom'].includes(k)) td.classList.toggle('stk-tb-vide', vide);
+    });
+    w.addEventListener('change', e => { const f = e.target.closest('[data-ltf]'); if (f && f.dataset.ltf !== 'q') { LT.f[f.dataset.ltf] = f.value; ltRedessine(); } else if (e.target.closest('[data-lt]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+    w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('[data-lt]')) { e.preventDefault(); $('[data-ltok]', e.target.closest('tr'))?.click(); } });
+    w.addEventListener('click', async e => {
+      const lg = e.target.closest('[data-ltlong]'); if (lg) { ltFenetre(lg.closest('tr'), lg.dataset.ltlong); return; }
+      const cp = e.target.closest('[data-ltcopie]'); if (cp) { const l = LT.L.find(x => x.id === cp.closest('tr').dataset.ltid), t = ltPresentation(l); try { await navigator.clipboard.writeText(t); toast('Présentation copiée : collez-la dans un e-mail ou un document.'); } catch { prompt('Copiez la présentation :', t); } return; }
+      if (e.target.closest('[data-ltraz]')) { LT.f = { tri: 'sansprix' }; $$('[data-ltf]', w).forEach(x => { x.value = x.dataset.ltf === 'tri' ? 'sansprix' : ''; }); ltRedessine(); return; }
+      if (e.target.closest('[data-ltannuler]')) { LT.m = {}; ltRedessine(); return; }
+      const ok = e.target.closest('[data-ltok]'), all = e.target.closest('[data-ltall]'); if (!ok && !all) return;
+      const b = ok || all; b.disabled = true;
+      try { const n = await ltEnregistrer(ok ? [ok.closest('tr').dataset.ltid] : Object.keys(LT.m)); ltRedessine(); toast(n ? `✓ ${n} lieu${n > 1 ? 'x' : ''} enregistré${n > 1 ? 's' : ''}.` : 'Rien à enregistrer.'); }
+      catch (er) { toast(er.message, true); b.disabled = false; }
+    });
+  };
+  lieuxTableau.xlsx = async () => {
+    try { const r = await fetch(A + '/lieux-tableau/xlsx', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ ids: LT.visibles || [] }) }); if (!r.ok) throw new Error('Export impossible.'); const u = URL.createObjectURL(await r.blob()), a = document.createElement('a'); a.href = u; a.download = 'lieux-de-reception.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+    catch (er) { toast(er.message, true); }
+  };
   async function lieu(id) {
     const l = await api(A + '/lieux/' + id); cache.l = l;
-    return page(esc(l.nom), `<a class="btn ghost" href="#/lieux">← Lieux</a><a class="btn voir-site" data-voirlieu href="/lieux/${esc(l.slug)}?apercu=1" target="_blank" title="Enregistre vos modifications puis ouvre la page du lieu telle que vos clients la voient">👁 Voir la présentation sur le site</a>`, `<form id="lf2"><div class="cols c21"><section class="box"><label>Nom<input name="nom" value="${esc(l.nom)}"></label><label>Description<textarea name="description" rows="5">${esc(l.description || '')}</textarea></label><div class="g2"><label>Adresse<input name="adresse" value="${esc(l.adresse || '')}"></label><label>Ville<input name="ville" value="${esc(l.ville || '')}"></label></div><label>Équipements (un par ligne)<textarea name="equipements" rows="5">${esc((l.equipements || []).join('\n'))}</textarea></label></section>
-      <section class="box"><div class="g2"><label>Statut<select name="statut"><option value="visible">Visible</option><option value="masque"${l.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label><label>Ordre sur le site <small>(visible seulement par l’équipe)</small><select name="maison"><option value="">Normal</option><option value="1"${l.maison ? ' selected' : ''}>En premier</option></select></label></div><label>Capacité max<input type="number" name="capacite" value="${esc(l.capacite || '')}"></label><label>Prix affiché<input name="prixTexte" value="${esc(l.prixTexte || '')}" placeholder="Sur devis"><small class="muted">Ex. « 1 500 € » : c’est ce tarif que l’IA met sur le devis quand une demande pour ce lieu arrive par e-mail (1001 salles, ABC salles…).</small></label><label>📥 Autres noms de ce lieu <small>(équipe seulement : un par ligne)</small><textarea name="autresNoms" rows="3" placeholder="Ex. : le nom du lieu sur 1001 salles, sur ABC salles, son vrai nom…">${esc(l.autresNoms || '')}</textarea><small class="muted">La Boîte mail partagée reconnaît le lieu demandé par un portail sous l’un de ces noms.</small></label></section></div>
+    return page(esc(l.nom), `<a class="btn ghost" href="#/lieux">← Lieux</a><a class="btn voir-site" data-voirlieu href="/lieux/${esc(l.slug)}?apercu=1" target="_blank" title="Enregistre vos modifications puis ouvre la page du lieu telle que vos clients la voient">👁 Voir la présentation sur le site</a>`, `<form id="lf2"><div class="cols c21"><section class="box"><label>Nom<input name="nom" value="${esc(l.nom)}"></label><label>Description<textarea name="description" rows="5">${esc(l.description || '')}</textarea></label><div class="g2"><label>Adresse<input name="adresse" value="${esc(l.adresse || '')}"></label><label>Ville<input name="ville" value="${esc(l.ville || '')}"></label><label>Code postal<input name="cp" value="${esc(l.cp || '')}"></label></div><label>Équipements (un par ligne)<textarea name="equipements" rows="5">${esc((l.equipements || []).join('\n'))}</textarea></label></section>
+      <section class="box"><div class="g2"><label>Statut<select name="statut"><option value="visible">Visible</option><option value="masque"${l.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label><label>Ordre sur le site <small>(visible seulement par l’équipe)</small><select name="maison"><option value="">Normal</option><option value="1"${l.maison ? ' selected' : ''}>En premier</option></select></label></div><div class="g2"><label>Capacité max<input type="number" name="capacite" value="${esc(l.capacite || '')}"></label><label>Surface (m²)<input type="number" name="surface" value="${esc(l.surface || '')}"></label><label>Places assises<input type="number" name="capaciteAssis" value="${esc(l.capaciteAssis || '')}"></label><label>Places debout (cocktail)<input type="number" name="capaciteDebout" value="${esc(l.capaciteDebout || '')}"></label></div><label>Prix d’achat HT 🔒 <small>(équipe seulement : ce que le lieu nous coûte)</small><input name="achatEur" inputmode="decimal" value="${esc(ltEur(l.coutCents))}" placeholder="Ex. : 1 200"></label><label>Prix affiché<input name="prixTexte" value="${esc(l.prixTexte || '')}" placeholder="Sur devis"><small class="muted">Ex. « 1 500 € » : c’est ce tarif que l’IA met sur le devis quand une demande pour ce lieu arrive par e-mail (1001 salles, ABC salles…).</small></label><label>📥 Autres noms de ce lieu <small>(équipe seulement : un par ligne)</small><textarea name="autresNoms" rows="3" placeholder="Ex. : le nom du lieu sur 1001 salles, sur ABC salles, son vrai nom…">${esc(l.autresNoms || '')}</textarea><small class="muted">La Boîte mail partagée reconnaît le lieu demandé par un portail sous l’un de ces noms.</small></label></section></div>
       <section class="box"><h2>Recherche de la page Lieux</h2><p class="muted sm">Ces trois choix remplissent les listes « Localisation », « Type de lieu » et « Type d’événement » de la recherche, en haut de la page Lieux du site.</p>
         <div class="g2"><label>Localisation (département)<select name="departement"><option value="">— Non précisé —</option>${Object.entries(DEPTS_LIEU).map(([k, v]) => `<option value="${k}"${l.departement === k ? ' selected' : ''}>${esc(v)} (${k})</option>`).join('')}</select></label>
         <label>Type de lieu<select name="type" data-typel>${[...new Set([...TYPES_LIEU, l.type].filter(Boolean))].map(t => `<option${l.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}<option value="">— Non précisé —</option><option value="__autre">Autre type (à écrire)…</option></select><input name="typeAutre" placeholder="Ex. : Château, Galerie d’art…" hidden></label></div>
@@ -8657,8 +8803,8 @@
       const href = e.currentTarget.href, w = window.open('about:blank', '_blank');
       try { await enregistrer(); if (w) w.location.href = href; else location.href = href; } catch (err) { if (w) w.close(); toast(err.message, true); }
     });
-    const enregistrer = async () => { const fd = new FormData($('#lf2')), { typeAutre, ...f } = Object.fromEntries(fd); const type = f.type === '__autre' ? (typeAutre || '').trim() : f.type; const evenements = fd.getAll('evenements'); await api(`${A}/lieux/${id}`, { method: 'PUT', body: { ...l, ...f, type, evenements, maison: !!f.maison, capacite: +f.capacite || null, equipements: f.equipements.split('\n').map(x => x.trim()).filter(Boolean), photos } }); Object.assign(l, { type, departement: f.departement, evenements }); modifie = false; toast('Lieu enregistré.'); };
-    $('#lf2').addEventListener('submit', async e => { e.preventDefault(); await enregistrer(); });
+    const enregistrer = async () => { const fd = new FormData($('#lf2')), { typeAutre, achatEur, ...f } = Object.fromEntries(fd); const ach = String(achatEur || '').replace(/[\s\u202f\u00a0€]/g, '').replace(',', '.'); if (ach && !(+ach >= 0)) throw new Error('Le prix d’achat doit être un nombre, par exemple 1 200.'); const coutCents = ach ? Math.round(+ach * 100) : null; const nb = k => (+f[k] > 0 ? Math.round(+f[k]) : null); const type = f.type === '__autre' ? (typeAutre || '').trim() : f.type; const evenements = fd.getAll('evenements'); await api(`${A}/lieux/${id}`, { method: 'PUT', body: { ...l, ...f, type, evenements, maison: !!f.maison, capacite: +f.capacite || null, capaciteAssis: nb('capaciteAssis'), capaciteDebout: nb('capaciteDebout'), surface: nb('surface'), coutCents, equipements: f.equipements.split('\n').map(x => x.trim()).filter(Boolean), photos } }); Object.assign(l, { type, departement: f.departement, evenements }); modifie = false; toast('Lieu enregistré.'); };
+    $('#lf2').addEventListener('submit', async e => { e.preventDefault(); try { await enregistrer(); } catch (err) { toast(err.message, true); } });
   };
 
   /* ---------- photos et textes du site ---------- */
