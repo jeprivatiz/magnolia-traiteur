@@ -19,9 +19,11 @@ test('Cocktail Signature : 34,90 € TTC, achat 22 € HT, 10 personnes, 20 piè
   assert.ok(f.allergenes.includes('Crustacés') && f.allergenes.includes('Mollusques') && f.allergenes.includes('Sulfites'));
   for (const p of f.photos) assert.ok(fs.existsSync(path.join(__dirname, '../public', p.src)), p.src);
   const cas = f.groupes.find(g => g.id === 'cassolette');
-  assert.equal(cas.options.length, 5);
   assert.equal(cas.options.find(o => o.id === 'risotto-saint-jacques').supCents, 100);
-  assert.equal(f.groupes.find(g => g.id === 'mini-bouchees').options.find(o => /homard/.test(o.label)).supCents, 500);
+  /* homard dans les cassolettes (+ 5 €), plus de liste pour les mini-bouchées (Jean-Luc, 2026-12-09) */
+  assert.equal(cas.options.length, 6);
+  assert.equal(cas.options.find(o => /homard/.test(o.label)).supCents, 500);
+  assert.equal(f.groupes.length, 1);
   /* 20 pièces = 11 salées + 1 cassolette + 2 mini-bouchées + 6 sucrées (Jean-Luc, 2026-12-09) */
   assert.match(f.extrait, /11 pièces salées/);
   assert.doesNotMatch(JSON.stringify(f), /12 pièces salées|12 salées/);
@@ -56,7 +58,21 @@ test('Cocktail Signature : 2e passage corrige une fiche déjà en ligne (11 sal�
   assert.equal(await C.corrigerCocktailSignature(store), true);
   const p = m.get('produits/' + C.SLUG);
   assert.match(p.extrait, /11 pièces salées/);
-  assert.equal(p.groupes[1].options.find(o => /homard/.test(o.id)).supCents, 500);
+  assert.equal(p.groupes[0].options.find(o => /homard/.test(o.id)).supCents, 500);
   assert.deepEqual(p.photos, [{ src: '/a.webp', alt: 'a' }]);
   assert.equal(await C.corrigerCocktailSignature(store), false);
+});
+
+test('Cocktail Signature : 3e passage met le homard dans les cassolettes et retire la liste des mini-bouchées', async () => {
+  const m = new Map();
+  const store = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  const vieille = { ...C.fiche('2026-12-09'), photos: [{ src: '/a.webp', alt: 'a' }] };
+  vieille.groupes = [...vieille.groupes, { id: 'mini-bouchees', options: [{ id: 'cassolette-homard', supCents: 500 }] }];
+  m.set('produits/' + C.SLUG, vieille);
+  assert.equal(await C.homardDansCassolettes(store), true);
+  const p = m.get('produits/' + C.SLUG);
+  assert.deepEqual(p.groupes.map(g => g.id), ['cassolette']);
+  assert.ok(p.groupes[0].options.some(o => o.id === 'cassolette-homard'));
+  assert.doesNotMatch(p.sousPhoto.join(' '), /ou à la place/);
+  assert.deepEqual(p.photos, [{ src: '/a.webp', alt: 'a' }]);
 });
