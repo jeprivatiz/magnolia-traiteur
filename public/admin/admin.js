@@ -7732,7 +7732,17 @@
   const ordreSite = (a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0);
   /* même calcul que le site (server/catalogue.js) : numéro choisi pour la rubrique, sinon après, dans l'ordre habituel */
   const ordreDans = (p, r) => p?.ordres?.[r] != null && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : 1000 + (+p?.ordre || 0);
-  const ordreRub = r => { const base = new Map(); return (a, b) => { const k = p => { if (!base.has(p)) base.set(p, base.size); return base.get(p); }; return ordreDans(a, r) - ordreDans(b, r) || k(a) - k(b); }; };
+  /* Cocktails & buffets et Végétarien : sans numéro, du moins cher au plus cher, « Sur devis » à la fin (Jean-Luc, 2026-12-09 ; compareRub de server/catalogue.js) */
+  const RUB_PRIX = new Set(['cocktails-buffets', 'traiteur-vegetarien-vegan']);
+  const prixTri = p => p?.prixCents != null && p.prixCents !== '' && Number.isFinite(+p.prixCents) ? +p.prixCents : Infinity;
+  const numeroDans = (p, r) => p?.ordres?.[r] != null && p.ordres[r] !== '' && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : null;
+  const compareRub = (a, b, r) => {
+    if (!RUB_PRIX.has(r)) return ordreDans(a, r) - ordreDans(b, r);
+    const na = numeroDans(a, r), nb = numeroDans(b, r);
+    if (na != null || nb != null) return na == null ? 1 : nb == null ? -1 : na - nb;
+    const pa = prixTri(a), pb = prixTri(b); return pa === pb ? 0 : pa < pb ? -1 : 1;
+  };
+  const ordreRub = r => { const base = new Map(); return (a, b) => { const k = p => { if (!base.has(p)) base.set(p, base.size); return base.get(p); }; return compareRub(a, b, r) || k(a) - k(b); }; };
   /* « 🔢 Ordre sur le site » (Jean-Luc, 2026-12-04) : un numéro par prestation visible, 1 = en premier */
   const boxOrdre = (r, L) => !peut('produits') || r === 'lieux' || L.length < 2 ? '' : `<section class="box pliable ordbox" data-pli="ordre"><div class="plihead"><h2>🔢 Ordre sur le site <small class="muted">(${L.length} prestations visibles)</small></h2><button type="button" class="btn ghost sm plibtn" data-plibtn></button></div><div class="plibody">
       <p class="muted sm">Tapez le numéro de chaque prestation : 1 = la première sur la page, 2 = la deuxième… puis « Enregistrer l’ordre ». Deux numéros identiques gardent l’ordre actuel entre eux.</p>

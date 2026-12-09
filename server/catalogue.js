@@ -8,6 +8,22 @@ const finie = x => (finAtteinte(x) ? { ...x, statut: 'masque', finie: true } : x
 /* position d'une prestation dans une rubrique : le numéro choisi au back-office (champ ordres[rubrique]), sinon après les
    prestations numérotées, dans l'ordre habituel (champ ordre) */
 const ordreDans = (p, r) => p?.ordres?.[r] != null && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : 1000 + (+p?.ordre || 0);
+/* Classement par prix (Jean-Luc, 2026-12-09 : « les moins chers au début et les plus chers après ») : dans ces rubriques, les
+   prestations sans numéro choisi au back-office sont rangées par prix (prix de départ pour une fourchette « dès »), les fiches
+   « Sur devis » ou sans prix à la fin. Un numéro tapé dans « 🔢 Ordre sur le site » passe toujours devant. Même règle pour
+   « Nos buffets » des spécialités (buffetsParPrix). Copie dans public/admin/admin.js. */
+const RUB_PRIX = new Set(['cocktails-buffets', 'traiteur-vegetarien-vegan']);
+const prixTri = p => p?.prixCents != null && p.prixCents !== '' && Number.isFinite(+p.prixCents) ? +p.prixCents : Infinity;
+const numeroDans = (p, r) => p?.ordres?.[r] != null && p.ordres[r] !== '' && Number.isFinite(+p.ordres[r]) ? +p.ordres[r] : null;
+/* comparaison : numéro choisi d'abord, puis prix croissant ; 0 = égalité (l'ordre d'avant est gardé, tri stable) */
+function compareRub(a, b, r) {
+  if (!RUB_PRIX.has(r)) return ordreDans(a, r) - ordreDans(b, r);
+  const na = numeroDans(a, r), nb = numeroDans(b, r);
+  if (na != null || nb != null) return na == null ? 1 : nb == null ? -1 : na - nb;
+  const pa = prixTri(a), pb = prixTri(b);
+  return pa === pb ? 0 : pa < pb ? -1 : 1;
+}
+const parPrix = L => L.slice().sort((a, b) => { const pa = prixTri(a), pb = prixTri(b); return pa === pb ? 0 : pa < pb ? -1 : 1; });
 
 async function allergenesPlateauxParFormule(store) {
   const out = new Map();
@@ -61,7 +77,7 @@ function createCatalogue(store) {
       for (const r of [p.rubrique, ...(p.autresRubriques || [])]) if (byRub.has(r)) byRub.get(r).push(p);
     }
     /* ordre choisi au back-office pour une rubrique (Jean-Luc, 2026-12-04 : « mettre le numéro de la prestation qui apparaîtra en premier… ») */
-    for (const [r, L] of byRub) byRub.set(r, L.map((p, i) => [p, i]).sort((a, b) => ordreDans(a[0], r) - ordreDans(b[0], r) || a[1] - b[1]).map(x => x[0]));
+    for (const [r, L] of byRub) byRub.set(r, L.map((p, i) => [p, i]).sort((a, b) => compareRub(a[0], b[0], r) || a[1] - b[1]).map(x => x[0]));
     const lieuxL = lieux.map(d => d.data).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const index = produits.filter(p => p.statut !== 'masque').map(p => ({
       p, t: norm([p.titre, p.extrait, (p.description || []).join(' '), ...(p.sections || []).flatMap(s => [s.titre, ...(s.items || [])]), ...(p.groupes || []).flatMap(g => (g.options || []).map(o => o.label)), rubriques.find(r => r.slug === p.rubrique)?.nom].join(' ')),
@@ -112,4 +128,4 @@ function prixCourt(p, euros) {
   return { prix: euros(p.prixCents), unite: p.unite ? '/ ' + p.unite + (p.contenuPortion ? ` (${p.contenuPortion})` : '') : '' };
 }
 
-module.exports = { allergenesTous, allergenesPlateauxParFormule, createCatalogue, prixCourt, ordreDans };
+module.exports = { allergenesTous, allergenesPlateauxParFormule, createCatalogue, prixCourt, ordreDans, compareRub, parPrix, RUB_PRIX };
