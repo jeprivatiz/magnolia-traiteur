@@ -1923,8 +1923,11 @@ function lieux(c, query = {}) {
   const RL = c.rubriques.find(r => r.slug === 'lieux') || {};
   const un = v => String(Array.isArray(v) ? v[0] : v || '').trim().slice(0, 80);
   const f = { loc: un(query.loc), ev: un(query.ev), type: un(query.type), n: Math.max(0, parseInt(un(query.n), 10) || 0), q: un(query.q) };
-  const actif = !!(f.loc || f.ev || f.type || f.n || f.q);
-  const L = actif ? filtrerLieux(tous, f) : tous;
+  /* regroupements (Jean-Luc, 2026-12-09) : vignettes Croisières sur la Seine, Péniches à quai… (server/lieux-groupes.js) ; clic = ?groupe=<slug> */
+  const LGR = require('./lieux-groupes'), GR = (RL.groupesLieux || []).filter(g => g.statut !== 'masque').map(g => ({ ...g, L: LGR.lieuxDuGroupe(g, tous) })).filter(g => g.L.length);
+  const grp = GR.find(g => g.slug === un(query.groupe)) || null;
+  const actif = !!(f.loc || f.ev || f.type || f.n || f.q || grp);
+  const L = actif ? filtrerLieux(grp ? grp.L : tous, f) : tous;
   /* listes remplies d'après les fiches : seulement ce qui existe, dans l'ordre du back-office */
   const depts = [...new Set(tous.map(l => l.departement).filter(Boolean))].sort((a, b) => (a === '75' ? -1 : b === '75' ? 1 : a.localeCompare(b)));
   const evs = [...new Set(tous.flatMap(l => l.evenements || []))].sort((a, b) => (EVENEMENTS_LIEU.indexOf(a) + 1 || 99) - (EVENEMENTS_LIEU.indexOf(b) + 1 || 99) || a.localeCompare(b));
@@ -1937,10 +1940,12 @@ function lieux(c, query = {}) {
     <label class="ls-f"><span>Type de lieu</span><select name="type"><option value="">Tous</option>${opts(types, f.type)}</select></label>
     <label class="ls-f ls-n"><span>Convives</span><input type="number" name="n" min="1" max="2000" inputmode="numeric" placeholder="Nombre" value="${f.n || ''}"></label>
     <label class="ls-f ls-q"><span>Par mot-clé</span><input type="search" name="q" placeholder="Terrasse, Seine…" value="${esc(f.q)}" enterkeyhint="search"></label>
-    <button class="btn btn-or ls-go">Rechercher</button>
+    ${grp ? `<input type="hidden" name="groupe" value="${esc(grp.slug)}">` : ''}<button class="btn btn-or ls-go">Rechercher</button>
   </form>`;
+  const tuileG = g => `<a class="tile spe lg-t" href="/lieux?groupe=${esc(g.slug)}#resultats">${img(g.photo || g.L.find(l => l.photos?.[0])?.photos[0], g.nom)}<span class="tile-t"><b>${esc(g.nom)}</b><small>${g.L.length} lieu${g.L.length > 1 ? 'x' : ''}</small><span class="voir">Voir les lieux ${icon.arrow}</span></span></a>`;
+  const groupesHtml = !GR.length ? '' : actif ? `<div class="chips scroll-x spe-chips lg-chips">${GR.map(g => `<a class="chip${grp === g ? ' on' : ''}" href="/lieux?groupe=${esc(g.slug)}#resultats">${esc(g.nom)}</a>`).join('')}<a class="chip${grp ? '' : ' on'}" href="/lieux#resultats">Tous les lieux</a></div>` : `<div class="tiles specialites lg-tiles">${GR.map(tuileG).join('')}</div>`;
   const pers = n => n > 1 ? 's' : '';
-  const resume = actif ? `<p class="ls-res" id="resultats" role="status">${L.length ? `<b>${L.length} lieu${L.length > 1 ? 'x' : ''}</b> correspond${L.length > 1 ? 'ent' : ''} à votre recherche` : '<b>Aucun lieu</b> ne correspond à tous ces critères'}${f.n ? ` pour ${f.n} convive${pers(f.n)}` : ''}. <a class="lnk" href="/lieux#resultats">Voir tous les lieux</a></p>` : '<span id="resultats"></span>';
+  const resume = actif ? `<p class="ls-res" id="resultats" role="status">${grp && !(f.loc || f.ev || f.type || f.n || f.q) ? `<b>${esc(grp.nom)}</b> : ${L.length} lieu${L.length > 1 ? 'x' : ''}` : L.length ? `<b>${L.length} lieu${L.length > 1 ? 'x' : ''}</b> correspond${L.length > 1 ? 'ent' : ''} à votre recherche${grp ? ` dans « ${esc(grp.nom)} »` : ''}` : '<b>Aucun lieu</b> ne correspond à tous ces critères'}${f.n ? ` pour ${f.n} convive${pers(f.n)}` : ''}. <a class="lnk" href="/lieux#resultats">Voir tous les lieux</a></p>` : '<span id="resultats"></span>';
   const vide = actif && !L.length ? `<div class="ls-vide"><p>Essayez d’enlever un critère, ou appelez-nous : nous connaissons aussi d’autres lieux, hors de cette sélection.</p><p class="row"><a class="btn btn-vert" href="/lieux#resultats">Voir tous les lieux</a><a class="btn" href="tel:+33763669892">07 63 66 98 92</a><a class="btn" href="/contact">Nous écrire</a></p></div>` : '';
   /* fond « péniche sur la Seine » (Jean-Luc, 2026-12-07) : vraie vidéo en noir et blanc très clair derrière toute la page, tour Eiffel,
      comme /grand-large, /plateaux-repas et /entreprises (mécanique .mer-fond + video[data-mer], sources data/credits-videos-seine-lieux.md) ;
@@ -1948,7 +1953,7 @@ function lieux(c, query = {}) {
   const FS = '/site/v/lieux/fond-seine';
   const fondSeine = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FS}.jpg"><source src="${FS}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FS}.mp4?v=1" type="video/mp4"></video></div>`;
   const body = `${fondSeine}${bandeau(c, 'lieux')}
-  <section class="wrap ls-wrap" id="lieux">${form}${actif ? '' : introHtml(RL.introTitre, RL.introTexte)}${resume}${vide}<div class="cards grid">${L.map(l => `<a class="card" href="/lieux/${esc(l.slug)}"><div class="card-img">${img(l.photos?.[0], l.nom)}${l.capacite ? `<span class="tag">Jusqu’à ${l.capacite} pers.</span>` : ''}</div><div class="card-b">${l.type ? `<p class="card-type">${esc(l.type)}</p>` : ''}<h3>${esc(l.nom)}</h3><p>${esc(l.ville || '')}</p><p>${esc(trunc(l.description, 110))}</p><div class="card-f"><span class="prix">${esc(l.prixTexte || 'Sur devis')}</span><span class="more">Découvrir ${icon.arrow}</span></div></div></a>`).join('')}</div></section>`;
+  <section class="wrap ls-wrap" id="lieux">${form}${actif ? '' : introHtml(RL.introTitre, RL.introTexte)}${groupesHtml}${resume}${vide}<div class="cards grid">${L.map(l => `<a class="card" href="/lieux/${esc(l.slug)}"><div class="card-img">${img(l.photos?.[0], l.nom)}${l.capacite ? `<span class="tag">Jusqu’à ${l.capacite} pers.</span>` : ''}</div><div class="card-b">${l.type ? `<p class="card-type">${esc(l.type)}</p>` : ''}<h3>${esc(l.nom)}</h3><p>${esc(l.ville || '')}</p><p>${esc(trunc(l.description, 110))}</p><div class="card-f"><span class="prix">${esc(l.prixTexte || 'Sur devis')}</span><span class="more">Découvrir ${icon.arrow}</span></div></div></a>`).join('')}</div></section>`;
   const B = bandeauDe(c, 'lieux');
   return layout(c, { title: B.titre, description: B.chapo, body, path: '/lieux', image: B.photo, bodyClass: 'page-lieuxf' });
 }

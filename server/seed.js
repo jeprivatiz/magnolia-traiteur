@@ -2492,6 +2492,7 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('lieux/' + slug, { ...l, photos, sourcePhotos: l.sourcePhotos || source, photosLieu1: true });
   }
   await importerLieuxAncienSite(store);
+  await require('./lieux-groupes').creerGroupes(store); /* regroupements des lieux par type (2026-12-09) */
   /* Vraies vidéos en haut de 3 pages (Jean-Luc, 2026-11-24), sans la photo dessous (l'image d'attente est la 1re image
      de la vidéo) : Couscous party (tajine de légumes fumant, Pexels 3015488 ; aucune vidéo libre de couscous n'existe),
      Buffet indien (grande table de plats indiens, Pexels 8811071), La carte Magnolia (chef qui dresse une assiette
