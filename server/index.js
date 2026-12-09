@@ -3736,7 +3736,8 @@ async function createApp(opts = {}) {
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles);
     }
     const villeLiv = f.ville || lieu?.ville || '', cpLiv = f.cp || (lieu ? '' : '');
-    const km = articles.length || f.serveurs ? await kmServeur(cpLiv, villeLiv, R) : 0;
+    /* règle Jean-Luc (2026-12-09) : dans un de nos lieux, jamais de frais de livraison */
+    const km = !lieu && (articles.length || f.serveurs) ? await kmServeur(cpLiv, villeLiv, R) : 0;
     const demande = await demandeCommandeIa({ f: { ...f, ville: villeLiv }, nom: cl?.nom || nom, clientId, canalIa: canal, articles, km, texte, ctx: IA_CTX, c, T,
       intro: `Demande reçue par e-mail${an.portail ? ' (' + an.portail + ')' : ''} : `, source: 'E-mail (boîte partagée)' });
     const devisId = await devisDepuisDemande({ ...demande, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true,
@@ -3749,7 +3750,11 @@ async function createApp(opts = {}) {
       if (pk && f.invites) lignes.push({ designation: pk.label, detail: pk.detail, qte: +f.invites, unite: 'personne', puCents: pk.prixCents, coutCents: require('./devis').achatPack(pk, c), tva: 20 });
     }
     if (lieu) lignes.unshift({ ...(+lieu.capacite > 0 ? { capaciteMax: +lieu.capacite } : {}), designation: 'Privatisation · ' + lieu.nom, detail: [lieu.ville, lieu.capacite ? 'jusqu’à ' + lieu.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: prixLieu || 0, coutCents: null, tva: 20, produit: 'lieu-' + lieu.slug });
+    if (lieu) lignes = lignes.filter(l => l.type === 'titre' || !estLivraison(l));
     lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
+    /* adresse de livraison manquante (Jean-Luc 2026-12-09) : le devis est fait quand même, avec une observation pour le client */
+    const sansAdresse = !lieu && (articles.length > 0 || !!f.serveurs) && !(km > 0) && !LIVR.horsZone(f.cp);
+    if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
     const ev = { ...(d.evenement || {}), ...(lieu ? { lieu: lieu.nom } : an.lieu ? { lieu: an.lieu } : {}) };
     await store.set('devis/' + devisId, { ...d, lignes, evenement: ev, ticketId: ticket.id, canal, updatedAt: now });
     let dv = await store.get('devis/' + devisId);
@@ -3766,8 +3771,7 @@ async function createApp(opts = {}) {
     if (lieu?.capacite && +e.invites > +lieu.capacite) r.push(`${e.invites} invités pour « ${lieu.nom} » (${lieu.capacite} personnes maximum)`);
     if (!lieu && !articles.length) r.push(an.prestations ? 'prestations demandées introuvables dans le catalogue' : 'rien de précis à chiffrer (ni lieu ni prestation)');
     if (articles.some(a => a.prixCents == null)) r.push('une prestation n’a pas de prix (sur devis)');
-    if (articles.length && !(km > 0)) r.push('adresse de livraison manquante (distance inconnue)');
-    if (LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
+    if (!lieu && LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
     r.push(...controleMarge(dv));
     if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
     const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: '', ticketId: ticket.id, ...extra }); };
@@ -3785,7 +3789,7 @@ async function createApp(opts = {}) {
       return { ...base, envoye: false, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'] };
     }
     const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true, essaiA,
-      message: `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
+      message: `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
     audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
     await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
     const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
