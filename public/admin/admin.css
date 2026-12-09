@@ -5297,3 +5297,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .rp-tag { display: inline-block; font-size: .78rem; font-weight: 600; border-radius: 99px; padding: 1px 8px; background: #fbf4e2; color: #7a5d1c; border: 1px solid #e3d3a8; }
 .rp-tag.bon { background: color-mix(in srgb, var(--vert) 10%, #fff); color: var(--vert); border-color: color-mix(in srgb, var(--vert) 30%, #fff); }
 @media (max-width: 700px) { .rp-form .g2 { grid-template-columns: 1fr; } }
+.rp-qui { margin: 4px 0 14px; padding: 14px; border-radius: 14px; background: #fff; border: 2px solid color-mix(in srgb, var(--vert) 25%, var(--ligne)); display: grid; gap: 10px; }
+.rp-qui h3 { margin: 0; font: 600 1.1rem Jost, sans-serif; color: var(--vert); }
+.rp-qui input, .rp-qui select, .rp-qui textarea { background: #fff; border: 1.5px solid color-mix(in srgb, var(--vert) 30%, var(--ligne)); }
+.rp-ph summary { cursor: pointer; font-weight: 600; color: var(--vert); }
+@media (max-width: 700px) { .rp-qui .g2 { grid-template-columns: 1fr; } }

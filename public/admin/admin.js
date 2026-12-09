@@ -3180,7 +3180,7 @@
     const ok = (b, t) => `<li class="${b ? 'ok' : ''}">${b ? '✓' : '○'} ${t}</li>`;
     return `${p.coupe ? '<p class="gal-err">⛔ Lien coupé : la personne ne peut plus envoyer de photos.</p>' : ''}
       <div class="pp-tete"><div><b>📲 ${esc(p.personne?.nom || '')}</b> <span class="muted">${esc(p.personne?.tel || '')}</span><br><small class="muted">Lien envoyé le ${esc(dateH(p.envoyeLe))}${p.envoyePar ? ' par ' + esc(p.envoyePar) : ''}${p.notifier?.tel ? ` · chaque photo arrive sur le ${esc(p.notifier.tel)}` : ' · aucune alerte SMS pour les photos'}</small></div>
-        <div class="pp-act"><button type="button" class="btn sm" data-ppre>📲 Renvoyer le SMS</button><button type="button" class="btn ghost sm" data-ppchg>👤 Changer de personne</button><a class="btn ghost sm" href="${esc(p.galerie)}" target="_blank" rel="noopener">🖼 Galerie (comme sur votre portable)</a><a class="btn ghost sm" href="${esc(p.lien)}" target="_blank" rel="noopener">📱 Voir l’appli de la personne</a><button type="button" class="btn ghost sm" data-ppcoupe="${p.coupe ? 0 : 1}">${p.coupe ? '↺ Rouvrir le lien' : '⛔ Couper le lien'}</button></div></div>
+        <div class="pp-act"><button type="button" class="btn sm" data-ppre>📲 Renvoyer le SMS</button><button type="button" class="btn ghost sm" data-ppchg>👤 Changer de personne</button><a class="btn ghost sm" href="${esc(p.galerie)}" target="_blank" rel="noopener">🖼 Galerie (comme sur votre portable)</a><a class="btn ghost sm" href="${esc(p.lien)}" target="_blank" rel="noopener">📱 Voir l’appli de la personne</a><button type="button" class="btn ghost sm" data-ppcopie="${esc(p.lien)}">📋 Copier le lien (WhatsApp…)</button><button type="button" class="btn ghost sm" data-ppcoupe="${p.coupe ? 0 : 1}">${p.coupe ? '↺ Rouvrir le lien' : '⛔ Couper le lien'}</button></div></div>
       ${PP.form ? choix : ''}
       <div class="pp-prime ${B.acquise ? 'ok' : B.etat === 'non' ? 'non' : ''}"><div class="pp-pm">${B.faites}<small>/${B.total || 9}</small>${B.bonusPhoto ? '<small class="pp-pmb">+ ⭐</small>' : ''}</div><div class="pp-pt">${ppEtat(B)}
         <ul class="pp-cr">${ok(B.faites === B.total, `les ${B.total} photos de la soirée faites (${B.faites}/${B.total})`)}${ok(B.faites && !B.retards, `chaque photo envoyée moins de 30 min après avoir été prise${B.retards ? ` : <b>${B.retards} en retard</b>` : ''}`)}${ok(B.faites > 1 && B.ecartMin >= B.requisMin, `photos étalées sur la soirée : ${ppDuree(B.ecartMin)} entre la 1re et la dernière (il faut ${ppDuree(B.requisMin)})`)}<li class="${B.bonus ? 'ok' : ''}">${B.bonus ? '⭐' : '○'} <b>bonus de 5 €</b> : le selfie avec l’organisateur ou l’organisatrice${B.bonusRetard ? ' : <b>envoyée trop tard</b>' : ''}</li></ul>
@@ -3219,6 +3219,7 @@
           return run('/envoyer', { nom: g.nom, tel: g.tel, notifierTel: $('[data-ppnot]', z).value, notifierNom: session?.nom || '', texte: $('[data-ppsms]', z).value }, `SMS envoyé à ${g.nom}.`);
         }
         if (t.matches('[data-ppre]')) { const p = PP.d.photo; if (!confirm(`Renvoyer le SMS avec le lien à ${p.personne.nom} ?`)) return; return run('/envoyer', { nom: p.personne.nom, tel: p.personne.tel, notifierTel: p.notifier?.tel || '', notifierNom: p.notifier?.nom || '' }, 'SMS renvoyé.'); }
+        if (t.matches('[data-ppcopie]')) { try { await navigator.clipboard.writeText(t.dataset.ppcopie); toast('Lien copié : collez-le dans WhatsApp ou un SMS.'); } catch { prompt('Copiez ce lien :', t.dataset.ppcopie); } return; }
         if (t.matches('[data-ppchg]')) { PP.form = true; PP.autre = false; return dessiner(); }
         if (t.matches('[data-ppann]')) { PP.form = false; return dessiner(); }
         if (t.matches('[data-ppcoupe]')) { const c = t.dataset.ppcoupe === '1'; if (c && !confirm('Couper le lien ? La personne ne pourra plus envoyer de photos (celles reçues restent).')) return; return run('/couper', { rouvrir: !c }, c ? 'Lien coupé.' : 'Lien rouvert.'); }
@@ -3234,7 +3235,7 @@
   }
   /* onglet « 📸 Reportage photo » (Jean-Luc, 2026-12-09) : toutes les prestations photographiées et les primes,
      + un reportage SANS bon de commande (prestation de dernière minute, visite d'un client ou d'un traiteur) : mêmes 10 photos, même cadre. */
-  const RP_MOTIFS = ['Prestation de dernière minute', 'Visite d’un client', 'Visite d’un traiteur', 'Autre'];
+  const RP_MOTIFS = ['Événement anniversaire', 'Événement corporate', 'Prestation de dernière minute', 'Visite d’un client', 'Visite d’un traiteur', 'Autre'] /* « événement » et non « soirée » : ça peut être en journée (Jean-Luc, 2026-12-09) */;
   const RP_HEURES = Array.from({ length: 22 * 4 }, (_, i) => { const m = 5 * 60 + i * 15, hh = Math.floor(m / 60) % 24, mm = m % 60; return `${hh} h${mm ? ' ' + String(mm).padStart(2, '0') : ''}`; });
   function rpForm(l = {}) {
     const auj = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -3249,15 +3250,27 @@
       <small class="muted">Début et fin servent aux rappels SMS (par défaut 19 h → minuit).</small></div>`;
   }
   const rpLire = () => Object.fromEntries($$('[data-rp]').map(x => [x.dataset.rp, x.value]));
+  /* 2e partie (Jean-Luc, 2026-12-09 : « il faut qu'on puisse l'attribuer à quelqu'un ») : la personne qui fait les photos, dès la création */
+  const rpQui = r => {
+    const eq = r.equipe || [];
+    return `<div class="rp-qui"><h3>👤 Qui fait le reportage ?</h3>
+      <div class="g2"><label>La personne<select data-rpqui>${eq.map((g, i) => `<option value="${i}">${esc(g.nom)} · ${esc(g.tel)}</option>`).join('')}<option value="autre"${eq.length ? '' : ' selected'}>Une autre personne (serveur, intervenant extérieur…)</option></select></label>
+        <label>📱 Recevoir chaque photo sur le portable<input type="tel" data-rpnot value="${esc(r.notifierDefaut?.tel || '')}" placeholder="06 …"><small class="muted">Un SMS avec le lien de la galerie à chaque photo reçue. Vide = rien.</small></label></div>
+      <div class="g2" data-rpautre${eq.length ? ' hidden' : ''}><label>Prénom NOM<input data-rpnom name="rp-search-nom" autocomplete="off" data-1p-ignore placeholder="ex. Romain GOUJON"></label><label>Portable<input type="tel" data-rptel placeholder="06 …"></label></div>
+      <details class="pp-sms"><summary>Voir ou modifier le SMS envoyé avec le lien</summary><textarea data-rpsms rows="4">${esc(r.sms || '')}</textarea><small class="muted">{prénom} et {lien} sont remplacés à l’envoi. Gardez {lien}.</small></details>
+      <details class="rp-ph"><summary>📋 Les photos à prendre (ce que la personne verra en ouvrant le lien)</summary><ol class="pp-ol">${(r.photos || []).map(p => `<li${p.bonus ? ' class="pp-olb"' : ''}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b> <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol>
+        <p class="muted sm">Le lien explique tout à la personne : la liste dans l’ordre de l’événement, comment prendre chaque photo, et de les envoyer <b>une par une, au fur et à mesure</b>. Des rappels SMS lui arrivent aux bons moments (début, pendant, 30 min avant la fin). Prime de 15 € + 5 € de bonus.</p></details></div>`;
+  };
   async function photos(id) {
     if (id) return rpFiche(id);
-    const r = await api(A + '/photo-prestation'); const L = r.liste;
+    const r = await api(A + '/photo-prestation'); const L = r.liste; PP.equipe = r.equipe || [];
     const aPayer = L.filter(x => x.bilan.montantCents && !x.bilan.payee);
     return page('📸 Reportage photo', '<a class="btn ghost" href="#/prepa">📋 Prépa de commande</a>', `
       <section class="box rp-new"><h2>➕ Nouveau reportage photo <small class="muted">sans bon de commande</small></h2>
-        <p class="muted sm">Pour une prestation de dernière minute, la visite d’un client ou d’un traiteur : remplissez ces cases, puis choisissez la personne qui fera les photos. Pour une commande qui a déjà son bon, le cadre <b>📸 Photo prestation</b> reste aussi dans <b>Prépa de commande</b> › l’événement.</p>
+        <p class="muted sm">Pour une prestation de dernière minute, la visite d’un client ou d’un traiteur : remplissez ces cases, choisissez la personne qui fera les photos : elle reçoit par SMS le lien qui lui dit quoi photographier, comment et à quel moment. Pour une commande qui a déjà son bon, le cadre <b>📸 Photo prestation</b> reste aussi dans <b>Prépa de commande</b> › l’événement.</p>
         ${rpForm()}
-        <div class="row"><button type="button" class="btn vt-or" data-rpnew>📸 Créer le reportage</button></div></section>
+        ${rpQui(r)}
+        <div class="row"><button type="button" class="btn vt-or" data-rpnew="1">📲 Créer et envoyer le lien par SMS</button><button type="button" class="btn ghost" data-rpnew="0">Créer sans envoyer</button><span class="muted sm">Pas besoin de compte : un serveur, un régisseur ou un intervenant extérieur peut le faire.</span></div></section>
       <section class="box pp-sum"><div><b>${L.length}</b><small>reportage${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + (x.bilan.recues || 0), 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length} + ${L.filter(x => x.bilan.bonus).length} ⭐</b><small>primes de 15 € + bonus de 5 €</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.reduce((s, x) => s + x.bilan.montantCents, 0))} €</b><small>à payer (${aPayer.length})</small></div></section>
       <section class="box"><h2>Reportages</h2>${L.length ? `<div class="pp-liste">${L.map(x => `<a class="pp-li" href="#/${x.libre ? 'photos' : 'prepa'}/${esc(encodeURIComponent(x.devisId))}"><span class="pp-ap4">${x.apercu.map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('') || '<span class="muted sm">Aucune photo</span>'}</span><span class="pp-lt"><b>${esc(x.client || '—')}</b><small>${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${x.lieu ? ' · ' + esc(x.lieu) : ''}</small><small>${x.libre ? `<span class="rp-tag">📸 ${esc(x.motif || 'Sans bon')}</span> ` : '<span class="rp-tag bon">📋 Bon de commande</span> '}${x.personne?.nom ? '📲 ' + esc(x.personne.nom) : '<span class="muted">personne pas encore choisie</span>'}</small></span><span class="pp-lr">${ppEtat(x.bilan)}${x.bilan.montantCents ? (x.bilan.payee ? '<small class="muted">💶 payée</small>' : '<small class="pp-late">💶 à payer</small>') : ''}</span></a>`).join('')}</div>` : '<p class="muted">Aucun reportage pour l’instant.</p>'}</section>
       <section class="box"><h2>Les photos demandées : 9 + 1 bonus</h2><ol class="pp-ol">${r.photos.map(p => `<li${p.bonus ? ' class="pp-olb"' : ''}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b> <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
@@ -3271,7 +3284,7 @@
       <section class="box rp-info"><h2>📝 Le reportage <small class="muted">${esc([l?.motif, quand].filter(Boolean).join(' · '))}</small></h2>
         ${l ? `${rpForm(l)}<div class="row"><button type="button" class="btn" data-rpsave="${esc(id)}">💾 Enregistrer</button><button type="button" class="btn ghost" data-rpdel="${esc(id)}">🗑 Effacer ce reportage</button><span class="muted sm">Effacer ne retire pas les photos de la Médiathèque.</span></div>`
           : `<p>${esc([e.type, e.lieu, [e.cp, e.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</p><p class="muted sm">Ce reportage est lié à un bon de commande : pour changer la date, le lieu ou les horaires, ouvrez le bon.</p>`}</section>
-      <section class="box pc-box pp-box" data-ppbox><h2>📸 Photo prestation <small class="muted pc-nb" data-ppnb></small></h2><div data-ppc><p class="muted">Chargement…</p></div></section>`);
+      <section class="box pc-box pp-box" data-ppbox><h2>👤 La personne qui fait le reportage <small class="muted pc-nb" data-ppnb></small></h2><div data-ppc><p class="muted">Chargement…</p></div></section>`);
   }
   photos.after = id => {
     if (id) {
@@ -3280,7 +3293,24 @@
       $('[data-rpdel]')?.addEventListener('click', async () => { if (!confirm('Effacer ce reportage ? Les photos reçues restent dans la Médiathèque.')) return; try { await api(A + `/photo-prestation/${encodeURIComponent(id)}`, { method: 'DELETE' }); toast('Reportage effacé.'); location.hash = '#/photos'; } catch (err) { toast(err.message, true); } });
       return;
     }
-    $('[data-rpnew]')?.addEventListener('click', async ev => { const t = ev.currentTarget; t.disabled = true; try { const r = await api(A + '/photo-prestation/libre', { method: 'POST', body: rpLire() }); PP.form = false; PP.autre = false; location.hash = '#/photos/' + encodeURIComponent(r.id); } catch (err) { toast(err.message, true); t.disabled = false; } });
+    $('[data-rpqui]')?.addEventListener('change', e => { $('[data-rpautre]').hidden = e.target.value !== 'autre'; });
+    $$('[data-rpnew]').forEach(b => b.addEventListener('click', async ev => {
+      const t = ev.currentTarget, envoi = t.dataset.rpnew === '1';
+      let g = null;
+      if (envoi) {
+        const q = $('[data-rpqui]').value;
+        g = q === 'autre' ? { nom: $('[data-rpnom]').value.trim(), tel: $('[data-rptel]').value.trim() } : PP.equipe?.[+q];
+        if (!g?.nom) return toast('Indiquez la personne qui fera les photos (Prénom NOM).', true);
+        if (!g.tel) return toast(`Indiquez le portable de ${g.nom} pour lui envoyer le lien.`, true);
+      }
+      $$('[data-rpnew]').forEach(x => { x.disabled = true; });
+      let id = '';
+      try {
+        id = (await api(A + '/photo-prestation/libre', { method: 'POST', body: rpLire() })).id;
+        if (envoi) { const r = await api(A + `/photo-prestation/${encodeURIComponent(id)}/envoyer`, { method: 'POST', body: { nom: g.nom, tel: g.tel, notifierTel: $('[data-rpnot]').value, notifierNom: session?.nom || '', texte: $('[data-rpsms]').value } }); toast(`Lien envoyé par SMS à ${g.nom}.` + (r.test ? ' (mode essai : SMS non envoyé)' : '')); }
+      } catch (err) { toast(err.message, true); if (!id) { $$('[data-rpnew]').forEach(x => { x.disabled = false; }); return; } }
+      PP.form = false; PP.autre = false; location.hash = '#/photos/' + encodeURIComponent(id);
+    }));
   };
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));

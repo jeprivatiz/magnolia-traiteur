@@ -280,8 +280,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     const b = bon || (rec?.libre ? bonLibre(rec.libre) : { client: { nom: dv?.clientNom || '' }, evenement: { ...(dv?.evenement || {}) }, horaires: {} });
     return { rec, bon: b, devis: dv };
   }
+  const equipe = async () => { const L = []; for (const { data: u } of await store.list('_users')) { const n = u?.name || [u?.prenom, u?.nomFamille].filter(Boolean).join(' '); if (u && n && u.portable && !u.stockSeul && !L.some(g => g.nom === n)) L.push({ nom: n, tel: u.portable, role: 'Équipe' }); } return L; };
   const bonLibre = l => ({ client: { nom: l.client || '' }, evenement: { type: l.motif || '', date: l.date || '', lieu: l.lieu || '', adresse: l.adresse || '', cp: l.cp || '', ville: l.ville || '' }, horaires: { debut: l.debut || '', fin: l.fin || '' } });
-  const MOTIFS = ['Prestation de dernière minute', 'Visite d’un client', 'Visite d’un traiteur', 'Autre'];
+  const MOTIFS = ['Événement anniversaire', 'Événement corporate', 'Prestation de dernière minute', 'Visite d’un client', 'Visite d’un traiteur', 'Autre'] /* « événement » et non « soirée » : ça peut être en journée (Jean-Luc, 2026-12-09) */;
   const lireLibre = (b = {}) => {
     const t = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
     const h = v => (minutesHeure(v) != null ? t(v, 10) : '');
@@ -304,7 +305,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
       L.push({ devisId: id, libre: !!rec.libre && !rec.devisLie, motif: rec.libre?.motif || '', client: bon.client?.nom || '', date: bon.evenement?.date || '', lieu: bon.evenement?.lieu || bon.evenement?.ville || '', personne: rec.personne, envoyeLe: rec.envoyeLe, coupe: !!rec.coupe, galerie: rec.gtoken ? galerieDe(rec.gtoken) : '', bilan: B, apercu: CLES.map(k => ph[k]?.src).filter(Boolean).slice(0, 4) });
     }
     L.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    noStore(res).json({ liste: L, photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS });
+    const moi = req.ctx.uid ? await store.get('_users/' + req.ctx.uid) : null;
+    noStore(res).json({ liste: L, photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
   }));
 
   /* nouveau reportage photo sans bon de commande ni devis : id « rp-… » */
@@ -347,11 +349,11 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     const gens = [];
     for (const [k, lab] of [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livraison']]) for (const p of bon[k] || []) if (p.nom && !gens.some(g => g.nom === p.nom)) gens.push({ nom: p.nom, tel: p.tel || '', role: lab });
     /* sans bon de commande : on propose l'équipe (comptes du back-office qui ont un portable) */
-    if (rec?.libre) for (const { data: u } of await store.list('_users')) { const n = u?.name || [u?.prenom, u?.nomFamille].filter(Boolean).join(' '); if (u && n && u.portable && !u.stockSeul && !gens.some(g => g.nom === n)) gens.push({ nom: n, tel: u.portable, role: 'Équipe' }); }
+    if (rec?.libre) for (const g of await equipe()) if (!gens.some(x => x.nom === g.nom)) gens.push(g);
     noStore(res).json({ libre: rec?.libre || null, evenement: { client: bon.client?.nom || '', ...(bon.evenement || {}) }, photo: vue(rec, bon), photos: PHOTOS, gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
   }));
 
-  const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 9 photos PENDANT la soirée et de les envoyer au fur et à mesure avec ce lien (la liste y est) : ${lien} Prime de 15 € si les 9 photos arrivent au fil de la soirée, + 5 € de bonus pour un selfie de vous avec l'organisateur ou l'organisatrice, où l'on voit bien votre tablier avec le logo Magnolia. Merci !`; };
+  const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 9 photos PENDANT l'événement et de les envoyer au fur et à mesure avec ce lien (la liste des photos, les conseils et le bon moment pour chacune y sont) : ${lien} Prime de 15 € si les 9 photos arrivent au fil de l'événement, + 5 € de bonus pour un selfie de vous avec l'organisateur ou l'organisatrice, où l'on voit bien votre tablier avec le logo Magnolia. Merci !`; };
 
   /* désigner la personne + envoyer le SMS (une nouvelle personne = nouveau lien ; les photos déjà reçues restent) */
   A.post('/photo-prestation/:id/envoyer', sameSite, json, wrap(async (req, res) => {
