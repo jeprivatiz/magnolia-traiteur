@@ -5152,3 +5152,21 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .sp-it { border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; background: var(--carte, #fff); }
 .sp-par { margin: 4px 0; color: var(--rouge); font-size: .9rem; }
 .sp-ex { white-space: pre-wrap; background: var(--doux); padding: 8px 10px; border-radius: 8px; }
+
+/* Tous les devis : chaque devis dans sa bulle arrondie, séparée des autres par un léger espace — comme la Boîte mail (Jean-Luc 2026-12-09) */
+.k4.vide { display: block; padding: 0; min-height: 0; background: none; border: 0; border-radius: 0; box-shadow: none; text-align: right; }
+@media (min-width: 701px) {
+  .table.dvl { background: transparent; border: 0; box-shadow: none; padding: 0 4px; }
+  .table.dvl table { width: 100%; border-collapse: separate; border-spacing: 0 10px; margin-top: -10px; }
+  .table.dvl thead th { border-bottom: 0; padding-bottom: 2px; }
+  .table.dvl tbody tr { filter: drop-shadow(0 2px 5px rgba(20, 40, 30, .08)); }
+  .table.dvl tbody td { background: var(--bo-card, #fff); border-top: 1px solid var(--bo-line); border-bottom: 1px solid var(--bo-line); vertical-align: middle; padding-top: 14px; padding-bottom: 14px; }
+  .table.dvl tbody tr:hover td { background: var(--bo-tint); }
+  .table.dvl tbody td:first-child { border-left: 1px solid var(--bo-line); border-radius: 14px 0 0 14px; }
+  .table.dvl tbody td.dv-vu { border-right: 1px solid var(--bo-line); border-radius: 0 14px 14px 0; }
+  .table.dvl th, .table.dvl td { padding-left: 9px; padding-right: 9px; }
+  .table.dvl tbody td:first-child { padding-left: 16px; } .table.dvl tbody td.dv-vu { padding-right: 16px; }
+  .table.dvl td.dv-cli { min-width: 130px; }
+  .table.dvl td.dv-cli small { margin-top: 4px; }
+  .table.dvl td.k4c .k4.vide { padding: 0 6px; color: var(--bo-soft); font-style: italic; }
+}
