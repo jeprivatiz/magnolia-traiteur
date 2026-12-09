@@ -35,7 +35,15 @@ const CASSOLETTES = [
 ];
 const RECETTES_BOUCHEES = 'champignon, ail et persil ; tartiflette ; saumon et aneth ; tomate, chèvre et basilic ; chou-fleur et brocoli';
 
+/* photos de petites cassolettes chaudes (Jean-Luc, 2026-12-09 : « 2 photos de petites cassolettes chaudes, la cassolette en photo
+   principale ») : vraies photos Pexels (licence libre), sans texte. 32710323 = mini-casseroles en cuivre (ragoût de bœuf + gratin),
+   36580452 = mini-cocotte rouge gratinée. */
+const PHOTOS_CASSOLETTES = [
+  { src: 'https://images.pexels.com/photos/32710323/pexels-photo-32710323/free-photo-of-cuisine-francaise-rustique-avec-ustensiles-de-cuisine-en-cuivre.png?auto=compress&cs=tinysrgb&w=1600', alt: 'Petites cassolettes chaudes en cuivre : bœuf mijoté et gratin' },
+  { src: 'https://images.pexels.com/photos/36580452/pexels-photo-36580452.jpeg?auto=compress&cs=tinysrgb&w=1600', alt: 'Mini-cocotte chaude gratinée servie à la cuillère' },
+];
 const PHOTOS = [
+  ...PHOTOS_CASSOLETTES,
   { src: '/site/c/cocktail7-photos/canapes-evasion.webp.webp', alt: 'Plateau de canapés de réception variés' },
   { src: '/site/c/brochure/mini-brochettes-plateau.webp', alt: 'Mini-brochettes de saumon servies sur ardoise' },
   { src: '/site/c/coffrets/plateau-mini-wraps.webp', alt: 'Mini-wraps garnis sur planche en bois' },
@@ -153,4 +161,17 @@ async function homardDansCassolettes(store) {
   return true;
 }
 
-module.exports = { homardDansCassolettes, corrigerCocktailSignature, SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, fiche, creerCocktailSignature };
+/* 4e passage (2026-12-09) : les 2 photos de cassolettes en tête de galerie (la 1re = photo principale), les autres gardées à la suite */
+async function photosCassolettes(store) {
+  if (await store.get('_migr/cocktailSignature4')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const neuves = new Set(PHOTOS_CASSOLETTES.map(x => x.src));
+    const photos = [...PHOTOS_CASSOLETTES.map(x => ({ ...x })), ...(p.photos || []).filter(x => x?.src && !neuves.has(x.src))];
+    await store.set('produits/' + SLUG, { ...p, photos, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/cocktailSignature4', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { PHOTOS_CASSOLETTES, photosCassolettes, homardDansCassolettes, corrigerCocktailSignature, SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, fiche, creerCocktailSignature };
