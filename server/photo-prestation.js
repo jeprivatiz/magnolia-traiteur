@@ -275,11 +275,20 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   const noStore = res => res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').set('Referrer-Policy', 'no-referrer');
   async function contexte(id) {
     const [rec, bon, dv] = await Promise.all([store.get(COL + '/' + id), store.get('prepas/' + id), store.get('devis/' + id)]);
-    const b = bon || { client: { nom: dv?.clientNom || '' }, evenement: { ...(dv?.evenement || {}) }, horaires: {} };
+    /* reportage photo SANS bon de commande (Jean-Luc, 2026-12-09 : prestation de dernière minute, visite d'un client ou d'un traiteur) :
+       les infos tapées dans l'écran Reportage photo (rec.libre) tiennent lieu de bon */
+    const b = bon || (rec?.libre ? bonLibre(rec.libre) : { client: { nom: dv?.clientNom || '' }, evenement: { ...(dv?.evenement || {}) }, horaires: {} });
     return { rec, bon: b, devis: dv };
   }
+  const bonLibre = l => ({ client: { nom: l.client || '' }, evenement: { type: l.motif || '', date: l.date || '', lieu: l.lieu || '', adresse: l.adresse || '', cp: l.cp || '', ville: l.ville || '' }, horaires: { debut: l.debut || '', fin: l.fin || '' } });
+  const MOTIFS = ['Prestation de dernière minute', 'Visite d’un client', 'Visite d’un traiteur', 'Autre'];
+  const lireLibre = (b = {}) => {
+    const t = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const h = v => (minutesHeure(v) != null ? t(v, 10) : '');
+    return { motif: MOTIFS.includes(b.motif) ? b.motif : 'Autre', client: t(b.client, 100) /* gardé tel quel : « Visite traiteur partenaire » n'est pas un nom de personne */, date: /^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : '', lieu: t(b.lieu), adresse: t(b.adresse, 160), cp: t(b.cp, 10), ville: t(b.ville, 80), debut: h(b.debut), fin: h(b.fin) };
+  };
   /* ce que voit le back-office */
-  const vue = (rec, bon) => rec ? {
+  const vue = (rec, bon) => rec?.personne ? { /* reportage sans bon tout juste créé : personne pas encore choisie → formulaire */
     personne: rec.personne, notifier: rec.notifier || {}, envoyeLe: rec.envoyeLe, envoyePar: rec.envoyePar, coupe: !!rec.coupe, lien: rec.token ? lienDe(rec.token) : '', galerie: rec.gtoken ? galerieDe(rec.gtoken) : '',
     photos: rec.photos || {}, rappels: rec.rappels || [], bilan: bilan(rec, bon), envois: (rec.envois || []).slice(-30),
   } : null;
@@ -292,10 +301,42 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
       if (!rec) continue;
       const { bon } = await contexte(id);
       const B = bilan(rec, bon), ph = rec.photos || {};
-      L.push({ devisId: id, client: bon.client?.nom || '', date: bon.evenement?.date || '', lieu: bon.evenement?.lieu || bon.evenement?.ville || '', personne: rec.personne, envoyeLe: rec.envoyeLe, coupe: !!rec.coupe, galerie: rec.gtoken ? galerieDe(rec.gtoken) : '', bilan: B, apercu: CLES.map(k => ph[k]?.src).filter(Boolean).slice(0, 4) });
+      L.push({ devisId: id, libre: !!rec.libre && !rec.devisLie, motif: rec.libre?.motif || '', client: bon.client?.nom || '', date: bon.evenement?.date || '', lieu: bon.evenement?.lieu || bon.evenement?.ville || '', personne: rec.personne, envoyeLe: rec.envoyeLe, coupe: !!rec.coupe, galerie: rec.gtoken ? galerieDe(rec.gtoken) : '', bilan: B, apercu: CLES.map(k => ph[k]?.src).filter(Boolean).slice(0, 4) });
     }
     L.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     noStore(res).json({ liste: L, photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS });
+  }));
+
+  /* nouveau reportage photo sans bon de commande ni devis : id « rp-… » */
+  A.post('/photo-prestation/libre', sameSite, json, wrap(async (req, res) => {
+    const l = lireLibre(req.body || {});
+    if (!l.client && !l.lieu) return res.status(400).json({ error: 'Indiquez au moins le client (ou le nom de la visite) ou le lieu.' });
+    if (!l.date) return res.status(400).json({ error: 'Choisissez la date.' });
+    const id = 'rp-' + crypto.randomBytes(6).toString('hex');
+    await store.set(COL + '/' + id, { devisId: id, libre: l, date: l.date, creeLe: new Date().toISOString(), creePar: req.ctx.name || '', photos: {}, rappels: [], prime: {} });
+    audit(req.ctx, 'reportage photo créé (sans bon de commande)', COL + '/' + id, [l.motif, l.client, l.lieu].filter(Boolean).join(' · '));
+    res.json({ ok: true, id });
+  }));
+  /* corriger les infos d'un reportage sans bon (client, date, lieu, horaires) */
+  A.post('/photo-prestation/:id/infos', sameSite, json, wrap(async (req, res) => {
+    const id = req.params.id; if (!idOk(id)) return res.status(400).json({ error: 'Reportage inconnu.' });
+    const rec = await store.get(COL + '/' + id);
+    if (!rec?.libre) return res.status(404).json({ error: 'Reportage introuvable.' });
+    const l = lireLibre(req.body || {});
+    if (!l.client && !l.lieu) return res.status(400).json({ error: 'Indiquez au moins le client (ou le nom de la visite) ou le lieu.' });
+    if (!l.date) return res.status(400).json({ error: 'Choisissez la date.' });
+    rec.libre = l; rec.date = l.date; await store.set(COL + '/' + id, rec);
+    audit(req.ctx, 'reportage photo modifié', COL + '/' + id, [l.motif, l.client, l.lieu].filter(Boolean).join(' · '));
+    res.json({ ok: true, libre: l });
+  }));
+  /* effacer un reportage sans bon (les photos restent dans la Médiathèque) */
+  A.delete('/photo-prestation/:id', sameSite, wrap(async (req, res) => {
+    const id = req.params.id; if (!idOk(id)) return res.status(400).json({ error: 'Reportage inconnu.' });
+    const rec = await store.get(COL + '/' + id);
+    if (!rec?.libre) return res.status(404).json({ error: 'Seul un reportage créé sans bon de commande peut être effacé ici.' });
+    await store.delete(COL + '/' + id);
+    audit(req.ctx, 'reportage photo effacé', COL + '/' + id, [rec.libre.client, rec.libre.lieu].filter(Boolean).join(' · '));
+    res.json({ ok: true });
   }));
 
   A.get('/photo-prestation/:id', wrap(async (req, res) => {
@@ -305,7 +346,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     /* personnes proposées : celles du bon (régisseurs d'abord), avec leur portable */
     const gens = [];
     for (const [k, lab] of [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livraison']]) for (const p of bon[k] || []) if (p.nom && !gens.some(g => g.nom === p.nom)) gens.push({ nom: p.nom, tel: p.tel || '', role: lab });
-    noStore(res).json({ photo: vue(rec, bon), photos: PHOTOS, gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
+    /* sans bon de commande : on propose l'équipe (comptes du back-office qui ont un portable) */
+    if (rec?.libre) for (const { data: u } of await store.list('_users')) { const n = u?.name || [u?.prenom, u?.nomFamille].filter(Boolean).join(' '); if (u && n && u.portable && !u.stockSeul && !gens.some(g => g.nom === n)) gens.push({ nom: n, tel: u.portable, role: 'Équipe' }); }
+    noStore(res).json({ libre: rec?.libre || null, evenement: { client: bon.client?.nom || '', ...(bon.evenement || {}) }, photo: vue(rec, bon), photos: PHOTOS, gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
   }));
 
   const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 9 photos PENDANT la soirée et de les envoyer au fur et à mesure avec ce lien (la liste y est) : ${lien} Prime de 15 € si les 9 photos arrivent au fil de la soirée, + 5 € de bonus pour un selfie de vous avec l'organisateur ou l'organisatrice, où l'on voit bien votre tablier avec le logo Magnolia. Merci !`; };
