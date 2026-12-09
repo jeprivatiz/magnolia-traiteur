@@ -3025,11 +3025,3 @@ html:has(body.page-btq) { background: #eef0f1; }
 [data-coord-form] .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 [data-coord-form] .row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 @media (max-width: 520px) { [data-coord-form] .f2 { grid-template-columns: 1fr; } }
-
-/* grande vignette Anniversaire de l'accueil (2 colonnes × 2 rangées ; pleine largeur sur téléphone), Jean-Luc 2026-12-09 */
-.tile.tile-anniv { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
-.tile-anniv .tile-t { left: clamp(16px, 3vw, 32px); right: clamp(16px, 3vw, 32px); bottom: clamp(16px, 3vw, 32px); }
-.tile-anniv .tile-t b { font-size: clamp(1.7rem, 3.2vw, 2.8rem); }
-.tile-anniv .tile-t small { font-size: clamp(.95rem, 1.4vw, 1.2rem); margin-top: 6px; }
-.tile-anniv .tile-t .voir svg { width: 14px; height: 14px; }
-@media (max-width: 640px) { .tile.tile-anniv { aspect-ratio: 4 / 5; } }
