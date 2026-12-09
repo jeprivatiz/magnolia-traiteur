@@ -19,3 +19,5 @@ Photos d'exemple en attendant les photos des vrais bols Magnolia (pas encore ach
 - plateau-du-jour-volaille-bol-kraft.webp : image fournie par Jean-Luc (2026-12-08), plateau du jour (quiche, suprême de volaille, brie, tarte aux pommes) ; remplace la photo colombo.
 
 - bol-kraft-salade.webp : Pexels 5112561 (Shameel mukkath), salade en bol kraft rond, licence Pexels ; remplace barquette-kraft-salade.webp dans le cadre « Chaque plat dans son bol kraft » (2026-12-08).
+
+- ../dejeuner-reunion-collegues.webp : Pexels 8518842 (Artem Podrez), collègues qui déjeunent en réunion avec des boîtes kraft, licence Pexels ; recadrée (tableau blanc écrit retiré). Cadre « Le déjeuner de réunion, sans souci » (2026-12-09).
