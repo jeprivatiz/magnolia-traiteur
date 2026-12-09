@@ -21,7 +21,10 @@ test('Cocktail Signature : 34,90 € TTC, achat 22 € HT, 10 personnes, 20 piè
   const cas = f.groupes.find(g => g.id === 'cassolette');
   assert.equal(cas.options.length, 5);
   assert.equal(cas.options.find(o => o.id === 'risotto-saint-jacques').supCents, 100);
-  assert.ok(f.groupes.find(g => g.id === 'mini-bouchees').options.some(o => /homard/.test(o.label)));
+  assert.equal(f.groupes.find(g => g.id === 'mini-bouchees').options.find(o => /homard/.test(o.label)).supCents, 500);
+  /* 20 pièces = 11 salées + 1 cassolette + 2 mini-bouchées + 6 sucrées (Jean-Luc, 2026-12-09) */
+  assert.match(f.extrait, /11 pièces salées/);
+  assert.doesNotMatch(JSON.stringify(f), /12 pièces salées|12 salées/);
   assert.doesNotMatch(JSON.stringify(f), /confirmer|Repères/);
 });
 
@@ -42,4 +45,18 @@ test('Cocktail Signature : en ligne dans Cocktails & buffets, après le Grand Co
     assert.match(h, /Risotto Saint-Jacques/);
     assert.doesNotMatch(h, /coutCents|2420/);
   } finally { srv.close(); }
+});
+
+test('Cocktail Signature : 2e passage corrige une fiche déjà en ligne (11 salées, homard + 5 €), garde prix et photos', async () => {
+  const m = new Map();
+  const store = { get: async k => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  const vieille = { ...C.fiche('2026-12-09'), extrait: '20 pièces par personne : 12 pièces salées', photos: [{ src: '/a.webp', alt: 'a' }], prixCents: 3490 };
+  vieille.groupes = vieille.groupes.map(g => ({ ...g, options: g.options.map(o => ({ ...o, supCents: /homard/.test(o.id) ? 0 : o.supCents })) }));
+  m.set('produits/' + C.SLUG, vieille);
+  assert.equal(await C.corrigerCocktailSignature(store), true);
+  const p = m.get('produits/' + C.SLUG);
+  assert.match(p.extrait, /11 pièces salées/);
+  assert.equal(p.groupes[1].options.find(o => /homard/.test(o.id)).supCents, 500);
+  assert.deepEqual(p.photos, [{ src: '/a.webp', alt: 'a' }]);
+  assert.equal(await C.corrigerCocktailSignature(store), false);
 });
