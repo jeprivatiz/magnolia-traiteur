@@ -5707,11 +5707,27 @@
         tr.querySelector('[data-del]')?.replaceWith(Object.assign(document.createElement('span'), { className: 'lock-i', textContent: '🔒' }));
         const h = tr.querySelector('.h'); if (h) h.textContent = '🔒';
       });
+      if (cases) { /* lignes à corriger en rouge, avec la raison (Jean-Luc 2026-12-09) : prix manquant, trop d'invités pour le lieu, alerte posée par l'IA */
+        const inv = nombre(form.ev_invites?.value) || 0;
+        lignes.forEach((l, i) => {
+          if (l.type === 'titre') return;
+          const tr = body.querySelector(`[data-i="${i}"]`); if (!tr) return;
+          const pb = [];
+          if (!(+l.puCents > 0) && !(+l.puBaseCents > 0) && !estLivraison(l) && !l.offert) pb.push('Prix manquant (« sur devis ») : tapez le prix TTC');
+          const cap = +l.capaciteMax || (/^lieu-/.test(l.produit || '') ? +((cache.lieuxDevis || []).find(x => 'lieu-' + x.slug === l.produit)?.capacite) || 0 : 0);
+          if (cap > 0 && inv > cap) pb.push(`${inv} invités pour ${cap} personnes maximum : changez de lieu ou le nombre d’invités`);
+          if (l.alerte) pb.push(l.alerte);
+          if (!pb.length) return;
+          tr.classList.add('ln-alerte');
+          tr.querySelector('.c-des')?.insertAdjacentHTML('beforeend', pb.map(x => `<small class="ln-al">⚠ ${esc(x)}</small>`).join(''));
+        });
+      }
       const t = tot({ lignes, remiseCents: remiseCts() });
       $('#marge').innerHTML = margeHtml(t);
       $('#totaux').innerHTML = `${t.remise ? `<div><dt>Sous-total</dt><dd>${euros(t.brut)}</dd></div><div><dt>Remise${form.remiseMode.value === 'pct' ? ' ' + String(nombre(form.remise.value)).replace('.', ',') + ' %' : ''}</dt><dd>− ${euros(t.remise)}</dd></div>` : ''}${Object.entries(t.tva).map(([k, v]) => `<div class="sm"><dt>dont TVA ${String(k).replace('.', ',')} %</dt><dd>${euros(v)}</dd></div>`).join('')}<div class="sm"><dt>Total HT</dt><dd>${euros(t.ht)}</dd></div><div class="big"><dt>Total TTC</dt><dd>${euros(t.ttc)}</dd></div>${(() => { const a = regleAcompte(t.ttc, { acomptePct: form.acomptePct.value, evenement: { date: form.ev_date.value }, signature: d.signature }, cache.R?.tarifs); return `<div class="sm"><dt>${a.total ? `À payer à la signature (totalité${a.raison === 'proche' ? ', événement dans moins de ' + a.delai + ' jours' : ''})` : `Acompte ${a.pct} %`}</dt><dd>${euros(a.cents)}</dd></div>`; })()}`;
     };
     draw();
+    form.ev_invites?.addEventListener('change', () => draw());
     const dirty = () => { $('#dirty').textContent = 'Modifications non enregistrées'; clearTimeout(dirty._t); dirty._t = setTimeout(() => { majComp?.(); majPhotos?.(); }, 600); };
     body.addEventListener('input', e => {
       const tr = e.target.closest('[data-i]'); const l = lignes[+tr.dataset.i]; const f = e.target.dataset.f;
