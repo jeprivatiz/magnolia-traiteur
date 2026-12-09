@@ -109,6 +109,56 @@ function lireBrouillon() {
   return { fichier: null, data: null };
 }
 
+/* Tous les lieux de l'ancien site magnoliatraiteur.fr/lieu/ (Jean-Luc, 2026-12-09 : « tous les lieux référencés
+   doivent être visibles », pour tester la Boîte mail partagée). data/lieux-ancien-site.json = 60 fiches lues sur
+   l'ancien site (texte, capacité, critères, événements, tarif) ; photos copiées dans public/site/c/lieux/ancien-*.webp,
+   filigrane « Magnolia for event » effacé. Une fois (lieuxAncienSite1) :
+   - lieu absent (ni même adresse, ni même nom) → fiche créée, visible, après les autres ;
+   - lieu déjà présent → on complète seulement les cases vides (type, département, événements, capacité, ville,
+     équipements, tarif « Sur devis », autres noms ajoutés) : rien de ce qui a été saisi au back-office n'est écrasé. */
+async function importerLieuxAncienSite(store) {
+  const R = await store.get('site/reglages');
+  if (!R || R.lieuxAncienSite1) return { fait: false };
+  let A = {};
+  try { A = JSON.parse(fs.readFileSync(path.join(DATA, 'lieux-ancien-site.json'), 'utf8')); } catch { return { fait: false }; }
+  const cle = t => sansAccent(t).replace(/^(la|le|l)\s+/, '').replace(/[^a-z0-9]/g, '');
+  const tous = await store.list('lieux');
+  const parSlug = new Map(tous.map(x => [x.data.slug || x.id, x]));
+  const parNom = new Map(tous.map(x => [cle(x.data.nom), x]));
+  let ordre = Math.max(0, ...tous.map(x => +x.data.ordre || 0)) + 1;
+  const crees = [], completes = [];
+  for (const [slug, a] of Object.entries(A)) {
+    const ex = parSlug.get(slug) || parNom.get(cle(a.nom));
+    const autres = (a.autresNoms || []).join('\n');
+    if (ex) {
+      const l = ex.data, n = { ...l };
+      if (!l.type && a.type) n.type = a.type;
+      if (!l.departement && a.departement) n.departement = a.departement;
+      if (!(l.evenements || []).length && a.evenements?.length) n.evenements = a.evenements;
+      if (!+l.capacite && a.capacite) n.capacite = a.capacite;
+      if (!l.ville && a.ville) n.ville = a.ville;
+      if (!(l.equipements || []).length && a.equipements?.length) n.equipements = a.equipements;
+      if (a.prixTexte && (!l.prixTexte || /sur devis/i.test(l.prixTexte))) n.prixTexte = a.prixTexte;
+      const deja = String(l.autresNoms || '').split('\n').map(x => x.trim()).filter(Boolean);
+      const plus = (a.autresNoms || []).filter(x => !deja.some(d => cle(d) === cle(x)) && cle(x) !== cle(l.nom));
+      if (plus.length) n.autresNoms = [...deja, ...plus].join('\n');
+      if (JSON.stringify(n) !== JSON.stringify(l)) { await store.set('lieux/' + ex.id, n); completes.push(slug); }
+      continue;
+    }
+    if (!(a.photos || []).length) continue;
+    await store.set('lieux/' + slug, {
+      slug, nom: a.nom, description: a.description || '', ordre: ordre++, statut: 'visible', maison: false,
+      adresse: '', ville: a.ville || '', capacite: a.capacite || null, equipements: a.equipements || [], photos: a.photos,
+      prixTexte: a.prixTexte || 'Sur devis', avis: [], type: a.type || '', departement: a.departement || '', evenements: a.evenements || [],
+      autresNoms: autres, sourcePhotos: a.sourcePhotos || '', ancienSite: a.ancienSite || '',
+    });
+    crees.push(slug);
+  }
+  await store.set('site/reglages', { ...(await store.get('site/reglages')), lieuxAncienSite1: true });
+  console.log(`[demarrage] lieux de l'ancien site : ${crees.length} créés, ${completes.length} complétés`);
+  return { fait: true, crees, completes };
+}
+
 /* témoignages : extraits du texte de la page /temoignages du brouillon */
 function extraireAvis(texte) {
   if (!texte) return [];
@@ -2441,6 +2491,7 @@ async function initSousRubriques(store, { log = console } = {}) {
     if (!l || l.photosLieu1 || (l.photos || []).length) continue;
     await store.set('lieux/' + slug, { ...l, photos, sourcePhotos: l.sourcePhotos || source, photosLieu1: true });
   }
+  await importerLieuxAncienSite(store);
   /* Vraies vidéos en haut de 3 pages (Jean-Luc, 2026-11-24), sans la photo dessous (l'image d'attente est la 1re image
      de la vidéo) : Couscous party (tajine de légumes fumant, Pexels 3015488 ; aucune vidéo libre de couscous n'existe),
      Buffet indien (grande table de plats indiens, Pexels 8811071), La carte Magnolia (chef qui dresse une assiette
@@ -3334,4 +3385,4 @@ const VIGNETTES_UNIVERS = {
   'boissons': pexels(5531479), // barman qui sert un cocktail (Jean-Luc ne voulait pas d'un bar)
 };
 
-module.exports = { TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };
+module.exports = { importerLieuxAncienSite, TYPES_LIEU, EVENEMENTS_LIEU, DEPARTEMENTS_LIEU, criteresLieu, departementLieu, RANGEMENTS, rangementDe, SPE_TEXTES, initSousRubriques, classerSous, SOUS_DEFAUT, importerAvisAncienSite, dateIso, seed, REGLAGES_DEFAUT, MODELES_DEFAUT, extraireAvis };

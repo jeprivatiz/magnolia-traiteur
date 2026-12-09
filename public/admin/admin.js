@@ -5807,7 +5807,7 @@
     /* ajoute la prestation (ou le lieu « lieu-<slug> ») choisie dans la liste OU dans la recherche tapée */
     const ajouterPrestation = v => {
       const lv = (cache.lieuxDevis || []).find(x => 'lieu-' + x.slug === v);
-      if (lv) { const pr = /(\d[\d\s]*)/.exec(String(lv.prixTexte || '').replace(/\u202f/g, ' ')); placer({ designation: 'Privatisation · ' + lv.nom, detail: [lv.ville, lv.capacite ? 'jusqu’à ' + lv.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? +pr[1].replace(/\s/g, '') * 100 : 0, coutCents: null, tva: 20, produit: 'lieu-' + lv.slug }); draw(); dirty(); toast('Lieu ajouté : ses 3 photos apparaîtront sur le devis du client.'); return true; }
+      if (lv) { const pr = /(\d[\d\s]*)/.exec(String(lv.prixTexte || '').replace(/\u202f/g, ' ')); placer({ designation: 'Privatisation · ' + lv.nom, detail: [lv.ville, lv.capacite ? 'jusqu’à ' + lv.capacite + ' personnes' : ''].filter(Boolean).join(' · '), qte: 1, unite: 'forfait', puCents: pr ? Math.round(+pr[1].replace(/\s/g, '') * 100 / (/TTC/i.test(lv.prixTexte) ? 1.2 : 1)) : 0, coutCents: null, tva: 20, produit: 'lieu-' + lv.slug }); draw(); dirty(); toast('Lieu ajouté : ses 3 photos apparaîtront sur le devis du client.'); return true; }
       const p = cache.produits.find(x => x.slug === v); if (!p) return false;
       placer({ designation: avecPortion(p.titre), detail: '', qte: p.min || 1, unite: p.unite || 'unité', puCents: p.prixCents || 0, coutCents: p.coutCents ?? null, tva: p.tva ?? 10, produit: p.slug, ...(p.rubrique === 'personnel' || (p.autresRubriques || []).includes('personnel') ? { personnel: true } : {}) });
       draw(); dirty(); return true;
