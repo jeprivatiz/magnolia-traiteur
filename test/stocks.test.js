@@ -603,3 +603,63 @@ test('fiche : retirer un endroit au nom hors liste remet bien ce stock à zéro 
   assert.equal(x.total, 13);
   assert.deepEqual(Object.fromEntries(Object.entries(x.parEmpl).filter(([, n]) => n)), { 'Congel 1': 13 });
 });
+
+/* Jean-Luc 2026-12-09 : page 2/4 puis page 3/4 de la même facture Metro (même numéro) → la 2e page s'ajoute au bon,
+   seule la MÊME page renvoyée est refusée */
+test('stock : plusieurs pages d’une même facture = un seul bon, page renvoyée = doublon', async () => {
+  const N = '0/0(170)0053/117472';
+  const bons = [{ id: 'b1', numero: 'ENT-2026-0010', type: 'entree', date: '2026-12-09', fournisseur: 'Metro', numeroDoc: N, lignes: [{ articleId: 'rhum', qte: 4 }, { articleId: 'quiche', qte: 1 }] }];
+  const p3 = { type: 'entree', fournisseur: 'Metro', numeroDoc: N, pages: ['3/4'], date: '2026-12-09', lignes: [{ articleId: 'brouilly', qte: 24 }, { articleId: 'aneth', qte: 5 }] };
+  assert.equal(S.doublonBon(p3, bons), null, 'autre page : pas un doublon');
+  assert.equal(S.suiteBon(p3, bons)?.id, 'b1', 'ajoutée au bon ENT-2026-0010');
+  assert.equal(S.doublonBon({ ...p3, pages: [], lignes: [{ articleId: 'rhum', qte: 4 }, { articleId: 'quiche', qte: 1 }] }, bons)?.id, 'b1', 'mêmes produits = même page');
+  assert.equal(S.doublonBon({ ...p3, pages: [], lignes: [{ articleId: 'rhum', qte: 3 }, { articleId: 'quiche', qte: 1 }] }, bons)?.id, 'b1', 'page relue sans numéro de page, quantité mal lue : doublon');
+  const b2 = [{ ...bons[0], pages: ['2/4', '3/4'], lignes: [...bons[0].lignes.map(l => ({ ...l, page: '2/4' })), ...p3.lignes.map(l => ({ ...l, page: '3/4' }))] }];
+  assert.match(S.doublonBon(p3, b2)?.raison || '', /même page \(3\/4\)/);
+  assert.match(S.doublonBon({ ...p3, pages: ['PAGE : 2/4'], lignes: [{ articleId: 'autre', qte: 1 }] }, b2)?.raison || '', /même page/);
+  assert.equal(S.suiteBon({ ...p3, pages: ['4/4'], lignes: [{ articleId: 'farine', qte: 2 }] }, b2)?.numero, 'ENT-2026-0010');
+  assert.equal(S.pageNorm('PAGE : 2/4'), '2/4'); assert.equal(S.pageNorm('3 sur 4'), '3/4'); assert.equal(S.pageNorm(''), ''); assert.equal(S.pageNorm('5/4'), '');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const brevo = { live: false, async sendEmail() { return { test: true }; }, async sendSms() { return { test: true }; } };
+  const { createApp } = require('../server/index');
+  const iaAsk = async p => {
+    const id = re => new RegExp('^(\\S+) \\| [^|\\n]*' + re, 'im').exec(p)?.[1];
+    const coca = id('coca'), eau = id('(eau|evian|cristaline)') || id('perrier') || id('vittel'), x = id('(gin|whisky|rhum|vodka)');
+    const page = /page deux/.test(p) ? '2/4' : '3/4';
+    const lignes = page === '2/4' ? [{ articleId: coca, qte: 24, page }, { articleId: x, qte: 4, page }] : [{ articleId: eau, qte: 12, page }];
+    return JSON.stringify({ type: 'entree', fournisseur: 'Metro', numeroDoc: N, pages: [page], lignes, reponse: 'ok' });
+  };
+  const app = await createApp({ brevo, iaAsk, env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => {
+    const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j };
+  };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    await call('/api/admin/stocks');
+    let r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'facture metro page deux, coca eau rhum gin' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.deepEqual(r.j.pages, ['2/4']); assert.equal(r.j.lignes.length, 2, JSON.stringify(r.j.lignes));
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { ...r.j, source: 'photo' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); const num = r.j.bon.numero;
+    /* page 3/4 : proposée comme suite, puis ajoutée au même bon */
+    r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'facture metro page trois, eau evian cristaline perrier vittel' } });
+    assert.equal(r.j.doublon, null); assert.equal(r.j.suite?.numero, num);
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { ...r.j, source: 'photo' } });
+    assert.equal(r.status, 200, JSON.stringify(r.j)); assert.equal(r.j.bon.numero, num); assert.equal(r.j.ajouteA.ajoutees, 1); assert.deepEqual(r.j.bon.pages, ['2/4', '3/4']);
+    let d = (await call('/api/admin/stocks')).j;
+    assert.equal(d.bons.filter(b => b.type === 'entree').length, 1, 'un seul bon pour la facture'); assert.equal(d.bons[0].lignes.length, 3);
+    /* page 3/4 renvoyée : refusée */
+    r = await call('/api/admin/stocks/dictee', { method: 'POST', body: { texte: 'facture metro page trois, eau evian cristaline perrier vittel' } });
+    assert.match(r.j.doublon?.raison || '', /même page \(3\/4\)/);
+    r = await call('/api/admin/stocks/bons', { method: 'POST', body: { ...r.j, source: 'photo' } });
+    assert.equal(r.status, 409);
+    d = (await call('/api/admin/stocks')).j;
+    assert.equal(d.bons[0].lignes.length, 3, 'rien compté deux fois');
+    const doc = await (await fetch(base + '/api/admin/stocks/bons/' + d.bons[0].id + '/document', { headers: { cookie } })).text();
+    assert.match(doc, /pages 2\/4, 3\/4/);
+  } finally { srv.close(); }
+});
