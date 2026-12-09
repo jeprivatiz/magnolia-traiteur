@@ -2329,10 +2329,15 @@ function anniversaire(c) {
   }).filter(Boolean).join('');
   const carte = c.rubriques.find(r => r.slug === 'carte-magnolia' && r.statut !== 'masque');
   const defile = D.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P')));
-  const media = B.video
+  /* bandeau en vidéo (Jean-Luc 2026-12-09) : adultes qui soufflent leurs bougies entourés d'amis, en soirée ; version portrait sous 700 px.
+     Une vidéo envoyée au back-office passe devant ; sinon celle-ci, même si la case Vidéo a été enregistrée vide. Sources : data/credits-videos-anniversaire.md */
+  const FA = '/site/v/anniversaire/fond-soiree', vPerso = String(R.bandeaux?.anniversaire?.video || '').trim();
+  const media = !vPerso && logoExiste(FA + '.mp4')
+    ? `<video poster="${versionne(FA + '.jpg')}" autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay>${logoExiste(FA + '-tel.mp4') ? `<source src="${versionne(FA + '-tel.mp4')}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${versionne(FA + '.mp4')}" type="video/mp4"></video>`
+    : B.video
     ? `<video src="${esc(B.video)}" poster="${esc(B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
     : img(B.photo, B.alt || '', '', `fetchpriority="high"${B.position ? ` style="object-position:${esc(B.position)}"` : ''}`).replace(' loading="lazy"', '');
-  const hero = `<section class="phero land lp-hero anniv-hero${kb(c, B.video ? '' : B.photo, 'anniversaire')}">${media}<div class="phero-c wrap">
+  const hero = `<section class="phero land lp-hero anniv-hero${kb(c, B.video || media.startsWith('<video') ? '' : B.photo, 'anniversaire')}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(B.surtitre || D.surtitre)}</p><h1>${titreLignes(B.titre)}</h1><p class="lead">${esc(B.chapo)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '#devis-anniversaire')}">${esc(B.bouton || 'Recevoir mon devis')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;

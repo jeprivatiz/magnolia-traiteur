@@ -3025,3 +3025,6 @@ html:has(body.page-btq) { background: #eef0f1; }
 [data-coord-form] .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 [data-coord-form] .row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 @media (max-width: 520px) { [data-coord-form] .f2 { grid-template-columns: 1fr; } }
+
+/* bouton « Recevoir mon devis en quelques minutes » trop long pour un téléphone (PR #1140) : il élargissait la page (iPhone dézoomé) → texte sur 2 lignes si besoin */
+@media (max-width: 640px) { .land-cta .btn, .btn.wide, form .btn { white-space: normal; text-align: center; line-height: 1.25; padding-top: .6em; padding-bottom: .6em; max-width: 100%; } }
