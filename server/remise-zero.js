@@ -12,7 +12,7 @@
 
 /* [collection, libellé] effacées entièrement */
 const EFFACEES = [
-  ['demandes', 'Demandes de devis'],
+  ['demandes', 'Nouvelles opportunités'],
   ['devis', 'Devis'],
   ['factures', 'Factures et avoirs'],
   ['prepas', 'Bons de préparation (Prépa de commande)'],
