@@ -5230,3 +5230,22 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bx-rf input[type=search], .bx-rf select { width: auto; margin: 0; }
 .bx-rf select { flex: 0 1 260px; }
 .bx-rf .chk { white-space: nowrap; }
+
+/* 📊 Tableau des lieux (Jean-Luc 2026-12-09) : reprend le tableau du stock (.stk-tb) */
+.lt-tb { min-width: 2300px; }
+.lt-tb .lt-st { min-width: 118px; } .lt-tb .lt-eur { width: 110px; } .lt-tb .lt-px { min-width: 190px; } .lt-tb .lt-n { width: 78px; }
+.lt-tb .lt-ty { min-width: 160px; } .lt-tb .lt-dp { min-width: 160px; } .lt-tb .lt-vi { min-width: 140px; } .lt-tb .lt-cp { width: 80px; } .lt-tb .lt-ad { min-width: 200px; }
+.lt-tb .lt-lg { min-width: 170px; max-width: 230px; } .lt-tb .lt-desc { min-width: 240px; }
+.lt-tb .lt-pd { display: block; font-size: .72rem; color: #6b6355; margin-top: 2px; white-space: nowrap; }
+.lt-tb td.stk-tb-vide .lt-pd { color: #b3261e; font-weight: 600; }
+.lt-tb tr.lt-masque td { color: #8a8478; }
+.lt-tb .lt-long { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #d9d1c1; border-radius: 6px; padding: 6px 8px; min-height: 36px; font: inherit; font-size: .82rem; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+.lt-tb .lt-long:hover { border-color: var(--or, #b8913a); background: #fffaf0; }
+.lt-tb .lt-long i { color: #9a9182; }
+.lt-tb .lt-act { white-space: nowrap; } .lt-tb .lt-act .btn { margin-right: 4px; padding: 6px 10px; }
+.lt-tb .lt-act [data-ltok]:not([disabled]) { background: #1f4d36; color: #fff; }
+.lt-dlg { width: min(760px, 94vw); border: none; border-radius: 14px; padding: 18px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.3); background: #fffdf8; }
+.lt-dlg::backdrop { background: rgba(20,30,25,.45); }
+.lt-dlg h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.lt-dlg textarea { width: 100%; font: inherit; padding: 10px; border: 1.5px solid #cfc6b4; border-radius: 8px; background: #fff; }
+.lt-dlg .ev-lieu { max-height: 55vh; overflow: auto; }
