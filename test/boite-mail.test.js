@@ -197,5 +197,28 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.equal(lgm.total, 1);
     const tgm = await attendre(lgm.liste[0].id);
     assert.equal(tgm.messages[0].pj[0].nom, 'menu.txt'); assert.equal(tgm.messages[0].pj[0].taille, 2);
+
+    /* 10) « 🗑 Supprimés » : l'équipe ne voit plus, l'Administrateur voit qui a supprimé quoi et peut restaurer */
+    assert.equal((await call('/api/admin/boite/lot', { method: 'POST', body: { ids: [tgm.id], quoi: 'supprimer' } })).j.n, 1);
+    assert.equal((await call('/api/admin/boite?q=' + encodeURIComponent('Essai script Gmail'))).j.total, 0, 'disparu de la boîte');
+    assert.equal((await call('/api/admin/demandes/' + t1.demandeId, { method: 'DELETE' })).status, 200);
+    let sp = (await call('/api/admin/actions/supprimes')).j;
+    const spT = sp.liste.find(x => x.type === 'ticket' && x.cle === tgm.id), spD = sp.liste.find(x => x.coll === 'demandes');
+    assert.ok(spT && spT.par && spT.le, JSON.stringify(sp.liste[0]));
+    assert.ok(spD && /R-/.test(spD.titre) && spD.par, JSON.stringify(spD));
+    assert.equal((await call('/api/admin/actions/supprimes/restaurer', { method: 'POST', body: { type: 'ticket', cle: tgm.id } })).status, 200);
+    assert.equal((await call('/api/admin/actions/supprimes/restaurer', { method: 'POST', body: { type: 'corbeille', cle: spD.cle } })).status, 200);
+    assert.equal((await call('/api/admin/demandes/' + t1.demandeId)).status, 200, 'demande restaurée');
+    assert.equal((await call('/api/admin/boite?q=' + encodeURIComponent('Essai script Gmail'))).j.total, 1, 'e-mail restauré');
+    sp = (await call('/api/admin/actions/supprimes')).j;
+    assert.ok(!sp.liste.some(x => x.cle === tgm.id || x.cle === spD.cle), 'plus dans la liste une fois restaurés');
+
+    /* 11) clôturé : disparaît de « Toute la boîte », visible avec « Voir les clôturés » ; en suspens en haut */
+    await call('/api/admin/boite/' + tgm.id + '/action', { method: 'POST', body: { quoi: 'statut', valeur: 'cloture' } });
+    const ouv = (await call('/api/admin/boite?par=100')).j;
+    assert.ok(!ouv.liste.some(x => x.id === tgm.id), 'clôturé masqué');
+    assert.ok(ouv.compteurs.clotures >= 1);
+    assert.ok(ouv.liste.findIndex(x => !x.suspens) === -1 || ouv.liste.slice(ouv.liste.findIndex(x => !x.suspens)).every(x => !x.suspens), 'en suspens en haut');
+    assert.ok((await call('/api/admin/boite?seg=cloture&par=100')).j.liste.some(x => x.id === tgm.id));
   } finally { srv.close(); }
 });
