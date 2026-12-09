@@ -204,6 +204,13 @@ tr.new td:first-child { box-shadow: inset 3px 0 var(--or); font-weight: 600; }
 #dirty { color: var(--orange); font-size: .85rem; }
 .histo { list-style: none; padding: 0; margin: 12px 0 0; font-size: .83rem; color: var(--gris); border-left: 2px solid var(--ligne); }
 .histo li { padding: 3px 0 3px 12px; position: relative; }
+.dv-autres > summary { list-style: none; cursor: pointer; display: inline-block; margin-top: 8px; padding: 5px 14px; border: 1px solid var(--or); border-radius: 999px; font-size: .8rem; font-weight: 600; color: var(--vert, #1f3a2e); background: #fffdf7; }
+.dv-autres > summary::-webkit-details-marker { display: none; }
+.dv-autres > summary .fermer, .dv-autres[open] > summary .ouvrir { display: none; }
+.dv-autres[open] > summary .fermer { display: inline; }
+.dv-autres[open] { display: flex; flex-direction: column; align-items: flex-start; }
+.dv-autres[open] > summary { order: 2; }
+.dv-autres > .histo { margin-top: 0; align-self: stretch; }
 .histo li::before { content: ''; position: absolute; left: -5px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--or); }
 .wide { flex: 1; min-width: 240px; }
 @media (max-width: 700px) {
