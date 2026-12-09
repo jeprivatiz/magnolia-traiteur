@@ -27,7 +27,8 @@ test('recherche multicritère de la page Lieux', async () => {
     assert.equal(nb(grands), visibles.filter(l => l.departement === '75' && l.capacite >= 150).length);
     assert.ok(nb(grands) > 0 && nb(grands) < visibles.length);
     const mot = await (await fetch(base + '/lieux?q=montmartre')).text();
-    assert.equal(nb(mot), 1);
+    assert.equal(nb(mot), visibles.filter(l => /montmartre/i.test([l.nom, l.description, l.ville, ...(l.equipements || [])].join(' '))).length);
+    assert.match(mot, /href="\/lieux\/le-loft-montmartre"/);
     const rien = await (await fetch(base + '/lieux?q=zzzz')).text();
     assert.equal(nb(rien), 0); assert.match(rien, /Aucun lieu/);
   } finally { srv.close(); }

@@ -83,13 +83,15 @@ function lieuxProposes(lieux, { invites = 0, cp = '', departement = '' } = {}, n
 }
 const lieuTexte = (l, site) => `${l.nom}${l.ville ? ' (' + l.ville + ')' : ''}${+l.capacite ? ', jusqu’à ' + l.capacite + ' personnes' : ''}${prixLieuCents(l) ? ', ' + String(l.prixTexte || '').trim() : ', tarif sur demande'}${site ? ' : ' + site + '/lieux/' + l.slug : ''}`;
 
-/* tarif d'un lieu : « 1 500 € » → 150000 ; « Sur devis » → null */
+/* tarif HT d'un lieu : « 1 500 € » → 150000 ; « 2 388 € TTC » → 199000 ; « Sur devis » → null */
 function prixLieuCents(l) {
   if (+l?.prixCents > 0) return Math.round(+l.prixCents);
   const m = /(\d[\d\s  .]*)(?:,(\d{1,2}))?\s*€/.exec(String(l?.prixTexte || ''));
   if (!m) return null;
   const n = +m[1].replace(/[\s  .]/g, '');
-  return n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null;
+  const c = n > 0 ? n * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0) : null;
+  /* « À partir de 2 388 € TTC » (lieux de l'ancien site) : le devis attend un prix HT, TVA des lieux 20 % */
+  return c && /TTC/i.test(l.prixTexte) ? Math.round(c / 1.2) : c;
 }
 
 /* ---------- l'IA lit l'e-mail ---------- */
