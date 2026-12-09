@@ -5196,3 +5196,11 @@ tr.ln-alerte input, tr.ln-alerte select { border-color: #e3a0a0; }
 .sp-voir dt { font-weight: 600; color: var(--muted, #666); }
 .sp-voir dd { margin: 0; word-break: break-word; }
 .sp-voir-l { max-height: 40vh; overflow: auto; margin: 8px 0; }
+
+/* photo du stock en grand (Jean-Luc 2026-12-09) */
+.stk-img:not(.stk-img-vide),[class*="stk-"] img{cursor:zoom-in}
+.stk-zoom{position:fixed;inset:0;z-index:10000;background:rgba(10,20,14,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(3rem,env(safe-area-inset-top)) .6rem max(1rem,env(safe-area-inset-bottom));cursor:zoom-out}
+.stk-zoom img{max-width:100%;max-height:calc(100% - 2.5rem);object-fit:contain;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5);background:#fff;cursor:default}
+.stk-zoom p{color:#f5efe0;margin:.6rem 0 0;font-size:1rem;text-align:center}
+.stk-zoom-x{position:absolute;top:max(.6rem,env(safe-area-inset-top));right:.6rem;width:46px;height:46px;border-radius:50%;border:0;background:#f5efe0;color:#173d27;font-size:1.4rem;font-weight:700;cursor:pointer}
+html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}

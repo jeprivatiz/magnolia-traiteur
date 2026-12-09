@@ -541,7 +541,7 @@ function lireDictee(r = {}, { articles = [], emplacements = EMPLACEMENTS, fourni
 }
 
 /* « dans le Frigo 4 », « au Local 2 · Étagère 10 », « sur l'Étagère 3 », « dans la Cave » */
-const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congel|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à : ' + e; };
+const aOuDans = e => { const n = cle(e); return /^(etagere|rayon|palette)/.test(n) ? 'sur l’' + e : /^(local|stockage|camion|frigo|congel|bac|carton)/.test(n) ? (/^(local)/.test(n) ? 'au ' : 'dans le ') + e : /^(piece|cave|chambre|reserve)/.test(n) ? 'dans la ' + e : 'à « ' + e + ' »'; };
 
 /* Salé / sucré par l'IA (Jean-Luc 2026-12-07 : baklavas, canelés, petits fours classés salés) : la liste de mots ne connaît pas tout,
    l'IA classe d'après le nom (et la marque) ; le choix fait à la main gagne toujours */
@@ -591,7 +591,7 @@ function repondre(q = {}, lignes = [], sansRepli = false) {
     return { texte: `Il n’y a rien en stock${titre.length ? ' pour ' + titre.join(', ') : ''}.`, lignes: [] };
   }
   /* « où est le sel ? » : la réponse commence par l'endroit */
-  if (q.article && !q.emplacement && L.length <= 3) return { texte: L.map(l => { const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0); return `${l.nom} : ${E.length ? E.map(([e, n]) => `${aOuDans(e)} (${qteTxt(n, l.unite)})`).join(', et ') : 'plus rien en stock'}${l.chezClients ? `, et ${nb(l.chezClients)} chez les clients` : ''}${l.reserve ? `, dont ${nb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''} pour des commandes` : ''}`; }).join('. ') + '.', lignes: L.map(l => l.id) };
+  if (q.article && !q.emplacement && L.length <= 3) return { texte: L.map(l => { const E = Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0); return `${l.nom} : ${E.length ? E.map(([e, n]) => e === NON_RANGE ? `${qteTxt(n, l.unite)}, endroit pas encore noté` : `${aOuDans(e)} (${qteTxt(n, l.unite)})`).join(', et ') : 'plus rien en stock'}${l.chezClients ? `, et ${nb(l.chezClients)} chez les clients` : ''}${l.reserve ? `, dont ${nb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''} pour des commandes` : ''}`; }).join('. ') + '.', lignes: L.map(l => l.id) };
   const un = l => `${qteTxt(l.ici ?? l.enStock, l.unite)} ${l.nom}${l.ici == null && Object.keys(l.parEmpl || {}).length ? ' (' + Object.entries(l.parEmpl).map(([e, n]) => `${nb(n)} ${e}`).join(', ') + ')' : ''}${l.reserve ? `, dont ${nb(l.reserve)} réservé${l.reserve > 1 ? 's' : ''}` : ''}`;
   const top = L.slice(0, 6).map(un);
   return { texte: (L.length === 1 ? 'En stock : ' : `${L.length} articles : `) + top.join(' ; ') + (L.length > 6 ? ` ; et ${L.length - 6} autres.` : '.'), lignes: L.map(l => l.id) };
