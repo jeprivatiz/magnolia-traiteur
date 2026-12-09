@@ -1,0 +1,214 @@
+{
+ "category": {
+  "name": "Catégories",
+  "slug": "category",
+  "description": "",
+  "types": [
+   "post",
+   "lieu"
+  ],
+  "hierarchical": true,
+  "rest_base": "categories",
+  "rest_namespace": "wp/v2",
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/categories"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ "post_tag": {
+  "name": "Étiquettes",
+  "slug": "post_tag",
+  "description": "",
+  "types": [
+   "post",
+   "lieu"
+  ],
+  "hierarchical": false,
+  "rest_base": "tags",
+  "rest_namespace": "wp/v2",
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ "nav_menu": {
+  "name": "Menus de navigation",
+  "slug": "nav_menu",
+  "description": "",
+  "types": [
+   "nav_menu_item"
+  ],
+  "hierarchical": false,
+  "rest_base": "menus",
+  "rest_namespace": "wp/v2",
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/menus"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ "wp_pattern_category": {
+  "name": "Catégories de compositions",
+  "slug": "wp_pattern_category",
+  "description": "",
+  "types": [
+   "wp_block"
+  ],
+  "hierarchical": false,
+  "rest_base": "wp_pattern_category",
+  "rest_namespace": "wp/v2",
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/wp_pattern_category"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ "localisation": {
+  "name": "Localisations",
+  "slug": "localisation",
+  "description": "",
+  "types": [
+   "lieu"
+  ],
+  "hierarchical": true,
+  "rest_base": "localisation",
+  "rest_namespace": null,
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/localisation"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ "evenement": {
+  "name": "Types d&#039;évènement",
+  "slug": "evenement",
+  "description": "",
+  "types": [
+   "lieu"
+  ],
+  "hierarchical": true,
+  "rest_base": "evenement",
+  "rest_namespace": null,
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/evenement"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ "criteres": {
+  "name": "Critères",
+  "slug": "criteres",
+  "description": "",
+  "types": [
+   "lieu"
+  ],
+  "hierarchical": true,
+  "rest_base": "criteres",
+  "rest_namespace": null,
+  "_links": {
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies"
+    }
+   ],
+   "wp:items": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/criteres"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,3620 @@
+[
+ {
+  "id": 104,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/afterwork/",
+  "name": "Afterwork",
+  "slug": "afterwork",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Afterwork - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Afterwork - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/afterwork\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/afterwork\\/\",\"name\":\"Archives des Afterwork - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/afterwork\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/afterwork\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Afterwork\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Afterwork - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Afterwork - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/afterwork/",
+      "url": "https://www.magnoliatraiteur.fr/tag/afterwork/",
+      "name": "Archives des Afterwork - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/afterwork/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/afterwork/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Afterwork"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/104",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=104"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=104"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 103,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/anniversaire/",
+  "name": "Anniversaire",
+  "slug": "anniversaire",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Anniversaire - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Anniversaire - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/anniversaire\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/anniversaire\\/\",\"name\":\"Archives des Anniversaire - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/anniversaire\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/anniversaire\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Anniversaire\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Anniversaire - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Anniversaire - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/anniversaire/",
+      "url": "https://www.magnoliatraiteur.fr/tag/anniversaire/",
+      "name": "Archives des Anniversaire - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/anniversaire/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/anniversaire/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Anniversaire"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/103",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=103"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=103"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 135,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/apres-2h-ok/",
+  "name": "après-2h-ok",
+  "slug": "apres-2h-ok",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des après-2h-ok - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des après-2h-ok - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/apres-2h-ok\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/apres-2h-ok\\/\",\"name\":\"Archives des après-2h-ok - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/apres-2h-ok\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/apres-2h-ok\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"après-2h-ok\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des après-2h-ok - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des après-2h-ok - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/apres-2h-ok/",
+      "url": "https://www.magnoliatraiteur.fr/tag/apres-2h-ok/",
+      "name": "Archives des après-2h-ok - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/apres-2h-ok/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/apres-2h-ok/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "après-2h-ok"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/135",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=135"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=135"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 105,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/baby-shower/",
+  "name": "Baby-Shower",
+  "slug": "baby-shower",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Baby-Shower - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Baby-Shower - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/baby-shower\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/baby-shower\\/\",\"name\":\"Archives des Baby-Shower - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/baby-shower\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/baby-shower\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Baby-Shower\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Baby-Shower - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Baby-Shower - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/baby-shower/",
+      "url": "https://www.magnoliatraiteur.fr/tag/baby-shower/",
+      "name": "Archives des Baby-Shower - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/baby-shower/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/baby-shower/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Baby-Shower"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/105",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=105"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=105"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 106,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/bapteme/",
+  "name": "Baptême",
+  "slug": "bapteme",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Baptême - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Baptême - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bapteme\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bapteme\\/\",\"name\":\"Archives des Baptême - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bapteme\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bapteme\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Baptême\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Baptême - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Baptême - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/bapteme/",
+      "url": "https://www.magnoliatraiteur.fr/tag/bapteme/",
+      "name": "Archives des Baptême - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/bapteme/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/bapteme/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Baptême"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/106",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=106"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=106"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 107,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/bat-et-bar-mitzvah/",
+  "name": "Bat et Bar Mitzvah",
+  "slug": "bat-et-bar-mitzvah",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Bat et Bar Mitzvah - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Bat et Bar Mitzvah - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bat-et-bar-mitzvah\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bat-et-bar-mitzvah\\/\",\"name\":\"Archives des Bat et Bar Mitzvah - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bat-et-bar-mitzvah\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/bat-et-bar-mitzvah\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Bat et Bar Mitzvah\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Bat et Bar Mitzvah - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Bat et Bar Mitzvah - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/bat-et-bar-mitzvah/",
+      "url": "https://www.magnoliatraiteur.fr/tag/bat-et-bar-mitzvah/",
+      "name": "Archives des Bat et Bar Mitzvah - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/bat-et-bar-mitzvah/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/bat-et-bar-mitzvah/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Bat et Bar Mitzvah"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/107",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=107"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=107"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 108,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/cocktail/",
+  "name": "Cocktail",
+  "slug": "cocktail",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Cocktail - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Cocktail - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/cocktail\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/cocktail\\/\",\"name\":\"Archives des Cocktail - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/cocktail\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/cocktail\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Cocktail\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Cocktail - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Cocktail - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/cocktail/",
+      "url": "https://www.magnoliatraiteur.fr/tag/cocktail/",
+      "name": "Archives des Cocktail - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/cocktail/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/cocktail/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Cocktail"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/108",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=108"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=108"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 110,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/evg/",
+  "name": "EVG",
+  "slug": "evg",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des EVG - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des EVG - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evg\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evg\\/\",\"name\":\"Archives des EVG - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evg\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evg\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"EVG\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des EVG - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des EVG - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/evg/",
+      "url": "https://www.magnoliatraiteur.fr/tag/evg/",
+      "name": "Archives des EVG - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/evg/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/evg/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "EVG"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/110",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=110"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=110"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 109,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/evjf/",
+  "name": "EVJF",
+  "slug": "evjf",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des EVJF - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des EVJF - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evjf\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evjf\\/\",\"name\":\"Archives des EVJF - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evjf\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/evjf\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"EVJF\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des EVJF - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des EVJF - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/evjf/",
+      "url": "https://www.magnoliatraiteur.fr/tag/evjf/",
+      "name": "Archives des EVJF - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/evjf/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/evjf/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "EVJF"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/109",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=109"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=109"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 111,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/fete-de-noel/",
+  "name": "Fête de Noël",
+  "slug": "fete-de-noel",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Fête de Noël - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Fête de Noël - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-de-noel\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-de-noel\\/\",\"name\":\"Archives des Fête de Noël - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-de-noel\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-de-noel\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Fête de Noël\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Fête de Noël - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Fête de Noël - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/fete-de-noel/",
+      "url": "https://www.magnoliatraiteur.fr/tag/fete-de-noel/",
+      "name": "Archives des Fête de Noël - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/fete-de-noel/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/fete-de-noel/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Fête de Noël"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/111",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=111"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=111"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 112,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/fete-religieuse/",
+  "name": "Fête religieuse",
+  "slug": "fete-religieuse",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Fête religieuse - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Fête religieuse - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-religieuse\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-religieuse\\/\",\"name\":\"Archives des Fête religieuse - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-religieuse\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fete-religieuse\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Fête religieuse\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Fête religieuse - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Fête religieuse - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/fete-religieuse/",
+      "url": "https://www.magnoliatraiteur.fr/tag/fete-religieuse/",
+      "name": "Archives des Fête religieuse - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/fete-religieuse/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/fete-religieuse/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Fête religieuse"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/112",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=112"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=112"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 113,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/fiancailles/",
+  "name": "Fiançailles",
+  "slug": "fiancailles",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Fiançailles - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Fiançailles - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fiancailles\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fiancailles\\/\",\"name\":\"Archives des Fiançailles - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fiancailles\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/fiancailles\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Fiançailles\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Fiançailles - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Fiançailles - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/fiancailles/",
+      "url": "https://www.magnoliatraiteur.fr/tag/fiancailles/",
+      "name": "Archives des Fiançailles - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/fiancailles/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/fiancailles/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Fiançailles"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/113",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=113"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=113"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 114,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/jour-de-lan/",
+  "name": "Jour de l'an",
+  "slug": "jour-de-lan",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Jour de l&#039;an - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Jour de l&#039;an - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/jour-de-lan\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/jour-de-lan\\/\",\"name\":\"Archives des Jour de l'an - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/jour-de-lan\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/jour-de-lan\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Jour de l'an\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Jour de l'an - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Jour de l'an - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/jour-de-lan/",
+      "url": "https://www.magnoliatraiteur.fr/tag/jour-de-lan/",
+      "name": "Archives des Jour de l'an - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/jour-de-lan/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/jour-de-lan/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Jour de l'an"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/114",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=114"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=114"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 115,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/mariage/",
+  "name": "Mariage",
+  "slug": "mariage",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Mariage - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Mariage - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mariage\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mariage\\/\",\"name\":\"Archives des Mariage - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mariage\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mariage\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Mariage\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Mariage - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Mariage - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/mariage/",
+      "url": "https://www.magnoliatraiteur.fr/tag/mariage/",
+      "name": "Archives des Mariage - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/mariage/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/mariage/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Mariage"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/115",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=115"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=115"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 136,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/materiel-de-projection/",
+  "name": "matèriel de projection",
+  "slug": "materiel-de-projection",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des matèriel de projection - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des matèriel de projection - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/materiel-de-projection\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/materiel-de-projection\\/\",\"name\":\"Archives des matèriel de projection - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/materiel-de-projection\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/materiel-de-projection\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"matèriel de projection\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des matèriel de projection - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des matèriel de projection - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/materiel-de-projection/",
+      "url": "https://www.magnoliatraiteur.fr/tag/materiel-de-projection/",
+      "name": "Archives des matèriel de projection - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/materiel-de-projection/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/materiel-de-projection/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "matèriel de projection"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/136",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=136"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=136"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 102,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/mon-tag/",
+  "name": "Mon Tag",
+  "slug": "mon-tag",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Mon Tag - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Mon Tag - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mon-tag\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mon-tag\\/\",\"name\":\"Archives des Mon Tag - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mon-tag\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/mon-tag\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Mon Tag\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Mon Tag - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Mon Tag - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/mon-tag/",
+      "url": "https://www.magnoliatraiteur.fr/tag/mon-tag/",
+      "name": "Archives des Mon Tag - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/mon-tag/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/mon-tag/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Mon Tag"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/102",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=102"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=102"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 116,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/pacs/",
+  "name": "Pacs",
+  "slug": "pacs",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Pacs - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Pacs - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pacs\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pacs\\/\",\"name\":\"Archives des Pacs - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pacs\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pacs\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Pacs\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Pacs - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Pacs - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/pacs/",
+      "url": "https://www.magnoliatraiteur.fr/tag/pacs/",
+      "name": "Archives des Pacs - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/pacs/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/pacs/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Pacs"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/116",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=116"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=116"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 117,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/pot-de-depart/",
+  "name": "Pot de départ",
+  "slug": "pot-de-depart",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Pot de départ - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Pot de départ - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pot-de-depart\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pot-de-depart\\/\",\"name\":\"Archives des Pot de départ - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pot-de-depart\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/pot-de-depart\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Pot de départ\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Pot de départ - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Pot de départ - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/pot-de-depart/",
+      "url": "https://www.magnoliatraiteur.fr/tag/pot-de-depart/",
+      "name": "Archives des Pot de départ - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/pot-de-depart/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/pot-de-depart/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Pot de départ"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/117",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=117"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=117"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 118,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/rallye/",
+  "name": "Rallye",
+  "slug": "rallye",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Rallye - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Rallye - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/rallye\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/rallye\\/\",\"name\":\"Archives des Rallye - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/rallye\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/rallye\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Rallye\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Rallye - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Rallye - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/rallye/",
+      "url": "https://www.magnoliatraiteur.fr/tag/rallye/",
+      "name": "Archives des Rallye - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/rallye/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/rallye/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Rallye"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/118",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=118"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=118"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 119,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/reception-entre-amis/",
+  "name": "Réception entre amis",
+  "slug": "reception-entre-amis",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Réception entre amis - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Réception entre amis - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reception-entre-amis\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reception-entre-amis\\/\",\"name\":\"Archives des Réception entre amis - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reception-entre-amis\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reception-entre-amis\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Réception entre amis\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Réception entre amis - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Réception entre amis - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/reception-entre-amis/",
+      "url": "https://www.magnoliatraiteur.fr/tag/reception-entre-amis/",
+      "name": "Archives des Réception entre amis - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/reception-entre-amis/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/reception-entre-amis/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Réception entre amis"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/119",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=119"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=119"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 120,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/representation-de-theatre/",
+  "name": "Représentation de thêatre",
+  "slug": "representation-de-theatre",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Représentation de thêatre - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Représentation de thêatre - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/representation-de-theatre\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/representation-de-theatre\\/\",\"name\":\"Archives des Représentation de thêatre - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/representation-de-theatre\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/representation-de-theatre\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Représentation de thêatre\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Représentation de thêatre - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Représentation de thêatre - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/representation-de-theatre/",
+      "url": "https://www.magnoliatraiteur.fr/tag/representation-de-theatre/",
+      "name": "Archives des Représentation de thêatre - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/representation-de-theatre/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/representation-de-theatre/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Représentation de thêatre"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/120",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=120"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=120"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 121,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/reunion-de-famille/",
+  "name": "Réunion de famille",
+  "slug": "reunion-de-famille",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Réunion de famille - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Réunion de famille - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reunion-de-famille\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reunion-de-famille\\/\",\"name\":\"Archives des Réunion de famille - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reunion-de-famille\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/reunion-de-famille\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Réunion de famille\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Réunion de famille - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Réunion de famille - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/reunion-de-famille/",
+      "url": "https://www.magnoliatraiteur.fr/tag/reunion-de-famille/",
+      "name": "Archives des Réunion de famille - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/reunion-de-famille/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/reunion-de-famille/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Réunion de famille"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/121",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=121"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=121"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 122,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/soiree-a-theme/",
+  "name": "Soirée à thème",
+  "slug": "soiree-a-theme",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Soirée à thème - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Soirée à thème - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-a-theme\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-a-theme\\/\",\"name\":\"Archives des Soirée à thème - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-a-theme\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-a-theme\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Soirée à thème\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Soirée à thème - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Soirée à thème - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/soiree-a-theme/",
+      "url": "https://www.magnoliatraiteur.fr/tag/soiree-a-theme/",
+      "name": "Archives des Soirée à thème - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/soiree-a-theme/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/soiree-a-theme/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Soirée à thème"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/122",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=122"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=122"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 123,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/soiree-etudiante/",
+  "name": "Soirée étudiante",
+  "slug": "soiree-etudiante",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Soirée étudiante - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Soirée étudiante - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-etudiante\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-etudiante\\/\",\"name\":\"Archives des Soirée étudiante - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-etudiante\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/soiree-etudiante\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Soirée étudiante\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Soirée étudiante - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Soirée étudiante - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/soiree-etudiante/",
+      "url": "https://www.magnoliatraiteur.fr/tag/soiree-etudiante/",
+      "name": "Archives des Soirée étudiante - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/soiree-etudiante/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/soiree-etudiante/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Soirée étudiante"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/123",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=123"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=123"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 125,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/spectacle/",
+  "name": "Spectacle",
+  "slug": "spectacle",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Spectacle - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Spectacle - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/spectacle\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/spectacle\\/\",\"name\":\"Archives des Spectacle - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/spectacle\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/spectacle\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Spectacle\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Spectacle - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Spectacle - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/spectacle/",
+      "url": "https://www.magnoliatraiteur.fr/tag/spectacle/",
+      "name": "Archives des Spectacle - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/spectacle/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/spectacle/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Spectacle"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/125",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=125"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=125"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 124,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/speed-dating/",
+  "name": "Speed-dating",
+  "slug": "speed-dating",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des Speed-dating - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des Speed-dating - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/speed-dating\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/speed-dating\\/\",\"name\":\"Archives des Speed-dating - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/speed-dating\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/speed-dating\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Speed-dating\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des Speed-dating - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des Speed-dating - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/speed-dating/",
+      "url": "https://www.magnoliatraiteur.fr/tag/speed-dating/",
+      "name": "Archives des Speed-dating - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/speed-dating/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/speed-dating/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Speed-dating"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/124",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=124"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=124"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ },
+ {
+  "id": 137,
+  "count": 0,
+  "description": "",
+  "link": "https://www.magnoliatraiteur.fr/tag/traiteur-libre/",
+  "name": "traiteur libre",
+  "slug": "traiteur-libre",
+  "taxonomy": "post_tag",
+  "meta": [],
+  "yoast_head": "<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ -->\n<title>Archives des traiteur libre - MAGNOLIA TRAITEUR</title>\n<meta name=\"robots\" content=\"noindex, follow\" />\n<meta name=\"twitter:card\" content=\"summary_large_image\" />\n<meta name=\"twitter:title\" content=\"Archives des traiteur libre - MAGNOLIA TRAITEUR\" />\n<script type=\"application/ld+json\" class=\"yoast-schema-graph\">{\"@context\":\"https:\\/\\/schema.org\",\"@graph\":[{\"@type\":\"CollectionPage\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/traiteur-libre\\/\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/traiteur-libre\\/\",\"name\":\"Archives des traiteur libre - MAGNOLIA TRAITEUR\",\"isPartOf\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\"},\"breadcrumb\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/traiteur-libre\\/#breadcrumb\"},\"inLanguage\":\"fr-FR\"},{\"@type\":\"BreadcrumbList\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/tag\\/traiteur-libre\\/#breadcrumb\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Accueil\",\"item\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"traiteur libre\"}]},{\"@type\":\"WebSite\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#website\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"name\":\"MAGNOLIA TRAITEUR\",\"description\":\"Trouver un lieu devient facile\",\"publisher\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\"},\"potentialAction\":[{\"@type\":\"SearchAction\",\"target\":{\"@type\":\"EntryPoint\",\"urlTemplate\":\"https:\\/\\/www.magnoliatraiteur.fr\\/?s={search_term_string}\"},\"query-input\":{\"@type\":\"PropertyValueSpecification\",\"valueRequired\":true,\"valueName\":\"search_term_string\"}}],\"inLanguage\":\"fr-FR\"},{\"@type\":\"Organization\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#organization\",\"name\":\"MAGNOLIA TRAITEUR\",\"url\":\"https:\\/\\/www.magnoliatraiteur.fr\\/\",\"logo\":{\"@type\":\"ImageObject\",\"inLanguage\":\"fr-FR\",\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\",\"url\":\"\",\"contentUrl\":\"\",\"caption\":\"MAGNOLIA TRAITEUR\"},\"image\":{\"@id\":\"https:\\/\\/www.magnoliatraiteur.fr\\/#\\/schema\\/logo\\/image\\/\"}}]}</script>\n<!-- / Yoast SEO plugin. -->",
+  "yoast_head_json": {
+   "title": "Archives des traiteur libre - MAGNOLIA TRAITEUR",
+   "robots": {
+    "index": "noindex",
+    "follow": "follow"
+   },
+   "twitter_card": "summary_large_image",
+   "twitter_title": "Archives des traiteur libre - MAGNOLIA TRAITEUR",
+   "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+     {
+      "@type": "CollectionPage",
+      "@id": "https://www.magnoliatraiteur.fr/tag/traiteur-libre/",
+      "url": "https://www.magnoliatraiteur.fr/tag/traiteur-libre/",
+      "name": "Archives des traiteur libre - MAGNOLIA TRAITEUR",
+      "isPartOf": {
+       "@id": "https://www.magnoliatraiteur.fr/#website"
+      },
+      "breadcrumb": {
+       "@id": "https://www.magnoliatraiteur.fr/tag/traiteur-libre/#breadcrumb"
+      },
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.magnoliatraiteur.fr/tag/traiteur-libre/#breadcrumb",
+      "itemListElement": [
+       {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://www.magnoliatraiteur.fr/"
+       },
+       {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "traiteur libre"
+       }
+      ]
+     },
+     {
+      "@type": "WebSite",
+      "@id": "https://www.magnoliatraiteur.fr/#website",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "name": "MAGNOLIA TRAITEUR",
+      "description": "Trouver un lieu devient facile",
+      "publisher": {
+       "@id": "https://www.magnoliatraiteur.fr/#organization"
+      },
+      "potentialAction": [
+       {
+        "@type": "SearchAction",
+        "target": {
+         "@type": "EntryPoint",
+         "urlTemplate": "https://www.magnoliatraiteur.fr/?s={search_term_string}"
+        },
+        "query-input": {
+         "@type": "PropertyValueSpecification",
+         "valueRequired": true,
+         "valueName": "search_term_string"
+        }
+       }
+      ],
+      "inLanguage": "fr-FR"
+     },
+     {
+      "@type": "Organization",
+      "@id": "https://www.magnoliatraiteur.fr/#organization",
+      "name": "MAGNOLIA TRAITEUR",
+      "url": "https://www.magnoliatraiteur.fr/",
+      "logo": {
+       "@type": "ImageObject",
+       "inLanguage": "fr-FR",
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/",
+       "url": "",
+       "contentUrl": "",
+       "caption": "MAGNOLIA TRAITEUR"
+      },
+      "image": {
+       "@id": "https://www.magnoliatraiteur.fr/#/schema/logo/image/"
+      }
+     }
+    ]
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags/137",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/tags"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/taxonomies/post_tag"
+    }
+   ],
+   "wp:post_type": [
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/posts?tags=137"
+    },
+    {
+     "href": "https://www.magnoliatraiteur.fr/wp-json/wp/v2/lieu?tags=137"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  }
+ }
+]
