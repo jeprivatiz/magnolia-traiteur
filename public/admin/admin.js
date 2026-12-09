@@ -11027,6 +11027,27 @@
     const L = stkPlaces(a).filter((_, i) => i !== +b.dataset.stkPlaceX);
     try { await stkPlacesMaj(w, L, 'Photo retirée.'); } catch (er) { toast(er.message || 'Erreur.', true); }
   });
+  /* photo touchée = affichée en grand (Jean-Luc 2026-12-09 : « on a du mal à voir où c'est ») ; fermer : toucher à côté, ✕ ou Échap.
+     Partout dans la Gestion des stocks (et l'appli Stock), sauf une photo qui sert de bouton d'envoi (case avec choix de fichier). */
+  if (!window.__stkZoom) {
+    window.__stkZoom = true;
+    const fermer = () => { document.querySelector('.stk-zoom')?.remove(); document.documentElement.classList.remove('stk-zoom-ouvert'); };
+    document.addEventListener('click', e => {
+      const img = e.target.closest?.('img'); if (!img || !img.src || img.closest('.stk-zoom')) return;
+      if (!(img.classList.contains('stk-img') || img.closest('[class*="stk-"]'))) return;
+      const lab = img.closest('label'); if (lab && lab.querySelector('input[type=file]')) return;
+      if (img.closest('a[href]')) return;
+      e.preventDefault(); e.stopPropagation();
+      fermer();
+      const z = document.createElement('div'); z.className = 'stk-zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Photo en grand');
+      const alt = img.alt || img.closest('figure')?.querySelector('figcaption')?.textContent || '';
+      z.innerHTML = `<button type="button" class="stk-zoom-x" aria-label="Fermer">✕</button><img src="${esc(img.currentSrc || img.src)}" alt="${esc(alt)}">${alt ? `<p>${esc(alt)}</p>` : ''}`;
+      z.addEventListener('click', ev => { if (ev.target.tagName !== 'IMG') fermer(); });
+      document.body.appendChild(z); document.documentElement.classList.add('stk-zoom-ouvert');
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.stk-zoom')) fermer(); });
+    window.addEventListener('hashchange', fermer);
+  }
   const stkVignette = (photo, nom, cls = '') => photo ? `<img class="stk-img ${cls}" src="${esc(photo)}" alt="${esc(nom)}" loading="lazy">` : `<span class="stk-img stk-img-vide ${cls}" title="Pas encore de photo">📷</span>`;
   /* photo de facture : réduite à 1800 px (lisible par l'IA, ~300 Ko) */
   async function stkPhotoJpeg(file) {
