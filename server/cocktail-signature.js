@@ -1,0 +1,133 @@
+'use strict';
+/* Cocktail Signature Magnolia (Jean-Luc, 2026-12-09) : nouveau cocktail de la rubrique Cocktails & buffets français.
+   Sa dictée : « 20 pièces · 12 salées, cassolette, 2 mini-bouchées et 6 sucrées » ; cassolette au choix (risotto aux cèpes,
+   ratatouille, bœuf bourguignon-riz, risotto Saint-Jacques-crevettes sauce Chardonnay + 1 €/personne, poêlée champignons-asperges) ;
+   mini-bouchées = assortiment de 5 recettes, ou cassolette avec croustillant de homard ; 6 pièces sucrées.
+   Prix de vente 34,90 € TTC par personne, prix d'achat 22 € HT (stocké TTC, comme le back-office).
+   Nom : « Cocktail Traiteur Magnolia » jugé trop commun par Jean-Luc ; nom choisi par Claude : « Cocktail Signature Magnolia ».
+   - Froid / chaud : seulement ce qui est sûr (canapés, mini-clubs, wraps, brochettes = froid ; cassolettes = chaud).
+   - 10 personnes minimum (comme le Petit cocktail Magnolia), placé juste après le Grand Cocktail Magnolia.
+   - Photos : vraies photos déjà sur le site, sans texte ni logo.
+   - La formule de Gestion des plateaux n'est PAS créée (Jean-Luc la fait lui-même) ; la fiche y apparaît d'office (rubrique).
+   - Si une fiche vide du même nom existe (Gestion des plateaux › « Créer la formule »), elle est complétée ; une fiche avec un
+     prix n'est jamais réécrite. Une seule fois (_migr/cocktailSignature1). */
+
+const AL = require('./allergenes');
+const { ordreDans } = require('./catalogue');
+
+const SLUG = 'cocktail-signature-magnolia';
+const NOM = 'Cocktail Signature Magnolia';
+const R = 'cocktails-buffets';
+const PRIX = 3490;
+const ACHAT_HT = 2200;
+const MIN = 10;
+const SUP_RISOTTO_SJ = 100;
+
+const CASSOLETTES = [
+  ['risotto-cepes', 'Risotto aux cèpes', 0],
+  ['ratatouille', 'Ratatouille', 0],
+  ['bourguignon-riz', 'Bœuf bourguignon et riz', 0],
+  ['risotto-saint-jacques', 'Risotto Saint-Jacques et crevettes, sauce Chardonnay', SUP_RISOTTO_SJ],
+  ['poelee-champignons-asperges', 'Poêlée de champignons et asperges', 0],
+];
+const BOUCHEES = [
+  ['assortiment', '2 mini-bouchées (assortiment de 5 recettes)'],
+  ['cassolette-homard', 'Cassolette avec croustillant de homard'],
+];
+const RECETTES_BOUCHEES = 'champignon, ail et persil ; tartiflette ; saumon et aneth ; tomate, chèvre et basilic ; chou-fleur et brocoli';
+
+const PHOTOS = [
+  { src: '/site/c/cocktail7-photos/canapes-evasion.webp.webp', alt: 'Plateau de canapés de réception variés' },
+  { src: '/site/c/brochure/mini-brochettes-plateau.webp', alt: 'Mini-brochettes de saumon servies sur ardoise' },
+  { src: '/site/c/coffrets/plateau-mini-wraps.webp', alt: 'Mini-wraps garnis sur planche en bois' },
+  { src: '/site/c/coffrets/mini-clubs-buffet-olives-vertes.webp', alt: 'Mini-clubs sandwichs et olives vertes' },
+  { src: '/site/c/italien-buffets/risotto-champignons.webp', alt: 'Risotto aux champignons servi chaud' },
+  { src: '/site/c/cocktail7-photos/assortiment-sucre.webp.webp', alt: 'Assortiment de petits fours sucrés : éclairs, tartelettes, opéras' },
+  { src: '/site/c/bandeaux-lp/animations-sucrees-mignardises.webp', alt: 'Mignardises sucrées sur présentoir de buffet' },
+];
+
+const EXTRAIT = '20 pièces par personne : 12 pièces salées, une cassolette chaude au choix, 2 mini-bouchées et 6 pièces sucrées.';
+const PHRASE = 'Notre cocktail dînatoire le plus complet en rapport qualité-prix : des canapés et mini-pièces froides, une cassolette servie chaude et un final sucré.';
+const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+
+const SOUS_PHOTO = [
+  PHRASE,
+  '',
+  '**CE QUI EST COMPRIS (PAR PERSONNE)**',
+  '- **12 pièces salées (froides)** : canapés réception gourmands, saveurs d’évasion, saveurs régionales et saveurs végétariennes, mini-clubs, mini-wraps et brochettes.',
+  '- **1 cassolette chaude au choix** : risotto aux cèpes, ratatouille, bœuf bourguignon et riz, poêlée de champignons et asperges, ou risotto Saint-Jacques et crevettes sauce Chardonnay (+ 1 € par personne).',
+  `- **2 mini-bouchées** : assortiment de 5 recettes (${RECETTES_BOUCHEES}), ou à la place une cassolette avec croustillant de homard.`,
+  '- **6 pièces sucrées** : assortiment de macarons, douceurs pâtissières et petits fours.',
+  '',
+  '**INFOS CLÉS**',
+  `- **Tarif** : ${eur(PRIX)} TTC par personne, ${MIN} personnes minimum.`,
+  '- **Personnel et livraison** : en supplément.',
+];
+
+const SECTIONS = [
+  { titre: '12 pièces salées (froides)', note: null, apres: null, paragraphes: [], items: [
+    'Canapés réception gourmands',
+    'Canapés saveurs d’évasion',
+    'Canapés saveurs régionales',
+    'Canapés saveurs végétariennes',
+    'Mini-clubs, mini-wraps et brochettes',
+  ] },
+  { titre: '1 cassolette chaude au choix', note: null, apres: null, paragraphes: [], items: CASSOLETTES.map(([, l, s]) => s ? `${l} (+ ${eur(s)} par personne)` : l) },
+  { titre: '2 mini-bouchées', note: null, apres: null, paragraphes: [], items: [
+    `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}`,
+    'Ou, à la place : cassolette avec croustillant de homard',
+  ] },
+  { titre: '6 pièces sucrées', note: null, apres: null, paragraphes: [], items: ['Assortiment de macarons, douceurs pâtissières et petits fours'] },
+];
+
+function fiche(now) {
+  const f = {
+    id: SLUG, slug: SLUG, rubrique: R, autresRubriques: [],
+    titre: NOM, prixCents: PRIX, coutCents: Math.round(ACHAT_HT * 1.1), prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
+    extrait: EXTRAIT, description: [EXTRAIT],
+    seoTitre: 'Cocktail dînatoire 20 pièces avec cassolette | Magnolia Traiteur',
+    seoDescription: `Cocktail dînatoire de 20 pièces par personne : 12 salées, une cassolette chaude au choix, 2 mini-bouchées, 6 sucrées. ${eur(PRIX)} TTC/pers., dès ${MIN} personnes.`,
+    sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
+    photos: PHOTOS.map(p => ({ ...p })), video: null,
+    groupes: [
+      { id: 'cassolette', titre: 'Votre cassolette chaude', radio: true, liste: true, max: 1, exact: true, facultatif: false,
+        aide: 'Une cassolette par personne, servie chaude. Le risotto Saint-Jacques et crevettes est à + 1 € par personne.',
+        options: CASSOLETTES.map(([id, label, supCents]) => ({ id, label, supCents, coutCents: null })) },
+      { id: 'mini-bouchees', titre: 'Vos mini-bouchées', radio: true, liste: true, max: 1, exact: true, facultatif: false,
+        aide: `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}. Ou une cassolette avec croustillant de homard à la place.`,
+        options: BOUCHEES.map(([id, label]) => ({ id, label, supCents: 0, coutCents: null })) },
+    ],
+    variantes: [], sections: SECTIONS.map(s => ({ ...s, items: [...s.items] })), details: [],
+    regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: 'service', packs: true, notePrix: null },
+    statut: 'visible', maison: true, tva: 10, regime: '', aCompleter: false,
+    creeLe: now, createdAt: now, updatedAt: now,
+  };
+  /* allergènes d'après la composition (règle de prudence : dans le doute, on coche) */
+  f.allergenes = AL.allergenesProbables(f);
+  f.allergenesAuto = true;
+  return f;
+}
+
+async function creerCocktailSignature(store) {
+  if (await store.get('_migr/cocktailSignature1')) return false;
+  const now = new Date().toISOString();
+  const avant = await store.get('produits/' + SLUG);
+  let cree = false;
+  if (!avant || avant.prixCents == null) {
+    const f = fiche(now);
+    /* juste après le Grand Cocktail Magnolia dans l'ordre de la rubrique */
+    const grand = await store.get('produits/grand-cocktail-magnolia');
+    if (grand) f.ordres = { [R]: ordreDans(grand, R) + 0.5 };
+    if (avant) {
+      const deja = new Set(f.photos.map(x => x.src));
+      f.photos.push(...(avant.photos || []).filter(x => x?.src && !deja.has(x.src)));
+      Object.assign(f, { id: avant.id || SLUG, creeLe: avant.creeLe || avant.createdAt || now, ordres: { ...(avant.ordres || {}), ...(f.ordres || {}) } });
+    }
+    await store.set('produits/' + SLUG, f);
+    cree = true;
+  }
+  await store.set('_migr/cocktailSignature1', { at: now, cree, complete: !!avant });
+  return true;
+}
+
+module.exports = { SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, BOUCHEES, fiche, creerCocktailSignature };
