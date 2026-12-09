@@ -3697,7 +3697,7 @@ async function createApp(opts = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) r.push('date de l’événement manquante');
     else if ((Date.parse(e.date + 'T12:00:00') - Date.parse(now.slice(0, 10) + 'T12:00:00')) / 86400e3 < jours) r.push(`événement dans moins de ${jours} jours : disponibilité à vérifier`);
     if (!(+e.invites > 0)) r.push('nombre d’invités manquant');
-    if (an.lieu && !lieu) r.push(`lieu « ${an.lieu} » introuvable dans nos lieux (ajoutez ce nom dans « Autres noms » de la fiche du lieu)`);
+    if (an.lieu && !lieu) { const pr = BM.lieuxProposes(c.lieux, { invites: f.invites, cp: f.cp }, 3); r.push(`lieu « ${an.lieu} » introuvable dans nos lieux (si c’est l’un des nôtres, ajoutez ce nom dans « Autres noms » de sa fiche ; sinon « ✨ Proposer une réponse avec l’IA » propose nos lieux${pr.length ? ' : ' + pr.map(l => l.nom).join(', ') : ''})`); }
     if (lieu && !prixLieu) r.push(`le lieu « ${lieu.nom} » n’a pas de tarif (Back-office › Lieux › Prix affiché)`);
     if (lieu?.capacite && +e.invites > +lieu.capacite) r.push(`${e.invites} invités pour « ${lieu.nom} » (${lieu.capacite} personnes maximum)`);
     if (!lieu && !articles.length) r.push(an.prestations ? 'prestations demandées introuvables dans le catalogue' : 'rien de précis à chiffrer (ni lieu ni prestation)');

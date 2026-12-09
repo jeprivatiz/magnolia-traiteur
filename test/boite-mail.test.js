@@ -21,6 +21,10 @@ test('outils : portail, lieu, prix du lieu, texte', () => {
   assert.equal(BM.prixLieuCents({ prixTexte: 'Sur devis' }), null);
   assert.equal(BM.htmlVersTexte('<p>Bonjour&nbsp;Gilles,</p><p>Merci</p>'), 'Bonjour Gilles,\nMerci');
   assert.equal(BM.sujetNu('RE: TR : Votre devis'), 'votre devis');
+  const LX = [{ nom: 'Petit', slug: 'petit', capacite: 20, departement: '75', prixTexte: '500 €' }, { nom: 'Loft', slug: 'loft', capacite: 80, departement: '92', prixTexte: 'Sur devis' }, { nom: 'Péniche', slug: 'peniche', capacite: 60, departement: '75', prixTexte: '1 200 €' }, { nom: 'Caché', slug: 'cache', capacite: 100, departement: '75', statut: 'masque' }];
+  assert.deepEqual(BM.lieuxProposes(LX, { invites: 40, cp: '75008' }).map(l => l.nom), ['Péniche', 'Loft'], 'assez grands, même département et avec tarif d’abord, jamais masqués');
+  assert.match(BM.lieuTexte(LX[2], 'https://s'), /Péniche.*60 personnes.*1 200 €.*https:\/\/s\/lieux\/peniche/);
+  assert.match(BM.promptReponse({ fil: 'x', signature: 'L’équipe', lieux: '- Péniche' }), /ne propose jamais un lieu qui n'est pas dans cette liste/);
   const s = BM.statsPortails([{ createdAt: '2026-12-01T10:00:00Z', portail: '1001 salles', categorie: 'devis', ia: { devis: { envoye: true } } }, { createdAt: '2026-12-02T10:00:00Z', portail: '1001 salles', categorie: 'devis', suspens: true }, { createdAt: '2026-12-02T10:00:00Z', portail: 'ABC salles', categorie: 'devis' }, { createdAt: '2026-11-02T10:00:00Z', portail: 'ABC salles' }], '2026-12-01', '2026-12-31');
   assert.equal(s.total, 3);
   assert.deepEqual(s.portails.map(p => [p.portail, p.recus, p.envoyes, p.suspens]), [['1001 salles', 2, 1, 1], ['ABC salles', 1, 0, 0]]);

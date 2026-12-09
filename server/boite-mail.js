@@ -73,6 +73,16 @@ function trouverLieu(lieux, nom) {
   const L = (lieux || []).filter(l => l.statut !== 'masque');
   return L.find(l => nomsLieu(l).includes(q)) || L.find(l => nomsLieu(l).some(m => (m.length >= 5 && q.includes(m)) || (q.length >= 5 && m.includes(q)))) || null;
 }
+/* nos lieux à proposer quand le lieu demandé sur un portail n'est pas chez nous (comme Romain dans Teamleader, Jean-Luc 2026-12-09) :
+   lieux visibles assez grands, ceux du même département d'abord, puis ceux qui ont un tarif */
+function lieuxProposes(lieux, { invites = 0, cp = '', departement = '' } = {}, n = 4) {
+  const dep = String(departement || cp || '').slice(0, 2);
+  return (lieux || []).filter(l => l && l.statut !== 'masque' && (!+invites || !+l.capacite || +l.capacite >= +invites))
+    .map(l => ({ l, s: (dep && String(l.departement || '').slice(0, 2) === dep ? 2 : 0) + (prixLieuCents(l) ? 1 : 0) }))
+    .sort((a, b) => b.s - a.s || (+a.l.capacite || 999) - (+b.l.capacite || 999)).slice(0, n).map(x => x.l);
+}
+const lieuTexte = (l, site) => `${l.nom}${l.ville ? ' (' + l.ville + ')' : ''}${+l.capacite ? ', jusqu’à ' + l.capacite + ' personnes' : ''}${prixLieuCents(l) ? ', ' + String(l.prixTexte || '').trim() : ', tarif sur demande'}${site ? ' : ' + site + '/lieux/' + l.slug : ''}`;
+
 /* tarif d'un lieu : « 1 500 € » → 150000 ; « Sur devis » → null */
 function prixLieuCents(l) {
   if (+l?.prixCents > 0) return Math.round(+l.prixCents);
@@ -128,11 +138,11 @@ function nettoyerAnalyse(j, evenements = []) {
 /* analyse → fiche au format du « Devis avec l'IA » (IA.nettoyerFiche) */
 const ficheDe = an => ({ ...an.client, ...an.evenement, serveurs: an.serveurs, heures: an.heures, vaisselle: an.vaisselle, budget: an.budget, notes: an.notes, lieu: an.lieu });
 
-function promptReponse({ fil, client, consigne, signature }) {
+function promptReponse({ fil, client, consigne, signature, lieux = '' }) {
   return `Tu rédiges, pour l'équipe de Magnolia Traiteur (traiteur événementiel, Villebon-sur-Yvette, livraison 7 j/7 à Paris et dans toute l'Île-de-France ; ton chaleureux, élégant, simple, vouvoiement), la réponse à envoyer au client ${client ? `« ${client} »` : ''}.
 Écris seulement le texte de l'e-mail (sans objet), commence par « Bonjour Prénom, » (prénom du client s'il est connu, sinon « Bonjour, »), réponds précisément à sa dernière demande, n'invente ni prix ni disponibilité : si une information manque, propose de l'appeler ou demande la précision. Termine par :
 ${signature}
-${consigne ? `Consigne de l'équipe : ${consigne}\n` : ''}Réponds UNIQUEMENT avec un objet JSON : {"texte":"…"}
+${lieux ? `Nos lieux (si le client cherche un lieu ou si le lieu demandé n'est pas chez nous, propose 2 ou 3 de ces lieux adaptés, avec leur lien ; ne propose jamais un lieu qui n'est pas dans cette liste) :\n${lieux}\n` : ''}${consigne ? `Consigne de l'équipe : ${consigne}\n` : ''}Réponds UNIQUEMENT avec un objet JSON : {"texte":"…"}
 Échanges (du plus ancien au plus récent) :
 """${String(fil).slice(0, 10000)}"""`;
 }
@@ -594,9 +604,10 @@ function routes(app, A, deps) {
     const t = idOk(req.params.id) && await lireT(req.params.id);
     if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
     if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas activée (variable ANTHROPIC_API_KEY dans Railway).' });
-    const R = (await cat.get()).reglages || {};
+    const C = await cat.get(), R = C.reglages || {}, an = t.ia?.analyse || {};
+    const lx = an.lieu || t.portail || t.categorie === 'devis' ? lieuxProposes(C.lieux, { invites: an.evenement?.invites, cp: an.evenement?.cp }, 8).map(l => '- ' + lieuTexte(l, SITE)).join('\n') : '';
     try {
-      const r = String(await ia.demander(promptReponse({ fil: filTexte(t), client: t.clientNom || t.de?.nom || '', consigne: str(req.body?.consigne, 600), signature: signature(R, req.ctx) }), { effort: 'low', maxTokens: 3000 }));
+      const r = String(await ia.demander(promptReponse({ fil: filTexte(t), client: t.clientNom || t.de?.nom || '', consigne: str(req.body?.consigne, 600), signature: signature(R, req.ctx), lieux: lx }), { effort: 'low', maxTokens: 3000 }));
       let texte = ''; try { texte = JSON.parse(r.replace(/^[^{]*/, '').replace(/[^}]*$/, '')).texte; } catch { texte = r; }
       res.json({ texte: str(texte, 8000) });
     } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas répondu. Réessayez.' }); }
@@ -620,4 +631,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, promptReponse, noReply };
+module.exports = { lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, promptReponse, noReply };
