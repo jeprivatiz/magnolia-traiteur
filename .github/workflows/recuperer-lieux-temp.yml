@@ -2,7 +2,7 @@ name: TEMPORAIRE récupérer les lieux de magnoliatraiteur.fr
 on:
   push:
     branches: [claude/project-thread-d7xpeq]
-    paths: [scripts/recuperer-lieux-temp.js, .github/workflows/recuperer-lieux-temp.yml]
+    paths: [scripts/recuperer-lieux-api-temp.js, .github/workflows/recuperer-lieux-temp.yml]
 permissions:
   contents: write
 jobs:
@@ -14,8 +14,9 @@ jobs:
         with: { ref: claude/project-thread-d7xpeq }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node scripts/recuperer-lieux-temp.js
+      - run: node scripts/recuperer-lieux-api-temp.js
       - name: Réduire les photos (1600 px)
+        if: false
         run: |
           pip install --quiet pillow
           python3 - <<'PY'
