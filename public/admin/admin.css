@@ -5006,7 +5006,18 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .bx-t tr[data-bx]:hover td { background: var(--doux); }
 .bx-t tr.bx-nl td { font-weight: 600; }
 .bx-t tr.bx-nl td:nth-child(2) { box-shadow: inset 3px 0 var(--bleu); }
-.bx-t tr.bx-sus td { background: color-mix(in srgb, var(--rouge) 5%, transparent); }
+/* Couleur des lignes (Jean-Luc 2026-12-09) : vert = devis envoyé par l'IA, rouge doux = sans réponse, blanc = le reste */
+.bx-t tr.bx-vert, .bx-t tr.bx-vert td { background: #e3f4e6; }
+.bx-t tr.bx-vert:hover td { background: #d3ecd8; }
+.bx-t tr.bx-sus, .bx-t tr.bx-sus td { background: #fbe4e4; }
+.bx-t tr.bx-sus:hover td { background: #f6d5d5; }
+.bx-tag-ia { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #2e7d4f; color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+@media (prefers-color-scheme: dark) {
+  .bx-t tr.bx-vert td { background: rgba(70, 170, 100, .18); }
+  .bx-t tr.bx-vert:hover td { background: rgba(70, 170, 100, .26); }
+  .bx-t tr.bx-sus td { background: rgba(220, 90, 90, .16); }
+  .bx-t tr.bx-sus:hover td { background: rgba(220, 90, 90, .24); }
+}
 .bx-t .bx-c, .bx-t .bx-x { width: 34px; text-align: center; padding-left: 8px; padding-right: 4px; }
 .bx-t .bx-d { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bx-t .bx-s { min-width: 260px; max-width: 460px; }
