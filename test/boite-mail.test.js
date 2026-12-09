@@ -62,6 +62,7 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     const reg = (await call('/api/admin/boite/reglages')).j;
     assert.equal(reg.boites[0].adresse, 'ia.contact.magnolia@gmail.com');
     assert.equal(reg.auto, true);
+    assert.equal(reg.essai, true, 'mode essai allumé par défaut');
     const cle = reg.url.split('/').pop();
     assert.equal((await call('/api/boite/recevoir/mauvaise-cle', { method: 'POST', body: { items: [] } })).status, 404);
 
@@ -88,7 +89,10 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.ok(!dem.priseEnCharge, 'reste dans Demandes de devis');
     assert.equal(dem.canal, '1001 salles');
     assert.equal(dem.ticketId, t1.id);
-    assert.ok(t1.messages.some(m => m.sens === 'systeme' && /envoyé au client/.test(m.texte)));
+    /* mode essai (par défaut) : le devis part vers l'adresse d'essai, jamais vers le client écrit dans l'e-mail */
+    assert.ok(t1.ia.devis.essai && t1.ia.devis.essai !== 'gilles@client.test', JSON.stringify(t1.ia.devis));
+    assert.ok(t1.messages.some(m => m.sens === 'systeme' && /Mode essai.*PAS au client/.test(m.texte)));
+    assert.equal(L.liste[0].devis?.essai || (await call('/api/admin/boite')).j.liste[0].devis.essai, t1.ia.devis.essai);
 
     /* 2) lieu inconnu : devis non envoyé, point d'exclamation avec la raison */
     await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<m2@abcsalles.com>', From: { Name: 'ABC Salles', Address: 'noreply@abcsalles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Demande de devis', RawTextBody: 'Demande pour Château inconnu, Léa Martin lea@client.test' }] } });

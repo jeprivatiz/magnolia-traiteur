@@ -5011,6 +5011,8 @@ tr.ppr-ancien td { color: #8d887c; background: #f6f4ef; }
 .bx-t tr.bx-vert:hover td { background: #d3ecd8; }
 .bx-t tr.bx-sus, .bx-t tr.bx-sus td { background: #fbe4e4; }
 .bx-t tr.bx-sus:hover td { background: #f6d5d5; }
+.bx-tag-essai { background: #b7791f !important; }
+.bx-essai { display: block; margin-top: 6px; }
 .bx-tag-ia { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #2e7d4f; color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
 @media (prefers-color-scheme: dark) {
   .bx-t tr.bx-vert td { background: rgba(70, 170, 100, .18); }

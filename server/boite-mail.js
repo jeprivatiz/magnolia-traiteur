@@ -156,7 +156,7 @@ function statsPortails(tickets, du, au) {
 const ligneListe = t => ({
   id: t.id, numero: t.numero, createdAt: t.createdAt, updatedAt: t.updatedAt, statut: t.statut, sujet: t.sujet, de: t.de, clientId: t.clientId || null, clientNom: t.clientNom || '',
   boite: t.boite, responsable: t.responsable || '', categorie: t.categorie || '', portail: t.portail || '', suspens: !!t.suspens, raison: t.raison || '', nonLu: !!t.nonLu, archive: !!t.archive,
-  resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '' } : null,
+  resume: t.ia?.resume || '', devis: t.ia?.devis ? { envoye: !!t.ia.devis.envoye, numero: t.ia.devis.numero || '', devisId: t.ia.devis.devisId || '', ...(t.ia.devis.essai ? { essai: t.ia.devis.essai } : {}) } : null,
   nb: (t.messages || []).length, pj: (t.messages || []).reduce((n, m) => n + (m.pj || []).length, 0), taches: (t.taches || []).filter(x => !x.fait).length, enCours: !!t.enCours,
 });
 
@@ -177,7 +177,7 @@ function routes(app, A, deps) {
   }
   const localDe = a => String(a || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'boite';
   const adresseRecu = (c, b) => localDe(b.adresse) + '@' + c.domaine;
-  const vueConfig = c => ({ domaine: c.domaine, auto: c.auto !== false, webhook: c.webhook || null, url: SITE + '/api/boite/recevoir/' + c.secret, brevo: !!key,
+  const vueConfig = c => ({ domaine: c.domaine, auto: c.auto !== false, essai: c.essai !== false, webhook: c.webhook || null, url: SITE + '/api/boite/recevoir/' + c.secret, brevo: !!key,
     boites: (c.boites || []).map(b => ({ ...b, recu: adresseRecu(c, b) })), dernierRecu: c.dernierRecu || null });
 
   /* ---------- enregistrement ---------- */
@@ -292,10 +292,10 @@ function routes(app, A, deps) {
       ia: { ...(t.ia || {}), resume: an.resume || t.ia?.resume || '', analyse: an, at: new Date().toISOString(), ...(an.erreur ? { erreur: an.erreur } : {}), ...(an.sansIa ? { sansIa: true } : {}) } };
     if (categorie === 'devis' && premiere) {
       let r;
-      try { r = await devisDepuisMail({ ticket: { ...t, ...patch }, an: { ...an, portail }, texte: m.texte || htmlVersTexte(m.html), email: emailCl, auto: c0.auto !== false }); }
+      try { r = await devisDepuisMail({ ticket: { ...t, ...patch }, an: { ...an, portail }, texte: m.texte || htmlVersTexte(m.html), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false }); }
       catch (e) { log.error?.('[boîte mail] devis', e); r = { envoye: false, raisons: ['erreur pendant la préparation du devis : ' + (e.texte || e.message)] }; }
       patch = { ...patch, ...(r.clientId ? { clientId: r.clientId, clientNom: r.clientNom || clientNom } : {}), demandeId: r.demandeId || null, ia: { ...patch.ia, devis: r } };
-      if (r.envoye) return maj({ ...patch, suspens: false, raison: '', statut: 'attente' }, { texte: `✨ L’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé au client ${r.a}${r.sms ? ' (e-mail + SMS)' : ' par e-mail'}. La demande est dans « Demandes de devis ».`, devis: { id: r.devisId, numero: r.numero, lien: r.lien } });
+      if (r.envoye) return maj({ ...patch, suspens: false, raison: '', statut: 'attente' }, { texte: r.essai ? `🧪 Mode essai : l’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé à ${r.essai}, PAS au client. La demande est dans « Demandes de devis ».` : `✨ L’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé au client ${r.a}${r.sms ? ' (e-mail + SMS)' : ' par e-mail'}. La demande est dans « Demandes de devis ».`, devis: { id: r.devisId, numero: r.numero, lien: r.lien, ...(r.essai ? { essai: r.essai } : {}) } });
       return maj({ ...patch, suspens: true, raison: (r.devisId ? 'Devis préparé, pas envoyé : ' : 'Devis à faire : ') + (r.raisons || []).join(' ; ') }, { texte: r.devisId ? `✨ L’IA a préparé le devis ${r.numero} (brouillon, rien n’est parti). À compléter puis envoyer : ${(r.raisons || []).join(' ; ')}.` : `✨ Demande de devis repérée, mais l’IA n’a rien pu préparer : ${(r.raisons || []).join(' ; ')}.`, ...(r.devisId ? { devis: { id: r.devisId, numero: r.numero } } : {}) });
     }
     const attend = an.aRepondre && A_REPONDRE.concat('autre').includes(categorie);
@@ -344,6 +344,7 @@ function routes(app, A, deps) {
   A.post('/boite/reglages', sameSite, json, wrap(async (req, res) => {
     const c = await config(), b = req.body || {};
     if (typeof b.auto === 'boolean') c.auto = b.auto;
+    if (typeof b.essai === 'boolean') c.essai = b.essai; /* mode essai : les devis automatiques partent vers l'expéditeur de l'e-mail, jamais vers le client (Jean-Luc, 2026-12-09) */
     if (Array.isArray(b.boites)) {
       const L = b.boites.map(x => ({ adresse: lower(x?.adresse).slice(0, 160), nom: str(x?.nom, 60) })).filter(x => isEmail(x.adresse));
       if (!L.length) return res.status(400).json({ error: 'Indiquez au moins une adresse e-mail valide.' });
@@ -355,7 +356,7 @@ function routes(app, A, deps) {
     }
     if (b.domaine !== undefined) { const dm = lower(b.domaine).replace(/^@/, ''); if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dm)) return res.status(400).json({ error: 'Sous-domaine de réception invalide (ex. recu.magnoliatraiteur.fr).' }); if (dm !== c.domaine) { c.domaine = dm; c.webhook = null; } }
     await store.set('_boite/config', c);
-    audit(req.ctx, 'boîte mail : réglages', '_boite/config', `${c.auto !== false ? 'réponse auto allumée' : 'réponse auto coupée'} · ${(c.boites || []).map(x => x.adresse).join(', ')}`);
+    audit(req.ctx, 'boîte mail : réglages', '_boite/config', `${c.auto !== false ? 'réponse auto allumée' : 'réponse auto coupée'}${c.essai !== false ? ' (mode essai)' : ''} · ${(c.boites || []).map(x => x.adresse).join(', ')}`);
     res.json(vueConfig(c));
   }));
   /* « Brancher la réception chez Brevo » : crée le webhook « inbound » (une fois les 2 MX ajoutés chez OVH) */
