@@ -69,5 +69,16 @@ test('allergènes d’un plateau coché → fiche de la formule, devis et bon de
     assert.match(ap, /Allergènes de votre commande/);
     assert.match(ap, /<span>Lupin<\/span>/);
     assert.match(ap, /Merci de nous contacter pour parler des produits/);
+    /* boissons (sodas, jus, eaux, vins, glaçons…) jamais dans le tableau des allergènes (Jean-Luc, 2026-12-09) */
+    const bois = c.produits.filter(x => x.rubrique === 'boissons');
+    const coca = bois.find(x => /coca/i.test(x.titre)), vin = bois.find(x => (x.allergenes || []).length), glace = c.produits.find(x => /gla[cç]ons?/i.test(x.titre));
+    assert.ok(coca && vin && glace, 'boissons de la cave trouvées');
+    const lb = [coca, vin, glace].map(x => ({ produit: x.slug, designation: x.titre, qte: 2, unite: 'u', puCents: x.prixCents || 500, tva: x.tva || 10 }));
+    await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...d, lignes: [{ produit: p.slug, designation: p.titre, qte: 20, unite: 'personne', puCents: p.prixCents || 2000, tva: 10 }, ...lb] } });
+    const ap2 = (await call('/api/admin/devis/' + id + '/apercu')).j;
+    const tab = /<table class="tab-al">([\s\S]*?)<\/table>/.exec(ap2)[1];
+    assert.match(tab, /<span>Lupin<\/span>/);
+    for (const x of [coca, vin, glace]) assert.ok(!tab.includes(x.titre.split('\n')[0].replace(/\*\*/g, '').slice(0, 15)), x.titre + ' ne doit pas être dans les allergènes');
+    assert.equal((tab.match(/<tr>/g) || []).length, 1);
   } finally { srv.close(); }
 });
