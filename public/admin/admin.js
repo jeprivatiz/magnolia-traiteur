@@ -154,7 +154,7 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'photos', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
@@ -168,7 +168,6 @@
     ['recherche', 'Recherche multicritère'],
     ['statistiques', 'Statistiques'],
     ['prepa', 'Prépa de commande'],
-    ['photos', 'Photo prestation'], /* 9 photos par soirée = 15 € + bonus 5 € photo de l'organisateur (Jean-Luc, 2026-12-07) */
     ['gplateaux', 'Gestion des plateaux'], /* plateaux des cocktails et buffets (Jean-Luc, 2026-12-03), même page que Prépa de commande › Plateaux */
     ['plateaux', 'Plateaux repas'], /* commandes de plateaux et qui prévenir (Jean-Luc, 2026-12-01) */
     ['promos', 'Offre promo'],
@@ -176,6 +175,7 @@
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
     ['agenda', 'Agenda'],
+    ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 9 photos par soirée = 15 € + bonus 5 € (2026-12-07) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
     ['alertes', 'Gestion des alertes'], /* messages automatiques aux clients + alertes à l'équipe (Jean-Luc, 2026-12-04) */
     ['-'],
@@ -197,7 +197,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Photo prestation, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -3157,7 +3157,7 @@
   /* ---------- Photo prestation (Jean-Luc, 2026-12-07) : server/photo-prestation.js ----------
      Cadre « 📸 Photo prestation » de l'événement (Prépa de commande) : on désigne la personne (équipe du bon ou intervenant extérieur),
      elle reçoit un SMS avec le lien de la mini-application (/photos/<jeton>), envoie ses 10 photos une à une ; elles arrivent ici
-     et sur le portable choisi. Prime de 15 € calculée toute seule. Écran CRM › Photo prestation = toutes les prestations + primes. */
+     et sur le portable choisi. Prime de 15 € calculée toute seule. Onglet « 📸 Reportage photo » (#/photos) = toutes les prestations + primes, et reportages sans bon (2026-12-09). */
   const PP = { autre: false, form: false };
   const ppH = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ') : '';
   const ppDuree = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
@@ -3225,23 +3225,63 @@
         if (t.matches('[data-ppok],[data-ppko]')) { const c = t.dataset.ppok || t.dataset.ppko; return run(`/photo/${encodeURIComponent(c)}/verif`, { force: !!t.dataset.ppok }, t.dataset.ppok ? 'Photo acceptée : elle compte pour la prime.' : 'Photo de nouveau hors prime.'); }
         if (t.matches('[data-ppdel]')) { if (!confirm('Retirer cette photo de la prestation ? (Elle reste dans la Médiathèque.)')) return; try { const r = await api(A + `/photo-prestation/${encodeURIComponent(PP.id)}/photo/${encodeURIComponent(t.dataset.ppdel)}`, { method: 'DELETE' }); PP.d.photo = r.photo; dessiner(); toast('Photo retirée.'); } catch (err) { toast(err.message, true); } return; }
         if (t.matches('[data-ppblog]')) {
-          const b = PC.x?.bon || {}, e2 = b.evenement || {}, ph = PP.d.photo.photos || {};
+          const b = (PC.id === PP.id && PC.x?.bon) || { client: { nom: PP.d.evenement?.client || '' }, evenement: PP.d.evenement || {} }, e2 = b.evenement || {}, ph = PP.d.photo.photos || {};
           mem.set('mg_blog_nouveau', JSON.stringify({ notes: [`Prestation pour ${b.client?.societe || b.client?.nom || 'un client'}`, e2.type, e2.lieu || e2.ville, e2.invites ? e2.invites + ' invités' : ''].filter(Boolean).join(', ') + '. ', dateEvenement: e2.date || '', lieu: [e2.lieu, e2.ville].filter(Boolean).join(', '), invites: e2.invites || '', photos: PP.d.photos.map(x => ph[x.cle]).filter(Boolean).map(f => ({ src: f.src })) }));
           location.hash = '#/blog/nouveau';
         }
       });
     }
   }
-  /* écran CRM › Photo prestation : toutes les prestations photographiées, primes à payer */
-  async function photos() {
+  /* onglet « 📸 Reportage photo » (Jean-Luc, 2026-12-09) : toutes les prestations photographiées et les primes,
+     + un reportage SANS bon de commande (prestation de dernière minute, visite d'un client ou d'un traiteur) : mêmes 10 photos, même cadre. */
+  const RP_MOTIFS = ['Prestation de dernière minute', 'Visite d’un client', 'Visite d’un traiteur', 'Autre'];
+  const RP_HEURES = Array.from({ length: 22 * 4 }, (_, i) => { const m = 5 * 60 + i * 15, hh = Math.floor(m / 60) % 24, mm = m % 60; return `${hh} h${mm ? ' ' + String(mm).padStart(2, '0') : ''}`; });
+  function rpForm(l = {}) {
+    const auj = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const sel = (k, lab, v, opts, vide) => `<label>${lab}<select data-rp="${k}">${vide ? `<option value="">${vide}</option>` : ''}${v && !opts.includes(v) ? `<option selected>${esc(v)}</option>` : ''}${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const inp = (k, lab, v, at = '') => `<label>${lab}<input data-rp="${k}" value="${esc(v ?? '')}"${at}></label>`;
+    return `<div class="rp-form">
+      <div class="g2">${sel('motif', 'C’est pour quoi ?', l.motif || RP_MOTIFS[0], RP_MOTIFS)}${inp('date', 'Date', l.date || auj, ' type="date"')}</div>
+      <div class="g2">${inp('client', 'Client ou nom de la visite', l.client, ' placeholder="ex. Sophie MARTIN, visite du traiteur…" autocomplete="off" data-1p-ignore')}${inp('lieu', 'Lieu', l.lieu, ' placeholder="ex. Péniche, salle des fêtes, nos locaux…"')}</div>
+      ${inp('adresse', 'Adresse', l.adresse)}
+      <div class="g2">${inp('cp', 'Code postal', l.cp, ' inputmode="numeric" maxlength="5"')}${inp('ville', 'Ville', l.ville)}</div>
+      <div class="g2">${sel('debut', 'Début', l.debut || '', RP_HEURES, '— Choisir —')}${sel('fin', 'Fin', l.fin || '', RP_HEURES, '— Choisir —')}</div>
+      <small class="muted">Début et fin servent aux rappels SMS (par défaut 19 h → minuit).</small></div>`;
+  }
+  const rpLire = () => Object.fromEntries($$('[data-rp]').map(x => [x.dataset.rp, x.value]));
+  async function photos(id) {
+    if (id) return rpFiche(id);
     const r = await api(A + '/photo-prestation'); const L = r.liste;
     const aPayer = L.filter(x => x.bilan.montantCents && !x.bilan.payee);
-    return page('📸 Photo prestation', '<a class="btn ghost" href="#/prepa">📋 Prépa de commande</a>', `
-      <p class="muted">Pour lancer les photos d’une soirée : <b>Prépa de commande</b> › l’événement › cadre <b>📸 Photo prestation</b> (la personne est choisie parmi l’équipe du bon, ou tapée à la main). Ici, toutes les prestations photographiées et les primes : <b>15 €</b> pour les 9 photos de la soirée <b>+ 5 € de bonus</b> pour un selfie avec l’organisateur ou l’organisatrice (20 € en tout).</p>
-      <section class="box pp-sum"><div><b>${L.length}</b><small>prestation${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + (x.bilan.recues || 0), 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length} + ${L.filter(x => x.bilan.bonus).length} ⭐</b><small>primes de 15 € + bonus de 5 €</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.reduce((s, x) => s + x.bilan.montantCents, 0))} €</b><small>à payer (${aPayer.length})</small></div></section>
-      <section class="box"><h2>Prestations</h2>${L.length ? `<div class="pp-liste">${L.map(x => `<a class="pp-li" href="#/prepa/${esc(encodeURIComponent(x.devisId))}"><span class="pp-ap4">${x.apercu.map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('') || '<span class="muted sm">Aucune photo</span>'}</span><span class="pp-lt"><b>${esc(x.client || '—')}</b><small>${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${x.lieu ? ' · ' + esc(x.lieu) : ''}</small><small>📲 ${esc(x.personne?.nom || '')}</small></span><span class="pp-lr">${ppEtat(x.bilan)}${x.bilan.montantCents ? (x.bilan.payee ? '<small class="muted">💶 payée</small>' : '<small class="pp-late">💶 à payer</small>') : ''}</span></a>`).join('')}</div>` : '<p class="muted">Aucune prestation photographiée pour l’instant.</p>'}</section>
+    return page('📸 Reportage photo', '<a class="btn ghost" href="#/prepa">📋 Prépa de commande</a>', `
+      <section class="box rp-new"><h2>➕ Nouveau reportage photo <small class="muted">sans bon de commande</small></h2>
+        <p class="muted sm">Pour une prestation de dernière minute, la visite d’un client ou d’un traiteur : remplissez ces cases, puis choisissez la personne qui fera les photos. Pour une commande qui a déjà son bon, le cadre <b>📸 Photo prestation</b> reste aussi dans <b>Prépa de commande</b> › l’événement.</p>
+        ${rpForm()}
+        <div class="row"><button type="button" class="btn vt-or" data-rpnew>📸 Créer le reportage</button></div></section>
+      <section class="box pp-sum"><div><b>${L.length}</b><small>reportage${L.length > 1 ? 's' : ''}</small></div><div><b>${L.reduce((s, x) => s + (x.bilan.recues || 0), 0)}</b><small>photos reçues</small></div><div><b>${L.filter(x => x.bilan.acquise).length} + ${L.filter(x => x.bilan.bonus).length} ⭐</b><small>primes de 15 € + bonus de 5 €</small></div><div class="${aPayer.length ? 'pp-ap' : ''}"><b>${fromCents(aPayer.reduce((s, x) => s + x.bilan.montantCents, 0))} €</b><small>à payer (${aPayer.length})</small></div></section>
+      <section class="box"><h2>Reportages</h2>${L.length ? `<div class="pp-liste">${L.map(x => `<a class="pp-li" href="#/${x.libre ? 'photos' : 'prepa'}/${esc(encodeURIComponent(x.devisId))}"><span class="pp-ap4">${x.apercu.map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('') || '<span class="muted sm">Aucune photo</span>'}</span><span class="pp-lt"><b>${esc(x.client || '—')}</b><small>${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${x.lieu ? ' · ' + esc(x.lieu) : ''}</small><small>${x.libre ? `<span class="rp-tag">📸 ${esc(x.motif || 'Sans bon')}</span> ` : '<span class="rp-tag bon">📋 Bon de commande</span> '}${x.personne?.nom ? '📲 ' + esc(x.personne.nom) : '<span class="muted">personne pas encore choisie</span>'}</small></span><span class="pp-lr">${ppEtat(x.bilan)}${x.bilan.montantCents ? (x.bilan.payee ? '<small class="muted">💶 payée</small>' : '<small class="pp-late">💶 à payer</small>') : ''}</span></a>`).join('')}</div>` : '<p class="muted">Aucun reportage pour l’instant.</p>'}</section>
       <section class="box"><h2>Les photos demandées : 9 + 1 bonus</h2><ol class="pp-ol">${r.photos.map(p => `<li${p.bonus ? ' class="pp-olb"' : ''}><b>${p.bonus ? '⭐ Bonus + 5 € : ' : ''}${esc(p.titre)}</b> <span class="muted sm">${esc(p.conseil)}</span></li>`).join('')}</ol></section>`);
   }
+  async function rpFiche(id) {
+    const d = await api(A + '/photo-prestation/' + encodeURIComponent(id));
+    const e = d.evenement || {}, l = d.libre;
+    const titre = l ? [l.client, l.lieu].filter(Boolean).join(' · ') : e.client || 'Reportage photo';
+    const quand = e.date ? dateFr(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    return page('📸 ' + esc(titre), `<a class="btn ghost" href="#/photos">← Tous les reportages</a>${l ? '' : `<a class="btn ghost" href="#/prepa/${esc(encodeURIComponent(id))}">📋 Ouvrir le bon de commande</a>`}`, `
+      <section class="box rp-info"><h2>📝 Le reportage <small class="muted">${esc([l?.motif, quand].filter(Boolean).join(' · '))}</small></h2>
+        ${l ? `${rpForm(l)}<div class="row"><button type="button" class="btn" data-rpsave="${esc(id)}">💾 Enregistrer</button><button type="button" class="btn ghost" data-rpdel="${esc(id)}">🗑 Effacer ce reportage</button><span class="muted sm">Effacer ne retire pas les photos de la Médiathèque.</span></div>`
+          : `<p>${esc([e.type, e.lieu, [e.cp, e.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</p><p class="muted sm">Ce reportage est lié à un bon de commande : pour changer la date, le lieu ou les horaires, ouvrez le bon.</p>`}</section>
+      <section class="box pc-box pp-box" data-ppbox><h2>📸 Photo prestation <small class="muted pc-nb" data-ppnb></small></h2><div data-ppc><p class="muted">Chargement…</p></div></section>`);
+  }
+  photos.after = id => {
+    if (id) {
+      ppCadre(id);
+      $('[data-rpsave]')?.addEventListener('click', async ev => { const t = ev.currentTarget; t.disabled = true; try { await api(A + `/photo-prestation/${encodeURIComponent(id)}/infos`, { method: 'POST', body: rpLire() }); toast('Reportage enregistré.'); render(); } catch (err) { toast(err.message, true); t.disabled = false; } });
+      $('[data-rpdel]')?.addEventListener('click', async () => { if (!confirm('Effacer ce reportage ? Les photos reçues restent dans la Médiathèque.')) return; try { await api(A + `/photo-prestation/${encodeURIComponent(id)}`, { method: 'DELETE' }); toast('Reportage effacé.'); location.hash = '#/photos'; } catch (err) { toast(err.message, true); } });
+      return;
+    }
+    $('[data-rpnew]')?.addEventListener('click', async ev => { const t = ev.currentTarget; t.disabled = true; try { const r = await api(A + '/photo-prestation/libre', { method: 'POST', body: rpLire() }); PP.form = false; PP.autre = false; location.hash = '#/photos/' + encodeURIComponent(r.id); } catch (err) { toast(err.message, true); t.disabled = false; } });
+  };
   async function prepaEdit(id) {
     const x = await api(A + '/prepa/' + encodeURIComponent(id) + (PC.reprendre ? '?reprendre=1' : ''));
     PC.reprendre = false; PC.x = x; PC.id = id; PC.sale = !!(x.bon.nouveau || x.reprise);
