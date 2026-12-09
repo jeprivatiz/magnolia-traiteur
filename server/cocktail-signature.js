@@ -22,6 +22,7 @@ const PRIX = 3490;
 const ACHAT_HT = 2200;
 const MIN = 10;
 const SUP_RISOTTO_SJ = 100;
+const SUP_HOMARD = 500; /* Jean-Luc, 2026-12-09 : + 5 € par personne */
 
 const CASSOLETTES = [
   ['risotto-cepes', 'Risotto aux cèpes', 0],
@@ -32,7 +33,7 @@ const CASSOLETTES = [
 ];
 const BOUCHEES = [
   ['assortiment', '2 mini-bouchées (assortiment de 5 recettes)'],
-  ['cassolette-homard', 'Cassolette avec croustillant de homard'],
+  ['cassolette-homard', 'Cassolette avec croustillant de homard', SUP_HOMARD],
 ];
 const RECETTES_BOUCHEES = 'champignon, ail et persil ; tartiflette ; saumon et aneth ; tomate, chèvre et basilic ; chou-fleur et brocoli';
 
@@ -46,7 +47,7 @@ const PHOTOS = [
   { src: '/site/c/bandeaux-lp/animations-sucrees-mignardises.webp', alt: 'Mignardises sucrées sur présentoir de buffet' },
 ];
 
-const EXTRAIT = '20 pièces par personne : 12 pièces salées, une cassolette chaude au choix, 2 mini-bouchées et 6 pièces sucrées.';
+const EXTRAIT = '20 pièces par personne : 11 pièces salées, une cassolette chaude au choix, 2 mini-bouchées et 6 pièces sucrées.';
 const PHRASE = 'Notre cocktail dînatoire le plus complet en rapport qualité-prix : des canapés et mini-pièces froides, une cassolette servie chaude et un final sucré.';
 const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
 
@@ -54,9 +55,9 @@ const SOUS_PHOTO = [
   PHRASE,
   '',
   '**CE QUI EST COMPRIS (PAR PERSONNE)**',
-  '- **12 pièces salées (froides)** : canapés réception gourmands, saveurs d’évasion, saveurs régionales et saveurs végétariennes, mini-clubs, mini-wraps et brochettes.',
+  '- **11 pièces salées (froides)** : canapés réception gourmands, saveurs d’évasion, saveurs régionales et saveurs végétariennes, mini-clubs, mini-wraps et brochettes.',
   '- **1 cassolette chaude au choix** : risotto aux cèpes, ratatouille, bœuf bourguignon et riz, poêlée de champignons et asperges, ou risotto Saint-Jacques et crevettes sauce Chardonnay (+ 1 € par personne).',
-  `- **2 mini-bouchées** : assortiment de 5 recettes (${RECETTES_BOUCHEES}), ou à la place une cassolette avec croustillant de homard.`,
+  `- **2 mini-bouchées** : assortiment de 5 recettes (${RECETTES_BOUCHEES}), ou à la place une cassolette avec croustillant de homard (+ ${SUP_HOMARD / 100} € par personne).`,
   '- **6 pièces sucrées** : assortiment de macarons, douceurs pâtissières et petits fours.',
   '',
   '**INFOS CLÉS**',
@@ -65,7 +66,7 @@ const SOUS_PHOTO = [
 ];
 
 const SECTIONS = [
-  { titre: '12 pièces salées (froides)', note: null, apres: null, paragraphes: [], items: [
+  { titre: '11 pièces salées (froides)', note: null, apres: null, paragraphes: [], items: [
     'Canapés réception gourmands',
     'Canapés saveurs d’évasion',
     'Canapés saveurs régionales',
@@ -75,7 +76,7 @@ const SECTIONS = [
   { titre: '1 cassolette chaude au choix', note: null, apres: null, paragraphes: [], items: CASSOLETTES.map(([, l, s]) => s ? `${l} (+ ${eur(s)} par personne)` : l) },
   { titre: '2 mini-bouchées', note: null, apres: null, paragraphes: [], items: [
     `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}`,
-    'Ou, à la place : cassolette avec croustillant de homard',
+    `Ou, à la place : cassolette avec croustillant de homard (+ ${SUP_HOMARD / 100} € par personne)`,
   ] },
   { titre: '6 pièces sucrées', note: null, apres: null, paragraphes: [], items: ['Assortiment de macarons, douceurs pâtissières et petits fours'] },
 ];
@@ -86,7 +87,7 @@ function fiche(now) {
     titre: NOM, prixCents: PRIX, coutCents: Math.round(ACHAT_HT * 1.1), prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
     extrait: EXTRAIT, description: [EXTRAIT],
     seoTitre: 'Cocktail dînatoire 20 pièces avec cassolette | Magnolia Traiteur',
-    seoDescription: `Cocktail dînatoire de 20 pièces par personne : 12 salées, une cassolette chaude au choix, 2 mini-bouchées, 6 sucrées. ${eur(PRIX)} TTC/pers., dès ${MIN} personnes.`,
+    seoDescription: `Cocktail dînatoire de 20 pièces par personne : 11 salées, une cassolette chaude au choix, 2 mini-bouchées, 6 sucrées. ${eur(PRIX)} TTC/pers., dès ${MIN} personnes.`,
     sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
     photos: PHOTOS.map(p => ({ ...p })), video: null,
     groupes: [
@@ -94,8 +95,8 @@ function fiche(now) {
         aide: 'Une cassolette par personne, servie chaude. Le risotto Saint-Jacques et crevettes est à + 1 € par personne.',
         options: CASSOLETTES.map(([id, label, supCents]) => ({ id, label, supCents, coutCents: null })) },
       { id: 'mini-bouchees', titre: 'Vos mini-bouchées', radio: true, liste: true, max: 1, exact: true, facultatif: false,
-        aide: `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}. Ou une cassolette avec croustillant de homard à la place.`,
-        options: BOUCHEES.map(([id, label]) => ({ id, label, supCents: 0, coutCents: null })) },
+        aide: `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}. Ou une cassolette avec croustillant de homard à la place (+ ${SUP_HOMARD / 100} € par personne).`,
+        options: BOUCHEES.map(([id, label, supCents = 0]) => ({ id, label, supCents, coutCents: null })) },
     ],
     variantes: [], sections: SECTIONS.map(s => ({ ...s, items: [...s.items] })), details: [],
     regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: 'service', packs: true, notePrix: null },
@@ -130,4 +131,18 @@ async function creerCocktailSignature(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, BOUCHEES, fiche, creerCocktailSignature };
+/* 2e passage (Jean-Luc, 2026-12-09) : « le menu doit être à 20 pièces, pas 21 : on retire une pièce des 12 salées » (11 + 1 + 2 + 6)
+   et la cassolette homard à + 5 € par personne. Textes, sections et choix repris de la fiche ci-dessus ; prix, photos et ordre gardés. */
+async function corrigerCocktailSignature(store) {
+  if (await store.get('_migr/cocktailSignature2')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const f = fiche(p.creeLe || new Date().toISOString());
+    const champs = ['extrait', 'description', 'sousPhoto', 'sections', 'groupes', 'seoDescription', 'allergenes'];
+    await store.set('produits/' + SLUG, { ...p, ...Object.fromEntries(champs.map(k => [k, f[k]])), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/cocktailSignature2', { at: new Date().toISOString(), corrige: !!p });
+  return true;
+}
+
+module.exports = { corrigerCocktailSignature, SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, BOUCHEES, fiche, creerCocktailSignature };
