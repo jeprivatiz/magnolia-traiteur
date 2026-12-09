@@ -164,5 +164,14 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     const rg = await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: false, boites: [{ adresse: 'ia.contact.magnolia@gmail.com', nom: 'Essai' }, { adresse: 'devis@magnoliatraiteur.fr', nom: 'Devis' }] } });
     assert.equal(rg.j.auto, false); assert.equal(rg.j.boites[1].recu, 'devis@recu.magnoliatraiteur.fr');
     assert.equal((await call('/api/admin/boite/reglages', { method: 'POST', body: { boites: [{ adresse: 'pas-une-adresse' }] } })).status, 400);
+
+    /* 8) confirmation du transfert Gmail : jamais rangée en indésirable, code mis en évidence */
+    const g = { MessageId: '<fwd@google.com>', From: { Name: 'Gmail Team', Address: 'forwarding-noreply@google.com' }, To: [{ Address: 'ia.contact.magnolia@recu.magnoliatraiteur.fr' }], Subject: '(#715882094) Confirmation de transfert Gmail - Recevoir les e-mails de ia.contact.magnolia@gmail.com', RawTextBody: 'Code de confirmation : 715882094\nPour autoriser le transfert, cliquez sur le lien ci-dessous.', Spam: { Score: 9 } };
+    assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [g] } })).status, 200);
+    const lg = (await call('/api/admin/boite?q=715882094')).j;
+    assert.equal(lg.total, 1, 'visible dans la boîte, pas archivée');
+    const tg = await attendre(lg.liste[0].id);
+    assert.equal(tg.archive, false); assert.equal(tg.suspens, true);
+    assert.match(tg.raison, /715882094/);
   } finally { srv.close(); }
 });
