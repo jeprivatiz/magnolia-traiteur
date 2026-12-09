@@ -25,20 +25,22 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
 
     assert.equal((await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { date: auj } })).status, 400, 'il faut un client ou un lieu');
     assert.equal((await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { client: 'x' } })).status, 400, 'il faut la date');
-    const c = await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { motif: 'Visite d’un client', client: 'Sophie MARTIN', date: auj, lieu: 'Nos locaux', cp: '91140', ville: 'Villebon-sur-Yvette', debut: '14 h', fin: '16 h 30' } });
+    const c = await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { motif: 'Événement corporate', client: 'Sophie MARTIN', date: auj, lieu: 'Nos locaux', cp: '91140', ville: 'Villebon-sur-Yvette', debut: '14 h', fin: '16 h 30' } });
     assert.equal(c.status, 200, c.t);
     const id = c.j.id; assert.match(id, /^rp-[0-9a-f]{12}$/);
 
     const g = (await chef('/api/admin/photo-prestation/' + id)).j;
-    assert.equal(g.photo, null); assert.equal(g.libre.client, 'Sophie MARTIN'); assert.equal(g.libre.motif, 'Visite d’un client');
+    assert.equal(g.photo, null); assert.equal(g.libre.client, 'Sophie MARTIN'); assert.equal(g.libre.motif, 'Événement corporate');
     assert.equal(g.evenement.client, 'Sophie MARTIN'); assert.equal(g.evenement.ville, 'Villebon-sur-Yvette');
     assert.deepEqual(g.horaires, { debut: 14 * 60, fin: 16 * 60 + 30, connus: true });
     assert.ok(g.gens.some(x => x.nom === 'Liam BERNARD' && x.role === 'Équipe'));
     assert.match(g.sms, /Sophie MARTIN/);
 
     /* liste : le reportage apparaît, marqué « sans bon » */
-    let L = (await chef('/api/admin/photo-prestation')).j.liste;
-    assert.equal(L.length, 1); assert.equal(L[0].libre, true); assert.equal(L[0].client, 'Sophie MARTIN'); assert.equal(L[0].motif, 'Visite d’un client');
+    const lst = (await chef('/api/admin/photo-prestation')).j;
+    assert.ok(lst.equipe.some(x => x.nom === 'Liam BERNARD' && x.tel), 'équipe proposée dès la création'); assert.match(lst.sms, /\{lien\}/); assert.match(lst.sms, /PENDANT l'événement/);
+    let L = lst.liste;
+    assert.equal(L.length, 1); assert.equal(L[0].libre, true); assert.equal(L[0].client, 'Sophie MARTIN'); assert.equal(L[0].motif, 'Événement corporate');
 
     /* SMS → appli → photo, comme avec un bon */
     const e = await chef(`/api/admin/photo-prestation/${id}/envoyer`, { method: 'POST', body: { nom: 'romain goujon', tel: '06 22 22 22 22' } });
