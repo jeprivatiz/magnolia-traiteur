@@ -3480,19 +3480,22 @@ async function createApp(opts = {}) {
     res.json({ ok: true, nb: liste.length, test: !brevo.live });
   }));
   /* envoi d'un devis au client (bouton « Envoyer le devis », ou envoi automatique par l'IA) */
-  async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false } = {}) {
-    const cl = await store.get('clients/' + d.clientId);
+  async function envoyerDevis(d, { canaux = ['email'], message = '', par = '', ia = false, essaiA = '' } = {}) {
+    const cl0 = await store.get('clients/' + d.clientId);
+    /* mode essai de la Boîte mail : l'e-mail part vers l'expéditeur de l'essai, jamais vers le vrai client, et pas de SMS */
+    const cl = essaiA ? { ...cl0, email: essaiA, tel: '' } : cl0;
+    if (essaiA) canaux = canaux.filter(x => x === 'email');
     const c = await cat.get(); const R = c.reglages;
     const lien = `${SITE}/devis/${d.token}`;
     const t = totaux(d);
     const now = new Date().toISOString();
     const msg = s(message, 2000);
-    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `Votre devis Magnolia Traiteur ${d.numero}`,
+    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis Magnolia Traiteur ${d.numero}`,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
-    const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}) }, st);
+    const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
     if (d.demandeId) await changerStatut(d.demandeId, 'devis_envoye', ia ? 'IA (envoi automatique)' : par);
     return { lien, ttcCents: t.ttcCents };
@@ -3646,7 +3649,7 @@ async function createApp(opts = {}) {
       return Math.max(10, Math.round(2 * 6371 * Math.asin(Math.sqrt(Math.sin(r(lat - O.lat) / 2) ** 2 + Math.cos(r(O.lat)) * Math.cos(r(lat)) * Math.sin(r(lon - O.lon) / 2) ** 2)) * 1.3 * 2));
     } catch { return 0; }
   }
-  async function devisDepuisMail({ ticket, an, texte, email, auto }) {
+  async function devisDepuisMail({ ticket, an, texte, email, auto, essai = false }) {
     const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
     const evts = R.evenements || [];
     const f = IA.nettoyerFiche(BM.ficheDe(an), evts);
@@ -3710,15 +3713,22 @@ async function createApp(opts = {}) {
       return { ...base, envoye: false, raisons: [...new Set(r)] };
     }
     const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim();
-    const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true,
+    /* mode essai : destinataire = l'expéditeur de l'e-mail (la personne qui fait l'essai), sinon l'adresse de l'entreprise */
+    const de = String(ticket.de?.email || '').toLowerCase();
+    const essaiA = essai ? (isEmail(de) && !BM.noReply(de) && de !== String(cl.email || '').toLowerCase() ? de : isEmail(R.email) ? R.email : '') : '';
+    if (essai && !essaiA) {
+      await libre({ devisAuto: { essaye: now, envoye: false, devisId, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'], boite: true } });
+      return { ...base, envoye: false, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'] };
+    }
+    const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(cl.tel ? ['sms'] : [])], ia: true, essaiA,
       message: `${prenom ? '' : ''}Merci pour votre demande${an.portail ? ' reçue par ' + an.portail : ''}${lieu ? ' concernant « ' + lieu.nom + ' »' : ''}${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Votre devis est prêt : ${euros(totaux(dv).ttcCents)} TTC. Vous pouvez le consulter et le signer en ligne dès maintenant.\nN’hésitez pas à nous appeler pour toute question : nous serons ravis de vous conseiller.` });
     audit(IA_CTX, 'devis envoyé automatiquement (boîte mail)', 'devis/' + devisId, dv.numero);
-    await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], boite: true } });
+    await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], boite: true, ...(essaiA ? { essai: essaiA } : {}) } });
     const ct = { nom: cl.nom, tel: cl.tel, email: cl.email, societe: cl.societe };
     alerterDemande({ ...demande, contact: ct }, { envoye: true, ttcCents }, `✨ E-mail${an.portail ? ' ' + an.portail : ''} : devis ${dv.numero} envoyé par l’IA à ${ct.nom}`,
       `<p>Un e-mail${an.portail ? ' de <b>' + esc(an.portail) + '</b>' : ''} demandait un devis : l’IA a créé le devis <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC)${lieu ? ' pour <b>' + esc(lieu.nom) + '</b>' : ''} et l’a envoyé au client.</p><p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a></p>`,
       `Magnolia : e-mail${an.portail ? ' ' + an.portail : ''}, devis ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}${ct.tel ? '. Tél. : ' + ct.tel : ''}. Devis :`, { lienSms: lien }).catch(() => null);
-    return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien, a: cl.email, sms: !!cl.tel };
+    return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien, a: essaiA || cl.email, sms: !essaiA && !!cl.tel, ...(essaiA ? { essai: essaiA } : {}) };
   }
   const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe,
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),
