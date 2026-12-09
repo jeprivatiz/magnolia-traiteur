@@ -3783,7 +3783,8 @@ async function createApp(opts = {}) {
     const prenom = String(cl.prenom || prenomDe(cl.nom) || '').trim();
     /* mode essai : destinataire = l'expéditeur de l'e-mail (la personne qui fait l'essai), sinon l'adresse de l'entreprise */
     const de = String(ticket.de?.email || '').toLowerCase();
-    const essaiA = essai ? (isEmail(de) && !BM.noReply(de) && de !== String(cl.email || '').toLowerCase() ? de : isEmail(R.email) ? R.email : '') : '';
+    /* l'expéditeur reçoit le devis même s'il s'est mis lui-même comme client (Jean-Luc 2026-12-09 : essai « comme si j'étais le client ») */
+    const essaiA = essai ? (isEmail(de) && !BM.noReply(de) ? de : isEmail(R.email) ? R.email : '') : '';
     if (essai && !essaiA) {
       await libre({ devisAuto: { essaye: now, envoye: false, devisId, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'], boite: true } });
       return { ...base, envoye: false, raisons: ['mode essai : aucune adresse d’essai pour recevoir le devis'] };
