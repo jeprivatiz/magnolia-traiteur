@@ -3106,6 +3106,34 @@ async function createApp(opts = {}) {
     out.sort((a, b) => String(b.le).localeCompare(String(a.le)));
     res.set('Cache-Control', 'no-store').json({ liste: out, personnes: [...new Set(out.map(o => o.par).filter(Boolean))].sort() });
   }));
+  /* contenu complet d'un élément de la corbeille, à voir avant de restaurer (Jean-Luc 2026-12-09) */
+  A.get('/actions/supprimes/voir/:cle', wrap(async (req, res) => {
+    if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
+    const cle = String(req.params.cle || ''), c = /^[\w.-]{3,120}$/.test(cle) && await store.get('_corbeille/' + cle);
+    if (!c?.path) return res.status(404).json({ error: 'Élément introuvable dans la corbeille.' });
+    const coll = c.path.split('/')[0];
+    res.set('Cache-Control', 'no-store').json({ coll, libelle: TYPES_SUPP[coll] || coll, titre: titreSupp(coll, c.data), par: c.par || '', le: c.at || '', data: c.data || {}, ...(coll === 'devis' ? { totaux: totaux(c.data || {}) } : {}) });
+  }));
+  /* effacement définitif, après vérification (Jean-Luc 2026-12-09) : cases à cocher dans Supprimés */
+  A.post('/actions/supprimes/effacer', sameSite, json, wrap(async (req, res) => {
+    if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
+    const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 500);
+    let n = 0;
+    for (const { type, cle } of items) {
+      if (type === 'ticket') {
+        const t = /^t_[\w-]{4,40}$/.test(String(cle)) && await store.get('tickets/' + cle);
+        if (!t?.supprime) continue;
+        await store.delete('tickets/' + cle); n++;
+        audit(req.ctx, 'boîte mail : ticket effacé définitivement', 'tickets/' + cle, `N° ${t.numero || ''} · supprimé par ${t.supprimePar || '?'}`);
+      } else {
+        const k = '_corbeille/' + String(cle || ''), c = /^[\w.-]{3,120}$/.test(String(cle || '')) && await store.get(k);
+        if (!c?.path) continue;
+        await store.delete(k); n++;
+        audit(req.ctx, 'corbeille : effacé définitivement', c.path, `${titreSupp(c.path.split('/')[0], c.data)} · supprimé par ${c.par || '?'}`);
+      }
+    }
+    res.json({ ok: true, efface: n });
+  }));
   A.post('/actions/supprimes/restaurer', sameSite, json, wrap(async (req, res) => {
     if (!req.ctx.droits.admin) return res.status(403).json({ error: 'Réservé à l’Administrateur.' });
     const { type, cle } = req.body || {}, now = new Date().toISOString();

@@ -3014,7 +3014,7 @@
     };
     const pjTicket = (t.messages || []).flatMap(m => (m.pj || []).filter(p => !p.manquante).map(p => ({ ...p, mid: m.id })));
     const cl = t.client;
-    return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `
+    return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `${t.supprime ? `<div class="bx-supp">🗑 Ticket supprimé par <b>${esc(t.supprimePar || '?')}</b>${t.supprimeLe ? ' le ' + esc(dateH(t.supprimeLe)) : ''}. L’équipe ne le voit plus ; vous le consultez depuis Équipe & activité › Supprimés. <a class="btn ghost sm" href="#/equipe/supprimes">← Retour aux supprimés</a></div>` : ''}
       <div class="bx-acts row"><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
         ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
         ${t.statut !== 'cloture' ? '<button class="btn ghost sm" data-bxa="statut" data-v="cloture">✓ Clôturer</button>' : '<button class="btn ghost sm" data-bxa="statut" data-v="en_cours">↺ Rouvrir</button>'}
@@ -9735,7 +9735,18 @@
     $$('[data-eqp]').forEach(d => { d.hidden = d.dataset.eqp !== k; });
     $$('[data-eqong]').forEach(a => { const on = a.dataset.eqong === k; a.classList.toggle('on', on); if (on) { a.setAttribute('aria-current', 'page'); const m = a.parentElement; if (m.scrollWidth > m.clientWidth) m.scrollLeft = a.offsetLeft - (m.clientWidth - a.offsetWidth) / 2; } else a.removeAttribute('aria-current'); });
   };
-  /* « 🗑 Supprimés » (Jean-Luc 2026-12-09) : liste de tout ce que l'équipe a supprimé, par qui, quand ; bouton Restaurer */
+  /* contenu lisible d'un élément supprimé (👁 Voir, avant de restaurer ou d'effacer) */
+  const SP_LABELS = { nom: 'Nom', prenom: 'Prénom', nomFamille: 'Nom de famille', email: 'E-mail', tel: 'Téléphone', telephone: 'Téléphone', societe: 'Société', raisonSociale: 'Raison sociale', fonction: 'Fonction', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', siret: 'SIRET', site: 'Site internet', notes: 'Remarque', source: 'Source', canal: 'Canal', type: 'Type', date: 'Date', horaire: 'Horaire', invites: 'Invités', lieu: 'Lieu', message: 'Message', ref: 'Référence', statut: 'Statut', commercial: 'Commercial', createdAt: 'Créé le', titre: 'Titre', intro: 'Introduction', numero: 'Numéro', genre: 'Genre', creeLe: 'Créé le', dernièreActivite: 'Dernière activité', derniereActivite: 'Dernière activité', updatedAt: 'Modifié le', entrepriseId: '', clientId: '' };
+  const spChamps = o => { const out = []; const vu = (k, v, pre = '') => { if (v == null || v === '' || /^(id|token|_|hash|mdp|password)/i.test(k)) return; if (typeof v === 'object') { if (Array.isArray(v) || pre) return; for (const [k2, v2] of Object.entries(v)) vu(k2, v2, (SP_LABELS[k] || k) + ' › '); return; } const t = String(v); if (t.length > 2000) return; if (SP_LABELS[k] === '') return; out.push([pre + (SP_LABELS[k] || k), /^\d{4}-\d\d-\d\dT\d\d:/.test(t) ? dateH(t) : t]); }; for (const [k, v] of Object.entries(o || {})) vu(k, v); return out; };
+  function spVoirHtml(o) {
+    const d = o.data || {};
+    const champs = spChamps(Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'lignes')));
+    const lignes = Array.isArray(d.lignes) ? d.lignes : [];
+    return `<h2>${esc(o.libelle)} · ${esc(o.titre || '(sans titre)')}</h2><p class="muted sm">🗑 Supprimé par <b>${esc(o.par || '?')}</b>${o.le ? ' le ' + esc(dateH(o.le)) : ''}</p>
+      ${lignes.length ? `<div class="sp-voir-l"><table class="table"><thead><tr><th>Désignation</th><th>Qté</th><th>PU TTC</th></tr></thead><tbody>${lignes.map(l => l.type === 'titre' ? `<tr><td colspan="3"><b>${esc(String(l.designation || '').replace(/\*\*/g, ''))}</b></td></tr>` : `<tr><td>${esc(String(l.designation || '').replace(/\*\*/g, ''))}${l.detail ? `<br><small class="muted">${esc(l.detail)}</small>` : ''}</td><td>${esc(String(l.qte ?? ''))} ${esc(l.unite || '')}</td><td>${l.puCents != null ? euros(l.puCents) : ''}</td></tr>`).join('')}</tbody></table>${o.totaux ? `<p><b>Total : ${euros(o.totaux.ttcCents)} TTC</b></p>` : ''}</div>` : ''}
+      <dl class="sp-voir">${champs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v).replace(/\n/g, '<br>')}</dd>`).join('') || '<dd class="muted">Aucun détail enregistré.</dd>'}</dl>`;
+  }
+  /* « 🗑 Supprimés » (Jean-Luc 2026-12-09) : liste de tout ce que l'équipe a supprimé, par qui, quand ; 👁 Voir, ♻ Restaurer, cases + effacement définitif */
   async function supprimesCharger() {
     const z = $('[data-spres]'); if (!z) return;
     let r; try { r = await api(A + '/actions/supprimes'); } catch (e) { z.innerHTML = `<p class="bx-ko">${esc(e.message)}</p>`; return; }
@@ -9743,13 +9754,25 @@
     const dessiner = () => {
       const qui = selQ.value, ty = $('[data-sptype]').value, q = rechNorm($('[data-spq]').value).split(/\s+/).filter(Boolean);
       const L = r.liste.filter(x => (!qui || x.par === qui) && (!ty || (ty === 'ticket' ? x.type === 'ticket' : x.coll === ty)) && q.every(w => rechNorm([x.titre, x.qui, x.extrait, x.par, x.libelle].join(' ')).includes(w)));
-      z.innerHTML = L.length ? `<p class="muted sm">${L.length} élément${L.length > 1 ? 's' : ''} supprimé${L.length > 1 ? 's' : ''}</p><div class="sp-list">${L.map((x, i) => `<div class="sp-it"><div class="sp-h"><span class="pill">${esc(x.libelle)}</span> <b>${esc(x.titre || '(sans titre)')}</b>${x.montant ? ` <span class="muted">· ${esc(x.montant)}</span>` : ''}${x.portail ? ` <span class="muted">· 🏛 ${esc(x.portail)}</span>` : ''}</div>
+      z.innerHTML = L.length ? `<div class="row sp-barre"><label class="chk"><input type="checkbox" data-spall> Tout cocher</label><span class="muted sm">${L.length} élément${L.length > 1 ? 's' : ''} supprimé${L.length > 1 ? 's' : ''}</span><button type="button" class="btn sm sp-eff" data-speff disabled>🗑 Supprimer définitivement</button></div><div class="sp-list">${L.map((x, i) => `<div class="sp-it"><div class="sp-h"><input type="checkbox" class="sp-ck" data-spck="${i}" aria-label="Cocher"> <span class="pill">${esc(x.libelle)}</span> <b>${esc(x.titre || '(sans titre)')}</b>${x.montant ? ` <span class="muted">· ${esc(x.montant)}</span>` : ''}${x.portail ? ` <span class="muted">· 🏛 ${esc(x.portail)}</span>` : ''}</div>
         <div class="sp-par">🗑 Supprimé par <b>${esc(x.par || '?')}</b>${x.le ? ' le ' + esc(dateH(x.le)) : ''}</div>${x.qui ? `<div class="muted sm">${esc(x.qui)}</div>` : ''}${x.extrait ? `<details class="sm"><summary>Voir le contenu</summary><p class="sp-ex">${esc(x.extrait)}</p></details>` : ''}
-        <div class="row">${x.lien ? `<a class="btn ghost sm" href="${esc(x.lien)}">Ouvrir</a>` : ''}<button type="button" class="btn sm" data-sprest="${i}">♻ Restaurer</button></div></div>`).join('')}</div>` : '<p class="muted">Rien n’a été supprimé avec ces filtres.</p>';
-      $$('[data-sprest]', z).forEach(b => b.addEventListener('click', async () => {
-        const x = L[+b.dataset.sprest]; b.disabled = true;
-        try { const o = await api(A + '/actions/supprimes/restaurer', { method: 'POST', body: { type: x.type, cle: x.cle } }); toast('Restauré.' + (o.lien ? ' Il est de nouveau visible par l’équipe.' : '')); supprimesCharger(); } catch (e) { toast(e.message, true); b.disabled = false; }
+        <div class="row">${x.lien ? `<a class="btn ghost sm" href="${esc(x.lien)}">👁 Voir le ticket</a>` : `<button type="button" class="btn ghost sm" data-spvoir="${i}">👁 Voir</button>`}<button type="button" class="btn sm" data-sprest="${i}">♻ Restaurer</button></div></div>`).join('')}</div>` : '<p class="muted">Rien n’a été supprimé avec ces filtres.</p>';
+      const coches = () => $$('[data-spck]', z).filter(c => c.checked).map(c => L[+c.dataset.spck]);
+      const majEff = () => { const b = $('[data-speff]', z); if (!b) return; const n = coches().length; b.disabled = !n; b.textContent = n ? `🗑 Supprimer définitivement (${n})` : '🗑 Supprimer définitivement'; };
+      $$('[data-spck]', z).forEach(c => c.addEventListener('change', majEff));
+      $('[data-spall]', z)?.addEventListener('change', e => { $$('[data-spck]', z).forEach(c => { c.checked = e.target.checked; }); majEff(); });
+      $('[data-speff]', z)?.addEventListener('click', async () => {
+        const S = coches(); if (!S.length) return;
+        if (!(await confirmer(`<h2>Supprimer définitivement ${S.length} élément${S.length > 1 ? 's' : ''} ?</h2><p>${S.slice(0, 8).map(x => esc(x.titre || x.libelle)).join('<br>')}${S.length > 8 ? '<br>…' : ''}</p><p><b>Ils disparaîtront pour de bon, même ici : impossible de les restaurer ensuite.</b></p>`, '🗑 Supprimer définitivement'))) return;
+        try { const o = await api(A + '/actions/supprimes/effacer', { method: 'POST', body: { items: S.map(x => ({ type: x.type, cle: x.cle })) } }); toast(`${o.efface} élément${o.efface > 1 ? 's' : ''} supprimé${o.efface > 1 ? 's' : ''} définitivement.`); supprimesCharger(); } catch (e) { toast(e.message, true); }
+      });
+      const restaurer = async (x, b) => { if (b) b.disabled = true; try { const o = await api(A + '/actions/supprimes/restaurer', { method: 'POST', body: { type: x.type, cle: x.cle } }); toast('Restauré.' + (o.lien ? ' Il est de nouveau visible par l’équipe.' : '')); supprimesCharger(); } catch (e) { toast(e.message, true); if (b) b.disabled = false; } };
+      $$('[data-spvoir]', z).forEach(b => b.addEventListener('click', async () => {
+        const x = L[+b.dataset.spvoir];
+        let o; try { o = await api(A + '/actions/supprimes/voir/' + encodeURIComponent(x.cle)); } catch (e) { return toast(e.message, true); }
+        if (await confirmer(spVoirHtml(o), '♻ Restaurer', 'Fermer')) restaurer(x);
       }));
+      $$('[data-sprest]', z).forEach(b => b.addEventListener('click', () => restaurer(L[+b.dataset.sprest], b)));
     };
     selQ.onchange = dessiner; $('[data-sptype]').onchange = dessiner; $('[data-spq]').oninput = dessiner;
     dessiner();
