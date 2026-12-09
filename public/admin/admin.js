@@ -3012,7 +3012,7 @@
     const pjTicket = (t.messages || []).flatMap(m => (m.pj || []).filter(p => !p.manquante).map(p => ({ ...p, mid: m.id })));
     const cl = t.client;
     return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `
-      <div class="bx-acts row"><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
+      <div class="bx-acts row"><button class="btn or sm" data-bxdevis title="${t.devisDoc ? 'Ouvrir le devis préparé pour ce client' : 'Créer le devis de ce client'}">📝 ${t.devisDoc ? (t.devisDoc.statut === 'brouillon' ? 'Finir le devis ' : 'Ouvrir le devis ') + esc(t.devisDoc.numero || '') : 'Faire le devis'}</button><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
         ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
         ${t.statut !== 'cloture' ? '<button class="btn ghost sm" data-bxa="statut" data-v="cloture">✓ Clôturer</button>' : '<button class="btn ghost sm" data-bxa="statut" data-v="en_cours">↺ Rouvrir</button>'}
         ${t.archive ? '<button class="btn ghost sm" data-bxa="desarchiver">🗄 Sortir des archives</button>' : '<button class="btn ghost sm" data-bxa="archiver">🗄 Archiver</button>'}
@@ -3054,6 +3054,15 @@
       catch (e) { toast(e.message, true); if (b) b.disabled = false; }
     };
     $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v)));
+    /* « Faire le devis » (Jean-Luc 2026-12-09) : devis déjà préparé → on l'ouvre ; client connu → devis vierge à son nom ; sinon l'IA le construit depuis l'e-mail */
+    $('[data-bxdevis]')?.addEventListener('click', async e => {
+      if (t.devisDoc) { location.hash = '#/devis/' + t.devisDoc.id; return; }
+      e.target.disabled = true;
+      try {
+        if (t.clientId) { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: t.clientId } }); location.hash = '#/devis/' + r.id; return; }
+        await agir('devis');
+      } catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
+    });
     $$('[data-bxa-sel]').forEach(s => s.addEventListener('change', () => agir(s.dataset.bxaSel, s.value)));
     $('[data-bxprint]').addEventListener('click', () => print());
     const orig = mid => (t.messages || []).find(m => m.id === mid) || [...(t.messages || [])].reverse().find(m => m.sens === 'entrant') || {};
