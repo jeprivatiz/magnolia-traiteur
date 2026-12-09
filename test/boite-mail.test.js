@@ -37,6 +37,8 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
   const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
   const iaAsk = async p => {
     if (/Tu tries la boîte mail/.test(p)) {
+      const ess = [...p.matchAll(/DEMANDE-ESSAI-(A|B)/g)].pop();
+      if (ess) return JSON.stringify({ categorie: 'devis', resume: 'Essai ' + ess[1], portail: '', aRepondre: true, client: ess[1] === 'A' ? { prenom: 'gilles', nom: 'hebert', email: 'gilles.a@client.test' } : { prenom: 'stephane', nom: 'cascino', email: 'stephane.b@client.test' }, evenement: { type: 'Mariage', date: ess[1] === 'A' ? '2027-06-01' : '2027-07-03', invites: 40 }, lieu: ess[1] === 'A' ? 'La Petite Péniche en Bas des Champs' : lieu.nom, prestations: '' });
       if (/1001 ?salles/i.test(p) && /Nouvelle demande/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Demande de tarif pour un anniversaire', portail: '1001 Salles', aRepondre: true, client: { prenom: 'gilles', nom: 'hebert', email: 'gilles@client.test', tel: '06 12 34 56 78' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 30 }, lieu: lieu.nom.toUpperCase(), prestations: '' });
       if (/Château inconnu/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Demande pour un lieu', portail: 'ABC Salles', client: { prenom: 'Léa', nom: 'Martin', email: 'lea@client.test' }, evenement: { date: dans3mois, invites: 50 }, lieu: 'Château inconnu' });
       if (/Merci pour le devis/.test(p)) return JSON.stringify({ categorie: 'reponse', resume: 'Le client pose une question sur le devis', aRepondre: true });
@@ -220,5 +222,25 @@ test('boîte mail partagée : réception, devis du portail envoyé, question en 
     assert.ok(ouv.compteurs.clotures >= 1);
     assert.ok(ouv.liste.findIndex(x => !x.suspens) === -1 || ouv.liste.slice(ouv.liste.findIndex(x => !x.suspens)).every(x => !x.suspens), 'en suspens en haut');
     assert.ok((await call('/api/admin/boite?seg=cloture&par=100')).j.liste.some(x => x.id === tgm.id));
+
+    /* 12) deux e-mails « demande de devis » du même expéditeur, même objet : deux tickets, deux demandes, chacun son lieu et son client */
+    const essai = (k, extra = {}) => ({ MessageId: `<essai-${k}-${Date.now()}@jlb.test>`, From: { Name: 'Jean-Luc', Address: 'jlb@essai.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'demande de devis', RawTextBody: 'DEMANDE-ESSAI-' + k, ...extra });
+    const iA = essai('A');
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [iA] } });
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [essai('B')] } });
+    const lab = (await call('/api/admin/boite?q=' + encodeURIComponent('demande de devis') + '&seg=tous&par=100')).j.liste.filter(x => x.sujet === 'demande de devis');
+    assert.equal(lab.length, 2, 'deux tickets distincts');
+    const [ta, tb] = await Promise.all(lab.map(x => attendre(x.id)));
+    const tA = ta.ia.resume === 'Essai A' ? ta : tb, tB = tA === ta ? tb : ta;
+    assert.notEqual(tA.demandeId, tB.demandeId); assert.notEqual(tA.ia.devis.devisId, tB.ia.devis.devisId);
+    assert.equal(tB.client.email, 'stephane.b@client.test');
+    assert.ok(!/Bas des Champs/.test(tB.raison || ''), tB.raison);
+    /* une vraie réponse dans le fil (In-Reply-To) qui est une autre demande : nouveau devis, nouveau client */
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [essai('B', { MessageId: '<essai-b2@jlb.test>', Subject: 'Re: demande de devis', InReplyTo: iA.MessageId })] } });
+    const tA2 = await attendre(tA.id);
+    assert.equal(tA2.messages.filter(m => m.sens === 'entrant').length, 2, 'rattaché au fil');
+    assert.notEqual(tA2.demandeId, tA.demandeId, 'nouvelle demande');
+    assert.equal(tA2.client.email, 'stephane.b@client.test');
+    assert.equal(tA2.ia.devisPrecedents.length, 1);
   } finally { srv.close(); }
 });

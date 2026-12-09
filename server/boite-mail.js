@@ -292,7 +292,8 @@ function routes(app, A, deps) {
     const refs = [...ids(item.InReplyTo), ...ids(entete(item, 'References'))];
     let t = null;
     for (const r of refs.reverse()) { const x = await store.get('_boitemid/' + sha(r.toLowerCase())); if (x?.ticketId) { t = await lireT(x.ticketId); if (t) break; } }
-    if (!t && de.email && sujetNu(sujet).length > 3) {
+    /* même expéditeur + même objet : rattaché seulement si c'est une vraie réponse (« Re : … ») ; deux e-mails « demande de devis » sont deux demandes (Jean-Luc 2026-12-09) */
+    if (!t && de.email && sujetNu(sujet).length > 3 && /^\s*(re|aw|sv|réf|ref)\s*(\[\d+\])?\s*:/i.test(sujet)) {
       const depuis = new Date(Date.now() - 60 * 86400e3).toISOString(), sn = sujetNu(sujet);
       t = (await store.list(COL)).map(x => x.data).filter(x => x && !x.supprime && x.updatedAt >= depuis && sujetNu(x.sujet) === sn && (x.de?.email === de.email || x.clientEmail === de.email)).sort((x, y) => String(y.updatedAt).localeCompare(String(x.updatedAt)))[0] || null;
     }
@@ -350,7 +351,14 @@ function routes(app, A, deps) {
     const portail = t.portail || an.portail || '';
     /* client : celui écrit dans le message (portails), sinon l'expéditeur */
     const emailCl = isEmail(an.client?.email) && !nous.has(an.client.email) ? an.client.email : (!portail && !noReply(m.de?.email) && !nous.has(m.de?.email) ? (isEmail(m.replyTo) && !nous.has(m.replyTo) ? m.replyTo : m.de?.email) : '');
-    let clientId = t.clientId || null, clientNom = t.clientNom || '';
+    /* nouvelle demande de devis dans un fil déjà traité (autre client, autre date ou autre lieu) : nouvelle demande + nouveau devis, client à retrouver */
+    const anc = t.ia?.analyse || {}, norm1 = x => String(x || '').trim().toLowerCase();
+    const autreDemande = !forcerDevis && an.categorie === 'devis' && !!(t.ia?.devis || t.demandeId) && (
+      (isEmail(an.client?.email) && norm1(an.client.email) !== norm1(anc.client?.email || t.clientEmail)) ||
+      (an.evenement?.date && anc.evenement?.date && an.evenement.date !== anc.evenement.date) ||
+      (norm1(an.lieu) && norm1(an.lieu) !== norm1(anc.lieu)));
+    const memeClient = !autreDemande || !isEmail(an.client?.email) || norm1(an.client.email) === norm1(t.clientEmail);
+    let clientId = memeClient ? t.clientId || null : null, clientNom = memeClient ? t.clientNom || '' : '';
     if (!clientId && emailCl) { const cl = await clientParEmail(emailCl); if (cl) { clientId = cl.id; clientNom = cl.nom || ''; } }
     const categorie = forcerDevis ? 'devis' : an.categorie;
     /* une vraie personne qui écrit (question, réponse, commande) et qu'on ne connaît pas encore : sa fiche client est créée */
@@ -358,14 +366,14 @@ function routes(app, A, deps) {
       try { const nomC = nomPropre(an.client?.prenom || '', an.client?.nom || '') || nomPropre(m.de?.nom || '') || emailCl; clientId = await creerClient({ ...ficheDe(an), email: emailCl }, nomC, portail || 'E-mail'); clientNom = nomC; }
       catch (e) { log.warn?.('[boîte mail] fiche client', e.message); }
     }
-    const premiere = !t.ia?.devis && !t.demandeId;
+    const premiere = (!t.ia?.devis && !t.demandeId) || autreDemande;
     let patch = { categorie, portail, clientEmail: emailCl || t.clientEmail || '', ...(clientId ? { clientId, clientNom } : {}),
       ia: { ...(t.ia || {}), resume: an.resume || t.ia?.resume || '', analyse: an, at: new Date().toISOString(), ...(an.erreur ? { erreur: an.erreur } : {}), ...(an.sansIa ? { sansIa: true } : {}) } };
     if (categorie === 'devis' && premiere) {
       let r;
-      try { r = await devisDepuisMail({ ticket: { ...t, ...patch }, an: { ...an, portail }, texte: m.texte || htmlVersTexte(m.html), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false }); }
+      try { r = await devisDepuisMail({ ticket: { ...t, ...patch, ...(autreDemande ? { clientId: clientId || null } : {}) }, an: { ...an, portail }, texte: m.texte || htmlVersTexte(m.html), email: emailCl, auto: c0.auto !== false, essai: c0.essai !== false }); }
       catch (e) { log.error?.('[boîte mail] devis', e); r = { envoye: false, raisons: ['erreur pendant la préparation du devis : ' + (e.texte || e.message)] }; }
-      patch = { ...patch, ...(r.clientId ? { clientId: r.clientId, clientNom: r.clientNom || clientNom } : {}), demandeId: r.demandeId || null, ia: { ...patch.ia, devis: r } };
+      patch = { ...patch, ...(r.clientId ? { clientId: r.clientId, clientNom: r.clientNom || clientNom } : {}), demandeId: r.demandeId || null, ia: { ...patch.ia, devis: r, ...(autreDemande && t.ia?.devis ? { devisPrecedents: [...(t.ia.devisPrecedents || []), t.ia.devis] } : {}) } };
       if (r.envoye) return maj({ ...patch, suspens: false, raison: '', statut: 'attente' }, { texte: r.essai ? `🧪 Mode essai : l’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé à ${r.essai}, PAS au client. La demande est dans « Nouvelles opportunités ».` : `✨ L’IA a construit le devis ${r.numero} (${r.ttc}) et l’a envoyé au client ${r.a}${r.sms ? ' (e-mail + SMS)' : ' par e-mail'}. La demande est dans « Nouvelles opportunités ».`, devis: { id: r.devisId, numero: r.numero, lien: r.lien, ...(r.essai ? { essai: r.essai } : {}) } });
       return maj({ ...patch, suspens: true, raison: (r.devisId ? 'Devis préparé, pas envoyé : ' : 'Devis à faire : ') + (r.raisons || []).join(' ; ') }, { texte: r.devisId ? `✨ L’IA a préparé le devis ${r.numero} (brouillon, rien n’est parti). À compléter puis envoyer : ${(r.raisons || []).join(' ; ')}.` : `✨ Demande de devis repérée, mais l’IA n’a rien pu préparer : ${(r.raisons || []).join(' ; ')}.`, ...(r.devisId ? { devis: { id: r.devisId, numero: r.numero } } : {}) });
     }
