@@ -1412,10 +1412,10 @@ const LP_PLATEAUX = {
   avis: ['mt_45992', 'mt_28562', 'mt_26529', 'mt_41879', 'mt_24244', 'mt_41660'],
   avisTitre: 'Les entreprises nous font confiance',
   equipe: {
-    photo: '/site/c/plateaux-repas/bols-kraft/bol-kraft-plat-poulet-riz.webp', /* bols kraft (Jean-Luc, 2026-12-07) : plus de plateau à compartiments */
-    photoAlt: 'Bol kraft de poulet sauté aux poivrons et riz, prêt à être livré',
-    /* Jean-Luc (2026-12-08) : à la place du bol, la photo principale du plateau Fiesta de Valence (paella), lue sur sa fiche du catalogue */
-    photoPlateau: 'plateau-repas-fiesta-de-valence',
+    /* Jean-Luc (2026-12-09) : des collègues qui déjeunent ensemble en réunion, avec leurs boîtes kraft (Pexels 8518842, recadrée
+       pour retirer le tableau blanc écrit) ; remplace la paella du plateau Fiesta de Valence (photoPlateau retiré) */
+    photo: '/site/c/plateaux-repas/dejeuner-reunion-collegues.webp',
+    photoAlt: 'Trois collègues qui déjeunent ensemble autour de la table de réunion, avec leurs boîtes kraft',
     surtitre: 'Pour vos équipes',
     titre: 'Le déjeuner de réunion, sans souci',
     texte: ['Réunion, comité de direction, formation, séminaire ou simple déjeuner d’équipe : chaque plateau est un vrai repas, servi dans des bols kraft à couvercle transparent, livré avec couverts, serviette, condiments et la carte du menu.', 'Commande et paiement en ligne en quelques minutes, facture envoyée par e-mail, et une équipe joignable au téléphone pour vos changements de dernière minute.'],
