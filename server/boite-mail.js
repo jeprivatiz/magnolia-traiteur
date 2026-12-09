@@ -202,9 +202,15 @@ function envoyer() {
 `;
 }
 
-function statsPortails(tickets, du, au) {
+/* expéditeurs récurrents ajoutés comme « portails » (Jean-Luc 2026-12-09) : { nom, motif } ; motif = adresse ou domaine de l'expéditeur */
+const persoDe = (t, perso = []) => { const e = String(t.de?.email || '').toLowerCase(); if (!e) return ''; const p = perso.find(x => x.motif && (e === x.motif || e.endsWith('@' + x.motif) || e.endsWith('.' + x.motif))); return p ? p.nom : ''; };
+const portailEff = (t, perso) => t.portail || persoDe(t, perso);
+const CAT_CLIENT = new Set(['devis', 'reponse', 'question', 'commande']);
+/* « e-mail direct d'un client » : sans portail, écrit par un client (demande, question, réponse, commande) */
+const estDirect = (t, perso) => !portailEff(t, perso) && CAT_CLIENT.has(t.categorie);
+function statsPortails(tickets, du, au, perso = []) {
   const dans = t => { const d = String(t.createdAt || '').slice(0, 10); return (!du || d >= du) && (!au || d <= au); };
-  const L = tickets.filter(t => t && !t.supprime && dans(t));
+  const L = tickets.filter(t => t && !t.supprime && dans(t)).map(t => portailEff(t, perso) === (t.portail || '') ? t : { ...t, portail: portailEff(t, perso) });
   const parP = new Map();
   for (const t of L.filter(x => x.portail)) {
     const p = parP.get(t.portail) || { portail: t.portail, recus: 0, devis: 0, envoyes: 0, suspens: 0 };
@@ -213,7 +219,21 @@ function statsPortails(tickets, du, au) {
   }
   const parC = {}; for (const t of L) parC[t.categorie || 'autre'] = (parC[t.categorie || 'autre'] || 0) + 1;
   return { total: L.length, portails: [...parP.values()].sort((a, b) => b.recus - a.recus), sansPortail: L.filter(t => !t.portail).length, categories: parC,
-    devisEnvoyes: L.filter(t => t.ia?.devis?.envoye).length, suspens: L.filter(t => t.suspens).length };
+    devisEnvoyes: L.filter(t => t.ia?.devis?.envoye).length, suspens: L.filter(t => t.suspens).length, directs: L.filter(t => estDirect(t, perso)).length };
+}
+/* moteur de recherche des e-mails reçus (Jean-Luc 2026-12-09) : texte, portail / expéditeur, catégorie, dates, devis envoyés par l'IA */
+function rechercheBoite(tickets, { du, au, q, portail, cat, envoye, suspens } = {}, perso = []) {
+  const mots = pourRecherche(String(q || '')).split(/\s+/).filter(Boolean);
+  const dans = t => { const d = String(t.createdAt || '').slice(0, 10); return (!du || d >= du) && (!au || d <= au); };
+  return tickets.filter(t => t && !t.supprime && dans(t)).filter(t => {
+    const p = portailEff(t, perso);
+    if (portail === '__sans' ? p : portail === '__direct' ? !estDirect(t, perso) : portail && p !== portail) return false;
+    if (cat && (t.categorie || 'autre') !== cat) return false;
+    if (envoye && !t.ia?.devis?.envoye) return false;
+    if (suspens && !t.suspens) return false;
+    if (mots.length) { const h = pourRecherche([t.numero, t.sujet, t.de?.nom, t.de?.email, t.clientNom, p, t.ia?.resume, ...(t.messages || []).map(m => m.texte || '')].join(' ')); if (!mots.every(w => h.includes(w))) return false; }
+    return true;
+  }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(t => ({ ...t, portail: portailEff(t, perso) }));
 }
 
 /* résumé d'un ticket pour la liste */
@@ -420,7 +440,25 @@ function routes(app, A, deps) {
   A.get('/boite/compte', wrap(async (req, res) => { const L = (await tous()).filter(t => !t.archive); res.set('Cache-Control', 'no-store').json({ suspens: L.filter(t => t.suspens).length, nonlus: L.filter(t => t.nonLu).length }); }));
   A.get('/boite/stats', wrap(async (req, res) => {
     const d = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
-    res.set('Cache-Control', 'no-store').json({ du: d(req.query.du), au: d(req.query.au), ...statsPortails(await tous(), d(req.query.du), d(req.query.au)), categoriesNoms: CATEGORIES });
+    const perso = (await config()).portailsPerso || [];
+    res.set('Cache-Control', 'no-store').json({ du: d(req.query.du), au: d(req.query.au), ...statsPortails(await tous(), d(req.query.du), d(req.query.au), perso), categoriesNoms: CATEGORIES, perso, connus: PORTAILS.map(p => p.nom) });
+  }));
+  A.get('/boite/recherche', wrap(async (req, res) => {
+    const d = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '', Q = req.query;
+    const perso = (await config()).portailsPerso || [];
+    const L = rechercheBoite(await tous(), { du: d(Q.du), au: d(Q.au), q: String(Q.q || '').slice(0, 200), portail: String(Q.portail || '').slice(0, 80), cat: String(Q.cat || '').slice(0, 30), envoye: Q.envoye === '1', suspens: Q.suspens === '1' }, perso);
+    res.set('Cache-Control', 'no-store').json({ total: L.length, liste: L.slice(0, 300).map(ligneListe) });
+  }));
+  /* expéditeur récurrent ajouté comme portail (nom + adresse ou domaine) */
+  A.post('/boite/portails-perso', sameSite, json, wrap(async (req, res) => {
+    const c = await config(), nom = String(req.body?.nom || '').trim().slice(0, 60);
+    let motif = String(req.body?.motif || '').trim().toLowerCase().replace(/^.*<|>.*$/g, '').replace(/^@/, '').slice(0, 120);
+    if (req.body?.supprimer) { await store.set('_boite/config', { ...c, portailsPerso: (c.portailsPerso || []).filter(x => x.nom !== nom) }); return res.json({ ok: true }); }
+    if (!nom || !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$|^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(motif)) return res.status(400).json({ error: 'Indiquez un nom et une adresse e-mail (ou un domaine, ex. : salles-a-louer.fr).' });
+    const L = (c.portailsPerso || []).filter(x => x.nom !== nom && x.motif !== motif);
+    await store.set('_boite/config', { ...c, portailsPerso: [...L, { nom, motif, par: req.ctx.name || '', at: new Date().toISOString() }] });
+    audit(req.ctx, 'boîte mail : expéditeur récurrent ajouté', '_boite/config', nom + ' · ' + motif);
+    res.json({ ok: true });
   }));
   A.get('/boite/reglages', wrap(async (req, res) => res.json(vueConfig(await config()))));
   A.post('/boite/reglages', sameSite, json, wrap(async (req, res) => {
@@ -646,4 +684,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, promptReponse, noReply };
+module.exports = { lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
