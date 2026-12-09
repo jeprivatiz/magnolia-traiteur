@@ -2236,7 +2236,7 @@ ${avisEnt.length ? `<section class="wrap ent-avis"><div class="sec-h"><div><p cl
 ${require('./blog-pages').encart(c, { entreprises: true })}
 ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>` : ''}
 <section class="wrap ent-form" id="devis-entreprise"><div class="ent-form-in">
-  <div class="ent-form-t"><p class="eyebrow">Devis entreprise</p><h2>Décrivez-nous votre événement</h2><p class="lead">Quelques champs suffisent : votre devis en quelques minutes, au nom de votre société, et un conseiller vous rappelle.</p>
+  <div class="ent-form-t"><p class="eyebrow">Devis entreprise</p><h2>Décrivez-nous votre événement</h2><p class="lead">Quelques champs suffisent : votre devis en quelques minutes, au nom de votre société.</p>
     <ul class="ent-ok"><li>Sans engagement</li><li>Facture au nom de la société, virement ou Chorus Pro</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
     <p class="ent-tel">Pressé ? <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
     <a class="hero-g ent-g" href="${esc(G.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(G.note || '4,9')}/5 sur Google${G.nombre ? ` · ${esc(G.nombre)} avis` : ''}</a>
@@ -2345,7 +2345,7 @@ ${avisHtml}
   <div class="ent-a">${ATOUTS_ANNIV.map(([ic, t, x]) => `<div class="ent-a-i"><span class="ent-ic">${ic}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></div></section>
 ${chiffres ? `<section class="chiffres wrap ent-chiffres">${chiffres}</section>` : ''}
 <section class="wrap ent-form" id="devis-anniversaire"><div class="ent-form-in">
-  <div class="ent-form-t"><p class="eyebrow">Devis anniversaire</p><h2>Parlez-nous de votre fête</h2><p class="lead">Quelques champs suffisent : votre devis en quelques minutes, et un conseiller vous rappelle.</p>
+  <div class="ent-form-t"><p class="eyebrow">Devis anniversaire</p><h2>Parlez-nous de votre fête</h2><p class="lead">Quelques champs suffisent : votre devis en quelques minutes.</p>
     <ul class="ent-ok"><li>Sans engagement</li><li>Buffet, gâteau, boissons, personnel, DJ et lieu dans un seul devis</li><li>Livraison 7 j/7 sur Paris et toute l’Île-de-France</li></ul>
     <p class="ent-tel">Une question ? <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
     ${gBadge(c, 'clair')}

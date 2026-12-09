@@ -1260,7 +1260,7 @@
         selPage.hidden = true;
         const done = $('[data-done]');
         done.hidden = false;
-        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Un conseiller Magnolia vous appelle très vite pour vérifier les détails avec vous.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
+        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
         done.scrollIntoView({ block: 'start' });
         /* même message en fenêtre au milieu de l'écran, pour qu'on le voie tout de suite (Jean-Luc, 2026-12-08) */
         $('.mixte')?.remove();
@@ -1299,7 +1299,7 @@
       try {
         const r = await post('/api/demandes', { ...f, entreprise: true, lignes: [] });
         conversion('demande', r.ref);
-        entForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> pour ${esc(f.societe)} est bien reçue. Votre devis arrive en quelques minutes et un conseiller Magnolia vous rappelle.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#besoins">Continuer à découvrir nos propositions</a></p></div>`;
+        entForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> pour ${esc(f.societe)} est bien reçue. Votre devis arrive en quelques minutes. Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#besoins">Continuer à découvrir nos propositions</a></p></div>`;
         entForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
     });
@@ -1318,7 +1318,7 @@
       try {
         const r = await post('/api/demandes', { ...f, anniversaire: true, lignes: [] });
         conversion('demande', r.ref);
-        annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Votre devis arrive en quelques minutes et un conseiller Magnolia vous rappelle.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
+        annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Votre devis arrive en quelques minutes. Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
         annForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
     });
