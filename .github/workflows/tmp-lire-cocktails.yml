@@ -1,0 +1,28 @@
+name: TEMPORAIRE lire cocktails
+on:
+  push:
+    branches: [claude/tmp-lire-cocktails]
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://magnolia-traiteur-production.up.railway.app
+          curl -sL "$B/cocktails-buffets" -o liste.html
+          python3 - <<'PY'
+          import re,html,urllib.request,json
+          B='https://magnolia-traiteur-production.up.railway.app'
+          s=open('liste.html').read()
+          slugs=sorted(set(re.findall(r'href="/cocktails-buffets/([a-z0-9-]+)"',s)))
+          print('SLUGS',slugs)
+          def txt(h):
+            h=re.sub(r'(?s)<(script|style|svg)[^>]*>.*?</\1>','',h)
+            h=re.sub(r'<(br|/p|/li|/h\d|/div|/option)[^>]*>','\n',h)
+            h=re.sub(r'<img[^>]*src="([^"]+)"[^>]*>',r' [IMG \1] ',h)
+            h=re.sub(r'<[^>]+>','',h); h=html.unescape(h)
+            return re.sub(r'\n\s*\n+','\n',h)
+          for sl in slugs:
+            h=urllib.request.urlopen(B+'/cocktails-buffets/'+sl).read().decode()
+            m=re.search(r'(?s)<main.*?</main>',h)
+            print('#####',sl); print(txt(m.group(0) if m else h)[:7000])
+          PY
