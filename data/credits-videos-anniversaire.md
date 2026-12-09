@@ -20,3 +20,11 @@ Ordre, id Pexels, début du plan :
 12. 7583319 amies de 60 ans (1,5 s)
 
 Adresse d'une vidéo : https://www.pexels.com/video/<id>/
+
+# Bandeau de la page /anniversaire (public/site/v/anniversaire/fond-soiree[-tel].mp4)
+
+Jean-Luc 2026-12-09 : vidéo au lieu de la photo, une personne qui souffle ses bougies avec plein d'amis autour.
+7 plans de 3,5 s en fondu (0,7 s), mêmes vidéos Pexels que la vignette.
+- Ordinateur (1280×720) : 7826157 (50 ans) · 9782098 (restaurant) · 5804937 · 7509493 · 7583319 · 9782099 · 5805063
+- Téléphone (720×1280, sous 700 px) : 32333366 (grande soirée) · 18039506 · 7826157 · 7583357 · 8684625 · 7509493 · 7337241
+Une vidéo enregistrée dans Back-office › Photos & textes › Bandeaux › Anniversaire passe devant.
