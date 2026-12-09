@@ -44,7 +44,7 @@ async function preparerAlerte(store, { site, euros, esc, bySlug }, now = Date.no
   const n = devis.length + demandes.length;
   return {
     sujet: `Magnolia : ${n} dossier${n > 1 ? 's' : ''} à traiter ou à relancer`,
-    html: `<p>Bonjour,</p><p>Ces dossiers attendent une action de l’équipe :</p><ul>${li.join('')}</ul><p>Pensez à relancer le client ou à changer l’étape dans le Suivi client.</p>`,
+    html: `<p>Bonjour,</p><p>Ces dossiers attendent une action de l’équipe :</p><ul>${li.join('')}</ul><p>Pensez à relancer le client ou à changer l’étape dans les Opportunités en cours.</p>`,
     sms: `Magnolia : ${n} dossier${n > 1 ? 's' : ''} à traiter ou à relancer. Voir le back-office.`,
     devis: devis.length, demandes: demandes.length,
   };

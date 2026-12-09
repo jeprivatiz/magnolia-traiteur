@@ -159,8 +159,8 @@
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
-    ['demandes', 'Demandes de devis'],
-    ['suivi', 'Suivi client'],
+    ['demandes', 'Nouvelles opportunités'],
+    ['suivi', 'Opportunités en cours'],
     ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
     ['factures', 'Factures'],
@@ -197,7 +197,7 @@
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
-      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Photo prestation, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
+      : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Photo prestation, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
       : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
@@ -2085,7 +2085,7 @@
         ${kpi('#/factures', 'card', eurosRond(s.facturesImpayeesCents), 'factures à encaisser', pl(s.facturesImpayees || 0, 'facture ouverte', 'factures ouvertes'))}
         <a class="db-k db-taux" href="#/suivi">${anneau}<b>${taux == null ? '—' : taux + ' %'}</b><span class="db-k-l">taux de signature</span><small>${s.tranches ? `${s.signes} signé${s.signes > 1 ? 's' : ''} sur ${s.tranches}` : 'pas encore de réponse'}</small></a>
       </div>
-      <section class="db-card db-pipe"><div class="db-h"><h2>Suivi client</h2><a class="db-lien" href="#/suivi">Ouvrir ${ico('arrow')}</a></div>${frise}</section>
+      <section class="db-card db-pipe"><div class="db-h"><h2>Opportunités en cours</h2><a class="db-lien" href="#/suivi">Ouvrir ${ico('arrow')}</a></div>${frise}</section>
       <div class="db-grid">
         <div class="db-col">
         <section class="db-card"><div class="db-h"><h2>${ico('phone')} Aujourd’hui</h2><a class="db-lien" href="#/clients/appels">Programmer ${ico('arrow')}</a></div>${rdv ? `<ul class="db-list">${rdv}</ul>` : vide('phone', 'Aucun appel ni visio prévu aujourd’hui.')}</section>
@@ -4151,12 +4151,12 @@
     </article>`;
     };
     const onglet = (k, l, n) => `<button type="button" class="qs-chip${voir === k ? ' on' : ''}" data-voir="${k}">${l} <b>${n}</b></button>`;
-    return page('Demandes de devis', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
-      <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Suivi client », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
+    return page('Nouvelles opportunités', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `
+      <p class="muted intro">Les demandes envoyées depuis le site arrivent ici, avec une alerte par e-mail. Dès que quelqu’un s’en occupe (devis, e-mail, SMS, appel, note, rendez-vous ou attribution à un commercial), elles passent dans « Opportunités en cours », à son nom. Un devis complet part tout seul au client, mais la demande reste ici (« ✅ Devis rempli correctement ») jusqu’à ce qu’un commercial clique « 👤 Je prends ce client ».</p>
       <section class="box da-box"><label class="chk"><input type="checkbox" data-devisauto${autoOn ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Envoi automatique des devis complets : ${autoOn ? 'activé' : 'désactivé'}</b></label><p class="muted sm">Quand une demande du site ne contient que des prestations du catalogue, avec leur prix, les quantités minimum, la date, le nombre d’invités, l’adresse et le téléphone, l’IA crée le devis et l’envoie aussitôt au client (e-mail et SMS), quel que soit le montant. L’équipe est prévenue par e-mail et SMS pour rappeler le client, et la demande reste ici avec « ✅ Devis rempli correctement » jusqu’à ce qu’un commercial la prenne. Sinon, la demande reste ici, avec la raison.</p><div class="row da-sms"><label>📱 SMS « devis envoyé par l’IA » à ce(s) portable(s)<input type="tel" data-dasms value="${esc((cache.R || {}).devisAutoSms ?? '06 58 22 69 69')}" placeholder="06 12 34 56 78 (plusieurs : séparés par une virgule)"${peut('equipe') ? '' : ' disabled'}></label>${peut('equipe') ? '<button type="button" class="btn sm" data-dasmsok>Enregistrer</button>' : ''}</div></section>
       <div class="qs-top"><div class="qs-chips">${onglet('todo', 'À traiter', todo.length)}${onglet('msg', 'Messages', msgs.length)}${onglet('done', 'Déjà traitées', done.length)}</div></div>
       ${shown.length ? `<div class="da-list">${shown.map(row).join('')}</div>`
-        : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Suivi client ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
+        : `<div class="vide"><p>${voir === 'todo' ? (list.length ? 'Aucune demande en attente : elles sont toutes prises en charge. Leur suivi est dans « Opportunités en cours ».' : 'Aucune demande de devis pour l’instant.') : 'Rien ici pour l’instant.'}</p></div>`}`);
   }
   demandes.after = id => {
     if (id) return demande.after(id);
@@ -4173,7 +4173,7 @@
       catch (err) { e.target.checked = !on; toast(err.message, true); }
     });
     $$('[data-recu]').forEach(b => b.addEventListener('click', () => voirRecu(b.dataset.recu)));
-    $$('[data-prendre]').forEach(b => b.addEventListener('click', async () => { try { await api(`${A}/actions/prendre-demande/${b.dataset.prendre}`, { method: 'POST' }); toast('Client pris en charge : il est maintenant dans votre Suivi client.'); cache.nouvelles = null; render(); } catch (err) { toast(err.message, true); } }));
+    $$('[data-prendre]').forEach(b => b.addEventListener('click', async () => { try { await api(`${A}/actions/prendre-demande/${b.dataset.prendre}`, { method: 'POST' }); toast('Client pris en charge : il est maintenant dans vos Opportunités en cours.'); cache.nouvelles = null; render(); } catch (err) { toast(err.message, true); } }));
     $$('[data-mk]').forEach(b => b.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mk}`, { method: 'POST' }); location.hash = '#/devis/' + r.id; }));
     $$('[data-mkanc]').forEach(b => b.addEventListener('click', async () => { const r = await api(`${A}/actions/devis-depuis-demande/${b.dataset.mkanc}`, { method: 'POST' }); location.hash = '#/devis/' + r.id + '?anciens=1'; }));
     $$('[data-classer]').forEach(b => b.addEventListener('click', async () => { const d = await api(`${A}/demandes/${b.dataset.classer}`); await api(`${A}/demandes/${d.id}`, { method: 'PUT', body: { ...d, classee: true } }); toast('Demande classée : elle reste visible dans « Déjà traitées ».'); render(); }));
@@ -4353,7 +4353,7 @@
     cache.demTout = dem; cache.opps = dem.filter(d => d.type !== 'contact' && !aTraiter(d, devisL)).map(d => opportunite(d, devisL));
     cache.annuaire = annuaire(cl, dem, devisL, fac);
     if (SV.o == null) { const m = mem.get('mg_commercial'); SV.o = m != null ? m : ''; }
-    return page('Suivi client', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
+    return page('Opportunités en cours', '<button type="button" class="btn ghost aq-btn" data-aiq>✨ Devis avec l’IA</button><a class="btn anc-btn" href="#/devis/nouveau?anciens=1">📂 Partir d’un ancien devis</a><a class="btn" href="#/devis/nouveau">+ Nouveau devis</a>', `<p class="muted intro">Vos opportunités en cours, d’un coup d’œil. Une commande prise au téléphone ? Bouton « ✨ Devis avec l’IA » : tapez ou dictez tout en vrac, l’IA prépare la fiche client et le devis avec le catalogue.</p>
       ${rappelsHtml(rap)}
       <div class="cf-box"><label class="cf-lab" for="cfQ">Retrouver un client et tout son historique</label><div class="cf-in"><input id="cfQ" type="search" data-cf autocomplete="off" placeholder="🔍 Nom, prénom, téléphone, e-mail, société ou n° de devis…" aria-label="Rechercher un client"><div class="cf-res" id="cfRes" hidden></div></div></div>
       <div id="qs"></div>`);
@@ -7082,7 +7082,7 @@
       const e = ent ? await api(A + '/entreprises/' + encodeURIComponent(ent)).then(x => x.entreprise).catch(() => null) : null;
       if (!cache.profilDef) cache.profilDef = await api(A + '/actions/profil-contact').catch(() => null);
       cache.client = { nom: '', email: '', tel: '', societe: e?.nom || '', entrepriseId: e?.id || '', adresse: e?.adresse || '', cp: e?.cp || '', ville: e?.ville || '', notes: '' };
-      return page(e ? 'Nouveau contact · ' + esc(e.nom) : 'Nouveau client', e ? `<a class="btn ghost" href="#/clients/entreprises/${esc(e.id)}">← ${esc(e.nom)}</a>` : '<a class="btn ghost" href="#/suivi">← Suivi client</a>', `<section class="box hc-form"><form id="cf">${formClient(cache.client)}<button class="btn">Enregistrer</button></form></section>`);
+      return page(e ? 'Nouveau contact · ' + esc(e.nom) : 'Nouveau client', e ? `<a class="btn ghost" href="#/clients/entreprises/${esc(e.id)}">← ${esc(e.nom)}</a>` : '<a class="btn ghost" href="#/suivi">← Opportunités en cours</a>', `<section class="box hc-form"><form id="cf">${formClient(cache.client)}<button class="btn">Enregistrer</button></form></section>`);
     }
     const [h, eq, R0, PD] = await Promise.all([api(A + '/actions/historique-client/' + id), cache.equipe ? Promise.resolve(null) : api(A + '/actions/equipe').catch(() => []), cache.R ? Promise.resolve(null) : api(A + '/site').catch(() => ({})), cache.profilDef ? Promise.resolve(null) : api(A + '/actions/profil-contact').catch(() => null)]);
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0; if (PD) cache.profilDef = PD;
@@ -7090,7 +7090,7 @@
     const tel = String(c.tel || '').replace(/[^\d+]/g, ''), r = h.resume;
     const coms = [...new Set([...h.devis.map(x => x.commercial), ...(h.demandes || []).map(x => x.commercial)].filter(Boolean))];
     const an = annivInfo(c.naissance);
-    return page(esc(c.nom || 'Client'), `<a class="btn ghost" href="#/suivi">← Suivi client</a><button type="button" class="btn hc-editbtn" data-hedit>✏ Modifier la fiche</button><button type="button" class="btn ghost hc-rdvbtn" data-hrdv>📞 Programmer un appel / une visio</button><button class="btn anc-btn" data-newdvanc>📂 Partir d’un ancien devis</button><button class="btn" data-newdv>+ Devis pour ce client</button>`, `
+    return page(esc(c.nom || 'Client'), `<a class="btn ghost" href="#/suivi">← Opportunités en cours</a><button type="button" class="btn hc-editbtn" data-hedit>✏ Modifier la fiche</button><button type="button" class="btn ghost hc-rdvbtn" data-hrdv>📞 Programmer un appel / une visio</button><button class="btn anc-btn" data-newdvanc>📂 Partir d’un ancien devis</button><button class="btn" data-newdv>+ Devis pour ce client</button>`, `
       <section class="box hc-edit" id="hcEdit"${/[?&]edit=1/.test(location.hash) ? '' : ' hidden'}><div class="hc-th"><h2>✏ Modifier la fiche de ${esc(c.nom || 'ce client')}</h2><button type="button" class="lnk" data-hcancel>Fermer</button></div><p class="muted sm">Corrigez ce qui a changé (nom, téléphone, e-mail, adresse…) puis « Enregistrer ». Les demandes et le suivi client sont mis à jour en même temps.</p><form id="cf">${formClient(c)}<div class="row"><button class="btn">Enregistrer la fiche</button><button type="button" class="btn ghost" data-hcancel>Annuler</button></div></form></section>
       ${formRdv(c)}
       ${rappelsHtml(h.devis.filter(x => x.rappel).map(x => ({ devisId: x.id, numero: x.numero, at: x.rappel.at, ttcCents: x.ttcCents, tel: c.tel })), true)}
@@ -8642,7 +8642,7 @@
           <li><b>Clic sur le téléphone</b> et <b>clic sur l’e-mail</b> : un client qui appelle depuis l’annonce compte aussi.</li>
           <li><b>Devis signé en ligne</b> : avec son montant TTC, pour voir ce que chaque campagne rapporte vraiment.</li>
           <li><b>Ajout à « Ma sélection »</b> : un signe d’intérêt ; à mettre en « Secondaire » dans Google Ads.</li>
-          <li>Chaque demande venue d’une annonce porte l’origine <b>« Google Ads »</b> dans les Demandes, le Suivi client et la fiche client, avec la campagne et la page d’arrivée.</li>
+          <li>Chaque demande venue d’une annonce porte l’origine <b>« Google Ads »</b> dans les Nouvelles opportunités, les Opportunités en cours et la fiche client, avec la campagne et la page d’arrivée.</li>
         </ul></details></section>
       <section class="box"><h2>Redirections (bascule de l’ancien site)</h2><p class="muted sm">Une ligne par ancienne adresse : « /ancienne-page /nouvelle-page ». Une ancienne adresse finissant par * couvre toutes les pages qui commencent pareil. Google transfère alors le référencement (redirection 301).</p><textarea name="redirections" rows="5" class="mono" placeholder="/nos-buffets /saveurs-du-monde&#10;/blog/* /conseils">${esc(R.redirections || '')}</textarea></section>
       <div class="actions sticky"><button class="btn">Enregistrer</button><span class="muted" id="dirty"></span></div></form>`);
