@@ -4960,14 +4960,21 @@
     bt.addEventListener('pointerdown', e => e.preventDefault());
     bt.addEventListener('mousedown', e => e.preventDefault());
     bt.addEventListener('click', () => { if (rec) rec.stop(); else demarrer(); });
+    /* la case active garde sa marge du bas (place du micro) tant que le bouton de la souris est enfoncé : sinon la page remonte
+       entre l'appui et le relâchement, et le 1er clic sur un bouton placé sous la case (ex. « Envoyer la facture ») était perdu (2026-12-09) */
+    let enfonce = false;
+    document.addEventListener('pointerdown', () => { enfonce = true; }, true);
+    document.addEventListener('pointerup', () => { enfonce = false; }, true);
+    document.addEventListener('pointercancel', () => { enfonce = false; }, true);
+    const plusTard = () => setTimeout(() => { if (document.activeElement !== cible) cacher(); }, 150);
     document.addEventListener('focusin', e => {
       const el = e.target;
       if (el === bt) return;
-      if (!dictable(el)) { if (cible && el !== cible) cacher(); return; }
+      if (!dictable(el)) { if (cible && el !== cible) { if (enfonce) document.addEventListener('pointerup', plusTard, { once: true, capture: true }); else cacher(); } return; }
       if (cible !== el) { if (rec) rec.stop(); cible?.classList.remove('mic-cible'); cible = el; el.classList.add('mic-cible'); }
       placer();
     });
-    document.addEventListener('focusout', e => { if (e.target === cible) setTimeout(() => { if (document.activeElement !== cible) cacher(); }, 150); });
+    document.addEventListener('focusout', e => { if (e.target !== cible) return; if (enfonce) document.addEventListener('pointerup', plusTard, { once: true, capture: true }); else plusTard(); });
     addEventListener('scroll', () => { if (cible) placer(); }, { capture: true, passive: true });
     addEventListener('resize', () => { if (cible) placer(); });
     addEventListener('hashchange', cacher);
@@ -6256,7 +6263,7 @@
       ${f.annuleeParAvoir ? '' : `<section class="box"><h2>✉ Envoyer au client</h2><p class="muted sm">${avoir ? 'L’avoir' : 'La facture'} part par e-mail avec ${avoir ? 'son montant' : 'chaque acompte versé, sa date et le solde restant dû'}, et un lien pour la voir et l’imprimer.${f.client?.email ? ` Adresse : <b>${esc(f.client.email)}</b>` : ' <b class="err">Pas d’e-mail sur la fiche client.</b>'}</p>
         <label>Message personnel <small class="muted">(facultatif, remplace la phrase d’introduction)</small><textarea id="fmsg" rows="3" placeholder="Bonjour, suite à votre acompte, voici votre facture…"></textarea></label>
         <div class="row"><label class="chk"><input type="checkbox" id="fc-mail" checked> E-mail</label><label class="chk"><input type="checkbox" id="fc-sms"${f.client?.tel ? '' : ' disabled'}> SMS${f.client?.tel ? '' : ' <small class="muted">(pas de portable)</small>'}</label></div>
-        <div class="row"><button class="btn" type="button" data-fenv="0">✉ Envoyer la facture au client</button>${!avoir && e.resteCents && (f.envois || []).length ? '<button class="btn ghost" type="button" data-fenv="1">🔔 Relancer le client (solde dû)</button>' : ''}</div>
+        <div class="row"><button class="btn" type="button" data-fenv="0">✉ Envoyer ${avoir ? 'l’avoir' : 'la facture'} au client</button><button class="btn ghost" type="button" data-fvoir title="Montre l’e-mail avec votre message, le SMS s’il est coché, et ${avoir ? 'l’avoir' : 'la facture'} : rien n’est envoyé">👁 Voir ${avoir ? 'l’avoir' : 'la facture'}</button>${!avoir && e.resteCents && (f.envois || []).length ? '<button class="btn ghost" type="button" data-fenv="1">🔔 Relancer le client (solde dû)</button>' : ''}</div>
         <div id="fApercu"></div></section>`}
       <div class="cols">
         <section class="box"><h2>Historique de la facture</h2>${histo.length ? `<ul class="histo">${histo.map(h => `<li>${dateH(h[0])} · ${h[1]}</li>`).join('')}</ul>` : ''}</section>
@@ -6284,6 +6291,13 @@
       if (!confirm('Retirer ce règlement ? (à faire seulement en cas d’erreur de saisie : il restera noté dans l’historique)')) return;
       try { await api(`${A}/actions/facture-reglement-retirer/${id}`, { method: 'POST', body: { rid: b.dataset.rret } }); toast('Règlement retiré.'); recharger(); } catch (err) { toast(err.message, true); }
     }));
+    /* 👁 Voir la facture : ce que le client recevra (e-mail avec le message saisi, SMS si coché, puis la facture), rien n'est envoyé */
+    const voirEnvoi = (relance = false) => {
+      const canaux = [$('#fc-mail').checked && 'email', $('#fc-sms').checked && 'sms'].filter(Boolean);
+      const q = new URLSearchParams({ canaux: canaux.join(','), message: $('#fmsg').value, t: Date.now() }); if (relance) q.set('relance', '1');
+      apercuDoc(`${A}/factures/${id}/apercu-envoi?${q}`, 'Ce que le client recevra · rien n’est envoyé');
+    };
+    $('[data-fvoir]')?.addEventListener('click', () => voirEnvoi(false));
     $$('[data-fenv]').forEach(b => b.addEventListener('click', async () => {
       const relance = b.dataset.fenv === '1';
       const canaux = [$('#fc-mail').checked && 'email', $('#fc-sms').checked && 'sms'].filter(Boolean);
@@ -6292,7 +6306,8 @@
       try {
         const ap = await api(url, { method: 'POST', body: { apercu: true, message } });
         const box = $('#fApercu');
-        box.innerHTML = `<div class="fa-ap"><p class="sm"><b>Aperçu ${relance ? 'de la relance' : 'de l’e-mail'}</b> · rien n’est encore parti.</p><p class="sm">À : <b>${esc(ap.to || '(pas d’e-mail)')}</b><br>Objet : <b>${esc(ap.sujet)}</b></p>${canaux.includes('email') ? '<iframe class="fa-frame" sandbox title="Aperçu de l’e-mail"></iframe>' : ''}${canaux.includes('sms') ? `<p class="sm"><b>SMS :</b> ${esc(ap.sms)}</p>` : ''}<div class="row"><button class="btn" type="button" data-fok>${relance ? '🔔 Confirmer la relance' : '✉ Confirmer l’envoi au client'}</button><button class="btn ghost" type="button" data-fko>Annuler</button><a class="btn ghost" href="${A}/factures/${id}/apercu" target="_blank" rel="noopener">👁 Voir la facture</a></div></div>`;
+        box.innerHTML = `<div class="fa-ap"><p class="sm"><b>Aperçu ${relance ? 'de la relance' : 'de l’e-mail'}</b> · rien n’est encore parti.</p><p class="sm">À : <b>${esc(ap.to || '(pas d’e-mail)')}</b><br>Objet : <b>${esc(ap.sujet)}</b></p>${canaux.includes('email') ? '<iframe class="fa-frame" sandbox title="Aperçu de l’e-mail"></iframe>' : ''}${canaux.includes('sms') ? `<p class="sm"><b>SMS :</b> ${esc(ap.sms)}</p>` : ''}<div class="row"><button class="btn" type="button" data-fok>${relance ? '🔔 Confirmer la relance' : '✉ Confirmer l’envoi au client'}</button><button class="btn ghost" type="button" data-fko>Annuler</button><button class="btn ghost" type="button" data-fvoir2>👁 Voir la facture</button></div></div>`;
+        box.querySelector('[data-fvoir2]').addEventListener('click', () => voirEnvoi(relance));
         const fr = box.querySelector('iframe'); if (fr) fr.srcdoc = ap.html;
         box.scrollIntoView({ behavior: 'smooth', block: 'center' });
         box.querySelector('[data-fko]').addEventListener('click', () => { box.innerHTML = ''; });

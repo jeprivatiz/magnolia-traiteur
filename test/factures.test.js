@@ -50,6 +50,15 @@ test('factures : acomptes multiples, solde, archive, avoir', async () => {
     const ap = (await call('/api/admin/actions/envoyer-facture/' + fid, { method: 'POST', body: { apercu: true } })).j;
     assert.match(ap.html, /1er acompte versé le 20 nov/); assert.match(ap.html, /2e acompte versé le 22 nov/); assert.match(ap.html, /Solde restant dû/); assert.match(ap.html, /1\s000,00/);
     assert.equal(ap.to, 'sophie@example.test');
+    // « 👁 Voir la facture » : e-mail avec le message saisi + SMS + facture, rien n'est envoyé
+    const ve = await call('/api/admin/factures/' + fid + '/apercu-envoi?canaux=email,sms&message=' + encodeURIComponent('Bonjour Léa <b>, voici'));
+    assert.equal(ve.status, 200);
+    assert.match(ve.j, /Ce que le client va recevoir/); assert.match(ve.j, /Le SMS/); assert.match(ve.j, /apercu\?barre=0/);
+    assert.match(ve.j, /Bonjour Léa &amp;lt;b&amp;gt;, voici/, 'message saisi échappé dans l’e-mail');
+    assert.doesNotMatch((await call('/api/admin/factures/' + fid + '/apercu-envoi?canaux=email')).j, /Le SMS/);
+    const sansBarre = (await call('/api/admin/factures/' + fid + '/apercu?barre=0')).j;
+    assert.doesNotMatch(sansBarre, /apercu-bar/); assert.match((await call('/api/admin/factures/' + fid + '/apercu')).j, /apercu-bar/);
+    assert.ok(!((await call('/api/admin/actions/facture/' + fid)).j.envois || []).length, 'l’aperçu n’envoie rien');
     let f = (await call('/api/admin/actions/facture/' + fid)).j;
     assert.ok(!f.envoyeeLe, 'l’aperçu n’envoie rien');
     assert.equal((await call('/api/admin/actions/envoyer-facture/' + fid, { method: 'POST', body: { canaux: ['email', 'sms'] } })).status, 200);
