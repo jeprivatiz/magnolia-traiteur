@@ -154,11 +154,12 @@
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
-  const CRM = ['demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'photos', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
+  const CRM = ['demandes', 'boite', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'photos', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
     ['crm', 'CRM'],
     ['demandes', 'Demandes de devis'],
+    ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) */
     ['suivi', 'Suivi client'],
     ['devis', 'Tous les devis'], /* renommé (Jean-Luc, 2026-12-08) */
     ['appel', '📞 Créer un devis (appel téléphonique)'], /* compte rendu tapé ou dicté → devis pré-rempli (Jean-Luc, 2026-12-08), page à part */
@@ -197,7 +198,7 @@
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Demandes de devis, Suivi client, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Photo prestation, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => m[0] === '-' || m[0] === 'crm' || voitEcran(m[0])).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && i < l.length - 1)).map(item).join('')}</nav>
@@ -230,13 +231,14 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
     if (CRM.includes(route)) mem.set('mg_crm_last', route);
     if (!cache.sources) await chargerSources();
     if (cache.blogDu == null && peut('site')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
+    if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
     if (!cache.nouvelles && cache.nouvelles !== 0) api(A + '/demandes').then(l => { cache.nouvelles = l.filter(d => aTraiter(d, cache.devisL || [])).length; $$('#side .chip[data-tab=demandes] span, #side .crm-btn span').forEach(x => { x.textContent = cache.nouvelles || ''; }); }).catch(() => {});
     app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' ? 'catalogue' : route);
     bindShell();
@@ -2819,6 +2821,262 @@
     const tout = ferme => { cadres.forEach(s => { s.classList.toggle('plie', ferme); plis[s.dataset.pli] = ferme; $('h2', s).setAttribute('aria-expanded', String(!ferme)); }); if (plus) plus(ferme); try { localStorage.setItem(PLIS, JSON.stringify(plis)); } catch (e) {} };
     $('[data-pcplis]')?.addEventListener('click', e => { const v = e.target.closest('[data-pcplis] button'); if (v) tout(v.dataset.v === '1'); });
   }
+  /* ---------- 📥 Boîte mail partagée (Jean-Luc, 2026-12-09, comme Teamleader) : server/boite-mail.js ----------
+     Liste des tickets (un ticket = un e-mail reçu et ses suites), fiche du ticket avec son fil d'activité, réponse au client,
+     transfert, note interne, pièces jointes, responsable, tâches. L'IA classe chaque e-mail ; une demande de devis complète
+     (y compris 1001 salles, ABC salles) part toute seule. « ! » rouge = e-mail qui attend une réponse de l'équipe. */
+  const BX = { seg: mem.get('mg_bx_seg') || 'actifs', q: '', page: 1, par: +(mem.get('mg_bx_par') || 20), moi: false, boite: '', sel: new Set(), stats: mem.get('mg_bx_per') || 'mois', du: '', au: '' };
+  const BX_SEG = [['actifs', 'Toute la boîte'], ['suspens', '❗ En suspens (sans réponse)'], ['nonlus', 'Non lus'], ['nouveau', 'Nouveaux'], ['en_cours', 'En cours'], ['attente', 'En attente du client'], ['cloture', 'Clôturés'], ['devis', '💶 Demandes de devis'], ['portails', '🏛 Portails (1001 salles, ABC salles…)'], ['archives', '🗄 Archivés'], ['spam', '🚫 Pub et indésirables'], ['tous', 'Tout, archives comprises']];
+  const BX_ST_C = { nouveau: '--c:var(--orange)', en_cours: '--c:var(--bleu)', attente: '--c:var(--violet)', cloture: '--c:var(--vert-ok)' };
+  const bxStatut = (t, S) => `<span class="pill" style="${BX_ST_C[t.statut] || ''}">${esc((S || {})[t.statut] || t.statut || '')}</span>`;
+  const bxExcl = t => t.suspens ? `<span class="bx-excl" title="${esc(t.raison || 'En suspens : personne n’a encore répondu')}">!</span>` : '';
+  const bxTaille = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round((n || 0) / 1024)) + ' Ko';
+  async function bxCompteur() { try { const c = await api(A + '/boite/compte'); cache.boiteSuspens = c.suspens; $$('#side .chip[data-tab=boite] span').forEach(x => { x.textContent = c.suspens || ''; }); } catch { /* */ } }
+  async function bxEquipe() { if (!cache.equipe) cache.equipe = (await api(A + '/actions/equipe').catch(() => [])).filter(u => !u.desactive); return commerciaux(); }
+  const bxPeriode = () => {
+    const j = new Date(), iso = d => d.toISOString().slice(0, 10), an = j.getFullYear(), m = j.getMonth();
+    switch (BX.stats) {
+      case 'jour': return [iso(j), iso(j)];
+      case '7j': return [iso(new Date(Date.now() - 6 * 86400e3)), iso(j)];
+      case 'mois': return [iso(new Date(Date.UTC(an, m, 1))), iso(j)];
+      case 'moisPrec': return [iso(new Date(Date.UTC(an, m - 1, 1))), iso(new Date(Date.UTC(an, m, 0)))];
+      case 'annee': return [an + '-01-01', iso(j)];
+      case 'dates': return [BX.du, BX.au];
+      default: return ['', ''];
+    }
+  };
+  async function boite(id) {
+    if (id) return boiteTicket(id);
+    const qs = new URLSearchParams({ seg: BX.seg, q: BX.q, page: BX.page, par: BX.par, ...(BX.moi ? { moi: '1' } : {}), ...(BX.boite ? { boite: BX.boite } : {}) });
+    const [r, noms] = await Promise.all([api(A + '/boite?' + qs), bxEquipe()]);
+    cache.bx = r; cache.boiteSuspens = r.compteurs.suspens;
+    const C = r.compteurs, cf = r.config, S = r.statuts, K = r.categories;
+    const etat = !cf.dernierRecu ? `<p class="bx-etat warn">⚠ La réception automatique n’est pas encore branchée : aucun e-mail n’est arrivé par Gmail. <a href="#/boite/reglages">Voir comment la brancher (3 étapes)</a>. En attendant, vous pouvez <b>ajouter un e-mail à la main</b> (bouton en haut).</p>` : `<p class="bx-etat ok">✓ Réception branchée · dernier e-mail reçu ${esc(dateH(cf.dernierRecu))}</p>`;
+    const lignes = r.liste.map(t => `<tr data-bx="${esc(t.id)}" class="${t.nonLu ? 'bx-nl' : ''}${t.suspens ? ' bx-sus' : ''}"><td class="bx-c" data-stop><input type="checkbox" data-bxsel="${esc(t.id)}"${BX.sel.has(t.id) ? ' checked' : ''} aria-label="Sélectionner"></td><td class="bx-x">${bxExcl(t)}</td>
+      <td class="bx-d">${esc(new Date(t.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }))}<small>${esc(new Date(t.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</small></td><td>${bxStatut(t, S)}${t.enCours ? '<small>✨ lecture par l’IA…</small>' : ''}</td>
+      <td>${esc(t.clientNom || t.de?.nom || t.de?.email || '')}${t.portail ? `<small>🏛 ${esc(t.portail)}</small>` : ''}</td>
+      <td class="bx-s"><b>${esc(t.sujet)}</b>${t.resume ? `<small>✨ ${esc(t.resume)}</small>` : ''}${t.devis ? `<small class="${t.devis.envoye ? 'bx-ok' : 'bx-ko'}">${t.devis.envoye ? '✅ Devis ' + esc(t.devis.numero) + ' envoyé par l’IA' : '📝 Devis ' + esc(t.devis.numero || '') + ' à finir'}</small>` : ''}${t.suspens && t.raison ? `<small class="bx-ko" title="${esc(t.raison)}">❗ ${esc(t.raison.length > 110 ? t.raison.slice(0, 108) + '…' : t.raison)}</small>` : ''}</td>
+      <td><span class="bx-cat">${esc(K[t.categorie] || (t.enCours ? '…' : ''))}</span></td>${(cache.bx?.config?.boites || []).length > 1 ? `<td class="bx-b" title="${esc(t.boite || '')}">${esc(((cache.bx?.config?.boites || []).find(b => b.adresse === t.boite)?.nom) || String(t.boite || '').split('@')[0])}</td>` : ''}<td>${esc(t.responsable || '')}</td><td class="n">${t.pj ? '📎 ' : ''}${t.nb > 1 ? `<small>${t.nb} msg</small>` : ''}${esc(t.numero)}</td></tr>`).join('');
+    const pg = `<div class="bx-pg"><button class="btn ghost sm" data-bxp="1"${r.page <= 1 ? ' disabled' : ''}>«</button><button class="btn ghost sm" data-bxp="${r.page - 1}"${r.page <= 1 ? ' disabled' : ''}>‹</button><span>Page ${r.page} de ${r.pages}</span><button class="btn ghost sm" data-bxp="${r.page + 1}"${r.page >= r.pages ? ' disabled' : ''}>›</button><button class="btn ghost sm" data-bxp="${r.pages}"${r.page >= r.pages ? ' disabled' : ''}>»</button><span class="muted">Total : ${r.total}</span><span class="bx-par">${[10, 20, 50, 100].map(n => `<button class="btn sm${n === r.par ? '' : ' ghost'}" data-bxpar="${n}">${n}</button>`).join('')}</span></div>`;
+    const boites = cf.boites || [];
+    return page('📥 Boîte mail partagée', `<button class="btn" data-bxnew>+ Ajouter un e-mail</button><a class="btn ghost" href="#/boite/reglages">⚙ Réglages et boîtes branchées</a>`, `
+      <section class="box bx-top"><div class="bx-cpt">
+        <button class="bx-k bx-k-sus${BX.seg === 'suspens' ? ' on' : ''}" data-bxseg="suspens"><b>${C.suspens}</b><span>❗ En suspens</span></button>
+        <button class="bx-k${BX.seg === 'nonlus' ? ' on' : ''}" data-bxseg="nonlus"><b>${C.nonlus}</b><span>Non lus</span></button>
+        <button class="bx-k${BX.seg === 'nouveau' ? ' on' : ''}" data-bxseg="nouveau"><b>${C.nouveau}</b><span>Nouveaux</span></button>
+        <button class="bx-k${BX.seg === 'en_cours' ? ' on' : ''}" data-bxseg="en_cours"><b>${C.en_cours}</b><span>En cours</span></button>
+        <button class="bx-k${BX.seg === 'attente' ? ' on' : ''}" data-bxseg="attente"><b>${C.attente}</b><span>En attente du client</span></button></div>
+        <label class="chk bx-auto"><input type="checkbox" data-bxauto${cf.auto ? ' checked' : ''}${peut('equipe') ? '' : ' disabled title="Réservé aux personnes qui gèrent l’équipe"'}> <b>✨ Réponse automatique de l’IA : ${cf.auto ? 'activée' : 'désactivée'}</b></label>
+        <p class="muted sm">L’IA lit chaque e-mail reçu. Si c’est une demande de devis complète (date, nombre d’invités, e-mail du client, lieu de notre liste avec son tarif ou prestations du catalogue), elle construit le devis et l’envoie aussitôt au client ; la demande apparaît dans <a href="#/demandes">Demandes de devis</a>. Sinon, l’e-mail porte un <span class="bx-excl">!</span> tant que personne n’y a répondu.</p>${etat}</section>
+      <div class="bx-bar"><input type="search" data-bxq placeholder="Rechercher (nom, e-mail, sujet, texte, n°…)" value="${esc(BX.q)}"><select data-bxsegsel>${BX_SEG.map(([k, v]) => `<option value="${k}"${k === BX.seg ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>${boites.length > 1 ? `<select data-bxboite><option value="">Toutes les boîtes</option>${boites.map(b => `<option${b.adresse === BX.boite ? ' selected' : ''}>${esc(b.adresse)}</option>`).join('')}</select>` : ''}<label class="chk"><input type="checkbox" data-bxmoi${BX.moi ? ' checked' : ''}> Seulement mes tickets</label></div>
+      <div class="bx-lot" ${BX.sel.size ? '' : 'hidden'}><b data-bxnb>${BX.sel.size}</b> sélectionné(s) : <button class="btn ghost sm" data-bxlot="archiver">🗄 Archiver</button><button class="btn ghost sm" data-bxlot="lu">✉ Marquer lu</button><button class="btn ghost sm" data-bxlot="nonlu">✉ Non lu</button><button class="btn ghost sm" data-bxlot="statut" data-v="cloture">✓ Clôturer</button><button class="btn ghost sm" data-bxlot="spam">🚫 Indésirable</button><select data-bxlotresp><option value="">Confier à…</option>${noms.map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
+      <div class="table bx-t"><table><thead><tr><th class="bx-c"><input type="checkbox" data-bxall aria-label="Tout sélectionner"></th><th class="bx-x" title="En suspens">!</th><th>Date de création</th><th>Statut</th><th>Client</th><th>Sujet</th><th>Catégorie (IA)</th>${(cf.boites || []).length > 1 ? '<th>Boîte de réception</th>' : ''}<th>Responsabilité</th><th class="n">N°</th></tr></thead><tbody>${lignes || `<tr><td colspan="10" class="muted">Aucun e-mail ici.</td></tr>`}</tbody></table></div>${pg}
+      <section class="box bx-stats"><h2>📊 E-mails reçus par portail</h2><div class="row bx-per"><select data-bxper>${[['jour', 'Aujourd’hui'], ['7j', '7 derniers jours'], ['mois', 'Ce mois-ci'], ['moisPrec', 'Le mois dernier'], ['annee', 'Cette année'], ['tout', 'Depuis le début'], ['dates', 'De date à date…']].map(([k, v]) => `<option value="${k}"${k === BX.stats ? ' selected' : ''}>${v}</option>`).join('')}</select><span data-bxdates ${BX.stats === 'dates' ? '' : 'hidden'}><input type="date" data-bxdu value="${esc(BX.du)}"> au <input type="date" data-bxau value="${esc(BX.au)}"></span></div><div data-bxst><p class="muted">Chargement…</p></div></section>`);
+  }
+  async function bxStats() {
+    const z = $('[data-bxst]'); if (!z) return;
+    const [du, au] = bxPeriode();
+    try {
+      const s = await api(A + '/boite/stats?' + new URLSearchParams({ du, au })), K = s.categoriesNoms;
+      z.innerHTML = `<div class="table"><table><thead><tr><th>Portail</th><th class="n">E-mails reçus</th><th class="n">Demandes de devis</th><th class="n">Devis envoyés par l’IA</th><th class="n">En suspens</th></tr></thead><tbody>${s.portails.map(p => `<tr><td><b>🏛 ${esc(p.portail)}</b></td><td class="n">${p.recus}</td><td class="n">${p.devis}</td><td class="n">${p.envoyes}</td><td class="n">${p.suspens ? `<span class="bx-ko">${p.suspens} !</span>` : '0'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucun e-mail de portail sur cette période.</td></tr>'}
+        <tr class="bx-tot"><td>Tous les portails</td><td class="n">${s.portails.reduce((t, p) => t + p.recus, 0)}</td><td class="n">${s.portails.reduce((t, p) => t + p.devis, 0)}</td><td class="n">${s.portails.reduce((t, p) => t + p.envoyes, 0)}</td><td class="n">${s.portails.reduce((t, p) => t + p.suspens, 0)}</td></tr></tbody></table></div>
+        <p class="sm bx-cats"><b>Tous les e-mails de la période : ${s.total}</b> (dont ${s.sansPortail} sans portail) · ${Object.entries(s.categories).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(K[k] || k)} : <b>${n}</b>`).join(' · ') || '—'} · ✅ devis envoyés par l’IA : <b>${s.devisEnvoyes}</b></p>`;
+    } catch (e) { z.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  }
+  boite.after = id => {
+    if (id) return boiteTicket.after(id);
+    bxCompteur(); bxStats();
+    const go = () => { BX.sel.clear(); render(); };
+    let tq; $('[data-bxq]').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => { BX.q = e.target.value; BX.page = 1; go(); }, 450); });
+    $('[data-bxq]').addEventListener('search', e => { BX.q = e.target.value; BX.page = 1; go(); });
+    if (BX.q) { const i = $('[data-bxq]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+    $('[data-bxsegsel]').addEventListener('change', e => { BX.seg = e.target.value; mem.set('mg_bx_seg', BX.seg); BX.page = 1; go(); });
+    $$('[data-bxseg]').forEach(b => b.addEventListener('click', () => { BX.seg = BX.seg === b.dataset.bxseg ? 'actifs' : b.dataset.bxseg; mem.set('mg_bx_seg', BX.seg); BX.page = 1; go(); }));
+    $('[data-bxboite]')?.addEventListener('change', e => { BX.boite = e.target.value; BX.page = 1; go(); });
+    $('[data-bxmoi]').addEventListener('change', e => { BX.moi = e.target.checked; BX.page = 1; go(); });
+    $$('[data-bxp]').forEach(b => b.addEventListener('click', () => { BX.page = +b.dataset.bxp; go(); }));
+    $$('[data-bxpar]').forEach(b => b.addEventListener('click', () => { BX.par = +b.dataset.bxpar; mem.set('mg_bx_par', BX.par); BX.page = 1; go(); }));
+    $$('tr[data-bx]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('[data-stop]')) return; location.hash = '#/boite/' + tr.dataset.bx; }));
+    const majLot = () => { const z = $('.bx-lot'); z.hidden = !BX.sel.size; $('[data-bxnb]').textContent = BX.sel.size; };
+    $$('[data-bxsel]').forEach(c => c.addEventListener('change', () => { c.checked ? BX.sel.add(c.dataset.bxsel) : BX.sel.delete(c.dataset.bxsel); majLot(); }));
+    $('[data-bxall]').addEventListener('change', e => { $$('[data-bxsel]').forEach(c => { c.checked = e.target.checked; c.checked ? BX.sel.add(c.dataset.bxsel) : BX.sel.delete(c.dataset.bxsel); }); majLot(); });
+    const lot = async (quoi, valeur) => { try { const r = await api(A + '/boite/lot', { method: 'POST', body: { ids: [...BX.sel], quoi, valeur } }); toast(`${r.n} ticket(s) mis à jour.`); go(); } catch (e) { toast(e.message, true); } };
+    $$('[data-bxlot]').forEach(b => b.addEventListener('click', () => lot(b.dataset.bxlot, b.dataset.v)));
+    $('[data-bxlotresp]').addEventListener('change', e => { if (e.target.value) lot('responsable', e.target.value); });
+    $('[data-bxauto]')?.addEventListener('change', async e => { try { await api(A + '/boite/reglages', { method: 'POST', body: { auto: e.target.checked } }); toast(e.target.checked ? 'Réponse automatique activée : les demandes de devis complètes partent toutes seules.' : 'Réponse automatique désactivée : l’IA prépare les devis en brouillon, l’équipe les envoie.'); render(); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
+    $('[data-bxper]').addEventListener('change', e => { BX.stats = e.target.value; mem.set('mg_bx_per', BX.stats); $('[data-bxdates]').hidden = BX.stats !== 'dates'; bxStats(); });
+    $('[data-bxdu]').addEventListener('change', e => { BX.du = e.target.value; bxStats(); });
+    $('[data-bxau]').addEventListener('change', e => { BX.au = e.target.value; bxStats(); });
+    $('[data-bxnew]').addEventListener('click', bxAjouter);
+    /* e-mails en cours de lecture par l'IA : la liste se met à jour toute seule */
+    if ((cache.bx?.liste || []).some(t => t.enCours)) setTimeout(() => { if (location.hash === '#/boite' || location.hash === '#/boite/') render(); }, 4000);
+  };
+  /* « + Ajouter un e-mail » : un e-mail reçu ailleurs, collé ici, lu par l'IA comme les autres */
+  function bxAjouter() {
+    const bx = cache.bx?.config?.boites || [];
+    const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog');
+    m.innerHTML = `<div class="modal-in bx-mod"><div class="bh"><h2>+ Ajouter un e-mail à la boîte</h2><button class="x" data-x aria-label="Fermer">×</button></div>
+      <p class="muted sm">Pour un e-mail reçu ailleurs (ou pour essayer avant de brancher Gmail) : collez-le ici, l’IA le lit et le traite comme s’il était arrivé dans la boîte (devis automatique compris si la réponse automatique est activée).</p>
+      <form class="bx-addf"><div class="g2"><label>E-mail de l’expéditeur<input type="email" name="email" required placeholder="client@exemple.fr"></label><label>Nom de l’expéditeur<input name="nom" placeholder="Prénom Nom"></label></div>
+      <label>Objet<input name="sujet" placeholder="Ex. : Nouvelle demande de devis 1001 Salles"></label>
+      ${bx.length > 1 ? `<label>Boîte de réception<select name="boite">${bx.map(b => `<option>${esc(b.adresse)}</option>`).join('')}</select></label>` : ''}
+      <label>Texte de l’e-mail<textarea name="texte" rows="9" required placeholder="Collez ici tout le texte de l’e-mail"></textarea></label>
+      <label>Pièces jointes <small>(facultatif)</small><input type="file" name="pj" multiple></label>
+      <div class="row"><button class="btn">✨ Ajouter et faire lire par l’IA</button><button type="button" class="btn ghost" data-x>Annuler</button></div></form></div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+    $('.bx-addf', m).addEventListener('submit', async e => {
+      e.preventDefault(); const b = e.submitter || $('button.btn', m); b.disabled = true; b.textContent = '✨ L’IA lit l’e-mail…';
+      try { const r = await api(A + '/boite/nouveau', { method: 'POST', form: new FormData(e.target) }); m.remove(); toast('E-mail ajouté et lu par l’IA.'); location.hash = '#/boite/' + r.ticketId; }
+      catch (err) { toast(err.message, true); b.disabled = false; b.textContent = '✨ Ajouter et faire lire par l’IA'; }
+    });
+  }
+
+  /* ---------- réglages : boîtes branchées, comment brancher la réception ---------- */
+  async function boiteReglages() {
+    const c = await api(A + '/boite/reglages'), p = (c.boites || []).find(b => b.principale) || c.boites?.[0] || {};
+    return page('⚙ Boîte mail partagée · réglages', '<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>', `
+      <section class="box"><h2>📬 Boîtes branchées</h2><p class="muted sm">Toutes les adresses dont les e-mails arrivent dans la Boîte mail partagée. Chacune a sa propre adresse de transfert (colonne de droite) : la liste montre ainsi sur quelle boîte chaque e-mail est arrivé. <b>infos@magnoliatraiteur.fr</b> sera ajoutée le jour de la bascule du site ; en attendant, on essaie avec la boîte Gmail.</p>
+        <div class="bx-boites">${(c.boites || []).map((b, i) => `<div class="bx-bl" data-i="${i}"><label>Adresse e-mail<input type="email" name="adresse" value="${esc(b.adresse)}" required></label><label>Nom<input name="nom" value="${esc(b.nom || '')}" placeholder="Ex. Infos"></label><label class="chk"><input type="radio" name="principale" value="${esc(b.adresse)}"${b.principale ? ' checked' : ''}> Principale</label><p class="bx-recu"><small>À transférer vers :</small><code>${esc(b.recu)}</code><button type="button" class="btn ghost sm" data-copie="${esc(b.recu)}">Copier</button></p><button type="button" class="btn ghost sm" data-bxdel="${i}" title="Retirer cette boîte">🗑</button></div>`).join('')}</div>
+        <div class="row"><button type="button" class="btn ghost" data-bxaddb>+ Ajouter une boîte</button><button type="button" class="btn" data-bxsaveb>Enregistrer les boîtes</button></div></section>
+      <section class="box"><h2>🔌 Brancher la réception (une seule fois)</h2>
+        <ol class="bx-etapes">
+          <li><b>Chez OVH</b> (domaine magnoliatraiteur.fr › Zone DNS › « Ajouter une entrée » › <b>MX</b>), ajoutez ces 2 lignes. Elles ne concernent que le sous-domaine <b>${esc(c.domaine)}</b> : vos e-mails actuels (Google) et l’ancien site ne bougent pas.
+            <div class="table"><table><thead><tr><th>Sous-domaine</th><th>Priorité</th><th>Cible</th></tr></thead><tbody><tr><td><code>${esc(c.domaine.split('.')[0])}</code></td><td>10</td><td><code>inbound1.sendinblue.com.</code></td></tr><tr><td><code>${esc(c.domaine.split('.')[0])}</code></td><td>20</td><td><code>inbound2.sendinblue.com.</code></td></tr></tbody></table></div></li>
+          <li><b>Ici</b>, une à deux heures plus tard : <button type="button" class="btn sm" data-bxactiver>🔌 Brancher la réception chez Brevo</button> ${c.webhook ? `<span class="bx-ok">✓ Branché le ${esc(dateH(c.webhook.at))}</span>` : '<span class="muted sm">pas encore branché</span>'}</li>
+          <li><b>Dans Gmail</b> (boîte <b>${esc(p.adresse || '')}</b>) : ⚙ › Voir tous les paramètres › <b>Transfert et POP/IMAP</b> › « Ajouter une adresse de transfert » › collez <code>${esc(p.recu || '')}</code> › Gmail envoie un <b>code de confirmation</b> : il arrive dans cette Boîte mail partagée en quelques secondes ; recopiez-le dans Gmail, puis choisissez « Transférer une copie… et conserver la copie dans la boîte de réception ». C’est tout : chaque e-mail reçu arrive ensuite ici.</li>
+        </ol>
+        <p class="muted sm">${c.dernierRecu ? `✓ Dernier e-mail reçu : ${esc(dateH(c.dernierRecu))}.` : 'Aucun e-mail reçu pour l’instant.'} ${c.brevo ? '' : '⚠ La clé Brevo n’est pas dans Railway : la réception et l’envoi des réponses ne marcheront pas.'}</p>
+        <details class="sm"><summary>Détails techniques</summary><p class="muted sm">Sous-domaine de réception : <input data-bxdom value="${esc(c.domaine)}" style="max-width:260px"> <button type="button" class="btn ghost sm" data-bxdomok>Changer</button><br>Adresse que Brevo appelle (secrète, ne pas la diffuser) : <code>${esc(c.url)}</code></p></details></section>`);
+  }
+  boiteReglages.after = () => {
+    const lire = () => $$('.bx-bl').map(d => ({ adresse: $('[name=adresse]', d).value.trim(), nom: $('[name=nom]', d).value.trim() }));
+    const sauver = async boites => { try { const pr = $('[name=principale]:checked')?.value; await api(A + '/boite/reglages', { method: 'POST', body: { boites, principale: pr } }); toast('Boîtes enregistrées.'); render(); } catch (e) { toast(e.message, true); } };
+    $('[data-bxsaveb]').addEventListener('click', () => sauver(lire()));
+    $('[data-bxaddb]').addEventListener('click', () => { const a = (prompt('Adresse e-mail de la boîte à brancher ?\n(ex. devis@magnoliatraiteur.fr)') || '').trim(); if (a) sauver([...lire(), { adresse: a, nom: '' }]); });
+    $$('[data-bxdel]').forEach(b => b.addEventListener('click', () => { const l = lire(); if (l.length < 2) return toast('Gardez au moins une boîte.', true); if (!confirm(`Retirer la boîte ${l[+b.dataset.bxdel].adresse} ? (Les e-mails déjà reçus restent.)`)) return; l.splice(+b.dataset.bxdel, 1); sauver(l); }));
+    $$('[data-copie]').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copie); toast('Adresse copiée : ' + b.dataset.copie); } catch { prompt('Copiez cette adresse :', b.dataset.copie); } }));
+    $('[data-bxactiver]').addEventListener('click', async e => { e.target.disabled = true; try { const r = await api(A + '/boite/activer', { method: 'POST', body: {} }); toast(r.deja ? 'Déjà branché chez Brevo.' : 'Réception branchée chez Brevo.'); render(); } catch (err) { toast(err.message, true); e.target.disabled = false; } });
+    $('[data-bxdomok]').addEventListener('click', async () => { try { await api(A + '/boite/reglages', { method: 'POST', body: { domaine: $('[data-bxdom]').value } }); toast('Sous-domaine changé : refaites les étapes 1 et 2.'); render(); } catch (e) { toast(e.message, true); } });
+  };
+
+  /* ---------- fiche d'un ticket ---------- */
+  const BX_TYPES = { note: ['NOTE INTERNE', 'Enregistrer la note'], reponse: ['RÉPONSE AU CLIENT', '✉ Envoyer la réponse'], transfert: ['TRANSFÉRER', '↪ Transférer'] };
+  async function boiteTicket(id) {
+    if (id === 'reglages') return boiteReglages();
+    const [t, noms, mods] = await Promise.all([api(A + '/boite/' + id + '?seg=' + encodeURIComponent(BX.seg)), bxEquipe(), cache.modeles ? cache.modeles : api(A + '/modeles').catch(() => [])]);
+    cache.bxt = t; cache.modeles = mods;
+    if (!cache.bxc) cache.bxc = { type: 'reponse' };
+    const S = t.statuts, K = t.categories, an = t.ia?.analyse || {}, dv = t.ia?.devis;
+    const nomsR = [...new Set([...noms, t.responsable].filter(Boolean))];
+    const ini = n => String(n || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+    const pjHtml = m => (m.pj || []).length ? `<div class="bx-pjs">${m.pj.map(p => p.manquante ? `<span class="bx-pj manq" title="Pièce jointe non récupérée">📎 ${esc(p.nom)}</span>` : `<a class="bx-pj" href="${A}/boite/${esc(t.id)}/pj/${esc(p.fichier)}" target="_blank" rel="noopener">${/^image\//.test(p.type) ? `<img src="${A}/boite/${esc(t.id)}/pj/${esc(p.fichier)}" alt="" loading="lazy">` : `<span class="bx-ico">${/pdf/i.test(p.type) ? '📄' : /sheet|excel|csv/i.test(p.type) ? '📊' : /word|document/i.test(p.type) ? '📝' : '📎'}</span>`}<small>${esc(p.nom)}</small><small class="muted">${bxTaille(p.taille)}</small></a>`).join('')}</div>` : '';
+    const msgHtml = m => {
+      if (m.sens === 'systeme') return `<div class="bx-sys">${/^\p{Extended_Pictographic}/u.test(m.texte || '') ? '' : 'ℹ '}${esc(m.texte)} <small>${esc(dateH(m.at))}</small>${m.devis ? ` <a class="lnk sm" href="#/devis/${esc(m.devis.id)}">Ouvrir le devis ${esc(m.devis.numero || '')}</a>${m.devis.lien ? ` · <a class="lnk sm" href="${esc(m.devis.lien)}" target="_blank" rel="noopener">Voir ce que voit le client</a>` : ''}` : ''}</div>`;
+      const qui = m.sens === 'entrant' ? (m.de?.nom || m.de?.email) : m.par;
+      const tag = m.sens === 'entrant' ? '<span class="pill" style="--c:var(--bleu)">Reçu</span>' : m.sens === 'note' ? '<span class="pill" style="--c:var(--orange)">Note interne</span>' : m.type === 'transfert' ? '<span class="pill" style="--c:var(--violet)">Transféré</span>' : '<span class="pill" style="--c:var(--vert-ok)">Réponse envoyée</span>';
+      const corps = m.sens === 'entrant' ? (m.texte || '') : (m.texte || '');
+      return `<article class="bx-msg bx-${m.sens}"><span class="bx-av">${esc(ini(qui))}</span><div class="bx-mb"><header><b>${esc(qui || '')}</b> ${tag}${m.test ? ' <span class="pill">mode essai : non envoyé</span>' : ''}<span class="bx-at">${esc(dateH(m.at))}</span></header>
+        ${m.sens === 'entrant' ? `<p class="bx-meta">De : ${esc(m.de?.email || '')}${(m.a || []).length ? ' · À : ' + esc(m.a.join(', ')) : ''}${(m.cc || []).length ? ' · Cc : ' + esc(m.cc.join(', ')) : ''}${m.sujet && m.sujet !== t.sujet ? '<br>Objet : ' + esc(m.sujet) : ''}${m.par ? ' · ajouté à la main par ' + esc(m.par) : ''}</p>` : m.sens === 'sortant' ? `<p class="bx-meta">À : ${esc((m.a || []).join(', '))}${(m.cc || []).length ? ' · Cc : ' + esc(m.cc.join(', ')) : ''}${m.sujet ? '<br>Objet : ' + esc(m.sujet) : ''}</p>` : ''}
+        <div class="bx-txt">${esc(corps).replace(/\n/g, '<br>')}</div>${m.html && m.sens === 'entrant' ? `<p><button type="button" class="lnk sm" data-bxhtml="${esc(m.id)}">🖼 Voir l’e-mail avec sa mise en page d’origine</button></p><div data-bxif="${esc(m.id)}"></div>` : ''}${pjHtml(m)}
+        ${m.sens === 'entrant' ? `<p class="row bx-mact"><button type="button" class="btn ghost sm" data-bxrep="${esc(m.id)}">↩ Répondre</button><button type="button" class="btn ghost sm" data-bxrepall="${esc(m.id)}">↩ Répondre à tous</button><button type="button" class="btn ghost sm" data-bxtr="${esc(m.id)}">↪ Transférer</button></p>` : ''}</div></article>`;
+    };
+    const pjTicket = (t.messages || []).flatMap(m => (m.pj || []).filter(p => !p.manquante).map(p => ({ ...p, mid: m.id })));
+    const cl = t.client;
+    return page(`Ticket ${esc(t.numero)}`, `<a class="btn ghost" href="#/boite">← Boîte mail partagée</a>${t.prec ? `<a class="btn ghost sm" href="#/boite/${esc(t.prec)}">‹ Ticket précédent</a>` : ''}${t.suiv ? `<a class="btn ghost sm" href="#/boite/${esc(t.suiv)}">Ticket suivant ›</a>` : ''}`, `
+      <div class="bx-acts row"><button class="btn sm" data-bxgo="reponse">↩ Répondre au client</button><button class="btn ghost sm" data-bxgo="transfert">↪ Transférer</button><button class="btn ghost sm" data-bxgo="note">🗒 Note interne</button>
+        ${t.suspens ? '<button class="btn ghost sm" data-bxa="suspens" data-v="">✓ Traité (retirer le !)</button>' : '<button class="btn ghost sm" data-bxa="suspens" data-v="1">❗ À traiter</button>'}
+        ${t.statut !== 'cloture' ? '<button class="btn ghost sm" data-bxa="statut" data-v="cloture">✓ Clôturer</button>' : '<button class="btn ghost sm" data-bxa="statut" data-v="en_cours">↺ Rouvrir</button>'}
+        ${t.archive ? '<button class="btn ghost sm" data-bxa="desarchiver">🗄 Sortir des archives</button>' : '<button class="btn ghost sm" data-bxa="archiver">🗄 Archiver</button>'}
+        <button class="btn ghost sm" data-bxa="nonlu">✉ Marquer non lu</button><button class="btn ghost sm" data-bxa="spam">🚫 Indésirable</button><button class="btn ghost sm" data-bxprint>🖨 Imprimer</button><button class="btn ghost sm" data-bxa="supprimer">🗑 Supprimer</button></div>
+      <div class="cols c21 bx-head">
+        <section class="box"><h2>${bxExcl(t)} ${esc(t.sujet)} ${bxStatut(t, S)}</h2>${t.suspens && t.raison ? `<p class="bx-raison">❗ ${esc(t.raison)}</p>` : ''}
+          <div class="g2"><label>Statut<select data-bxa-sel="statut">${Object.entries(S).map(([k, v]) => `<option value="${k}"${k === t.statut ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+          <label>Responsabilité<select data-bxa-sel="responsable"><option value="">— Personne —</option>${nomsR.map(n => `<option${n === t.responsable ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          <label>Catégorie<select data-bxa-sel="categorie">${Object.entries(K).map(([k, v]) => `<option value="${k}"${k === t.categorie ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+          <label>Boîte de réception<input value="${esc(t.boite || '')}" disabled></label></div>
+          <p class="bx-cl"><b>Client :</b> ${cl ? `<a href="#/clients/${esc(cl.id)}">${esc(cl.nom)}</a>${cl.societe ? ' · ' + esc(cl.societe) : ''} · ${esc(cl.email || '')}${cl.tel ? ` · <a href="tel:${esc(cl.tel)}">${esc(cl.tel)}</a>` : ''} <button type="button" class="lnk sm" data-bxcl>Changer</button>` : `<span class="muted">aucune fiche reliée</span> <button type="button" class="btn ghost sm" data-bxcl>🔗 Relier à une fiche client</button>`}${t.portail ? ` · 🏛 <b>${esc(t.portail)}</b>` : ''}</p><div data-bxclz></div></section>
+        <section class="box bx-ia"><h2>✨ Ce qu’en dit l’IA</h2>${t.enCours ? '<p class="muted">✨ L’IA lit cet e-mail…</p>' : ''}${t.ia?.resume ? `<p>${esc(t.ia.resume)}</p>` : t.ia?.sansIa ? '<p class="muted sm">L’IA n’est pas activée (clé ANTHROPIC_API_KEY).</p>' : ''}${t.ia?.erreur ? `<p class="err sm">${esc(t.ia.erreur)}</p>` : ''}
+          ${an.lieu || an.evenement?.date || an.evenement?.invites ? `<p class="sm">${[an.evenement?.type, an.evenement?.date && dateFr(an.evenement.date), an.evenement?.invites && an.evenement.invites + ' invités', an.lieu && '📍 ' + an.lieu, an.prestations && '🍽 ' + an.prestations].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
+          ${dv ? `<p class="${dv.envoye ? 'bx-ok' : 'bx-ko'}">${dv.envoye ? `✅ Devis <b>${esc(dv.numero)}</b> (${esc(dv.ttc || '')}) envoyé par l’IA à ${esc(dv.a || '')}` : `📝 ${dv.devisId ? `Devis <b>${esc(dv.numero || '')}</b> préparé en brouillon` : 'Pas de devis'} : ${esc((dv.raisons || []).join(' ; '))}`}</p>` : ''}
+          <p class="row">${t.devisDoc ? `<a class="btn sm" href="#/devis/${esc(t.devisDoc.id)}">📄 Ouvrir le devis ${esc(t.devisDoc.numero)}</a><a class="btn ghost sm" href="/devis/${esc(t.devisDoc.token)}" target="_blank" rel="noopener">👁 Voir ce que voit le client</a>` : ''}${t.demande ? `<a class="btn ghost sm" href="#/demandes/${esc(t.demande.id)}">📥 Demande ${esc(t.demande.ref || '')}</a>` : ''}
+          ${!dv && !t.demandeId ? '<button class="btn ghost sm" data-bxa="devis">✨ Construire le devis avec l’IA</button>' : ''}<button class="btn ghost sm" data-bxa="reanalyser">✨ Relire avec l’IA</button></p></section></div>
+      <section class="box bx-act"><h2>Activité</h2>
+        <form class="bx-comp" data-type="${cache.bxc.type}"><div class="bx-tabs">${Object.entries(BX_TYPES).map(([k, v]) => `<button type="button" class="bx-tab${k === cache.bxc.type ? ' on' : ''}" data-bxtab="${k}">${v[0]}</button>`).join('')}</div>
+          <div class="bx-env"><div class="g2"><label>À<input name="a" value="${esc(cache.bxc.a ?? '')}" placeholder="adresse e-mail (plusieurs : séparées par une virgule)"></label><label>Cc<input name="cc" value="${esc(cache.bxc.cc ?? '')}" placeholder="facultatif"></label></div><label>Objet<input name="sujet" value="${esc(cache.bxc.sujet ?? '')}"></label></div>
+          <div class="row bx-tools"><select data-bxmod><option value="">Choisissez un modèle…</option>${(mods || []).filter(x => x.canal !== 'sms').map(x => `<option value="${esc(x.id)}">${esc(x.nom)}</option>`).join('')}</select><span class="bx-iaw"><input data-bxcons placeholder="Consigne pour l’IA (facultatif) : plus court, proposer un appel…"><button type="button" class="btn ghost sm" data-bxia>✨ Proposer une réponse avec l’IA</button></span></div>
+          <textarea name="texte" rows="7" placeholder="Votre message…">${esc(cache.bxc.texte || '')}</textarea>
+          <div class="bx-pjz"><label class="btn ghost sm up">📎 Pièces jointes<input type="file" name="pj" multiple hidden data-bxfiles></label><span data-bxfn class="muted sm"></span>
+            ${pjTicket.length ? `<details class="sm" ${cache.bxc.type === 'transfert' ? 'open' : ''}><summary>Joindre des pièces jointes de ce ticket (${pjTicket.length})</summary>${pjTicket.map(p => `<label class="chk"><input type="checkbox" name="pjTicket" value="${esc(p.fichier)}"${cache.bxc.type === 'transfert' && cache.bxc.mid === p.mid ? ' checked' : ''}> ${esc(p.nom)}</label>`).join('')}</details>` : ''}
+            <label class="chk bx-cite"><input type="checkbox" name="citer" value="1"${cache.bxc.type === 'transfert' ? ' checked disabled' : ''}> Joindre le message d’origine en dessous</label></div>
+          <div class="row bx-etat2"><label>Nouvel état<select name="statut"><option value="">${cache.bxc.type === 'reponse' ? 'En attente du client (conseillé)' : 'Ne pas changer'}</option>${Object.entries(S).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label><label>Confier à<select name="responsable"><option value="${esc(t.responsable || '')}">${t.responsable ? 'Garder ' + esc(t.responsable) : '— Personne —'}</option>${nomsR.filter(n => n !== t.responsable).map(n => `<option>${esc(n)}</option>`).join('')}</select></label><button class="btn" data-bxsend>${BX_TYPES[cache.bxc.type][1]}</button></div></form>
+        <div class="bx-fil">${[...(t.messages || [])].reverse().map(msgHtml).join('')}</div></section>
+      <section class="box bx-taches"><h2>Tâches</h2><div class="table"><table><thead><tr><th></th><th>Responsabilité</th><th>Échéance</th><th>Titre</th><th></th></tr></thead><tbody>${(t.taches || []).map(x => `<tr class="${x.fait ? 'hid' : ''}"><td><input type="checkbox" data-bxtf="${esc(x.id)}"${x.fait ? ' checked' : ''} aria-label="Fait"></td><td>${esc(x.responsable || '')}</td><td>${x.echeance ? esc(dateFr(x.echeance)) : ''}</td><td>${esc(x.titre)}${x.fait ? `<small>fait ${x.faitPar ? 'par ' + esc(x.faitPar) : ''}</small>` : ''}</td><td><button class="lnk sm" data-bxtd="${esc(x.id)}" title="Supprimer">🗑</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune tâche.</td></tr>'}</tbody></table></div>
+        <form class="row bx-tf"><select name="responsable"><option value="">Responsable…</option>${nomsR.map(n => `<option${n === (t.responsable || '') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><input type="date" name="echeance"><input name="titre" placeholder="Nouvelle tâche (ex. rappeler le client)" required><button class="btn sm">+ Ajouter</button></form></section>`);
+  }
+  boiteTicket.after = id => {
+    if (id === 'reglages') return boiteReglages.after();
+    const t = cache.bxt; bxCompteur();
+    const redess = async v => { cache.bxt = v; $('.content').innerHTML = await boiteTicket(id); boiteTicket.after(id); plisPartout(); };
+    const agir = async (quoi, valeur) => {
+      if (quoi === 'supprimer' && !confirm('Supprimer ce ticket ? Il disparaît de la boîte (rien n’est envoyé au client).')) return;
+      if (quoi === 'spam' && !confirm('Classer cet e-mail en indésirable et l’archiver ?')) return;
+      const b = document.activeElement; if (b?.tagName === 'BUTTON') { b.disabled = true; if (['devis', 'reanalyser'].includes(quoi)) b.textContent = '✨ L’IA travaille…'; }
+      try { const r = await api(A + `/boite/${id}/action`, { method: 'POST', body: { quoi, valeur } }); if (r.supprime || quoi === 'archiver' || quoi === 'spam' || quoi === 'nonlu') { toast(quoi === 'nonlu' ? 'Marqué non lu.' : 'Fait.'); location.hash = '#/boite'; return; } toast('Enregistré.'); redess(r); }
+      catch (e) { toast(e.message, true); if (b) b.disabled = false; }
+    };
+    $$('[data-bxa]').forEach(b => b.addEventListener('click', () => agir(b.dataset.bxa, b.dataset.v)));
+    $$('[data-bxa-sel]').forEach(s => s.addEventListener('change', () => agir(s.dataset.bxaSel, s.value)));
+    $('[data-bxprint]').addEventListener('click', () => print());
+    const orig = mid => (t.messages || []).find(m => m.id === mid) || [...(t.messages || [])].reverse().find(m => m.sens === 'entrant') || {};
+    const sansPref = s => String(s || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '');
+    const preparer = (type, mid, tous) => {
+      const m = orig(mid), dest = t.client?.email || t.clientEmail || m.replyTo || m.de?.email || '';
+      cache.bxc = { type, mid: m.id, texte: $('.bx-comp [name=texte]')?.value || '', a: type === 'reponse' ? dest : type === 'transfert' ? '' : '', cc: tous ? [...(m.a || []), ...(m.cc || [])].filter(x => x && x !== dest && !(cache.bxt.config?.boites || []).some(b => b.adresse === x)).join(', ') : '', sujet: (type === 'transfert' ? 'TR : ' : 'RE : ') + sansPref(m.sujet || t.sujet) };
+      redess(t).then(() => { const c = $('.bx-comp'); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); (type === 'transfert' ? $('[name=a]', c) : $('[name=texte]', c)).focus(); });
+    };
+    if (cache.bxc.a === undefined) { const m = orig(); cache.bxc = { ...cache.bxc, type: cache.bxc.type || 'reponse', a: t.client?.email || t.clientEmail || m.replyTo || m.de?.email || '', sujet: 'RE : ' + sansPref(m.sujet || t.sujet), mid: m.id }; $('.bx-comp [name=a]').value = cache.bxc.a; $('.bx-comp [name=sujet]').value = cache.bxc.sujet; }
+    $$('[data-bxgo]').forEach(b => b.addEventListener('click', () => preparer(b.dataset.bxgo)));
+    $$('[data-bxrep]').forEach(b => b.addEventListener('click', () => preparer('reponse', b.dataset.bxrep)));
+    $$('[data-bxrepall]').forEach(b => b.addEventListener('click', () => preparer('reponse', b.dataset.bxrepall, true)));
+    $$('[data-bxtr]').forEach(b => b.addEventListener('click', () => preparer('transfert', b.dataset.bxtr)));
+    $$('[data-bxtab]').forEach(b => b.addEventListener('click', () => b.dataset.bxtab === 'note' ? (cache.bxc = { ...cache.bxc, type: 'note', texte: $('.bx-comp [name=texte]').value }, redess(t)) : preparer(b.dataset.bxtab, cache.bxc.mid)));
+    $$('[data-bxhtml]').forEach(b => b.addEventListener('click', () => { const z = $(`[data-bxif="${b.dataset.bxhtml}"]`); z.innerHTML = z.innerHTML ? '' : `<iframe class="bx-if" sandbox="allow-popups allow-popups-to-escape-sandbox" src="${A}/boite/${esc(id)}/html/${esc(b.dataset.bxhtml)}" title="E-mail d’origine"></iframe>`; }));
+    $('[data-bxfiles]').addEventListener('change', e => { $('[data-bxfn]').textContent = [...e.target.files].map(f => f.name).join(', '); });
+    $('[data-bxmod]').addEventListener('change', e => {
+      const md = (cache.modeles || []).find(x => x.id === e.target.value); if (!md) return;
+      const nom = t.client?.nom || t.de?.nom || '', prenom = nom.split(' ')[0] || '';
+      const fill = s => String(s || '').replace(/\{prenom\}/g, prenom).replace(/\{nom\}/g, nom).replace(/Bonjour ,/g, 'Bonjour,');
+      const ta = $('.bx-comp [name=texte]'); ta.value = fill(md.texte) + (ta.value ? '\n\n' + ta.value : ''); if (md.sujet && cache.bxc.type !== 'note') $('.bx-comp [name=sujet]').value = fill(md.sujet); e.target.value = '';
+    });
+    $('[data-bxia]').addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = '✨ L’IA écrit…';
+      try { const r = await api(A + `/boite/${id}/ia-reponse`, { method: 'POST', body: { consigne: $('[data-bxcons]').value } }); { const ta = $('.bx-comp [name=texte]'); ta.value = r.texte; ta.style.height = Math.min(700, ta.scrollHeight + 6) + 'px'; } toast('Proposition de l’IA : relisez-la avant d’envoyer.'); }
+      catch (err) { toast(err.message, true); }
+      b.disabled = false; b.textContent = '✨ Proposer une réponse avec l’IA';
+    });
+    $('.bx-comp').addEventListener('submit', async e => {
+      e.preventDefault(); const f = e.target, b = $('[data-bxsend]', f), fd = new FormData(f);
+      fd.set('type', cache.bxc.type); if (cache.bxc.type === 'transfert') fd.set('citer', '1');
+      if (cache.bxc.type !== 'note' && !confirm(cache.bxc.type === 'reponse' ? `Envoyer cette réponse à ${fd.get('a')} ?` : `Transférer cet e-mail à ${fd.get('a')} ?`)) return;
+      b.disabled = true;
+      try { const r = await api(A + `/boite/${id}/message`, { method: 'POST', form: fd }); toast(cache.bxc.type === 'note' ? 'Note enregistrée.' : r.test ? 'Enregistré (mode essai : Brevo non branché, rien n’est parti).' : cache.bxc.type === 'reponse' ? 'Réponse envoyée au client.' : 'E-mail transféré.'); cache.bxc = { type: cache.bxc.type === 'note' ? 'note' : 'reponse' }; redess(r); }
+      catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    const tache = async body => { try { redess(await api(A + `/boite/${id}/tache`, { method: 'POST', body })); } catch (e) { toast(e.message, true); } };
+    $('.bx-tf').addEventListener('submit', e => { e.preventDefault(); tache(Object.fromEntries(new FormData(e.target))); });
+    $$('[data-bxtf]').forEach(c => c.addEventListener('change', () => tache({ tacheId: c.dataset.bxtf, fait: c.checked })));
+    $$('[data-bxtd]').forEach(c => c.addEventListener('click', () => confirm('Supprimer cette tâche ?') && tache({ tacheId: c.dataset.bxtd, supprimer: true })));
+    $('[data-bxcl]')?.addEventListener('click', () => {
+      const z = $('[data-bxclz]'); z.innerHTML = `<div class="row"><input type="search" data-bxclq placeholder="Nom, e-mail ou téléphone du client" value="${esc(t.clientEmail || t.de?.email || '')}"><button type="button" class="btn ghost sm" data-bxcl0>Détacher</button></div><div data-bxclr></div>`;
+      const q = $('[data-bxclq]'), out = $('[data-bxclr]');
+      const go = async () => { try { const r = await api(A + '/clients?' + new URLSearchParams({ q: q.value, par: 10 })); out.innerHTML = (r.items || []).map(c => `<button type="button" class="btn ghost sm bx-clr" data-bxclid="${esc(c.id)}">${esc(c.nom || '')} · ${esc(c.email || c.tel || '')}</button>`).join('') || '<p class="muted sm">Aucun client trouvé.</p>'; $$('[data-bxclid]', out).forEach(b => b.addEventListener('click', () => agir('client', b.dataset.bxclid))); } catch (e) { out.textContent = e.message; } };
+      let tm; q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(go, 350); }); go(); q.focus();
+      $('[data-bxcl0]').addEventListener('click', () => agir('client', ''));
+    });
+    if (t.enCours) setTimeout(() => { if (location.hash === '#/boite/' + id) render(); }, 3000);
+  };
+
   /* ---------- Photo prestation (Jean-Luc, 2026-12-07) : server/photo-prestation.js ----------
      Cadre « 📸 Photo prestation » de l'événement (Prépa de commande) : on désigne la personne (équipe du bon ou intervenant extérieur),
      elle reçoit un SMS avec le lien de la mini-application (/photos/<jeton>), envoie ses 10 photos une à une ; elles arrivent ici
@@ -3917,7 +4175,7 @@
     cache.demande = d; cache.demandeDevis = dv;
     return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
       <div class="cols">
-        <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite)}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
+        <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
         <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}${d.evenement?.adresse ? `<br><span class="muted sm">📍 ${esc(d.evenement.adresse)}</span>` : ''}</p>${d.type !== 'contact' ? '<button type="button" class="btn sm dm-evb" data-modevt>✏ Modifier l’événement</button>' : ''}${(d.modifsEvenement || []).length ? `<ul class="dm-mods">${d.modifsEvenement.slice(-5).reverse().map(m => `<li><small>${dateH(m.at)} · ${esc(m.par || '')}</small>${esc(m.texte)}</li>`).join('')}</ul>` : ''}</section>
         <section class="box"><h2>Suivi</h2><label>Statut<select data-statut>${Object.entries(STATUTS).map(([k, l]) => `<option value="${k}"${d.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <ul class="histo">${(d.historique || []).map(h => `<li>${dateH(h.at)} · ${STATUTS[h.statut] || h.statut}${h.statut === 'devis_envoye' && /^IA\b/.test(h.par || '') ? ' par <b>l’IA</b> ✨' : ''} <small>${/^IA\b/.test(h.par || '') ? '' : esc(h.par || '')}</small></li>`).join('')}</ul>${d.devisAuto ? `<p class="sm ${d.devisAuto.envoye ? 'ok' : 'muted'}">${d.devisAuto.envoye ? `✨ Devis ${esc(d.devisAuto.numero || '')} créé et envoyé automatiquement par l’IA dès la réception de la demande.` : `Pas d’envoi automatique : ${esc((d.devisAuto.raisons || []).join(' ; '))}.`}</p>` : ''}</section>
@@ -8260,7 +8518,7 @@
   async function lieu(id) {
     const l = await api(A + '/lieux/' + id); cache.l = l;
     return page(esc(l.nom), `<a class="btn ghost" href="#/lieux">← Lieux</a><a class="btn voir-site" data-voirlieu href="/lieux/${esc(l.slug)}?apercu=1" target="_blank" title="Enregistre vos modifications puis ouvre la page du lieu telle que vos clients la voient">👁 Voir la présentation sur le site</a>`, `<form id="lf2"><div class="cols c21"><section class="box"><label>Nom<input name="nom" value="${esc(l.nom)}"></label><label>Description<textarea name="description" rows="5">${esc(l.description || '')}</textarea></label><div class="g2"><label>Adresse<input name="adresse" value="${esc(l.adresse || '')}"></label><label>Ville<input name="ville" value="${esc(l.ville || '')}"></label></div><label>Équipements (un par ligne)<textarea name="equipements" rows="5">${esc((l.equipements || []).join('\n'))}</textarea></label></section>
-      <section class="box"><div class="g2"><label>Statut<select name="statut"><option value="visible">Visible</option><option value="masque"${l.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label><label>Ordre sur le site <small>(visible seulement par l’équipe)</small><select name="maison"><option value="">Normal</option><option value="1"${l.maison ? ' selected' : ''}>En premier</option></select></label></div><label>Capacité max<input type="number" name="capacite" value="${esc(l.capacite || '')}"></label><label>Prix affiché<input name="prixTexte" value="${esc(l.prixTexte || '')}" placeholder="Sur devis"></label></section></div>
+      <section class="box"><div class="g2"><label>Statut<select name="statut"><option value="visible">Visible</option><option value="masque"${l.statut === 'masque' ? ' selected' : ''}>Masqué</option></select></label><label>Ordre sur le site <small>(visible seulement par l’équipe)</small><select name="maison"><option value="">Normal</option><option value="1"${l.maison ? ' selected' : ''}>En premier</option></select></label></div><label>Capacité max<input type="number" name="capacite" value="${esc(l.capacite || '')}"></label><label>Prix affiché<input name="prixTexte" value="${esc(l.prixTexte || '')}" placeholder="Sur devis"><small class="muted">Ex. « 1 500 € » : c’est ce tarif que l’IA met sur le devis quand une demande pour ce lieu arrive par e-mail (1001 salles, ABC salles…).</small></label><label>📥 Autres noms de ce lieu <small>(équipe seulement : un par ligne)</small><textarea name="autresNoms" rows="3" placeholder="Ex. : le nom du lieu sur 1001 salles, sur ABC salles, son vrai nom…">${esc(l.autresNoms || '')}</textarea><small class="muted">La Boîte mail partagée reconnaît le lieu demandé par un portail sous l’un de ces noms.</small></label></section></div>
       <section class="box"><h2>Recherche de la page Lieux</h2><p class="muted sm">Ces trois choix remplissent les listes « Localisation », « Type de lieu » et « Type d’événement » de la recherche, en haut de la page Lieux du site.</p>
         <div class="g2"><label>Localisation (département)<select name="departement"><option value="">— Non précisé —</option>${Object.entries(DEPTS_LIEU).map(([k, v]) => `<option value="${k}"${l.departement === k ? ' selected' : ''}>${esc(v)} (${k})</option>`).join('')}</select></label>
         <label>Type de lieu<select name="type" data-typel>${[...new Set([...TYPES_LIEU, l.type].filter(Boolean))].map(t => `<option${l.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}<option value="">— Non précisé —</option><option value="__autre">Autre type (à écrire)…</option></select><input name="typeAutre" placeholder="Ex. : Château, Galerie d’art…" hidden></label></div>

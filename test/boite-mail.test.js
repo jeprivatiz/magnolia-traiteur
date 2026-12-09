@@ -1,0 +1,164 @@
+'use strict';
+/* Boîte mail partagée (Jean-Luc, 2026-12-09) : réception Brevo, analyse IA (simulée), devis automatique pour un portail,
+   point d'exclamation, réponse / note / transfert, fil de discussion, compteur par portail. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const BM = require('../server/boite-mail');
+
+test('outils : portail, lieu, prix du lieu, texte', () => {
+  assert.equal(BM.portailDe({ de: { email: 'noreply@1001salles.com' }, sujet: 'Nouvelle demande' }), '1001 salles');
+  assert.equal(BM.portailDe({ de: { email: 'contact@abcsalles.com' } }), 'ABC salles');
+  assert.equal(BM.nomPortail('1001 Salles'), '1001 salles');
+  const L = [{ nom: 'Le Loft de Tito', ville: 'Paris', autresNoms: 'Loft Tito Paris 11\nTito' }, { nom: 'La Péniche Aurora', ville: 'Paris' }];
+  assert.equal(BM.trouverLieu(L, 'loft tito paris 11')?.nom, 'Le Loft de Tito');
+  assert.equal(BM.trouverLieu(L, 'Péniche Aurora - Paris 13')?.nom, 'La Péniche Aurora');
+  assert.equal(BM.trouverLieu(L, 'Château de Versailles'), null);
+  assert.equal(BM.prixLieuCents({ prixTexte: '1 500 €' }), 150000);
+  assert.equal(BM.prixLieuCents({ prixTexte: 'À partir de 890,50 € la soirée' }), 89050);
+  assert.equal(BM.prixLieuCents({ prixTexte: 'Sur devis' }), null);
+  assert.equal(BM.htmlVersTexte('<p>Bonjour&nbsp;Gilles,</p><p>Merci</p>'), 'Bonjour Gilles,\nMerci');
+  assert.equal(BM.sujetNu('RE: TR : Votre devis'), 'votre devis');
+  const s = BM.statsPortails([{ createdAt: '2026-12-01T10:00:00Z', portail: '1001 salles', categorie: 'devis', ia: { devis: { envoye: true } } }, { createdAt: '2026-12-02T10:00:00Z', portail: '1001 salles', categorie: 'devis', suspens: true }, { createdAt: '2026-12-02T10:00:00Z', portail: 'ABC salles', categorie: 'devis' }, { createdAt: '2026-11-02T10:00:00Z', portail: 'ABC salles' }], '2026-12-01', '2026-12-31');
+  assert.equal(s.total, 3);
+  assert.deepEqual(s.portails.map(p => [p.portail, p.recus, p.envoyes, p.suspens]), [['1001 salles', 2, 1, 1], ['ABC salles', 1, 0, 0]]);
+});
+
+test('boîte mail partagée : réception, devis du portail envoyé, question en suspens, réponse, transfert, fil', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let lieu = null;
+  const dans3mois = new Date(Date.now() + 90 * 86400e3).toISOString().slice(0, 10);
+  const iaAsk = async p => {
+    if (/Tu tries la boîte mail/.test(p)) {
+      if (/1001 ?salles/i.test(p) && /Nouvelle demande/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Demande de tarif pour un anniversaire', portail: '1001 Salles', aRepondre: true, client: { prenom: 'gilles', nom: 'hebert', email: 'gilles@client.test', tel: '06 12 34 56 78' }, evenement: { type: 'Anniversaire', date: dans3mois, invites: 30 }, lieu: lieu.nom.toUpperCase(), prestations: '' });
+      if (/Château inconnu/.test(p)) return JSON.stringify({ categorie: 'devis', resume: 'Demande pour un lieu', portail: 'ABC Salles', client: { prenom: 'Léa', nom: 'Martin', email: 'lea@client.test' }, evenement: { date: dans3mois, invites: 50 }, lieu: 'Château inconnu' });
+      if (/Merci pour le devis/.test(p)) return JSON.stringify({ categorie: 'reponse', resume: 'Le client pose une question sur le devis', aRepondre: true });
+      if (/Newsletter/.test(p)) return JSON.stringify({ categorie: 'prospection', resume: 'Publicité', aRepondre: false });
+      return JSON.stringify({ categorie: 'question', resume: 'Question sur les allergènes', aRepondre: true, client: { prenom: 'Paul', nom: 'Durand', email: 'paul@client.test' } });
+    }
+    if (/Tu rédiges/.test(p)) return JSON.stringify({ texte: 'Bonjour Paul,\n\nNos plats sont sans arachides.\n\nL’équipe' });
+    return JSON.stringify({ articles: [] });
+  };
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaAsk, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body, form } = {}) => {
+    const r = await fetch(base + u, { method, headers: form ? { 'x-mg': '1', cookie } : { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: form || (body ? JSON.stringify(body) : undefined) });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { status: r.status, j };
+  };
+  const attendre = async id => { for (let i = 0; i < 100; i++) { const t = (await call('/api/admin/boite/' + id)).j; if (!t.enCours) return t; await new Promise(r => setTimeout(r, 50)); } throw new Error('analyse trop longue'); };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = await app.locals.catalogue.get();
+    lieu = c.lieux.find(l => l.statut !== 'masque' && l.capacite >= 30) || c.lieux[0];
+    const lv = (await call('/api/admin/lieux/' + lieu.slug)).j;
+    assert.equal((await call('/api/admin/lieux/' + lieu.slug, { method: 'PUT', body: { ...lv, prixTexte: '1 200 €', capacite: Math.max(30, lv.capacite || 0), statut: 'visible' } })).status, 200);
+
+    const reg = (await call('/api/admin/boite/reglages')).j;
+    assert.equal(reg.boites[0].adresse, 'ia.contact.magnolia@gmail.com');
+    assert.equal(reg.auto, true);
+    const cle = reg.url.split('/').pop();
+    assert.equal((await call('/api/boite/recevoir/mauvaise-cle', { method: 'POST', body: { items: [] } })).status, 404);
+
+    /* 1) portail 1001 salles : lieu reconnu, tarif → devis envoyé, demande dans Demandes de devis */
+    const item = { MessageId: '<m1@1001salles.com>', From: { Name: '1001 Salles', Address: 'noreply@1001salles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Nouvelle demande pour ' + lieu.nom, RawTextBody: `Nouvelle demande via 1001 Salles\nLieu : ${lieu.nom}\nClient : Gilles Hebert, gilles@client.test, 06 12 34 56 78\nAnniversaire, 30 personnes`, Attachments: [] };
+    const r1 = await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } });
+    assert.equal(r1.status, 200);
+    assert.equal((await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [item] } })).status, 200, 'renvoi de Brevo : pas de doublon');
+    let L = (await call('/api/admin/boite')).j;
+    assert.equal(L.total, 1);
+    let t1 = await attendre(L.liste[0].id);
+    assert.equal(t1.portail, '1001 salles');
+    assert.equal(t1.categorie, 'devis');
+    assert.equal(t1.ia.devis.envoye, true, JSON.stringify(t1.ia.devis));
+    assert.equal(t1.suspens, false);
+    assert.equal(t1.statut, 'attente');
+    assert.equal(t1.client.email, 'gilles@client.test');
+    assert.equal(t1.client.nom, 'Gilles HEBERT');
+    const dv = (await call('/api/admin/devis/' + t1.ia.devis.devisId)).j;
+    assert.equal(dv.statut, 'envoye');
+    assert.ok(dv.lignes.some(l => l.produit === 'lieu-' + lieu.slug && l.puCents === 120000), 'tarif du lieu sur le devis');
+    const dem = (await call('/api/admin/demandes/' + t1.demandeId)).j;
+    assert.equal(dem.devisAuto.envoye, true);
+    assert.ok(!dem.priseEnCharge, 'reste dans Demandes de devis');
+    assert.equal(dem.canal, '1001 salles');
+    assert.equal(dem.ticketId, t1.id);
+    assert.ok(t1.messages.some(m => m.sens === 'systeme' && /envoyé au client/.test(m.texte)));
+
+    /* 2) lieu inconnu : devis non envoyé, point d'exclamation avec la raison */
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<m2@abcsalles.com>', From: { Name: 'ABC Salles', Address: 'noreply@abcsalles.com' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Demande de devis', RawTextBody: 'Demande pour Château inconnu, Léa Martin lea@client.test' }] } });
+    L = (await call('/api/admin/boite?seg=suspens')).j;
+    let t2 = await attendre(L.liste.find(x => x.portail === 'ABC salles')?.id || (await call('/api/admin/boite')).j.liste[0].id);
+    assert.equal(t2.suspens, true);
+    assert.match(t2.raison, /Château inconnu/);
+    assert.equal(t2.ia.devis.envoye, false);
+
+    /* 3) question d'un client, avec pièce jointe ajoutée à la main : suspens ; ✨ réponse de l'IA ; réponse envoyée → plus de « ! » */
+    const fd = new FormData();
+    fd.append('email', 'paul@client.test'); fd.append('nom', 'Paul Durand'); fd.append('sujet', 'Allergènes'); fd.append('texte', 'Bonjour, vos plats contiennent-ils des arachides ?');
+    fd.append('pj', new Blob(['%PDF-1.4 essai'], { type: 'application/pdf' }), 'menu.pdf');
+    const r3 = await call('/api/admin/boite/nouveau', { method: 'POST', form: fd });
+    assert.equal(r3.status, 200, JSON.stringify(r3.j));
+    let t3 = await attendre(r3.j.ticketId);
+    assert.equal(t3.suspens, true);
+    assert.equal(t3.categorie, 'question');
+    assert.equal(t3.messages[0].pj[0].nom, 'menu.pdf');
+    const pj = await fetch(base + `/api/admin/boite/${t3.id}/pj/${t3.messages[0].pj[0].fichier}`, { headers: { cookie } });
+    assert.equal(pj.status, 200); assert.match(await pj.text(), /PDF/);
+    assert.equal((await fetch(base + `/api/admin/boite/${t3.id}/pj/x`)).status, 401, 'pièces jointes réservées à l’équipe');
+    const pr = await call(`/api/admin/boite/${t3.id}/ia-reponse`, { method: 'POST', body: {} });
+    assert.match(pr.j.texte, /arachides/);
+    const rep = new FormData(); rep.append('type', 'reponse'); rep.append('a', 'paul@client.test'); rep.append('texte', pr.j.texte); rep.append('pjTicket', t3.messages[0].pj[0].fichier);
+    const r4 = await call(`/api/admin/boite/${t3.id}/message`, { method: 'POST', form: rep });
+    assert.equal(r4.status, 200, JSON.stringify(r4.j));
+    assert.equal(r4.j.suspens, false);
+    assert.equal(r4.j.statut, 'attente');
+    assert.ok(r4.j.responsable, 'celui qui répond devient responsable');
+    const sortant = r4.j.messages.find(m => m.sens === 'sortant');
+    assert.match(sortant.sujet, /^RE : Allergènes/);
+    const out = (await app.locals.store.list('_outbox')).map(x => x.data).find(o => o.kind === 'email' && o.payload.subject === sortant.sujet);
+    assert.ok(out, 'e-mail parti par Brevo'); assert.equal(out.payload.attachment[0].name, 'menu.pdf');
+
+    /* 4) le client répond (In-Reply-To) : même ticket, de nouveau « ! » */
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<m3@client.test>', InReplyTo: sortant.messageId, From: { Name: 'Paul Durand', Address: 'paul@client.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Re: Allergènes', RawTextBody: 'Merci pour le devis, et le gluten ?' }] } });
+    t3 = await attendre(t3.id);
+    assert.equal(t3.messages.filter(m => m.sens === 'entrant').length, 2, 'rangé dans le même ticket');
+    assert.equal(t3.suspens, true);
+    assert.equal(t3.statut, 'en_cours');
+
+    /* 5) note interne, transfert, tâches, actions */
+    const note = new FormData(); note.append('type', 'note'); note.append('texte', 'Voir avec le chef'); note.append('responsable', 'Romain GOUJON');
+    const r5 = await call(`/api/admin/boite/${t3.id}/message`, { method: 'POST', form: note });
+    assert.equal(r5.j.responsable, 'Romain GOUJON'); assert.equal(r5.j.suspens, true, 'une note ne vaut pas réponse');
+    const tr = new FormData(); tr.append('type', 'transfert'); tr.append('a', 'chef@magnolia.test'); tr.append('texte', 'Peux-tu répondre ?');
+    const r6 = await call(`/api/admin/boite/${t3.id}/message`, { method: 'POST', form: tr });
+    assert.equal(r6.status, 200); assert.match(r6.j.messages.at(-1).sujet, /^TR : /);
+    const r7 = await call(`/api/admin/boite/${t3.id}/tache`, { method: 'POST', body: { titre: 'Rappeler Paul', echeance: '2027-01-05', responsable: 'Romain GOUJON' } });
+    assert.equal(r7.j.taches.length, 1);
+    const r8 = await call(`/api/admin/boite/${t3.id}/tache`, { method: 'POST', body: { tacheId: r7.j.taches[0].id, fait: true } });
+    assert.equal(r8.j.taches[0].fait, true);
+    assert.equal((await call(`/api/admin/boite/${t3.id}/action`, { method: 'POST', body: { quoi: 'archiver' } })).j.archive, true);
+    assert.ok(!(await call('/api/admin/boite')).j.liste.some(x => x.id === t3.id), 'archivé : sorti de la liste');
+    assert.ok((await call('/api/admin/boite?seg=archives')).j.liste.some(x => x.id === t3.id));
+    assert.equal((await call('/api/admin/boite?q=arachides&seg=tous')).j.total, 1, 'recherche dans le contenu');
+
+    /* 6) pub : classée, pas de « ! » ; compteur par portail */
+    await call('/api/boite/recevoir/' + cle, { method: 'POST', body: { items: [{ MessageId: '<m4@pub.test>', From: { Name: 'Pub', Address: 'news@pub.test' }, To: [{ Address: 'ia.contact.magnolia@gmail.com' }], Subject: 'Newsletter de décembre', RawTextBody: 'Promotions' }] } });
+    const tp = await attendre((await call('/api/admin/boite?seg=tous&q=newsletter')).j.liste[0].id);
+    assert.equal(tp.categorie, 'prospection'); assert.equal(tp.suspens, false);
+    const st = (await call('/api/admin/boite/stats')).j;
+    assert.deepEqual(st.portails.map(p => [p.portail, p.recus, p.envoyes]).sort(), [['1001 salles', 1, 1], ['ABC salles', 1, 0]]);
+    const cpt = (await call('/api/admin/boite/compte')).j;
+    assert.equal(cpt.suspens, 1);
+
+    /* 7) réglages : boîtes branchées */
+    const rg = await call('/api/admin/boite/reglages', { method: 'POST', body: { auto: false, boites: [{ adresse: 'ia.contact.magnolia@gmail.com', nom: 'Essai' }, { adresse: 'devis@magnoliatraiteur.fr', nom: 'Devis' }] } });
+    assert.equal(rg.j.auto, false); assert.equal(rg.j.boites[1].recu, 'devis@recu.magnoliatraiteur.fr');
+    assert.equal((await call('/api/admin/boite/reglages', { method: 'POST', body: { boites: [{ adresse: 'pas-une-adresse' }] } })).status, 400);
+  } finally { srv.close(); }
+});
