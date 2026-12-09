@@ -538,7 +538,7 @@ function routes(app, A, deps) {
     const dv = t.ia?.devis?.devisId ? await store.get('devis/' + t.ia.devis.devisId) : null;
     return { ...t, messages: (t.messages || []).map(m => ({ ...m, html: m.html ? true : false })), prec: i > 0 ? L[i - 1].id : null, suiv: i >= 0 && i < L.length - 1 ? L[i + 1].id : null,
       client: cl ? { id: t.clientId, nom: cl.nom, email: cl.email, tel: cl.tel, societe: cl.societe } : null, demande: dem ? { id: dem.id, ref: dem.ref, statut: dem.statut } : null,
-      devisDoc: dv ? { id: dv.id, numero: dv.numero, statut: dv.statut, token: dv.token } : null, categories: CATEGORIES, statuts: STATUTS, config: vueConfig(await config()) };
+      devisDoc: dv ? { id: dv.id, numero: dv.numero, statut: dv.statut, token: dv.token, lien: SITE ? String(SITE).replace(/\/$/, '') + '/devis/' + dv.token : '', evenement: { type: dv.evenement?.type || '', date: dv.evenement?.date || '', invites: dv.evenement?.invites || '' }, ttcCents: require('./devis').totaux(dv).ttcCents } : null, categories: CATEGORIES, statuts: STATUTS, config: vueConfig(await config()) };
   }
   A.get('/boite/:id', wrap(async (req, res) => {
     if (!idOk(req.params.id)) return res.status(404).json({ error: 'Ticket introuvable.' });
