@@ -1,0 +1,60 @@
+name: temp videos anniversaire
+on:
+  push:
+    branches: [claude/project-thread-1ojktr]
+    paths: ['.github/workflows/tmp-anniv-videos.yml']
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: |
+          mkdir -p _tmp/anniv
+          cat > /tmp/l.txt <<'L'
+          4299007 https://videos.pexels.com/video-files/4299007/4299007-hd_1280_720_50fps.mp4
+          4920216 https://videos.pexels.com/video-files/4920216/4920216-hd_1920_1080_30fps.mp4
+          6305348 https://videos.pexels.com/video-files/6305348/6305348-hd_1920_1080_25fps.mp4
+          6718023 https://videos.pexels.com/video-files/6718023/6718023-uhd_2732_1440_25fps.mp4
+          6761387 https://videos.pexels.com/video-files/6761387/6761387-hd_1920_1080_25fps.mp4
+          7100825 https://videos.pexels.com/video-files/7100825/7100825-hd_1920_1080_30fps.mp4
+          7157155 https://videos.pexels.com/video-files/7157155/7157155-hd_1280_720_25fps.mp4
+          7331611 https://videos.pexels.com/video-files/7331611/7331611-hd_1920_1080_25fps.mp4
+          7331614 https://videos.pexels.com/video-files/7331614/7331614-hd_1920_1080_25fps.mp4
+          7419676 https://videos.pexels.com/video-files/7419676/7419676-hd_1280_720_25fps.mp4
+          7419682 https://videos.pexels.com/video-files/7419682/7419682-hd_1920_1080_25fps.mp4
+          7419686 https://videos.pexels.com/video-files/7419686/7419686-hd_1920_1080_25fps.mp4
+          7424510 https://videos.pexels.com/video-files/7424510/7424510-hd_720_1280_30fps.mp4
+          7424512 https://videos.pexels.com/video-files/7424512/7424512-hd_720_1280_30fps.mp4
+          7424518 https://videos.pexels.com/video-files/7424518/7424518-hd_1920_1080_30fps.mp4
+          7424520 https://videos.pexels.com/video-files/7424520/7424520-hd_720_1280_30fps.mp4
+          7509493 https://videos.pexels.com/video-files/7509493/7509493-hd_1920_1080_25fps.mp4
+          7583356 https://videos.pexels.com/video-files/7583356/7583356-hd_1920_1080_25fps.mp4
+          7583358 https://videos.pexels.com/video-files/7583358/7583358-hd_1920_1080_25fps.mp4
+          7600586 https://videos.pexels.com/video-files/7600586/7600586-hd_1920_1080_25fps.mp4
+          7866825 https://videos.pexels.com/video-files/7866825/7866825-hd_1080_1920_30fps.mp4
+          7955473 https://videos.pexels.com/video-files/7955473/7955473-uhd_2732_1440_24fps.mp4
+          8100969 https://videos.pexels.com/video-files/8100969/8100969-hd_1080_1920_25fps.mp4
+          8555201 https://videos.pexels.com/video-files/8555201/8555201-hd_1080_1920_25fps.mp4
+          8848809 https://videos.pexels.com/video-files/8848809/8848809-uhd_2732_1440_25fps.mp4
+          8848817 https://videos.pexels.com/video-files/8848817/8848817-uhd_2732_1440_25fps.mp4
+          8860145 https://videos.pexels.com/video-files/8860145/8860145-uhd_2732_1440_25fps.mp4
+          8860149 https://videos.pexels.com/video-files/8860149/8860149-uhd_2732_1440_25fps.mp4
+          9058481 https://videos.pexels.com/video-files/9058481/9058481-hd_1280_720_50fps.mp4
+          16455384 https://videos.pexels.com/video-files/16455384/16455384-hd_1080_1920_60fps.mp4
+          L
+          while read -u 3 id url; do
+            [ -z "$id" ] && continue
+            curl -sSLf -A "Mozilla/5.0" -o /tmp/$id.mp4 "$url" || { echo "echec $id"; continue; }
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/$id.mp4 | cut -d. -f1); echo "$id ${d}s"
+            echo "$d" > _tmp/anniv/$id.txt
+            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -vf "fps=8/$d,scale=240:-2,tile=8x1" -frames:v 1 -q:v 5 _tmp/anniv/$id.jpg || true
+            ffmpeg -nostdin -v error -y -i /tmp/$id.mp4 -t 30 -an -vf "scale=640:800:force_original_aspect_ratio=increase,crop=640:800,fps=25" -c:v libx264 -crf 20 -preset fast -pix_fmt yuv420p _tmp/anniv/$id.mp4 || true
+          done 3< /tmp/l.txt
+          du -sh _tmp/anniv
+      - run: |
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add _tmp && git commit -qm "temp: apercus videos anniversaire (a retirer)" && git push
