@@ -540,6 +540,11 @@ function bandeauDe(c, cle) {
   const R = c.reglages, d = BANDEAUX_DEFAUT[cle] || {}, b = R.bandeaux?.[cle] || {};
   const o = { ...d };
   for (const k of Object.keys(b)) if (b[k] || (k === 'video' && b[k] === '')) o[k] = b[k];
+  /* le champ « Titre » du back-office était sur une ligne : en enregistrant, le retour à la ligne du titre d'origine disparaissait
+     (« Votre anniversairemérite une vraie fête », Jean-Luc 2026-12-09) → titre collé reconnu = titre d'origine */
+  if (typeof b.titre === 'string' && /\n/.test(d.titre || '') && !/[\n|]/.test(b.titre) && b.titre.trim() === d.titre.split('\n').join('')) o.titre = d.titre;
+  /* « devis sous 24 h » remplacé partout par « en quelques minutes » (PR #1140) : les textes enregistrés avant gardaient l'ancienne phrase */
+  for (const k of ['bouton', 'chapo', 'introTexte']) if (typeof o[k] === 'string' && /sous 24\s?h/i.test(o[k])) o[k] = d[k] && !/sous 24\s?h/i.test(d[k]) ? d[k] : o[k].replace(/sous 24\s?h/gi, 'en quelques minutes');
   if (cle === 'maison' && !o.photo) o.photo = R.accueil?.photoMaison || '';
   return o;
 }
