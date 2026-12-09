@@ -1602,7 +1602,7 @@ function pagePlateaux(c, r) {
      Même mécanique que la mer : div .mer-fond + video[data-mer] (public/js/site.js), image seule si animations réduites ou économie de données. */
   const FL = '/site/v/livraison/fond-livraison-2'; /* sans logo incrusté (Jean-Luc, 2026-12-07 : le logo « tremble », « fait trop IA ») */
   const fondLivr = `<div class="mer-fond" aria-hidden="true"><video data-mer muted loop playsinline preload="none" poster="${FL}.jpg"><source src="${FL}-tel.mp4?v=1" type="video/mp4" media="(max-width: 700px)"><source src="${FL}.mp4?v=1" type="video/mp4"></video></div>`;
-  const body = `${fondLivr}${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${bolsKraftHtml(tel, R, ancre)}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
+  const body = `${fondLivr}${hero}${defile}${bandeLogos(c, { lien: true, titre: 'Ils nous confient les déjeuners de leurs équipes' })}${atouts}${rappelZone}${blocsPlus}${bolsKraftHtml(tel, R, ancre, liste)}${avisHtml}${PR.zoneHtml()}${etapes}${equipe}${faq}
 ${require('./blog-pages').blocSpecialite(c, r)}${fin}`; /* sur téléphone : bulles habituelles Retour / Partager, plus de barre « Choisir / Appeler » (Jean-Luc, 2026-12-01) */
   return layout(c, { title: r.seoTitre || r.titrePage || r.nom, description: r.seoDescription || r.chapo || '', body, path: '/' + r.slug, /* aperçu quand on envoie le lien (SMS, WhatsApp, e-mail) : photo de plateau 1200 × 630, ?v= pour que les applications reprennent la nouvelle image (Jean-Luc, 2026-12-01) */
     image: logoExiste(PARTAGE_PLATEAUX) ? versionne(PARTAGE_PLATEAUX) : (r.bandeauPoster || r.photoAccueil || r.photo), bodyClass: 'page-lp page-lpp page-livr', schema,
@@ -1619,11 +1619,17 @@ const BOLS_KRAFT = [
   ['L’accompagnement', '300 g, en bol kraft de 750 ml'],
   ['Le dessert', 'barquette kraft d’environ 750 ml, pour une belle part de tarte'],
 ];
-function bolsKraftHtml(tel, R, ancre) {
+/* Jean-Luc (2026-12-09) : la grande photo = la 1re photo de la fiche Plateau Case créole (accras + colombo en bols kraft),
+   lue sur la fiche : si elle change au back-office, elle change ici aussi. Ancienne photo (bœuf et riz) en secours. */
+function bolsKraftHtml(tel, R, ancre, liste = []) {
   const D = '/site/c/plateaux-repas/bols-kraft/';
+  const cc = liste.find(p => p.slug === 'plateau-repas-case-creole' && p.statut !== 'masque')?.photos?.[0];
+  const grande = cc?.src
+    ? `<img class="lbk-g" src="${esc(cc.src)}" alt="Plateau Case créole : accras de morue et colombo de poulet dans leurs bols kraft" loading="lazy">`
+    : `<img class="lbk-g" src="${D}bol-kraft-plat-boeuf-riz.webp" alt="Plat chaud et riz dans un bol kraft" loading="lazy" width="1600" height="1067">`;
   return `<section class="wrap lbk" id="bols-kraft" aria-label="Nos bols kraft">
   <div class="lbk-ph">
-    <img class="lbk-g" src="${D}bol-kraft-plat-boeuf-riz.webp" alt="Plat chaud et riz dans un bol kraft" loading="lazy" width="1600" height="1067">
+    ${grande}
     <img src="${D}bol-kraft-salade.webp" alt="Salade composée servie dans un bol kraft" loading="lazy" width="1600" height="2400">
     <img src="${D}sac-kraft-barquette.webp" alt="Barquette kraft glissée dans un sac kraft" loading="lazy" width="1600" height="2400">
   </div>
