@@ -30,14 +30,20 @@ const CASSOLETTES = [
   ['bourguignon-riz', 'Bœuf bourguignon et riz', 0],
   ['risotto-saint-jacques', 'Risotto Saint-Jacques et crevettes, sauce Chardonnay', SUP_RISOTTO_SJ],
   ['poelee-champignons-asperges', 'Poêlée de champignons et asperges', 0],
-];
-const BOUCHEES = [
-  ['assortiment', '2 mini-bouchées (assortiment de 5 recettes)'],
+  /* Jean-Luc, 2026-12-09 : la cassolette homard va dans le choix des cassolettes, plus dans les mini-bouchées */
   ['cassolette-homard', 'Cassolette avec croustillant de homard', SUP_HOMARD],
 ];
 const RECETTES_BOUCHEES = 'champignon, ail et persil ; tartiflette ; saumon et aneth ; tomate, chèvre et basilic ; chou-fleur et brocoli';
 
+/* photos de petites cassolettes chaudes (Jean-Luc, 2026-12-09 : « 2 photos de petites cassolettes chaudes, la cassolette en photo
+   principale ») : vraies photos Pexels (licence libre), sans texte. 32710323 = mini-casseroles en cuivre (ragoût de bœuf + gratin),
+   36580452 = mini-cocotte rouge gratinée. */
+const PHOTOS_CASSOLETTES = [
+  { src: 'https://images.pexels.com/photos/32710323/pexels-photo-32710323/free-photo-of-cuisine-francaise-rustique-avec-ustensiles-de-cuisine-en-cuivre.png?auto=compress&cs=tinysrgb&w=1600', alt: 'Petites cassolettes chaudes en cuivre : bœuf mijoté et gratin' },
+  { src: 'https://images.pexels.com/photos/36580452/pexels-photo-36580452.jpeg?auto=compress&cs=tinysrgb&w=1600', alt: 'Mini-cocotte chaude gratinée servie à la cuillère' },
+];
 const PHOTOS = [
+  ...PHOTOS_CASSOLETTES,
   { src: '/site/c/cocktail7-photos/canapes-evasion.webp.webp', alt: 'Plateau de canapés de réception variés' },
   { src: '/site/c/brochure/mini-brochettes-plateau.webp', alt: 'Mini-brochettes de saumon servies sur ardoise' },
   { src: '/site/c/coffrets/plateau-mini-wraps.webp', alt: 'Mini-wraps garnis sur planche en bois' },
@@ -56,8 +62,8 @@ const SOUS_PHOTO = [
   '',
   '**CE QUI EST COMPRIS (PAR PERSONNE)**',
   '- **11 pièces salées (froides)** : canapés réception gourmands, saveurs d’évasion, saveurs régionales et saveurs végétariennes, mini-clubs, mini-wraps et brochettes.',
-  '- **1 cassolette chaude au choix** : risotto aux cèpes, ratatouille, bœuf bourguignon et riz, poêlée de champignons et asperges, ou risotto Saint-Jacques et crevettes sauce Chardonnay (+ 1 € par personne).',
-  `- **2 mini-bouchées** : assortiment de 5 recettes (${RECETTES_BOUCHEES}), ou à la place une cassolette avec croustillant de homard (+ ${SUP_HOMARD / 100} € par personne).`,
+  '- **1 cassolette chaude au choix** : risotto aux cèpes, ratatouille, bœuf bourguignon et riz, poêlée de champignons et asperges, risotto Saint-Jacques et crevettes sauce Chardonnay (+ 1 € par personne), ou cassolette avec croustillant de homard (+ 5 € par personne).',
+  `- **2 mini-bouchées** : assortiment de 5 recettes (${RECETTES_BOUCHEES}).`,
   '- **6 pièces sucrées** : assortiment de macarons, douceurs pâtissières et petits fours.',
   '',
   '**INFOS CLÉS**',
@@ -73,10 +79,9 @@ const SECTIONS = [
     'Canapés saveurs végétariennes',
     'Mini-clubs, mini-wraps et brochettes',
   ] },
-  { titre: '1 cassolette chaude au choix', note: null, apres: null, paragraphes: [], items: CASSOLETTES.map(([, l, s]) => s ? `${l} (+ ${eur(s)} par personne)` : l) },
+  { titre: '1 cassolette chaude au choix', note: null, apres: null, paragraphes: [], items: CASSOLETTES.map(([, l, s]) => s ? `${l} (+ ${s / 100} € par personne)` : l) },
   { titre: '2 mini-bouchées', note: null, apres: null, paragraphes: [], items: [
     `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}`,
-    `Ou, à la place : cassolette avec croustillant de homard (+ ${SUP_HOMARD / 100} € par personne)`,
   ] },
   { titre: '6 pièces sucrées', note: null, apres: null, paragraphes: [], items: ['Assortiment de macarons, douceurs pâtissières et petits fours'] },
 ];
@@ -92,11 +97,8 @@ function fiche(now) {
     photos: PHOTOS.map(p => ({ ...p })), video: null,
     groupes: [
       { id: 'cassolette', titre: 'Votre cassolette chaude', radio: true, liste: true, max: 1, exact: true, facultatif: false,
-        aide: 'Une cassolette par personne, servie chaude. Le risotto Saint-Jacques et crevettes est à + 1 € par personne.',
+        aide: 'Une cassolette par personne, servie chaude. Risotto Saint-Jacques et crevettes : + 1 € par personne ; cassolette avec croustillant de homard : + 5 € par personne.',
         options: CASSOLETTES.map(([id, label, supCents]) => ({ id, label, supCents, coutCents: null })) },
-      { id: 'mini-bouchees', titre: 'Vos mini-bouchées', radio: true, liste: true, max: 1, exact: true, facultatif: false,
-        aide: `Assortiment de 5 recettes : ${RECETTES_BOUCHEES}. Ou une cassolette avec croustillant de homard à la place (+ ${SUP_HOMARD / 100} € par personne).`,
-        options: BOUCHEES.map(([id, label, supCents = 0]) => ({ id, label, supCents, coutCents: null })) },
     ],
     variantes: [], sections: SECTIONS.map(s => ({ ...s, items: [...s.items] })), details: [],
     regles: { portee: null, carte: null, adaptationCents: 0, horaire: false, personnel: 'service', packs: true, notePrix: null },
@@ -145,4 +147,31 @@ async function corrigerCocktailSignature(store) {
   return true;
 }
 
-module.exports = { corrigerCocktailSignature, SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, BOUCHEES, fiche, creerCocktailSignature };
+/* 3e passage (Jean-Luc, 2026-12-09 : « la cassolette avec croustillant de homard va plutôt dans votre cassolette chaude ») :
+   6e choix de la liste des cassolettes (+ 5 €/pers.) ; les 2 mini-bouchées = l'assortiment de 5 recettes, sans liste à choisir. */
+async function homardDansCassolettes(store) {
+  if (await store.get('_migr/cocktailSignature3')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const f = fiche(p.creeLe || new Date().toISOString());
+    const champs = ['sousPhoto', 'sections', 'groupes', 'allergenes'];
+    await store.set('produits/' + SLUG, { ...p, ...Object.fromEntries(champs.map(k => [k, f[k]])), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/cocktailSignature3', { at: new Date().toISOString(), corrige: !!p });
+  return true;
+}
+
+/* 4e passage (2026-12-09) : les 2 photos de cassolettes en tête de galerie (la 1re = photo principale), les autres gardées à la suite */
+async function photosCassolettes(store) {
+  if (await store.get('_migr/cocktailSignature4')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const neuves = new Set(PHOTOS_CASSOLETTES.map(x => x.src));
+    const photos = [...PHOTOS_CASSOLETTES.map(x => ({ ...x })), ...(p.photos || []).filter(x => x?.src && !neuves.has(x.src))];
+    await store.set('produits/' + SLUG, { ...p, photos, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/cocktailSignature4', { at: new Date().toISOString() });
+  return true;
+}
+
+module.exports = { PHOTOS_CASSOLETTES, photosCassolettes, homardDansCassolettes, corrigerCocktailSignature, SLUG, NOM, PRIX, ACHAT_HT, MIN, CASSOLETTES, fiche, creerCocktailSignature };
