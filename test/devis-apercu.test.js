@@ -30,6 +30,7 @@ test('aperçu du devis réservé à l’équipe, brouillon non envoyé', async (
     assert.equal(ap.status, 200);
     assert.match(ap.j, /Aperçu du devis/);
     assert.match(ap.j, /Colombo de poulet/);
+    assert.match(ap.j, /doc-h"><div>[\s\S]{0,4000}?<p class="doc-livr">Livraison sur Paris et toute l’Île-de-France, 7 j\/7<\/p><p class="small">/, 'livraison Paris + IDF sous le logo, avant l’adresse');
     assert.match(ap.j, /125,00/);
     assert.doesNotMatch(ap.j, /data-sign=/, 'pas de signature possible depuis l’aperçu');
     assert.match(ap.j, /Règlement de la totalité, soit <b>125,00/, 'commande sous 800 € : totalité');
