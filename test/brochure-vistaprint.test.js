@@ -13,7 +13,7 @@ test('brochure : nouveautés, ordre par prix, pages par 4 pour Vistaprint', asyn
   const base = 'http://127.0.0.1:' + srv.address().port;
   try {
     const h = await (await fetch(base + '/brochure?impression&base=https://exemple.fr')).text();
-    for (const s of ['cocktail-signature-magnolia', 'cocktail-vegane-14-pieces', 'menu-bistrot', 'menu-excellence', 'buffet-tout-sucre', 'accueil-cafe-ou-petit-dejeuner-de-base', 'specialites-nepalaises', 'plateaux-repas', 'buffet-italien-nuit-a-venise'])
+    for (const s of ['cocktail-signature-magnolia', 'cocktail-vegane-15-pieces', 'menu-bistrot', 'menu-excellence', 'buffet-tout-sucre', 'accueil-cafe-ou-petit-dejeuner-de-base', 'specialites-nepalaises', 'plateaux-repas', 'buffet-italien-nuit-a-venise'])
       assert.match(h, new RegExp(`/b/${s}"`), s + ' dans la brochure');
     const titres = [...h.matchAll(/<h2>([^<]+)<\/h2>/g)].map(m => m[1]);
     const i = t => titres.indexOf(t);
