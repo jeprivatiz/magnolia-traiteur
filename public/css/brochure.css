@@ -303,3 +303,45 @@ h2 { font-size: 27pt; }
 .edito-eq figure img { height: 44mm; }
 .edito-eq .edito-mot { grid-column: 1 / -1; }
 .g-pdj .g-bandeau img { object-position: center 72%; }
+/* Saveurs du monde (Jean-Luc, 2026-12-10) : carte à la hauteur du bandeau photo de la page d'en face (Buffet antillais, 100 mm),
+   titre en blanc dans le vert en haut à gauche, et « Dix traiteurs, une seule maison » au-dessus des vignettes */
+.monde-ph { height: 100mm; }
+.monde-titre { position: absolute; left: 15mm; top: 11mm; z-index: 1; pointer-events: none; }
+.monde-titre .eyebrow { margin: 0 0 1.5mm; }
+.monde-titre h2 { margin: 0; color: #fff; font-size: 24pt; line-height: 1.1; }
+.monde .pg-in { padding-top: 8mm; }
+.monde-h3 { font-family: var(--serif); font-weight: 500; font-size: 19pt; color: var(--vert); margin: 0; }
+.monde .lead { margin-top: 2mm; }
+.monde-g { margin-top: 5mm; }
+.monde-t { height: 36mm; }
+/* pages « nos formules » des buffets du monde : bandeau de 100 mm, comme la photo de la page d'en face (2026-12-10) */
+.g-formules .g-bandeau { height: 100mm; }
+.g-formules .pg-in { padding-top: 7mm; }
+/* formules sous la présentation (2 ou 3 formules) */
+.f-inline { margin-top: 5mm; }
+.f-inline .titre-or { margin: 0 0 2.5mm; }
+.f-inl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+.f-inl-c { position: relative; display: block; text-decoration: none; color: inherit; background: var(--creme); border-radius: 2.6mm; overflow: hidden; }
+.f-inl-c img { display: block; width: 100%; height: 30mm; object-fit: cover; }
+.f-inl-c span { display: block; padding: 2mm 22mm 2.5mm 3mm; min-height: 16mm; }
+.f-inl-c b { display: block; font-family: var(--serif); font-weight: 500; font-size: 10.5pt; color: var(--vert); line-height: 1.15; }
+.f-inl-c i { font-style: normal; font-size: 6.4pt; letter-spacing: .1em; text-transform: uppercase; color: var(--or); }
+.f-inl-c .qr-svg { position: absolute; right: 2mm; bottom: 2mm; width: 17mm; height: 17mm; }
+/* page photo en fond perdu */
+.photo-pleine > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pp-voile { position: absolute; left: 0; right: 0; bottom: 0; height: 60mm; background: linear-gradient(180deg, rgba(18, 38, 30, 0), rgba(18, 38, 30, .75)); }
+.pp-legende { position: absolute; left: 15mm; bottom: 22mm; margin: 0; font-family: var(--serif); font-size: 20pt; color: #fff; }
+.photo-pleine .pg-f { border-color: rgba(246, 241, 232, .4); color: rgba(246, 241, 232, .85); }
+/* pages qui remplissent toute la hauteur sous le bandeau (jamais de grand blanc, Jean-Luc 2026-12-10) */
+.g-remplit { --bh: 62mm; }
+.g-remplit.g-formules { --bh: 100mm; }
+.g-remplit .pg-in { position: absolute; left: 0; right: 0; top: var(--bh); bottom: 19mm; display: flex; flex-direction: column; padding: 7mm 15mm 0; }
+.g-remplit .g-h { flex: none; }
+.g-remplit .cartes { flex: 1; min-height: 0; grid-auto-rows: 1fr !important; margin-top: 4mm; }
+.g-remplit .carte { min-height: 0; }
+.g-remplit .carte-ph { flex: 1; height: auto; min-height: 30mm; }
+.g-remplit .carte-b { flex: none; }
+.g-remplit .carte-b p { flex: none; }
+.g-formules .g-h .intro { display: none; }
+.carte-pl .g-bandeau { height: 52mm; }
+.carte-pl.avec-bandeau .pg-in { padding-top: 6mm; }
