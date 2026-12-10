@@ -1,0 +1,29 @@
+name: TEMPORAIRE lire menus
+on:
+  push:
+    branches: [claude/project-thread-rhq6hq]
+    paths: ['.github/workflows/tmp-lire-menus.yml']
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import re,html,urllib.request
+          B='https://magnolia-traiteur-production.up.railway.app'
+          def get(u):
+            return urllib.request.urlopen(urllib.request.Request(B+u,headers={'User-Agent':'Mozilla/5.0'})).read().decode()
+          sm=get('/sitemap.xml')
+          urls=sorted(set(re.findall(r'<loc>[^<]*?(/[^<]*)</loc>',sm)))
+          print('NB',len(urls))
+          for u in urls:
+            if re.search(r'cocktail|buffet|vegan|vegetar|halal|gluten|fin-d|menu|premium|gourmand|animation',u): print('URL',u)
+          for rub in ['/cocktails-buffets','/traiteur-vegetarien-vegan']:
+            s=get(rub)
+            for m in re.finditer(r'href="(%s/[a-z0-9-]+)"'%rub,s): pass
+            print('#####',rub)
+            print(sorted(set(re.findall(r'href="(%s/[a-z0-9-]+)"'%rub,s))))
+            t=re.sub(r'(?s)<(script|style|svg)[^>]*>.*?</\1>','',s)
+            t=re.sub(r'<(br|/p|/li|/h\d|/div|/a)[^>]*>','\n',t); t=re.sub(r'<[^>]+>','',t); t=html.unescape(t)
+            print(re.sub(r'\n\s*\n+','\n',t)[:9000])
+          PY
