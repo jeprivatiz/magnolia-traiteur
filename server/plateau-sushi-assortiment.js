@@ -106,4 +106,14 @@ async function plateauSushi109(store) {
   return !!p;
 }
 
-module.exports = { SLUG, PHOTO, PHOTO2, COMPO, TOTAL, SOUS_PHOTO, SOUS_PHOTO2, creerPlateauSushi95, plateauSushi109 };
+/* Jean-Luc (2026-12-10, 18 h 54) : le Grand plateau de sushis (plateau-japonais-75-pieces) sort de « Nos plateaux à partager » :
+   le sushi est déjà dans les coffrets (Plateau sushi assortiment). La fiche reste en ligne dans la page japonaise. Une fois. */
+async function sushis75HorsCoffrets(store) {
+  if (await store.get('_migr/sushis75HorsCoffrets')) return false;
+  const k = 'produits/plateau-japonais-75-pieces', p = await store.get(k);
+  if (p && (p.autresRubriques || []).includes('coffrets-plateaux')) await store.set(k, { ...p, autresRubriques: p.autresRubriques.filter(r => r !== 'coffrets-plateaux'), updatedAt: new Date().toISOString() });
+  await store.set('_migr/sushis75HorsCoffrets', { at: new Date().toISOString() });
+  return !!p;
+}
+
+module.exports = { SLUG, PHOTO, PHOTO2, COMPO, TOTAL, SOUS_PHOTO, SOUS_PHOTO2, creerPlateauSushi95, plateauSushi109, sushis75HorsCoffrets };
