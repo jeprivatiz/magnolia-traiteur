@@ -7482,7 +7482,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille prÃ
     const c = await cat.get();
     const pdf = fs.existsSync(PDF_BROCHURE) ? '/telecharger-la-brochure?v=' + views.V : '';
     res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store').type('html')
-      .send(BROCHURE.html(c, { base: baseBrochure(req), v: views.V, pdf, barre: !('impression' in req.query), lieuxUrl: env.BROCHURE_LIEUX_URL }));
+      .send(BROCHURE.html(c, { base: baseBrochure(req), v: views.V, pdf, barre: !('impression' in req.query), multiple4: 'vistaprint' in req.query, lieuxUrl: env.BROCHURE_LIEUX_URL }));
   }));
   app.get('/envoyer-la-brochure', (req, res) => { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store').type('html').send(BROCHURE.pageEnvoyer({ base: req.protocol + '://' + req.get('host') })); });
   app.get('/b/:cle', wrap(async (req, res) => { res.set('Cache-Control', 'no-store').redirect(302, BROCHURE.cible(await cat.get(), req.params.cle, await QRM.lire(store))); }));

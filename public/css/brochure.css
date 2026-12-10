@@ -277,3 +277,29 @@ h2 { font-size: 27pt; }
   .lieux-mos a:nth-child(2) img { animation-delay: -3.5s; } .lieux-mos a:nth-child(3) img { animation-delay: -7s; } .lieux-mos a:nth-child(4) img { animation-delay: -10.5s; }
 }
 @keyframes lieux-zoom { from { transform: scale(1); } to { transform: scale(1.12); } }
+/* page « Vos notes » (complète la brochure imprimée à un multiple de 4 pages, 2026-12-10) */
+.notes-l { margin-top: 8mm; }
+.notes-l i { display: block; height: 9.5mm; border-bottom: .3mm solid var(--ligne); }
+.g-h h2 .g-suite { font-size: .55em; color: var(--gris); font-weight: 400; }
+/* 4 colonnes (petits-déjeuners : 4 formules, 2026-12-10) */
+.g4 .cartes { grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+.grille.g-pdj.g4 .cartes { grid-auto-rows: 112mm; }
+.g-pdj.g4 .carte-ph { height: 56mm; }
+.g-pdj.g4 .carte-b p { font-size: 8.4pt; }
+/* 10 spécialités du monde : 4 colonnes */
+.monde-g { grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
+.monde-t { height: 40mm; }
+.monde-t b { font-size: 11pt; }
+/* sommaire plus serré (plus de pages depuis le 2026-12-10) */
+.som-l a { padding: .85mm 0; font-size: 9pt; }
+.som-l .niv1 a { margin-top: 3mm; font-size: 13pt; }
+.g4 .carte-ph .qr { top: 2mm; bottom: auto; }
+.g4 .carte-ph .qr .qr-svg { width: 15mm; height: 15mm; }
+.g4 .carte-b h3 { padding-right: 0; font-size: 11pt; }
+.monde-g { display: flex; flex-wrap: wrap; justify-content: center; }
+.monde-t { width: calc((100% - 3 * 3.5mm) / 4); }
+/* édito : les 4 interlocuteurs de La maison sur une ligne, le mot de l'équipe dessous (2026-12-10) */
+.edito-eq { grid-template-columns: repeat(4, 1fr); gap: 4mm; margin: 6mm 0 6mm; }
+.edito-eq figure img { height: 44mm; }
+.edito-eq .edito-mot { grid-column: 1 / -1; }
+.g-pdj .g-bandeau img { object-position: center 72%; }

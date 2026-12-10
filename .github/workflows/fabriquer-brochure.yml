@@ -14,7 +14,12 @@ on:
       qr:
         description: Adresse des QR codes
         required: false
-        default: https://magnolia-traiteur-production.up.railway.app
+        default: https://nouveau.magnoliatraiteur.fr
+      vistaprint:
+        description: Fabriquer aussi le PDF d'impression Vistaprint (fond perdu, CMJN) sur la branche brochure-vistaprint
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -34,11 +39,20 @@ jobs:
           node-version: 20
       - name: Outils (navigateur, Ghostscript)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ghostscript
+          sudo apt-get update -qq && sudo apt-get install -y -qq ghostscript colord-data
           npm i --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: Fabrication du PDF
-        run: node scripts/brochure-pdf.js "${{ github.event.inputs.site || 'https://magnolia-traiteur-production.up.railway.app' }}" "${{ github.event.inputs.qr || 'https://magnolia-traiteur-production.up.railway.app' }}"
+        run: node scripts/brochure-pdf.js "${{ github.event.inputs.site || 'https://magnolia-traiteur-production.up.railway.app' }}" "${{ github.event.inputs.qr || 'https://nouveau.magnoliatraiteur.fr' }}"
+      - name: PDF Vistaprint sur sa propre branche (trop lourd pour main)
+        if: ${{ github.event.inputs.vistaprint == 'true' }}
+        run: |
+          mkdir -p /tmp/vp /tmp/vp-travail
+          node scripts/brochure-pdf.js "${{ github.event.inputs.site || 'https://magnolia-traiteur-production.up.railway.app' }}" "${{ github.event.inputs.qr || 'https://nouveau.magnoliatraiteur.fr' }}" /tmp/vp-travail/brochure.pdf --vistaprint
+          mv /tmp/vp-travail/brochure-vistaprint.pdf /tmp/vp/Brochure-Magnolia-Traiteur-A4-Vistaprint.pdf
+          cd /tmp/vp && git init -q -b brochure-vistaprint && git add . \
+            && git -c user.name=magnolia-bot -c user.email=magnolia-bot@users.noreply.github.com commit -qm "Brochure A4 Vistaprint (fond perdu 3 mm, CMJN FOGRA39)" \
+            && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" brochure-vistaprint
       - name: Enregistrer dans le dépôt
         run: |
           git config user.name "magnolia-bot"

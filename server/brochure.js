@@ -11,6 +11,7 @@
 const QR = require('./vendor/qrcode');
 const { esc } = require('./util');
 const cartes = require('./cartes');
+const { rangementDe } = require('./seed');
 const { pays: PAYS_CARTE, points: POINTS_CARTE } = require('./cartes.json');
 
 const PAGES_SITE = { accueil: '/', lieux: '/lieux', contact: '/contact', 'zone-de-livraison': '/zone-de-livraison', 'comment-commander': '/comment-commander', temoignages: '/temoignages', avis: '/temoignages', 'blog-entreprises': '/blog?type=entreprises', 'blog-maison': '/blog?type=maison', envoyer: '/envoyer-la-brochure', maison: '/maison', boutique: '/boutique', 'ma-selection': '/ma-selection' };
@@ -81,7 +82,7 @@ function court(t, max = 170) {
   return (i > max * .55 ? x.slice(0, i + 1) : x.replace(/\s+\S*$/, '') + '…').trim();
 }
 /* photos choisies pour la brochure seulement (Jean-Luc, 2026-11-28 : un burger, pas des frites, pour le stand à burgers) */
-const PHOTO_BROCHURE = { 'pause-cafe': '/site/c/brochure/pdj-pause-cafe.webp', 'petit-dejeuner-classique': '/site/c/brochure/pdj-classique-buffet.webp' /* photo Magnolia : mini viennoiseries, jus d'orange et de pomme, café, thé (Jean-Luc, 2026-11-28) */, 'petit-dejeuner-luxe': '/site/c/brochure/pdj-table-luxe.webp', 'stand-a-burgers': '/site/c/page19-burger-poster.jpg.webp', 'bar-a-pates': '/site/c/bar-a-pates-chef.webp', 'chef-sushi-a-domicile': '/site/c/sushiman-mains.webp' };
+const PHOTO_BROCHURE = { 'accueil-cafe-ou-petit-dejeuner-de-base': 'https://images.pexels.com/photos/27846221/pexels-photo-27846221.jpeg?auto=compress&cs=tinysrgb&w=1600' /* sa photo du site = celle du classique dans la brochure : une autre photo de petit-déjeuner du site (2026-12-10) */, 'pause-cafe': '/site/c/brochure/pdj-pause-cafe.webp', 'petit-dejeuner-classique': '/site/c/brochure/pdj-classique-buffet.webp' /* photo Magnolia : mini viennoiseries, jus d'orange et de pomme, café, thé (Jean-Luc, 2026-11-28) */, 'petit-dejeuner-luxe': '/site/c/brochure/pdj-table-luxe.webp', 'stand-a-burgers': '/site/c/page19-burger-poster.jpg.webp', 'bar-a-pates': '/site/c/bar-a-pates-chef.webp', 'chef-sushi-a-domicile': '/site/c/sushiman-mains.webp' };
 const photoDe = x => {
   if (x && PHOTO_BROCHURE[x.slug]) return PHOTO_BROCHURE[x.slug];
   const ph = (x && x.photos) || [];
@@ -94,7 +95,7 @@ const photoDe = x => {
 /* chaque page : { t: type, … }. Les fiches sont désignées par leur adresse (slug). */
 /* petites photos du bas de page = ce que contient la formule, plus de photos de plateaux (Jean-Luc, 2026-11-28) */
 /* Saveurs du monde : la carte du monde à plat, verte, du site (vue à plat du globe), avec nos pays en doré et leur nom (Jean-Luc, 2026-11-28) */
-const ETIQ = { espagne: [-6, -4, 'end'], italie: [3, -8, 'middle'], liban: [5, 1, 'start'], maghreb: [-8, 6, 'end'], afrique: [6, 6, 'middle'], antilles: [-4, 11, 'middle'], chine: [0, -9, 'middle'], inde: [0, 12, 'middle'], japon: [6, 0, 'start'] };
+const ETIQ = { espagne: [-6, -4, 'end'], italie: [3, -8, 'middle'], liban: [5, 1, 'start'], maghreb: [-8, 6, 'end'], afrique: [6, 6, 'middle'], antilles: [-4, 11, 'middle'], chine: [0, -9, 'middle'], inde: [0, 12, 'middle'], japon: [6, 0, 'start'], nepal: [0, -6, 'middle'] };
 function carteMonde(ss, ancre) {
   const vus = new Set(); let terres = '', marques = '';
   for (const s of ss) {
@@ -146,6 +147,15 @@ const FRANCAIS = [
       ['Mini-brochettes & verrines', 'Figue, comté, tomate marinée · Olive Kalamon, mozzarella à la pistache · Serrano, chèvre aux cranberries, ananas · Verrines pesto-parmesan, tartare tomate-thon, guacamole et cocktail de crevettes.'],
       ['6 pièces sucrées', 'Mini macarons (vanille, pistache, café, framboise, citron, chocolat) · Crumble citron, moelleux noisette-praliné, financier citron vert-coco-framboise, chou vanille, amande-poire · Petits fours artistiques et verrines sucrées.']],
     vignettes: ['/site/c/brochure/canapes-verrines.webp', 'macarons-36-pieces'] },
+  /* Cocktail Signature Magnolia (fiche du 2026-12-09, PR #1188) : ajouté à la brochure le 2026-12-10 */
+  { slug: 'cocktail-signature-magnolia', photo: '/site/c/cocktail7-photos/canapes-evasion.webp.webp', tags: ['20 pièces par personne', 'Une cassolette chaude au choix', 'Dès 10 personnes'], accroche: 'Notre cocktail dînatoire le plus complet.',
+    chapo: 'Des canapés et mini-pièces froides, une cassolette servie chaude, des mini-bouchées et un final sucré : le meilleur rapport qualité-prix pour un vrai cocktail dînatoire.',
+    compo: [['11 pièces salées froides', 'Canapés réception gourmands · Saveurs d’évasion · Saveurs régionales · Saveurs végétariennes · Mini-clubs · Mini-wraps · Mini-brochettes.'],
+      ['1 cassolette chaude au choix', 'Risotto aux cèpes · Ratatouille · Bœuf bourguignon et riz · Poêlée de champignons et asperges · Risotto Saint-Jacques et crevettes, sauce Chardonnay · Cassolette au croustillant de homard.'],
+      ['2 mini-bouchées', 'Champignon, ail et persil · Tartiflette · Saumon et aneth · Tomate, chèvre et basilic · Chou-fleur et brocoli.'],
+      ['6 pièces sucrées', 'Macarons, douceurs pâtissières et petits fours, pour finir en beauté.'],
+      ['À compléter selon vos envies', 'Personnel de service, pack traiteur, boissons et animations en option.']],
+    vignettes: ['/site/c/italien-buffets/risotto-champignons.webp', '/site/c/cocktail7-photos/assortiment-sucre.webp.webp'] },
   { slug: 'cocktail-street-food', tags: ['17 pièces par personne', '12 salées · 5 sucrées', 'Dès 10 personnes'], accroche: 'L’esprit street food, le plaisir de partager.',
     chapo: 'Des incontournables de la street food, des bouchées chaudes et une finale sucrée : partagez un cocktail convivial et généreux.',
     compo: [['Mini-burgers gourmands', 'Pain brioché au sésame, bœuf français, cheddar, sauce ketchup aux oignons et cornichons.'],
@@ -275,6 +285,11 @@ const MONDE = [
       ['Accompagnements · 2 choix', 'Riz blanc · Alloco · Attiéké · Banane plantain ou igname vapeur · Foutou · Placali · Ablo · Bobolo · Chikwangue · Semoule.'],
       ['Desserts · 2 choix', 'Salade de fruits frais · Pyramide de fruits · Tarte tatin · Gâteau coco · Dégué · Plateaux de mangues ou d’ananas.']],
     vignettes: ['poulet-yassa-300-g', 'alloco-300g-pers'] },
+  /* Spécialités népalaises (PR #710), ajoutées à la brochure le 2026-12-10 */
+  { sous: 'specialites-nepalaises', titre: 'Spécialités népalaises', photo: '/site/c/plateaux-repas/nepalais/momos-vapeur.webp', tags: ['À l’unité', 'Dès 5 portions'], accroche: 'Le Népal, une cuisine de montagne à partager.',
+    chapo: 'Au Népal, on reçoit avec des momos, de petits raviolis cuits à la vapeur trempés dans une sauce tomate relevée. Une cuisine parfumée et généreuse, plus douce qu’on ne le croit, à mélanger sans hésiter avec nos plats indiens.',
+    fiches: ['momos-indien', 'chow-chow-au-poulet-indien', 'daal-bhaat-tarkari-indien', 'bhutuwa-indien', 'cotelettes-d-agneau-nepalaises-indien', 'chicken-chilli-indien', 'chow-chow-vegetarien-indien'],
+    vignettes: ['chow-chow-royal-indien', 'daal-bhaat-mashu-indien'] },
   { sous: 'specialites-japonaises', titre: 'Spécialités japonaises', photo: '/site/c/sushis-assortiment.webp' /* assortiment de sushis, pas le mont Fuji (Jean-Luc, 2026-11-28) */, tags: ['Plateaux prêts à présenter', 'Baguettes, sauces et wasabi offerts'], accroche: 'L’élégance du Japon à partager.',
     chapo: 'Sushis, makis et bouchées délicates : nous livrons de très beaux plateaux, prêts à poser sur votre table ou votre buffet, pour un repas ou un cocktail convivial.',
     fiches: ['plateau-japonais-75-pieces', 'plateau-japonais-38-pieces', 'plateau-de-luxe-42-pieces', 'plateau-japonais-36-pieces', 'plateau-californias-et-makis-40-pieces', 'plateau-sushi-tout-cuit-20-pieces', 'chef-sushi-a-domicile'],
@@ -301,9 +316,17 @@ const GRILLES = {
     cle: 'coffrets-plateaux', items: ['plateau-de-20-mini-cheeseburgers', 'plateau-de-48-mini-wraps', 'plateau-de-80-mini-clubs', 'plateau-de-20-mini-bokits', 'plateau-de-charcuteries', 'plateau-de-fromages', 'plateau-japonais-75-pieces'] },
   boissons: { eyebrow: 'Les boissons de votre réception', titre: 'La cave de Magnolia', intro: 'Du vin au soft, en passant par les alcools : notre champagne de petit récoltant, une sélection de vins, nos open bars et nos barmans pour servir vos invités.',
     cle: 'boissons', cols: 3, items: ['champagne-andre-diligent', 'open-bar-vins-et-champagnes', 'nos-open-bars', 'bar-a-cocktails-4-h-au-cocktail', 'bar-a-shots-a-volonte-1-h-30', 'sangria-maison-au-litre', 'chateau-minuty-prestige-rose', 'jean-des-valanges-chardonnay-blanc', 'livraison-de-glacons-sac-de-20-kg'] },
+  /* Ajouts du 2026-12-10 (brochure remise à jour pour l'impression Vistaprint) */
+  menus: { eyebrow: 'La carte Magnolia', titre: 'Nos menus servis à table', intro: 'Quatre menus servis à l’assiette, de l’esprit bistrot au grand repas à la française : un menu pour toute la table, dès 10 personnes.',
+    cle: 'carte-magnolia', cols: 2, prix: true, items: ['menu-bistrot', 'menu-gourmet', 'menu-prestige', 'menu-excellence'] },
+  vegetarien: { eyebrow: 'Végétarien & végane', titre: 'Nos cocktails et buffets végétariens', intro: 'Sans viande ni poisson, et même 100 % végétal : des formules complètes pour que tous vos invités se régalent. Et plus de cent recettes végétariennes à l’unité, dans toutes nos spécialités du monde.',
+    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, items: ['cocktail-vegane-14-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
+  plateauxRepas: { eyebrow: 'Au bureau', titre: 'Nos plateaux repas', intro: 'Le déjeuner de vos équipes, livré au bureau. Quelques exemples de notre carte, qui change régulièrement : scannez le QR code pour voir tous les plateaux du moment.',
+    cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-riviera', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-panier-de-bambou', 'plateau-repas-palais-de-jaipur', 'plateau-fruits-de-mer-pour-2'] },
   petitsDej: { eyebrow: 'Pour bien commencer la journée', titre: 'Nos petits-déjeuners', intro: ['Réunions matinales, séminaires, journées de formation ou accueil de vos invités : le petit-déjeuner donne le ton de toute la journée. Nous livrons des buffets gourmands et soignés, dressés pour être servis dès l’arrivée de vos convives, à partir de 20 personnes.',
-      'Mini viennoiseries, café, thé et jus de fruits : choisissez la pause café pour une courte réunion, le petit-déjeuner classique pour l’essentiel, ou le petit-déjeuner luxe pour recevoir comme à l’hôtel. Livraison 7 j/7 sur Paris et toute l’Île-de-France, et un serveur peut s’occuper du service sur place.'],
-    cle: 'petits-dejeuners', cols: 3, bandeau: true, bandeauPhoto: '/site/c/brochure/pdj-bandeau-cafe-croissants.webp' /* photos de petits-déjeuners de qualité photographe (Jean-Luc, 2026-11-28) */, classe: 'g-pdj', items: [
+      'Mini viennoiseries, café, thé et jus de fruits : choisissez l’accueil café pour recevoir simplement, la pause café pour une courte réunion, le petit-déjeuner classique pour l’essentiel, ou le petit-déjeuner luxe pour recevoir comme à l’hôtel. Livraison 7 j/7 sur Paris et toute l’Île-de-France, et un serveur peut s’occuper du service sur place.'],
+    cle: 'petits-dejeuners', cols: 4, bandeau: true, bandeauPhoto: '/site/c/bandeaux-lp/petits-dejeuners-croissants.webp' /* café, croissants et jus d'orange : on reconnaît tout de suite un petit-déjeuner (Jean-Luc, 2026-12-10 : l'ancien bandeau, distributeur de jus, ne se comprenait pas) */, classe: 'g-pdj', prix: true, items: [
+      { slug: 'accueil-cafe-ou-petit-dejeuner-de-base', texte: 'Café, thés, jus de fruits, eaux et 2 mini viennoiseries pur beurre par personne : l’accueil du matin simple et généreux, livré et installé.' },
       { slug: 'pause-cafe', texte: 'Café, thé et jus d’orange, avec des mini viennoiseries : la pause qui relance une réunion, un séminaire ou une formation.' },
       { slug: 'petit-dejeuner-classique', texte: 'Café et thé Earl Grey à volonté, eaux plate et gazeuse, jus d’orange et de pomme, 2 mini viennoiseries par personne. Thermos et percolateurs fournis, installation comprise.' },
       { slug: 'petit-dejeuner-luxe', texte: 'Une version plus généreuse, avec plus de choix et de douceurs, pour recevoir vos invités comme à l’hôtel.' }] },
@@ -312,7 +335,7 @@ const GRILLES = {
   salees2: { eyebrow: 'Animations culinaires', titre: 'Le spectacle en cuisine', intro: 'Burgers, pâtes, pizzas ou sushis préparés sous les yeux de vos invités : une animation qui fait toujours son effet.',
     cle: 'animations-salees', cols: 2, items: ['stand-a-burgers', 'bar-a-pates', 'bar-a-burrata', 'animation-pates-a-la-meule-de-parmesan', 'pizzaiolo-a-domicile', 'chef-sushi-a-domicile'] },
   sucrees: { eyebrow: 'Animations gourmandes', titre: 'Nos animations sucrées', intro: 'Des animations gourmandes pour petits et grands : offrez à vos invités une pause conviviale, festive et pleine de douceur.',
-    cle: 'douceurs', items: ['crepes-a-volonte', 'animation-de-gaufre', 'brioche-perdue', 'animation-barbe-a-papa-a-volonte', 'animation-pop-corn', 'animation-fontaine-a-chocolat', 'animation-sorbet-coco-a-l-antillaise', 'stand-de-churros', 'candy-bar-a-la-location'] },
+    cle: 'douceurs', items: ['buffet-tout-sucre', 'crepes-a-volonte', 'animation-de-gaufre', 'brioche-perdue', 'animation-barbe-a-papa-a-volonte', 'animation-pop-corn', 'animation-fontaine-a-chocolat', 'animation-sorbet-coco-a-l-antillaise', 'stand-de-churros'] },
   corbeilles: { eyebrow: 'Desserts & pâtisseries', titre: 'Corbeilles de fruits & pâtisseries', intro: 'Des compositions fraîches et généreuses à offrir ou à partager, et des petites pâtisseries pour toutes les envies sucrées.',
     cle: 'douceurs', items: ['corbeille-fruits-de-saison', 'corbeille-exotique', 'corbeille-gourmande', 'corbeille-prestige', 'corbeille-love', 'plateau-de-fruits-secs', 'petits-fours-sucres', 'macarons-36-pieces', 'macarons-72-pieces'] },
   gateaux: { eyebrow: 'Desserts & pâtisseries', titre: 'Nos gâteaux & pièces montées', intro: 'Des gâteaux à partager pour vos moments de fête, et des créations spectaculaires pour les grands événements de la vie.',
@@ -370,7 +393,7 @@ function html(c, opts = {}) {
 <div class="couv-qr">${qr('accueil', 'l', '')}<p><b>Tous nos prix sont en ligne</b>Scannez ou cliquez les QR codes de cette brochure : ils ouvrent la page du site, avec les photos, le prix à jour et la commande.<a href="${esc(telHref)}">${esc(tel)}</a></p></div></div></section>`);
 
   /* 2. édito + équipe + mode d'emploi */
-  const equipe = (R.equipe || []).filter(e => e && e.photo).slice(0, 2);
+  const equipe = (R.equipe || []).filter(e => e && e.photo).slice(0, 4); /* toute l'équipe de La maison, Stéphanie et Liam compris (Jean-Luc, 2026-12-10) */
   ajoute(n => `<section class="pg edito" id="p${n}"><div class="pg-in">
 <p class="eyebrow">Magnolia Traiteur</p><h2>Votre événement, de A à Z.</h2>
 <p class="lead">Le goût de recevoir, l’art de vous réunir. Anniversaire, mariage, fête de famille, séminaire, salon ou soirée d’entreprise : depuis Villebon-sur-Yvette, nous imaginons, cuisinons, livrons et servons vos réceptions, avec une seule demande et un seul interlocuteur du début à la fin.</p>
@@ -410,6 +433,8 @@ function html(c, opts = {}) {
     let compo = d.compo || [];
     if (d.fiches) compo = d.fiches.map(P).filter(Boolean).map(f => [f.titre, court(f.extrait || (f.description || [])[0] || '', 190), f.slug]);
     pageDe[cle] = pages.length + 1;
+    if (p) montres.add(p.slug);
+    compo.forEach(x => x[2] && montres.add(x[2]));
     ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2></div></div>
 <div class="pg-in form-in"><div class="form-intro"><p class="accroche">${esc(d.accroche || '')}</p><ul class="tags">${(d.tags || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <p class="chapo">${esc(d.chapo || '')}</p>
@@ -418,25 +443,54 @@ function html(c, opts = {}) {
   };
 
   /* page grille : une vignette par fiche, chacune avec son QR code */
+  /* prix de tri (formules du moins cher au plus cher, « Sur devis » à la fin : règle Jean-Luc du 2026-12-09) */
+  const prixDe = p => (p && p.prixCents != null && p.prixCents > 0 ? p.prixCents : Infinity);
+  const parPrixB = L => L.slice().sort((a, b) => prixDe(a) - prixDe(b));
+  const montres = new Set(); /* fiches déjà présentes dans la brochure (pour les pages « Et aussi ») */
+  /* page grille : une vignette par fiche, chacune avec son QR code ; au-delà d'une page, la suite sur la page suivante */
   const grille = g => {
     const textes = {}; for (const x of g.items) if (x && x.texte) textes[x.slug] = x.texte;
-    const items = g.items.map(x => typeof x === 'string' ? x : x.slug).map(P).filter(Boolean);
+    let items = g.items.map(x => typeof x === 'string' ? x : x.slug).map(P).filter(Boolean);
+    if (g.prix) items = parPrixB(items);
     if (!items.length) return;
+    items.forEach(p => montres.add(p.slug));
     const cols = g.cols || 3;
     const r = rub(g.cle);
     const bandeau = g.bandeauPhoto || (g.bandeau && r ? (r.bandeauPhoto || r.photo) : '');
-    ajoute(n => `<section class="pg grille g${cols}${bandeau ? ' avec-bandeau' : ''}${g.classe ? ' ' + g.classe : ''}" id="p${n}">${bandeau ? `<div class="g-bandeau">${photo(bandeau, g.titre)}</div>` : ''}<div class="pg-in">
-<header class="g-h"><div><p class="eyebrow">${esc(g.eyebrow)}</p><h2>${esc(g.titre)}</h2>${[].concat(g.intro || []).map(t => `<p class="intro">${esc(t)}</p>`).join('')}</div>${g.cle ? qr(g.cle, 's', 'Tout voir') : ''}</header>
-<div class="cartes">${items.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${qr(p.slug, 's', '')}</div><div class="carte-b"><h3><a href="${esc(lien(p.slug))}">${esc(p.titre)}</a></h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p><a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a></div></article>`).join('')}</div>
-</div>${pied(n)}</section>`, g.titre);
+    const parPage = g.max || (cols === 2 ? 6 : 9);
+    for (let i = 0; i < items.length; i += parPage) {
+      const morceau = items.slice(i, i + parPage), suite = i > 0;
+      const bd = suite ? '' : bandeau;
+      ajoute(n => `<section class="pg grille g${cols}${bd ? ' avec-bandeau' : ''}${g.classe ? ' ' + g.classe : ''}" id="p${n}">${bd ? `<div class="g-bandeau">${photo(bd, g.titre)}</div>` : ''}<div class="pg-in">
+<header class="g-h"><div><p class="eyebrow">${esc(g.eyebrow)}</p><h2>${esc(g.titre)}${suite ? ' <small class="g-suite">(suite)</small>' : ''}</h2>${suite ? '' : [].concat(g.intro || []).map(t => `<p class="intro">${esc(t)}</p>`).join('')}</div>${g.cle ? qr(g.cle, g.sansQr ? 'm' : 's', g.sansQr ? 'Toute la carte' : 'Tout voir') : ''}</header>
+<div class="cartes">${morceau.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${g.sansQr ? '' : qr(p.slug, 's', '')}</div><div class="carte-b"><h3>${g.sansQr ? esc(p.titre) : `<a href="${esc(lien(p.slug))}">${esc(p.titre)}</a>`}</h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p>${g.sansQr ? '' : `<a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a>`}</div></article>`).join('')}</div>
+</div>${pied(n)}</section>`, suite || g.noSom ? null : g.titre);
+    }
+  };
+  /* formules d'une spécialité du monde (« Nos buffets » du site), du moins cher au plus cher (ajout du 2026-12-10) */
+  const formulesMonde = d => {
+    const s = d.sous && sous(d.sous); if (!s || d.fiches) return;
+    const dejaPage = new Set([...(d.vignettes || [])]);
+    const L = c.produits.filter(p => p.sous === s.slug && vis(p) && P(p.slug) && rangementDe(p) === 'buffets' && photoDe(p) && !dejaPage.has(p.slug));
+    if (L.length < 2) return;
+    grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, items: L.map(p => p.slug) });
+  };
+  /* « Et aussi » : les fiches d'une rubrique (avec photo) qui ne sont encore sur aucune page de la brochure (ajout du 2026-12-10) */
+  const etAussi = (rubs, eyebrow, titre, intro) => {
+    const L = c.produits.filter(p => rubs.includes(p.rubrique) && vis(p) && P(p.slug) && !montres.has(p.slug) && photoDe(p) && !/sur-mesure|sac-isotherme/.test(p.slug));
+    if (!L.length) return;
+    grille({ eyebrow, titre, intro, cle: rubs[0], noSom: true, items: L.map(p => p.slug) });
   };
 
   /* ---------- chapitre 1 : le traiteur français ---------- */
   ouverture('01', 'Le traiteur français', 'Du petit-déjeuner au dîner : cocktails déjeunatoires ou dînatoires, buffets généreux et repas servis à table, des recettes de tradition et des bouchées raffinées préparées pour vos invités.', '/site/c/brochure/chef-gants-dressage.webp' /* gros plan de mains gantées qui dressent un plat : jamais de bras poilus sur les pages traiteur (Jean-Luc, 2026-11-28) */, 'cocktails-buffets', ['Nos petits-déjeuners', 'Nos cocktails & buffets français', 'La carte Magnolia : repas servi à table, entrées, plats, desserts']);
   /* les petits-déjeuners ouvrent l'offre traiteur : c'est le premier moment de la journée (Jean-Luc, 2026-11-28) */
   grille(GRILLES.petitsDej);
-  for (const d of FRANCAIS) formule(d, 'Cocktails & buffets français');
+  /* formules du moins cher au plus cher (règle Jean-Luc du 2026-12-09), comme sur le site */
+  for (const d of FRANCAIS.slice().sort((a, b) => prixDe(P(a.slug)) - prixDe(P(b.slug)))) formule(d, 'Cocktails & buffets français');
+  grille(GRILLES.vegetarien);
   /* La carte Magnolia : le repas servi à table la présente, puis ses entrées, ses plats et ses desserts (Jean-Luc, 2026-11-28) */
+  grille(GRILLES.menus);
   formule(REPAS, 'La carte Magnolia');
   grille(GRILLES.entrees);
   const gammes = [['Gamme Tradition', ['boeuf-bourguignon', 'lasagnes-a-la-bolognaise', 'tartiflette', 'saute-de-veau-aux-champignons', 'roti-de-porc', 'parmentier-de-canard']],
@@ -460,7 +514,7 @@ function html(c, opts = {}) {
 <p class="lead">Un monde de saveurs, une même attention. Choisissez l’univers culinaire qui vous ressemble : notre équipe vous accompagne pour composer un menu et un service adaptés à votre réception.</p>
 <div class="monde-g">${ss.map(s => `<div class="monde-t">${photo(s.photo && !/\.mp4$/.test(s.photo) ? s.photo : s.bandeauPhoto, s.nom)}<a class="monde-n" href="${esc(lien(s.slug))}"><b>${esc(s.nom)}</b><i>Voir le prix ↗</i></a>${qr(s.slug, 'xs', '')}</div>`).join('')}</div>
 </div>${pied(n)}</section>`, 'Saveurs du monde', 1);
-    for (const d of MONDE) formule(d, 'Saveurs du monde');
+    for (const d of MONDE) { formule(d, 'Saveurs du monde'); formulesMonde(d); }
   }
   /* fruits de mer */
   const gl = rub('grand-large');
@@ -476,15 +530,18 @@ function html(c, opts = {}) {
 
   /* ---------- chapitre 3 : coffrets, plateaux, boissons ---------- */
   ouverture('03', 'Coffrets, plateaux & boissons', 'Des coffrets à partager, des plateaux généreux, notre cave et nos open bars.', vignette('le-coffret-antillais-saveurs-pays') || '/site/c/coffret-bois-9-cases.webp', 'coffrets-plateaux', ['Nos coffrets gourmands', 'Nos plateaux à partager', 'La cave de Magnolia']);
-  grille(GRILLES.coffrets); grille(GRILLES.plateaux); grille(GRILLES.boissons);
+  grille(GRILLES.coffrets); grille(GRILLES.plateaux); grille(GRILLES.plateauxRepas); grille(GRILLES.boissons);
 
   /* ---------- chapitre 4 : animations & douceurs ---------- */
   ouverture('04', 'Animations & douceurs', 'Des stands qui font le spectacle, des douceurs pour petits et grands, des corbeilles de fruits et des gâteaux de fête.', vignette('animation-barbecue') || '/site/c/barbecue40-client-20261031.jpg.webp', 'animations-salees', ['Nos animations salées', 'Nos animations sucrées', 'Corbeilles de fruits & pâtisseries', 'Gâteaux & pièces montées']);
   grille(GRILLES.salees1); grille(GRILLES.salees2); grille(GRILLES.sucrees); grille(GRILLES.corbeilles); grille(GRILLES.gateaux);
+  etAussi(['animations-salees', 'douceurs'], 'Animations & douceurs', 'Et aussi', 'D’autres idées gourmandes pour votre réception : chaque QR code ouvre la fiche, avec ses photos et son prix.');
 
   /* ---------- chapitre 5 : votre réception de A à Z ---------- */
   ouverture('05', 'Votre réception, dans les moindres détails', 'Location, personnel, son, lumière, musique, artistes et lieux de réception : une seule demande pour tout organiser.', '/site/c/soiree-entreprise-reception.webp', 'indispensables', ['Les indispensables & la location', 'Le personnel de réception', 'Son, lumière, musique & artistes', 'Nos lieux de réception', 'Commander & livraison']);
   grille(GRILLES.indisp1); grille(GRILLES.indisp2); grille(GRILLES.personnel); grille(GRILLES.son); grille(GRILLES.live); grille(GRILLES.surprendre); grille(GRILLES.jeux);
+  etAussi(['indispensables', 'mobilier-a-la-location'], 'Notre service location', 'Et aussi, à la location', 'Vaisselle, matériel de cuisine et petits équipements : tout ce qu’il faut, livré et repris par nos équipes.');
+  etAussi(['musique-animations'], 'Musique & animations', 'Et aussi, pour animer la soirée', 'Jeux, lumières, souvenirs et animations pour petits et grands.');
 
   /* lieux */
   /* page Lieux (Jean-Luc, 2026-11-28) : aucun lieu nommé, un texte qui donne envie, 4 photos d'ambiance (péniche, loft, lieu atypique,
@@ -518,6 +575,8 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
 <p class="petit">Les prix, les minimums de commande et la composition de chaque prestation sont indiqués sur le site et confirmés dans votre devis. Allergènes : merci de nous contacter pour toute question.</p>
 </div>${pied(n)}</section>`, 'Commander & livraison');
 
+  /* impression Vistaprint (brochure agrafée) : un nombre de pages multiple de 4, complété par des pages « Vos notes » avant le dos (2026-12-10) */
+  if (opts.multiple4) while ((pages.length + 1) % 4) ajoute(n => `<section class="pg notes" id="p${n}"><div class="pg-in"><p class="eyebrow">Votre réception</p><h2>Vos notes</h2><div class="notes-l">${'<i></i>'.repeat(22)}</div></div>${pied(n)}</section>`);
   /* dos */
   ajoute(n => `<section class="pg dos" id="p${n}"><div class="dos-in"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p>
 <p class="dos-slogan">${esc(R.slogan || 'Des saveurs, des idées, votre événement.')}</p>
