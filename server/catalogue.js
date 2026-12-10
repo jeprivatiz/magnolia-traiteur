@@ -69,7 +69,8 @@ function createCatalogue(store) {
        sur le site, le devis et le bon de préparation (champ calculé `allergenesPlateaux`, jamais enregistré) */
     const AP = await allergenesPlateauxParFormule(store);
     const avecAP = p => AP.has(p.slug) ? { ...p, allergenesPlateaux: AP.get(p.slug) } : p;
-    const produits = prod.map(d => avecAP(sansStock(rupt(duMois(horsRub(finie(d.data))))))).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
+    const byId = new Map();
+    const produits = prod.map(d => { const p = avecAP(sansStock(rupt(duMois(horsRub(finie(d.data)))))); byId.set(d.id, p); return p; }).sort((a, b) => (b.maison ? 1 : 0) - (a.maison ? 1 : 0) || (a.ordre ?? 0) - (b.ordre ?? 0));
     const bySlug = new Map(produits.map(p => [p.slug, p]));
     const byRub = new Map(rubriques.map(r => [r.slug, []]));
     for (const p of produits) {
@@ -83,7 +84,7 @@ function createCatalogue(store) {
       p, t: norm([p.titre, p.extrait, (p.description || []).join(' '), ...(p.sections || []).flatMap(s => [s.titre, ...(s.items || [])]), ...(p.groupes || []).flatMap(g => (g.options || []).map(o => o.label)), rubriques.find(r => r.slug === p.rubrique)?.nom].join(' ')),
     }));
     cache = {
-      reglages: reglages || {}, rubriques, produits, bySlug, byRub, lieux: lieuxL, index,
+      reglages: reglages || {}, rubriques, produits, bySlug, byId, byRub, lieux: lieuxL, index,
       avis: avis.map(d => ({ id: d.id, ...d.data })).filter(a => a.statut === 'visible' || a.statut === 'vedette' || !a.statut).sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)),
       /* reportages publiés, du plus récent au plus ancien selon la date du reportage (accueil, /blog) */
       blog: blog.map(d => d.data).filter(a => a && a.statut === 'publie' && a.slug).sort(require('./blog').parDate),

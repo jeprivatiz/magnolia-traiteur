@@ -84,6 +84,21 @@
       montrer();
     }).catch(() => {});
   })();
+  /* ---------- QR code de la brochure vers une fiche retirée (Jean-Luc, 2026-12-10) ----------
+     /b/<fiche> masquée ou supprimée → la page de sa rubrique avec ?retire=<titre> (server/brochure.js, cible) :
+     bandeau « … n'est plus proposé, découvrez nos autres propositions », puis ?retire est ôté de l'adresse (partage propre). */
+  (() => {
+    const u = new URL(location.href), t = (u.searchParams.get('retire') || '').trim().slice(0, 120);
+    if (!t) return;
+    u.searchParams.delete('retire');
+    try { history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch { /* */ }
+    const tel = (window.MG && MG.tel) || '';
+    const b = document.createElement('div');
+    b.className = 'retire-bandeau'; b.setAttribute('role', 'status');
+    b.innerHTML = `<p><b>${/^ce (produit|lieu)$/i.test(t) ? esc(t) : '« ' + esc(t) + ' »'} n’est plus proposé.</b> Découvrez ci-dessous nos autres propositions${tel ? `, ou appelez-nous au <a href="tel:${esc(tel.replace(/\s/g, ''))}">${esc(tel)}</a>` : ''}.</p><button type="button" class="oa-x" aria-label="Fermer">×</button>`;
+    ($('#contenu') || document.body).prepend(b); /* en haut de la page, au-dessus du bandeau photo : jamais caché par la fenêtre des cookies */
+    $('.oa-x', b).addEventListener('click', () => b.remove());
+  })();
   /* temps passé (copie de public/admin/admin.js) : une personne de l'équipe connectée qui vérifie le site travaille aussi */
   if (/(?:^|;\s*)mg_eq=1/.test(document.cookie)) {
     let geste = Date.now(), signe = 0, fini = false;

@@ -15,26 +15,42 @@ const { pays: PAYS_CARTE, points: POINTS_CARTE } = require('./cartes.json');
 
 const PAGES_SITE = { accueil: '/', lieux: '/lieux', contact: '/contact', 'zone-de-livraison': '/zone-de-livraison', 'comment-commander': '/comment-commander', temoignages: '/temoignages', avis: '/temoignages', 'blog-entreprises': '/blog?type=entreprises', 'blog-maison': '/blog?type=maison', envoyer: '/envoyer-la-brochure', maison: '/maison', boutique: '/boutique', 'ma-selection': '/ma-selection' };
 
-/* adresse réelle d'une clé de QR code */
-function cible(c, cle) {
+/* fiches remplacées exprès par une page entière (pas de bandeau « n'est plus proposé ») */
+const DEPLACES = { 'materiel-traiteur': '/indispensables' };
+
+/* adresse réelle d'une clé de QR code. Un QR code ne tombe jamais dans le vide (Jean-Luc, 2026-12-10) :
+   fiche visible → sa page ; fiche renommée → sa page (mémoire des adresses, server/qr-memoire.js) ;
+   fiche masquée ou supprimée → la page de sa spécialité ou de son univers, avec « ?retire=<titre> » qui affiche
+   le bandeau « … n'est plus proposé, découvrez nos autres propositions » (public/js/site.js). */
+function cible(c, cle, memoire) {
   cle = String(cle || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 120);
   if (!cle || cle === 'accueil') return '/';
   if (PAGES_SITE[cle]) return PAGES_SITE[cle];
   if (cle === 'instagram') { const u = String(((c.reglages || {}).instagram) || ''); return /^https:\/\/(www\.)?instagram\.com\//.test(u) ? u : 'https://www.instagram.com/magnoliatraiteur/'; }
   const visible = x => x && x.statut !== 'masque';
   const rubs = c.rubriques.filter(visible);
+  const enLigne = p => visible(p) && rubs.some(r => r.slug === p.rubrique);
   const p = c.bySlug.get(cle);
-  if (visible(p) && rubs.some(r => r.slug === p.rubrique)) return `/${p.rubrique}/${p.slug}`;
+  if (enLigne(p)) return `/${p.rubrique}/${p.slug}`;
   const r = rubs.find(x => x.slug === cle);
   if (r) return '/' + r.slug;
   for (const ru of rubs) { const s = (ru.sous || []).find(x => x.slug === cle && visible(x)); if (s) return `/${ru.slug}/${s.slug}`; }
-  const l = c.lieux.find(x => x.slug === cle && visible(x));
-  if (l) return '/lieux/' + l.slug;
-  if (p) { /* fiche masquée depuis l'impression : sa spécialité ou son univers */
-    const ru = rubs.find(x => x.slug === p.rubrique);
-    const s = ru && (ru.sous || []).find(x => x.slug === p.sous && visible(x));
-    if (s) return `/${ru.slug}/${s.slug}`;
-    if (ru) return '/' + ru.slug;
+  const l = c.lieux.find(x => x.slug === cle);
+  if (visible(l)) return '/lieux/' + l.slug;
+  if (l) return '/lieux?retire=' + encodeURIComponent(l.nom || 'Ce lieu');
+  /* la fiche notée à cette adresse le jour de l'impression : renommée depuis, on la retrouve par son numéro */
+  const m = (memoire || {})[cle];
+  const q = p || (m && c.byId && c.byId.get(m.id)) || (c.byId && c.byId.get(cle));
+  if (enLigne(q)) return `/${q.rubrique}/${q.slug}`;
+  const ref = q || m;
+  if (DEPLACES[cle]) return DEPLACES[cle];
+  if (ref) { /* fiche masquée ou supprimée depuis l'impression : sa spécialité, sinon son univers, sinon la boutique */
+    const retire = '?retire=' + encodeURIComponent(String(ref.titre || '').replace(/\*\*/g, '').trim().slice(0, 120) || 'Ce produit');
+    const ru = rubs.find(x => x.slug === ref.rubrique) || (q && rubs.find(x => (q.autresRubriques || []).includes(x.slug)));
+    const s = ru && (ru.sous || []).find(x => x.slug === ref.sous && visible(x));
+    if (s) return `/${ru.slug}/${s.slug}${retire}`;
+    if (ru) return '/' + ru.slug + retire;
+    return '/boutique' + retire;
   }
   return '/boutique?q=' + encodeURIComponent(cle.replace(/-/g, ' '));
 }

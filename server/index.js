@@ -17,6 +17,7 @@ const { seed, importerAvisAncienSite, initSousRubriques } = require('./seed');
 const views = require('./views');
 const PSITE = require('./pages-site');
 const BROCHURE = require('./brochure');
+const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
 const MRL = require('./mail-relance');
 const STATS = require('./statistiques');
@@ -1330,6 +1331,11 @@ async function createApp(opts = {}) {
     if (faits) log.log?.(`[sous la photo ia] ${faits} produit(s) : description sous la photo rédigée par l'IA`);
     return faits;
   }
+  /* mémoire des adresses des QR codes de la brochure (server/qr-memoire.js) : notée au démarrage puis après chaque
+     création, modification ou suppression de fiche, pour qu'un QR code imprimé retrouve toujours sa fiche ou sa rubrique */
+  let qrmMinuteur = null;
+  const noterQr = (delai = 1500) => { clearTimeout(qrmMinuteur); qrmMinuteur = setTimeout(() => QRM.memoriser(store).catch(e => log.error?.('[qr memoire]', e)), delai); qrmMinuteur.unref?.(); };
+  await QRM.memoriser(store).catch(e => log.error?.('[qr memoire]', e));
   /* une seule tâche à la fois ; relancée après chaque création ou modification de produit */
   const lancerSeoIa = () => {
     if (!ia.actif || seoIaEnCours) return seoIaEnCours;
@@ -2699,6 +2705,7 @@ async function createApp(opts = {}) {
     }
     if (!fiches.length) return res.status(404).json({ error: 'Ces produits n’existent plus.' });
     await store.set('_effacementsProduits/' + lot, { id: lot, at, par, statut: 'supprimé', fiches });
+    noterQr(200);
     const reg = await store.get('site/reglages');
     const inc = reg?.accueil?.incontournables;
     if (Array.isArray(inc) && inc.some(s => produitsSupprimes.has(s))) await store.set('site/reglages', { ...reg, accueil: { ...reg.accueil, incontournables: inc.filter(s => !produitsSupprimes.has(s)) } });
@@ -3057,7 +3064,7 @@ async function createApp(opts = {}) {
       if (cl && !SRC.canalClient(cl)) await store.set('clients/' + data.clientId, { ...cl, canal: data.canal });
     }
     if (['produits', 'rubriques', 'lieux', 'avis', 'pages'].includes(coll)) cat.invalidate();
-    if (coll === 'produits') setTimeout(lancerSeoIa, 2000).unref?.();
+    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); }
     /* vin de La cave (Brouilly, Jarras, Pink Flamingo) qui reçoit son prix : repris aussitôt dans les boissons des plateaux repas */
     if (coll === 'produits' && data.rubrique === 'boissons' && data.prixCents > 0) { await require('./plateaux-repas').vinsPlateaux(store); cat.invalidate(); }
     /* fiche client corrigée (nom, société, e-mail, téléphone) : on reporte sur ses demandes, pour que le Suivi client affiche la même chose */
@@ -3088,7 +3095,7 @@ async function createApp(opts = {}) {
     if (coll === 'produits') SEO.remplirProduit(data); if (coll === 'rubriques') SEO.remplirRubrique(data);
     await store.set(coll + '/' + id, data);
     cat.invalidate();
-    if (coll === 'produits') setTimeout(lancerSeoIa, 2000).unref?.();
+    if (coll === 'produits') { setTimeout(lancerSeoIa, 2000).unref?.(); noterQr(); }
     audit(req.ctx, 'création', coll + '/' + id, data.titre || data.nom || '');
     res.json({ ok: true, id });
   }));
@@ -7475,7 +7482,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
       .send(BROCHURE.html(c, { base: baseBrochure(req), v: views.V, pdf, barre: !('impression' in req.query), lieuxUrl: env.BROCHURE_LIEUX_URL }));
   }));
   app.get('/envoyer-la-brochure', (req, res) => { res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store').type('html').send(BROCHURE.pageEnvoyer({ base: req.protocol + '://' + req.get('host') })); });
-  app.get('/b/:cle', wrap(async (req, res) => { res.set('Cache-Control', 'no-store').redirect(302, BROCHURE.cible(await cat.get(), req.params.cle)); }));
+  app.get('/b/:cle', wrap(async (req, res) => { res.set('Cache-Control', 'no-store').redirect(302, BROCHURE.cible(await cat.get(), req.params.cle, await QRM.lire(store))); }));
   app.get(['/telecharger-la-brochure', '/brochure.pdf'], (req, res) => {
     if (!fs.existsSync(PDF_BROCHURE)) return res.redirect(302, '/brochure');
     res.set('Cache-Control', 'no-store, max-age=0').set('X-Robots-Tag', 'noindex'); /* jamais l'ancienne version : le lien du menu change aussi à chaque mise en ligne (?v=) */
