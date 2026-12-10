@@ -1144,6 +1144,10 @@
       const P = prenomsDe(it); P[+i.dataset.prenom] = i.value.slice(0, 30); it.prenoms = P; sel.save(items);
       if (i.value.trim()) { i.closest('label').classList.remove('manque'); }
     });
+    /* audit téléphone (Jean-Luc 2026-12-10) : le nombre d'invités tapé dans le formulaire est proposé en un clic sur chaque prestation « par personne »
+       (règle du 2026-11-22 : la quantité part du minimum, le nombre d'invités est seulement proposé) */
+    const invSel = () => Math.max(0, Math.round(+form.invites.value || 0));
+    form.invites.addEventListener('input', () => render());
     const render = () => {
       const items = sel.all();
       if (!items.length) {
@@ -1159,6 +1163,7 @@
             ${l.resume ? `<p class="small">${esc(l.resume)}</p>` : ''}${(l.supplements || []).map(x => `<p class="small sel-supp">+ ${x.ligne ? esc(x.ligne) : `Supplément ${esc(x.label.toLowerCase())}`} : ${x.n} ${esc(x.unite || 'part')}${x.n > 1 ? 's' : ''} × ${euros(x.puCents)} = <b>${euros(x.n * x.puCents)}</b></p>`).join('')}
             ${l.personnel ? `<p class="small">+ Personnel : ${l.personnel.nb} pers. × ${l.personnel.heures} h</p>` : ''}${pk ? `<p class="small">+ ${esc(pk.label)}</p>` : ''}${l.note ? `<p class="small">Note : ${esc(l.note)}</p>` : ''}
             ${sacsHtml(l)}
+            ${!l.lieu && /personne/.test(l.unite || '') && invSel() > l.qte ? `<p class="sel-inv"><button type="button" class="btn btn-or sm" data-inv-sel="${invSel()}">Passer à ${invSel()} personnes</button> <small>pour vos ${invSel()} invités</small></p>` : ''}
             <div class="sel-a">${l.lieu ? '' : `<div class="qty sm"><button type="button" data-d="-1" aria-label="Moins">−</button><input type="number" value="${l.qte}" min="${l.min || 1}" data-qte aria-label="Quantité"><button type="button" data-d="1" aria-label="Plus">+</button></div><span class="small">${esc(l.unite || '')}</span>`}
             <button type="button" class="lnk" data-del>Retirer</button></div></div>
             <b class="sel-p">${t == null ? 'Sur devis' : pr ? `<s>${euros(t)}</s>${euros(t - pr.remiseCents)}<small class="sel-pr">🎁 −${String(pr.pct).replace('.', ',')} %</small>` : euros(t)}</b></article>`;
@@ -1208,6 +1213,8 @@
       const art = e.target.closest('[data-k]'); if (!art) return;
       const items = sel.all(), it = items.find(x => x.key === art.dataset.k); if (!it) return;
       if (e.target.closest('[data-del]')) { sel.save(items.filter(x => x !== it)); render(); return; }
+      const iv = e.target.closest('[data-inv-sel]');
+      if (iv) { it.qte = Math.max(it.min || 1, +iv.dataset.invSel || it.qte); if (it.pack) it.pack.nb = it.qte; sel.save(items); render(); toast(`${String(it.titre || '').replace(/\*\*/g, '')} : ${it.qte} personnes.`); return; }
       const d = e.target.closest('[data-d]');
       if (d) { const step = /personne/.test(it.unite || '') && it.qte >= 20 ? 5 : 1; it.qte = Math.max(it.min || 1, it.qte + (+d.dataset.d) * step); if (it.pack) it.pack.nb = it.qte; sel.save(items); render(); }
     });
@@ -1629,8 +1636,11 @@ function bandeauCookies(perso = false) {
   document.querySelectorAll('video[data-mer]').forEach(v => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData)) return;
     const go = () => { const p = v.play(); if (p) p.catch(() => {}); };
-    v.preload = 'auto'; v.load(); go();
-    document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else go(); });
+    /* audit téléphone (2026-12-10) : la vidéo de fond ne se charge qu'une fois la page affichée (+1,5 s),
+       pour laisser passer d'abord le bandeau et les photos ; en attendant, son image fixe (poster) est là */
+    const lancer = () => setTimeout(() => { v.preload = 'auto'; v.load(); go(); }, 1500);
+    if (document.readyState === 'complete') lancer(); else addEventListener('load', lancer, { once: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else if (v.preload === 'auto') go(); });
     v.addEventListener('ended', () => { v.currentTime = 0; go(); });
   });
   const plus = document.querySelector('[data-avis-plus]');
@@ -2011,4 +2021,38 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
     },
     montrer(slugs) { Object.assign(S, RIEN, { cuisines: new Set() }, { seuls: slugs && slugs.length ? new Set(slugs) : null }); appliquer(true); },
   };
+})();
+
+/* ---------- Barre « Mon devis / Appeler » en bas de l'écran du téléphone (audit téléphone, Jean-Luc 2026-12-10) ----------
+   Sur toute page d'arrivée (bandeau .phero avec ses boutons .land-cta), la même barre que la page Anniversaire :
+   elle apparaît quand on a dépassé les boutons du bandeau, et se cache quand le formulaire de devis est à l'écran.
+   Le bouton doré reprend le bouton du bandeau (« Voir nos buffets », « Choisir mes plateaux »…, sinon « Mon devis »). */
+(() => {
+  if (document.querySelector('[data-lpp-barre]')) return;
+  const cta = document.querySelector('.phero .land-cta');
+  const or = cta && cta.querySelector('.btn-or');
+  const tel = cta && cta.querySelector('a[href^="tel:"]');
+  if (!or || !tel) return;
+  const txt = or.textContent.trim();
+  const b = document.createElement('div');
+  b.className = 'lpp-barre';
+  b.setAttribute('data-lpp-barre', '');
+  const a1 = document.createElement('a');
+  a1.className = 'btn btn-or'; a1.href = or.getAttribute('href'); a1.textContent = txt.length <= 22 ? txt : 'Mon devis';
+  const a2 = document.createElement('a');
+  a2.className = 'btn btn-vert'; a2.href = tel.getAttribute('href');
+  a2.setAttribute('aria-label', 'Appeler le ' + tel.textContent.trim());
+  const ic = tel.querySelector('svg'); if (ic) a2.appendChild(ic.cloneNode(true));
+  const s = document.createElement('span'); s.textContent = 'Appeler'; a2.appendChild(s);
+  b.append(a1, a2);
+  document.body.appendChild(b);
+  document.body.classList.add('page-lpp');
+  if (!('IntersectionObserver' in window)) { b.classList.add('on'); return; }
+  const h = a1.getAttribute('href') || '';
+  let f = null;
+  try { const cible = h.startsWith('#') && h.length > 1 ? document.querySelector(h) : null; f = cible && (cible.matches('form') || cible.querySelector('form, [data-send]')) ? cible : null; } catch (e) { f = null; }
+  let haut = false, form = false;
+  const maj = () => b.classList.toggle('on', haut && !form);
+  new IntersectionObserver(e => { haut = !e[0].isIntersecting && e[0].boundingClientRect.top < 0; maj(); }).observe(cta);
+  if (f) new IntersectionObserver(e => { form = e[0].isIntersecting; maj(); }).observe(f);
 })();
