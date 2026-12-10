@@ -81,6 +81,12 @@ function court(t, max = 170) {
   const x = t.slice(0, max); const i = Math.max(x.lastIndexOf('. '), x.lastIndexOf(' · '));
   return (i > max * .55 ? x.slice(0, i + 1) : x.replace(/\s+\S*$/, '') + '…').trim();
 }
+/* photos Pexels (licence Pexels, vraies photos) choisies le 2026-12-10 pour les pages « nos formules » des buffets du monde :
+   un bandeau de buffet entier, à la hauteur de la photo de la page d'en face (Jean-Luc) */
+const px = (id, w = 2400) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+const BANDEAU_FORMULES = { 'buffet-antillais': px(32689486), 'buffet-libanais': px(7962389), 'buffet-chinois': px(4007057), 'buffet-italien': px(34307854), 'buffet-indien': px(958547), 'buffet-africain': px(28736731) };
+/* grande photo en fond perdu quand les formules tiennent sous la présentation (Couscous party : table marocaine, semoule et tajine) */
+const PHOTO_PLEINE = { 'couscous-party': [px(23025176), 'Le couscous, un plat qui rassemble'] };
 /* Grand Cocktail Magnolia : vraie photo de canapés sur planches lors d'une réception (Pexels 36933442, licence Pexels) à la place
    du plateau de canapés de studio, qui « se voit énormément comme une photo IA » (Jean-Luc, 2026-12-10) ; posée aussi en tête de la fiche */
 const PHOTO_GRAND_COCKTAIL = 'https://images.pexels.com/photos/36933442/pexels-photo-36933442.jpeg?auto=compress&cs=tinysrgb&w=2400';
@@ -98,6 +104,7 @@ const photoDe = x => {
 /* chaque page : { t: type, … }. Les fiches sont désignées par leur adresse (slug). */
 /* petites photos du bas de page = ce que contient la formule, plus de photos de plateaux (Jean-Luc, 2026-11-28) */
 /* Saveurs du monde : la carte du monde à plat, verte, du site (vue à plat du globe), avec nos pays en doré et leur nom (Jean-Luc, 2026-11-28) */
+const NOMBRES = ['Zéro', 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze'];
 const ETIQ = { espagne: [-6, -4, 'end'], italie: [3, -8, 'middle'], liban: [5, 1, 'start'], maghreb: [-8, 6, 'end'], afrique: [6, 6, 'middle'], antilles: [-4, 11, 'middle'], chine: [0, -9, 'middle'], inde: [0, 12, 'middle'], japon: [6, 0, 'start'], nepal: [0, -6, 'middle'] };
 function carteMonde(ss, ancre) {
   const vus = new Set(); let terres = '', marques = '';
@@ -113,7 +120,7 @@ function carteMonde(ss, ancre) {
     const x = c[0].toFixed(1), y = c[1].toFixed(1);
     marques += `<a href="${esc(ancre(s.slug))}"><circle class="halo" cx="${x}" cy="${y}" r="4.5"/><circle cx="${x}" cy="${y}" r="1.7" fill="#fff"/><text x="${(c[0] + dx).toFixed(1)}" y="${(c[1] + dy).toFixed(1)}" text-anchor="${pos}" dominant-baseline="middle">${esc(s.pays || l[1])}</text></a>`;
   }
-  return `<svg class="monde-carte" viewBox="30 50 340 130" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte de nos saveurs du monde"><image href="/cartes/monde.svg" x="0" y="0" width="400" height="300"/>`
+  return `<svg class="monde-carte" viewBox="30 34 340 162" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Carte de nos saveurs du monde"><image href="/cartes/monde.svg" x="0" y="0" width="400" height="300"/>`
     + `<path d="${terres}" fill="#c9a56b" stroke="#e3c58f" stroke-width=".4"/><g class="monde-noms">${marques}</g></svg>`;
 }
 
@@ -321,9 +328,9 @@ const GRILLES = {
     cle: 'boissons', cols: 3, items: ['champagne-andre-diligent', 'open-bar-vins-et-champagnes', 'nos-open-bars', 'bar-a-cocktails-4-h-au-cocktail', 'bar-a-shots-a-volonte-1-h-30', 'sangria-maison-au-litre', 'chateau-minuty-prestige-rose', 'jean-des-valanges-chardonnay-blanc', 'livraison-de-glacons-sac-de-20-kg'] },
   /* Ajouts du 2026-12-10 (brochure remise à jour pour l'impression Vistaprint) */
   menus: { eyebrow: 'La carte Magnolia', titre: 'Nos menus servis à table', intro: 'Quatre menus servis à l’assiette, de l’esprit bistrot au grand repas à la française : un menu pour toute la table, dès 10 personnes.',
-    cle: 'carte-magnolia', cols: 2, prix: true, items: ['menu-bistrot', 'menu-gourmet', 'menu-prestige', 'menu-excellence'] },
+    cle: 'carte-magnolia', cols: 2, prix: true, bandeau: true, classe: 'g-remplit', items: ['menu-bistrot', 'menu-gourmet', 'menu-prestige', 'menu-excellence'] },
   vegetarien: { eyebrow: 'Végétarien & végane', titre: 'Nos cocktails et buffets végétariens', intro: 'Sans viande ni poisson, et même 100 % végétal : des formules complètes pour que tous vos invités se régalent. Et plus de cent recettes végétariennes à l’unité, dans toutes nos spécialités du monde.',
-    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, items: ['cocktail-vegane-14-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
+    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, bandeauPhoto: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=2400' /* buffet de légumes colorés (Pexels 32121345) */, classe: 'g-remplit', items: ['cocktail-vegane-14-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
   plateauxRepas: { eyebrow: 'Au bureau', titre: 'Nos plateaux repas', intro: 'Le déjeuner de vos équipes, livré au bureau. Quelques exemples de notre carte, qui change régulièrement : scannez le QR code pour voir tous les plateaux du moment.',
     cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-riviera', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-panier-de-bambou', 'plateau-repas-palais-de-jaipur', 'plateau-fruits-de-mer-pour-2'] },
   petitsDej: { eyebrow: 'Pour bien commencer la journée', titre: 'Nos petits-déjeuners', intro: ['Réunions matinales, séminaires, journées de formation ou accueil de vos invités : le petit-déjeuner donne le ton de toute la journée. Nous livrons des buffets gourmands et soignés, dressés pour être servis dès l’arrivée de vos convives, à partir de 20 personnes.',
@@ -441,7 +448,7 @@ function html(c, opts = {}) {
     ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2></div></div>
 <div class="pg-in form-in"><div class="form-intro"><p class="accroche">${esc(d.accroche || '')}</p><ul class="tags">${(d.tags || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <p class="chapo">${esc(d.chapo || '')}</p>
-<div class="compo">${compo.map(([t, x, slug]) => `<div class="compo-b"><h4>${slug ? `<a href="${esc(lien(slug))}">${esc(t)} ↗</a>` : esc(t)}</h4>${puces(x)}</div>`).join('')}</div></div>
+<div class="compo">${compo.map(([t, x, slug]) => `<div class="compo-b"><h4>${slug ? `<a href="${esc(lien(slug))}">${esc(t)} ↗</a>` : esc(t)}</h4>${puces(x)}</div>`).join('')}</div>${(d.inline || []).length ? `<div class="f-inline"><h3 class="titre-or">Nos formules</h3><div class="f-inl">${d.inline.map(p => `<a class="f-inl-c" href="${esc(lien(p.slug))}">${photo(photoDe(p), p.titre)}<span><b>${esc(p.titre)}</b><i>Voir le prix ↗</i></span>${qrSvg(lien(p.slug))}</a>`).join('')}</div></div>` : ''}</div>
 <div class="form-bas">${qr(cle, 'l', '')}<div class="form-bas-t"><b>Le prix, les photos et la commande</b><span>Scannez ce QR code avec l’appareil photo de votre téléphone, ou cliquez dessus : vous arrivez directement sur la page du site.</span><a href="${esc(lien(cle))}">Voir sur le site →</a></div>${vign.map(v => `<div class="form-vg">${photo(v)}</div>`).join('')}</div>${pied(n)}</section>`, d.sommaire || titre);
   };
 
@@ -471,12 +478,18 @@ function html(c, opts = {}) {
     }
   };
   /* formules d'une spécialité du monde (« Nos buffets » du site), du moins cher au plus cher (ajout du 2026-12-10) */
-  const formulesMonde = d => {
-    const s = d.sous && sous(d.sous); if (!s || d.fiches) return;
+  const formulesDe = d => {
+    const s = d.sous && sous(d.sous); if (!s || d.fiches) return [];
     const dejaPage = new Set([...(d.vignettes || [])]);
-    const L = c.produits.filter(p => p.sous === s.slug && vis(p) && P(p.slug) && rangementDe(p) === 'buffets' && photoDe(p) && !dejaPage.has(p.slug));
-    if (L.length < 2) return;
-    grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, items: L.map(p => p.slug) });
+    return parPrixB(c.produits.filter(p => p.sous === s.slug && vis(p) && P(p.slug) && rangementDe(p) === 'buffets' && photoDe(p) && !dejaPage.has(p.slug)));
+  };
+  /* peu de formules (3 au plus) : sous la présentation, et la page d'en face = grande photo en fond perdu (Jean-Luc, 2026-12-10) */
+  const pagePhoto = (src, legende) => ajoute(n => `<section class="pg photo-pleine" id="p${n}">${photo(src, legende)}<div class="pp-voile"></div>${legende ? `<p class="pp-legende">${esc(legende)}</p>` : ''}${pied(n)}</section>`);
+  const formulesMonde = (d, L) => {
+    const s = sous(d.sous); if (!s || L.length < 2) return;
+    if (L.length <= 3) { if (PHOTO_PLEINE[d.sous]) pagePhoto(PHOTO_PLEINE[d.sous][0], PHOTO_PLEINE[d.sous][1]); return; }
+    grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, max: 6,
+      bandeauPhoto: BANDEAU_FORMULES[d.sous], classe: 'g-formules g-remplit', items: L.map(p => p.slug) });
   };
   /* « Et aussi » : les fiches d'une rubrique (avec photo) qui ne sont encore sur aucune page de la brochure (ajout du 2026-12-10) */
   const etAussi = (rubs, eyebrow, titre, intro) => {
@@ -500,7 +513,7 @@ function html(c, opts = {}) {
     ['Gamme Gourmet', ['blanquette-de-veau', 'filet-mignon-de-porc-sauce-moutarde', 'paupiette-de-veau-sauce-forestiere', 'confit-de-canard', 'dos-de-cabillaud-sauce-citronnee', 'roti-de-boeuf']],
     ['Gamme Prestige', ['magret-de-canard-et-sa-sauce', 'saumon-sauce-beurre-blanc', 'noix-de-saint-jacques-sauce-cremeuse', 'souris-d-agneau-confite']]];
   const accomp = ['Pommes de terre grenaille rôties', 'Gratin dauphinois', 'Purée maison', 'Écrasé de pommes de terre', 'Haricots verts', 'Carottes glacées', 'Champignons poêlés', 'Légumes rôtis', 'Légumes de saison', 'Fondue de poireaux', 'Riz basmati', 'Riz pilaf', 'Risotto aux légumes', 'Tagliatelles fraîches', 'Jeunes pousses', 'Roquette, parmesan et tomates cerises'];
-  ajoute(n => `<section class="pg carte-pl" id="p${n}"><div class="pg-in">
+  ajoute(n => `<section class="pg carte-pl avec-bandeau" id="p${n}"><div class="g-bandeau">${photo(px(5638535), 'Nos plats')}</div><div class="pg-in">
 <header class="g-h"><div><p class="eyebrow">La carte Magnolia</p><h2>Nos plats</h2><p class="intro">Trois gammes, Tradition, Gourmet et Prestige : recettes conviviales ou assiettes raffinées, en buffet ou servies à table. Les accompagnements sont compris. 5 portions minimum du même choix.</p></div></header>
 <div class="gammes">${gammes.map(([t, L]) => { const ps = L.map(P).filter(Boolean); return `<div class="gamme"><div class="gamme-h"><h3>${esc(t)}</h3>${qr(ps[0] ? ps[0].slug : 'carte-magnolia', 's', 'Voir les prix')}</div><ul>${ps.map(p => `<li>${photo(photoDe(p), p.titre)}<a href="${esc(lien(p.slug))}">${esc(p.titre)}</a></li>`).join('')}</ul></div>`; }).join('')}</div>
 <div class="accomp"><h3 class="titre-or">Nos accompagnements, compris dans le prix du plat</h3><p>${accomp.map(esc).join(' · ')}</p><p class="petit">Pour les repas servis à table : un plat unique pour tous les convives, avec jusqu’à deux accompagnements. Des adaptations pour les régimes particuliers peuvent être prévues dans votre devis.</p></div>
@@ -512,12 +525,17 @@ function html(c, opts = {}) {
   const sm = rub('saveurs-du-monde');
   if (sm) {
     const ss = MONDE.map(d => sous(d.sous)).filter(Boolean);
-    ajoute(n => `<section class="pg monde" id="p${n}"><div class="monde-ph">${carteMonde(ss, slug => pageDe[slug] ? '#p' + pageDe[slug] : lien(slug))}<p class="monde-aide">Cliquez sur le pays de votre choix</p></div><div class="pg-in">
-<p class="ouv-num">02</p><h2>Cocktails & buffets du monde</h2>
+    ajoute(n => `<section class="pg monde" id="p${n}"><div class="monde-ph">${carteMonde(ss, slug => pageDe[slug] ? '#p' + pageDe[slug] : lien(slug))}<div class="monde-titre"><p class="eyebrow or">02 · Saveurs du monde</p><h2>Cocktails & buffets du monde</h2></div><p class="monde-aide">Cliquez sur le pays de votre choix</p></div><div class="pg-in">
+<h3 class="monde-h3">${esc(NOMBRES[ss.length] || String(ss.length))} traiteurs, une seule maison</h3>
 <p class="lead">Un monde de saveurs, une même attention. Choisissez l’univers culinaire qui vous ressemble : notre équipe vous accompagne pour composer un menu et un service adaptés à votre réception.</p>
 <div class="monde-g">${ss.map(s => `<div class="monde-t">${photo(s.photo && !/\.mp4$/.test(s.photo) ? s.photo : s.bandeauPhoto, s.nom)}<a class="monde-n" href="${esc(lien(s.slug))}"><b>${esc(s.nom)}</b><i>Voir le prix ↗</i></a>${qr(s.slug, 'xs', '')}</div>`).join('')}</div>
 </div>${pied(n)}</section>`, 'Saveurs du monde', 1);
-    for (const d of MONDE) { formule(d, 'Saveurs du monde'); formulesMonde(d); }
+    for (const d of MONDE) {
+      const L = formulesDe(d), peu = L.length >= 2 && L.length <= 3;
+      formule(peu ? { ...d, inline: L } : d, 'Saveurs du monde');
+      if (peu) L.forEach(p => montres.add(p.slug));
+      formulesMonde(d, L);
+    }
   }
   /* fruits de mer */
   const gl = rub('grand-large');
