@@ -1,0 +1,16 @@
+name: temp-retouche-fromages
+on:
+  push:
+    branches: [claude/project-thread-tjex78]
+    paths: ['tmp-fromages/**', '.github/workflows/temp-retouche-fromages.yml']
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install simple-lama-inpainting
+      - run: python tmp-fromages/lama.py
+      - uses: actions/upload-artifact@v4
+        with: { name: retouche, path: out/ }
