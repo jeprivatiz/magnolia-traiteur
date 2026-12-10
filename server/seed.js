@@ -1564,6 +1564,14 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('_migr/painSeigle', { at: new Date().toISOString() });
   }
 
+  /* Sorbetière à l'ancienne (location seule) (Jean-Luc, 2026-12-10) : la photo de noix de coco était « horrible » ;
+     remplacée par sa photo de la sorbetière en bois à manivelle (photo principale = vignette). Une fois. */
+  if (!(await store.get('_migr/sorbetiereBois1'))) {
+    const x = await store.get('produits/sorbetiere-a-l-ancienne-location-seule');
+    if (x) await store.set('produits/sorbetiere-a-l-ancienne-location-seule', { ...x, photos: [{ src: D('sorbetiere-bois-manivelle'), alt: 'Sorbetière à l’ancienne en bois de pin, à manivelle, et bol de glace' }], diapo: false, updatedAt: new Date().toISOString() });
+    await store.set('_migr/sorbetiereBois1', { at: new Date().toISOString() });
+  }
+
   /* Escape game (Jean-Luc, 2026-11-28) : escape game mobile installé sur le lieu de l'événement, 70 € TTC par personne,
      15 personnes minimum (prix d'achat 50 € par personne, jamais montré au client). Présentation dans la description sous le prix,
      détail en puces dans la description sous la photo ; plus de « Sur devis ». Le personnel de service et les packs vaisselle
@@ -3135,7 +3143,7 @@ const PHOTOS_DOUCEURS = [
   ['mini-bar-a-bonbons-sur-presentoir', [[PX(17594024), 'Bocal de bonbons colorés sur présentoir']]],
   ['stand-de-sorbet-coco-a-l-ancienne-avec-hotesse', [['/site/c/sorbet-sans-logo-20261101.webp.webp', 'Hôtesse qui sert le sorbet coco à la sorbetière à l’ancienne']]],
   ['stand-de-sorbet-coco-sans-hotesse', [[PX(28735376), 'Sorbet coco servi dans la noix de coco']]],
-  ['sorbetiere-a-l-ancienne-location-seule', [['/site/c/antilles-site/sorbet-coco-antillais-fait-maison-1-20261101.webp.webp', 'Sorbetière à l’ancienne en bois et à manivelle, coupes de sorbet coco']]],
+  ['sorbetiere-a-l-ancienne-location-seule', [[D('sorbetiere-bois-manivelle'), 'Sorbetière à l’ancienne en bois de pin, à manivelle, et bol de glace']]],
   /* corbeilles de fruits : de saison (paniers classiques), spécial fête (compositions décorées), exotiques */
   ['corbeille-de-fruits-frais-a-composer', [['/site/c/africain-produits/pyramide-de-fruits-frais.webp.webp', 'Pyramide de fruits frais composée à la demande']]],
   ['corbeille-de-fruits-de-saison-3-kg', [[PX(235294), 'Corbeille en osier : raisin, bananes, pêches et pommes']]],
