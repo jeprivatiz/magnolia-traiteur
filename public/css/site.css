@@ -3138,3 +3138,7 @@ html.cons-ouvert { overflow: hidden; }
   }
   .spe-sections .card { content-visibility: auto; contain-intrinsic-size: auto 480px; }
 }
+
+/* accueil : « Demander un devis » sous les bulles de recherche (Jean-Luc 2026-12-10) */
+.rech-cons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin: 22px auto 0; text-align: center; color: var(--ink-2, #4a4a44); }
+.rech-cons span { font-weight: 500; }
