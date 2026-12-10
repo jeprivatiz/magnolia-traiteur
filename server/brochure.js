@@ -81,8 +81,11 @@ function court(t, max = 170) {
   const x = t.slice(0, max); const i = Math.max(x.lastIndexOf('. '), x.lastIndexOf(' · '));
   return (i > max * .55 ? x.slice(0, i + 1) : x.replace(/\s+\S*$/, '') + '…').trim();
 }
+/* Grand Cocktail Magnolia : vraie photo de canapés sur planches lors d'une réception (Pexels 36933442, licence Pexels) à la place
+   du plateau de canapés de studio, qui « se voit énormément comme une photo IA » (Jean-Luc, 2026-12-10) ; posée aussi en tête de la fiche */
+const PHOTO_GRAND_COCKTAIL = 'https://images.pexels.com/photos/36933442/pexels-photo-36933442.jpeg?auto=compress&cs=tinysrgb&w=2400';
 /* photos choisies pour la brochure seulement (Jean-Luc, 2026-11-28 : un burger, pas des frites, pour le stand à burgers) */
-const PHOTO_BROCHURE = { 'accueil-cafe-ou-petit-dejeuner-de-base': 'https://images.pexels.com/photos/27846221/pexels-photo-27846221.jpeg?auto=compress&cs=tinysrgb&w=1600' /* sa photo du site = celle du classique dans la brochure : une autre photo de petit-déjeuner du site (2026-12-10) */, 'pause-cafe': '/site/c/brochure/pdj-pause-cafe.webp', 'petit-dejeuner-classique': '/site/c/brochure/pdj-classique-buffet.webp' /* photo Magnolia : mini viennoiseries, jus d'orange et de pomme, café, thé (Jean-Luc, 2026-11-28) */, 'petit-dejeuner-luxe': '/site/c/brochure/pdj-table-luxe.webp', 'stand-a-burgers': '/site/c/page19-burger-poster.jpg.webp', 'bar-a-pates': '/site/c/bar-a-pates-chef.webp', 'chef-sushi-a-domicile': '/site/c/sushiman-mains.webp' };
+const PHOTO_BROCHURE = { 'grand-cocktail-magnolia': PHOTO_GRAND_COCKTAIL, 'accueil-cafe-ou-petit-dejeuner-de-base': 'https://images.pexels.com/photos/27846221/pexels-photo-27846221.jpeg?auto=compress&cs=tinysrgb&w=1600' /* sa photo du site = celle du classique dans la brochure : une autre photo de petit-déjeuner du site (2026-12-10) */, 'pause-cafe': '/site/c/brochure/pdj-pause-cafe.webp', 'petit-dejeuner-classique': '/site/c/brochure/pdj-classique-buffet.webp' /* photo Magnolia : mini viennoiseries, jus d'orange et de pomme, café, thé (Jean-Luc, 2026-11-28) */, 'petit-dejeuner-luxe': '/site/c/brochure/pdj-table-luxe.webp', 'stand-a-burgers': '/site/c/page19-burger-poster.jpg.webp', 'bar-a-pates': '/site/c/bar-a-pates-chef.webp', 'chef-sushi-a-domicile': '/site/c/sushiman-mains.webp' };
 const photoDe = x => {
   if (x && PHOTO_BROCHURE[x.slug]) return PHOTO_BROCHURE[x.slug];
   const ph = (x && x.photos) || [];
@@ -148,7 +151,7 @@ const FRANCAIS = [
       ['6 pièces sucrées', 'Mini macarons (vanille, pistache, café, framboise, citron, chocolat) · Crumble citron, moelleux noisette-praliné, financier citron vert-coco-framboise, chou vanille, amande-poire · Petits fours artistiques et verrines sucrées.']],
     vignettes: ['/site/c/brochure/canapes-verrines.webp', 'macarons-36-pieces'] },
   /* Cocktail Signature Magnolia (fiche du 2026-12-09, PR #1188) : ajouté à la brochure le 2026-12-10 */
-  { slug: 'cocktail-signature-magnolia', photo: '/site/c/cocktail7-photos/canapes-evasion.webp.webp', tags: ['20 pièces par personne', 'Une cassolette chaude au choix', 'Dès 10 personnes'], accroche: 'Notre cocktail dînatoire le plus complet.',
+  { slug: 'cocktail-signature-magnolia', tags: ['20 pièces par personne', 'Une cassolette chaude au choix', 'Dès 10 personnes'], accroche: 'Notre cocktail dînatoire le plus complet.',
     chapo: 'Des canapés et mini-pièces froides, une cassolette servie chaude, des mini-bouchées et un final sucré : le meilleur rapport qualité-prix pour un vrai cocktail dînatoire.',
     compo: [['11 pièces salées froides', 'Canapés réception gourmands · Saveurs d’évasion · Saveurs régionales · Saveurs végétariennes · Mini-clubs · Mini-wraps · Mini-brochettes.'],
       ['1 cassolette chaude au choix', 'Risotto aux cèpes · Ratatouille · Bœuf bourguignon et riz · Poêlée de champignons et asperges · Risotto Saint-Jacques et crevettes, sauce Chardonnay · Cassolette au croustillant de homard.'],
@@ -627,4 +630,4 @@ ${opts.barre === false ? '' : `<script>
 </body></html>`;
 }
 
-module.exports = { html, pageEnvoyer, cible, qrSvg, sansPrix, court, FRANCAIS, MONDE, GRILLES, REPAS };
+module.exports = { PHOTO_GRAND_COCKTAIL, html, pageEnvoyer, cible, qrSvg, sansPrix, court, FRANCAIS, MONDE, GRILLES, REPAS };
