@@ -295,6 +295,18 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   } : null;
   const sousTitre = bon => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : ''; return [d, e.lieu || e.ville].filter(Boolean).join(' · '); };
 
+  /* heure du reportage pour l'historique (Jean-Luc, 2026-12-10) : celle de la 1re photo prise (heure de Paris),
+     sinon le début prévu (bon ou reportage sans bon), sinon l'heure d'envoi du lien */
+  const heureParis = iso => { const t = Date.parse(iso || ''); if (!t) return ''; const [hh, mm] = new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).split(':').map(Number); return `${hh} h${mm ? ' ' + String(mm).padStart(2, '0') : ''}`; };
+  const heureReportage = (rec = {}, bon = {}) => {
+    const t = Object.values(rec.photos || {}).map(p => Date.parse(p?.prisLe || p?.recuLe || '')).filter(Boolean).sort((a, b) => a - b)[0];
+    if (t) return heureParis(new Date(t).toISOString());
+    const d = bon.horaires?.debut || bon.horaires?.service || '';
+    if (minutesHeure(d) != null) return String(d);
+    return heureParis(rec.envoyeLe);
+  };
+  /* « en cours » (Jean-Luc, 2026-12-10) : lien pas coupé et événement pas fini (jusqu'à 2 h après la fin prévue), à venir compris ; sans date = en cours */
+  const enCours = (rec = {}, bon = {}, now = Date.now()) => { if (rec.coupe) return false; const date = rec.date || bon.evenement?.date || ''; return !date || minutesDepuis(date, now) <= horairesSoiree(bon).fin + 120; };
   /* liste de toutes les prestations photographiées (écran CRM › Photo prestation) */
   A.get('/photo-prestation', wrap(async (req, res) => {
     const L = [];
@@ -302,9 +314,11 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
       if (!rec) continue;
       const { bon } = await contexte(id);
       const B = bilan(rec, bon), ph = rec.photos || {};
-      L.push({ devisId: id, libre: !!rec.libre && !rec.devisLie, motif: rec.libre?.motif || '', client: bon.client?.nom || '', date: bon.evenement?.date || '', lieu: bon.evenement?.lieu || bon.evenement?.ville || '', personne: rec.personne, envoyeLe: rec.envoyeLe, coupe: !!rec.coupe, galerie: rec.gtoken ? galerieDe(rec.gtoken) : '', bilan: B, apercu: CLES.map(k => ph[k]?.src).filter(Boolean).slice(0, 4) });
+      const ev = bon.evenement || {};
+      L.push({ devisId: id, libre: !!rec.libre && !rec.devisLie, motif: rec.libre?.motif || '', client: bon.client?.nom || '', date: ev.date || '', lieu: ev.lieu || ev.ville || '', ville: ev.lieu && ev.ville && ev.ville !== ev.lieu ? ev.ville : '', heure: heureReportage(rec, bon), enCours: enCours(rec, bon), personne: rec.personne, envoyeLe: rec.envoyeLe, coupe: !!rec.coupe, galerie: rec.gtoken ? galerieDe(rec.gtoken) : '', bilan: B, apercu: CLES.map(k => ph[k]?.src).filter(Boolean).slice(0, 4) });
     }
-    L.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    /* historique (Jean-Luc, 2026-12-10) : le plus récent en haut, le même jour par heure */
+    L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (minutesHeure(b.heure) ?? -1) - (minutesHeure(a.heure) ?? -1));
     const moi = req.ctx.uid ? await store.get('_users/' + req.ctx.uid) : null;
     noStore(res).json({ liste: L, photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
   }));
