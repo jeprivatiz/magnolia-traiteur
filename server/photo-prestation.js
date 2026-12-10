@@ -108,7 +108,7 @@ const prochaine = rec => PHOTOS.find(p => !valide(rec.photos?.[p.cle])) || null;
    - 30 min avant la fin : la fin de l'événement et ce qui manque */
 function rappelDu(rec = {}, bon = {}, now = Date.now()) {
   const date = rec.date || bon.evenement?.date;
-  if (!rec.token || rec.coupe || !date || !rec.personne?.tel) return null;
+  if (!rec.token || rec.coupe || rec.sansSms || !date || !rec.personne?.tel) return null; /* personne enregistrée sans SMS : pas de rappel */
   const B = bilan(rec, bon, now);
   if (B.faites >= NB && B.bonusPhoto) return null;
   const faits = rec.rappels || [];
@@ -375,15 +375,24 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     const { rec: avant, bon, devis } = await contexte(id);
     if (!devis && !avant) return res.status(404).json({ error: 'Événement introuvable.' });
     const b = req.body || {}, nom = nomPropre(String(b.nom || '').trim().slice(0, 80)), t = normTel(b.tel);
+    /* « 💾 Enregistrer sans SMS » (Jean-Luc, 2026-12-10) : noter la personne d'un reportage déjà fait, sans rien lui envoyer ; portable facultatif */
+    const sansSms = !!b.sansSms;
     if (!nom) return res.status(400).json({ error: 'Choisissez la personne qui fera les photos.' });
-    if (!t?.ok) return res.status(400).json({ error: 'Il faut un numéro de portable valable pour lui envoyer le SMS.' });
+    if (sansSms && b.tel && !t?.ok) return res.status(400).json({ error: 'Le portable n’est pas valable (ou laissez-le vide).' });
+    if (!sansSms && !t?.ok) return res.status(400).json({ error: 'Il faut un numéro de portable valable pour lui envoyer le SMS.' });
     const nt = normTel(b.notifierTel);
     if (b.notifierTel && !nt?.ok) return res.status(400).json({ error: 'Le portable qui reçoit les photos n’est pas valable.' });
-    const memePers = avant?.personne?.tel === t.tel && !avant?.coupe;
-    const rec = { ...(avant || {}), devisId: id, date: bon.evenement?.date || avant?.date || '', personne: { nom, tel: t.tel }, notifier: { nom: s80(b.notifierNom) || req.ctx.name || '', tel: nt?.ok ? nt.tel : '' },
-      token: memePers && avant.token ? avant.token : jeton(), gtoken: avant?.gtoken || jeton(), envoyeLe: new Date().toISOString(), envoyePar: req.ctx.name || '', coupe: false,
+    const tel = t?.ok ? t.tel : '';
+    const memePers = avant?.personne?.tel === tel && !avant?.coupe;
+    const rec = { ...(avant || {}), devisId: id, date: bon.evenement?.date || avant?.date || '', personne: { nom, tel }, notifier: { nom: s80(b.notifierNom) || req.ctx.name || '', tel: nt?.ok ? nt.tel : '' },
+      token: (memePers || sansSms) && avant?.token ? avant.token : jeton(), gtoken: avant?.gtoken || jeton(), envoyeLe: sansSms ? avant?.envoyeLe || '' : new Date().toISOString(), envoyePar: sansSms ? avant?.envoyePar || '' : req.ctx.name || '', coupe: sansSms ? !!avant?.coupe : false, sansSms,
       photos: avant?.photos || {}, rappels: memePers ? avant.rappels || [] : [], prime: avant?.prime || {} };
     rec.lien = lienDe(rec.token);
+    if (sansSms) {
+      await store.set(COL + '/' + id, rec);
+      audit(req.ctx, 'photo prestation : personne enregistrée sans SMS', COL + '/' + id, [nom, tel].filter(Boolean).join(' · '));
+      return res.json({ ok: true, photo: vue(rec, bon) });
+    }
     const texte = String(b.texte || '').trim() ? String(b.texte).replace(/\{prénom\}/g, nom.split(' ')[0]).replace(/\{lien\}/g, rec.lien).slice(0, 600) : smsTexte({ nom }, bon, rec.lien);
     if (!texte.includes(rec.lien)) return res.status(400).json({ error: 'Le message doit garder le lien {lien}.' });
     const r = await brevo.sendSms({ to: t.tel, content: texte, tag: 'photo-prestation' }).catch(e => ({ error: e.message }));

@@ -70,6 +70,15 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     assert.equal(de(vieux.j.id).enCours, false, 'événement passé = historique'); assert.equal(de(vieux.j.id).heure, '11 h', 'sans photo : début prévu');
     assert.equal(de(futur.j.id).enCours, true, 'à venir = en cours');
     assert.deepEqual(L.map(x => x.client), ['Futur', 'Sophie MARTIN', 'Ancien']);
+    /* « 💾 Enregistrer sans envoyer de SMS » (Jean-Luc, 2026-12-10) : reportage déjà fait, on note la personne, rien ne part */
+    assert.equal((await chef(`/api/admin/photo-prestation/${vieux.j.id}/envoyer`, { method: 'POST', body: { sansSms: true, nom: 'jlb', tel: '12' } })).status, 400, 'portable faux refusé');
+    const ss = await chef(`/api/admin/photo-prestation/${vieux.j.id}/envoyer`, { method: 'POST', body: { sansSms: true, nom: 'jean-luc bernard', tel: '06 42 42 00 00' } });
+    assert.equal(ss.status, 200, ss.t); assert.equal(ss.j.photo.personne.nom, 'Jean-Luc BERNARD'); assert.equal(ss.j.photo.envoyeLe, '');
+    const recSs = await store.get('photoPresta/' + vieux.j.id);
+    assert.equal(recSs.sansSms, true); assert.equal((recSs.envois || []).length, 0, 'aucun SMS noté');
+    assert.equal(require('../server/photo-prestation').rappelDu(recSs, {}, Date.parse(recSs.date + 'T18:00:00Z')), null, 'pas de rappel');
+    assert.equal((await chef(`/api/admin/photo-prestation/${futur.j.id}/envoyer`, { method: 'POST', body: { sansSms: true, nom: 'Hermine' } })).status, 200, 'portable facultatif');
+    assert.equal((await chef('/api/admin/photo-prestation')).j.liste.find(y => y.devisId === vieux.j.id).personne.nom, 'Jean-Luc BERNARD', 'visible dans l’historique');
     await chef('/api/admin/photo-prestation/' + vieux.j.id, { method: 'DELETE' }); await chef('/api/admin/photo-prestation/' + futur.j.id, { method: 'DELETE' });
 
     /* un reportage lié à un bon ne s'efface pas d'ici ; celui-ci oui (les photos restent dans la Médiathèque) */
