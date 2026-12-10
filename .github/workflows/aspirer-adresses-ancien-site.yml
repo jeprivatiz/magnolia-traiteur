@@ -1,0 +1,35 @@
+name: Aspirer les adresses de l'ancien site (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-mmrazg]
+    paths: [.github/workflows/aspirer-adresses-ancien-site.yml]
+permissions:
+  contents: write
+jobs:
+  aspirer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sitemaps et API
+        run: |
+          set -x
+          B=https://www.magnoliatraiteur.fr
+          mkdir -p tmp-ancien
+          UA="Mozilla/5.0 (compatible; magnolia-migration)"
+          curl -sL -A "$UA" $B/sitemap.xml -o tmp-ancien/sitemap.xml
+          for s in $(grep -o '<loc>[^<]*' tmp-ancien/sitemap.xml | sed 's/<loc>//'); do
+            n=$(basename $s); curl -sL -A "$UA" "$s" -o tmp-ancien/$n
+          done
+          curl -sL -A "$UA" $B/wp-json/wp/v2/types -o tmp-ancien/types.json
+          curl -sL -A "$UA" "$B/robots.txt" -o tmp-ancien/robots.txt
+          for t in pages posts lieu options entreprise categories tags; do
+            for p in 1 2 3 4 5; do
+              curl -sL -A "$UA" "$B/wp-json/wp/v2/$t?per_page=100&page=$p&_fields=id,link,slug,title,status,type,parent" -o tmp-ancien/api-$t-$p.json || true
+            done
+          done
+          curl -sL -A "$UA" $B/ -o tmp-ancien/accueil.html
+          ls -la tmp-ancien
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add tmp-ancien && git commit -m "Adresses de l'ancien site (temporaire)" && git push
