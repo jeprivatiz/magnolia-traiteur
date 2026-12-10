@@ -5306,3 +5306,17 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .pill.pill-cons { --c: #8a6a1e; display: inline-block; margin: 0 0 4px; }
 .da-card .qs-cli-t .pill-cons{margin:0 0 3px}
 .cons-info { background: #fbf6e8; border: 1px solid #ecdcae; border-radius: 10px; padding: 8px 12px; }
+
+/* Outils › Espace disque (2026-12-10) */
+.ed-jauge { height: 14px; border-radius: 99px; background: #efe8d6; overflow: hidden; margin: 6px 0 4px; border: 1px solid #e0d6bd; }
+.ed-jauge i { display: block; height: 100%; background: linear-gradient(90deg, #2f5a48, #1d3b2f); border-radius: 99px; }
+.ed-jauge.juste i { background: linear-gradient(90deg, #d9822b, #b3261e); }
+.ed-rouge { color: #b3261e; }
+.ed-info { background: #fdf6e3; border: 1px solid #e4cf98; border-left: 4px solid #b8954f; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.ed-l { list-style: none; padding: 0; margin: 6px 0 12px; }
+.ed-l li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 4px; border-bottom: 1px solid #eee6d3; }
+.ed-l li b { white-space: nowrap; }
+.ed-n { min-width: 0; overflow-wrap: anywhere; }
+.ed-coches label.chk { display: flex; align-items: center; gap: 8px; margin: 0; }
+.db-disque { display: block; margin: 0 0 14px; text-decoration: none; }
+.ed .errbox, .db-disque { background: #fbe9e7; border: 1px solid #e8b4ad; border-left: 4px solid #b3261e; color: #7a1c14; border-radius: 10px; padding: 10px 12px; }
