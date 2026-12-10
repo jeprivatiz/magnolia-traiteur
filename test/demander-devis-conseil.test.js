@@ -33,10 +33,14 @@ test('Demander un devis : bouton, fenêtre et demande de conseil', async () => {
     assert.ok(!(await page('/ma-selection')).includes('data-conseil-ouvrir'), 'pas sur Ma sélection');
 
     const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
-    const base0 = { prenom: 'claire', nomFamille: 'martin', email: 'claire@example.test', evenement: 'Mariage', date, invites: '120', budget: 'J’ai le budget nécessaire', page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Cocktail puis buffet', conseil: true, lignes: [] };
+    const base0 = { prenom: 'claire', nomFamille: 'martin', email: 'claire@example.test', evenement: 'Mariage', date, invites: '120', budget: 'J’ai le budget nécessaire', page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Cocktail puis buffet', conseil: true, lignes: [], cp: '91140' };
     assert.equal((await call('/api/demandes', { method: 'POST', body: base0 })).status, 400, 'téléphone obligatoire');
     { const r0 = await call('/api/demandes', { method: 'POST', body: { ...base0, tel: '0612345678', date: '', invites: '', evenement: '' } });
       assert.equal(r0.status, 400); assert.equal(r0.j.error, 'Merci d’indiquer le type d’événement, la date et le nombre d’invités.'); }
+    { const r1 = await call('/api/demandes', { method: 'POST', body: { ...base0, tel: '0612345678', cp: '' } }); /* code postal du lieu obligatoire (Jean-Luc 2026-12-10) */
+      assert.equal(r1.status, 400); assert.equal(r1.j.error, 'Merci d’indiquer le code postal du lieu (5 chiffres).'); }
+    assert.equal((await call('/api/demandes', { method: 'POST', body: { ...base0, tel: '0612345678', cp: '9114' } })).status, 400, 'code postal à 5 chiffres');
+    { const h = await page('/'); assert.match(h, /Code postal du lieu <i class="obl">\*<\/i><input name="cp"[^>]*required[^>]*data-lib="le code postal du lieu \(5 chiffres\)"/, 'obligatoire dans la fenêtre'); assert.match(h, /<option selected>Je verrai selon le devis<\/option>/, 'budget affiché d’office'); }
     const r = await call('/api/demandes', { method: 'POST', body: { ...base0, tel: '0612345678' } });
     assert.equal(r.status, 200, JSON.stringify(r.j));
     assert.ok(r.j.ref); assert.ok(!r.j.devisEnvoye);
@@ -69,7 +73,7 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
   const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
   try {
     const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
-    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'paul', nomFamille: 'durand', email: 'paul@example.test', tel: '0611223344', evenement: 'Mariage', date, invites: '60', budget: 'Petit budget', envies: ['Buffet', 'Cuisine du monde', 'Personnel de service', 'pas dans la liste'], page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Un buffet antillais avec des accras', conseil: true, lignes: [] } });
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'paul', nomFamille: 'durand', email: 'paul@example.test', tel: '0611223344', evenement: 'Mariage', date, invites: '60', budget: 'Petit budget', envies: ['Buffet', 'Cuisine du monde', 'Personnel de service', 'pas dans la liste'], page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Un buffet antillais avec des accras', conseil: true, lignes: [], cp: '75 015' } });
     assert.equal(r.status, 200, JSON.stringify(r.j));
     assert.equal(r.j.devisEstimatif, true);
     await tache;
