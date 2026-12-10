@@ -2327,7 +2327,9 @@ html.apz-ouvert, html.apz-ouvert body { overflow: hidden; }
   .page-lpp .lpp-barre .btn:last-child { flex: 0 0 auto; display: inline-flex; gap: 6px; align-items: center; }
   .page-lpp footer { padding-bottom: 90px; }
   .page-lpp .lpp-barre.on { transform: none; }
-  .page-lpp:has(.lpp-barre) .partage, .page-lpp:has(.lpp-barre) .retour { display: none; } /* la barre « Choisir / Appeler » les remplace (page Anniversaire) */
+  /* page Anniversaire : bulles « Page précédente » et « Partager » gardées (Jean-Luc 2026-12-10), remontées au-dessus de la barre « Mon devis / Appeler » quand elle est là */
+  .page-lpp .partage, .page-lpp .retour { transition: transform .2s, bottom .3s, opacity .2s; }
+  .page-lpp:has(.lpp-barre.on) .partage, .page-lpp:has(.lpp-barre.on) .retour { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .page-lpp .spe-bloc { scroll-margin-top: 80px; }
 }
 
