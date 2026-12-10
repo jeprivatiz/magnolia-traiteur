@@ -1632,7 +1632,10 @@ async function createApp(opts = {}) {
        sans sélection, toujours traité par un commercial (jamais de devis automatique), page d'origine notée */
     const conseil = !ent && !anniv && (b.conseil === true || b.conseil === '1');
     if (conseil && s(b.site, 10)) return res.json({ ok: true, ref: '' });
-    if (conseil && !s(b.tel, 30)) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone : un conseiller vous rappelle.' });
+    if (conseil) { /* cases obligatoires de « Demander un devis » (Jean-Luc 2026-12-10) */
+      const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités']].filter(x => x[0]).map(x => x[1]);
+      if (manque.length) return res.status(400).json({ error: 'Merci d’indiquer ' + (manque.length > 1 ? manque.slice(0, -1).join(', ') + ' et ' + manque.at(-1) : manque[0]) + '.' });
+    }
     const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
     const enviesC = conseil ? (Array.isArray(b.envies) ? b.envies : [b.envies]).filter(x => views.ENVIES_CONSEIL.includes(x)) : [];
     const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
@@ -3897,12 +3900,12 @@ async function createApp(opts = {}) {
       const compact = IA.catalogueCompact(c);
       const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site : c'est ce qui l'intéresse en priorité.` : '',
         envies.length ? 'Ce que le client souhaite (cases cochées) : ' + envies.join(', ') + '.' : '',
-        demande.budget && demande.budget !== 'Je ne sais pas encore' ? `Budget indiqué : ${demande.budget} TTC (livraison et personnel compris).` : '',
+        demande.budget ? (views.BUDGETS_IA[demande.budget] || `Budget indiqué : ${demande.budget} TTC (livraison et personnel compris).`) : '',
         (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
         demande.message ? 'Message du client : ' + demande.message : '',
         demande.conseil ? 'Le client veut être conseillé : propose une réception complète et cohérente pour ses invités (devis estimatif).' : 'Prépare un devis estimatif cohérent pour ses invités.'].filter(Boolean).join('\n');
-      const rep = IA.json(await ia.demander(IA.promptProduits({ type: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: demande.budget || '', precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      const rep = IA.json(await ia.demander(IA.promptProduits({ type: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: views.BUDGETS_IA[demande.budget] ? '' : (demande.budget || ''), precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
       articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => a.prixCents != null);
     } catch (err) { log.error?.('[conseil]', err.message); return echec(['l’IA n’a pas pu composer le devis' + (err.texte ? ' (' + err.texte + ')' : '')]); }
     if (!articles.length && !serveurs) return echec(['rien de précis à chiffrer dans la demande']);

@@ -555,6 +555,7 @@ textarea:focus, input:focus, select:focus { outline: 2px solid color-mix(in srgb
 .doc { max-width: 900px; background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: clamp(20px, 4vw, 48px); margin-top: 30px; }
 .doc-h { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--ligne); padding-bottom: 20px; margin-bottom: 20px; }
 .doc-h .mono { filter: none; }
+.doc-h .doc-livr { margin: 10px 0 4px; font-weight: 700; font-size: 15px; color: var(--vert, #1d3b2f); }
 .doc-ref { text-align: right; }
 .doc-ref h1 { font-size: 2rem; margin: 0; }
 .doc-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; margin-bottom: 20px; }
@@ -3122,3 +3123,7 @@ html.cons-ouvert { overflow: hidden; }
 .drawer-devis { display: flex; width: 100%; text-align: left; align-items: center; gap: 12px; margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; border: 0; background: var(--vert); color: #fff; cursor: pointer; font: inherit; }
 .drawer-devis span { display: flex; flex-direction: column; font-size: .8rem; line-height: 1.3; opacity: .95; }
 .drawer-devis b { font-size: 1.05rem; font-weight: 600; }
+
+/* « Demander un devis » : cases obligatoires (Jean-Luc 2026-12-10) */
+.cons-f .obl { color: #a2312b; font-style: normal; }
+.cons-f .cons-manque { border-color: #a2312b !important; box-shadow: 0 0 0 2px rgba(162,49,43,.18); }
