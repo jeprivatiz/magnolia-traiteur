@@ -55,8 +55,23 @@ class FileStore {
     const f = this._shardFile(sh);
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const tmp = f + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(out));
-    fs.renameSync(tmp, f);
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(out));
+      fs.renameSync(tmp, f);
+      if (this.erreur?.sh === sh) this.erreur = null;
+    } catch (e) {
+      /* disque plein (ENOSPC) ou autre : le fichier d'avant reste intact, on retire le morceau écrit
+         et on réessaie dans 30 s au lieu de faire tomber le serveur (2026-12-10) */
+      try { fs.unlinkSync(tmp); } catch { /* */ }
+      this.erreur = { sh, code: e.code || '', message: e.message, at: Date.now() };
+      console.error('[base] enregistrement impossible (' + (sh || 'principal') + ') :', e.message);
+      this.dirty.add(sh);
+      clearTimeout(this.timers.get(sh));
+      this.timers.set(sh, setTimeout(() => { this.timers.delete(sh); this.dirty.delete(sh); this._write(sh); }, 30000));
+      if (this.timers.get(sh).unref) this.timers.get(sh).unref();
+      return false;
+    }
+    return true;
   }
   _save(k) {
     const sh = shardOf(k);
@@ -69,7 +84,8 @@ class FileStore {
     for (const sh of [...SHARDS, '']) {
       if (!this.dirty.has(sh)) continue;
       clearTimeout(this.timers.get(sh)); this.timers.delete(sh); this.dirty.delete(sh);
-      this._write(sh);
+      /* échec : la partie reste « à enregistrer » et un nouvel essai est déjà programmé */
+      if (!this._write(sh)) throw Object.assign(new Error(this.erreur?.message || 'Enregistrement impossible'), { code: this.erreur?.code });
     }
   }
   async get(p) { const d = this.docs.get(p); return d ? structuredClone(d.data) : null; }

@@ -2069,8 +2069,10 @@
     const anniv = (s.anniversaires || []).map(a => `<li><a class="db-row" href="#/clients/${esc(a.id)}"><span class="db-heure gift">${a.dans === 0 ? 'Auj.' : a.dans === 1 ? 'Demain' : dateFr(a.date, { day: 'numeric', month: 'short' })}</span><span class="db-t"><b>${esc(a.nom)}</b><small>${a.age} ans</small></span></a><span class="db-ab">${a.souhaite ? '<span class="pill d-accepte">✓ Souhaité</span>' : `${a.email && !a.stopEmail ? `<button type="button" class="db-pill ghost" data-anniv="${esc(a.id)}" data-canal="email" title="Envoyer un e-mail">✉</button>` : ''}${a.tel && !a.stopSms ? `<button type="button" class="db-pill ghost" data-anniv="${esc(a.id)}" data-canal="sms" title="Envoyer un SMS">💬</button>` : ''}`}</span></li>`).join('');
     const evts = s.prochains.map(p => `<li><a class="db-row" href="#/demandes/${p.id}">${jour(p.date)}<span class="db-t"><b>${esc(p.nom)}</b><small>${esc([p.type, p.ville, p.invites ? p.invites + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span><span class="db-r">${p.montantCents ? `<b>${eurosRond(p.montantCents)}</b>` : ''}<span class="pill st-${p.statut}">${STATUTS[p.statut]}</span></span></a></li>`).join('');
     const relances = s.aRelancer.sort((a, b) => b.jours - a.jours).map(d => `<li><a class="db-row" href="#/devis/${d.id}"><span class="db-jours${d.jours >= 7 ? ' chaud' : ''}"><b>${d.jours}</b>j</span><span class="db-t"><b>${esc(d.client || '—')}</b><small>${esc(d.numero)} · envoyé le ${dateFr(d.envoyeLe, { day: 'numeric', month: 'short' })}${!SV.o && d.commercial ? ' · ' + esc(d.commercial) : ''}</small></span><span class="db-r"><b>${eurosRond(d.montantCents)}</b><span class="db-go">Relancer ${ico('arrow')}</span></span></a></li>`).join('');
+    const disque = peut('admin') ? await api(A + '/actions/disque/alerte').catch(() => null) : null;
+    const alerteDisque = disque && !disque.ok ? `<a class="errbox db-disque" href="#/outils">⚠ ${disque.baseErreur ? 'La base de données n’arrive plus à s’enregistrer : disque du serveur plein.' : `Disque du serveur presque plein : ${tailleFr(disque.libre)} libres sur ${tailleFr(disque.total)}.`} <b>Ouvrir Outils › Espace disque</b></a>` : '';
     return `<div class="db">
-      ${rappelsHtml(rap)}
+      ${alerteDisque}${rappelsHtml(rap)}
       <section class="db-hero">
         <div class="db-hero-in">
           <p class="db-jour">${esc(auj)}</p>
@@ -10355,6 +10357,7 @@
       <div class="row">${[['catalogue', 'Catalogue'], ['demandes', 'Demandes'], ['clients', 'Clients'], ['devis', 'Devis'], ['factures', 'Factures'], ['reglements', 'Règlements']].filter(([k]) => peut('factures') || !['factures', 'reglements'].includes(k)).map(([k, l]) => `<a class="btn ghost sm" href="${A}/actions/export/${k}">⬇ ${l}</a>`).join('')}${peut('prix') ? '<label class="btn sm up">⬆ Mettre à jour le catalogue<input type="file" accept=".csv,text/csv" hidden data-importcat></label>' : ''}</div><div id="impres"></div></section>` : ''}
       ${peut('outils') ? `<section class="box" id="modeles-emails"><h2>✉ Modèles d’e-mails et de relance</h2><p class="muted sm">Les modèles « E-mail » apparaissent dans « Choisissez un modèle… » des tickets de la Boîte mail partagée et dans les relances des devis. Mots remplacés tout seuls : {prenom} {nom} {evenement} {date} {invites} {numero} {lien} {montant}</p>${mods.map(m => `<form class="mod" data-id="${m.id}"><div class="g3"><label>Nom<input name="nom" value="${esc(m.nom)}"></label><label>Canal<select name="canal"><option value="email">E-mail</option><option value="sms"${m.canal === 'sms' ? ' selected' : ''}>SMS</option></select></label><label>Sujet<input name="sujet" value="${esc(m.sujet || '')}"></label></div><textarea name="texte" rows="5">${esc(m.texte)}</textarea><div class="row"><button class="btn ghost sm">Enregistrer</button><button type="button" class="btn ghost sm" data-delm="${m.id}">🗑 Supprimer</button></div></form>`).join('')}<button class="btn ghost" data-newm>+ Nouveau modèle</button></section>
       <section class="box"><h2>Pages administratives</h2><p class="muted sm">CGV, mentions légales, confidentialité, allergènes… Une ligne courte devient un intertitre.</p>${pages.map(p => `<details><summary>${esc(p.titre)} <small class="muted">${esc(p.url)}</small></summary><form class="pg" data-id="${p.id}"><label>Titre<input name="titre" value="${esc(p.titre)}"></label><textarea name="texte" rows="14">${esc(p.texte)}</textarea><button class="btn ghost sm">Enregistrer</button></form></details>`).join('')}</section>` : ''}
+      ${peut('admin') ? `<section class="box ed" id="espace-disque"><h2>💾 Espace disque du serveur</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box rz" id="rzero"><h2>🧹 Repartir de zéro (demandes, devis, factures de test)</h2><p class="muted sm">Chargement…</p></section>` : ''}
       ${peut('admin') ? `<section class="box"><h2>Reprendre le catalogue du brouillon</h2><p class="muted sm">Remplace les prestations, rubriques et lieux par ceux du brouillon (data/brouillon.json). Les demandes, devis, factures et clients ne sont pas touchés. À n’utiliser qu’avant l’ouverture.</p><button class="btn ghost" data-reimp>Réimporter le brouillon</button></section>` : ''}`);
   }
@@ -10408,8 +10411,45 @@
     if (cell || row.length) { row.push(cell); rows.push(row); }
     return rows.filter(r => r.some(x => x.trim()));
   }
+  /* Outils › Espace disque (2026-12-10, server/disque.js) : place du volume, ce qui l'occupe, nettoyage sans perte */
+  function tailleFr(o) { return o >= 1073741824 ? (o / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Go' : (o / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: o < 10485760 ? 1 : 0 }) + ' Mo'; }
+  async function espaceDisque() {
+    const box = $('#espace-disque'); if (!box) return;
+    let d; try { d = await api(A + '/actions/disque'); } catch (e) { box.innerHTML = `<h2>💾 Espace disque du serveur</h2><p class="errbox">${esc(e.message)}</p>`; return; }
+    const p = d.place, pct = p ? Math.round((p.total - p.libre) / p.total * 100) : 0;
+    const petit = p && p.total < 1.2 * 1073741824;
+    const ligne = f => `<li><span class="ed-n">${f.url ? `<a href="${esc(f.url)}" target="_blank">${esc(f.rel.split('/').pop())}</a>` : esc(f.rel)}${f.url ? (f.utilise ? ' <span class="pill d-accepte">utilisé</span>' : f.mediatheque ? ' <span class="pill">pas utilisé · dans la médiathèque</span>' : ' <span class="pill d-refuse">orphelin</span>') : ''}</span><b>${tailleFr(f.octets)}</b></li>`;
+    box.innerHTML = `<h2>💾 Espace disque du serveur</h2>
+      ${d.baseErreur ? `<p class="errbox">⚠ La base de données n’arrive plus à s’enregistrer (${esc(d.baseErreur.message || '')}). Libérez de la place tout de suite : rien n’est perdu tant que le serveur ne redémarre pas.</p>` : ''}
+      ${p ? `<div class="ed-jauge${p.juste ? ' juste' : ''}"><i style="width:${pct}%"></i></div>
+      <p><b>${tailleFr(p.libre)} libres</b> sur ${tailleFr(p.total)} (${pct} % occupé)${p.juste ? ' · <b class="ed-rouge">place presque épuisée</b>' : ''}</p>` : '<p class="muted sm">Taille du disque inconnue.</p>'}
+      ${petit ? `<div class="ed-info"><b>Votre disque fait ${tailleFr(p.total)}</b> : c’est la taille de l’essai gratuit de Railway. Avec l’offre Hobby, il peut passer à 5 Go (environ 0,15 $ par Go et par mois) : Railway › projet « captivating-achievement » › cliquez sur le disque <b>magnolia-traiteur-volume</b> sous le service › Settings › <b>Live Resize</b> › 5000 Mo › valider.</div>` : ''}
+      <h3>Ce qui occupe la place</h3>
+      <ul class="ed-l">${d.categories.map(c => `<li><span class="ed-n">${esc(c.libelle)} <small class="muted">${c.n} fichier${c.n > 1 ? 's' : ''}</small></span><b>${tailleFr(c.octets)}</b></li>`).join('')}</ul>
+      <h3>Nettoyer sans rien perdre</h3>
+      ${d.jetables.n ? `<p>${d.jetables.n} fichier${d.jetables.n > 1 ? 's' : ''} inutile${d.jetables.n > 1 ? 's' : ''} (${tailleFr(d.jetables.octets)}) : fichiers temporaires restés après une coupure, photos ou vidéos envoyées qui ne sont ni dans la médiathèque ni utilisées nulle part, pièces jointes d’e-mails supprimés.</p><button class="btn" data-ednet>🧹 Effacer ces ${d.jetables.n} fichier${d.jetables.n > 1 ? 's' : ''} (${tailleFr(d.jetables.octets)})</button>` : '<p class="muted">Rien d’inutile à effacer : tout ce qui est sur le disque sert.</p>'}
+      ${d.inutilises.length ? `<h3>Photos et vidéos de la médiathèque utilisées nulle part</h3><p class="muted sm">Elles ne sont sur aucune fiche, rubrique, page, reportage, devis ni réglage du site. Cochez celles dont vous n’avez plus besoin.</p>
+        <ul class="ed-l ed-coches">${d.inutilises.map(f => `<li><label class="chk"><input type="checkbox" data-edu="${esc(f.url)}" data-edo="${f.octets}"> <span class="ed-n"><a href="${esc(f.url)}" target="_blank">${esc(f.rel.split('/').pop())}</a> <small class="muted">${esc(new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</small></span></label><b>${tailleFr(f.octets)}</b></li>`).join('')}</ul>
+        <button class="btn ghost" data-edsup disabled>🗑 Supprimer les fichiers cochés</button>` : ''}
+      <details><summary>Les ${d.gros.length} plus gros fichiers</summary><ul class="ed-l">${d.gros.map(ligne).join('')}</ul></details>`;
+    $('[data-ednet]', box)?.addEventListener('click', async ev => {
+      ev.currentTarget.disabled = true;
+      try { const r = await api(A + '/actions/disque/nettoyer', { method: 'POST', body: {} }); toast(`${r.n} fichier(s) effacé(s) : ${tailleFr(r.octets)} libérés.`); } catch (e) { toast(e.message, true); }
+      espaceDisque();
+    });
+    const coches = () => $$('[data-edu]', box).filter(c => c.checked);
+    const bsup = $('[data-edsup]', box);
+    $$('[data-edu]', box).forEach(c => c.addEventListener('change', () => { const l = coches(); bsup.disabled = !l.length; bsup.textContent = l.length ? `🗑 Supprimer ${l.length} fichier${l.length > 1 ? 's' : ''} (${tailleFr(l.reduce((t, x) => t + +x.dataset.edo, 0))})` : '🗑 Supprimer les fichiers cochés'; }));
+    bsup?.addEventListener('click', async () => {
+      const urls = coches().map(c => c.dataset.edu); if (!urls.length) return;
+      if (!confirm(`Supprimer définitivement ${urls.length} fichier${urls.length > 1 ? 's' : ''} de la médiathèque ? Cette action ne peut pas être annulée.`)) return;
+      bsup.disabled = true;
+      try { const r = await api(A + '/actions/medias/supprimer', { method: 'POST', body: { urls } }); toast(`${r.n} fichier(s) supprimé(s).`); } catch (e) { toast(e.message, true); }
+      espaceDisque();
+    });
+  }
   outils.after = () => {
-    rzero();
+    rzero(); espaceDisque();
     $('[data-importcat]')?.addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const rows = lireCsv(await f.text()); const h = rows.shift() || [];
