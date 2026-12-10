@@ -17,15 +17,17 @@ test('Demander un devis : bouton, fenêtre et demande de conseil', async () => {
   const page = async u => (await fetch(base + u)).text();
   try {
     /* le bouton et la fenêtre sur l'accueil et les pages d'arrivée */
-    for (const u of ['/', '/saveurs-du-monde/buffet-antillais', '/cocktails-buffets', '/personnel']) {
+    for (const u of ['/', '/saveurs-du-monde/buffet-antillais', '/cocktails-buffets', '/personnel', '/boutique', '/contact', '/lieux']) {
       const h = await page(u);
       assert.ok(h.includes('data-conseil-ouvrir'), 'bouton sur ' + u);
-      assert.ok(h.includes('data-conseil-form'), 'formulaire sur ' + u);
+      assert.equal(h.split('data-conseil-form').length - 1, 1, 'une seule fenêtre sur ' + u);
+      assert.ok(h.includes('class="top-devis"'), 'en haut de ' + u);
     }
     const antil = await page('/saveurs-du-monde/buffet-antillais');
     assert.match(antil, /name="page" value="\/saveurs-du-monde\/buffet-antillais"/);
     /* jamais sur Plateaux repas */
     assert.ok(!(await page('/plateaux-repas')).includes('data-conseil-ouvrir'), 'pas sur Plateaux repas');
+    assert.ok(!(await page('/ma-selection')).includes('data-conseil-ouvrir'), 'pas sur Ma sélection');
 
     const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
     const base0 = { prenom: 'claire', nomFamille: 'martin', email: 'claire@example.test', evenement: 'Mariage', date, invites: '120', budget: '5 000 à 10 000 €', page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Cocktail puis buffet', conseil: true, lignes: [] };
