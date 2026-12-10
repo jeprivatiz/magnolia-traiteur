@@ -5302,3 +5302,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .rp-qui input, .rp-qui select, .rp-qui textarea { background: #fff; border: 1.5px solid color-mix(in srgb, var(--vert) 30%, var(--ligne)); }
 .rp-ph summary { cursor: pointer; font-weight: 600; color: var(--vert); }
 @media (max-width: 700px) { .rp-qui .g2 { grid-template-columns: 1fr; } }
+/* demande « Demander un devis » (client qui veut être conseillé, 2026-12-10) */
+.pill.pill-cons { --c: #8a6a1e; display: inline-block; margin: 0 0 4px; }
+.da-card .qs-cli-t .pill-cons{margin:0 0 3px}
+.cons-info { background: #fbf6e8; border: 1px solid #ecdcae; border-radius: 10px; padding: 8px 12px; }

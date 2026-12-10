@@ -1612,13 +1612,21 @@ async function createApp(opts = {}) {
     if (anniv && s(b.site, 10)) return res.json({ ok: true, ref: '' });
     if (anniv && b.evenement && !views.AGES_ANNIV.includes(b.evenement)) b.evenement = 'Anniversaire';
     if (anniv && b.evenement && !/^Anniversaire/.test(b.evenement)) b.evenement = 'Anniversaire ' + b.evenement;
-    if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv) return res.status(400).json({ error: 'Votre sélection est vide.' });
+    /* « Demander un devis » de l'accueil et des pages d'arrivée (Jean-Luc 2026-12-10) : client qui veut être conseillé,
+       sans sélection, toujours traité par un commercial (jamais de devis automatique), page d'origine notée */
+    const conseil = !ent && !anniv && (b.conseil === true || b.conseil === '1');
+    if (conseil && s(b.site, 10)) return res.json({ ok: true, ref: '' });
+    if (conseil && !s(b.tel, 30)) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone : un conseiller vous rappelle.' });
+    const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
+    const enviesC = conseil ? (Array.isArray(b.envies) ? b.envies : [b.envies]).filter(x => views.ENVIES_CONSEIL.includes(x)) : [];
+    const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
+    if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv && !conseil) return res.status(400).json({ error: 'Votre sélection est vide.' });
     const enRupture = lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).find(p => p?.enRupture || p?.bientot); /* « bientôt disponible » : pas encore commandable */
     if (enRupture) return res.status(400).json({ error: `Le ${PCMD.nomPlateau(enRupture.titre).replace(/^Plateau /i, 'plateau ')} n’est plus disponible pour le moment : retirez-le de votre sélection, puis validez à nouveau.`, rupture: enRupture.slug });
     /* plateaux repas et carte événementielle : jamais mélangés sur une même demande (Jean-Luc, 2026-12-08) */
     if (CMDP.mixte(lignesIn.map(l => [l, c.bySlug.get(s(l.slug, 120))]))) return res.status(400).json({ error: CMDP.MIXTE, mixte: true });
     /* commande directe de plateaux repas (Jean-Luc, 2026-12-01) : pas de devis à étudier, commande ferme + paiement (server/commande-plateaux.js) */
-    const plat = !ent && !anniv && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
+    const plat = !ent && !anniv && !conseil && b.type !== 'contact' && (b.plateaux === true || b.plateaux === '1');
     if (plat) {
       /* plateaux repas, et coffrets à partager pris depuis la page Plateaux repas (Jean-Luc, 2026-12-03) */
       if (!lignesIn.every(l => CMDP.minCmdLigne(l, c.bySlug.get(s(l.slug, 120))) > 0)) return res.status(400).json({ error: 'Votre sélection contient d’autres prestations que des plateaux repas : envoyez plutôt une demande de devis.' });
@@ -1720,9 +1728,10 @@ async function createApp(opts = {}) {
       livraison: km ? { km, kmCents: kmC, cents: livC, ...(offerte ? { offerte: true } : {}), ...(livR && !hz ? { relance: true } : {}), ...(zonePR ? { zonePlateaux: true } : {}), ...(fp ? { forfaitPlateaux: { zone: fp.zone, de: fp.de, a: fp.a, fraisCents: livR ? 0 : fp.fraisCents, pleinCents: fp.plein } } : {}), ...(hz ? { horsZone: true } : {}) } : null,
       lignes, sousTotalCents: sousTotal, totalEstimeCents: sousTotal + livC, ...(promo.totalCents || remiseR ? { promoMontants, promoRemiseCents: promo.totalCents + remiseR } : {}),
       ...(offreR && (remiseR || livR) ? { relance: { panierId: offreR.panierId, offre: { type: offreR.type, valeur: offreR.valeur, nom: offreR.nom } } } : {}),
-      message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : ''), statut: 'demande',
+      message: s(b.message, 3000), sujet: s(b.sujet, 80) || (ent ? 'Demande entreprise' : anniv ? 'Demande anniversaire' : conseil ? 'Demande de conseil' + (pageC.nom ? ' · ' + pageC.nom : '') : ''), statut: 'demande',
+      ...(conseil ? { conseil: true, budget: budgetC, pageOrigine: pageC, envies: enviesC, message: [enviesC.length ? 'Envies : ' + enviesC.join(', ') : '', budgetC ? 'Budget : ' + budgetC : '', s(b.message, 3000)].filter(Boolean).join('\n') } : {}),
       ...(ent ? { entreprise: true, paiement: views.PAIEMENTS_ENT.includes(b.paiement) ? b.paiement : '' } : {}), historique: [{ at: new Date().toISOString(), statut: 'demande', par: 'site' }],
-      createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
+      createdAt: new Date().toISOString(), ip: req.ip, canal: SRC.canalVisite(visite) || (ent ? 'Site · page Entreprises' : anniv ? 'Site · page Anniversaire' : conseil ? 'Site · Demander un devis' : plat ? 'Site · commande de plateaux repas' : 'Site'), /* source de la demande : venue du site, ou d'une annonce Google Ads */
       ...(visite ? { visite } : {}), /* page d'arrivée, campagne utm, identifiant de clic Google (Jean-Luc, 2026-12-04) */
       ...(plat ? { sujet: 'Commande de plateaux repas', commandePlateaux: { paiement: b.paiement, cgv: true } } : {}),
     };
@@ -1742,10 +1751,22 @@ async function createApp(opts = {}) {
     let auto = null;
     if (demande.type === 'devis') {
       /* les demandes d'entreprise complètes partent aussi toutes seules (Jean-Luc, 2026-12-01) */
-      try { auto = anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire : devis sur mesure à préparer'] } : await devisAutomatique(demande); }
+      try { auto = anniv ? { essaye: new Date().toISOString(), envoye: false, raisons: ['demande de la page Anniversaire, sans sélection'] } : conseil ? { essaye: new Date().toISOString(), envoye: false, enCours: true, conseil: true, raisons: ['devis estimatif en préparation par l’IA (bouton « Demander un devis »' + (pageC.nom ? ', page ' + pageC.nom : pageC.chemin === '/' ? ', accueil' : '') + ')'] } : await devisAutomatique(demande); }
       catch (e) { console.error('devis automatique', e); auto = { essaye: new Date().toISOString(), envoye: false, raisons: ['erreur pendant la préparation automatique'] }; }
       const d0 = (await store.get('demandes/' + id)) || demande;
       await store.set('demandes/' + id, { ...d0, devisAuto: auto });
+    }
+    /* devis estimatif par l'IA en tâche de fond, puis le commercial est prévenu (devisConseil) :
+       « Demander un devis », ET toute autre demande de devis du site qui n'a pas pu recevoir son devis exact
+       (sélection incomplète, page Anniversaire, page Entreprises…) — Jean-Luc 2026-12-10 : « mets-moi les devis automatiques
+       sur toutes les demandes de devis de notre site ». L'interrupteur de Demandes de devis (devisAuto) coupe tout. */
+    let conseilTache = null;
+    if (demande.type === 'devis' && !auto?.envoye && (conseil || R.devisAuto !== false)) {
+      const nbServ = enviesC.includes('Personnel de service') ? Math.max(1, Math.ceil((+demande.evenement.invites || 0) / 25)) : 0;
+      const pourquoi = conseil ? [] : (auto?.raisons || []);
+      if (!conseil) { const d1 = (await store.get('demandes/' + id)) || demande; await store.set('demandes/' + id, { ...d1, devisAuto: { ...(auto || {}), enCours: true, raisons: [...pourquoi, 'devis estimatif en préparation par l’IA'] } }); }
+      conseilTache = devisConseil((await store.get('demandes/' + id)) || demande, { envies: enviesC, serveurs: nbServ, pourquoi }).catch(e => log.error?.('[conseil]', e));
+      if (opts.surConseil) opts.surConseil(conseilTache);
     }
     if (auto?.envoye) return res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: auto.ttcCents, devisEnvoye: true, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
     /* Gestion des alertes : si la règle qui correspond a un e-mail pour le client, il remplace cet accusé de réception */
@@ -1754,9 +1775,9 @@ async function createApp(opts = {}) {
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, demandeId: id, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
-    alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
+    alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : conseil ? 'demande de CONSEIL (à rappeler)' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}${conseil ? `<p><b>💬 Le client veut être conseillé</b> · page : ${esc(pageC.nom || (pageC.chemin === '/' ? 'Accueil' : pageC.chemin))}${budgetC ? ' · budget : ' + esc(budgetC) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : conseil ? 'de CONSEIL ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */
-    res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: demande.totalEstimeCents, espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
+    res.json({ ok: true, ref, prenom: prenomCl, totalEstimeCents: demande.totalEstimeCents, ...(conseilTache ? { devisEstimatif: true } : {}), espace: nouveau ? lien.replace(SITE, '') : '/espace-client' });
   }));
 
   /* ---------- désinscription des e-mails d'information (lien en bas de chaque e-mail groupé, et bouton « Se désinscrire » de Gmail / Apple Mail) ---------- */
@@ -3585,10 +3606,10 @@ async function createApp(opts = {}) {
     const t = totaux(d);
     const now = new Date().toISOString();
     const msg = s(message, 2000);
-    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis Magnolia Traiteur ${d.numero}`,
+    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` });
-    if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
+    if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
     const st = d.statut === 'accepte' ? 'accepte' : 'envoye';
     const envoi = await figerEnvoi(d, { at: now, canaux, par: ia ? 'IA' : par, ...(ia ? { ia: true } : {}), ...(essaiA ? { essai: essaiA } : {}) }, st);
     await store.set('devis/' + d.id, { ...d, statut: st, envoyeLe: d.envoyeLe || now, envois: [...(d.envois || []), envoi] });
@@ -3829,6 +3850,71 @@ async function createApp(opts = {}) {
       `<p>Un e-mail${an.portail ? ' de <b>' + esc(an.portail) + '</b>' : ''} demandait un devis : l’IA a créé le devis <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC)${lieu ? ' pour <b>' + esc(lieu.nom) + '</b>' : ''} et l’a envoyé au client.</p><p><b>Merci de rappeler le client</b> : <b>${esc(ct.nom)}</b> ${ct.tel ? `· <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> ` : ''}· ${esc(ct.email)}</p><p><a href="${SITE}/admin#/boite/${ticket.id}">Ouvrir l’e-mail</a> · <a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a></p>`,
       `Magnolia : e-mail${an.portail ? ' ' + an.portail : ''}, devis ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}${ct.tel ? '. Tél. : ' + ct.tel : ''}. Devis :`, { lienSms: lien }).catch(() => null);
     return { ...base, envoye: true, ttcCents, ttc: euros(ttcCents) + ' TTC', lien, a: essaiA || cl.email, sms: !essaiA && !!cl.tel, ...(essaiA ? { essai: essaiA } : {}) };
+  }
+  /* ---------- « Demander un devis » (Jean-Luc, 2026-12-10) : le client qui veut être conseillé reçoit QUAND MÊME un devis ----------
+     « Je veux absolument qu'ils reçoivent un devis par rapport à ce qu'ils demandent, au moins un devis estimatif. »
+     Après l'envoi du formulaire (en tâche de fond, le client n'attend pas) : l'IA compose la commande dans le catalogue à partir
+     de ce qu'il a coché et écrit (comme « Devis avec l'IA »), le devis est intitulé « Devis estimatif », envoyé par e-mail + SMS
+     (« Devis envoyé par l'IA »), et le commercial est prévenu pour rappeler. Sinon (IA absente, envoi auto coupé, marge, rien
+     à chiffrer…) il reste en brouillon dans Demandes de devis avec la raison, et le commercial est prévenu. */
+  async function devisConseil(demande, { envies = [], serveurs = 0, pourquoi = [] } = {}) {
+    const c = await cat.get(), R = c.reglages, T = R.tarifs || {}, now = new Date().toISOString();
+    const e = demande.evenement || {}, ct = demande.contact || {};
+    const page = demande.pageOrigine?.nom || (demande.pageOrigine?.chemin === '/' ? 'Accueil' : demande.pageOrigine?.chemin || '');
+    const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: dd.commercial || '', ...extra }); };
+    const origine = demande.conseil ? `💬 Demande de conseil</b> (bouton « Demander un devis »${page ? ', page ' + esc(page) : ''})` : demande.entreprise ? '🏢 Demande ENTREPRISE</b> (page Entreprises)' : /anniversaire/i.test(demande.sujet || '') ? '🎂 Demande ANNIVERSAIRE</b> (page Anniversaire)' : '📥 Demande de devis du site</b>';
+    const quoi = demande.conseil ? 'demande de CONSEIL' : demande.entreprise ? 'demande ENTREPRISE' : /anniversaire/i.test(demande.sujet || '') ? 'demande ANNIVERSAIRE' : 'demande de devis';
+    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, lien ? { lienSms: lien } : {}).catch(() => null);
+    /* échec : la demande reste dans Nouvelles opportunités avec ses raisons (celles du devis exact d'abord) ; l'équipe a déjà reçu
+       l'alerte « nouvelle demande » : on ne la prévient une 2e fois que si l'IA a vraiment essayé */
+    const echec = async raisons => {
+      raisons = [...new Set([...pourquoi, ...raisons])];
+      await libre({ devisAuto: { essaye: now, envoye: false, raisons, ...(demande.conseil ? { conseil: true } : {}) } });
+      if (ia.actif && R.devisAuto !== false) await prevenir(`⚠ ${quoi.charAt(0).toUpperCase() + quoi.slice(1)} ${demande.ref} : ${ct.nom}, devis à préparer à la main`, `<p><b>Devis à préparer à la main :</b> ${esc(raisons.join(' ; '))}.</p><p><b>Merci de rappeler le client.</b></p>`, `Magnolia : ${quoi} ${demande.ref} de ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Devis à faire à la main, rappelez le client : ${ct.tel}.`);
+      return { envoye: false, raisons };
+    };
+    if (!ia.actif) return echec(['IA non activée (ANTHROPIC_API_KEY)']);
+    if (R.devisAuto === false) return echec(['envoi automatique désactivé dans le back-office']);
+    let articles = [];
+    try {
+      const compact = IA.catalogueCompact(c);
+      const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site : c'est ce qui l'intéresse en priorité.` : '',
+        envies.length ? 'Ce que le client souhaite (cases cochées) : ' + envies.join(', ') + '.' : '',
+        demande.budget && demande.budget !== 'Je ne sais pas encore' ? `Budget indiqué : ${demande.budget} TTC (livraison et personnel compris).` : '',
+        (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
+        demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',
+        demande.message ? 'Message du client : ' + demande.message : '',
+        demande.conseil ? 'Le client veut être conseillé : propose une réception complète et cohérente pour ses invités (devis estimatif).' : 'Prépare un devis estimatif cohérent pour ses invités.'].filter(Boolean).join('\n');
+      const rep = IA.json(await ia.demander(IA.promptProduits({ type: e.type, date: e.date, invites: e.invites, ville: e.ville || e.cp || '', budgetTTC: demande.budget || '', precisions: demande.message || '' }, texte, compact, T, []), { effort: 'medium', maxTokens: 6000 }));
+      articles = IA.nettoyerArticles(Array.isArray(rep) ? rep : rep?.articles, c, compact.visibles).filter(a => a.prixCents != null);
+    } catch (err) { log.error?.('[conseil]', err.message); return echec(['l’IA n’a pas pu composer le devis' + (err.texte ? ' (' + err.texte + ')' : '')]); }
+    if (!articles.length && !serveurs) return echec(['rien de précis à chiffrer dans la demande']);
+    const km = articles.length ? await kmServeur(e.cp, e.ville, R) : 0;
+    const f = { type: e.type, date: e.date, invites: e.invites, cp: e.cp, ville: e.ville, serveurs, heures: T.personnel?.minHeures || 4 };
+    const calc = await demandeCommandeIa({ f, nom: ct.nom, clientId: demande.clientId, canalIa: demande.canal, articles, km, texte: '', ctx: IA_CTX, c, T, sauver: false });
+    const base = { ...demande, lignes: calc.lignes, livraison: calc.livraison, sousTotalCents: calc.sousTotalCents, totalEstimeCents: calc.totalEstimeCents };
+    const devisId = await devisDepuisDemande({ ...base, priseEnCharge: true }, IA_CTX, { commercial: null, auto: true, iaDraft: true, estimatif: true, titre: 'Devis estimatif suite à votre demande',
+      intro: `Madame, Monsieur, merci pour votre demande. Suite à votre demande, voici un devis estimatif pour votre ${String(e.type || 'événement').toLowerCase()}${+e.invites ? ' de ' + e.invites + ' invités' : ''}, préparé d’après ce que vous nous avez indiqué. Un commercial Magnolia va vous contacter très vite pour l’ajuster avec vous : menu, quantités, personnel, boissons.` });
+    const d = await store.get('devis/' + devisId);
+    let lignes = d.lignes || [];
+    if (!articles.length && serveurs) { const h = Math.max(T.personnel?.minHeures || 4, 4); lignes.push({ designation: T.personnel?.label || 'Personnel de service', detail: `${serveurs} pers. × ${h} h`, qte: serveurs * h, unite: 'heure', personnel: true, puCents: T.personnel?.heureCents || 4188, coutCents: require('./devis').achatPersonnelService(c), tva: 20 }); }
+    lignes = SECTIONS.ranger(marquerPersonnel(lignes, c), slug => c.bySlug.get(slug));
+    const sansAdresse = articles.length > 0 && !(km > 0) && !LIVR.horsZone(e.cp);
+    if (sansAdresse) lignes.push({ type: 'titre', note: true, livraisonAVenir: true, designation: 'Frais de livraison : ils seront ajoutés à ce devis dès que vous nous aurez communiqué l’adresse de livraison.' });
+    await store.set('devis/' + devisId, { ...d, lignes, canal: demande.canal, updatedAt: now });
+    const dv = await store.get('devis/' + devisId);
+    const r = [...controleMarge(dv)];
+    if (!(dv.lignes || []).some(l => l.type !== 'titre' && +l.puCents > 0)) r.push('devis vide');
+    if (!isEmail(ct.email)) r.push('e-mail du client invalide');
+    if (r.length) return echec(r);
+    const ttc = totaux(dv).ttcCents;
+    const { lien, ttcCents } = await envoyerDevis(dv, { canaux: ['email', ...(ct.tel ? ['sms'] : [])], ia: true,
+      message: `Merci pour votre demande${e.date ? ' pour le ' + dateFr(e.date) : ''}${+e.invites ? ' (' + e.invites + ' invités)' : ''}. Suite à votre demande, voici votre devis estimatif : ${euros(ttc)} TTC${sansAdresse ? ' (hors frais de livraison, ajoutés dès que nous aurons l’adresse de livraison)' : ''}. Un commercial Magnolia va vous contacter très vite pour l’ajuster avec vous. Vous pouvez déjà le consulter en ligne.` });
+    audit(IA_CTX, 'devis estimatif envoyé (Demander un devis)', 'devis/' + devisId, dv.numero);
+    await libre({ devisAuto: { essaye: now, envoye: true, devisId, numero: dv.numero, ttcCents, raisons: [], conseil: true } });
+    await prevenir(`✨ Devis estimatif ${dv.numero} envoyé par l’IA à ${ct.nom} : à rappeler`, `<p>L’IA a préparé le devis estimatif <b>${esc(dv.numero)}</b> (${euros(ttcCents)} TTC) et l’a envoyé au client, par e-mail${ct.tel ? ' et SMS' : ''}.</p><p><b>${demande.conseil ? 'Le client veut être conseillé : merci' : 'Merci'} de le rappeler</b> pour ajuster son devis.</p><p><a href="${SITE}/admin#/devis/${devisId}">Ouvrir le devis</a> · <a href="${lien}">Voir ce que voit le client</a></p>`,
+      `Magnolia : ${quoi}, devis estimatif ${dv.numero} (${euros(ttcCents)}) envoyé par l'IA à ${ct.nom}, ${e.invites} pers. le ${dateFr(e.date)}. Rappelez le client : ${ct.tel}. Devis :`, lien);
+    return { envoye: true, devisId, numero: dv.numero, ttcCents };
   }
   const BOITE = BM.routes(app, A, { store, cat, brevo, ia, SITE, wrap, sameSite, json, audit, log, express, multer, env, sources: SOURCES, clientParEmail, devisDepuisMail, nomPropre, prenomDe,
     creerClient: (f, nom, canal) => clientDepuisFiche(IA.nettoyerFiche(f, []), nom, canal),

@@ -445,12 +445,50 @@ function avisBloc(c, { temoignagesDabord = false } = {}) {
   <div class="logos"><p class="eyebrow center">Ils nous font confiance</p><div class="marquee" aria-label="Clients"><div class="marquee-t">${[0, 1].map(k => (R.logosClients || []).map(l => logoExiste(l.src) ? `<img src="${esc(l.src)}" alt="${k ? '' : esc(l.nom)}" loading="lazy">` : `<span class="logo-nom"${k ? ' aria-hidden="true"' : ''}>${esc(l.nom)}</span>`).join('')).join('')}</div></div></div></section>`;
 }
 
+/* ---------- « Demander un devis » : pour le client qui veut être conseillé (Jean-Luc, 2026-12-10) ----------
+   À côté de « Composer » sur l'accueil et sur les pages d'arrivée (spécialités, univers), jamais sur Plateaux repas.
+   Le bouton ouvre une fenêtre avec un formulaire court ; la demande arrive dans Demandes de devis (conseil: true),
+   traitée par un commercial, JAMAIS de devis automatique ; la page d'origine est notée (champ pageOrigine). */
+const titreTexteLp = t => String(t || '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
+const BUDGETS_CONSEIL = ['Je ne sais pas encore', 'Moins de 500 €', '500 à 1 000 €', '1 000 à 2 500 €', '2 500 à 5 000 €', '5 000 à 10 000 €', 'Plus de 10 000 €'];
+/* ce que le client souhaite : l'IA s'en sert pour composer le devis estimatif (server/index.js, devisConseil) */
+const ENVIES_CONSEIL = ['Cocktail (pièces salées et sucrées)', 'Buffet', 'Cuisine du monde', 'Repas servi à table', 'Plateaux de fruits de mer', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
+/* cases déjà cochées selon la page d'arrivée */
+function enviesDePage(chemin) {
+  const m = [[/^\/saveurs-du-monde\//, ['Buffet', 'Cuisine du monde']], [/^\/cocktails-buffets/, ['Cocktail (pièces salées et sucrées)', 'Buffet']], [/^\/carte-magnolia/, ['Repas servi à table']], [/^\/grand-large/, ['Plateaux de fruits de mer']],
+    [/^\/animations-salees/, ['Animations culinaires']], [/^\/douceurs/, ['Gâteau et desserts']], [/^\/personnel/, ['Personnel de service']], [/^\/coffrets-plateaux/, ['Cocktail (pièces salées et sucrées)']], [/^\/petits-dejeuners/, ['Buffet']]];
+  return (m.find(([re]) => re.test(chemin || '')) || [0, []])[1];
+}
+const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="btn ${cls} btn-conseil" data-conseil-ouvrir>${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></button>`;
+function conseilModal(c, { page = '', nom = '', evenement = '' } = {}) {
+  const R = c.reglages, tel = (R.telephone || '').replace(/\s/g, '');
+  const evts = R.evenements || [];
+  return `<dialog class="cons" data-conseil aria-labelledby="cons-t"><div class="cons-in">
+  <button type="button" class="cons-x" data-conseil-fermer aria-label="Fermer">×</button>
+  <div class="cons-h"><p class="eyebrow">Être conseillé</p><h2 id="cons-t">Demander un devis</h2><p>Plusieurs prestations, une grande réception, ou simplement envie d’en parler ? Dites-nous ce qui vous ferait plaisir : vous recevez tout de suite un devis estimatif par e-mail, puis un commercial Magnolia vous contacte pour l’ajuster avec vous.</p></div>
+  <form class="card-form cons-f" data-conseil-form novalidate>
+    <div class="f2 cons-2"><label>Prénom<input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2></label><label>Nom<input name="nomFamille" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom">
+    <div class="f2"><label>Téléphone<input type="tel" name="tel" required autocomplete="tel"></label><label>E-mail<input type="email" name="email" required autocomplete="email"></label></div>
+    <div class="f2 cons-2"><label>Type d’événement<select name="evenement">${evts.map(e => `<option${e === evenement ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label>Date<input type="date" name="date" required></label></div>
+    <div class="f2 cons-2"><label>Invités<input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre d’invités"></label><label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015" autocomplete="postal-code"></label></div>
+    <div class="cons-projet"><span class="cons-projet-t">Dites-nous en quelques mots ce que vous souhaitez<button type="button" class="mic cons-mic" data-dictee data-cible="message" aria-label="Dicter ce que vous souhaitez">${icon.mic}<span>Dicter</span></button></span><small>Écrivez ou dictez : c’est ce qui nous sert à préparer votre premier devis estimatif.</small><small class="cons-aide" data-dictee-aide hidden>🎤 Touchez le micro du clavier (en bas, à droite de la barre d’espace), puis parlez.</small><textarea name="message" id="cons-msg" aria-label="Dites-nous en quelques mots ce que vous souhaitez" rows="4" maxlength="3000" placeholder="${esc(nom ? `Ex. : ${nom.toLowerCase().startsWith('buffet') ? 'un ' + nom.toLowerCase() : nom} pour 60 invités, avec des serveurs et les boissons.` : 'Ex. : mariage de 120 invités, cocktail puis buffet, serveurs, DJ et boissons.')}"></textarea></div>
+    <label>Budget<select name="budget">${BUDGETS_CONSEIL.map(b => `<option>${esc(b)}</option>`).join('')}</select></label>
+    <fieldset class="cons-envies"><legend>Ce qui vous ferait plaisir <small class="muted">(plusieurs choix possibles)</small></legend><div>${ENVIES_CONSEIL.map(e => `<label class="cons-env"><input type="checkbox" name="envies" value="${esc(e)}"${enviesDePage(page).includes(e) ? ' checked' : ''}><span>${esc(e)}</span></label>`).join('')}</div></fieldset>
+    <input type="hidden" name="page" value="${esc(page)}"><input type="hidden" name="pageNom" value="${esc(nom)}">
+    <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
+    <input name="site" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <p class="cons-err" data-cons-err role="alert"></p>
+    <button class="btn btn-vert wide" data-send>Recevoir mon devis estimatif</button>
+    <p class="cons-tel">Ou appelez-nous : <a href="tel:${esc(tel)}">${icon.phone}<b>${esc(R.telephone || '')}</b></a></p>
+  </form></div></dialog>`;
+}
+
 function etapes(c) {
   return `<section class="wrap etapes-sec"><div class="etapes-txt"><p class="eyebrow">Devis en quelques minutes</p><h2>Comment commander</h2>
     <ol class="etapes"><li><b>Composez</b><span>Choisissez vos formules et vos plats, avec les prix TTC, les unités et les minimums.</span></li>
     <li><b>Précisez</b><span>Date, nombre d’invités, lieu de livraison : quelques champs suffisent.</span></li>
     <li><b>Validons ensemble</b><span>L’équipe vérifie les disponibilités et le montant, puis vous envoie votre devis à signer en ligne.</span></li></ol>
-    <a class="btn btn-vert" href="/boutique">Composer mon événement</a></div>
+    <div class="row conseil-row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}</div></div>
     <div class="etapes-img">${img(c.reglages.accueil?.photoCommande, 'Cliente qui compose sa commande traiteur en ligne depuis son bureau')}</div></section>`;
 }
 
@@ -476,6 +514,7 @@ function home(c) {
         <div class="pave-u-l">${universListe(c).map(u => `<label><input type="checkbox" name="u" value="${esc(u.slug)}">${img(u.photo, '')}<span>${esc(u.nom)}</span></label>`).join('')}</div></details>
       <button class="btn btn-or">Composer ${icon.arrow}</button>
     </form>
+    <p class="hero-cons"><span>Vous préférez être conseillé ?</span>${btnConseil()}</p>
     <a class="hero-g" href="${esc(R.avisGoogle?.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(R.avisGoogle?.note || '4,9')}/5 sur Google${R.avisGoogle?.nombre ? ` · ${esc(R.avisGoogle.nombre)} avis` : ''}</a>
   </div>
   <div class="hero-dots" aria-hidden="true">${vids.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div>
@@ -513,7 +552,8 @@ ${require('./blog-pages').encart(c)}
   <p>Anniversaire, mariage, fête de famille ou réception professionnelle : cocktails, buffets, spécialités du monde, animations, personnel, matériel, artistes et lieux, réunis dans une seule demande.</p>
   <a class="btn btn-ghost-light" href="/maison">Découvrir la maison</a></div>${img(A.photoMaison, 'L’équipe Magnolia devant un buffet')}</div></section>
 ${avisBloc(c)}
-<section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a><a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>`;
+<section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>
+${conseilModal(c, { page: '/', nom: '' })}`;
   const schema = { '@context': 'https://schema.org', '@type': 'Caterer', '@id': '#magnolia', name: R.nom, telephone: R.telephone, email: R.email, address: { '@type': 'PostalAddress', streetAddress: '15 rue de Norvège', postalCode: '91140', addressLocality: 'Villebon-sur-Yvette', addressCountry: 'FR' }, areaServed: 'Île-de-France', aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.9', reviewCount: 800 } };
   return layout(c, { body, schema, bodyClass: 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
 }
@@ -1346,7 +1386,7 @@ function pageLanding(c, r, x) {
     : img(B.photo, '', '', 'fetchpriority="high"' + bandeauSrcset(B.photo)).replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, x.slug)}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
-    <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
+    <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a>${btnConseil()}<a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
@@ -1360,7 +1400,7 @@ function pageLanding(c, r, x) {
   const E = L.equipe;
   const equipe = E ? `<section class="wrap lp-eq${E.format === 'paysage' ? ' paysage' : ''}"><div class="lp-eq-v">${E.video ? `<video src="${esc(E.video)}" poster="${esc(E.poster)}" muted loop playsinline autoplay preload="metadata" aria-hidden="true" data-autoplay></video>` : img(E.photo, E.titre)}</div>
     <div class="lp-eq-t"><p class="eyebrow">${esc(E.surtitre || '')}</p><h2>${esc(E.titre)}</h2>${E.texte.map(t => `<p>${esc(t)}</p>`).join('')}<ul class="ent-ok">${E.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="row"><a class="btn btn-vert" href="${ancre}">${L.voir || (buffets ? 'Composer mon buffet' : 'Voir nos propositions')}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>` : '';
+    <div class="row"><a class="btn btn-vert" href="${ancre}">${L.voir || (buffets ? 'Composer mon buffet' : 'Voir nos propositions')}</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div></div></section>` : '';
   /* photos Instagram : liste choisie, sinon les premières vraies photos des fiches de la page (une par fiche, sans image d'attente) */
   const instaL = L.insta?.length ? L.insta : liste.map(p => [p.photos?.find(ph => ph?.src && /^\/site\//.test(ph.src) && !/photo-a-venir|\.svg/.test(ph.src))?.src, p.titre]).filter(([s]) => s).filter((v, i, a) => a.findIndex(w => w[0] === v[0]) === i).slice(0, 6);
   const insta = R.instagram && instaL.length >= 3 ? `<section class="wrap lp-ig"><a class="lp-ig-h" href="${esc(R.instagram)}" target="_blank" rel="noopener">${igCouleur('iglp')}<span><b>${esc(igCompte(R.instagram))}</b><small>Nos buffets, nos équipes, vos fêtes : suivez-nous sur Instagram</small></span><span class="btn btn-line">Suivre</span></a>
@@ -1382,7 +1422,8 @@ function pageLanding(c, r, x) {
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
-<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a><a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
+<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>
+${conseilModal(c, { page: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, nom: titreTexteLp(titreX), evenement: L.evenement || '' })}`;
   const SA = x.seoAuto || {}, aLaMain = (v, a, i) => v && v !== a && v !== (L.seoAncien || [])[i]; /* texte tapé dans le back-office : il gagne toujours */
   return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' + (L.mer.classe ? ' ' + L.mer.classe : '') : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
@@ -2747,6 +2788,7 @@ function politiqueCookies(c) {
 }
 
 module.exports = {
+  BUDGETS_CONSEIL, ENVIES_CONSEIL,
   politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,
