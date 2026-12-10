@@ -27,7 +27,7 @@ const SUGGESTIONS_ACCUEIL = [
   { label: 'Coffrets et plateaux à partager', lien: '/coffrets-plateaux' },
   { label: 'Plateau de fruits de mer', lien: '/grand-large' },
   { label: 'DJ', lien: '' },
-  { label: 'Louer des verres', lien: '/boutique?q=verres' },
+  { label: 'Les indispensables', lien: '/indispensables' },
   { label: 'Personnel de service', lien: '/personnel' },
   { label: 'Lieux à privatiser', lien: '/lieux' },
 ];
@@ -1220,6 +1220,14 @@ async function initSousRubriques(store, { log = console } = {}) {
     const nom = x => String(typeof x === 'string' ? x : x?.label || '').trim();
     const sg = (RSb7.accueil?.suggestions || []).map(x => !/^lieu à privatiser$/i.test(nom(x)) ? x : typeof x === 'string' ? 'Lieux à privatiser' : { ...x, label: 'Lieux à privatiser' });
     await store.set('site/reglages', { ...RSb7, accueil: { ...(RSb7.accueil || {}), suggestions: sg }, bullesAccueil7: true });
+  }
+  /* Jean-Luc (2026-12-10) : bulle « Louer des verres » remplacée par « Les indispensables » (location de matériel), même place. Une fois. */
+  const RSb8 = await store.get('site/reglages');
+  if (RSb8 && !RSb8.bullesAccueil8) {
+    const nom = x => String(typeof x === 'string' ? x : x?.label || '').trim();
+    let sg = (RSb8.accueil?.suggestions || []).map(x => /^louer des verres$/i.test(nom(x)) ? { label: 'Les indispensables', lien: '/indispensables' } : x);
+    sg = sg.filter((x, i) => !/^les indispensables$/i.test(nom(x)) || sg.findIndex(y => /^les indispensables$/i.test(nom(y))) === i);
+    await store.set('site/reglages', { ...RSb8, accueil: { ...(RSb8.accueil || {}), suggestions: sg }, bullesAccueil8: true });
   }
   /* prix corrigé par Jean-Luc (2026-11-22) : le brouillon avait repris le prix de « Entrées + plat » (21,90 €). Une fois. */
   const RSc = await store.get('site/reglages');
