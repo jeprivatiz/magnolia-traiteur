@@ -215,6 +215,7 @@ ${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir
     ${aideRech(R)}
     <div class="sugg-lay" data-sugg><p class="eyebrow">Idées de recherche</p>${suggChips(R, '', c)}</div>
     <div class="live" data-live-results></div>
+    ${avecConseil ? rechCons() : /^\/plateaux-repas/.test(path) ? "" : rechCons(false)}
   </div>
 </div>
 <main id="contenu">${body}</main>
@@ -477,6 +478,9 @@ function enviesDePage(chemin) {
   return (m.find(([re]) => re.test(chemin || '')) || [0, []])[1];
 }
 const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="btn ${cls} btn-conseil" data-conseil-ouvrir>${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></button>`;
+/* « Vous ne trouvez pas ? » + Demander un devis : accueil, fenêtre Rechercher, page de résultats (Jean-Luc 2026-12-10) ;
+   sur une page sans la fenêtre (Ma sélection, Plateaux repas…), le bouton mène à l'accueil qui l'ouvre */
+const rechCons = (avec = true) => `<p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${avec ? btnConseil('btn-vert') : `<a class="btn btn-vert btn-conseil" href="/#demander-un-devis">${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></a>`}</p>`;
 function conseilModal(c, { page = '', nom = '', evenement = '' } = {}) {
   const R = c.reglages, tel = (R.telephone || '').replace(/\s/g, '');
   const evts = R.evenements || [];
@@ -558,7 +562,7 @@ ${bandeLogos(c, { lien: true, titre: 'Particuliers et entreprises : ils nous fon
   ${aideRech(R, 'center')}
   <div class="live" data-live-results></div>
   ${suggChips(R, 'center', c)}
-  <p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${btnConseil('btn-vert')}</p>
+  ${rechCons()}
 </section>
 <section class="wrap"><div class="sec-h"><div><p class="eyebrow">Tout pour le plaisir de recevoir</p><h2>Nos univers</h2></div><p>Cocktails, buffets du monde, animations, personnel et lieux : toute la brochure, avec ses prix.</p></div>
   <div class="tiles">${univers(c)}</div></section>
@@ -1797,6 +1801,7 @@ ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" 
   ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${(r?.textesSections || {})[k] ? `<div class="bloc-intro">${String(r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l.replace(/\{mois\}/g, require('./plateaux-repas').moisLibelle()))}</p>`).join('')}</div>` : ''}${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}
   ${!prods.length ? `<div class="empty"><p>Aucune prestation ne correspond à « ${esc(q)} ».</p><p>Appelez-nous au <a href="tel:${esc(c.reglages.telephone)}">${esc(c.reglages.telephone)}</a> : nous trouvons toujours une solution.</p></div>` : ''}
+  ${q ? rechCons().replace('class="rech-cons"', 'class="rech-cons rech-cons-carte"') : ''}
 </section>${apres}`;
   return layout(c, { title: seo?.title || (r && path === '/' + r.slug && r.seoTitre) || titre, description: seo?.description || (r && path === '/' + r.slug && r.seoDescription) || chapo || (path === '/boutique' && !q ? bandeauDe(c, 'boutique').chapo : ''), body, path, scripts, bodyClass: [bodyClass, btq ? 'page-btq' : ''].filter(Boolean).join(' '), image: path === '/boutique' && !q ? bandeauDe(c, 'boutique').photo : photo });
 }
