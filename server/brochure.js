@@ -490,7 +490,7 @@ function html(c, opts = {}) {
   const formulesMonde = (d, L) => {
     const s = sous(d.sous); if (!s || L.length < 2) return;
     if (L.length <= 3) { if (PHOTO_PLEINE[d.sous]) pagePhoto(PHOTO_PLEINE[d.sous][0], PHOTO_PLEINE[d.sous][1]); return; }
-    grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, max: 6,
+    grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, max: 6, cols: L.length === 4 ? 2 : 3 /* 4 formules = 2 × 2, sans trou blanc */,
       bandeauPhoto: BANDEAU_FORMULES[d.sous], classe: 'g-formules g-remplit', items: L.map(p => p.slug) });
   };
   /* « Et aussi » : les fiches d'une rubrique (avec photo) qui ne sont encore sur aucune page de la brochure (ajout du 2026-12-10) */
