@@ -7469,7 +7469,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille prÃ
   app.use(wrap(async (req, res, next) => {
     if (req.method !== 'GET') return next();
     const c = await cat.get();
-    const cible = redirectionPour(c.reglages.redirections, req.path);
+    /* puis les anciennes adresses du site WordPress (server/ancien-site.js), seulement si l'adresse n'existe pas ici */
+    const cible = redirectionPour(c.reglages.redirections, req.path) || require('./ancien-site').cibleAncienSite(req.path, c);
     return cible ? res.redirect(301, cible) : next();
   }));
   app.use(wrap(async (req, res) => res.status(404).send(views.erreur(await cat.get()))));
