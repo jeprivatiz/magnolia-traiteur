@@ -169,7 +169,25 @@
   });
   /* dictée vocale (Chrome, Safari) */
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+  /* iPhone / iPad : la reconnaissance du navigateur y est peu fiable (voir public/js/dictee.js) → on ouvre le clavier sur la case
+     et on montre où est le micro 🎤 du clavier d'Apple */
+  const iosDictee = /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $$('[data-dictee]').forEach(btn => {
+    const cible = btn.dataset.cible && btn.closest('form')?.querySelector(`[name="${btn.dataset.cible}"]`);
+    if (cible) { /* grande case de texte (« Demander un devis », 2026-12-10) : le texte dicté s'ajoute à ce qui est déjà écrit */
+      const aide = btn.closest('form').querySelector('[data-dictee-aide]');
+      btn.addEventListener('click', () => {
+        if (iosDictee || !Reco) { try { cible.focus({ preventScroll: true }); } catch { cible.focus(); } if (aide) aide.hidden = false; return; }
+        const avant = cible.value.trim(), r = new Reco(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = true;
+        btn.classList.add('rec'); btn.querySelector('span') && (btn.querySelector('span').textContent = 'J’écoute… (touchez pour arrêter)');
+        r.onresult = e => { cible.value = [avant, [...e.results].map(x => x[0].transcript).join(' ')].filter(Boolean).join(' '); };
+        r.onend = () => { btn.classList.remove('rec'); btn.querySelector('span') && (btn.querySelector('span').textContent = 'Dicter'); btn._r = null; };
+        r.onerror = () => { try { cible.focus(); } catch { /* */ } };
+        if (btn._r) { btn._r.stop(); return; }
+        btn._r = r; r.start();
+      });
+      return;
+    }
     if (!Reco) { btn.hidden = true; return; }
     btn.addEventListener('click', () => {
       const input = btn.closest('form').querySelector('input');
@@ -1267,7 +1285,7 @@
         selPage.hidden = true;
         const done = $('[data-done]');
         done.hidden = false;
-        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
+        done.innerHTML = `<div class="merci"><p class="eyebrow">${r.devisEnvoye ? 'Devis envoyé' : 'Demande envoyée'}</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">${r.devisEnvoye ? `Votre devis est prêt : il vient de partir à <b>${esc(f.email)}</b>. Vous pouvez le consulter en ligne dès maintenant.</p><p>Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p>` : `Votre demande <b>${esc(r.ref)}</b> est bien reçue. ${r.devisEstimatif ? `Votre <b>devis estimatif</b> arrive par e-mail dans quelques minutes ; un commercial Magnolia vous contactera ensuite pour l’ajuster avec vous.` : 'L’équipe vérifie les disponibilités et vous envoie votre devis très vite, par e-mail.'}</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><a class="btn btn-vert" href="${esc(r.espace)}">${r.devisEnvoye ? 'Voir mon devis' : 'Suivre ma demande'}</a><a class="lnk" href="/">Retour à l’accueil</a></p></div>`;
         done.scrollIntoView({ block: 'start' });
         /* même message en fenêtre au milieu de l'écran, pour qu'on le voie tout de suite (Jean-Luc, 2026-12-08) */
         $('.mixte')?.remove();
@@ -1328,6 +1346,38 @@
         annForm.innerHTML = `<div class="merci ent-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. Votre devis arrive en quelques minutes. Surtout, n’hésitez pas à nous contacter pour tout renseignement complémentaire.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p><p class="row"><a class="btn btn-vert" href="${esc(r.espace || '/espace-client')}">Suivre ma demande</a><a class="lnk" href="#univers">Continuer à découvrir nos idées</a></p></div>`;
         annForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = txt; }
+    });
+  }
+  /* « Demander un devis » (Jean-Luc 2026-12-10) : à côté de « Composer », pour le client qui veut être conseillé.
+     Fenêtre avec formulaire court → POST /api/demandes conseil: true → Demandes de devis, traitée par un commercial. */
+  const consDlg = $('[data-conseil]'), consForm = consDlg && $('[data-conseil-form]', consDlg);
+  if (consDlg && consForm) {
+    const cd = consForm.querySelector('[name=date]'); if (cd) cd.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const remplir = () => { try { const c0 = store.get('mg_contact') || {}; for (const k of ['nom', 'email', 'tel', 'cp']) if (c0[k] && consForm[k] && !consForm[k].value) consForm[k].value = c0[k]; nomVersCases(consForm); } catch { /* */ } };
+    const ouvrir = () => {
+      remplir();
+      /* reprend la date, le nombre d'invités et l'événement déjà choisis dans le pavé de l'accueil */
+      const pv = $('[data-pave]');
+      if (pv && consForm.date) { if (pv.date?.value && !consForm.date.value) consForm.date.value = pv.date.value; if (pv.invites?.value && !consForm.invites.value) consForm.invites.value = pv.invites.value; if (pv.evt?.value) consForm.evenement.value = pv.evt.value; }
+      if (typeof consDlg.showModal === 'function') consDlg.showModal(); else consDlg.setAttribute('open', '');
+      document.documentElement.classList.add('cons-ouvert');
+    };
+    const fermer = () => { if (consDlg.open) { if (consDlg.close) consDlg.close(); else consDlg.removeAttribute('open'); } document.documentElement.classList.remove('cons-ouvert'); };
+    document.addEventListener('click', e => { if (e.target.closest?.('[data-conseil-ouvrir]')) { e.preventDefault(); ouvrir(); } else if (e.target.closest?.('[data-conseil-fermer]')) fermer(); });
+    consDlg.addEventListener('click', e => { if (e.target === consDlg) fermer(); }); /* clic à côté de la fenêtre */
+    consDlg.addEventListener('close', () => document.documentElement.classList.remove('cons-ouvert'));
+    if (location.hash === '#demander-un-devis') ouvrir();
+    consForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!consForm.checkValidity()) { consForm.reportValidity(); return; }
+      const btn = $('[data-send]', consForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
+      const f = Object.fromEntries(new FormData(consForm)); { const m = $('[data-cons-err]', consForm); if (m) m.textContent = ''; }
+      try { const c0 = store.get('mg_contact') || {}; store.set('mg_contact', { ...c0, nom: f.nom, email: f.email, tel: f.tel, cp: f.cp || c0.cp }); } catch { /* */ }
+      try {
+        const r = await post('/api/demandes', { ...f, envies: new FormData(consForm).getAll('envies'), conseil: true, lignes: [] });
+        conversion('demande', r.ref);
+        consForm.innerHTML = `<div class="merci cons-merci"><p class="eyebrow">Demande envoyée</p><h2>Merci ${esc(r.prenom || f.prenom || prenomDe(f.nom))} !</h2><p class="lead">Votre demande <b>${esc(r.ref)}</b> est bien reçue. ${r.devisEstimatif ? `Votre <b>devis estimatif</b> arrive par e-mail à <b>${esc(f.email)}</b> dans quelques minutes. Un commercial Magnolia vous contactera ensuite au <b>${esc(f.tel)}</b> pour l’ajuster avec vous.</p>` : `Un commercial Magnolia vous contacte très vite au <b>${esc(f.tel)}</b> pour préparer votre devis avec vous.</p><p>Un e-mail de confirmation vient de partir à <b>${esc(f.email)}</b>.</p>`}<p class="row"><button type="button" class="btn btn-vert" data-conseil-fermer>Continuer ma visite</button></p></div>`;
+      } catch (err) { const m = $('[data-cons-err]', consForm); if (m) m.textContent = err.message; else toast(err.message); btn.disabled = false; btn.textContent = txt; } /* le toast resterait caché derrière la fenêtre */
     });
   }
   const avisForm = $('[data-avis]');

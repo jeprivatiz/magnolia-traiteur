@@ -3049,3 +3049,57 @@ html:has(body.page-btq) { background: #eef0f1; }
   .ls-tous h2::after { content: ""; display: block; width: 46px; height: 2px; background: var(--or); margin: 12px auto 0; }
   .ls-tous p:last-child { margin: 0; color: var(--gris); line-height: 1.55; }
 }
+
+/* ---------- « Demander un devis » : bouton à côté de Composer + fenêtre du formulaire court (Jean-Luc, 2026-12-10) ---------- */
+.btn-conseil svg { width: 17px; height: 17px; }
+.hero-cons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 16px auto 0; color: rgba(255, 255, 255, .92); font-size: .95rem; }
+.hero-cons .btn { min-height: 44px; background: rgba(0, 0, 0, .22); border-color: rgba(255, 255, 255, .75); }
+.hero-cons .btn:hover { background: #fff; color: #1d3b2f; }
+.conseil-row { margin-top: 6px; }
+.cons { border: 0; padding: 0; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border-radius: calc(var(--rayon) + 6px); background: var(--creme); color: var(--encre, #1b211e); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); overflow: auto; overscroll-behavior: contain; }
+.cons::backdrop { background: rgba(15, 28, 22, .62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.cons[open] { animation: consIn .25s ease-out; }
+@keyframes consIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.cons-in { position: relative; padding: clamp(20px, 3.5vw, 34px); }
+.cons-h { padding-right: 36px; }
+.cons-h h2 { font-size: clamp(1.7rem, 3.4vw, 2.2rem); margin-bottom: .3em; color: var(--vert); }
+.cons-h p:last-child { margin: 0; color: #4b524e; font-size: .95rem; }
+.cons-x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; color: var(--vert); font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.cons-f.card-form { padding: 0; background: none; }
+.cons-f input, .cons-f select, .cons-f textarea { background: #fff; border: 1px solid #d9cfbd; }
+.cons-f .btn.wide { margin-top: 16px; }
+.cons-err { color: #a2312b; font-weight: 500; margin: 10px 0 0; min-height: 0; }
+.cons-err:empty { display: none; }
+.cons-tel { text-align: center; margin: 12px 0 0; font-size: .92rem; }
+.cons-tel a { display: inline-flex; align-items: center; gap: 6px; color: var(--vert); }
+.cons-tel svg { width: 16px; height: 16px; }
+.cons-merci h2 { color: var(--vert); }
+html.cons-ouvert { overflow: hidden; }
+@media (max-width: 640px) {
+  .cons { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
+  .cons-in { padding: 18px 16px 28px; }
+  .cons .f2.cons-2 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hero-cons { font-size: .88rem; margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .cons[open] { animation: none; } }
+.cons-envies { border: 0; padding: 0; margin: 14px 0 0; }
+.cons-envies legend { font-size: .88rem; font-weight: 500; padding: 0; margin-bottom: 8px; }
+.cons-envies > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.cons-f .cons-env { display: inline-flex; margin: 0; cursor: pointer; }
+.cons-env input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cons-env span { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid #d9cfbd; background: #fff; font-size: .85rem; font-weight: 400; transition: background .15s, color .15s; }
+.cons-env input:checked + span { background: var(--vert); border-color: var(--vert); color: #fff; }
+.cons-env input:checked + span::before { content: '✓ '; }
+.cons-env input:focus-visible + span { outline: 2px solid var(--or); outline-offset: 2px; }
+.cons-f .cons-projet { font-weight: 600; color: var(--vert); font-size: .95rem; }
+.cons-projet small { display: block; font-weight: 400; color: #6b716d; font-size: .82rem; margin-top: 2px; }
+.cons-projet textarea { border: 2px solid var(--or) !important; }
+.cons-projet-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cons-mic { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--or); background: #fff; color: var(--vert); border-radius: 999px; padding: 6px 14px; font: 500 .85rem var(--sans); cursor: pointer; }
+.cons-mic svg { width: 18px; height: 18px; }
+.cons-mic.rec { background: #a2312b; border-color: #a2312b; color: #fff; animation: consRec 1.2s ease-in-out infinite; }
+@keyframes consRec { 50% { box-shadow: 0 0 0 6px rgba(162, 49, 43, .2); } }
+.cons-projet small.cons-aide { color: #8a6a1e; font-weight: 500; background: #fbf6e8; border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+.cons-f .cons-projet { display: block; margin-top: 14px; }
+.cons-projet textarea { margin-top: 6px; width: 100%; border-radius: 10px; }
+.cons-projet small.cons-aide[hidden] { display: none; }
