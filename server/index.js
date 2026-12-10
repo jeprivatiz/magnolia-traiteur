@@ -6683,13 +6683,18 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* « ✨ Cocher d'après la composition » d'un plateau acheté (Jean-Luc, 2026-12-08) : allergènes probables, à vérifier */
   A.post('/metro/allergenes-proposes', sameSite, json, peut('produits'), wrap(async (req, res) => {
-    res.json({ allergenes: require('./allergenes').allergenesTexte(String(req.body?.nom || '').slice(0, 200), String(req.body?.composition || '').slice(0, 4000)) });
+    const b = req.body || {};
+    res.json({ allergenes: PM.allergenesRecette({ nom: String(b.nom || '').slice(0, 200), composition: String(b.composition || '').slice(0, 4000), type: b.type, famille: b.famille }) });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
     let n = 0;
     if (Array.isArray(b.plateaux)) {
-      const nouv = PM.netteListe(b.plateaux), ch = PM.changementsPrix(await metroListe(), nouv, { at, par: qui });
+      const avantL = await metroListe(), nouv = PM.netteListe(b.plateaux), ch = PM.changementsPrix(avantL, nouv, { at, par: qui });
+      /* un onglet ouvert avant le remplissage automatique des allergènes renvoie des cases vides : on garde ceux proposés,
+         sauf si la personne a touché aux cases de ce produit (alTouche, envoyé par le back-office) */
+      const touche = new Set(b.plateaux.filter(x => x?.alTouche).map(x => x.id)), avantM = new Map(avantL.map(x => [x.id, x]));
+      for (const x of nouv) { const a = avantM.get(x.id); if (!(x.allergenes || []).length && !x.sansAllergene && !touche.has(x.id) && a?.allergenesAuto && (a.allergenes || []).length) { x.allergenes = a.allergenes; x.allergenesAuto = true; } }
       await store.set('metro/plateaux', { plateaux: nouv, majLe: at, majPar: qui, sucres1: at }); n++;
       if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
     }
@@ -7162,6 +7167,22 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (fiches.length) cat.invalidate?.();
       console.log(`[demarrage] Allergènes des plateaux : ${r.remplis.length} plateaux achetés cochés (${r.vides.length} vides), ${fiches.length} fiches du catalogue`);
     } catch (e) { console.error('[demarrage] allergènes des plateaux', e); }
+  }
+
+  /* allergènes de tous les produits (Jean-Luc, 2026-12-10 : « renseigne-moi tous les allergènes des produits des plateaux et des
+     salades ») : une seule fois, chaque produit encore vide reçoit ceux de sa composition, sinon de la recette habituelle, « à vérifier » ;
+     un produit déjà coché (ou « aucun des 14 ») n'est jamais touché */
+  if (!(await store.get('_migr/plateauxAllergenes2'))) {
+    try {
+      const d = await store.get('metro/plateaux'), at = new Date().toISOString(); let r = { remplis: [], vides: [] };
+      if (d?.plateaux) {
+        r = PM.remplirAllergenesTous(d.plateaux);
+        if (r.remplis.length) await store.set('metro/plateaux', { ...d, plateaux: r.liste });
+        await store.set('metro/allergenesReprise', { at, recette: true, remplis: r.remplis, vides: r.vides });
+      }
+      await store.set('_migr/plateauxAllergenes2', { at, remplis: r.remplis.length, vides: r.vides.length });
+      console.log(`[demarrage] Allergènes de tous les plateaux : ${r.remplis.length} produits remplis, ${r.vides.length} sans allergène reconnu`);
+    } catch (e) { console.error('[demarrage] allergènes de tous les plateaux', e); }
   }
 
   /* rubriques Salades / Autres produits de Gestion des plateaux (Jean-Luc, 2026-12-10) : une seule fois, les références restées
