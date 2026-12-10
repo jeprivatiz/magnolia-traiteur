@@ -3142,3 +3142,4 @@ html.cons-ouvert { overflow: hidden; }
 /* accueil : « Demander un devis » sous les bulles de recherche (Jean-Luc 2026-12-10) */
 .rech-cons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin: 22px auto 0; text-align: center; color: var(--ink-2, #4a4a44); }
 .rech-cons span { font-weight: 500; }
+.rech-cons-carte { background: #fffdf8; border: 1px solid #e8dcc4; border-radius: 16px; padding: 18px 20px; max-width: 760px; box-shadow: 0 6px 20px rgba(0,0,0,.06); }
