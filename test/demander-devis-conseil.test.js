@@ -26,6 +26,7 @@ test('Demander un devis : bouton, fenêtre et demande de conseil', async () => {
     const antil = await page('/saveurs-du-monde/buffet-antillais');
     assert.match(antil, /name="page" value="\/saveurs-du-monde\/buffet-antillais"/);
     /* jamais sur Plateaux repas */
+    assert.match(await page('/'), /class="rech-cons"><span>Vous ne trouvez pas ?[^<]*<\/span><button[^>]*data-conseil-ouvrir/, 'sous les bulles de recherche de l’accueil');
     assert.ok(!(await page('/plateaux-repas')).includes('data-conseil-ouvrir'), 'pas sur Plateaux repas');
     assert.ok(!(await page('/ma-selection')).includes('data-conseil-ouvrir'), 'pas sur Ma sélection');
 
