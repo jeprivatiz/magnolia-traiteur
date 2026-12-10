@@ -1632,7 +1632,10 @@ async function createApp(opts = {}) {
        sans sélection, toujours traité par un commercial (jamais de devis automatique), page d'origine notée */
     const conseil = !ent && !anniv && (b.conseil === true || b.conseil === '1');
     if (conseil && s(b.site, 10)) return res.json({ ok: true, ref: '' });
-    if (conseil && !s(b.tel, 30)) return res.status(400).json({ error: 'Merci d’indiquer votre téléphone : un conseiller vous rappelle.' });
+    if (conseil) { /* cases obligatoires de « Demander un devis » (Jean-Luc 2026-12-10) */
+      const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités']].filter(x => x[0]).map(x => x[1]);
+      if (manque.length) return res.status(400).json({ error: 'Merci d’indiquer ' + (manque.length > 1 ? manque.slice(0, -1).join(', ') + ' et ' + manque.at(-1) : manque[0]) + '.' });
+    }
     const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
     const enviesC = conseil ? (Array.isArray(b.envies) ? b.envies : [b.envies]).filter(x => views.ENVIES_CONSEIL.includes(x)) : [];
     const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
