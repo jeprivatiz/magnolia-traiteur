@@ -5365,3 +5365,21 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .pm-lt tr.pm-grp td .muted { color: rgba(255, 255, 255, .8); }
 .pm-lt tr.pm-grp td .btn.ghost { background: #fff; color: #1f3b2f; border-color: #fff; }
 .pm-lt tr.pm-grp .pm-q { color: #1f2a24; }
+
+/* Reportage photo : historique (Jean-Luc, 2026-12-10) : une ligne par reportage, photographe · lieu · date · heure ; clic = les photos */
+.rp-hl { display: grid; gap: 6px; }
+.rp-hh, .rp-hr { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(150px, 1.6fr) minmax(130px, 1fr) 80px 70px; gap: 12px; align-items: center; padding: 10px 14px; }
+.rp-hh { padding-block: 0 2px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #6b6b6b); }
+.rp-hr { border-radius: 12px; background: color-mix(in srgb, var(--doux) 40%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 18%, var(--ligne)); text-decoration: none; color: inherit; }
+.rp-hr:hover, .rp-hr:focus-visible { border-color: color-mix(in srgb, var(--or) 55%, var(--ligne)); background: color-mix(in srgb, var(--doux) 70%, var(--carte)); }
+.rp-hp { font-weight: 700; }
+.rp-hr > span { min-width: 0; overflow-wrap: anywhere; }
+.rp-hgo { text-align: right; font-weight: 700; color: var(--vert); white-space: nowrap; }
+@media (max-width: 700px) {
+  .rp-hh { display: none; }
+  .rp-hr { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .rp-hp { grid-column: 1; } .rp-hgo { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .rp-hlieu, .rp-hd { grid-column: 1; font-size: .9rem; }
+  .rp-hh2 { grid-column: 1; font-size: .9rem; }
+}
+.rp-cours .rp-hr { border-color: color-mix(in srgb, var(--vert) 35%, var(--ligne)); background: color-mix(in srgb, var(--vert) 7%, var(--carte)); }

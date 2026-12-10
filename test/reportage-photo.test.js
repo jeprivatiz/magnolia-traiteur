@@ -60,6 +60,18 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     L = (await chef('/api/admin/photo-prestation')).j.liste;
     assert.equal(L[0].lieu, 'Péniche'); assert.equal(L[0].bilan.recues, 1);
 
+    /* historique (Jean-Luc, 2026-12-10) : heure = celle de la 1re photo (heure de Paris) ; en cours / terminé ; le plus récent en haut */
+    const hParis = new Date().toLocaleTimeString('fr-FR', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ').replace(/ h 00$/, ' h').replace(/^0/, '');
+    assert.equal(L[0].heure, hParis); assert.equal(L[0].enCours, true); assert.equal(L[0].personne.nom, 'Romain GOUJON');
+    const vieux = await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { client: 'Ancien', date: '2025-06-01', lieu: 'Château', debut: '11 h' } });
+    const futur = await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { client: 'Futur', date: '2099-01-01', lieu: 'Loft' } });
+    L = (await chef('/api/admin/photo-prestation')).j.liste;
+    const de = x => L.find(y => y.devisId === x);
+    assert.equal(de(vieux.j.id).enCours, false, 'événement passé = historique'); assert.equal(de(vieux.j.id).heure, '11 h', 'sans photo : début prévu');
+    assert.equal(de(futur.j.id).enCours, true, 'à venir = en cours');
+    assert.deepEqual(L.map(x => x.client), ['Futur', 'Sophie MARTIN', 'Ancien']);
+    await chef('/api/admin/photo-prestation/' + vieux.j.id, { method: 'DELETE' }); await chef('/api/admin/photo-prestation/' + futur.j.id, { method: 'DELETE' });
+
     /* un reportage lié à un bon ne s'efface pas d'ici ; celui-ci oui (les photos restent dans la Médiathèque) */
     await store.set('photoPresta/dv1', { devisId: 'dv1', photos: {} });
     assert.equal((await chef('/api/admin/photo-prestation/dv1', { method: 'DELETE' })).status, 404);
