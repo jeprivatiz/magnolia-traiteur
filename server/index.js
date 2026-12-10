@@ -7219,6 +7219,19 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store)) | (await BTS.phraseBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
   /* Cocktail Signature Magnolia, 20 pièces avec cassolette (Jean-Luc, 2026-12-09) : server/cocktail-signature.js */
+  /* Grand Cocktail Magnolia : vraie photo de réception en tête de la fiche (Jean-Luc, 2026-12-10 : le plateau de studio fait « photo IA »), une fois */
+  try {
+    if (!(await store.get('_migr/grandCocktailPhoto1'))) {
+      const p = await store.get('produits/grand-cocktail-magnolia');
+      if (p) {
+        const src = BROCHURE.PHOTO_GRAND_COCKTAIL;
+        const photos = [{ src, alt: 'Canapés sur planches lors d’une réception Magnolia' }, ...(p.photos || []).filter(x => (x?.src || x) !== src)];
+        await store.set('produits/grand-cocktail-magnolia', { ...p, photos, updatedAt: new Date().toISOString() });
+        cat.invalidate?.();
+      }
+      await store.set('_migr/grandCocktailPhoto1', { at: new Date().toISOString() });
+    }
+  } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
   /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
      sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */
