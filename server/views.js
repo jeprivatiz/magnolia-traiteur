@@ -422,8 +422,12 @@ function univers(c) {
   const vAnniv = videoAccueil('anniversaire', null);
   const anniv = vAnniv ? `<a class="tile" href="/anniversaire">${vAnniv}<span class="tile-t"><b>Votre anniversaire</b><small>Tout pour fêter votre anniversaire</small></span></a>` : '';
   const iAnniv = anniv ? (i => i < 0 ? rubs.length : i)(rubs.findIndex(r => r.slug === 'indispensables')) : -1;
-  return rubs.map((r, i) => (i === iAnniv ? anniv : '') + (r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile" href="${rubHref(r)}">
-    ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`)).join('') + (iAnniv === rubs.length ? anniv : '')
+  /* photo du plateau sushi (soja au milieu) en vignette de Coffrets et plateaux à partager, animée : lent zoom vers le soja puis
+     visite des cases, en boucle (Jean-Luc 2026-12-10) ; elle remplace la vidéo « coffrets » de la vignette. Classe posée d'après le fichier :
+     une autre photo choisie au back-office rend la vignette d'avant (vidéo ou photo fixe) */
+  const kb = r => /plateau-sushi-vignette/.test(r.photoAccueil || '') ? ' kb-sushi' : '';
+  return rubs.map((r, i) => (i === iAnniv ? anniv : '') + (r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile${kb(r)}" href="${rubHref(r)}">
+    ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : kb(r) ? img(r.photoAccueil, '') : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`)).join('') + (iAnniv === rubs.length ? anniv : '')
     + (rubs.some(r => r.slug === 'lieux') ? '' : lieux);
 }
 

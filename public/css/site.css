@@ -3143,3 +3143,14 @@ html.cons-ouvert { overflow: hidden; }
 .rech-cons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin: 22px auto 0; text-align: center; color: var(--ink-2, #4a4a44); }
 .rech-cons span { font-weight: 500; }
 .rech-cons-carte { background: #fffdf8; border: 1px solid #e8dcc4; border-radius: 16px; padding: 18px 20px; max-width: 760px; box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+/* vignette Coffrets et plateaux à partager : le plateau sushi s'anime (Jean-Luc 2026-12-10) ; zoom lent vers le soja au centre,
+   puis les nigiris saumon et thon, puis la case des saumons en bas à droite, et retour au plateau entier ; 18 s en boucle */
+.tile.kb-sushi img { animation: kbSushi 18s ease-in-out infinite; transform-origin: 50% 50%; will-change: transform; }
+@keyframes kbSushi {
+  0%, 6% { transform: scale(1.14) translate(0, 0) rotate(0); }
+  28% { transform: scale(1.45) translate(0, -2%) rotate(-1.5deg); }
+  50% { transform: scale(1.5) translate(4%, 14%) rotate(0); }
+  72% { transform: scale(1.45) translate(-14%, -6%) rotate(1.5deg); }
+  94%, 100% { transform: scale(1.14) translate(0, 0) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) { .tile.kb-sushi img { animation: none; } }
