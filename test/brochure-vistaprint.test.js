@@ -22,6 +22,7 @@ test('brochure : nouveautés, ordre par prix, pages par 4 pour Vistaprint', asyn
     const c = await app.locals.catalogue.get();
     assert.match(c.bySlug.get('grand-cocktail-magnolia').photos[0].src, /pexels-photo-36933442/, 'vraie photo en tête du Grand Cocktail');
     assert.match(h, /pexels-photo-36933442/, 'et dans la brochure');
+    assert.ok(!c.produits.some(p => JSON.stringify(p.photos || []).includes('canapes-evasion')), 'plus de plateau de studio « photo IA » sur les fiches');
     const pv = await (await fetch(base + '/brochure?impression&vistaprint&base=https://exemple.fr')).text();
     assert.equal((pv.match(/class="pg /g) || []).length % 4, 0, 'multiple de 4 pages pour une brochure agrafée');
   } finally { srv.close(); }
