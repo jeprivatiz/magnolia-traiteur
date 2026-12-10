@@ -1057,6 +1057,7 @@ async function createApp(opts = {}) {
   await require('./coffrets-photos').initBonbons79(store);
   await require('./coffrets-photos').initFromagesAop(store); // plateau de 5 fromages AOP 58 €, bonbons hors coffrets (2026-12-10)
   await require('./mini-bar-bonbons').initMiniBarBonbons(store); // mini bar à bonbons : petit chariot, 4 photos, 180 € TTC (2026-12-10)
+  await require('./mini-bar-bonbons').initMiniBarBonbons90(store); // mini bar à 90 € TTC, achat 60 € TTC, 2 kg de bonbons (2026-12-10)
   await require('./landings-rubriques').init(store); // Coffrets et plateaux à partager, Animations salées et sucrées en pages d'arrivée (2026-12-05)
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
