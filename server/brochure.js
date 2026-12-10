@@ -402,12 +402,14 @@ function html(c, opts = {}) {
 <ul class="couv-chiffres"><li><b>${esc(note)}/5</b><span>note Google</span></li><li><b>800</b><span>prestations par an</span></li><li><b>7 j/7</b><span>livraison sur Paris et toute l’Île-de-France</span></li></ul>
 <div class="couv-qr">${qr('accueil', 'l', '')}<p><b>Tous nos prix sont en ligne</b>Scannez ou cliquez les QR codes de cette brochure : ils ouvrent la page du site, avec les photos, le prix à jour et la commande.<a href="${esc(telHref)}">${esc(tel)}</a></p></div></div></section>`);
 
+  /* Photos détourées sur fond blanc pour la brochure (Jean-Luc, 2026-12-10) */
+  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-bernard-blanc.webp' };
   /* 2. édito + équipe + mode d'emploi */
   const equipe = (R.equipe || []).filter(e => e && e.photo).slice(0, 4); /* toute l'équipe de La maison, Stéphanie et Liam compris (Jean-Luc, 2026-12-10) */
   ajoute(n => `<section class="pg edito" id="p${n}"><div class="pg-in">
 <p class="eyebrow">Magnolia Traiteur</p><h2>Votre événement, de A à Z.</h2>
 <p class="lead">Le goût de recevoir, l’art de vous réunir. Anniversaire, mariage, fête de famille, séminaire, salon ou soirée d’entreprise : depuis Villebon-sur-Yvette, nous imaginons, cuisinons, livrons et servons vos réceptions, avec une seule demande et un seul interlocuteur du début à la fin.</p>
-<div class="edito-eq">${equipe.map(e => `<figure>${photo(e.photo, e.nom)}<figcaption><b>${esc(e.nom)}</b>${esc(e.role || '')}</figcaption></figure>`).join('')}
+<div class="edito-eq">${equipe.map(e => `<figure>${photo(EQUIPE_FOND_BLANC[e.nom] || e.photo, e.nom)}<figcaption><b>${esc(e.nom)}</b>${esc(e.role || '')}</figcaption></figure>`).join('')}
 <div class="edito-mot"><p>« Nous mettons tout notre savoir-faire au service de votre réception : des saveurs généreuses, des idées pour surprendre vos invités, et une équipe qui s’occupe de tout pour que vous profitiez pleinement de votre événement. »</p><p class="sig">L’équipe Magnolia</p></div></div>
 <h3 class="titre-or">Comment utiliser cette brochure</h3>
 <ol class="etapes"><li><b>1</b><span><strong>Choisissez</strong>Feuilletez nos univers : cocktails, buffets du monde, animations, boissons, personnel, location et lieux.</span></li>
