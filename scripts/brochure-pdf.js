@@ -3,8 +3,14 @@
    node scripts/brochure-pdf.js <adresse du site> [adresse des QR codes] [fichier PDF]
    ex. node scripts/brochure-pdf.js https://magnolia-traiteur-production.up.railway.app
    Il faut Playwright (npm i --no-save playwright && npx playwright install chromium) ; le site lui-même n'en dépend pas.
-   Le script signale les pages dont un texte dépasse de son cadre. */
+   Le script signale les pages dont un texte dépasse de son cadre.
+   Option --vistaprint (Jean-Luc, 2026-12-10 : impression en brochure agrafée A4 chez Vistaprint) : en plus du PDF léger,
+   fabrique seulement <fichier>-vistaprint.pdf (pas le PDF léger du site) : fond perdu 3 mm (216 × 303 mm, coupe A4 au centre), textes à plus de 5 mm de la coupe,
+   CMJN FOGRA39, photos à 300 ppp, textes vectorisés (Vistaprint refuse les polices Type 3), pages complétées à un multiple de 4. */
 const path = require('path');
+
+const VISTAPRINT = process.argv.includes('--vistaprint');
+process.argv = process.argv.filter(a => a !== '--vistaprint');
 
 (async () => {
   const site = String(process.argv[2] || 'http://localhost:3000').replace(/\/+$/, '');
@@ -13,7 +19,7 @@ const path = require('path');
   const { chromium } = require('playwright');
   const nav = await chromium.launch();
   const page = await nav.newPage({ viewport: { width: 1000, height: 1400 } });
-  const url = `${site}/brochure?impression&base=${encodeURIComponent(base)}`;
+  const url = `${site}/brochure?impression${VISTAPRINT ? '&vistaprint' : ''}&base=${encodeURIComponent(base)}`;
   const r = await page.goto(url, { waitUntil: 'networkidle', timeout: 180000 });
   if (!r || !r.ok()) throw new Error('Page /brochure introuvable : ' + (r && r.status()));
   await page.evaluate(() => document.fonts.ready);
@@ -33,11 +39,30 @@ const path = require('path');
     const sansPhoto = [...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute('src'));
     return { out, sansPhoto, pages: document.querySelectorAll('.pg').length };
   });
+  /* papier : le pied de page remonte (à plus de 5 mm de la coupe une fois le fond perdu ajouté), les liens « Envoyer » ne servent à rien */
+  if (VISTAPRINT) await page.addStyleTag({ content: '.pg-f{bottom:11.5mm!important}.couv-env,.pf-env{display:none!important}' });
   const brut = sortie.replace(/\.pdf$/, '') + '-brut.pdf';
   await page.pdf({ path: brut, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
   await nav.close();
   /* photos ramenées à 150 dpi (Ghostscript) : un PDF léger à envoyer par e-mail, les liens des QR codes restent cliquables */
   const fs = require('fs'), { execFileSync } = require('child_process');
+  if (VISTAPRINT) {
+    /* A4 agrandi de 216/210 (= 2,86 %) et centré sur 216 × 303 mm : le fond va jusqu'au bord du fond perdu */
+    const icc = ['/usr/share/color/icc/colord/FOGRA39L_coated.icc'].find(f => fs.existsSync(f));
+    const pt = mm => (mm * 72 / 25.4).toFixed(3), k = 216 / 210, dy = -(297 * k - 303) / 2;
+    const vp = sortie.replace(/\.pdf$/, '') + '-vistaprint.pdf';
+    execFileSync('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6', '-dPDFSETTINGS=/prepress',
+      '-dFIXEDMEDIA', '-dDEVICEWIDTHPOINTS=' + pt(216), '-dDEVICEHEIGHTPOINTS=' + pt(303), '-dNoOutputFonts',
+      '-dDownsampleColorImages=true', '-dColorImageResolution=300', '-dColorImageDownsampleThreshold=1.2', '-dColorImageDownsampleType=/Bicubic', '-dAutoFilterColorImages=false', '-dColorImageFilter=/DCTEncode', '-dJPEGQ=92',
+      '-sColorConversionStrategy=CMYK', '-sProcessColorModel=DeviceCMYK', ...(icc ? ['-sOutputICCProfile=' + icc] : []),
+      '-sOutputFile=' + vp, '-c', `<</BeginPage{0 ${pt(dy)} translate ${k.toFixed(6)} dup scale}>> setpagedevice`, '-f', brut]);
+    console.log(`Vistaprint : ${(fs.statSync(vp).size / 1048576).toFixed(1)} Mo → ${vp}${icc ? '' : ' (profil FOGRA39 absent : CMJN générique)'}`);
+    fs.unlinkSync(brut);
+    console.log(`${soucis.pages} pages`);
+    for (const s of soucis.out) console.log('⚠ ' + s);
+    for (const s of soucis.sansPhoto) console.log('⚠ photo non chargée : ' + s);
+    return;
+  }
   try {
     execFileSync('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6', '-dPDFSETTINGS=/ebook',
       '-dDownsampleColorImages=true', '-dColorImageResolution=150', '-dColorImageDownsampleType=/Bicubic', '-dAutoFilterColorImages=false', '-dColorImageFilter=/DCTEncode', '-dJPEGQ=82',
