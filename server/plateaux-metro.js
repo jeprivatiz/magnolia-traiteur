@@ -141,6 +141,51 @@ function preRemplirAllergenes(liste = []) {
   return { liste: L, remplis, vides };
 }
 
+/* recette habituelle (Jean-Luc, 2026-12-10 : « renseigne tous les allergènes des produits des plateaux et des salades ») :
+   quand ni le nom ni la composition ne disent assez, on ajoute les allergènes de la recette classique de ce genre de produit.
+   Règle de prudence : dans le doute, on coche ; tout reste « à vérifier » (allergenesAuto). */
+const RECETTES = [
+  [/\b(canape|canapes|toast|toasts|blini|blinis|club|clubs|sandwich|sandwichs|wrap|wraps|pain surprise|navette|navettes|bagel|bagels|croque|burger|burgers|pain bagnat|tartine|tartines|bruschetta|focaccia)\b/, ['Gluten', 'Œufs', 'Lait', 'Moutarde']],
+  [/\b(verrine|verrines)\b/, ['Œufs', 'Lait']],
+  [/\b(cake|cakes)\b/, ['Gluten', 'Œufs', 'Lait']],
+  [/\b(quiche|quiches|tarte|tartes|tartelette|tartelettes|pissaladiere|feuillete|feuilletes|feuilletee|millefeuille|millefeuilles|mille.feuille|mille.feuilles|bouchee|bouchees|vol.au.vent|gougere|gougeres|chou|choux)\b/, ['Gluten', 'Œufs', 'Lait']],
+  [/\b(salade|salades|taboule|coleslaw|crudites)\b(?!.*\bfruits?\b)/, ['Moutarde', 'Sulfites']],
+  [/\b(taboule|boulgour|boulghour|semoule|couscous|orzo|pates|penne|coquillettes|farfalle|fusilli|torsades)\b/, ['Gluten']],
+  [/\b(pommes de terre|piemontaise|coleslaw|cesar|caesar|oeuf|oeufs|mimosa)\b/, ['Œufs', 'Moutarde']],
+  [/\b(cesar|caesar)\b/, ['Gluten', 'Lait', 'Poissons']],
+  [/\b(charcuterie|charcuteries|saucisson|chorizo|jambon|terrine|terrines|pate en croute|rillettes)\b/, ['Sulfites']],
+  [/\b(pate en croute)\b/, ['Gluten', 'Œufs']],
+  [/\b(fromage|fromages|chevre|feta|mozza|mozzarella|burrata|comte|brie|camembert|roquefort)\b/, ['Lait']],
+  [/\b(petits? fours?|mignardise|mignardises|macaron|macarons|entremets|patisserie|patisseries|financier|financiers|moelleux|brownie|brownies|eclair|eclairs|douceur|douceurs|dessert|desserts|sucre|sucres)\b/, ['Gluten', 'Œufs', 'Lait', 'Fruits à coque']],
+];
+const FAMILLE_RECETTE = { plateau: ['Gluten', 'Œufs', 'Lait', 'Moutarde'], pieces: ['Gluten', 'Œufs', 'Lait'], salade: ['Moutarde', 'Sulfites'], cake: ['Gluten', 'Œufs', 'Lait'], verrine: ['Œufs', 'Lait'], quiche: ['Gluten', 'Œufs', 'Lait'], charcuterie: ['Sulfites', 'Lait'], pain: ['Gluten'], dessert: ['Gluten', 'Œufs', 'Lait', 'Fruits à coque'] };
+const netAl = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
+function allergenesRecette(x) {
+  const t = netAl([x?.nom, x?.composition].filter(Boolean).join(' · '));
+  const v = new Set(AL.allergenesTexte(x?.nom, x?.composition));
+  let vu = false;
+  for (const [re, L] of RECETTES) if (re.test(t)) { vu = true; L.forEach(a => v.add(a)); }
+  if (!vu && !String(x?.composition || '').trim() && !/\bfruits?\b/.test(t)) {
+    const f = familleDe(x), base = f === 'plateau' && typeDe(x) === 'sucre' ? FAMILLE_RECETTE.dessert : FAMILLE_RECETTE[f];
+    (base || []).forEach(a => v.add(a));
+  }
+  if (/\bsalades? de fruits\b/.test(t)) v.delete('Moutarde'); /* pas de vinaigrette dans une salade de fruits */
+  return AL.ORDRE.filter(a => v.has(a));
+}
+/* une seule fois : chaque produit sans allergène (ni « aucun des 14 ») reçoit ceux de sa composition, sinon de la recette habituelle ;
+   on ne touche JAMAIS un produit déjà coché */
+function remplirAllergenesTous(liste = []) {
+  const remplis = [], vides = [];
+  const L = (liste || []).map(x => {
+    if ((x.allergenes || []).length || x.sansAllergene || x.archive) return x;
+    const a = allergenesRecette(x);
+    if (!a.length) { vides.push(x.nom); return x; }
+    remplis.push(`${x.nom} (${a.join(', ')})`);
+    return { ...x, allergenes: a, allergenesAuto: true };
+  });
+  return { liste: L, remplis, vides };
+}
+
 const rid = () => 'p' + Math.random().toString(36).slice(2, 9);
 /* composition d'un plateau (Jean-Luc, 2026-12-04 : « en cas de rupture de stock, trouver des pièces similaires ») : texte libre, une pièce par ligne */
 const composition = v => String(v ?? '').replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[\t ]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, 4000);
@@ -279,4 +324,4 @@ function choixAnimations(choix = {}, grilles = {}) {
 const piecesTexte = f => { if (!f?.retenu) return ''; const n = v => v.toLocaleString('fr-FR'); return `${n(f.retenu)} pièces : ${n(f.salees)} salées + ${n(f.sucrees)} sucrées${f.reduction ? ` (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes, au lieu de ${n(f.normal)})` : ''}`; };
 /* colonne « Quantité à préparer » (Jean-Luc, 2026-12-09) : le total et la répartition ; la remise de quantité part dans la remarque */
 const piecesQte = f => { if (!f?.retenu) return null; const n = v => v.toLocaleString('fr-FR'); return { lignes: [`${n(f.retenu)} pièces`, `${n(f.salees)} salées`, `${n(f.sucrees)} sucrées`], remise: f.reduction ? `Quantité réduite de ${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes (${n(f.retenu)} pièces au lieu de ${n(f.normal)}).` : '' }; };
-module.exports = { piecesQte, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { allergenesRecette, remplirAllergenesTous, piecesQte, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };

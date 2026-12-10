@@ -5349,3 +5349,19 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (max-width: 640px) { .pm-lt tr[data-i] { background: #fff; border: 1px solid #ddd3bd; border-radius: 14px; padding: 10px; margin: 10px 0; } }
 .pm-ca > .pm-compo { background: transparent; border: 0; padding: 0; box-shadow: none; min-height: 0; display: block; }
 @media (max-width: 640px) { .pm-ca { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .pm-ca > .pm-compo { margin-top: 0; } .pm-ca > .pm-compo[open] { flex: 1 1 100%; } }
+/* Gestion des plateaux : fond beige derrière les bulles blanches, comme Suivi client (Jean-Luc, 2026-12-10 : « blanc sur blanc,
+   on a encore l'impression d'un truc mélangé ») ; bord gauche doré sur chaque produit, bandeau vert pour chaque rubrique */
+.table:has(> .pm-lt) { background: #e8e1d2; border-radius: 16px; padding: 4px 14px 10px; }
+.pm-lt thead th { background: transparent; border: 0; }
+.pm-lt tr[data-i] > td { box-shadow: 0 1px 2px rgba(31, 59, 47, .06); }
+@media (min-width: 641px) {
+  .pm-lt tr[data-i] > td { border-color: #e2d8c4; }
+  .pm-lt tr[data-i] > td:first-child { border-left: 5px solid #b08a4f; }
+  .pm-lt tr[data-i]:hover > td { border-color: #cdb48a; }
+  .pm-lt tr[data-i]:hover > td:first-child { border-left-color: #b08a4f; }
+}
+@media (max-width: 640px) { .pm-lt tr[data-i] { border-left: 5px solid #b08a4f; } }
+.pm-lt tr.pm-grp td { background: var(--bo-green, #2f5d46); color: #fff; }
+.pm-lt tr.pm-grp td .muted { color: rgba(255, 255, 255, .8); }
+.pm-lt tr.pm-grp td .btn.ghost { background: #fff; color: #1f3b2f; border-color: #fff; }
+.pm-lt tr.pm-grp .pm-q { color: #1f2a24; }
