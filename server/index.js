@@ -58,6 +58,7 @@ const ROUT = require('./routage-alertes');
 const GA = require('./gestion-alertes');
 
 const ROOT = path.join(__dirname, '..');
+const DISQUE = require('./disque');
 const PUBLIC = path.join(ROOT, 'public');
 
 function loadDotEnv(file = path.join(ROOT, '.env')) {
@@ -128,6 +129,15 @@ async function createApp(opts = {}) {
   PC.configurer({ cle: env.STRIPE_SECRET_KEY, site: SITE }); /* paiement par carte au montant exact (server/paiement-carte.js) */
   const uploadDir = path.resolve(env.UPLOAD_DIR || path.join(ROOT, 'var', 'uploads'));
   fs.mkdirSync(uploadDir, { recursive: true });
+  if (!env.DB_HOST) { const n = DISQUE.nettoyerTmpDemarrage(path.dirname(path.resolve(env.DB_FILE || path.join(ROOT, 'var', 'db.json')))); if (n) log.warn?.(`[disque] ${n} fichier(s) temporaire(s) de la base effacé(s) au démarrage`); }
+  /* disque plein : l'équipe est prévenue par e-mail/SMS, au plus une fois toutes les 6 h */
+  let disqueAlerteLe = 0;
+  const alerteDisquePlein = () => {
+    if (Date.now() - disqueAlerteLe < 6 * 3600e3) return; disqueAlerteLe = Date.now();
+    const p = DISQUE.alerte(DISQUE.place(uploadDir));
+    const txt = `Le disque du serveur Magnolia est ${p?.plein ? 'plein' : 'presque plein'}${p ? ` (${DISQUE.taille(p.libre)} libres sur ${DISQUE.taille(p.total)})` : ''}. Back-office › Outils › Espace disque.`;
+    Promise.resolve().then(() => alerterEquipe('⚠ Disque du serveur presque plein', `<p>${txt}</p>`, txt)).catch(e => log.warn?.('[disque] alerte', e.message));
+  };
 
   /* ---------- comptes de l'équipe ---------- */
   async function findUserByEmail(email) {
@@ -5195,11 +5205,30 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const f = req.file; if (!f) return res.status(400).json({ error: 'Aucun fichier.' });
     const ext = EXT[f.mimetype]; if (!ext) return res.status(415).json({ error: 'Format non pris en charge (JPG, PNG, WebP, MP4, MOV, PDF).' });
     const nom = slugify(path.parse(f.originalname || 'photo').name).slice(0, 40) + '-' + rid(5).toLowerCase().replace(/[^a-z0-9]/g, '') + '.' + ext;
-    fs.writeFileSync(path.join(uploadDir, nom), f.buffer);
+    /* place libre vérifiée avant d'écrire : un envoi ne doit jamais prendre la place dont la base a besoin (2026-12-10) */
+    const pl = DISQUE.place(uploadDir);
+    if (pl && pl.libre < f.size + DISQUE.MARGE_ENVOI) { alerteDisquePlein(); return res.status(507).json({ error: DISQUE.MSG_PLEIN, disquePlein: true }); }
+    try { fs.writeFileSync(path.join(uploadDir, nom), f.buffer); } catch (e) { try { fs.unlinkSync(path.join(uploadDir, nom)); } catch { /* */ } throw e; }
     await store.set('_assets/' + nom.replace(/\./g, '_'), { nom, type: f.mimetype, octets: f.size, at: new Date().toISOString(), par: req.ctx.name });
     audit(req.ctx, 'fichier envoyé', '/media/' + nom);
     res.json({ ok: true, url: '/media/' + nom });
   }));
+  /* Outils › Espace disque (2026-12-10) : ce qui occupe le volume du serveur et nettoyage sans perte */
+  const dossiersDisque = () => {
+    const racine = path.dirname(uploadDir), prive = path.resolve(env.PRIVATE_DIR || path.join(racine, 'prive'));
+    return { racine, uploadDir, boiteDir: path.join(prive, 'boite'), tarifsDir: path.join(prive, 'tarifs'), dbDir: path.dirname(path.resolve(env.DB_FILE || path.join(ROOT, 'var', 'db.json'))) };
+  };
+  const codeDisque = () => ['server/views.js', 'server/cartes.js', 'public/css/site.css', 'public/js/site.js'].map(f => path.join(ROOT, f));
+  A.get('/actions/disque', peut('admin'), wrap(async (req, res) => {
+    const e = await DISQUE.etat({ store, dirs: dossiersDisque(), codeFiles: codeDisque() }); delete e._jetables;
+    res.json({ ...e, baseErreur: store.erreur || null });
+  }));
+  A.post('/actions/disque/nettoyer', sameSite, peut('admin'), wrap(async (req, res) => {
+    const r = await DISQUE.nettoyer({ store, dirs: dossiersDisque(), codeFiles: codeDisque() });
+    audit(req.ctx, 'espace disque nettoyé', '', `${r.n} fichier(s), ${DISQUE.taille(r.octets)} libérés`);
+    res.json({ ok: true, ...r, place: DISQUE.alerte(DISQUE.place(uploadDir)) });
+  }));
+  A.get('/actions/disque/alerte', (req, res) => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); res.json(a && (a.juste || store.erreur) ? { ...a, baseErreur: !!store.erreur } : { ok: true }); });
   A.get('/actions/bandeaux-defaut', (req, res) => res.json(views.BANDEAUX_DEFAUT));
   /* vidéos d'origine des vignettes de l'accueil (posées dans le code) : montrées au back-office quand aucune vidéo n'a été envoyée */
   A.get('/actions/videos-accueil', (req, res) => res.json(Object.fromEntries(Object.entries(views.VIDEOS_ACCUEIL).filter(([, n]) => fs.existsSync(path.join(ROOT, 'public', 'site', 'v', 'accueil', n + '.mp4'))).map(([k, n]) => [k, `/site/v/accueil/${n}.mp4`]))));
@@ -7570,6 +7599,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
     log.error?.('[erreur]', err);
     /* pour l'équipe connectée, la cause exacte est montrée : on peut la transmettre et corriger vite */
+    if (req.path.startsWith('/api') && DISQUE.estPlein(err)) { alerteDisquePlein(); return res.status(507).json({ error: DISQUE.MSG_PLEIN, disquePlein: true }); }
     if (req.path.startsWith('/api')) return res.status(err.status && err.status < 500 ? err.status : 500).json({ error: 'Erreur du serveur. Réessayez.' + (req.ctx && (req.ctx.role === 'manager' || req.ctx.role === 'collab' || req.ctx.stockSeul) ? ` (détail : ${String(err.message || err).slice(0, 200)} · ${req.method} ${req.path})` : '') });
     res.status(500).send('<p style="font-family:sans-serif;padding:2em">Une erreur est survenue. Réessayez dans un instant, ou appelez le 07 63 66 98 92.</p>');
   });
@@ -7587,6 +7617,9 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
+    /* espace disque surveillé toutes les 30 min : équipe prévenue avant que le volume soit plein (2026-12-10) */
+    const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
+    setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();
     setTimeout(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 90e3).unref();
     setInterval(() => rappelBlog().catch(e => log.error?.('[rappel blog]', e)), 15 * 6e4).unref();
     setTimeout(() => RMK.tour().catch(e => log.error?.('[remarketing]', e)), 120e3).unref();
