@@ -7205,7 +7205,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./africain-formules').gammeBuffetAfricain(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets africains', e); }
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
   try { if (await require('./paella-vegetarienne').creerPaellaVegetarienne(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] paëlla végétarienne', e); }
-  try { if (await require('./cocktail-vegane').creerCocktailVegane(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] cocktail végane', e); }
+  /* Menus manquants du PDF de Jean-Luc (2026-12-10) : 9 cocktails créés, 2 fiches végétariennes complétées, cocktail végane
+     14 pièces remplacé par le 15 pièces (supprimé comme au back-office) : server/menus-pdf.js */
+  try { if (await require('./menus-pdf').menusPdf(store, async id => { const p = await store.get('produits/' + id); await store.set('_produitsSupprimes/' + id, { id, at: new Date().toISOString(), par: 'Menus manquants (PDF du 2026-12-10)', lot: 'menusPdf1', titre: p?.titre || '' }); produitsSupprimes.add(id); await store.delete('produits/' + id); })) cat.invalidate?.(); } catch (e) { console.error('[demarrage] menus du PDF', e); }
   try { { const SL = require('./sushi-love'); if ((await SL.sushiLove(store)) | (await SL.sushiGourmet(store)) | (await SL.photoSushiLove(store)) | (await SL.photoSushiGourmet(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] plateau Sushi Love', e); }
   /* 4 photos de Jean-Luc dans la galerie du Menu Élégance (2026-12-08) : server/menu-elegance-photos.js */
   try { if (await require('./menu-elegance-photos').photosMenuElegance(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos du Menu Élégance', e); }
@@ -7601,6 +7603,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     if (p && p.statut !== 'masque') return next();
     res.redirect(301, '/indispensables');
   }));
+  /* Cocktail végane 14 pièces remplacé par le 15 pièces (Jean-Luc, 2026-12-10) : l'ancienne adresse mène au nouveau */
+  app.get('/:rub/cocktail-vegane-14-pieces', (req, res) => res.redirect(301, '/traiteur-vegetarien-vegan/cocktail-vegane-15-pieces'));
   app.get('/:rub/:slug', page((c, req, res, next) => {
     const ru = c.rubriques.find(x => x.slug === req.params.rub && (x.statut !== 'masque' || apercu(req)));
     if (ru && views.sousVisibles(ru).length) {

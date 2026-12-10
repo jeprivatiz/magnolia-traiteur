@@ -17,7 +17,7 @@ const { pays: PAYS_CARTE, points: POINTS_CARTE } = require('./cartes.json');
 const PAGES_SITE = { accueil: '/', lieux: '/lieux', contact: '/contact', 'zone-de-livraison': '/zone-de-livraison', 'comment-commander': '/comment-commander', temoignages: '/temoignages', avis: '/temoignages', 'blog-entreprises': '/blog?type=entreprises', 'blog-maison': '/blog?type=maison', envoyer: '/envoyer-la-brochure', maison: '/maison', boutique: '/boutique', 'ma-selection': '/ma-selection' };
 
 /* fiches remplacées exprès par une page entière (pas de bandeau « n'est plus proposé ») */
-const DEPLACES = { 'materiel-traiteur': '/indispensables' };
+const DEPLACES = { 'materiel-traiteur': '/indispensables', 'cocktail-vegane-14-pieces': '/traiteur-vegetarien-vegan/cocktail-vegane-15-pieces' };
 
 /* adresse réelle d'une clé de QR code. Un QR code ne tombe jamais dans le vide (Jean-Luc, 2026-12-10) :
    fiche visible → sa page ; fiche renommée → sa page (mémoire des adresses, server/qr-memoire.js) ;
@@ -330,7 +330,7 @@ const GRILLES = {
   menus: { eyebrow: 'La carte Magnolia', titre: 'Nos menus servis à table', intro: 'Quatre menus servis à l’assiette, de l’esprit bistrot au grand repas à la française : un menu pour toute la table, dès 10 personnes.',
     cle: 'carte-magnolia', cols: 2, prix: true, bandeau: true, classe: 'g-remplit', items: ['menu-bistrot', 'menu-gourmet', 'menu-prestige', 'menu-excellence'] },
   vegetarien: { eyebrow: 'Végétarien & végane', titre: 'Nos cocktails et buffets végétariens', intro: 'Sans viande ni poisson, et même 100 % végétal : des formules complètes pour que tous vos invités se régalent. Et plus de cent recettes végétariennes à l’unité, dans toutes nos spécialités du monde.',
-    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, bandeauPhoto: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=2400' /* buffet de légumes colorés (Pexels 32121345) */, classe: 'g-remplit', items: ['cocktail-vegane-14-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
+    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, bandeauPhoto: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=2400' /* buffet de légumes colorés (Pexels 32121345) */, classe: 'g-remplit', items: ['cocktail-vegane-15-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
   plateauxRepas: { eyebrow: 'Au bureau', titre: 'Nos plateaux repas', intro: 'Le déjeuner de vos équipes, livré au bureau. Quelques exemples de notre carte, qui change régulièrement : scannez le QR code pour voir tous les plateaux du moment.',
     cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-riviera', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-panier-de-bambou', 'plateau-repas-palais-de-jaipur', 'plateau-fruits-de-mer-pour-2'] },
   petitsDej: { eyebrow: 'Pour bien commencer la journée', titre: 'Nos petits-déjeuners', intro: ['Réunions matinales, séminaires, journées de formation ou accueil de vos invités : le petit-déjeuner donne le ton de toute la journée. Nous livrons des buffets gourmands et soignés, dressés pour être servis dès l’arrivée de vos convives, à partir de 20 personnes.',
