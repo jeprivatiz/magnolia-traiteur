@@ -2104,6 +2104,8 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
    Le bouton doré reprend le bouton du bandeau (« Voir nos buffets », « Choisir mes plateaux »…, sinon « Mon devis »). */
 (() => {
   if (document.querySelector('[data-lpp-barre]')) return;
+  /* pas sur Plateaux repas : barre retirée de cette page par Jean-Luc le 2026-12-01 (bulles Retour / Partager seulement) */
+  if (document.body.classList.contains('page-livr') || document.querySelector('[data-zp]') || /^\/plateaux-repas\/?$/.test(location.pathname)) return;
   const cta = document.querySelector('.phero .land-cta');
   const or = cta && cta.querySelector('.btn-or');
   const tel = cta && cta.querySelector('a[href^="tel:"]');
