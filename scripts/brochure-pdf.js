@@ -51,11 +51,18 @@ process.argv = process.argv.filter(a => a !== '--vistaprint');
     const icc = ['/usr/share/color/icc/colord/FOGRA39L_coated.icc'].find(f => fs.existsSync(f));
     const pt = mm => (mm * 72 / 25.4).toFixed(3), k = 216 / 210, dy = -(297 * k - 303) / 2;
     const vp = sortie.replace(/\.pdf$/, '') + '-vistaprint.pdf';
-    execFileSync('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6', '-dPDFSETTINGS=/prepress',
+    const args = (safer, avecIcc) => ['-dNOPAUSE', '-dBATCH', ...(safer ? ['-dSAFER'] : []), '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6', '-dPDFSETTINGS=/prepress',
       '-dFIXEDMEDIA', '-dDEVICEWIDTHPOINTS=' + pt(216), '-dDEVICEHEIGHTPOINTS=' + pt(303), '-dNoOutputFonts',
       '-dDownsampleColorImages=true', '-dColorImageResolution=300', '-dColorImageDownsampleThreshold=1.2', '-dColorImageDownsampleType=/Bicubic', '-dAutoFilterColorImages=false', '-dColorImageFilter=/DCTEncode', '-dJPEGQ=92',
-      '-sColorConversionStrategy=CMYK', '-sProcessColorModel=DeviceCMYK', ...(icc ? ['-sOutputICCProfile=' + icc] : []),
-      '-sOutputFile=' + vp, '-c', `<</BeginPage{0 ${pt(dy)} translate ${k.toFixed(6)} dup scale}>> setpagedevice`, '-f', brut]);
+      '-sColorConversionStrategy=CMYK', '-sProcessColorModel=DeviceCMYK', ...(icc && avecIcc ? ['-sOutputICCProfile=' + icc] : []),
+      '-sOutputFile=' + vp, '-c', `<</BeginPage{0 ${pt(dy)} translate ${k.toFixed(6)} dup scale}>> setpagedevice`, '-f', brut];
+    /* Ghostscript change selon la machine : si une option est refusée, on réessaie sans -dSAFER, puis sans profil (CMJN générique) */
+    let fait = false;
+    for (const [safer, avecIcc] of [[true, true], [false, true], [false, false]]) {
+      try { execFileSync('gs', args(safer, avecIcc), { stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 64 << 20 }); fait = true; if (!avecIcc && icc) console.log('⚠ profil FOGRA39 refusé : CMJN générique'); break; }
+      catch (e) { console.log(`⚠ Ghostscript (safer=${safer}, icc=${avecIcc}) : ${String(e.stderr || e.message).trim().split('\n').slice(-6).join(' | ')}`); }
+    }
+    if (!fait) throw new Error('Ghostscript : PDF Vistaprint impossible');
     console.log(`Vistaprint : ${(fs.statSync(vp).size / 1048576).toFixed(1)} Mo → ${vp}${icc ? '' : ' (profil FOGRA39 absent : CMJN générique)'}`);
     fs.unlinkSync(brut);
     console.log(`${soucis.pages} pages`);
