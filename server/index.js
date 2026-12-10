@@ -7164,6 +7164,17 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     } catch (e) { console.error('[demarrage] allergènes des plateaux', e); }
   }
 
+  /* rubriques Salades / Autres produits de Gestion des plateaux (Jean-Luc, 2026-12-10) : une seule fois, les références restées
+     « Plateau » dont le nom dit salade, verrine, cake ou quiche passent dans leur famille ; la liste déroulante permet de corriger */
+  if (!(await store.get('_migr/plateauxRubriques1'))) {
+    try {
+      const d = await store.get('metro/plateaux'); let r = { ranges: [] };
+      if (d?.plateaux) { r = PM.rangerFamilles(d.plateaux); if (r.ranges.length) await store.set('metro/plateaux', { ...d, plateaux: r.liste }); }
+      await store.set('_migr/plateauxRubriques1', { at: new Date().toISOString(), ranges: r.ranges });
+      console.log(`[demarrage] Rubriques des plateaux : ${r.ranges.length} référence(s) rangée(s)`, r.ranges.map(x => x.nom + ' → ' + x.famille).join(', '));
+    } catch (e) { console.error('[demarrage] rubriques des plateaux', e); }
+  }
+
   /* prix déjà tapés avant l'historique (Jean-Luc, 2026-12-04 : « qui a mis le prix des plateaux ») : une ligne par prix, avec la
      personne et la date du dernier enregistrement de la liste (le détail plus ancien n'était pas gardé) */
   if (!(await store.get('_migr/historiquePrix1'))) {

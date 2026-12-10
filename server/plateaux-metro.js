@@ -76,19 +76,36 @@ const FOURNISSEURS = ['Metro', 'DS Distribution', 'Gourmanding', 'Transgourmet',
 /* familles de références (Jean-Luc, 2026-12-08 : « ajouter ou relier les références des salades de toutes sortes, cakes, quiches,
    buffets, plateaux et autres composants de chaque menu ») : la liste des plateaux devient la liste de TOUS les composants des menus ;
    « pièces » = portions par unité achetée ou préparée (un saladier de 10 portions, un cake de 12 tranches…) */
-const FAMILLES = [['plateau', '🧺 Plateau'], ['salade', '🥗 Salade'], ['cake', '🍞 Cake'], ['quiche', '🥧 Quiche / tarte salée'], ['pieces', '🍢 Pièces cocktail'], ['charcuterie', '🧀 Charcuterie / fromage'], ['buffet', '🍽 Buffet / plat'], ['pain', '🥖 Pain'], ['dessert', '🍰 Dessert'], ['autre', '📦 Autre']];
+const FAMILLES = [['plateau', '🧺 Plateau'], ['salade', '🥗 Salade'], ['cake', '🍞 Cake'], ['verrine', '🍸 Verrine'], ['quiche', '🥧 Quiche / tarte salée'], ['pieces', '🍢 Pièces cocktail'], ['charcuterie', '🧀 Charcuterie / fromage'], ['buffet', '🍽 Buffet / plat'], ['pain', '🥖 Pain'], ['dessert', '🍰 Dessert'], ['autre', '📦 Autre']];
 const FAM_IDS = FAMILLES.map(f => f[0]);
-const familleDe = x => {
-  if (FAM_IDS.includes(x?.famille)) return x.famille;
-  const n = String(x?.nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const familleDe = x => FAM_IDS.includes(x?.famille) ? x.famille : familleParNom(x?.nom);
+const familleParNom = nom => {
+  const n = String(nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/\bsalade|taboul|coleslaw/.test(n)) return 'salade';
   if (/\bcakes?\b/.test(n)) return 'cake';
+  if (/verrine/.test(n)) return 'verrine';
   if (/quiche|tarte salee|pissaladiere|feuillete/.test(n)) return 'quiche';
   if (/charcut|fromage|jambon/.test(n)) return 'charcuterie';
   if (/\bpain\b|baguette|focaccia/.test(n) && !/surprise/.test(n)) return 'pain';
   if (/\bbuffet\b/.test(n)) return 'buffet';
   return 'plateau';
 };
+/* rubriques de la liste (Jean-Luc, 2026-12-10 : « une rubrique où on pourrait afficher que les salades » et « autres produits, les
+   verrines, les cakes et tous les autres ») : plateaux et pièces cocktail restent rangés en salé / sucré, la famille décide du reste */
+const RUBRIQUES_LISTE = [['sale', 'Plateaux salés'], ['sucre', 'Plateaux sucrés'], ['salade', 'Salades'], ['autre', 'Autres produits']];
+const rubriqueDe = x => { const f = familleDe(x); return f === 'salade' ? 'salade' : f === 'plateau' || f === 'pieces' ? typeDe(x) : 'autre'; };
+/* rangement unique des références existantes restées « Plateau » alors que leur nom dit salade, verrine, cake, quiche… */
+function rangerFamilles(L) {
+  const ranges = [];
+  const liste = (L || []).map(x => {
+    if (x?.famille && x.famille !== 'plateau') return x;
+    const f = familleParNom(x?.nom);
+    if (!['salade', 'verrine', 'cake', 'quiche'].includes(f)) return x;
+    ranges.push({ nom: x.nom, famille: f });
+    return { ...x, famille: f };
+  });
+  return { liste, ranges };
+}
 /* Petit cocktail Magnolia : 18 pièces = 14 salées (canapés, mini clubs, mini wraps, pain surprise) + 4 sucrées */
 const SALEES_DEPART = { 'petit-cocktail-magnolia': 14 };
 const FORMULES_DEPART = { 'petit-cocktail-magnolia': [['saveurs-regions', 4], ['saveurs-vegetariennes', 3], ['mini-wraps', 3], ['mini-clubs', 2], ['pain-surprise', 2], ['petits-fours', 4]] };
@@ -262,4 +279,4 @@ function choixAnimations(choix = {}, grilles = {}) {
 const piecesTexte = f => { if (!f?.retenu) return ''; const n = v => v.toLocaleString('fr-FR'); return `${n(f.retenu)} pièces : ${n(f.salees)} salées + ${n(f.sucrees)} sucrées${f.reduction ? ` (−${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes, au lieu de ${n(f.normal)})` : ''}`; };
 /* colonne « Quantité à préparer » (Jean-Luc, 2026-12-09) : le total et la répartition ; la remise de quantité part dans la remarque */
 const piecesQte = f => { if (!f?.retenu) return null; const n = v => v.toLocaleString('fr-FR'); return { lignes: [`${n(f.retenu)} pièces`, `${n(f.salees)} salées`, `${n(f.sucrees)} sucrées`], remise: f.reduction ? `Quantité réduite de ${Math.round(f.reduction * 100)} % à partir de ${REDUC_SEUIL} personnes (${n(f.retenu)} pièces au lieu de ${n(f.normal)}).` : '' }; };
-module.exports = { piecesQte, FAMILLES, familleDe, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
+module.exports = { piecesQte, FAMILLES, familleDe, familleParNom, RUBRIQUES_LISTE, rubriqueDe, rangerFamilles, choixAnimations, allergenesDe, allergenesFormule, preRemplirAllergenes, piecesTexte, changementsPrix, TYPES, typeDe, DEPART_SUCRES, REDUC_SEUIL, REDUC, reduction, FOURNISSEURS, offreRetenue, meilleure, prixPiece, estFormule, piecesDuProduit, listeDepart, depart, netteListe, nette, grille, parPersonne, ventiler, pourBon, docHtml, CSS_DOC };
