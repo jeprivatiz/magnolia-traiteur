@@ -7219,6 +7219,24 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./petit-dejeuner-base').petitDejBase(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petit-déjeuner de base', e); }
   try { const BTS = require('./buffet-tout-sucre'); if ((await BTS.creerBuffetToutSucre(store)) | (await BTS.animateurBuffetToutSucre(store)) | (await BTS.videoBuffetToutSucre(store)) | (await BTS.completerBuffetToutSucre(store)) | (await BTS.dernierBuffetToutSucre(store)) | (await BTS.douceursBuffetToutSucre(store)) | (await BTS.phraseBuffetToutSucre(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffet tout sucré', e); }
   /* Cocktail Signature Magnolia, 20 pièces avec cassolette (Jean-Luc, 2026-12-09) : server/cocktail-signature.js */
+  /* Plateau de canapés de studio (« fait photo IA », Jean-Luc 2026-12-10) remplacé partout dans les données par la vraie photo de réception, une fois */
+  try {
+    if (!(await store.get('_migr/canapesEvasionPartout1'))) {
+      const VIEUX = '/site/c/cocktail7-photos/canapes-evasion.webp.webp', NEUF = BROCHURE.PHOTO_GRAND_COCKTAIL;
+      let n = 0;
+      for (const col of ['produits', 'rubriques', 'blog', 'pages']) {
+        for (const d of await store.list(col)) {
+          const txt = JSON.stringify(d.data || {}); if (!txt.includes(VIEUX)) continue;
+          const x = JSON.parse(txt.split(VIEUX).join(NEUF));
+          if (Array.isArray(x.photos)) { const vus = new Set(); x.photos = x.photos.filter(p => { const k = p?.src || p; if (vus.has(k)) return false; vus.add(k); return true; }); }
+          await store.set(col + '/' + d.id, x); n++;
+        }
+      }
+      for (const k of ['site/reglages', 'site/medias']) { const v = await store.get(k); const txt = v && JSON.stringify(v); if (txt && txt.includes(VIEUX)) { await store.set(k, JSON.parse(txt.split(VIEUX).join(NEUF))); n++; } }
+      await store.set('_migr/canapesEvasionPartout1', { at: new Date().toISOString(), n });
+      if (n) cat.invalidate?.();
+    }
+  } catch (e) { console.error('[demarrage] photo canapés partout', e); }
   /* Grand Cocktail Magnolia : vraie photo de réception en tête de la fiche (Jean-Luc, 2026-12-10 : le plateau de studio fait « photo IA »), une fois */
   try {
     if (!(await store.get('_migr/grandCocktailPhoto1'))) {

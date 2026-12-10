@@ -44,7 +44,7 @@ const PHOTOS_CASSOLETTES = [
 ];
 const PHOTOS = [
   ...PHOTOS_CASSOLETTES,
-  { src: '/site/c/cocktail7-photos/canapes-evasion.webp.webp', alt: 'Plateau de canapés de réception variés' },
+  { src: 'https://images.pexels.com/photos/36933442/pexels-photo-36933442.jpeg?auto=compress&cs=tinysrgb&w=2400', alt: 'Plateau de canapés de réception variés' },
   { src: '/site/c/brochure/mini-brochettes-plateau.webp', alt: 'Mini-brochettes de saumon servies sur ardoise' },
   { src: '/site/c/coffrets/plateau-mini-wraps.webp', alt: 'Mini-wraps garnis sur planche en bois' },
   { src: '/site/c/coffrets/mini-clubs-buffet-olives-vertes.webp', alt: 'Mini-clubs sandwichs et olives vertes' },
