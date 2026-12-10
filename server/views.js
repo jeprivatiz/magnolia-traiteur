@@ -126,8 +126,11 @@ const altMedias = (html, noms) => !noms || !Object.keys(noms).length ? html : ht
 });
 /* pages désactivées au back-office (server/pages-site.js) : leurs liens sont retirés de toutes les pages */
 function layout(...args) { return require('./pages-site').retirerLiens(args[0], insecables(altMedias(layoutBrut(...args), args[0]?.medias?.noms))); }
-function layoutBrut(c, { title, description = '', body, path = '/', schema = null, bodyClass = '', image = '', head = '', scripts = '', partage = '' }) {
+function layoutBrut(c, { title, description = '', body, path = '/', schema = null, bodyClass = '', image = '', head = '', scripts = '', partage = '', conseil = {} }) {
   const R = c.reglages;
+  /* « Demander un devis » sur presque toutes les pages (Jean-Luc 2026-12-10) : en haut de l'écran (ordinateur) et dans le menu (téléphone),
+     jamais sur Plateaux repas, Ma sélection, l'espace client ni la page d'un devis */
+  const avecConseil = conseil !== false && !/^\/(plateaux-repas|ma-selection|espace-client|devis|desinscription|r\/|b\/)/.test(path);
   /* un titre Google qui porte déjà la marque (« … | Magnolia Traiteur ») n'est pas doublé */
   const fullTitle = title ? (/\|\s*Magnolia\b/i.test(title) ? title : `${title} · ${R.nom || 'Magnolia Traiteur'}`) : `${R.nom || 'Magnolia Traiteur'} · Traiteur événementiel`;
   const site = (process.env.SITE_URL || 'https://www.magnoliatraiteur.fr').replace(/\/$/, '');
@@ -162,7 +165,8 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="top" data-top>
   <div class="top-bar"><div class="top-bar-in"><span class="top-bar-l">Livraison 7 j/7 sur Paris et toute l’Île-de-France</span>
-    <a class="top-broch" href="/brochure">${icon.doc}<span>Télécharger notre brochure</span></a>
+${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir>${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></button>
+` : ''}    <a class="top-broch" href="/brochure">${icon.doc}<span>Télécharger notre brochure</span></a>
     <a class="top-tel" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${icon.phone}<span>${esc(R.telephone)}</span></a></div></div>
   <div class="top-in">
     <button class="burger" type="button" aria-label="Ouvrir le menu" data-open-menu>${icon.menu}</button>
@@ -185,6 +189,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
 <div class="drawer" data-menu hidden>
   <div class="drawer-in" role="dialog" aria-modal="true" aria-label="Menu">
     <div class="drawer-h"><span class="brand-txt">Magnolia<small>${esc(R.sousNom || '')}</small></span><button type="button" class="x" data-close-menu aria-label="Fermer">×</button></div>
+    ${avecConseil ? `<button type="button" class="drawer-devis" data-conseil-ouvrir data-close-menu><span><b>Demander un devis</b>Dites-nous ce que vous souhaitez : devis estimatif tout de suite</span></button>` : ''}
     <a class="drawer-broch" href="/brochure">${icon.doc}<span><b>Télécharger notre brochure</b>À feuilleter, imprimer ou télécharger en PDF</span></a>
     <form class="drawer-s" action="/boutique" role="search"><input type="search" name="q" placeholder="Paëlla, DJ, fruits de mer…" aria-label="Rechercher"><button aria-label="Rechercher">${icon.search}</button></form>
     <a class="drawer-ent" href="/entreprises"><span><b>Vous êtes une entreprise ?</b>Cocktails, coffrets à partager, séminaires : votre page</span>${icon.arrow}</a>
@@ -222,6 +227,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(
 </footer>
 ${path === '/' ? '' : `<button type="button" class="retour" data-retour aria-label="Revenir à la page précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Page précédente</span></button>`}
 ${/^\/(espace-client|ma-selection)/.test(path) ? '' : `<button type="button" class="partage" data-partage aria-label="Partager cette page">${icon.share}<span>Partager</span></button>`}
+${avecConseil ? conseilModal(c, { page: path, nom: conseil?.nom || '', evenement: conseil?.evenement || '' }) : ''}
 <div class="toast" data-toast role="status" aria-live="polite"></div>
 <script>window.MG=${JSON.stringify({ tel: R.telephone, tarifs: { ...(R.tarifs || {}), livraisonPaliers: LIVR.paliers(R.tarifs), packs: (R.tarifs?.packs || []).map(({ coutCents, ...pk }) => pk) /* prix d'achat des packs jamais côté client */ }, origine: R.origine, evenements: R.evenements, promos: PROMOS.pourSite(c) }).replace(/</g, '\\u003c')};</script>
 <script src="/js/livraison-paliers.js?v=${V}" defer></script>
@@ -514,7 +520,7 @@ function home(c) {
         <div class="pave-u-l">${universListe(c).map(u => `<label><input type="checkbox" name="u" value="${esc(u.slug)}">${img(u.photo, '')}<span>${esc(u.nom)}</span></label>`).join('')}</div></details>
       <button class="btn btn-or">Composer ${icon.arrow}</button>
     </form>
-    <p class="hero-cons"><span>Vous préférez être conseillé ?</span>${btnConseil()}</p>
+    <p class="hero-cons"><span>Vous préférez être conseillé ?</span>${btnConseil('btn-blanc')}</p>
     <a class="hero-g" href="${esc(R.avisGoogle?.url || '#')}" rel="noopener"><span class="stars">★★★★★</span> ${esc(R.avisGoogle?.note || '4,9')}/5 sur Google${R.avisGoogle?.nombre ? ` · ${esc(R.avisGoogle.nombre)} avis` : ''}</a>
   </div>
   <div class="hero-dots" aria-hidden="true">${vids.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div>
@@ -552,8 +558,7 @@ ${require('./blog-pages').encart(c)}
   <p>Anniversaire, mariage, fête de famille ou réception professionnelle : cocktails, buffets, spécialités du monde, animations, personnel, matériel, artistes et lieux, réunis dans une seule demande.</p>
   <a class="btn btn-ghost-light" href="/maison">Découvrir la maison</a></div>${img(A.photoMaison, 'L’équipe Magnolia devant un buffet')}</div></section>
 ${avisBloc(c)}
-<section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>
-${conseilModal(c, { page: '/', nom: '' })}`;
+<section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>`;
   const schema = { '@context': 'https://schema.org', '@type': 'Caterer', '@id': '#magnolia', name: R.nom, telephone: R.telephone, email: R.email, address: { '@type': 'PostalAddress', streetAddress: '15 rue de Norvège', postalCode: '91140', addressLocality: 'Villebon-sur-Yvette', addressCountry: 'FR' }, areaServed: 'Île-de-France', aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.9', reviewCount: 800 } };
   return layout(c, { body, schema, bodyClass: 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
 }
@@ -1386,7 +1391,7 @@ function pageLanding(c, r, x) {
     : img(B.photo, '', '', 'fetchpriority="high"' + bandeauSrcset(B.photo)).replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, x.slug)}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
-    <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a>${btnConseil()}<a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
+    <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a>${btnConseil('btn-blanc')}<a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
   const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
@@ -1422,10 +1427,9 @@ function pageLanding(c, r, x) {
 ${L.p3 ? plateau3dHtml(c, r, liste) : `<section class="wrap shop spe-sections lp-top">${L.composer === 'vegetarien' ? composerHtml() : L.composer === 'francais' ? composerFrancaisHtml(c) : L.composer === 'specialite' ? composerFrancaisHtml(c, { spe: x.slug }) : ''}${x.introTexte ? `<div class="spe-intro">${x.introTitre ? `<h2>${esc(x.introTitre)}</h2>` : ''}${String(x.introTexte).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${buffets ? bloc(buffets) : ''}</section>`}
 ${chiffresHtml}${L.uniteApresBuffets ? alaCarte + avisHtml + equipe + insta : L.instaApresUnite ? (L.avisAvantInsta ? equipe + alaCarte + avisHtml + insta : avisHtml + equipe + alaCarte + insta) : avisHtml + equipe + insta + alaCarte}
 ${require('./blog-pages').blocSpecialite(c, x)}
-<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>
-${conseilModal(c, { page: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, nom: titreTexteLp(titreX), evenement: L.evenement || '' })}`;
+<section class="cta wrap lp-fin"><h2>${esc(L.fin)}</h2><div class="row"><a class="btn btn-vert" href="${ancre}">${voirTxt}</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc(tel)}">ou appelez le ${esc(R.telephone || '')}</a></div>${gBouton()}<p class="lp-autres">${L.autre ? `<a class="lnk" href="${esc(L.autre[0])}">${esc(L.autre[1])} ${icon.arrow}</a>` : rub ? `<a class="lnk" href="/saveurs-du-monde">Découvrir nos saveurs du monde ${icon.arrow}</a>` : `<a class="lnk" href="/${esc(r.slug)}">Découvrir nos autres saveurs du monde ${icon.arrow}</a>`}</p></section>`;
   const SA = x.seoAuto || {}, aLaMain = (v, a, i) => v && v !== a && v !== (L.seoAncien || [])[i]; /* texte tapé dans le back-office : il gagne toujours */
-  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' + (L.mer.classe ? ' ' + L.mer.classe : '') : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
+  return layout(c, { title: aLaMain(x.seoTitre, SA.titre, 0) || !L.seo ? x.seoTitre || titreX : L.seo[0], description: aLaMain(x.seoDescription, SA.description, 1) || !L.seo ? x.seoDescription || chapoX : L.seo[1], body, path: rub ? '/' + r.slug : `/${r.slug}/${x.slug}`, conseil: { nom: titreTexteLp(titreX), evenement: L.evenement || '' }, image: x.bandeauPhoto || x.photo || x.photoAccueil, bodyClass: L.mer ? 'page-lp page-mer' + (L.mer.classe ? ' ' + L.mer.classe : '') : 'page-lp', scripts: L.p3 ? `<script src="/js/plateau.js?v=${V}" defer></script>` : '' });
 }
 
 /* ---------- Plateaux repas en page d'arrivée Google Ads (Jean-Luc, 2026-11-30 : « plateau repas » dans le 91) ----------
