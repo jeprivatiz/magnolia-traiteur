@@ -392,7 +392,7 @@ function html(c, opts = {}) {
 <div class="couv-b"><p class="eyebrow or">La brochure ${new Date().getFullYear()}</p>
 <h1>Vos événements privés<br>et professionnels</h1>
 <p class="couv-sous">Plus de 200 idées pour recevoir : traiteur français, saveurs du monde, animations salées et sucrées, boissons, personnel, location, musique et lieux de réception.</p>
-<ul class="couv-chiffres"><li><b>${esc(note)}/5</b><span>sur Google, ${esc((R.avisGoogle && R.avisGoogle.nombre) || 'plus de 650')} avis</span></li><li><b>800</b><span>prestations par an</span></li><li><b>7 j/7</b><span>livraison sur Paris et toute l’Île-de-France</span></li></ul>
+<ul class="couv-chiffres"><li><b>${esc(note)}/5</b><span>note Google</span></li><li><b>800</b><span>prestations par an</span></li><li><b>7 j/7</b><span>livraison sur Paris et toute l’Île-de-France</span></li></ul>
 <div class="couv-qr">${qr('accueil', 'l', '')}<p><b>Tous nos prix sont en ligne</b>Scannez ou cliquez les QR codes de cette brochure : ils ouvrent la page du site, avec les photos, le prix à jour et la commande.<a href="${esc(telHref)}">${esc(tel)}</a></p></div></div></section>`);
 
   /* 2. édito + équipe + mode d'emploi */
