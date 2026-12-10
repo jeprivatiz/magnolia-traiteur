@@ -32,6 +32,8 @@ test('Demander un devis : bouton, fenêtre et demande de conseil', async () => {
     const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
     const base0 = { prenom: 'claire', nomFamille: 'martin', email: 'claire@example.test', evenement: 'Mariage', date, invites: '120', budget: 'J’ai le budget nécessaire', page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Cocktail puis buffet', conseil: true, lignes: [] };
     assert.equal((await call('/api/demandes', { method: 'POST', body: base0 })).status, 400, 'téléphone obligatoire');
+    { const r0 = await call('/api/demandes', { method: 'POST', body: { ...base0, tel: '0612345678', date: '', invites: '', evenement: '' } });
+      assert.equal(r0.status, 400); assert.equal(r0.j.error, 'Merci d’indiquer le type d’événement, la date et le nombre d’invités.'); }
     const r = await call('/api/demandes', { method: 'POST', body: { ...base0, tel: '0612345678' } });
     assert.equal(r.status, 200, JSON.stringify(r.j));
     assert.ok(r.j.ref); assert.ok(!r.j.devisEnvoye);

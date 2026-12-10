@@ -1382,9 +1382,19 @@
     consDlg.addEventListener('click', e => { if (e.target === consDlg) fermer(); }); /* clic à côté de la fenêtre */
     consDlg.addEventListener('close', () => document.documentElement.classList.remove('cons-ouvert'));
     if (location.hash === '#demander-un-devis') ouvrir();
+    consForm.addEventListener('input', e => e.target.classList?.remove('cons-manque'));
     consForm.addEventListener('submit', async e => {
       e.preventDefault();
-      if (!consForm.checkValidity()) { consForm.reportValidity(); return; }
+      $$('.cons-manque', consForm).forEach(x => x.classList.remove('cons-manque'));
+      const manque = [...consForm.querySelectorAll('[data-lib]')].filter(x => !x.checkValidity() || !String(x.value).trim());
+      if (manque.length || !consForm.checkValidity()) { /* message clair en français, la case vide en rouge (Jean-Luc 2026-12-10) */
+        manque.forEach(x => x.classList.add('cons-manque'));
+        const m = $('[data-cons-err]', consForm), libs = manque.map(x => x.dataset.lib);
+        if (m) m.textContent = libs.length ? 'Merci d’indiquer ' + (libs.length > 1 ? libs.slice(0, -1).join(', ') + ' et ' + libs.at(-1) : libs[0]) + '.' : 'Merci de vérifier les cases en rouge.';
+        (manque[0] || consForm.querySelector(':invalid'))?.focus();
+        if (!manque.length) consForm.reportValidity();
+        return;
+      }
       const btn = $('[data-send]', consForm), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Envoi…';
       const f = Object.fromEntries(new FormData(consForm)); { const m = $('[data-cons-err]', consForm); if (m) m.textContent = ''; }
       try { const c0 = store.get('mg_contact') || {}; store.set('mg_contact', { ...c0, nom: f.nom, email: f.email, tel: f.tel, cp: f.cp || c0.cp }); } catch { /* */ }
