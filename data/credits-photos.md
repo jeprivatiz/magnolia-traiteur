@@ -101,3 +101,6 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
 - Wraps aux légumes en bouchées : https://www.pexels.com/photo/5112589/
 - Plateau végane houmous, crudités, olives : https://www.pexels.com/photo/4374580/
 - Mini-cupcakes sur présentoir : https://www.pexels.com/photo/1179002/
+
+## Plateau de fromages (2026-12-10)
+- coffrets/plateau-fromages-aop.webp : photo fournie par Jean-Luc, étiquettes des fromages retirées (retouche), recadrée en 4:3.

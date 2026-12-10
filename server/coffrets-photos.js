@@ -59,7 +59,7 @@ const COFFRETS = [
       '- **Bâtonnets de carotte**'],
   },
   {
-    slugs: ['plateau-de-fromages', 'coffret-fromages-de-nos-regions'], photo: 'coffret-fromages-fond-blanc-2.webp',
+    slugs: ['coffret-fromages-de-nos-regions'], photo: 'coffret-fromages-fond-blanc-2.webp',
     alt: 'Plateau de fromages en bois de 9 cases : raisins, bleu, tomme, camembert, comté, brie et mimolette',
     extrait: 'Raisin blanc et noir, bleu, tomme, camembert, comté, brie et mimolette, avec cerneaux de noix et roquette. ' + POUR,
     cases: ['Un plateau en bois de 9 cases, fromages déjà taillés :', '',
@@ -135,7 +135,7 @@ const BONBONS_EXTRAIT = 'Un coffret rond de 7 compartiments : pastilles à l’o
 const BONBONS_ALT = 'Coffret rond de bonbons en 7 compartiments : pastilles, bananes, oursons, billes, bouteilles de cola et langues acidulées';
 const BONBONS_LIGNE_3KG = 'Le coffret contient **3 kg de bonbons**.';
 const BONBONS = {
-  id: 'plateau-de-bonbons', slug: 'plateau-de-bonbons', rubrique: 'douceurs', autresRubriques: ['coffrets-plateaux'],
+  id: 'plateau-de-bonbons', slug: 'plateau-de-bonbons', rubrique: 'douceurs', autresRubriques: [] /* seulement dans les douceurs (Jean-Luc, 2026-12-10) */,
   titre: 'Coffret de bonbons pour 10 à 12 personnes', prixCents: 7900, prixTexte: '79,00 € TTC', unite: 'coffret', min: 1, minimumTexte: 'Pour 10 à 12 personnes',
   extrait: BONBONS_EXTRAIT,
   sousPhoto: [BONBONS_LIGNE_3KG, '', 'Un coffret de bonbons à partager, pour le dessert, un anniversaire ou un buffet d’enfants :', '',
@@ -292,4 +292,43 @@ async function initSushis75(store) {
   await store.set('_migr/sushis75Photo1', { at: new Date().toISOString() });
 }
 
-module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initCharcuteries4, initCharcuteries5, initSushis75, initBonbons79, SUSHIS75, CHARCUTERIES4, CHARCUTERIES5, COFFRETS, BONBONS };
+/* Jean-Luc (2026-12-10) : le « Plateau de fromages » des plateaux à partager n'est pas le coffret de fromages (qui reste
+   dans les coffrets, avec sa photo). C'est un plateau de 5 fromages AOP, environ 150 g de chacun (750 g), pour 8 à 10
+   personnes : vendu 58 € TTC, acheté 30 € TTC (coutCents stocké TTC comme au back-office). Photo fournie par Jean-Luc,
+   étiquettes des fromages retirées. Allergène : lait. Le coffret de bonbons quitte la rubrique Coffrets et plateaux
+   (seulement dans les douceurs). Une seule fois. */
+const FROMAGES = {
+  slug: 'plateau-de-fromages',
+  photo: { src: D + 'plateau-fromages-aop.webp', alt: 'Plateau de cinq fromages AOP sur ardoise : Comté, Saint-Nectaire fermier, Brie de Meaux, Selles-sur-Cher et Roquefort' },
+  extrait: 'Cinq grands fromages AOP : Comté 20 mois, Saint-Nectaire fermier, Brie de Meaux, Selles-sur-Cher et Roquefort. Environ 750 g, pour 8 à 10 personnes.',
+  sousPhoto: ['Un plateau de cinq fromages de caractère, environ **150 g de chacun** (750 g en tout) :', '',
+    '- **Comté AOP**, affiné 20 mois',
+    '- **Saint-Nectaire fermier AOP**',
+    '- **Brie de Meaux AOP**',
+    '- **Selles-sur-Cher AOP**, fromage de chèvre cendré',
+    '- **Roquefort AOP**', '',
+    'Pour 8 à 10 personnes. Fromages au lait cru : déconseillés aux femmes enceintes et aux jeunes enfants.'],
+};
+async function initFromagesAop(store) {
+  if (await store.get('_migr/fromagesAop1')) return;
+  const p = await store.get('produits/' + FROMAGES.slug);
+  if (p) {
+    await store.set('produits/' + FROMAGES.slug, { ...p, titre: 'Plateau de fromages', unite: 'plateau', min: 1,
+      prixCents: 5800, prixTexte: '58,00 € TTC', prixAffiche: null, coutCents: 3000, minimumTexte: 'Pour 8 à 10 personnes',
+      extrait: FROMAGES.extrait, description: [FROMAGES.extrait], sousPhoto: FROMAGES.sousPhoto, sousPhotoAuto: false,
+      photos: [FROMAGES.photo], allergenes: ['Lait'], allergenesAuto: false, sansAllergene: false,
+      seoTitre: undefined, seoDescription: undefined, seoAuto: undefined, updatedAt: new Date().toISOString() });
+  }
+  const c = await store.get('produits/coffret-fromages-de-nos-regions');
+  if (c && c.unite !== 'coffret') await store.set('produits/coffret-fromages-de-nos-regions', { ...c, unite: 'coffret', updatedAt: new Date().toISOString() });
+  const b = await store.get('produits/' + BONBONS.slug);
+  if (b) {
+    const autres = (b.autresRubriques || []).filter(r => r !== 'coffrets-plateaux');
+    const maj = { ...b, autresRubriques: autres, updatedAt: new Date().toISOString() };
+    if (b.rubrique === 'coffrets-plateaux') maj.rubrique = 'douceurs';
+    await store.set('produits/' + BONBONS.slug, maj);
+  }
+  await store.set('_migr/fromagesAop1', { at: new Date().toISOString() });
+}
+
+module.exports = { initCoffretsFondBlanc, initVraiesPhotos, initCadrage2, initCharcuteries3, initCharcuteries4, initCharcuteries5, initSushis75, initBonbons79, initFromagesAop, FROMAGES, SUSHIS75, CHARCUTERIES4, CHARCUTERIES5, COFFRETS, BONBONS };
