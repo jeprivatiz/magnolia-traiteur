@@ -5330,3 +5330,22 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .or-exact { background: #2f7d4f; }
 .qs-card:has(> .or-cons) { outline: 3px solid #2453a6; outline-offset: -1px; }
 .qs-card.rap:has(> .or-cons) { outline-color: #c0392b; }
+/* Gestion des plateaux : chaque produit dans sa bulle, avec un espace entre les bulles ; Composition et Allergènes côte à côte
+   sur ordinateur (Jean-Luc, 2026-12-10 : « c'est trop mélangé ») */
+@media (min-width: 641px) {
+  .pm-lt { border-collapse: separate; border-spacing: 0 14px; }
+  .pm-lt tr[data-i] > td { background: #fff; border-top: 1px solid #ddd3bd; border-bottom: 1px solid #ddd3bd; padding: 14px 12px; }
+  .pm-lt tr[data-i] > td:first-child { border-left: 1px solid #ddd3bd; border-radius: 16px 0 0 16px; padding-left: 16px; }
+  .pm-lt tr[data-i] > td:last-child { border-right: 1px solid #ddd3bd; border-radius: 0 16px 16px 0; }
+  .pm-lt tr[data-i]:hover > td { border-color: #b08a4f; }
+  .pm-lt tr.pm-grp td { border-radius: 12px; }
+  .pm-ca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; margin-top: 10px; }
+  .pm-ca > .pm-compo { margin-top: 0; min-width: 0; }
+  .pm-lt tr[data-i] > td:first-child { width: 38%; }
+  .pm-ca > .pm-compo > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; width: 100%; box-sizing: border-box; border-radius: 12px; padding: 6px 12px; white-space: normal; }
+  .pm-ca > .pm-compo > summary small { flex: 1 1 100%; line-height: 1.35; text-align: left; }
+  .pm-ca > .pm-compo[open] { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) { .pm-lt tr[data-i] { background: #fff; border: 1px solid #ddd3bd; border-radius: 14px; padding: 10px; margin: 10px 0; } }
+.pm-ca > .pm-compo { background: transparent; border: 0; padding: 0; box-shadow: none; min-height: 0; display: block; }
+@media (max-width: 640px) { .pm-ca { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .pm-ca > .pm-compo { margin-top: 0; } .pm-ca > .pm-compo[open] { flex: 1 1 100%; } }
