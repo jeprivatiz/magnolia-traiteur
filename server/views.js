@@ -3,6 +3,9 @@ const { ordreDans, allergenesTous, compareRub, parPrix } = require('./catalogue'
 const _fs = require('fs'), _path = require('path');
 const _logos = new Map();
 
+/* audit téléphone (Jean-Luc 2026-12-10) : une vidéo de bandeau /site/…/x.mp4 qui a une version légère x-tel.mp4 la donne aux téléphones */
+function telDe(src) { const b = String(src || '').split('?')[0]; if (!/^\/site\/.+\.mp4$/.test(b)) return ''; const t = b.replace(/\.mp4$/, '-tel.mp4'); return logoExiste(t) ? t : ''; }
+function vSrc(src) { const t = telDe(src); return t ? { a: '', i: `<source src="${esc(versionne(t))}" type="video/mp4" media="(max-width: 700px)"><source src="${esc(src)}" type="video/mp4">` } : { a: ` src="${esc(src)}"`, i: '' }; }
 function logoExiste(src) { if (!src) return false; if (!src.startsWith('/site/')) return true; if (!_logos.has(src)) _logos.set(src, _fs.existsSync(_path.join(__dirname, '..', 'public', src))); return _logos.get(src); }
 /* Pages publiques, rendues par le serveur (rapides et bien référencées par Google). */
 const { esc, euros, dateFr, titreHtml, titreTexte, avecPortion, prenomDe } = require('./util');
@@ -561,7 +564,7 @@ function bandeauHtml(c, B, fil) {
   const tel = (R.telephone || '').replace(/\s/g, '');
   const G = R.avisGoogle || {};
   const media = B.video
-    ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
+    ? `<video${vSrc(B.video).a} poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay>${vSrc(B.video).i}</video>`
     : img(B.photo, '', '', `fetchpriority="high"${B.position ? ` style="object-position:${esc(B.position)}"` : ''}`).replace(' loading="lazy"', '');
   return `<section class="phero land${kb(c, B.video ? '' : B.photo, B.titre)}">${media}<div class="phero-c wrap">${crumbs(fil || [[titreSimple(B.titre)]])}<h1${B.lignesEgales ? ' class="h1-lignes"' : ''}>${titreLignes(B.titre, B.lignesEgales)}</h1>${B.signature ? `<p class="phero-sig">${esc(B.signature)}</p>` : ''}${B.chapo ? `<p class="lead">${esc(B.chapo)}</p>` : ''}
   <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '/boutique')}">${esc(B.bouton || 'Découvrir')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
@@ -1339,7 +1342,7 @@ function pageLanding(c, r, x) {
   const gBouton = (cls = '') => `<a class="g-badge ${cls}" href="${esc(gUrl)}" target="_blank" rel="noopener">${gLogo}<span class="g-n">${esc(G.note || '4,9')}</span><span class="g-s"><i aria-hidden="true">★★★★★</i><small>${G.nombre ? `${esc(G.nombre)} avis Google` : 'Avis Google'}</small></span><span class="g-go">Lire les avis ${icon.arrow}</span></a>`;
   const B = { photo: /* photo Pexels du bandeau prise en 2400 px (nette sur grand écran) */ String(x.bandeauPhoto || x.photo || x.photoAccueil || '').replace(/^(https:\/\/images\.pexels\.com\/.*[?&]w=)1[0-9]{3}\b/, '$12400'), video: x.bandeauVideo ?? x.video ?? '', poster: x.bandeauPoster || '', position: x.bandeauPosition || '' };
   const media = B.video
-    ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted${L.suite?.length ? '' : ' loop'} playsinline preload="metadata" aria-hidden="true" data-autoplay></video>${(L.suite || []).map(([v, p]) => `<video class="lp-suite" src="${esc(v)}" poster="${esc(p || '')}" muted playsinline preload="metadata" aria-hidden="true" data-suite></video>`).join('')}`
+    ? `<video${vSrc(B.video).a} poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted${L.suite?.length ? '' : ' loop'} playsinline preload="metadata" aria-hidden="true" data-autoplay>${vSrc(B.video).i}</video>${(L.suite || []).map(([v, p]) => `<video class="lp-suite" src="${esc(v)}" poster="${esc(p || '')}" muted playsinline preload="metadata" aria-hidden="true" data-suite></video>`).join('')}`
     : img(B.photo, '', '', 'fetchpriority="high"' + bandeauSrcset(B.photo)).replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero${kb(c, B.video ? '' : B.photo, x.slug)}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
@@ -1492,7 +1495,7 @@ function pagePlateaux(c, r) {
   const ancre = '#' + (sections[0]?.[0] || 'prestations');
   const B = { photo: r.bandeauPhoto || r.photo, video: r.bandeauVideo || '', poster: r.bandeauPoster || '', position: r.bandeauPosition || '' };
   const media = B.video
-    ? `<video src="${esc(B.video)}" poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
+    ? `<video${vSrc(B.video).a} poster="${esc(B.poster || B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay>${vSrc(B.video).i}</video>`
     : img(B.photo, '', '', 'fetchpriority="high"').replace(' loading="lazy"', '');
   /* Jean-Luc (2026-12-01) : bandeau = sa photo du plateau kraft vu de dessus, animée (fond flou qui glisse + photo nette en cadre
      qui zoome lentement sur ordinateur ; plein écran avec zoom lent sur téléphone). Styles « lpk- » dans site.css. */
@@ -2351,7 +2354,7 @@ function anniversaire(c) {
   const media = !vPerso && logoExiste(FA + '.mp4')
     ? `<video poster="${versionne(FA + '.jpg')}" autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay>${logoExiste(FA + '-tel.mp4') ? `<source src="${versionne(FA + '-tel.mp4')}" type="video/mp4" media="(max-width: 700px)">` : ''}<source src="${versionne(FA + '.mp4')}" type="video/mp4"></video>`
     : B.video
-    ? `<video src="${esc(B.video)}" poster="${esc(B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay></video>`
+    ? `<video${vSrc(B.video).a} poster="${esc(B.photo || '')}"${B.position ? ` style="object-position:${esc(B.position)}"` : ''} autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-autoplay>${vSrc(B.video).i}</video>`
     : img(B.photo, B.alt || '', '', `fetchpriority="high"${B.position ? ` style="object-position:${esc(B.position)}"` : ''}`).replace(' loading="lazy"', '');
   const hero = `<section class="phero land lp-hero anniv-hero${kb(c, B.video || media.startsWith('<video') ? '' : B.photo, 'anniversaire')}">${media}<div class="phero-c wrap">
     <p class="lp-sur">${esc(B.surtitre || D.surtitre)}</p><h1>${titreLignes(B.titre)}</h1><p class="lead">${esc(B.chapo)}</p>

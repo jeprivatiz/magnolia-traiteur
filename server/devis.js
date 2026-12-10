@@ -343,6 +343,12 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
   if (Number.isNaN(ev)) r.push('date de l’événement manquante');
   else if ((ev - auj) / 86400e3 < jours) r.push(`événement dans moins de ${jours} jours : disponibilité à vérifier`);
   if (!(+e.invites > 0)) r.push('nombre d’invités manquant');
+  /* audit téléphone (Jean-Luc 2026-12-10) : un client avait 30 invités mais 5 personnes dans sa sélection → devis faux envoyé tout seul.
+     Une prestation « par personne » commandée pour moins de personnes que d'invités : pas d'envoi automatique, l'équipe vérifie avec le client. */
+  else for (const l of lignes) {
+    const p = catalogue.bySlug.get(l.slug);
+    if (p && /personne/.test(p.unite || l.unite || '') && (Number(l.qte) || 0) < +e.invites) r.push(`« ${String(l.titre || l.slug || '').replace(/\*\*/g, '')} » pour ${Number(l.qte) || 0} personnes alors que ${+e.invites} invités sont annoncés : quantité à vérifier avec le client`);
+  }
   if (!e.ville || !(+demande.livraison?.km > 0)) r.push('adresse de livraison manquante (distance inconnue)');
   if (LIVR.horsZone(e.cp)) r.push('livraison hors Île-de-France : tarif à proposer au client');
   if (!String(demande.contact?.tel || '').replace(/\D/g, '')) r.push('pas de téléphone pour rappeler le client');
