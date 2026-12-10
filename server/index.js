@@ -1634,7 +1634,9 @@ async function createApp(opts = {}) {
     const conseil = !ent && !anniv && (b.conseil === true || b.conseil === '1');
     if (conseil && s(b.site, 10)) return res.json({ ok: true, ref: '' });
     if (conseil) { /* cases obligatoires de « Demander un devis » (Jean-Luc 2026-12-10) */
-      const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités']].filter(x => x[0]).map(x => x[1]);
+      /* code postal du lieu obligatoire : sert à calculer les frais de livraison du devis estimatif (Jean-Luc 2026-12-10) */
+      if (b.cp != null) b.cp = String(b.cp).replace(/\s+/g, '');
+      const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités'], [!/^\d{5}$/.test(s(b.cp, 5)), 'le code postal du lieu (5 chiffres)']].filter(x => x[0]).map(x => x[1]);
       if (manque.length) return res.status(400).json({ error: 'Merci d’indiquer ' + (manque.length > 1 ? manque.slice(0, -1).join(', ') + ' et ' + manque.at(-1) : manque[0]) + '.' });
     }
     const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
