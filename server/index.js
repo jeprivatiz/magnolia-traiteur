@@ -1060,6 +1060,7 @@ async function createApp(opts = {}) {
   await require('./mini-bar-bonbons').initMiniBarBonbons90(store); // mini bar à 90 € TTC, achat 60 € TTC, 2 kg de bonbons (2026-12-10)
   await require('./plateau-sushi-assortiment').creerPlateauSushi95(store); // Plateau sushi assortiment 95 pièces, coffrets à partager, 120 € TTC, achat 60 € TTC (2026-12-10)
   await require('./plateau-sushi-assortiment').plateauSushi109(store); // plateau sushi : 85 pièces, photo avec les bouteilles de soja au milieu, 109 € TTC (2026-12-10)
+  await require('./vignette-sushi').vignetteSushi(store); // vignette Coffrets et plateaux = plateau sushi animé (2026-12-10)
   await require('./landings-rubriques').init(store); // Coffrets et plateaux à partager, Animations salées et sucrées en pages d'arrivée (2026-12-05)
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
