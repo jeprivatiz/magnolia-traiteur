@@ -69,4 +69,41 @@ async function creerPlateauSushi95(store) {
   return true;
 }
 
-module.exports = { SLUG, PHOTO, COMPO, TOTAL, SOUS_PHOTO, creerPlateauSushi95 };
+
+/* Jean-Luc (2026-12-10, 15 h 30) : nouvelle photo, celle avec les bouteilles de sauce soja au milieu (case centrale :
+   petites bouteilles de soja, wasabi, gingembre ; plus de futomakis), et prix 109 € TTC au lieu de 120 €, 85 pièces (achat inchangé 60 € TTC).
+   15 h 31 : le plateau fait 85 pièces (et non 95). Recompte sur la photo : environ 90 pièces visibles dans les 8 autres cases ;
+   l'écart est retiré des california rolls (le plus représenté). Adresse de la fiche (slug « 95 pièces ») gardée pour ne casser aucun lien. Une seule fois ; ensuite tout au back-office. */
+const PHOTO2 = { src: '/site/c/coffrets/plateau-sushi-assortiment-95-soja.webp', alt: 'Plateau sushi assortiment de 85 pièces : sushis saumon et thon, crevettes, california rolls, rainbow rolls, tatakis de thon et rolls croustillants, petites bouteilles de sauce soja, wasabi et gingembre au centre, baguettes' };
+const EXTRAIT2 = '85 pièces · pour une vingtaine de personnes en cocktail (4 pièces par personne) · livré avec sauce soja, baguettes, wasabi et serviettes';
+const SOUS_PHOTO2 = [
+  'Un grand plateau de **85 pièces** en 9 cases, pour régaler **une vingtaine de personnes** en cocktail :', '',
+  '- **10 sushis saumon**',
+  '- **10 sushis thon**',
+  '- **2 sushis crevette**',
+  '- **20 california rolls** saumon ou thon et avocat, roulés dans les œufs de poisson ou le sésame',
+  '- **2 futomakis** thon et légumes croquants',
+  '- **6 makis** saumon concombre',
+  '- **5 rainbow rolls** saumon, thon et avocat',
+  '- **2 california rolls** surimi',
+  '- **8 tatakis de thon**, sauce mayonnaise épicée',
+  '- **6 spicy rolls**',
+  '- **8 crispy rolls** panés, dont crevette tempura',
+  '- **6 bouchées croustillantes** nappées de sauce mayonnaise',
+  '- Au centre : **petites bouteilles de sauce soja**, **wasabi** et **gingembre mariné**', '',
+  '**Livré avec** une bouteille de sauce soja salée, des baguettes, du wasabi et des serviettes.',
+];
+async function plateauSushi109(store) {
+  if (await store.get('_migr/plateauSushi109')) return false;
+  const p = await store.get('produits/' + SLUG), now = new Date().toISOString();
+  if (p) {
+    const autres = (p.photos || []).filter(x => x.src !== PHOTO.src && x.src !== PHOTO2.src);
+    await store.set('produits/' + SLUG, { ...p, prixCents: 10900, prixTexte: '109,00 € TTC', prixAffiche: null, coutCents: 6000,
+      photos: [{ ...PHOTO2 }, ...autres], extrait: EXTRAIT2, description: [EXTRAIT2], sousPhoto: SOUS_PHOTO2, sousPhotoAuto: false,
+      seoTitre: undefined, seoDescription: undefined, seoAuto: undefined, updatedAt: now });
+  }
+  await store.set('_migr/plateauSushi109', { at: now });
+  return !!p;
+}
+
+module.exports = { SLUG, PHOTO, PHOTO2, COMPO, TOTAL, SOUS_PHOTO, SOUS_PHOTO2, creerPlateauSushi95, plateauSushi109 };
