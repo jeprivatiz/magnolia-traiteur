@@ -4241,12 +4241,12 @@
       const c = d.contact || {}, e = d.evenement || {}, msg = d.type === 'contact';
       const ini = (c.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
       const auto = d.devisAuto?.envoye && !d.priseEnCharge;
-      const etats = auto ? `<span class="pill d-accepte da-ok">✅ Devis rempli correctement · envoyé automatiquement</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? `<span class="pill d-refuse da-ok">✖ Devis refusé en ligne${d.motifRefus ? ' · « ' + esc(d.motifRefus) + ' »' : ''} · à appeler</span>` : ''}` : '';
+      const etats = auto ? `<span class="pill d-accepte da-ok">${d.devisAuto.estimatif || d.devisAuto.conseil ? '✨ Devis estimatif envoyé par l’IA · à rappeler' : '✅ Devis rempli correctement · envoyé automatiquement'}</span>${d.statut === 'accord' ? '<span class="pill d-accepte da-ok da-signe">✍️ Devis signé en ligne · à appeler</span>' : d.statut === 'refuse' ? `<span class="pill d-refuse da-ok">✖ Devis refusé en ligne${d.motifRefus ? ' · « ' + esc(d.motifRefus) + ' »' : ''} · à appeler</span>` : ''}` : '';
       const pourquoi = d.devisAuto && !d.devisAuto.envoye && (d.devisAuto.raisons || []).length ? `<small class="da-why" title="Pourquoi l’IA n’a pas envoyé le devis toute seule">À faire à la main : ${esc(d.devisAuto.raisons.slice(0, 2).join(' ; '))}${d.devisAuto.raisons.length > 2 ? '…' : ''}</small>` : '';
       const lieu = [[e.cp, e.ville].filter(Boolean).join(' '), e.horaire].filter(Boolean).join(' · ');
       const vRap = msg ? null : devisRappel(dv, d.id);
       return `<article class="qs-card qs-v2 da-card${d.statut === 'demande' && !d.vue ? ' new' : ''}${vRap ? ' rap' : ''}" data-href="#/demandes/${d.id}">
-      ${rapTag(vRap, c.tel)}
+      ${rapTag(vRap, c.tel)}${origineTag(d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${d.entreprise ? '<span class="pill pill-ent" title="Demande venue de la page Entreprises du site">🏢 Entreprise</span>' : ''}${d.conseil ? `<span class="pill pill-cons" title="Le client a cliqué sur « Demander un devis »${d.pageOrigine?.nom ? ' (page ' + esc(d.pageOrigine.nom) + ')' : ''} : il veut être conseillé, à rappeler">💬 Conseil</span>` : ''}
@@ -4323,6 +4323,7 @@
     const dv = (await api(A + '/devis')).filter(x => x.demandeId === id);
     cache.demande = d; cache.demandeDevis = dv;
     return page(`${esc(d.ref)} · ${esc(d.contact?.nom)}`, `<a class="btn ghost" href="#/demandes">← Demandes</a>${d.type !== 'contact' ? `<button class="btn anc-btn" data-mkdevisanc>📂 Partir d’un ancien devis</button><button class="btn" data-mkdevis>${dv.length ? 'Nouveau devis' : 'Créer le devis'}</button>` : ''}`, `
+      ${origineTag(d)}
       <div class="cols">
         <section class="box"><h2>Client${d.entreprise ? ' <span class="pill pill-ent">🏢 Entreprise</span>' : ''}${d.conseil ? ' <span class="pill pill-cons">💬 Conseil</span>' : ''}</h2>${d.entreprise && d.paiement ? `<p class="sm">Paiement souhaité : <b>${esc(d.paiement)}</b></p>` : ''}${d.conseil ? `<p class="sm cons-info">💬 <b>Le client veut être conseillé</b> : rappelez-le pour préparer son devis.<br>Page d’origine : <b>${d.pageOrigine?.chemin ? `<a href="${esc(d.pageOrigine.chemin)}" target="_blank" rel="noopener">${esc(d.pageOrigine.nom || (d.pageOrigine.chemin === '/' ? 'Accueil' : d.pageOrigine.chemin))}</a>` : 'Accueil'}</b>${d.budget ? `<br>Budget indiqué : <b>${esc(d.budget)}</b>` : ''}</p>` : ''}<p>${d.clientId ? `<a class="dm-nom" href="#/clients/${esc(d.clientId)}?edit=1" title="Ouvrir la fiche du client pour la modifier"><b>${esc(d.contact?.nom)}</b> ✏</a>` : `<b>${esc(d.contact?.nom)}</b>`}${d.contact?.societe ? '<br>' + esc(d.contact.societe) : ''}<br><a href="mailto:${esc(d.contact?.email)}">${esc(d.contact?.email)}</a><br><a href="tel:${esc(d.contact?.tel)}">${esc(d.contact?.tel)}</a></p><label class="src-lab">🧭 Origine du contact <small class="muted">(par où le client nous a trouvés)</small>${selSource('canal', canalDe(d), ' data-dmsrc')}</label>${visiteHtml(d.visite)}${d.ticketId ? `<p class="sm"><a class="btn ghost sm" href="#/boite/${esc(d.ticketId)}">📥 Voir l’e-mail reçu (Boîte mail partagée)</a></p>` : ''}${d.clientId ? `<p><a class="lnk" href="#/clients/${esc(d.clientId)}?edit=1">✏ Modifier la fiche client (nom, société, e-mail, téléphone)</a></p>` : ''}</section>
         <section class="box"><h2>Événement</h2><p><b>${esc(d.evenement?.type)}</b> · ${dateFr(d.evenement?.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>${d.evenement?.invites || '?'} invités · ${esc(d.evenement?.cp)} ${esc(d.evenement?.ville)}<br>${esc(d.evenement?.horaire)}${d.livraison ? `<br>Livraison estimée : ${d.livraison.km} km A/R · ${d.livraison.horsZone ? 'hors Île-de-France, tarif à proposer' : d.livraison.offerte ? 'offerte' : euros(d.livraison.cents) + (d.livraison.kmCents != null ? ` (${euros(d.livraison.kmCents)}/km)` : '')}` : ''}${d.evenement?.adresse ? `<br><span class="muted sm">📍 ${esc(d.evenement.adresse)}</span>` : ''}</p>${d.type !== 'contact' ? '<button type="button" class="btn sm dm-evb" data-modevt>✏ Modifier l’événement</button>' : ''}${(d.modifsEvenement || []).length ? `<ul class="dm-mods">${d.modifsEvenement.slice(-5).reverse().map(m => `<li><small>${dateH(m.at)} · ${esc(m.par || '')}</small>${esc(m.texte)}</li>`).join('')}</ul>` : ''}</section>
@@ -4427,6 +4428,19 @@
   }
   /* étiquette clignotante des cartes (Demandes de devis, Suivi client) avec Appeler + ✔ Rappelé */
   const devisRappel = (devisL, demandeId) => (devisL || []).find(v => v.demandeId === demandeId && (v.rappels || []).some(r => !r.traiteLe));
+  /* Origine de la demande, visible d'un coup d'œil comme le bandeau rouge « rappel » (Jean-Luc, 2026-12-10) :
+     💬 bouton « Demander un devis » (conseil, devis estimatif) · 🛒 sélection produit par produit (devis exact) · ✨ devis estimatif d'une demande incomplète */
+  function origineTag(d) {
+    if (!d || d.type === 'contact') return '';
+    const da = d.devisAuto || {}, est = da.envoye && (da.estimatif || da.conseil);
+    if (d.conseil) {
+      const pg = d.pageOrigine?.chemin && d.pageOrigine.chemin !== '/' ? (d.pageOrigine.nom || d.pageOrigine.chemin) : 'Accueil';
+      return `<div class="or-tag or-cons"><span>💬 Demande de conseil · bouton « Demander un devis »</span><small>Le client veut être conseillé · page ${esc(pg)}${d.budget ? ' · ' + esc(d.budget) : ''} · ${da.envoye ? 'devis estimatif envoyé par l’IA' : da.enCours ? 'devis estimatif en préparation' : 'devis à préparer'} · à rappeler</small></div>`;
+    }
+    if (est) return `<div class="or-tag or-est"><span>✨ Devis estimatif envoyé par l’IA</span><small>Demande incomplète${canalDe(d) ? ' · ' + esc(canalDe(d)) : ''} · à rappeler pour l’ajuster</small></div>`;
+    if ((d.lignes || []).length) return `<div class="or-tag or-exact"><span>🛒 Sélection produit par produit</span><small>Le client a composé sa demande lui-même sur le site · ${da.envoye ? 'devis exact envoyé automatiquement' : 'devis à finir à la main'}</small></div>`;
+    return '';
+  }
   function rapTag(v, tel) {
     if (!v) return '';
     const r = v.rappels.find(x => !x.traiteLe), t = String(tel || '').replace(/[^\d+]/g, '');
@@ -4704,7 +4718,7 @@
     const vRap = devisRappel(o.dv, o.d.id), rap = !!vRap;
     const apR = alerteP(a => (o.main && a.devisId === o.main.id) || a.demandeId === o.d.id);
     return `<article class="qs-card qs-v2${apR ? ' ap-carte' : ''}${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}${rap ? ' rap' : ''}" data-open="${o.d.id}">
-      ${rapTag(vRap, c.tel)}
+      ${rapTag(vRap, c.tel)}${origineTag(o.d)}
       <div class="qs-hd">
         <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${badge(o)}
