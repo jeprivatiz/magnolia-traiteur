@@ -26,7 +26,7 @@ const FORMULES = [
   {
     slug: 'buffet-chinois-apero-dim-sum', titre: 'Apéro dim sum — 10 pièces cocktail par personne', prixCents: 1540, coutCents: 842, ordre: 24,
     extrait: 'Le cocktail dînatoire de l’Asie : 10 pièces par personne, nems, bouchées vapeur, hacao, crevette tempura, brochette et perle coco, livrées en plateaux prêts à poser.',
-    photos: [[C + 'assortiment-de-bouchees-vapeur.webp', 'Paniers vapeur garnis de bouchées et de hacao'], [M + 'nems-poulet.webp.webp', 'Nems au poulet'], [M + 'ha-kao.webp.webp', 'Hacao aux crevettes'], [C + 'crevettes-tempura.webp', 'Crevettes tempura'], [M + 'brochettes-yakitori.webp.webp', 'Brochettes yakitori']],
+    photos: [[M + 'apero-dim-sum-paniers-bambou.webp', 'Paniers vapeur en bambou garnis de dim sum variés'], [C + 'assortiment-de-bouchees-vapeur.webp', 'Paniers vapeur garnis de bouchées et de hacao'], [M + 'nems-poulet.webp.webp', 'Nems au poulet'], [M + 'ha-kao.webp.webp', 'Hacao aux crevettes'], [C + 'crevettes-tempura.webp', 'Crevettes tempura'], [M + 'brochettes-yakitori.webp.webp', 'Brochettes yakitori']],
     groupes: [
       compris('c', 'Compris dans la formule (par personne)', ['2 nems au poulet', '2 bouchées vapeur aux crevettes', '2 hacao aux crevettes', '1 bouchée au porc', '1 crevette tempura', '1 perle coco', 'Salade, menthe et sauce pour les nems']),
       parPers('brochettes', 'Votre brochette', 'brochette', BROCHETTES, { aide: '1 brochette par personne, à répartir entre les recettes choisies.' }),
@@ -192,4 +192,15 @@ async function prixFormulesPerles(store) {
   return true;
 }
 
-module.exports = { prixFormulesPerles, creerFormulesChinoises, margesFormulesChinoises, perlesCoco, perlesCocoTextes, perlesCocoPortion, renommerBuffetsChinois, NOMS, FORMULES, MIN };
+/* Nouvelle photo en tête de l'Apéro dim sum (Jean-Luc, 2026-12-10) : sa photo des nombreux paniers vapeur en bambou garnis
+   remplace la vignette « Nos buffets » ; les autres photos restent dans la galerie, après. Une fois (_migr/aperoDimSumPhoto1). */
+const PHOTO_APERO = { src: M + 'apero-dim-sum-paniers-bambou.webp', alt: 'Paniers vapeur en bambou garnis de dim sum variés' };
+async function aperoDimSumPhoto(store) {
+  if (await store.get('_migr/aperoDimSumPhoto1')) return false;
+  const now = new Date().toISOString(), p = await store.get('produits/buffet-chinois-apero-dim-sum');
+  if (p) await store.set('produits/buffet-chinois-apero-dim-sum', { ...p, photos: [PHOTO_APERO, ...(p.photos || []).filter(ph => ph?.src && ph.src !== PHOTO_APERO.src)], photoBuffet: PHOTO_APERO.src, updatedAt: now });
+  await store.set('_migr/aperoDimSumPhoto1', { at: now, trouve: !!p });
+  return true;
+}
+
+module.exports = { aperoDimSumPhoto, PHOTO_APERO, prixFormulesPerles, creerFormulesChinoises, margesFormulesChinoises, perlesCoco, perlesCocoTextes, perlesCocoPortion, renommerBuffetsChinois, NOMS, FORMULES, MIN };
