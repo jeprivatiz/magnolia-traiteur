@@ -456,7 +456,15 @@ function avisBloc(c, { temoignagesDabord = false } = {}) {
    Le bouton ouvre une fenêtre avec un formulaire court ; la demande arrive dans Demandes de devis (conseil: true),
    traitée par un commercial, JAMAIS de devis automatique ; la page d'origine est notée (champ pageOrigine). */
 const titreTexteLp = t => String(t || '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
-const BUDGETS_CONSEIL = ['Je ne sais pas encore', 'Moins de 500 €', '500 à 1 000 €', '1 000 à 2 500 €', '2 500 à 5 000 €', '5 000 à 10 000 €', 'Plus de 10 000 €'];
+/* Budget en mots, pas en tranches chiffrées (Jean-Luc 2026-12-10 : un chiffre limite le devis) ; consigne donnée à l'IA du devis estimatif */
+const BUDGETS_IA = {
+  'Je ne sais pas encore': 'Budget non fixé : propose une réception équilibrée, en milieu de gamme.',
+  'Petit budget': 'Petit budget : choisis les formules les plus économiques du catalogue, des quantités justes pour ses invités, aucune option superflue (pas de personnel ni d’animation s’il ne les a pas demandés).',
+  'Au prix du marché': 'Budget au prix du marché : propose une réception classique en milieu de gamme, sans surenchère.',
+  'J’ai le budget nécessaire': 'Le client a le budget nécessaire : propose une réception généreuse et soignée, avec nos prestations les plus valorisantes et les options utiles (personnel de service, boissons…), toujours cohérentes avec sa demande.',
+  'Je verrai selon le devis': 'Le client décidera selon le devis : propose une réception équilibrée en milieu de gamme, qu’il pourra enrichir ou alléger.'
+};
+const BUDGETS_CONSEIL = Object.keys(BUDGETS_IA);
 /* ce que le client souhaite : l'IA s'en sert pour composer le devis estimatif (server/index.js, devisConseil) */
 const ENVIES_CONSEIL = ['Cocktail (pièces salées et sucrées)', 'Buffet', 'Cuisine du monde', 'Repas servi à table', 'Plateaux de fruits de mer', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
 /* cases déjà cochées selon la page d'arrivée */
@@ -2792,7 +2800,7 @@ function politiqueCookies(c) {
 }
 
 module.exports = {
-  BUDGETS_CONSEIL, ENVIES_CONSEIL,
+  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL,
   politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,
