@@ -3127,3 +3127,14 @@ html.cons-ouvert { overflow: hidden; }
 /* « Demander un devis » : cases obligatoires (Jean-Luc 2026-12-10) */
 .cons-f .obl { color: #a2312b; font-style: normal; }
 .cons-f .cons-manque { border-color: #a2312b !important; box-shadow: 0 0 0 2px rgba(162,49,43,.18); }
+
+/* ---------- Téléphone : ne calculer que le haut de la page au départ (audit téléphone, Jean-Luc 2026-12-10) ----------
+   les blocs du bas (avis, équipe, Instagram, FAQ, pied de page…) et les cartes produits sont préparés au fil du défilement
+   (content-visibility) ; rien ne change à l'écran (vérifié page par page : .lp-avis et .ent-faq exclus car leur hauteur changeait). Jamais sur un bloc qui contient un élément fixe/collant, une carte ou un formulaire. */
+@media (max-width: 860px) {
+  body > footer.foot, main > .avis, main > .lp-eq, main > .lp-ig, main > .lp-fin, main > .maison, main > .etapes-sec,
+  main > .ent-atouts, main > .ent-avis, main > .lpp-faq, main > .lpp-etapes, main > .lpp-atouts, main > .cta {
+    content-visibility: auto; contain-intrinsic-size: auto 900px;
+  }
+  .spe-sections .card { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+}

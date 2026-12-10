@@ -52,10 +52,22 @@
     const el = document.createElement('div'); el.className = 'zp-labo'; el.innerHTML = '<span>Notre laboratoire</span>';
     new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat([LABO.lon, LABO.lat]).addTo(map);
   }
+  /* audit téléphone (Jean-Luc 2026-12-10) : le programme de la carte (maplibre, 0,8 Mo) n'est téléchargé que quand le client
+     approche de la carte en descendant, et plus au chargement de la page */
+  let chargement = null;
+  const avecCarte = () => {
+    if (window.maplibregl) { carte(); return; }
+    if (!chargement) {
+      chargement = document.createElement('script');
+      chargement.src = '/vendor/maplibre/maplibre-gl.js';
+      chargement.onload = () => carte();
+      document.head.appendChild(chargement);
+    }
+  };
   if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); carte(); } }, { rootMargin: '300px' });
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); avecCarte(); } }, { rootMargin: '600px' });
     io.observe(root);
-  } else carte();
+  } else avecCarte();
 
   /* ---------- vérifier une adresse ---------- */
   const q = $('[data-zp-q]'), sugg = $('[data-zp-sugg]'), out = $('[data-zp-res]');
