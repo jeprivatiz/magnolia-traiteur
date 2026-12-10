@@ -440,6 +440,17 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/bandeauNepalais', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-12-10) : le Cocktail Fête de fin d'année Magnolia est caché du site à partir du 30 janvier 2027
+     (champ finLe, réglable sur la fiche : « Caché automatiquement à partir du ») */
+  if (!(await store.get('_migr/finCocktailFinAnnee'))) {
+    const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let n = 0;
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || p.finLe) continue;
+      if (p.slug === 'cocktail-fete-de-fin-d-annee-magnolia' || (/cocktail/.test(net(p.titre)) && /fete de fin d.annee/.test(net(p.titre)))) { await store.set('produits/' + id, { ...p, finLe: '2027-01-30' }); n++; }
+    }
+    await store.set('_migr/finCocktailFinAnnee', { at: new Date().toISOString(), fiches: n });
+  }
   if (!(await store.get('_migr/caveMagnolia'))) {
     const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     for (const { id, data: p } of await store.list('produits')) {
