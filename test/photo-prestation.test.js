@@ -16,7 +16,7 @@ const dix = heures => Object.fromEntries(PP.CLES.map((k, i) => [k, photo(...[].c
 test('10 photos demandées, dans l’ordre de la soirée, avec celles de Jean-Luc', () => {
   assert.equal(PP.PHOTOS.length, 10);
   const t = PP.PHOTOS.map(p => p.titre.toLowerCase()).join(' | ');
-  for (const mot of ['groupe', 'buffet', 'soirée', 'fin de soirée', 'originale n° 1', 'originale n° 2', 'organisat']) assert.ok(t.includes(mot), mot);
+  for (const mot of ['groupe', 'buffet', 'l’événement', 'fin de l’événement', 'originale n° 1', 'originale n° 2', 'organisat']) assert.ok(t.includes(mot), mot);
   assert.equal(PP.PHOTOS[0].cle, 'buffet'); assert.equal(PP.PHOTOS[8].cle, 'fin');
   assert.equal(PP.PHOTOS[9].cle, 'organisateur', 'photo bonus en dernier'); assert.equal(PP.PHOTOS[9].bonus, true); assert.equal(PP.BASE.length, 9);
 });
@@ -89,7 +89,7 @@ test('rappels SMS pendant la soirée', () => {
   assert.equal(r2.type, 'milieu'); assert.match(r2.texte, /1\/9/); assert.match(r2.texte, /Un détail gourmand/);
   assert.equal(PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }], photos: { buffet: photo('20:00') } }, BON, at('20:30')), null, 'photo reçue il y a 30 min : pas de rappel');
   const r3 = PP.rappelDu({ ...rec, envoyeLe: iso('17:00'), rappels: [{ type: 'debut', at: iso('18:50') }, { type: 'milieu', at: iso('00:20', 13) }] }, BON, at('00:35', 13));
-  assert.equal(r3.type, 'fin'); assert.match(r3.texte, /fin de soirée/);
+  assert.equal(r3.type, 'fin'); assert.match(r3.texte, /fin de l'événement/); assert.doesNotMatch(r3.texte, /soirée/);
   assert.equal(PP.rappelDu({ ...rec, photos: dix(Array(10).fill('20:00')) }, BON, at('20:30')), null, '10 photos : plus de rappel');
   assert.equal(PP.rappelDu({ ...rec, coupe: true }, BON, at('18:50')), null, 'lien coupé');
   assert.equal(PP.rappelDu({ ...rec, rappels: Array(5).fill({ type: 'x', at: iso('10:00') }) }, BON, at('18:50')), null, '5 rappels au plus');
@@ -132,7 +132,7 @@ test('back-office → SMS → mini-application → photos → galerie et prime',
 
     /* la mini-application, sans connexion */
     const page = await fetch(base + '/photos/' + t).then(r => r.text());
-    assert.match(page, /Bonjour Romain, vos photos de la soirée/); assert.match(page, /Jusqu’à 20 € : 15 € \+ bonus de 5 €/); assert.match(page, /capture="environment"/);
+    assert.match(page, /Bonjour Romain, vos photos de l’événement/); assert.match(page, /Jusqu’à 20 € : 15 € \+ bonus de 5 €/); assert.match(page, /capture="environment"/);
     assert.equal((await fetch(base + '/photos/mauvais-jeton-de-vingt-car')).status, 404);
     const etat = await fetch(base + '/api/photos/' + t).then(r => r.json());
     assert.equal(etat.liste.length, 10); assert.equal(etat.bilan.faites, 0);

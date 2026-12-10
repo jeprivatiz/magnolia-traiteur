@@ -19,7 +19,7 @@ const EFFACEES = [
   ['prepasEtat', 'Cases cochées des bons de préparation'],
   ['prepasRetires', 'Bons de préparation retirés'],
   ['plateauxCommandes', 'Suivi des commandes de plateaux repas'],
-  ['photoPresta', 'Fiches « Photo prestation » des soirées (les photos restent dans la Médiathèque)'],
+  ['photoPresta', 'Fiches « Photo prestation » des événements (les photos restent dans la Médiathèque)'],
   ['_stripe', 'Paiements par carte de test'],
   ['_devistoken', 'Liens des devis envoyés'],
   ['_facturetoken', 'Liens des factures envoyées'],

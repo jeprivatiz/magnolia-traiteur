@@ -1,9 +1,9 @@
 'use strict';
 /* Photo prestation (Jean-Luc, 2026-12-07)
    Pendant une prestation (bateau, péniche, salle…), une personne désignée (régisseur, serveur, intervenant extérieur sans compte)
-   reçoit un SMS avec le lien d'une mini-application téléphone : 10 photos à faire, envoyées une par une PENDANT la soirée.
+   reçoit un SMS avec le lien d'une mini-application téléphone : 10 photos à faire, envoyées une par une PENDANT l'événement.
    Chaque photo arrive aussitôt dans le back-office (Prépa de commande › l'événement › cadre « 📸 Photo prestation ») et sur le
-   portable de Jean-Luc (SMS avec le lien de la galerie). Prime de 15 € si les 9 photos de la soirée sont faites ET envoyées au fur et à mesure,
+   portable de Jean-Luc (SMS avec le lien de la galerie). Prime de 15 € si les 9 photos de l'événement sont faites ET envoyées au fur et à mesure,
    + bonus de 5 € pour la photo de l'organisateur ou de l'organisatrice (20 € en tout, Jean-Luc 2026-12-07).
    Rangé dans la collection `photoPresta/<id du devis>` ; les photos vont dans les médias (/media/pp-…jpg), visibles aussi dans la Médiathèque. */
 const fs = require('fs');
@@ -12,24 +12,24 @@ const crypto = require('crypto');
 const { esc, nomPropre, slugify } = require('./util');
 const { normTel } = require('./import-clients');
 
-const PRIME_CENTS = 1500; /* les 9 photos de la soirée */
+const PRIME_CENTS = 1500; /* les 9 photos de l'événement */
 const BONUS_CENTS = 500; /* + la photo de l'organisateur ou de l'organisatrice (Jean-Luc, 2026-12-07) : 20 € en tout */
 const RETARD_MAX = 30; /* minutes : une photo doit arriver au plus 30 min après avoir été prise */
-const ECART_MIN = 90; /* minutes : entre la 1re et la dernière photo (ou la moitié de la soirée si elle est plus courte) */
+const ECART_MIN = 90; /* minutes : entre la 1re et la dernière photo (ou la moitié de l'événement si elle est plus courte) */
 const MAX_RAPPELS = 5;
 
-/* les 10 photos, dans l'ordre de la soirée : les 7 demandées par Jean-Luc (buffet, groupe, soirée, organisateur, 2 originales, fin)
+/* les 10 photos, dans l'ordre de l'événement : les 7 demandées par Jean-Luc (buffet, groupe, soirée, organisateur, 2 originales, fin)
    + 3 qui complètent logiquement (détail gourmand, le lieu, l'équipe en service) */
 const PHOTOS = [
   { cle: 'buffet', titre: 'Le buffet dressé', conseil: 'Avant l’arrivée des invités : tout le buffet, bien rangé, de face, sans personne devant.' },
   { cle: 'detail', titre: 'Un détail gourmand', conseil: 'Gros plan sur quelques pièces ou un plat : on doit avoir envie de goûter.' },
   { cle: 'lieu', titre: 'Le lieu', conseil: 'La salle, la péniche ou le bateau avec la déco en place, ou la vue (la Seine, la tour Eiffel…).' },
   { cle: 'equipe', titre: 'L’équipe Magnolia en service', conseil: 'Un serveur, le chef ou le barman en action, souriant, en tenue.' },
-  { cle: 'soiree', titre: 'La soirée', conseil: 'Les invités qui se servent, trinquent, discutent : de l’ambiance, des sourires.' },
+  { cle: 'soiree', titre: 'L’événement', conseil: 'Les invités qui se servent, trinquent, discutent : de l’ambiance, des sourires.' },
   { cle: 'groupe', titre: 'La photo de groupe', conseil: 'Tous les invités ou une belle tablée : demandez-leur de se regrouper et de sourire.' },
   { cle: 'originale1', titre: 'Photo originale n° 1', conseil: 'Une idée à vous : vue insolite, coucher de soleil, reflet sur l’eau, verres qui trinquent…' },
   { cle: 'originale2', titre: 'Photo originale n° 2', conseil: 'Une autre idée, différente de la première.' },
-  { cle: 'fin', titre: 'La fin de soirée', conseil: 'La piste de danse, le dernier verre, l’ambiance de la fin (pas le rangement).' },
+  { cle: 'fin', titre: 'La fin de l’événement', conseil: 'La piste de danse, le dernier verre, l’ambiance de la fin (pas le rangement).' },
   /* bonus de 5 € (Jean-Luc, 2026-12-07) : la personne qui a organisé l'événement, qu'on pourra citer ou à qui on demandera son avis ; toujours en dernier */
   /* 2026-12-08 (Jean-Luc) : SELFIE de la personne avec l'organisateur·rice ou la personne qui fête l'événement ; LE PLUS IMPORTANT = le tablier avec le logo Magnolia bien visible */
   { cle: 'organisateur', titre: 'Selfie avec l’organisateur ou l’organisatrice', bonus: true, conseil: 'Un selfie de vous avec le ou la responsable de l’événement (ou la personne qui fête son événement), avec son accord. LE PLUS IMPORTANT : on doit bien voir votre TABLIER avec le LOGO MAGNOLIA. Pose libre : pouce levé, sourire, trinquer… C’est cette personne qu’on citera et à qui on demandera son avis : profitez-en pour lui demander si tout lui plaît.' },
@@ -48,7 +48,7 @@ function minutesHeure(v) {
   if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null;
   return +m[1] * 60 + +(m[2] || 0);
 }
-/* début et fin de la soirée, en minutes depuis minuit du jour de l'événement ; par défaut 19 h → minuit */
+/* début et fin de l'événement, en minutes depuis minuit du jour de l'événement ; par défaut 19 h → minuit */
 function horairesSoiree(bon = {}) {
   const h = bon.horaires || {};
   const debut = minutesHeure(h.debut) ?? minutesHeure(h.livraison) ?? 19 * 60;
@@ -65,7 +65,7 @@ function minutesDepuis(date, quand = new Date()) {
 const hParis = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
 const dureeTxt = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
 
-/* bilan de la prime : 10 photos, aucune envoyée plus de 30 min après la prise, et étalées sur la soirée.
+/* bilan de la prime : 10 photos, aucune envoyée plus de 30 min après la prise, et étalées sur l'événement.
    La décision du manager (« accordée » / « refusée ») passe avant le calcul. */
 function bilan(rec = {}, bon = {}, now = Date.now()) {
   const ph = rec.photos || {};
@@ -88,7 +88,7 @@ function bilan(rec = {}, bon = {}, now = Date.now()) {
   const bonusPhoto = valide(ph.organisateur), bonusRetard = bonusPhoto && retardDe('organisateur') > RETARD_MAX;
   const decision = rec.prime?.decision || '';
   const acquise = decision === 'accordee' ? true : decision === 'refusee' ? false : calcul;
-  /* soirée finie (2 h après la fin prévue, ou lien coupé) : un bilan non acquis devient définitif */
+  /* événement fini (2 h après la fin prévue, ou lien coupé) : un bilan non acquis devient définitif */
   const date = rec.date || bon.evenement?.date || '';
   const finie = !!rec.coupe || (date ? minutesDepuis(date, now) > h.fin + 120 : false);
   const etat = acquise ? 'acquise' : decision === 'refusee' || finie ? 'non' : 'encours';
@@ -104,8 +104,8 @@ const prochaine = rec => PHOTOS.find(p => !valide(rec.photos?.[p.cle])) || null;
 /* rappel SMS à envoyer maintenant (ou null). Vérifié toutes les 5 minutes.
    - jour J, 10 h : si le lien a été envoyé un autre jour
    - 15 min avant le début : la photo du buffet dressé
-   - pendant la soirée : si rien n'est arrivé depuis 60 min (au plus toutes les 70 min)
-   - 30 min avant la fin : la fin de soirée et ce qui manque */
+   - pendant l'événement : si rien n'est arrivé depuis 60 min (au plus toutes les 70 min)
+   - 30 min avant la fin : la fin de l'événement et ce qui manque */
 function rappelDu(rec = {}, bon = {}, now = Date.now()) {
   const date = rec.date || bon.evenement?.date;
   if (!rec.token || rec.coupe || !date || !rec.personne?.tel) return null;
@@ -126,7 +126,7 @@ function rappelDu(rec = {}, bon = {}, now = Date.now()) {
   if (n >= h.debut - 15 && n < h.debut + 30 && !deja('debut') && !rec.photos?.buffet?.src)
     return { type: 'debut', texte: `Magnolia Traiteur : ${prenom}, c'est parti dans 15 min ! 1re photo : le buffet dressé, avant l'arrivée des invités. Envoyez-la tout de suite : ${lien}` };
   if (n >= h.fin - 30 && n < h.fin + 30 && !deja('fin'))
-    return { type: 'fin', texte: reste > 0 ? `Magnolia Traiteur : ${prenom}, la soirée se termine dans 30 min. Il reste ${reste} photo${reste > 1 ? 's' : ''} à envoyer${rec.photos?.fin?.src ? '' : ', dont la fin de soirée'}. Envoyez-les maintenant pour la prime de 15 €${orga} : ${lien}` : `Magnolia Traiteur : ${prenom}, bravo pour vos ${NB} photos ! Dernière chance pour le bonus de 5 € : un selfie de vous avec l'organisateur ou l'organisatrice de l'événement, en montrant bien votre tablier avec le logo Magnolia : ${lien}` };
+    return { type: 'fin', texte: reste > 0 ? `Magnolia Traiteur : ${prenom}, l'événement se termine dans 30 min. Il reste ${reste} photo${reste > 1 ? 's' : ''} à envoyer${rec.photos?.fin?.src ? '' : ', dont la fin de l\'événement'}. Envoyez-les maintenant pour la prime de 15 €${orga} : ${lien}` : `Magnolia Traiteur : ${prenom}, bravo pour vos ${NB} photos ! Dernière chance pour le bonus de 5 € : un selfie de vous avec l'organisateur ou l'organisatrice de l'événement, en montrant bien votre tablier avec le logo Magnolia : ${lien}` };
   if (n >= h.debut + 45 && n < h.fin - 30 && now - derniere >= 60 * 6e4 && now - dernierRappel >= 70 * 6e4)
     return { type: 'milieu', texte: `Magnolia Traiteur : ${prenom}, vous en êtes à ${B.faites}/${NB} photos. Prochaine conseillée : ${suiv ? suiv.titre.replace(/’/g, "'") : 'une photo originale'}. Envoyez-la dès qu'elle est prise : ${lien}` };
   return null;
@@ -156,11 +156,11 @@ const ATTENDU = {
   detail: 'un gros plan sur de la nourriture : quelques pièces cocktail, un plat, des desserts',
   lieu: 'le lieu de la réception : salle, péniche, bateau, jardin, décoration, ou la vue depuis le lieu',
   equipe: 'du personnel de service en action (serveur, chef, barman) pendant la réception',
-  soiree: 'l’ambiance de la soirée : des invités qui se servent, trinquent ou discutent',
+  soiree: 'l’ambiance de l’événement : des invités qui se servent, trinquent ou discutent',
   groupe: 'une photo de groupe : plusieurs invités réunis, posant ensemble, ou une grande tablée',
-  originale1: 'une photo libre de la soirée (vue insolite, coucher de soleil, verres qui trinquent, décor…) : tout ce qui se rapporte à la réception convient',
-  originale2: 'une photo libre de la soirée (vue insolite, coucher de soleil, verres qui trinquent, décor…) : tout ce qui se rapporte à la réception convient',
-  fin: 'la fin de la soirée : piste de danse, derniers verres, invités qui s’amusent, ambiance de nuit (pas seulement du rangement)',
+  originale1: 'une photo libre de l’événement (vue insolite, coucher de soleil, verres qui trinquent, décor…) : tout ce qui se rapporte à la réception convient',
+  originale2: 'une photo libre de l’événement (vue insolite, coucher de soleil, verres qui trinquent, décor…) : tout ce qui se rapporte à la réception convient',
+  fin: 'la fin de l’événement : piste de danse, derniers verres, invités qui s’amusent, ambiance de fin de fête (pas seulement du rangement)',
   organisateur: 'un SELFIE (photo prise à bout de bras par l’une des personnes) où l’on voit au moins deux personnes, dont un membre du personnel qui porte un TABLIER avec le LOGO MAGNOLIA bien visible (logo « MT » / « Magnolia » sur le tablier). C’EST LE CRITÈRE LE PLUS IMPORTANT : si on ne voit pas le tablier avec le logo, la photo ne convient pas. La pose est libre (pouce levé, sourire, verre levé…). Une photo d’une seule personne, ou sans tablier Magnolia visible, ne convient pas',
 };
 function promptVerif(cle, inf = {}) {
@@ -204,11 +204,11 @@ function pageMobile({ jeton = '', invalide = false, titre = '' } = {}) {
 <link rel="apple-touch-icon" sizes="180x180" href="/heures-icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet"><style>${CSS}</style></head><body>`;
   if (invalide) return tete + `<header><small>Magnolia Traiteur</small><h1>Lien coupé</h1></header><main><div class="carte"><p>Ce lien n’existe pas ou n’est plus actif. Demandez à votre responsable de vous renvoyer le lien par SMS.</p></div></main></body></html>`;
-  return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1 id="titre">${esc(titre || 'Vos 10 photos de la soirée')}</h1><p id="sous"></p></header>
+  return tete + `<header><small>Magnolia Traiteur · Photo prestation</small><h1 id="titre">${esc(titre || 'Vos 10 photos de l’événement')}</h1><p id="sous"></p></header>
 <main>
-<div class="carte prime" id="prime"><span class="m" id="primeM">20 €</span><div><b id="primeT">Jusqu’à 20 € : 15 € + bonus de 5 €</b><p id="primeD">15 € pour les 9 photos envoyées au fil de la soirée, + 5 € de bonus pour un selfie de vous avec l’organisateur ou l’organisatrice, tablier avec le logo Magnolia bien visible.</p></div></div>
+<div class="carte prime" id="prime"><span class="m" id="primeM">20 €</span><div><b id="primeT">Jusqu’à 20 € : 15 € + bonus de 5 €</b><p id="primeD">15 € pour les 9 photos envoyées au fil de l’événement, + 5 € de bonus pour un selfie de vous avec l’organisateur ou l’organisatrice, tablier avec le logo Magnolia bien visible.</p></div></div>
 <div class="carte"><h2>Comment faire</h2><div class="barre"><i id="barre" style="width:0"></i></div><p id="compte" style="margin:0 0 8px;font-weight:600;color:var(--vert)"></p>
-<ul class="regles"><li>Prenez chaque photo <b>au bon moment de la soirée</b> et envoyez-la <b>tout de suite</b> (pas toutes à la fin).</li><li>Téléphone <b>à l’horizontale</b>, sans flash si possible.</li><li>Demandez l’accord des personnes que vous photographiez.</li><li>Pas de réseau sur le bateau ? Prenez la photo quand même : elle partira toute seule dès que le réseau revient (laissez cette page ouverte).</li></ul></div>
+<ul class="regles"><li>Prenez chaque photo <b>au bon moment de l’événement</b> et envoyez-la <b>tout de suite</b> (pas toutes à la fin).</li><li>Téléphone <b>à l’horizontale</b>, sans flash si possible.</li><li>Demandez l’accord des personnes que vous photographiez.</li><li>Pas de réseau sur le bateau ? Prenez la photo quand même : elle partira toute seule dès que le réseau revient (laissez cette page ouverte).</li></ul></div>
 <div class="carte" id="liste"><p>Chargement…</p></div>
 <p class="astuce">Sur iPhone : Partager puis « Sur l’écran d’accueil » pour retrouver cette page en un geste.</p>
 </main>
@@ -230,7 +230,7 @@ function dessiner(){var p=S.photos||{},n=S.liste.filter(function(x){return bonne
 $('#sous').textContent=S.sous||'';$('#barre').style.width=(n*10)+'%';$('#compte').textContent=n+' photo'+(n>1?'s':'')+' envoyée'+(n>1?'s':'')+' sur 10 (9 + le bonus)';
 var B=S.bilan||{},pr=$('#prime');pr.className='carte prime'+(B.acquise?' ok':B.etat==='non'?' non':'');$('#primeM').textContent=B.montantCents?(B.montantCents/100)+' €':'20 €';
 $('#primeT').textContent=B.acquise?(B.bonus?'Bravo : 15 € + bonus de 5 € = 20 € !':'Bravo, prime de 15 € acquise !'):B.etat==='non'?(B.bonus?'Bonus de 5 € acquis, prime de 15 € non acquise':'Prime non acquise'):(B.bonus?'Bonus de 5 € acquis !':'Jusqu’à 20 € : 15 € + bonus de 5 €');
-$('#primeD').textContent=B.acquise?(B.bonus?'Les 9 photos et le selfie avec l’organisateur sont arrivés. Merci !':'Les 9 photos sont arrivées au fil de la soirée. Il reste le bonus de 5 € : un selfie de vous avec l’organisateur ou l’organisatrice, tablier Magnolia bien visible.'):(B.raisons&&B.raisons.length&&(B.etat==='non'||B.retards)?B.raisons.join(' ; ')+'.':B.bonus?'Encore 15 € à gagner : envoyez les 9 photos de la soirée au fur et à mesure.':'15 € pour les 9 photos envoyées au fil de la soirée, + 5 € de bonus pour un selfie de vous avec l’organisateur ou l’organisatrice, tablier avec le logo Magnolia bien visible.');
+$('#primeD').textContent=B.acquise?(B.bonus?'Les 9 photos et le selfie avec l’organisateur sont arrivés. Merci !':'Les 9 photos sont arrivées au fil de l’événement. Il reste le bonus de 5 € : un selfie de vous avec l’organisateur ou l’organisatrice, tablier Magnolia bien visible.'):(B.raisons&&B.raisons.length&&(B.etat==='non'||B.retards)?B.raisons.join(' ; ')+'.':B.bonus?'Encore 15 € à gagner : envoyez les 9 photos de l’événement au fur et à mesure.':'15 € pour les 9 photos envoyées au fil de l’événement, + 5 € de bonus pour un selfie de vous avec l’organisateur ou l’organisatrice, tablier avec le logo Magnolia bien visible.');
 $('#liste').innerHTML='<h2>Vos 9 photos + la photo bonus</h2>'+S.liste.map(function(x,i){var f=p[x.cle],q=S.file[x.cle];var hs=f&&f.horsSujet;return '<div class="ph'+(f&&!hs?' fait':'')+(hs?' hs':'')+(x.bonus?' bonus':'')+(suiv&&suiv.cle===x.cle&&!hs?' suiv':'')+'" id="ph-'+x.cle+'"><span class="num">'+(hs?'!':f?'✓':x.bonus?'★':i+1)+'</span><div>'+(x.bonus?'<span class="bon">⭐ Bonus + 5 €</span>':'')+'<h3>'+esc(x.titre)+'</h3><p class="c">'+esc(x.conseil)+'</p>'+
 (hs?'<p class="ko">⚠ Cette photo ne correspond pas à ce qui est demandé'+(f.raison?' : '+esc(f.raison):'')+'.</p><p class="c"><b>Refaites-la</b> avec le bouton ci-dessous : sinon elle ne compte pas pour la prime.</p><img src="'+esc(f.src)+'" alt="" loading="lazy">':f?'<p class="etat'+(f.retard?' late':'')+'">✓ Envoyée à '+hh(f.recuLe)+(f.retard?' (prise à '+hh(f.prisLe)+' : envoyée trop tard)':'')+'</p><img src="'+esc(f.src)+'" alt="" loading="lazy">':'')+
 (q?'<p class="envoi'+(q.err?' err':'')+'">'+esc(q.msg)+'</p>':'')+
@@ -470,7 +470,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     const p = await parJeton(req.params.t);
     noStore(res).type('html');
     if (!p) return res.status(404).send(pageMobile({ invalide: true }));
-    res.send(pageMobile({ jeton: req.params.t, titre: `Bonjour ${String(p.rec.personne?.nom || '').split(' ')[0]}, vos photos de la soirée` }));
+    res.send(pageMobile({ jeton: req.params.t, titre: `Bonjour ${String(p.rec.personne?.nom || '').split(' ')[0]}, vos photos de l’événement` }));
   }));
   app.get('/api/photos/:t', wrap(async (req, res) => {
     const p = await parJeton(req.params.t);
@@ -537,7 +537,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     res.send(pageGalerie({ rec: d.data, bon, B: bilan(d.data, bon) }));
   }));
 
-  /* rappels SMS pendant la soirée (toutes les 5 minutes) */
+  /* rappels SMS pendant l'événement (toutes les 5 minutes) */
   async function tour(now = Date.now()) {
     let n = 0;
     for (const { id, data: rec } of await store.list(COL)) {
