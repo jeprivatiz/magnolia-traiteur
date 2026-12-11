@@ -6696,6 +6696,7 @@
     return `<section class="box agi" id="agi"><h2>⬆ Importer un agenda (Teamleader, Google Agenda…)</h2>
       <p class="muted sm">Teamleader : Calendrier › affichage <b>Mois</b> › export PDF, un fichier par mois et par calendrier. Google Agenda, iPhone, Outlook : fichier <b>.ics</b>. Choisissez ensuite à qui va chaque fichier (un commercial, ou toute l’équipe pour le calendrier commun). Pas de doublon si un fichier est importé deux fois, et chaque import peut être annulé.</p>
       <label class="btn ghost agi-up">📂 Choisir les fichiers<input type="file" id="agiFile" accept=".pdf,.ics,application/pdf,text/calendar" multiple hidden></label>
+      ${AGI.fichiers.filter(f => f.evenements?.length && !f.fait).length > 1 ? `<p><button type="button" class="btn" data-agiall>⬇ Tout importer (${AGI.fichiers.filter(f => f.evenements?.length && !f.fait).length} fichiers)</button></p>` : ''}
       <div id="agiListe">${AGI.fichiers.map(carte).join('')}</div>
       ${hist.length ? `<h3 class="sm">Derniers imports</h3><ul class="list sm">${hist.map(h => `<li>${esc(dateFr(h.at.slice(0, 10), { day: 'numeric', month: 'short' }))} · <b>${esc(h.fichier || h.calendrier || 'Agenda')}</b> → ${esc(h.pour)} : ${h.crees} ajouté${h.crees > 1 ? 's' : ''}${h.maj ? `, ${h.maj} mis à jour` : ''} <small class="muted">par ${esc(h.par || '')}</small> ${h.statut === 'annulé' ? '<small class="muted">· annulé</small>' : `<button type="button" class="btn ghost sm" data-agiann="${esc(h.id)}">Annuler cet import</button>`}</li>`).join('')}</ul>` : ''}</section>`;
   }
@@ -6721,6 +6722,14 @@
     box.addEventListener('click', async e => {
       const x = e.target.closest('[data-agix]'), go = e.target.closest('[data-agigo]'), an = e.target.closest('[data-agiann]');
       if (x) { AGI.fichiers.splice(+x.dataset.agix, 1); redessine(); }
+      if (e.target.closest('[data-agiall]')) {
+        const auj = new Date().toISOString().slice(0, 10); let n = 0; e.target.disabled = true; e.target.textContent = 'Import en cours…';
+        for (const f of AGI.fichiers.filter(f => f.evenements?.length && !f.fait)) {
+          try { f.fait = await api(A + '/actions/agenda-import', { method: 'POST', body: { evenements: f.evenements.filter(ev => f.passes || ev.date >= auj).map(({ id, dejaLa, ...ev }) => ev), pour: f.pour || '', fichier: f.fichier, calendrier: f.calendrier || '', source: /pdf/i.test(f.format) ? 'Teamleader' : 'Agenda .ics' } }); f.evenements = []; n += f.fait.crees; }
+          catch (err) { f.erreur = err.message; }
+        }
+        AGI.hist = null; toast(`${n} rendez-vous ajouté${n > 1 ? 's' : ''} à l’agenda.`); render();
+      }
       if (go) {
         const f = AGI.fichiers[+go.dataset.agigo], auj = new Date().toISOString().slice(0, 10);
         const L = f.evenements.filter(ev => f.passes || ev.date >= auj).map(({ id, dejaLa, ...ev }) => ev);
