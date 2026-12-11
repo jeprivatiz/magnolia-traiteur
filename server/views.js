@@ -147,7 +147,42 @@ const altMedias = (html, noms) => !noms || !Object.keys(noms).length ? html : ht
   return /\salt=""/.test(tag) ? tag.replace(/\salt=""/, ` alt="${esc(nom)}"`) : tag.replace(/^<img\b/, `<img alt="${esc(nom)}"`);
 });
 /* pages désactivées au back-office (server/pages-site.js) : leurs liens sont retirés de toutes les pages */
-function layout(...args) { return require('./pages-site').retirerLiens(args[0], insecables(altMedias(layoutBrut(...args), args[0]?.medias?.noms))); }
+function layout(...args) { return accelerer(require('./pages-site').retirerLiens(args[0], insecables(altMedias(layoutBrut(...args), args[0]?.medias?.noms)))); }
+/* Vitesse sur téléphone (Jean-Luc 2026-12-11, seuil Google LCP < 2,5 s) : rien ne doit passer avant l'image du haut de page.
+   1) vidéos de bandeau (data-autoplay) : l'image fixe (poster) s'affiche tout de suite et est préchargée en priorité ;
+      le fichier vidéo n'est demandé qu'une fois la page chargée (public/js/site.js « vidéos lancées après le chargement »).
+   2) vignettes vidéo et fonds vidéo : leur image fixe n'est chargée qu'à l'approche (vignettes) ou après le chargement (fonds).
+   Les vidéos restent toutes : seul le moment où elles se chargent change. */
+function accelerer(html) {
+  let lcp = '';
+  html = html.replace(/<video\b[^>]*>[\s\S]*?<\/video>/g, v => {
+    const tag = v.match(/^<video\b[^>]*>/)[0];
+    if (/\sdata-autoplay\b/.test(tag) && !/\sdata-suite\b/.test(tag)) {
+      const grand = (tag.match(/\sposter="([^"]+)"/) || [])[1] || '';
+      /* téléphone : photo = première image de la vidéo légère x-tel.mp4 (x-tel.jpg, 15 à 90 Ko au lieu de 50 à 270 Ko) */
+      const telMp4 = (v.match(/<source\s+src="([^"?]+-tel\.mp4)[^"]*"[^>]*max-width: 700px/) || [])[1] || '';
+      const telJpg = telMp4 && grand ? telMp4.replace(/\.mp4$/, '.jpg') : '';
+      const avecTel = telJpg && logoExiste(telJpg);
+      if (!lcp) lcp = avecTel ? { grand, tel: versionne(telJpg) } : grand;
+      let out = v.replace(/^<video\b[^>]*>/, t => t.replace(/\sautoplay\b(="")?/, '').replace(/\spreload="[^"]*"/, '').replace(/\ssrc="/, ' data-src="').replace(/>$/, ' preload="none" data-tard>'))
+        .replace(/<source\s+src="/g, '<source data-src="');
+      if (avecTel) {
+        out = out.replace(/^<video\b[^>]*>/, t => t.replace(/\sposter="[^"]*"/, ` data-pg="${grand}" data-pt="${versionne(telJpg)}"`))
+          + `<script>(function(v){v.poster=matchMedia('(max-width: 700px)').matches?v.dataset.pt:v.dataset.pg})(document.currentScript.previousElementSibling)</script>`;
+      }
+      return out;
+    }
+    if (/\s(data-vignette|data-mer|data-hero-poster)\b/.test(tag)) return v.replace(/^<video\b[^>]*>/, t => t.replace(/\sposter="/, ' data-poster="'));
+    return v;
+  });
+  const hero = html.match(/<a class="hero-p mid"[^>]*>\s*<video[^>]*\sposter="([^"]+)"/);
+  if (hero) lcp = hero[1];
+  const pre = !lcp ? '' : typeof lcp === 'object'
+    ? `<link rel="preload" as="image" href="${lcp.tel}" media="(max-width: 700px)" fetchpriority="high"><link rel="preload" as="image" href="${lcp.grand}" media="(min-width: 701px)" fetchpriority="high">`
+    : /^data:/.test(lcp) ? '' : `<link rel="preload" as="image" href="${lcp}" fetchpriority="high">`;
+  if (pre) html = html.replace('<link rel="stylesheet" href="/css/site.css', `${pre}\n<link rel="stylesheet" href="/css/site.css`);
+  return html;
+}
 function layoutBrut(c, { title, description = '', body, path = '/', schema = null, bodyClass = '', image = '', head = '', scripts = '', partage = '', conseil = {} }) {
   const R = c.reglages;
   /* « Demander un devis » sur presque toutes les pages (Jean-Luc 2026-12-10) : en haut de l'écran (ordinateur) et dans le menu (téléphone),
@@ -175,7 +210,7 @@ ${image ? `<meta name="twitter:image" content="${esc(/^https?:\/\//.test(image) 
 <meta name="theme-color" content="#1d3b2f"><meta name="color-scheme" content="light only">
 <link rel="icon" href="/brand/monogramme.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/site-icon-180.png"><meta name="apple-mobile-web-app-title" content="Magnolia Traiteur">
-<link rel="preload" href="/fonts/jost-normal-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/eb-garamond-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jost-normal-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/eb-garamond-normal-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>${POLICES}</style>
 <link rel="stylesheet" href="/css/site.css?v=${V}">
 ${head}
@@ -456,7 +491,9 @@ function bandeLogos(c, { lien = false, titre = '' } = {}) {
   if (!logos.length) return '';
   const ids = new Set(c.avis.map(a => a.id));
   return `<section class="bande-clients${titre ? ' accueil' : ''}" aria-label="Ils nous ont fait confiance">${titre ? `<p class="eyebrow center">${esc(titre)}</p>` : ''}<div class="marquee"><div class="marquee-t">${[0, 1].map(k => logos.map(l => {
-    const im = `<img src="${esc(l.src)}" alt="${k ? '' : esc(l.nom)}" title="${esc(l.nom)}" loading="lazy" decoding="async">`;
+    /* vitesse (2026-12-11) : petite version du logo (108 px de haut, public/site/avis/x-mini.webp) quand elle existe */
+    const mini = /^\/site\/avis\/[^/]+\.(png|jpe?g|webp)$/i.test(l.src) && !/-mini\.webp$/.test(l.src) ? l.src.replace(/\.[a-z]+$/i, '-mini.webp') : '';
+    const im = `<img src="${esc(mini && logoExiste(mini) ? mini : l.src)}" alt="${k ? '' : esc(l.nom)}" title="${esc(l.nom)}" loading="lazy" decoding="async">`;
     const href = l.avisId && ids.has(l.avisId) ? (lien ? '/temoignages' : '') + '#avis-' + l.avisId : (lien ? '/temoignages' : '');
     return href ? `<a href="${esc(href)}"${!lien ? ` data-avis-lien="${esc(l.avisId)}"` : ''}${k ? ' tabindex="-1" aria-hidden="true"' : ''}>${im}</a>` : `<span${k ? ' aria-hidden="true"' : ''}>${im}</span>`;
   }).join('')).join('')}</div></div></section>`;
@@ -575,7 +612,7 @@ function home(c, req) {
   const body = `
 <section class="hero" data-hero>
   <div class="hero-v">${vids.map((v, i) => `<a class="hero-p${i === 1 ? ' mid' : ''}" href="${esc(v.lien || '#')}" data-hero-panel="${i}">
-      ${v.src ? `<video muted loop playsinline preload="${i === 1 ? 'auto' : 'metadata'}" poster="${esc(v.poster || '')}" data-src="${esc(v.src)}" aria-hidden="true"></video>` : `<img src="${esc(v.poster)}" alt="${esc(v.titre || '')}"${i === 1 ? ' fetchpriority="high"' : ''}>`}
+      ${v.src ? `<video muted loop playsinline preload="${i === 1 ? 'auto' : 'none'}" poster="${esc(v.poster || '')}" data-src="${esc(v.src)}" aria-hidden="true"${i === 1 ? '' : ' data-hero-poster'}></video>` : `<img src="${esc(v.poster)}" alt="${esc(v.titre || '')}"${i === 1 ? ' fetchpriority="high"' : ''}>`}
       <span class="hero-lab">${icon.play}${esc(v.titre || '')}</span></a>`).join('')}</div>
   <div class="hero-shade"></div>
   ${noel ? '<div class="fetes-neige" aria-hidden="true"></div>' : ''}
