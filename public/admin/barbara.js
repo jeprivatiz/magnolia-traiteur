@@ -440,6 +440,7 @@
   function demarrer() {
     fetch('/api/session', { credentials: 'same-origin', headers: { 'x-mg-app': 'admin' } }).then(function (r) { return r.json(); }).then(function (s) {
       if (!s.connecte || s.stockSeul) { if (++essais < 120) setTimeout(demarrer, 5000); return; } /* pas encore connecté : on réessaie après la connexion */
+      if (s.barbara === false) return; /* Barbara désactivée pour ce compte (réglage de Jean-Luc) */
       B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
       api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
       bouton(); setTimeout(bonjour, 1200); setTimeout(rappelsTaches, 8000);
