@@ -318,6 +318,27 @@ const REPAS = { slug: 'repas-servi-a-table-elabore-par-le-chef', tags: ['6 entr�
     ['En option', 'Les boissons et le personnel de service.']],
   vignettes: ['souris-d-agneau-confite', 'plateau-de-fromages'] };
 
+/* zone de livraison des plateaux repas (repris du flyer du 2026-12-08) : km depuis le laboratoire (x vers l'est, y vers le nord) */
+const VILLES_ZONE = [
+  { n: 'Massy', x: 4.3, y: 4.2, ancre: 'start' }, { n: 'Palaiseau', x: 2.45, y: 2.42, ancre: 'start' }, { n: 'Igny', x: 1.0, y: 5.0, ancre: 'end' },
+  { n: 'Saclay', x: -2.98, y: 4.34, ancre: 'end' }, { n: 'Orsay', x: -1.82, y: 0.73, ancre: 'end' }, { n: 'Gif-sur-Yvette', x: -5.75, y: 0.9, ancre: 'start', dy: -2.6 },
+  { n: 'Les Ulis', x: -3.15, y: -1.21, ancre: 'end' }, { n: 'Longjumeau', x: 6.2, y: 0.15, ancre: 'end' }, { n: 'Nozay', x: 2.3, y: -3.75, ancre: 'start' },
+  { n: 'Marcoussis', x: 1.4, y: -5.7, ancre: 'start' },
+];
+function zoneLivraison() {
+  const R = 50, k = R / 8;
+  const villes = VILLES_ZONE.map(v => {
+    const x = v.x * k, y = -v.y * k, dx = v.ancre === 'start' ? 2.4 : -2.4;
+    const tx = v.dy ? x : x + dx, ty = v.dy ? y + v.dy : y + 1.6, an = v.dy ? 'middle' : v.ancre;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.1" class="pt"/><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${an}" class="vl">${v.n}</text>`;
+  }).join('');
+  return `<div class="plr-zone"><svg viewBox="-58 -58 116 116" class="plr-carte"><circle cx="0" cy="0" r="${R + 6}" class="halo"/><circle cx="0" cy="0" r="${R}" class="z1"/><circle cx="0" cy="0" r="${R * 0.5}" class="anneau"/>${villes}<circle cx="0" cy="0" r="3.6" class="lab"/><circle cx="0" cy="0" r="1.6" class="lab2"/><text x="0" y="9" class="vl lab-t">Villebon</text></svg>
+<div class="plr-txt"><p class="eyebrow or">Notre zone de livraison</p><h3>Livraison offerte dans notre zone, dès 3 plateaux</h3>
+<p class="plr-villes">Villebon-sur-Yvette, Massy, Palaiseau, Saclay, Orsay, Les Ulis, Courtabœuf, Gif-sur-Yvette, Igny, Longjumeau, Nozay, Marcoussis…</p>
+<p class="plr-loin"><b>Plus loin ?</b> Contactez-nous : nous pouvons aussi vous livrer.</p></div>
+<ul class="plr-at"><li><b>Livré le matin</b>de 10 h à 12 h, au bureau</li><li><b>Bols kraft éco-responsables</b>qui passent au micro-ondes</li><li><b>Tout est fourni</b>couverts, serviette, condiments</li></ul></div>`;
+}
+
 const GRILLES = {
   entrees: { eyebrow: 'La carte Magnolia', titre: 'Nos entrées', intro: 'Ouvrez votre repas avec nos entrées fraîches et gourmandes. Entre terre et mer, des saveurs délicates pour régaler vos invités dès la première bouchée. 5 portions minimum du même choix, commande 72 h à l’avance.',
     cle: 'carte-magnolia', classe: 'g-remplit g-entrees',
@@ -337,8 +358,10 @@ const GRILLES = {
     cle: 'carte-magnolia', cols: 2, prix: true, bandeau: true, classe: 'g-remplit', items: ['menu-bistrot', 'menu-gourmet', 'menu-prestige', 'menu-excellence'] },
   vegetarien: { eyebrow: 'Végétarien & végane', titre: 'Nos cocktails et buffets végétariens', intro: 'Sans viande ni poisson, et même 100 % végétal : des formules complètes pour que tous vos invités se régalent. Et plus de cent recettes végétariennes à l’unité, dans toutes nos spécialités du monde.',
     cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, bandeauPhoto: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=2400' /* buffet de légumes colorés (Pexels 32121345) */, classe: 'g-remplit', items: ['cocktail-vegane-15-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
+  /* Plateaux repas (Jean-Luc, 2026-12-11) : bandeau photo comme les autres pages + zone de livraison (8 km seulement sur les imprimés, jamais de km ni de forfait) ; 6 exemples */
   plateauxRepas: { eyebrow: 'Au bureau', titre: 'Nos plateaux repas', intro: 'Le déjeuner de vos équipes, livré au bureau. Quelques exemples de notre carte, qui change régulièrement : scannez le QR code pour voir tous les plateaux du moment.',
-    cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-riviera', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-panier-de-bambou', 'plateau-repas-palais-de-jaipur', 'plateau-fruits-de-mer-pour-2'] },
+    cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', classe: 'g-remplit g-plr', max: 6, bandeauPhoto: '/site/c/plateaux-repas/bols-kraft/bandeau-bols-kraft.webp', bas: () => zoneLivraison(),
+    items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-palais-de-jaipur'] },
   petitsDej: { eyebrow: 'Pour bien commencer la journée', titre: 'Nos petits-déjeuners', intro: ['Réunions matinales, séminaires, journées de formation ou accueil de vos invités : le petit-déjeuner donne le ton de toute la journée. Nous livrons des buffets gourmands et soignés, dressés pour être servis dès l’arrivée de vos convives, à partir de 20 personnes.',
       'Mini viennoiseries, café, thé et jus de fruits : choisissez l’accueil café pour recevoir simplement, la pause café pour une courte réunion, le petit-déjeuner classique pour l’essentiel, ou le petit-déjeuner luxe pour recevoir comme à l’hôtel. Livraison 7 j/7 sur Paris et toute l’Île-de-France, et un serveur peut s’occuper du service sur place.'],
     cle: 'petits-dejeuners', cols: 4, bandeau: true, bandeauPhoto: '/site/c/bandeaux-lp/petits-dejeuners-croissants.webp' /* café, croissants et jus d'orange : on reconnaît tout de suite un petit-déjeuner (Jean-Luc, 2026-12-10 : l'ancien bandeau, distributeur de jus, ne se comprenait pas) */, classe: 'g-pdj', prix: true, items: [
@@ -511,7 +534,7 @@ ${bullesCouverture()}
       const bd = suite ? '' : bandeau;
       ajoute(n => `<section class="pg grille g${cols}${bd ? ' avec-bandeau' : ''}${g.classe ? ' ' + g.classe : ''}" id="p${n}">${bd ? (g.bandeauMosaique ? `<div class="g-bandeau g-mosaique">${g.bandeauMosaique.map(src => photo(src, g.titre)).join('')}</div>` : `<div class="g-bandeau">${photo(bd, g.titre)}</div>`) : ''}<div class="pg-in">
 <header class="g-h"><div><p class="eyebrow">${esc(g.eyebrow)}</p><h2>${esc(g.titre)}${suite ? ' <small class="g-suite">(suite)</small>' : ''}</h2>${suite ? '' : [].concat(g.intro || []).map(t => `<p class="intro">${esc(t)}</p>`).join('')}</div>${g.cle ? qr(g.cle, g.sansQr ? 'm' : 's', g.sansQr ? 'Toute la carte' : 'Tout voir') : ''}</header>
-<div class="cartes">${morceau.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${g.sansQr ? '' : qr(p.slug, 's', '')}</div><div class="carte-b"><h3>${g.sansQr ? esc(p.titre) : `<a href="${esc(lien(p.slug))}">${esc(p.titre)}</a>`}</h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p>${g.sansQr ? '' : `<a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a>`}</div></article>`).join('')}</div>
+<div class="cartes">${morceau.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${g.sansQr ? '' : qr(p.slug, 's', '')}</div><div class="carte-b"><h3>${g.sansQr ? esc(p.titre) : `<a href="${esc(lien(p.slug))}">${esc(p.titre)}</a>`}</h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p>${g.sansQr ? '' : `<a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a>`}</div></article>`).join('')}</div>${!suite && g.bas ? g.bas() : ''}
 </div>${pied(n)}</section>`, suite || g.noSom ? null : g.titre);
     }
   };
@@ -530,10 +553,14 @@ ${bullesCouverture()}
       bandeauPhoto: BANDEAU_FORMULES[d.sous], classe: 'g-formules g-remplit', items: L.map(p => p.slug) });
   };
   /* « Et aussi » : les fiches d'une rubrique (avec photo) qui ne sont encore sur aucune page de la brochure (ajout du 2026-12-10) */
-  const etAussi = (rubs, eyebrow, titre, intro) => {
-    const L = c.produits.filter(p => rubs.includes(p.rubrique) && vis(p) && P(p.slug) && !montres.has(p.slug) && photoDe(p) && !/sur-mesure|sac-isotherme/.test(p.slug));
+  const etAussi = (rubs, eyebrow, titre, intro, photoFin) => {
+    let L = c.produits.filter(p => rubs.includes(p.rubrique) && vis(p) && P(p.slug) && !montres.has(p.slug) && photoDe(p) && !/sur-mesure|sac-isotherme/.test(p.slug));
     if (!L.length) return;
+    /* jamais une vignette seule sur une page : les 1 ou 2 dernières laissent la place à une grande photo (Jean-Luc, 2026-12-11) */
+    const reste = L.length % 9;
+    if (photoFin && L.length > 9 && reste && reste <= 2) L = L.slice(0, L.length - reste);
     grille({ eyebrow, titre, intro, cle: rubs[0], noSom: true, items: L.map(p => p.slug) });
+    if (photoFin) pagePhoto(photoFin[0], photoFin[1]);
   };
 
   /* ---------- chapitre 1 : le traiteur français ---------- */
@@ -594,7 +621,7 @@ ${bullesCouverture()}
   /* ---------- chapitre 4 : animations & douceurs ---------- */
   ouverture('04', 'Animations & douceurs', 'Des stands qui font le spectacle, des douceurs pour petits et grands, des corbeilles de fruits et des gâteaux de fête.', vignette('animation-barbecue') || '/site/c/barbecue40-client-20261031.jpg.webp', 'animations-salees', ['Nos animations salées', 'Nos animations sucrées', 'Corbeilles de fruits & pâtisseries', 'Gâteaux & pièces montées']);
   grille(GRILLES.salees1); grille(GRILLES.salees2); grille(GRILLES.sucrees); grille(GRILLES.corbeilles); grille(GRILLES.gateaux);
-  etAussi(['animations-salees', 'douceurs'], 'Animations & douceurs', 'Et aussi', 'D’autres idées gourmandes pour votre réception : chaque QR code ouvre la fiche, avec ses photos et son prix.');
+  etAussi(['animations-salees', 'douceurs'], 'Animations & douceurs', 'Et aussi', 'D’autres idées gourmandes pour votre réception : chaque QR code ouvre la fiche, avec ses photos et son prix.', [px(30808951) /* barbe à papa rose, photo de la fiche Animation barbe à papa */, 'Une touche sucrée pour finir la fête']);
 
   /* ---------- chapitre 5 : votre réception de A à Z ---------- */
   ouverture('05', 'Votre réception, dans les moindres détails', 'Location, personnel, son, lumière, musique, artistes et lieux de réception : une seule demande pour tout organiser.', '/site/c/soiree-entreprise-reception.webp', 'indispensables', ['Les indispensables & la location', 'Le personnel de réception', 'Son, lumière, musique & artistes', 'Nos lieux de réception', 'Commander & livraison']);
@@ -634,6 +661,8 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
 <p class="petit">Les prix, les minimums de commande et la composition de chaque prestation sont indiqués sur le site et confirmés dans votre devis. Allergènes : merci de nous contacter pour toute question.</p>
 </div>${pied(n)}</section>`, 'Commander & livraison');
 
+  /* en face de « Commander » : une cliente enthousiaste qui commande sur son ordinateur, au lieu d'une page « Vos notes » (Jean-Luc, 2026-12-11 ; Pexels 35184613, ale.studio_17) */
+  ajoute(n => `<section class="pg photo-pleine pp-commande" id="p${n}">${photo(px(35184613), 'Commandez en quelques clics')}<div class="pp-voile"></div><p class="pp-legende">Commandez en quelques clics</p>${pied(n)}</section>`);
   /* impression Vistaprint (brochure agrafée) : un nombre de pages multiple de 4, complété par des pages « Vos notes » avant le dos (2026-12-10) */
   if (opts.multiple4) while ((pages.length + 1) % 4) ajoute(n => `<section class="pg notes" id="p${n}"><div class="pg-in"><p class="eyebrow">Votre réception</p><h2>Vos notes</h2><div class="notes-l">${'<i></i>'.repeat(22)}</div></div>${pied(n)}</section>`);
   /* dos */
