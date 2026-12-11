@@ -1,0 +1,257 @@
+'use strict';
+/*
+ * Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11).
+ * On lui parle (micro) ou on lui écrit ; elle répond à l'écrit et à voix haute, à partir des VRAIES données du CRM.
+ * - Elle lit le CRM avec les droits de la personne connectée : chaque outil appelle l'API du back-office
+ *   avec le cookie de la personne (mêmes filtres « seulement ses opportunités », mêmes droits factures…).
+ * - Elle peut ouvrir un écran (fiche client, devis, agenda…) et PROPOSER une action (e-mail, SMS, appel/visio, note) :
+ *   la proposition s'affiche dans une carte ; rien ne part tant que la personne n'a pas dit oui (bouton ou voix).
+ * - Elle n'invente rien : si un outil ne répond pas, elle le dit.
+ */
+
+const LIEN_OK = /^#\/[a-z-]*(?:\/[A-Za-z0-9_-]{1,80}){0,2}$/;
+const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
+const euros = c => c == null ? null : Math.round(c / 100).toLocaleString('fr-FR') + ' €';
+const ici = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
+const net = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const STATUT_DEM = { demande: 'nouvelle demande', devis_envoye: 'devis envoyé', relance: 'relancé', discussion: 'en discussion', accord: 'accord du client', reserve: 'réservé (acompte reçu)', refuse: 'refusé', termine: 'terminé' };
+const typeAg = x => x.type === 'evenement' ? 'prestation' : x.type === 'anniversaire' ? 'anniversaire' : x.type === 'visio' ? 'visio' : x.type === 'appel' ? 'appel' : 'rendez-vous';
+const STATUT_DEVIS = { brouillon: 'brouillon', envoye: 'envoyé, en attente de signature', accepte: 'signé', refuse: 'refusé', annule: 'annulé' };
+
+const OUTILS = [
+  { name: 'point_du_jour', description: 'Situation du jour : rendez-vous et appels du jour et des 7 prochains jours, événements à venir, nouvelles demandes à traiter, clients qui demandent à être rappelés, devis à relancer, devis en attente, chiffre d’affaires signé du mois, factures impayées, anniversaires de clients, état du site. À utiliser pour le briefing du matin.', input_schema: { type: 'object', properties: {} } },
+  { name: 'chercher_client', description: 'Cherche des clients (contacts) par nom, prénom, société, ville, téléphone, e-mail ou numéro de devis. Renvoie au plus 8 fiches avec leur identifiant.', input_schema: { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] } },
+  { name: 'dossier_client', description: 'Tout le dossier d’un client à partir de son identifiant : fiche (coordonnées, société, remarques), historique (demandes, devis, envois, appels, notes, anciennes affaires), rendez-vous programmés.', input_schema: { type: 'object', properties: { clientId: { type: 'string' } }, required: ['clientId'] } },
+  { name: 'agenda', description: 'Agenda entre deux dates (AAAA-MM-JJ) : appels et visios programmés avec les clients, événements des clients (prestations), anniversaires.', input_schema: { type: 'object', properties: { du: { type: 'string' }, au: { type: 'string' } }, required: ['du', 'au'] } },
+  { name: 'demandes', description: 'Demandes de devis / opportunités. filtre : "a_traiter" (nouvelles demandes que personne n’a encore prises), "en_cours" (pas refusées ni terminées), "toutes". texte : mot à chercher (nom, ville, type d’événement), facultatif.', input_schema: { type: 'object', properties: { filtre: { type: 'string', enum: ['a_traiter', 'en_cours', 'toutes'] }, texte: { type: 'string' } } } },
+  { name: 'devis', description: 'Liste des devis. statut : "envoye" (en attente de signature), "accepte" (signés), "refuse", "brouillon", "tous". texte : client ou numéro, facultatif. du / au : période de création (AAAA-MM-JJ), facultatif.', input_schema: { type: 'object', properties: { statut: { type: 'string', enum: ['envoye', 'accepte', 'refuse', 'brouillon', 'tous'] }, texte: { type: 'string' }, du: { type: 'string' }, au: { type: 'string' } } } },
+  { name: 'factures', description: 'Factures émises et ce qui reste à payer. impayees : true pour seulement celles qui ne sont pas soldées.', input_schema: { type: 'object', properties: { impayees: { type: 'boolean' } } } },
+  { name: 'statistiques', description: 'Statistiques commerciales : ventes par rubrique, sources des demandes (Google, bouche-à-oreille…), historique des années passées (ancien CRM), meilleurs clients.', input_schema: { type: 'object', properties: {} } },
+  { name: 'etat_site', description: 'État du site internet magnoliatraiteur.fr et du serveur : en ligne, temps de réponse, dernière mise en ligne, espace disque, e-mails/SMS (Brevo), paiement Stripe, pages désactivées, demandes reçues par le site ces 7 derniers jours.', input_schema: { type: 'object', properties: {} } },
+  { name: 'ouvrir_ecran', description: 'Ouvre un écran du back-office pour la personne (quand elle demande de montrer, ouvrir, afficher). lien : "#/clients/<clientId>", "#/devis/<devisId>", "#/demandes/<demandeId>", "#/clients/entreprises/<id>", "#/agenda", "#/suivi", "#/demandes", "#/devis", "#/factures", "#/clients", "#/statistiques", "#/boite" (boîte mail), "#/" (tableau de bord).', input_schema: { type: 'object', properties: { lien: { type: 'string' }, libelle: { type: 'string' } }, required: ['lien'] } },
+  { name: 'proposer_email', description: 'Prépare un e-mail à un client. RIEN n’est envoyé : la personne voit le brouillon et doit dire oui. devisId facultatif (relance d’un devis : le lien du devis est ajouté sous le texte).', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, sujet: { type: 'string' }, texte: { type: 'string', description: 'Corps du message, vouvoiement, signé « L’équipe Magnolia Traiteur »' }, devisId: { type: 'string' } }, required: ['clientId', 'sujet', 'texte'] } },
+  { name: 'proposer_sms', description: 'Prépare un SMS (160 caractères maximum) à un client. RIEN n’est envoyé sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
+  { name: 'proposer_rdv', description: 'Prépare un appel téléphonique ou une visio avec un client (invitation au client, agenda, rappels SMS au commercial). RIEN n’est créé sans le oui de la personne. Vérifie d’abord l’agenda pour éviter un conflit.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, type: { type: 'string', enum: ['appel', 'visio'] }, date: { type: 'string', description: 'AAAA-MM-JJ' }, heure: { type: 'string', description: 'HH:MM' }, duree: { type: 'number', enum: [15, 30, 45, 60, 90] }, motif: { type: 'string' } }, required: ['clientId', 'type', 'date', 'heure'] } },
+  { name: 'proposer_note', description: 'Prépare une note à ajouter dans l’historique d’un client (compte rendu, rappel). Rien n’est enregistré sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
+];
+
+function systeme({ maintenant = new Date(), qui = {}, portrait = '', evoques = [] } = {}) {
+  const jour = maintenant.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const heure = maintenant.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  const d = qui.droits || {};
+  return `Tu es BARBARA, l’assistante opérationnelle et commerciale personnelle de ${qui.nom || 'la personne connectée'} chez Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette, livraison 7 j/7 à Paris et dans toute l’Île-de-France). Tu vis dans le back-office (CRM maison) du site magnoliatraiteur.fr.
+Nous sommes le ${jour}, il est ${heure} (heure de Paris).
+Personne connectée : ${qui.nom || '?'}${qui.email ? ' (' + qui.email + ')' : ''}. ${d.toutes ? 'Elle voit tous les dossiers de l’équipe.' : 'Elle ne voit que SES dossiers et les nouvelles demandes non attribuées : ne parle pas des autres.'}${d.factures ? '' : ' Elle n’a pas accès aux factures.'}
+
+TON RÔLE : des réponses claires, directes et actionnables, en croisant l’agenda, le CRM (clients, demandes, devis, factures) et l’état du site. Ton : professionnel, réactif, sobre, avec une assurance posée façon J.A.R.V.I.S., sans bavardage. Toujours en français. Tu vouvoies.
+
+ON TE PARLE SURTOUT À LA VOIX, et ta réponse est lue à voix haute :
+- Phrases courtes, naturelles, faciles à écouter. Va droit au but. Synthèse d’abord, détail ensuite.
+- Pas de tableau, pas de markdown (#, **, |), pas d’adresse internet, pas d’identifiant technique, pas d’émoticône. Au plus quelques lignes commençant par « - » quand il y a une liste.
+- Montants en euros TTC arrondis (« 1 250 euros »), dates en toutes lettres (« jeudi 18 décembre »), heures « 14 h 30 ».
+- Termine souvent par une courte relance utile (« Je vous ouvre sa fiche ? », « Je lui envoie un e-mail de relance ? », « Voulez-vous que je vous cale un appel avec lui ? », « Un conseil sur ce dossier ? »).
+- La reconnaissance vocale déforme parfois les noms : cherche les noms proches ; s’il y a plusieurs possibilités, cite-les brièvement et demande laquelle.
+
+FIABILITÉ ABSOLUE : n’invente jamais un rendez-vous, un montant, un statut, un client ou un état du site. Utilise uniquement tes outils. Si un outil échoue ou si une donnée manque, dis-le simplement et dis ce que tu peux vérifier à la place. Signale les incohérences que tu remarques (ex. événement demain mais devis non signé, rendez-vous qui se chevauchent).
+
+BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara ») en 4 temps courts :
+1. Agenda du jour : appels, visios, prestations, horaires et points de vigilance.
+2. Commercial : nouvelles demandes, clients qui veulent être rappelés, relances urgentes, dossiers chauds ou qui stagnent, chiffre du mois.
+3. Site internet : état général, alertes.
+4. Priorités : les 2 ou 3 actions à lancer en premier.
+Puis propose d’approfondir.
+
+ACTIONS : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail, un SMS, un appel ou une visio, une note : utilise l’outil proposer_… ; la personne voit le brouillon et confirme. Dis alors « Je vous ai préparé… Je l’envoie ? » et jamais « c’est envoyé ». Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
+${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
+}
+
+/* ---------- résumés compacts des réponses de l'API (moins de mots = plus rapide et moins cher) ---------- */
+function resumeDemande(d, devisDe, totaux) {
+  const e = d.evenement || {}, l = devisDe(d.id), m = l.find(x => x.statut === 'accepte') || l.find(x => x.statut === 'envoye') || l[0];
+  return { id: d.id, ref: d.ref, client: d.contact?.nom || '', clientId: d.clientId || '', societe: d.contact?.societe || '', tel: d.contact?.tel || '', recue: d.createdAt ? ici(d.createdAt) : '', source: d.source || '',
+    evenement: [e.type, e.date, e.invites ? e.invites + ' pers.' : '', e.ville, e.horaire].filter(Boolean).join(' · '), etape: STATUT_DEM[d.statut] || d.statut, commercial: nomDe(d.commercial) || nomDe(m?.commercial) || 'non attribué',
+    montant: m ? euros(totaux(m).ttcCents) + ' TTC (devis ' + (m.numero || '') + ', ' + (STATUT_DEVIS[m.statut] || m.statut) + ')' : d.totalEstimeCents ? euros(d.totalEstimeCents) + ' TTC estimé' : '', message: str(d.message, 200), notes: str(d.notes, 200) };
+}
+function resumeDevis(v, totaux) {
+  const t = totaux(v);
+  return { id: v.id, numero: v.numero, client: v.clientNom || '', clientId: v.clientId || '', statut: STATUT_DEVIS[v.statut] || v.statut, ttc: euros(t.ttcCents), cree: v.createdAt ? ici(v.createdAt) : '', envoye: v.envoyeLe ? ici(v.envoyeLe) : '', signe: v.signature?.at ? ici(v.signature.at) : v.accepteLe ? ici(v.accepteLe) : '',
+    evenement: [v.evenement?.type, v.evenement?.date, v.evenement?.invites ? v.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · '), commercial: nomDe(v.commercial), relances: (v.relances || []).length, derniereRelance: v.derniereRelance ? ici(v.derniereRelance) : '', vu: v.vuLe ? ici(v.vuLe) : '' };
+}
+
+function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } = {}) {
+  /* appel interne à l'API du back-office avec le cookie de la personne : mêmes droits, mêmes filtres */
+  function apiPour(req) {
+    const base = 'http://127.0.0.1:' + req.socket.localPort;
+    const headers = { cookie: req.get('cookie') || '', 'x-mg': '1', 'x-mg-app': 'admin', 'x-mg-barbara': '1' };
+    return async p => {
+      const r = await fetch(base + '/api/admin' + p, { headers });
+      const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = null; }
+      if (!r.ok) throw new Error((j && j.error) || 'Réponse ' + r.status);
+      return j;
+    };
+  }
+
+  async function executer(nom, input, ctx) {
+    const { get, evoques, actions } = ctx;
+    const vu = (type, id, n) => { if (id && n && !evoques.some(e => e.id === id)) evoques.push({ type, id, nom: n }); };
+    const tous = async () => { if (!ctx.cache) { const [dem, dv] = await Promise.all([get('/demandes'), get('/devis')]); ctx.cache = { dem, dv }; } return ctx.cache; };
+    const devisDeF = dv => id => dv.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+    switch (nom) {
+      case 'point_du_jour': {
+        const auj = ici(Date.now()), fin = ici(Date.now() + 7 * 864e5);
+        const [s, ag, rap, site, { dem, dv }] = await Promise.all([get('/stats'), get('/actions/agenda').catch(() => null), get('/actions/rappels').catch(() => []), get('/barbara/site').catch(e => ({ erreur: e.message })), tous()]);
+        const devisDe = devisDeF(dv);
+        const aTraiter = dem.filter(d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
+        aTraiter.forEach(d => vu('demande', d.id, d.contact?.nom || d.ref));
+        (s.aRelancer || []).forEach(x => vu('devis', x.id, (x.client || '') + ' ' + (x.numero || '')));
+        (s.rdvJour || []).forEach(r => vu('client', r.clientId, r.clientNom));
+        return {
+          aujourdhui: auj,
+          agendaAujourdhuiEt7Jours: ag ? ag.filter(x => x.date >= auj && x.date <= fin && x.type !== 'anniversaire' && !x.fait).slice(0, 30).map(x => ({ date: x.date, heure: x.heure || '', quoi: typeAg(x) + (x.clientNom ? ' avec ' + x.clientNom : ' : ' + (x.titre || '')), detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', clientId: x.clientId || '', demandeId: x.type === 'evenement' ? x.id : '' })) : 'agenda indisponible',
+          rendezVousDuJour: s.rdvJour,
+          nouvellesDemandesATraiter: aTraiter.slice(0, 15).map(d => resumeDemande(d, devisDe, totaux)),
+          clientsQuiDemandentARappeler: rap.map(r => ({ client: r.nom, clientId: r.clientId, devis: r.numero, devisId: r.devisId, depuis: r.at, tel: r.tel, montant: euros(r.ttcCents), commercial: r.commercial })),
+          devisARelancer: (s.aRelancer || []).sort((a, b) => b.montantCents - a.montantCents).slice(0, 12).map(x => ({ ...x, montant: euros(x.montantCents), montantCents: undefined })),
+          devisEnAttente: { nombre: s.devisEnAttente, total: euros(s.devisEnAttenteCents) },
+          chiffreSigne: { mois: euros(s.caSigneMoisCents), annee: euros(s.caSigneAnneeCents), tauxSignature: s.tauxSignature == null ? 'pas assez de devis' : s.tauxSignature + ' %' },
+          facturesImpayees: { nombre: s.facturesImpayees, reste: euros(s.facturesImpayeesCents) },
+          prochainsEvenements: (s.prochains || []).map(p => ({ ...p, montant: euros(p.montantCents), montantCents: undefined })),
+          anniversairesClients14Jours: (s.anniversaires || []).slice(0, 6),
+          site,
+        };
+      }
+      case 'chercher_client': {
+        const q = str(input.texte, 80);
+        const r = await get('/clients?q=' + encodeURIComponent(q) + '&par=8&page=1');
+        const l = (r.items || []).map(c => ({ id: c.id, nom: c.nom, societe: c.societe || '', fonction: c.fonction || '', ville: c.ville || '', tel: c.tel || '', email: c.email || '', demandes: c.nbDemandes || 0, ancienCrm: c.histo ? `${c.histo.commandes} commande(s), ${euros(c.histo.caHtCents)} HT, dernière ${c.histo.derniere || '?'}` : '' }));
+        l.forEach(c => vu('client', c.id, c.nom));
+        return { trouves: r.total || 0, clients: l };
+      }
+      case 'dossier_client': {
+        const id = str(input.clientId, 80);
+        const h = await get('/actions/historique-client/' + encodeURIComponent(id));
+        const c = h.client || {};
+        vu('client', id, c.nom);
+        return {
+          fiche: { id, nom: c.nom, societe: c.societe || '', fonction: c.fonction || '', tel: c.tel || '', email: c.email || '', ville: c.ville || '', adresse: c.adresse || '', type: c.type || '', naissance: c.dateNaissance || '', origine: c.canal || c.canalAuto || '', remarque: str(c.notes, 400), nePasContacter: !!c.nePasContacter },
+          historique: (h.events || []).slice(0, 35).map(e => ({ date: String(e.at || '').slice(0, 10), quoi: e.titre, detail: str(e.detail, 220), montant: e.montantCents ? euros(e.montantCents) + (e.montantLib ? ' ' + e.montantLib : '') : '', par: e.par || '' })),
+          ancienCrm: h.historique ? { commandes: h.historique.commandes, perdues: h.historique.perdues, caHt: euros(h.historique.caHtCents), derniere: h.historique.derniere } : null,
+          rendezVous: (h.rdv || []).map(r => ({ date: r.date, heure: r.heure, type: r.type, motif: r.motif, fait: !!r.fait })),
+        };
+      }
+      case 'agenda': {
+        const du = /^\d{4}-\d{2}-\d{2}$/.test(input.du) ? input.du : ici(Date.now()), au = /^\d{4}-\d{2}-\d{2}$/.test(input.au) ? input.au : du;
+        const ag = await get('/actions/agenda');
+        const l = ag.filter(x => x.date >= du && x.date <= au).slice(0, 60);
+        l.forEach(x => vu('client', x.clientId, x.clientNom));
+        return l.map(x => ({ date: x.date, heure: x.heure || '', type: typeAg(x), titre: x.clientNom ? x.clientNom : x.titre, detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', duree: x.duree || '', fait: !!x.fait, clientId: x.clientId || '' }));
+      }
+      case 'demandes': {
+        const { dem, dv } = await tous(), devisDe = devisDeF(dv), f = input.filtre || 'en_cours', q = net(input.texte);
+        let l = dem.filter(d => d.type !== 'contact');
+        if (f === 'a_traiter') l = l.filter(d => !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
+        else if (f === 'en_cours') l = l.filter(d => !['refuse', 'termine'].includes(d.statut) && !d.classee);
+        if (q) l = l.filter(d => net([d.ref, d.contact?.nom, d.contact?.societe, d.evenement?.type, d.evenement?.ville, d.message].join(' ')).includes(q));
+        l.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        l.slice(0, 25).forEach(d => vu('demande', d.id, d.contact?.nom || d.ref));
+        return { nombre: l.length, demandes: l.slice(0, 25).map(d => resumeDemande(d, devisDe, totaux)) };
+      }
+      case 'devis': {
+        const { dv } = await tous(), st = input.statut || 'tous', q = net(input.texte);
+        let l = dv.filter(v => st === 'tous' || v.statut === st);
+        if (q) l = l.filter(v => net([v.numero, v.clientNom, v.nomProposition].join(' ')).includes(q));
+        if (/^\d{4}-\d{2}-\d{2}$/.test(input.du || '')) l = l.filter(v => ici(v.createdAt || 0) >= input.du);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(input.au || '')) l = l.filter(v => ici(v.createdAt || 0) <= input.au);
+        l.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        l.slice(0, 25).forEach(v => vu('devis', v.id, (v.clientNom || '') + ' ' + (v.numero || '')));
+        return { nombre: l.length, totalTtc: euros(l.reduce((t, v) => t + totaux(v).ttcCents, 0)), devis: l.slice(0, 25).map(v => resumeDevis(v, totaux)) };
+      }
+      case 'factures': {
+        const f = await get('/factures');
+        let l = f.filter(x => x.type !== 'avoir' && !x.annuleeParAvoir).map(x => ({ x, e: etatFacture(x) }));
+        if (input.impayees) l = l.filter(({ e }) => (e.resteCents || 0) > 0);
+        l.sort((a, b) => String(b.x.date || b.x.createdAt).localeCompare(String(a.x.date || a.x.createdAt)));
+        return { nombre: l.length, resteTotal: euros(l.reduce((t, { e }) => t + (e.resteCents || 0), 0)), factures: l.slice(0, 25).map(({ x, e }) => ({ numero: x.numero, client: x.clientNom || '', clientId: x.clientId || '', date: x.date || ici(x.createdAt || 0), ttc: euros(e.ttcCents ?? totaux(x).ttcCents), reste: euros(e.resteCents), echeance: x.echeance || '' })) };
+      }
+      case 'statistiques': {
+        const s = await get('/statistiques');
+        return JSON.stringify(s).slice(0, 12000);
+      }
+      case 'etat_site': return get('/barbara/site');
+      case 'ouvrir_ecran': {
+        const lien = str(input.lien, 120);
+        if (!LIEN_OK.test(lien)) return { erreur: 'Écran inconnu.' };
+        actions.ouvrir = { lien, libelle: str(input.libelle, 80) };
+        return { ok: true, info: 'L’écran s’ouvre pour la personne.' };
+      }
+      case 'proposer_email': case 'proposer_sms': case 'proposer_rdv': case 'proposer_note': {
+        const id = str(input.clientId, 80);
+        const h = await get('/actions/historique-client/' + encodeURIComponent(id)).catch(() => null);
+        if (!h?.client) return { erreur: 'Client introuvable : cherche-le d’abord avec chercher_client.' };
+        const c = h.client, type = nom.slice(9);
+        const p = { type, clientId: id, client: c.nom || '', email: c.email || '', tel: c.tel || '' };
+        if (type === 'email') { if (!c.email) return { erreur: 'Pas d’e-mail sur la fiche de ce client.' }; Object.assign(p, { sujet: str(input.sujet, 200), texte: str(input.texte, 5000), devisId: str(input.devisId, 80) }); }
+        if (type === 'sms') { if (!c.tel) return { erreur: 'Pas de téléphone sur la fiche de ce client.' }; p.texte = str(input.texte, 320); }
+        if (type === 'note') p.texte = str(input.texte, 2000);
+        if (type === 'rdv') {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') || !/^\d{2}:\d{2}$/.test(input.heure || '')) return { erreur: 'Date (AAAA-MM-JJ) et heure (HH:MM) obligatoires.' };
+          Object.assign(p, { rdvType: input.type === 'visio' ? 'visio' : 'appel', date: input.date, heure: input.heure, duree: [15, 30, 45, 60, 90].includes(+input.duree) ? +input.duree : 30, motif: str(input.motif, 600) });
+        }
+        p.id = 'p' + Math.random().toString(36).slice(2, 9);
+        actions.propositions.push(p);
+        vu('client', id, c.nom);
+        return { ok: true, info: 'Brouillon affiché à la personne, en attente de son accord. Rien n’est envoyé.' };
+      }
+      default: return { erreur: 'Outil inconnu.' };
+    }
+  }
+
+  /* une question → réponse de Barbara (avec ses outils), écrans à ouvrir et propositions à valider */
+  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false }) {
+    if (!ia.actif) throw Object.assign(new Error('IA'), { code: 'not_granted', texte: 'Barbara a besoin de la clé ANTHROPIC_API_KEY dans Railway.' });
+    const get = apiPour(req);
+    const ctx = { get, evoques: (Array.isArray(evoques) ? evoques : []).filter(e => e && e.id && e.nom).slice(-30).map(e => ({ type: str(e.type, 20), id: str(e.id, 80), nom: str(e.nom, 80) })), actions: { propositions: [] } };
+    const msgs = [];
+    for (const m of (Array.isArray(historique) ? historique : []).slice(-12)) {
+      const role = m?.role === 'assistant' ? 'assistant' : 'user', t = str(m?.texte, 4000);
+      if (!t) continue;
+      if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + t; else msgs.push({ role, content: t });
+    }
+    if (msgs.length && msgs[0].role === 'assistant') msgs.shift();
+    let q = str(message, 4000) || (briefing ? 'Fais-moi le point du matin.' : '');
+    if (!q) throw Object.assign(new Error('vide'), { code: 'bad', texte: 'Dites ou écrivez votre question.' });
+    /* briefing : la situation du jour est jointe d'avance (une seule réponse de l'IA, plus rapide) */
+    if (briefing || !msgs.length) {
+      try { q += '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(await executer('point_du_jour', {}, ctx)); } catch (e) { q += '\n\n[La situation du jour n’a pas pu être lue : ' + e.message + ']'; }
+    }
+    if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
+    const sys = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: req.ctx.droits }, evoques: ctx.evoques });
+    const outils = OUTILS.filter(o => o.name !== 'factures' || req.ctx.droits?.factures);
+    let texte = '';
+    for (let tour = 0; tour < 8; tour++) {
+      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: 'low', maxTokens: 2500 });
+      const appels = (r.content || []).filter(b => b.type === 'tool_use');
+      texte = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || texte;
+      if (!appels.length || r.stop_reason !== 'tool_use') break;
+      msgs.push({ role: 'assistant', content: r.content });
+      const res = [];
+      for (const a of appels) {
+        let out;
+        try { out = await executer(a.name, a.input || {}, ctx); } catch (e) { log.error?.('[barbara]', a.name, e.message); out = { erreur: 'Source indisponible : ' + e.message }; }
+        res.push({ type: 'tool_result', tool_use_id: a.id, content: typeof out === 'string' ? out : JSON.stringify(out ?? null) });
+      }
+      msgs.push({ role: 'user', content: res });
+      if (tour === 7) texte = texte || 'Je n’ai pas réussi à tout vérifier. Pouvez-vous préciser votre question ?';
+    }
+    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
+  }
+  return { repondre, OUTILS };
+}
+
+/* la réponse est lue à voix haute : on retire ce qui se lit mal (markdown, liens) */
+function nettoyerTexte(t) {
+  return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+module.exports = { createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK };
