@@ -158,6 +158,7 @@
   const MENU = [
     ['', 'Tableau de bord'],
     ['taches', 'Mes tâches'], /* remplace Todoist, reliée à Barbara (Jean-Luc, 2026-12-11) */
+    ['appels-ecoutes', 'Appels écoutés'], /* « Barbara en écoute » : résumés et conversations (Jean-Luc, 2026-12-11) */
     ['crm', 'CRM'],
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
     ['demandes', 'Nouvelles opportunités'],
@@ -237,7 +238,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, 'depenses-ia': depensesIa };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -343,6 +344,72 @@
     $('[data-tc-gform]', c)?.addEventListener('submit', async e => {
       e.preventDefault();
       try { const r = await api(A + '/taches/google', { method: 'POST', body: { url: e.target.url.value.trim() } }); toast(r.erreur ? 'Relié, mais ' + r.erreur : `Google Agenda relié : ${r.evenements} rendez-vous dans les 7 prochains jours.`, !!r.erreur); TC.voirGoogle = false; render(); } catch (err) { toast(err.message, true); }
+    });
+  };
+
+  /* ---------- 🎧 Appels écoutés par Barbara (Jean-Luc 2026-12-11 : « j'ai enregistré une conversation, je ne la trouve pas ») ----------
+     Chaque écoute est gardée (_barbaraAppels) même sans fiche client : résumé, convenu, à faire, devis, conversation complète.
+     Une écoute restée sur l'appareil (pas envoyée) est proposée en haut. */
+  const AE = { d: null, ouvert: {}, conv: {}, relier: '', res: [] };
+  const aeCle = () => 'mg_barbara_' + String(session?.email || session?.nom || '').toLowerCase() + '_ecoute';
+  async function appelsEcoutes() { AE.d = await api(A + '/barbara/appels'); return appelsEcoutesHtml(); }
+  function appelsEcoutesHtml() {
+    let local = null; try { local = JSON.parse(localStorage.getItem(aeCle()) || 'null'); } catch { /* */ }
+    const l = AE.d.appels || [];
+    const quand = at => new Date(at).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+    const liste = t => (t || []).length ? `<ul>${t.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    const carte = a => {
+      const lu = a.clientLu || {}, entendu = [lu.prenom, lu.nom].filter(Boolean).join(' ');
+      return `<section class="box ae-c" data-ae="${esc(a.id)}"><div class="ae-h"><b>🎧 ${esc(quand(a.at))}</b><small>${a.minutes ? a.minutes + ' min · ' : ''}${a.phrases} phrase${a.phrases > 1 ? 's' : ''}${a.moi ? '' : ' · ' + esc(a.par)}</small></div>
+        <p class="ae-cl">${a.clientId ? `Client : <a href="#/clients/${esc(a.clientId)}">${esc(a.clientNom || 'sa fiche')}</a> <small>(résumé et conversation dans son historique)</small>` : `<span class="err">Pas relié à une fiche client</span>${entendu ? ` · entendu : <b>${esc(entendu)}</b>${lu.societe ? ' (' + esc(lu.societe) + ')' : ''}` : ''} <button type="button" class="lnk" data-ae-relier="${esc(a.id)}">🔗 Relier à une fiche</button>`}</p>
+        ${AE.relier === a.id ? `<div class="ae-rel"><input data-ae-q placeholder="Nom, société, téléphone du client…" autocomplete="off"><div class="ae-res">${AE.res.map(c => `<button type="button" class="btn ghost sm" data-ae-cli="${esc(c.id)}">${esc(c.nom)} <small>${esc([c.societe, c.ville].filter(Boolean).join(' · '))}</small></button>`).join('')}</div></div>` : ''}
+        ${a.resume ? `<p class="ae-r">${esc(a.resume)}</p>` : '<p class="muted">Pas encore de résumé (l’IA n’avait pas répondu). <button type="button" class="btn sm" data-ae-resumer="' + esc(a.id) + '">✨ Faire le résumé</button></p>'}
+        ${a.convenu.length ? `<h4>✅ Convenu</h4>${liste(a.convenu)}` : ''}${a.aFaire.length ? `<h4>📌 À faire</h4>${liste(a.aFaire)}` : ''}
+        ${a.devis?.utile ? `<h4>🧾 Pour le devis</h4><p class="sm">${esc(a.devis.consignes)}</p>` : ''}
+        <div class="ae-act"><button type="button" class="btn ghost sm" data-ae-conv="${esc(a.id)}">${AE.ouvert[a.id] ? '▾ Cacher' : '▸ Voir'} la conversation</button>${a.devis?.utile || a.resume ? `<button type="button" class="btn sm" data-ae-devis="${esc(a.id)}">🧾 Préparer le devis en brouillon</button>` : ''}${a.resume ? `<button type="button" class="lnk" data-ae-resumer="${esc(a.id)}">↻ Refaire le résumé</button>` : ''}</div>
+        ${AE.ouvert[a.id] ? `<div class="ae-conv">${AE.conv[a.id] ? AE.conv[a.id].map(x => `<p><small>${esc(x.t || '')}</small> ${esc(x.texte)}</p>`).join('') : '<p class="muted">Chargement…</p>'}</div>` : ''}</section>`;
+    };
+    return page('🎧 Appels écoutés', '<button class="btn ghost" data-ae-nouveau>🎧 Écouter un appel</button>', `
+      <p class="muted sm">Chaque appel écouté par Barbara est rangé ici, même sans fiche client : le résumé, ce qui est convenu, ce qu’il reste à faire et toute la conversation. Vous pouvez aussi demander à Barbara : « résume mon dernier appel ».</p>
+      ${local && (local.lignes || []).length ? `<section class="box hl"><h2>⚠️ Une écoute n’a pas été envoyée</h2><p>${local.lignes.length} phrase${local.lignes.length > 1 ? 's' : ''} gardée${local.lignes.length > 1 ? 's' : ''} sur cet appareil${local.debut ? ' (commencée le ' + esc(quand(local.debut)) + ')' : ''}${local.client ? ', avec ' + esc(local.client) : ''}.</p><div class="ae-act"><button class="btn" data-ae-local>✨ La résumer et la ranger ici</button><button class="lnk err" data-ae-local-oublier>Oublier</button></div></section>` : ''}
+      ${l.length ? l.map(carte).join('') : '<section class="box"><p class="muted">Aucun appel écouté pour l’instant. Touchez 🎧 dans Barbara (ou « Écouter un appel » ci-dessus) pendant un appel en haut-parleur.</p></section>'}`);
+  }
+  appelsEcoutes.after = () => {
+    const c = $('.content'), redess = () => { c.innerHTML = appelsEcoutesHtml(); appelsEcoutes.after(); };
+    c.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      try {
+        if (b.matches('[data-ae-nouveau]')) return window.MGBarbara?.ecouter ? window.MGBarbara.ecouter() : toast('Barbara est éteinte sur votre compte.', true);
+        if (b.dataset.aeConv) { const id = b.dataset.aeConv; AE.ouvert[id] = !AE.ouvert[id]; redess(); if (AE.ouvert[id] && !AE.conv[id]) { AE.conv[id] = (await api(A + '/barbara/appels/' + id)).lignes; redess(); } return; }
+        if (b.dataset.aeResumer) { b.disabled = true; b.textContent = 'Barbara résume…'; await api(A + '/barbara/appels/' + b.dataset.aeResumer + '/resumer', { method: 'POST', body: {} }); toast('Résumé fait.'); return render(); }
+        if (b.dataset.aeRelier) { AE.relier = AE.relier === b.dataset.aeRelier ? '' : b.dataset.aeRelier; AE.res = []; redess(); $('[data-ae-q]', c)?.focus(); return; }
+        if (b.dataset.aeCli) { const r = await api(A + '/barbara/appels/' + AE.relier + '/client', { method: 'POST', body: { clientId: b.dataset.aeCli } }); AE.relier = ''; toast('Appel rangé dans l’historique de ' + (r.client.nom || 'la fiche') + '.'); return render(); }
+        if (b.dataset.aeDevis) {
+          const a = AE.d.appels.find(x => x.id === b.dataset.aeDevis); if (!a) return;
+          const lu = a.clientLu || {}, consignes = (a.devis?.consignes || a.resume || '') + (a.convenu.length ? '\nConvenu : ' + a.convenu.join(' ; ') : '');
+          if (!window.MGBarbara?.devis) return toast('Barbara est éteinte sur votre compte : allumez-la pour préparer le devis.', true);
+          b.disabled = true; b.textContent = 'Barbara prépare le devis…';
+          await window.MGBarbara.devis(a.clientId ? { consignes, clientId: a.clientId } : { consignes, client: [lu.prenom, lu.nom].filter(Boolean).join(' '), email: lu.email || '', tel: lu.tel || '', societe: lu.societe || '' });
+          return;
+        }
+        if (b.matches('[data-ae-local-oublier]')) { if (!confirm('Oublier cette écoute ? Elle sera perdue.')) return; localStorage.removeItem(aeCle()); return redess(); }
+        if (b.matches('[data-ae-local]')) {
+          const loc = JSON.parse(localStorage.getItem(aeCle()) || 'null'); if (!loc) return redess();
+          b.disabled = true; b.textContent = 'Barbara résume…';
+          await api(A + '/barbara/appel', { method: 'POST', body: { clientId: loc.clientId || '', lignes: loc.lignes, minutes: loc.debut ? Math.min(600, Math.round((Date.now() - loc.debut) / 60000)) : 0 } });
+          localStorage.removeItem(aeCle()); toast('Écoute résumée et rangée.'); return render();
+        }
+      } catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    let mn;
+    c.addEventListener('input', e => {
+      if (!e.target.matches('[data-ae-q]')) return;
+      clearTimeout(mn); const q = e.target.value.trim(); if (q.length < 2) return;
+      mn = setTimeout(async () => {
+        const r = await api(A + '/clients?q=' + encodeURIComponent(q) + '&par=6&page=1').catch(() => ({ items: [] }));
+        AE.res = (r.items || []).map(x => ({ id: x.id, nom: x.nom || '', societe: x.societe || '', ville: x.ville || '' }));
+        const box = $('.ae-res', c); if (box) box.innerHTML = AE.res.map(x => `<button type="button" class="btn ghost sm" data-ae-cli="${esc(x.id)}">${esc(x.nom)} <small>${esc([x.societe, x.ville].filter(Boolean).join(' · '))}</small></button>`).join(''); /* jamais redessiner la case où l'on tape (iPhone) */
+      }, 300);
     });
   };
 

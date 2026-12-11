@@ -43,6 +43,16 @@ test('Barbara en écoute : compte rendu et conversation complète sur la fiche',
     /* sans fiche : rien sur aucun client, mais le compte rendu revient */
     const r2 = await call('/api/admin/barbara/appel', { method: 'POST', body: { lignes: [{ t: '0:01', texte: 'Allô' }] } });
     assert.equal(r2.status, 200); assert.equal(r2.j.note, false); assert.equal(r2.j.client, null);
+    /* 🎧 Appels écoutés : les deux appels sont rangés, même celui sans fiche ; conversation, résumé refait, reliure après coup */
+    const la = (await call('/api/admin/barbara/appels')).j.appels;
+    assert.equal(la.length, 2);
+    const sans = la.find(a => !a.clientId);
+    assert.ok(sans && sans.resume, JSON.stringify(sans));
+    assert.equal((await call('/api/admin/barbara/appels/' + sans.id)).j.lignes[0].texte, 'Allô');
+    assert.equal((await call('/api/admin/barbara/appels/' + sans.id + '/resumer', { method: 'POST', body: {} })).status, 200);
+    const rel = await call('/api/admin/barbara/appels/' + sans.id + '/client', { method: 'POST', body: { clientId: 'c_dup' } });
+    assert.equal(rel.status, 200, JSON.stringify(rel.j));
+    assert.equal((await call('/api/admin/barbara/appels')).j.appels.filter(a => a.clientId === 'c_dup').length, 2);
   } finally { srv.close(); }
 });
 
