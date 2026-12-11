@@ -2430,6 +2430,38 @@ async function createApp(opts = {}) {
     audit(req.ctx, 'Barbara ' + (actif ? 'activée' : 'désactivée'), '_users/' + uid);
     res.json({ ok: true });
   }));
+  /* « Barbara en écoute » (Jean-Luc, 2026-12-11) : appel client en haut-parleur, transcrit par le micro du back-office ;
+     à la fin : résumé, ce qui est convenu, à faire, et de quoi préparer un devis brouillon. Le tout noté sur la fiche du client. */
+  A.post('/barbara/appel', sameSite, require('express').json({ limit: '400kb' }), wrap(async (req, res) => {
+    const b = req.body || {};
+    const lignes = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ t: s(l?.t, 8), texte: s(l?.texte, 2000) })).filter(l => l.texte).slice(0, 3000);
+    if (!lignes.length) return res.status(400).json({ error: 'Je n’ai rien entendu pendant cet appel.' });
+    const c0 = b.clientId ? await store.get('clients/' + s(b.clientId, 80)) : null, c = c0 && { ...c0, id: s(b.clientId, 80) };
+    const texteAppel = lignes.map(l => (l.t ? '[' + l.t + '] ' : '') + l.texte).join('\n').slice(0, 120000);
+    const duree = Math.max(0, Math.min(600, Math.round(Number(b.minutes) || 0)));
+    let r = null;
+    if (ia.actif) {
+      const prompt = `Tu es Barbara, l'assistante commerciale de Magnolia Traiteur (traiteur événementiel). Voici la transcription automatique d'un appel téléphonique entre ${req.ctx.name || 'un commercial'} (Magnolia) et ${c ? 'le client ' + (c.nom || '') + (c.societe ? ' (' + c.societe + ')' : '') : 'un client'}. Une seule voix est transcrite à la suite : devine qui parle d'après le sens. La transcription peut contenir des fautes de reconnaissance : corrige-les d'après le contexte.
+Réponds UNIQUEMENT en JSON :
+{"resume":"3 à 5 phrases courtes","convenu":["ce qui a été décidé ou accepté par le client"],"aFaire":["actions à faire par Magnolia, avec la date si elle est dite"],"devis":{"utile":true ou false (true seulement si le client attend une proposition ou un devis),"consignes":"tout ce qu'il faut pour le devis : type d'événement, date AAAA-MM-JJ, nombre d'invités, lieu ou ville, horaires, prestations voulues avec quantités, régimes, budget"},"client":{"prenom":"","nom":"","societe":"","email":"","tel":"","ville":""} (seulement ce qui est DIT dans l'appel)}
+N'invente rien.
+
+TRANSCRIPTION :
+${texteAppel}`;
+      try { r = IA.json(await ia.demander(prompt, { effort: 'low', maxTokens: 6000, usage: 'Barbara : appel écouté' })); } catch (e) { log.error?.('[barbara appel]', e.message); }
+    }
+    const L = v => (Array.isArray(v) ? v : []).map(x => s(x, 400)).filter(Boolean).slice(0, 15);
+    const res0 = r ? { resume: s(r.resume, 1500), convenu: L(r.convenu), aFaire: L(r.aFaire), devis: { utile: !!r.devis?.utile, consignes: s(r.devis?.consignes, 3000) }, clientLu: Object.fromEntries(['prenom', 'nom', 'societe', 'email', 'tel', 'ville'].map(k => [k, s(r.client?.[k], 120)]).filter(([, v]) => v)) } : { resume: '', convenu: [], aFaire: [], devis: { utile: false, consignes: '' }, clientLu: {} };
+    const note = [duree ? `🎧 Appel de ${duree} min` : '🎧 Appel', res0.resume, res0.convenu.length ? 'Convenu : ' + res0.convenu.join(' ; ') : '', res0.aFaire.length ? 'À faire : ' + res0.aFaire.join(' ; ') : '', !r ? '(Résumé impossible : l’IA n’a pas répondu. La conversation complète est gardée.)' : ''].filter(Boolean).join('\n');
+    const id = rid(8), now = new Date().toISOString();
+    await store.set('_barbaraAppels/' + id, { id, uid: req.ctx.uid, par: req.ctx.name || '', clientId: c?.id || '', at: now, minutes: duree, lignes, ...res0 });
+    if (c) {
+      await store.set('clients/' + c.id, { ...c, derniereActivite: now, journal: [...(c.journal || []), { id: rid(6), at: now, type: 'appel', ecoute: id, texte: note, transcription: texteAppel.slice(0, 60000), par: req.ctx.name || req.ctx.email || '' }] });
+      await prendreEnCharge(demandesDuClient(c), req.ctx.name || req.ctx.email, 'appel noté');
+    }
+    audit(req.ctx, 'Barbara : appel écouté', c ? 'clients/' + c.id : '_barbaraAppels/' + id, (c?.nom || '') + ' ' + lignes.length + ' phrases');
+    res.json({ ok: true, id, note: !!c, client: c ? { id: c.id, nom: c.nom || '' } : null, ...res0 });
+  }));
   A.post('/barbara', sameSite, json, wrap(async (req, res) => {
     try {
       const b = req.body || {};
@@ -4652,7 +4684,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (r.type) { add(r.createdAt, 'rdv', `${r.type === 'visio' ? 'Visio' : 'Appel'} programmé ${quandFr(r)}`, { detail: [r.motif, r.commerciaux?.length ? 'Avec ' + r.commerciaux.join(', ') : 'Toute l’équipe', r.envoye?.email || r.envoye?.sms ? 'Invitation envoyée au client par ' + [r.envoye.email ? 'e-mail' : '', r.envoye.sms ? 'SMS' : ''].filter(Boolean).join(' et ') : ''].filter(Boolean).join('\n'), par: r.par, lien: r.lien || '' }); continue; }
       add(r.date + 'T' + (/^\d\d:\d\d/.test(r.titre) ? r.titre.slice(0, 5) : '09:00'), 'rdv', 'Rendez-vous : ' + r.titre, { detail: r.detail || '' });
     }
-    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : j.type === 'anniv' ? 'email' : 'note', j.type === 'appel' ? 'Appel téléphonique' : j.type === 'anniv' ? 'Relance anniversaire' : 'Note', { detail: j.texte, par: j.par, jid: j.id });
+    for (const j of c.journal || []) add(j.at, j.type === 'appel' ? 'appel' : j.type === 'anniv' ? 'email' : 'note', j.ecoute ? 'Appel écouté par Barbara' : j.type === 'appel' ? 'Appel téléphonique' : j.type === 'anniv' ? 'Relance anniversaire' : 'Note', { detail: j.texte, par: j.par, jid: j.id, ...(j.transcription ? { transcription: j.transcription } : {}) });
     if (c.creeLe) add(c.creeLe, 'client', 'Fiche client créée', { par: c.source || '' });
     /* historique commercial de l'ancien CRM (Teamleader) : une ligne par affaire, au jour de la signature (ou du refus) */
     const factTlC = (await facturesTlVisibles(req)).filter(f => f.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
