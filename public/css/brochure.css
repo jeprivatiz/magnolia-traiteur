@@ -347,5 +347,5 @@ h2 { font-size: 27pt; }
 .carte-pl.avec-bandeau .pg-in { padding-top: 6mm; }
 
 /* couverture lumineuse (2026-12-11) : la photo occupe le haut de la page, en clair, puis se fond dans le vert sous le titre */
-.couv-claire .couv-img { height: 63%; object-position: 50% 40%; }
-.couv-claire .couv-voile { background: linear-gradient(180deg, rgba(18, 38, 30, .55) 0%, rgba(18, 38, 30, 0) 17%, rgba(18, 38, 30, 0) 44%, rgba(20, 41, 31, .75) 56%, #14291f 63%, #14291f 100%); }
+.couv-claire .couv-img { height: 64%; object-position: 50% 48%; }
+.couv-claire .couv-voile { background: linear-gradient(180deg, rgba(18, 38, 30, .35) 0%, rgba(18, 38, 30, 0) 17%, rgba(18, 38, 30, 0) 44%, rgba(20, 41, 31, .75) 56%, #14291f 63%, #14291f 100%); }

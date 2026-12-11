@@ -392,8 +392,8 @@ function html(c, opts = {}) {
   /* 1. couverture */
   const chiffres = (R.accueil && R.accueil.chiffres) || [];
   const note = (R.avisGoogle && R.avisGoogle.note) || '4,9';
-  /* couverture lumineuse et corporate : collègues qui trinquent au champagne, petit buffet sur la table (Pexels 8555434, Jean-Luc 2026-12-11 : l'ancienne photo était trop sombre) */
-  ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('https://images.pexels.com/photos/8555434/pexels-photo-8555434.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Collègues qui trinquent au champagne autour d’un buffet', 'couv-img')}
+  /* couverture : deux flûtes de champagne qui trinquent devant des lumières dorées, dans l'esprit de l'ancienne brochure de Jean-Luc (Pexels 5834736, 4000×6000 ; Jean-Luc 2026-12-11 a refusé la scène de bureau) */
+  ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('https://images.pexels.com/photos/5834736/pexels-photo-5834736.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Deux flûtes de champagne qui trinquent', 'couv-img')}
 <div class="couv-voile"></div>
 <a class="couv-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a>
 <div class="couv-h"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p></div>
