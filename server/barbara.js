@@ -42,6 +42,9 @@ const OUTILS = [
   { name: 'proposer_tache', description: 'Propose d’AJOUTER une tâche (ou un rappel) à « Mes tâches » : titre, date AAAA-MM-JJ et heure HH:MM si données (rappel par SMS à l’heure dite), repete : jour, jours-ouvres, semaine, mois, an ou vide. Rien n’est ajouté sans le oui.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, repete: { type: 'string', enum: ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'] }, note: { type: 'string' } }, required: ['titre'] } },
   { name: 'proposer_tache_faite', description: 'Propose de cocher une tâche comme faite (identifiant donné par mes_taches). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'retenir', description: 'Note dans le carnet personnel de la personne connectée quelque chose qu’elle te demande de retenir sur elle, sa famille, ses habitudes ou ses préférences (« retiens que… », « souviens-toi que… »). Écris une phrase complète et datée si besoin (date exacte, pas « samedi prochain »). Ce carnet est privé : seule cette personne le voit.', input_schema: { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] } },
+  { name: 'proposer_rappel_rdv', description: 'Quand la personne dit « rappelle-moi ce rendez-vous » : programme un SMS sur SON portable avant le rendez-vous (par défaut 2 heures avant, ou le délai qu’elle donne), même si l’application est fermée. Seulement les rendez-vous qu’elle désigne. rdvId pour un rendez-vous du CRM (outil agenda) ; pour un rendez-vous de son Google Agenda : titre, date AAAA-MM-JJ et heure HH:MM. Rien n’est programmé sans le oui.', input_schema: { type: 'object', properties: { rdvId: { type: 'string' }, titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, avanceMinutes: { type: 'number', description: 'minutes avant le rendez-vous : 120 par défaut (« 2 heures avant »), 180 = 3 heures, 1440 = la veille à la même heure, 60 = 1 heure. Pour plusieurs rappels sur un même rendez-vous, appelle l’outil une fois par rappel.' } } } },
+  { name: 'proposer_annuler_rdv', description: 'Propose d’ANNULER (effacer de l’agenda) un rendez-vous, un appel ou une visio, quand la personne le demande. rdvId vient de l’outil agenda. Rien n’est effacé sans le oui.', input_schema: { type: 'object', properties: { rdvId: { type: 'string' } }, required: ['rdvId'] } },
+  { name: 'proposer_deplacer_rdv', description: 'Propose de DÉPLACER un rendez-vous (rdvId de l’outil agenda) à un autre jour (AAAA-MM-JJ) et une autre heure (HH:MM). Vérifie l’agenda de ce jour. Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { rdvId: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' } }, required: ['rdvId', 'date'] } },
   { name: 'proposer_note', description: 'Prépare une note à ajouter dans l’historique d’un client (compte rendu, rappel). Rien n’est enregistré sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
 ];
 
@@ -104,7 +107,7 @@ BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou pre
 4. Priorités : les 2 ou 3 actions à lancer en premier.
 Puis propose d’approfondir.
 
-ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien. Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
+ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien. Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un RENDEZ-VOUS, ouvre son lien d’agenda (champ « ouvrir » de l’outil agenda), JAMAIS la fiche du client. « Rappelle-moi ce rendez-vous » : proposer_rappel_rdv (SMS 2 heures avant par défaut, seulement les rendez-vous qu’elle désigne). Pour annuler ou déplacer un rendez-vous que la personne demande, utilise proposer_annuler_rdv ou proposer_deplacer_rdv. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
 ${memo ? `\nCE QUE ${(qui.nom || 'LA PERSONNE').toUpperCase()} T’A CONFIÉ (son carnet personnel, privé ; il parle de lui, de sa famille, de ses proches, de ses préférences) :\n"""${memo}"""\nQuand on te demande qui est quelqu’un, regarde d’abord ce carnet (ex. un membre de sa famille), puis les clients. Parles-en avec chaleur et naturel ; rapporte les dates à aujourd’hui (« samedi », « la semaine prochaine »).\n` : ''}${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
 }
 
@@ -220,7 +223,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         const l = ag.filter(x => x.date >= du && x.date <= au).slice(0, 60);
         const perso = gg?.relie ? (gg.evenements || []).map(e => ({ date: e.jour, heure: e.heure, fin: e.fin, type: 'Google Agenda (personnel)', titre: e.titre, lieu: e.lieu })) : [];
         l.forEach(x => vu('client', x.clientId, x.clientNom));
-        return [...l.map(x => ({ date: x.date, heure: x.heure || '', type: typeAg(x), titre: x.clientNom ? x.clientNom : x.titre, detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', duree: x.duree || '', fait: !!x.fait, clientId: x.clientId || '' })), ...perso].sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
+        return [...l.map(x => ({ ...(x.rdv ? { rdvId: x.id, ouvrir: '#/agenda/' + String(x.date).slice(0, 7) + '/' + x.id } : {}), date: x.date, heure: x.heure || '', type: typeAg(x), titre: x.clientNom ? x.clientNom : x.titre, detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', duree: x.duree || '', fait: !!x.fait, clientId: x.clientId || '' })), ...perso].sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
       }
       case 'demandes': {
         const { dem, dv } = await tous(), devisDe = devisDeF(dv), f = input.filtre || 'en_cours', q = net(input.texte);
@@ -279,6 +282,38 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         }
         actions.propositions.push(p);
         return { ok: true, info: 'Carte affichée : le devis sera préparé en brouillon après le oui, puis ouvert pour que le commercial le vérifie et l’envoie. Rien n’est envoyé au client.' };
+      }
+      case 'proposer_rappel_rdv': {
+        let titre = str(input.titre, 200), date = input.date, heure = input.heure, rdvId = '';
+        if (input.rdvId) {
+          const r = (await get('/actions/agenda')).find(x => x.rdv && x.id === str(input.rdvId, 80));
+          if (!r) return { erreur: 'Rendez-vous introuvable : regarde d’abord l’agenda.' };
+          rdvId = r.id; date = r.date; heure = r.heure; titre = r.clientNom ? (r.visio ? 'Visio' : 'Rendez-vous') + ' avec ' + r.clientNom : String(r.titre || '').replace(/^\d{1,2}:\d{2} · /, '');
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{1,2}:\d{2}$/.test(heure || '')) return { erreur: 'Il faut le jour et l’heure du rendez-vous.' };
+        heure = String(heure).padStart(5, '0');
+        const av = Math.min(2880, Math.max(5, Math.round(+input.avanceMinutes || 120)));
+        const [y, mo, d] = date.split('-').map(Number), [h, mi] = heure.split(':').map(Number);
+        const t = new Date(Date.UTC(y, mo - 1, d, h, mi) - av * 6e4); /* heure « murale » de Paris */
+        const jourR = t.toISOString().slice(0, 10), heureR = t.toISOString().slice(11, 16);
+        const tch = await get('/taches').catch(() => ({}));
+        const delai = av % 60 ? av + ' min' : av / 60 + ' h';
+        actions.propositions.push({ type: 'rappel_rdv', id: 'p' + Math.random().toString(36).slice(2, 9), rdvId, titre: titre || 'Rendez-vous', date: jourR, heure: heureR, rdvDate: date, rdvHeure: heure, delai });
+        return { ok: true, info: 'Carte affichée, en attente du oui. SMS prévu le ' + jourR + ' à ' + heureR + '.' + (tch.portable === false ? ' ATTENTION : pas de portable sur son compte, le SMS ne pourra pas partir ; dis-lui de l’ajouter dans Équipe & activité › sa fiche.' : '') };
+      }
+      case 'proposer_annuler_rdv': case 'proposer_deplacer_rdv': {
+        const id = str(input.rdvId, 80);
+        const ag = await get('/actions/agenda');
+        const r = ag.find(x => x.rdv && x.id === id);
+        if (!r) return { erreur: 'Rendez-vous introuvable : regarde d’abord l’agenda pour avoir son identifiant.' };
+        const p = { type: nom === 'proposer_annuler_rdv' ? 'annuler_rdv' : 'deplacer_rdv', id: 'p' + Math.random().toString(36).slice(2, 9), rdvId: id, client: r.clientNom || String(r.titre || '').replace(/^\d{1,2}:\d{2} · /, ''), avant: r.date + (r.heure ? ' ' + r.heure : '') };
+        if (p.type === 'deplacer_rdv') {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '')) return { erreur: 'Date AAAA-MM-JJ obligatoire.' };
+          p.date = input.date; p.heure = /^\d{1,2}:\d{2}$/.test(input.heure || '') ? String(input.heure).padStart(5, '0') : (r.heure || '');
+        }
+        actions.propositions.push(p);
+        actions.ouvrir = { lien: '#/agenda/' + String(r.date).slice(0, 7) + '/' + id, libelle: 'Le rendez-vous dans l’agenda' };
+        return { ok: true, info: 'Carte affichée et rendez-vous ouvert dans l’agenda, en attente du oui.' };
       }
       case 'proposer_etape': case 'proposer_attribution': {
         const id = str(input.demandeId, 80);

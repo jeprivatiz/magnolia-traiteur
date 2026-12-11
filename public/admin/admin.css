@@ -5579,3 +5579,16 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-stop[hidden] { display: none; }
 .bb-stop small { font-weight: 400; opacity: .85; }
 .bb-tete .bb-portrait.parle { cursor: pointer; }
+/* Agenda : un rendez-vous ouvert (Déplacer / Annuler) */
+.ag-rdv-h { display: flex; justify-content: space-between; gap: 12px; }
+.ag-rdv-h .x { font-size: 1.6rem; text-decoration: none; color: inherit; }
+.ag-rdv-q { font-size: 1.1rem; font-weight: 600; color: #1d3b2f; }
+.ag-rdv-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.ag-dep { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.ag-dep[hidden] { display: none; }
+@media (prefers-color-scheme: dark) { .ag-rdv-q { color: #f1ead8; } }
+/* Barbara : liste collée → tâches ; bouton 📎 */
+.bb-imp { list-style: none; padding: 0; margin: 6px 0; max-height: 300px; overflow: auto; }
+.bb-imp li { padding: 4px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
+.bb-imp small { color: #6b7770; }
+.bb-pj { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; background: #f1ead8; cursor: pointer; font-size: 1.2rem; }

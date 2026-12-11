@@ -170,6 +170,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
       for (const x of liste) {
         const t = propre({ priorite: 4, sms: regl?.sms !== false, ...x });
         if (!t.titre) continue;
+        if (x.rdvId) t.rdvId = str(x.rdvId, 80); /* rappel d'un rendez-vous demandé à Barbara (🔔 dans l'agenda) */
         Object.assign(t, { id: 't_' + rid(8), uid: req.ctx.uid, fait: false, createdAt: new Date().toISOString(), par: req.body?.par === 'barbara' ? 'Barbara' : '' });
         await store.set('taches/' + t.id, t);
         crees.push(t);
@@ -209,9 +210,10 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
     /* collage de Todoist : l'IA découpe, rien n'est enregistré (la personne coche puis ajoute) */
     A.post('/taches/import', sameSite, json, wrap(async (req, res) => {
       const texte = String(req.body?.texte || '').slice(0, 60000).trim();
-      if (texte.length < 3) return res.status(400).json({ error: 'Collez d’abord vos tâches.' });
+      const images = (Array.isArray(req.body?.images) ? req.body.images : []).filter(x => typeof x === 'string' && x.length < 6e6).slice(0, 4);
+      if (texte.length < 3 && !images.length) return res.status(400).json({ error: 'Collez d’abord vos tâches.' });
       try {
-        const r = iaJson(await ia.demander(promptImport(texte, jourParis()), { effort: 'low', maxTokens: 16000, usage: 'Mes tâches (import Todoist)' }));
+        const r = iaJson(await ia.demander(promptImport(texte || '(voir les captures d’écran jointes : lis toutes les tâches visibles)', jourParis()), { effort: images.length ? 'medium' : 'low', maxTokens: 16000, images, usage: 'Mes tâches (import Todoist)' }));
         res.json({ taches: (Array.isArray(r) ? r : r?.taches || []).map(x => propre({ priorite: 4, ...x })).filter(t => t.titre).slice(0, 300) });
       } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas pu lire la liste.' }); }
     }));
