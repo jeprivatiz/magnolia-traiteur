@@ -5664,3 +5664,5 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-retour { display: none; }
 @media (max-width: 640px) { .bb-retour { display: block; flex: none; width: 100%; border: 0; border-top: 1px solid #e0d5bc; background: #1d3b2f; color: #f4efe3; font: 600 1rem var(--sans); padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); cursor: pointer; } }
 .rp-tl2 { display: flex; gap: 6px; align-items: center; } .rp-tl2 input { flex: 1; }
+.iac-vite { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 4px 0 12px; }
+.iac-vite label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }

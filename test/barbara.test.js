@@ -12,7 +12,7 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
   const { createApp } = require('../server/index');
   const vus = [];
   let scenario = null;
-  const iaChat = async ({ system, messages, tools }) => { vus.push({ system, messages, tools }); return scenario(messages); };
+  const iaChat = async ({ system, messages, tools }) => { vus.push({ system: [].concat(system).map(b => b.text ?? b).join('\n'), messages, tools }); return scenario(messages); };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
