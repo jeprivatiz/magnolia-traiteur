@@ -249,14 +249,15 @@ const MONDE = [
       ['Dès 40 personnes : le service « zéro stress »', 'Chafing dishes professionnels et gels chauffants mis gracieusement à votre disposition. Notre livreur installe le matériel et lance le réchauffage ; nous reprenons tout le lendemain.'],
       ['Bon à savoir', 'L’installation du buffet est incluse dans le pack traiteur. Le personnel de service reste à prévoir en option.']],
     vignettes: ['paella-royale', 'paella-de-la-mer'] },
-  { sous: 'couscous-party', titre: 'Couscous party', tags: ['Royal ou végétarien', 'Dès 10 personnes'], accroche: 'Le goût du partage, la chaleur du Maghreb.',
-    chapo: 'Semoule légère, légumes fondants, bouillon parfumé : notre couscous royal rassemble toutes les générations autour d’un plat généreux, préparé le jour de votre événement.',
-    compo: [['Trois viandes', 'Brochette de poulet · Boulette de bœuf · Merguez.'],
+  { sous: 'couscous-party', titre: 'Couscous party', tags: ['1, 2 ou 3 viandes, ou végétarien', 'Dès 6 personnes'], accroche: 'Le goût du partage, la chaleur du Maghreb.',
+    chapo: 'Semoule légère, légumes fondants, bouillon parfumé : notre couscous rassemble toutes les générations autour d’un plat généreux, préparé le jour de votre événement.',
+    compo: [['Viandes au choix · 1, 2 ou 3 (le royal)', 'Agneau · Poulet · Merguez · Boulettes de bœuf.'],
       ['Légumes & semoule', 'Poivron, navet, fenouil, courgette, carotte, pois chiches et semoule de grain moyen, légère et bien détachée.'],
       ['Une préparation traditionnelle', 'Des produits frais et des légumes qui mijotent dans un bouillon parfumé aux épices orientales, préparés le jour même.'],
       ['Livraison, réchauffage & installation', 'Livré à température puis réchauffé sur place. Dès 40 personnes : mise en place du buffet, prêt des chafing dishes et reprise du matériel.'],
       ['En option · pâtisseries orientales', 'Miel, amandes, pistaches et fleur d’oranger pour finir en douceur.']],
-    vignettes: ['couscous-royal', 'couscous-vegetarien'] },
+    /* toutes les formules couscous (1 viande, 2 viandes, royal, végétarien) sont dans « Nos formules » sous la présentation (Jean-Luc, 2026-12-11) : vignettes du bas = garnitures */
+    vignettes: ['brochette-agneau-couscous', 'tfaya-couscous'] },
   { sous: 'buffet-libanais', titre: 'Buffet libanais', tags: ['8 mezzés au choix', 'Formules avec plat et dessert'], accroche: 'Le Liban à partager, tout simplement.',
     chapo: 'Herbes fraîches, textures fondantes et bouchées dorées : composez votre assortiment de mezzés et offrez à vos invités un voyage gourmand aux accents du Liban.',
     compo: [['Mezzés froids', 'Houmous · Feuilles de vigne · Salade de boulgour · Fattouche · Roulade de feta · Roulade de zaatar · Moutabal · Taboulé · Caviar d’aubergine · Roulade de soujouk.'],
@@ -485,7 +486,7 @@ ${bullesCouverture()}
     ajoute(n => `<section class="pg form" id="p${n}"><div class="form-ph">${photo(ph2, titre)}<div class="form-voile"></div><div class="form-t"><p class="eyebrow or">${esc(eyebrow)}</p><h2>${esc(titre)}</h2></div></div>
 <div class="pg-in form-in"><div class="form-intro"><p class="accroche">${esc(d.accroche || '')}</p><ul class="tags">${(d.tags || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <p class="chapo">${esc(d.chapo || '')}</p>
-<div class="compo">${compo.map(([t, x, slug]) => `<div class="compo-b"><h4>${slug ? `<a href="${esc(lien(slug))}">${esc(t)} ↗</a>` : esc(t)}</h4>${puces(x)}</div>`).join('')}</div>${(d.inline || []).length ? `<div class="f-inline"><h3 class="titre-or">Nos formules</h3><div class="f-inl">${d.inline.map(p => `<a class="f-inl-c" href="${esc(lien(p.slug))}">${photo(photoDe(p), p.titre)}<span><b>${esc(p.titre)}</b><i>Voir le prix ↗</i></span>${qrSvg(lien(p.slug))}</a>`).join('')}</div></div>` : ''}</div>
+<div class="compo">${compo.map(([t, x, slug]) => `<div class="compo-b"><h4>${slug ? `<a href="${esc(lien(slug))}">${esc(t)} ↗</a>` : esc(t)}</h4>${puces(x)}</div>`).join('')}</div>${(d.inline || []).length ? `<div class="f-inline"><h3 class="titre-or">Nos formules</h3><div class="f-inl${d.inline.length === 4 ? ' f-inl4' : ''}">${d.inline.map(p => `<a class="f-inl-c" href="${esc(lien(p.slug))}">${photo(photoDe(p), p.titre)}<span><b>${esc(p.titre)}</b><i>Voir le prix ↗</i></span>${qrSvg(lien(p.slug))}</a>`).join('')}</div></div>` : ''}</div>
 <div class="form-bas">${qr(cle, 'l', '')}<div class="form-bas-t"><b>Le prix, les photos et la commande</b><span>Scannez ce QR code avec l’appareil photo de votre téléphone, ou cliquez dessus : vous arrivez directement sur la page du site.</span><a href="${esc(lien(cle))}">Voir sur le site →</a></div>${vign.map(v => `<div class="form-vg">${photo(v)}</div>`).join('')}</div>${pied(n)}</section>`, d.sommaire || titre);
   };
 
@@ -524,7 +525,7 @@ ${bullesCouverture()}
   const pagePhoto = (src, legende) => ajoute(n => `<section class="pg photo-pleine" id="p${n}">${photo(src, legende)}<div class="pp-voile"></div>${legende ? `<p class="pp-legende">${esc(legende)}</p>` : ''}${pied(n)}</section>`);
   const formulesMonde = (d, L) => {
     const s = sous(d.sous); if (!s || L.length < 2) return;
-    if (L.length <= 3) { if (PHOTO_PLEINE[d.sous]) pagePhoto(PHOTO_PLEINE[d.sous][0], PHOTO_PLEINE[d.sous][1]); return; }
+    if (L.length <= 3 || (PHOTO_PLEINE[d.sous] && L.length <= 4)) { if (PHOTO_PLEINE[d.sous]) pagePhoto(PHOTO_PLEINE[d.sous][0], PHOTO_PLEINE[d.sous][1]); return; }
     grille({ eyebrow: 'Saveurs du monde', titre: `${d.titre || s.nom} : nos formules`, intro: 'Du moins cher au plus cher : scannez le QR code d’une formule pour voir sa composition, son prix et la commander.', cle: s.slug, prix: true, noSom: true, max: 6, cols: L.length === 4 ? 2 : 3 /* 4 formules = 2 × 2, sans trou blanc */,
       bandeauPhoto: BANDEAU_FORMULES[d.sous], classe: 'g-formules g-remplit', items: L.map(p => p.slug) });
   };
@@ -568,7 +569,7 @@ ${bullesCouverture()}
 <div class="monde-g">${ss.map(s => `<div class="monde-t">${photo(s.photo && !/\.mp4$/.test(s.photo) ? s.photo : s.bandeauPhoto, s.nom)}<a class="monde-n" href="${esc(lien(s.slug))}"><b>${esc(s.nom)}</b><i>Voir le prix ↗</i></a>${qr(s.slug, 'xs', '')}</div>`).join('')}</div>
 </div>${pied(n)}</section>`, 'Saveurs du monde', 1);
     for (const d of MONDE) {
-      const L = formulesDe(d), peu = L.length >= 2 && L.length <= 3;
+      const L = formulesDe(d), peu = L.length >= 2 && (L.length <= 3 || (PHOTO_PLEINE[d.sous] && L.length <= 4)); /* jusqu'à 4 sous la présentation quand la page d'en face est une grande photo (couscous) */
       formule(peu ? { ...d, inline: L } : d, 'Saveurs du monde');
       if (peu) L.forEach(p => montres.add(p.slug));
       formulesMonde(d, L);
