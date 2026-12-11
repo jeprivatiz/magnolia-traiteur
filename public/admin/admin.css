@@ -5788,3 +5788,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ag-rub.tout.on { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
 .cal-e.st-evt { --c: #8a5a2b; background: #8a5a2b; color: #fff; font-weight: 600; }
 @media (max-width: 700px) { .ag-rub { font-size: .8rem; padding: 4px 10px; } }
+.ag-periode { margin: 4px 0 10px; font-size: 1rem; color: #1d3b2f; }
+.ag-filtres input[type=date] { min-width: 160px; }
+.ag-raccs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ag-racc { border: 1px solid #c9bd9b; background: #fff; color: #1d3b2f; border-radius: 999px; padding: 4px 11px; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.ag-racc.on { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
