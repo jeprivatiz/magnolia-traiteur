@@ -139,8 +139,8 @@ section { margin: clamp(56px, 8vw, 110px) auto; }
 .hero { position: relative; height: 100svh; min-height: 620px; max-height: 980px; margin: 0; color: #fff; overflow: hidden; background: #0d1411; }
 .hero-v { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 3px; }
 .hero-p { position: relative; overflow: hidden; display: block; color: #fff; }
-.hero-p video { width: 100%; height: 100%; object-fit: cover; transition: transform 6s ease; }
-.hero-p:hover video { transform: scale(1.05); }
+.hero-p video, .hero-p > img { width: 100%; height: 100%; object-fit: cover; transition: transform 6s ease; }
+.hero-p:hover video, .hero-p:hover > img { transform: scale(1.05); }
 .hero-lab { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 8px; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; background: rgba(0, 0, 0, .35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 8px 14px; border-radius: 999px; white-space: nowrap; opacity: .85; transition: opacity .2s; }
 .hero-lab svg { width: 14px; height: 14px; }
 .hero-p.mid .hero-lab { display: none; }

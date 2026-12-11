@@ -1066,6 +1066,25 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...RIt2, accueil: { ...(RIt2.accueil || {}), videos: vids }, accueilBurgers2: true });
   }
 
+  /* Banque d'images du bandeau de l'accueil (Jean-Luc, 2026-12-11) : les 3 vidéos actuelles (les 3 serveurs « toujours affichés »,
+     leur place tourne chaque jour) + 9 vraies vidéos déjà sur le site (pas d'IA, pas de texte), qui prennent les 2 autres places
+     à tour de rôle, une nouvelle par jour. Tout se change dans Photos & textes du site. Une fois. */
+  const RBq = await store.get('site/reglages');
+  if (RBq && !RBq.accueilBanque1) {
+    const ac = RBq.accueil || {};
+    const deja = (ac.videos || []).filter(v => v && v.src).map(v => ({ ...v, epingle: /antillais-serveurs/.test(v.src) }));
+    const plus = [
+      ['animations/pizzaiolo', 'Buffet italien', '/buffet-italien'], ['africain-boucle', 'Buffet africain', '/buffet-africain'],
+      ['libanais-boucle', 'Buffet libanais', '/buffet-libanais'], ['bandeaux/paella-presentation', 'Paëlla party', '/paella-party'],
+      ['animations/sushi', 'Spécialités japonaises', '/specialites-japonaises'], ['animations/pates-flambees', 'Animations salées', '/animations-salees'],
+      ['animations/huitres', 'Fruits de mer', '/grand-large'], ['animations/buffet-sucre', 'Animations sucrées', '/douceurs'],
+      ['produits/open-bar-champagne-service', 'La cave de Magnolia', '/boissons'],
+    ].map(([f, titre, lien]) => ({ src: `/site/v/${f}.mp4`, poster: `/site/v/${f}.jpg`, titre, lien }))
+      .filter(v => !deja.some(x => x.src === v.src));
+    if (!ac.banque) await store.set('site/reglages', { ...RBq, accueil: { ...ac, banque: [...deja, ...plus].slice(0, 12) }, accueilBanque1: true });
+    else await store.set('site/reglages', { ...RBq, accueilBanque1: true });
+  }
+
   /* Couscous végétarien (Jean-Luc, 2026-12-05) : vidéo à la place de la photo (vignette + fiche). Aperçu filigrané Adobe Stock 52735509
      (vrai tournage, couscous de légumes dans une assiette marocaine qui tourne) mis à l'essai avant achat. La photo reste dans la galerie :
      vider « Vidéo » de la fiche au back-office pour revenir. Version achetée = nouveau nom de fichier (cache). Une fois. */
