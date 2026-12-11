@@ -5592,3 +5592,14 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-imp li { padding: 4px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
 .bb-imp small { color: #6b7770; }
 .bb-pj { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; background: #f1ead8; cursor: pointer; font-size: 1.2rem; }
+/* Barbara : historique des conversations */
+.bb-hist { display: flex; flex-direction: column; gap: 8px; }
+.bb-hist-t { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin: 0 0 4px; }
+.bb-lnk { background: none; border: 0; color: #9a7a2e; font: inherit; font-weight: 600; cursor: pointer; }
+.bb-hist-l { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(0,0,0,.08); background: #fff; cursor: pointer; font: inherit; color: inherit; }
+.bb-hist-l small { color: #7c8a82; }
+.bb-reprendre { margin-top: 8px; }
+.bb-ico.on { background: rgba(255,255,255,.25); }
+@media (prefers-color-scheme: dark) { .bb-hist-l { background: #1f2a25; border-color: #33423a; } }
+@media (max-width: 640px) { .bb-tete .bb-ico { width: 36px; height: 36px; font-size: .95rem; } .bb-tete .bb-qui small { display: none; } }
+@media (max-width: 640px) { .bb-tete .bb-qui { display: none; } .bb-tete { justify-content: space-between; } }
