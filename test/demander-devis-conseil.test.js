@@ -67,17 +67,17 @@ test('Demander un devis : l’IA envoie un devis estimatif (Jean-Luc, 2026-12-10
   const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', origin: base, cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
   try {
     const date = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
-    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'paul', nomFamille: 'durand', email: 'paul@example.test', tel: '0611223344', evenement: 'Mariage', date, invites: '60', budget: 'Petit budget', envies: ['Buffet', 'Cuisine du monde', 'Personnel de service', 'pas dans la liste'], page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Un buffet antillais avec des accras', conseil: true, lignes: [] } });
+    const r = await call('/api/demandes', { method: 'POST', body: { prenom: 'paul', nomFamille: 'durand', email: 'paul@example.test', tel: '0611223344', evenement: 'Mariage', date, invites: '60', budget: 'Petit budget', envies: ['Buffet', 'Antillais', 'Cuisine du monde', 'Personnel de service', 'pas dans la liste'], page: '/saveurs-du-monde/buffet-antillais', pageNom: 'Buffet antillais', message: 'Un buffet antillais avec des accras', conseil: true, lignes: [] } });
     assert.equal(r.status, 200, JSON.stringify(r.j));
     assert.equal(r.j.devisEstimatif, true);
     await tache;
-    assert.match(prompt, /page « Buffet antillais »/); assert.match(prompt, /Buffet, Cuisine du monde, Personnel de service/); assert.match(prompt, /accras/); assert.match(prompt, /formules les plus économiques/);
+    assert.match(prompt, /page « Buffet antillais »/); assert.match(prompt, /Buffet, Antillais, Traiteur du monde, Personnel de service/); assert.match(prompt, /Antillais = notre buffet antillais/); assert.match(prompt, /accras/); assert.match(prompt, /formules les plus économiques/);
     await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
     const l = (await call('/api/admin/demandes')).j;
     const d = (Array.isArray(l) ? l : (l.items || l.demandes || [])).find(x => x.ref === r.j.ref);
     assert.ok(d, 'dans Nouvelles opportunités');
     assert.equal(d.devisAuto.envoye, true, JSON.stringify(d.devisAuto));
-    assert.deepEqual(d.envies, ['Buffet', 'Cuisine du monde', 'Personnel de service']);
+    assert.deepEqual(d.envies, ['Buffet', 'Antillais', 'Traiteur du monde', 'Personnel de service']);
     assert.ok(!d.priseEnCharge, 'reste dans Nouvelles opportunités, pas encore pris par un commercial');
     const v = (await call('/api/admin/devis/' + d.devisAuto.devisId)).j;
     const dv = v.devis || v;
