@@ -39,7 +39,9 @@ const OUTILS = [
   { name: 'proposer_attribution', description: 'Propose d’attribuer une opportunité à un commercial (son nom exact, ou « moi » pour la personne connectée). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, commercial: { type: 'string' } }, required: ['demandeId', 'commercial'] } },
   { name: 'proposer_fiche_client', description: 'Propose de CRÉER une fiche client (sans clientId) ou de METTRE À JOUR une fiche (avec clientId) : seulement les champs donnés changent. Jamais d’effacement. Rien n’est enregistré sans le oui. Cherche d’abord avec chercher_client pour éviter un doublon.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, prenom: { type: 'string' }, nom: { type: 'string' }, societe: { type: 'string' }, fonction: { type: 'string' }, email: { type: 'string' }, tel: { type: 'string' }, adresse: { type: 'string' }, cp: { type: 'string' }, ville: { type: 'string' }, naissance: { type: 'string', description: 'AAAA-MM-JJ' }, remarque: { type: 'string', description: 'ajoutée à la remarque interne' } } } },
   { name: 'mes_taches', description: 'Tâches personnelles de la personne connectée (sa liste « Mes tâches », qui remplace Todoist) : en retard, du jour, à venir, sans date. Chaque tâche a un identifiant.', input_schema: { type: 'object', properties: { quoi: { type: 'string', enum: ['aujourdhui', 'semaine', 'toutes'] } } } },
-  { name: 'proposer_tache', description: 'Propose d’AJOUTER une tâche (ou un rappel) à « Mes tâches » : titre, date AAAA-MM-JJ et heure HH:MM si données (rappel par SMS à l’heure dite), repete : jour, jours-ouvres, semaine, mois, an ou vide. Rien n’est ajouté sans le oui.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, repete: { type: 'string', enum: ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'] }, note: { type: 'string' } }, required: ['titre'] } },
+  { name: 'proposer_tache', description: 'Propose d’AJOUTER une tâche (ou un rappel) à SES « Mes tâches » (pour la personne connectée elle-même ; pour quelqu’un d’autre de l’équipe, utilise proposer_tache_equipe) : titre, date AAAA-MM-JJ et heure HH:MM si données (rappel par SMS à l’heure dite), repete : jour, jours-ouvres, semaine, mois, an ou vide. Rien n’est ajouté sans le oui.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, repete: { type: 'string', enum: ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'] }, note: { type: 'string' } }, required: ['titre'] } },
+  { name: 'proposer_tache_equipe', description: 'Propose de CONFIER une tâche à quelqu’un de l’équipe (« demande à Hermine de rappeler Dupont vendredi », « dis à Romain de… »). personne = son prénom ou son nom tel qu’on te le dit (retrouvé dans l’équipe) ; titre = la tâche, courte, à l’infinitif ou à l’impératif, sans le nom de la personne ni la date ; date AAAA-MM-JJ et heure HH:MM si données (« pour vendredi » = ce vendredi-là, sans heure → rappel le matin à 9 h 00). La tâche arrive dans SES « Mes tâches », avec un SMS tout de suite pour la prévenir et un rappel SMS à l’heure dite. Rien n’est envoyé sans le oui.', input_schema: { type: 'object', properties: { personne: { type: 'string' }, titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, note: { type: 'string' } }, required: ['personne', 'titre'] } },
+  { name: 'taches_confiees', description: 'Les tâches que la personne connectée a confiées à l’équipe : à qui, pour quand, faites (et quand) ou pas encore. personne = filtrer sur quelqu’un (facultatif).', input_schema: { type: 'object', properties: { personne: { type: 'string' } } } },
   { name: 'proposer_tache_faite', description: 'Propose de cocher une tâche comme faite (identifiant donné par mes_taches). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'stock', description: 'Gestion du stock (lecture seule, chiffres réels) : quantités en stock, où est rangé un produit (endroits), réservé pour les commandes, chez les clients (matériel loué), stock bas ou manquant, prix d’achat HT, fournisseur. texte = produit cherché (« champagne », « plateaux sucrés », « sel ») ; categorie, emplacement (« Congel 3 »), fournisseur, gout (sale/sucre) facultatifs ; manquants : true = seulement les produits en stock bas ou qui manquent ; tout : true = aussi les produits à zéro.', input_schema: { type: 'object', properties: { texte: { type: 'string' }, categorie: { type: 'string' }, emplacement: { type: 'string' }, fournisseur: { type: 'string' }, gout: { type: 'string', enum: ['sale', 'sucre'] }, manquants: { type: 'boolean' }, tout: { type: 'boolean' } } } },
   { name: 'ecouter_appel', description: 'Quand la personne te demande d’écouter (de suivre, d’enregistrer) un appel avec un client : ouvre l’écoute « Barbara en écoute » (appel en haut-parleur, tu écris toute la conversation, puis compte rendu sur la fiche et devis brouillon si besoin). clientId si on sait qui appelle.', input_schema: { type: 'object', properties: { clientId: { type: 'string' } } } },
@@ -105,7 +107,7 @@ FIABILITÉ ABSOLUE : n’invente jamais un rendez-vous, un montant, un statut, u
 
 BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou première ouverture de la journée) : commence TOUJOURS par « Bonjour ${prenomDe(qui.nom)}, vous allez bien ? » puis 4 temps courts :
 1. Agenda du jour : d’abord SES rendez-vous (ceux où ${qui.nom || 'la personne'} est indiqué(e) comme commercial, ou sans commercial), puis le reste de l’équipe s’il y en a ; horaires, clients, points de vigilance.
-1 bis. Ses tâches (« Mes tâches ») en retard et du jour, avec l’heure, et les rendez-vous de son Google Agenda personnel s’il est relié (mesTaches, monGoogleAgenda).
+1 bis. Ses tâches (« Mes tâches ») en retard et du jour, avec l’heure, et les rendez-vous de son Google Agenda personnel s’il est relié (mesTaches, monGoogleAgenda) ; les tâches qu’il a confiées à l’équipe et faites depuis hier, ou en retard (tachesConfieesAEquipe), seulement s’il y en a.
 2. Commercial et CRM, avec les chiffres exacts du Suivi client : nombre d’opportunités en attente, nombre EN ROUGE (délai dépassé) en citant leurs noms, devis à envoyer, nouvelles demandes à traiter, clients qui veulent être rappelés, devis à relancer, dossiers en discussion, chiffre signé du mois.
 3. Site internet : état général, alertes.
 4. Priorités : les 2 ou 3 actions à lancer en premier.
@@ -118,7 +120,7 @@ ${memo ? `\nCE QUE ${(qui.nom || 'LA PERSONNE').toUpperCase()} T’A CONFIÉ (so
 /* tâches personnelles : en retard, du jour, à venir */
 function resumeTaches(tch, auj, quoi = 'semaine') {
   const l = (tch?.taches || []).filter(t => !t.fait);
-  const f = t => ({ id: t.id, titre: t.titre, date: t.date || '', heure: t.heure || '', repete: t.repete || '', priorite: t.priorite || 4, note: str(t.note, 160) });
+  const f = t => ({ id: t.id, titre: t.titre, date: t.date || '', heure: t.heure || '', repete: t.repete || '', priorite: t.priorite || 4, note: str(t.note, 160), ...(t.deNom ? { confieePar: t.deNom } : {}) });
   const fin = quoi === 'aujourdhui' ? auj : quoi === 'toutes' ? '9999-12-31' : ici(Date.parse(auj + 'T12:00:00Z') + 7 * 864e5);
   return { enRetard: l.filter(t => t.date && t.date < auj).map(f).slice(0, 30), aujourdhui: l.filter(t => t.date === auj).map(f), aVenir: l.filter(t => t.date > auj && t.date <= fin).map(f).slice(0, 40), sansDate: quoi === 'aujourdhui' ? l.filter(t => !t.date).length : l.filter(t => !t.date).map(f).slice(0, 30) };
 }
@@ -157,7 +159,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
     switch (nom) {
       case 'point_du_jour': {
         const auj = ici(Date.now()), fin = ici(Date.now() + 7 * 864e5);
-        const [s, ag, rap, site, { dem, dv }, tch, gg] = await Promise.all([get('/stats'), get('/actions/agenda').catch(() => null), get('/actions/rappels').catch(() => []), get('/barbara/site').catch(e => ({ erreur: e.message })), tous(), get('/taches').catch(() => null), get('/taches/google?du=' + auj + '&au=' + fin).catch(() => null)]);
+        const [s, ag, rap, site, { dem, dv }, tch, gg, conf] = await Promise.all([get('/stats'), get('/actions/agenda').catch(() => null), get('/actions/rappels').catch(() => []), get('/barbara/site').catch(e => ({ erreur: e.message })), tous(), get('/taches').catch(() => null), get('/taches/google?du=' + auj + '&au=' + fin).catch(() => null), get('/taches/confiees').catch(() => null)]);
         const devisDe = devisDeF(dv);
         const aTraiter = dem.filter(d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
         aTraiter.forEach(d => vu('demande', d.id, d.contact?.nom || d.ref));
@@ -180,6 +182,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
           anniversairesClients14Jours: (s.anniversaires || []).slice(0, 6),
           site,
           mesTaches: tch ? resumeTaches(tch, auj) : 'indisponible',
+          tachesConfieesAEquipe: conf?.taches?.length ? { pasEncoreFaitesEnRetard: conf.taches.filter(t => !t.fait && t.date && t.date < auj).slice(0, 15).map(t => ({ pour: t.pourNom, titre: t.titre, pourLe: t.date })), faitesDepuisHier: conf.taches.filter(t => t.fait && t.faitLe && Date.now() - Date.parse(t.faitLe) < 36 * 36e5).slice(0, 15).map(t => ({ par: t.pourNom, titre: t.titre })) } : 'aucune',
           monGoogleAgenda: gg?.relie ? (gg.erreur || gg.evenements.slice(0, 40)) : 'pas relié (la personne peut le relier dans Mes tâches)',
         };
       }
@@ -194,6 +197,31 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : '', heure = date && /^\d{1,2}:\d{2}$/.test(input.heure || '') ? String(input.heure).padStart(5, '0') : '';
         actions.propositions.push({ type: 'tache', id: 'p' + Math.random().toString(36).slice(2, 9), titre, date, heure, repete: ['jour', 'jours-ouvres', 'semaine', 'mois', 'an'].includes(input.repete) ? input.repete : '', note: str(input.note, 600) });
         return { ok: true, info: 'Carte affichée, en attente du oui.' };
+      }
+      case 'proposer_tache_equipe': {
+        const titre = str(input.titre, 300);
+        if (!titre) return { erreur: 'Titre manquant.' };
+        const { equipe = [] } = await get('/taches/equipe');
+        const q = net(str(input.personne, 80)).replace(/\s+/g, ' ').trim();
+        if (!q) return { erreur: 'À qui ? Demande le prénom.', equipe: equipe.map(u => u.nom) };
+        const mots = q.split(' ');
+        let l = equipe.filter(u => net(u.nom) === q);
+        if (!l.length) l = equipe.filter(u => mots.every(m => net(u.nom).split(/\s+/).some(x => x === m)));
+        if (!l.length) l = equipe.filter(u => mots.every(m => net(u.nom).includes(m)));
+        if (!l.length) return { erreur: 'Personne de ce nom dans l’équipe. Demande de qui il s’agit.', equipe: equipe.map(u => u.nom) };
+        if (l.length > 1) return { erreur: 'Plusieurs personnes possibles : demande laquelle.', possibles: l.map(u => u.nom) };
+        const u = l[0];
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : '';
+        const heure = date ? (/^\d{1,2}:\d{2}$/.test(input.heure || '') ? String(input.heure).padStart(5, '0') : '09:00') : '';
+        actions.propositions.push({ type: 'tache_equipe', id: 'p' + Math.random().toString(36).slice(2, 9), pour: u.id, pourNom: u.nom, titre, date, heure, note: str(input.note, 600), portable: u.portable });
+        return { ok: true, info: 'Carte affichée, en attente du oui.' + (u.portable ? '' : ' ATTENTION : ' + u.nom + ' n’a pas de portable sur son compte, pas de SMS possible (la tâche sera seulement dans son back-office) ; dis-le.') };
+      }
+      case 'taches_confiees': {
+        const { taches = [] } = await get('/taches/confiees');
+        const q = net(str(input.personne, 80)).trim();
+        const l = taches.filter(t => !q || net(t.pourNom).includes(q));
+        const f = t => ({ pour: t.pourNom, titre: t.titre, pourLe: [t.date, t.heure].filter(Boolean).join(' '), etat: t.fait ? 'faite' + (t.faitLe ? ' le ' + ici(t.faitLe) : '') : 'pas encore faite', confieeLe: t.createdAt ? ici(t.createdAt) : '' });
+        return { pasEncoreFaites: l.filter(t => !t.fait).slice(0, 40).map(f), faites: l.filter(t => t.fait).slice(0, 20).map(f) };
       }
       case 'proposer_tache_faite': {
         const tch = await get('/taches');
