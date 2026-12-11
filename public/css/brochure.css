@@ -362,3 +362,10 @@ h2 { font-size: 27pt; }
 .g-entrees .g-bandeau { height: 52mm; }
 .g-mosaique { display: flex; }
 .g-mosaique img { flex: 1; min-width: 0; width: 25%; height: 100%; object-fit: cover; }
+
+/* 4 formules sous la présentation (couscous, 2026-12-11) : 4 cartes sur une ligne, QR plus petit */
+.f-inl4 { grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+.f-inl4 .f-inl-c img { height: 22mm; }
+.f-inl4 .f-inl-c span { padding: 1.8mm 2.5mm 15mm; min-height: 0; }
+.f-inl4 .f-inl-c b { font-size: 9.5pt; }
+.f-inl4 .f-inl-c .qr-svg { width: 13mm; height: 13mm; right: 2mm; bottom: 2mm; }
