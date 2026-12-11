@@ -2290,7 +2290,10 @@ async function createApp(opts = {}) {
      plus celles sans commercial (nouvelles demandes du site pas encore prises en charge) ---------- */
   const nomCle = x => String((typeof x === 'string' ? x : x?.nom) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   async function visibles(req) {
-    if (req.ctx.droits?.toutes) return null;
+    /* Barbara (Jean-Luc, 2026-12-11) : un commercial ne voit avec elle que SES opportunités + celles sans commercial,
+       même s'il a la case « Voir toutes les opportunités » ; seuls les administrateurs (Liam Bernard…) voient tout */
+    const parBarbara = req.get('x-mg-barbara') === '1' && !req.ctx.droits?.admin;
+    if (req.ctx.droits?.toutes && !parBarbara) return null;
     if (req._vis) return req._vis;
     const [dem, dv, fa, R] = await Promise.all([store.list('demandes'), store.list('devis'), store.list('factures'), store.get('site/reglages')]);
     const D = dem.map(x => ({ ...x.data, id: x.data?.id || x.id })), V = dv.map(x => ({ ...x.data, id: x.data?.id || x.id })), F = fa.map(x => ({ ...x.data, id: x.data?.id || x.id }));
