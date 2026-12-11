@@ -5666,3 +5666,11 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .rp-tl2 { display: flex; gap: 6px; align-items: center; } .rp-tl2 input { flex: 1; }
 .iac-vite { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 4px 0 12px; }
 .iac-vite label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+/* tâches confiées à l'équipe (Jean-Luc 2026-12-11) */
+.tc-de { display: inline-block; font-style: normal; font-size: .78rem; font-weight: 600; color: #8a6d1f; background: #fbf3dc; border-radius: 999px; padding: 1px 8px; margin: 2px 0; }
+.tc-etat { flex: 0 0 auto; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; align-self: flex-start; margin-top: 2px; }
+.tc-etat.ok { background: #e3f4ea; color: #1f7a45; }
+.tc-etat.att { background: #fff3e0; color: #a15c00; }
+.tc-conf .tc-l.fait b { text-decoration: none; opacity: .75; }
+.tc-f select[name="pour"] { font-weight: 600; }
+@media (prefers-color-scheme: dark) { .tc-de { background: #3a3220; color: #f0d68a; } .tc-etat.ok { background: #1d3a29; color: #8fe0b0; } .tc-etat.att { background: #3d2e17; color: #ffc77a; } }

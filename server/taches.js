@@ -155,6 +155,31 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
     return { relie: true, evenements: lireIcs(c.txt, du, au).slice(0, 300) };
   }
 
+  /* comptes actifs de l'équipe (prénom NOM), pour confier une tâche */
+  async function equipe(tous = false) {
+    return (await store.list('_users')).filter(d => d.data && (tous || !d.data.disabled))
+      .map(({ id, data: u }) => ({ id, nom: String(u.name || u.email || '').trim(), prenom: String(u.prenom || String(u.name || '').trim().split(/\s+/)[0] || '').trim(), portable: !!u.portable }))
+      .filter(u => u.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  }
+  /* confier une tâche à quelqu'un : elle arrive dans SES tâches, SMS tout de suite + rappel à l'heure dite */
+  async function confier(ctx, b) {
+    const u = await store.get('_users/' + String(b.pour));
+    if (!u || u.disabled) { const e = new Error('Personne introuvable dans l’équipe.'); e.status = 404; e.texte = e.message; throw e; }
+    const t = propre({ priorite: 4, ...b, sms: true });
+    if (!t.titre) { const e = new Error('Écrivez d’abord la tâche.'); e.status = 400; e.texte = e.message; throw e; }
+    const de = String(ctx.name || ctx.email || 'Votre responsable').trim(), prenomDe = de.split(/\s+/)[0];
+    Object.assign(t, { id: 't_' + rid(8), uid: String(b.pour), deUid: ctx.uid, deNom: de, fait: false, createdAt: new Date().toISOString(), par: b.par === 'barbara' ? 'Barbara' : '' });
+    let smsEnvoye = false;
+    if (u.portable && b.sms !== false) {
+      const quand = t.date ? ' (pour le ' + new Date(t.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (t.heure ? ' à ' + t.heure.replace(':', 'h') : '') + ')' : '';
+      try { await brevo.sendSms({ to: u.portable, content: `Magnolia : ${prenomDe} vous confie une tâche${quand} : ${t.titre.slice(0, 120)}. Elle est dans « Mes tâches » du back-office.`, lien: false }); smsEnvoye = true; }
+      catch (e) { log.error?.('[tâches] SMS confiée', e.message); }
+    }
+    t.smsEnvoye = smsEnvoye;
+    await store.set('taches/' + t.id, t);
+    return { ok: true, n: 1, taches: [t], pour: { id: String(b.pour), nom: u.name || u.email, portable: !!u.portable }, smsEnvoye };
+  }
+
   function routes(A, { sameSite, json, wrap }) {
     A.get('/taches', wrap(async (req, res) => {
       const l = await mes(req.ctx.uid);
@@ -162,8 +187,21 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
       const u = await store.get('_users/' + req.ctx.uid);
       res.set('Cache-Control', 'no-store').json({ taches: l.sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
     }));
+    /* l'équipe à qui confier une tâche (Jean-Luc 2026-12-11 : « envoyer des tâches à Hermine, Stéphanie, Romain… ») */
+    A.get('/taches/equipe', wrap(async (req, res) => {
+      res.set('Cache-Control', 'no-store').json({ equipe: (await equipe()).filter(u => u.id !== req.ctx.uid) });
+    }));
+    /* tâches que j'ai confiées : où en est chacun */
+    A.get('/taches/confiees', wrap(async (req, res) => {
+      const noms = Object.fromEntries((await equipe(true)).map(u => [u.id, u.nom]));
+      const l = (await store.list('taches')).map(d => d.data).filter(t => t && t.deUid === req.ctx.uid && !t.efface)
+        .map(t => ({ id: t.id, titre: t.titre, note: t.note || '', date: t.date || '', heure: t.heure || '', fait: !!t.fait, faitLe: t.faitLe || null, pour: t.uid, pourNom: noms[t.uid] || '?', createdAt: t.createdAt, smsEnvoye: !!t.smsEnvoye }))
+        .sort((a, b) => (a.fait - b.fait) || String(b.createdAt).localeCompare(String(a.createdAt)));
+      res.set('Cache-Control', 'no-store').json({ taches: l.slice(0, 300) });
+    }));
     A.post('/taches', sameSite, json, wrap(async (req, res) => {
       const b = req.body || {};
+      if (b.pour && b.pour !== req.ctx.uid) { try { return res.json(await confier(req.ctx, b)); } catch (e) { if (e.status) return res.status(e.status).json({ error: e.texte }); throw e; } }
       const liste = Array.isArray(b.taches) ? b.taches.slice(0, 400) : [b];
       const regl = await store.get('_tachesReglages/' + req.ctx.uid);
       const crees = [];
@@ -199,7 +237,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
     }));
     A.post('/taches/:id/effacer', sameSite, json, wrap(async (req, res) => {
       const t = await store.get('taches/' + req.params.id);
-      if (!t || t.uid !== req.ctx.uid) return res.status(404).json({ error: 'Tâche introuvable.' });
+      if (!t || (t.uid !== req.ctx.uid && t.deUid !== req.ctx.uid)) return res.status(404).json({ error: 'Tâche introuvable.' });
       await store.set('taches/' + t.id, { ...t, efface: new Date().toISOString() });
       res.json({ ok: true });
     }));
@@ -256,7 +294,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
     return n;
   }
 
-  return { routes, tour, mes, google, lireIcs, parisMs, jourParis };
+  return { routes, tour, mes, google, equipe, confier, lireIcs, parisMs, jourParis };
 }
 
 module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs };
