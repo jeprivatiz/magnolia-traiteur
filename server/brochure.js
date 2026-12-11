@@ -361,7 +361,8 @@ const GRILLES = {
   /* Plateaux repas (Jean-Luc, 2026-12-11) : bandeau photo comme les autres pages + zone de livraison (8 km seulement sur les imprimés, jamais de km ni de forfait) ; 6 exemples */
   plateauxRepas: { eyebrow: 'Au bureau', titre: 'Nos plateaux repas', intro: 'Le déjeuner de vos équipes, livré au bureau. Quelques exemples de notre carte, qui change régulièrement : scannez le QR code pour voir tous les plateaux du moment.',
     cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', classe: 'g-remplit g-plr', max: 6, bandeauPhoto: '/site/c/plateaux-repas/bols-kraft/bandeau-bols-kraft.webp', bas: () => zoneLivraison(),
-    items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-palais-de-jaipur'] },
+    prendre: 6 /* les 6 premiers en ligne : une fiche masquée laisse sa place à la suivante */,
+    items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-palais-de-jaipur', 'plateau-repas-saveurs-de-beyrouth', 'plateau-repas-panier-de-bambou', 'plateau-repas-fleur-de-kyoto', 'plateau-repas-riviera', 'plateau-repas-fiesta-de-valence'] },
   petitsDej: { eyebrow: 'Pour bien commencer la journée', titre: 'Nos petits-déjeuners', intro: ['Réunions matinales, séminaires, journées de formation ou accueil de vos invités : le petit-déjeuner donne le ton de toute la journée. Nous livrons des buffets gourmands et soignés, dressés pour être servis dès l’arrivée de vos convives, à partir de 20 personnes.',
       'Mini viennoiseries, café, thé et jus de fruits : choisissez l’accueil café pour recevoir simplement, la pause café pour une courte réunion, le petit-déjeuner classique pour l’essentiel, ou le petit-déjeuner luxe pour recevoir comme à l’hôtel. Livraison 7 j/7 sur Paris et toute l’Île-de-France, et un serveur peut s’occuper du service sur place.'],
     cle: 'petits-dejeuners', cols: 4, bandeau: true, bandeauPhoto: '/site/c/bandeaux-lp/petits-dejeuners-croissants.webp' /* café, croissants et jus d'orange : on reconnaît tout de suite un petit-déjeuner (Jean-Luc, 2026-12-10 : l'ancien bandeau, distributeur de jus, ne se comprenait pas) */, classe: 'g-pdj', prix: true, items: [
@@ -523,6 +524,7 @@ ${bullesCouverture()}
     const textes = {}; for (const x of g.items) if (x && x.texte) textes[x.slug] = x.texte;
     let items = g.items.map(x => typeof x === 'string' ? x : x.slug).map(P).filter(Boolean);
     if (g.prix) items = parPrixB(items);
+    if (g.prendre) items = items.slice(0, g.prendre);
     if (!items.length) return;
     items.forEach(p => montres.add(p.slug));
     const cols = g.cols || 3;
