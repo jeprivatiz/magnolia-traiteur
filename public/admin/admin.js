@@ -6628,7 +6628,7 @@
     /* rendez-vous ouvert (depuis le calendrier, « À venir » ou Barbara) : seulement lui, avec Déplacer / Annuler */
     const rv = rdvId ? tous.find(x => x.rdv && x.id === rdvId) : null;
     const cadre = rdvId ? (rv ? `<section class="box hl ag-rdv" id="ag-rdv" data-agrdv="${esc(rv.id)}"><div class="ag-rdv-h"><div><p class="aq-eye">${rv.type === 'rdv' && rv.lien ? '' : ''}${{ visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous')}</p><h2>${esc(rv.clientNom || String(rv.titre || '').replace(/^\d{1,2}:\d{2} · /, ''))}</h2>
-        <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' à ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.duree ? ' · ' + rv.duree + ' min' : ''}</p>${rv.motif ? `<p>${esc(rv.motif)}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div><a class="x" href="#/agenda/${esc(id || '')}" aria-label="Fermer">×</a></div>
+        <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' à ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.heureFin ? ' → ' + esc(rv.heureFin.replace(':', ' h ')) : rv.duree ? ' · ' + rv.duree + ' min' : ''}</p>${rv.motif ? `<p style="white-space:pre-line">${esc(rv.motif)}</p>` : ''}${rv.lieu ? `<p>📍 ${esc(rv.lieu)}</p>` : ''}${(rv.participants || []).length ? `<p class="muted sm">Équipe (${esc(rv.source || 'import')}) : ${esc(rv.participants.join(', '))}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div><a class="x" href="#/agenda/${esc(id || '')}" aria-label="Fermer">×</a></div>
         <div class="ag-rdv-act"><button type="button" class="btn" data-agdep>📅 Déplacer</button><button type="button" class="btn ghost err" data-agsup>🗑 Annuler ce rendez-vous</button>${rv.clientId ? `<a class="btn ghost" href="#/clients/${esc(rv.clientId)}">Voir la fiche du client</a>` : ''}</div>
         <form class="ag-dep" data-agdepf hidden><label>Nouveau jour<input type="date" name="date" value="${esc(rv.date)}" required></label><label>Heure<input type="time" name="heure" value="${esc(rv.heure || '')}"></label><button class="btn">Enregistrer</button></form></section>`
       : '<section class="box"><p class="muted">Ce rendez-vous n’existe plus (déjà annulé ?).</p></section>') : '';
@@ -6636,7 +6636,67 @@
       ${cadre}<div class="ag-who"><span class="qs-olab">Agenda de</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-agcom aria-label="Choisir le commercial"><option value="">Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="muted sm">${qui ? 'Ses appels, visios et événements, plus ceux de toute l’équipe.' : 'Tous les rendez-vous de l’équipe.'}</span></div>
       <div class="cal"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div>
       <div class="cols"><section class="box"><h2>À venir</h2>${aVenir.length ? `<ul class="list">${aVenir.map(x => `<li><a href="${x.lien}"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b> ${esc(x.titre)}</a><small class="muted">${esc(x.detail || '')}</small></li>`).join('')}</ul>` : '<p class="muted">Rien de prévu.</p>'}</section>
-      <section class="box"><h2>Ajouter un rendez-vous</h2><form id="rdv"><div class="g2"><label>Date<input type="date" name="date" required></label><label>Heure<input type="time" name="heure"></label></div><label>Objet<input name="titre" required placeholder="Dégustation, visite de lieu…"></label><label>Détail<input name="detail"></label><button class="btn">Ajouter</button></form></section></div>`);
+      <section class="box"><h2>Ajouter un rendez-vous</h2><form id="rdv"><div class="g2"><label>Date<input type="date" name="date" required></label><label>Heure<input type="time" name="heure"></label></div><label>Objet<input name="titre" required placeholder="Dégustation, visite de lieu…"></label><label>Détail<input name="detail"></label><button class="btn">Ajouter</button></form></section></div>
+      ${agImportHtml(noms)}`);
+  }
+  /* ---------- import d'agendas (Teamleader en PDF, ou fichier .ics de Google Agenda / iPhone / Outlook), Jean-Luc 2026-12-11 ---------- */
+  const AGI = { fichiers: [], hist: null };
+  /* le calendrier porte-t-il le nom d'un commercial ? (« Calendrier de Romain GOUJON » → Romain GOUJON) */
+  const agDevine = (cal, noms) => { const c = sansAccent(cal); if (!c) return ''; return noms.find(n => { const w = sansAccent(n).split(/\s+/).filter(x => x.length > 2); return w.length && w.every(x => c.includes(x)); }) || noms.find(n => { const p = sansAccent(n).split(/\s+/)[0]; return p.length > 2 && new RegExp('\\b' + p + '\\b').test(c); }) || ''; };
+  function agImportHtml(noms) {
+    const auj = new Date().toISOString().slice(0, 10);
+    const carte = (f, i) => {
+      if (f.erreur) return `<div class="agi-f err"><b>${esc(f.fichier)}</b> : ${esc(f.erreur)} <button type="button" class="btn ghost sm" data-agix="${i}">Retirer</button></div>`;
+      if (f.fait) return `<div class="agi-f ok"><b>${esc(f.fichier)}</b> → ${esc(f.pour || 'Toute l’équipe')} : ✔ ${f.fait.crees} ajouté${f.fait.crees > 1 ? 's' : ''}${f.fait.maj ? `, ${f.fait.maj} mis à jour` : ''}${f.fait.idem ? `, ${f.fait.idem} déjà dans l’agenda` : ''}.</div>`;
+      const L = f.evenements.filter(e => f.passes || e.date >= auj), deja = L.filter(e => e.dejaLa).length, passes = f.evenements.length - f.evenements.filter(e => e.date >= auj).length;
+      return `<div class="agi-f" data-agif="${i}"><p><b>${esc(f.fichier)}</b><br><span class="muted sm">${esc(f.format)}${f.calendrier ? ' · calendrier « ' + esc(f.calendrier) + ' »' : ''}</span></p>
+        <p><b>${L.length}</b> rendez-vous à importer${deja ? ` (dont ${deja} déjà dans l’agenda : mis à jour, pas en double)` : ''}.${f.sansDate ? ` <span class="muted sm">${f.sansDate} tâche${f.sansDate > 1 ? 's' : ''} « pas encore planifiée${f.sansDate > 1 ? 's' : ''} » sans date : laissée${f.sansDate > 1 ? 's' : ''} de côté.</span>` : ''}${f.recurrents ? ` <span class="muted sm">${f.recurrents} rendez-vous répétitifs : seule la première date est reprise.</span>` : ''}</p>
+        <div class="g2"><label>Dans l’agenda de<select data-agipour="${i}"><option value="">Toute l’équipe (calendrier commun)</option>${noms.map(n => `<option value="${esc(n)}"${f.pour === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label class="check" style="align-self:end">${passes ? `<input type="checkbox" data-agipas="${i}"${f.passes ? ' checked' : ''}> Reprendre aussi les ${passes} rendez-vous passés` : '<span class="muted sm">Aucun rendez-vous passé dans ce fichier.</span>'}</label></div>
+        ${L.length ? `<details><summary class="sm">Voir les rendez-vous</summary><ul class="list sm">${L.slice(0, 300).map(e => `<li><b>${esc(dateFr(e.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</b> ${esc(e.heure || '')}${e.heureFin ? '–' + esc(e.heureFin) : ''} · ${esc(e.titre)}${e.lieu ? ` <small class="muted">📍 ${esc(e.lieu)}</small>` : ''}${e.dejaLa ? ' <small class="muted">(déjà là)</small>' : ''}</li>`).join('')}</ul>${L.length > 300 ? `<p class="muted sm">… et ${L.length - 300} autres.</p>` : ''}</details>` : ''}
+        <div class="row"><button type="button" class="btn" data-agigo="${i}"${L.length ? '' : ' disabled'}>⬇ Importer ces ${L.length} rendez-vous</button><button type="button" class="btn ghost" data-agix="${i}">Retirer</button></div></div>`;
+    };
+    const hist = (AGI.hist || []).slice(0, 12);
+    return `<section class="box agi" id="agi"><h2>⬆ Importer un agenda (Teamleader, Google Agenda…)</h2>
+      <p class="muted sm">Teamleader : Calendrier › affichage <b>Mois</b> › export PDF, un fichier par mois et par calendrier. Google Agenda, iPhone, Outlook : fichier <b>.ics</b>. Choisissez ensuite à qui va chaque fichier (un commercial, ou toute l’équipe pour le calendrier commun). Pas de doublon si un fichier est importé deux fois, et chaque import peut être annulé.</p>
+      <label class="btn ghost agi-up">📂 Choisir les fichiers<input type="file" id="agiFile" accept=".pdf,.ics,application/pdf,text/calendar" multiple hidden></label>
+      <div id="agiListe">${AGI.fichiers.map(carte).join('')}</div>
+      ${hist.length ? `<h3 class="sm">Derniers imports</h3><ul class="list sm">${hist.map(h => `<li>${esc(dateFr(h.at.slice(0, 10), { day: 'numeric', month: 'short' }))} · <b>${esc(h.fichier || h.calendrier || 'Agenda')}</b> → ${esc(h.pour)} : ${h.crees} ajouté${h.crees > 1 ? 's' : ''}${h.maj ? `, ${h.maj} mis à jour` : ''} <small class="muted">par ${esc(h.par || '')}</small> ${h.statut === 'annulé' ? '<small class="muted">· annulé</small>' : `<button type="button" class="btn ghost sm" data-agiann="${esc(h.id)}">Annuler cet import</button>`}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+  function agImportBrancher(noms) {
+    const box = $('#agi'); if (!box) return;
+    const redessine = () => { box.outerHTML = agImportHtml(noms); agImportBrancher(noms); };
+    if (!AGI.hist) api(A + '/actions/agenda-import').then(h => { AGI.hist = h; redessine(); }).catch(() => { AGI.hist = []; });
+    $('#agiFile', box)?.addEventListener('change', async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      toast(files.length > 1 ? `Lecture de ${files.length} fichiers…` : 'Lecture du fichier…');
+      for (const file of files) {
+        const fd = new FormData(); fd.append('fichier', file);
+        try { const r = await api(A + '/actions/agenda-import/analyser', { method: 'POST', form: fd }); AGI.fichiers.push({ ...r, fichier: r.fichier || file.name, pour: agDevine(r.calendrier || file.name, noms), passes: false }); }
+        catch (err) { AGI.fichiers.push({ fichier: file.name, erreur: err.message }); }
+      }
+      redessine();
+    });
+    box.addEventListener('change', e => {
+      const p = e.target.closest('[data-agipour]'), q = e.target.closest('[data-agipas]');
+      if (p) AGI.fichiers[+p.dataset.agipour].pour = p.value;
+      if (q) { AGI.fichiers[+q.dataset.agipas].passes = q.checked; redessine(); }
+    });
+    box.addEventListener('click', async e => {
+      const x = e.target.closest('[data-agix]'), go = e.target.closest('[data-agigo]'), an = e.target.closest('[data-agiann]');
+      if (x) { AGI.fichiers.splice(+x.dataset.agix, 1); redessine(); }
+      if (go) {
+        const f = AGI.fichiers[+go.dataset.agigo], auj = new Date().toISOString().slice(0, 10);
+        const L = f.evenements.filter(ev => f.passes || ev.date >= auj).map(({ id, dejaLa, ...ev }) => ev);
+        go.disabled = true; go.textContent = 'Import en cours…';
+        try { f.fait = await api(A + '/actions/agenda-import', { method: 'POST', body: { evenements: L, pour: f.pour || '', fichier: f.fichier, calendrier: f.calendrier || '', source: /pdf/i.test(f.format) ? 'Teamleader' : 'Agenda .ics' } }); f.evenements = []; AGI.hist = null; toast(`${f.fait.crees} rendez-vous ajouté${f.fait.crees > 1 ? 's' : ''} à l’agenda.`); render(); }
+        catch (err) { go.disabled = false; go.textContent = 'Réessayer'; toast(err.message, true); }
+      }
+      if (an) {
+        if (!confirm('Annuler cet import ? Les rendez-vous qu’il a ajoutés sont retirés de l’agenda, ceux qu’il a modifiés reprennent leur état d’avant.')) return;
+        try { const r = await api(A + '/actions/agenda-import/' + an.dataset.agiann + '/annuler', { method: 'POST', body: {} }); toast(`Import annulé : ${r.retires} rendez-vous retiré${r.retires > 1 ? 's' : ''}.`); AGI.hist = null; render(); } catch (err) { toast(err.message, true); }
+      }
+    });
   }
   agenda.after = (id, rdvId) => {
     if (rdvId) { const c = $('#ag-rdv'); c?.scrollIntoView({ block: 'start' });
@@ -6647,6 +6707,7 @@
       });
       $('[data-agsup]', c)?.addEventListener('click', async () => { if (!confirm('Annuler ce rendez-vous ? Il disparaît de l’agenda et plus aucun rappel ne partira.')) return; try { await api(A + '/rdv/' + rdvId, { method: 'DELETE' }); toast('Rendez-vous annulé.'); location.hash = '#/agenda/' + (id || ''); } catch (err) { toast(err.message, true); } });
     }
+    agImportBrancher(commerciaux());
     $('[data-agcom]')?.addEventListener('change', e => { mem.set('mg_commercial', e.target.value); SV.o = e.target.value; render(); });
     $('#rdv')?.addEventListener('submit', async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await api(A + '/rdv', { method: 'POST', body: { ...f, titre: (f.heure ? f.heure + ' · ' : '') + f.titre, statut: 'rdv' } }); toast('Rendez-vous ajouté.'); render(); });
   };
