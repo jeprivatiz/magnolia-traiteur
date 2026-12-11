@@ -176,6 +176,7 @@
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
     ['agenda', 'Agenda'],
+    ['planning', 'Planning des prestations'], /* calendrier commun de l'équipe, comme Teamleader (Jean-Luc, 2026-12-11) */
     ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 9 photos par événement = 15 € + bonus 5 € (2026-12-07) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
     ['alertes', 'Gestion des alertes'], /* messages automatiques aux clients + alertes à l'équipe (Jean-Luc, 2026-12-04) */
@@ -236,7 +237,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, 'depenses-ia': depensesIa };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, 'depenses-ia': depensesIa };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -6605,13 +6606,45 @@
 
 
   /* ---------- agenda ---------- */
+  const estPlanning = x => /prestation/i.test(x.calendrier || '');
+  /* genre d'une ligne du Planning, lu dans son titre comme dans Teamleader (Jean-Luc, 2026-12-11) :
+     « **REGI + 3 SERV //CLIENT// … » = prestation avec personnel ; « *LIV 10H //CLIENT// … » = livraison seule ; « CC / C&C » = retrait (click & collect) ; Tâche = logistique */
+  const GENRES_PL = [['prestation', '🍽 Prestations'], ['livraison', '🚚 Livraisons seules'], ['retrait', '🛍 Retraits (click & collect)'], ['tache', '✓ Tâches (livraisons, récups, prépas…)']];
+  const genrePlanning = x => {
+    if (/t[âa]che/i.test(x.typeImport || '')) return 'tache';
+    const t = String(x.motif || x.titre || '').split('\n')[0].replace(/^\d{1,2}:\d{2} · /, ''), avant = t.split('//')[0];
+    if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t)) return 'retrait';
+    if (/\bLIV\b/i.test(avant) && !/SERV|REGI|BAR\b|CHEF|CUISTO|DJ|ANIM/i.test(avant)) return 'livraison';
+    return 'prestation';
+  };
+  const plCrit = () => { try { return JSON.parse(mem.get('mg_plcrit') || '{}') || {}; } catch { return {}; } };
+  /* petit moteur du Planning : critères dans PL_CRIT (ajouter ici les prochains critères) */
+  const PL_CRIT = [
+    { k: 'genre', lab: 'Type', opts: () => GENRES_PL, test: (x, v) => genrePlanning(x) === v },
+    { k: 'q', lab: 'Mot-clé', texte: true, test: (x, v) => sansAccent([x.titre, x.motif, x.lieu, x.detail].join(' ')).includes(sansAccent(v)) },
+  ];
+  /* vue Liste du mois, comme l'export Teamleader : Date / Heure / Type / Description */
+  function agListe(L, first) {
+    const tri = [...L].sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
+    if (!tri.length) return `<section class="box"><p class="muted">Rien de prévu en ${esc(first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))}.</p></section>`;
+    return `<section class="box ag-liste"><table class="tbl"><thead><tr><th>Date</th><th>Heure</th><th>Type</th><th>Description</th></tr></thead><tbody>${tri.map(x => {
+      const t = String(x.titre || '').replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, ''), typ = estPlanning(x) ? { prestation: 'Prestation', livraison: 'Livraison seule', retrait: 'Retrait', tache: 'Tâche' }[genrePlanning(x)] : x.typeImport || (x.type === 'evenement' ? 'Événement' : x.type === 'anniversaire' ? 'Anniversaire' : { visio: 'Visio', appel: 'Appel' }[x.rdvType] || 'Rendez-vous');
+      const det = x.rdv ? [x.description || (x.motif && x.motif !== t ? String(x.motif).replace(t, '').trim() : ''), x.lieu ? '📍 ' + x.lieu : ''].filter(Boolean).join('\n') : x.detail || '';
+      return `<tr class="${estPlanning(x) ? 'pl-' + genrePlanning(x) : ''}"><td class="nw"><a href="${x.lien}">${esc(dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</a></td><td class="nw">${esc(x.heure || '')}${x.heureFin ? ' – ' + esc(x.heureFin) : ''}</td><td>${esc(typ)}</td><td><a href="${x.lien}"><b>${esc(t)}</b></a>${det ? `<div class="sm ag-det">${esc(det)}</div>` : ''}</td></tr>`;
+    }).join('')}</tbody></table></section>`;
+  }
   async function agenda(id, rdvId) {
     const [tous, eq, R0, mt] = await Promise.all([api(A + '/actions/agenda'), cache.equipe ? Promise.resolve(null) : api(A + '/actions/equipe').catch(() => []), cache.R ? Promise.resolve(null) : api(A + '/site').catch(() => ({})), api(A + '/taches').catch(() => ({ taches: [] }))]);
     const sonnes = new Set((mt.taches || []).filter(t => t.rdvId && !t.fait).map(t => t.rdvId));
     tous.forEach(x => { if (x.rdv && sonnes.has(x.id)) x.titre = '🔔 ' + x.titre; });
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
     const qui = mem.get('mg_commercial') || '', noms = commerciaux();
-    const items = tous.filter(x => !qui || (qui === '—' ? !(x.commerciaux?.length || x.commercial) : x.commerciaux ? !x.commerciaux.length || x.commerciaux.includes(qui) : x.type === 'evenement' ? !x.commercial || x.commercial === qui : true));
+    /* Planning des prestations (Jean-Luc, 2026-12-11 : comme le calendrier commun de Teamleader) = page #/planning ; l'Agenda garde tout, avec un filtre */
+    const enPl = /^#\/planning/.test(location.hash), AG = enPl ? '#/planning/' : '#/agenda/';
+    const cal = enPl ? 'planning' : mem.get('mg_agcal') || '', vue = mem.get('mg_agvue') || 'mois';
+    if (enPl) tous.forEach(x => { if (x.lien) x.lien = x.lien.replace('#/agenda/', '#/planning/'); });
+    const crit = plCrit(), critOk = x => !enPl || PL_CRIT.every(c => !crit[c.k] || c.test(x, crit[c.k]));
+    const items = tous.filter(x => !cal || (cal === 'planning' ? estPlanning(x) : !estPlanning(x))).filter(critOk).filter(x => !qui || (qui === '—' ? !(x.commerciaux?.length || x.commercial) : x.commerciaux ? !x.commerciaux.length || x.commerciaux.includes(qui) : x.type === 'evenement' ? !x.commercial || x.commercial === qui : true));
     const base = id ? new Date(id + '-01T12:00') : new Date();
     const y = base.getFullYear(), m = base.getMonth();
     const first = new Date(y, m, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
@@ -6622,21 +6655,24 @@
     for (let i = 0; i < 42; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i); const k = key(d);
       const ev = items.filter(x => x.date === k);
-      cells += `<div class="cal-d${d.getMonth() !== m ? ' out' : ''}${k === today ? ' today' : ''}"><span>${d.getDate()}</span>${ev.map(x => `<a href="${x.lien}" class="cal-e st-${x.statut || 'rdv'}" title="${esc(x.detail || '')}">${esc(x.titre)}</a>`).join('')}</div>`;
+      cells += `<div class="cal-d${d.getMonth() !== m ? ' out' : ''}${k === today ? ' today' : ''}"><span>${d.getDate()}</span>${ev.map(x => `<a href="${x.lien}" class="cal-e st-${estPlanning(x) ? 'pl-' + genrePlanning(x) : x.statut || 'rdv'}" title="${esc(x.detail || '')}">${esc(x.titre)}</a>`).join('')}</div>`;
     }
     const aVenir = items.filter(x => x.date >= today).slice(0, 20);
     /* rendez-vous ouvert (depuis le calendrier, « À venir » ou Barbara) : seulement lui, avec Déplacer / Annuler */
     const rv = rdvId ? tous.find(x => x.rdv && x.id === rdvId) : null;
     const cadre = rdvId ? (rv ? `<section class="box hl ag-rdv" id="ag-rdv" data-agrdv="${esc(rv.id)}"><div class="ag-rdv-h"><div><p class="aq-eye">${rv.type === 'rdv' && rv.lien ? '' : ''}${{ visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous')}</p><h2>${esc(rv.clientNom || String(rv.titre || '').replace(/^\d{1,2}:\d{2} · /, ''))}</h2>
-        <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' à ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.heureFin ? ' → ' + esc(rv.heureFin.replace(':', ' h ')) : rv.duree ? ' · ' + rv.duree + ' min' : ''}</p>${rv.motif ? `<p style="white-space:pre-line">${esc(rv.motif)}</p>` : ''}${rv.lieu ? `<p>📍 ${esc(rv.lieu)}</p>` : ''}${(rv.participants || []).length ? `<p class="muted sm">Équipe (${esc(rv.source || 'import')}) : ${esc(rv.participants.join(', '))}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div><a class="x" href="#/agenda/${esc(id || '')}" aria-label="Fermer">×</a></div>
+        <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' à ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.heureFin ? ' → ' + esc(rv.heureFin.replace(':', ' h ')) : rv.duree ? ' · ' + rv.duree + ' min' : ''}</p>${rv.motif ? `<p style="white-space:pre-line">${esc(rv.motif)}</p>` : ''}${rv.lieu ? `<p>📍 ${esc(rv.lieu)}</p>` : ''}${(rv.participants || []).length ? `<p class="muted sm">Équipe (${esc(rv.source || 'import')}) : ${esc(rv.participants.join(', '))}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div><a class="x" href="${AG}${esc(id || '')}" aria-label="Fermer">×</a></div>
         <div class="ag-rdv-act"><button type="button" class="btn" data-agdep>📅 Déplacer</button><button type="button" class="btn ghost err" data-agsup>🗑 Annuler ce rendez-vous</button>${rv.clientId ? `<a class="btn ghost" href="#/clients/${esc(rv.clientId)}">Voir la fiche du client</a>` : ''}</div>
         <form class="ag-dep" data-agdepf hidden><label>Nouveau jour<input type="date" name="date" value="${esc(rv.date)}" required></label><label>Heure<input type="time" name="heure" value="${esc(rv.heure || '')}"></label><button class="btn">Enregistrer</button></form></section>`
       : '<section class="box"><p class="muted">Ce rendez-vous n’existe plus (déjà annulé ?).</p></section>') : '';
-    return page('Agenda', `<a class="btn ghost" href="#/agenda/${ym(y, m - 1)}">←</a><span class="mois">${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</span><a class="btn ghost" href="#/agenda/${ym(y, m + 1)}">→</a>`, `
+    return page(enPl ? '📋 Planning des prestations' : 'Agenda', `<a class="btn ghost" href="${AG}${ym(y, m - 1)}">←</a><span class="mois">${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</span><a class="btn ghost" href="${AG}${ym(y, m + 1)}">→</a>`, `
       ${cadre}<div class="ag-who"><span class="qs-olab">Agenda de</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-agcom aria-label="Choisir le commercial"><option value="">Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="muted sm">${qui ? 'Ses appels, visios et événements, plus ceux de toute l’équipe.' : 'Tous les rendez-vous de l’équipe.'}</span></div>
-      <div class="cal"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div>
+      ${enPl ? `<section class="box pl-moteur"><h2>🔎 Rechercher dans le planning</h2><div class="pl-crit">${PL_CRIT.map(c => c.texte ? `<label>${esc(c.lab)}<input data-plcrit="${c.k}" value="${esc(crit[c.k] || '')}" placeholder="client, lieu, produit…"></label>` : `<label>${esc(c.lab)}<select data-plcrit="${c.k}"><option value="">Tout</option>${c.opts().map(([v, l]) => `<option value="${v}"${crit[c.k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`).join('')}${Object.values(crit).some(Boolean) ? '<button type="button" class="btn ghost sm" data-plraz>✕ Tout afficher</button>' : ''}</div><p class="muted sm">${items.filter(x => String(x.date).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`).length} ligne(s) ce mois-ci · ${items.filter(x => x.date >= today).length} à venir au total.</p></section>` : ''}
+      <div class="ag-who ag-vues">${enPl ? '<span class="muted sm">Calendrier commun de l’équipe (prestations, livraisons, récupérations, préparations), repris de Teamleader.</span> <a class="btn ghost sm" href="#/agenda">Voir tout l’agenda</a>' : `<span class="qs-olab">Calendrier</span><select data-agcal aria-label="Choisir le calendrier"><option value="">Tous</option><option value="planning"${cal === 'planning' ? ' selected' : ''}>📋 Planning des prestations</option><option value="autres"${cal === 'autres' ? ' selected' : ''}>Rendez-vous, appels et événements clients</option></select>`}
+        <span class="qs-olab">Affichage</span><span class="ag-seg"><button type="button" class="btn sm${vue === 'mois' ? '' : ' ghost'}" data-agvue="mois">📅 Mois</button><button type="button" class="btn sm${vue === 'liste' ? '' : ' ghost'}" data-agvue="liste">☰ Liste</button></span></div>
+      ${vue === 'liste' ? agListe(items.filter(x => String(x.date).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`), first) : `<div class="cal"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div>`}
       <div class="cols"><section class="box"><h2>À venir</h2>${aVenir.length ? `<ul class="list">${aVenir.map(x => `<li><a href="${x.lien}"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b> ${esc(x.titre)}</a><small class="muted">${esc(x.detail || '')}</small></li>`).join('')}</ul>` : '<p class="muted">Rien de prévu.</p>'}</section>
-      <section class="box"><h2>Ajouter un rendez-vous</h2><form id="rdv"><div class="g2"><label>Date<input type="date" name="date" required></label><label>Heure<input type="time" name="heure"></label></div><label>Objet<input name="titre" required placeholder="Dégustation, visite de lieu…"></label><label>Détail<input name="detail"></label><button class="btn">Ajouter</button></form></section></div>
+      <section class="box"><h2>Ajouter un rendez-vous</h2><form id="rdv"><div class="g2"><label>Date<input type="date" name="date" required></label><label>Heure<input type="time" name="heure"></label></div><label>Objet<input name="titre" required placeholder="Dégustation, visite de lieu…"></label><label>Détail<input name="detail"></label><label>Lieu<input name="lieu"></label><label class="check"><input type="checkbox" name="planning"${cal === 'planning' ? ' checked' : ''}> Dans le Planning des prestations (toute l’équipe)</label><button class="btn">Ajouter</button></form></section></div>
       ${agImportHtml(noms)}`);
   }
   /* ---------- import d'agendas (Teamleader en PDF, ou fichier .ics de Google Agenda / iPhone / Outlook), Jean-Luc 2026-12-11 ---------- */
@@ -6703,13 +6739,17 @@
       $('[data-agdep]', c)?.addEventListener('click', () => { const f = $('[data-agdepf]', c); f.hidden = !f.hidden; });
       $('[data-agdepf]', c)?.addEventListener('submit', async e => {
         e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-        try { const r = await api(A + '/rdv/' + rdvId); const titre = r.clientId ? r.titre : (f.heure ? f.heure + ' · ' : '') + String(r.titre || '').replace(/^\d{1,2}:\d{2} · /, ''); await api(A + '/rdv/' + rdvId, { method: 'PUT', body: { ...r, date: f.date, heure: f.heure, titre, rappels: {} } }); toast('Rendez-vous déplacé.'); location.hash = '#/agenda/' + f.date.slice(0, 7) + '/' + rdvId; } catch (err) { toast(err.message, true); }
+        try { const r = await api(A + '/rdv/' + rdvId); const titre = r.clientId ? r.titre : (f.heure ? f.heure + ' · ' : '') + String(r.titre || '').replace(/^\d{1,2}:\d{2} · /, ''); await api(A + '/rdv/' + rdvId, { method: 'PUT', body: { ...r, date: f.date, heure: f.heure, titre, rappels: {} } }); toast('Rendez-vous déplacé.'); location.hash = (/^#\/planning/.test(location.hash) ? '#/planning/' : '#/agenda/') + f.date.slice(0, 7) + '/' + rdvId; } catch (err) { toast(err.message, true); }
       });
-      $('[data-agsup]', c)?.addEventListener('click', async () => { if (!confirm('Annuler ce rendez-vous ? Il disparaît de l’agenda et plus aucun rappel ne partira.')) return; try { await api(A + '/rdv/' + rdvId, { method: 'DELETE' }); toast('Rendez-vous annulé.'); location.hash = '#/agenda/' + (id || ''); } catch (err) { toast(err.message, true); } });
+      $('[data-agsup]', c)?.addEventListener('click', async () => { if (!confirm('Annuler ce rendez-vous ? Il disparaît de l’agenda et plus aucun rappel ne partira.')) return; try { await api(A + '/rdv/' + rdvId, { method: 'DELETE' }); toast('Rendez-vous annulé.'); location.hash = (/^#\/planning/.test(location.hash) ? '#/planning/' : '#/agenda/') + (id || ''); } catch (err) { toast(err.message, true); } });
     }
     agImportBrancher(commerciaux());
     $('[data-agcom]')?.addEventListener('change', e => { mem.set('mg_commercial', e.target.value); SV.o = e.target.value; render(); });
-    $('#rdv')?.addEventListener('submit', async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await api(A + '/rdv', { method: 'POST', body: { ...f, titre: (f.heure ? f.heure + ' · ' : '') + f.titre, statut: 'rdv' } }); toast('Rendez-vous ajouté.'); render(); });
+    $('[data-agcal]')?.addEventListener('change', e => { mem.set('mg_agcal', e.target.value); render(); });
+    document.querySelectorAll('[data-plcrit]').forEach(el => el.addEventListener('change', () => { mem.set('mg_plcrit', JSON.stringify({ ...plCrit(), [el.dataset.plcrit]: el.value.trim() })); render(); }));
+    $('[data-plraz]')?.addEventListener('click', () => { mem.set('mg_plcrit', '{}'); render(); });
+    document.querySelectorAll('[data-agvue]').forEach(b => b.addEventListener('click', () => { mem.set('mg_agvue', b.dataset.agvue); render(); }));
+    $('#rdv')?.addEventListener('submit', async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const { planning, ...g } = f; await api(A + '/rdv', { method: 'POST', body: { ...g, titre: (f.heure ? f.heure + ' · ' : '') + f.titre, motif: [f.titre, f.detail].filter(Boolean).join('\n'), statut: 'rdv', ...(planning ? { calendrier: 'Planning des PRESTATIONS', commerciaux: [] } : {}) } }); toast('Rendez-vous ajouté.'); render(); });
   };
 
   /* ---------- clients (liste en pages : le fichier importé compte des dizaines de milliers de fiches) ---------- */
