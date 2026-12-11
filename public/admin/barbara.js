@@ -604,7 +604,7 @@
       if (s.barbara === false) return; /* Barbara désactivée pour ce compte (réglage de Jean-Luc) */
       B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
       api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
-      bouton(); setTimeout(bonjour, 1200); setTimeout(rappelsTaches, 8000);
+      bouton(); if (location.pathname === '/barbara') { B.reduit = false; ouvrir(); } else setTimeout(bonjour, 1200); setTimeout(rappelsTaches, 8000); /* l'appli « Barbara » de l'écran d'accueil : elle s'ouvre tout de suite */
     }).catch(function () { if (++essais < 120) setTimeout(demarrer, 5000); });
   }
   /* « Mes tâches » : à l'heure dite, Barbara affiche et dit le rappel (le SMS part du serveur) */

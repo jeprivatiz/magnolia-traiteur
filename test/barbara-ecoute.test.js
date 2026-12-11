@@ -45,3 +45,21 @@ test('Barbara en écoute : compte rendu et conversation complète sur la fiche',
     assert.equal(r2.status, 200); assert.equal(r2.j.note, false); assert.equal(r2.j.client, null);
   } finally { srv.close(); }
 });
+
+test('Barbara a sa propre vignette (/barbara : icône, manifeste, aperçu du lien)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const h = await (await fetch(base + '/barbara')).text();
+    assert.match(h, /apple-touch-icon" sizes="180x180" href="\/barbara-icon-180.png"/);
+    assert.match(h, /og:image" content="[^"]+\/barbara-icon-512.png"/);
+    assert.doesNotMatch(h, /admin-icon-180/);
+    assert.match(h, /\/admin\/barbara.js/);
+    const m = await (await fetch(base + '/barbara/manifest.webmanifest')).json();
+    assert.equal(m.short_name, 'Barbara');
+    assert.equal((await fetch(base + '/barbara-icon-180.png')).status, 200);
+  } finally { srv.close(); }
+});

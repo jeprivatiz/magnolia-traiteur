@@ -7671,6 +7671,15 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
 
   /* back-office (application d'une seule page) */
   const adminHtml = () => fs.readFileSync(path.join(PUBLIC, 'admin', 'index.html'), 'utf8').replace(/__V__/g, views.V);
+  /* Barbara en application (Jean-Luc, 2026-12-11) : sa propre vignette (sa photo) sur l'écran d'accueil et dans les liens envoyés ;
+     c'est le back-office, Barbara s'ouvre toute seule en grand */
+  app.get('/barbara/manifest.webmanifest', (req, res) => res.set('Cache-Control', 'no-store').type('application/manifest+json').send(JSON.stringify({ name: 'Barbara · Magnolia', short_name: 'Barbara', start_url: '/barbara', scope: '/', display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: [180, 192, 512].map(n => ({ src: `/barbara-icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) })));
+  app.get('/barbara', (req, res) => {
+    const site = (env.SITE_URL || (req.protocol + '://' + req.get('host'))).replace(/\/$/, '');
+    res.set('Cache-Control', 'no-store').type('html').send(adminHtml().replace(/<!--icone-->[\s\S]*?<!--\/icone-->/, '')
+      .replace(/<title>[^<]*<\/title>/, '<title>Barbara · Magnolia Traiteur</title>')
+      .replace('</head>', `<link rel="manifest" href="/barbara/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/barbara-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/barbara-icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Barbara"><meta name="theme-color" content="#1f3b2d"><meta property="og:title" content="Barbara · votre assistante Magnolia"><meta property="og:description" content="Votre assistante du back-office Magnolia Traiteur."><meta property="og:image" content="${site}/barbara-icon-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta name="twitter:card" content="summary"></head>`));
+  });
   app.get(['/admin', '/connexion'], (req, res) => res.set('Cache-Control', 'no-store').type('html').send(adminHtml()));
 
   /* ---------- pages du site ---------- */
