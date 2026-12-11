@@ -220,6 +220,14 @@ async function createApp(opts = {}) {
     for (const { id, data: v } of await store.list('devis')) { const n = nomPropre(v.clientNom); if (v.clientNom && n !== v.clientNom) await store.set('devis/' + id, { ...v, clientNom: n }); }
     await store.set('_migr/nomsClients', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc 2026-12-11 : « afficher la gestion des stocks pour tout le monde ») : droit « stock » pour tous les comptes ;
+     les nouveaux comptes l'ont aussi (modèles), et la case reste décochable dans Équipe & activité */
+  if (!(await store.get('_migr/stockPourTous'))) {
+    let n = 0;
+    for (const { id, data: u } of await store.list('_users')) if (u && u.droits && typeof u.droits === 'object' && !u.droits.stock) { await store.set('_users/' + id, { ...u, droits: { ...u.droits, stock: true } }); n++; }
+    await store.set('_migr/stockPourTous', { at: new Date().toISOString(), n });
+    log.log?.('[demarrage] Stock pour tous : droit donné à ' + n + ' compte(s)');
+  }
   /* une seule fois (demande de Jean-Luc, 2026-11-24) : le compte nommé « Manager » s'appelle Liam Bernard, partout où ce nom était repris */
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
@@ -5054,7 +5062,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }
   A.post('/actions/equipe', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {};
-    const droits = b.droits ? DR.nettoyer(b.droits) : DR.nettoyer(b.role === 'manager' ? { admin: true } : DR.COLLAB_AVANT);
+    const droits = b.droits ? DR.nettoyer({ stock: true, ...b.droits }) : DR.nettoyer(b.role === 'manager' ? { admin: true } : DR.COLLAB_AVANT); /* stock pour tout le monde par défaut (Jean-Luc 2026-12-11) */
     const trop = droitsInterdits(req, droits); if (trop.length) return refus(res, trop[0]);
     const prenom = String(b.prenom ?? '').trim(), nomF = String(b.nomFamille ?? '').trim();
     const nomComplet = b.prenom !== undefined ? nomPropre(prenom, nomF) : nomPropre(String(b.nom || '').trim());
