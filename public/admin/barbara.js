@@ -114,7 +114,7 @@
       if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte) + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
-      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
     }).join('') + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
@@ -423,6 +423,17 @@
   }
   function refuser(mi, pi) { var p = B.msgs[mi] && B.msgs[mi].props[pi]; if (!p || p.etat) return; p.etat = 'non'; sauver(); redessiner(); parler('Très bien, je n’envoie rien.'); }
 
+  /* « 📤 Partager » sous chaque réponse (Jean-Luc 2026-12-11) : dans l’appli installée sur l’iPhone il n’y a pas le bouton de Safari.
+     Téléphone : menu de partage (SMS, WhatsApp, mail, Notes…) ; sinon la réponse est copiée. */
+  function partager(mi, btn) {
+    var m = B.msgs[mi]; if (!m) return;
+    var q = ''; for (var i = mi - 1; i >= 0; i--) { if (B.msgs[i].role === 'user' && !B.msgs[i].cache) { q = B.msgs[i].texte; break; } }
+    var texte = (q ? 'Question : ' + q + '\n\n' : '') + 'Barbara : ' + m.texte;
+    var ok = function (msg) { var a = btn.textContent; btn.textContent = msg; setTimeout(function () { btn.textContent = a; }, 2500); };
+    var copier = function () { (navigator.clipboard ? navigator.clipboard.writeText(texte) : Promise.reject()).then(function () { ok('✓ Copié'); }, function () { window.prompt('Copiez le texte :', texte); }); };
+    if (navigator.share) return navigator.share({ title: 'Barbara · Magnolia', text: texte }).catch(function (e) { if (!e || e.name !== 'AbortError') copier(); });
+    copier();
+  }
   function lier(p) {
     p.addEventListener('click', function (e) {
       if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
@@ -435,6 +446,7 @@
       if (t.matches('[data-bb-retour]')) { B.reduit = true; taire(); arreterMicro(); if (location.pathname === '/barbara' && !location.hash) location.hash = '#/'; return redessiner(); }
       if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
+      if (t.matches('[data-bb-partager]')) return partager(+t.dataset.bbPartager, t);
       if (t.matches('[data-bb-vider]')) return nouvelle();
       if (t.matches('[data-bb-hist]')) { B.hist = B.hist === 'liste' ? null : 'liste'; return redessiner(); }
       if (t.matches('[data-bb-hist-fermer]')) { B.hist = null; return redessiner(); }
