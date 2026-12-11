@@ -1657,7 +1657,7 @@ async function createApp(opts = {}) {
       if (manque.length) return res.status(400).json({ error: 'Merci d’indiquer ' + (manque.length > 1 ? manque.slice(0, -1).join(', ') + ' et ' + manque.at(-1) : manque[0]) + '.' });
     }
     const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
-    const enviesC = conseil ? (Array.isArray(b.envies) ? b.envies : [b.envies]).filter(x => views.ENVIES_CONSEIL.includes(x)) : [];
+    const enviesC = conseil ? (Array.isArray(b.envies) ? b.envies : [b.envies]).map(x => views.ENVIES_ANCIENNES[x] || x).filter(x => views.ENVIES_CONSEIL.includes(x)) : [];
     const pageC = conseil ? { chemin: /^\/[\w\/-]{0,120}$/.test(b.page || '') ? b.page : '/', nom: s(b.pageNom, 120) } : null;
     if (!lignesIn.length && b.type !== 'contact' && !ent && !anniv && !conseil) return res.status(400).json({ error: 'Votre sélection est vide.' });
     const enRupture = lignesIn.map(l => c.bySlug.get(s(l.slug, 120))).find(p => p?.enRupture || p?.bientot); /* « bientôt disponible » : pas encore commandable */
@@ -3919,7 +3919,7 @@ async function createApp(opts = {}) {
     try {
       const compact = IA.catalogueCompact(c);
       const texte = [page && page !== 'Accueil' ? `Le client a fait sa demande depuis la page « ${page} » du site : c'est ce qui l'intéresse en priorité.` : '',
-        envies.length ? 'Ce que le client souhaite (cases cochées) : ' + envies.join(', ') + '.' : '',
+        envies.length ? 'Ce que le client souhaite (cases cochées) : ' + envies.join(', ') + '.' + (envies.some(x => views.ENVIES_IA[x]) ? ' Spécialités cochées, à mettre au cœur du devis : ' + envies.filter(x => views.ENVIES_IA[x]).map(x => views.ENVIES_IA[x]).join(' ; ') + '.' : '') : '',
         demande.budget ? (views.BUDGETS_IA[demande.budget] || `Budget indiqué : ${demande.budget} TTC (livraison et personnel compris).`) : '',
         (demande.lignes || []).length ? 'Le client a déjà choisi sur le site (reprends ces prestations, avec des quantités adaptées à ses invités et au minimum de chaque prestation) : ' + demande.lignes.map(l => `${l.slug} × ${l.qte}${l.note ? ' (' + l.note + ')' : ''}`).join(', ') + '.' : '',
         demande.entreprise ? `Demande d'une entreprise${ct.societe ? ' (' + ct.societe + ')' : ''}.` : '',

@@ -493,10 +493,14 @@ const BUDGETS_IA = {
 };
 const BUDGETS_CONSEIL = Object.keys(BUDGETS_IA); /* choix affiché d'office : « Je verrai selon le devis » (Jean-Luc 2026-12-10) */
 /* ce que le client souhaite : l'IA s'en sert pour composer le devis estimatif (server/index.js, devisConseil) */
-const ENVIES_CONSEIL = ['Cocktail (pièces salées et sucrées)', 'Buffet', 'Cuisine du monde', 'Repas servi à table', 'Plateaux de fruits de mer', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
+const ENVIES_CONSEIL = ['Cocktail (pièces salées et sucrées)', 'Buffet', 'Antillais', 'Paëlla', 'Chinois', 'Libanais', 'Couscous', 'Traiteur du monde', 'Repas servi à table', 'Plateaux de fruits de mer', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
+/* précision donnée à l'IA pour les bulles de spécialités (server/index.js, devisConseil) */
+const ENVIES_IA = { 'Antillais': 'Antillais = notre buffet antillais / spécialités antillaises', 'Paëlla': 'Paëlla = notre paëlla party (paëlla royale ou de la mer)', 'Chinois': 'Chinois = notre buffet chinois / spécialités chinoises', 'Libanais': 'Libanais = notre buffet libanais / spécialités libanaises', 'Couscous': 'Couscous = notre couscous party', 'Traiteur du monde': 'Traiteur du monde = nos Saveurs du monde (cuisines du monde)' };
+/* anciennes demandes : « Cuisine du monde » devient « Traiteur du monde » */
+const ENVIES_ANCIENNES = { 'Cuisine du monde': 'Traiteur du monde' };
 /* cases déjà cochées selon la page d'arrivée */
 function enviesDePage(chemin) {
-  const m = [[/^\/saveurs-du-monde\//, ['Buffet', 'Cuisine du monde']], [/^\/cocktails-buffets/, ['Cocktail (pièces salées et sucrées)', 'Buffet']], [/^\/carte-magnolia/, ['Repas servi à table']], [/^\/grand-large/, ['Plateaux de fruits de mer']],
+  const m = [[/^\/saveurs-du-monde\/buffet-antillais/, ['Buffet', 'Antillais']], [/^\/saveurs-du-monde\/paella/, ['Paëlla']], [/^\/saveurs-du-monde\/buffet-chinois/, ['Buffet', 'Chinois']], [/^\/saveurs-du-monde\/buffet-libanais/, ['Buffet', 'Libanais']], [/^\/saveurs-du-monde\/couscous/, ['Couscous']], [/^\/saveurs-du-monde\//, ['Buffet', 'Traiteur du monde']], [/^\/cocktails-buffets/, ['Cocktail (pièces salées et sucrées)', 'Buffet']], [/^\/carte-magnolia/, ['Repas servi à table']], [/^\/grand-large/, ['Plateaux de fruits de mer']],
     [/^\/animations-salees/, ['Animations culinaires']], [/^\/douceurs/, ['Gâteau et desserts']], [/^\/personnel/, ['Personnel de service']], [/^\/coffrets-plateaux/, ['Cocktail (pièces salées et sucrées)']], [/^\/petits-dejeuners/, ['Buffet']]];
   return (m.find(([re]) => re.test(chemin || '')) || [0, []])[1];
 }
@@ -2862,7 +2866,7 @@ function politiqueCookies(c) {
 }
 
 module.exports = {
-  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL,
+  BUDGETS_CONSEIL, BUDGETS_IA, ENVIES_CONSEIL, ENVIES_IA, ENVIES_ANCIENNES,
   politiqueCookies, CONVERSIONS,
   pagePlateaux,
   apercuProduit,
