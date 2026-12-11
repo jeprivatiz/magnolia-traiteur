@@ -374,3 +374,17 @@ h2 { font-size: 27pt; }
 .f-inl4 .f-inl-c span { padding: 1.8mm 2.5mm 15mm; min-height: 0; }
 .f-inl4 .f-inl-c b { font-size: 9.5pt; }
 .f-inl4 .f-inl-c .qr-svg { width: 13mm; height: 13mm; right: 2mm; bottom: 2mm; }
+
+/* Nos desserts : bandeau aligné sur Nos plats (page d'en face, 52 mm), cartes qui remplissent la page (2026-12-11) */
+.g-desserts { --bh: 52mm; }
+.g-desserts .g-bandeau { height: 52mm; }
+.g-desserts .pg-in { padding-top: 6mm; }
+/* Saveurs du monde : les 10 vignettes remplissent toute la page sous la carte, plus grandes et plus aérées : 3 / 4 / 3 (Jean-Luc, 2026-12-11) */
+.monde .pg-in { position: absolute; left: 0; right: 0; top: 100mm; bottom: 19mm; display: flex; flex-direction: column; padding: 8mm 15mm 0; }
+.monde-g { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: 1fr; gap: 4.5mm; margin-top: 6mm; }
+.monde-t { width: auto; height: auto; grid-column: span 4; }
+.monde-t:nth-child(n+4):nth-child(-n+7) { grid-column: span 3; }
+.monde-t b { font-size: 13.5pt; }
+.monde-t i { font-size: 7pt; }
+.monde-n { left: 3.5mm; bottom: 3mm; }
+.monde-t .qr { top: 2.5mm; right: 2.5mm; }
