@@ -2420,6 +2420,7 @@ async function createApp(opts = {}) {
   A.get('/moi/barbara', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ actif: !(await barbaraEteinte(req.ctx.uid)), coupeeParResponsable: await barbaraCoupee(req.ctx.uid) })));
   A.post('/moi/barbara', sameSite, json, wrap(async (req, res) => {
     const actif = req.body?.actif !== false;
+    if (actif && CONSO.estProprio(req.ctx, env) && (await barbaraCoupee(req.ctx.uid))) { const o = (await store.get('_barbaraAcces'))?.off || []; await store.set('_barbaraAcces', { off: o.filter(u => u !== req.ctx.uid), at: new Date().toISOString() }); } /* le propriétaire se rallume toujours lui-même */
     if (actif && (await barbaraCoupee(req.ctx.uid))) return res.status(403).json({ error: 'Barbara a été désactivée pour votre compte par le responsable : demandez-lui de la réactiver.' });
     const off = new Set((await store.get('_barbaraPerso'))?.off || []);
     if (actif) off.delete(req.ctx.uid); else off.add(req.ctx.uid);

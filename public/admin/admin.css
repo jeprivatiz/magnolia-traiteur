@@ -5654,3 +5654,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 /* interrupteur personnel de Barbara (bas du menu) et bouton « Éteindre » dans sa fenêtre */
 .me-bb { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: .85rem; cursor: pointer; }
 .bb-puces .bb-eteindre { border-color: #d9a59b; color: #9b3b2d; background: #fff6f3; }
+.me-bb.off { color: #9b3b2d; margin: 6px 0; font-size: .82rem; }
