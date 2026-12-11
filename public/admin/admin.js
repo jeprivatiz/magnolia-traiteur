@@ -6571,8 +6571,10 @@
 
 
   /* ---------- agenda ---------- */
-  async function agenda(id) {
-    const [tous, eq, R0] = await Promise.all([api(A + '/actions/agenda'), cache.equipe ? Promise.resolve(null) : api(A + '/actions/equipe').catch(() => []), cache.R ? Promise.resolve(null) : api(A + '/site').catch(() => ({}))]);
+  async function agenda(id, rdvId) {
+    const [tous, eq, R0, mt] = await Promise.all([api(A + '/actions/agenda'), cache.equipe ? Promise.resolve(null) : api(A + '/actions/equipe').catch(() => []), cache.R ? Promise.resolve(null) : api(A + '/site').catch(() => ({})), api(A + '/taches').catch(() => ({ taches: [] }))]);
+    const sonnes = new Set((mt.taches || []).filter(t => t.rdvId && !t.fait).map(t => t.rdvId));
+    tous.forEach(x => { if (x.rdv && sonnes.has(x.id)) x.titre = '🔔 ' + x.titre; });
     if (eq) cache.equipe = eq.filter(u => !u.desactive); if (R0) cache.R = R0;
     const qui = mem.get('mg_commercial') || '', noms = commerciaux();
     const items = tous.filter(x => !qui || (qui === '—' ? !(x.commerciaux?.length || x.commercial) : x.commerciaux ? !x.commerciaux.length || x.commerciaux.includes(qui) : x.type === 'evenement' ? !x.commercial || x.commercial === qui : true));
@@ -6589,13 +6591,28 @@
       cells += `<div class="cal-d${d.getMonth() !== m ? ' out' : ''}${k === today ? ' today' : ''}"><span>${d.getDate()}</span>${ev.map(x => `<a href="${x.lien}" class="cal-e st-${x.statut || 'rdv'}" title="${esc(x.detail || '')}">${esc(x.titre)}</a>`).join('')}</div>`;
     }
     const aVenir = items.filter(x => x.date >= today).slice(0, 20);
+    /* rendez-vous ouvert (depuis le calendrier, « À venir » ou Barbara) : seulement lui, avec Déplacer / Annuler */
+    const rv = rdvId ? tous.find(x => x.rdv && x.id === rdvId) : null;
+    const cadre = rdvId ? (rv ? `<section class="box hl ag-rdv" id="ag-rdv" data-agrdv="${esc(rv.id)}"><div class="ag-rdv-h"><div><p class="aq-eye">${rv.type === 'rdv' && rv.lien ? '' : ''}${{ visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous')}</p><h2>${esc(rv.clientNom || String(rv.titre || '').replace(/^\d{1,2}:\d{2} · /, ''))}</h2>
+        <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' à ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.duree ? ' · ' + rv.duree + ' min' : ''}</p>${rv.motif ? `<p>${esc(rv.motif)}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div><a class="x" href="#/agenda/${esc(id || '')}" aria-label="Fermer">×</a></div>
+        <div class="ag-rdv-act"><button type="button" class="btn" data-agdep>📅 Déplacer</button><button type="button" class="btn ghost err" data-agsup>🗑 Annuler ce rendez-vous</button>${rv.clientId ? `<a class="btn ghost" href="#/clients/${esc(rv.clientId)}">Voir la fiche du client</a>` : ''}</div>
+        <form class="ag-dep" data-agdepf hidden><label>Nouveau jour<input type="date" name="date" value="${esc(rv.date)}" required></label><label>Heure<input type="time" name="heure" value="${esc(rv.heure || '')}"></label><button class="btn">Enregistrer</button></form></section>`
+      : '<section class="box"><p class="muted">Ce rendez-vous n’existe plus (déjà annulé ?).</p></section>') : '';
     return page('Agenda', `<a class="btn ghost" href="#/agenda/${ym(y, m - 1)}">←</a><span class="mois">${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</span><a class="btn ghost" href="#/agenda/${ym(y, m + 1)}">→</a>`, `
-      <div class="ag-who"><span class="qs-olab">Agenda de</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-agcom aria-label="Choisir le commercial"><option value="">Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="muted sm">${qui ? 'Ses appels, visios et événements, plus ceux de toute l’équipe.' : 'Tous les rendez-vous de l’équipe.'}</span></div>
+      ${cadre}<div class="ag-who"><span class="qs-olab">Agenda de</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-agcom aria-label="Choisir le commercial"><option value="">Tous les commerciaux</option>${noms.map(n => `<option value="${esc(n)}"${qui === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="muted sm">${qui ? 'Ses appels, visios et événements, plus ceux de toute l’équipe.' : 'Tous les rendez-vous de l’équipe.'}</span></div>
       <div class="cal"><div class="cal-h">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => `<span>${j}</span>`).join('')}</div><div class="cal-g">${cells}</div></div>
       <div class="cols"><section class="box"><h2>À venir</h2>${aVenir.length ? `<ul class="list">${aVenir.map(x => `<li><a href="${x.lien}"><b>${dateFr(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b> ${esc(x.titre)}</a><small class="muted">${esc(x.detail || '')}</small></li>`).join('')}</ul>` : '<p class="muted">Rien de prévu.</p>'}</section>
       <section class="box"><h2>Ajouter un rendez-vous</h2><form id="rdv"><div class="g2"><label>Date<input type="date" name="date" required></label><label>Heure<input type="time" name="heure"></label></div><label>Objet<input name="titre" required placeholder="Dégustation, visite de lieu…"></label><label>Détail<input name="detail"></label><button class="btn">Ajouter</button></form></section></div>`);
   }
-  agenda.after = () => {
+  agenda.after = (id, rdvId) => {
+    if (rdvId) { const c = $('#ag-rdv'); c?.scrollIntoView({ block: 'start' });
+      $('[data-agdep]', c)?.addEventListener('click', () => { const f = $('[data-agdepf]', c); f.hidden = !f.hidden; });
+      $('[data-agdepf]', c)?.addEventListener('submit', async e => {
+        e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+        try { const r = await api(A + '/rdv/' + rdvId); const titre = r.clientId ? r.titre : (f.heure ? f.heure + ' · ' : '') + String(r.titre || '').replace(/^\d{1,2}:\d{2} · /, ''); await api(A + '/rdv/' + rdvId, { method: 'PUT', body: { ...r, date: f.date, heure: f.heure, titre, rappels: {} } }); toast('Rendez-vous déplacé.'); location.hash = '#/agenda/' + f.date.slice(0, 7) + '/' + rdvId; } catch (err) { toast(err.message, true); }
+      });
+      $('[data-agsup]', c)?.addEventListener('click', async () => { if (!confirm('Annuler ce rendez-vous ? Il disparaît de l’agenda et plus aucun rappel ne partira.')) return; try { await api(A + '/rdv/' + rdvId, { method: 'DELETE' }); toast('Rendez-vous annulé.'); location.hash = '#/agenda/' + (id || ''); } catch (err) { toast(err.message, true); } });
+    }
     $('[data-agcom]')?.addEventListener('change', e => { mem.set('mg_commercial', e.target.value); SV.o = e.target.value; render(); });
     $('#rdv')?.addEventListener('submit', async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await api(A + '/rdv', { method: 'POST', body: { ...f, titre: (f.heure ? f.heure + ' · ' : '') + f.titre, statut: 'rdv' } }); toast('Rendez-vous ajouté.'); render(); });
   };

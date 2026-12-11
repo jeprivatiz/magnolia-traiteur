@@ -57,12 +57,16 @@
     var k = mi + '-' + pi, fini = p.etat === 'ok' || p.etat === 'non';
     var CH = { prenom: 'Prénom', nom: 'Nom', societe: 'Société', fonction: 'Fonction', email: 'E-mail', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', naissance: 'Date de naissance', remarque: 'Remarque (interne)' };
     var REP = { jour: 'tous les jours', 'jours-ouvres': 'du lundi au vendredi', semaine: 'chaque semaine', mois: 'chaque mois', an: 'chaque année' };
-    var tete = { tache: '✅ Nouvelle tâche', tache_faite: '☑️ Tâche faite', devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
+    var tete = { rappel_rdv: '🔔 Rappel par SMS', import_taches: '📋 ' + (p.taches || []).length + ' tâche' + ((p.taches || []).length > 1 ? 's' : '') + ' à ajouter dans Mes tâches', annuler_rdv: '🗑 Annuler le rendez-vous avec ' + esc(p.client), deplacer_rdv: '📅 Déplacer le rendez-vous avec ' + esc(p.client), tache: '✅ Nouvelle tâche', tache_faite: '☑️ Tâche faite', devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
     var dis = fini ? ' disabled' : '';
     var corps = '';
     if (p.type === 'email') corps = '<label>Objet<input data-bbf="sujet" value="' + esc(p.sujet) + '"' + dis + '></label><label>Message<textarea data-bbf="texte" rows="7"' + dis + '>' + esc(p.texte) + '</textarea></label>' + (p.devisId ? '<p class="bb-mini">Le lien du devis est ajouté sous le message.</p>' : '');
     if (p.type === 'sms') corps = '<label>Message<textarea data-bbf="texte" rows="3" maxlength="320"' + dis + '>' + esc(p.texte) + '</textarea></label>';
     if (p.type === 'devis') corps = '<label>Ce que le devis doit contenir<textarea data-bbf="consignes" rows="4"' + dis + '>' + esc(p.consignes) + '</textarea></label><p class="bb-mini">L’IA compose le devis avec le catalogue. Il reste en <b>brouillon</b> : rien n’est envoyé au client, le commercial le vérifie puis l’envoie.</p>' + (p.devisId ? '<a class="bb-lien" href="#/devis/' + esc(p.devisId) + '">↗ Ouvrir le devis</a>' : '');
+    if (p.type === 'rappel_rdv') corps = '<p><b>' + esc(p.titre) + '</b> le ' + esc(p.rdvDate.split('-').reverse().join('/')) + ' à ' + esc(p.rdvHeure.replace(':', ' h ')) + '</p><p class="bb-mini">SMS sur votre portable ' + esc(p.delai) + ' avant, le ' + esc(p.date.split('-').reverse().join('/')) + ' à ' + esc(p.heure.replace(':', ' h ')) + ', même si l’application est fermée.</p>';
+    if (p.type === 'import_taches') corps = '<ul class="bb-imp">' + (p.taches || []).map(function (t, i) { return '<li><label><input type="checkbox" data-bbt="' + i + '"' + (t.non ? '' : ' checked') + dis + '> <b>' + esc(t.titre) + '</b> <small>' + (t.date ? esc(t.date.split('-').reverse().join('/')) : 'sans date') + (t.heure ? ' · ' + esc(t.heure) : '') + (t.repete ? ' · 🔁 ' + esc(t.repete) : '') + '</small></label></li>'; }).join('') + '</ul>';
+    if (p.type === 'annuler_rdv') corps = '<p>Prévu le ' + esc(p.avant) + '. Il disparaît de l’agenda et plus aucun rappel ne partira.</p>';
+    if (p.type === 'deplacer_rdv') corps = '<p class="bb-mini">Avant : ' + esc(p.avant) + '</p><div class="bb-g2"><label>Nouveau jour<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div>';
     if (p.type === 'tache') corps = '<label>Tâche<input data-bbf="titre" value="' + esc(p.titre) + '"' + dis + '></label><div class="bb-g2"><label>Jour<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div>' + (p.repete ? '<p class="bb-mini">Se répète ' + esc(REP[p.repete] || p.repete) + '.</p>' : '');
     if (p.type === 'tache_faite') corps = '<p>' + esc(p.titre) + (p.repete ? ' <small>(revient ' + esc(REP[p.repete] || '') + ')</small>' : '') + '</p>';
     if (p.type === 'appel') corps = p.motif ? '<p class="bb-mini">' + esc(p.motif) + '</p>' : '';
@@ -73,7 +77,7 @@
     if (p.type === 'rdv') corps = '<div class="bb-g2"><label>Type<select data-bbf="rdvType"' + dis + '><option value="appel"' + (p.rdvType !== 'visio' ? ' selected' : '') + '>📞 Appel</option><option value="visio"' + (p.rdvType === 'visio' ? ' selected' : '') + '>🎥 Visio</option></select></label><label>Durée<select data-bbf="duree"' + dis + '>' + [15, 30, 45, 60, 90].map(function (d) { return '<option value="' + d + '"' + (+p.duree === d ? ' selected' : '') + '>' + d + ' min</option>'; }).join('') + '</select></label><label>Date<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div><label>Motif<input data-bbf="motif" value="' + esc(p.motif) + '"' + dis + '></label>'
       + '<label class="bb-chk"><input type="checkbox" data-bbf="envoyerEmail"' + (p.email && p.envoyerEmail !== false ? ' checked' : '') + (p.email ? '' : ' disabled') + dis + '> Prévenir le client par e-mail' + (p.email ? '' : ' (pas d’e-mail)') + '</label><label class="bb-chk"><input type="checkbox" data-bbf="envoyerSms"' + (p.tel && p.envoyerSms ? ' checked' : '') + (p.tel ? '' : ' disabled') + dis + '> et par SMS</label>';
     var pied = p.etat === 'ok' ? '<p class="bb-fait">✓ ' + esc(p.fait || 'Fait') + '</p>' : p.etat === 'non' ? '<p class="bb-annule">Annulé, rien n’a été envoyé.</p>'
-      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', tache: '✅ Oui, ajoute', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
+      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', rappel_rdv: '✅ Oui, rappelle-moi', import_taches: '✅ Oui, ajoute les tâches cochées', annuler_rdv: '✅ Oui, annule-le', deplacer_rdv: '✅ Oui, déplace-le', tache: '✅ Oui, ajoute', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
   function bulles() {
@@ -109,6 +113,7 @@
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou touchez le micro…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
+      + '<label class="bb-pj" title="Joindre votre liste (fichier Todoist ou capture d’écran)" aria-label="Joindre un fichier ou une capture">📎<input type="file" data-bb-pj accept=".csv,.txt,text/*,image/*" multiple hidden></label>'
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
     var fil = $('[data-bb-fil]', p); fil.scrollTop = fil.scrollHeight;
@@ -242,7 +247,31 @@
       if (/^(oui|ok|okay|vas y|va y|envoie|envoie le|envoie la|d'accord|d accord|c'est bon|c est bon|parfait|valide|go|programme|note le|oui merci|oui vas y|oui envoie)\b/.test(n)) { confirmer(att.mi, att.pi); return; }
       if (/^(non|annule|laisse tomber|pas maintenant|non merci)\b/.test(n)) { refuser(att.mi, att.pi); return; }
     }
+    /* une liste collée (Todoist…) : plusieurs lignes ou un long texte → découpée en tâches, à cocher avant d'ajouter */
+    var lignes = String(t).split(/\n/).filter(function (x) { return x.trim(); }).length;
+    if (lignes >= 4 || (t.length > 400 && /todoist|tâche|tache|à faire|a faire/i.test(t))) return importer(t, []);
     envoyer(t);
+  }
+  function importer(texte, images) {
+    if (B.attente) return;
+    taire();
+    B.msgs.push({ role: 'user', texte: images.length ? '📎 ' + images.length + ' capture' + (images.length > 1 ? 's' : '') + ' de ma liste' + (texte ? '\n' + texte : '') : texte.length > 600 ? texte.slice(0, 600) + '…' : texte });
+    B.attente = true; sauver(); redessiner();
+    api(API + '/taches/import', { method: 'POST', body: { texte: texte, images: images } }).then(function (r) {
+      B.attente = false;
+      var n = (r.taches || []).length;
+      var m = n ? { role: 'assistant', texte: 'J’ai trouvé ' + n + ' tâche' + (n > 1 ? 's' : '') + ' dans votre liste. Décochez celles que vous ne voulez pas, puis dites oui.', props: [{ type: 'import_taches', id: 'p' + Math.random().toString(36).slice(2, 9), taches: r.taches }] }
+        : { role: 'assistant', texte: 'Je n’ai trouvé aucune tâche dans ce que vous avez collé.' };
+      B.msgs.push(m); sauver(); redessiner(); parler(m.texte);
+    }).catch(function (e) { B.attente = false; B.msgs.push({ role: 'assistant', texte: e.message || 'Je n’ai pas pu lire la liste.', erreur: true }); sauver(); redessiner(); });
+  }
+  /* fichier joint (export Todoist CSV / texte) ou capture d'écran */
+  function joindre(fichiers) {
+    var liste = [].slice.call(fichiers || []).slice(0, 4); if (!liste.length) return;
+    var imgs = liste.filter(function (f) { return /^image\//.test(f.type); }), txts = liste.filter(function (f) { return !/^image\//.test(f.type); });
+    var lireTexte = function (f) { return new Promise(function (ok) { var r = new FileReader(); r.onload = function () { ok(String(r.result || '')); }; r.onerror = function () { ok(''); }; r.readAsText(f); }); };
+    var lireImage = function (f) { return new Promise(function (ok) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { var k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]); }; im.onerror = function () { ok(null); }; im.src = u; }); };
+    Promise.all([Promise.all(txts.map(lireTexte)), Promise.all(imgs.map(lireImage))]).then(function (r) { importer(r[0].join('\n\n').slice(0, 60000), r[1].filter(Boolean)); });
   }
   function enAttente() {
     for (var mi = B.msgs.length - 1; mi >= 0; mi--) { var ps = B.msgs[mi].props || []; for (var pi = ps.length - 1; pi >= 0; pi--) if (!ps[pi].etat) return { mi: mi, pi: pi }; }
@@ -283,6 +312,7 @@
     var box = document.querySelector('[data-bb-prop="' + k + '"]'); if (!box) return;
     box.querySelectorAll('[data-bbf]').forEach(function (el) { p[el.dataset.bbf] = el.type === 'checkbox' ? el.checked : el.value; });
     box.querySelectorAll('[data-bbc]').forEach(function (el) { p.champs[el.dataset.bbc] = el.value.trim(); });
+    box.querySelectorAll('[data-bbt]').forEach(function (el) { p.taches[+el.dataset.bbt].non = !el.checked; });
   }
   function confirmer(mi, pi) {
     var p = B.msgs[mi] && B.msgs[mi].props[pi]; if (!p || p.etat) return;
@@ -292,6 +322,13 @@
     if (p.type === 'email' || p.type === 'sms') q = api(API + '/barbara/envoyer', { method: 'POST', body: { canal: p.type, clientId: p.clientId, sujet: p.sujet, texte: p.texte, devisId: p.devisId || '' } }).then(function (r) { return (p.type === 'sms' ? 'SMS envoyé' : 'E-mail envoyé') + (r.test ? ' (mode essai : Brevo non branché)' : '') + '.'; });
     else if (p.type === 'appel') { telephoner(p.tel); q = Promise.resolve('Appel lancé vers ' + p.client + '.'); }
     else if (p.type === 'devis') q = preparerDevis(p);
+    else if (p.type === 'rappel_rdv') q = api(API + '/taches', { method: 'POST', body: { titre: '🔔 ' + p.titre + ' à ' + p.rdvHeure.replace(':', ' h ') + ' (dans ' + p.delai + ')', date: p.date, heure: p.heure, sms: true, rdvId: p.rdvId || '', note: 'Rappel du rendez-vous du ' + p.rdvDate.split('-').reverse().join('/'), par: 'barbara' } }).then(function () { return 'C’est noté, je vous enverrai un SMS ' + p.delai + ' avant.'; });
+    else if (p.type === 'import_taches') q = api(API + '/taches', { method: 'POST', body: { taches: p.taches.filter(function (t) { return !t.non; }).map(function (t) { var o = {}; ['titre', 'date', 'heure', 'repete', 'priorite', 'projet', 'note'].forEach(function (k) { if (t[k] != null) o[k] = t[k]; }); return o; }), par: 'barbara' } }).then(function (r) { return r.n + ' tâche' + (r.n > 1 ? 's' : '') + ' ajoutée' + (r.n > 1 ? 's' : '') + ' dans Mes tâches. Je vous les rappellerai à l’heure dite.'; });
+    else if (p.type === 'annuler_rdv') q = api(API + '/rdv/' + encodeURIComponent(p.rdvId), { method: 'DELETE' }).then(function () { if (/^#\/agenda/.test(location.hash)) location.hash = '#/agenda/' + p.avant.slice(0, 7); return 'Rendez-vous annulé.'; });
+    else if (p.type === 'deplacer_rdv') q = api(API + '/rdv/' + encodeURIComponent(p.rdvId)).then(function (r) {
+      var titre = r.clientId ? r.titre : (p.heure ? p.heure + ' · ' : '') + String(r.titre || '').replace(/^\d{1,2}:\d{2} · /, '');
+      return api(API + '/rdv/' + encodeURIComponent(p.rdvId), { method: 'PUT', body: Object.assign({}, r, { date: p.date, heure: p.heure, titre: titre, rappels: {} }) });
+    }).then(function () { location.hash = '#/agenda/' + p.date.slice(0, 7) + '/' + p.rdvId; return 'Rendez-vous déplacé.'; });
     else if (p.type === 'tache') q = api(API + '/taches', { method: 'POST', body: { titre: p.titre, date: p.date, heure: p.heure, repete: p.repete, note: p.note, par: 'barbara' } }).then(function () { return 'Tâche ajoutée' + (p.heure ? ', je vous la rappelle à ' + p.heure.replace(':', ' h ') : '') + '.'; });
     else if (p.type === 'tache_faite') q = api(API + '/taches/' + encodeURIComponent(p.tacheId) + '/fait', { method: 'POST', body: { fait: true } }).then(function () { return 'C’est coché. Bravo.'; });
     else if (p.type === 'etape' || p.type === 'attribution') q = api(API + '/demandes/' + encodeURIComponent(p.demandeId)).then(function (d) {
@@ -365,6 +402,7 @@
       if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
       if (t.matches('.bb-lien') && matchMedia('(max-width: 640px)').matches) { B.reduit = true; setTimeout(redessiner, 0); }
     });
+    p.addEventListener('change', function (e) { if (e.target.matches('[data-bb-pj]')) { joindre(e.target.files); e.target.value = ''; } });
     p.addEventListener('submit', function (e) { e.preventDefault(); var ta = $('[data-bb-texte]', p); var v = ta.value; ta.value = ''; entendu(v); });
     p.addEventListener('keydown', function (e) { if (e.target.matches('[data-bb-texte]') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.querySelector('[data-bb-form]').requestSubmit(); } if (e.key === 'Escape') fermer(); });
     p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });

@@ -62,3 +62,31 @@ test('Barbara : appel, étape, fiche client et carnet personnel', async () => {
     assert.ok(!/Léo Martin/.test(vus[vus.length - 1].system));
   } finally { srv.close(); }
 });
+
+test('Barbara : rappel SMS d’un rendez-vous, 3 heures avant ou la veille', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let scenario = null;
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat: async ({ messages }) => scenario(messages), noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    await app.locals.store.set('clients/c1', { id: 'c1', nom: 'Martine DUPONT' });
+    await app.locals.store.set('rdv/r1', { id: 'r1', clientId: 'c1', clientNom: 'Martine DUPONT', type: 'appel', date: '2026-12-16', heure: '10:00', commerciaux: [] });
+    const outil = input => { let n = 0; return () => (++n === 1 ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'proposer_rappel_rdv', input }] } : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je vous le rappelle ?' }] }); };
+    scenario = outil({ rdvId: 'r1', avanceMinutes: 180 });
+    const a = await call('/api/admin/barbara', { method: 'POST', body: { message: 'rappelle-le moi 3 heures avant', historique: [{ role: 'user', texte: 'x' }, { role: 'assistant', texte: 'y' }] } });
+    assert.equal(a.j.propositions[0].date, '2026-12-16');
+    assert.equal(a.j.propositions[0].heure, '07:00');
+    scenario = outil({ rdvId: 'r1', avanceMinutes: 1440 });
+    const v = await call('/api/admin/barbara', { method: 'POST', body: { message: 'et la veille', historique: [{ role: 'user', texte: 'x' }, { role: 'assistant', texte: 'y' }] } });
+    assert.equal(v.j.propositions[0].date, '2026-12-15');
+    assert.equal(v.j.propositions[0].heure, '10:00');
+    /* un rendez-vous ouvre l'agenda, pas la fiche client */
+    const ag = (await call('/api/admin/actions/agenda')).j.find(x => x.id === 'r1');
+    assert.equal(ag.lien, '#/agenda/2026-12/r1');
+  } finally { srv.close(); }
+});
