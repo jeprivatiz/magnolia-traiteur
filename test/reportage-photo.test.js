@@ -81,6 +81,20 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     assert.equal((await chef('/api/admin/photo-prestation')).j.liste.find(y => y.devisId === vieux.j.id).personne.nom, 'Jean-Luc BERNARD', 'visible dans l’historique');
     await chef('/api/admin/photo-prestation/' + vieux.j.id, { method: 'DELETE' }); await chef('/api/admin/photo-prestation/' + futur.j.id, { method: 'DELETE' });
 
+    /* fin du reportage (Jean-Luc, 2026-12-11) : un SMS avec le lien de toutes les photos à Hermine (réglable), une seule fois */
+    assert.deepEqual((await chef('/api/admin/photo-prestation')).j.smsTous, [{ nom: 'Hermine', tel: '07 68 63 35 39' }], 'Hermine par défaut');
+    assert.equal((await chef('/api/admin/photo-prestation-sms', { method: 'POST', body: { gens: [{ nom: 'x', tel: '12' }] } })).status, 400, 'portable faux');
+    const rg = await chef('/api/admin/photo-prestation-sms', { method: 'POST', body: { gens: [{ nom: 'hermine', tel: '07 68 63 35 39' }, { nom: 'jean-luc bernard', tel: '06 11 11 11 11' }, { nom: '', tel: '' }] } });
+    assert.equal(rg.status, 200, rg.t); assert.deepEqual(rg.j.smsTous.map(g => g.nom), ['Hermine', 'Jean-Luc BERNARD']);
+    await app.locals.photoPrestaTour(Date.now());
+    assert.equal((await store.get('photoPresta/' + id)).finSms, undefined, 'pas encore fini (1 photo sur 10, avant la fin prévue)');
+    await app.locals.photoPrestaTour(Date.now() + 2 * 864e5);
+    const fs1 = (await store.get('photoPresta/' + id)).finSms;
+    assert.ok(fs1?.at); assert.deepEqual(fs1.envois.map(g => g.tel), ['07 68 63 35 39', '06 11 11 11 11']); assert.match(fs1.texte, /reportage photo terminé · Sophie MARTIN/); assert.match(fs1.texte, /1 photo : https:\/\/essai\.test\/galerie-prestation\//);
+    await app.locals.photoPrestaTour(Date.now() + 3 * 864e5);
+    assert.equal((await store.get('photoPresta/' + id)).finSms.at, fs1.at, 'une seule fois');
+    assert.ok((await chef('/api/admin/photo-prestation/' + id)).j.photo.finSms, 'visible dans le back-office');
+
     /* un reportage lié à un bon ne s'efface pas d'ici ; celui-ci oui (les photos restent dans la Médiathèque) */
     await store.set('photoPresta/dv1', { devisId: 'dv1', photos: {} });
     assert.equal((await chef('/api/admin/photo-prestation/dv1', { method: 'DELETE' })).status, 404);
