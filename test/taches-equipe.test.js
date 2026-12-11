@@ -70,14 +70,19 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     assert.ok(res.erreur && res.equipe.includes('Julie MARTIN'));
 
     /* le oui : la carte envoie */
-    const ok = await chef('/api/admin/taches', { method: 'POST', body: { pour: p.pour, titre: p.titre, date: p.date, heure: p.heure, par: 'barbara' } });
+    assert.equal(p.sms, false, 'SMS décoché par défaut');
+    /* sans oui au SMS : e-mail seul, pas de rappel SMS */
+    const sans = await chef('/api/admin/taches', { method: 'POST', body: { pour: p.pour, titre: 'Sans SMS', date: '2026-12-18', heure: '09:00', par: 'barbara' } });
+    assert.equal(sans.j.smsEnvoye, false); assert.equal(sans.j.mailEnvoye, true); assert.equal(sms.length, 0);
+    await chef('/api/admin/taches/' + sans.j.taches[0].id + '/effacer', { method: 'POST', body: {} });
+    const ok = await chef('/api/admin/taches', { method: 'POST', body: { pour: p.pour, titre: p.titre, date: p.date, heure: p.heure, sms: true, par: 'barbara' } });
     assert.equal(ok.status, 200, JSON.stringify(ok.j));
     assert.equal(ok.j.smsEnvoye, true);
     assert.equal(sms.length, 1);
     assert.match(sms[0].content, /vous confie une tâche \(pour le vendredi 18 décembre à 09h00\) : Rappeler Dupont/);
     assert.equal(sms[0].to, '0611223344');
     assert.equal(ok.j.mailEnvoye, true);
-    const m = mails.find(x => x.to === 'julie@magnolia.test');
+    const m = mails.filter(x => x.to === 'julie@magnolia.test').pop();
     assert.ok(m, 'e-mail à Julie'); assert.match(m.subject, /Rappeler Dupont/); assert.match(m.html, /\/admin#\/taches/);
     assert.equal((await chef('/api/admin/taches')).j.taches.length, 0, 'pas dans les tâches du chef');
 
@@ -118,7 +123,7 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
 
     /* tâche confiée sans portable : pas de SMS ; le chef peut la retirer, Léo ne peut rien sur celle des autres */
     const lu = eq.find(u => u.nom === 'Léo DURAND');
-    const t2 = await chef('/api/admin/taches', { method: 'POST', body: { pour: lu.id, titre: 'Ranger la réserve' } });
+    const t2 = await chef('/api/admin/taches', { method: 'POST', body: { pour: lu.id, titre: 'Ranger la réserve', sms: true } });
     assert.equal(t2.j.smsEnvoye, false); assert.equal(sms.length, 2);
     assert.equal((await leo('/api/admin/taches/' + lj[0].id + '/effacer', { method: 'POST', body: {} })).status, 404);
     assert.equal((await chef('/api/admin/taches/' + t2.j.taches[0].id + '/effacer', { method: 'POST', body: {} })).status, 200);
