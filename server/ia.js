@@ -45,14 +45,26 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
   }
   /* conversation avec outils (Barbara, server/barbara.js) : renvoie le message complet de l'IA (texte + appels d'outils).
      opts.chat permet aux tests de simuler l'IA. */
-  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000, usage }) {
-    if (chat) { const r = await chat({ system, messages, tools }); noter(r, { usage }); return r; }
+  /* rapide : Sonnet 5.5 sans réflexion (Barbara, 2026-12-11 : « le temps de réponse est assez long ») ; en cas de refus de l'API, on repasse sur le modèle normal.
+     cache : outils + début du prompt + conversation gardés 5 min par Anthropic (moins de temps et moins cher au tour suivant) */
+  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000, usage, rapide = false }) {
+    if (chat) { const r = await chat({ system, messages, tools, rapide }); noter(r, { usage }); return r; }
+    const outils = (tools || []).map((t, i, L) => i === L.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t);
+    const msgs = (messages || []).map((m, i, L) => {
+      const blocs = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : (m.content || []).map(b => { const { cache_control, ...x } = b; return x; });
+      if (i === L.length - 1 && blocs.length) blocs[blocs.length - 1] = { ...blocs[blocs.length - 1], cache_control: { type: 'ephemeral' } };
+      return { ...m, content: blocs };
+    });
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted', texte: 'La clé ANTHROPIC_API_KEY n’est pas dans Railway.' });
     const Anthropic = require('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
     let r;
     try {
-      r = await client.messages.stream({ model: env.AI_MODEL || 'claude-opus-5-5', max_tokens: Math.max(maxTokens * 3, 16000), output_config: { effort }, system, messages, tools }).finalMessage();
+      const normal = () => client.messages.stream({ model: env.AI_MODEL || 'claude-opus-5-5', max_tokens: Math.max(maxTokens * 3, 16000), output_config: { effort }, system, messages: msgs, tools: outils }).finalMessage();
+      if (rapide) {
+        try { r = await client.messages.stream({ model: env.BARBARA_MODEL || 'claude-sonnet-5-5', max_tokens: Math.max(maxTokens * 2, 8000), thinking: { type: 'between_tools' }, output_config: { effort }, system, messages: msgs, tools: outils }).finalMessage(); }
+        catch (e) { if (e.status !== 400 && e.status !== 404) throw e; log.error?.('[ia] mode rapide refusé, modèle normal :', e.message); r = await normal(); }
+      } else r = await normal();
     } catch (e) {
       log.error?.('[ia]', e.status || '', e.message);
       throw erreurIa(e);

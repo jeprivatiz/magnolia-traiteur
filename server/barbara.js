@@ -456,25 +456,34 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
     }
     if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
     const memo = (await get('/barbara/memo').catch(() => null))?.texte || '';
-    const sys = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: ctx.evoques, memo });
+    const sys0 = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo });
+    /* vitesse : la partie qui ne change pas (rôle, règles, carnet) est gardée en cache ; l'heure et les dossiers évoqués viennent après */
+    const ligneHeure = (sys0.match(/^Nous sommes le .*$/m) || [''])[0];
+    const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
+    const rapide = (await get('/barbara/vitesse').catch(() => ({ rapide: true }))).rapide !== false, t0 = Date.now(); let tIa = 0, tOutils = 0;
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin));
     let texte = '';
     for (let tour = 0; tour < 8; tour++) {
-      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: 'low', maxTokens: 2500 });
+      const t1 = Date.now();
+      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: 'low', maxTokens: 2500, rapide });
+      tIa += Date.now() - t1;
       const appels = (r.content || []).filter(b => b.type === 'tool_use');
       texte = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || texte;
       if (!appels.length || r.stop_reason !== 'tool_use') break;
       msgs.push({ role: 'assistant', content: r.content });
-      const res = [];
-      for (const a of appels) {
+      const t2 = Date.now();
+      /* outils lancés en même temps (vitesse) */
+      const res = await Promise.all(appels.map(async a => {
         let out;
         try { out = await executer(a.name, a.input || {}, ctx); } catch (e) { log.error?.('[barbara]', a.name, e.message); out = { erreur: 'Source indisponible : ' + e.message }; }
-        res.push({ type: 'tool_result', tool_use_id: a.id, content: typeof out === 'string' ? out : JSON.stringify(out ?? null) });
-      }
+        return { type: 'tool_result', tool_use_id: a.id, content: typeof out === 'string' ? out : JSON.stringify(out ?? null) };
+      }));
+      tOutils += Date.now() - t2;
       msgs.push({ role: 'user', content: res });
       if (tour === 7) texte = texte || 'Je n’ai pas réussi à tout vérifier. Pouvez-vous préciser votre question ?';
     }
-    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
+    log.info?.(`[barbara] ${Date.now() - t0} ms (IA ${tIa} ms, données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
+    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, ms: Date.now() - t0, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
   }
   return { repondre, OUTILS };
 }

@@ -2428,6 +2428,15 @@ async function createApp(opts = {}) {
     audit(req.ctx, 'Barbara ' + (actif ? 'rallumée' : 'éteinte') + ' par la personne', '_users/' + req.ctx.uid);
     res.json({ ok: true, actif });
   }));
+  /* vitesse de Barbara (réglage de Jean-Luc dans Mon espace) : rapide = Sonnet 5.5 sans réflexion (par défaut), réfléchie = Opus 5.5 */
+  A.get('/barbara/vitesse', wrap(async (req, res) => res.json({ rapide: ((await store.get('_barbaraReglages')) || {}).rapide !== false })));
+  A.post('/barbara-vitesse', sameSite, json, wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    const rapide = req.body?.rapide !== false;
+    await store.set('_barbaraReglages', { ...((await store.get('_barbaraReglages')) || {}), rapide, at: new Date().toISOString() });
+    audit(req.ctx, 'Barbara : vitesse ' + (rapide ? 'rapide' : 'réfléchie'), '_barbaraReglages');
+    res.json({ ok: true, rapide });
+  }));
   A.get('/barbara-acces', wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
     const off = (await store.get('_barbaraAcces'))?.off || [];

@@ -54,6 +54,13 @@
       setTimeout(fin, 1500 + t.length * 90); /* filet : certains téléphones ne signalent jamais la fin */
     } catch (e) { fin(); }
   }
+  /* phrases regroupées : un 1er morceau court (on entend Barbara tout de suite), puis des morceaux d'environ 300 caractères */
+  function decouper(t) {
+    var P = String(t).match(/[^.!?…\n]+[.!?…]*[\s\n]*/g) || [t], out = [], cur = '';
+    P.forEach(function (p) { var lim = out.length ? 300 : 120; if (cur && (cur + p).length > lim) { out.push(cur.trim()); cur = ''; } cur += p; });
+    if (cur.trim()) out.push(cur.trim());
+    return out.length ? out : [t];
+  }
   var tour = 0;
   function parler(texte, puis) {
     var t = String(texte || '').trim(), n = ++tour, fini = false;
@@ -61,20 +68,28 @@
     if (!t) { fin(); return; }
     stop(); etat.enCours = true;
     try { if (window.MGEcoute) window.MGEcoute.couper(); } catch (e) { /* micro coupé avant de parler (iPhone : sinon voix très faible) */ }
-    setTimeout(fin, Math.min(30000, 6000 + t.length * 120)); /* filet : la voix ne bloque jamais l'écoute */
+    setTimeout(fin, Math.min(60000, 6000 + t.length * 120)); /* filet : la voix ne bloque jamais l'écoute */
     verifier().then(function (ok) {
       if (n !== tour) return;
       if (!ok) return tel(t, fin);
-      fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: t }) })
-        .then(function (r) { if (!r.ok) throw new Error('voix'); return r.blob(); })
-        .then(function (b) {
+      /* vitesse (2026-12-11) : la réponse est découpée en phrases ; la 1re est lue pendant que les suivantes se préparent */
+      var morceaux = decouper(t), sons = morceaux.map(function (m) {
+        return fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: m }) })
+          .then(function (r) { if (!r.ok) throw new Error('voix'); return r.blob(); });
+      });
+      var suivant = function (i) {
+        if (n !== tour) return;
+        if (i >= morceaux.length) return fin();
+        var reste = function () { if (n === tour) tel(morceaux.slice(i).join(' '), fin); };
+        sons[i].then(function (b) {
           if (n !== tour) return;
           var a = lecteur(), ancien = a.src, url = URL.createObjectURL(b);
           a.src = url; if (ancien && ancien.indexOf('blob:') === 0) URL.revokeObjectURL(ancien);
-          a.onended = fin; a.onerror = function () { tel(t, fin); };
-          var p = a.play(); if (p && p.catch) p.catch(function () { tel(t, fin); });
-        })
-        .catch(function () { if (n === tour) tel(t, fin); });
+          a.onended = function () { suivant(i + 1); }; a.onerror = reste;
+          var p = a.play(); if (p && p.catch) p.catch(reste);
+        }).catch(reste);
+      };
+      suivant(0);
     });
   }
   window.MGVoix = { mots: {}, parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
