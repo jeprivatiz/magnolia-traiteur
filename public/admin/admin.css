@@ -5803,3 +5803,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ag-isole .btn { margin-left: auto; }
 .ag-isole.vide .btn:not(.ghost) { margin-left: 0; background: var(--c); border-color: var(--c); }
 .ag-isole { scroll-margin-top: 70px; }
+.iac-sms { margin: 10px 0 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .iac-sms label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .9rem; } .iac-sms input { max-width: 14em; }

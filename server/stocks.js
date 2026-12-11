@@ -465,7 +465,7 @@ function preparerBon(body = {}, { articles = [], bons = [], emplacements = EMPLA
     lignes.push({ articleId: a.id, nom: a.nom, unite: a.unite, categorie: a.categorie, qte: qte || 0, ...(casse ? { casse } : {}), ...(type === 'entree' && qteOk(l0.prixHt) > 0 ? { prixHt: qteOk(l0.prixHt) } : {}), ...(type === 'entree' && pageNorm(l0.page) ? { page: pageNorm(l0.page) } : {}), emplacement: empl || effets.map(e => e.emplacement).filter((v, j, t) => t.indexOf(v) === j && v).join(', '), ...(type === 'deplacement' ? { vers: emplOk(l0.vers) } : {}), effets, ...(client ? { client } : {}) });
   }
   if (!lignes.length) return { erreur: 'Ajoutez au moins un article.' };
-  return { bon: { type, date, fournisseur: s(body.fournisseur, 60), devisId: s(body.devisId, 60), devisNumero: s(body.devisNumero, 40), client: s(body.client, 120), adresse: s(body.adresse, 300), tel: s(body.tel, 30), remarque: s(body.remarque, 600), phrase: s(body.phrase, 1200), source: ['voix', 'photo', 'ecran', 'auto', 'commande'].includes(body.source) ? body.source : 'ecran', ...(s(body.numeroDoc, 40) ? { numeroDoc: s(body.numeroDoc, 40) } : {}), ...(type === 'entree' && pagesDe(body).length ? { pages: pagesDe(body) } : {}), lignes } };
+  return { bon: { type, date, fournisseur: s(body.fournisseur, 60), devisId: s(body.devisId, 60), devisNumero: s(body.devisNumero, 40), client: s(body.client, 120), adresse: s(body.adresse, 300), tel: s(body.tel, 30), remarque: s(body.remarque, 600), phrase: s(body.phrase, 1200), source: ['voix', 'photo', 'ecran', 'auto', 'commande', 'barbara'].includes(body.source) ? body.source : 'ecran', ...(s(body.numeroDoc, 40) ? { numeroDoc: s(body.numeroDoc, 40) } : {}), ...(type === 'entree' && pagesDe(body).length ? { pages: pagesDe(body) } : {}), lignes } };
 }
 
 /* sortie d'une commande (bouton, ou automatique le jour de l'événement) */
@@ -671,7 +671,7 @@ ${G.map(g => `<h2>${esc(g.nom)} <small>(${g.lignes.length})</small></h2><table><
 }
 
 /* ---------- routes du back-office (/api/admin/stocks…) ---------- */
-function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), photosEnLigne = null, alerter = async () => {}, brevo = null, plateauxRepas = async () => [] }) {
+function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = console, aujourdhui, plateauxMetro = async () => [], kits = async () => [], peutStock = (req, res, next) => next(), photosEnLigne = null, alerter = async () => {}, brevo = null, plateauxRepas = async () => [], apresSortieBarbara = async () => {} }) {
   A.use('/stocks', peutStock); /* droit « Gérer le stock » (Équipe & activité) */
   const GOURM = () => { try { return require('./gourmanding-compositions'); } catch { return []; } };
   const METRO = () => { try { return require('./metro-compositions'); } catch { return []; } };
@@ -1060,6 +1060,8 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
     const suite = !req.body?.forcer && !req.body?.aPart && suiteBon(p.bon, x.bons);
     if (suite) { const r = await ajouterPage(req.ctx, suite.id, p.bon, x.R, x.art); if (r) return res.json({ ok: true, bon: resume(r.bon), ajouteA: { id: suite.id, numero: suite.numero, pages: r.bon.pages || [], ajoutees: r.ajoutees }, articlesCrees: crees, nouveauxEmplacements: r.nouveauxEmplacements }); }
     const r = await enregistrer(req.ctx, p.bon, x.R, x.art);
+    /* sortie demandée à Barbara : le responsable est prévenu si c'est quelqu'un d'autre (Jean-Luc 2026-12-11) */
+    if (p.bon.source === 'barbara' && ['sortie', 'perte'].includes(p.bon.type)) await apresSortieBarbara(req.ctx, r.bon).catch(e => log.error?.('[stock] SMS sortie Barbara', e.message));
     res.json({ ok: true, bon: resume(r.bon), articlesCrees: crees, nouveauxEmplacements: r.nouveauxEmplacements });
   }));
   /* un bon ne se modifie pas : on l'annule (il ne compte plus), avec qui et quand */

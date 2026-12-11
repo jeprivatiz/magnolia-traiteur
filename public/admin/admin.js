@@ -432,7 +432,7 @@
       if (location.hash.startsWith('#/depenses-ia')) { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d, dernier); depensesIa.after(); } }
     };
   }
-  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: true }))]); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: true })), api(A + '/barbara/sortie-sms').catch(() => ({}))]); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
   function depensesIaHtml(d, flash) {
     const t = d.taux, P = d.periodes;
     const carte = (k, titre, grand) => { const p = P[k]; return `<div class="iac-c${grand ? ' iac-grand' : ''}"><span>${titre}</span><b>${eurCourt(p.total.usd, t)}</b><small>${p.total.n ? `${nbFr(p.total.n)} échange${p.total.n > 1 ? 's' : ''} avec l’IA` : 'aucun échange'}</small></div>`; };
@@ -450,6 +450,7 @@
     const derTxt = der ? `<p class="iac-der${flash ? ' flash' : ''}">⚡ Dernier échange à ${new Date(der.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} : <b>${eurIa(der.usd, t)}</b> · ${esc(der.usage)} · ${esc(der.qui)}</p>` : '<p class="muted sm">Aucun échange avec l’IA compté pour l’instant.</p>';
     const acces = `<section class="box iac-acces"><h2>👩‍💼 Barbara pour l’équipe</h2><p class="muted sm">Activez ou coupez Barbara pour chaque personne. Coupée : plus de portrait, plus de point du matin, elle ne répond plus à cette personne. Vous seul voyez ce réglage.</p>
         <p class="iac-vite"><b>Vitesse de Barbara :</b> <label><input type="radio" name="bbvite" value="1" data-iac-vite${IAC.vite?.rapide !== false ? ' checked' : ''}> ⚡ Rapide <small>(recommandé, moins cher)</small></label> <label><input type="radio" name="bbvite" value="0" data-iac-vite${IAC.vite?.rapide === false ? ' checked' : ''}> 🧠 Plus réfléchie <small>(plus lente)</small></label></p>
+        <form class="iac-sms" data-iac-sms><label>📱 Portable prévenu quand quelqu’un d’autre que vous sort un produit du stock avec Barbara <input name="tel" type="tel" inputmode="tel" value="${esc(IAC.sms?.tel || '')}" placeholder="${esc(IAC.sms?.defaut || '06 …')}"></label> <button class="btn sm">Enregistrer</button>${!IAC.sms?.tel && IAC.sms?.defaut ? '<small class="muted"> Vide = le portable de votre compte.</small>' : ''}</form>
         <ul class="iac-ac">${(IAC.acces || []).map(u => `<li><span><b>${esc(u.nom)}</b>${u.moi ? ' <small>(vous)</small>' : ''}<small>${esc(u.email || '')}</small></span><label class="iac-sw"><input type="checkbox" data-iac-bb="${esc(u.id)}"${u.actif ? ' checked' : ''}><i></i><em>${u.actif ? 'Activée' : 'Coupée'}</em></label></li>`).join('')}</ul></section>`;
     return page('🔒 Mon espace', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `<h2 class="iac-titre">💶 Dépenses de l’IA</h2>
       <section class="box hl iac-haut"><div class="iac-cartes">${carte('aujourdhui', 'Aujourd’hui', true)}${carte('hier', 'Hier')}${carte('semaine', 'Cette semaine')}${carte('semaineDerniere', 'La semaine dernière')}${carte('mois', 'Ce mois-ci')}${carte('moisDernier', 'Le mois dernier')}</div>${derTxt}</section>
@@ -464,6 +465,7 @@
         <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>${acces}`);
   }
   depensesIa.after = () => {
+    $('[data-iac-sms]')?.addEventListener('submit', async e => { e.preventDefault(); try { const r = await api(A + '/barbara-sortie-sms', { method: 'POST', body: { tel: e.target.tel.value } }); IAC.sms = { ...(IAC.sms || {}), tel: r.tel }; toast(r.tel ? 'Numéro enregistré.' : 'Ce sera le portable de votre compte.'); } catch (err) { toast(err.message, true); } });
     $$('[data-iac-vite]').forEach(c => c.addEventListener('change', async () => { try { const r = await api(A + '/barbara-vitesse', { method: 'POST', body: { rapide: c.value === '1' } }); IAC.vite = r; toast(r.rapide ? 'Barbara en mode rapide.' : 'Barbara en mode plus réfléchi.'); } catch (err) { toast(err.message, true); } }));
     $$('[data-iac-bb]').forEach(c => c.addEventListener('change', async () => {
       try { await api(A + '/barbara-acces', { method: 'POST', body: { uid: c.dataset.iacBb, actif: c.checked } }); const u = (IAC.acces || []).find(x => x.id === c.dataset.iacBb); if (u) u.actif = c.checked; c.parentNode.querySelector('em').textContent = c.checked ? 'Activée' : 'Coupée'; toast(c.checked ? 'Barbara activée.' : 'Barbara coupée pour cette personne.'); }
@@ -11719,7 +11721,7 @@
   /* --- 🧾 Entrées et sorties --- */
   function stkMouvements() {
     /* historique de chaque mouvement : qui, quel jour, à quelle heure, et comment (Jean-Luc, 2026-12-06) */
-    const T = STK.d.types, COMMENT = { voix: '🎤 À la voix', photo: '📷 Photo de facture', ecran: '✍ À la main', auto: '⚙ Automatique (jour J)', commande: '📦 Sortie de commande' };
+    const T = STK.d.types, COMMENT = { voix: '🎤 À la voix', photo: '📷 Photo de facture', ecran: '✍ À la main', auto: '⚙ Automatique (jour J)', commande: '📦 Sortie de commande', barbara: '👩‍💼 Par Barbara' };
     const qui = [...new Set(STK.d.bons.map(b => b.par).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
     const L = STK.d.bons.filter(b => (!STK.ft || b.type === STK.ft) && (!STK.fq || b.par === STK.fq) && (!STK.fm || b.source === STK.fm));
     const quand = at => at ? new Date(at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ') : '—';
