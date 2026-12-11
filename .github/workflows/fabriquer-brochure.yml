@@ -20,6 +20,11 @@ on:
         type: boolean
         required: false
         default: false
+      a5:
+        description: Format A5 (148 × 210 mm) au lieu de A4 pour le PDF Vistaprint
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -48,8 +53,8 @@ jobs:
         if: ${{ github.event.inputs.vistaprint == 'true' }}
         run: |
           mkdir -p /tmp/vp /tmp/vp-travail
-          node scripts/brochure-pdf.js "${{ github.event.inputs.site || 'https://magnolia-traiteur-production.up.railway.app' }}" "${{ github.event.inputs.qr || 'https://nouveau.magnoliatraiteur.fr' }}" /tmp/vp-travail/brochure.pdf --vistaprint
-          mv /tmp/vp-travail/brochure-vistaprint.pdf /tmp/vp/Brochure-Magnolia-Traiteur-A4-Vistaprint.pdf
+          node scripts/brochure-pdf.js "${{ github.event.inputs.site || 'https://magnolia-traiteur-production.up.railway.app' }}" "${{ github.event.inputs.qr || 'https://nouveau.magnoliatraiteur.fr' }}" /tmp/vp-travail/brochure.pdf --vistaprint ${{ github.event.inputs.a5 == 'true' && '--a5' || '' }}
+          mv /tmp/vp-travail/brochure-vistaprint.pdf /tmp/vp/Brochure-Magnolia-Traiteur-${{ github.event.inputs.a5 == 'true' && 'A5' || 'A4' }}-Vistaprint.pdf
           cd /tmp/vp && git init -q -b brochure-vistaprint && git add . \
             && git -c user.name=magnolia-bot -c user.email=magnolia-bot@users.noreply.github.com commit -qm "Brochure A4 Vistaprint (fond perdu 3 mm, CMJN FOGRA39)" \
             && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" brochure-vistaprint
