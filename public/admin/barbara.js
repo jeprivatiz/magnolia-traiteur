@@ -106,6 +106,7 @@
       + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><button type="button" class="bb-memo-mic' + (B.dicte ? ' on' : '') + '" data-bb-memo-mic>' + (B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter') + '</button><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + bulles() + '</div>'
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
+      + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou touchez le micro…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>';
@@ -128,16 +129,42 @@
   /* ---------- voix ---------- */
   var anim = null;
   function aLOral(t) { return String(t || '').replace(/^\s*-\s+/gm, '').replace(/€/g, ' euros').replace(/\bTTC\b/g, 'T T C').replace(/\bHT\b/g, 'hors taxes'); }
-  function parler(t) {
-    if (!B.voix || !t || !window.MGVoix) return;
-    B.parle = true; marquerParle(true);
-    window.MGVoix.parler(aLOral(t), function () { B.parle = false; marquerParle(false); });
+  function parler(t, puis) {
+    if (!B.voix || !t || !window.MGVoix) { if (puis) puis(); return; }
+    B.parle = true; marquerParle(true); guetter();
+    var tour = (B.tourVoix = (B.tourVoix || 0) + 1);
+    window.MGVoix.parler(aLOral(t), function () { if (tour !== B.tourVoix) return; B.parle = false; marquerParle(false); finGuet(); if (puis) puis(); });
   }
-  function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); }
+  /* couper la parole à Barbara (Jean-Luc, 2026-12-11) : bouton « ✋ », toucher son portrait, ou dire « Barbara » (ordinateur).
+     Elle s'arrête, dit « Oui, je vous écoute » et le micro s'ouvre. */
+  function interrompre(parVoix) {
+    if (!B.parle) return;
+    B.tourVoix = (B.tourVoix || 0) + 1;
+    taire(); finGuet();
+    var ecoute = function () { if (B.conv) { if (window.MGEcoute && window.MGEcoute.enPause) window.MGEcoute.reprendre(); return; } if (!B.rec) micro(); };
+    if (parVoix) parler('Oui, je vous écoute.', ecoute); else ecoute();
+  }
+  /* sur ordinateur (pas l'iPhone : Safari ne sait pas écouter et parler en même temps), on guette « Barbara » ou « stop »
+     pendant qu'elle parle ; ses propres mots sont ignorés grâce à l'annulation d'écho du navigateur et au mot choisi */
+  var MOT_STOP = /\b(barbara|stop|stoppe|arr[eê]te[sz]?|attends?|tais[- ]toi|silence)\b/i;
+  function guetter() {
+    if (!SR || IOS || B.guet || B.rec) return;
+    try {
+      var r = new SR(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = true; B.guet = r;
+      r.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (MOT_STOP.test(e.results[i][0].transcript)) { interrompre(true); return; } };
+      r.onend = function () { if (B.guet === r) { B.guet = null; if (B.parle) setTimeout(guetter, 200); } };
+      r.onerror = function (ev) { if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) B.pasDeGuet = true; };
+      if (B.pasDeGuet) { B.guet = null; return; }
+      r.start();
+    } catch (e) { B.guet = null; }
+  }
+  function finGuet() { var r = B.guet; B.guet = null; if (r) { try { r.abort(); } catch (e) { /* */ } } }
+  function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); finGuet(); }
   /* portrait « qui parle » : halo qui bat comme une voix + léger mouvement */
   function marquerParle(on) {
     var els = document.querySelectorAll('.bb-portrait.moyen, .bb-bouton .bb-portrait');
     for (var i = 0; i < els.length; i++) els[i].classList.toggle('parle', on);
+    var st = document.querySelector('[data-bb-stop]'); if (st) st.hidden = !on;
     clearInterval(anim);
     if (on) anim = setInterval(function () { var v = (0.35 + Math.random() * 0.65).toFixed(2); for (var j = 0; j < els.length; j++) els[j].style.setProperty('--bb-niv', v); }, 120);
   }
@@ -145,6 +172,7 @@
   /* ---------- micro ---------- */
   function micro() {
     try { window.MGVoix && window.MGVoix.debloquer(); } catch (e) { /* */ }
+    if (B.parle) { interrompre(false); if (B.conv || B.rec) return; }
     if (B.conv) { if (window.MGEcoute && window.MGEcoute.enPause) { window.MGEcoute.reprendre(); return; } arreterMicro(); redessiner(); return; }
     if (B.rec) { try { B.rec.stop(); } catch (e) { /* */ } return; }
     taire();
@@ -320,7 +348,9 @@
 
   function lier(p) {
     p.addEventListener('click', function (e) {
+      if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
       var t = e.target.closest('button, a'); if (!t) return;
+      if (t.matches('[data-bb-stop]')) return interrompre(false);
       if (t.matches('[data-bb-fermer]')) return fermer();
       if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }

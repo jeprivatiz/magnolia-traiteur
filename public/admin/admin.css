@@ -5574,3 +5574,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .tc-f > input, .tc-f > select { width: auto; flex: 0 0 auto; margin: 0; }
 .tc-f > input[name=titre] { flex: 1 1 260px; }
 .tc-f > input[name=note] { flex: 1 1 100%; }
+/* Barbara : couper la parole */
+.bb-stop { display: block; width: calc(100% - 24px); margin: 6px 12px; padding: 12px; border: 0; border-radius: 12px; background: #b3261e; color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+.bb-stop[hidden] { display: none; }
+.bb-stop small { font-weight: 400; opacity: .85; }
+.bb-tete .bb-portrait.parle { cursor: pointer; }
