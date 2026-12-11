@@ -9,8 +9,8 @@ const { avecPortion } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 
 /* client Anthropic : clé ANTHROPIC_API_KEY (variable Railway). opts.ask permet aux tests de simuler l'IA. */
-function createIa({ env = process.env, ask, log = console } = {}) {
-  const actif = !!(ask || env.ANTHROPIC_API_KEY);
+function createIa({ env = process.env, ask, chat, log = console } = {}) {
+  const actif = !!(ask || chat || env.ANTHROPIC_API_KEY);
   /* images : photos jointes (JPEG en base64, réduites par le navigateur) pour que l'IA les voie */
   async function demander(prompt, { effort = 'low', maxTokens = 4000, images = [] } = {}) {
     if (ask) return String(await ask(prompt, { images }));
@@ -40,7 +40,24 @@ function createIa({ env = process.env, ask, log = console } = {}) {
     }
     return r.content.filter(b => b.type === 'text').map(b => b.text).join('');
   }
-  return { actif, demander };
+  /* conversation avec outils (Barbara, server/barbara.js) : renvoie le message complet de l'IA (texte + appels d'outils).
+     opts.chat permet aux tests de simuler l'IA. */
+  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000 }) {
+    if (chat) return chat({ system, messages, tools });
+    if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted', texte: 'La clé ANTHROPIC_API_KEY n’est pas dans Railway.' });
+    const Anthropic = require('@anthropic-ai/sdk');
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
+    let r;
+    try {
+      r = await client.messages.stream({ model: env.AI_MODEL || 'claude-opus-5-5', max_tokens: Math.max(maxTokens * 3, 16000), output_config: { effort }, system, messages, tools }).finalMessage();
+    } catch (e) {
+      log.error?.('[ia]', e.status || '', e.message);
+      throw erreurIa(e);
+    }
+    if (r.stop_reason === 'refusal') throw Object.assign(new Error('refus'), { code: 'refused', texte: 'L’IA a refusé cette demande.' });
+    return r;
+  }
+  return { actif, demander, converser };
 }
 
 /* erreur de l'API Anthropic → message clair en français (e.texte), pour que l'équipe sache quoi faire */

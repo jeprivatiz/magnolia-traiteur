@@ -1,0 +1,258 @@
+/* Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11).
+   Bulle avec son portrait en bas à droite de toutes les pages du back-office. On lui parle (micro) ou on lui écrit ;
+   elle répond à l'écrit et à voix haute (window.MGVoix), à partir des vraies données du CRM (POST /api/admin/barbara).
+   Elle ouvre les écrans demandés et PROPOSE des actions (e-mail, SMS, appel/visio, note) dans une carte :
+   rien ne part sans « Oui » (bouton, ou « oui » dit à voix haute). Portrait : Mon entreprise › Barbara. */
+(function () {
+  'use strict';
+  if (window.MGBarbara || /^\/stock/.test(location.pathname)) return;
+  var API = '/api/admin';
+  var H = { 'content-type': 'application/json', 'x-mg': '1', 'x-mg-app': 'admin' };
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var SR = IOS ? null : (window.SpeechRecognition || window.webkitSpeechRecognition || null);
+  var CLE = 'mg_barbara';
+  var DEFAUT = '/admin/barbara/portrait.webp'; /* photo Adobe Stock achetée par Jean-Luc (2026-12-11), recadrée visage + épaules */
+  var B = { session: null, photo: DEFAUT, ouvert: false, reduit: false, voix: true, attente: false, conv: false, rec: null, msgs: [], evoques: [], lu: '' };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  var aujourdhui = function () { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
+  var prenom = function () { return String((B.session && B.session.nom) || '').split(' ')[0]; };
+
+  function api(u, o) {
+    o = o || {};
+    return fetch(u, { method: o.method || 'GET', headers: H, credentials: 'same-origin', body: o.body !== undefined ? JSON.stringify(o.body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status); return j; }); });
+  }
+
+  /* conversation gardée sur cet appareil pour la journée (on la retrouve après un rechargement) */
+  function sauver() { try { localStorage.setItem(CLE, JSON.stringify({ jour: aujourdhui(), msgs: B.msgs.slice(-40), evoques: B.evoques.slice(-30), voix: B.voix, lu: B.lu })); } catch (e) { /* */ } }
+  function charger() {
+    try {
+      var d = JSON.parse(localStorage.getItem(CLE) || '{}');
+      B.voix = d.voix !== false; B.lu = d.lu || '';
+      if (d.jour === aujourdhui()) { B.msgs = (d.msgs || []).map(function (m) { if (m.props) m.props.forEach(function (p) { if (p.etat === 'envoi') p.etat = ''; }); return m; }); B.evoques = d.evoques || []; }
+    } catch (e) { /* */ }
+  }
+
+  /* ---------- dessin ---------- */
+  function portrait(cl) {
+    return '<span class="bb-portrait ' + (cl || '') + '" aria-hidden="true">' + (B.photo ? '<img src="' + esc(B.photo) + '" alt="">' : '<span class="bb-initiale">B</span>') + '</span>';
+  }
+  function bouton() {
+    var b = $('#bb-bouton');
+    if (!b) { b = document.createElement('button'); b.id = 'bb-bouton'; b.type = 'button'; b.setAttribute('aria-label', 'Parler à Barbara, votre assistante'); document.body.appendChild(b); b.addEventListener('click', function () { ouvrir(); }); }
+    b.hidden = B.ouvert && !B.reduit;
+    b.className = 'bb-bouton' + (B.attente ? ' pense' : '') + (B.reduit ? ' reduit' : '');
+    b.innerHTML = portrait() + '<span class="bb-nom">' + (B.reduit ? 'Barbara · revenir' : 'Barbara') + '</span>';
+  }
+  /* première ouverture de la journée (chaque collaborateur, sur chaque appareil) : Barbara apparaît d'elle-même,
+     salue la personne par son prénom et fait le point de SA journée (Jean-Luc, 2026-12-11) */
+  function bonjour() {
+    if (B.lu === aujourdhui() || B.ouvert) return;
+    ouvrir(); envoyer('', { briefing: true, auto: true });
+  }
+
+  function propHtml(p, mi, pi) {
+    var k = mi + '-' + pi, fini = p.etat === 'ok' || p.etat === 'non';
+    var tete = { email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
+    var dis = fini ? ' disabled' : '';
+    var corps = '';
+    if (p.type === 'email') corps = '<label>Objet<input data-bbf="sujet" value="' + esc(p.sujet) + '"' + dis + '></label><label>Message<textarea data-bbf="texte" rows="7"' + dis + '>' + esc(p.texte) + '</textarea></label>' + (p.devisId ? '<p class="bb-mini">Le lien du devis est ajouté sous le message.</p>' : '');
+    if (p.type === 'sms') corps = '<label>Message<textarea data-bbf="texte" rows="3" maxlength="320"' + dis + '>' + esc(p.texte) + '</textarea></label>';
+    if (p.type === 'note') corps = '<label>Note<textarea data-bbf="texte" rows="3"' + dis + '>' + esc(p.texte) + '</textarea></label>';
+    if (p.type === 'rdv') corps = '<div class="bb-g2"><label>Type<select data-bbf="rdvType"' + dis + '><option value="appel"' + (p.rdvType !== 'visio' ? ' selected' : '') + '>📞 Appel</option><option value="visio"' + (p.rdvType === 'visio' ? ' selected' : '') + '>🎥 Visio</option></select></label><label>Durée<select data-bbf="duree"' + dis + '>' + [15, 30, 45, 60, 90].map(function (d) { return '<option value="' + d + '"' + (+p.duree === d ? ' selected' : '') + '>' + d + ' min</option>'; }).join('') + '</select></label><label>Date<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div><label>Motif<input data-bbf="motif" value="' + esc(p.motif) + '"' + dis + '></label>'
+      + '<label class="bb-chk"><input type="checkbox" data-bbf="envoyerEmail"' + (p.email && p.envoyerEmail !== false ? ' checked' : '') + (p.email ? '' : ' disabled') + dis + '> Prévenir le client par e-mail' + (p.email ? '' : ' (pas d’e-mail)') + '</label><label class="bb-chk"><input type="checkbox" data-bbf="envoyerSms"' + (p.tel && p.envoyerSms ? ' checked' : '') + (p.tel ? '' : ' disabled') + dis + '> et par SMS</label>';
+    var pied = p.etat === 'ok' ? '<p class="bb-fait">✓ ' + esc(p.fait || 'Fait') + '</p>' : p.etat === 'non' ? '<p class="bb-annule">Annulé, rien n’a été envoyé.</p>'
+      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger le texte avant.</p>';
+    return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
+  }
+  function bulles() {
+    if (!B.msgs.filter(function (m) { return !m.cache; }).length && B.attente) return '<div class="bb-accueil">' + portrait('grand parle-doux') + '<p><b>Bonjour ' + esc(prenom()) + ' !</b><br><span class="bb-pts"><i></i><i></i><i></i></span> Je prépare le point de votre journée…</p></div>';
+    if (!B.msgs.filter(function (m) { return !m.cache; }).length) return '<div class="bb-accueil">' + portrait('grand') + '<p><b>Bonjour ' + esc(prenom()) + ', je suis Barbara.</b><br>Je connais vos rendez-vous, vos clients, vos demandes, vos devis et l’état du site. Parlez-moi ou écrivez-moi.</p></div>';
+    return B.msgs.map(function (m, mi) {
+      if (m.cache) return '';
+      if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte) + '</p></div>';
+      if (m.cache) return '';
+      var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + '</div>';
+    }).join('') + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
+  }
+  var PUCES = [['☀️ Le point du matin', '', true], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
+  function panneau() {
+    var p = $('#bb-pan');
+    if (!B.ouvert || B.reduit) { if (p) p.hidden = true; bouton(); return; }
+    if (!p) { p = document.createElement('section'); p.id = 'bb-pan'; p.className = 'bb-pan'; p.setAttribute('aria-label', 'Barbara, votre assistante'); document.body.appendChild(p); lier(p); }
+    p.hidden = false;
+    var garde = $('[data-bb-texte]', p), brouillon = garde ? garde.value : '';
+    var etat = B.conv ? (B.convEtat || 'ecoute') : '';
+    var TXT = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris…', parle: '🔊 Je parle…', pause: '⏸ En pause : touchez le micro pour reprendre', erreur: '⚠️ ' + (B.convMsg || 'Problème de micro') };
+    p.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
+      + '<button type="button" class="bb-ico" data-bb-voix title="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '" aria-label="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '">' + (B.voix ? '🔊' : '🔇') + '</button>'
+      + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation" aria-label="Nouvelle conversation">🗑</button>'
+      + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
+      + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
+      + '<div class="bb-fil" data-bb-fil aria-live="polite">' + bulles() + '</div>'
+      + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
+      + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
+      + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou touchez le micro…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
+      + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>';
+    var ta = $('[data-bb-texte]', p); ta.value = brouillon;
+    var fil = $('[data-bb-fil]', p); fil.scrollTop = fil.scrollHeight;
+    bouton();
+  }
+  function redessiner() { panneau(); }
+
+  /* ---------- ouverture ---------- */
+  function ouvrir() {
+    B.ouvert = true; B.reduit = false; document.querySelector('.bb-bonjour') && document.querySelector('.bb-bonjour').remove();
+    if (B.lu !== aujourdhui()) { B.lu = aujourdhui(); sauver(); }
+    try { window.MGVoix && window.MGVoix.debloquer(); } catch (e) { /* iPhone : le son doit partir d'un appui */ }
+    redessiner();
+    var ta = $('[data-bb-texte]'); if (ta && !matchMedia('(max-width: 640px)').matches) ta.focus();
+  }
+  function fermer() { B.ouvert = false; arreterMicro(); taire(); redessiner(); }
+
+  /* ---------- voix ---------- */
+  var anim = null;
+  function aLOral(t) { return String(t || '').replace(/^\s*-\s+/gm, '').replace(/€/g, ' euros').replace(/\bTTC\b/g, 'T T C').replace(/\bHT\b/g, 'hors taxes'); }
+  function parler(t) {
+    if (!B.voix || !t || !window.MGVoix) return;
+    B.parle = true; marquerParle(true);
+    window.MGVoix.parler(aLOral(t), function () { B.parle = false; marquerParle(false); });
+  }
+  function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); }
+  /* portrait « qui parle » : halo qui bat comme une voix + léger mouvement */
+  function marquerParle(on) {
+    var els = document.querySelectorAll('.bb-portrait.moyen, .bb-bouton .bb-portrait');
+    for (var i = 0; i < els.length; i++) els[i].classList.toggle('parle', on);
+    clearInterval(anim);
+    if (on) anim = setInterval(function () { var v = (0.35 + Math.random() * 0.65).toFixed(2); for (var j = 0; j < els.length; j++) els[j].style.setProperty('--bb-niv', v); }, 120);
+  }
+
+  /* ---------- micro ---------- */
+  function micro() {
+    try { window.MGVoix && window.MGVoix.debloquer(); } catch (e) { /* */ }
+    if (B.conv) { if (window.MGEcoute && window.MGEcoute.enPause) { window.MGEcoute.reprendre(); return; } arreterMicro(); redessiner(); return; }
+    if (B.rec) { try { B.rec.stop(); } catch (e) { /* */ } return; }
+    taire();
+    var go = function (mainsLibres) {
+      if (mainsLibres) {
+        B.conv = true; B.convEtat = 'ecoute'; redessiner();
+        window.MGEcoute.demarrer({ texte: entendu, etat: function (e, m) { B.convEtat = e; B.convMsg = m; if (e === 'arret') B.conv = false; var el = $('.bb-etat'); if (el || e === 'arret') redessiner(); } }).then(function (ok) { if (!ok) { B.conv = false; redessiner(); } });
+        return;
+      }
+      if (SR) {
+        var r = new SR(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = false; B.rec = r;
+        var ta = $('[data-bb-texte]'), fin = '';
+        r.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; fin = t; if (ta) ta.value = t; };
+        r.onend = function () { B.rec = null; redessiner(); if (fin.trim()) { var x = $('[data-bb-texte]'); if (x) x.value = ''; entendu(fin.trim()); } };
+        r.onerror = function () { B.rec = null; redessiner(); };
+        try { r.start(); } catch (e) { B.rec = null; }
+        redessiner(); return;
+      }
+      /* iPhone sans écoute Google : la case de saisie + le micro du clavier */
+      var t2 = $('[data-bb-texte]'); if (t2) { t2.focus(); t2.placeholder = 'Touchez le micro 🎤 du clavier et parlez'; }
+    };
+    if (window.MGEcoute && window.MGEcoute.dispo) window.MGEcoute.dispo().then(go).catch(function () { go(false); }); else go(false);
+  }
+  function arreterMicro() { if (B.conv) { B.conv = false; try { window.MGEcoute.arreter(); } catch (e) { /* */ } } if (B.rec) { try { B.rec.abort(); } catch (e) { /* */ } B.rec = null; } }
+  /* phrase entendue : « oui » / « non » répondent à la dernière carte en attente, sinon c'est une question */
+  function entendu(t) {
+    if (!t) return;
+    var n = norm(t), mots = n.split(' ').length;
+    if (window.MGEcoute && window.MGEcoute.commande) { var c = window.MGEcoute.commande(t); if (c.cmd === 'arret') { arreterMicro(); redessiner(); parler('À votre service.'); return; } if (c.cmd) t = c.reste || t; n = norm(t); }
+    var att = enAttente();
+    if (att && mots <= 6) {
+      if (/^(oui|ok|okay|vas y|va y|envoie|envoie le|envoie la|d'accord|d accord|c'est bon|c est bon|parfait|valide|go|programme|note le|oui merci|oui vas y|oui envoie)\b/.test(n)) { confirmer(att.mi, att.pi); return; }
+      if (/^(non|annule|laisse tomber|pas maintenant|non merci)\b/.test(n)) { refuser(att.mi, att.pi); return; }
+    }
+    envoyer(t);
+  }
+  function enAttente() {
+    for (var mi = B.msgs.length - 1; mi >= 0; mi--) { var ps = B.msgs[mi].props || []; for (var pi = ps.length - 1; pi >= 0; pi--) if (!ps[pi].etat) return { mi: mi, pi: pi }; }
+    return null;
+  }
+
+  /* ---------- question → réponse ---------- */
+  function envoyer(texte, o) {
+    o = o || {};
+    texte = String(texte || '').trim();
+    if ((!texte && !o.briefing) || B.attente) return;
+    taire();
+    var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
+    B.msgs.push({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto });
+    B.attente = true; redessiner(); sauver();
+    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques } })
+      .then(function (r) {
+        B.attente = false;
+        B.evoques = r.evoques || B.evoques;
+        var m = { role: 'assistant', texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
+        B.msgs.push(m); sauver();
+        if (r.ouvrir && r.ouvrir.lien) { location.hash = r.ouvrir.lien; if (matchMedia('(max-width: 640px)').matches && !m.props.length) B.reduit = true; }
+        /* ouverture automatique : le navigateur interdit la voix avant le premier geste → bouton « Écouter » + voix au premier toucher */
+        var geste = B.geste;
+        if (o.auto && !geste) {
+          m.ecouter = true; sauver(); redessiner();
+          var go = function () { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); if (m.ecouter) { m.ecouter = false; sauver(); redessiner(); setTimeout(function () { parler(m.texte); }, 60); } };
+          document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
+          return;
+        }
+        redessiner(); parler(m.texte);
+      })
+      .catch(function (e) { B.attente = false; B.msgs.push({ role: 'assistant', texte: e.message || 'Je n’ai pas pu répondre.', erreur: true }); sauver(); redessiner(); parler(e.message); });
+  }
+
+  /* ---------- confirmation d'une proposition ---------- */
+  function lireCarte(p, k) {
+    var box = document.querySelector('[data-bb-prop="' + k + '"]'); if (!box) return;
+    box.querySelectorAll('[data-bbf]').forEach(function (el) { p[el.dataset.bbf] = el.type === 'checkbox' ? el.checked : el.value; });
+  }
+  function confirmer(mi, pi) {
+    var p = B.msgs[mi] && B.msgs[mi].props[pi]; if (!p || p.etat) return;
+    lireCarte(p, mi + '-' + pi);
+    p.etat = 'envoi'; p.erreur = ''; redessiner();
+    var q;
+    if (p.type === 'email' || p.type === 'sms') q = api(API + '/barbara/envoyer', { method: 'POST', body: { canal: p.type, clientId: p.clientId, sujet: p.sujet, texte: p.texte, devisId: p.devisId || '' } }).then(function (r) { return (p.type === 'sms' ? 'SMS envoyé' : 'E-mail envoyé') + (r.test ? ' (mode essai : Brevo non branché)' : '') + '.'; });
+    else if (p.type === 'note') q = api(API + '/actions/client-journal/' + encodeURIComponent(p.clientId), { method: 'POST', body: { type: 'note', texte: p.texte } }).then(function () { return 'Note ajoutée dans la fiche.'; });
+    else q = api(API + '/actions/rdv-client/' + encodeURIComponent(p.clientId), { method: 'POST', body: { type: p.rdvType, date: p.date, heure: p.heure, duree: +p.duree || 30, motif: p.motif, commerciaux: [B.session && B.session.nom].filter(Boolean), envoyerEmail: !!p.envoyerEmail, envoyerSms: !!p.envoyerSms } })
+      .then(function (r) { return (p.rdvType === 'visio' ? 'Visio' : 'Appel') + ' programmé, dans votre agenda avec les rappels' + (r.envoye && (r.envoye.email || r.envoye.sms) ? ' ; le client est prévenu' : '') + '.'; });
+    q.then(function (msg) { p.etat = 'ok'; p.fait = msg; sauver(); redessiner(); parler(msg.replace(/\(.*\)/, '') + ' Autre chose ?'); })
+      .catch(function (e) { p.etat = ''; p.erreur = e.message; redessiner(); parler('Ça n’a pas marché : ' + e.message); });
+  }
+  function refuser(mi, pi) { var p = B.msgs[mi] && B.msgs[mi].props[pi]; if (!p || p.etat) return; p.etat = 'non'; sauver(); redessiner(); parler('Très bien, je n’envoie rien.'); }
+
+  function lier(p) {
+    p.addEventListener('click', function (e) {
+      var t = e.target.closest('button, a'); if (!t) return;
+      if (t.matches('[data-bb-fermer]')) return fermer();
+      if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
+      if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
+      if (t.matches('[data-bb-vider]')) { B.msgs = []; B.evoques = []; taire(); sauver(); return redessiner(); }
+      if (t.matches('[data-bb-mic]')) return micro();
+      if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
+      if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; return envoyer(x[1], { briefing: !!x[2] }); }
+      if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
+      if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
+      if (t.matches('.bb-lien') && matchMedia('(max-width: 640px)').matches) { B.reduit = true; setTimeout(redessiner, 0); }
+    });
+    p.addEventListener('submit', function (e) { e.preventDefault(); var ta = $('[data-bb-texte]', p); var v = ta.value; ta.value = ''; entendu(v); });
+    p.addEventListener('keydown', function (e) { if (e.target.matches('[data-bb-texte]') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.querySelector('[data-bb-form]').requestSubmit(); } if (e.key === 'Escape') fermer(); });
+    p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });
+  }
+
+  /* ---------- démarrage : seulement pour l'équipe connectée ---------- */
+  var essais = 0;
+  function demarrer() {
+    fetch('/api/session', { credentials: 'same-origin', headers: { 'x-mg-app': 'admin' } }).then(function (r) { return r.json(); }).then(function (s) {
+      if (!s.connecte || s.stockSeul) { if (++essais < 120) setTimeout(demarrer, 5000); return; } /* pas encore connecté : on réessaie après la connexion */
+      B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
+      api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
+      bouton(); setTimeout(bonjour, 1200);
+    }).catch(function () { if (++essais < 120) setTimeout(demarrer, 5000); });
+  }
+  /* un geste a-t-il déjà eu lieu sur la page ? (sinon le navigateur, l'iPhone surtout, coupe la voix) */
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { B.geste = true; }, { capture: true, passive: true }); });
+  window.MGBarbara = { ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();

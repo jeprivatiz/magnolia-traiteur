@@ -116,7 +116,7 @@ async function createApp(opts = {}) {
   await initSousRubriques(store, { log });
   const cat = createCatalogue(store);
   const brevo = opts.brevo || createBrevo({ env, store, log });
-  const ia = IA.createIa({ env, ask: opts.iaAsk, log });
+  const ia = IA.createIa({ env, ask: opts.iaAsk, chat: opts.iaChat, log });
   /* règle de Jean-Luc (2026-11-24) : chaque SMS envoyé à un client contient l'adresse du site (Mon entreprise › Site internet),
      ajoutée à la fin s'il n'a pas déjà un lien vers le site ; pas pour les alertes envoyées à l'équipe */
   const lienSms = async () => DIF.lienCourt((await cat.get()).reglages?.entreprise?.site ?? 'magnoliatraiteur.fr');
@@ -2398,6 +2398,66 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').json({ ...STATS.statistiques({ rubriques: rub.map(d => d.data).filter(Boolean), produits: prod.map(d => d.data).filter(Boolean), lieux: li.map(d => d.data).filter(Boolean), devis }), sources, historique: historiqueStats, siennes: !!vis });
   }));
 
+  /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
+  const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log });
+  A.post('/barbara', sameSite, json, wrap(async (req, res) => {
+    try {
+      const b = req.body || {};
+      const r = await BARBARA.repondre(req, { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing });
+      res.set('Cache-Control', 'no-store').json(r);
+    } catch (e) {
+      log.error?.('[barbara]', e.code || '', e.message);
+      res.status(e.code === 'bad' ? 400 : 503).json({ error: e.texte || 'Barbara n’a pas pu répondre. Réessayez dans un instant.' });
+    }
+  }));
+  /* état du site pour Barbara : en ligne ? temps de réponse, mise en ligne, disque, envois, paiement, pages coupées, demandes du site */
+  A.get('/barbara/site', wrap(async (req, res) => {
+    const t0 = Date.now(); let accueil = null;
+    try { const r = await fetch('http://127.0.0.1:' + req.socket.localPort + '/', { headers: { 'x-mg-barbara': '1' } }); accueil = { code: r.status, ok: r.ok, ms: Date.now() - t0 }; } catch (e) { accueil = { ok: false, erreur: e.message }; }
+    const c = await cat.get(), R = c.reglages || {}, dq = DISQUE.alerte(DISQUE.place(uploadDir));
+    const dem = (await store.list('demandes')).map(d => d.data).filter(Boolean), il7 = Date.now() - 7 * 864e5;
+    const duSite = dem.filter(d => Date.parse(d.createdAt || 0) > il7 && !/t[ée]l[ée]phone|ia\)|back/i.test(d.source || ''));
+    const derniere = dem.map(d => d.createdAt).filter(Boolean).sort().pop() || '';
+    const visibles = c.produits.filter(p => p.statut !== 'masque');
+    res.set('Cache-Control', 'no-store').json({
+      adresse: SITE, pageAccueil: accueil, enLigneDepuis: new Date(Date.now() - process.uptime() * 1000).toISOString(), versionDuCode: views.V,
+      indexationGoogle: env.SITE_NOINDEX === '1' ? 'bloquée (site d’essai, noindex)' : 'autorisée',
+      disque: dq ? { librePourcent: dq.pctLibre, libreGo: Math.round(dq.libre / 1e8) / 10, alerte: dq.juste ? 'place presque pleine' : '' } : 'inconnu',
+      baseDeDonnees: store.erreur ? 'ERREUR : ' + String(store.erreur.message || store.erreur).slice(0, 160) : 'ok',
+      emailsEtSms: brevo.live ? 'Brevo branché' : 'Brevo NON branché (aucun e-mail ne part)', ia: ia.actif ? 'ok' : 'clé absente', paiementCarte: PC.actif() ? 'Stripe branché' : 'Stripe non branché',
+      devisAutomatiques: R.devisAuto === false ? 'coupés' : 'activés',
+      pagesDesactivees: PSITE.pagesOff(R), rubriquesMasquees: c.rubriques.filter(r => r.statut === 'masque').map(r => r.nom),
+      catalogue: { produitsEnLigne: visibles.length, sansPrix: visibles.filter(p => p.prixCents == null).length, sansPhoto: visibles.filter(p => !(p.photos || []).length).length },
+      demandes7Jours: { total: dem.filter(d => Date.parse(d.createdAt || 0) > il7).length, parLeSite: duSite.length, derniereRecue: derniere },
+    });
+  }));
+  /* envoi validé par la personne (bouton « Oui, envoie » de la carte de Barbara) : e-mail ou SMS au client, noté dans l'historique */
+  A.post('/barbara/envoyer', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, canal = b.canal === 'sms' ? 'sms' : 'email';
+    const c0 = await store.get('clients/' + s(b.clientId, 80)), c = c0 && { ...c0, id: s(b.clientId, 80) };
+    if (!c) return res.status(404).json({ error: 'Client introuvable.' });
+    if (c.nePasContacter) return res.status(400).json({ error: 'Ce client a demandé à ne plus être contacté.' });
+    const texte = s(b.texte, 5000), R = (await cat.get()).reglages, now = new Date().toISOString();
+    if (!texte) return res.status(400).json({ error: 'Le message est vide.' });
+    const d = b.devisId ? await store.get('devis/' + s(b.devisId, 80)) : null;
+    if (d && !(await voitDoc(req, 'devis', s(b.devisId, 80)))) return res.status(404).json({ error: 'Devis introuvable.' });
+    let x;
+    if (canal === 'sms') { if (!c.tel) return res.status(400).json({ error: 'Pas de téléphone sur la fiche du client.' }); x = await brevo.sendSms({ to: c.tel, demandeId: d?.demandeId, content: texte.slice(0, 320) }); }
+    else {
+      if (!c.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' });
+      const sujet = s(b.sujet, 200) || 'Magnolia Traiteur';
+      x = await brevo.sendEmail({ to: c.email, name: c.nom, demandeId: d?.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: d ? varsRelance(d, c).lien : '' }), text: texte });
+    }
+    if (x?.error) return res.status(502).json({ error: 'L’envoi a échoué : ' + String(x.error).slice(0, 160) });
+    if (d) {
+      await store.set('devis/' + d.id, { ...d, derniereRelance: now, relances: [...(d.relances || []), { at: now, modele: 'Barbara', canal, sujet: canal === 'sms' ? '' : s(b.sujet, 200), texte: texte.slice(0, 3000), par: req.ctx.name }] });
+      if (d.demandeId) await relanceStatut(d.demandeId, req.ctx.name);
+    }
+    const frais = (await store.get('clients/' + c.id)) || c0;
+    await store.set('clients/' + c.id, { ...frais, derniereActivite: now, journal: [...(frais.journal || []), { id: rid(6), at: now, type: 'note', texte: (canal === 'sms' ? '💬 SMS envoyé (Barbara) : ' : '✉ E-mail envoyé (Barbara) : ' + s(b.sujet, 200) + ' — ') + texte.slice(0, 600), par: req.ctx.name || req.ctx.email || '' }] });
+    audit(req.ctx, canal === 'sms' ? 'SMS envoyé par Barbara' : 'e-mail envoyé par Barbara', 'clients/' + c.id, texte.slice(0, 80));
+    res.json({ ok: true, test: !brevo.live });
+  }));
   A.get('/stripe-etat', wrap(async (req, res) => res.json({ actif: PC.actif(), test: /^(sk|rk)_test_/.test(String(env.STRIPE_SECRET_KEY || '').trim()) })));
   /* Pages du site : interrupteur Activée / Désactivée (Jean-Luc, 2026-12-07, server/pages-site.js) */
   const etatPagesSite = async () => {
@@ -2425,7 +2485,7 @@ async function createApp(opts = {}) {
   }));
   A.get('/site', wrap(async (req, res) => { await codeVocal(); res.json((await store.get('site/reglages')) || {}); }));
   /* chaque partie des réglages a son droit : tarifs = « Modifier les prix », coordonnées et banque = « Mon entreprise », alertes = « Gérer l'équipe » */
-  const GARDE_SITE = { vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
+  const GARDE_SITE = { barbara: 'entreprise', vocalCode: 'entreprise', tarifs: 'prix', alertes: 'equipe', devisAuto: 'equipe', devisAutoSms: 'equipe', entreprise: 'entreprise', paiement: 'entreprise', adresse: 'entreprise', telephone: 'entreprise', email: 'entreprise' };
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
   A.put('/site', sameSite, json, wrap(async (req, res) => {
     const before = (await store.get('site/reglages')) || {};
