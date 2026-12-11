@@ -141,7 +141,8 @@
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
       + '<label class="bb-pj" title="Joindre votre liste (fichier Todoist ou capture d’écran)" aria-label="Joindre un fichier ou une capture">📎<input type="file" data-bb-pj accept=".csv,.txt,text/*,image/*" multiple hidden></label>'
-      + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>';
+      + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>'
+      + '<button type="button" class="bb-retour" data-bb-retour>← Revenir au back-office</button>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
     var fil = $('[data-bb-fil]', p); fil.scrollTop = fil.scrollHeight;
     bouton();
@@ -421,6 +422,7 @@
       if (t.matches('[data-bb-eteindre]')) { taire(); arreterMicro(); return api(API + '/moi/barbara', { method: 'POST', body: { actif: false } }).then(function () { B.eteinte = true; B.ouvert = false; B.session = null; ['#bb-bouton', '#bb-pan', '.bb-bonjour'].forEach(function (s0) { var el = $(s0); if (el) el.remove(); }); setTimeout(function () { location.reload(); }, 300); /* le menu montre « Barbara désactivée » */ }).catch(function (e) { B.msgs.push({ role: 'assistant', texte: e.message, erreur: true }); redessiner(); }); }
       if (t.matches('[data-bb-ec]')) { var ec = (t.dataset.bbEc || '').split('|'); return ecOuvrir(ec[0], ec.slice(1).join('|')); }
       if (t.matches('[data-bb-fermer]')) return fermer();
+      if (t.matches('[data-bb-retour]')) { B.reduit = true; taire(); arreterMicro(); if (location.pathname === '/barbara' && !location.hash) location.hash = '#/'; return redessiner(); }
       if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-vider]')) return nouvelle();

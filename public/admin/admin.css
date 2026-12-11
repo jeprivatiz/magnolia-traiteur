@@ -5660,3 +5660,6 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (min-width: 641px) { .bb-tete .bb-qui small { display: none; } }
 @media (max-width: 640px) { .bb-tete { gap: 4px; padding: 8px 6px 8px 8px; } .bb-tete .bb-portrait.moyen { width: 42px; height: 42px; flex: none; } .bb-tete .bb-ico { width: 34px; height: 34px; font-size: .85rem; } }
 @media (max-width: 370px) { .bb-tete .bb-ico { width: 30px; height: 30px; font-size: .78rem; } }
+/* « ← Revenir au back-office » en bas de Barbara (téléphone, appli /barbara) */
+.bb-retour { display: none; }
+@media (max-width: 640px) { .bb-retour { display: block; flex: none; width: 100%; border: 0; border-top: 1px solid #e0d5bc; background: #1d3b2f; color: #f4efe3; font: 600 1rem var(--sans); padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); cursor: pointer; } }
