@@ -4635,7 +4635,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .pp-tag.bon { background: #f3e2b3; color: #6b4e0e; } .pp-tag.tot { background: #1f3b2d; color: #fff; }
 .pp-pmb { display: block; font-size: .85rem; color: #b8913a; }
 .pp-gal figure.pp-fb { border: 2px solid #b8913a; box-shadow: 0 0 0 3px color-mix(in srgb, #b8913a 18%, transparent); }
-.pp-olb { margin-top: 10px !important; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--or) 14%, var(--carte)); }
+.pp-olb { list-style: none; margin-left: -1.2em; margin-block: 6px !important; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--or) 14%, var(--carte)); }
 /* Photo prestation : vérification des photos par l'IA (2026-12-08) */
 .pp-gal figure.pp-hs{outline:3px solid #d9534f;outline-offset:-3px}.pp-gal figure.pp-hs img{opacity:.75}
 .pp-vko{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:#fbe9e6;color:#8a1f17;font-size:13px;line-height:1.35}.pp-gal .pp-vko b{display:inline;font-size:inherit}.pp-vko .btn{display:block;width:100%;margin-top:6px;white-space:normal}
