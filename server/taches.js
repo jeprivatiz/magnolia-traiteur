@@ -1,0 +1,260 @@
+'use strict';
+/*
+ * « ✅ Mes tâches » (Jean-Luc, 2026-12-11 : remplacer Todoist ; « voilà ce que j'ai à faire, tel jour, telle heure,
+ * il faudra que tu me le rappelles au fur et à mesure ») et Google Agenda relié à Barbara (même jour).
+ * - Tâches PERSONNELLES : chaque compte ne voit que les siennes (taches/<id>, champ uid).
+ * - Collage d'un coup (export ou copier-coller de Todoist) : l'IA découpe en tâches avec jour, heure, répétition.
+ * - Rappels : à l'heure dite, SMS au portable du compte (case « Me prévenir par SMS ») ; le back-office ouvert
+ *   affiche aussi le rappel et Barbara le dit.
+ * - Google Agenda : chaque compte colle « l'adresse secrète au format iCal » de son agenda (lecture seule),
+ *   gardée dans _gagenda/<uid> (jamais montrée en entier ensuite) ; lue au plus toutes les 5 minutes.
+ */
+const { rid } = require('./util');
+
+const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
+const jourParis = (ms = Date.now()) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+const heureParis = (ms = Date.now()) => new Date(ms).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+/* heure de Paris → instant */
+function parisMs(date, heure = '09:00') {
+  const [y, m, d] = date.split('-').map(Number), [h, mi] = String(heure || '09:00').split(':').map(Number), g = Date.UTC(y, m - 1, d, h || 0, mi || 0);
+  const vu = tz => new Date(new Date(g).toLocaleString('en-US', { timeZone: tz }));
+  return g - (vu('Europe/Paris') - vu('UTC'));
+}
+const ajoutJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const REPETE = ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'];
+function suivante(date, repete) {
+  if (repete === 'jour') return ajoutJours(date, 1);
+  if (repete === 'jours-ouvres') { let j = ajoutJours(date, 1); while ([0, 6].includes(new Date(j + 'T12:00:00Z').getUTCDay())) j = ajoutJours(j, 1); return j; }
+  if (repete === 'semaine') return ajoutJours(date, 7);
+  if (repete === 'mois') { const d = new Date(date + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10); }
+  if (repete === 'an') { const d = new Date(date + 'T12:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() + 1); return d.toISOString().slice(0, 10); }
+  return '';
+}
+
+function propre(b = {}, avant = {}) {
+  const t = { ...avant };
+  if ('titre' in b) t.titre = str(b.titre, 300);
+  if ('note' in b) t.note = str(b.note, 2000);
+  if ('date' in b) t.date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '';
+  if ('heure' in b) t.heure = /^\d{1,2}:\d{2}$/.test(b.heure || '') ? String(b.heure).padStart(5, '0') : '';
+  if ('repete' in b) t.repete = REPETE.includes(b.repete) ? b.repete : '';
+  if ('priorite' in b) t.priorite = [1, 2, 3, 4].includes(+b.priorite) ? +b.priorite : 4;
+  if ('projet' in b) t.projet = str(b.projet, 80);
+  if ('sms' in b) t.sms = b.sms !== false;
+  if (!t.date) t.heure = '';
+  return t;
+}
+
+/* ---------- Google Agenda (iCal) : lecture simple, avec les répétitions courantes ---------- */
+function deplier(txt) { return String(txt || '').replace(/\r?\n[ \t]/g, ''); }
+const icsTexte = v => String(v || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+/* DTSTART;TZID=Europe/Paris:20261211T090000 | DTSTART:20261211T080000Z | DTSTART;VALUE=DATE:20261211 → { ms, jour, heure, journee } */
+function icsInstant(param, val, tzDefaut = 'Europe/Paris') {
+  const v = String(val || '').trim();
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(v);
+  if (!m) return null;
+  const date = `${m[1]}-${m[2]}-${m[3]}`;
+  if (!m[4]) return { ms: parisMs(date, '00:00'), jour: date, heure: '', journee: true };
+  let ms;
+  if (m[7]) ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  else {
+    const tz = (/TZID=([^;:]+)/.exec(param || '') || [])[1] || tzDefaut;
+    const g = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    try { const vu = z => new Date(new Date(g).toLocaleString('en-US', { timeZone: z })); ms = g - (vu(tz) - vu('UTC')); } catch { ms = parisMs(date, `${m[4]}:${m[5]}`); }
+  }
+  return { ms, jour: jourParis(ms), heure: heureParis(ms), journee: false };
+}
+const JOURS_RR = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+/* événements entre deux jours (AAAA-MM-JJ, inclus) */
+function lireIcs(txt, du, au) {
+  const lignes = deplier(txt).split(/\r?\n/);
+  const evts = [], annules = new Map();
+  let cur = null;
+  for (const l of lignes) {
+    if (l === 'BEGIN:VEVENT') { cur = { ex: [] }; continue; }
+    if (l === 'END:VEVENT') { if (cur) evts.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    const i = l.indexOf(':'); if (i < 0) continue;
+    const tete = l.slice(0, i), val = l.slice(i + 1), nom = tete.split(';')[0].toUpperCase();
+    if (nom === 'DTSTART') cur.debut = icsInstant(tete, val);
+    else if (nom === 'DTEND') cur.fin = icsInstant(tete, val);
+    else if (nom === 'SUMMARY') cur.titre = icsTexte(val);
+    else if (nom === 'LOCATION') cur.lieu = icsTexte(val);
+    else if (nom === 'DESCRIPTION') cur.detail = icsTexte(val).slice(0, 300);
+    else if (nom === 'RRULE') cur.rrule = Object.fromEntries(val.split(';').map(x => x.split('=')));
+    else if (nom === 'EXDATE') val.split(',').forEach(x => { const t = icsInstant(tete, x); if (t) cur.ex.push(t.jour); });
+    else if (nom === 'UID') cur.uid = val;
+    else if (nom === 'RECURRENCE-ID') cur.recId = icsInstant(tete, val);
+    else if (nom === 'STATUS') cur.statut = val.toUpperCase();
+  }
+  /* occurrences modifiées à part (RECURRENCE-ID) : remplacent celle du jour d'origine */
+  for (const e of evts) if (e.recId && e.uid) annules.set(e.uid + '|' + e.recId.jour, true);
+  const sortie = [];
+  const pousse = (e, jour, debutMs) => {
+    if (jour < du || jour > au || e.statut === 'CANCELLED') return;
+    const duree = e.fin && e.debut ? e.fin.ms - e.debut.ms : 0;
+    sortie.push({ jour, heure: e.debut.journee ? '' : heureParis(debutMs), fin: e.debut.journee || !duree ? '' : heureParis(debutMs + duree), titre: e.titre || '(sans titre)', lieu: e.lieu || '', detail: e.detail || '', journee: !!e.debut.journee });
+  };
+  for (const e of evts) {
+    if (!e.debut) continue;
+    if (!e.rrule || e.recId) { pousse(e, e.debut.jour, e.debut.ms); continue; }
+    const r = e.rrule, freq = r.FREQ, inter = Math.max(1, +r.INTERVAL || 1), jusqua = r.UNTIL ? icsInstant('', r.UNTIL)?.jour : null, max = +r.COUNT || 0;
+    const jours = r.BYDAY ? r.BYDAY.split(',').map(x => JOURS_RR[x.slice(-2)]).filter(x => x != null) : null;
+    let n = 0, j = e.debut.jour;
+    const h = e.debut.journee ? null : heureParis(e.debut.ms);
+    for (let pas = 0; pas < 3000; pas++) {
+      if (j > au || (jusqua && j > jusqua) || (max && n >= max)) break;
+      const dow = new Date(j + 'T12:00:00Z').getUTCDay();
+      let ok;
+      if (freq === 'DAILY') ok = Math.round((Date.parse(j) - Date.parse(e.debut.jour)) / 864e5) % inter === 0;
+      else if (freq === 'WEEKLY') { const sem = Math.floor((Date.parse(j) - Date.parse(e.debut.jour) + ((new Date(e.debut.jour + 'T12:00:00Z').getUTCDay() + 6) % 7) * 864e5) / (7 * 864e5)); ok = (jours ? jours.includes(dow) : dow === new Date(e.debut.jour + 'T12:00:00Z').getUTCDay()) && sem % inter === 0; }
+      else if (freq === 'MONTHLY') { const a = new Date(e.debut.jour + 'T12:00:00Z'), b = new Date(j + 'T12:00:00Z'); ok = b.getUTCDate() === a.getUTCDate() && ((b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth()) % inter === 0; }
+      else if (freq === 'YEARLY') ok = j.slice(5) === e.debut.jour.slice(5) && (+j.slice(0, 4) - +e.debut.jour.slice(0, 4)) % inter === 0;
+      else { pousse(e, e.debut.jour, e.debut.ms); break; }
+      if (ok) {
+        n++;
+        if (!e.ex.includes(j) && !annules.has(e.uid + '|' + j)) pousse(e, j, h ? parisMs(j, h) : parisMs(j, '00:00'));
+      }
+      j = ajoutJours(j, 1);
+    }
+  }
+  return sortie.sort((a, b) => (a.jour + (a.heure || '00:00')).localeCompare(b.jour + (b.heure || '00:00')));
+}
+
+function promptImport(texte, aujourdhui) {
+  return `Voici la liste de tâches d'un chef d'entreprise (traiteur), copiée depuis son application Todoist ou écrite en vrac. Aujourd'hui : ${aujourdhui} (heure de Paris).
+Découpe-la en tâches. Pour chacune : "titre" (court, clair, sans la date), "date" AAAA-MM-JJ si un jour est donné ou compréhensible (« demain », « lundi », « 15 déc. » → la prochaine occurrence ; « aujourd'hui » → ${aujourdhui}), sinon "", "heure" HH:MM si une heure est donnée, sinon "", "repete" : "jour" (tous les jours), "jours-ouvres" (du lundi au vendredi), "semaine", "mois", "an" ou "", "priorite" 1 (urgente, p1) à 4 (normale), "projet" (rubrique ou projet Todoist s'il y en a, sinon ""), "note" (précisions utiles, sinon "").
+Ignore les lignes qui ne sont pas des tâches (titres de l'application, dates seules, compteurs). N'invente rien.
+Réponds UNIQUEMENT avec un tableau JSON : [{"titre":"","date":"","heure":"","repete":"","priorite":4,"projet":"","note":""}] (300 tâches maximum).
+
+Liste :
+"""${String(texte).slice(0, 60000)}"""`;
+}
+
+function createTaches({ store, ia, iaJson, brevo, log = console }) {
+  const mes = async uid => (await store.list('taches')).map(d => d.data).filter(t => t && t.uid === uid && !t.efface);
+  const cacheG = new Map(); /* uid → { at, txt } */
+
+  async function google(uid, du, au) {
+    const g = await store.get('_gagenda/' + uid);
+    if (!g?.url) return { relie: false, evenements: [] };
+    let c = cacheG.get(uid);
+    if (!c || Date.now() - c.at > 5 * 6e4 || c.url !== g.url) {
+      try {
+        const r = await fetch(g.url.replace(/^webcal:/i, 'https:'), { headers: { 'user-agent': 'MagnoliaBackOffice/1.0' }, signal: AbortSignal.timeout(15000) });
+        if (!r.ok) throw new Error('Google répond ' + r.status);
+        const txt = await r.text();
+        if (!/BEGIN:VCALENDAR/.test(txt)) throw new Error('ce n’est pas une adresse iCal');
+        c = { at: Date.now(), txt, url: g.url };
+        cacheG.set(uid, c);
+      } catch (e) {
+        log.warn?.('[google agenda]', e.message);
+        if (!c) return { relie: true, erreur: 'Google Agenda ne répond pas (' + e.message + ').', evenements: [] };
+      }
+    }
+    return { relie: true, evenements: lireIcs(c.txt, du, au).slice(0, 300) };
+  }
+
+  function routes(A, { sameSite, json, wrap }) {
+    A.get('/taches', wrap(async (req, res) => {
+      const l = await mes(req.ctx.uid);
+      const g = await store.get('_gagenda/' + req.ctx.uid);
+      const u = await store.get('_users/' + req.ctx.uid);
+      res.set('Cache-Control', 'no-store').json({ taches: l.sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
+    }));
+    A.post('/taches', sameSite, json, wrap(async (req, res) => {
+      const b = req.body || {};
+      const liste = Array.isArray(b.taches) ? b.taches.slice(0, 400) : [b];
+      const regl = await store.get('_tachesReglages/' + req.ctx.uid);
+      const crees = [];
+      for (const x of liste) {
+        const t = propre({ priorite: 4, sms: regl?.sms !== false, ...x });
+        if (!t.titre) continue;
+        Object.assign(t, { id: 't_' + rid(8), uid: req.ctx.uid, fait: false, createdAt: new Date().toISOString(), par: req.body?.par === 'barbara' ? 'Barbara' : '' });
+        await store.set('taches/' + t.id, t);
+        crees.push(t);
+      }
+      if (!crees.length) return res.status(400).json({ error: 'Écrivez d’abord la tâche.' });
+      res.json({ ok: true, n: crees.length, taches: crees });
+    }));
+    A.put('/taches/:id', sameSite, json, wrap(async (req, res) => {
+      const t = await store.get('taches/' + req.params.id);
+      if (!t || t.uid !== req.ctx.uid) return res.status(404).json({ error: 'Tâche introuvable.' });
+      const n = propre(req.body || {}, t);
+      if (n.date !== t.date || n.heure !== t.heure) delete n.rappele;
+      await store.set('taches/' + t.id, { ...n, updatedAt: new Date().toISOString() });
+      res.json({ ok: true, tache: n });
+    }));
+    /* cocher « fait » : une tâche qui se répète passe à sa prochaine date */
+    A.post('/taches/:id/fait', sameSite, json, wrap(async (req, res) => {
+      const t = await store.get('taches/' + req.params.id);
+      if (!t || t.uid !== req.ctx.uid) return res.status(404).json({ error: 'Tâche introuvable.' });
+      const fait = req.body?.fait !== false;
+      let n;
+      if (fait && t.repete && t.date) { let d = suivante(t.date, t.repete); while (d && d < jourParis()) d = suivante(d, t.repete); n = { ...t, date: d, rappele: undefined, derniereFois: new Date().toISOString() }; }
+      else n = { ...t, fait, faitLe: fait ? new Date().toISOString() : null };
+      await store.set('taches/' + t.id, n);
+      res.json({ ok: true, tache: n });
+    }));
+    A.post('/taches/:id/effacer', sameSite, json, wrap(async (req, res) => {
+      const t = await store.get('taches/' + req.params.id);
+      if (!t || t.uid !== req.ctx.uid) return res.status(404).json({ error: 'Tâche introuvable.' });
+      await store.set('taches/' + t.id, { ...t, efface: new Date().toISOString() });
+      res.json({ ok: true });
+    }));
+    A.post('/taches/reglages', sameSite, json, wrap(async (req, res) => {
+      await store.set('_tachesReglages/' + req.ctx.uid, { sms: req.body?.sms !== false });
+      res.json({ ok: true });
+    }));
+    /* collage de Todoist : l'IA découpe, rien n'est enregistré (la personne coche puis ajoute) */
+    A.post('/taches/import', sameSite, json, wrap(async (req, res) => {
+      const texte = String(req.body?.texte || '').slice(0, 60000).trim();
+      if (texte.length < 3) return res.status(400).json({ error: 'Collez d’abord vos tâches.' });
+      try {
+        const r = iaJson(await ia.demander(promptImport(texte, jourParis()), { effort: 'low', maxTokens: 16000, usage: 'Mes tâches (import Todoist)' }));
+        res.json({ taches: (Array.isArray(r) ? r : r?.taches || []).map(x => propre({ priorite: 4, ...x })).filter(t => t.titre).slice(0, 300) });
+      } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas pu lire la liste.' }); }
+    }));
+    /* rappels pour l'écran ouvert : tâches arrivées à leur heure */
+    A.get('/taches/maintenant', wrap(async (req, res) => {
+      const now = Date.now();
+      res.set('Cache-Control', 'no-store').json({ dues: (await mes(req.ctx.uid)).filter(t => !t.fait && t.date && t.heure && parisMs(t.date, t.heure) <= now && now - parisMs(t.date, t.heure) < 6 * 36e5).map(t => ({ id: t.id, titre: t.titre, date: t.date, heure: t.heure })) });
+    }));
+    /* Google Agenda */
+    A.post('/taches/google', sameSite, json, wrap(async (req, res) => {
+      const url = str(req.body?.url, 1000);
+      if (!url) { await store.set('_gagenda/' + req.ctx.uid, { url: '', at: new Date().toISOString() }); cacheG.delete(req.ctx.uid); return res.json({ ok: true, relie: false }); }
+      if (!/^(https|webcal):\/\/(calendar\.google\.com|www\.google\.com)\/calendar\/ical\/[^\s]+\.ics$/i.test(url)) return res.status(400).json({ error: 'Collez l’« adresse secrète au format iCal » (elle commence par https://calendar.google.com/calendar/ical/ et finit par .ics).' });
+      await store.set('_gagenda/' + req.ctx.uid, { url, at: new Date().toISOString() });
+      cacheG.delete(req.ctx.uid);
+      const auj = jourParis(), g = await google(req.ctx.uid, auj, ajoutJours(auj, 7));
+      res.json({ ok: true, relie: true, erreur: g.erreur || '', evenements: g.evenements.length });
+    }));
+    A.get('/taches/google', wrap(async (req, res) => {
+      const du = /^\d{4}-\d{2}-\d{2}$/.test(req.query.du || '') ? req.query.du : jourParis();
+      const au = /^\d{4}-\d{2}-\d{2}$/.test(req.query.au || '') ? req.query.au : ajoutJours(du, 7);
+      res.set('Cache-Control', 'no-store').json(await google(req.ctx.uid, du, au > ajoutJours(du, 62) ? ajoutJours(du, 62) : au));
+    }));
+  }
+
+  /* SMS à l'heure de la tâche, au portable du compte (case « Me prévenir par SMS ») */
+  async function tour(now = Date.now()) {
+    let n = 0;
+    for (const { data: t } of await store.list('taches')) {
+      if (!t || t.fait || t.efface || !t.date || !t.heure || t.rappele === t.date + ' ' + t.heure) continue;
+      const ms = parisMs(t.date, t.heure);
+      if (ms > now || now - ms > 2 * 36e5) continue;
+      await store.set('taches/' + t.id, { ...t, rappele: t.date + ' ' + t.heure });
+      if (t.sms === false) continue;
+      const u = await store.get('_users/' + t.uid);
+      if (!u?.portable || u.disabled) continue;
+      try { await brevo.sendSms({ to: u.portable, content: `Rappel Magnolia (${t.heure.replace(':', 'h')}) : ${t.titre.slice(0, 120)}`, lien: false }); n++; }
+      catch (e) { log.error?.('[tâches] SMS', e.message); }
+    }
+    return n;
+  }
+
+  return { routes, tour, mes, google, lireIcs, parisMs, jourParis };
+}
+
+module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs };

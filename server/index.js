@@ -2405,6 +2405,11 @@ async function createApp(opts = {}) {
     res.set('Cache-Control', 'no-store').json({ ...STATS.statistiques({ rubriques: rub.map(d => d.data).filter(Boolean), produits: prod.map(d => d.data).filter(Boolean), lieux: li.map(d => d.data).filter(Boolean), devis }), sources, historique: historiqueStats, siennes: !!vis });
   }));
 
+  /* ---------- « Mes tâches » + Google Agenda (Jean-Luc, 2026-12-11, server/taches.js) ---------- */
+  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log });
+  TACHES.routes(A, { sameSite, json, wrap });
+  app.locals.taches = TACHES;
+
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
   const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log });
   A.post('/barbara', sameSite, json, wrap(async (req, res) => {
@@ -7801,6 +7806,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setTimeout(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 60e3).unref();
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
+    setInterval(() => TACHES.tour().catch(e => log.error?.('[rappel tâches]', e)), 6e4).unref();
     /* espace disque surveillé toutes les 30 min : équipe prévenue avant que le volume soit plein (2026-12-10) */
     const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();

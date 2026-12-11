@@ -38,6 +38,9 @@ const OUTILS = [
   { name: 'proposer_etape', description: 'Propose de changer l’étape d’une opportunité dans le Suivi client. etape : demande (nouvelle), devis_envoye, relance, discussion, accord (accord du client), reserve (réservé, acompte reçu), refuse, termine. Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, etape: { type: 'string', enum: ['demande', 'devis_envoye', 'relance', 'discussion', 'accord', 'reserve', 'refuse', 'termine'] } }, required: ['demandeId', 'etape'] } },
   { name: 'proposer_attribution', description: 'Propose d’attribuer une opportunité à un commercial (son nom exact, ou « moi » pour la personne connectée). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, commercial: { type: 'string' } }, required: ['demandeId', 'commercial'] } },
   { name: 'proposer_fiche_client', description: 'Propose de CRÉER une fiche client (sans clientId) ou de METTRE À JOUR une fiche (avec clientId) : seulement les champs donnés changent. Jamais d’effacement. Rien n’est enregistré sans le oui. Cherche d’abord avec chercher_client pour éviter un doublon.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, prenom: { type: 'string' }, nom: { type: 'string' }, societe: { type: 'string' }, fonction: { type: 'string' }, email: { type: 'string' }, tel: { type: 'string' }, adresse: { type: 'string' }, cp: { type: 'string' }, ville: { type: 'string' }, naissance: { type: 'string', description: 'AAAA-MM-JJ' }, remarque: { type: 'string', description: 'ajoutée à la remarque interne' } } } },
+  { name: 'mes_taches', description: 'Tâches personnelles de la personne connectée (sa liste « Mes tâches », qui remplace Todoist) : en retard, du jour, à venir, sans date. Chaque tâche a un identifiant.', input_schema: { type: 'object', properties: { quoi: { type: 'string', enum: ['aujourdhui', 'semaine', 'toutes'] } } } },
+  { name: 'proposer_tache', description: 'Propose d’AJOUTER une tâche (ou un rappel) à « Mes tâches » : titre, date AAAA-MM-JJ et heure HH:MM si données (rappel par SMS à l’heure dite), repete : jour, jours-ouvres, semaine, mois, an ou vide. Rien n’est ajouté sans le oui.', input_schema: { type: 'object', properties: { titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, repete: { type: 'string', enum: ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'] }, note: { type: 'string' } }, required: ['titre'] } },
+  { name: 'proposer_tache_faite', description: 'Propose de cocher une tâche comme faite (identifiant donné par mes_taches). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'retenir', description: 'Note dans le carnet personnel de la personne connectée quelque chose qu’elle te demande de retenir sur elle, sa famille, ses habitudes ou ses préférences (« retiens que… », « souviens-toi que… »). Écris une phrase complète et datée si besoin (date exacte, pas « samedi prochain »). Ce carnet est privé : seule cette personne le voit.', input_schema: { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] } },
   { name: 'proposer_note', description: 'Prépare une note à ajouter dans l’historique d’un client (compte rendu, rappel). Rien n’est enregistré sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
 ];
@@ -95,6 +98,7 @@ FIABILITÉ ABSOLUE : n’invente jamais un rendez-vous, un montant, un statut, u
 
 BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou première ouverture de la journée) : commence TOUJOURS par « Bonjour ${prenomDe(qui.nom)}, vous allez bien ? » puis 4 temps courts :
 1. Agenda du jour : d’abord SES rendez-vous (ceux où ${qui.nom || 'la personne'} est indiqué(e) comme commercial, ou sans commercial), puis le reste de l’équipe s’il y en a ; horaires, clients, points de vigilance.
+1 bis. Ses tâches (« Mes tâches ») en retard et du jour, avec l’heure, et les rendez-vous de son Google Agenda personnel s’il est relié (mesTaches, monGoogleAgenda).
 2. Commercial et CRM, avec les chiffres exacts du Suivi client : nombre d’opportunités en attente, nombre EN ROUGE (délai dépassé) en citant leurs noms, devis à envoyer, nouvelles demandes à traiter, clients qui veulent être rappelés, devis à relancer, dossiers en discussion, chiffre signé du mois.
 3. Site internet : état général, alertes.
 4. Priorités : les 2 ou 3 actions à lancer en premier.
@@ -102,6 +106,14 @@ Puis propose d’approfondir.
 
 ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien. Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
 ${memo ? `\nCE QUE ${(qui.nom || 'LA PERSONNE').toUpperCase()} T’A CONFIÉ (son carnet personnel, privé ; il parle de lui, de sa famille, de ses proches, de ses préférences) :\n"""${memo}"""\nQuand on te demande qui est quelqu’un, regarde d’abord ce carnet (ex. un membre de sa famille), puis les clients. Parles-en avec chaleur et naturel ; rapporte les dates à aujourd’hui (« samedi », « la semaine prochaine »).\n` : ''}${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
+}
+
+/* tâches personnelles : en retard, du jour, à venir */
+function resumeTaches(tch, auj, quoi = 'semaine') {
+  const l = (tch?.taches || []).filter(t => !t.fait);
+  const f = t => ({ id: t.id, titre: t.titre, date: t.date || '', heure: t.heure || '', repete: t.repete || '', priorite: t.priorite || 4, note: str(t.note, 160) });
+  const fin = quoi === 'aujourdhui' ? auj : quoi === 'toutes' ? '9999-12-31' : ici(Date.parse(auj + 'T12:00:00Z') + 7 * 864e5);
+  return { enRetard: l.filter(t => t.date && t.date < auj).map(f).slice(0, 30), aujourdhui: l.filter(t => t.date === auj).map(f), aVenir: l.filter(t => t.date > auj && t.date <= fin).map(f).slice(0, 40), sansDate: quoi === 'aujourdhui' ? l.filter(t => !t.date).length : l.filter(t => !t.date).map(f).slice(0, 30) };
 }
 
 /* ---------- résumés compacts des réponses de l'API (moins de mots = plus rapide et moins cher) ---------- */
@@ -138,7 +150,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
     switch (nom) {
       case 'point_du_jour': {
         const auj = ici(Date.now()), fin = ici(Date.now() + 7 * 864e5);
-        const [s, ag, rap, site, { dem, dv }] = await Promise.all([get('/stats'), get('/actions/agenda').catch(() => null), get('/actions/rappels').catch(() => []), get('/barbara/site').catch(e => ({ erreur: e.message })), tous()]);
+        const [s, ag, rap, site, { dem, dv }, tch, gg] = await Promise.all([get('/stats'), get('/actions/agenda').catch(() => null), get('/actions/rappels').catch(() => []), get('/barbara/site').catch(e => ({ erreur: e.message })), tous(), get('/taches').catch(() => null), get('/taches/google?du=' + auj + '&au=' + fin).catch(() => null)]);
         const devisDe = devisDeF(dv);
         const aTraiter = dem.filter(d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
         aTraiter.forEach(d => vu('demande', d.id, d.contact?.nom || d.ref));
@@ -160,7 +172,28 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
           prochainsEvenements: (s.prochains || []).map(p => ({ ...p, montant: euros(p.montantCents), montantCents: undefined })),
           anniversairesClients14Jours: (s.anniversaires || []).slice(0, 6),
           site,
+          mesTaches: tch ? resumeTaches(tch, auj) : 'indisponible',
+          monGoogleAgenda: gg?.relie ? (gg.erreur || gg.evenements.slice(0, 40)) : 'pas relié (la personne peut le relier dans Mes tâches)',
         };
+      }
+      case 'mes_taches': {
+        const tch = await get('/taches'), auj = ici(Date.now());
+        const r = resumeTaches(tch, auj, input.quoi || 'semaine');
+        return r;
+      }
+      case 'proposer_tache': {
+        const titre = str(input.titre, 300);
+        if (!titre) return { erreur: 'Titre manquant.' };
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : '', heure = date && /^\d{1,2}:\d{2}$/.test(input.heure || '') ? String(input.heure).padStart(5, '0') : '';
+        actions.propositions.push({ type: 'tache', id: 'p' + Math.random().toString(36).slice(2, 9), titre, date, heure, repete: ['jour', 'jours-ouvres', 'semaine', 'mois', 'an'].includes(input.repete) ? input.repete : '', note: str(input.note, 600) });
+        return { ok: true, info: 'Carte affichée, en attente du oui.' };
+      }
+      case 'proposer_tache_faite': {
+        const tch = await get('/taches');
+        const t = (tch.taches || []).find(x => x.id === str(input.id, 40));
+        if (!t) return { erreur: 'Tâche introuvable.' };
+        actions.propositions.push({ type: 'tache_faite', id: 'p' + Math.random().toString(36).slice(2, 9), tacheId: t.id, titre: t.titre, repete: t.repete || '' });
+        return { ok: true, info: 'Carte affichée, en attente du oui.' };
       }
       case 'chercher_client': {
         const q = str(input.texte, 80);
@@ -183,10 +216,11 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
       }
       case 'agenda': {
         const du = /^\d{4}-\d{2}-\d{2}$/.test(input.du) ? input.du : ici(Date.now()), au = /^\d{4}-\d{2}-\d{2}$/.test(input.au) ? input.au : du;
-        const ag = await get('/actions/agenda');
+        const [ag, gg] = await Promise.all([get('/actions/agenda'), get('/taches/google?du=' + du + '&au=' + au).catch(() => null)]);
         const l = ag.filter(x => x.date >= du && x.date <= au).slice(0, 60);
+        const perso = gg?.relie ? (gg.evenements || []).map(e => ({ date: e.jour, heure: e.heure, fin: e.fin, type: 'Google Agenda (personnel)', titre: e.titre, lieu: e.lieu })) : [];
         l.forEach(x => vu('client', x.clientId, x.clientNom));
-        return l.map(x => ({ date: x.date, heure: x.heure || '', type: typeAg(x), titre: x.clientNom ? x.clientNom : x.titre, detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', duree: x.duree || '', fait: !!x.fait, clientId: x.clientId || '' }));
+        return [...l.map(x => ({ date: x.date, heure: x.heure || '', type: typeAg(x), titre: x.clientNom ? x.clientNom : x.titre, detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', duree: x.duree || '', fait: !!x.fait, clientId: x.clientId || '' })), ...perso].sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
       }
       case 'demandes': {
         const { dem, dv } = await tous(), devisDe = devisDeF(dv), f = input.filtre || 'en_cours', q = net(input.texte);
