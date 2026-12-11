@@ -6677,11 +6677,15 @@
   /* genre d'une ligne du Planning, lu dans son titre comme dans Teamleader (Jean-Luc, 2026-12-11) :
      « **REGI + 3 SERV //CLIENT// … » = prestation avec personnel ; « *LIV 10H //CLIENT// … » = livraison seule ; « CC / C&C » = retrait (click & collect) ; Tâche = logistique */
   const GENRES_PL = [['prestation', '🍽 Prestations'], ['livraison', '🚚 Livraisons seules'], ['retrait', '🛍 Retraits (click & collect)'], ['tache', '✓ Tâches (livraisons, récups, prépas…)']];
+  /* classement lu dans le titre, comme Jean-Luc les écrit dans Teamleader (2026-12-11) : RECUP / CC = retrait, LIV = livraison, RECEPT° = prestation ;
+     les « Rendez-vous » Teamleader avec équipe (SERV, REGI, BAR, DJ…) = prestation ; le reste des tâches (PREPA, COM, CONGES…) = tâche */
   const genrePlanning = x => {
+    const t = String(x.motif || x.titre || '').split('\n')[0].replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, ''), avant = t.split('//')[0];
+    const equipe = /SERV|REGI|RGI\b|BAR\b|CHEF|CUISTO|DJ|ANIM/i.test(avant);
+    if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t) || /\bRECU[PO]S?\b/i.test(avant)) return 'retrait';
+    if (/\bLIV\b/i.test(avant) && !equipe) return 'livraison';
+    if (/\bRECEPT/i.test(avant)) return 'prestation';
     if (/t[âa]che/i.test(x.typeImport || '')) return 'tache';
-    const t = String(x.motif || x.titre || '').split('\n')[0].replace(/^\d{1,2}:\d{2} · /, ''), avant = t.split('//')[0];
-    if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t)) return 'retrait';
-    if (/\bLIV\b/i.test(avant) && !/SERV|REGI|BAR\b|CHEF|CUISTO|DJ|ANIM/i.test(avant)) return 'livraison';
     return 'prestation';
   };
   const plCrit = () => { try { return JSON.parse(mem.get('mg_plcrit') || '{}') || {}; } catch { return {}; } };
@@ -6758,7 +6762,7 @@
     const cadre = rdvId ? (rv ? (() => {
       const tPur = String(rv.titre || '').replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, ''), l1 = String(rv.motif || '').split('\n')[0];
       const titre = rv.clientNom || (estPlanning(rv) && l1 ? l1 : tPur), notes = rv.clientNom ? rv.motif || '' : String(rv.motif || '').split('\n').slice(l1 === titre ? 1 : 0).join('\n').trim();
-      const eye = estPlanning(rv) ? { prestation: '🍽 Prestation', livraison: '🚚 Livraison seule', retrait: '🛍 Retrait (click & collect)', tache: '✓ Tâche' }[genrePlanning(rv)] + ' · Planning des prestations' : { visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous');
+      const eye = estPlanning(rv) ? { prestation: '🍽 Prestation', livraison: '🚚 Livraison seule', retrait: '🛍 Retrait / récupération', tache: '✓ Tâche' }[genrePlanning(rv)] + ' · Planning des prestations' : { visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous');
       return `<div class="ag-fond" data-agferme></div><section class="box hl ag-rdv ag-pop" id="ag-rdv" data-agrdv="${esc(rv.id)}" role="dialog" aria-modal="true"><div class="ag-rdv-h"><div><p class="aq-eye">${esc(eye)}</p><h2>${esc(titre)}</h2>
         <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' · ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.heureFin ? ' → ' + esc(rv.heureFin.replace(':', ' h ')) : rv.duree ? ' · ' + rv.duree + ' min' : ''}</p></div><a class="x" href="${AG}${esc(id || '')}" data-agferme aria-label="Fermer">×</a></div>
         <div class="ag-pop-corps">${notes ? `<p class="ag-notes">${esc(notes)}</p>` : ''}${rv.lieu ? `<p>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rv.lieu)}" target="_blank" rel="noopener">${esc(rv.lieu)}</a></p>` : ''}${(rv.participants || []).length ? `<p class="muted sm">Équipe (${esc(rv.source || 'import')}) : ${esc(rv.participants.join(', '))}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : estPlanning(rv) ? '<p class="muted sm">Visible par toute l’équipe.</p>' : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div>
