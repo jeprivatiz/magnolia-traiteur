@@ -93,7 +93,9 @@ const PHOTO_GRAND_COCKTAIL = 'https://images.pexels.com/photos/36933442/pexels-p
 /* photos choisies pour la brochure seulement (Jean-Luc, 2026-11-28 : un burger, pas des frites, pour le stand à burgers) */
 /* Jean-Luc 2026-12-11 : ses photos pour la brochure (brochure seulement) : ardoise de canapés pour le Grand Cocktail,
    plateau de verrines tenu par un serveur ganté pour le Cocktail Premium (au lieu de la découpe du saumon, déjà en vignette en bas) */
-const PHOTO_BROCHURE = { 'grand-cocktail-magnolia': '/site/c/brochure/grand-cocktail-ardoise-canapes.webp', 'cocktail-premium-magnolia': '/site/c/brochure/cocktail-premium-verrines.webp', 'accueil-cafe-ou-petit-dejeuner-de-base': 'https://images.pexels.com/photos/27846221/pexels-photo-27846221.jpeg?auto=compress&cs=tinysrgb&w=1600' /* sa photo du site = celle du classique dans la brochure : une autre photo de petit-déjeuner du site (2026-12-10) */, 'pause-cafe': '/site/c/brochure/pdj-pause-cafe.webp', 'petit-dejeuner-classique': '/site/c/brochure/pdj-classique-buffet.webp' /* photo Magnolia : mini viennoiseries, jus d'orange et de pomme, café, thé (Jean-Luc, 2026-11-28) */, 'petit-dejeuner-luxe': '/site/c/brochure/pdj-table-luxe.webp', 'stand-a-burgers': '/site/c/page19-burger-poster.jpg.webp', 'bar-a-pates': '/site/c/bar-a-pates-chef.webp', 'chef-sushi-a-domicile': '/site/c/sushiman-mains.webp' };
+const PHOTO_BROCHURE = { 'grand-cocktail-magnolia': '/site/c/brochure/grand-cocktail-ardoise-canapes.webp', 'cocktail-premium-magnolia': '/site/c/brochure/cocktail-premium-verrines.webp', 'accueil-cafe-ou-petit-dejeuner-de-base': 'https://images.pexels.com/photos/27846221/pexels-photo-27846221.jpeg?auto=compress&cs=tinysrgb&w=2400' /* sa photo du site = celle du classique dans la brochure : une autre photo de petit-déjeuner du site (2026-12-10) */, 'pause-cafe': '/site/c/brochure/pdj-pause-cafe.webp', 'petit-dejeuner-classique': '/site/c/brochure/pdj-classique-buffet.webp' /* photo Magnolia : mini viennoiseries, jus d'orange et de pomme, café, thé (Jean-Luc, 2026-11-28) */, 'petit-dejeuner-luxe': '/site/c/brochure/pdj-table-luxe.webp', 'stand-a-burgers': '/site/c/page19-burger-poster.jpg.webp', 'bar-a-pates': '/site/c/bar-a-pates-chef.webp', 'chef-sushi-a-domicile': '/site/c/sushiman-mains.webp',
+  /* Vistaprint (2026-12-11) : photos trop petites pour l'impression (< 150 ppp) remplacées par de vraies photos Pexels en grand format (licence Pexels) */
+  'petit-cocktail-aperitif': px(34034720) /* amuse-bouches en brochettes sur présentoirs blancs */, 'cocktail-corporate-magnolia': px(31970818) /* buffet de réception, nappes blanches */, 'buffet-des-traditions': px(28976231) /* charcuteries et fromages sur buffet en bois */ };
 const photoDe = x => {
   if (x && PHOTO_BROCHURE[x.slug]) return PHOTO_BROCHURE[x.slug];
   const ph = (x && x.photos) || [];
@@ -273,7 +275,8 @@ const MONDE = [
       ['Accompagnements', 'Riz cantonais · Nouilles sautées aux légumes · Riz sauté aux légumes.'],
       ['Et toute notre carte', 'Potages, raviolis, plats et desserts : plus de cent spécialités chinoises se commandent aussi à l’unité.'],
       ['Livraison ou pack traiteur', 'Livré en barquettes isothermes avec conseils de réchauffage, ou présenté sur buffet avec chauffe-plats en inox. Personnel de service en option.']],
-    vignettes: ['canard-laque-chinois', 'nems-au-poulet-chinois'] },
+    /* Vistaprint 2026-12-11 : photo HD (Pexels 32860316, plats chinois sur table ronde) à la place de l'aperçu de vidéo trop petit */
+    photo: px(32860316), vignettes: ['canard-laque-chinois', 'nems-au-poulet-chinois'] },
   { sous: 'buffet-italien', titre: 'Buffet italien', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'La dolce vita à votre table.',
     chapo: 'Tomates parfumées, mozzarella di bufala, charcuteries généreuses et fromages italiens : offrez à vos invités un buffet ensoleillé, gourmand et convivial.',
     compo: [['Entrées', 'Tomates confites aux herbes · Brochettes de mozzarella di bufala et petites tomates · Cake jambon-olives · Gressins à l’huile d’olive · Olives noires et vertes.'],
@@ -281,7 +284,8 @@ const MONDE = [
       ['Une salade au choix', 'Mini-pennes à l’italienne (tomates, mozzarella, basilic, olives) ou La Belle Toscane (conchiglie, poulet rôti, tomates cerises, fromage italien).'],
       ['Plateau de fromages', 'Taleggio · Provolone · Gorgonzola.'],
       ['En option', 'Lasagnes à la bolognaise au bœuf charolais et Parmigiano Reggiano, et nos desserts.']],
-    vignettes: ['/site/c/italien22-produits/mini-pennes.webp.webp', '/site/c/italien22-produits/buffet-menu.webp.webp'] },
+    /* Vistaprint 2026-12-11 : photo HD (Pexels 4087611, antipasti, fromages, carpaccio et pâtes) à la place de l'aperçu de vidéo trop petit */
+    photo: px(4087611), vignettes: ['/site/c/italien22-produits/mini-pennes.webp.webp', '/site/c/italien22-produits/buffet-menu.webp.webp'] },
   { sous: 'buffet-indien', titre: 'Buffet indien', tags: ['Entrée · plat · dessert', 'Dès 10 personnes'], accroche: 'L’Inde, une invitation au partage.',
     chapo: 'Épices parfumées, currys onctueux et recettes généreuses : offrez à vos invités une escale haute en couleur, avec des options végétariennes.',
     compo: [['Entrées au choix', 'Samossas au poulet ou aux légumes · Oignon bhajia · Begnan pakora · Mix pakora · Chicken tandoori · Agneau tikka · Chicken tikka salade · Prawn salade · Kinkiri.'],
@@ -289,7 +293,8 @@ const MONDE = [
       ['Accompagnements', 'Riz au safran · Riz kashmiri · Naans en option.'],
       ['Desserts · les douceurs des Indes', 'Gulab jamun · Malaï, flan indien à la rose · Lassi aux différents parfums.'],
       ['Toute la carte', 'Tandooris, biryanis, currys, naans… plus de quatre-vingts spécialités indiennes se commandent aussi à l’unité.']],
-    vignettes: ['butter-chicken-indien', 'naan-indien'] },
+    /* Vistaprint 2026-12-11 : photo HD (Pexels 29850004, currys, naans, riz safrané) à la place de l'aperçu de vidéo trop petit */
+    photo: px(29850004), vignettes: ['butter-chicken-indien', 'naan-indien'] },
   { sous: 'buffet-africain', titre: 'Buffet africain', tags: ['Entrée + plat ou plat + dessert', 'Dès 10 personnes'], accroche: 'Un voyage gourmand à partager.',
     chapo: 'Un plaisir pour les papilles, une invitation à voyager : épices et savoir-faire révèlent toute la richesse des saveurs africaines.',
     compo: [['Entrées · 2 choix', 'Accras de morue · Samoussas aux légumes ou à la viande · Pastels au poisson · Nems · Avocat aux crevettes · Salade piémontaise · Salade composée · Plateaux de charcuterie, de crevettes ou de saumon fumé.'],
@@ -297,7 +302,8 @@ const MONDE = [
       ['Ou grillades', 'Brochette de bœuf aux épices · Tilapia braisé · Poulet fermier braisé · Poisson capitaine frit.'],
       ['Accompagnements · 2 choix', 'Riz blanc · Alloco · Attiéké · Banane plantain ou igname vapeur · Foutou · Placali · Ablo · Bobolo · Chikwangue · Semoule.'],
       ['Desserts · 2 choix', 'Salade de fruits frais · Pyramide de fruits · Tarte tatin · Gâteau coco · Dégué · Plateaux de mangues ou d’ananas.']],
-    vignettes: ['poulet-yassa-300-g', 'alloco-300g-pers'] },
+    /* Vistaprint 2026-12-11 : photo HD (Pexels 13971298, riz, bananes plantains et poulet en cocottes) à la place de l'aperçu de vidéo trop petit */
+    photo: px(13971298), vignettes: ['poulet-yassa-300-g', 'alloco-300g-pers'] },
   /* Spécialités népalaises (PR #710), ajoutées à la brochure le 2026-12-10 */
   { sous: 'specialites-nepalaises', titre: 'Spécialités népalaises', photo: '/site/c/plateaux-repas/nepalais/momos-vapeur.webp', tags: ['À l’unité', 'Dès 5 portions'], accroche: 'Le Népal, une cuisine de montagne à partager.',
     chapo: 'Au Népal, on reçoit avec des momos, de petits raviolis cuits à la vapeur trempés dans une sauce tomate relevée. Une cuisine parfumée et généreuse, plus douce qu’on ne le croit, à mélanger sans hésiter avec nos plats indiens.',
