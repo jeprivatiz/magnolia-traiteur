@@ -389,11 +389,40 @@ function html(c, opts = {}) {
   const ajoute = (fn, titreSommaire, niveau = 2) => { const n = pages.length + 1; pages.push(fn); if (titreSommaire) sommaire.push({ n, t: titreSommaire, niveau }); return n; };
   const pied = n => `<footer class="pg-f"><span>Magnolia Traiteur · <a href="${esc(telHref)}">${esc(tel)}</a> · <a href="${esc(lien('accueil'))}">${esc(siteTxt)}</a> · <a class="pf-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a></span><b>${n}</b></footer>`;
 
+  /* Bulles de champagne dans les deux flûtes de la couverture (Jean-Luc, 2026-12-11 : « on a l'impression que le champagne est éventé »).
+     Contour du liquide de chaque flûte en % de la page (photo Pexels 5834736 telle que recadrée par .couv-claire).
+     En ligne, les bulles remontent (animation CSS) ; dans le PDF (média print), elles restent fixes, réparties dans le verre. */
+  const bullesCouverture = () => {
+    const FLUTES = [
+      [[26.3, 31.7], [49.2, 32.3], [45.5, 50.5], [42.0, 52.0], [30.0, 46.0], [27.5, 42.0]],
+      [[50.2, 40.7], [72.7, 41.0], [74.9, 51.9], [56.5, 52.5], [51.0, 46.8]]
+    ];
+    let graine = 7;
+    const hasard = () => { graine = (graine * 16807) % 2147483647; return (graine - 1) / 2147483646; };
+    const dedans = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    return FLUTES.map(P => {
+      const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      /* quelques colonnes de bulles (comme dans un vrai verre) + des bulles isolées */
+      const colonnes = Array.from({ length: 6 }, () => x0 + 1.5 + hasard() * (x1 - x0 - 3));
+      const bulles = [];
+      for (let n = 0; bulles.length < 60 && n < 2000; n++) {
+        const x = hasard() < .7 ? colonnes[Math.floor(hasard() * colonnes.length)] + (hasard() - .5) * .6 : x0 + hasard() * (x1 - x0);
+        const y = y0 + 1 + hasard() * (y1 - y0 - 1.5);
+        if (!dedans(x, y, P)) continue;
+        const t = .45 + hasard() * .8; /* taille en mm : plus grosses en remontant */
+        const d = 2.2 + hasard() * 2.6, r = -hasard() * d;
+        bulles.push(`<i style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;width:${t.toFixed(2)}mm;height:${t.toFixed(2)}mm;animation-duration:${d.toFixed(2)}s;animation-delay:${r.toFixed(2)}s"></i>`);
+      }
+      return `<div class="couv-bulles" aria-hidden="true" style="clip-path:polygon(${P.map(([x, y]) => `${x}% ${y}%`).join(',')})">${bulles.join('')}</div>`;
+    }).join('');
+  };
   /* 1. couverture */
   const chiffres = (R.accueil && R.accueil.chiffres) || [];
   const note = (R.avisGoogle && R.avisGoogle.note) || '4,9';
   /* couverture : deux flûtes de champagne qui trinquent devant des lumières dorées, dans l'esprit de l'ancienne brochure de Jean-Luc (Pexels 5834736, 4000×6000 ; Jean-Luc 2026-12-11 a refusé la scène de bureau) */
   ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('https://images.pexels.com/photos/5834736/pexels-photo-5834736.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Deux flûtes de champagne qui trinquent', 'couv-img')}
+${bullesCouverture()}
 <div class="couv-voile"></div>
 <a class="couv-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a>
 <div class="couv-h"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p></div>

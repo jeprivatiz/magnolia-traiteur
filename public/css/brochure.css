@@ -349,3 +349,10 @@ h2 { font-size: 27pt; }
 /* couverture lumineuse (2026-12-11) : la photo occupe le haut de la page, en clair, puis se fond dans le vert sous le titre */
 .couv-claire .couv-img { height: 68%; object-position: 50% 16%; } /* flûtes sous le logo */
 .couv-claire .couv-voile { background: linear-gradient(180deg, rgba(18, 38, 30, .35) 0%, rgba(18, 38, 30, 0) 17%, rgba(18, 38, 30, 0) 46%, rgba(20, 41, 31, .75) 58%, #14291f 66%, #14291f 100%); }
+
+/* bulles de champagne de la couverture (2026-12-11) : elles remontent en ligne, fixes à l'impression */
+.couv-bulles { position: absolute; inset: 0; pointer-events: none; }
+.couv-bulles i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, .95) 0 18%, rgba(255, 246, 214, .55) 40%, rgba(255, 240, 200, .12) 70%, transparent 72%); box-shadow: 0 0 .25mm rgba(255, 250, 230, .55); animation: bulle 3s linear infinite; }
+@keyframes bulle { 0% { transform: translateY(9mm); opacity: 0; } 15% { opacity: .95; } 85% { opacity: .95; } 100% { transform: translateY(-9mm); opacity: 0; } }
+@media print { .couv-bulles i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .couv-bulles i { animation: none; } }
