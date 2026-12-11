@@ -70,7 +70,7 @@
     var k = mi + '-' + pi, fini = p.etat === 'ok' || p.etat === 'non';
     var CH = { prenom: 'Prénom', nom: 'Nom', societe: 'Société', fonction: 'Fonction', email: 'E-mail', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', naissance: 'Date de naissance', remarque: 'Remarque (interne)' };
     var REP = { jour: 'tous les jours', 'jours-ouvres': 'du lundi au vendredi', semaine: 'chaque semaine', mois: 'chaque mois', an: 'chaque année' };
-    var tete = { rappel_rdv: '🔔 Rappel par SMS', import_taches: '📋 ' + (p.taches || []).length + ' tâche' + ((p.taches || []).length > 1 ? 's' : '') + ' à ajouter dans Mes tâches', annuler_rdv: '🗑 Annuler le rendez-vous avec ' + esc(p.client), deplacer_rdv: '📅 Déplacer le rendez-vous avec ' + esc(p.client), tache: '✅ Nouvelle tâche', tache_faite: '☑️ Tâche faite', devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
+    var tete = { rappel_rdv: '🔔 Rappel par SMS', import_taches: '📋 ' + (p.taches || []).length + ' tâche' + ((p.taches || []).length > 1 ? 's' : '') + ' à ajouter dans Mes tâches', annuler_rdv: '🗑 Annuler le rendez-vous avec ' + esc(p.client), deplacer_rdv: '📅 Déplacer le rendez-vous avec ' + esc(p.client), ecoute: '🎧 Barbara écoute l’appel' + (p.client ? ' avec ' + esc(p.client) : ''), tache: '✅ Nouvelle tâche', tache_faite: '☑️ Tâche faite', devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
     var dis = fini ? ' disabled' : '';
     var corps = '';
     if (p.type === 'email') corps = '<label>Objet<input data-bbf="sujet" value="' + esc(p.sujet) + '"' + dis + '></label><label>Message<textarea data-bbf="texte" rows="7"' + dis + '>' + esc(p.texte) + '</textarea></label>' + (p.devisId ? '<p class="bb-mini">Le lien du devis est ajouté sous le message.</p>' : '');
@@ -82,7 +82,8 @@
     if (p.type === 'deplacer_rdv') corps = '<p class="bb-mini">Avant : ' + esc(p.avant) + '</p><div class="bb-g2"><label>Nouveau jour<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div>';
     if (p.type === 'tache') corps = '<label>Tâche<input data-bbf="titre" value="' + esc(p.titre) + '"' + dis + '></label><div class="bb-g2"><label>Jour<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div>' + (p.repete ? '<p class="bb-mini">Se répète ' + esc(REP[p.repete] || p.repete) + '.</p>' : '');
     if (p.type === 'tache_faite') corps = '<p>' + esc(p.titre) + (p.repete ? ' <small>(revient ' + esc(REP[p.repete] || '') + ')</small>' : '') + '</p>';
-    if (p.type === 'appel') corps = p.motif ? '<p class="bb-mini">' + esc(p.motif) + '</p>' : '';
+    if (p.type === 'appel') corps = (p.motif ? '<p class="bb-mini">' + esc(p.motif) + '</p>' : '') + '<button type="button" class="bb-lnk" data-bb-ec="' + esc(p.clientId + '|' + p.client) + '">🎧 Barbara écoute l’appel (haut-parleur)</button>';
+    if (p.type === 'ecoute') corps = '<p class="bb-mini">Prévenez le client que vous prenez des notes avec votre assistante, mettez le haut-parleur et posez le téléphone près de cet écran.</p>';
     if (p.type === 'etape') corps = '<p>' + esc(p.avant) + ' → <b>' + esc(p.libelle) + '</b></p>';
     if (p.type === 'attribution') corps = '<p>' + esc(p.avant) + ' → <b>' + esc(p.commercial) + '</b></p>';
     if (p.type === 'fiche') corps = Object.keys(p.champs || {}).map(function (c) { return '<label>' + esc(CH[c] || c) + '<input data-bbc="' + esc(c) + '" value="' + esc(p.champs[c]) + '"' + dis + '></label>'; }).join('');
@@ -90,7 +91,7 @@
     if (p.type === 'rdv') corps = '<div class="bb-g2"><label>Type<select data-bbf="rdvType"' + dis + '><option value="appel"' + (p.rdvType !== 'visio' ? ' selected' : '') + '>📞 Appel</option><option value="visio"' + (p.rdvType === 'visio' ? ' selected' : '') + '>🎥 Visio</option></select></label><label>Durée<select data-bbf="duree"' + dis + '>' + [15, 30, 45, 60, 90].map(function (d) { return '<option value="' + d + '"' + (+p.duree === d ? ' selected' : '') + '>' + d + ' min</option>'; }).join('') + '</select></label><label>Date<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div><label>Motif<input data-bbf="motif" value="' + esc(p.motif) + '"' + dis + '></label>'
       + '<label class="bb-chk"><input type="checkbox" data-bbf="envoyerEmail"' + (p.email && p.envoyerEmail !== false ? ' checked' : '') + (p.email ? '' : ' disabled') + dis + '> Prévenir le client par e-mail' + (p.email ? '' : ' (pas d’e-mail)') + '</label><label class="bb-chk"><input type="checkbox" data-bbf="envoyerSms"' + (p.tel && p.envoyerSms ? ' checked' : '') + (p.tel ? '' : ' disabled') + dis + '> et par SMS</label>';
     var pied = p.etat === 'ok' ? '<p class="bb-fait">✓ ' + esc(p.fait || 'Fait') + '</p>' : p.etat === 'non' ? '<p class="bb-annule">Annulé, rien n’a été envoyé.</p>'
-      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', rappel_rdv: '✅ Oui, rappelle-moi', import_taches: '✅ Oui, ajoute les tâches cochées', annuler_rdv: '✅ Oui, annule-le', deplacer_rdv: '✅ Oui, déplace-le', tache: '✅ Oui, ajoute', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
+      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', rappel_rdv: '✅ Oui, rappelle-moi', ecoute: '🎧 Oui, écoute', import_taches: '✅ Oui, ajoute les tâches cochées', annuler_rdv: '✅ Oui, annule-le', deplacer_rdv: '✅ Oui, déplace-le', tache: '✅ Oui, ajoute', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
   function histHtml() {
@@ -124,6 +125,7 @@
     var TXT = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris…', parle: '🔊 Je parle…', pause: '⏸ En pause : touchez le micro pour reprendre', erreur: '⚠️ ' + (B.convMsg || 'Problème de micro') };
     p.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
       + '<button type="button" class="bb-ico" data-bb-voix title="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '" aria-label="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '">' + (B.voix ? '🔊' : '🔇') + '</button>'
+      + '<button type="button" class="bb-ico" data-bb-ec="" title="Barbara écoute un appel" aria-label="Barbara écoute un appel">🎧</button>'
       + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation (l’écran se vide, rien n’est perdu)" aria-label="Nouvelle conversation">✨</button>'
       + '<button type="button" class="bb-ico' + (B.hist ? ' on' : '') + '" data-bb-hist title="Historique des conversations" aria-label="Historique des conversations">🕘</button>'
@@ -344,6 +346,7 @@
     var q;
     if (p.type === 'email' || p.type === 'sms') q = api(API + '/barbara/envoyer', { method: 'POST', body: { canal: p.type, clientId: p.clientId, sujet: p.sujet, texte: p.texte, devisId: p.devisId || '' } }).then(function (r) { return (p.type === 'sms' ? 'SMS envoyé' : 'E-mail envoyé') + (r.test ? ' (mode essai : Brevo non branché)' : '') + '.'; });
     else if (p.type === 'appel') { telephoner(p.tel); q = Promise.resolve('Appel lancé vers ' + p.client + '.'); }
+    else if (p.type === 'ecoute') { ecOuvrir(p.clientId, p.client); q = Promise.resolve('J’écoute l’appel.'); }
     else if (p.type === 'devis') q = preparerDevis(p);
     else if (p.type === 'rappel_rdv') q = api(API + '/taches', { method: 'POST', body: { titre: '🔔 ' + p.titre + ' à ' + p.rdvHeure.replace(':', ' h ') + ' (dans ' + p.delai + ')', date: p.date, heure: p.heure, sms: true, rdvId: p.rdvId || '', note: 'Rappel du rendez-vous du ' + p.rdvDate.split('-').reverse().join('/'), par: 'barbara' } }).then(function () { return 'C’est noté, je vous enverrai un SMS ' + p.delai + ' avant.'; });
     else if (p.type === 'import_taches') q = api(API + '/taches', { method: 'POST', body: { taches: p.taches.filter(function (t) { return !t.non; }).map(function (t) { var o = {}; ['titre', 'date', 'heure', 'repete', 'priorite', 'projet', 'note'].forEach(function (k) { if (t[k] != null) o[k] = t[k]; }); return o; }), par: 'barbara' } }).then(function (r) { return r.n + ' tâche' + (r.n > 1 ? 's' : '') + ' ajoutée' + (r.n > 1 ? 's' : '') + ' dans Mes tâches. Je vous les rappellerai à l’heure dite.'; });
@@ -411,6 +414,7 @@
       if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
       var t = e.target.closest('button, a'); if (!t) return;
       if (t.matches('[data-bb-stop]')) return interrompre(false);
+      if (t.matches('[data-bb-ec]')) { var ec = (t.dataset.bbEc || '').split('|'); return ecOuvrir(ec[0], ec.slice(1).join('|')); }
       if (t.matches('[data-bb-fermer]')) return fermer();
       if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
@@ -433,6 +437,163 @@
     p.addEventListener('submit', function (e) { e.preventDefault(); var ta = $('[data-bb-texte]', p); var v = ta.value; ta.value = ''; entendu(v); });
     p.addEventListener('keydown', function (e) { if (e.target.matches('[data-bb-texte]') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.querySelector('[data-bb-form]').requestSubmit(); } if (e.key === 'Escape') fermer(); });
     p.addEventListener('input', function (e) { if (e.target.matches('[data-bb-texte]')) { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; } });
+  }
+
+
+  /* ---------- « Barbara en écoute » (Jean-Luc, 2026-12-11) ----------
+     Appel client en haut-parleur ; Barbara écoute par le micro de CET appareil (ordinateur, iPad…), écrit tout,
+     puis fait le compte rendu (noté sur la fiche du client) et prépare, si besoin, un devis en brouillon. */
+  var EC = null;
+  var ecMin = function (ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
+  function ecSauver() { try { if (EC && EC.lignes.length && EC.etape !== 'fin') localStorage.setItem(CLE + '_ecoute', JSON.stringify({ clientId: EC.clientId, client: EC.client, debut: EC.debut, lignes: EC.lignes })); else localStorage.removeItem(CLE + '_ecoute'); } catch (e) { /* */ } }
+  function ecOuvrir(clientId, client) {
+    if (EC && EC.etape === 'ecoute') return ecDessiner();
+    arreterMicro(); taire();
+    var vieux = null; try { vieux = JSON.parse(localStorage.getItem(CLE + '_ecoute') || 'null'); } catch (e) { /* */ }
+    EC = { etape: 'prep', clientId: clientId || '', client: client || '', lignes: [], q: '', res: [], vieux: vieux && vieux.lignes && vieux.lignes.length ? vieux : null };
+    if (matchMedia('(max-width: 640px)').matches) { B.reduit = true; redessiner(); }
+    ecDessiner();
+  }
+  function ecFermer() { if (EC && EC.etape === 'ecoute') return; ecMoteurStop(); EC = null; var o = $('#bb-ec'); if (o) o.remove(); }
+  function ecDessiner() {
+    var o = $('#bb-ec');
+    if (!EC) { if (o) o.remove(); return; }
+    if (!o) { o = document.createElement('div'); o.id = 'bb-ec'; o.className = 'bb-ec'; document.body.appendChild(o); ecLier(o); }
+    var h = '<div class="bb-ec-box" role="dialog" aria-label="Barbara écoute l’appel"><header><b>🎧 Barbara écoute l’appel</b>' + (EC.etape === 'ecoute' ? '' : '<button type="button" class="bb-ico" data-ec-fermer aria-label="Fermer">✕</button>') + '</header>';
+    if (EC.etape === 'prep') {
+      h += (EC.vieux ? '<div class="bb-ec-vieux"><p>⚠️ Une écoute a été interrompue (' + EC.vieux.lignes.length + ' phrases' + (EC.vieux.client ? ', ' + esc(EC.vieux.client) : '') + ').</p><button type="button" class="bb-oui" data-ec-reprendre>↩ La reprendre</button> <button type="button" class="bb-lnk" data-ec-oublier>L’oublier</button></div>' : '')
+        + '<label class="bb-ec-l">Client au téléphone' + (EC.clientId ? '<span class="bb-ec-cli">👤 ' + esc(EC.client) + ' <button type="button" class="bb-lnk" data-ec-autre>changer</button></span>' : '<input data-ec-q placeholder="Nom, société ou téléphone (facultatif)" value="' + esc(EC.q) + '" autocomplete="off">') + '</label>'
+        + (!EC.clientId && EC.res.length ? '<div class="bb-ec-res">' + EC.res.map(function (c, i) { return '<button type="button" data-ec-cli="' + i + '"><b>' + esc(c.nom) + '</b> <small>' + esc([c.societe, c.ville, c.tel].filter(Boolean).join(' · ')) + '</small></button>'; }).join('') + '</div>' : '')
+        + '<div class="bb-ec-pre"><b>Avant de commencer</b><ol><li>Prévenez le client : <i>« Je prends des notes avec mon assistante, ça vous convient ? »</i></li><li>Mettez l’appel en <b>haut-parleur</b> et posez le téléphone près de cet écran.</li></ol>'
+        + '<p class="bb-mini">L’écoute se fait par le micro de cet appareil (ordinateur, iPad, autre téléphone). Le téléphone qui appelle ne peut pas écouter lui-même : pendant un appel, l’iPhone réserve son micro à l’appel. Le client n’entend rien de Barbara.</p></div>'
+        + '<button type="button" class="bb-oui bb-ec-go" data-ec-go>🎧 Commencer l’écoute</button>';
+    } else if (EC.etape === 'ecoute') {
+      h += '<p class="bb-ec-etat ' + esc(EC.etat || '') + '">' + (EC.pause ? '⏸ En pause' : EC.etat === 'entend' ? '🔴 J’écoute… j’entends' : EC.etat === 'ecrit' ? '🔴 J’écoute… j’écris' : EC.etat === 'erreur' ? '⚠️ ' + esc(EC.msg || 'Le micro ne répond pas.') : '🔴 J’écoute') + ' <span data-ec-chrono>' + ecMin(Date.now() - EC.debut) + '</span>' + (EC.client ? ' · ' + esc(EC.client) : '') + '</p>'
+        + (EC.msg && EC.etat !== 'erreur' ? '<p class="bb-mini">' + esc(EC.msg) + '</p>' : '')
+        + '<div class="bb-ec-fil" data-ec-fil>' + (EC.lignes.length ? EC.lignes.map(function (l) { return '<p><small>' + esc(l.t) + '</small> ' + esc(l.texte) + '</p>'; }).join('') : '<p class="bb-mini">Les phrases entendues s’écrivent ici au fur et à mesure.</p>') + '</div>'
+        + '<div class="bb-ec-act"><button type="button" class="bb-lnk bb-ec-p" data-ec-pause>' + (EC.pause || EC.etat === 'pause' || EC.etat === 'erreur' ? '▶️ Reprendre' : '⏸ Pause') + '</button><button type="button" class="bb-oui bb-ec-fin" data-ec-fin>⏹ Fin de l’appel</button></div>';
+    } else {
+      var r = EC.r;
+      if (!r) h += '<p class="bb-ec-att"><span class="bb-pts"><i></i><i></i><i></i></span> Je prépare le compte rendu (' + EC.lignes.length + ' phrases)…</p>';
+      else if (r.erreur) h += '<p class="bb-ec-err">' + esc(r.erreur) + '</p><button type="button" class="bb-oui" data-ec-refaire>Réessayer</button>';
+      else h += (r.resume ? '<h4>Résumé</h4><p>' + esc(r.resume) + '</p>' : '<p class="bb-mini">L’IA n’a pas pu faire le résumé ; la conversation est gardée.</p>')
+        + (r.convenu.length ? '<h4>Convenu avec le client</h4><ul>' + r.convenu.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+        + (r.aFaire.length ? '<h4>À faire</h4><ul>' + r.aFaire.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+        + '<p class="bb-fait">' + (r.note ? '✓ Compte rendu et conversation complète notés sur la fiche de ' + esc(r.client.nom) + '.' : 'Pas de fiche client choisie : le compte rendu n’est noté sur aucune fiche.') + '</p>'
+        + '<div class="bb-ec-act">' + (r.client ? '<a class="bb-lnk" href="#/clients/' + esc(r.client.id) + '" data-ec-fiche>👤 Ouvrir la fiche</a>' : '') + (EC.devis === 'ok' ? '<span class="bb-fait">✓ Devis préparé</span>' : '<button type="button" class="bb-oui" data-ec-devis' + (EC.devis === 'envoi' ? ' disabled' : '') + '>' + (EC.devis === 'envoi' ? 'Je prépare le devis…' : '📄 ' + (r.devis.utile ? 'Préparer le devis en brouillon' : 'Préparer quand même un devis')) + '</button>') + '</div>'
+        + (EC.devisErr ? '<p class="bb-ec-err">' + esc(EC.devisErr) + '</p>' : '') + '<p class="bb-mini">Le devis reste un brouillon : vous le vérifiez puis vous l’envoyez vous-même.</p>';
+    }
+    o.innerHTML = h + '</div>';
+    var fil = $('[data-ec-fil]', o); if (fil) fil.scrollTop = fil.scrollHeight;
+  }
+  function ecLier(o) {
+    o.addEventListener('click', function (e) {
+      var t = e.target.closest('button, a'); if (!t) return;
+      if (t.matches('[data-ec-fermer]')) return ecFermer();
+      if (t.matches('[data-ec-autre]')) { EC.clientId = ''; EC.client = ''; return ecDessiner(); }
+      if (t.matches('[data-ec-cli]')) { var c = EC.res[+t.dataset.ecCli]; EC.clientId = c.id; EC.client = c.nom; EC.res = []; return ecDessiner(); }
+      if (t.matches('[data-ec-oublier]')) { EC.vieux = null; try { localStorage.removeItem(CLE + '_ecoute'); } catch (er) { /* */ } return ecDessiner(); }
+      if (t.matches('[data-ec-reprendre]')) { var v = EC.vieux; EC.clientId = v.clientId || ''; EC.client = v.client || ''; EC.lignes = v.lignes; EC.debut = v.debut || Date.now(); EC.vieux = null; return ecDemarrer(true); }
+      if (t.matches('[data-ec-go]')) return ecDemarrer(false);
+      if (t.matches('[data-ec-pause]')) return ecPause();
+      if (t.matches('[data-ec-fin]')) return ecFin();
+      if (t.matches('[data-ec-refaire]')) return ecFin();
+      if (t.matches('[data-ec-devis]')) return ecDevis();
+      if (t.matches('[data-ec-fiche]')) { setTimeout(ecFermer, 0); }
+    });
+    var minuterie;
+    o.addEventListener('input', function (e) {
+      if (!e.target.matches('[data-ec-q]')) return;
+      EC.q = e.target.value; clearTimeout(minuterie);
+      var q = EC.q.trim(); if (q.length < 2) return;
+      minuterie = setTimeout(function () {
+        api(API + '/clients?q=' + encodeURIComponent(q) + '&par=6&page=1').then(function (r) {
+          if (!EC || EC.q.trim() !== q) return;
+          EC.res = (r.items || []).map(function (c) { return { id: c.id, nom: c.nom || '', societe: c.societe || '', ville: c.ville || '', tel: c.tel || '' }; });
+          var box = $('#bb-ec'), ancien = $('.bb-ec-res', box), html = EC.res.length ? '<div class="bb-ec-res">' + EC.res.map(function (c, i) { return '<button type="button" data-ec-cli="' + i + '"><b>' + esc(c.nom) + '</b> <small>' + esc([c.societe, c.ville, c.tel].filter(Boolean).join(' · ')) + '</small></button>'; }).join('') + '</div>' : '';
+          if (ancien) ancien.outerHTML = html || '<div class="bb-ec-res"></div>'; else $('.bb-ec-l', box).insertAdjacentHTML('afterend', html); /* jamais redessiner la case où l'on tape (iPhone) */
+        }).catch(function () { /* */ });
+      }, 300);
+    });
+  }
+  function ecAjouter(t) {
+    t = String(t || '').trim(); if (!EC || EC.etape !== 'ecoute' || !t) return;
+    EC.lignes.push({ t: ecMin(Date.now() - EC.debut), texte: t }); ecSauver();
+    var fil = $('[data-ec-fil]');
+    if (fil) { if (EC.lignes.length === 1) fil.innerHTML = ''; fil.insertAdjacentHTML('beforeend', '<p><small>' + esc(EC.lignes[EC.lignes.length - 1].t) + '</small> ' + esc(t) + '</p>'); fil.scrollTop = fil.scrollHeight; }
+  }
+  function ecEtat(e, m) {
+    if (!EC || EC.etape !== 'ecoute') return;
+    if (e === 'arret') { if (!EC.stop && !EC.pause) { EC.etat = 'erreur'; EC.msg = m || 'Le micro s’est arrêté. Touchez « Reprendre ».'; ecDessiner(); } return; }
+    var avant = EC.etat; EC.etat = e; EC.msg = m || '';
+    if (e === 'pause') EC.msg = 'Le micro s’est coupé (le téléphone l’a repris ?). Touchez « Reprendre ».';
+    var el = $('.bb-ec-etat');
+    if (avant !== e || e === 'erreur' || e === 'pause') ecDessiner(); else if (el) { /* rien */ }
+  }
+  /* moteur : Google (comme la conversation mains libres), sinon la reconnaissance du navigateur (ordinateur) */
+  function ecMoteur() {
+    EC.stop = false;
+    var M = window.MGEcoute;
+    return (M ? M.dispo() : Promise.resolve(false)).then(function (ok) {
+      if (!EC || EC.etape !== 'ecoute') return;
+      if (ok) { EC.moteur = 'google'; return M.demarrer({ texte: ecAjouter, etat: ecEtat, silence: 900 }).then(function (b) { if (!b && EC) { EC.etat = 'erreur'; EC.msg = EC.msg || 'Le micro n’a pas pu s’ouvrir.'; ecDessiner(); } }); }
+      if (!SR) { EC.etat = 'erreur'; EC.msg = 'L’écoute n’est pas disponible sur cet appareil.'; return ecDessiner(); }
+      EC.moteur = 'nav';
+      var lancer = function () {
+        if (!EC || EC.stop || EC.pause) return;
+        var r = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = false;
+        r.onresult = function (ev) { for (var i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) ecAjouter(ev.results[i][0].transcript); };
+        r.onerror = function (ev) { if (ev.error === 'not-allowed') { EC.stop = true; ecEtat('erreur', 'Le micro est bloqué : autorisez-le dans le navigateur.'); } };
+        r.onend = function () { if (EC && EC.rec === r && !EC.stop && !EC.pause) setTimeout(lancer, 250); }; /* le navigateur s'arrête tout seul : on relance */
+        EC.rec = r; try { r.start(); ecEtat('ecoute'); } catch (e) { /* */ }
+      };
+      lancer();
+    });
+  }
+  function ecMoteurStop() {
+    if (!EC) return; EC.stop = true;
+    if (EC.moteur === 'google') { try { window.MGEcoute.arreter(); } catch (e) { /* */ } }
+    if (EC.rec) { try { EC.rec.abort(); } catch (e) { /* */ } EC.rec = null; }
+    if (EC.verrou) { try { EC.verrou.release(); } catch (e) { /* */ } EC.verrou = null; }
+    clearInterval(EC.chrono);
+  }
+  function ecDemarrer(reprise) {
+    taire(); arreterMicro();
+    EC.etape = 'ecoute'; EC.pause = false; EC.etat = 'ecoute'; EC.msg = '';
+    if (!reprise) { EC.debut = Date.now(); EC.lignes = []; }
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (v) { if (EC) EC.verrou = v; }).catch(function () { /* */ }); } catch (e) { /* écran allumé pendant l'appel */ }
+    EC.chrono = setInterval(function () { var c = $('[data-ec-chrono]'); if (c && EC) c.textContent = ecMin(Date.now() - EC.debut); }, 1000);
+    ecSauver(); ecDessiner(); ecMoteur();
+  }
+  function ecPause() {
+    if (!EC) return;
+    if (EC.pause || EC.etat === 'pause' || EC.etat === 'erreur') {
+      EC.pause = false; EC.etat = 'ecoute'; EC.msg = '';
+      if (EC.moteur === 'google' && window.MGEcoute.actif) window.MGEcoute.reprendre(); else ecMoteur();
+    } else {
+      EC.pause = true;
+      if (EC.moteur === 'google') window.MGEcoute.pause(); else if (EC.rec) { try { EC.rec.abort(); } catch (e) { /* */ } }
+    }
+    ecDessiner();
+  }
+  function ecFin() {
+    if (!EC) return;
+    ecMoteurStop();
+    if (!EC.lignes.length) { EC.etape = 'prep'; EC.etat = ''; ecDessiner(); return; }
+    EC.etape = 'fin'; EC.r = null; ecDessiner();
+    api(API + '/barbara/appel', { method: 'POST', body: { clientId: EC.clientId, lignes: EC.lignes, minutes: Math.round((Date.now() - EC.debut) / 60000) } })
+      .then(function (r) { if (!EC) return; EC.r = r; ecSauver(); ecDessiner(); if (r.client && /^#\/clients\//.test(location.hash)) window.dispatchEvent(new HashChangeEvent('hashchange')); })
+      .catch(function (e) { if (!EC) return; EC.r = { erreur: e.message + ' La conversation reste gardée sur cet appareil.' }; ecDessiner(); });
+  }
+  function ecDevis() {
+    if (!EC || !EC.r) return;
+    var r = EC.r;
+    EC.devis = 'envoi'; EC.devisErr = ''; ecDessiner();
+    var cl = r.client || {};
+    var p = { consignes: (r.devis.consignes || r.resume || '') + (r.convenu.length ? '\nConvenu : ' + r.convenu.join(' ; ') : ''), clientId: cl.id || '' };
+    if (!cl.id) { var x = EC.r.clientLu || {}; p.client = [x.prenom, x.nom].filter(Boolean).join(' '); p.email = x.email || ''; p.tel = x.tel || ''; p.societe = x.societe || ''; }
+    preparerDevis(p).then(function () { if (!EC) return; EC.devis = 'ok'; ecDessiner(); setTimeout(ecFermer, 600); })
+      .catch(function (e) { if (!EC) return; EC.devis = ''; EC.devisErr = e.message || 'Le devis n’a pas pu être préparé.'; ecDessiner(); });
   }
 
   /* ---------- démarrage : seulement pour l'équipe connectée ---------- */
@@ -464,6 +625,6 @@
   setInterval(rappelsTaches, 60000);
   /* un geste a-t-il déjà eu lieu sur la page ? (sinon le navigateur, l'iPhone surtout, coupe la voix) */
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { B.geste = true; }, { capture: true, passive: true }); });
-  window.MGBarbara = { ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
+  window.MGBarbara = { ecouter: function (id, nom) { ecOuvrir(id, nom); }, ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();

@@ -7355,7 +7355,7 @@
       const ext = e.lien && e.lien.startsWith('/');
       return `${head}<li class="hc-e k-${t[2]} t-${e.type}"><span class="hc-dot" aria-hidden="true">${t[0]}</span><div class="hc-b"><div class="hc-l1"><b>${esc(e.titre)}</b>${e.montantCents ? `<span class="hc-amt">${euros(e.montantCents)}${e.montantLib ? ' <small>' + esc(e.montantLib) + '</small>' : ''}</span>` : ''}</div>
         <div class="hc-l2">${esc(new Date(e.at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}${e.par ? ' · ' + esc(e.par) : ''}${e.statutDevis ? ` <span class="pill d-${e.statutDevis}">${DSTAT[e.statutDevis] || ''}</span>` : ''}</div>
-        ${e.detail ? `<div class="hc-d">${esc(e.detail)}</div>` : ''}${e.lien || e.jid ? `<div class="hc-a">${e.lien ? `<a class="lnk" href="${esc(e.lien)}"${ext ? ' target="_blank"' : ''}>${ext ? 'Voir comme le client ↗' : 'Ouvrir →'}</a>` : ''}${e.jid ? `<button type="button" class="lnk hc-del" data-hdel="${esc(e.jid)}">Supprimer</button>` : ''}</div>` : ''}</div></li>`;
+        ${e.detail ? `<div class="hc-d">${esc(e.detail)}</div>` : ''}${e.transcription ? `<details class="hc-tr"><summary>🎧 Voir toute la conversation</summary><div>${esc(e.transcription)}</div></details>` : ''}${e.lien || e.jid ? `<div class="hc-a">${e.lien ? `<a class="lnk" href="${esc(e.lien)}"${ext ? ' target="_blank"' : ''}>${ext ? 'Voir comme le client ↗' : 'Ouvrir →'}</a>` : ''}${e.jid ? `<button type="button" class="lnk hc-del" data-hdel="${esc(e.jid)}">Supprimer</button>` : ''}</div>` : ''}</div></li>`;
     }).join('');
   }
   /* historique commercial de l'ancien CRM (Teamleader) sur la fiche client (Jean-Luc, 2026-11-26) */
