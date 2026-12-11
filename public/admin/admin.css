@@ -5674,3 +5674,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .tc-conf .tc-l.fait b { text-decoration: none; opacity: .75; }
 .tc-f select[name="pour"] { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .tc-de { background: #3a3220; color: #f0d68a; } .tc-etat.ok { background: #1d3a29; color: #8fe0b0; } .tc-etat.att { background: #3d2e17; color: #ffc77a; } }
+.tc-smspour { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; font-weight: 600; margin: 0 6px; }
