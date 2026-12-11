@@ -9,7 +9,7 @@
  * - Google Agenda : chaque compte colle « l'adresse secrète au format iCal » de son agenda (lecture seule),
  *   gardée dans _gagenda/<uid> (jamais montrée en entier ensuite) ; lue au plus toutes les 5 minutes.
  */
-const { rid } = require('./util');
+const { rid, esc } = require('./util');
 
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
 const jourParis = (ms = Date.now()) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -131,7 +131,7 @@ Liste :
 """${String(texte).slice(0, 60000)}"""`;
 }
 
-function createTaches({ store, ia, iaJson, brevo, log = console }) {
+function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
   const mes = async uid => (await store.list('taches')).map(d => d.data).filter(t => t && t.uid === uid && !t.efface);
   const cacheG = new Map(); /* uid → { at, txt } */
 
@@ -175,9 +175,19 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
       try { await brevo.sendSms({ to: u.portable, content: `Magnolia : ${prenomDe} vous confie une tâche${quand} : ${t.titre.slice(0, 120)}. Elle est dans « Mes tâches » du back-office.`, lien: false }); smsEnvoye = true; }
       catch (e) { log.error?.('[tâches] SMS confiée', e.message); }
     }
-    t.smsEnvoye = smsEnvoye;
+    /* e-mail aussi (Jean-Luc 2026-12-11 : « par SMS, par mail ») */
+    let mailEnvoye = false;
+    if (u.email && b.email !== false) {
+      const quandM = t.date ? new Date(t.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (t.heure ? ' à ' + t.heure.replace(':', ' h ') : '') : '';
+      const lien = (site || '') + '/admin#/taches';
+      const prenomU = String(u.prenom || String(u.name || '').split(/\s+/)[0] || '').trim();
+      const html = `<p>Bonjour ${esc(prenomU)},</p><p>${esc(de)} vous confie une tâche :</p><p style="font-size:17px;font-weight:bold;color:#1f3d2b">${esc(t.titre)}</p>${quandM ? `<p>Pour le <b>${esc(quandM)}</b>. Vous recevrez un rappel par SMS à ce moment-là.</p>` : ''}${t.note ? `<p style="color:#555">${esc(t.note)}</p>` : ''}<p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Ouvrir Mes tâches</a></p><p style="color:#7a6a4f;font-size:12px">Une fois faite, cochez-la dans Mes tâches : ${esc(prenomDe)} le verra.</p>`;
+      try { const r = await brevo.sendEmail({ to: u.email, name: u.name || '', equipe: true, subject: `Tâche de ${prenomDe} : ${t.titre.slice(0, 90)}`, html, text: `${de} vous confie une tâche : ${t.titre}${quandM ? ' (pour le ' + quandM + ')' : ''}${t.note ? '\n' + t.note : ''}\n${lien}`, replyTo: ctx.email || undefined }); mailEnvoye = !r?.error; }
+      catch (e) { log.error?.('[tâches] e-mail confiée', e.message); }
+    }
+    t.smsEnvoye = smsEnvoye; t.mailEnvoye = mailEnvoye;
     await store.set('taches/' + t.id, t);
-    return { ok: true, n: 1, taches: [t], pour: { id: String(b.pour), nom: u.name || u.email, portable: !!u.portable }, smsEnvoye };
+    return { ok: true, n: 1, taches: [t], pour: { id: String(b.pour), nom: u.name || u.email, portable: !!u.portable }, smsEnvoye, mailEnvoye };
   }
 
   function routes(A, { sameSite, json, wrap }) {
@@ -195,7 +205,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
     A.get('/taches/confiees', wrap(async (req, res) => {
       const noms = Object.fromEntries((await equipe(true)).map(u => [u.id, u.nom]));
       const l = (await store.list('taches')).map(d => d.data).filter(t => t && t.deUid === req.ctx.uid && !t.efface)
-        .map(t => ({ id: t.id, titre: t.titre, note: t.note || '', date: t.date || '', heure: t.heure || '', fait: !!t.fait, faitLe: t.faitLe || null, pour: t.uid, pourNom: noms[t.uid] || '?', createdAt: t.createdAt, smsEnvoye: !!t.smsEnvoye }))
+        .map(t => ({ id: t.id, titre: t.titre, note: t.note || '', date: t.date || '', heure: t.heure || '', fait: !!t.fait, faitLe: t.faitLe || null, pour: t.uid, pourNom: noms[t.uid] || '?', createdAt: t.createdAt, smsEnvoye: !!t.smsEnvoye, mailEnvoye: !!t.mailEnvoye }))
         .sort((a, b) => (a.fait - b.fait) || String(b.createdAt).localeCompare(String(a.createdAt)));
       res.set('Cache-Control', 'no-store').json({ taches: l.slice(0, 300) });
     }));
@@ -258,7 +268,10 @@ function createTaches({ store, ia, iaJson, brevo, log = console }) {
     /* rappels pour l'écran ouvert : tâches arrivées à leur heure */
     A.get('/taches/maintenant', wrap(async (req, res) => {
       const now = Date.now();
-      res.set('Cache-Control', 'no-store').json({ dues: (await mes(req.ctx.uid)).filter(t => !t.fait && t.date && t.heure && parisMs(t.date, t.heure) <= now && now - parisMs(t.date, t.heure) < 6 * 36e5).map(t => ({ id: t.id, titre: t.titre, date: t.date, heure: t.heure })) });
+      const toutes = await mes(req.ctx.uid);
+      const recues = toutes.filter(t => t.deUid && !t.fait && !t.annoncee);
+      for (const t of recues) await store.set('taches/' + t.id, { ...t, annoncee: new Date().toISOString() });
+      res.set('Cache-Control', 'no-store').json({ recues: recues.map(t => ({ id: t.id, titre: t.titre, date: t.date || '', heure: t.heure || '', de: t.deNom || '', note: t.note || '' })), dues: toutes.filter(t => !t.fait && t.date && t.heure && parisMs(t.date, t.heure) <= now && now - parisMs(t.date, t.heure) < 6 * 36e5).map(t => ({ id: t.id, titre: t.titre, date: t.date, heure: t.heure })) });
     }));
     /* Google Agenda */
     A.post('/taches/google', sameSite, json, wrap(async (req, res) => {
