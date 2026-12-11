@@ -22,12 +22,12 @@ const DROITS = [
 ];
 const CLES = DROITS.map(d => d.k);
 /* ce que pouvait faire un « Collaborateur » avant les droits détaillés */
-const COLLAB_AVANT = { toutes: true, produits: true, prix: true, diffusion: true, factures: true, site: true, outils: true };
+const COLLAB_AVANT = { toutes: true, produits: true, prix: true, diffusion: true, factures: true, site: true, outils: true, stock: true };
 /* modèles proposés dans « + Ajouter une personne » */
 const MODELES = {
-  commercial: { nom: 'Commercial', droits: { diffusion: true } },
+  commercial: { nom: 'Commercial', droits: { diffusion: true, stock: true } },
   produits: { nom: 'Responsable produits', droits: { toutes: true, produits: true, prix: true, site: true, fichiers: true, stock: true } },
-  bureau: { nom: 'Assistante / comptabilité', droits: { toutes: true, factures: true, fichiers: true, outils: true } },
+  bureau: { nom: 'Assistante / comptabilité', droits: { toutes: true, factures: true, fichiers: true, outils: true, stock: true } },
   admin: { nom: 'Administrateur', droits: { admin: true } },
 };
 
