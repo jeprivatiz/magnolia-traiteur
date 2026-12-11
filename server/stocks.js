@@ -1150,9 +1150,15 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
   }
   /* Ranger plusieurs produits au même endroit (Jean-Luc, 2026-12-06 : « tous les Gourmanding dans le congel 3 ») :
      ce qui est rangé ailleurs part par un bon de déplacement (l'historique reste juste), et l'endroit habituel devient le nouveau. */
-  async function rangerArticles(ctx, x, ids, vers, motif) {
+  /* de : seulement ce qui est à cet endroit (« retire-le du 15 et mets-le dans le 12 ») ; qte : seulement cette quantité (Barbara, 2026-12-11) */
+  async function rangerArticles(ctx, x, ids, vers, motif, { de = '', qte = 0 } = {}) {
     const S = calculer(x.bons), set = [...new Set(ids)].filter(id => x.art.some(a => a.id === id)), lignes = [];
-    for (const id of set) for (const [e, q] of Object.entries(S[id]?.parEmpl || {})) if (q > 0 && e !== vers) lignes.push({ articleId: id, qte: q, emplacement: e, vers });
+    let partiel = false;
+    for (const id of set) for (const [e, q] of Object.entries(S[id]?.parEmpl || {})) {
+      if (!(q > 0) || e === vers || (de && cleEmpl(e) !== cleEmpl(de))) { if (de && q > 0 && e !== vers) partiel = true; continue; }
+      const n = qte > 0 ? Math.min(q, qte) : q; if (n < q) partiel = true;
+      lignes.push({ articleId: id, qte: n, emplacement: e, vers });
+    }
     for (let i = 0; i < lignes.length; i += 200) {
       const ctxB = i ? await contexte() : x;
       const p = preparerBon({ type: 'deplacement', source: 'ecran', remarque: motif, lignes: lignes.slice(i, i + 200) }, { articles: ctxB.art, bons: ctxB.bons, emplacements: ctxB.R.emplacements, aujourdhui: aujourdhui() });
@@ -1160,15 +1166,17 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       await enregistrer(ctx, p.bon, ctxB.R, ctxB.art);
     }
     if (!lignes.length && !x.R.emplacements.includes(vers)) { const r = (await store.get('stock/reglages')) || {}; await store.set('stock/reglages', { ...r, emplacements: [...x.R.emplacements, vers] }); }
-    for (const id of set) { const a = await store.get('stockArticles/' + id); if (a && a.emplacement !== vers) await store.set('stockArticles/' + id, { ...a, emplacement: vers }); }
-    return { n: set.length, deplaces: lignes.length };
+    if (!partiel) for (const id of set) { const a = await store.get('stockArticles/' + id); if (a && a.emplacement !== vers) await store.set('stockArticles/' + id, { ...a, emplacement: vers }); } /* endroit habituel : seulement si tout y est */
+    return { n: set.length, deplaces: lignes.length, qte: lignes.reduce((t, l) => t + l.qte, 0) };
   }
   A.post('/stocks/articles/ranger', sameSite, json, wrap(async (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(v => s(v, 160)).filter(Boolean).slice(0, 2000);
     if (!ids.length) return res.status(400).json({ error: 'Cochez au moins un produit.' });
     const x = await contexte(), vers = nomEmplacement(req.body?.vers, x.R.emplacements);
     if (!vers) return res.status(400).json({ error: 'Choisissez l’endroit.' });
-    const r = await rangerArticles(req.ctx, x, ids, vers, `Tout rangé à ${vers}`);
+    const de = req.body?.de ? nomEmplacement(req.body.de, x.R.emplacements) : '', qte = Math.max(0, Number(req.body?.qte) || 0);
+    if (de && !ids.some(id => (calculer(x.bons)[id]?.parEmpl || {})[de] > 0)) return res.status(400).json({ error: `Il n’y a rien de ce produit à ${de}.` });
+    const r = await rangerArticles(req.ctx, x, ids, vers, req.body?.motif ? s(req.body.motif, 200) : de ? `Déplacé de ${de} à ${vers}` : `Tout rangé à ${vers}`, { de, qte });
     audit(req.ctx, 'stock : produits rangés au même endroit', 'stockArticles', `${r.n} produit(s) → ${vers}`);
     res.json({ ok: true, vers, ...r });
   }));

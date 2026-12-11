@@ -39,5 +39,29 @@ test('Barbara : outil stock (quantité, endroit) et consigne de réponses courte
     assert.equal(resultat.produits[0].enStock, 24);
     assert.deepEqual(resultat.produits[0].endroits, { 'Frigo positif 12': 24 });
     assert.match(vus[0].system, /SEULEMENT à la question posée/);
+
+    /* « retire-le du 12 et mets 4 bouteilles dans le frigo 15 » : carte, puis déplacement après le oui */
+    let res2 = null; n = 0;
+    scenario = msgs => {
+      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't2', name: 'proposer_ranger_stock', input: { produit: 'champagne', de: 'frigo 12', vers: 'frigo 15', quantite: 4 } }] };
+      res2 = JSON.parse(msgs[msgs.length - 1].content[0].content);
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je les range ?' }] };
+    };
+    const r2 = await call('/api/admin/barbara', { method: 'POST', body: { message: 'Mets 4 champagnes du frigo 12 dans le frigo 15', historique: [{ role: 'user', texte: 'bonjour' }, { role: 'assistant', texte: 'Bonjour.' }] } });
+    assert.equal(r2.status, 200, JSON.stringify(r2.j));
+    assert.ok(res2.ok, JSON.stringify(res2));
+    const p = r2.j.propositions[0];
+    assert.equal(p.type, 'ranger'); assert.equal(p.vers, 'Frigo positif 15'); assert.equal(p.de, 'Frigo positif 12'); assert.equal(p.qte, 4);
+    let st = (await call('/api/admin/stocks')).j.etat.find(l => l.id === a.j.id);
+    assert.deepEqual(st.parEmpl, { 'Frigo positif 12': 24 }, 'rien ne bouge avant le oui');
+    const ok = await call('/api/admin/stocks/articles/ranger', { method: 'POST', body: { ids: [p.articleId], vers: p.vers, de: p.de, qte: p.qte } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.j)); assert.equal(ok.j.qte, 4);
+    st = (await call('/api/admin/stocks')).j.etat.find(l => l.id === a.j.id);
+    assert.equal(st.parEmpl['Frigo positif 12'], 20); assert.equal(st.parEmpl['Frigo positif 15'], 4);
+    /* tout ce qui reste au 12 → 15 */
+    await call('/api/admin/stocks/articles/ranger', { method: 'POST', body: { ids: [p.articleId], vers: 'Frigo positif 15', de: 'Frigo positif 12' } });
+    st = (await call('/api/admin/stocks')).j.etat.find(l => l.id === a.j.id);
+    assert.equal(st.parEmpl['Frigo positif 15'], 24); assert.ok(!(st.parEmpl['Frigo positif 12'] > 0));
+    assert.equal(st.emplacementHabituel, 'Frigo positif 15');
   } finally { srv.close(); }
 });
