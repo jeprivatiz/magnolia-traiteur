@@ -9,8 +9,11 @@
    CMJN FOGRA39, photos à 300 ppp, textes vectorisés (Vistaprint refuse les polices Type 3), pages complétées à un multiple de 4. */
 const path = require('path');
 
-const VISTAPRINT = process.argv.includes('--vistaprint');
-process.argv = process.argv.filter(a => a !== '--vistaprint');
+/* --a5 (Jean-Luc, 2026-12-11 : la brochure s'imprime finalement en A5) : même mise en page réduite à 148 × 210 mm, fichier 154 × 216 mm (fond perdu 3 mm) */
+const A5 = process.argv.includes('--a5');
+const VISTAPRINT = A5 || process.argv.includes('--vistaprint');
+process.argv = process.argv.filter(a => a !== '--vistaprint' && a !== '--a5');
+const [LARG, HAUT] = A5 ? [154, 216] : [216, 303];
 
 (async () => {
   const site = String(process.argv[2] || 'http://localhost:3000').replace(/\/+$/, '');
@@ -40,7 +43,7 @@ process.argv = process.argv.filter(a => a !== '--vistaprint');
     return { out, sansPhoto, pages: document.querySelectorAll('.pg').length };
   });
   /* papier : le pied de page remonte (à plus de 5 mm de la coupe une fois le fond perdu ajouté), les liens « Envoyer » ne servent à rien */
-  if (VISTAPRINT) await page.addStyleTag({ content: '.pg-f{bottom:11.5mm!important}.couv-env,.pf-env{display:none!important}' });
+  if (VISTAPRINT) await page.addStyleTag({ content: '.pg-f{bottom:11.5mm!important}.couv-env,.pf-env{display:none!important}' + (A5 ? '.monde-aide{bottom:8.5mm!important}' : '') });
   const brut = sortie.replace(/\.pdf$/, '') + '-brut.pdf';
   await page.pdf({ path: brut, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
   await nav.close();
@@ -49,10 +52,10 @@ process.argv = process.argv.filter(a => a !== '--vistaprint');
   if (VISTAPRINT) {
     /* A4 agrandi de 216/210 (= 2,86 %) et centré sur 216 × 303 mm : le fond va jusqu'au bord du fond perdu */
     const icc = ['/usr/share/color/icc/colord/FOGRA39L_coated.icc'].find(f => fs.existsSync(f));
-    const pt = mm => (mm * 72 / 25.4).toFixed(3), k = 216 / 210, dy = -(297 * k - 303) / 2;
+    const pt = mm => (mm * 72 / 25.4).toFixed(3), k = LARG / 210, dy = -(297 * k - HAUT) / 2;
     const vp = sortie.replace(/\.pdf$/, '') + '-vistaprint.pdf';
     const args = (safer, avecIcc) => ['-dNOPAUSE', '-dBATCH', ...(safer ? ['-dSAFER'] : []), '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6', '-dPDFSETTINGS=/prepress',
-      '-dFIXEDMEDIA', '-dDEVICEWIDTHPOINTS=' + pt(216), '-dDEVICEHEIGHTPOINTS=' + pt(303), '-dNoOutputFonts',
+      '-dFIXEDMEDIA', '-dDEVICEWIDTHPOINTS=' + pt(LARG), '-dDEVICEHEIGHTPOINTS=' + pt(HAUT), '-dNoOutputFonts',
       '-dDownsampleColorImages=true', '-dColorImageResolution=300', '-dColorImageDownsampleThreshold=1.2', '-dColorImageDownsampleType=/Bicubic', '-dAutoFilterColorImages=false', '-dColorImageFilter=/DCTEncode', '-dJPEGQ=92',
       '-sColorConversionStrategy=CMYK', '-sProcessColorModel=DeviceCMYK', ...(icc && avecIcc ? ['-sOutputICCProfile=' + icc] : []),
       '-sOutputFile=' + vp, '-c', `<</BeginPage{0 ${pt(dy)} translate ${k.toFixed(6)} dup scale}>> setpagedevice`, '-f', brut];
