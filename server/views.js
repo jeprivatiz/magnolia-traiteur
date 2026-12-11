@@ -26,6 +26,22 @@ const DPH = require('./devis-photos');
 
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36); /* change à chaque mise en ligne : force le rechargement du CSS et du JS */
 const MONO = '<img class="mono" src="/brand/monogramme.svg" alt="" width="40" height="34">';
+/* Touche de Noël de l'accueil (Jean-Luc 2026-12-11) : petit bonnet sur le logo, fine neige dorée sur le bandeau vidéo
+   et vœux discrets, du 1er décembre au 2 janvier inclus (heure de Paris), puis plus rien sans intervention.
+   Aperçu d'un autre jour : /?jour=AAAA-MM-JJ (même paramètre que la banque d'images). */
+const BONNET = '<span class="fetes-bonnet" aria-hidden="true"><svg viewBox="0 0 44 34"><defs><linearGradient id="bnR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8333b"/><stop offset="1" stop-color="#8e1c24"/></linearGradient></defs>'
+  + '<path d="M5 25C7 15 13 6.5 23 4.5C30 3 36 6 38 12.5C35 10.5 31.5 10.8 29.6 13.6C31.6 17 33.5 20.5 34.5 23Z" fill="url(#bnR)"/>'
+  + '<path d="M23 4.5C30 3 36 6 38 12.5C35 10.5 31.5 10.8 29.6 13.6C27 9.5 25 7 23 4.5Z" fill="#000" opacity=".12"/>'
+  + '<rect x="2.5" y="21" width="35" height="8" rx="4" transform="rotate(-7 20 25)" fill="#fbf6ec"/>'
+  + '<rect x="2.5" y="21" width="35" height="3" rx="1.5" transform="rotate(-7 20 25)" fill="#fff" opacity=".7"/>'
+  + '<circle cx="38.5" cy="14" r="4.2" fill="#fbf6ec"/><circle cx="37.3" cy="12.8" r="1.6" fill="#fff"/></svg></span>';
+function noelAccueil(jour) {
+  const j = /^\d{4}-\d{2}-\d{2}$/.test(jour || '') ? jour : jourParis();
+  const m = +j.slice(5, 7), d = +j.slice(8, 10);
+  if (m === 12) return { voeux: d <= 25 ? 'Joyeux Noël et belles fêtes de fin d’année' : 'Belles fêtes de fin d’année' };
+  if (m === 1 && d <= 2) return { voeux: `Bonne et heureuse année ${j.slice(0, 4)}` };
+  return null;
+}
 
 const icon = {
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -175,7 +191,7 @@ ${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir
     <a class="top-tel" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${icon.phone}<span>${esc(R.telephone)}</span></a></div></div>
   <div class="top-in">
     <button class="burger" type="button" aria-label="Ouvrir le menu" data-open-menu>${icon.menu}</button>
-    <a class="brand" href="/" aria-label="${esc(R.nom)}, accueil">${MONO}<span class="brand-txt">Magnolia<small>${esc(R.sousNom || 'Traiteur · Événementiel')}</small></span></a>
+    <a class="brand" href="/" aria-label="${esc(R.nom)}, accueil">${/\bfetes\b/.test(bodyClass) ? BONNET : ''}${MONO}<span class="brand-txt">Magnolia<small>${esc(R.sousNom || 'Traiteur · Événementiel')}</small></span></a>
     <nav class="nav" aria-label="Principal">
       <button type="button" class="nav-l" data-open-search>${icon.search}<span>Rechercher</span></button>
       <a class="nav-l" href="/boutique">La boutique</a>
@@ -549,6 +565,7 @@ function heroDuJour(A, jour) {
 function home(c, req) {
   const R = c.reglages, A = R.accueil || {};
   const vids = heroDuJour(A, req?.query?.jour);
+  const noel = noelAccueil(req?.query?.jour);
   const inc = (A.incontournables || []).map(s => c.bySlug.get(s)).filter(p => p && p.statut !== 'masque');
   const body = `
 <section class="hero" data-hero>
@@ -556,7 +573,9 @@ function home(c, req) {
       ${v.src ? `<video muted loop playsinline preload="${i === 1 ? 'auto' : 'metadata'}" poster="${esc(v.poster || '')}" data-src="${esc(v.src)}" aria-hidden="true"></video>` : `<img src="${esc(v.poster)}" alt="${esc(v.titre || '')}"${i === 1 ? ' fetchpriority="high"' : ''}>`}
       <span class="hero-lab">${icon.play}${esc(v.titre || '')}</span></a>`).join('')}</div>
   <div class="hero-shade"></div>
+  ${noel ? '<div class="fetes-neige" aria-hidden="true"></div>' : ''}
   <div class="hero-c wrap">
+    ${noel ? `<p class="fetes-voeux"><i aria-hidden="true">✦</i>${esc(noel.voeux)}<i aria-hidden="true">✦</i></p>` : ''}
     <p class="eyebrow light">${esc(A.surtitre || '')}</p>
     <h1>${String(A.titre === 'Vos plus beaux moments ont du goût' ? 'Vos plus beaux moments\nont du goût' : (A.titre || '')).split('\n').map(l => esc(l.trim())).filter(Boolean).join('<br>')}</h1>
     <p class="lead">${esc(A.sousTitre || '')}</p>
@@ -609,7 +628,7 @@ ${require('./blog-pages').encart(c)}
 ${avisBloc(c)}
 <section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>`;
   const schema = { '@context': 'https://schema.org', '@type': 'Caterer', '@id': '#magnolia', name: R.nom, telephone: R.telephone, email: R.email, address: { '@type': 'PostalAddress', streetAddress: '15 rue de Norvège', postalCode: '91140', addressLocality: 'Villebon-sur-Yvette', addressCountry: 'FR' }, areaServed: 'Île-de-France', aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.9', reviewCount: 800 } };
-  return layout(c, { body, schema, bodyClass: 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
+  return layout(c, { body, schema, bodyClass: noel ? 'home fetes' : 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
 }
 
 /* Grand bandeau photo en haut des pages d'arrivée (publicité Google Ads) : photo ou vidéo, titre, texte, boutons, ligne de confiance.
@@ -1748,7 +1767,7 @@ function paveNoel(c, slug) {
   const lumieres = [[50, 30], [44, 44], [57, 47], [38, 60], [52, 62], [64, 64], [33, 77], [46, 79], [60, 80], [70, 78]]
     .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.6" style="--k:${(i % 4) * .45}s"/>`).join('');
   return `<section class="wrap noel-w"><a class="noel" href="/${esc(r.slug)}" aria-label="Découvrir notre menu de Noël antillais">
-  <span class="noel-neige" aria-hidden="true">${flocons}</span>
+  <span class="fetes-neige" aria-hidden="true">${flocons}</span>
   <svg class="noel-sapin" viewBox="0 0 100 100" aria-hidden="true">
     <rect x="45" y="86" width="10" height="10" rx="2" class="tronc"/>
     <path d="M50 14 L74 50 H62 L80 72 H64 L86 90 H14 L36 72 H20 L38 50 H26 Z" class="vert"/>
@@ -2847,4 +2866,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis };
+  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis, noelAccueil };
