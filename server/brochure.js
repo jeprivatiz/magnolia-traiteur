@@ -321,8 +321,8 @@ const REPAS = { slug: 'repas-servi-a-table-elabore-par-le-chef', tags: ['6 entr�
 const GRILLES = {
   entrees: { eyebrow: 'La carte Magnolia', titre: 'Nos entrées', intro: 'Ouvrez votre repas avec nos entrées fraîches et gourmandes. Entre terre et mer, des saveurs délicates pour régaler vos invités dès la première bouchée. 5 portions minimum du même choix, commande 72 h à l’avance.',
     cle: 'carte-magnolia', classe: 'g-remplit g-entrees',
-    /* bandeau = 4 de nos vraies entrées côte à côte, comme sur la page des plats (Jean-Luc, 2026-12-11) : leurs photos sont carrées, trop petites pour un bandeau d'une seule photo */
-    bandeauMosaique: ['entree-carpaccio-de-tomates-avec-burrata-et-basilic', 'entree-tartare-de-saumon-a-l-huile-d-olive-et-citron-sur-preparation-au-yaourt', 'entree-salade-de-jeunes-pousses-aux-gambas', 'entree-carpaccio-de-thon'].map(f => `/site/c/carte-magnolia-photos/${f}.webp.webp`),
+    /* bandeau = photo de Jean-Luc (Adobe Stock, achetée) : le chef dépose les pousses, cadrée pour montrer les doigts ET l'assiette entière (2026-12-11) */
+    bandeauPhoto: '/site/c/brochure/entrees-chef-dressage.webp',
     items: ['carpaccio-de-tomates', 'tartare-de-noix-de-saint-jacques', 'tartare-de-saumon', 'carpaccio-de-boeuf', 'carpaccio-de-thon', 'foie-gras-et-douceur-de-figues', 'salade-de-jeunes-pousses-aux-gambas', 'le-trio-affine', 'menu-enfant-3-a-12-ans'] },
   desserts: { eyebrow: 'La carte Magnolia', titre: 'Nos desserts', bandeauPhoto: '/site/c/desserts-bandeau.webp', intro: 'Six desserts qui peuvent varier selon la saison, l’humeur du chef et surtout vos désirs. 5 portions minimum du même choix.',
     cle: 'carte-magnolia', items: ['paris-brest-praline', 'millefeuille-a-la-creme', 'opera-chocolat-cafe', 'entremets-chocolat-praline', 'douceur-vanille-passion', 'entremets-poire-caramel'] },
