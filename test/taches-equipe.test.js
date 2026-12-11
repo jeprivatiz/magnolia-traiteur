@@ -10,10 +10,10 @@ const T = require('../server/taches');
 test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef voit quand c’est fait', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
-  const sms = [];
-  const brevo = { live: false, sendSms: async o => { sms.push(o); return { ok: true }; }, sendEmail: async () => ({ ok: true }) };
-  let scenario = null;
-  const iaChat = async ({ messages }) => scenario(messages);
+  const sms = [], mails = [];
+  const brevo = { live: false, sendSms: async o => { sms.push(o); return { ok: true }; }, sendEmail: async o => { mails.push(o); return { ok: true }; } };
+  let scenario = null, sysVu = '';
+  const iaChat = async ({ system, messages }) => { sysVu = [].concat(system).map(b => b.text ?? b).join('\n'); return scenario(messages); };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat, brevo, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -46,6 +46,18 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     const p = r.j.propositions[0];
     assert.equal(p.type, 'tache_equipe'); assert.equal(p.pourNom, 'Julie MARTIN'); assert.equal(p.heure, '09:00'); assert.equal(p.portable, true);
     assert.equal(sms.length, 0, 'rien avant le oui');
+    assert.match(sysVu, /TÂCHES POUR L’ÉQUIPE[^\n]*Julie MARTIN/);
+    assert.match(sysVu, /crée une tâche pour/);
+
+    /* prénom déformé par la dictée : « Julia » → Julie */
+    n = 0;
+    scenario = msgs => {
+      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1b', name: 'proposer_tache_equipe', input: { personne: 'Julia', titre: 'Commander les nappes' } }] };
+      res = JSON.parse(msgs[msgs.length - 1].content[0].content);
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je l’envoie ?' }] };
+    };
+    const rb = await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Crée une tâche pour Julia : commander les nappes', historique: [{ role: 'user', texte: 'bonjour' }, { role: 'assistant', texte: 'Bonjour.' }] } });
+    assert.ok(res.ok, JSON.stringify(res)); assert.equal(rb.j.propositions[0].pourNom, 'Julie MARTIN');
 
     /* nom inconnu → Barbara doit demander */
     n = 0;
@@ -64,6 +76,9 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     assert.equal(sms.length, 1);
     assert.match(sms[0].content, /vous confie une tâche \(pour le vendredi 18 décembre à 09h00\) : Rappeler Dupont/);
     assert.equal(sms[0].to, '0611223344');
+    assert.equal(ok.j.mailEnvoye, true);
+    const m = mails.find(x => x.to === 'julie@magnolia.test');
+    assert.ok(m, 'e-mail à Julie'); assert.match(m.subject, /Rappeler Dupont/); assert.match(m.html, /\/admin#\/taches/);
     assert.equal((await chef('/api/admin/taches')).j.taches.length, 0, 'pas dans les tâches du chef');
 
     /* Julie la voit, avec « de … » ; Léo non */
@@ -71,6 +86,10 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     await julie('/api/auth/login', { method: 'POST', body: { email: 'julie@magnolia.test', password: 'mot-de-passe-3-essai' } });
     const lj = (await julie('/api/admin/taches')).j.taches;
     assert.equal(lj.length, 1); assert.equal(lj[0].titre, 'Rappeler Dupont'); assert.ok(lj[0].deNom);
+    /* Barbara l'annonce une seule fois à Julie */
+    const an = (await julie('/api/admin/taches/maintenant')).j;
+    assert.equal(an.recues.length, 1); assert.equal(an.recues[0].titre, 'Rappeler Dupont'); assert.ok(an.recues[0].de);
+    assert.equal((await julie('/api/admin/taches/maintenant')).j.recues.length, 0);
     const leo = session();
     await leo('/api/auth/login', { method: 'POST', body: { email: 'leo@magnolia.test', password: 'mot-de-passe-4-essai' } });
     assert.equal((await leo('/api/admin/taches')).j.taches.length, 0);

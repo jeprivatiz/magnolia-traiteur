@@ -2406,7 +2406,7 @@ async function createApp(opts = {}) {
   }));
 
   /* ---------- « Mes tâches » + Google Agenda (Jean-Luc, 2026-12-11, server/taches.js) ---------- */
-  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log });
+  const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log, site: SITE });
   TACHES.routes(A, { sameSite, json, wrap });
   app.locals.taches = TACHES;
 
