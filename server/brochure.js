@@ -392,7 +392,8 @@ function html(c, opts = {}) {
   /* 1. couverture */
   const chiffres = (R.accueil && R.accueil.chiffres) || [];
   const note = (R.avisGoogle && R.avisGoogle.note) || '4,9';
-  ajoute(n => `<section class="pg couv" id="p${n}">${photo('/site/c/accueil/website-home-cocktail-20261110.webp', 'Cocktail Magnolia Traiteur', 'couv-img')}
+  /* couverture lumineuse et corporate : collègues qui trinquent au champagne, petit buffet sur la table (Pexels 8555434, Jean-Luc 2026-12-11 : l'ancienne photo était trop sombre) */
+  ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('https://images.pexels.com/photos/8555434/pexels-photo-8555434.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Collègues qui trinquent au champagne autour d’un buffet', 'couv-img')}
 <div class="couv-voile"></div>
 <a class="couv-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a>
 <div class="couv-h"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p></div>
@@ -403,7 +404,7 @@ function html(c, opts = {}) {
 <div class="couv-qr">${qr('accueil', 'l', '')}<p><b>Tous nos prix sont en ligne</b>Scannez ou cliquez les QR codes de cette brochure : ils ouvrent la page du site, avec les photos, le prix à jour et la commande.<a href="${esc(telHref)}">${esc(tel)}</a></p></div></div></section>`);
 
   /* Photos détourées sur fond blanc pour la brochure (Jean-Luc, 2026-12-10) */
-  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-bernard-blanc.webp' };
+  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-bernard-2-blanc.webp' /* vraie photo envoyée par Jean-Luc le 2026-12-11 */ };
   /* 2. édito + équipe + mode d'emploi */
   const equipe = (R.equipe || []).filter(e => e && e.photo).slice(0, 4); /* toute l'équipe de La maison, Stéphanie et Liam compris (Jean-Luc, 2026-12-10) */
   ajoute(n => `<section class="pg edito" id="p${n}"><div class="pg-in">
