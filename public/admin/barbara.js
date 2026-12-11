@@ -131,11 +131,12 @@
       + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation (l’écran se vide, rien n’est perdu)" aria-label="Nouvelle conversation">✨</button>'
       + '<button type="button" class="bb-ico' + (B.hist ? ' on' : '') + '" data-bb-hist title="Historique des conversations" aria-label="Historique des conversations">🕘</button>'
+      + '<button type="button" class="bb-ico bb-off' + (B.confOff ? ' on' : '') + '" data-bb-eteindre title="Éteindre Barbara (à rallumer en bas du menu)" aria-label="Éteindre Barbara">⏻</button>'
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
       + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><button type="button" class="bb-memo-mic' + (B.dicte ? ' on' : '') + '" data-bb-memo-mic>' + (B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter') + '</button><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + (B.hist ? histHtml() : bulles()) + '</div>'
-      + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '<button type="button" class="bb-eteindre" data-bb-eteindre title="Plus de Barbara sur votre back-office ; rallumez-la en bas du menu">⏻ Éteindre Barbara</button></div>'
+      + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
@@ -416,6 +417,7 @@
       if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
       var t = e.target.closest('button, a'); if (!t) return;
       if (t.matches('[data-bb-stop]')) return interrompre(false);
+      if (t.matches('[data-bb-eteindre]') && !B.confOff) { B.confOff = true; B.msgs.push({ role: 'assistant', texte: 'Touchez encore ⏻ pour m’éteindre. Vous pourrez me rallumer quand vous voulez, en bas du menu (interrupteur « Barbara »).' }); redessiner(); setTimeout(function () { B.confOff = false; redessiner(); }, 8000); return; }
       if (t.matches('[data-bb-eteindre]')) { taire(); arreterMicro(); return api(API + '/moi/barbara', { method: 'POST', body: { actif: false } }).then(function () { B.eteinte = true; B.ouvert = false; B.session = null; ['#bb-bouton', '#bb-pan', '.bb-bonjour'].forEach(function (s0) { var el = $(s0); if (el) el.remove(); }); setTimeout(function () { location.reload(); }, 300); /* le menu montre « Barbara désactivée » */ }).catch(function (e) { B.msgs.push({ role: 'assistant', texte: e.message, erreur: true }); redessiner(); }); }
       if (t.matches('[data-bb-ec]')) { var ec = (t.dataset.bbEc || '').split('|'); return ecOuvrir(ec[0], ec.slice(1).join('|')); }
       if (t.matches('[data-bb-fermer]')) return fermer();
