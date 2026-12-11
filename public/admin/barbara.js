@@ -56,12 +56,15 @@
   function propHtml(p, mi, pi) {
     var k = mi + '-' + pi, fini = p.etat === 'ok' || p.etat === 'non';
     var CH = { prenom: 'Prénom', nom: 'Nom', societe: 'Société', fonction: 'Fonction', email: 'E-mail', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', naissance: 'Date de naissance', remarque: 'Remarque (interne)' };
-    var tete = { devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
+    var REP = { jour: 'tous les jours', 'jours-ouvres': 'du lundi au vendredi', semaine: 'chaque semaine', mois: 'chaque mois', an: 'chaque année' };
+    var tete = { tache: '✅ Nouvelle tâche', tache_faite: '☑️ Tâche faite', devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
     var dis = fini ? ' disabled' : '';
     var corps = '';
     if (p.type === 'email') corps = '<label>Objet<input data-bbf="sujet" value="' + esc(p.sujet) + '"' + dis + '></label><label>Message<textarea data-bbf="texte" rows="7"' + dis + '>' + esc(p.texte) + '</textarea></label>' + (p.devisId ? '<p class="bb-mini">Le lien du devis est ajouté sous le message.</p>' : '');
     if (p.type === 'sms') corps = '<label>Message<textarea data-bbf="texte" rows="3" maxlength="320"' + dis + '>' + esc(p.texte) + '</textarea></label>';
     if (p.type === 'devis') corps = '<label>Ce que le devis doit contenir<textarea data-bbf="consignes" rows="4"' + dis + '>' + esc(p.consignes) + '</textarea></label><p class="bb-mini">L’IA compose le devis avec le catalogue. Il reste en <b>brouillon</b> : rien n’est envoyé au client, le commercial le vérifie puis l’envoie.</p>' + (p.devisId ? '<a class="bb-lien" href="#/devis/' + esc(p.devisId) + '">↗ Ouvrir le devis</a>' : '');
+    if (p.type === 'tache') corps = '<label>Tâche<input data-bbf="titre" value="' + esc(p.titre) + '"' + dis + '></label><div class="bb-g2"><label>Jour<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div>' + (p.repete ? '<p class="bb-mini">Se répète ' + esc(REP[p.repete] || p.repete) + '.</p>' : '');
+    if (p.type === 'tache_faite') corps = '<p>' + esc(p.titre) + (p.repete ? ' <small>(revient ' + esc(REP[p.repete] || '') + ')</small>' : '') + '</p>';
     if (p.type === 'appel') corps = p.motif ? '<p class="bb-mini">' + esc(p.motif) + '</p>' : '';
     if (p.type === 'etape') corps = '<p>' + esc(p.avant) + ' → <b>' + esc(p.libelle) + '</b></p>';
     if (p.type === 'attribution') corps = '<p>' + esc(p.avant) + ' → <b>' + esc(p.commercial) + '</b></p>';
@@ -70,7 +73,7 @@
     if (p.type === 'rdv') corps = '<div class="bb-g2"><label>Type<select data-bbf="rdvType"' + dis + '><option value="appel"' + (p.rdvType !== 'visio' ? ' selected' : '') + '>📞 Appel</option><option value="visio"' + (p.rdvType === 'visio' ? ' selected' : '') + '>🎥 Visio</option></select></label><label>Durée<select data-bbf="duree"' + dis + '>' + [15, 30, 45, 60, 90].map(function (d) { return '<option value="' + d + '"' + (+p.duree === d ? ' selected' : '') + '>' + d + ' min</option>'; }).join('') + '</select></label><label>Date<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div><label>Motif<input data-bbf="motif" value="' + esc(p.motif) + '"' + dis + '></label>'
       + '<label class="bb-chk"><input type="checkbox" data-bbf="envoyerEmail"' + (p.email && p.envoyerEmail !== false ? ' checked' : '') + (p.email ? '' : ' disabled') + dis + '> Prévenir le client par e-mail' + (p.email ? '' : ' (pas d’e-mail)') + '</label><label class="bb-chk"><input type="checkbox" data-bbf="envoyerSms"' + (p.tel && p.envoyerSms ? ' checked' : '') + (p.tel ? '' : ' disabled') + dis + '> et par SMS</label>';
     var pied = p.etat === 'ok' ? '<p class="bb-fait">✓ ' + esc(p.fait || 'Fait') + '</p>' : p.etat === 'non' ? '<p class="bb-annule">Annulé, rien n’a été envoyé.</p>'
-      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
+      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', tache: '✅ Oui, ajoute', tache_faite: '✅ Oui, c’est fait', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
   function bulles() {
@@ -91,6 +94,7 @@
     if (!p) { p = document.createElement('section'); p.id = 'bb-pan'; p.className = 'bb-pan'; p.setAttribute('aria-label', 'Barbara, votre assistante'); document.body.appendChild(p); lier(p); }
     p.hidden = false;
     var garde = $('[data-bb-texte]', p), brouillon = garde ? garde.value : '';
+    var gm = $('[data-bb-memo]', p); if (gm) B.memo = gm.value;
     var etat = B.conv ? (B.convEtat || 'ecoute') : '';
     var TXT = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris…', parle: '🔊 Je parle…', pause: '⏸ En pause : touchez le micro pour reprendre', erreur: '⚠️ ' + (B.convMsg || 'Problème de micro') };
     p.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
@@ -99,7 +103,7 @@
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation" aria-label="Nouvelle conversation">🗑</button>'
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
-      + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
+      + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><button type="button" class="bb-memo-mic' + (B.dicte ? ' on' : '') + '" data-bb-memo-mic>' + (B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter') + '</button><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + bulles() + '</div>'
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
@@ -164,6 +168,41 @@
     };
     if (window.MGEcoute && window.MGEcoute.dispo) window.MGEcoute.dispo().then(go).catch(function () { go(false); }); else go(false);
   }
+  /* carnet « Ce que Barbara sait de moi » : dictée, chaque phrase s'ajoute au texte (iPhone : écoute Google, sinon micro du clavier) */
+  function ajouterCarnet(t) {
+    var ta = $('[data-bb-memo]'); t = String(t || '').trim(); if (!ta || !t) return;
+    t = t.charAt(0).toUpperCase() + t.slice(1); if (!/[.!?]$/.test(t)) t += '.';
+    ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + t; B.memo = ta.value; ta.scrollTop = ta.scrollHeight;
+  }
+  function etatDictee(b) { b = b || $('[data-bb-memo-mic]'); if (b) { b.classList.toggle('on', !!B.dicte); b.textContent = B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter'; } }
+  function finDictee() {
+    if (!B.dicte) return;
+    if (B.dicte === 'google') { try { window.MGEcoute.arreter(); } catch (e) { /* */ } }
+    else if (B.dicte && B.dicte.stop) { try { B.dicte.stop(); } catch (e) { /* */ } }
+    B.dicte = null; etatDictee();
+  }
+  function dicterCarnet(btn) {
+    if (B.dicte) return finDictee();
+    arreterMicro(); taire();
+    var go = function (google) {
+      if (google) {
+        B.dicte = 'google'; etatDictee(btn);
+        window.MGEcoute.demarrer({ texte: function (t) { var c = window.MGEcoute.commande ? window.MGEcoute.commande(t) : {}; if (c.cmd === 'arret') return finDictee(); ajouterCarnet(t); }, etat: function (e) { if (e === 'arret' || e === 'erreur') { B.dicte = null; etatDictee(); } } }).then(function (ok) { if (!ok) { B.dicte = null; etatDictee(); } });
+        return;
+      }
+      if (SR) {
+        var r = new SR(); r.lang = 'fr-FR'; r.interimResults = false; r.continuous = !/iPhone|iPad|iPod/.test(navigator.userAgent);
+        r.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ajouterCarnet(e.results[i][0].transcript); };
+        r.onend = function () { B.dicte = null; etatDictee(); };
+        r.onerror = function () { B.dicte = null; etatDictee(); };
+        B.dicte = r; etatDictee(btn);
+        try { r.start(); } catch (e) { B.dicte = null; etatDictee(); }
+        return;
+      }
+      var ta = $('[data-bb-memo]'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.placeholder = 'Touchez le micro 🎤 du clavier et parlez'; }
+    };
+    if (window.MGEcoute && window.MGEcoute.dispo) window.MGEcoute.dispo().then(go).catch(function () { go(false); }); else go(false);
+  }
   function arreterMicro() { if (B.conv) { B.conv = false; try { window.MGEcoute.arreter(); } catch (e) { /* */ } } if (B.rec) { try { B.rec.abort(); } catch (e) { /* */ } B.rec = null; } }
   /* phrase entendue : « oui » / « non » répondent à la dernière carte en attente, sinon c'est une question */
   function entendu(t) {
@@ -225,6 +264,8 @@
     if (p.type === 'email' || p.type === 'sms') q = api(API + '/barbara/envoyer', { method: 'POST', body: { canal: p.type, clientId: p.clientId, sujet: p.sujet, texte: p.texte, devisId: p.devisId || '' } }).then(function (r) { return (p.type === 'sms' ? 'SMS envoyé' : 'E-mail envoyé') + (r.test ? ' (mode essai : Brevo non branché)' : '') + '.'; });
     else if (p.type === 'appel') { telephoner(p.tel); q = Promise.resolve('Appel lancé vers ' + p.client + '.'); }
     else if (p.type === 'devis') q = preparerDevis(p);
+    else if (p.type === 'tache') q = api(API + '/taches', { method: 'POST', body: { titre: p.titre, date: p.date, heure: p.heure, repete: p.repete, note: p.note, par: 'barbara' } }).then(function () { return 'Tâche ajoutée' + (p.heure ? ', je vous la rappelle à ' + p.heure.replace(':', ' h ') : '') + '.'; });
+    else if (p.type === 'tache_faite') q = api(API + '/taches/' + encodeURIComponent(p.tacheId) + '/fait', { method: 'POST', body: { fait: true } }).then(function () { return 'C’est coché. Bravo.'; });
     else if (p.type === 'etape' || p.type === 'attribution') q = api(API + '/demandes/' + encodeURIComponent(p.demandeId)).then(function (d) {
       var maj = p.type === 'etape' ? { statut: p.etape } : { commercial: p.commercial };
       return api(API + '/demandes/' + encodeURIComponent(p.demandeId), { method: 'PUT', body: Object.assign({}, d, maj) });
@@ -285,8 +326,9 @@
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-vider]')) { B.msgs = []; B.evoques = []; taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-mic]')) return micro();
-      if (t.matches('[data-bb-carnet]')) { if (B.carnet) { B.carnet = false; return redessiner(); } return api(API + '/barbara/memo').then(function (r) { B.memo = r.texte || ''; B.carnet = true; redessiner(); }).catch(function (e) { alert(e.message); }); }
-      if (t.matches('[data-bb-memo-ok]')) { var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
+      if (t.matches('[data-bb-carnet]')) { if (B.carnet) { finDictee(); B.carnet = false; return redessiner(); } return api(API + '/barbara/memo').then(function (r) { B.memo = r.texte || ''; B.carnet = true; redessiner(); }).catch(function (e) { alert(e.message); }); }
+      if (t.matches('[data-bb-memo-mic]')) return dicterCarnet(t);
+      if (t.matches('[data-bb-memo-ok]')) { finDictee(); var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
       if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; return envoyer(x[1], { briefing: !!x[2] }); }
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
@@ -305,9 +347,25 @@
       if (!s.connecte || s.stockSeul) { if (++essais < 120) setTimeout(demarrer, 5000); return; } /* pas encore connecté : on réessaie après la connexion */
       B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
       api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
-      bouton(); setTimeout(bonjour, 1200);
+      bouton(); setTimeout(bonjour, 1200); setTimeout(rappelsTaches, 8000);
     }).catch(function () { if (++essais < 120) setTimeout(demarrer, 5000); });
   }
+  /* « Mes tâches » : à l'heure dite, Barbara affiche et dit le rappel (le SMS part du serveur) */
+  function rappelsTaches() {
+    if (!B.session) return;
+    api(API + '/taches/maintenant').then(function (r) {
+      var vus = {}; try { vus = JSON.parse(localStorage.getItem('mg_tache_rappel') || '{}'); } catch (e) { /* */ }
+      var neufs = (r.dues || []).filter(function (t) { return !vus[t.id + t.date + t.heure]; });
+      if (!neufs.length) return;
+      neufs.forEach(function (t) { vus[t.id + t.date + t.heure] = 1; });
+      try { localStorage.setItem('mg_tache_rappel', JSON.stringify(vus)); } catch (e) { /* */ }
+      var txt = (neufs.length > 1 ? 'Rappels : ' : 'Rappel : ') + neufs.map(function (t) { return t.titre + ' (' + t.heure.replace(':', ' h ') + ')'; }).join(' ; ') + '.';
+      ouvrir();
+      B.msgs.push({ role: 'assistant', texte: '⏰ ' + txt, props: neufs.map(function (t) { return { type: 'tache_faite', id: 'p' + Math.random().toString(36).slice(2, 9), tacheId: t.id, titre: t.titre }; }) });
+      sauver(); redessiner(); parler(txt);
+    }).catch(function () { /* */ });
+  }
+  setInterval(rappelsTaches, 60000);
   /* un geste a-t-il déjà eu lieu sur la page ? (sinon le navigateur, l'iPhone surtout, coupe la voix) */
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { B.geste = true; }, { capture: true, passive: true }); });
   window.MGBarbara = { ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };

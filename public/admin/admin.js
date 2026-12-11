@@ -157,6 +157,7 @@
   const CRM = ['boite', 'demandes', 'suivi', 'devis', 'appel', 'factures', 'clients', 'recherche', 'statistiques', 'prepa', 'gplateaux', 'plateaux', 'promos', 'remarketing', 'anniversaires', 'tarifs'];
   const MENU = [
     ['', 'Tableau de bord'],
+    ['taches', 'Mes tâches'], /* remplace Todoist, reliée à Barbara (Jean-Luc, 2026-12-11) */
     ['crm', 'CRM'],
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
     ['demandes', 'Nouvelles opportunités'],
@@ -234,7 +235,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, 'depenses-ia': depensesIa };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, 'depenses-ia': depensesIa };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -256,6 +257,87 @@
     scrollTo(0, 0);
   }
   addEventListener('hashchange', render);
+
+  /* ---------- ✅ Mes tâches (Jean-Luc, 2026-12-11 : remplace Todoist, reliée à Barbara ; Google Agenda en lecture) ----------
+     Personnelles : chacun voit seulement les siennes. Rappel à l'heure dite (SMS + Barbara si le back-office est ouvert). */
+  const TC = { d: null, g: null, imp: null, voirImport: false, voirGoogle: false, edit: '', faits: false };
+  const TC_REP = [['', 'Ne se répète pas'], ['jour', 'Tous les jours'], ['jours-ouvres', 'Du lundi au vendredi'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']];
+  const tcJour = (j, auj) => { if (!j) return ''; const dem = new Date(new Date(auj + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10); return j === auj ? 'Aujourd’hui' : j === dem ? 'Demain' : new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+  async function taches() {
+    TC.d = await api(A + '/taches');
+    const auj = TC.d.aujourdhui;
+    TC.g = TC.d.google.relie ? await api(A + '/taches/google?du=' + auj + '&au=' + new Date(new Date(auj + 'T12:00:00Z').getTime() + 6 * 864e5).toISOString().slice(0, 10)).catch(e => ({ erreur: e.message, evenements: [] })) : null;
+    return tachesHtml();
+  }
+  function tachesHtml() {
+    const d = TC.d, auj = d.aujourdhui, l = d.taches.filter(t => !t.fait);
+    const ligne = t => TC.edit === t.id ? `<li class="tc-l tc-edit" data-tc="${esc(t.id)}">${tcForm(t)}</li>` : `<li class="tc-l p${t.priorite || 4}${t.date && t.date < auj ? ' retard' : ''}" data-tc="${esc(t.id)}"><button type="button" class="tc-coche" data-tc-fait="${esc(t.id)}" title="C’est fait" aria-label="C’est fait"></button><div class="tc-t"><b>${esc(t.titre)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}<span class="tc-q">${t.date ? `${t.date < auj ? '⚠️ ' : ''}${esc(tcJour(t.date, auj))}${t.heure ? ' · ' + esc(t.heure.replace(':', ' h ')) : ''}` : ''}${t.repete ? ` · 🔁 ${esc((TC_REP.find(r => r[0] === t.repete) || [, ''])[1].toLowerCase())}` : ''}${t.projet ? ` · <i>${esc(t.projet)}</i>` : ''}${t.heure && t.sms !== false && d.portable ? ' · 📱' : ''}</span></div><button type="button" class="lnk" data-tc-edit="${esc(t.id)}">✏️</button></li>`;
+    const groupe = (titre, liste, cls = '') => liste.length ? `<section class="box tc-g ${cls}"><h2>${titre} <small>${liste.length}</small></h2><ul class="tc-liste">${liste.map(ligne).join('')}</ul></section>` : '';
+    const retard = l.filter(t => t.date && t.date < auj), ajd = l.filter(t => t.date === auj), plus = l.filter(t => t.date > auj), sans = l.filter(t => !t.date);
+    const faits = d.taches.filter(t => t.fait).sort((a, b) => String(b.faitLe).localeCompare(String(a.faitLe))).slice(0, 30);
+    const ev = TC.g?.evenements || [];
+    const google = d.google.relie ? `<section class="box tc-gg"><h2>📅 Mon Google Agenda <small>7 jours</small></h2>${TC.g?.erreur ? `<p class="err">${esc(TC.g.erreur)}</p>` : ev.length ? `<ul class="tc-ev">${ev.map(e => `<li><span>${esc(tcJour(e.jour, auj))}${e.heure ? ' · ' + esc(e.heure.replace(':', ' h ')) + (e.fin ? ' – ' + esc(e.fin.replace(':', ' h ')) : '') : ' · toute la journée'}</span><b>${esc(e.titre)}</b>${e.lieu ? `<small>${esc(e.lieu)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted sm">Rien dans les 7 prochains jours.</p>'}</section>` : '';
+    const imp = TC.voirImport ? `<section class="box hl tc-imp"><h2>📋 Coller ma liste Todoist</h2><p class="muted sm">Dans Todoist, sélectionnez vos tâches (ou la vue « Aujourd’hui », « À venir », un projet…), copiez, puis collez ici. L’IA les découpe avec le jour, l’heure et la répétition ; vous vérifiez avant d’ajouter.</p>
+      ${TC.imp ? `<ul class="tc-prev">${TC.imp.map((t, i) => `<li><label><input type="checkbox" data-tc-imp="${i}" checked> <b>${esc(t.titre)}</b> <small>${t.date ? esc(tcJour(t.date, auj)) : 'sans date'}${t.heure ? ' · ' + esc(t.heure) : ''}${t.repete ? ' · 🔁 ' + esc(t.repete) : ''}${t.projet ? ' · ' + esc(t.projet) : ''}</small></label></li>`).join('')}</ul><div class="tc-act"><button class="btn" data-tc-imp-ok>✅ Ajouter les ${TC.imp.length} tâches</button><button class="btn ghost" data-tc-imp-annule>Recommencer</button></div>`
+      : `<textarea data-tc-colle rows="10" placeholder="Collez ici tout ce qu’il y a dans Todoist…"></textarea><div class="tc-act"><button class="btn" data-tc-decoupe>✨ Découper avec l’IA</button><button class="btn ghost" data-tc-imp-fermer>Fermer</button></div>`}</section>` : '';
+    const gbox = TC.voirGoogle ? `<section class="box hl tc-gbox"><h2>📅 Relier mon Google Agenda</h2>
+      <ol class="sm"><li>Sur un ordinateur, ouvrez <b>Google Agenda</b> › ⚙️ <b>Paramètres</b>.</li><li>À gauche, sous « Paramètres de mes agendas », cliquez sur <b>votre agenda</b> (votre nom).</li><li>Tout en bas, section <b>« Intégrer l’agenda »</b> : copiez l’<b>adresse secrète au format iCal</b> (elle finit par <code>.ics</code>).</li><li>Collez-la ici. Barbara lira vos rendez-vous (lecture seule, elle n’écrit rien dans Google). Ne donnez cette adresse à personne d’autre.</li></ol>
+      <form class="tc-gform" data-tc-gform><input name="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off"><button class="btn">Relier</button>${d.google.relie ? '<button type="button" class="btn ghost" data-tc-gdelier>Délier</button>' : ''}<button type="button" class="btn ghost" data-tc-gfermer>Fermer</button></form>${d.google.relie ? `<p class="muted sm">Relié (adresse finissant par …${esc(d.google.fin)}).</p>` : ''}</section>` : '';
+    return page('✅ Mes tâches', `<button class="btn ghost" data-tc-voir-imp>📋 Coller ma liste Todoist</button><button class="btn ghost" data-tc-voir-g>📅 ${d.google.relie ? 'Google Agenda relié' : 'Relier Google Agenda'}</button><button class="btn ghost" data-tc-barbara>🗣️ Dire à Barbara</button>`, `
+      ${imp}${gbox}
+      <section class="box tc-ajout"><form data-tc-ajout>${tcForm({})}</form>
+        <label class="tc-sms"><input type="checkbox" data-tc-sms${d.smsDefaut ? ' checked' : ''}> Me prévenir par SMS à l’heure de la tâche${d.portable ? '' : ' <span class="err">(ajoutez votre portable dans Équipe &amp; activité › votre fiche)</span>'}</label></section>
+      ${groupe('⚠️ En retard', retard, 'retard')}${groupe('Aujourd’hui', ajd, 'ajd')}${google}${groupe('À venir', plus)}${groupe('Sans date', sans)}
+      ${!l.length ? '<section class="box"><p class="muted">Aucune tâche. Ajoutez-en une ci-dessus, collez votre liste Todoist, ou dites à Barbara « ajoute une tâche… ».</p></section>' : ''}
+      <section class="box"><button type="button" class="lnk" data-tc-faits>${TC.faits ? '▾' : '▸'} Faites récemment (${faits.length})</button>${TC.faits ? `<ul class="tc-liste faites">${faits.map(t => `<li class="tc-l fait"><button type="button" class="tc-coche on" data-tc-defaire="${esc(t.id)}" title="Pas encore faite"></button><div class="tc-t"><b>${esc(t.titre)}</b><span class="tc-q">faite le ${esc(new Date(t.faitLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</span></div></li>`).join('')}</ul>` : ''}</section>`);
+  }
+  function tcForm(t) {
+    return `<div class="tc-f"><input name="titre" placeholder="Nouvelle tâche…" value="${esc(t.titre || '')}" required><input type="date" name="date" value="${esc(t.date || '')}" aria-label="Jour"><input type="time" name="heure" value="${esc(t.heure || '')}" aria-label="Heure"><select name="repete" aria-label="Répétition">${TC_REP.map(([k, l]) => `<option value="${k}"${(t.repete || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select name="priorite" aria-label="Priorité">${[[4, 'Normale'], [3, 'Moyenne'], [2, 'Haute'], [1, 'Urgente']].map(([k, l]) => `<option value="${k}"${+(t.priorite || 4) === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${t.id ? `<button type="button" class="btn sm" data-tc-sauve="${esc(t.id)}">Enregistrer</button><button type="button" class="lnk" data-tc-annule>Annuler</button><button type="button" class="lnk err" data-tc-efface="${esc(t.id)}">🗑 Effacer</button>` : '<button class="btn">＋ Ajouter</button>'}</div>${t.id ? `<input name="note" placeholder="Précision (facultatif)" value="${esc(t.note || '')}">` : ''}`;
+  }
+  const tcLire = box => { const o = {}; box.querySelectorAll('[name]').forEach(el => { o[el.name] = el.value; }); return o; };
+  const tcRedess = () => { $('.content').innerHTML = tachesHtml(); taches.after(); };
+  taches.after = () => {
+    const c = $('.content');
+    $('[data-tc-ajout]', c)?.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api(A + '/taches', { method: 'POST', body: { ...tcLire(e.target), sms: $('[data-tc-sms]').checked } }); toast('Tâche ajoutée.'); render(); } catch (err) { toast(err.message, true); }
+    });
+    c.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      try {
+        if (b.dataset.tcFait) { b.classList.add('on'); await api(A + '/taches/' + b.dataset.tcFait + '/fait', { method: 'POST', body: { fait: true } }); toast('Bravo, c’est fait.'); return render(); }
+        if (b.dataset.tcDefaire) { await api(A + '/taches/' + b.dataset.tcDefaire + '/fait', { method: 'POST', body: { fait: false } }); return render(); }
+        if (b.dataset.tcEdit) { TC.edit = b.dataset.tcEdit; return tcRedess(); }
+        if (b.matches('[data-tc-annule]')) { TC.edit = ''; return tcRedess(); }
+        if (b.dataset.tcSauve) { await api(A + '/taches/' + b.dataset.tcSauve, { method: 'PUT', body: tcLire(b.closest('.tc-l')) }); TC.edit = ''; toast('Enregistré.'); return render(); }
+        if (b.dataset.tcEfface) { if (!confirm('Effacer cette tâche ?')) return; await api(A + '/taches/' + b.dataset.tcEfface + '/effacer', { method: 'POST', body: {} }); TC.edit = ''; return render(); }
+        if (b.matches('[data-tc-faits]')) { TC.faits = !TC.faits; return tcRedess(); }
+        if (b.matches('[data-tc-voir-imp]')) { TC.voirImport = !TC.voirImport; TC.imp = null; return tcRedess(); }
+        if (b.matches('[data-tc-imp-fermer]')) { TC.voirImport = false; return tcRedess(); }
+        if (b.matches('[data-tc-imp-annule]')) { TC.imp = null; return tcRedess(); }
+        if (b.matches('[data-tc-voir-g]')) { TC.voirGoogle = !TC.voirGoogle; return tcRedess(); }
+        if (b.matches('[data-tc-gfermer]')) { TC.voirGoogle = false; return tcRedess(); }
+        if (b.matches('[data-tc-barbara]')) return window.MGBarbara?.ouvrir();
+        if (b.matches('[data-tc-gdelier]')) { await api(A + '/taches/google', { method: 'POST', body: { url: '' } }); toast('Google Agenda délié.'); TC.voirGoogle = false; return render(); }
+        if (b.matches('[data-tc-decoupe]')) {
+          const texte = $('[data-tc-colle]').value; b.disabled = true; b.textContent = 'L’IA lit votre liste…';
+          const r = await api(A + '/taches/import', { method: 'POST', body: { texte } });
+          if (!r.taches.length) { toast('Aucune tâche trouvée dans ce texte.', true); b.disabled = false; b.textContent = '✨ Découper avec l’IA'; return; }
+          TC.imp = r.taches; return tcRedess();
+        }
+        if (b.matches('[data-tc-imp-ok]')) {
+          const choisies = TC.imp.filter((t, i) => $(`[data-tc-imp="${i}"]`)?.checked);
+          const r = await api(A + '/taches', { method: 'POST', body: { taches: choisies.map(t => ({ ...t, sms: $('[data-tc-sms]')?.checked !== false })) } });
+          toast(`${r.n} tâche${r.n > 1 ? 's' : ''} ajoutée${r.n > 1 ? 's' : ''}.`); TC.imp = null; TC.voirImport = false; return render();
+        }
+      } catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    $('[data-tc-sms]', c)?.addEventListener('change', e => api(A + '/taches/reglages', { method: 'POST', body: { sms: e.target.checked } }).catch(() => {}));
+    $('[data-tc-gform]', c)?.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { const r = await api(A + '/taches/google', { method: 'POST', body: { url: e.target.url.value.trim() } }); toast(r.erreur ? 'Relié, mais ' + r.erreur : `Google Agenda relié : ${r.evenements} rendez-vous dans les 7 prochains jours.`, !!r.erreur); TC.voirGoogle = false; render(); } catch (err) { toast(err.message, true); }
+    });
+  };
 
   /* ---------- 💶 Dépenses de l'IA (Jean-Luc, 2026-12-11 : « combien j'ai dépensé chaque jour, à chaque moment, la semaine dernière, le mois dernier »)
      Seulement sur son compte. Chaque réponse de l'IA est comptée (jetons lus et écrits × prix Anthropic), montant mis à jour en direct. ---------- */
