@@ -664,7 +664,10 @@ ${choixL.length ? `<div class="lieux-mos">${choixL.map(([t, l]) => `<a href="${e
   /* en face de « Commander » : une cliente enthousiaste qui commande sur son ordinateur, au lieu d'une page « Vos notes » (Jean-Luc, 2026-12-11 ; Pexels 35184613, ale.studio_17) */
   ajoute(n => `<section class="pg photo-pleine pp-commande" id="p${n}">${photo(px(35184613), 'Commandez en quelques clics')}<div class="pp-voile"></div><p class="pp-legende">Commandez en quelques clics</p>${pied(n)}</section>`);
   /* impression Vistaprint (brochure agrafée) : un nombre de pages multiple de 4, complété par des pages « Vos notes » avant le dos (2026-12-10) */
-  if (opts.multiple4) while ((pages.length + 1) % 4) ajoute(n => `<section class="pg notes" id="p${n}"><div class="pg-in"><p class="eyebrow">Votre réception</p><h2>Vos notes</h2><div class="notes-l">${'<i></i>'.repeat(22)}</div></div>${pied(n)}</section>`);
+  /* colonne photo à droite des pages « Vos notes » (Jean-Luc, 2026-12-11) : des invités qui trinquent (Pexels 6405673, Pavel Danilyuk), puis un anniversaire chic (Pexels 7826333, Nataliya Vaitkevich) */
+  const NOTES_PHOTOS = [[px(6405673), 'Des invités qui trinquent'], [px(7826333), 'Un anniversaire entre amies, coupe à la main']];
+  let iNotes = 0;
+  if (opts.multiple4) while ((pages.length + 1) % 4) { const ph = NOTES_PHOTOS[iNotes++]; ajoute(n => `<section class="pg notes${ph ? ' notes-avec-ph' : ''}" id="p${n}">${ph ? `<div class="notes-ph">${photo(ph[0], ph[1])}</div>` : ''}<div class="pg-in"><p class="eyebrow">Votre réception</p><h2>Vos notes</h2><div class="notes-l">${'<i></i>'.repeat(22)}</div></div>${pied(n)}</section>`); }
   /* dos */
   ajoute(n => `<section class="pg dos" id="p${n}"><div class="dos-in"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p>
 <p class="dos-slogan">${esc(R.slogan || 'Des saveurs, des idées, votre événement.')}</p>
