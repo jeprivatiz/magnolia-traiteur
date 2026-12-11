@@ -5760,3 +5760,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ae-rel { margin: 8px 0; } .ae-rel input { width: 100%; } .ae-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 @media (prefers-color-scheme: dark) { .ae-conv { background: #2a2620; } }
 .bb-ec .bb-ec-dv { font-weight: 600; }
+.bb-ec-anc { text-align: center; margin: 10px 0 0; }
