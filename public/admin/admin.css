@@ -5369,6 +5369,13 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 /* Reportage photo : historique (Jean-Luc, 2026-12-10) : une ligne par reportage, photographe · lieu · date · heure ; clic = les photos */
 .rp-hl { display: grid; gap: 6px; }
 .rp-hh, .rp-hr { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(150px, 1.6fr) minmax(130px, 1fr) 80px 70px; gap: 12px; align-items: center; padding: 10px 14px; }
+.rp-hh { grid-template-columns: 30px minmax(150px, 1.2fr) minmax(150px, 1.6fr) minmax(130px, 1fr) 80px 70px; padding-left: 0; }
+.rp-hrow { display: grid; grid-template-columns: 30px 1fr; align-items: center; }
+.rp-ck { display: flex; align-items: center; justify-content: center; height: 100%; cursor: pointer; }
+.rp-ck input { width: 20px; height: 20px; accent-color: var(--vert); cursor: pointer; }
+.rp-hrow:has(input:checked) .rp-hr { border-color: #c0392b; background: #fbecea; }
+.rp-delbar { margin-top: 10px; }
+.rp-delon { color: #fff !important; background: #b3261e !important; border-color: #b3261e !important; }
 .rp-hh { padding-block: 0 2px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #6b6b6b); }
 .rp-hr { border-radius: 12px; background: color-mix(in srgb, var(--doux) 40%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 18%, var(--ligne)); text-decoration: none; color: inherit; }
 .rp-hr:hover, .rp-hr:focus-visible { border-color: color-mix(in srgb, var(--or) 55%, var(--ligne)); background: color-mix(in srgb, var(--doux) 70%, var(--carte)); }

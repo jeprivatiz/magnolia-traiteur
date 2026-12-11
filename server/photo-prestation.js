@@ -414,9 +414,10 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   A.delete('/photo-prestation/:id', sameSite, wrap(async (req, res) => {
     const id = req.params.id; if (!idOk(id)) return res.status(400).json({ error: 'Reportage inconnu.' });
     const rec = await store.get(COL + '/' + id);
-    if (!rec?.libre) return res.status(404).json({ error: 'Seul un reportage créé sans bon de commande peut être effacé ici.' });
+    /* tout reportage s'efface (Jean-Luc, 2026-12-11), celui d'un bon de commande aussi : le bon n'est pas touché, les photos restent dans la Médiathèque */
+    if (!rec) return res.status(404).json({ error: 'Reportage introuvable.' });
     await store.delete(COL + '/' + id);
-    audit(req.ctx, 'reportage photo effacé', COL + '/' + id, [rec.libre.client, rec.libre.lieu].filter(Boolean).join(' · '));
+    audit(req.ctx, 'reportage photo effacé', COL + '/' + id, [rec.libre?.client, rec.libre?.lieu, rec.personne?.nom].filter(Boolean).join(' · '));
     res.json({ ok: true });
   }));
 
