@@ -191,7 +191,7 @@
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
     ['outils', 'Outils'],
-    ['depenses-ia', '💶 Dépenses de l’IA'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
+    ['depenses-ia', '🔒 Mon espace (IA, Barbara)'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
   mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
@@ -358,7 +358,7 @@
       if (location.hash.startsWith('#/depenses-ia')) { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d, dernier); depensesIa.after(); } }
     };
   }
-  async function depensesIa() { IAC.d = await api(A + '/ia-conso'); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  async function depensesIa() { [IAC.d, IAC.acces] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => [])]); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
   function depensesIaHtml(d, flash) {
     const t = d.taux, P = d.periodes;
     const carte = (k, titre, grand) => { const p = P[k]; return `<div class="iac-c${grand ? ' iac-grand' : ''}"><span>${titre}</span><b>${eurCourt(p.total.usd, t)}</b><small>${p.total.n ? `${nbFr(p.total.n)} échange${p.total.n > 1 ? 's' : ''} avec l’IA` : 'aucun échange'}</small></div>`; };
@@ -374,7 +374,9 @@
     const histo = `<div class="iac-histo">${d.jours.map(j => `<span title="${esc(new Date(j.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} : ${eurCourt(j.usd, t)} (${j.n} échange${j.n > 1 ? 's' : ''})" style="--h:${Math.round(j.usd / max * 100)}%"></span>`).join('')}</div><p class="muted sm iac-hl"><span>il y a 30 jours</span><span>aujourd’hui</span></p>`;
     const der = d.dernier;
     const derTxt = der ? `<p class="iac-der${flash ? ' flash' : ''}">⚡ Dernier échange à ${new Date(der.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} : <b>${eurIa(der.usd, t)}</b> · ${esc(der.usage)} · ${esc(der.qui)}</p>` : '<p class="muted sm">Aucun échange avec l’IA compté pour l’instant.</p>';
-    return page('💶 Dépenses de l’IA', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `
+    const acces = `<section class="box iac-acces"><h2>👩‍💼 Barbara pour l’équipe</h2><p class="muted sm">Activez ou coupez Barbara pour chaque personne. Coupée : plus de portrait, plus de point du matin, elle ne répond plus à cette personne. Vous seul voyez ce réglage.</p>
+        <ul class="iac-ac">${(IAC.acces || []).map(u => `<li><span><b>${esc(u.nom)}</b>${u.moi ? ' <small>(vous)</small>' : ''}<small>${esc(u.email || '')}</small></span><label class="iac-sw"><input type="checkbox" data-iac-bb="${esc(u.id)}"${u.actif ? ' checked' : ''}><i></i><em>${u.actif ? 'Activée' : 'Coupée'}</em></label></li>`).join('')}</ul></section>`;
+    return page('🔒 Mon espace', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `<h2 class="iac-titre">💶 Dépenses de l’IA</h2>
       <section class="box hl iac-haut"><div class="iac-cartes">${carte('aujourdhui', 'Aujourd’hui', true)}${carte('hier', 'Hier')}${carte('semaine', 'Cette semaine')}${carte('semaineDerniere', 'La semaine dernière')}${carte('mois', 'Ce mois-ci')}${carte('moisDernier', 'Le mois dernier')}</div>${derTxt}</section>
       <section class="box"><h2>30 derniers jours</h2>${histo}</section>
       <section class="box"><h2>Le détail</h2><label class="iac-per">Période <select data-iac-per>${PER.map(([k, l]) => `<option value="${k}"${k === per ? ' selected' : ''}>${l} (${eurCourt(P[k].total.usd, t)})</option>`).join('')}</select></label>
@@ -384,9 +386,13 @@
         <p>Modèle utilisé : <b>${esc(d.modele)}</b> · prix Anthropic : <b>${String(d.prix.in).replace('.', ',')} $</b> le million de jetons lus, <b>${String(d.prix.out).replace('.', ',')} $</b> le million de jetons écrits. Le compteur refait le calcul à chaque réponse avec les vrais nombres de jetons renvoyés par Anthropic.</p>
         <p class="muted sm">Ordre d’idée : une question à Barbara ≈ 2 à 5 centimes ; un devis préparé par l’IA ≈ 5 à 15 centimes ; une facture photographiée ≈ 10 centimes. La voix (Google) n’est pas comptée ici.</p>
         <p class="muted sm">${d.depuis ? 'Comptage commencé le ' + esc(new Date(d.depuis + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })) + '. ' : ''}La facture exacte reste sur console.anthropic.com › Billing (en dollars).</p>
-        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>`);
+        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>${acces}`);
   }
   depensesIa.after = () => {
+    $$('[data-iac-bb]').forEach(c => c.addEventListener('change', async () => {
+      try { await api(A + '/barbara-acces', { method: 'POST', body: { uid: c.dataset.iacBb, actif: c.checked } }); const u = (IAC.acces || []).find(x => x.id === c.dataset.iacBb); if (u) u.actif = c.checked; c.parentNode.querySelector('em').textContent = c.checked ? 'Activée' : 'Coupée'; toast(c.checked ? 'Barbara activée.' : 'Barbara coupée pour cette personne.'); }
+      catch (err) { c.checked = !c.checked; toast(err.message, true); }
+    }));
     $('[data-iac-per]')?.addEventListener('change', e => { IAC.per = e.target.value; const c = $('.content'); c.innerHTML = depensesIaHtml(IAC.d); depensesIa.after(); });
     $('[data-iac-taux]')?.addEventListener('submit', async e => { e.preventDefault(); try { await api(A + '/ia-conso/taux', { method: 'POST', body: { taux: e.target.taux.value } }); toast('Taux enregistré.'); render(); } catch (err) { toast(err.message, true); } });
   };

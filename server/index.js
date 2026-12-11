@@ -2277,7 +2277,7 @@ async function createApp(opts = {}) {
       res.json(VOC.nettoyer(rep, liste));
     } catch (e) { iaErreur(res, e); }
   }));
-  app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}) }));
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2412,6 +2412,24 @@ async function createApp(opts = {}) {
 
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
   const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log });
+  /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
+  const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
+  A.use('/barbara', wrap(async (req, res, next) => (await barbaraCoupee(req.ctx.uid)) ? res.status(403).json({ error: 'Barbara n’est pas activée pour votre compte.' }) : next()));
+  A.get('/barbara-acces', wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    const off = (await store.get('_barbaraAcces'))?.off || [];
+    res.json((await store.list('_users')).filter(d => d.data && !d.data.disabled).map(d => ({ id: d.id, nom: d.data.name || d.data.email, email: d.data.email, actif: !off.includes(d.id), moi: d.id === req.ctx.uid })).sort((a, b) => b.moi - a.moi || String(a.nom).localeCompare(String(b.nom), 'fr')));
+  }));
+  A.post('/barbara-acces', sameSite, json, wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    const uid = String(req.body?.uid || ''), actif = req.body?.actif !== false;
+    if (!(await store.get('_users/' + uid))) return res.status(404).json({ error: 'Compte introuvable.' });
+    const off = new Set((await store.get('_barbaraAcces'))?.off || []);
+    if (actif) off.delete(uid); else off.add(uid);
+    await store.set('_barbaraAcces', { off: [...off], at: new Date().toISOString() });
+    audit(req.ctx, 'Barbara ' + (actif ? 'activée' : 'désactivée'), '_users/' + uid);
+    res.json({ ok: true });
+  }));
   A.post('/barbara', sameSite, json, wrap(async (req, res) => {
     try {
       const b = req.body || {};

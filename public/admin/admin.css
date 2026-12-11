@@ -5603,3 +5603,16 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (prefers-color-scheme: dark) { .bb-hist-l { background: #1f2a25; border-color: #33423a; } }
 @media (max-width: 640px) { .bb-tete .bb-ico { width: 36px; height: 36px; font-size: .95rem; } .bb-tete .bb-qui small { display: none; } }
 @media (max-width: 640px) { .bb-tete .bb-qui { display: none; } .bb-tete { justify-content: space-between; } }
+/* Mon espace : Barbara pour l'équipe */
+.iac-titre { margin: 4px 0 10px; font-size: 1.2rem; }
+.iac-ac { list-style: none; margin: 0; padding: 0; }
+.iac-ac li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
+.iac-ac li span { display: flex; flex-direction: column; }
+.iac-ac small { color: #7c8a82; }
+.iac-sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.iac-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.iac-sw i { width: 48px; height: 28px; border-radius: 14px; background: #c9cfcb; position: relative; transition: background .2s; }
+.iac-sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.iac-sw input:checked + i { background: #1f7a45; }
+.iac-sw input:checked + i::after { left: 23px; }
+.iac-sw em { font-style: normal; min-width: 4.5em; font-weight: 600; }

@@ -61,3 +61,30 @@ test('compteur : Barbara comptée au nom de la personne, réservé à Jean-Luc',
     }
   } finally { srv.close(); }
 });
+
+test('Barbara coupée pour une personne par le propriétaire', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Bonjour.' }] }), noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const session = () => { let cookie = ''; return async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; }; };
+  try {
+    const chef = session();
+    await chef('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    await chef('/api/admin/actions/equipe', { method: 'POST', body: { email: 'romain@magnolia.test', prenom: 'Romain', nomFamille: 'GOUJON', password: 'mot-de-passe-3-essai' } });
+    const romain = session();
+    await romain('/api/auth/login', { method: 'POST', body: { email: 'romain@magnolia.test', password: 'mot-de-passe-3-essai' } });
+    assert.equal((await romain('/api/admin/barbara', { method: 'POST', body: { message: 'bonjour' } })).status, 200);
+    assert.equal((await romain('/api/admin/barbara-acces')).status, 403, 'seul le propriétaire règle');
+    const l = (await chef('/api/admin/barbara-acces')).j;
+    const r = l.find(u => u.email === 'romain@magnolia.test');
+    assert.equal(r.actif, true);
+    await chef('/api/admin/barbara-acces', { method: 'POST', body: { uid: r.id, actif: false } });
+    assert.equal((await romain('/api/session')).j.barbara, false);
+    assert.equal((await romain('/api/admin/barbara', { method: 'POST', body: { message: 'bonjour' } })).status, 403);
+    assert.equal((await chef('/api/admin/barbara', { method: 'POST', body: { message: 'bonjour' } })).status, 200);
+    await chef('/api/admin/barbara-acces', { method: 'POST', body: { uid: r.id, actif: true } });
+    assert.equal((await romain('/api/admin/barbara', { method: 'POST', body: { message: 'bonjour' } })).status, 200);
+  } finally { srv.close(); }
+});
