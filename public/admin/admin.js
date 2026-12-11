@@ -194,6 +194,7 @@
     ['depenses-ia', '🔒 Mon espace (IA, Barbara)'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
+  document.addEventListener('change', async e => { if (!e.target.matches?.('[data-mebb]')) return; try { await api('/api/admin/moi/barbara', { method: 'POST', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Barbara est activée.' : 'Barbara est désactivée.'); setTimeout(() => location.reload(), 600); } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; } });
   mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
   function shell(inner, cur) {
     const open = CRM.includes(cur) || mem.get('mg_crm') === '1';
@@ -204,7 +205,7 @@
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => m[0] === '-' || m[0] === 'crm' || voitEcran(m[0])).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && i < l.length - 1)).map(item).join('')}</nav>
-      <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : 'Commercial · ses dossiers'}</small></span><span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
+      <div class="me"><span>${esc(session.nom || session.email)}<small>${peut('admin') ? 'Administrateur' : peut('toutes') ? 'Équipe' : 'Commercial · ses dossiers'}</small></span>${session.barbaraChef ? '' : `<label class="me-bb" title="Allumer ou éteindre Barbara pour vous"><span class="iac-sw"><input type="checkbox" data-mebb${session.barbara === false ? '' : ' checked'}><i></i></span>👩‍💼 Barbara ${session.barbara === false ? 'désactivée' : 'activée'}</label>`}<span class="me-act"><button class="lnk" data-monmdp>🔑 Mot de passe</button><button class="lnk" data-logout>Déconnexion</button></span></div></aside>
       <div class="main"><header class="mtop"><button class="burger" data-burger aria-label="Menu">☰</button><span class="mtitle">${esc((MENU.find(m => m[0] === cur) || [, ''])[1])}</span><a class="go-site sm" href="/" target="_blank" rel="noopener">🌐 Le site ↗</a></header><div class="content">${inner}</div></div></div>`;
   }
   const sansAcces = async () => `<div class="ph"><h1>Accès non autorisé</h1></div><section class="box"><p>Votre compte n’a pas le droit d’ouvrir cet écran.</p><p class="muted sm">Un administrateur peut vous le donner dans <b>Équipe &amp; activité</b>, en cochant la case qui correspond.</p><a class="btn" href="#/">← Tableau de bord</a></section>`;
@@ -10383,6 +10384,7 @@
       ${gere ? `<section class="box"><h2>Les comptes de l’équipe <small class="muted">(${users.filter(u => !u.desactive).length} actif${users.filter(u => !u.desactive).length > 1 ? 's' : ''})</small></h2><p class="muted sm">Chaque personne a ses propres cases. Un menu non autorisé disparaît de son back-office, et le serveur refuse l’action même si on essaie autrement.</p><ul class="eq-liste">${users.map(carte).join('')}</ul></section>` : ''}
       <div class="cols">
       <section class="box"><h2>Mon compte</h2>${moi ? `<p class="eq-res"><b>Vos droits :</b> ${esc(resumeDroits(moi.droits, DR))}</p>` : ''}
+        <div class="moi-bb" data-moibb><p class="muted sm">Barbara…</p></div>
         <form id="pw"><h3>Mon mot de passe</h3><div class="g2"><label>Actuel<input type="password" name="current" required></label><label>Nouveau (10 caractères min.)<input type="password" name="password" minlength="10" required></label></div><button class="btn ghost">Changer</button></form></section>
 </div></div>
       <div data-eqp="heures"><section class="box hs" id="heures-sup"><h2>⏱ Heures de travail</h2><p class="muted">Chargement…</p></section></div>
@@ -10528,6 +10530,11 @@
     if ($('[data-spres]')) supprimesCharger();
     montrerEq(eqCourant(id, peut('equipe')));
     $$('[data-eqong]').forEach(a => a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); const k = a.dataset.eqong; if (location.hash !== '#/equipe/' + k) history.pushState(null, '', '#/equipe/' + k); montrerEq(k); window.scrollTo({ top: 0 }); }));
+    /* (voir aussi l'interrupteur « Barbara activée » en bas du menu, data-mebb) */
+    /* Mon compte › ma Barbara : chacun l'allume ou l'éteint pour lui (Jean-Luc, 2026-12-11) */
+    const moiBb = async () => { const box = $('[data-moibb]'); if (!box) return; try { const r = await api('/api/admin/moi/barbara'); box.innerHTML = `<h3>👩‍💼 Mon assistante Barbara</h3>${r.coupeeParResponsable ? '<p class="muted sm">Barbara est désactivée pour votre compte par le responsable.</p>' : `<label class="iac-ac"><span class="iac-sw"><input type="checkbox" data-moibb-sw${r.actif ? ' checked' : ''}><i></i></span><b>${r.actif ? 'Barbara est allumée' : 'Barbara est éteinte'}</b></label><p class="muted sm">Éteinte : plus de bulle ni de point du matin sur votre back-office. Vous pouvez la rallumer ici quand vous voulez.</p>`}`; } catch { box.innerHTML = ''; } };
+    moiBb();
+    document.querySelector('[data-moibb]')?.addEventListener('change', async e => { if (!e.target.matches('[data-moibb-sw]')) return; try { await api('/api/admin/moi/barbara', { method: 'POST', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Barbara est rallumée.' : 'Barbara est éteinte.'); setTimeout(() => location.reload(), 700); } catch (err) { toast(err.message, true); moiBb(); } });
     $('#pw').addEventListener('submit', async e => { e.preventDefault(); try { await api('/api/auth/password', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('Mot de passe changé.'); e.target.reset(); } catch (err) { toast(err.message, true); } });
     hsCharger();
     if (!peut('equipe')) return;

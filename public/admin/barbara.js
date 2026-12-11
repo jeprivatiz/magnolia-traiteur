@@ -53,6 +53,7 @@
     return '<span class="bb-portrait ' + (cl || '') + '" aria-hidden="true">' + (B.photo ? '<img src="' + esc(B.photo) + '" alt="">' : '<span class="bb-initiale">B</span>') + '</span>';
   }
   function bouton() {
+    if (B.eteinte) return;
     var b = $('#bb-bouton');
     if (!b) { b = document.createElement('button'); b.id = 'bb-bouton'; b.type = 'button'; b.setAttribute('aria-label', 'Parler à Barbara, votre assistante'); document.body.appendChild(b); b.addEventListener('click', function () { ouvrir(); }); }
     b.hidden = B.ouvert && !B.reduit;
@@ -115,6 +116,7 @@
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
   function panneau() {
+    if (B.eteinte) return;
     var p = $('#bb-pan');
     if (!B.ouvert || B.reduit) { if (p) p.hidden = true; bouton(); return; }
     if (!p) { p = document.createElement('section'); p.id = 'bb-pan'; p.className = 'bb-pan'; p.setAttribute('aria-label', 'Barbara, votre assistante'); document.body.appendChild(p); lier(p); }
@@ -133,7 +135,7 @@
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
       + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><button type="button" class="bb-memo-mic' + (B.dicte ? ' on' : '') + '" data-bb-memo-mic>' + (B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter') + '</button><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + (B.hist ? histHtml() : bulles()) + '</div>'
-      + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
+      + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '<button type="button" class="bb-eteindre" data-bb-eteindre title="Plus de Barbara sur votre back-office ; rallumez-la en bas du menu">⏻ Éteindre Barbara</button></div>'
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
@@ -414,6 +416,7 @@
       if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
       var t = e.target.closest('button, a'); if (!t) return;
       if (t.matches('[data-bb-stop]')) return interrompre(false);
+      if (t.matches('[data-bb-eteindre]')) { taire(); arreterMicro(); return api(API + '/moi/barbara', { method: 'POST', body: { actif: false } }).then(function () { B.eteinte = true; B.ouvert = false; B.session = null; ['#bb-bouton', '#bb-pan', '.bb-bonjour'].forEach(function (s0) { var el = $(s0); if (el) el.remove(); }); setTimeout(function () { location.reload(); }, 300); /* le menu montre « Barbara désactivée » */ }).catch(function (e) { B.msgs.push({ role: 'assistant', texte: e.message, erreur: true }); redessiner(); }); }
       if (t.matches('[data-bb-ec]')) { var ec = (t.dataset.bbEc || '').split('|'); return ecOuvrir(ec[0], ec.slice(1).join('|')); }
       if (t.matches('[data-bb-fermer]')) return fermer();
       if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }

@@ -2277,7 +2277,7 @@ async function createApp(opts = {}) {
       res.json(VOC.nettoyer(rep, liste));
     } catch (e) { iaErreur(res, e); }
   }));
-  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : {}) }));
+  app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2414,7 +2414,19 @@ async function createApp(opts = {}) {
   const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
-  A.use('/barbara', wrap(async (req, res, next) => (await barbaraCoupee(req.ctx.uid)) ? res.status(403).json({ error: 'Barbara n’est pas activée pour votre compte.' }) : next()));
+  /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
+  const barbaraEteinte = async uid => ((await store.get('_barbaraPerso'))?.off || []).includes(uid);
+  A.use('/barbara', wrap(async (req, res, next) => (await barbaraCoupee(req.ctx.uid)) ? res.status(403).json({ error: 'Barbara n’est pas activée pour votre compte.' }) : (await barbaraEteinte(req.ctx.uid)) ? res.status(403).json({ error: 'Vous avez éteint Barbara : rallumez-la dans Équipe & activité › Mon compte.' }) : next()));
+  A.get('/moi/barbara', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ actif: !(await barbaraEteinte(req.ctx.uid)), coupeeParResponsable: await barbaraCoupee(req.ctx.uid) })));
+  A.post('/moi/barbara', sameSite, json, wrap(async (req, res) => {
+    const actif = req.body?.actif !== false;
+    if (actif && (await barbaraCoupee(req.ctx.uid))) return res.status(403).json({ error: 'Barbara a été désactivée pour votre compte par le responsable : demandez-lui de la réactiver.' });
+    const off = new Set((await store.get('_barbaraPerso'))?.off || []);
+    if (actif) off.delete(req.ctx.uid); else off.add(req.ctx.uid);
+    await store.set('_barbaraPerso', { off: [...off], at: new Date().toISOString() });
+    audit(req.ctx, 'Barbara ' + (actif ? 'rallumée' : 'éteinte') + ' par la personne', '_users/' + req.ctx.uid);
+    res.json({ ok: true, actif });
+  }));
   A.get('/barbara-acces', wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
     const off = (await store.get('_barbaraAcces'))?.off || [];

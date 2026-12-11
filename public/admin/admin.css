@@ -5647,3 +5647,10 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (min-width: 641px) { .bb-tete { gap: 6px; } .bb-tete .bb-ico { width: 32px; height: 32px; font-size: .85rem; } .bb-tete .bb-qui b { font-size: 1.2rem; } }
 .bb-tete .bb-qui b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-ec .bb-ico { color: #1d3b2f; border-color: #c9b993; background: #fff; }
+.moi-bb { margin: 4px 0 14px; padding: 10px 14px; border: 1px solid #e0d5bc; border-radius: 12px; background: rgba(201,165,107,.07); }
+.moi-bb h3 { margin: 0 0 8px; }
+.moi-bb label.iac-ac { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+
+/* interrupteur personnel de Barbara (bas du menu) et bouton « Éteindre » dans sa fenêtre */
+.me-bb { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: .85rem; cursor: pointer; }
+.bb-puces .bb-eteindre { border-color: #d9a59b; color: #9b3b2d; background: #fff6f3; }
