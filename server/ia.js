@@ -9,11 +9,13 @@ const { avecPortion } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 
 /* client Anthropic : clé ANTHROPIC_API_KEY (variable Railway). opts.ask permet aux tests de simuler l'IA. */
-function createIa({ env = process.env, ask, chat, log = console } = {}) {
+function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
+  /* compteur des dépenses (server/ia-conso.js) : chaque réponse de l'IA y est notée */
+  const noter = (r, quoi) => { try { if (r?.usage) conso?.noter(r.model || env.AI_MODEL || 'claude-opus-5-5', r.usage, quoi); } catch { /* */ } };
   const actif = !!(ask || chat || env.ANTHROPIC_API_KEY);
   /* images : photos jointes (JPEG en base64, réduites par le navigateur) pour que l'IA les voie */
-  async function demander(prompt, { effort = 'low', maxTokens = 4000, images = [] } = {}) {
-    if (ask) return String(await ask(prompt, { images }));
+  async function demander(prompt, { effort = 'low', maxTokens = 4000, images = [], usage, auto } = {}) {
+    if (ask) { const t = await ask(prompt, { images }); if (t && typeof t === 'object' && t.usage) { noter(t, { usage, auto }); return String(t.texte ?? ''); } return String(t); }
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted' });
     const Anthropic = require('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
@@ -33,6 +35,7 @@ function createIa({ env = process.env, ask, chat, log = console } = {}) {
       log.error?.('[ia]', e.status || '', e.message);
       throw erreurIa(e);
     }
+    noter(r, { usage, auto });
     if (r.stop_reason === 'refusal') throw Object.assign(new Error('refus'), { code: 'refused', texte: 'L’IA a refusé ce texte.' });
     if (r.stop_reason === 'max_tokens') {
       log.error?.('[ia] réponse coupée (max_tokens', plafond + ')');
@@ -42,8 +45,8 @@ function createIa({ env = process.env, ask, chat, log = console } = {}) {
   }
   /* conversation avec outils (Barbara, server/barbara.js) : renvoie le message complet de l'IA (texte + appels d'outils).
      opts.chat permet aux tests de simuler l'IA. */
-  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000 }) {
-    if (chat) return chat({ system, messages, tools });
+  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000, usage }) {
+    if (chat) { const r = await chat({ system, messages, tools }); noter(r, { usage }); return r; }
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted', texte: 'La clé ANTHROPIC_API_KEY n’est pas dans Railway.' });
     const Anthropic = require('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
@@ -54,6 +57,7 @@ function createIa({ env = process.env, ask, chat, log = console } = {}) {
       log.error?.('[ia]', e.status || '', e.message);
       throw erreurIa(e);
     }
+    noter(r, { usage });
     if (r.stop_reason === 'refusal') throw Object.assign(new Error('refus'), { code: 'refused', texte: 'L’IA a refusé cette demande.' });
     return r;
   }

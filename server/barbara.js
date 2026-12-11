@@ -33,6 +33,12 @@ const OUTILS = [
   { name: 'proposer_email', description: 'Prépare un e-mail à un client. RIEN n’est envoyé : la personne voit le brouillon et doit dire oui. devisId facultatif (relance d’un devis : le lien du devis est ajouté sous le texte).', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, sujet: { type: 'string' }, texte: { type: 'string', description: 'Corps du message, vouvoiement, signé « L’équipe Magnolia Traiteur »' }, devisId: { type: 'string' } }, required: ['clientId', 'sujet', 'texte'] } },
   { name: 'proposer_sms', description: 'Prépare un SMS (160 caractères maximum) à un client. RIEN n’est envoyé sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
   { name: 'proposer_rdv', description: 'Prépare un appel téléphonique ou une visio avec un client (invitation au client, agenda, rappels SMS au commercial). RIEN n’est créé sans le oui de la personne. Vérifie d’abord l’agenda pour éviter un conflit.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, type: { type: 'string', enum: ['appel', 'visio'] }, date: { type: 'string', description: 'AAAA-MM-JJ' }, heure: { type: 'string', description: 'HH:MM' }, duree: { type: 'number', enum: [15, 30, 45, 60, 90] }, motif: { type: 'string' } }, required: ['clientId', 'type', 'date', 'heure'] } },
+  { name: 'proposer_devis', description: 'Prépare un DEVIS EN BROUILLON avec l’IA (comme « Devis avec l’IA ») : fiche client, prestations du catalogue, quantités. Le devis n’est JAMAIS envoyé au client : le commercial le vérifie puis l’envoie lui-même. Rien n’est créé sans le oui de la personne. clientId si le client existe déjà ; consignes = tout ce qu’on sait de la demande (type d’événement, date, nombre d’invités, lieu ou ville, prestations voulues, budget, régime…).', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, demandeId: { type: 'string', description: 'opportunité concernée, si on la connaît' }, consignes: { type: 'string' } }, required: ['consignes'] } },
+  { name: 'proposer_appel', description: 'Propose de COMPOSER le numéro d’un client : le téléphone (ou l’ordinateur) de la personne lance l’appel après son oui. motif : pourquoi on appelle, en quelques mots.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, motif: { type: 'string' } }, required: ['clientId'] } },
+  { name: 'proposer_etape', description: 'Propose de changer l’étape d’une opportunité dans le Suivi client. etape : demande (nouvelle), devis_envoye, relance, discussion, accord (accord du client), reserve (réservé, acompte reçu), refuse, termine. Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, etape: { type: 'string', enum: ['demande', 'devis_envoye', 'relance', 'discussion', 'accord', 'reserve', 'refuse', 'termine'] } }, required: ['demandeId', 'etape'] } },
+  { name: 'proposer_attribution', description: 'Propose d’attribuer une opportunité à un commercial (son nom exact, ou « moi » pour la personne connectée). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, commercial: { type: 'string' } }, required: ['demandeId', 'commercial'] } },
+  { name: 'proposer_fiche_client', description: 'Propose de CRÉER une fiche client (sans clientId) ou de METTRE À JOUR une fiche (avec clientId) : seulement les champs donnés changent. Jamais d’effacement. Rien n’est enregistré sans le oui. Cherche d’abord avec chercher_client pour éviter un doublon.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, prenom: { type: 'string' }, nom: { type: 'string' }, societe: { type: 'string' }, fonction: { type: 'string' }, email: { type: 'string' }, tel: { type: 'string' }, adresse: { type: 'string' }, cp: { type: 'string' }, ville: { type: 'string' }, naissance: { type: 'string', description: 'AAAA-MM-JJ' }, remarque: { type: 'string', description: 'ajoutée à la remarque interne' } } } },
+  { name: 'retenir', description: 'Note dans le carnet personnel de la personne connectée quelque chose qu’elle te demande de retenir sur elle, sa famille, ses habitudes ou ses préférences (« retiens que… », « souviens-toi que… »). Écris une phrase complète et datée si besoin (date exacte, pas « samedi prochain »). Ce carnet est privé : seule cette personne le voit.', input_schema: { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] } },
   { name: 'proposer_note', description: 'Prépare une note à ajouter dans l’historique d’un client (compte rendu, rappel). Rien n’est enregistré sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
 ];
 
@@ -67,7 +73,7 @@ function suiviClient(dem, devisDe, totaux, moi) {
   };
 }
 
-function systeme({ maintenant = new Date(), qui = {}, portrait = '', evoques = [] } = {}) {
+function systeme({ maintenant = new Date(), qui = {}, portrait = '', evoques = [], memo = '' } = {}) {
   const prenomDe = n => String(n || '').trim().split(/\s+/)[0] || '';
   const jour = maintenant.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const heure = maintenant.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
@@ -94,8 +100,8 @@ BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou pre
 4. Priorités : les 2 ou 3 actions à lancer en premier.
 Puis propose d’approfondir.
 
-ACTIONS : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail, un SMS, un appel ou une visio, une note : utilise l’outil proposer_… ; la personne voit le brouillon et confirme. Dis alors « Je vous ai préparé… Je l’envoie ? » et jamais « c’est envoyé ». Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
-${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
+ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien. Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
+${memo ? `\nCE QUE ${(qui.nom || 'LA PERSONNE').toUpperCase()} T’A CONFIÉ (son carnet personnel, privé ; il parle de lui, de sa famille, de ses proches, de ses préférences) :\n"""${memo}"""\nQuand on te demande qui est quelqu’un, regarde d’abord ce carnet (ex. un membre de sa famille), puis les clients. Parles-en avec chaleur et naturel ; rapporte les dates à aujourd’hui (« samedi », « la semaine prochaine »).\n` : ''}${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
 }
 
 /* ---------- résumés compacts des réponses de l'API (moins de mots = plus rapide et moins cher) ---------- */
@@ -116,8 +122,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
   function apiPour(req) {
     const base = 'http://127.0.0.1:' + req.socket.localPort;
     const headers = { cookie: req.get('cookie') || '', 'x-mg': '1', 'x-mg-app': 'admin', 'x-mg-barbara': '1' };
-    return async p => {
-      const r = await fetch(base + '/api/admin' + p, { headers });
+    return async (p, body) => {
+      const r = await fetch(base + '/api/admin' + p, body ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers });
       const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = null; }
       if (!r.ok) throw new Error((j && j.error) || 'Réponse ' + r.status);
       return j;
@@ -214,13 +220,67 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         return JSON.stringify(s).slice(0, 12000);
       }
       case 'etat_site': return get('/barbara/site');
+      case 'retenir': {
+        const t = str(input.texte, 600);
+        if (!t) return { erreur: 'Rien à retenir.' };
+        const m = await get('/barbara/memo').catch(() => ({ texte: '' }));
+        await get('/barbara/memo', { texte: [m.texte, '- ' + t].filter(Boolean).join('\n').slice(-4000) });
+        return { ok: true, info: 'Noté dans son carnet personnel (modifiable avec le bouton « Ce que Barbara sait de moi »).' };
+      }
       case 'ouvrir_ecran': {
         const lien = str(input.lien, 120);
         if (!LIEN_OK.test(lien)) return { erreur: 'Écran inconnu.' };
         actions.ouvrir = { lien, libelle: str(input.libelle, 80) };
         return { ok: true, info: 'L’écran s’ouvre pour la personne.' };
       }
-      case 'proposer_email': case 'proposer_sms': case 'proposer_rdv': case 'proposer_note': {
+      case 'proposer_devis': {
+        const consignes = str(input.consignes, 3000);
+        if (consignes.length < 5) return { erreur: 'Donne les consignes du devis (événement, date, invités, prestations).' };
+        const p = { type: 'devis', id: 'p' + Math.random().toString(36).slice(2, 9), consignes, clientId: '', client: '', email: '', tel: '', demandeId: str(input.demandeId, 80) };
+        if (input.clientId) {
+          const h = await get('/actions/historique-client/' + encodeURIComponent(str(input.clientId, 80))).catch(() => null);
+          if (!h?.client) return { erreur: 'Client introuvable : cherche-le d’abord avec chercher_client.' };
+          Object.assign(p, { clientId: str(input.clientId, 80), client: h.client.nom || '', email: h.client.email || '', tel: h.client.tel || '', societe: h.client.societe || '' });
+          vu('client', p.clientId, p.client);
+        }
+        actions.propositions.push(p);
+        return { ok: true, info: 'Carte affichée : le devis sera préparé en brouillon après le oui, puis ouvert pour que le commercial le vérifie et l’envoie. Rien n’est envoyé au client.' };
+      }
+      case 'proposer_etape': case 'proposer_attribution': {
+        const id = str(input.demandeId, 80);
+        const { dem } = await tous();
+        const d = dem.find(x => x.id === id);
+        if (!d) return { erreur: 'Opportunité introuvable (ou suivie par un autre commercial).' };
+        const p = { type: nom === 'proposer_etape' ? 'etape' : 'attribution', id: 'p' + Math.random().toString(36).slice(2, 9), demandeId: id, client: d.contact?.nom || '', clientId: d.clientId || '', avant: nom === 'proposer_etape' ? (STATUT_DEM[d.statut] || d.statut) : (nomDe(d.commercial) || 'personne') };
+        if (p.type === 'etape') { if (!STATUT_DEM[input.etape]) return { erreur: 'Étape inconnue.' }; p.etape = input.etape; p.libelle = STATUT_DEM[input.etape]; }
+        else {
+          const voulu = /^moi$/i.test(str(input.commercial, 80)) ? ctx.moi : str(input.commercial, 80);
+          const st = await get('/stats').catch(() => ({}));
+          const liste = (st.commerciaux || []).concat(ctx.moi ? [ctx.moi] : []);
+          const trouve = liste.find(n => net(n) === net(voulu)) || liste.find(n => net(n).split(' ')[0] === net(voulu).split(' ')[0]);
+          if (!trouve) return { erreur: 'Commercial inconnu. Commerciaux possibles : ' + [...new Set(liste)].join(', ') };
+          p.commercial = trouve;
+        }
+        actions.propositions.push(p);
+        vu('demande', id, p.client);
+        return { ok: true, info: 'Carte affichée, en attente du oui de la personne. Rien n’est changé.' };
+      }
+      case 'proposer_fiche_client': {
+        const champs = {};
+        for (const k of ['prenom', 'nom', 'societe', 'fonction', 'email', 'tel', 'adresse', 'cp', 'ville', 'naissance', 'remarque']) { const v = str(input[k], k === 'remarque' ? 1000 : 160); if (v) champs[k] = v; }
+        if (champs.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(champs.email)) return { erreur: 'E-mail invalide.' };
+        if (champs.naissance && !/^\d{4}-\d{2}-\d{2}$/.test(champs.naissance)) delete champs.naissance;
+        if (!Object.keys(champs).length) return { erreur: 'Aucune information à enregistrer.' };
+        const p = { type: 'fiche', id: 'p' + Math.random().toString(36).slice(2, 9), champs, clientId: '', client: '' };
+        if (input.clientId) {
+          const h = await get('/actions/historique-client/' + encodeURIComponent(str(input.clientId, 80))).catch(() => null);
+          if (!h?.client) return { erreur: 'Client introuvable.' };
+          Object.assign(p, { clientId: str(input.clientId, 80), client: h.client.nom || '' });
+        } else if (!champs.nom && !champs.societe) return { erreur: 'Pour une nouvelle fiche, il faut au moins le nom.' };
+        actions.propositions.push(p);
+        return { ok: true, info: 'Carte affichée, en attente du oui. Rien n’est enregistré.' };
+      }
+      case 'proposer_email': case 'proposer_sms': case 'proposer_rdv': case 'proposer_note': case 'proposer_appel': {
         const id = str(input.clientId, 80);
         const h = await get('/actions/historique-client/' + encodeURIComponent(id)).catch(() => null);
         if (!h?.client) return { erreur: 'Client introuvable : cherche-le d’abord avec chercher_client.' };
@@ -229,6 +289,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         if (type === 'email') { if (!c.email) return { erreur: 'Pas d’e-mail sur la fiche de ce client.' }; Object.assign(p, { sujet: str(input.sujet, 200), texte: str(input.texte, 5000), devisId: str(input.devisId, 80) }); }
         if (type === 'sms') { if (!c.tel) return { erreur: 'Pas de téléphone sur la fiche de ce client.' }; p.texte = str(input.texte, 320); }
         if (type === 'note') p.texte = str(input.texte, 2000);
+        if (type === 'appel') { if (!c.tel) return { erreur: 'Pas de téléphone sur la fiche de ce client.' }; p.motif = str(input.motif, 300); }
         if (type === 'rdv') {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') || !/^\d{2}:\d{2}$/.test(input.heure || '')) return { erreur: 'Date (AAAA-MM-JJ) et heure (HH:MM) obligatoires.' };
           Object.assign(p, { rdvType: input.type === 'visio' ? 'visio' : 'appel', date: input.date, heure: input.heure, duree: [15, 30, 45, 60, 90].includes(+input.duree) ? +input.duree : 30, motif: str(input.motif, 600) });
@@ -261,7 +322,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
       try { q += '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(await executer('point_du_jour', {}, ctx)); } catch (e) { q += '\n\n[La situation du jour n’a pas pu être lue : ' + e.message + ']'; }
     }
     if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
-    const sys = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: ctx.evoques });
+    const memo = (await get('/barbara/memo').catch(() => null))?.texte || '';
+    const sys = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: ctx.evoques, memo });
     const outils = OUTILS.filter(o => o.name !== 'factures' || req.ctx.droits?.factures);
     let texte = '';
     for (let tour = 0; tour < 8; tour++) {
