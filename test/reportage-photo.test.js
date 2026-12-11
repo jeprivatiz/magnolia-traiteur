@@ -95,9 +95,12 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     assert.equal((await store.get('photoPresta/' + id)).finSms.at, fs1.at, 'une seule fois');
     assert.ok((await chef('/api/admin/photo-prestation/' + id)).j.photo.finSms, 'visible dans le back-office');
 
-    /* un reportage lié à un bon ne s'efface pas d'ici ; celui-ci oui (les photos restent dans la Médiathèque) */
+    /* tout reportage s'efface, celui d'un bon aussi (le bon n'est pas touché ; les photos restent dans la Médiathèque) */
     await store.set('photoPresta/dv1', { devisId: 'dv1', photos: {} });
-    assert.equal((await chef('/api/admin/photo-prestation/dv1', { method: 'DELETE' })).status, 404);
+    await store.set('prepas/dv1', { client: { nom: 'Bon GARDÉ' } });
+    assert.equal((await chef('/api/admin/photo-prestation/dv1', { method: 'DELETE' })).status, 200, 'un reportage d’un bon s’efface aussi (Jean-Luc, 2026-12-11)');
+    assert.equal(await store.get('photoPresta/dv1'), null); assert.ok(await store.get('prepas/dv1'), 'le bon n’est pas touché');
+    assert.equal((await chef('/api/admin/photo-prestation/dv1', { method: 'DELETE' })).status, 404, 'déjà effacé');
     assert.equal((await chef('/api/admin/photo-prestation/dv1/infos', { method: 'POST', body: { client: 'x', date: auj } })).status, 404);
     assert.equal((await chef('/api/admin/photo-prestation/' + id, { method: 'DELETE' })).status, 200);
     assert.equal(await store.get('photoPresta/' + id), null);
