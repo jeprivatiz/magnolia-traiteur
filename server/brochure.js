@@ -410,7 +410,7 @@ function html(c, opts = {}) {
   ajoute(n => `<section class="pg edito" id="p${n}"><div class="pg-in">
 <p class="eyebrow">Magnolia Traiteur</p><h2>Votre événement, de A à Z.</h2>
 <p class="lead">Le goût de recevoir, l’art de vous réunir. Anniversaire, mariage, fête de famille, séminaire, salon ou soirée d’entreprise : depuis Villebon-sur-Yvette, nous imaginons, cuisinons, livrons et servons vos réceptions, avec une seule demande et un seul interlocuteur du début à la fin.</p>
-<div class="edito-eq">${equipe.map(e => `<figure>${photo(EQUIPE_FOND_BLANC[e.nom] || e.photo, e.nom)}<figcaption><b>${esc(e.nom)}</b>${esc(e.role || '')}</figcaption></figure>`).join('')}
+<div class="edito-eq">${equipe.map(e => `<figure>${photo(EQUIPE_FOND_BLANC[e.nom] || e.photo, e.nom)}<figcaption><b>${esc(String(e.nom || '').trim().split(/\s+/)[0])}</b>${esc(e.role || '')}</figcaption></figure>`).join('')}
 <div class="edito-mot"><p>« Nous mettons tout notre savoir-faire au service de votre réception : des saveurs généreuses, des idées pour surprendre vos invités, et une équipe qui s’occupe de tout pour que vous profitiez pleinement de votre événement. »</p><p class="sig">L’équipe Magnolia</p></div></div>
 <h3 class="titre-or">Comment utiliser cette brochure</h3>
 <ol class="etapes"><li><b>1</b><span><strong>Choisissez</strong>Feuilletez nos univers : cocktails, buffets du monde, animations, boissons, personnel, location et lieux.</span></li>
