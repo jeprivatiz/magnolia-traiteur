@@ -339,7 +339,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   /* ce que voit le back-office */
   const vue = (rec, bon) => rec?.personne ? { /* reportage sans bon tout juste créé : personne pas encore choisie → formulaire */
     personne: rec.personne, notifier: rec.notifier || {}, envoyeLe: rec.envoyeLe, envoyePar: rec.envoyePar, coupe: !!rec.coupe, lien: rec.token ? lienDe(rec.token) : '', galerie: rec.gtoken ? galerieDe(rec.gtoken) : '',
-    photos: rec.photos || {}, rappels: rec.rappels || [], bilan: bilan(rec, bon), envois: (rec.envois || []).slice(-30),
+    photos: rec.photos || {}, rappels: rec.rappels || [], finSms: rec.finSms && !rec.finSms.ancien ? rec.finSms : null, bilan: bilan(rec, bon), envois: (rec.envois || []).slice(-30),
   } : null;
   const sousTitre = bon => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : ''; return [d, e.lieu || e.ville].filter(Boolean).join(' · '); };
 
@@ -355,6 +355,22 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   };
   /* « en cours » (Jean-Luc, 2026-12-10) : lien pas coupé et événement pas fini (jusqu'à 2 h après la fin prévue), à venir compris ; sans date = en cours */
   const enCours = (rec = {}, bon = {}, now = Date.now()) => { if (rec.coupe) return false; const date = rec.date || bon.evenement?.date || ''; return !date || minutesDepuis(date, now) <= horairesSoiree(bon).fin + 120; };
+  /* personnes qui reçoivent, à la FIN de chaque reportage, un SMS avec le lien de toutes ses photos (Jean-Luc, 2026-12-11 : Hermine ;
+     « le mieux, c'est d'envoyer les photos à la fin de la prestation »). Réglable dans Reportage photo ; tant que rien n'est enregistré : Hermine. */
+  const SMS_TOUS_DEFAUT = [{ nom: 'Hermine', tel: '07 68 63 35 39' }];
+  const smsTous = async () => { const r = await store.get('_reglages/photoPrestaSms'); return Array.isArray(r?.gens) ? r.gens : SMS_TOUS_DEFAUT; };
+  A.post('/photo-prestation-sms', sameSite, json, wrap(async (req, res) => {
+    const gens = [];
+    for (const g of (Array.isArray(req.body?.gens) ? req.body.gens : []).slice(0, 10)) {
+      const nom = nomPropre(String(g?.nom || '').trim().slice(0, 80)); if (!nom && !String(g?.tel || '').trim()) continue;
+      const t = normTel(g?.tel);
+      if (!t?.ok) return res.status(400).json({ error: `Le portable de ${nom || 'la personne'} n’est pas valable.` });
+      if (!gens.some(x => x.tel === t.tel)) gens.push({ nom, tel: t.tel });
+    }
+    await store.set('_reglages/photoPrestaSms', { gens, majLe: new Date().toISOString(), majPar: req.ctx.name || '' });
+    audit(req.ctx, 'reportage photo : qui reçoit toutes les photos', '_reglages/photoPrestaSms', gens.map(g => g.nom + ' ' + g.tel).join(', ') || 'personne');
+    res.json({ ok: true, smsTous: gens });
+  }));
   /* liste de toutes les prestations photographiées (écran CRM › Photo prestation) */
   A.get('/photo-prestation', wrap(async (req, res) => {
     await migrer;
@@ -369,7 +385,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     /* historique (Jean-Luc, 2026-12-10) : le plus récent en haut, le même jour par heure */
     L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (minutesHeure(b.heure) ?? -1) - (minutesHeure(a.heure) ?? -1));
     const moi = req.ctx.uid ? await store.get('_users/' + req.ctx.uid) : null;
-    noStore(res).json({ liste: L, photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
+    noStore(res).json({ liste: L, smsTous: await smsTous(), photos: PHOTOS, primeCents: PRIME_CENTS, bonusCents: BONUS_CENTS, equipe: await equipe(), notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, sms: smsTexte({ nom: '{prénom}' }, { evenement: {} }, '{lien}') });
   }));
 
   /* nouveau reportage photo sans bon de commande ni devis : id « rp-… » */
@@ -611,8 +627,31 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   }));
 
   /* rappels SMS pendant l'événement (toutes les 5 minutes) */
+  /* fin du reportage : les 10 photos sont là, le lien est coupé, ou 30 min après la fin prévue → un SMS avec le lien de la galerie */
+  const finieA = (rec, bon, now) => { const date = rec.date || bon.evenement?.date || ''; return clesDe(rec).every(k => rec.photos?.[k]?.src) || !!rec.coupe || (!!date && minutesDepuis(date, now) >= horairesSoiree(bon).fin + 30); };
+  const aPhotos = rec => Object.values(rec?.photos || {}).some(f => f?.src);
+  const smsFin = (rec, bon) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : ''; const n = clesDe(rec).filter(k => rec.photos?.[k]?.src).length;
+    return `Magnolia Traiteur : reportage photo terminé${bon.client?.nom ? ' · ' + bon.client.nom : ''}${d ? ' · ' + d : ''}${e.lieu || e.ville ? ' · ' + (e.lieu || e.ville) : ''}${rec.personne?.nom ? ' (photos de ' + rec.personne.nom + ')' : ''}. ${n} photo${n > 1 ? 's' : ''} : ${galerieDe(rec.gtoken)}`; };
+  /* les reportages déjà finis le jour de la mise en ligne ne déclenchent pas de SMS. Une seule fois. */
+  const migrerFin = (async () => {
+    await migrer;
+    if (await store.get('_migr/photosFinSms')) return;
+    let n = 0; const now = Date.now();
+    for (const { id, data: rec } of await store.list(COL)) { if (!rec || rec.finSms || !aPhotos(rec)) continue; const { bon } = await contexte(id); if (finieA(rec, bon, now)) { await store.set(COL + '/' + id, { ...rec, finSms: { at: new Date(now).toISOString(), ancien: true } }); n++; } }
+    await store.set('_migr/photosFinSms', { at: new Date(now).toISOString(), n });
+  })().catch(e => log.error?.('[photo prestation] migration fin', e.message));
   async function tour(now = Date.now()) {
     let n = 0;
+    await migrerFin;
+    const tous = await smsTous();
+    for (const { id, data: rec } of await store.list(COL)) {
+      if (!rec || rec.finSms || !aPhotos(rec) || !rec.gtoken) continue;
+      const { bon } = await contexte(id);
+      if (!finieA(rec, bon, now)) continue;
+      const texte = smsFin(rec, bon), envois = [];
+      for (const g of tous) { const x = await brevo.sendSms({ to: g.tel, content: texte, tag: 'photo-prestation' }).catch(e => ({ error: e.message })); envois.push({ nom: g.nom, tel: g.tel, ...(x?.error || x?.skipped ? { erreur: x.error || x.skipped } : {}) }); }
+      await store.set(COL + '/' + id, { ...rec, finSms: { at: new Date(now).toISOString(), texte, envois } }); n++;
+    }
     for (const { id, data: rec } of await store.list(COL)) {
       if (!rec?.token || rec.coupe) continue;
       const { bon } = await contexte(id);
