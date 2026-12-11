@@ -4635,7 +4635,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .pp-tag.bon { background: #f3e2b3; color: #6b4e0e; } .pp-tag.tot { background: #1f3b2d; color: #fff; }
 .pp-pmb { display: block; font-size: .85rem; color: #b8913a; }
 .pp-gal figure.pp-fb { border: 2px solid #b8913a; box-shadow: 0 0 0 3px color-mix(in srgb, #b8913a 18%, transparent); }
-.pp-olb { margin-top: 10px !important; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--or) 14%, var(--carte)); }
+.pp-olb { list-style: none; margin-left: -1.2em; margin-block: 6px !important; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--or) 14%, var(--carte)); }
 /* Photo prestation : vérification des photos par l'IA (2026-12-08) */
 .pp-gal figure.pp-hs{outline:3px solid #d9534f;outline-offset:-3px}.pp-gal figure.pp-hs img{opacity:.75}
 .pp-vko{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:#fbe9e6;color:#8a1f17;font-size:13px;line-height:1.35}.pp-gal .pp-vko b{display:inline;font-size:inherit}.pp-vko .btn{display:block;width:100%;margin-top:6px;white-space:normal}
@@ -5330,3 +5330,71 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .or-exact { background: #2f7d4f; }
 .qs-card:has(> .or-cons) { outline: 3px solid #2453a6; outline-offset: -1px; }
 .qs-card.rap:has(> .or-cons) { outline-color: #c0392b; }
+/* Gestion des plateaux : chaque produit dans sa bulle, avec un espace entre les bulles ; Composition et Allergènes côte à côte
+   sur ordinateur (Jean-Luc, 2026-12-10 : « c'est trop mélangé ») */
+@media (min-width: 641px) {
+  .pm-lt { border-collapse: separate; border-spacing: 0 14px; }
+  .pm-lt tr[data-i] > td { background: #fff; border-top: 1px solid #ddd3bd; border-bottom: 1px solid #ddd3bd; padding: 14px 12px; }
+  .pm-lt tr[data-i] > td:first-child { border-left: 1px solid #ddd3bd; border-radius: 16px 0 0 16px; padding-left: 16px; }
+  .pm-lt tr[data-i] > td:last-child { border-right: 1px solid #ddd3bd; border-radius: 0 16px 16px 0; }
+  .pm-lt tr[data-i]:hover > td { border-color: #b08a4f; }
+  .pm-lt tr.pm-grp td { border-radius: 12px; }
+  .pm-ca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; margin-top: 10px; }
+  .pm-ca > .pm-compo { margin-top: 0; min-width: 0; }
+  .pm-lt tr[data-i] > td:first-child { width: 38%; }
+  .pm-ca > .pm-compo > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; width: 100%; box-sizing: border-box; border-radius: 12px; padding: 6px 12px; white-space: normal; }
+  .pm-ca > .pm-compo > summary small { flex: 1 1 100%; line-height: 1.35; text-align: left; }
+  .pm-ca > .pm-compo[open] { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) { .pm-lt tr[data-i] { background: #fff; border: 1px solid #ddd3bd; border-radius: 14px; padding: 10px; margin: 10px 0; } }
+.pm-ca > .pm-compo { background: transparent; border: 0; padding: 0; box-shadow: none; min-height: 0; display: block; }
+@media (max-width: 640px) { .pm-ca { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .pm-ca > .pm-compo { margin-top: 0; } .pm-ca > .pm-compo[open] { flex: 1 1 100%; } }
+/* Gestion des plateaux : fond beige derrière les bulles blanches, comme Suivi client (Jean-Luc, 2026-12-10 : « blanc sur blanc,
+   on a encore l'impression d'un truc mélangé ») ; bord gauche doré sur chaque produit, bandeau vert pour chaque rubrique */
+.table:has(> .pm-lt) { background: #e8e1d2; border-radius: 16px; padding: 4px 14px 10px; }
+.pm-lt thead th { background: transparent; border: 0; }
+.pm-lt tr[data-i] > td { box-shadow: 0 1px 2px rgba(31, 59, 47, .06); }
+@media (min-width: 641px) {
+  .pm-lt tr[data-i] > td { border-color: #e2d8c4; }
+  .pm-lt tr[data-i] > td:first-child { border-left: 5px solid #b08a4f; }
+  .pm-lt tr[data-i]:hover > td { border-color: #cdb48a; }
+  .pm-lt tr[data-i]:hover > td:first-child { border-left-color: #b08a4f; }
+}
+@media (max-width: 640px) { .pm-lt tr[data-i] { border-left: 5px solid #b08a4f; } }
+.pm-lt tr.pm-grp td { background: var(--bo-green, #2f5d46); color: #fff; }
+.pm-lt tr.pm-grp td .muted { color: rgba(255, 255, 255, .8); }
+.pm-lt tr.pm-grp td .btn.ghost { background: #fff; color: #1f3b2f; border-color: #fff; }
+.pm-lt tr.pm-grp .pm-q { color: #1f2a24; }
+
+/* Reportage photo : historique (Jean-Luc, 2026-12-10) : une ligne par reportage, photographe · lieu · date · heure ; clic = les photos */
+.rp-hl { display: grid; gap: 6px; }
+.rp-hh, .rp-hr { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(150px, 1.6fr) minmax(130px, 1fr) 80px 70px; gap: 12px; align-items: center; padding: 10px 14px; }
+.rp-hh { padding-block: 0 2px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #6b6b6b); }
+.rp-hr { border-radius: 12px; background: color-mix(in srgb, var(--doux) 40%, var(--carte)); border: 1.5px solid color-mix(in srgb, var(--or) 18%, var(--ligne)); text-decoration: none; color: inherit; }
+.rp-hr:hover, .rp-hr:focus-visible { border-color: color-mix(in srgb, var(--or) 55%, var(--ligne)); background: color-mix(in srgb, var(--doux) 70%, var(--carte)); }
+.rp-hp { font-weight: 700; }
+.rp-hr > span { min-width: 0; overflow-wrap: anywhere; }
+.rp-hgo { text-align: right; font-weight: 700; color: var(--vert); white-space: nowrap; }
+@media (max-width: 700px) {
+  .rp-hh { display: none; }
+  .rp-hr { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .rp-hp { grid-column: 1; } .rp-hgo { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .rp-hlieu, .rp-hd { grid-column: 1; font-size: .9rem; }
+  .rp-hh2 { grid-column: 1; font-size: .9rem; }
+}
+.rp-cours .rp-hr { border-color: color-mix(in srgb, var(--vert) 35%, var(--ligne)); background: color-mix(in srgb, var(--vert) 7%, var(--carte)); }
+.pp-pay { display: inline-block; font-size: .74rem; font-weight: 700; color: #fff; background: var(--vert); border-radius: 99px; padding: 0 8px; vertical-align: middle; }
+/* Banque d'images du haut de l'accueil (2026-12-11) */
+.bq-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
+.bqrow .pf { margin-bottom: 8px; }
+.bqrow.off { opacity: .55; }
+.bq-act { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bq-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.bqj { background: var(--doux); border-radius: 10px; padding: 10px; display: grid; gap: 6px; }
+.bqj b { text-transform: capitalize; }
+.bqj-3 { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 3px; }
+.bqj-3 span { display: grid; gap: 2px; }
+.bqj-3 img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; background: #ddd; }
+.bqj-3 small { font-size: .65rem; line-height: 1.1; color: #555; }
+.bqrow .pf-img { aspect-ratio: 4 / 5; }
+.bqrow .pf + .pf .pf-img { aspect-ratio: 16 / 9; }

@@ -1,5 +1,7 @@
 'use strict';
 const { ordreDans, allergenesTous, compareRub, parPrix } = require('./catalogue');
+/* Interlocuteurs : prénom seul sur le site et la brochure (Jean-Luc, 2026-12-11) — « Stéphanie de Campos » → « Stéphanie » */
+const prenomSeul = nom => String(nom || '').trim().split(/\s+/)[0] || '';
 const _fs = require('fs'), _path = require('path');
 const _logos = new Map();
 
@@ -24,6 +26,23 @@ const DPH = require('./devis-photos');
 
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36); /* change à chaque mise en ligne : force le rechargement du CSS et du JS */
 const MONO = '<img class="mono" src="/brand/monogramme.svg" alt="" width="40" height="34">';
+/* Touche de Noël de l'accueil (Jean-Luc 2026-12-11) : petit bonnet sur le logo, fine neige dorée sur le bandeau vidéo
+   vœux discrets et petit Père Noël sur son traîneau entre les spécialités du bandeau vert (à la place des ✳),
+   du 1er décembre au 4 janvier inclus (heure de Paris) : tout est retiré le 5 janvier (Jean-Luc), sans intervention.
+   Aperçu d'un autre jour : /?jour=AAAA-MM-JJ (même paramètre que la banque d'images). */
+const BONNET = '<span class="fetes-bonnet" aria-hidden="true"><svg viewBox="0 0 44 34"><defs><linearGradient id="bnR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8333b"/><stop offset="1" stop-color="#8e1c24"/></linearGradient></defs>'
+  + '<path d="M5 25C7 15 13 6.5 23 4.5C30 3 36 6 38 12.5C35 10.5 31.5 10.8 29.6 13.6C31.6 17 33.5 20.5 34.5 23Z" fill="url(#bnR)"/>'
+  + '<path d="M23 4.5C30 3 36 6 38 12.5C35 10.5 31.5 10.8 29.6 13.6C27 9.5 25 7 23 4.5Z" fill="#000" opacity=".12"/>'
+  + '<rect x="2.5" y="21" width="35" height="8" rx="4" transform="rotate(-7 20 25)" fill="#fbf6ec"/>'
+  + '<rect x="2.5" y="21" width="35" height="3" rx="1.5" transform="rotate(-7 20 25)" fill="#fff" opacity=".7"/>'
+  + '<circle cx="38.5" cy="14" r="4.2" fill="#fbf6ec"/><circle cx="37.3" cy="12.8" r="1.6" fill="#fff"/></svg></span>';
+function noelAccueil(jour) {
+  const j = /^\d{4}-\d{2}-\d{2}$/.test(jour || '') ? jour : jourParis();
+  const m = +j.slice(5, 7), d = +j.slice(8, 10);
+  if (m === 12) return { voeux: d <= 25 ? 'Joyeux Noël et belles fêtes de fin d’année' : 'Belles fêtes de fin d’année' };
+  if (m === 1 && d <= 4) return { voeux: `Bonne et heureuse année ${j.slice(0, 4)}` };
+  return null;
+}
 
 const icon = {
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -173,7 +192,7 @@ ${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir
     <a class="top-tel" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">${icon.phone}<span>${esc(R.telephone)}</span></a></div></div>
   <div class="top-in">
     <button class="burger" type="button" aria-label="Ouvrir le menu" data-open-menu>${icon.menu}</button>
-    <a class="brand" href="/" aria-label="${esc(R.nom)}, accueil">${MONO}<span class="brand-txt">Magnolia<small>${esc(R.sousNom || 'Traiteur · Événementiel')}</small></span></a>
+    <a class="brand" href="/" aria-label="${esc(R.nom)}, accueil">${/\bfetes\b/.test(bodyClass) ? BONNET : ''}${MONO}<span class="brand-txt">Magnolia<small>${esc(R.sousNom || 'Traiteur · Événementiel')}</small></span></a>
     <nav class="nav" aria-label="Principal">
       <button type="button" class="nav-l" data-open-search>${icon.search}<span>Rechercher</span></button>
       <a class="nav-l" href="/boutique">La boutique</a>
@@ -215,6 +234,7 @@ ${avecConseil ? `    <button type="button" class="top-devis" data-conseil-ouvrir
     ${aideRech(R)}
     <div class="sugg-lay" data-sugg><p class="eyebrow">Idées de recherche</p>${suggChips(R, '', c)}</div>
     <div class="live" data-live-results></div>
+    ${avecConseil ? rechCons() : /^\/plateaux-repas/.test(path) ? "" : rechCons(false)}
   </div>
 </div>
 <main id="contenu">${body}</main>
@@ -421,8 +441,12 @@ function univers(c) {
   const vAnniv = videoAccueil('anniversaire', null);
   const anniv = vAnniv ? `<a class="tile" href="/anniversaire">${vAnniv}<span class="tile-t"><b>Votre anniversaire</b><small>Tout pour fêter votre anniversaire</small></span></a>` : '';
   const iAnniv = anniv ? (i => i < 0 ? rubs.length : i)(rubs.findIndex(r => r.slug === 'indispensables')) : -1;
-  return rubs.map((r, i) => (i === iAnniv ? anniv : '') + (r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile" href="${rubHref(r)}">
-    ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`)).join('') + (iAnniv === rubs.length ? anniv : '')
+  /* photo du plateau sushi (soja au milieu) en vignette de Coffrets et plateaux à partager, animée : lent zoom vers le soja puis
+     visite des cases, en boucle (Jean-Luc 2026-12-10) ; elle remplace la vidéo « coffrets » de la vignette. Classe posée d'après le fichier :
+     une autre photo choisie au back-office rend la vignette d'avant (vidéo ou photo fixe) */
+  const kb = r => /plateau-sushi-vignette/.test(r.photoAccueil || '') ? ' kb-sushi' : '';
+  return rubs.map((r, i) => (i === iAnniv ? anniv : '') + (r.slug === 'lieux' ? lieux : r.slug === 'saveurs-du-monde' ? globe(r) : `<a class="tile${kb(r)}" href="${rubHref(r)}">
+    ${r.slug === 'carte-magnolia' && !videoPerso(r) ? img(r.photoAccueil || r.photo, '') + MENU_TABLE : kb(r) ? img(r.photoAccueil, '') : videoAccueil(r.slug, r) || img(r.photoAccueil || r.photo || r.bandeauPhoto, '')}<span class="tile-t"><b>${esc(r.nom).replace(/^(Plateaux?) (?=de fruits de mer)/i, '$1<br class="br-m"> ')}</b>${r.accroche ? `<small>${esc(r.accroche)}</small>` : `<small>${c.byRub.get(r.slug)?.length || 0} prestations</small>`}</span></a>`)).join('') + (iAnniv === rubs.length ? anniv : '')
     + (rubs.some(r => r.slug === 'lieux') ? '' : lieux);
 }
 
@@ -467,7 +491,7 @@ const BUDGETS_IA = {
   'J’ai le budget nécessaire': 'Le client a le budget nécessaire : propose une réception généreuse et soignée, avec nos prestations les plus valorisantes et les options utiles (personnel de service, boissons…), toujours cohérentes avec sa demande.',
   'Je verrai selon le devis': 'Le client décidera selon le devis : propose une réception équilibrée en milieu de gamme, qu’il pourra enrichir ou alléger.'
 };
-const BUDGETS_CONSEIL = Object.keys(BUDGETS_IA);
+const BUDGETS_CONSEIL = Object.keys(BUDGETS_IA); /* choix affiché d'office : « Je verrai selon le devis » (Jean-Luc 2026-12-10) */
 /* ce que le client souhaite : l'IA s'en sert pour composer le devis estimatif (server/index.js, devisConseil) */
 const ENVIES_CONSEIL = ['Cocktail (pièces salées et sucrées)', 'Buffet', 'Antillais', 'Paëlla', 'Chinois', 'Libanais', 'Couscous', 'Traiteur du monde', 'Repas servi à table', 'Plateaux de fruits de mer', 'Animations culinaires', 'Gâteau et desserts', 'Boissons et open bar', 'Personnel de service', 'DJ et animation', 'Lieu de réception'];
 /* précision donnée à l'IA pour les bulles de spécialités (server/index.js, devisConseil) */
@@ -481,6 +505,9 @@ function enviesDePage(chemin) {
   return (m.find(([re]) => re.test(chemin || '')) || [0, []])[1];
 }
 const btnConseil = (cls = 'btn-ghost-light') => `<button type="button" class="btn ${cls} btn-conseil" data-conseil-ouvrir>${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></button>`;
+/* « Vous ne trouvez pas ? » + Demander un devis : accueil, fenêtre Rechercher, page de résultats (Jean-Luc 2026-12-10) ;
+   sur une page sans la fenêtre (Ma sélection, Plateaux repas…), le bouton mène à l'accueil qui l'ouvre */
+const rechCons = (avec = true) => `<p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${avec ? btnConseil('btn-vert') : `<a class="btn btn-vert btn-conseil" href="/#demander-un-devis">${pic('M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5')}<span>Demander un devis</span></a>`}</p>`;
 function conseilModal(c, { page = '', nom = '', evenement = '' } = {}) {
   const R = c.reglages, tel = (R.telephone || '').replace(/\s/g, '');
   const evts = R.evenements || [];
@@ -491,9 +518,9 @@ function conseilModal(c, { page = '', nom = '', evenement = '' } = {}) {
     <div class="f2 cons-2"><label>Prénom <i class="obl">*</i><input name="prenom" required maxlength="60" autocomplete="given-name" data-nom2 data-lib="votre prénom"></label><label>Nom <i class="obl">*</i><input name="nomFamille" data-lib="votre nom" required maxlength="60" autocomplete="family-name" data-nom2></label></div><input type="hidden" name="nom">
     <div class="f2"><label>Téléphone <i class="obl">*</i><input type="tel" name="tel" required autocomplete="tel" data-lib="votre téléphone"></label><label>E-mail <i class="obl">*</i><input type="email" name="email" required autocomplete="email" data-lib="un e-mail valide"></label></div>
     <div class="f2 cons-2"><label>Type d’événement <i class="obl">*</i><select name="evenement" required data-lib="le type d’événement"><option value="">Choisissez…</option>${evts.map(e => `<option${e === evenement ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label><label>Date <i class="obl">*</i><input type="date" name="date" required data-lib="la date"></label></div>
-    <div class="f2 cons-2"><label>Invités <i class="obl">*</i><input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre d’invités" data-lib="le nombre d’invités"></label><label>Code postal du lieu<input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015" autocomplete="postal-code"></label></div>
+    <div class="f2 cons-2"><label>Invités <i class="obl">*</i><input type="number" name="invites" inputmode="numeric" min="1" max="5000" placeholder="50" required aria-label="Nombre d’invités" data-lib="le nombre d’invités"></label><label>Code postal du lieu <i class="obl">*</i><input name="cp" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="75015" autocomplete="postal-code" required data-lib="le code postal du lieu (5 chiffres)" title="Code postal à 5 chiffres, pour calculer les frais de livraison"></label></div>
     <div class="cons-projet"><span class="cons-projet-t">Dites-nous en quelques mots ce que vous souhaitez<button type="button" class="mic cons-mic" data-dictee data-cible="message" aria-label="Dicter ce que vous souhaitez">${icon.mic}<span>Dicter</span></button></span><small>Écrivez ou dictez : c’est ce qui nous sert à préparer votre premier devis estimatif.</small><small class="cons-aide" data-dictee-aide hidden>🎤 Touchez le micro du clavier (en bas, à droite de la barre d’espace), puis parlez.</small><textarea name="message" id="cons-msg" aria-label="Dites-nous en quelques mots ce que vous souhaitez" rows="4" maxlength="3000" placeholder="${esc(nom ? `Ex. : ${nom.toLowerCase().startsWith('buffet') ? 'un ' + nom.toLowerCase() : nom} pour 60 invités, avec des serveurs et les boissons.` : 'Ex. : mariage de 120 invités, cocktail puis buffet, serveurs, DJ et boissons.')}"></textarea></div>
-    <label>Budget<select name="budget">${BUDGETS_CONSEIL.map(b => `<option>${esc(b)}</option>`).join('')}</select></label>
+    <label>Budget<select name="budget">${BUDGETS_CONSEIL.map(b => `<option${b === 'Je verrai selon le devis' ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
     <fieldset class="cons-envies"><legend>Ce qui vous ferait plaisir <small class="muted">(plusieurs choix possibles)</small></legend><div>${ENVIES_CONSEIL.map(e => `<label class="cons-env"><input type="checkbox" name="envies" value="${esc(e)}"${enviesDePage(page).includes(e) ? ' checked' : ''}><span>${esc(e)}</span></label>`).join('')}</div></fieldset>
     <input type="hidden" name="page" value="${esc(page)}"><input type="hidden" name="pageNom" value="${esc(nom)}">
     <label class="check"><input type="checkbox" name="offres" value="1"><span>J’accepte de recevoir les nouveautés et offres de Magnolia par e-mail et SMS (désinscription en un clic).</span></label>
@@ -513,17 +540,47 @@ function etapes(c) {
     <div class="etapes-img">${img(c.reglages.accueil?.photoCommande, 'Cliente qui compose sa commande traiteur en ligne depuis son bureau')}</div></section>`;
 }
 
-function home(c) {
+/* Bandeau du haut de l'accueil : banque de 12 photos/vidéos au plus (Jean-Luc, 2026-12-11), Back-office › Photos & textes.
+   Chaque jour (heure de Paris) les 3 panneaux changent :
+   - les entrées « toujours affichées » (📌, 3 au plus) sont là tous les jours ; les autres places prennent la banque à tour de rôle,
+     une nouvelle photo par jour ;
+   - puis les positions tournent : la 1re entrée (les 3 serveurs) est au milieu le lundi 14/12/2026, à droite le lendemain,
+     à gauche le surlendemain, puis de nouveau au milieu, etc. (cycle de 3 jours).
+   ?jour=AAAA-MM-JJ sur l'accueil montre un autre jour (aperçu du back-office). */
+const JOUR0_HERO = Date.UTC(2026, 11, 14);
+const jourParis = d => new Date(d || Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+function banqueAccueil(A) {
+  const b = Array.isArray(A?.banque) && A.banque.length ? A.banque : (A?.videos || []);
+  return b.filter(v => v && (v.src || v.poster) && v.actif !== false).slice(0, 12);
+}
+function heroDuJour(A, jour) {
+  const b = banqueAccueil(A);
+  const j = /^\d{4}-\d{2}-\d{2}$/.test(jour || '') ? jour : jourParis();
+  const d = Math.round((Date.UTC(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10)) - JOUR0_HERO) / 864e5);
+  const mod = (a, n) => ((a % n) + n) % n;
+  const fixes = b.filter(v => v.epingle).slice(0, 3);
+  const autres = b.filter(v => !fixes.includes(v));
+  const k = Math.min(3 - fixes.length, autres.length);
+  const L = [...fixes, ...Array.from({ length: k }, (_, i) => autres[mod(d + i, autres.length)])];
+  if (L.length < 3) return L;
+  const base = [L[1], L[0], L[2]];
+  return [0, 1, 2].map(p => base[mod(p - d, 3)]);
+}
+
+function home(c, req) {
   const R = c.reglages, A = R.accueil || {};
-  const vids = (A.videos || []).slice(0, 3);
+  const vids = heroDuJour(A, req?.query?.jour);
+  const noel = noelAccueil(req?.query?.jour);
   const inc = (A.incontournables || []).map(s => c.bySlug.get(s)).filter(p => p && p.statut !== 'masque');
   const body = `
 <section class="hero" data-hero>
   <div class="hero-v">${vids.map((v, i) => `<a class="hero-p${i === 1 ? ' mid' : ''}" href="${esc(v.lien || '#')}" data-hero-panel="${i}">
-      <video muted loop playsinline preload="${i === 1 ? 'auto' : 'metadata'}" poster="${esc(v.poster)}" data-src="${esc(v.src)}" aria-hidden="true"></video>
+      ${v.src ? `<video muted loop playsinline preload="${i === 1 ? 'auto' : 'metadata'}" poster="${esc(v.poster || '')}" data-src="${esc(v.src)}" aria-hidden="true"></video>` : `<img src="${esc(v.poster)}" alt="${esc(v.titre || '')}"${i === 1 ? ' fetchpriority="high"' : ''}>`}
       <span class="hero-lab">${icon.play}${esc(v.titre || '')}</span></a>`).join('')}</div>
   <div class="hero-shade"></div>
+  ${noel ? '<div class="fetes-neige" aria-hidden="true"></div>' : ''}
   <div class="hero-c wrap">
+    ${noel ? `<p class="fetes-voeux"><i aria-hidden="true">✦</i>${esc(noel.voeux)}<i aria-hidden="true">✦</i></p>` : ''}
     <p class="eyebrow light">${esc(A.surtitre || '')}</p>
     <h1>${String(A.titre === 'Vos plus beaux moments ont du goût' ? 'Vos plus beaux moments\nont du goût' : (A.titre || '')).split('\n').map(l => esc(l.trim())).filter(Boolean).join('<br>')}</h1>
     <p class="lead">${esc(A.sousTitre || '')}</p>
@@ -540,7 +597,7 @@ function home(c) {
   </div>
   <div class="hero-dots" aria-hidden="true">${vids.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div>
 </section>
-<div class="marquee band-vert" aria-label="Nos spécialités du monde"><div class="marquee-t">${[0, 1].map(k => (A.bandeau || []).map(t => lienMot(c, t)).map(({ t, href }) => `<span${k ? ' aria-hidden="true"' : ''}><a href="${esc(href)}"${k ? ' tabindex="-1"' : ''}>${esc(t)}</a><i>✳</i></span>`).join('')).join('')}</div></div>
+<div class="marquee band-vert" aria-label="Nos spécialités du monde"><div class="marquee-t">${[0, 1].map(k => (A.bandeau || []).map(t => lienMot(c, t)).map(({ t, href }) => `<span${k ? ' aria-hidden="true"' : ''}><a href="${esc(href)}"${k ? ' tabindex="-1"' : ''}>${esc(t)}</a>${noel ? '<i class="fetes-traineau"></i>' : '<i>✳\uFE0E</i>'}</span>`).join('')).join('')}</div></div>
 ${bandeLogos(c, { lien: true, titre: 'Particuliers et entreprises : ils nous font confiance' })}
 <p class="lien-ent"><a href="/entreprises"><b>Vous êtes une entreprise ?</b> Cocktails, coffrets à partager, séminaires : découvrez notre offre ${icon.arrow}</a></p>
 <section class="chiffres wrap${R.instagram ? ' avec-ig' : ''}">${(() => {
@@ -562,7 +619,7 @@ ${bandeLogos(c, { lien: true, titre: 'Particuliers et entreprises : ils nous fon
   ${aideRech(R, 'center')}
   <div class="live" data-live-results></div>
   ${suggChips(R, 'center', c)}
-  <p class="rech-cons"><span>Vous ne trouvez pas ? Dites-nous simplement ce que vous voulez.</span>${btnConseil('btn-vert')}</p>
+  ${rechCons()}
 </section>
 <section class="wrap"><div class="sec-h"><div><p class="eyebrow">Tout pour le plaisir de recevoir</p><h2>Nos univers</h2></div><p>Cocktails, buffets du monde, animations, personnel et lieux : toute la brochure, avec ses prix.</p></div>
   <div class="tiles">${univers(c)}</div></section>
@@ -576,7 +633,7 @@ ${require('./blog-pages').encart(c)}
 ${avisBloc(c)}
 <section class="cta wrap"><h2>Votre événement commence ici</h2><div class="row"><a class="btn btn-vert" href="/boutique">Composer mon événement</a>${btnConseil('btn-line')}<a class="lnk" href="tel:${esc((R.telephone || '').replace(/\s/g, ''))}">ou appelez le ${esc(R.telephone)}</a></div></section>`;
   const schema = { '@context': 'https://schema.org', '@type': 'Caterer', '@id': '#magnolia', name: R.nom, telephone: R.telephone, email: R.email, address: { '@type': 'PostalAddress', streetAddress: '15 rue de Norvège', postalCode: '91140', addressLocality: 'Villebon-sur-Yvette', addressCountry: 'FR' }, areaServed: 'Île-de-France', aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.9', reviewCount: 800 } };
-  return layout(c, { body, schema, bodyClass: 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
+  return layout(c, { body, schema, bodyClass: noel ? 'home fetes' : 'home', description: A.sousTitre, image: vids[0]?.poster, scripts: `<script src="/js/vignette-globe.js?v=${V}" defer></script>` });
 }
 
 /* Grand bandeau photo en haut des pages d'arrivée (publicité Google Ads) : photo ou vidéo, titre, texte, boutons, ligne de confiance.
@@ -1409,7 +1466,7 @@ function pageLanding(c, r, x) {
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a>${btnConseil('btn-blanc')}<a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
-  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
     : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
@@ -1575,7 +1632,7 @@ function pagePlateaux(c, r) {
     <p class="lp-bols"><span aria-hidden="true">🌿</span> ${esc(L.bols)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}${prixMinOk ? `<p class="lp-livr lp-prix">À partir de ${esc(euros(prixMinOk))} le plateau</p>` : ''}<p class="lp-livr lp-cmdmin">Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux ou 100 €</p><p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette</p></div></div></section>`;
-  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas copieux, livrés à l’heure</h2>
     <div class="lpp-at">${L.atouts.map(([i, t, x]) => `<div class="lpp-a"><span class="lpp-i" aria-hidden="true">${i}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></section>`;
   const etapes = `<section class="lpp-etapes band-creme"><div class="wrap"><p class="eyebrow center">Comment commander</p><h2 class="center">Simple comme un déjeuner</h2>
@@ -1715,7 +1772,7 @@ function paveNoel(c, slug) {
   const lumieres = [[50, 30], [44, 44], [57, 47], [38, 60], [52, 62], [64, 64], [33, 77], [46, 79], [60, 80], [70, 78]]
     .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.6" style="--k:${(i % 4) * .45}s"/>`).join('');
   return `<section class="wrap noel-w"><a class="noel" href="/${esc(r.slug)}" aria-label="Découvrir notre menu de Noël antillais">
-  <span class="noel-neige" aria-hidden="true">${flocons}</span>
+  <span class="fetes-neige" aria-hidden="true">${flocons}</span>
   <svg class="noel-sapin" viewBox="0 0 100 100" aria-hidden="true">
     <rect x="45" y="86" width="10" height="10" rx="2" class="tronc"/>
     <path d="M50 14 L74 50 H62 L80 72 H64 L86 90 H14 L36 72 H20 L38 50 H26 Z" class="vert"/>
@@ -1801,6 +1858,7 @@ ${r?.slug === require('./vegetarien').SLUG ? `<div class="regimes" role="group" 
   ${sections && r?.tuilesSections ? tuilesSections(r, sections) : ''}${sections && rubm ? rubmTuiles(sections) : ''}${sections ? sections.map(([k, t, L]) => { const ved = (r?.sectionsVedette || []).includes(k); return `<div class="spe-bloc${ved ? ' bloc-vedette' : ''}" id="${k}" data-bloc${rubm ? ' data-rubm-bloc' : ''}><h2>${esc(t)}</h2>${(r?.textesSections || {})[k] ? `<div class="bloc-intro">${String(r.textesSections[k]).split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l.replace(/\{mois\}/g, require('./plateaux-repas').moisLibelle()))}</p>`).join('')}</div>` : ''}${r?.tuilesSections ? '<a class="cat-retour" href="#categories" data-cat="">← Toutes les catégories</a>' : ''}<div class="cards grid${ved ? ' cards-vedette' : ''}" data-grid>${L.map(p => card(p, c, { rubNom: false, vedette: ved })).join('')}</div>${rubm ? rubmRetour(true) : ''}</div>`; }).join('')
     : `<div class="cards grid" data-grid>${prods.map(p => card(p, c, { rubNom: !rub })).join('')}</div>`}
   ${!prods.length ? `<div class="empty"><p>Aucune prestation ne correspond à « ${esc(q)} ».</p><p>Appelez-nous au <a href="tel:${esc(c.reglages.telephone)}">${esc(c.reglages.telephone)}</a> : nous trouvons toujours une solution.</p></div>` : ''}
+  ${q ? rechCons().replace('class="rech-cons"', 'class="rech-cons rech-cons-carte"') : ''}
 </section>${apres}`;
   return layout(c, { title: seo?.title || (r && path === '/' + r.slug && r.seoTitre) || titre, description: seo?.description || (r && path === '/' + r.slug && r.seoDescription) || chapo || (path === '/boutique' && !q ? bandeauDe(c, 'boutique').chapo : ''), body, path, scripts, bodyClass: [bodyClass, btq ? 'page-btq' : ''].filter(Boolean).join(' '), image: path === '/boutique' && !q ? bandeauDe(c, 'boutique').photo : photo });
 }
@@ -2115,7 +2173,7 @@ function textToHtml(t) {
 function maison(c) {
   const R = c.reglages;
   const html = `<div class="cols2"><div><h2>Une seule maison, une seule demande</h2><p>Anniversaire, mariage, fête de famille ou réception professionnelle : Magnolia Traiteur vous propose des idées et des prestations pour construire votre événement.</p><p>Cocktails, buffets, spécialités du monde, repas à composer, animations culinaires, boissons et douceurs ; mais aussi le personnel, le matériel, les artistes et les lieux de la brochure.</p><p>Toutes nos commandes partent de notre laboratoire de Villebon-sur-Yvette, en partenariat avec nos traiteurs sélectionnés. Nous livrons 7 jours sur 7, partout en Île-de-France.</p><p class="row"><a class="btn btn-vert" href="/boutique">Découvrir nos propositions</a></p></div>${img(R.accueil?.photoMaisonIntro || '/site/c/staff81/maitre-hotel.webp.webp', 'Réception d’entreprise : invités en tenue de soirée qui discutent, une coupe à la main')}</div>
-  <h2>Vos interlocuteurs</h2><div class="equipe">${(R.equipe || []).map(e => `<figure class="membre">${e.photo ? img(e.photo, e.nom) : `<div class="avatar">${esc((e.nom || '?')[0])}</div>`}<figcaption><b>${esc(e.nom)}</b><span>${esc(e.role)}</span>${e.citation ? `<blockquote>${esc(e.citation)}${e.auteur ? `<cite>${esc(e.auteur)}</cite>` : ''}</blockquote>` : ''}</figcaption></figure>`).join('')}</div>`;
+  <h2>Vos interlocuteurs</h2><div class="equipe">${(R.equipe || []).map(e => `<figure class="membre">${e.photo ? img(e.photo, e.nom) : `<div class="avatar">${esc((e.nom || '?')[0])}</div>`}<figcaption><b>${esc(prenomSeul(e.nom))}</b><span>${esc(e.role)}</span>${e.citation ? `<blockquote>${esc(e.citation)}${e.auteur ? `<cite>${esc(e.auteur)}</cite>` : ''}</blockquote>` : ''}</figcaption></figure>`).join('')}</div>`;
   const B = bandeauDe(c, 'maison');
   /* fond vidéo (Jean-Luc 2026-12-07) : des gens qui font la fête à une soirée d'entreprise (trinquent, dansent) ; la réunion d'équipe
      essayée d'abord était « beaucoup trop austère, un conseil d'administration de banque ». Gris clair, fondus enchaînés,
@@ -2421,7 +2479,7 @@ function anniversaire(c) {
     <p class="lp-sur">${esc(B.surtitre || D.surtitre)}</p><h1>${titreLignes(B.titre)}</h1><p class="lead">${esc(B.chapo)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '#devis-anniversaire')}">${esc(B.bouton || 'Recevoir mon devis')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
-  const bande = `<div class="marquee lp-defile" aria-label="${esc(defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const bande = `<div class="marquee lp-defile" aria-label="${esc(defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const avis = AVIS_ANNIV.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
@@ -2813,4 +2871,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };
+  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis, noelAccueil };

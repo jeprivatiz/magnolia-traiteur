@@ -89,7 +89,7 @@ const REGLAGES_DEFAUT = {
     { nom: 'Romain Goujon', role: 'Directeur commercial', photo: '/site/equipe/romain-goujon.webp', citation: '« Merci Romain de m’avoir guidée dans l’organisation de la soirée d’anniversaire de mes 50 ans, avec 75 invités on a besoin des conseils d’un vrai professionnel ! »', auteur: 'Marie Line Ricard, septembre 2025' },
     { nom: 'Hermine', role: 'Responsable opérationnelle', photo: '/site/equipe/hermine-nb.webp', citation: '« Le jour J, Hermine et son équipe ont été aux petits soins : du buffet aux boissons, en passant par le personnel et l’animation musicale, tout était impeccable. »', auteur: 'Julie Triolet-Bigueur, juin 2025' },
     { nom: 'Stéphanie de Campos', role: 'Directrice administrative', photo: '/site/equipe/stephanie-de-campos.webp', citation: '« Devis, contrats, factures et paiements : je veille à ce que tout soit clair et en ordre, pour que vous n’ayez à penser qu’à votre événement. »', auteur: '' },
-    { nom: 'Liam Bernard', role: 'Président', photo: '/site/equipe/liam-bernard.webp', citation: '« Chaque événement que nous préparons doit être une réussite dont nos clients et leurs invités parleront longtemps. C’est l’exigence que je donne à toute l’équipe. »', auteur: '' },
+    { nom: 'Liam Bernard', role: 'Président', photo: '/site/equipe/liam-bernard-2.webp', citation: '« Chaque événement que nous préparons doit être une réussite dont nos clients et leurs invités parleront longtemps. C’est l’exigence que je donne à toute l’équipe. »', auteur: '' },
   ],
   alertes: { emails: 'infos@magnoliatraiteur.fr', sms: '' },
 };
@@ -780,6 +780,13 @@ async function initSousRubriques(store, { log = console } = {}) {
     await store.set('site/reglages', { ...RLb2, equipe, equipeBernard2: true });
   }
 
+  /* Vraie photo de Liam Bernard (président) envoyée par Jean-Luc le 2026-12-11 : remplace la photo Pexels provisoire. Une fois. */
+  const RLiamPh = await store.get('site/reglages');
+  if (RLiamPh && !RLiamPh.photoLiam2) {
+    const equipe = (RLiamPh.equipe || []).map(e => /^liam bernard$/i.test((e.nom || '').trim()) ? { ...e, photo: '/site/equipe/liam-bernard-2.webp' } : e);
+    await store.set('site/reglages', { ...RLiamPh, equipe, photoLiam2: true });
+  }
+
   /* « Buffet libanais · 8 mezzés » devient « Buffet libanais » (Jean-Luc, 2026-11-22). Une fois. */
   const RLb = await store.get('rubriques/saveurs-du-monde');
   if (RLb && !RLb.libanaisCourt) {
@@ -1057,6 +1064,25 @@ async function initSousRubriques(store, { log = console } = {}) {
     const vids = (RIt2.accueil?.videos || []).map(v => v?.src === '/site/v/cocktails-burgers.mp4'
       ? { ...v, src: '/site/v/cocktails-burgers-2.mp4', poster: '/site/v/cocktails-burgers-2.jpg' } : v);
     await store.set('site/reglages', { ...RIt2, accueil: { ...(RIt2.accueil || {}), videos: vids }, accueilBurgers2: true });
+  }
+
+  /* Banque d'images du bandeau de l'accueil (Jean-Luc, 2026-12-11) : les 3 vidéos actuelles (les 3 serveurs « toujours affichés »,
+     leur place tourne chaque jour) + 9 vraies vidéos déjà sur le site (pas d'IA, pas de texte), qui prennent les 2 autres places
+     à tour de rôle, une nouvelle par jour. Tout se change dans Photos & textes du site. Une fois. */
+  const RBq = await store.get('site/reglages');
+  if (RBq && !RBq.accueilBanque1) {
+    const ac = RBq.accueil || {};
+    const deja = (ac.videos || []).filter(v => v && v.src).map(v => ({ ...v, epingle: /antillais-serveurs/.test(v.src) }));
+    const plus = [
+      ['animations/pizzaiolo', 'Buffet italien', '/buffet-italien'], ['africain-boucle', 'Buffet africain', '/buffet-africain'],
+      ['libanais-boucle', 'Buffet libanais', '/buffet-libanais'], ['bandeaux/paella-presentation', 'Paëlla party', '/paella-party'],
+      ['animations/sushi', 'Spécialités japonaises', '/specialites-japonaises'], ['animations/pates-flambees', 'Animations salées', '/animations-salees'],
+      ['animations/huitres', 'Fruits de mer', '/grand-large'], ['animations/buffet-sucre', 'Animations sucrées', '/douceurs'],
+      ['produits/open-bar-champagne-service', 'La cave de Magnolia', '/boissons'],
+    ].map(([f, titre, lien]) => ({ src: `/site/v/${f}.mp4`, poster: `/site/v/${f}.jpg`, titre, lien }))
+      .filter(v => !deja.some(x => x.src === v.src));
+    if (!ac.banque) await store.set('site/reglages', { ...RBq, accueil: { ...ac, banque: [...deja, ...plus].slice(0, 12) }, accueilBanque1: true });
+    else await store.set('site/reglages', { ...RBq, accueilBanque1: true });
   }
 
   /* Couscous végétarien (Jean-Luc, 2026-12-05) : vidéo à la place de la photo (vignette + fiche). Aperçu filigrané Adobe Stock 52735509
@@ -1562,6 +1588,14 @@ async function initSousRubriques(store, { log = console } = {}) {
         regles: {}, statut: 'visible', maison: false, tva: 10, allergenes: ['Gluten'], ordre: 900, creeLe: now, updatedAt: now });
     }
     await store.set('_migr/painSeigle', { at: new Date().toISOString() });
+  }
+
+  /* Sorbetière à l'ancienne (location seule) (Jean-Luc, 2026-12-10) : la photo de noix de coco était « horrible » ;
+     remplacée par sa photo de la sorbetière en bois à manivelle (photo principale = vignette). Une fois. */
+  if (!(await store.get('_migr/sorbetiereBois1'))) {
+    const x = await store.get('produits/sorbetiere-a-l-ancienne-location-seule');
+    if (x) await store.set('produits/sorbetiere-a-l-ancienne-location-seule', { ...x, photos: [{ src: D('sorbetiere-bois-manivelle'), alt: 'Sorbetière à l’ancienne en bois de pin, à manivelle, et bol de glace' }], diapo: false, updatedAt: new Date().toISOString() });
+    await store.set('_migr/sorbetiereBois1', { at: new Date().toISOString() });
   }
 
   /* Escape game (Jean-Luc, 2026-11-28) : escape game mobile installé sur le lieu de l'événement, 70 € TTC par personne,
@@ -3135,7 +3169,7 @@ const PHOTOS_DOUCEURS = [
   ['mini-bar-a-bonbons-sur-presentoir', [[PX(17594024), 'Bocal de bonbons colorés sur présentoir']]],
   ['stand-de-sorbet-coco-a-l-ancienne-avec-hotesse', [['/site/c/sorbet-sans-logo-20261101.webp.webp', 'Hôtesse qui sert le sorbet coco à la sorbetière à l’ancienne']]],
   ['stand-de-sorbet-coco-sans-hotesse', [[PX(28735376), 'Sorbet coco servi dans la noix de coco']]],
-  ['sorbetiere-a-l-ancienne-location-seule', [['/site/c/antilles-site/sorbet-coco-antillais-fait-maison-1-20261101.webp.webp', 'Sorbetière à l’ancienne en bois et à manivelle, coupes de sorbet coco']]],
+  ['sorbetiere-a-l-ancienne-location-seule', [[D('sorbetiere-bois-manivelle'), 'Sorbetière à l’ancienne en bois de pin, à manivelle, et bol de glace']]],
   /* corbeilles de fruits : de saison (paniers classiques), spécial fête (compositions décorées), exotiques */
   ['corbeille-de-fruits-frais-a-composer', [['/site/c/africain-produits/pyramide-de-fruits-frais.webp.webp', 'Pyramide de fruits frais composée à la demande']]],
   ['corbeille-de-fruits-de-saison-3-kg', [[PX(235294), 'Corbeille en osier : raisin, bananes, pêches et pommes']]],

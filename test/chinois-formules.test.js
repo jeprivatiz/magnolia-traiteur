@@ -42,3 +42,15 @@ test('les 2 buffets sont dans « Nos buffets » de la page chinoise, nom puis fo
     assert.match(fiche, /34,50/); assert.match(fiche, /Canard laqué/); assert.match(fiche, /Saint-Jacques/);
   } finally { srv.close(); }
 });
+
+test('Apéro dim sum : photo des paniers vapeur de Jean-Luc en tête et en vignette, une fois', async () => {
+  const mem = new Map(), store = { get: async k => mem.get(k) ?? null, set: async (k, v) => { mem.set(k, v); } };
+  const vieilles = [{ src: '/site/c/chinois-carte/assortiment-de-bouchees-vapeur.webp', alt: 'a' }, { src: '/x.webp', alt: 'b' }];
+  mem.set('produits/buffet-chinois-apero-dim-sum', { slug: 'buffet-chinois-apero-dim-sum', photos: vieilles, photoBuffet: vieilles[0].src });
+  assert.equal(await XF.aperoDimSumPhoto(store), true);
+  const p = mem.get('produits/buffet-chinois-apero-dim-sum');
+  assert.deepEqual(p.photos.map(ph => ph.src), [XF.PHOTO_APERO.src, vieilles[0].src, '/x.webp']);
+  assert.equal(p.photoBuffet, XF.PHOTO_APERO.src);
+  assert.ok(fs.existsSync(path.join(__dirname, '../public', XF.PHOTO_APERO.src)));
+  assert.equal(await XF.aperoDimSumPhoto(store), false);
+});

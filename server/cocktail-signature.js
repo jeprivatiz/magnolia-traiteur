@@ -91,7 +91,7 @@ function fiche(now) {
     id: SLUG, slug: SLUG, rubrique: R, autresRubriques: [],
     titre: NOM, prixCents: PRIX, coutCents: Math.round(ACHAT_HT * 1.1), prixTexte: null, unite: 'personne', min: MIN, minimumTexte: `Minimum : ${MIN} personnes`,
     extrait: EXTRAIT, description: [EXTRAIT],
-    seoTitre: 'Cocktail dînatoire 20 pièces avec cassolette | Magnolia Traiteur',
+    seoTitre: 'Cocktail dînatoire 20 pièces | Magnolia Traiteur',
     seoDescription: `Cocktail dînatoire de 20 pièces par personne : 11 salées, une cassolette chaude au choix, 2 mini-bouchées, 6 sucrées. ${eur(PRIX)} TTC/pers., dès ${MIN} personnes.`,
     sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
     photos: PHOTOS.map(p => ({ ...p })), video: null,

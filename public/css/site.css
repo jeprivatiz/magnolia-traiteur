@@ -139,8 +139,8 @@ section { margin: clamp(56px, 8vw, 110px) auto; }
 .hero { position: relative; height: 100svh; min-height: 620px; max-height: 980px; margin: 0; color: #fff; overflow: hidden; background: #0d1411; }
 .hero-v { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 3px; }
 .hero-p { position: relative; overflow: hidden; display: block; color: #fff; }
-.hero-p video { width: 100%; height: 100%; object-fit: cover; transition: transform 6s ease; }
-.hero-p:hover video { transform: scale(1.05); }
+.hero-p video, .hero-p > img { width: 100%; height: 100%; object-fit: cover; transition: transform 6s ease; }
+.hero-p:hover video, .hero-p:hover > img { transform: scale(1.05); }
 .hero-lab { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 8px; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; background: rgba(0, 0, 0, .35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 8px 14px; border-radius: 999px; white-space: nowrap; opacity: .85; transition: opacity .2s; }
 .hero-lab svg { width: 14px; height: 14px; }
 .hero-p.mid .hero-lab { display: none; }
@@ -3142,3 +3142,40 @@ html.cons-ouvert { overflow: hidden; }
 /* accueil : « Demander un devis » sous les bulles de recherche (Jean-Luc 2026-12-10) */
 .rech-cons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin: 22px auto 0; text-align: center; color: var(--ink-2, #4a4a44); }
 .rech-cons span { font-weight: 500; }
+.rech-cons-carte { background: #fffdf8; border: 1px solid #e8dcc4; border-radius: 16px; padding: 18px 20px; max-width: 760px; box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+/* vignette Coffrets et plateaux à partager : le plateau sushi s'anime (Jean-Luc 2026-12-10) ; zoom lent vers le soja au centre,
+   puis les nigiris saumon et thon, puis la case des saumons en bas à droite, et retour au plateau entier ; 18 s en boucle */
+.tile.kb-sushi img { animation: kbSushi 18s ease-in-out infinite; transform-origin: 50% 50%; will-change: transform; }
+@keyframes kbSushi {
+  0%, 6% { transform: scale(1.14) translate(0, 0) rotate(0); }
+  28% { transform: scale(1.45) translate(0, -2%) rotate(-1.5deg); }
+  50% { transform: scale(1.5) translate(4%, 14%) rotate(0); }
+  72% { transform: scale(1.45) translate(-14%, -6%) rotate(1.5deg); }
+  94%, 100% { transform: scale(1.14) translate(0, 0) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) { .tile.kb-sushi img { animation: none; } }
+
+/* Touche de Noël de l'accueil (2026-12-11, du 1er décembre au 4 janvier inclus, retiré le 5, body.fetes) : bonnet sur le logo, neige dorée fine, vœux */
+.fetes .top-in .brand { position: relative; }
+.fetes-bonnet { position: absolute; left: -10px; top: -15px; width: 34px; z-index: 1; pointer-events: none; transform: rotate(-16deg); transform-origin: 50% 90%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+.fetes-bonnet svg { display: block; width: 100%; height: auto; }
+@media (max-width: 560px) { .fetes-bonnet { width: 27px; left: -8px; top: -12px; } }
+.fetes-neige { position: absolute; inset: -60px 0 0; z-index: 1; pointer-events: none; opacity: .8;
+  background-image:
+    radial-gradient(1.6px 1.6px at 31px 47px, rgba(241, 220, 178, .95) 50%, transparent 55%), radial-gradient(1.2px 1.2px at 163px 139px, rgba(255, 248, 234, .9) 50%, transparent 55%),
+    radial-gradient(1.4px 1.4px at 97px 211px, rgba(255, 248, 234, .8) 50%, transparent 55%),
+    radial-gradient(2.2px 2.2px at 71px 233px, rgba(226, 196, 149, .9) 50%, transparent 55%), radial-gradient(1.5px 1.5px at 241px 73px, rgba(255, 248, 234, .85) 50%, transparent 55%),
+    radial-gradient(1.8px 1.8px at 289px 281px, rgba(241, 220, 178, .8) 50%, transparent 55%),
+    radial-gradient(2.8px 2.8px at 53px 317px, rgba(226, 196, 149, .75) 50%, transparent 55%), radial-gradient(2.4px 2.4px at 331px 191px, rgba(241, 220, 178, .7) 50%, transparent 55%),
+    radial-gradient(2px 2px at 409px 397px, rgba(255, 248, 234, .7) 50%, transparent 55%);
+  background-size: 239px 263px, 239px 263px, 239px 263px, 347px 331px, 347px 331px, 347px 331px, 467px 509px, 467px 509px, 467px 509px;
+  animation: fetesNeige 42s linear infinite; }
+@keyframes fetesNeige { to { background-position: 40px 526px, 40px 526px, 40px 526px, -50px 662px, -50px 662px, -50px 662px, 60px 1018px, 60px 1018px, 60px 1018px; } }
+.fetes-voeux { display: inline-flex; align-items: center; gap: .7em; margin: 0 auto 12px; padding: 6px 18px; border: 1px solid rgba(226, 196, 149, .55); border-radius: 999px;
+  background: rgba(13, 20, 17, .32); color: #f1dcb2; font-family: var(--serif); font-style: italic; font-size: clamp(1rem, 1.5vw, 1.2rem); letter-spacing: .02em; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+.fetes-voeux i { font-style: normal; font-size: .7em; color: #e2c495; }
+@media (max-width: 560px) { .fetes-voeux { font-size: .92rem; padding: 5px 14px; margin-bottom: 10px; } }
+@media (prefers-reduced-motion: reduce) { .fetes-neige { animation: none; } }
+/* petit Père Noël sur son traîneau entre les spécialités du bandeau vert (Jean-Luc 2026-12-11), à la place des ✳ pendant les fêtes */
+.marquee-t i.fetes-traineau { display: inline-block; width: 84px; height: 28px; vertical-align: middle; background: url(/brand/traineau-noel.svg) center / contain no-repeat; }
+@media (max-width: 560px) { .marquee-t i.fetes-traineau { width: 78px; height: 26px; } }

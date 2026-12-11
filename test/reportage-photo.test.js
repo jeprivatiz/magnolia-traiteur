@@ -38,7 +38,7 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
 
     /* liste : le reportage apparaît, marqué « sans bon » */
     const lst = (await chef('/api/admin/photo-prestation')).j;
-    assert.ok(lst.equipe.some(x => x.nom === 'Liam BERNARD' && x.tel), 'équipe proposée dès la création'); assert.match(lst.sms, /\{lien\}/); assert.match(lst.sms, /PENDANT l'événement/);
+    assert.ok(lst.equipe.some(x => x.nom === 'Liam BERNARD' && x.tel), 'équipe proposée dès la création'); assert.match(lst.sms, /\{lien\}/); assert.match(lst.sms, /surtout du BUFFET/); assert.match(lst.sms, /AVANT l'arrivée des invités/); assert.match(lst.sms, /Soyez discret : prenez les photos sans déranger notre client ni ses invités/);
     let L = lst.liste;
     assert.equal(L.length, 1); assert.equal(L[0].libre, true); assert.equal(L[0].client, 'Sophie MARTIN'); assert.equal(L[0].motif, 'Événement corporate');
 
@@ -49,9 +49,9 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     const page = await fetch(base + '/photos/' + t).then(r => r.text());
     assert.match(page, /Bonjour Romain/);
     const b = Buffer.alloc(5000, 7); b[0] = 0xFF; b[1] = 0xD8;
-    const fd = new FormData(); fd.append('cle', 'lieu'); fd.append('prisLe', new Date().toISOString()); fd.append('photo', new Blob([b], { type: 'image/jpeg' }), 'l.jpg');
+    const fd = new FormData(); fd.append('cle', 'avant1'); fd.append('prisLe', new Date().toISOString()); fd.append('photo', new Blob([b], { type: 'image/jpeg' }), 'l.jpg');
     const r = await fetch(base + '/api/photos/' + t, { method: 'POST', headers: { 'x-mg': '1' }, body: fd }).then(x => x.json());
-    assert.equal(r.bilan.recues, 1); assert.match(r.photos.lieu.src, /^\/media\/pp-sophie-martin-91140-villebon-sur-yvette-lieu-/);
+    assert.equal(r.bilan.recues, 1); assert.match(r.photos.avant1.src, /^\/media\/pp-sophie-martin-91140-villebon-sur-yvette-avant1-/);
     assert.match(r.sous, /Nos locaux/);
 
     /* corriger les infos */
@@ -59,6 +59,27 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     assert.equal(m.status, 200, m.t); assert.equal(m.j.libre.lieu, 'Péniche');
     L = (await chef('/api/admin/photo-prestation')).j.liste;
     assert.equal(L[0].lieu, 'Péniche'); assert.equal(L[0].bilan.recues, 1);
+
+    /* historique (Jean-Luc, 2026-12-10) : heure = celle de la 1re photo (heure de Paris) ; en cours / terminé ; le plus récent en haut */
+    const hParis = new Date().toLocaleTimeString('fr-FR', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ').replace(/ h 00$/, ' h').replace(/^0/, '');
+    assert.equal(L[0].heure, hParis); assert.equal(L[0].enCours, true); assert.equal(L[0].personne.nom, 'Romain GOUJON');
+    const vieux = await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { client: 'Ancien', date: '2025-06-01', lieu: 'Château', debut: '11 h' } });
+    const futur = await chef('/api/admin/photo-prestation/libre', { method: 'POST', body: { client: 'Futur', date: '2099-01-01', lieu: 'Loft' } });
+    L = (await chef('/api/admin/photo-prestation')).j.liste;
+    const de = x => L.find(y => y.devisId === x);
+    assert.equal(de(vieux.j.id).enCours, false, 'événement passé = historique'); assert.equal(de(vieux.j.id).heure, '11 h', 'sans photo : début prévu');
+    assert.equal(de(futur.j.id).enCours, true, 'à venir = en cours');
+    assert.deepEqual(L.map(x => x.client), ['Futur', 'Sophie MARTIN', 'Ancien']);
+    /* « 💾 Enregistrer sans envoyer de SMS » (Jean-Luc, 2026-12-10) : reportage déjà fait, on note la personne, rien ne part */
+    assert.equal((await chef(`/api/admin/photo-prestation/${vieux.j.id}/envoyer`, { method: 'POST', body: { sansSms: true, nom: 'jlb', tel: '12' } })).status, 400, 'portable faux refusé');
+    const ss = await chef(`/api/admin/photo-prestation/${vieux.j.id}/envoyer`, { method: 'POST', body: { sansSms: true, nom: 'jean-luc bernard', tel: '06 42 42 00 00' } });
+    assert.equal(ss.status, 200, ss.t); assert.equal(ss.j.photo.personne.nom, 'Jean-Luc BERNARD'); assert.equal(ss.j.photo.envoyeLe, '');
+    const recSs = await store.get('photoPresta/' + vieux.j.id);
+    assert.equal(recSs.sansSms, true); assert.equal((recSs.envois || []).length, 0, 'aucun SMS noté');
+    assert.equal(require('../server/photo-prestation').rappelDu(recSs, {}, Date.parse(recSs.date + 'T18:00:00Z')), null, 'pas de rappel');
+    assert.equal((await chef(`/api/admin/photo-prestation/${futur.j.id}/envoyer`, { method: 'POST', body: { sansSms: true, nom: 'Hermine' } })).status, 200, 'portable facultatif');
+    assert.equal((await chef('/api/admin/photo-prestation')).j.liste.find(y => y.devisId === vieux.j.id).personne.nom, 'Jean-Luc BERNARD', 'visible dans l’historique');
+    await chef('/api/admin/photo-prestation/' + vieux.j.id, { method: 'DELETE' }); await chef('/api/admin/photo-prestation/' + futur.j.id, { method: 'DELETE' });
 
     /* un reportage lié à un bon ne s'efface pas d'ici ; celui-ci oui (les photos restent dans la Médiathèque) */
     await store.set('photoPresta/dv1', { devisId: 'dv1', photos: {} });

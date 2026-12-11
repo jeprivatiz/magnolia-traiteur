@@ -440,6 +440,17 @@ async function createApp(opts = {}) {
     }
     await store.set('_migr/bandeauNepalais', { at: new Date().toISOString() });
   }
+  /* une seule fois (Jean-Luc, 2026-12-10) : le Cocktail Fête de fin d'année Magnolia est caché du site à partir du 30 janvier 2027
+     (champ finLe, réglable sur la fiche : « Caché automatiquement à partir du ») */
+  if (!(await store.get('_migr/finCocktailFinAnnee'))) {
+    const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let n = 0;
+    for (const { id, data: p } of await store.list('produits')) {
+      if (!p || p.finLe) continue;
+      if (p.slug === 'cocktail-fete-de-fin-d-annee-magnolia' || (/cocktail/.test(net(p.titre)) && /fete de fin d.annee/.test(net(p.titre)))) { await store.set('produits/' + id, { ...p, finLe: '2027-01-30' }); n++; }
+    }
+    await store.set('_migr/finCocktailFinAnnee', { at: new Date().toISOString(), fiches: n });
+  }
   if (!(await store.get('_migr/caveMagnolia'))) {
     const net = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     for (const { id, data: p } of await store.list('produits')) {
@@ -1044,6 +1055,13 @@ async function createApp(opts = {}) {
   await require('./coffrets-photos').initCharcuteries5(store);
   await require('./coffrets-photos').initSushis75(store);
   await require('./coffrets-photos').initBonbons79(store);
+  await require('./coffrets-photos').initFromagesAop(store); // plateau de 5 fromages AOP 58 €, bonbons hors coffrets (2026-12-10)
+  await require('./mini-bar-bonbons').initMiniBarBonbons(store); // mini bar à bonbons : petit chariot, 4 photos, 180 € TTC (2026-12-10)
+  await require('./mini-bar-bonbons').initMiniBarBonbons90(store); // mini bar à 90 € TTC, achat 60 € TTC, 2 kg de bonbons (2026-12-10)
+  await require('./plateau-sushi-assortiment').creerPlateauSushi95(store); // Plateau sushi assortiment 95 pièces, coffrets à partager, 120 € TTC, achat 60 € TTC (2026-12-10)
+  await require('./plateau-sushi-assortiment').plateauSushi109(store); // plateau sushi : 85 pièces, photo avec les bouteilles de soja au milieu, 109 € TTC (2026-12-10)
+  await require('./plateau-sushi-assortiment').sushis75HorsCoffrets(store); // grand plateau de sushis retiré des plateaux à partager (2026-12-10)
+  await require('./vignette-sushi').vignetteSushi(store); // vignette Coffrets et plateaux = plateau sushi animé (2026-12-10)
   await require('./landings-rubriques').init(store); // Coffrets et plateaux à partager, Animations salées et sucrées en pages d'arrivée (2026-12-05)
   /* une seule fois (Jean-Luc, 2026-11-29) : photo principale du Plateau de 20 mini bokits = la sienne (plat de mini bokits
      sur un buffet nappé de blanc), les autres photos restent derrière */
@@ -1633,7 +1651,9 @@ async function createApp(opts = {}) {
     const conseil = !ent && !anniv && (b.conseil === true || b.conseil === '1');
     if (conseil && s(b.site, 10)) return res.json({ ok: true, ref: '' });
     if (conseil) { /* cases obligatoires de « Demander un devis » (Jean-Luc 2026-12-10) */
-      const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités']].filter(x => x[0]).map(x => x[1]);
+      /* code postal du lieu obligatoire : sert à calculer les frais de livraison du devis estimatif (Jean-Luc 2026-12-10) */
+      if (b.cp != null) b.cp = String(b.cp).replace(/\s+/g, '');
+      const manque = [[!s(b.prenom, 60), 'votre prénom'], [!s(b.nomFamille, 60), 'votre nom'], [!s(b.tel, 30), 'votre téléphone'], [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(b.email, 160)), 'un e-mail valide'], [!s(b.evenement, 80), 'le type d’événement'], [!/^\d{4}-\d{2}-\d{2}$/.test(b.date || ''), 'la date'], [!(+b.invites > 0), 'le nombre d’invités'], [!/^\d{5}$/.test(s(b.cp, 5)), 'le code postal du lieu (5 chiffres)']].filter(x => x[0]).map(x => x[1]);
       if (manque.length) return res.status(400).json({ error: 'Merci d’indiquer ' + (manque.length > 1 ? manque.slice(0, -1).join(', ') + ' et ' + manque.at(-1) : manque[0]) + '.' });
     }
     const budgetC = conseil && views.BUDGETS_CONSEIL.includes(b.budget) ? b.budget : '';
@@ -2469,7 +2489,7 @@ async function createApp(opts = {}) {
   app.locals.relanceAnniv = ANNIV;
   ANNIV.routes(app, A, { sameSite, json, wrap, audit, peut });
   HSUP.routes(app, A, { sameSite, json, wrap, audit, store, brevo, ia, SITE, peutEquipe: peut('equipe'), log });
-  /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant la soirée, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
+  /* Photo prestation (Jean-Luc, 2026-12-07) : 10 photos pendant l'événement, envoyées une à une depuis le téléphone (server/photo-prestation.js) */
   const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log, ia, delaiIa: opts.delaiIaPhoto });
   /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08) : effacer demandes/devis/factures de test avant le lancement (server/remise-zero.js) */
   require('./remise-zero').routes(app, A, { store, wrap, json, sameSite, audit, peut, rid });
@@ -6683,13 +6703,18 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* « ✨ Cocher d'après la composition » d'un plateau acheté (Jean-Luc, 2026-12-08) : allergènes probables, à vérifier */
   A.post('/metro/allergenes-proposes', sameSite, json, peut('produits'), wrap(async (req, res) => {
-    res.json({ allergenes: require('./allergenes').allergenesTexte(String(req.body?.nom || '').slice(0, 200), String(req.body?.composition || '').slice(0, 4000)) });
+    const b = req.body || {};
+    res.json({ allergenes: PM.allergenesRecette({ nom: String(b.nom || '').slice(0, 200), composition: String(b.composition || '').slice(0, 4000), type: b.type, famille: b.famille }) });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();
     let n = 0;
     if (Array.isArray(b.plateaux)) {
-      const nouv = PM.netteListe(b.plateaux), ch = PM.changementsPrix(await metroListe(), nouv, { at, par: qui });
+      const avantL = await metroListe(), nouv = PM.netteListe(b.plateaux), ch = PM.changementsPrix(avantL, nouv, { at, par: qui });
+      /* un onglet ouvert avant le remplissage automatique des allergènes renvoie des cases vides : on garde ceux proposés,
+         sauf si la personne a touché aux cases de ce produit (alTouche, envoyé par le back-office) */
+      const touche = new Set(b.plateaux.filter(x => x?.alTouche).map(x => x.id)), avantM = new Map(avantL.map(x => [x.id, x]));
+      for (const x of nouv) { const a = avantM.get(x.id); if (!(x.allergenes || []).length && !x.sansAllergene && !touche.has(x.id) && a?.allergenesAuto && (a.allergenes || []).length) { x.allergenes = a.allergenes; x.allergenesAuto = true; } }
       await store.set('metro/plateaux', { plateaux: nouv, majLe: at, majPar: qui, sucres1: at }); n++;
       if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
     }
@@ -7164,6 +7189,33 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     } catch (e) { console.error('[demarrage] allergènes des plateaux', e); }
   }
 
+  /* allergènes de tous les produits (Jean-Luc, 2026-12-10 : « renseigne-moi tous les allergènes des produits des plateaux et des
+     salades ») : une seule fois, chaque produit encore vide reçoit ceux de sa composition, sinon de la recette habituelle, « à vérifier » ;
+     un produit déjà coché (ou « aucun des 14 ») n'est jamais touché */
+  if (!(await store.get('_migr/plateauxAllergenes2'))) {
+    try {
+      const d = await store.get('metro/plateaux'), at = new Date().toISOString(); let r = { remplis: [], vides: [] };
+      if (d?.plateaux) {
+        r = PM.remplirAllergenesTous(d.plateaux);
+        if (r.remplis.length) await store.set('metro/plateaux', { ...d, plateaux: r.liste });
+        await store.set('metro/allergenesReprise', { at, recette: true, remplis: r.remplis, vides: r.vides });
+      }
+      await store.set('_migr/plateauxAllergenes2', { at, remplis: r.remplis.length, vides: r.vides.length });
+      console.log(`[demarrage] Allergènes de tous les plateaux : ${r.remplis.length} produits remplis, ${r.vides.length} sans allergène reconnu`);
+    } catch (e) { console.error('[demarrage] allergènes de tous les plateaux', e); }
+  }
+
+  /* rubriques Salades / Autres produits de Gestion des plateaux (Jean-Luc, 2026-12-10) : une seule fois, les références restées
+     « Plateau » dont le nom dit salade, verrine, cake ou quiche passent dans leur famille ; la liste déroulante permet de corriger */
+  if (!(await store.get('_migr/plateauxRubriques1'))) {
+    try {
+      const d = await store.get('metro/plateaux'); let r = { ranges: [] };
+      if (d?.plateaux) { r = PM.rangerFamilles(d.plateaux); if (r.ranges.length) await store.set('metro/plateaux', { ...d, plateaux: r.liste }); }
+      await store.set('_migr/plateauxRubriques1', { at: new Date().toISOString(), ranges: r.ranges });
+      console.log(`[demarrage] Rubriques des plateaux : ${r.ranges.length} référence(s) rangée(s)`, r.ranges.map(x => x.nom + ' → ' + x.famille).join(', '));
+    } catch (e) { console.error('[demarrage] rubriques des plateaux', e); }
+  }
+
   /* prix déjà tapés avant l'historique (Jean-Luc, 2026-12-04 : « qui a mis le prix des plateaux ») : une ligne par prix, avec la
      personne et la date du dernier enregistrement de la liste (le détail plus ancien n'était pas gardé) */
   if (!(await store.get('_migr/historiquePrix1'))) {
@@ -7193,7 +7245,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* Buffet tout sucré (Jean-Luc, 2026-12-04) : fiche créée une fois (server/buffet-tout-sucre.js) */
   /* Formules couscous une viande / mixte / royal + Gris de Boulaouane (Jean-Luc, 2026-12-05) : server/couscous-formules.js */
   try { const AF = require('./antillais-formules'); if ((await AF.creerFormulesAntillaises(store)) | (await AF.renommerBuffetsAntillais(store)) | (await AF.photoPrestigeTabliers(store)) | (await AF.sansSauceChien(store)) | (await AF.aperoCreoleFixe(store)) | (await AF.aperoCreoleGalerie(store)) | (await AF.miniBokit350(store)) | (await AF.aperoCreoleMin5(store)) | (await AF.miniBokitNoel350(store)) | (await AF.plateauBokits65(store)) | (await AF.aperoCreoleApero(store)) | (await AF.antillaisVraiesPhotos(store)) | (await require('./photos-antillaises').antillaisPhotosReelles(store)) | (await require('./photos-antillaises').antillaisSansAccompagnement(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules antillaises', e); }
-  try { const XF = require('./chinois-formules'); if ((await XF.creerFormulesChinoises(store)) | (await XF.renommerBuffetsChinois(store)) | (await XF.margesFormulesChinoises(store)) | (await XF.perlesCoco(store)) | (await XF.perlesCocoTextes(store)) | (await XF.perlesCocoPortion(store)) | (await XF.prixFormulesPerles(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules chinoises', e); }
+  try { const XF = require('./chinois-formules'); if ((await XF.creerFormulesChinoises(store)) | (await XF.renommerBuffetsChinois(store)) | (await XF.margesFormulesChinoises(store)) | (await XF.perlesCoco(store)) | (await XF.perlesCocoTextes(store)) | (await XF.perlesCocoPortion(store)) | (await XF.prixFormulesPerles(store)) | (await XF.aperoDimSumPhoto(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules chinoises', e); }
   try { const IF = require('./indien-formules'); if ((await IF.creerFormulesIndiennes(store)) | (await IF.renommerBuffetsIndiens(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules indiennes', e); }
   try { if (await require('./libanais-formules').renommerBuffetsLibanais(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] noms des buffets libanais', e); }
   /* 4 menus servis à table de La carte Magnolia (Jean-Luc, 2026-12-07) : server/carte-menus.js ; prix d'achat recalculé à chaque démarrage */
@@ -7205,7 +7257,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./africain-formules').gammeBuffetAfricain(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] buffets africains', e); }
   try { const CF = require('./couscous-formules'); if ((await CF.creerFormulesCouscous(store)) | (await CF.retouchesFormulesCouscous(store)) | (await CF.minimumCouscous(store))) cat.invalidate?.(); } catch (e) { console.error('[demarrage] formules couscous', e); }
   try { if (await require('./paella-vegetarienne').creerPaellaVegetarienne(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] paëlla végétarienne', e); }
-  try { if (await require('./cocktail-vegane').creerCocktailVegane(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] cocktail végane', e); }
+  /* Menus manquants du PDF de Jean-Luc (2026-12-10) : 9 cocktails créés, 2 fiches végétariennes complétées, cocktail végane
+     14 pièces remplacé par le 15 pièces (supprimé comme au back-office) : server/menus-pdf.js */
+  try { if (await require('./menus-pdf').menusPdf(store, async id => { const p = await store.get('produits/' + id); await store.set('_produitsSupprimes/' + id, { id, at: new Date().toISOString(), par: 'Menus manquants (PDF du 2026-12-10)', lot: 'menusPdf1', titre: p?.titre || '' }); produitsSupprimes.add(id); await store.delete('produits/' + id); })) cat.invalidate?.(); } catch (e) { console.error('[demarrage] menus du PDF', e); }
   try { { const SL = require('./sushi-love'); if ((await SL.sushiLove(store)) | (await SL.sushiGourmet(store)) | (await SL.photoSushiLove(store)) | (await SL.photoSushiGourmet(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] plateau Sushi Love', e); }
   /* 4 photos de Jean-Luc dans la galerie du Menu Élégance (2026-12-08) : server/menu-elegance-photos.js */
   try { if (await require('./menu-elegance-photos').photosMenuElegance(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos du Menu Élégance', e); }
@@ -7250,6 +7304,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/grandCocktailPhoto1', { at: new Date().toISOString() });
     }
   } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
+  try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
   /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
      sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */
@@ -7475,7 +7530,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   /* « Voir la présentation sur le site » depuis le back-office : l'équipe connectée voit la page comme un client, même masquée */
   const apercu = req => 'apercu' in req.query && (req.ctx.role === 'manager' || req.ctx.role === 'collab');
   const bandeauApercu = (html, masque) => html.replace(/(<body[^>]*>)/, `$1<div class="apercu-bo" role="status"><span><b>Aperçu de l’équipe</b> · ${masque ? `cette page est <em>masquée</em> : les clients ne la voient pas encore` : 'voici la page telle que vos clients la voient'}</span><button type="button" onclick="window.close()">Fermer l’aperçu</button></div>`);
-  app.get('/', page(c => views.home(c)));
+  app.get('/', page((c, req) => views.home(c, req)));
   app.get('/boutique', page((c, req, res) => {
     /* plusieurs univers choisis dans le pavé de recherche de l'accueil : /boutique?u=carte-magnolia,douceurs */
     const choix = String(req.query.u || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -7601,6 +7656,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     if (p && p.statut !== 'masque') return next();
     res.redirect(301, '/indispensables');
   }));
+  /* Cocktail végane 14 pièces remplacé par le 15 pièces (Jean-Luc, 2026-12-10) : l'ancienne adresse mène au nouveau */
+  app.get('/:rub/cocktail-vegane-14-pieces', (req, res) => res.redirect(301, '/traiteur-vegetarien-vegan/cocktail-vegane-15-pieces'));
   app.get('/:rub/:slug', page((c, req, res, next) => {
     const ru = c.rubriques.find(x => x.slug === req.params.rub && (x.statut !== 'masque' || apercu(req)));
     if (ru && views.sousVisibles(ru).length) {

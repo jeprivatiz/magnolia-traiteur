@@ -17,7 +17,7 @@ const { pays: PAYS_CARTE, points: POINTS_CARTE } = require('./cartes.json');
 const PAGES_SITE = { accueil: '/', lieux: '/lieux', contact: '/contact', 'zone-de-livraison': '/zone-de-livraison', 'comment-commander': '/comment-commander', temoignages: '/temoignages', avis: '/temoignages', 'blog-entreprises': '/blog?type=entreprises', 'blog-maison': '/blog?type=maison', envoyer: '/envoyer-la-brochure', maison: '/maison', boutique: '/boutique', 'ma-selection': '/ma-selection' };
 
 /* fiches remplacées exprès par une page entière (pas de bandeau « n'est plus proposé ») */
-const DEPLACES = { 'materiel-traiteur': '/indispensables' };
+const DEPLACES = { 'materiel-traiteur': '/indispensables', 'cocktail-vegane-14-pieces': '/traiteur-vegetarien-vegan/cocktail-vegane-15-pieces' };
 
 /* adresse réelle d'une clé de QR code. Un QR code ne tombe jamais dans le vide (Jean-Luc, 2026-12-10) :
    fiche visible → sa page ; fiche renommée → sa page (mémoire des adresses, server/qr-memoire.js) ;
@@ -330,7 +330,7 @@ const GRILLES = {
   menus: { eyebrow: 'La carte Magnolia', titre: 'Nos menus servis à table', intro: 'Quatre menus servis à l’assiette, de l’esprit bistrot au grand repas à la française : un menu pour toute la table, dès 10 personnes.',
     cle: 'carte-magnolia', cols: 2, prix: true, bandeau: true, classe: 'g-remplit', items: ['menu-bistrot', 'menu-gourmet', 'menu-prestige', 'menu-excellence'] },
   vegetarien: { eyebrow: 'Végétarien & végane', titre: 'Nos cocktails et buffets végétariens', intro: 'Sans viande ni poisson, et même 100 % végétal : des formules complètes pour que tous vos invités se régalent. Et plus de cent recettes végétariennes à l’unité, dans toutes nos spécialités du monde.',
-    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, bandeauPhoto: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=2400' /* buffet de légumes colorés (Pexels 32121345) */, classe: 'g-remplit', items: ['cocktail-vegane-14-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
+    cle: 'traiteur-vegetarien-vegan', cols: 2, prix: true, bandeauPhoto: 'https://images.pexels.com/photos/32121345/pexels-photo-32121345.jpeg?auto=compress&cs=tinysrgb&w=2400' /* buffet de légumes colorés (Pexels 32121345) */, classe: 'g-remplit', items: ['cocktail-vegane-15-pieces', 'petit-cocktail-vegetarien-14-pieces-salees', 'grand-cocktail-dinatoire-vegetarien-sale-et-sucre', 'buffet-vegetarien'] },
   plateauxRepas: { eyebrow: 'Au bureau', titre: 'Nos plateaux repas', intro: 'Le déjeuner de vos équipes, livré au bureau. Quelques exemples de notre carte, qui change régulièrement : scannez le QR code pour voir tous les plateaux du moment.',
     cle: 'plateaux-repas', sansQr: true, plusCle: 'plateaux-repas', items: ['plateau-repas-prestige', 'plateau-repas-bistrot-du-chef', 'plateau-repas-riviera', 'plateau-repas-jardin-potager', 'plateau-repas-case-creole', 'plateau-repas-jardin-de-canton', 'plateau-repas-panier-de-bambou', 'plateau-repas-palais-de-jaipur', 'plateau-fruits-de-mer-pour-2'] },
   petitsDej: { eyebrow: 'Pour bien commencer la journée', titre: 'Nos petits-déjeuners', intro: ['Réunions matinales, séminaires, journées de formation ou accueil de vos invités : le petit-déjeuner donne le ton de toute la journée. Nous livrons des buffets gourmands et soignés, dressés pour être servis dès l’arrivée de vos convives, à partir de 20 personnes.',
@@ -392,7 +392,8 @@ function html(c, opts = {}) {
   /* 1. couverture */
   const chiffres = (R.accueil && R.accueil.chiffres) || [];
   const note = (R.avisGoogle && R.avisGoogle.note) || '4,9';
-  ajoute(n => `<section class="pg couv" id="p${n}">${photo('/site/c/accueil/website-home-cocktail-20261110.webp', 'Cocktail Magnolia Traiteur', 'couv-img')}
+  /* couverture : deux flûtes de champagne qui trinquent devant des lumières dorées, dans l'esprit de l'ancienne brochure de Jean-Luc (Pexels 5834736, 4000×6000 ; Jean-Luc 2026-12-11 a refusé la scène de bureau) */
+  ajoute(n => `<section class="pg couv couv-claire" id="p${n}">${photo('https://images.pexels.com/photos/5834736/pexels-photo-5834736.jpeg?auto=compress&cs=tinysrgb&w=2400', 'Deux flûtes de champagne qui trinquent', 'couv-img')}
 <div class="couv-voile"></div>
 <a class="couv-env" href="${esc(lien('envoyer'))}">Envoyer cette brochure ↗</a>
 <div class="couv-h"><img class="couv-mono" src="/brand/monogramme.svg" alt=""><p class="couv-marque">MAGNOLIA TRAITEUR<small>Traiteur · Événementiel</small></p></div>
@@ -403,13 +404,13 @@ function html(c, opts = {}) {
 <div class="couv-qr">${qr('accueil', 'l', '')}<p><b>Tous nos prix sont en ligne</b>Scannez ou cliquez les QR codes de cette brochure : ils ouvrent la page du site, avec les photos, le prix à jour et la commande.<a href="${esc(telHref)}">${esc(tel)}</a></p></div></div></section>`);
 
   /* Photos détourées sur fond blanc pour la brochure (Jean-Luc, 2026-12-10) */
-  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-bernard-blanc.webp' };
+  const EQUIPE_FOND_BLANC = { 'Stéphanie de Campos': '/site/c/brochure/equipe-stephanie-de-campos-blanc.webp', 'Liam Bernard': '/site/c/brochure/equipe-liam-bernard-2-blanc.webp' /* vraie photo envoyée par Jean-Luc le 2026-12-11 */ };
   /* 2. édito + équipe + mode d'emploi */
   const equipe = (R.equipe || []).filter(e => e && e.photo).slice(0, 4); /* toute l'équipe de La maison, Stéphanie et Liam compris (Jean-Luc, 2026-12-10) */
   ajoute(n => `<section class="pg edito" id="p${n}"><div class="pg-in">
 <p class="eyebrow">Magnolia Traiteur</p><h2>Votre événement, de A à Z.</h2>
 <p class="lead">Le goût de recevoir, l’art de vous réunir. Anniversaire, mariage, fête de famille, séminaire, salon ou soirée d’entreprise : depuis Villebon-sur-Yvette, nous imaginons, cuisinons, livrons et servons vos réceptions, avec une seule demande et un seul interlocuteur du début à la fin.</p>
-<div class="edito-eq">${equipe.map(e => `<figure>${photo(EQUIPE_FOND_BLANC[e.nom] || e.photo, e.nom)}<figcaption><b>${esc(e.nom)}</b>${esc(e.role || '')}</figcaption></figure>`).join('')}
+<div class="edito-eq">${equipe.map(e => `<figure>${photo(EQUIPE_FOND_BLANC[e.nom] || e.photo, e.nom)}<figcaption><b>${esc(String(e.nom || '').trim().split(/\s+/)[0])}</b>${esc(e.role || '')}</figcaption></figure>`).join('')}
 <div class="edito-mot"><p>« Nous mettons tout notre savoir-faire au service de votre réception : des saveurs généreuses, des idées pour surprendre vos invités, et une équipe qui s’occupe de tout pour que vous profitiez pleinement de votre événement. »</p><p class="sig">L’équipe Magnolia</p></div></div>
 <h3 class="titre-or">Comment utiliser cette brochure</h3>
 <ol class="etapes"><li><b>1</b><span><strong>Choisissez</strong>Feuilletez nos univers : cocktails, buffets du monde, animations, boissons, personnel, location et lieux.</span></li>
