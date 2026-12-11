@@ -3155,7 +3155,7 @@ html.cons-ouvert { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .tile.kb-sushi img { animation: none; } }
 
-/* Touche de Noël de l'accueil (2026-12-11, du 1er décembre au 2 janvier, body.fetes) : bonnet sur le logo, neige dorée fine, vœux */
+/* Touche de Noël de l'accueil (2026-12-11, du 1er décembre au 4 janvier inclus, retiré le 5, body.fetes) : bonnet sur le logo, neige dorée fine, vœux */
 .fetes .top-in .brand { position: relative; }
 .fetes-bonnet { position: absolute; left: -10px; top: -15px; width: 34px; z-index: 1; pointer-events: none; transform: rotate(-16deg); transform-origin: 50% 90%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
 .fetes-bonnet svg { display: block; width: 100%; height: auto; }
@@ -3176,3 +3176,6 @@ html.cons-ouvert { overflow: hidden; }
 .fetes-voeux i { font-style: normal; font-size: .7em; color: #e2c495; }
 @media (max-width: 560px) { .fetes-voeux { font-size: .92rem; padding: 5px 14px; margin-bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { .fetes-neige { animation: none; } }
+/* petit Père Noël sur son traîneau entre les spécialités du bandeau vert (Jean-Luc 2026-12-11), à la place des ✳ pendant les fêtes */
+.marquee-t i.fetes-traineau { display: inline-block; width: 84px; height: 28px; vertical-align: middle; background: url(/brand/traineau-noel.svg) center / contain no-repeat; }
+@media (max-width: 560px) { .marquee-t i.fetes-traineau { width: 78px; height: 26px; } }

@@ -27,7 +27,8 @@ const DPH = require('./devis-photos');
 const V = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36); /* change à chaque mise en ligne : force le rechargement du CSS et du JS */
 const MONO = '<img class="mono" src="/brand/monogramme.svg" alt="" width="40" height="34">';
 /* Touche de Noël de l'accueil (Jean-Luc 2026-12-11) : petit bonnet sur le logo, fine neige dorée sur le bandeau vidéo
-   et vœux discrets, du 1er décembre au 2 janvier inclus (heure de Paris), puis plus rien sans intervention.
+   vœux discrets et petit Père Noël sur son traîneau entre les spécialités du bandeau vert (à la place des ✳),
+   du 1er décembre au 4 janvier inclus (heure de Paris) : tout est retiré le 5 janvier (Jean-Luc), sans intervention.
    Aperçu d'un autre jour : /?jour=AAAA-MM-JJ (même paramètre que la banque d'images). */
 const BONNET = '<span class="fetes-bonnet" aria-hidden="true"><svg viewBox="0 0 44 34"><defs><linearGradient id="bnR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8333b"/><stop offset="1" stop-color="#8e1c24"/></linearGradient></defs>'
   + '<path d="M5 25C7 15 13 6.5 23 4.5C30 3 36 6 38 12.5C35 10.5 31.5 10.8 29.6 13.6C31.6 17 33.5 20.5 34.5 23Z" fill="url(#bnR)"/>'
@@ -39,7 +40,7 @@ function noelAccueil(jour) {
   const j = /^\d{4}-\d{2}-\d{2}$/.test(jour || '') ? jour : jourParis();
   const m = +j.slice(5, 7), d = +j.slice(8, 10);
   if (m === 12) return { voeux: d <= 25 ? 'Joyeux Noël et belles fêtes de fin d’année' : 'Belles fêtes de fin d’année' };
-  if (m === 1 && d <= 2) return { voeux: `Bonne et heureuse année ${j.slice(0, 4)}` };
+  if (m === 1 && d <= 4) return { voeux: `Bonne et heureuse année ${j.slice(0, 4)}` };
   return null;
 }
 
@@ -592,7 +593,7 @@ function home(c, req) {
   </div>
   <div class="hero-dots" aria-hidden="true">${vids.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div>
 </section>
-<div class="marquee band-vert" aria-label="Nos spécialités du monde"><div class="marquee-t">${[0, 1].map(k => (A.bandeau || []).map(t => lienMot(c, t)).map(({ t, href }) => `<span${k ? ' aria-hidden="true"' : ''}><a href="${esc(href)}"${k ? ' tabindex="-1"' : ''}>${esc(t)}</a><i>✳</i></span>`).join('')).join('')}</div></div>
+<div class="marquee band-vert" aria-label="Nos spécialités du monde"><div class="marquee-t">${[0, 1].map(k => (A.bandeau || []).map(t => lienMot(c, t)).map(({ t, href }) => `<span${k ? ' aria-hidden="true"' : ''}><a href="${esc(href)}"${k ? ' tabindex="-1"' : ''}>${esc(t)}</a>${noel ? '<i class="fetes-traineau"></i>' : '<i>✳\uFE0E</i>'}</span>`).join('')).join('')}</div></div>
 ${bandeLogos(c, { lien: true, titre: 'Particuliers et entreprises : ils nous font confiance' })}
 <p class="lien-ent"><a href="/entreprises"><b>Vous êtes une entreprise ?</b> Cocktails, coffrets à partager, séminaires : découvrez notre offre ${icon.arrow}</a></p>
 <section class="chiffres wrap${R.instagram ? ' avec-ig' : ''}">${(() => {
@@ -1461,7 +1462,7 @@ function pageLanding(c, r, x) {
     <p class="lp-sur">${esc(L.surtitre)}</p><h1>${titreLignes(titreX)}</h1>${L.signature ? `<p class="phero-sig">${esc(L.signature)}</p>` : ''}<p class="lead">${esc(chapoX)}</p>${L.minCommande ? `<p class="lp-min">${esc(L.minCommande)}</p>` : ''}
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">${voirTxt}</a>${btnConseil('btn-blanc')}<a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBouton('clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
-  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · ').replace('{avis}', nbAvisSite(c)))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => t.replace('{avis}', nbAvisSite(c).replace(/^p/, 'P'))).map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const bloc = ([k, t, P], extra = '') => k === 'buffets' && L.formules && P.length && P.every(p => p.formule) ? `<div class="spe-bloc" id="nos-buffets"><h2>${esc(L.formulesTitre || t)}</h2><p class="count">${P.length} ${(L.formulesMot || ['formule', 'formules'])[P.length > 1 ? 1 : 0]} · tarifs TTC${L.formulesTexte ? ' · ' + esc(L.formulesTexte) : ''}</p><div class="cf-grid">${P.map(p => cardFormule(p)).join('')}</div></div>`
     : `<div class="spe-bloc" id="${k === 'buffets' ? 'nos-buffets' : k}"${extra}${L.regimes && k !== 'buffets' ? ' data-bloc' : ''}><h2>${esc(t)}</h2><p class="count">${P.length} prestation${P.length > 1 ? 's' : ''} · tarifs TTC</p><div class="cards grid${k === 'buffets' || L.anime ? ' kb-anim' : ''}">${P.map(p => card(p, c, { rubNom: false, diapo: !!L.anime })).join('')}</div>${extra && rubmActif(blocs) ? rubmRetour(true) : ''}</div>`;
   const avis = (L.avis || []).map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
@@ -1627,7 +1628,7 @@ function pagePlateaux(c, r) {
     <p class="lp-bols"><span aria-hidden="true">🌿</span> ${esc(L.bols)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${ancre}">Choisir mes plateaux</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}${prixMinOk ? `<p class="lp-livr lp-prix">À partir de ${esc(euros(prixMinOk))} le plateau</p>` : ''}<p class="lp-livr lp-cmdmin">Commande minimum : ${LIVR.MIN_PLATEAUX} plateaux ou 100 €</p><p class="lp-livr">Livraison offerte à 8 km de Villebon-sur-Yvette</p></div></div></section>`;
-  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const defile = `<div class="marquee lp-defile" aria-label="${esc(L.defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => L.defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const atouts = `<section class="wrap lpp-atouts" aria-label="Nos atouts"><p class="eyebrow center">Pourquoi Magnolia</p><h2 class="center">Des plateaux repas copieux, livrés à l’heure</h2>
     <div class="lpp-at">${L.atouts.map(([i, t, x]) => `<div class="lpp-a"><span class="lpp-i" aria-hidden="true">${i}</span><h3>${esc(t)}</h3><p>${esc(x)}</p></div>`).join('')}</div></section>`;
   const etapes = `<section class="lpp-etapes band-creme"><div class="wrap"><p class="eyebrow center">Comment commander</p><h2 class="center">Simple comme un déjeuner</h2>
@@ -2474,7 +2475,7 @@ function anniversaire(c) {
     <p class="lp-sur">${esc(B.surtitre || D.surtitre)}</p><h1>${titreLignes(B.titre)}</h1><p class="lead">${esc(B.chapo)}</p>
     <div class="row land-cta"><a class="btn btn-or" href="${esc(B.ancre || '#devis-anniversaire')}">${esc(B.bouton || 'Recevoir mon devis')}</a><a class="btn btn-ghost-light" href="tel:${esc(tel)}">${icon.phone}<span>${esc(R.telephone || '')}</span></a></div>
     <div class="lp-conf">${gBadge(c, 'clair')}<p class="lp-livr">Livraison 7 j/7 sur Paris et toute l’Île-de-France</p></div></div></section>`;
-  const bande = `<div class="marquee lp-defile" aria-label="${esc(defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳</i></span>`).join('')).join('')}</div></div>`;
+  const bande = `<div class="marquee lp-defile" aria-label="${esc(defile.join(' · '))}"><div class="marquee-t">${[0, 1].map(k => defile.map(t => `<span${k ? ' aria-hidden="true"' : ''}>${esc(t)}<i>✳\uFE0E</i></span>`).join('')).join('')}</div></div>`;
   const avis = AVIS_ANNIV.map(id => c.avis.find(a => a.id === id && a.statut !== 'masque')).filter(Boolean);
   const titreAvis = t => { t = t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; return t.charAt(0).toUpperCase() + t.slice(1); };
   const avisHtml = avis.length ? `<section class="lp-avis band-creme" id="avis"><div class="wrap">
