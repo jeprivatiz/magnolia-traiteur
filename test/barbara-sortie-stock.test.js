@@ -31,23 +31,33 @@ test('Barbara : sortie du stock, historique, SMS au responsable si quelqu’un d
 
     let res = null, n = 0;
     scenario = msgs => {
-      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 30 } }] };
+      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 30, pour: 'Essai' } }] };
       res = JSON.parse(msgs[msgs.length - 1].content[0].content);
       return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] };
     };
     await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Sors 30 champagnes', historique: H } });
     assert.match(res.erreur, /que 24/, 'pas plus que le stock');
+    /* sans destination : Barbara doit la demander, pas de carte */
     n = 0;
     scenario = msgs => {
-      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't2', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 6, motif: 'mariage Dupont' } }] };
+      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1b', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 2 } }] };
+      res = JSON.parse(msgs[msgs.length - 1].content[0].content);
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Pour qui ?' }] };
+    };
+    const r0 = await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Sors 2 champagnes', historique: H } });
+    assert.match(res.erreur, /OBLIGATOIRE/); assert.equal(r0.j.propositions.length, 0);
+    assert.equal((await chef('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', source: 'barbara', lignes: [{ articleId: a.j.id, qte: 1 }] } })).status, 400, 'le serveur refuse aussi');
+    n = 0;
+    scenario = msgs => {
+      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't2', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 6, pour: 'Mariage Dupont (Paul Dupont)', motif: 'vin d’honneur' } }] };
       res = JSON.parse(msgs[msgs.length - 1].content[0].content);
       return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je les sors ?' }] };
     };
     const r = await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Sors 6 champagnes pour le mariage Dupont', historique: H } });
     const p = r.j.propositions[0];
-    assert.equal(p.type, 'sortie_stock'); assert.equal(p.qte, 6); assert.equal(p.prevenir, false); assert.equal(p.reste, 18);
+    assert.equal(p.type, 'sortie_stock'); assert.equal(p.qte, 6); assert.equal(p.pour, 'Mariage Dupont (Paul Dupont)'); assert.equal(p.prevenir, false); assert.equal(p.reste, 18);
     /* le oui (même appel que la carte) : sortie notée, pas de SMS pour le propriétaire */
-    const ok = await chef('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', source: 'barbara', remarque: 'mariage Dupont · demandé à Barbara', lignes: [{ articleId: p.articleId, qte: 6 }] } });
+    const ok = await chef('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', source: 'barbara', destination: p.pour, remarque: 'Pour : ' + p.pour + ' · demandé à Barbara', lignes: [{ articleId: p.articleId, qte: 6 }] } });
     assert.equal(ok.status, 200, JSON.stringify(ok.j));
     assert.equal(sms.length, 0);
     let S = (await chef('/api/admin/stocks')).j;
@@ -60,7 +70,7 @@ test('Barbara : sortie du stock, historique, SMS au responsable si quelqu’un d
     await julie('/api/auth/login', { method: 'POST', body: { email: 'julie@magnolia.test', password: 'mot-de-passe-3-essai' } });
     n = 0;
     scenario = msgs => {
-      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't3', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 2, de: 'frigo 12' } }] };
+      if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't3', name: 'proposer_sortie_stock', input: { produit: 'champagne', quantite: 2, de: 'frigo 12', pour: 'Léo, dégustation' } }] };
       res = JSON.parse(msgs[msgs.length - 1].content[0].content);
       return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] };
     };
@@ -69,10 +79,10 @@ test('Barbara : sortie du stock, historique, SMS au responsable si quelqu’un d
     const pj = rj.j.propositions[0];
     assert.equal(pj.prevenir, true); assert.equal(pj.de, 'Frigo positif 12');
     assert.equal((await julie('/api/admin/barbara-sortie-sms', { method: 'POST', body: { tel: '0611111111' } })).status, 403);
-    await julie('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', source: 'barbara', remarque: 'demandé à Barbara', lignes: [{ articleId: pj.articleId, qte: 2, emplacement: pj.de }] } });
+    await julie('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', source: 'barbara', destination: pj.pour, remarque: 'Pour : ' + pj.pour + ' · demandé à Barbara', lignes: [{ articleId: pj.articleId, qte: 2, emplacement: pj.de }] } });
     assert.equal(sms.length, 1);
     assert.equal(sms[0].to, '0600000001');
-    assert.match(sms[0].content, /Julie MARTIN a sorti 2 bouteille Champagne Brut Essai \(Frigo positif 12\) avec Barbara/);
+    assert.match(sms[0].content, /Julie MARTIN a sorti 2 bouteille Champagne Brut Essai \(Frigo positif 12\) avec Barbara/); assert.match(sms[0].content, /Pour : Léo, dégustation/);
     /* une sortie faite à l'écran (pas par Barbara) : pas de SMS */
     await julie('/api/admin/stocks/bons', { method: 'POST', body: { type: 'sortie', lignes: [{ articleId: pj.articleId, qte: 1 }] } });
     assert.equal(sms.length, 1);
