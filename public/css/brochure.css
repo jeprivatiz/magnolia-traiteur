@@ -413,3 +413,9 @@ h2 { font-size: 27pt; }
 .pp-commande > img { object-position: 50% 8%; }
 .g-plr .carte-b p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: none; margin-bottom: 0; }
 .g-plr .carte-ph { min-height: 24mm; }
+/* pages « Vos notes » : colonne photo à fond perdu sur la droite (2026-12-11) */
+.notes-ph { position: absolute; top: 0; right: 0; bottom: 0; width: 66mm; overflow: hidden; }
+.notes-ph img { width: 100%; height: 100%; object-fit: cover; }
+.notes-avec-ph .pg-in { padding-right: 80mm; }
+.notes-avec-ph .pg-f { right: 80mm; }
+.notes-avec-ph .notes-ph img[alt^="Un anniversaire"] { object-position: 50% 30%; }
