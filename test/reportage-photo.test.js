@@ -38,7 +38,7 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
 
     /* liste : le reportage apparaît, marqué « sans bon » */
     const lst = (await chef('/api/admin/photo-prestation')).j;
-    assert.ok(lst.equipe.some(x => x.nom === 'Liam BERNARD' && x.tel), 'équipe proposée dès la création'); assert.match(lst.sms, /\{lien\}/); assert.match(lst.sms, /PENDANT l'événement/);
+    assert.ok(lst.equipe.some(x => x.nom === 'Liam BERNARD' && x.tel), 'équipe proposée dès la création'); assert.match(lst.sms, /\{lien\}/); assert.match(lst.sms, /surtout du BUFFET/); assert.match(lst.sms, /AVANT l'arrivée des invités/);
     let L = lst.liste;
     assert.equal(L.length, 1); assert.equal(L[0].libre, true); assert.equal(L[0].client, 'Sophie MARTIN'); assert.equal(L[0].motif, 'Événement corporate');
 
@@ -49,9 +49,9 @@ test('reportage photo sans bon : création, équipe proposée, SMS, photo, liste
     const page = await fetch(base + '/photos/' + t).then(r => r.text());
     assert.match(page, /Bonjour Romain/);
     const b = Buffer.alloc(5000, 7); b[0] = 0xFF; b[1] = 0xD8;
-    const fd = new FormData(); fd.append('cle', 'lieu'); fd.append('prisLe', new Date().toISOString()); fd.append('photo', new Blob([b], { type: 'image/jpeg' }), 'l.jpg');
+    const fd = new FormData(); fd.append('cle', 'avant1'); fd.append('prisLe', new Date().toISOString()); fd.append('photo', new Blob([b], { type: 'image/jpeg' }), 'l.jpg');
     const r = await fetch(base + '/api/photos/' + t, { method: 'POST', headers: { 'x-mg': '1' }, body: fd }).then(x => x.json());
-    assert.equal(r.bilan.recues, 1); assert.match(r.photos.lieu.src, /^\/media\/pp-sophie-martin-91140-villebon-sur-yvette-lieu-/);
+    assert.equal(r.bilan.recues, 1); assert.match(r.photos.avant1.src, /^\/media\/pp-sophie-martin-91140-villebon-sur-yvette-avant1-/);
     assert.match(r.sous, /Nos locaux/);
 
     /* corriger les infos */
