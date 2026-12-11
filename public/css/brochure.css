@@ -357,11 +357,14 @@ h2 { font-size: 27pt; }
 @media print { .couv-bulles i { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .couv-bulles i { animation: none; } }
 
-/* Nos entrées : bandeau mosaïque de 4 entrées, même hauteur que celui des plats (2026-12-11) */
-.g-entrees { --bh: 52mm; }
-.g-entrees .g-bandeau { height: 52mm; }
-.g-mosaique { display: flex; }
-.g-mosaique img { flex: 1; min-width: 0; width: 25%; height: 100%; object-fit: cover; }
+/* Nos entrées : une seule grande photo (chef qui dresse), doigts + assiette entière (2026-12-11) */
+.g-entrees { --bh: 100mm; } /* même hauteur que la photo du Repas servi à table, page d’en face */
+.g-entrees .g-bandeau { height: 100mm; }
+.g-entrees .g-bandeau img { object-position: 50% 64%; }
+.g-entrees .g-h .intro { font-size: 8.4pt; }
+.g-entrees .cartes { margin-top: 2.5mm; gap: 3mm; }
+.g-entrees .carte-b p { display: none; } /* plus de place sous la grande photo : le titre suffit, le détail est derrière le QR */
+.g-entrees .carte-ph { min-height: 22mm; }
 
 /* 4 formules sous la présentation (couscous, 2026-12-11) : 4 cartes sur une ligne, QR plus petit */
 .f-inl4 { grid-template-columns: repeat(4, 1fr); gap: 3mm; }
