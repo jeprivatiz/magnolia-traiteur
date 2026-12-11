@@ -356,3 +356,9 @@ h2 { font-size: 27pt; }
 @keyframes bulle { 0% { transform: translateY(9mm); opacity: 0; } 15% { opacity: .95; } 85% { opacity: .95; } 100% { transform: translateY(-9mm); opacity: 0; } }
 @media print { .couv-bulles i { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .couv-bulles i { animation: none; } }
+
+/* Nos entrées : bandeau mosaïque de 4 entrées, même hauteur que celui des plats (2026-12-11) */
+.g-entrees { --bh: 52mm; }
+.g-entrees .g-bandeau { height: 52mm; }
+.g-mosaique { display: flex; }
+.g-mosaique img { flex: 1; min-width: 0; width: 25%; height: 100%; object-fit: cover; }

@@ -317,13 +317,16 @@ const REPAS = { slug: 'repas-servi-a-table-elabore-par-le-chef', tags: ['6 entr�
 
 const GRILLES = {
   entrees: { eyebrow: 'La carte Magnolia', titre: 'Nos entrées', intro: 'Ouvrez votre repas avec nos entrées fraîches et gourmandes. Entre terre et mer, des saveurs délicates pour régaler vos invités dès la première bouchée. 5 portions minimum du même choix, commande 72 h à l’avance.',
-    cle: 'carte-magnolia', items: ['carpaccio-de-tomates', 'tartare-de-noix-de-saint-jacques', 'tartare-de-saumon', 'carpaccio-de-boeuf', 'carpaccio-de-thon', 'foie-gras-et-douceur-de-figues', 'salade-de-jeunes-pousses-aux-gambas', 'le-trio-affine', 'menu-enfant-3-a-12-ans'] },
+    cle: 'carte-magnolia', classe: 'g-remplit g-entrees',
+    /* bandeau = 4 de nos vraies entrées côte à côte, comme sur la page des plats (Jean-Luc, 2026-12-11) : leurs photos sont carrées, trop petites pour un bandeau d'une seule photo */
+    bandeauMosaique: ['entree-carpaccio-de-tomates-avec-burrata-et-basilic', 'entree-tartare-de-saumon-a-l-huile-d-olive-et-citron-sur-preparation-au-yaourt', 'entree-salade-de-jeunes-pousses-aux-gambas', 'entree-carpaccio-de-thon'].map(f => `/site/c/carte-magnolia-photos/${f}.webp.webp`),
+    items: ['carpaccio-de-tomates', 'tartare-de-noix-de-saint-jacques', 'tartare-de-saumon', 'carpaccio-de-boeuf', 'carpaccio-de-thon', 'foie-gras-et-douceur-de-figues', 'salade-de-jeunes-pousses-aux-gambas', 'le-trio-affine', 'menu-enfant-3-a-12-ans'] },
   desserts: { eyebrow: 'La carte Magnolia', titre: 'Nos desserts', bandeauPhoto: '/site/c/desserts-bandeau.webp', intro: 'Six desserts qui peuvent varier selon la saison, l’humeur du chef et surtout vos désirs. 5 portions minimum du même choix.',
     cle: 'carte-magnolia', items: ['paris-brest-praline', 'millefeuille-a-la-creme', 'opera-chocolat-cafe', 'entremets-chocolat-praline', 'douceur-vanille-passion', 'entremets-poire-caramel'] },
   coffrets: { eyebrow: 'Coffrets & plateaux', titre: 'Nos coffrets gourmands', intro: 'Faites voyager vos invités avec nos coffrets aux saveurs du monde, pour 8 à 10 personnes. À partager, ils sont le complément idéal de vos apéritifs et de vos buffets.',
-    cle: 'coffrets-plateaux', items: ['le-coffret-antillais-saveurs-pays', 'coffret-italien-mamma-mia', 'coffret-libanais-du-chef-leon', 'coffret-chinois-aux-neuf-saveurs', 'coffret-mexicain', 'coffret-crudites-bio-du-jardin', 'coffret-fromages-de-nos-regions', 'coffret-fruits-frais'] },
+    cle: 'coffrets-plateaux', items: ['le-coffret-antillais-saveurs-pays', 'coffret-italien-mamma-mia', 'coffret-libanais-du-chef-leon', 'coffret-chinois-aux-neuf-saveurs', 'coffret-mexicain', 'coffret-crudites-bio-du-jardin', 'coffret-fromages-de-nos-regions', 'coffret-fruits-frais', 'plateau-sushi-assortiment-95-pieces' /* ajouté le 2026-12-10 dans les coffrets (Jean-Luc) */] },
   plateaux: { eyebrow: 'Coffrets & plateaux', titre: 'Nos plateaux à partager', intro: 'Des plateaux généreux pour réunir vos invités autour de bouchées gourmandes : à l’apéritif, en cocktail ou au buffet, ils donnent à chaque réception le goût de la convivialité.',
-    cle: 'coffrets-plateaux', items: ['plateau-de-20-mini-cheeseburgers', 'plateau-de-48-mini-wraps', 'plateau-de-80-mini-clubs', 'plateau-de-20-mini-bokits', 'plateau-de-charcuteries', 'plateau-de-fromages', 'plateau-japonais-75-pieces'] },
+    cle: 'coffrets-plateaux', items: ['plateau-de-20-mini-cheeseburgers', 'plateau-de-48-mini-wraps', 'plateau-de-80-mini-clubs', 'plateau-de-20-mini-bokits', 'plateau-de-charcuteries', 'plateau-de-fromages' /* grand plateau de sushis retiré des plateaux à partager le 2026-12-10 (reste sur la page japonaise) */] },
   boissons: { eyebrow: 'Les boissons de votre réception', titre: 'La cave de Magnolia', intro: 'Du vin au soft, en passant par les alcools : notre champagne de petit récoltant, une sélection de vins, nos open bars et nos barmans pour servir vos invités.',
     cle: 'boissons', cols: 3, items: ['champagne-andre-diligent', 'open-bar-vins-et-champagnes', 'nos-open-bars', 'bar-a-cocktails-4-h-au-cocktail', 'bar-a-shots-a-volonte-1-h-30', 'sangria-maison-au-litre', 'chateau-minuty-prestige-rose', 'jean-des-valanges-chardonnay-blanc', 'livraison-de-glacons-sac-de-20-kg'] },
   /* Ajouts du 2026-12-10 (brochure remise à jour pour l'impression Vistaprint) */
@@ -498,12 +501,12 @@ ${bullesCouverture()}
     items.forEach(p => montres.add(p.slug));
     const cols = g.cols || 3;
     const r = rub(g.cle);
-    const bandeau = g.bandeauPhoto || (g.bandeau && r ? (r.bandeauPhoto || r.photo) : '');
+    const bandeau = (g.bandeauMosaique && g.bandeauMosaique[0]) || g.bandeauPhoto || (g.bandeau && r ? (r.bandeauPhoto || r.photo) : '');
     const parPage = g.max || (cols === 2 ? 6 : 9);
     for (let i = 0; i < items.length; i += parPage) {
       const morceau = items.slice(i, i + parPage), suite = i > 0;
       const bd = suite ? '' : bandeau;
-      ajoute(n => `<section class="pg grille g${cols}${bd ? ' avec-bandeau' : ''}${g.classe ? ' ' + g.classe : ''}" id="p${n}">${bd ? `<div class="g-bandeau">${photo(bd, g.titre)}</div>` : ''}<div class="pg-in">
+      ajoute(n => `<section class="pg grille g${cols}${bd ? ' avec-bandeau' : ''}${g.classe ? ' ' + g.classe : ''}" id="p${n}">${bd ? (g.bandeauMosaique ? `<div class="g-bandeau g-mosaique">${g.bandeauMosaique.map(src => photo(src, g.titre)).join('')}</div>` : `<div class="g-bandeau">${photo(bd, g.titre)}</div>`) : ''}<div class="pg-in">
 <header class="g-h"><div><p class="eyebrow">${esc(g.eyebrow)}</p><h2>${esc(g.titre)}${suite ? ' <small class="g-suite">(suite)</small>' : ''}</h2>${suite ? '' : [].concat(g.intro || []).map(t => `<p class="intro">${esc(t)}</p>`).join('')}</div>${g.cle ? qr(g.cle, g.sansQr ? 'm' : 's', g.sansQr ? 'Toute la carte' : 'Tout voir') : ''}</header>
 <div class="cartes">${morceau.map(p => `<article class="carte"><div class="carte-ph">${photo(photoDe(p), p.titre)}${g.sansQr ? '' : qr(p.slug, 's', '')}</div><div class="carte-b"><h3>${g.sansQr ? esc(p.titre) : `<a href="${esc(lien(p.slug))}">${esc(p.titre)}</a>`}</h3><p>${esc(textes[p.slug] || court(p.extrait || (p.description || [])[0] || '', cols === 2 ? 230 : 140))}</p>${g.sansQr ? '' : `<a class="voir" href="${esc(lien(p.slug))}">Voir le prix sur le site ↗</a>`}</div></article>`).join('')}</div>
 </div>${pied(n)}</section>`, suite || g.noSom ? null : g.titre);
