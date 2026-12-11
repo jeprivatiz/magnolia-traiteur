@@ -5761,3 +5761,22 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (prefers-color-scheme: dark) { .ae-conv { background: #2a2620; } }
 .bb-ec .bb-ec-dv { font-weight: 600; }
 .bb-ec-anc { text-align: center; margin: 10px 0 0; }
+.cal-e { background: color-mix(in srgb, var(--c, var(--or)) 32%, #fff); border-left-width: 4px; }
+/* couleurs franches de l'agenda (Jean-Luc, 2026-12-11 : « trop pastel, les gris se mélangent avec les verts ») */
+.cal-e.st-pl-prestation, .cal-e.st-pl-livraison, .cal-e.st-pl-retrait, .cal-e.st-pl-tache, .cal-e.st-appel, .cal-e.st-visio, .cal-e.st-anniv, .cal-e.st-rdv { color: #fff; font-weight: 600; border-left-color: rgba(0, 0, 0, .25); }
+.cal-e.st-pl-prestation { --c: #1e7d45; background: #1e7d45; }
+.cal-e.st-pl-livraison { --c: #e07b00; background: #e07b00; }
+.cal-e.st-pl-retrait { --c: #0b79a8; background: #0b79a8; }
+.cal-e.st-pl-tache { --c: #5d6470; background: #5d6470; }
+.cal-e.st-rdv { --c: #b8862b; background: #b8862b; }
+.cal-e.st-appel { --c: #2346a0; background: #2346a0; }
+.cal-e.st-visio { --c: #7b3fb5; background: #7b3fb5; }
+.cal-e.st-anniv { --c: #c2185b; background: #c2185b; }
+.cal-e:hover { filter: brightness(1.12); }
+.ag-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: .8rem; font-weight: 600; color: #333; }
+.ag-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.ag-legende i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.ag-liste tr.pl-prestation td:first-child { border-left: 6px solid #1e7d45; }
+.ag-liste tr.pl-livraison td:first-child { border-left: 6px solid #e07b00; }
+.ag-liste tr.pl-retrait td:first-child { border-left: 6px solid #0b79a8; }
+.ag-liste tr.pl-tache td:first-child { border-left: 6px solid #5d6470; }
