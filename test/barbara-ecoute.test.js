@@ -92,3 +92,21 @@ test('Chacun allume ou éteint sa Barbara ; coupée par le responsable = pas de 
     assert.equal((await romain('/api/admin/moi/barbara', { method: 'POST', body: { actif: true } })).status, 403);
   } finally { srv.close(); }
 });
+
+test('Le propriétaire coupé par erreur se rallume lui-même', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const moi = (await call('/api/admin/barbara-acces')).j.find(u => u.moi).id;
+    await call('/api/admin/barbara-acces', { method: 'POST', body: { uid: moi, actif: false } });
+    assert.equal((await call('/api/session')).j.barbaraChef, true);
+    assert.equal((await call('/api/admin/moi/barbara', { method: 'POST', body: { actif: true } })).status, 200);
+    assert.equal((await call('/api/session')).j.barbara, undefined);
+  } finally { srv.close(); }
+});
