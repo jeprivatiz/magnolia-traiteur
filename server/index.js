@@ -2419,7 +2419,7 @@ async function createApp(opts = {}) {
   app.locals.taches = TACHES;
 
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
-  const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log });
+  const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log, estProprio: ctx => CONSO.estProprio(ctx, env) });
   /* Barbara activée ou non pour chaque personne de l'équipe : réglé seulement par Jean-Luc (2026-12-11), _barbaraAcces.off = comptes coupés */
   const barbaraCoupee = async uid => ((await store.get('_barbaraAcces'))?.off || []).includes(uid);
   /* chacun peut aussi éteindre / rallumer SA Barbara (Jean-Luc, 2026-12-11) : _barbaraPerso.off ; si Jean-Luc l'a coupée, la personne ne peut pas la rallumer */
@@ -2437,6 +2437,33 @@ async function createApp(opts = {}) {
     res.json({ ok: true, actif });
   }));
   /* vitesse de Barbara (réglage de Jean-Luc dans Mon espace) : rapide = Sonnet 5.5 sans réflexion (par défaut), réfléchie = Opus 5.5 */
+  /* sortie du stock demandée à Barbara par quelqu'un d'autre que le propriétaire → SMS au propriétaire (Jean-Luc 2026-12-11).
+     Numéro réglable dans Mon espace (_barbaraReglages.smsSortie), sinon le portable de son compte. Jamais dans le code (dépôt public). */
+  async function portableProprio() {
+    const R = (await store.get('_barbaraReglages')) || {};
+    if (R.smsSortie) return R.smsSortie;
+    const u = (await store.list('_users')).map(d => d.data).find(x => x && CONSO.estProprio({ email: x.email }, env));
+    return u?.portable || '';
+  }
+  async function apresSortieBarbara(ctx, bon) {
+    if (CONSO.estProprio(ctx, env)) return;
+    const tel = await portableProprio(); if (!tel) return;
+    const quoi = (bon.lignes || []).map(l => `${l.qte} ${l.unite || ''} ${l.nom}${l.emplacement ? ' (' + l.emplacement + ')' : ''}`.replace(/\s+/g, ' ').trim()).join(', ');
+    const h = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+    await brevo.sendSms({ to: tel, content: `Stock Magnolia : ${ctx.name || ctx.email || 'Quelqu’un'} a ${bon.type === 'perte' ? 'retiré (perte)' : 'sorti'} ${quoi} avec Barbara, à ${h}${bon.remarque ? '. ' + bon.remarque : ''}. Bon ${bon.numero || ''}.`.slice(0, 300), lien: false });
+  }
+  A.get('/barbara/sortie-sms', wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    res.set('Cache-Control', 'no-store').json({ tel: ((await store.get('_barbaraReglages')) || {}).smsSortie || '', defaut: await portableProprio() });
+  }));
+  A.post('/barbara-sortie-sms', sameSite, json, wrap(async (req, res) => {
+    if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
+    const tel = String(req.body?.tel || '').replace(/[^\d+]/g, '').slice(0, 16);
+    if (tel && tel.replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'Numéro de portable incomplet.' });
+    await store.set('_barbaraReglages', { ...((await store.get('_barbaraReglages')) || {}), smsSortie: tel, at: new Date().toISOString() });
+    audit(req.ctx, 'Barbara : portable prévenu des sorties de stock', '_barbaraReglages');
+    res.json({ ok: true, tel });
+  }));
   A.get('/barbara/vitesse', wrap(async (req, res) => res.json({ rapide: ((await store.get('_barbaraReglages')) || {}).rapide !== false })));
   A.post('/barbara-vitesse', sameSite, json, wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
@@ -6844,7 +6871,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* ---------- Gestion des stocks à la voix (Jean-Luc, 2026-12-06) : server/stocks.js ---------- */
   SL.routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCookie, adminHtml: () => adminHtml(), nomPropre });
   require('./voix').routes({ app, A, store, wrap, sameSite, json, limiter, log, env, peutAdmin: req => !!(req.ctx.droits?.admin || req.ctx.role === 'manager') });
-  require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), photosEnLigne: (!opts.noTimers && env.JP_NO_TIMERS !== '1') || opts.photosEnLigne ? require('./photos-fournisseurs').creer({ ...require('./stocks'), ...(opts.photosEnLigne || {}) }) : null, alerter: alerterEquipe, brevo,
+  require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), photosEnLigne: (!opts.noTimers && env.JP_NO_TIMERS !== '1') || opts.photosEnLigne ? require('./photos-fournisseurs').creer({ ...require('./stocks'), ...(opts.photosEnLigne || {}) }) : null, alerter: alerterEquipe, brevo, apresSortieBarbara,
     plateauxRepas: async () => (await cat.get()).produits.filter(p => SPL.estPlateau(p) && SPL.normStock(p.stock) != null).map(p => ({ slug: p.slug, nom: titreTexte(p.titre || ''), stock: SPL.normStock(p.stock) })) });
   /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
      Une liste des plateaux achetés (nom, fournisseur, pièces par plateau : « metro/plateaux ») ; pour chaque formule, les plateaux

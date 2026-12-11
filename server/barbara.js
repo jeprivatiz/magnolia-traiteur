@@ -46,6 +46,7 @@ const OUTILS = [
   { name: 'stock', description: 'Gestion du stock (lecture seule, chiffres réels) : quantités en stock, où est rangé un produit (endroits), réservé pour les commandes, chez les clients (matériel loué), stock bas ou manquant, prix d’achat HT, fournisseur. texte = produit cherché (« champagne », « plateaux sucrés », « sel ») ; categorie, emplacement (« Congel 3 »), fournisseur, gout (sale/sucre) facultatifs ; manquants : true = seulement les produits en stock bas ou qui manquent ; tout : true = aussi les produits à zéro.', input_schema: { type: 'object', properties: { texte: { type: 'string' }, categorie: { type: 'string' }, emplacement: { type: 'string' }, fournisseur: { type: 'string' }, gout: { type: 'string', enum: ['sale', 'sucre'] }, manquants: { type: 'boolean' }, tout: { type: 'boolean' } } } },
   { name: 'appels_ecoutes', description: 'Les appels que Barbara a écoutés (« Barbara en écoute ») : date, durée, client, résumé, ce qui est convenu, à faire, consignes de devis. Pour « où est l’appel que j’ai enregistré », « résume mon dernier appel ». Ouvre aussi l’écran 🎧 Appels écoutés. n = combien (1 = le dernier).', input_schema: { type: 'object', properties: { n: { type: 'number' } } } },
   { name: 'ecouter_appel', description: 'Quand la personne te demande d’écouter (de suivre, d’enregistrer) un appel avec un client : ouvre l’écoute « Barbara en écoute » (appel en haut-parleur, tu écris toute la conversation, puis compte rendu sur la fiche et devis brouillon si besoin). clientId si on sait qui appelle.', input_schema: { type: 'object', properties: { clientId: { type: 'string' } } } },
+  { name: 'proposer_sortie_stock', description: 'Propose de SORTIR (retirer) un produit du stock quand la personne le demande (« sors 6 bouteilles de champagne », « retire 2 plateaux du Congel 3 », « jette 3 pots abîmés » = perte). Cherche d’abord le produit avec l’outil stock si besoin. quantite obligatoire ; de = endroit si elle le dit (sinon pris là où il y en a) ; motif = pour quoi faire, si elle le dit ; perte = true si c’est cassé, périmé ou jeté. La sortie est notée dans l’historique du stock. Rien n’est retiré sans le oui.', input_schema: { type: 'object', properties: { articleId: { type: 'string' }, produit: { type: 'string' }, quantite: { type: 'number' }, de: { type: 'string' }, motif: { type: 'string' }, perte: { type: 'boolean' } }, required: ['quantite'] } },
   { name: 'proposer_ranger_stock', description: 'Propose de RANGER ou DÉPLACER un produit du stock (« mets-le dans le frigo 15 », « retire-le du 15 et mets-le dans le 12 », « range 6 bouteilles au Congel 3 »). Cherche d’abord le produit avec l’outil stock (articleId). vers = endroit d’arrivée ; de = endroit de départ si la personne le dit (sinon tout le produit va à vers) ; quantite si elle la dit (sinon tout). Écris les endroits comme elle les dit (« frigo 15 »), ils sont retrouvés dans la liste. Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { articleId: { type: 'string' }, produit: { type: 'string' }, vers: { type: 'string' }, de: { type: 'string' }, quantite: { type: 'number' } }, required: ['vers'] } },
   { name: 'retenir', description: 'Note dans le carnet personnel de la personne connectée quelque chose qu’elle te demande de retenir sur elle, sa famille, ses habitudes ou ses préférences (« retiens que… », « souviens-toi que… »). Écris une phrase complète et datée si besoin (date exacte, pas « samedi prochain »). Ce carnet est privé : seule cette personne le voit.', input_schema: { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] } },
   { name: 'proposer_rappel_rdv', description: 'Quand la personne dit « rappelle-moi ce rendez-vous » : programme un SMS sur SON portable avant le rendez-vous (par défaut 2 heures avant, ou le délai qu’elle donne), même si l’application est fermée. Seulement les rendez-vous qu’elle désigne. rdvId pour un rendez-vous du CRM (outil agenda) ; pour un rendez-vous de son Google Agenda : titre, date AAAA-MM-JJ et heure HH:MM. Rien n’est programmé sans le oui.', input_schema: { type: 'object', properties: { rdvId: { type: 'string' }, titre: { type: 'string' }, date: { type: 'string' }, heure: { type: 'string' }, avanceMinutes: { type: 'number', description: 'minutes avant le rendez-vous : 120 par défaut (« 2 heures avant »), 180 = 3 heures, 1440 = la veille à la même heure, 60 = 1 heure. Pour plusieurs rappels sur un même rendez-vous, appelle l’outil une fois par rappel.' } } } },
@@ -141,7 +142,7 @@ function resumeDevis(v, totaux) {
     evenement: [v.evenement?.type, v.evenement?.date, v.evenement?.invites ? v.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · '), commercial: nomDe(v.commercial), relances: (v.relances || []).length, derniereRelance: v.derniereRelance ? ici(v.derniereRelance) : '', vu: v.vuLe ? ici(v.vuLe) : '' };
 }
 
-function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } = {}) {
+function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, estProprio = () => false } = {}) {
   /* appel interne à l'API du back-office avec le cookie de la personne : mêmes droits, mêmes filtres */
   function apiPour(req) {
     const base = 'http://127.0.0.1:' + req.socket.localPort;
@@ -154,6 +155,31 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
     };
   }
 
+  /* produit et endroits du stock, d'après les mots de la personne (« champagne », « frigo 15 ») */
+  async function trouverStock(get, input) {
+    const S = await get('/stocks');
+    const L = S.etat || [];
+    let l = input.articleId ? L.find(x => x.id === str(input.articleId, 160)) : null;
+    if (!l && input.produit) {
+      const M = net(input.produit).split(/[^a-z0-9]+/).filter(m => m.length > 2).map(m => m.replace(/(s|x)$/, ''));
+      const C = L.filter(x => M.length && M.every(m => net(x.nom).split(/[^a-z0-9]+/).some(w => w.startsWith(m) || (w.length > 2 && m.startsWith(w.replace(/(s|x)$/, ''))))));
+      const enStock = C.filter(x => x.enStock > 0);
+      const C2 = enStock.length ? enStock : C;
+      if (C2.length > 1) return { err: { erreur: 'Plusieurs produits correspondent : demande lequel.', choix: C2.slice(0, 8).map(x => ({ articleId: x.id, nom: x.nom, enStock: x.enStock, endroits: x.parEmpl })) } };
+      l = C2[0];
+    }
+    if (!l) return { err: { erreur: 'Produit introuvable dans le stock : cherche-le avec l’outil stock.' } };
+    const mots = t => net(t).replace(/\bn\s*°?\s*(?=\d)|\bnumero\s+/g, ' ').split(/[^a-z0-9]+/).filter(Boolean);
+    const liste = [...new Set([...(S.emplacements || []), ...Object.keys(l.parEmpl || {})])];
+    const lieu = t => {
+      if (!t) return { nom: '' };
+      const k = mots(t).join(' '), exact = liste.find(e => mots(e).join(' ') === k); if (exact) return { nom: exact };
+      const W = mots(t).filter(w => !/^(le|la|les|du|de|des|au|dans|numero)$/.test(w));
+      const C = liste.filter(e => { const E = mots(e); return W.every(w => E.some(x => /^\d+$/.test(w) ? x === w : x.startsWith(w) || (x.length >= 4 && w.startsWith(x)))); });
+      return C.length === 1 ? { nom: C[0] } : C.length > 1 ? { choix: C.slice(0, 8) } : { aucun: true };
+    };
+    return { S, l, lieu };
+  }
   async function executer(nom, input, ctx) {
     const { get, evoques, actions } = ctx;
     const vu = (type, id, n) => { if (id && n && !evoques.some(e => e.id === id)) evoques.push({ type, id, nom: n }); };
@@ -327,27 +353,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         return { ok: true, info: 'Carte affichée : la personne touche « Oui, écoute » pour commencer. Dis-lui de prévenir le client et de mettre le haut-parleur.' };
       }
       case 'proposer_ranger_stock': {
-        const S = await get('/stocks');
-        const L = S.etat || [];
-        let l = input.articleId ? L.find(x => x.id === str(input.articleId, 160)) : null;
-        if (!l && input.produit) {
-          const M = net(input.produit).split(/[^a-z0-9]+/).filter(m => m.length > 2).map(m => m.replace(/(s|x)$/, ''));
-          const C = L.filter(x => M.length && M.every(m => net(x.nom).split(/[^a-z0-9]+/).some(w => w.startsWith(m) || (w.length > 2 && m.startsWith(w.replace(/(s|x)$/, ''))))));
-          const enStock = C.filter(x => x.enStock > 0);
-          const C2 = enStock.length ? enStock : C;
-          if (C2.length > 1) return { erreur: 'Plusieurs produits correspondent : demande lequel.', choix: C2.slice(0, 8).map(x => ({ articleId: x.id, nom: x.nom, enStock: x.enStock, endroits: x.parEmpl })) };
-          l = C2[0];
-        }
-        if (!l) return { erreur: 'Produit introuvable dans le stock : cherche-le avec l’outil stock.' };
-        const mots = t => net(t).replace(/\bn\s*°?\s*(?=\d)|\bnumero\s+/g, ' ').split(/[^a-z0-9]+/).filter(Boolean);
-        const liste = [...new Set([...(S.emplacements || []), ...Object.keys(l.parEmpl || {})])];
-        const lieu = t => {
-          if (!t) return { nom: '' };
-          const k = mots(t).join(' '), exact = liste.find(e => mots(e).join(' ') === k); if (exact) return { nom: exact };
-          const W = mots(t).filter(w => !/^(le|la|les|du|de|des|au|dans|numero)$/.test(w));
-          const C = liste.filter(e => { const E = mots(e); return W.every(w => E.some(x => /^\d+$/.test(w) ? x === w : x.startsWith(w) || (x.length >= 4 && w.startsWith(x)))); });
-          return C.length === 1 ? { nom: C[0] } : C.length > 1 ? { choix: C.slice(0, 8) } : { aucun: true };
-        };
+        const { err, l, lieu } = await trouverStock(get, input);
+        if (err) return err;
         const v = lieu(str(input.vers, 60)), d = lieu(str(input.de, 60));
         if (v.choix || d.choix) return { erreur: 'Endroit pas clair : demande lequel.', choix: v.choix || d.choix };
         if (v.aucun) return { erreur: `L’endroit « ${input.vers} » n’existe pas dans la liste du stock. Demande s’il faut le créer, ou propose un endroit proche.`, endroitsExistants: liste.slice(0, 80) };
@@ -356,6 +363,19 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         const qte = Math.max(0, Math.round(Number(input.quantite) || 0));
         actions.propositions.push({ type: 'ranger', id: 'p' + Math.random().toString(36).slice(2, 9), articleId: l.id, nom: l.nom, unite: l.unite || '', vers: v.nom, de: d.nom, qte, avant: Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0).map(([e, n]) => `${n} ${l.unite || ''} à ${e}`.replace(/\s+/g, ' ')).join(', ') });
         return { ok: true, info: 'Carte affichée, en attente du oui. Rien n’est encore déplacé.' };
+      }
+      case 'proposer_sortie_stock': {
+        const { err, l, lieu } = await trouverStock(get, input);
+        if (err) return err;
+        const qte = Math.round((Number(input.quantite) || 0) * 100) / 100;
+        if (!(qte > 0)) return { erreur: 'Combien ? Demande la quantité à sortir.', enStock: l.enStock, unite: l.unite };
+        const d = lieu(str(input.de, 60));
+        if (d.choix) return { erreur: 'Endroit pas clair : demande lequel.', choix: d.choix };
+        if (d.aucun || (d.nom && !((l.parEmpl || {})[d.nom] > 0))) return { erreur: `Il n’y a pas de ${l.nom} à « ${input.de} ».`, endroitsDuProduit: l.parEmpl };
+        const dispo = d.nom ? (l.parEmpl || {})[d.nom] || 0 : l.enStock || 0;
+        if (qte > dispo) return { erreur: `Il n’y a que ${dispo} ${l.unite || ''} de ${l.nom}${d.nom ? ' à ' + d.nom : ''} en stock : dis-le et demande combien sortir.`.replace(/\s+/g, ' ') };
+        actions.propositions.push({ type: 'sortie_stock', id: 'p' + Math.random().toString(36).slice(2, 9), articleId: l.id, nom: l.nom, unite: l.unite || '', qte, de: d.nom || '', perte: !!input.perte, motif: str(input.motif, 200), prevenir: !ctx.proprio, avant: Object.entries(l.parEmpl || {}).filter(([, n]) => n > 0).map(([e, n]) => `${n} ${l.unite || ''} à ${e}`.replace(/\s+/g, ' ')).join(', '), reste: Math.round((l.enStock - qte) * 100) / 100 });
+        return { ok: true, info: 'Carte affichée, en attente du oui. Rien n’est encore sorti.' };
       }
       case 'etat_site': return get('/barbara/site');
       case 'retenir': {
@@ -510,7 +530,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
     const ligneHeure = (sys0.match(/^Nous sommes le .*$/m) || [''])[0];
     const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
     const rapide = viteR?.rapide !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
-    const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin));
+    const proprio = !!estProprio(req.ctx); ctx.proprio = proprio;
+    const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
     let texte = '';
     for (let tour = 0; tour < 8; tour++) {
       const t1 = Date.now();
