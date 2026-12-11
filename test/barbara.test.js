@@ -97,6 +97,27 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
     const o = await call('/api/admin/barbara', { method: 'POST', body: { message: 'ouvre', historique: [{ role: 'user', texte: 'a' }, { role: 'assistant', texte: 'b' }] } });
     assert.equal(o.j.ouvrir, null);
 
+    /* un commercial (même avec « Voir toutes les opportunités ») ne voit avec Barbara que les siennes + les non attribuées */
+    await st.set('demandes/d3', { id: 'd3', ref: 'MG-3', statut: 'devis_envoye', priseEnCharge: il3j, commercial: 'Hermine DURAND', createdAt: il3j, historique: [{ statut: 'demande', at: il3j }], contact: { nom: 'Zoé AUTRE' }, evenement: { type: 'Mariage', date: demain, invites: 50 } });
+    await st.set('devis/v3', { id: 'v3', numero: 'D-3', demandeId: 'd3', statut: 'envoye', envoyeLe: il3j, createdAt: il3j, commercial: { nom: 'Hermine DURAND' }, lignes: [{ designation: 'Buffet', qte: 50, puCents: 2000, tva: 10 }] });
+    assert.equal((await call('/api/admin/actions/equipe', { method: 'POST', body: { prenom: 'Romain', nomFamille: 'GOUJON', email: 'romain@magnolia.test', password: 'provisoire-123', droits: { toutes: true } } })).status, 200);
+    scenario = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    let k = vus.length;
+    await call('/api/admin/barbara', { method: 'POST', body: { briefing: true } });
+    assert.match(vus[k].messages[0].content, /Zoé AUTRE/, 'l’administrateur voit tout');
+    const cookieChef = cookie; cookie = '';
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'romain@magnolia.test', password: 'provisoire-123' } })).status, 200);
+    k = vus.length;
+    const rb = await call('/api/admin/barbara', { method: 'POST', body: { briefing: true } });
+    assert.equal(rb.status, 200, JSON.stringify(rb.j));
+    const vuR = vus[k].messages[0].content;
+    assert.match(vuR, /Paul LEROY/, 'ses opportunités');
+    assert.match(vuR, /Martine DUPONT/, 'les non attribuées');
+    assert.ok(!/Zoé AUTRE|D-3/.test(vuR), 'jamais celles d’un autre commercial');
+    assert.match(vus[k].system, /SES opportunités/);
+    assert.equal((await call('/api/admin/demandes')).j.some(d => d.id === 'd3'), true, 'hors Barbara, la case « Voir toutes » reste valable');
+    cookie = cookieChef;
+
     const site = await call('/api/admin/barbara/site');
     assert.equal(site.status, 200);
     assert.equal(site.j.pageAccueil.ok, true, JSON.stringify(site.j.pageAccueil));

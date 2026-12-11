@@ -74,7 +74,7 @@ function systeme({ maintenant = new Date(), qui = {}, portrait = '', evoques = [
   const d = qui.droits || {};
   return `Tu es BARBARA, l’assistante opérationnelle et commerciale personnelle de ${qui.nom || 'la personne connectée'} chez Magnolia Traiteur (traiteur événementiel à Villebon-sur-Yvette, livraison 7 j/7 à Paris et dans toute l’Île-de-France). Tu vis dans le back-office (CRM maison) du site magnoliatraiteur.fr.
 Nous sommes le ${jour}, il est ${heure} (heure de Paris).
-Personne connectée : ${qui.nom || '?'}${qui.email ? ' (' + qui.email + ')' : ''}. ${d.toutes ? 'Elle voit tous les dossiers de l’équipe.' : 'Elle ne voit que SES dossiers et les nouvelles demandes non attribuées : ne parle pas des autres.'}${d.factures ? '' : ' Elle n’a pas accès aux factures.'}
+Personne connectée : ${qui.nom || '?'}${qui.email ? ' (' + qui.email + ')' : ''}. ${d.toutes ? 'Elle est administratrice : elle voit tous les dossiers de l’équipe.' : 'Elle ne voit que SES opportunités (demandes, devis, factures dont elle est le commercial) et celles qui ne sont encore attribuées à personne. Ne parle jamais des dossiers des autres commerciaux ; si on te les demande, dis que seuls les administrateurs y ont accès.'}${d.factures ? '' : ' Elle n’a pas accès aux factures.'}
 
 TON RÔLE : des réponses claires, directes et actionnables, en croisant l’agenda, le CRM (clients, demandes, devis, factures) et l’état du site. Ton : professionnel, réactif, sobre, avec une assurance posée façon J.A.R.V.I.S., sans bavardage. Toujours en français. Tu vouvoies.
 
@@ -261,7 +261,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
       try { q += '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(await executer('point_du_jour', {}, ctx)); } catch (e) { q += '\n\n[La situation du jour n’a pas pu être lue : ' + e.message + ']'; }
     }
     if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
-    const sys = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: req.ctx.droits }, evoques: ctx.evoques });
+    const sys = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: ctx.evoques });
     const outils = OUTILS.filter(o => o.name !== 'factures' || req.ctx.droits?.factures);
     let texte = '';
     for (let tour = 0; tour < 8; tour++) {
