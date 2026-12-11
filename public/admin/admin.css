@@ -5793,3 +5793,13 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ag-raccs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ag-racc { border: 1px solid #c9bd9b; background: #fff; color: #1d3b2f; border-radius: 999px; padding: 4px 11px; font-size: .8rem; font-weight: 600; cursor: pointer; }
 .ag-racc.on { background: #1d3b2f; border-color: #1d3b2f; color: #fff; }
+
+/* rubrique isolée : le bouton actif plein et agrandi, les autres grisés (Jean-Luc, 2026-12-11) */
+.ag-rub.on { box-shadow: 0 2px 8px rgba(0,0,0,.25); transform: scale(1.06); }
+.ag-rubs.isole .ag-rub:not(.on) { opacity: .4; filter: grayscale(.8); }
+.ag-rubs.isole .ag-rub:not(.on):hover { opacity: .8; filter: none; }
+.ag-isole { --c: #1d3b2f; margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--c) 12%, #fff); border-left: 6px solid var(--c); font-size: 1rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ag-isole b { color: var(--c); font-size: 1.1rem; }
+.ag-isole .btn { margin-left: auto; }
+.ag-isole.vide .btn:not(.ghost) { margin-left: 0; background: var(--c); border-color: var(--c); }
+.ag-isole { scroll-margin-top: 70px; }
