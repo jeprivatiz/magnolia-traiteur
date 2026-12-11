@@ -36,6 +36,7 @@ const LIVR = require('../public/js/livraison-paliers');
 const ACHATS = require('./achats');
 const { creerImportClients, normTel, departementDe } = require('./import-clients');
 const IA = require('./ia');
+const CONSO = require('./ia-conso');
 const SEO = require('./seo');
 const TXT = require('./textes');
 const DIF = require('./diffusion');
@@ -116,7 +117,8 @@ async function createApp(opts = {}) {
   await initSousRubriques(store, { log });
   const cat = createCatalogue(store);
   const brevo = opts.brevo || createBrevo({ env, store, log });
-  const ia = IA.createIa({ env, ask: opts.iaAsk, chat: opts.iaChat, log });
+  const iaConso = CONSO.createConso({ store, log, env }); /* compteur des dépenses de l'IA (Jean-Luc, 2026-12-11) */
+  const ia = IA.createIa({ env, ask: opts.iaAsk, chat: opts.iaChat, log, conso: iaConso });
   /* règle de Jean-Luc (2026-11-24) : chaque SMS envoyé à un client contient l'adresse du site (Mon entreprise › Site internet),
      ajoutée à la fin s'il n'a pas déjà un lien vers le site ; pas pour les alertes envoyées à l'équipe */
   const lienSms = async () => DIF.lienCourt((await cat.get()).reglages?.entreprise?.site ?? 'magnoliatraiteur.fr');
@@ -1291,7 +1293,7 @@ async function createApp(opts = {}) {
       const file = tous.filter(d => seoAAmeliorer(d.data)).sort((a, b) => (a.data.statut === 'masque') - (b.data.statut === 'masque')).slice(0, taille);
       if (!file.length) break;
       let rep;
-      try { rep = IA.json(await ia.demander(SEO.promptSeo(file.map(d => SEO.infosIa({ ...d.data, slug: d.id }, nomsRub, nomsSous))), { effort: 'low', maxTokens: 8000 })); }
+      try { rep = IA.json(await ia.demander(SEO.promptSeo(file.map(d => SEO.infosIa({ ...d.data, slug: d.id }, nomsRub, nomsSous))), { effort: 'low', maxTokens: 8000, usage: 'Textes Google du catalogue (automatique)', auto: true })); }
       catch (e) {
         log.error?.('[google ia]', e.message);
         for (const d of file) { const p = await store.get('produits/' + d.id); if (p?.seoAuto) await store.set('produits/' + d.id, { ...p, seoAuto: { ...p.seoAuto, essais: (p.seoAuto.essais || 0) + 1 } }); }
@@ -1329,7 +1331,7 @@ async function createApp(opts = {}) {
       const file = (await store.list('produits')).filter(d => sousPhotoAFaire(d.data)).sort((a, b) => (a.data.statut === 'masque') - (b.data.statut === 'masque')).slice(0, taille);
       if (!file.length) break;
       let rep;
-      try { rep = IA.json(await ia.demander(TXT.promptSousPhoto(file.map(d => TXT.infosProduit({ ...d.data, slug: d.id }, nomsRub, nomsSous))), { effort: 'low', maxTokens: 12000 })); }
+      try { rep = IA.json(await ia.demander(TXT.promptSousPhoto(file.map(d => TXT.infosProduit({ ...d.data, slug: d.id }, nomsRub, nomsSous))), { effort: 'low', maxTokens: 12000, usage: 'Descriptions du catalogue (automatique)', auto: true })); }
       catch (e) {
         log.error?.('[sous la photo ia]', e.message);
         for (const d of file) { const p = await store.get('produits/' + d.id); if (p) await store.set('produits/' + d.id, { ...p, sousPhotoAuto: { ...(p.sousPhotoAuto || {}), essais: (p.sousPhotoAuto?.essais || 0) + 1 } }); }
@@ -1440,6 +1442,8 @@ async function createApp(opts = {}) {
       next();
     } catch (e) { next(e); }
   });
+
+  app.use(iaConso.middleware); /* chaque appel à l'IA sait qui l'a demandé et depuis quel écran (compteur des dépenses) */
 
   /* Filet du journal (Jean-Luc, 2026-12-06 : « tout ce qui sera fait, je veux absolument savoir ce que chacun a fait ») :
      chaque ajout / modification / suppression réussi dans le back-office ou l'appli Stock est noté, même si sa route
@@ -2273,7 +2277,7 @@ async function createApp(opts = {}) {
       res.json(VOC.nettoyer(rep, liste));
     } catch (e) { iaErreur(res, e); }
   }));
-  app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}) }));
+  app.get('/api/session', (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}) }));
   app.post('/api/auth/password', sameSite, json, team, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u || !(await bcrypt.compare(String(req.body?.current || ''), u.passHash))) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
@@ -2414,6 +2418,13 @@ async function createApp(opts = {}) {
     }
   }));
   /* état du site pour Barbara : en ligne ? temps de réponse, mise en ligne, disque, envois, paiement, pages coupées, demandes du site */
+  /* « Ce que Barbara sait de moi » : carnet personnel de chaque compte (Jean-Luc, 2026-12-11), privé, jamais dans le code (dépôt public) */
+  A.get('/barbara/memo', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ texte: (await store.get('_barbaraMemo/' + req.ctx.uid))?.texte || '' })));
+  A.post('/barbara/memo', sameSite, json, wrap(async (req, res) => {
+    const texte = String(req.body?.texte ?? '').replace(/\r/g, '').slice(0, 4000).trim();
+    await store.set('_barbaraMemo/' + req.ctx.uid, { texte, at: new Date().toISOString() });
+    res.json({ ok: true, texte });
+  }));
   A.get('/barbara/site', wrap(async (req, res) => {
     const t0 = Date.now(); let accueil = null;
     try { const r = await fetch('http://127.0.0.1:' + req.socket.localPort + '/', { headers: { 'x-mg-barbara': '1' } }); accueil = { code: r.status, ok: r.ok, ms: Date.now() - t0 }; } catch (e) { accueil = { ok: false, erreur: e.message }; }
@@ -2461,6 +2472,25 @@ async function createApp(opts = {}) {
     audit(req.ctx, canal === 'sms' ? 'SMS envoyé par Barbara' : 'e-mail envoyé par Barbara', 'clients/' + c.id, texte.slice(0, 80));
     res.json({ ok: true, test: !brevo.live });
   }));
+  /* compteur des dépenses de l'IA : seulement le compte de Jean-Luc (ADMIN_EMAIL), personne d'autre, même administrateur */
+  const proprio = (req, res, next) => CONSO.estProprio(req.ctx, env) ? next() : res.status(403).json({ error: 'Réservé au propriétaire.' });
+  A.get('/ia-conso', proprio, wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await iaConso.resume())));
+  A.post('/ia-conso/taux', proprio, sameSite, json, wrap(async (req, res) => {
+    const t = Math.round(+String(req.body?.taux ?? '').replace(',', '.') * 10000) / 10000;
+    if (!(t > 0.3 && t < 3)) return res.status(400).json({ error: 'Taux entre 0,30 et 3 (ex. 0,86 € pour 1 $).' });
+    await store.set('_iaConso/_reglages', { taux: t, at: new Date().toISOString() });
+    res.json({ ok: true, taux: t });
+  }));
+  /* temps réel : l'écran ouvert reçoit chaque nouvelle dépense dès qu'elle arrive */
+  A.get('/ia-conso/direct', proprio, (req, res) => {
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders?.();
+    res.write('retry: 5000\n\n');
+    const f = d => res.write('data: ' + JSON.stringify(d) + '\n\n');
+    iaConso.abonnes.add(f);
+    const ping = setInterval(() => res.write(': ping\n\n'), 25e3);
+    req.on('close', () => { clearInterval(ping); iaConso.abonnes.delete(f); });
+  });
   A.get('/stripe-etat', wrap(async (req, res) => res.json({ actif: PC.actif(), test: /^(sk|rk)_test_/.test(String(env.STRIPE_SECRET_KEY || '').trim()) })));
   /* Pages du site : interrupteur Activée / Désactivée (Jean-Luc, 2026-12-07, server/pages-site.js) */
   const etatPagesSite = async () => {

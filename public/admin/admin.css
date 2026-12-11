@@ -5495,3 +5495,44 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-rejouer { margin: 6px 0 0 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid #e0d3b6; background: transparent; color: #8a6a35; font: 500 .78rem var(--sans); cursor: pointer; }
 .bb-rejouer.fort { display: block; margin: 0 0 8px; padding: 12px 20px; font-size: 1rem; font-weight: 600; background: #b08a4f; color: #fff; border: 0; box-shadow: 0 6px 16px -6px rgba(176, 138, 79, .9); animation: bb-pense 1.6s ease-in-out infinite; }
 .bb-portrait.parle-doux { animation: bb-pense 1.6s ease-in-out infinite; }
+
+/* ---------- 💶 Dépenses de l'IA (compteur, compte de Jean-Luc seulement) ---------- */
+.ia-badge:empty { display: none; }
+#side .chip .ia-badge { background: #c9a14a; color: #fff; min-width: auto; padding: 0 .45em; font-size: .72rem; }
+.iac-live { color: #1f7a45; font-weight: 600; font-size: .9rem; animation: iacPouls 2s ease-in-out infinite; }
+@keyframes iacPouls { 50% { opacity: .45; } }
+.iac-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.iac-c { background: var(--card, #fff); border: 1px solid rgba(0,0,0,.08); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.iac-c span { font-size: .85rem; color: #5b6b62; }
+.iac-c b { font-size: 1.5rem; color: #1d3b2f; font-variant-numeric: tabular-nums; }
+.iac-c small { font-size: .78rem; color: #7c8a82; }
+.iac-c.iac-grand { background: #1d3b2f; color: #fff; grid-column: span 2; }
+.iac-c.iac-grand span, .iac-c.iac-grand small { color: #e8dcc0; }
+.iac-c.iac-grand b { color: #fff; font-size: 2.2rem; }
+.iac-der { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6f1e4; }
+.iac-der.flash { animation: iacFlash 1.6s ease-out; }
+@keyframes iacFlash { 0% { background: #e3c77a; } 100% { background: #f6f1e4; } }
+.iac-histo { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 6px 0; border-bottom: 1px solid rgba(0,0,0,.12); }
+.iac-histo span { flex: 1; height: max(2px, var(--h)); background: linear-gradient(#c9a14a, #1d3b2f); border-radius: 3px 3px 0 0; }
+.iac-histo span:last-child { background: #c9a14a; }
+.iac-hl { display: flex; justify-content: space-between; margin-top: 4px; }
+.iac-per { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.iac-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.iac-deux h3 { margin: 6px 0; font-size: 1rem; }
+.iac-t { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.iac-t th { text-align: left; font-weight: 500; color: #7c8a82; font-size: .78rem; }
+.iac-t td, .iac-t th { padding: 6px 4px; border-bottom: 1px solid rgba(0,0,0,.06); }
+.iac-t td:nth-child(2), .iac-t td:nth-child(3) { white-space: nowrap; text-align: right; }
+.iac-t td:last-child { width: 30%; }
+.iac-barre { display: block; height: 8px; width: var(--p); background: #c9a14a; border-radius: 4px; }
+.iac-taux { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .iac-deux { grid-template-columns: 1fr; } .iac-c.iac-grand { grid-column: 1 / -1; } .iac-t td:last-child { display: none; } }
+@media (prefers-color-scheme: dark) {
+  .iac-c { background: #1f2a25; border-color: #33423a; } .iac-c b { color: #f1ead8; } .iac-der { background: #2a2f24; }
+}
+/* Barbara : carnet « Ce que Barbara sait de moi » */
+.bb-carnet { padding: 12px 14px; background: #f6f1e4; border-bottom: 1px solid rgba(0,0,0,.08); }
+.bb-carnet p { margin: 0 0 8px; }
+.bb-carnet small { color: #6b675c; }
+.bb-carnet textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #cdbf98; background: #fff; }
+@media (prefers-color-scheme: dark) { .bb-carnet { background: #2a2f24; } .bb-carnet textarea { background: #1f2a25; color: #f1ead8; border-color: #4a5a4f; } }

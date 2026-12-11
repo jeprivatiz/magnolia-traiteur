@@ -55,16 +55,22 @@
 
   function propHtml(p, mi, pi) {
     var k = mi + '-' + pi, fini = p.etat === 'ok' || p.etat === 'non';
-    var tete = { email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
+    var CH = { prenom: 'Prénom', nom: 'Nom', societe: 'Société', fonction: 'Fonction', email: 'E-mail', tel: 'Téléphone', adresse: 'Adresse', cp: 'Code postal', ville: 'Ville', naissance: 'Date de naissance', remarque: 'Remarque (interne)' };
+    var tete = { devis: '🧾 Devis en brouillon' + (p.client ? ' pour ' + esc(p.client) : ''), appel: '📞 Appeler ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', etape: '🔀 Étape de l’opportunité ' + esc(p.client), attribution: '👤 Commercial de l’opportunité ' + esc(p.client), fiche: p.clientId ? '🪪 Mise à jour de la fiche de ' + esc(p.client) : '🪪 Nouvelle fiche client', email: '✉️ E-mail à ' + esc(p.client) + ' <small>' + esc(p.email) + '</small>', sms: '💬 SMS à ' + esc(p.client) + ' <small>' + esc(p.tel) + '</small>', rdv: (p.rdvType === 'visio' ? '🎥 Visio' : '📞 Appel') + ' avec ' + esc(p.client), note: '📝 Note dans la fiche de ' + esc(p.client) }[p.type];
     var dis = fini ? ' disabled' : '';
     var corps = '';
     if (p.type === 'email') corps = '<label>Objet<input data-bbf="sujet" value="' + esc(p.sujet) + '"' + dis + '></label><label>Message<textarea data-bbf="texte" rows="7"' + dis + '>' + esc(p.texte) + '</textarea></label>' + (p.devisId ? '<p class="bb-mini">Le lien du devis est ajouté sous le message.</p>' : '');
     if (p.type === 'sms') corps = '<label>Message<textarea data-bbf="texte" rows="3" maxlength="320"' + dis + '>' + esc(p.texte) + '</textarea></label>';
+    if (p.type === 'devis') corps = '<label>Ce que le devis doit contenir<textarea data-bbf="consignes" rows="4"' + dis + '>' + esc(p.consignes) + '</textarea></label><p class="bb-mini">L’IA compose le devis avec le catalogue. Il reste en <b>brouillon</b> : rien n’est envoyé au client, le commercial le vérifie puis l’envoie.</p>' + (p.devisId ? '<a class="bb-lien" href="#/devis/' + esc(p.devisId) + '">↗ Ouvrir le devis</a>' : '');
+    if (p.type === 'appel') corps = p.motif ? '<p class="bb-mini">' + esc(p.motif) + '</p>' : '';
+    if (p.type === 'etape') corps = '<p>' + esc(p.avant) + ' → <b>' + esc(p.libelle) + '</b></p>';
+    if (p.type === 'attribution') corps = '<p>' + esc(p.avant) + ' → <b>' + esc(p.commercial) + '</b></p>';
+    if (p.type === 'fiche') corps = Object.keys(p.champs || {}).map(function (c) { return '<label>' + esc(CH[c] || c) + '<input data-bbc="' + esc(c) + '" value="' + esc(p.champs[c]) + '"' + dis + '></label>'; }).join('');
     if (p.type === 'note') corps = '<label>Note<textarea data-bbf="texte" rows="3"' + dis + '>' + esc(p.texte) + '</textarea></label>';
     if (p.type === 'rdv') corps = '<div class="bb-g2"><label>Type<select data-bbf="rdvType"' + dis + '><option value="appel"' + (p.rdvType !== 'visio' ? ' selected' : '') + '>📞 Appel</option><option value="visio"' + (p.rdvType === 'visio' ? ' selected' : '') + '>🎥 Visio</option></select></label><label>Durée<select data-bbf="duree"' + dis + '>' + [15, 30, 45, 60, 90].map(function (d) { return '<option value="' + d + '"' + (+p.duree === d ? ' selected' : '') + '>' + d + ' min</option>'; }).join('') + '</select></label><label>Date<input type="date" data-bbf="date" value="' + esc(p.date) + '"' + dis + '></label><label>Heure<input type="time" data-bbf="heure" value="' + esc(p.heure) + '"' + dis + '></label></div><label>Motif<input data-bbf="motif" value="' + esc(p.motif) + '"' + dis + '></label>'
       + '<label class="bb-chk"><input type="checkbox" data-bbf="envoyerEmail"' + (p.email && p.envoyerEmail !== false ? ' checked' : '') + (p.email ? '' : ' disabled') + dis + '> Prévenir le client par e-mail' + (p.email ? '' : ' (pas d’e-mail)') + '</label><label class="bb-chk"><input type="checkbox" data-bbf="envoyerSms"' + (p.tel && p.envoyerSms ? ' checked' : '') + (p.tel ? '' : ' disabled') + dis + '> et par SMS</label>';
     var pied = p.etat === 'ok' ? '<p class="bb-fait">✓ ' + esc(p.fait || 'Fait') + '</p>' : p.etat === 'non' ? '<p class="bb-annule">Annulé, rien n’a été envoyé.</p>'
-      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger le texte avant.</p>';
+      : '<div class="bb-act"><button type="button" class="bb-oui" data-bb-oui="' + k + '"' + (p.etat === 'envoi' ? ' disabled' : '') + '>' + (p.etat === 'envoi' ? 'Un instant…' : { email: '✅ Oui, envoie', sms: '✅ Oui, envoie', rdv: '✅ Oui, programme', note: '✅ Oui, note-le', devis: '✅ Oui, prépare le devis', appel: '📞 Oui, appelle', etape: '✅ Oui, change', attribution: '✅ Oui, attribue', fiche: '✅ Oui, enregistre' }[p.type]) + '</button><button type="button" class="bb-non" data-bb-non="' + k + '">Non</button></div>' + (p.erreur ? '<p class="bb-err">' + esc(p.erreur) + '</p>' : '') + '<p class="bb-mini">' + (p.type === 'appel' ? 'Votre téléphone compose le numéro quand vous dites oui.' : 'Rien ne part tant que vous n’avez pas dit oui. Vous pouvez corriger avant.') + '</p>';
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
   function bulles() {
@@ -89,9 +95,11 @@
     var TXT = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris…', parle: '🔊 Je parle…', pause: '⏸ En pause : touchez le micro pour reprendre', erreur: '⚠️ ' + (B.convMsg || 'Problème de micro') };
     p.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
       + '<button type="button" class="bb-ico" data-bb-voix title="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '" aria-label="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '">' + (B.voix ? '🔊' : '🔇') + '</button>'
+      + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation" aria-label="Nouvelle conversation">🗑</button>'
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
+      + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + bulles() + '</div>'
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
@@ -207,6 +215,7 @@
   function lireCarte(p, k) {
     var box = document.querySelector('[data-bb-prop="' + k + '"]'); if (!box) return;
     box.querySelectorAll('[data-bbf]').forEach(function (el) { p[el.dataset.bbf] = el.type === 'checkbox' ? el.checked : el.value; });
+    box.querySelectorAll('[data-bbc]').forEach(function (el) { p.champs[el.dataset.bbc] = el.value.trim(); });
   }
   function confirmer(mi, pi) {
     var p = B.msgs[mi] && B.msgs[mi].props[pi]; if (!p || p.etat) return;
@@ -214,11 +223,57 @@
     p.etat = 'envoi'; p.erreur = ''; redessiner();
     var q;
     if (p.type === 'email' || p.type === 'sms') q = api(API + '/barbara/envoyer', { method: 'POST', body: { canal: p.type, clientId: p.clientId, sujet: p.sujet, texte: p.texte, devisId: p.devisId || '' } }).then(function (r) { return (p.type === 'sms' ? 'SMS envoyé' : 'E-mail envoyé') + (r.test ? ' (mode essai : Brevo non branché)' : '') + '.'; });
+    else if (p.type === 'appel') { telephoner(p.tel); q = Promise.resolve('Appel lancé vers ' + p.client + '.'); }
+    else if (p.type === 'devis') q = preparerDevis(p);
+    else if (p.type === 'etape' || p.type === 'attribution') q = api(API + '/demandes/' + encodeURIComponent(p.demandeId)).then(function (d) {
+      var maj = p.type === 'etape' ? { statut: p.etape } : { commercial: p.commercial };
+      return api(API + '/demandes/' + encodeURIComponent(p.demandeId), { method: 'PUT', body: Object.assign({}, d, maj) });
+    }).then(function () { return p.type === 'etape' ? 'Étape changée : ' + p.libelle + '.' : 'Opportunité attribuée à ' + p.commercial + '.'; });
+    else if (p.type === 'fiche') q = enregistrerFiche(p);
     else if (p.type === 'note') q = api(API + '/actions/client-journal/' + encodeURIComponent(p.clientId), { method: 'POST', body: { type: 'note', texte: p.texte } }).then(function () { return 'Note ajoutée dans la fiche.'; });
     else q = api(API + '/actions/rdv-client/' + encodeURIComponent(p.clientId), { method: 'POST', body: { type: p.rdvType, date: p.date, heure: p.heure, duree: +p.duree || 30, motif: p.motif, commerciaux: [B.session && B.session.nom].filter(Boolean), envoyerEmail: !!p.envoyerEmail, envoyerSms: !!p.envoyerSms } })
       .then(function (r) { return (p.rdvType === 'visio' ? 'Visio' : 'Appel') + ' programmé, dans votre agenda avec les rappels' + (r.envoye && (r.envoye.email || r.envoye.sms) ? ' ; le client est prévenu' : '') + '.'; });
     q.then(function (msg) { p.etat = 'ok'; p.fait = msg; sauver(); redessiner(); parler(msg.replace(/\(.*\)/, '') + ' Autre chose ?'); })
       .catch(function (e) { p.etat = ''; p.erreur = e.message; redessiner(); parler('Ça n’a pas marché : ' + e.message); });
+  }
+  /* composer le numéro : le téléphone (ou l'ordinateur) de la personne lance l'appel */
+  function telephoner(tel) {
+    var n = String(tel || '').replace(/[^\d+]/g, '');
+    if (/^0\d{9}$/.test(n)) n = '+33' + n.slice(1);
+    if (n) location.href = 'tel:' + n;
+  }
+  /* devis préparé par l'IA, comme « Devis avec l'IA » : TOUJOURS un brouillon, que le commercial vérifie et envoie */
+  function preparerDevis(p) {
+    var texte = p.consignes + (p.client ? '\nClient : ' + p.client + (p.societe ? ', ' + p.societe : '') + (p.email ? ', ' + p.email : '') + (p.tel ? ', ' + p.tel : '') : '');
+    var devisId, fiche;
+    var cree = p.demandeId ? api(API + '/actions/devis-depuis-demande/' + encodeURIComponent(p.demandeId), { method: 'POST', body: {} }) : api(API + '/actions/devis-vierge', { method: 'POST', body: { clientId: p.clientId || null } });
+    return cree.then(function (v) { devisId = v.id; return api(API + '/ia/fiche', { method: 'POST', body: { texte: texte } }); })
+      .then(function (r) {
+        fiche = r.fiche || {};
+        if (p.client) { var m = String(p.client).trim().split(/\s+/); fiche.prenom = fiche.prenom || m[0] || ''; fiche.nom = fiche.nom || m.slice(1).join(' '); fiche.email = fiche.email || p.email || ''; fiche.tel = fiche.tel || p.tel || ''; fiche.societe = fiche.societe || p.societe || ''; }
+        return api(API + '/ia/produits', { method: 'POST', body: { fiche: fiche, texte: texte } });
+      })
+      .then(function (r) { return api(API + '/actions/remplir-devis-ia/' + devisId, { method: 'POST', body: { fiche: fiche, texte: texte, articles: (r.articles || []).map(function (a) { return { slug: a.slug, qte: a.qte, note: a.note }; }) } }); })
+      .then(function (r) {
+        p.devisId = devisId;
+        location.hash = '#/devis/' + devisId;
+        if (matchMedia('(max-width: 640px)').matches) B.reduit = true;
+        return 'Devis préparé en brouillon (' + (r.nbLignes || 0) + ' ligne' + ((r.nbLignes || 0) > 1 ? 's' : '') + '), je vous l’ouvre. Vérifiez-le puis envoyez-le vous-même.';
+      });
+  }
+  /* fiche client : création, ou seulement les champs donnés (jamais d'effacement) */
+  function enregistrerFiche(p) {
+    var c = p.champs || {}, extra = function (f) {
+      var o = {};
+      ['societe', 'fonction', 'email', 'tel', 'adresse', 'cp', 'ville'].forEach(function (k) { if (c[k]) o[k] = c[k]; });
+      if (c.naissance) o.naissance = c.naissance;
+      if (c.remarque) o.notes = [f && f.notes, c.remarque].filter(Boolean).join('\n');
+      var nom = [c.prenom, c.nom].filter(Boolean).join(' ');
+      if (nom) o.nom = nom;
+      return o;
+    };
+    if (p.clientId) return api(API + '/clients/' + encodeURIComponent(p.clientId)).then(function (f) { if (c.prenom && !c.nom) { var m = String(f.nom || '').split(/\s+/); c.nom = m.slice(1).join(' '); } if (c.nom && !c.prenom && f.nom) c.prenom = String(f.nom).split(/\s+/)[0]; return api(API + '/clients/' + encodeURIComponent(p.clientId), { method: 'PUT', body: Object.assign({}, f, extra(f)) }); }).then(function () { return 'Fiche de ' + p.client + ' mise à jour.'; });
+    return api(API + '/clients', { method: 'POST', body: extra(null) }).then(function (r) { var id = r.id || (r.doc && r.doc.id); if (id) location.hash = '#/clients/' + id; return 'Fiche client créée.'; });
   }
   function refuser(mi, pi) { var p = B.msgs[mi] && B.msgs[mi].props[pi]; if (!p || p.etat) return; p.etat = 'non'; sauver(); redessiner(); parler('Très bien, je n’envoie rien.'); }
 
@@ -230,6 +285,8 @@
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-vider]')) { B.msgs = []; B.evoques = []; taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-mic]')) return micro();
+      if (t.matches('[data-bb-carnet]')) { if (B.carnet) { B.carnet = false; return redessiner(); } return api(API + '/barbara/memo').then(function (r) { B.memo = r.texte || ''; B.carnet = true; redessiner(); }).catch(function (e) { alert(e.message); }); }
+      if (t.matches('[data-bb-memo-ok]')) { var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
       if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; return envoyer(x[1], { briefing: !!x[2] }); }
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }

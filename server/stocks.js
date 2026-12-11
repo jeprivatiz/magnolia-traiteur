@@ -983,7 +983,7 @@ function routes(A, { store, cat, ia, IAjson, wrap, sameSite, json, audit, log = 
       const L = (await articles()).filter(a => !a.horsStock && estAlim(a) && !(a.gout === 'sale' || a.gout === 'sucre') && !goutIaDe(a));
       for (let i = 0; i < L.length; i += 150) {
         const lot = L.slice(i, i + 150);
-        let r; try { r = lireGout(IAjson(await ia.demander(promptGout(lot), { effort: 'low', maxTokens: 6000 })), lot); } catch (e) { log.error?.('[stocks] salé/sucré', e.message); break; }
+        let r; try { r = lireGout(IAjson(await ia.demander(promptGout(lot), { effort: 'low', maxTokens: 6000, usage: 'Stock : salé / sucré (automatique)', auto: true })), lot); } catch (e) { log.error?.('[stocks] salé/sucré', e.message); break; }
         for (const [id, g] of Object.entries(r)) { const a = await store.get('stockArticles/' + id); if (a && !a.gout) { await store.set('stockArticles/' + id, { ...a, goutIa: g, goutIaNom: a.nom }); n++; } }
       }
       if (n) log.info?.(`[stocks] salé / sucré classés par l'IA : ${n}`);

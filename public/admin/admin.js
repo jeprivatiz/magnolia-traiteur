@@ -150,7 +150,7 @@
   /* droits détaillés du compte connecté (Équipe & activité) ; « Administrateur » a tout */
   const peut = k => !!session?.droits?.[k];
   const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
-  const voitEcran = r => { const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
+  const voitEcran = r => { if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
   /* menu « Espace équipe » comme Je Privatise : CRM regroupe Demandes de devis, Suivi client, Devis et Factures */
@@ -190,6 +190,7 @@
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
     ['outils', 'Outils'],
+    ['depenses-ia', '💶 Dépenses de l’IA'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
   mem.set('mg_vocal_equipe', '1'); /* assistant vocal du site (public/js/vocal.js) : sur cet appareil, le site vérifie la session et montre le micro */
@@ -198,7 +199,7 @@
     const nb = cache.nouvelles ? String(cache.nouvelles) : '';
     const item = m => m[0] !== '-' && m[0] !== 'crm' && !voitEcran(m[0]) ? '' : m[0] === '-' ? '<hr>'
       : m[0] === 'crm' ? `<button type="button" class="chip crm-btn" data-tab="crm" data-crm aria-expanded="${open}" title="Nouvelles opportunités, Opportunités en cours, Devis, Factures, Contacts, Recherche multicritère, Statistiques, Prépa de commande, Plateaux repas, Offre promo, Remarketing, Relance anniversaire, Tarif partenaire">CRM<span>${nb}</span></button>`
-      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : ''}</a>`;
+      : `<a href="#/${m[0]}" data-tab="${m[0]}" class="chip${CRM.includes(m[0]) ? ' crm-sub' : ''}${cur === m[0] ? ' on' : ''}"${cur === m[0] ? ' aria-current="page"' : ''}>${m[1]}${m[0] === 'demandes' ? `<span>${nb}</span>` : m[0] === 'boite' ? `<span class="bx-badge" title="E-mails en suspens (sans réponse)">${cache.boiteSuspens || ''}</span>` : m[0] === 'blog' && cache.blogDu ? '<span title="Reportage à préparer">1</span>' : m[0] === 'depenses-ia' ? `<span class="ia-badge" title="Dépensé aujourd’hui">${cache.iaAuj || ''}</span>` : ''}</a>`;
     return `<div class="bo">
       <aside class="side" id="side"><a class="logo" href="#/"><img src="/brand/monogramme.svg" alt=""><span>Magnolia<small>Back-office</small></span></a><a class="go-site" href="/" target="_blank" rel="noopener">🌐 Aller sur le site ↗</a>
       <nav class="tabs${open ? ' crm-open' : ''}"><p class="tabs-lab">Espace équipe</p>${MENU.filter(m => m[0] === '-' || m[0] === 'crm' || voitEcran(m[0])).filter((m, i, l) => m[0] !== '-' || (i > 0 && l[i - 1][0] !== '-' && i < l.length - 1)).map(item).join('')}</nav>
@@ -233,7 +234,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, 'depenses-ia': depensesIa };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -241,6 +242,7 @@
     if (!cache.sources) await chargerSources();
     if (cache.blogDu == null && peut('site')) { cache.blogDu = false; api(A + '/blog/etat').then(e => { cache.blogDu = !!(e.actif && e.aFaire); if (cache.blogDu) render(); }).catch(() => {}); }
     if (cache.boiteSuspens == null) { cache.boiteSuspens = 0; bxCompteur(); }
+    if (session.compteurIa) iaDirect();
     /* badge « Nouvelles opportunités » : compté avec la liste des devis (sinon une demande qui a déjà son devis était comptée à tort, Jean-Luc 2026-12-09) */
     if (!cache.nouvelles && cache.nouvelles !== 0) Promise.all([api(A + '/demandes'), api(A + '/devis')]).then(([l, dv]) => { cache.devisL = dv; badgeNouvelles(l.filter(d => aTraiter(d, dv)).length); }).catch(() => {});
     app.innerHTML = shell('<p class="muted">Chargement…</p>', route === 'produit' || route === 'achats' ? 'catalogue' : route);
@@ -254,6 +256,58 @@
     scrollTo(0, 0);
   }
   addEventListener('hashchange', render);
+
+  /* ---------- 💶 Dépenses de l'IA (Jean-Luc, 2026-12-11 : « combien j'ai dépensé chaque jour, à chaque moment, la semaine dernière, le mois dernier »)
+     Seulement sur son compte. Chaque réponse de l'IA est comptée (jetons lus et écrits × prix Anthropic), montant mis à jour en direct. ---------- */
+  const IAC = { d: null, src: null, per: 'mois' };
+  const eurIa = (usd, taux) => { const e = usd * taux; return e < 0.995 && e > 0 ? (e * 100).toLocaleString('fr-FR', { maximumFractionDigits: e < 0.1 ? 2 : 1 }) + ' centimes' : e.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; };
+  const eurCourt = (usd, taux) => (usd * taux).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const nbFr = n => Math.round(n).toLocaleString('fr-FR');
+  function iaBadge(d) { if (!d) return; cache.iaAuj = eurCourt(d.periodes.aujourdhui.total.usd, d.taux); $$('#side .ia-badge').forEach(x => { x.textContent = cache.iaAuj; }); }
+  /* temps réel : une seule connexion par onglet ; chaque nouvelle dépense recharge les chiffres */
+  function iaDirect() {
+    if (IAC.src || typeof EventSource === 'undefined') return;
+    api(A + '/ia-conso').then(d => { IAC.d = d; iaBadge(d); }).catch(() => {});
+    IAC.src = new EventSource(A + '/ia-conso/direct');
+    IAC.src.onmessage = async ev => {
+      let dernier = null; try { dernier = JSON.parse(ev.data); } catch { /* */ }
+      try { IAC.d = await api(A + '/ia-conso'); } catch { return; }
+      iaBadge(IAC.d);
+      if (location.hash.startsWith('#/depenses-ia')) { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d, dernier); depensesIa.after(); } }
+    };
+  }
+  async function depensesIa() { IAC.d = await api(A + '/ia-conso'); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  function depensesIaHtml(d, flash) {
+    const t = d.taux, P = d.periodes;
+    const carte = (k, titre, grand) => { const p = P[k]; return `<div class="iac-c${grand ? ' iac-grand' : ''}"><span>${titre}</span><b>${eurCourt(p.total.usd, t)}</b><small>${p.total.n ? `${nbFr(p.total.n)} échange${p.total.n > 1 ? 's' : ''} avec l’IA` : 'aucun échange'}</small></div>`; };
+    const detail = (obj, tot) => {
+      const l = Object.entries(obj).sort((a, b) => b[1].usd - a[1].usd);
+      if (!l.length) return '<p class="muted sm">Rien pour cette période.</p>';
+      return `<table class="iac-t"><thead><tr><th></th><th>Échanges</th><th>Coût</th><th></th></tr></thead><tbody>${l.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${nbFr(v.n)}</td><td><b>${eurCourt(v.usd, t)}</b></td><td><i class="iac-barre" style="--p:${tot ? Math.max(2, Math.round(v.usd / tot * 100)) : 0}%"></i></td></tr>`).join('')}</tbody></table>`;
+    };
+    const per = IAC.per;
+    const PER = [['aujourdhui', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['semaineDerniere', 'La semaine dernière'], ['mois', 'Ce mois-ci'], ['moisDernier', 'Le mois dernier'], ['tout', 'Depuis le début']];
+    const pp = P[per];
+    const max = Math.max(...d.jours.map(j => j.usd), 1e-9);
+    const histo = `<div class="iac-histo">${d.jours.map(j => `<span title="${esc(new Date(j.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} : ${eurCourt(j.usd, t)} (${j.n} échange${j.n > 1 ? 's' : ''})" style="--h:${Math.round(j.usd / max * 100)}%"></span>`).join('')}</div><p class="muted sm iac-hl"><span>il y a 30 jours</span><span>aujourd’hui</span></p>`;
+    const der = d.dernier;
+    const derTxt = der ? `<p class="iac-der${flash ? ' flash' : ''}">⚡ Dernier échange à ${new Date(der.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} : <b>${eurIa(der.usd, t)}</b> · ${esc(der.usage)} · ${esc(der.qui)}</p>` : '<p class="muted sm">Aucun échange avec l’IA compté pour l’instant.</p>';
+    return page('💶 Dépenses de l’IA', '<span class="iac-live" title="Mis à jour à chaque réponse de l’IA">● En direct</span>', `
+      <section class="box hl iac-haut"><div class="iac-cartes">${carte('aujourdhui', 'Aujourd’hui', true)}${carte('hier', 'Hier')}${carte('semaine', 'Cette semaine')}${carte('semaineDerniere', 'La semaine dernière')}${carte('mois', 'Ce mois-ci')}${carte('moisDernier', 'Le mois dernier')}</div>${derTxt}</section>
+      <section class="box"><h2>30 derniers jours</h2>${histo}</section>
+      <section class="box"><h2>Le détail</h2><label class="iac-per">Période <select data-iac-per>${PER.map(([k, l]) => `<option value="${k}"${k === per ? ' selected' : ''}>${l} (${eurCourt(P[k].total.usd, t)})</option>`).join('')}</select></label>
+        <div class="iac-deux"><div><h3>Par usage</h3>${detail(pp.parUsage, pp.total.usd)}</div><div><h3>Par personne</h3>${detail(pp.parPersonne, pp.total.usd)}</div></div></section>
+      <section class="box"><h2>Comment c’est calculé</h2>
+        <p>L’IA n’est pas payée à la minute mais au <b>nombre de mots</b> : Anthropic compte en « jetons » (un jeton ≈ ¾ d’un mot). On paie ce que l’IA <b>lit</b> (votre question et ce qu’on lui montre : fiche client, catalogue, photos…) et ce qu’elle <b>écrit</b> (sa réponse et sa réflexion avant de répondre).</p>
+        <p>Modèle utilisé : <b>${esc(d.modele)}</b> · prix Anthropic : <b>${String(d.prix.in).replace('.', ',')} $</b> le million de jetons lus, <b>${String(d.prix.out).replace('.', ',')} $</b> le million de jetons écrits. Le compteur refait le calcul à chaque réponse avec les vrais nombres de jetons renvoyés par Anthropic.</p>
+        <p class="muted sm">Ordre d’idée : une question à Barbara ≈ 2 à 5 centimes ; un devis préparé par l’IA ≈ 5 à 15 centimes ; une facture photographiée ≈ 10 centimes. La voix (Google) n’est pas comptée ici.</p>
+        <p class="muted sm">${d.depuis ? 'Comptage commencé le ' + esc(new Date(d.depuis + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })) + '. ' : ''}La facture exacte reste sur console.anthropic.com › Billing (en dollars).</p>
+        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>`);
+  }
+  depensesIa.after = () => {
+    $('[data-iac-per]')?.addEventListener('change', e => { IAC.per = e.target.value; const c = $('.content'); c.innerHTML = depensesIaHtml(IAC.d); depensesIa.after(); });
+    $('[data-iac-taux]')?.addEventListener('submit', async e => { e.preventDefault(); try { await api(A + '/ia-conso/taux', { method: 'POST', body: { taux: e.target.taux.value } }); toast('Taux enregistré.'); render(); } catch (err) { toast(err.message, true); } });
+  };
 
   /* ---------- cadres repliables sur toutes les pages (Jean-Luc, 2026-12-04 : « je suis obligé de tout descendre pour arriver à celle que je veux ») ----------
      Chaque cadre (.box) dont le titre (h2) est en tête reçoit le gros rond vert de Gestion des plateaux : ▾ ouvert, ▸ fermé (clic sur le titre).
