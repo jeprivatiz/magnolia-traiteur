@@ -9017,8 +9017,12 @@
     const Ac = R.accueil || {};
     const T = R.tarifs || {};
     return page('Photos & textes du site', '<a class="btn ghost" href="/" target="_blank">Voir l’accueil ↗</a>', `<form id="sf">
-      <section class="box"><h2>Les trois vidéos de l’accueil</h2><p class="muted sm">Elles défilent en grand sur ordinateur (trois panneaux) et l’une après l’autre sur téléphone. Format conseillé : MP4 muet de 10 à 20 secondes, moins de 3 Mo.</p>
-        <div class="g3">${[0, 1, 2].map(i => { const v = (Ac.videos || [])[i] || {}; return `<div class="vcard"><h3>${['Gauche', 'Centre', 'Droite'][i]}</h3>${photoField(`v${i}_src`, v.src, 'Vidéo')}${photoField(`v${i}_poster`, v.poster, 'Image d’attente')}<label>Titre<input name="v${i}_titre" value="${esc(v.titre || '')}"></label><label>Lien au clic<input name="v${i}_lien" value="${esc(v.lien || '')}" placeholder="/buffet-antillais"></label></div>`; }).join('')}</div></section>
+      <section class="box" id="bq-box"><h2>Banque d’images du haut de l’accueil <small class="muted">(12 au plus)</small></h2>
+        <p class="muted sm">Les 3 grands panneaux du haut de l’accueil sont pris <b>chaque jour</b> dans cette banque. Ce qui est coché <b>📌 Toujours affichée</b> est là tous les jours (3 au plus) et <b>change de place chaque jour</b> : au milieu, puis à droite le lendemain, puis à gauche, puis de nouveau au milieu. Les autres places prennent les photos de la banque à tour de rôle : <b>une nouvelle chaque jour</b>.</p>
+        <p class="muted sm">Pour chaque entrée : une <b>photo</b> (obligatoire, plutôt en hauteur, vraie photo sans texte ni logo) et, si vous voulez, une <b>vidéo</b> courte (MP4 muet, moins de 3 Mo) qui passe devant la photo. Pensez à <b>Enregistrer</b> en bas de la page.</p>
+        <div id="bq" class="bq-l"></div>
+        <div class="row"><button type="button" class="btn or sm" data-addbq>+ Ajouter une photo à la banque</button><span class="muted sm" data-bq-nb></span></div>
+        <h3>Ce que verront les clients les 7 prochains jours</h3><div id="bq-jours" class="bq-jours"></div></section>
       <section class="box"><h2>Bandeaux des pages (pages d’arrivée de la publicité)</h2><label class="chk"><input type="checkbox" name="effetBandeaux" ${R.effetBandeaux !== false ? 'checked' : ''}> Effet « vidéo » sur les photos des bandeaux (zoom lent, sur toutes les pages qui n’ont pas de vidéo)</label><p class="muted sm">Le grand bandeau photo en haut de chaque page. Une vidéo, si elle est choisie, passe devant la photo (la photo s’affiche pendant le chargement).</p>
         <div class="g2">${PAGES_B.map(([k, nom, url]) => { const b0 = R.bandeaux?.[k] || {}, d = { ...(BD[k] || {}) }; if (k === 'maison' && !d.photo) d.photo = Ac.photoMaison || ''; const b = { photo: b0.photo || d.photo, video: b0.video ?? d.video, titre: b0.titre || d.titre, chapo: b0.chapo || d.chapo, bouton: b0.bouton || d.bouton }; return `<div class="vcard bcard"><h3>${nom} <a class="sm" href="${url}" target="_blank">voir ↗</a></h3>${photoField(`b_${k}_photo`, b.photo || '', 'Photo')}${photoField(`b_${k}_video`, b.video || '', 'Vidéo (facultatif)')}<label>Titre <small class="muted">(« | » = retour à la ligne)</small><input name="b_${k}_titre" value="${esc(String(b.titre || '').replace(/\s*\n\s*/g, ' | '))}" placeholder="${esc(String(d.titre || '').replace(/\s*\n\s*/g, ' | '))}"></label><label>Texte<textarea name="b_${k}_chapo" rows="3" placeholder="${esc(d.chapo || '')}">${esc(b.chapo || '')}</textarea></label><label>Bouton<input name="b_${k}_bouton" value="${esc(b.bouton || '')}" placeholder="${esc(d.bouton || '')}"></label>${k === 'boutique' || k === 'entreprises' || k === 'anniversaire' ? `<label>Titre de présentation <small class="muted">(sous le bandeau${k === 'boutique' ? ', au-dessus des filtres' : ''})</small><input name="b_${k}_introTitre" value="${esc(b0.introTitre ?? d.introTitre ?? '')}"></label><label>Texte de présentation<textarea name="b_${k}_introTexte" rows="4">${esc(b0.introTexte ?? d.introTexte ?? '')}</textarea></label>` : ''}${k === 'entreprises' ? `<p class="sm"><b>Formules mises en avant</b> <small class="muted">(« Nos formules entreprises », dans l’ordre ; tout vide = choix de départ)</small></p><div class="incs">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<select name="ent${i}"><option value="">—</option>${prods.filter(p => p.statut !== 'masque').sort((a, b) => a.titre.localeCompare(b.titre)).map(p => `<option value="${esc(p.slug)}"${((b0.fiches || []).length ? b0.fiches : d.fiches || [])[i] === p.slug ? ' selected' : ''}>${esc(titreTexte(p.titre))}</option>`).join('')}</select>`).join('')}</div>` : ''}</div>`; }).join('')}</div></section>
       <section class="box"><h2>Textes de l’accueil</h2><label>Petit titre<input name="surtitre" value="${esc(Ac.surtitre || '')}"></label><label>Grand titre <small class="muted">(appuyez sur Entrée pour passer à la ligne)</small><textarea name="titre" rows="2">${esc(Ac.titre === 'Vos plus beaux moments ont du goût' ? 'Vos plus beaux moments\nont du goût' : (Ac.titre || ''))}</textarea></label><label>Sous-titre<input name="sousTitre" value="${esc(Ac.sousTitre || '')}"></label>
@@ -9057,6 +9061,45 @@
     const [rubs, lieuxL] = await Promise.all([cache.rubriques || api(A + '/rubriques'), api(A + '/lieux')]);
     const DEST = [['', 'Rechercher ce mot'], ['/boutique', 'La boutique (tout)'], ...rubs.filter(r => r.statut !== 'masque').sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).flatMap(r => [['/' + r.slug, 'Univers · ' + r.nom], ...(r.sous || []).map(x => [`/${r.slug}/${x.slug}`, '   ' + r.nom + ' › ' + x.nom])]),
       ['/lieux', 'Lieux de réception (tous)'], ...lieuxL.filter(l => l.statut !== 'masque').map(l => ['/lieux/' + l.slug, '   Lieu · ' + l.nom]), ['/maison', 'La maison'], ['/temoignages', 'Avis clients'], ['/zone-de-livraison', 'Nos zones de livraison'], ['/comment-commander', 'Comment commander'], ['/contact', 'Contact']];
+    /* banque d'images du haut de l'accueil (Jean-Luc, 2026-12-11) : même règle que heroDuJour dans server/views.js */
+    const BQ_MAX = 12;
+    let bq = (cache.R.accueil?.banque?.length ? cache.R.accueil.banque : cache.R.accueil?.videos || []).map(v => ({ ...v }));
+    const lireBq = () => { $$('#bq .bqrow').forEach((row, i) => { const g = n => $(`[name="${n}"]`, row); bq[i] = { ...bq[i], poster: g(`bq${i}_poster`).value, src: g(`bq${i}_src`).value, titre: g(`bq${i}_titre`).value.trim(), lien: g(`bq${i}_lien`).value.trim(), epingle: g(`bq${i}_epingle`).checked, actif: g(`bq${i}_actif`).checked }; }); return bq; };
+    const jourIso = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const heroJour = j => {
+      const b = bq.filter(v => (v.src || v.poster) && v.actif !== false).slice(0, BQ_MAX);
+      const d = Math.round((Date.UTC(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10)) - Date.UTC(2026, 11, 14)) / 864e5), mod = (a, n) => ((a % n) + n) % n;
+      const fixes = b.filter(v => v.epingle).slice(0, 3), autres = b.filter(v => !fixes.includes(v)), k = Math.min(3 - fixes.length, autres.length);
+      const L = [...fixes, ...Array.from({ length: k }, (_, i) => autres[mod(d + i, autres.length)])];
+      if (L.length < 3) return L; const base = [L[1], L[0], L[2]]; return [0, 1, 2].map(p => base[mod(p - d, 3)]);
+    };
+    const drawJours = () => {
+      const jours = Array.from({ length: 7 }, (_, i) => jourIso(Date.now() + i * 864e5));
+      $('#bq-jours').innerHTML = jours.map((j, i) => `<div class="bqj"><b>${i ? new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Aujourd’hui'}</b><div class="bqj-3">${heroJour(j).map(v => `<span title="${esc(v.titre || '')}"><img src="${esc(v.poster || '')}" alt=""><small>${esc(v.titre || '')}</small></span>`).join('')}</div><a class="sm" href="/?jour=${j}" target="_blank" rel="noopener">👁 Voir l’accueil de ce jour ↗</a></div>`).join('');
+      const n = bq.length; $('[data-bq-nb]').textContent = `${n} / ${BQ_MAX} dans la banque`; $('[data-addbq]').disabled = n >= BQ_MAX;
+    };
+    const drawBq = () => {
+      $('#bq').innerHTML = bq.map((v, i) => `<div class="vcard bqrow${v.actif === false ? ' off' : ''}" data-i="${i}"><h3>N° ${i + 1}${v.epingle ? ' · 📌 toujours affichée' : ''}</h3>
+        ${photoField(`bq${i}_poster`, v.poster || '', 'Photo')}${photoField(`bq${i}_src`, v.src || '', 'Vidéo (facultatif)')}
+        <label>Titre sur le panneau<input name="bq${i}_titre" value="${esc(v.titre || '')}" placeholder="Buffet antillais"></label>
+        <label>Lien au clic<input name="bq${i}_lien" value="${esc(v.lien || '')}" placeholder="/buffet-antillais"></label>
+        <label class="chk"><input type="checkbox" name="bq${i}_epingle" ${v.epingle ? 'checked' : ''}> 📌 Toujours affichée (change de place chaque jour)</label>
+        <label class="chk"><input type="checkbox" name="bq${i}_actif" ${v.actif !== false ? 'checked' : ''}> Affichée sur le site <small class="muted">(décochez pour la mettre en pause)</small></label>
+        <div class="row bq-act"><button type="button" class="btn ghost sm" data-bu ${i ? '' : 'disabled'}>↑ Monter</button><button type="button" class="btn ghost sm" data-bd ${i < bq.length - 1 ? '' : 'disabled'}>↓ Descendre</button><button type="button" class="btn ghost sm" data-bx>🗑 Retirer de la banque</button></div></div>`).join('') || '<p class="muted sm">La banque est vide : ajoutez au moins 3 photos.</p>';
+      bindPhotos($('#bq')); drawJours();
+    };
+    drawBq();
+    $('#bq').addEventListener('click', e => {
+      const row = e.target.closest('[data-i]'); if (!row) return; const i = +row.dataset.i;
+      if (e.target.closest('[data-bu]')) { lireBq(); [bq[i - 1], bq[i]] = [bq[i], bq[i - 1]]; }
+      else if (e.target.closest('[data-bd]')) { lireBq(); [bq[i + 1], bq[i]] = [bq[i], bq[i + 1]]; }
+      else if (e.target.closest('[data-bx]')) { lireBq(); if (!confirm(`Retirer « ${bq[i].titre || 'cette photo'} » de la banque ? (la photo reste dans la médiathèque)`)) return; bq.splice(i, 1); }
+      else return;
+      drawBq(); $('#dirty').textContent = 'Modifications non enregistrées : cliquez sur Enregistrer';
+    });
+    $('#bq').addEventListener('input', e => { if (e.target.matches('[type=checkbox]')) return; lireBq(); drawJours(); });
+    $('#bq').addEventListener('change', e => { if (!e.target.matches('[type=checkbox]')) return; lireBq(); if (bq.filter(v => v.epingle).length > 3) { e.target.checked = false; lireBq(); toast('3 photos « toujours affichées » au plus.', true); } drawBq(); });
+    $('[data-addbq]').addEventListener('click', () => { lireBq(); if (bq.length >= BQ_MAX) return toast(`La banque est pleine (${BQ_MAX} photos) : retirez-en une d’abord.`, true); bq.push({ poster: '', src: '', titre: '', lien: '', epingle: false, actif: true }); drawBq(); $('#dirty').textContent = 'Modifications non enregistrées : cliquez sur Enregistrer'; const last = $$('#bq .bqrow').pop(); last.scrollIntoView({ block: 'center' }); });
     let sugg = (cache.R.accueil?.suggestions || []).map(x => typeof x === 'string' ? { label: x, lien: '' } : { ...x });
     const lireSugg = () => { $$('#sugg .sgrow').forEach((row, i) => { sugg[i].label = $('[data-l]', row).value.trim(); sugg[i].lien = $('[data-d]', row).value; }); return sugg; };
     const drawSugg = () => {
@@ -9079,7 +9122,7 @@
       const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
       const next = { ...R,
         accueil: { ...(R.accueil || {}), surtitre: f.surtitre, titre: f.titre, sousTitre: f.sousTitre, bandeau: lines(f.bandeau), aideRecherche: f.aideRecherche ?? '', suggestions: lireSugg().filter(x => x.label),
-          videos: [0, 1, 2].map(i => ({ src: f[`v${i}_src`], poster: f[`v${i}_poster`], titre: f[`v${i}_titre`], lien: f[`v${i}_lien`] })).filter(v => v.src),
+          banque: lireBq().filter(v => v.poster || v.src),
           chiffres: [0, 1, 2, 3].map(i => ({ valeur: f[`ch${i}_v`], label: f[`ch${i}_l`] })).filter(c => c.valeur),
           incontournables: [0, 1, 2, 3, 4, 5, 6, 7].map(i => f['inc' + i]).filter(Boolean), photoMaison: f.photoMaison, photoCommande: f.photoCommande },
         horaires: f.horaires, slogan: f.slogan, instagram: f.instagram, mentionPied: f.mentionPied,

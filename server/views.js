@@ -517,14 +517,41 @@ function etapes(c) {
     <div class="etapes-img">${img(c.reglages.accueil?.photoCommande, 'Cliente qui compose sa commande traiteur en ligne depuis son bureau')}</div></section>`;
 }
 
-function home(c) {
+/* Bandeau du haut de l'accueil : banque de 12 photos/vidéos au plus (Jean-Luc, 2026-12-11), Back-office › Photos & textes.
+   Chaque jour (heure de Paris) les 3 panneaux changent :
+   - les entrées « toujours affichées » (📌, 3 au plus) sont là tous les jours ; les autres places prennent la banque à tour de rôle,
+     une nouvelle photo par jour ;
+   - puis les positions tournent : la 1re entrée (les 3 serveurs) est au milieu le lundi 14/12/2026, à droite le lendemain,
+     à gauche le surlendemain, puis de nouveau au milieu, etc. (cycle de 3 jours).
+   ?jour=AAAA-MM-JJ sur l'accueil montre un autre jour (aperçu du back-office). */
+const JOUR0_HERO = Date.UTC(2026, 11, 14);
+const jourParis = d => new Date(d || Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+function banqueAccueil(A) {
+  const b = Array.isArray(A?.banque) && A.banque.length ? A.banque : (A?.videos || []);
+  return b.filter(v => v && (v.src || v.poster) && v.actif !== false).slice(0, 12);
+}
+function heroDuJour(A, jour) {
+  const b = banqueAccueil(A);
+  const j = /^\d{4}-\d{2}-\d{2}$/.test(jour || '') ? jour : jourParis();
+  const d = Math.round((Date.UTC(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10)) - JOUR0_HERO) / 864e5);
+  const mod = (a, n) => ((a % n) + n) % n;
+  const fixes = b.filter(v => v.epingle).slice(0, 3);
+  const autres = b.filter(v => !fixes.includes(v));
+  const k = Math.min(3 - fixes.length, autres.length);
+  const L = [...fixes, ...Array.from({ length: k }, (_, i) => autres[mod(d + i, autres.length)])];
+  if (L.length < 3) return L;
+  const base = [L[1], L[0], L[2]];
+  return [0, 1, 2].map(p => base[mod(p - d, 3)]);
+}
+
+function home(c, req) {
   const R = c.reglages, A = R.accueil || {};
-  const vids = (A.videos || []).slice(0, 3);
+  const vids = heroDuJour(A, req?.query?.jour);
   const inc = (A.incontournables || []).map(s => c.bySlug.get(s)).filter(p => p && p.statut !== 'masque');
   const body = `
 <section class="hero" data-hero>
   <div class="hero-v">${vids.map((v, i) => `<a class="hero-p${i === 1 ? ' mid' : ''}" href="${esc(v.lien || '#')}" data-hero-panel="${i}">
-      <video muted loop playsinline preload="${i === 1 ? 'auto' : 'metadata'}" poster="${esc(v.poster)}" data-src="${esc(v.src)}" aria-hidden="true"></video>
+      ${v.src ? `<video muted loop playsinline preload="${i === 1 ? 'auto' : 'metadata'}" poster="${esc(v.poster || '')}" data-src="${esc(v.src)}" aria-hidden="true"></video>` : `<img src="${esc(v.poster)}" alt="${esc(v.titre || '')}"${i === 1 ? ' fetchpriority="high"' : ''}>`}
       <span class="hero-lab">${icon.play}${esc(v.titre || '')}</span></a>`).join('')}</div>
   <div class="hero-shade"></div>
   <div class="hero-c wrap">
@@ -2818,4 +2845,4 @@ module.exports = {
   pagePlateaux,
   apercuProduit,
   sousPhotoHtml,
-  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL };
+  sectionsRub, plateau3dHtml, LANDINGS, pageLanding, universListe, RANGEMENTS, pageSpecialites, specialite, sousVisibles, layout, home, boutique, produit, lieux, filtrerLieux, lieu, selection, texte, maison, livraison, commander, temoignages, contact, entreprises, anniversaire, AGES_ANNIV, EVTS_ENT, PAIEMENTS_ENT, legal, erreur, espaceConnexion, espaceMotDePasse, espace, devisPage, lieuxDuDevis, facturePage, textToHtml, V, BANDEAUX_DEFAUT, VIDEOS_ACCUEIL, heroDuJour, banqueAccueil, jourParis };

@@ -5383,3 +5383,17 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .rp-hh2 { grid-column: 1; font-size: .9rem; }
 }
 .rp-cours .rp-hr { border-color: color-mix(in srgb, var(--vert) 35%, var(--ligne)); background: color-mix(in srgb, var(--vert) 7%, var(--carte)); }
+/* Banque d'images du haut de l'accueil (2026-12-11) */
+.bq-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
+.bqrow .pf { margin-bottom: 8px; }
+.bqrow.off { opacity: .55; }
+.bq-act { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bq-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.bqj { background: var(--doux); border-radius: 10px; padding: 10px; display: grid; gap: 6px; }
+.bqj b { text-transform: capitalize; }
+.bqj-3 { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 3px; }
+.bqj-3 span { display: grid; gap: 2px; }
+.bqj-3 img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; background: #ddd; }
+.bqj-3 small { font-size: .65rem; line-height: 1.1; color: #555; }
+.bqrow .pf-img { aspect-ratio: 4 / 5; }
+.bqrow .pf + .pf .pf-img { aspect-ratio: 16 / 9; }
