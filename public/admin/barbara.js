@@ -494,7 +494,7 @@
         + (r.convenu.length ? '<h4>Convenu avec le client</h4><ul>' + r.convenu.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
         + (r.aFaire.length ? '<h4>À faire</h4><ul>' + r.aFaire.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
         + '<p class="bb-fait">' + (r.note ? '✓ Compte rendu et conversation complète notés sur la fiche de ' + esc(r.client.nom) + '.' : 'Pas de fiche client choisie : le compte rendu n’est noté sur aucune fiche.') + '</p>'
-        + '<div class="bb-ec-act">' + (r.client ? '<a class="bb-lnk" href="#/clients/' + esc(r.client.id) + '" data-ec-fiche>👤 Ouvrir la fiche</a>' : '') + (EC.devis === 'ok' ? '<span class="bb-fait">✓ Devis préparé</span>' : '<button type="button" class="bb-oui" data-ec-devis' + (EC.devis === 'envoi' ? ' disabled' : '') + '>' + (EC.devis === 'envoi' ? 'Je prépare le devis…' : '📄 ' + (r.devis.utile ? 'Préparer le devis en brouillon' : 'Préparer quand même un devis')) + '</button>') + '</div>'
+        + '<div class="bb-ec-act">' + (r.client ? '<a class="bb-lnk" href="#/clients/' + esc(r.client.id) + '" data-ec-fiche>👤 Ouvrir la fiche</a>' : '') + '<a class="bb-lnk" href="#/appels-ecoutes" data-ec-fiche>🎧 Rangé dans Appels écoutés</a>' + (EC.devis === 'ok' ? '<span class="bb-fait">✓ Devis préparé</span>' : '<button type="button" class="bb-oui" data-ec-devis' + (EC.devis === 'envoi' ? ' disabled' : '') + '>' + (EC.devis === 'envoi' ? 'Je prépare le devis…' : '📄 ' + (r.devis.utile ? 'Préparer le devis en brouillon' : 'Préparer quand même un devis')) + '</button>') + '</div>'
         + (EC.devisErr ? '<p class="bb-ec-err">' + esc(EC.devisErr) + '</p>' : '') + '<p class="bb-mini">Le devis reste un brouillon : vous le vérifiez puis vous l’envoyez vous-même.</p>';
     }
     o.innerHTML = h + '</div>';
@@ -648,6 +648,6 @@
   setInterval(rappelsTaches, 60000);
   /* un geste a-t-il déjà eu lieu sur la page ? (sinon le navigateur, l'iPhone surtout, coupe la voix) */
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { B.geste = true; }, { capture: true, passive: true }); });
-  window.MGBarbara = { ecouter: function (id, nom) { ecOuvrir(id, nom); }, ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
+  window.MGBarbara = { devis: function (p) { return preparerDevis(p); }, ecouter: function (id, nom) { ecOuvrir(id, nom); }, ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();

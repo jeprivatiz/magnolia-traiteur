@@ -5747,3 +5747,15 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .ag-pop .ag-modf .g2 { grid-template-columns: 1fr; }
 }
 .bb-temps { display: block; margin-top: 4px; font-size: .72rem; color: #8a7d64; }
+/* 🎧 Appels écoutés */
+.ae-c .ae-h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.ae-c .ae-h small { color: #7a6a4f; }
+.ae-c .ae-cl { margin: .4em 0; }
+.ae-c .ae-r { font-size: 1.02rem; line-height: 1.5; }
+.ae-c h4 { margin: .8em 0 .2em; font-size: .92rem; }
+.ae-c ul { margin: 0 0 0 1.1em; padding: 0; }
+.ae-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.ae-conv { margin-top: 10px; max-height: 420px; overflow: auto; background: #faf6ec; border-radius: 10px; padding: 10px 12px; }
+.ae-conv p { margin: 0 0 6px; } .ae-conv small { color: #8a7d64; margin-right: 6px; }
+.ae-rel { margin: 8px 0; } .ae-rel input { width: 100%; } .ae-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+@media (prefers-color-scheme: dark) { .ae-conv { background: #2a2620; } }

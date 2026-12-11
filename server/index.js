@@ -2462,16 +2462,11 @@ async function createApp(opts = {}) {
   }));
   /* « Barbara en écoute » (Jean-Luc, 2026-12-11) : appel client en haut-parleur, transcrit par le micro du back-office ;
      à la fin : résumé, ce qui est convenu, à faire, et de quoi préparer un devis brouillon. Le tout noté sur la fiche du client. */
-  A.post('/barbara/appel', sameSite, require('express').json({ limit: '400kb' }), wrap(async (req, res) => {
-    const b = req.body || {};
-    const lignes = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ t: s(l?.t, 8), texte: s(l?.texte, 2000) })).filter(l => l.texte).slice(0, 3000);
-    if (!lignes.length) return res.status(400).json({ error: 'Je n’ai rien entendu pendant cet appel.' });
-    const c0 = b.clientId ? await store.get('clients/' + s(b.clientId, 80)) : null, c = c0 && { ...c0, id: s(b.clientId, 80) };
-    const texteAppel = lignes.map(l => (l.t ? '[' + l.t + '] ' : '') + l.texte).join('\n').slice(0, 120000);
-    const duree = Math.max(0, Math.min(600, Math.round(Number(b.minutes) || 0)));
+  /* résumé IA d'un appel écouté (aussi « Refaire le résumé » de l'écran Appels écoutés) */
+  async function resumerAppel(texteAppel, par, c) {
     let r = null;
     if (ia.actif) {
-      const prompt = `Tu es Barbara, l'assistante commerciale de Magnolia Traiteur (traiteur événementiel). Voici la transcription automatique d'un appel téléphonique entre ${req.ctx.name || 'un commercial'} (Magnolia) et ${c ? 'le client ' + (c.nom || '') + (c.societe ? ' (' + c.societe + ')' : '') : 'un client'}. Une seule voix est transcrite à la suite : devine qui parle d'après le sens. La transcription peut contenir des fautes de reconnaissance : corrige-les d'après le contexte.
+      const prompt = `Tu es Barbara, l'assistante commerciale de Magnolia Traiteur (traiteur événementiel). Voici la transcription automatique d'un appel téléphonique entre ${par || 'un commercial'} (Magnolia) et ${c ? 'le client ' + (c.nom || '') + (c.societe ? ' (' + c.societe + ')' : '') : 'un client'}. Une seule voix est transcrite à la suite : devine qui parle d'après le sens. La transcription peut contenir des fautes de reconnaissance : corrige-les d'après le contexte.
 Réponds UNIQUEMENT en JSON :
 {"resume":"3 à 5 phrases courtes","convenu":["ce qui a été décidé ou accepté par le client"],"aFaire":["actions à faire par Magnolia, avec la date si elle est dite"],"devis":{"utile":true ou false (true seulement si le client attend une proposition ou un devis),"consignes":"tout ce qu'il faut pour le devis : type d'événement, date AAAA-MM-JJ, nombre d'invités, lieu ou ville, horaires, prestations voulues avec quantités, régimes, budget"},"client":{"prenom":"","nom":"","societe":"","email":"","tel":"","ville":""} (seulement ce qui est DIT dans l'appel)}
 N'invente rien.
@@ -2481,7 +2476,17 @@ ${texteAppel}`;
       try { r = IA.json(await ia.demander(prompt, { effort: 'low', maxTokens: 6000, usage: 'Barbara : appel écouté' })); } catch (e) { log.error?.('[barbara appel]', e.message); }
     }
     const L = v => (Array.isArray(v) ? v : []).map(x => s(x, 400)).filter(Boolean).slice(0, 15);
-    const res0 = r ? { resume: s(r.resume, 1500), convenu: L(r.convenu), aFaire: L(r.aFaire), devis: { utile: !!r.devis?.utile, consignes: s(r.devis?.consignes, 3000) }, clientLu: Object.fromEntries(['prenom', 'nom', 'societe', 'email', 'tel', 'ville'].map(k => [k, s(r.client?.[k], 120)]).filter(([, v]) => v)) } : { resume: '', convenu: [], aFaire: [], devis: { utile: false, consignes: '' }, clientLu: {} };
+    return r ? { resume: s(r.resume, 1500), convenu: L(r.convenu), aFaire: L(r.aFaire), devis: { utile: !!r.devis?.utile, consignes: s(r.devis?.consignes, 3000) }, clientLu: Object.fromEntries(['prenom', 'nom', 'societe', 'email', 'tel', 'ville'].map(k => [k, s(r.client?.[k], 120)]).filter(([, v]) => v)) } : null;
+  }
+  A.post('/barbara/appel', sameSite, require('express').json({ limit: '400kb' }), wrap(async (req, res) => {
+    const b = req.body || {};
+    const lignes = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ t: s(l?.t, 8), texte: s(l?.texte, 2000) })).filter(l => l.texte).slice(0, 3000);
+    if (!lignes.length) return res.status(400).json({ error: 'Je n’ai rien entendu pendant cet appel.' });
+    const c0 = b.clientId ? await store.get('clients/' + s(b.clientId, 80)) : null, c = c0 && { ...c0, id: s(b.clientId, 80) };
+    const texteAppel = lignes.map(l => (l.t ? '[' + l.t + '] ' : '') + l.texte).join('\n').slice(0, 120000);
+    const duree = Math.max(0, Math.min(600, Math.round(Number(b.minutes) || 0)));
+    const r = await resumerAppel(texteAppel, req.ctx.name, c);
+    const res0 = r || { resume: '', convenu: [], aFaire: [], devis: { utile: false, consignes: '' }, clientLu: {} };
     const note = [duree ? `🎧 Appel de ${duree} min` : '🎧 Appel', res0.resume, res0.convenu.length ? 'Convenu : ' + res0.convenu.join(' ; ') : '', res0.aFaire.length ? 'À faire : ' + res0.aFaire.join(' ; ') : '', !r ? '(Résumé impossible : l’IA n’a pas répondu. La conversation complète est gardée.)' : ''].filter(Boolean).join('\n');
     const id = rid(8), now = new Date().toISOString();
     await store.set('_barbaraAppels/' + id, { id, uid: req.ctx.uid, par: req.ctx.name || '', clientId: c?.id || '', at: now, minutes: duree, lignes, ...res0 });
@@ -2491,6 +2496,40 @@ ${texteAppel}`;
     }
     audit(req.ctx, 'Barbara : appel écouté', c ? 'clients/' + c.id : '_barbaraAppels/' + id, (c?.nom || '') + ' ' + lignes.length + ' phrases');
     res.json({ ok: true, id, note: !!c, client: c ? { id: c.id, nom: c.nom || '' } : null, ...res0 });
+  }));
+  /* 🎧 Appels écoutés (Jean-Luc 2026-12-11 : « je ne trouve pas la conversation ») : les siens ; l'administrateur voit tout */
+  const appelVisible = (req, a) => a && (a.uid === req.ctx.uid || req.ctx.droits?.admin);
+  A.get('/barbara/appels', wrap(async (req, res) => {
+    const l = (await store.list('_barbaraAppels')).map(d => d.data).filter(a => appelVisible(req, a)).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 100);
+    const noms = {};
+    for (const a of l) if (a.clientId && !(a.clientId in noms)) noms[a.clientId] = (await store.get('clients/' + a.clientId))?.nom || '';
+    res.set('Cache-Control', 'no-store').json({ appels: l.map(a => ({ id: a.id, at: a.at, minutes: a.minutes || 0, par: a.par || '', moi: a.uid === req.ctx.uid, clientId: a.clientId || '', clientNom: noms[a.clientId] || '', resume: a.resume || '', convenu: a.convenu || [], aFaire: a.aFaire || [], devis: a.devis || { utile: false, consignes: '' }, clientLu: a.clientLu || {}, phrases: (a.lignes || []).length, devisId: a.devisId || '' })) });
+  }));
+  A.get('/barbara/appels/:id', wrap(async (req, res) => {
+    const a = await store.get('_barbaraAppels/' + s(req.params.id, 40));
+    if (!appelVisible(req, a)) return res.status(404).json({ error: 'Appel introuvable.' });
+    res.set('Cache-Control', 'no-store').json({ id: a.id, lignes: a.lignes || [] });
+  }));
+  A.post('/barbara/appels/:id/resumer', sameSite, json, wrap(async (req, res) => {
+    const a = await store.get('_barbaraAppels/' + s(req.params.id, 40));
+    if (!appelVisible(req, a)) return res.status(404).json({ error: 'Appel introuvable.' });
+    const c0 = a.clientId ? await store.get('clients/' + a.clientId) : null;
+    const r = await resumerAppel((a.lignes || []).map(l => (l.t ? '[' + l.t + '] ' : '') + l.texte).join('\n').slice(0, 120000), a.par, c0);
+    if (!r) return res.status(503).json({ error: 'L’IA n’a pas répondu. Réessayez dans un instant.' });
+    await store.set('_barbaraAppels/' + a.id, { ...a, ...r, resumeLe: new Date().toISOString() });
+    res.json({ ok: true, ...r });
+  }));
+  /* relier un appel écouté à une fiche client (après coup) : la note et la conversation vont dans l'historique */
+  A.post('/barbara/appels/:id/client', sameSite, json, wrap(async (req, res) => {
+    const a = await store.get('_barbaraAppels/' + s(req.params.id, 40));
+    if (!appelVisible(req, a)) return res.status(404).json({ error: 'Appel introuvable.' });
+    const cid = s(req.body?.clientId, 80), c0 = await store.get('clients/' + cid);
+    if (!c0) return res.status(404).json({ error: 'Client introuvable.' });
+    const now = new Date().toISOString(), texteAppel = (a.lignes || []).map(l => (l.t ? '[' + l.t + '] ' : '') + l.texte).join('\n');
+    const note = [a.minutes ? `🎧 Appel de ${a.minutes} min` : '🎧 Appel', a.resume, (a.convenu || []).length ? 'Convenu : ' + a.convenu.join(' ; ') : '', (a.aFaire || []).length ? 'À faire : ' + a.aFaire.join(' ; ') : ''].filter(Boolean).join('\n');
+    if (!(c0.journal || []).some(j => j.ecoute === a.id)) await store.set('clients/' + cid, { ...c0, derniereActivite: now, journal: [...(c0.journal || []), { id: rid(6), at: now, type: 'appel', ecoute: a.id, texte: note, transcription: texteAppel.slice(0, 60000), par: a.par || req.ctx.name || '' }] });
+    await store.set('_barbaraAppels/' + a.id, { ...a, clientId: cid });
+    res.json({ ok: true, client: { id: cid, nom: c0.nom || '' } });
   }));
   A.post('/barbara', sameSite, json, wrap(async (req, res) => {
     try {
