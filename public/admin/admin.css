@@ -5691,3 +5691,23 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .agi-f details { margin: 6px 0 10px; }
 .agi-f .list { max-height: 320px; overflow: auto; }
 .agi-f .row { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Planning des prestations (#/planning) */
+.ag-vues { flex-wrap: wrap; gap: 10px; }
+.ag-vues select { padding: 6px 10px; border-radius: 8px; border: 1px solid #c9bd9b; background: #fffdf6; }
+.ag-seg { display: inline-flex; gap: 6px; }
+.pl-moteur .pl-crit { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.pl-moteur .pl-crit label { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.cal-e.st-pl-prestation { --c: #1d3b2f; background: light-dark(#e6efe9, #1d2a24); }
+.cal-e.st-pl-livraison { --c: #b8862b; background: light-dark(#f8eedb, #2e271a); }
+.cal-e.st-pl-retrait { --c: #2b5d95; background: light-dark(#e3eefb, #1c2633); }
+.cal-e.st-pl-tache { --c: #8a8a8a; background: light-dark(#f0efec, #262626); }
+.ag-liste table { width: 100%; border-collapse: collapse; }
+.ag-liste th, .ag-liste td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #e6dcc3; }
+.ag-liste th { background: #f3ecdb; font-size: .8rem; }
+.ag-liste .nw { white-space: nowrap; }
+.ag-liste .ag-det { white-space: pre-line; color: #555; margin-top: 4px; }
+.ag-liste tr.pl-prestation td:first-child { border-left: 4px solid #1d3b2f; }
+.ag-liste tr.pl-livraison td:first-child { border-left: 4px solid #b8862b; }
+.ag-liste tr.pl-retrait td:first-child { border-left: 4px solid #2b5d95; }
+.ag-liste tr.pl-tache td:first-child { border-left: 4px solid #bbb; }
+@media (max-width: 700px) { .ag-liste th:nth-child(3), .ag-liste td:nth-child(3) { display: none; } .ag-liste td { padding: 6px; } }
