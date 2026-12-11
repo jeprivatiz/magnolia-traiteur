@@ -5759,3 +5759,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ae-conv p { margin: 0 0 6px; } .ae-conv small { color: #8a7d64; margin-right: 6px; }
 .ae-rel { margin: 8px 0; } .ae-rel input { width: 100%; } .ae-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 @media (prefers-color-scheme: dark) { .ae-conv { background: #2a2620; } }
+.bb-ec .bb-ec-dv { font-weight: 600; }

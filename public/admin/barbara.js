@@ -493,9 +493,10 @@
       else h += (r.resume ? '<h4>Résumé</h4><p>' + esc(r.resume) + '</p>' : '<p class="bb-mini">L’IA n’a pas pu faire le résumé ; la conversation est gardée.</p>')
         + (r.convenu.length ? '<h4>Convenu avec le client</h4><ul>' + r.convenu.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
         + (r.aFaire.length ? '<h4>À faire</h4><ul>' + r.aFaire.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
-        + '<p class="bb-fait">' + (r.note ? '✓ Compte rendu et conversation complète notés sur la fiche de ' + esc(r.client.nom) + '.' : 'Pas de fiche client choisie : le compte rendu n’est noté sur aucune fiche.') + '</p>'
-        + '<div class="bb-ec-act">' + (r.client ? '<a class="bb-lnk" href="#/clients/' + esc(r.client.id) + '" data-ec-fiche>👤 Ouvrir la fiche</a>' : '') + '<a class="bb-lnk" href="#/appels-ecoutes" data-ec-fiche>🎧 Rangé dans Appels écoutés</a>' + (EC.devis === 'ok' ? '<span class="bb-fait">✓ Devis préparé</span>' : '<button type="button" class="bb-oui" data-ec-devis' + (EC.devis === 'envoi' ? ' disabled' : '') + '>' + (EC.devis === 'envoi' ? 'Je prépare le devis…' : '📄 ' + (r.devis.utile ? 'Préparer le devis en brouillon' : 'Préparer quand même un devis')) + '</button>') + '</div>'
-        + (EC.devisErr ? '<p class="bb-ec-err">' + esc(EC.devisErr) + '</p>' : '') + '<p class="bb-mini">Le devis reste un brouillon : vous le vérifiez puis vous l’envoyez vous-même.</p>';
+        + '<p class="bb-fait">' + (r.client ? '✓ Compte rendu et conversation complète notés sur la fiche de ' + esc(r.client.nom) + ', et rangés dans 🎧 Appels écoutés.' : '✓ Compte rendu et conversation gardés dans 🎧 Appels écoutés (menu du back-office). Vous pouvez aussi les mettre sur une fiche client :') + '</p>'
+        + (r.client ? '' : '<label class="bb-ec-l">🔗 Relier à une fiche client<input data-ec-q placeholder="Nom, société ou téléphone du client" value="' + esc(EC.q || '') + '" autocomplete="off"></label>' + (EC.relErr ? '<p class="bb-ec-err">' + esc(EC.relErr) + '</p>' : ''))
+        + '<div class="bb-ec-act"><button type="button" class="bb-oui" data-ec-garder>✓ Garder la note</button>' + (r.client ? '<a class="bb-lnk" href="#/clients/' + esc(r.client.id) + '" data-ec-fiche>👤 Ouvrir la fiche</a>' : '') + '<a class="bb-lnk" href="#/appels-ecoutes" data-ec-fiche>🎧 Voir dans Appels écoutés</a>' + (EC.devis === 'ok' ? '<span class="bb-fait">✓ Devis préparé</span>' : '<button type="button" class="bb-lnk bb-ec-dv" data-ec-devis' + (EC.devis === 'envoi' ? ' disabled' : '') + '>' + (EC.devis === 'envoi' ? 'Je prépare le devis…' : '📄 ' + (r.devis.utile ? 'Préparer le devis en brouillon' : 'Préparer quand même un devis')) + '</button>') + '</div>'
+        + (EC.devisErr ? '<p class="bb-ec-err">' + esc(EC.devisErr) + '</p>' : '') + '<p class="bb-mini">Le devis est facultatif ; s’il est préparé, il reste un brouillon : vous le vérifiez puis vous l’envoyez vous-même.</p>';
     }
     o.innerHTML = h + '</div>';
     var fil = $('[data-ec-fil]', o); if (fil) fil.scrollTop = fil.scrollHeight;
@@ -505,6 +506,13 @@
       var t = e.target.closest('button, a'); if (!t) return;
       if (t.matches('[data-ec-fermer]')) return ecFermer();
       if (t.matches('[data-ec-autre]')) { EC.clientId = ''; EC.client = ''; return ecDessiner(); }
+      if (t.matches('[data-ec-cli]') && EC.etape === 'fin' && EC.r && EC.r.id && !EC.r.client) {
+        var cf = EC.res[+t.dataset.ecCli]; EC.relErr = '';
+        return api(API + '/barbara/appels/' + encodeURIComponent(EC.r.id) + '/client', { method: 'POST', body: { clientId: cf.id } })
+          .then(function (x) { if (!EC) return; EC.r.client = x.client; EC.r.note = true; EC.res = []; EC.q = ''; ecDessiner(); })
+          .catch(function (er) { if (!EC) return; EC.relErr = er.message || 'Je n’ai pas pu relier la fiche.'; ecDessiner(); });
+      }
+      if (t.matches('[data-ec-garder]')) { var clg = EC && EC.r && EC.r.client; ecFermer(); B.msgs.push({ role: 'assistant', texte: 'C’est gardé : le compte rendu et la conversation sont dans Appels écoutés' + (clg ? ' et sur la fiche de ' + clg.nom : '') + '.' }); sauver(); if (B.ouvert) redessiner(); return; }
       if (t.matches('[data-ec-cli]')) { var c = EC.res[+t.dataset.ecCli]; EC.clientId = c.id; EC.client = c.nom; EC.res = []; return ecDessiner(); }
       if (t.matches('[data-ec-oublier]')) { EC.vieux = null; try { localStorage.removeItem(CLE + '_ecoute'); } catch (er) { /* */ } return ecDessiner(); }
       if (t.matches('[data-ec-reprendre]')) { var v = EC.vieux; EC.clientId = v.clientId || ''; EC.client = v.client || ''; EC.lignes = v.lignes; EC.debut = v.debut || Date.now(); EC.vieux = null; return ecDemarrer(true); }
