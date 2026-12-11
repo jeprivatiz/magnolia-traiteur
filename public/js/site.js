@@ -221,7 +221,10 @@
     const vids = panels.map(p => $('video', p));
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const load = v => { if (!v.src && v.dataset.src) v.src = v.dataset.src; };
-    const play = v => { load(v); const p = v.play(); if (p) p.catch(() => {}); };
+    /* vitesse (2026-12-11) : les vidéos du haut ne se chargent qu'une fois la page affichée ; d'ici là, leur photo */
+    let charge = document.readyState === 'complete';
+    if (!charge) addEventListener('load', () => setTimeout(() => { charge = true; if (!reduce) { if (mobile()) show(cur); else vids.forEach(play); } }, 300), { once: true });
+    const play = v => { if (!charge) return; load(v); const p = v.play(); if (p) p.catch(() => {}); };
     const mobile = () => matchMedia('(max-width: 760px)').matches;
     let cur = 1, timer;
     const show = i => {
@@ -657,10 +660,15 @@
      décalées les unes des autres ; pause hors écran et onglet caché ; rien si animations réduites ---------- */
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const D = $$('[data-diapo]'), vis = new Set(D);
-    if ('IntersectionObserver' in window) { vis.clear(); const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? vis.add(e.target) : vis.delete(e.target)), { rootMargin: '100px' }); D.forEach(d => io.observe(d)); }
+    /* vitesse (2026-12-11) : les photos suivantes d'une vignette ne se chargent qu'à son approche (avant : toutes dès l'ouverture de la page) */
+    const suivantes = d => { if (d._eager) return; d._eager = 1; $$('img', d).slice(1).forEach(im => { im.loading = 'eager'; }); };
+    if ('IntersectionObserver' in window) {
+      vis.clear();
+      const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? vis.add(e.target) : vis.delete(e.target)), { rootMargin: '100px' }); D.forEach(d => io.observe(d));
+      const pres = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { suivantes(e.target); pres.unobserve(e.target); } }), { rootMargin: '600px 0px' }); D.forEach(d => pres.observe(d));
+    } else D.forEach(suivantes);
     D.forEach((d, n) => {
       const ims = $$('img', d); let k = 0;
-      ims.slice(1).forEach(im => { im.loading = 'eager'; });
       setTimeout(() => setInterval(() => {
         if (!vis.has(d) || document.hidden) return;
         const suiv = ims[(k + 1) % ims.length];
@@ -1675,7 +1683,8 @@ function bandeauCookies(perso = false) {
 (function cookies() {
   const c = lireAccord();
   if (c) appliquerAccord(c);
-  else if (!/^\/cookies\b/.test(location.pathname)) setTimeout(() => bandeauCookies(), 600);
+  /* vitesse (2026-12-11) : affiché tout de suite (avant : +0,6 s), sinon il devenait l'« image principale » tardive de Google sur la boutique */
+  else if (!/^\/cookies\b/.test(location.pathname)) bandeauCookies();
   else bandeauCookies();
   document.addEventListener('click', e => {
     if (e.target.closest('[data-cookies]')) { e.preventDefault(); bandeauCookies(true); return; }
@@ -2132,4 +2141,34 @@ document.querySelector('.lsearch')?.addEventListener('submit', e => {
   const maj = () => b.classList.toggle('on', haut && !form);
   new IntersectionObserver(e => { haut = !e[0].isIntersecting && e[0].boundingClientRect.top < 0; maj(); }).observe(cta);
   if (f) new IntersectionObserver(e => { form = e[0].isIntersecting; maj(); }).observe(f);
+})();
+
+/* Vitesse sur téléphone (Jean-Luc 2026-12-11) : voir accelerer() dans server/views.js.
+   - video[data-tard] (bandeaux) : la photo est là tout de suite, le fichier vidéo n'est demandé qu'après le chargement de la page ;
+   - video[data-poster] : photo des vignettes chargée à l'approche, photo des fonds et des panneaux de l'accueil après le chargement. */
+(() => {
+  const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const posters = [...document.querySelectorAll('video[data-poster]')];
+  const pose = v => { if (v.dataset.poster) { v.poster = v.dataset.poster; delete v.dataset.poster; } };
+  const proches = posters.filter(v => v.hasAttribute('data-vignette'));
+  if (proches.length) {
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { pose(e.target); io.unobserve(e.target); } }), { rootMargin: '400px 0px' });
+      proches.forEach(v => io.observe(v));
+    } else proches.forEach(pose);
+  }
+  const apres = () => {
+    posters.filter(v => !v.hasAttribute('data-vignette')).forEach(pose);
+    if (reduit) return;
+    document.querySelectorAll('video[data-tard]').forEach(v => {
+      let a = false;
+      v.querySelectorAll('source[data-src]').forEach(s => { s.src = s.dataset.src; s.removeAttribute('data-src'); a = true; });
+      if (v.dataset.src) { v.src = v.dataset.src; v.removeAttribute('data-src'); a = true; }
+      if (!a) return;
+      v.preload = 'auto'; v.load(); v.autoplay = true;
+      const p = v.play(); if (p) p.catch(() => {});
+    });
+  };
+  /* 1 s après le chargement : la photo du bandeau reste la seule « grande image » mesurée par Google */
+  if (document.readyState === 'complete') setTimeout(apres, 1000); else addEventListener('load', () => setTimeout(apres, 1000), { once: true });
 })();

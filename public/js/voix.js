@@ -14,8 +14,9 @@
   var HOMMES = /thomas|nicolas|daniel|henri|paul|jacques|claude|antoine|jean|fred|eddy|reed|rocko|grandpa|male(?!.*female)/i;
   var BONNE = /premium|enhanced|am[ée]lior|natural|neural|online/i;
   function chargerListe() { try { liste = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { liste = []; } }
-  chargerListe();
-  try { window.speechSynthesis && speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', chargerListe); } catch (e) { /* */ }
+  /* vitesse (2026-12-11) : la liste des voix du téléphone est lue après le chargement de la page, pas pendant */
+  var initVoix = function () { chargerListe(); try { window.speechSynthesis && speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', chargerListe); } catch (e) { /* */ } };
+  if (document.readyState === 'complete') setTimeout(initVoix, 500); else addEventListener('load', function () { setTimeout(initVoix, 500); }, { once: true });
   function femme() {
     if (!window.speechSynthesis) return null;
     if (!liste.length) chargerListe();

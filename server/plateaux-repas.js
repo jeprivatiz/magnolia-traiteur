@@ -788,7 +788,7 @@ async function veille150(store) {
 const matinHtml = () => `<aside class="pr-matin" role="note"><p class="pr-matin-t">🕙 Livraison le matin, entre 10 h et 12 h</p><p>Vous choisissez votre créneau à la commande : <b>entre 10 h et 11 h</b>, ou <b>entre 11 h et 12 h</b> (sans rendez-vous). <b>Il est donc préférable d’avoir la possibilité de garder au frais les plateaux jusqu’à votre pause déjeuner.</b> La livraison s’effectue en <b>caisses frigorifiques</b> permettant de garder les plateaux au frais durant les livraisons.</p></aside>`;
 function zoneHtml() {
   const min = (MIN_CMD / 100).toLocaleString('fr-FR') + ' €';
-  return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
+  return `<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css" media="print" onload="this.media='all'">
 <section class="wrap zp" id="zone-de-livraison" data-zp data-zp-min="${MIN_CMD}">
   <div class="zp-txt">
     <p class="eyebrow">Livraison</p>
