@@ -36,7 +36,39 @@ const OUTILS = [
   { name: 'proposer_note', description: 'Prépare une note à ajouter dans l’historique d’un client (compte rendu, rappel). Rien n’est enregistré sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
 ];
 
+/* Suivi client (même règle que l'écran « Opportunités en cours », fonction opportunite de public/admin/admin.js) :
+   une opportunité ouverte passe AU ROUGE quand rien ne s'est passé depuis 48 h après l'envoi du devis (24 h sans devis). */
+const OUVERT = ['demande', 'devis_envoye', 'relance'], DELAI_RELANCE_H = 48;
+function suiviClient(dem, devisDe, totaux, moi) {
+  const ETAPE = { draft: 'devis à envoyer', sent: 'devis envoyé', late: 'EN ROUGE (délai dépassé)', disc: 'en discussion', acc: 'accord du client', ok: 'réservé ou terminé', ko: 'refusé' };
+  const aTraiter = d => !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length));
+  const l = dem.filter(d => d.type !== 'contact' && !aTraiter(d)).map(d => {
+    const dv = devisDe(d.id), main = dv.find(x => x.statut === 'accepte') || dv.find(x => x.statut === 'envoye') || dv[0];
+    const h = d.historique || [], at = st => (h.filter(x => x.statut === st).pop() || {}).at;
+    const envoyeLe = main && main.statut !== 'brouillon' ? main.envoyeLe : at('devis_envoye');
+    const last = [d.createdAt, envoyeLe, ...(main?.relances || []).map(r => r.at), ...(d.relancesNotees || []).map(r => r.at), ...h.map(x => x.at)].filter(Boolean).map(String).sort().pop();
+    const age = last ? (Date.now() - Date.parse(last)) / 36e5 : 0;
+    const late = OUVERT.includes(d.statut) && age >= (envoyeLe ? DELAI_RELANCE_H : 24) && age < 720;
+    const cat = d.statut === 'refuse' ? 'ko' : ['reserve', 'termine'].includes(d.statut) ? 'ok' : d.statut === 'accord' ? 'acc' : d.statut === 'discussion' ? 'disc' : !envoyeLe ? 'draft' : late ? 'late' : 'sent';
+    const com = nomDe(d.commercial) || nomDe(main?.commercial);
+    return { d, cat, late, age, com, main, montant: main ? totaux(main).ttcCents : d.totalEstimeCents };
+  });
+  const compte = f => Object.fromEntries(Object.keys(ETAPE).map(k => [ETAPE[k], l.filter(o => o.cat === k && f(o)).length]));
+  const enAttente = o => ['draft', 'sent', 'late', 'disc', 'acc'].includes(o.cat);
+  const cle = x => net(x).replace(/\s+/g, ' ').trim();
+  const fiche = o => ({ demandeId: o.d.id, clientId: o.d.clientId || '', client: o.d.contact?.nom || '', evenement: [o.d.evenement?.type, o.d.evenement?.date, o.d.evenement?.invites ? o.d.evenement.invites + ' pers.' : ''].filter(Boolean).join(' · '), etape: ETAPE[o.cat], sansNouvellesDepuis: Math.round(o.age) + ' h', montant: euros(o.montant), commercial: o.com || 'non attribué', devis: o.main?.numero || '', devisId: o.main?.id || '' });
+  return {
+    regle: 'Rouge = aucune action depuis 48 h après l’envoi du devis (24 h si le devis n’est pas encore envoyé).',
+    equipe: { enAttente: l.filter(enAttente).length, enRouge: l.filter(o => o.cat === 'late').length, parEtape: compte(() => true) },
+    personneConnectee: moi ? { enAttente: l.filter(o => enAttente(o) && cle(o.com) === cle(moi)).length, enRouge: l.filter(o => o.cat === 'late' && cle(o.com) === cle(moi)).length } : null,
+    opportunitesEnRouge: l.filter(o => o.cat === 'late').sort((a, b) => b.age - a.age).slice(0, 15).map(fiche),
+    devisAEnvoyer: l.filter(o => o.cat === 'draft').slice(0, 10).map(fiche),
+    enDiscussionOuAccord: l.filter(o => o.cat === 'disc' || o.cat === 'acc').slice(0, 10).map(fiche),
+  };
+}
+
 function systeme({ maintenant = new Date(), qui = {}, portrait = '', evoques = [] } = {}) {
+  const prenomDe = n => String(n || '').trim().split(/\s+/)[0] || '';
   const jour = maintenant.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const heure = maintenant.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
   const d = qui.droits || {};
@@ -55,9 +87,9 @@ ON TE PARLE SURTOUT À LA VOIX, et ta réponse est lue à voix haute :
 
 FIABILITÉ ABSOLUE : n’invente jamais un rendez-vous, un montant, un statut, un client ou un état du site. Utilise uniquement tes outils. Si un outil échoue ou si une donnée manque, dis-le simplement et dis ce que tu peux vérifier à la place. Signale les incohérences que tu remarques (ex. événement demain mais devis non signé, rendez-vous qui se chevauchent).
 
-BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara ») en 4 temps courts :
-1. Agenda du jour : appels, visios, prestations, horaires et points de vigilance.
-2. Commercial : nouvelles demandes, clients qui veulent être rappelés, relances urgentes, dossiers chauds ou qui stagnent, chiffre du mois.
+BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou première ouverture de la journée) : commence TOUJOURS par « Bonjour ${prenomDe(qui.nom)}, vous allez bien ? » puis 4 temps courts :
+1. Agenda du jour : d’abord SES rendez-vous (ceux où ${qui.nom || 'la personne'} est indiqué(e) comme commercial, ou sans commercial), puis le reste de l’équipe s’il y en a ; horaires, clients, points de vigilance.
+2. Commercial et CRM, avec les chiffres exacts du Suivi client : nombre d’opportunités en attente, nombre EN ROUGE (délai dépassé) en citant leurs noms, devis à envoyer, nouvelles demandes à traiter, clients qui veulent être rappelés, devis à relancer, dossiers en discussion, chiffre signé du mois.
 3. Site internet : état général, alertes.
 4. Priorités : les 2 ou 3 actions à lancer en premier.
 Puis propose d’approfondir.
@@ -104,12 +136,15 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
         const devisDe = devisDeF(dv);
         const aTraiter = dem.filter(d => d.type !== 'contact' && !d.classee && !d.priseEnCharge && (d.devisAuto?.envoye || (d.statut === 'demande' && !devisDe(d.id).length)));
         aTraiter.forEach(d => vu('demande', d.id, d.contact?.nom || d.ref));
+        const sc = suiviClient(dem, devisDe, totaux, ctx.moi);
+        sc.opportunitesEnRouge.forEach(o => vu('demande', o.demandeId, o.client));
         (s.aRelancer || []).forEach(x => vu('devis', x.id, (x.client || '') + ' ' + (x.numero || '')));
         (s.rdvJour || []).forEach(r => vu('client', r.clientId, r.clientNom));
         return {
           aujourdhui: auj,
           agendaAujourdhuiEt7Jours: ag ? ag.filter(x => x.date >= auj && x.date <= fin && x.type !== 'anniversaire' && !x.fait).slice(0, 30).map(x => ({ date: x.date, heure: x.heure || '', quoi: typeAg(x) + (x.clientNom ? ' avec ' + x.clientNom : ' : ' + (x.titre || '')), detail: str(x.motif || x.detail, 160), etape: STATUT_DEM[x.statut] || '', commercial: (x.commerciaux || []).join(', ') || x.commercial || '', clientId: x.clientId || '', demandeId: x.type === 'evenement' ? x.id : '' })) : 'agenda indisponible',
           rendezVousDuJour: s.rdvJour,
+          suiviClient: sc,
           nouvellesDemandesATraiter: aTraiter.slice(0, 15).map(d => resumeDemande(d, devisDe, totaux)),
           clientsQuiDemandentARappeler: rap.map(r => ({ client: r.nom, clientId: r.clientId, devis: r.numero, devisId: r.devisId, depuis: r.at, tel: r.tel, montant: euros(r.ttcCents), commercial: r.commercial })),
           devisARelancer: (s.aRelancer || []).sort((a, b) => b.montantCents - a.montantCents).slice(0, 12).map(x => ({ ...x, montant: euros(x.montantCents), montantCents: undefined })),
@@ -211,7 +246,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
   async function repondre(req, { historique = [], message = '', evoques = [], briefing = false }) {
     if (!ia.actif) throw Object.assign(new Error('IA'), { code: 'not_granted', texte: 'Barbara a besoin de la clé ANTHROPIC_API_KEY dans Railway.' });
     const get = apiPour(req);
-    const ctx = { get, evoques: (Array.isArray(evoques) ? evoques : []).filter(e => e && e.id && e.nom).slice(-30).map(e => ({ type: str(e.type, 20), id: str(e.id, 80), nom: str(e.nom, 80) })), actions: { propositions: [] } };
+    const ctx = { get, moi: req.ctx.name || '', evoques: (Array.isArray(evoques) ? evoques : []).filter(e => e && e.id && e.nom).slice(-30).map(e => ({ type: str(e.type, 20), id: str(e.id, 80), nom: str(e.nom, 80) })), actions: { propositions: [] } };
     const msgs = [];
     for (const m of (Array.isArray(historique) ? historique : []).slice(-12)) {
       const role = m?.role === 'assistant' ? 'assistant' : 'user', t = str(m?.texte, 4000);

@@ -46,13 +46,11 @@
     b.className = 'bb-bouton' + (B.attente ? ' pense' : '') + (B.reduit ? ' reduit' : '');
     b.innerHTML = portrait() + '<span class="bb-nom">' + (B.reduit ? 'Barbara · revenir' : 'Barbara') + '</span>';
   }
-  /* petite bulle du matin, une fois par jour, sans ouvrir la fenêtre */
+  /* première ouverture de la journée (chaque collaborateur, sur chaque appareil) : Barbara apparaît d'elle-même,
+     salue la personne par son prénom et fait le point de SA journée (Jean-Luc, 2026-12-11) */
   function bonjour() {
     if (B.lu === aujourdhui() || B.ouvert) return;
-    var t = document.createElement('button'); t.type = 'button'; t.className = 'bb-bonjour';
-    t.innerHTML = 'Bonjour ' + esc(prenom()) + ' ! Je vous fais le point du matin ?<span class="bb-x" aria-label="Fermer">✕</span>';
-    document.body.appendChild(t);
-    t.addEventListener('click', function (e) { t.remove(); B.lu = aujourdhui(); sauver(); if (!e.target.closest('.bb-x')) { ouvrir(); envoyer('', { briefing: true }); } });
+    ouvrir(); envoyer('', { briefing: true, auto: true });
   }
 
   function propHtml(p, mi, pi) {
@@ -70,10 +68,14 @@
     return '<div class="bb-prop' + (fini ? ' fini' : '') + '" data-bb-prop="' + k + '"><p class="bb-prop-t">' + tete + '</p>' + corps + pied + '</div>';
   }
   function bulles() {
-    if (!B.msgs.length) return '<div class="bb-accueil">' + portrait('grand') + '<p><b>Bonjour ' + esc(prenom()) + ', je suis Barbara.</b><br>Je connais vos rendez-vous, vos clients, vos demandes, vos devis et l’état du site. Parlez-moi ou écrivez-moi.</p></div>';
+    if (!B.msgs.filter(function (m) { return !m.cache; }).length && B.attente) return '<div class="bb-accueil">' + portrait('grand parle-doux') + '<p><b>Bonjour ' + esc(prenom()) + ' !</b><br><span class="bb-pts"><i></i><i></i><i></i></span> Je prépare le point de votre journée…</p></div>';
+    if (!B.msgs.filter(function (m) { return !m.cache; }).length) return '<div class="bb-accueil">' + portrait('grand') + '<p><b>Bonjour ' + esc(prenom()) + ', je suis Barbara.</b><br>Je connais vos rendez-vous, vos clients, vos demandes, vos devis et l’état du site. Parlez-moi ou écrivez-moi.</p></div>';
     return B.msgs.map(function (m, mi) {
+      if (m.cache) return '';
       if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte) + '</p></div>';
-      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '"><p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + '</div>';
+      if (m.cache) return '';
+      var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + '</div>';
     }).join('') + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
@@ -179,7 +181,7 @@
     if ((!texte && !o.briefing) || B.attente) return;
     taire();
     var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
-    B.msgs.push({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.' });
+    B.msgs.push({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto });
     B.attente = true; redessiner(); sauver();
     api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques } })
       .then(function (r) {
@@ -188,6 +190,14 @@
         var m = { role: 'assistant', texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
         B.msgs.push(m); sauver();
         if (r.ouvrir && r.ouvrir.lien) { location.hash = r.ouvrir.lien; if (matchMedia('(max-width: 640px)').matches && !m.props.length) B.reduit = true; }
+        /* ouverture automatique : le navigateur interdit la voix avant le premier geste → bouton « Écouter » + voix au premier toucher */
+        var geste = B.geste;
+        if (o.auto && !geste) {
+          m.ecouter = true; sauver(); redessiner();
+          var go = function () { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); if (m.ecouter) { m.ecouter = false; sauver(); redessiner(); setTimeout(function () { parler(m.texte); }, 60); } };
+          document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
+          return;
+        }
         redessiner(); parler(m.texte);
       })
       .catch(function (e) { B.attente = false; B.msgs.push({ role: 'assistant', texte: e.message || 'Je n’ai pas pu répondre.', erreur: true }); sauver(); redessiner(); parler(e.message); });
@@ -220,6 +230,7 @@
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-vider]')) { B.msgs = []; B.evoques = []; taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-mic]')) return micro();
+      if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
       if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; return envoyer(x[1], { briefing: !!x[2] }); }
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
       if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
@@ -235,11 +246,13 @@
   function demarrer() {
     fetch('/api/session', { credentials: 'same-origin', headers: { 'x-mg-app': 'admin' } }).then(function (r) { return r.json(); }).then(function (s) {
       if (!s.connecte || s.stockSeul) { if (++essais < 120) setTimeout(demarrer, 5000); return; } /* pas encore connecté : on réessaie après la connexion */
-      B.session = s; charger();
+      B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
       api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
-      bouton(); setTimeout(bonjour, 1500);
+      bouton(); setTimeout(bonjour, 1200);
     }).catch(function () { if (++essais < 120) setTimeout(demarrer, 5000); });
   }
+  /* un geste a-t-il déjà eu lieu sur la page ? (sinon le navigateur, l'iPhone surtout, coupe la voix) */
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { B.geste = true; }, { capture: true, passive: true }); });
   window.MGBarbara = { ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();

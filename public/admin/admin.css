@@ -5492,3 +5492,6 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (prefers-reduced-motion: reduce) { .bb-portrait.parle, .bb-portrait.parle img, .bb-bonjour, .bb-pan { animation: none; } }
 .bb-qui small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .bb-tete { gap: 8px; padding: 10px 8px 10px 10px; } .bb-portrait.moyen { width: 52px; height: 52px; } .bb-ico { width: 34px; height: 34px; } .bb-qui small { font-size: .7rem; } }
+.bb-rejouer { margin: 6px 0 0 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid #e0d3b6; background: transparent; color: #8a6a35; font: 500 .78rem var(--sans); cursor: pointer; }
+.bb-rejouer.fort { display: block; margin: 0 0 8px; padding: 12px 20px; font-size: 1rem; font-weight: 600; background: #b08a4f; color: #fff; border: 0; box-shadow: 0 6px 16px -6px rgba(176, 138, 79, .9); animation: bb-pense 1.6s ease-in-out infinite; }
+.bb-portrait.parle-doux { animation: bb-pense 1.6s ease-in-out infinite; }

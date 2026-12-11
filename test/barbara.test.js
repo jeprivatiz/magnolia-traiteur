@@ -32,6 +32,9 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
     const demain = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     await st.set('demandes/d1', { id: 'd1', ref: 'MG-1', clientId: 'c_dup', statut: 'demande', createdAt: new Date().toISOString(), contact: { nom: 'Martine DUPONT', tel: '0612345678' }, evenement: { type: 'Mariage', date: demain, invites: 80, ville: 'Massy' } });
 
+    const il3j = new Date(Date.now() - 3 * 864e5).toISOString();
+    await st.set('demandes/d2', { id: 'd2', ref: 'MG-2', clientId: 'c_dup', statut: 'devis_envoye', priseEnCharge: il3j, commercial: 'Romain GOUJON', createdAt: il3j, historique: [{ statut: 'demande', at: il3j }], contact: { nom: 'Paul LEROY' }, evenement: { type: 'Anniversaire', date: demain, invites: 30 } });
+    await st.set('devis/v2', { id: 'v2', numero: 'D-2', demandeId: 'd2', clientId: 'c_dup', statut: 'envoye', envoyeLe: il3j, createdAt: il3j, lignes: [{ designation: 'Buffet', qte: 30, puCents: 2000, tva: 10 }] });
     /* 1) briefing : la situation du jour est jointe d'avance ; une seule réponse de l'IA */
     scenario = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '**Bonjour.** Une nouvelle demande : Martine Dupont, mariage de 80 personnes. Je vous ouvre la demande ?' }] });
     const b = await call('/api/admin/barbara', { method: 'POST', body: { briefing: true } });
@@ -40,6 +43,10 @@ test('Barbara : briefing, recherche client, ouverture de fiche, proposition puis
     assert.match(premier, /Situation du jour/);
     assert.match(premier, /Martine DUPONT/, 'la nouvelle demande est dans la situation');
     assert.match(premier, /pageAccueil/, 'état du site joint');
+    const sc = JSON.parse(premier.split('[Situation du jour, lue à l’instant dans le CRM]\n')[1]).suiviClient;
+    assert.equal(sc.equipe.enRouge, 1, 'opportunité au rouge (devis envoyé il y a 3 jours sans nouvelles)');
+    assert.equal(sc.opportunitesEnRouge[0].client, 'Paul LEROY');
+    assert.match(vus[0].system, /vous allez bien/);
     assert.ok(!/\*\*/.test(b.j.texte), 'pas de markdown lu à voix haute');
     assert.match(vus[0].system, /BARBARA/);
     assert.ok(vus[0].tools.some(t => t.name === 'proposer_email'));
