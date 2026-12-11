@@ -116,7 +116,7 @@
       return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
     }).join('') + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
   }
-  var PUCES = [['☀️ Le point du matin', '', true], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
+  var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
   function panneau() {
     if (B.eteinte) return;
     var p = $('#bb-pan');
@@ -442,7 +442,7 @@
       if (t.matches('[data-bb-memo-mic]')) return dicterCarnet(t);
       if (t.matches('[data-bb-memo-ok]')) { finDictee(); var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
-      if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; return envoyer(x[1], { briefing: !!x[2] }); }
+      if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; if (x[3]) { location.hash = x[3]; if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); return; } return envoyer(x[1], { briefing: !!x[2] }); }
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
       if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
       if (t.matches('.bb-lien') && matchMedia('(max-width: 640px)').matches) { B.reduit = true; setTimeout(redessiner, 0); }
@@ -480,7 +480,8 @@
         + (!EC.clientId && EC.res.length ? '<div class="bb-ec-res">' + EC.res.map(function (c, i) { return '<button type="button" data-ec-cli="' + i + '"><b>' + esc(c.nom) + '</b> <small>' + esc([c.societe, c.ville, c.tel].filter(Boolean).join(' · ')) + '</small></button>'; }).join('') + '</div>' : '')
         + '<div class="bb-ec-pre"><b>Avant de commencer</b><ol><li>Prévenez le client : <i>« Je prends des notes avec mon assistante, ça vous convient ? »</i></li><li>Mettez l’appel en <b>haut-parleur</b> et posez le téléphone près de cet écran.</li></ol>'
         + '<p class="bb-mini">L’écoute se fait par le micro de cet appareil (ordinateur, iPad, autre téléphone). Le téléphone qui appelle ne peut pas écouter lui-même : pendant un appel, l’iPhone réserve son micro à l’appel. Le client n’entend rien de Barbara.</p></div>'
-        + '<button type="button" class="bb-oui bb-ec-go" data-ec-go>🎧 Commencer l’écoute</button>';
+        + '<button type="button" class="bb-oui bb-ec-go" data-ec-go>🎧 Commencer l’écoute</button>'
+        + '<p class="bb-ec-anc"><a class="bb-lnk" href="#/appels-ecoutes" data-ec-anciens>🗂 Voir les appels déjà écoutés</a></p>';
     } else if (EC.etape === 'ecoute') {
       h += '<p class="bb-ec-etat ' + esc(EC.etat || '') + '">' + (EC.pause ? '⏸ En pause' : EC.etat === 'entend' ? '🔴 J’écoute… j’entends' : EC.etat === 'ecrit' ? '🔴 J’écoute… j’écris' : EC.etat === 'erreur' ? '⚠️ ' + esc(EC.msg || 'Le micro ne répond pas.') : '🔴 J’écoute') + ' <span data-ec-chrono>' + ecMin(Date.now() - EC.debut) + '</span>' + (EC.client ? ' · ' + esc(EC.client) : '') + '</p>'
         + (EC.msg && EC.etat !== 'erreur' ? '<p class="bb-mini">' + esc(EC.msg) + '</p>' : '')
@@ -521,7 +522,7 @@
       if (t.matches('[data-ec-fin]')) return ecFin();
       if (t.matches('[data-ec-refaire]')) return ecFin();
       if (t.matches('[data-ec-devis]')) return ecDevis();
-      if (t.matches('[data-ec-fiche]')) { setTimeout(ecFermer, 0); }
+      if (t.matches('[data-ec-fiche], [data-ec-anciens]')) { setTimeout(function () { ecFermer(); if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); }, 0); }
     });
     var minuterie;
     o.addEventListener('input', function (e) {
