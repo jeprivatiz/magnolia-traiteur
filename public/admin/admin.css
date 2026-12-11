@@ -5655,3 +5655,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .me-bb { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: .85rem; cursor: pointer; }
 .bb-puces .bb-eteindre { border-color: #d9a59b; color: #9b3b2d; background: #fff6f3; }
 .me-bb.off { color: #9b3b2d; margin: 6px 0; font-size: .82rem; }
+.bb-ico.bb-off { color: #ffb4a6; }
+.bb-ico.bb-off.on { background: #b4412f; color: #fff; border-color: #b4412f; }
+@media (min-width: 641px) { .bb-tete .bb-qui small { display: none; } }
+@media (max-width: 640px) { .bb-tete { gap: 4px; padding: 8px 6px 8px 8px; } .bb-tete .bb-portrait.moyen { width: 42px; height: 42px; flex: none; } .bb-tete .bb-ico { width: 34px; height: 34px; font-size: .85rem; } }
+@media (max-width: 370px) { .bb-tete .bb-ico { width: 30px; height: 30px; font-size: .78rem; } }
