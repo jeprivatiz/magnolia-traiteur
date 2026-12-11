@@ -484,26 +484,31 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
       if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + t; else msgs.push({ role, content: t });
     }
     if (msgs.length && msgs[0].role === 'assistant') msgs.shift();
+    const tDebut = Date.now();
     let q = str(message, 4000) || (briefing ? 'Fais-moi le point du matin.' : '');
     if (!q) throw Object.assign(new Error('vide'), { code: 'bad', texte: 'Dites ou écrivez votre question.' });
-    /* briefing : la situation du jour est jointe d'avance (une seule réponse de l'IA, plus rapide) */
-    if (briefing || !msgs.length) {
-      try { q += '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(await executer('point_du_jour', {}, ctx)); } catch (e) { q += '\n\n[La situation du jour n’a pas pu être lue : ' + e.message + ']'; }
-    }
+    /* vitesse (Jean-Luc 2026-12-11, « 18 secondes ») : la situation du jour (lourde à lire et à faire lire à l'IA) n'est jointe d'avance
+       QUE pour le point du matin ou un bonjour ; pour une question précise, Barbara va chercher seulement ce qu'il faut avec ses outils.
+       Tout ce qui se prépare est lu en même temps. */
+    const veutPoint = briefing || (!msgs.length && /^\W*(bonjour|bonsoir|salut|coucou|hello)\b|\b(point|briefing|brief|programme|r[ée]sum[ée])\b.*\b(jour|matin|journ[ée]e|aujourd)|\bma journ[ée]e\b|\bquoi de neuf\b/i.test(q));
+    const [pointR, memoR, eqR, viteR] = await Promise.all([
+      veutPoint ? executer('point_du_jour', {}, ctx).then(r => ({ r }), e => ({ e })) : null,
+      get('/barbara/memo').catch(() => null), get('/taches/equipe').catch(() => null), get('/barbara/vitesse').catch(() => ({ rapide: true })),
+    ]);
+    if (pointR) q += pointR.e ? '\n\n[La situation du jour n’a pas pu être lue : ' + pointR.e.message + ']' : '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(pointR.r);
     if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
-    const [memoR, eqR] = await Promise.all([get('/barbara/memo').catch(() => null), get('/taches/equipe').catch(() => null)]);
     const memo = memoR?.texte || '', equipe = (eqR?.equipe || []).map(u => u.nom);
     const sys0 = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo, equipe });
     /* vitesse : la partie qui ne change pas (rôle, règles, carnet) est gardée en cache ; l'heure et les dossiers évoqués viennent après */
     const ligneHeure = (sys0.match(/^Nous sommes le .*$/m) || [''])[0];
     const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
-    const rapide = (await get('/barbara/vitesse').catch(() => ({ rapide: true }))).rapide !== false, t0 = Date.now(); let tIa = 0, tOutils = 0;
+    const rapide = viteR?.rapide !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin));
     let texte = '';
     for (let tour = 0; tour < 8; tour++) {
       const t1 = Date.now();
       const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: 'low', maxTokens: 2500, rapide });
-      tIa += Date.now() - t1;
+      tIa += Date.now() - t1; tours++;
       const appels = (r.content || []).filter(b => b.type === 'tool_use');
       texte = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || texte;
       if (!appels.length || r.stop_reason !== 'tool_use') break;
@@ -519,8 +524,9 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console } =
       msgs.push({ role: 'user', content: res });
       if (tour === 7) texte = texte || 'Je n’ai pas réussi à tout vérifier. Pouvez-vous préciser votre question ?';
     }
-    log.info?.(`[barbara] ${Date.now() - t0} ms (IA ${tIa} ms, données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
-    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, ms: Date.now() - t0, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
+    const temps = { total: Date.now() - tDebut, preparation: tPrep, ia: tIa, appelsIa: tours, outils: tOutils, point: !!pointR, rapide };
+    log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
+    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
   }
   return { repondre, OUTILS };
 }

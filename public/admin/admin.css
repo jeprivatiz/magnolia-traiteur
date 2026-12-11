@@ -5746,3 +5746,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .ag-filtres label:last-of-type { grid-column: 1 / -1; }
   .ag-pop .ag-modf .g2 { grid-template-columns: 1fr; }
 }
+.bb-temps { display: block; margin-top: 4px; font-size: .72rem; color: #8a7d64; }

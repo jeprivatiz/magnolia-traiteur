@@ -12,8 +12,8 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
   const { createApp } = require('../server/index');
   const sms = [], mails = [];
   const brevo = { live: false, sendSms: async o => { sms.push(o); return { ok: true }; }, sendEmail: async o => { mails.push(o); return { ok: true }; } };
-  let scenario = null, sysVu = '';
-  const iaChat = async ({ system, messages }) => { sysVu = [].concat(system).map(b => b.text ?? b).join('\n'); return scenario(messages); };
+  let scenario = null, sysVu = '', premier = '';
+  const iaChat = async ({ system, messages }) => { sysVu = [].concat(system).map(b => b.text ?? b).join('\n'); premier = typeof messages[0].content === 'string' ? messages[0].content : ''; return scenario(messages); };
   const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat, brevo, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
   const srv = app.listen(0);
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -69,6 +69,12 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Demande à Hermione…', historique: [{ role: 'user', texte: 'bonjour' }, { role: 'assistant', texte: 'Bonjour.' }] } });
     assert.ok(res.erreur && res.equipe.includes('Julie MARTIN'));
 
+    /* vitesse : une question précise, première de la conversation, n'embarque pas tout le point du jour ; un bonjour, si */
+    scenario = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    const v1 = await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Combien de champagne en stock ?' } });
+    assert.ok(!/Situation du jour/.test(premier)); assert.equal(v1.j.temps.point, false); assert.ok(v1.j.temps.total >= 0);
+    const v2 = await chef('/api/admin/barbara', { method: 'POST', body: { message: 'Bonjour Barbara' } });
+    assert.match(premier, /Situation du jour/); assert.equal(v2.j.temps.point, true);
     /* le oui : la carte envoie */
     assert.equal(p.sms, false, 'SMS décoché par défaut');
     /* sans oui au SMS : e-mail seul, pas de rappel SMS */
