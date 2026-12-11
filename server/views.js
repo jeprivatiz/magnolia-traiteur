@@ -1,5 +1,7 @@
 'use strict';
 const { ordreDans, allergenesTous, compareRub, parPrix } = require('./catalogue');
+/* Interlocuteurs : prénom seul sur le site et la brochure (Jean-Luc, 2026-12-11) — « Stéphanie de Campos » → « Stéphanie » */
+const prenomSeul = nom => String(nom || '').trim().split(/\s+/)[0] || '';
 const _fs = require('fs'), _path = require('path');
 const _logos = new Map();
 
@@ -2147,7 +2149,7 @@ function textToHtml(t) {
 function maison(c) {
   const R = c.reglages;
   const html = `<div class="cols2"><div><h2>Une seule maison, une seule demande</h2><p>Anniversaire, mariage, fête de famille ou réception professionnelle : Magnolia Traiteur vous propose des idées et des prestations pour construire votre événement.</p><p>Cocktails, buffets, spécialités du monde, repas à composer, animations culinaires, boissons et douceurs ; mais aussi le personnel, le matériel, les artistes et les lieux de la brochure.</p><p>Toutes nos commandes partent de notre laboratoire de Villebon-sur-Yvette, en partenariat avec nos traiteurs sélectionnés. Nous livrons 7 jours sur 7, partout en Île-de-France.</p><p class="row"><a class="btn btn-vert" href="/boutique">Découvrir nos propositions</a></p></div>${img(R.accueil?.photoMaisonIntro || '/site/c/staff81/maitre-hotel.webp.webp', 'Réception d’entreprise : invités en tenue de soirée qui discutent, une coupe à la main')}</div>
-  <h2>Vos interlocuteurs</h2><div class="equipe">${(R.equipe || []).map(e => `<figure class="membre">${e.photo ? img(e.photo, e.nom) : `<div class="avatar">${esc((e.nom || '?')[0])}</div>`}<figcaption><b>${esc(e.nom)}</b><span>${esc(e.role)}</span>${e.citation ? `<blockquote>${esc(e.citation)}${e.auteur ? `<cite>${esc(e.auteur)}</cite>` : ''}</blockquote>` : ''}</figcaption></figure>`).join('')}</div>`;
+  <h2>Vos interlocuteurs</h2><div class="equipe">${(R.equipe || []).map(e => `<figure class="membre">${e.photo ? img(e.photo, e.nom) : `<div class="avatar">${esc((e.nom || '?')[0])}</div>`}<figcaption><b>${esc(prenomSeul(e.nom))}</b><span>${esc(e.role)}</span>${e.citation ? `<blockquote>${esc(e.citation)}${e.auteur ? `<cite>${esc(e.auteur)}</cite>` : ''}</blockquote>` : ''}</figcaption></figure>`).join('')}</div>`;
   const B = bandeauDe(c, 'maison');
   /* fond vidéo (Jean-Luc 2026-12-07) : des gens qui font la fête à une soirée d'entreprise (trinquent, dansent) ; la réunion d'équipe
      essayée d'abord était « beaucoup trop austère, un conseil d'administration de banque ». Gris clair, fondus enchaînés,
