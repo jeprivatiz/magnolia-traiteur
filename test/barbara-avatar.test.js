@@ -110,3 +110,18 @@ test('voix : les voix ajoutées dans ElevenLabs (bibliothèque) arrivent en prem
   assert.equal((await V.voixParId('inconnu12345')).code, 400);
   assert.equal((await V.voixParId('pas bon !')).code, 400);
 });
+
+test('voix : le message rouge ElevenLabs s’efface dès que la voix remarche', async () => {
+  let refus = true;
+  const fetchFn = async u => {
+    if (u.includes('text-to-speech')) return refus ? rep(401, { detail: { status: 'quota_exceeded', message: 'This request exceeds your quota.' } }) : rep(200, null, Buffer.from([1, 2]));
+    return rep(404, {});
+  };
+  const V = creerAvatar({ store: magasin(), env: { ELEVENLABS_API_KEY: 'cle', ELEVENLABS_VOICE_ID: 'v1' }, log: silence, fetchFn });
+  await V.synthese('Bonjour', 'mp3');
+  const R = await V.reglages();
+  assert.match(R.voixErreur, /crédits/); assert.match(R.voixErreur, /exceeds your quota/); assert.ok(R.voixErreurAt);
+  refus = false;
+  assert.equal((await V.synthese('Bonjour', 'mp3')).par, 'eleven');
+  assert.equal((await V.reglages()).voixErreur, '');
+});

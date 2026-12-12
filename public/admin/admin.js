@@ -519,7 +519,7 @@
       : v.visage === 'echec' ? `${non} ${esc(v.visageMsg || 'Simli n’a pas pu fabriquer le visage.')} <button class="btn sm" data-av-visage>Réessayer</button>`
       : `Clé Simli présente. Il manque le visage : dans Simli, ouvrez la bibliothèque des visages (Faces), choisissez celui de Barbara, copiez son <b>Face ID</b> et ajoutez-le dans Railway sous le nom <b>SIMLI_FACE_ID</b> (gratuit).<br><span class="muted sm">Avec un abonnement Simli, on peut aussi fabriquer le visage d’après la photo actuelle : <button class="btn sm ghost" data-av-visage>Créer d’après la photo</button></span>`;
     const voix = !v.eleven ? `${non} Pas encore branchée : il faut la clé <b>ELEVENLABS_API_KEY</b> dans Railway. En attendant, c’est la voix ${v.google ? 'Google' : 'du téléphone'}.`
-      : `${ok} Voix ElevenLabs branchée${v.voixNom ? ' : <b>' + esc(v.voixNom) + '</b>' : ''}. <span data-av-voix><button class="btn sm ghost" data-av-voixliste>Choisir la voix</button></span>${v.voixErreur ? `<br><span class="err">${esc(v.voixErreur)}</span>` : ''}`;
+      : `${ok} Voix ElevenLabs branchée${v.voixNom ? ' : <b>' + esc(v.voixNom) + '</b>' : ''}. <span data-av-voix><button class="btn sm ghost" data-av-voixliste>Choisir la voix</button></span>${v.voixErreur ? `<br><span class="err">${esc(v.voixErreur)}${v.voixErreurAt ? ` <small>(le ${esc(new Date(v.voixErreurAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))} ; ce message s’efface dès que la voix remarche : appuyez sur « Essayer la voix de Barbara »)</small>` : ''}</span>` : ''}`;
     return `<section class="box iac-av"><h2>🎥 Barbara en vidéo</h2>
       <p class="muted sm">Avec ces deux services, Barbara vous parle en vidéo : vrai visage, lèvres synchronisées sur une voix naturelle. Sans eux (ou s’ils ne répondent pas), c’est son visage animé habituel.</p>
       <p><b>Voix (ElevenLabs) :</b> ${voix}</p>
@@ -570,6 +570,7 @@
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Voix indisponible.');
         const par = r.headers.get('X-Voix'); const u = URL.createObjectURL(await r.blob()); new Audio(u).play();
         toast(par === 'eleven' ? 'Voix ElevenLabs.' : par === 'google' ? 'Voix Google (ElevenLabs pas encore branchée ou en erreur).' : 'Voix lue.');
+        try { IAC.av = await api(A + '/barbara-avatar'); setTimeout(avRedessine, 300); } catch (x) { /* */ } /* le message rouge suit le dernier essai */
       } catch (err) { toast(err.message, true); }
       b.disabled = false; b.textContent = '🔊 Essayer la voix de Barbara';
     });

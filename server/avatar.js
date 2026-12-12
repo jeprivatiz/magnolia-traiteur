@@ -108,11 +108,12 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
             if (r.ok) {
               const out = { audio: Buffer.from(await r.arrayBuffer()), type: pcm ? 'application/octet-stream' : 'audio/mpeg', par: 'eleven' };
               cache.set(k, out); if (cache.size > 300) cache.delete(cache.keys().next().value);
+              if ((await reglages()).voixErreur) await ecrire({ voixErreur: '', voixErreurAt: '' }); /* ça remarche : on efface le vieux message rouge */
               return out;
             }
             const d = await r.json().catch(() => ({}));
             log.error?.('[avatar] ElevenLabs', r.status, JSON.stringify(d).slice(0, 300));
-            await ecrire({ voixErreur: expliquerEleven(d, r.status) });
+            await ecrire({ voixErreur: expliquerEleven(d, r.status), voixErreurAt: new Date().toISOString() });
           } catch (e) { log.error?.('[avatar] ElevenLabs', e.message); }
         } else log.warn?.('[avatar] limite ElevenLabs du jour atteinte');
       }
@@ -229,11 +230,16 @@ function expliquerSimli(d, status) {
   return 'Simli : ' + (t || 'erreur ' + status);
 }
 function expliquerEleven(d, status) {
-  const t = JSON.stringify(d?.detail || d || {}).slice(0, 300);
-  if (status === 401 || /invalid_api_key|unauthori/i.test(t)) return 'La clé ELEVENLABS_API_KEY n’est pas bonne : recopiez-la dans Railway (sans espace).';
-  if (/quota|credits|limit/i.test(t)) return 'ElevenLabs : crédits du mois épuisés (elevenlabs.io › abonnement).';
-  if (/missing_permissions|permission/i.test(t)) return 'La clé ElevenLabs n’a pas les droits « Text to Speech » et « Voices » : recréez-la avec ces droits.';
-  return 'ElevenLabs : ' + (t || 'erreur ' + status);
+  const det = d?.detail || d || {};
+  const t = JSON.stringify(det).slice(0, 300), brut = typeof det === 'string' ? det : String(det.message || '');
+  const st = String(det.status || '');
+  const plus = brut ? ' (ElevenLabs : « ' + brut.slice(0, 220) + ' »)' : '';
+  if (status === 401 && !/quota|credit/i.test(t) || /invalid_api_key|unauthori/i.test(t)) return 'La clé ELEVENLABS_API_KEY n’est pas bonne : recopiez-la dans Railway (sans espace).' + plus;
+  if (/unusual_activity|free tier usage disabled/i.test(t)) return 'ElevenLabs bloque l’offre gratuite depuis un serveur : il faut une offre payante (Starter ou plus), puis une NOUVELLE clé dans Railway.' + plus;
+  if (/missing_permissions|permission/i.test(t)) return 'La clé ElevenLabs n’a pas les droits « Text to Speech » et « Voices » : recréez-la avec ces droits.' + plus;
+  if (st === 'quota_exceeded' || /quota|credits/i.test(t)) return 'ElevenLabs refuse faute de crédits. Si vous venez de changer d’offre : vérifiez que la clé n’a pas de « limite de crédits » (Developers › API Keys), sinon créez une nouvelle clé et remplacez-la dans Railway.' + plus;
+  if (/voice_not_found|not found/i.test(t)) return 'ElevenLabs ne trouve pas cette voix : choisissez-en une autre.' + plus;
+  return 'ElevenLabs : ' + (brut || t || 'erreur ' + status);
 }
 
 function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.env, estProprio, audit, voixGoogle, uploadDir }) {
@@ -262,7 +268,7 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     res.json(out);
   }));
   /* Mon espace (propriétaire) */
-  A.get('/barbara-avatar', wrap(async (req, res) => { if (!proprio(req, res)) return; res.set('Cache-Control', 'no-store').json({ ...(await V.suivreVisage()), voixErreur: (await V.reglages()).voixErreur || '' }); }));
+  A.get('/barbara-avatar', wrap(async (req, res) => { if (!proprio(req, res)) return; res.set('Cache-Control', 'no-store').json({ ...(await V.suivreVisage()), voixErreur: (await V.reglages()).voixErreur || '', voixErreurAt: (await V.reglages()).voixErreurAt || '' }); }));
   A.get('/barbara-avatar/voix', wrap(async (req, res) => { if (!proprio(req, res)) return; const l = await V.voixListe(); if (l.erreur) return res.status(l.code || 502).json({ error: l.erreur }); res.json({ ...l, choisie: await V.voixChoisie() }); }));
   A.post('/barbara-avatar', sameSite, json, wrap(async (req, res) => {
     if (!proprio(req, res)) return;
@@ -271,7 +277,7 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     if (req.body?.voixId) {
       let nom = String(req.body.voixNom || '').slice(0, 80);
       if (!nom) { const v = await V.voixParId(req.body.voixId); if (v.erreur) return res.status(v.code || 400).json({ error: v.erreur }); nom = v.voix.nom; }
-      maj.voixId = String(req.body.voixId).trim().slice(0, 64); maj.voixNom = nom; maj.voixErreur = '';
+      maj.voixId = String(req.body.voixId).trim().slice(0, 64); maj.voixNom = nom; maj.voixErreur = ''; maj.voixErreurAt = '';
     }
     await V.ecrire(maj);
     audit?.(req.ctx, 'Barbara : avatar réaliste ' + JSON.stringify(maj), CLE);
