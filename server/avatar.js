@@ -268,7 +268,14 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     res.json(out);
   }));
   /* Mon espace (propriétaire) */
-  A.get('/barbara-avatar', wrap(async (req, res) => { if (!proprio(req, res)) return; res.set('Cache-Control', 'no-store').json({ ...(await V.suivreVisage()), voixErreur: (await V.reglages()).voixErreur || '', voixErreurAt: (await V.reglages()).voixErreurAt || '' }); }));
+  A.get('/barbara-avatar', wrap(async (req, res) => {
+    if (!proprio(req, res)) return;
+    /* un message rouge est gardé ? on réessaie tout de suite une petite phrase (quelques crédits) : il s'efface si ElevenLabs
+       répond, sinon il est remplacé par la réponse exacte d'aujourd'hui (Jean-Luc, 2026-12-12 : message resté après son changement d'offre) */
+    if ((await V.reglages()).voixErreur && String(env.ELEVENLABS_API_KEY || '').trim()) { try { await V.synthese('Bonjour.', 'mp3'); } catch (e) { /* */ } }
+    const R = await V.reglages();
+    res.set('Cache-Control', 'no-store').json({ ...(await V.suivreVisage()), voixErreur: R.voixErreur || '', voixErreurAt: R.voixErreurAt || '' });
+  }));
   A.get('/barbara-avatar/voix', wrap(async (req, res) => { if (!proprio(req, res)) return; const l = await V.voixListe(); if (l.erreur) return res.status(l.code || 502).json({ error: l.erreur }); res.json({ ...l, choisie: await V.voixChoisie() }); }));
   A.post('/barbara-avatar', sameSite, json, wrap(async (req, res) => {
     if (!proprio(req, res)) return;

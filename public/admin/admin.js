@@ -570,8 +570,8 @@
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Voix indisponible.');
         const par = r.headers.get('X-Voix'); const u = URL.createObjectURL(await r.blob()); new Audio(u).play();
         toast(par === 'eleven' ? 'Voix ElevenLabs.' : par === 'google' ? 'Voix Google (ElevenLabs pas encore branchée ou en erreur).' : 'Voix lue.');
-        try { IAC.av = await api(A + '/barbara-avatar'); setTimeout(avRedessine, 300); } catch (x) { /* */ } /* le message rouge suit le dernier essai */
       } catch (err) { toast(err.message, true); }
+      try { IAC.av = await api(A + '/barbara-avatar'); setTimeout(avRedessine, 300); } catch (x) { /* */ } /* le message rouge suit le dernier essai */
       b.disabled = false; b.textContent = '🔊 Essayer la voix de Barbara';
     });
     $('[data-av-voixliste]')?.addEventListener('click', async e => {
