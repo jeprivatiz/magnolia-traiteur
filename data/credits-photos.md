@@ -109,3 +109,12 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
 - Photo principale (sucettes multicolores en rangées) : Unsplash, Shamblen Studios, https://unsplash.com/fr/photos/bouquet-de-sucettes-61rFb1qnu1k (licence Unsplash, usage commercial gratuit).
 - Sucettes rondes emballées : Pexels 19599854, https://www.pexels.com/fr-fr/photo/colore-sucre-collation-en-cas-19599854/ (licence Pexels).
 - site/stock/sucettes-chupa-chups-the-best-of.webp : photo de la boîte envoyée par Jean-Luc (usage interne : stock et fiche masquée).
+
+## Petits fours sucrés faits maison (`/douceurs/petits-fours-sucres-faits-maison`, 2026-12-12)
+- petits-fours-maison/assortiment-petits-fours-maison.webp : photo fournie par Jean-Luc (photo principale), agrandie ×2 sans retouche.
+- Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commercial gratuit, sans attribution obligatoire), choisies par Claude :
+  - Mini-tartelettes aux fruits rouges : https://www.pexels.com/photo/19075623/
+  - Tartelettes au citron meringuées : https://www.pexels.com/photo/33997744/
+  - Verrines de tiramisu : https://www.pexels.com/photo/37037685/
+  - Paris-Brest : https://www.pexels.com/photo/16402067/
+  - Petits carrés sur biscuit : https://www.pexels.com/photo/27950432/
