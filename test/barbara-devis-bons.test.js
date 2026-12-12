@@ -145,7 +145,7 @@ test('Barbara : la page de gauche montre ce dont on parle, produit et modificati
     r = await parle('Le dossier de Martine', outil('dossier_client', { clientId: 'c1' }));
     assert.equal(r.montrer.lien, '#/clients/c1');
     r = await parle('Mon agenda', outil('agenda', { du: '2026-12-01', au: '2026-12-31' }));
-    assert.equal(r.montrer.lien, '#/agenda');
+    assert.equal(r.montrer.lien, '#/agenda/p/2026-12-01_2026-12-31', 'agenda : la période demandée, en colonnes');
     /* modification : carte + fiche à gauche avec avant / après, rien d'enregistré */
     const avant = (await call('/api/admin/produits/' + pid)).j;
     r = await parle('Passe-le à 99 euros', outil('proposer_modif_produit', { produitId: pid, prixTTC: 99 }));
