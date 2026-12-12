@@ -134,6 +134,7 @@
       + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation (l’écran se vide, rien n’est perdu)" aria-label="Nouvelle conversation">✨</button>'
       + '<button type="button" class="bb-ico' + (B.hist ? ' on' : '') + '" data-bb-hist title="Historique des conversations" aria-label="Historique des conversations">🕘</button>'
+      + '<button type="button" class="bb-ico bb-ico-partage" data-bb-partage-tout title="Partager la dernière réponse de Barbara" aria-label="Partager">📤</button>'
       + '<button type="button" class="bb-ico bb-off' + (B.confOff ? ' on' : '') + '" data-bb-eteindre title="Éteindre Barbara (à rallumer en bas du menu)" aria-label="Éteindre Barbara">⏻</button>'
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
@@ -145,7 +146,7 @@
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
       + '<label class="bb-pj" title="Joindre votre liste (fichier Todoist ou capture d’écran)" aria-label="Joindre un fichier ou une capture">📎<input type="file" data-bb-pj accept=".csv,.txt,text/*,image/*" multiple hidden></label>'
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>'
-      + '<button type="button" class="bb-retour" data-bb-retour>← Revenir au back-office</button>';
+      + '<div class="bb-bas"><button type="button" class="bb-retour" data-bb-retour>← Back-office</button><button type="button" class="bb-retour bb-partage" data-bb-partage-tout>📤 Partager</button></div>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
     var fil = $('[data-bb-fil]', p); fil.scrollTop = fil.scrollHeight;
     bouton();
@@ -434,6 +435,14 @@
     if (navigator.share) return navigator.share({ title: 'Barbara · Magnolia', text: texte }).catch(function (e) { if (!e || e.name !== 'AbortError') copier(); });
     copier();
   }
+  /* « 📤 Partager » toujours visible (barre du bas sur téléphone, en-tête sur ordinateur) : la dernière réponse de Barbara,
+     ou le lien de Barbara s'il n'y a pas encore de conversation (Jean-Luc 2026-12-12 : le bouton sous les réponses ne se voyait pas). */
+  function partagerTout(btn) {
+    for (var i = B.msgs.length - 1; i >= 0; i--) { var m = B.msgs[i]; if (m.role !== 'user' && !m.cache && !m.erreur && m.texte) return partager(i, btn); }
+    var url = location.origin + '/barbara';
+    if (navigator.share) return navigator.share({ title: 'Barbara · Magnolia', text: 'Barbara, l’assistante du back-office Magnolia', url: url }).catch(function () {});
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { var a = btn.textContent; btn.textContent = '✓ Lien copié'; setTimeout(function () { btn.textContent = a; }, 2500); });
+  }
   function lier(p) {
     p.addEventListener('click', function (e) {
       if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
@@ -446,6 +455,7 @@
       if (t.matches('[data-bb-retour]')) { B.reduit = true; taire(); arreterMicro(); if (location.pathname === '/barbara' && !location.hash) location.hash = '#/'; return redessiner(); }
       if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
+      if (t.matches('[data-bb-partage-tout]')) return partagerTout(t);
       if (t.matches('[data-bb-partager]')) return partager(+t.dataset.bbPartager, t);
       if (t.matches('[data-bb-vider]')) return nouvelle();
       if (t.matches('[data-bb-hist]')) { B.hist = B.hist === 'liste' ? null : 'liste'; return redessiner(); }
