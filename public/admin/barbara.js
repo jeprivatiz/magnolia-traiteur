@@ -134,7 +134,7 @@
       + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
       + '<button type="button" class="bb-ico" data-bb-vider title="Nouvelle conversation (l’écran se vide, rien n’est perdu)" aria-label="Nouvelle conversation">✨</button>'
       + '<button type="button" class="bb-ico' + (B.hist ? ' on' : '') + '" data-bb-hist title="Historique des conversations" aria-label="Historique des conversations">🕘</button>'
-      + '<button type="button" class="bb-ico bb-ico-partage" data-bb-partage-tout title="Partager la dernière réponse de Barbara" aria-label="Partager">📤</button>'
+      + '<button type="button" class="bb-ico bb-ico-partage" data-bb-partage-tout title="Partager le lien de Barbara" aria-label="Partager le lien de Barbara">📤</button>'
       + '<button type="button" class="bb-ico bb-off' + (B.confOff ? ' on' : '') + '" data-bb-eteindre title="Éteindre Barbara (à rallumer en bas du menu)" aria-label="Éteindre Barbara">⏻</button>'
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
@@ -435,13 +435,13 @@
     if (navigator.share) return navigator.share({ title: 'Barbara · Magnolia', text: texte }).catch(function (e) { if (!e || e.name !== 'AbortError') copier(); });
     copier();
   }
-  /* « 📤 Partager » toujours visible (barre du bas sur téléphone, en-tête sur ordinateur) : la dernière réponse de Barbara,
-     ou le lien de Barbara s'il n'y a pas encore de conversation (Jean-Luc 2026-12-12 : le bouton sous les réponses ne se voyait pas). */
+  /* « 📤 Partager » du bas (téléphone) / de l'en-tête (ordinateur) : le LIEN de Barbara, pour qu'un collègue l'ouvre et l'installe
+     (aperçu = vignette + titre, balises og de /barbara). La réponse se partage seulement sous chaque réponse (Jean-Luc 2026-12-12). */
   function partagerTout(btn) {
-    for (var i = B.msgs.length - 1; i >= 0; i--) { var m = B.msgs[i]; if (m.role !== 'user' && !m.cache && !m.erreur && m.texte) return partager(i, btn); }
     var url = location.origin + '/barbara';
-    if (navigator.share) return navigator.share({ title: 'Barbara · Magnolia', text: 'Barbara, l’assistante du back-office Magnolia', url: url }).catch(function () {});
-    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { var a = btn.textContent; btn.textContent = '✓ Lien copié'; setTimeout(function () { btn.textContent = a; }, 2500); });
+    var copier = function () { if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { var a = btn.textContent; btn.textContent = '✓ Lien copié'; setTimeout(function () { btn.textContent = a; }, 2500); }); };
+    if (navigator.share) return navigator.share({ title: 'Barbara · Magnolia Traiteur', url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copier(); });
+    copier();
   }
   function lier(p) {
     p.addEventListener('click', function (e) {
