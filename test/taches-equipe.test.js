@@ -85,7 +85,7 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     assert.equal(ok.status, 200, JSON.stringify(ok.j));
     assert.equal(ok.j.smsEnvoye, true);
     assert.equal(sms.length, 1);
-    assert.match(sms[0].content, /vous confie une tâche \(pour le vendredi 18 décembre à 09h00\) : Rappeler Dupont/);
+    assert.match(sms[0].content, /tâche confiée par .+ le \S+ \d{2}\/\d{2} à \d{2}h\d{2} \(pour le vendredi 18 décembre à 09h00\) : Rappeler Dupont/);
     assert.equal(sms[0].to, '0611223344');
     assert.equal(ok.j.mailEnvoye, true);
     const m = mails.filter(x => x.to === 'julie@magnolia.test').pop();
@@ -96,10 +96,16 @@ test('Tâches confiées : Barbara propose, la personne la reçoit (SMS), le chef
     const julie = session();
     await julie('/api/auth/login', { method: 'POST', body: { email: 'julie@magnolia.test', password: 'mot-de-passe-3-essai' } });
     const lj = (await julie('/api/admin/taches')).j.taches;
-    assert.equal(lj.length, 1); assert.equal(lj[0].titre, 'Rappeler Dupont'); assert.ok(lj[0].deNom);
+    assert.equal(lj.length, 1); assert.equal(lj[0].titre, 'Rappeler Dupont'); assert.ok(lj[0].deNom); assert.ok(lj[0].confieeLe);
+    assert.equal(lj[0].confiee, 'Confiée par ' + lj[0].deNom + ' le ' + T.quandParis(lj[0].confieeLe));
+    assert.match(lj[0].confiee, /^Confiée par .+ le \S+ \d{1,2} \S+ à \d{2} h \d{2}$/);
+    assert.match(m.html, /Confiée par .+ le .+ à \d{2} h \d{2}/);
+    /* une ancienne tâche sans date d'envoi : le nom seul */
+    assert.equal(T.phraseConfiee({ deNom: 'Jean-Luc BERNARD' }), 'Confiée par Jean-Luc BERNARD');
+    assert.match(T.phraseConfiee({ deNom: 'Jean-Luc BERNARD', createdAt: '2026-12-12T11:51:00Z' }), /^Confiée par Jean-Luc BERNARD le samedi 12 décembre (2026 )?à 12 h 51$/);
     /* Barbara l'annonce une seule fois à Julie */
     const an = (await julie('/api/admin/taches/maintenant')).j;
-    assert.equal(an.recues.length, 1); assert.equal(an.recues[0].titre, 'Rappeler Dupont'); assert.ok(an.recues[0].de);
+    assert.equal(an.recues.length, 1); assert.equal(an.recues[0].titre, 'Rappeler Dupont'); assert.ok(an.recues[0].de); assert.ok(an.recues[0].confieeLe); assert.equal(an.recues[0].confiee, lj[0].confiee);
     assert.equal((await julie('/api/admin/taches/maintenant')).j.recues.length, 0);
     const leo = session();
     await leo('/api/auth/login', { method: 'POST', body: { email: 'leo@magnolia.test', password: 'mot-de-passe-4-essai' } });

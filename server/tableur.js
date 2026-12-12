@@ -55,18 +55,15 @@ const colIndex = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, '')) n
 /* date Excel (nombre de jours depuis 1899-12-30) */
 const dateExcel = n => { const d = new Date(Math.round((n - 25569) * 864e5)); return isNaN(d) ? '' : d.toISOString().slice(0, 10); };
 
-function lireXlsx(buf) {
+/* toutes les feuilles du classeur, dans l'ordre : [{ nom, lignes }] (Barbara lit tout le classeur, 2026-12-12) */
+function lireClasseur(buf, { maxFeuilles = 30 } = {}) {
   const lire = lireZip(buf);
   const wb = lire('xl/workbook.xml');
   if (!wb) throw new Error('Ce fichier n’est pas un classeur Excel (.xlsx).');
-  /* première feuille du classeur */
-  const rid = (wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/) || wb.match(/<sheet\b[^>]*\bid="([^"]+)"/) || [])[1];
   const rels = lire('xl/_rels/workbook.xml.rels') || '';
-  let cible = '';
-  for (const m of rels.matchAll(/<Relationship\b([^>]*)>/g)) if (new RegExp(`\\bId="${rid}"`).test(m[1])) cible = (m[1].match(/Target="([^"]+)"/) || [])[1] || '';
-  const chemin = !cible ? 'xl/worksheets/sheet1.xml' : cible.startsWith('/') ? cible.slice(1) : 'xl/' + cible.replace(/^\.\//, '');
-  const sheet = lire(chemin) || lire('xl/worksheets/sheet1.xml');
-  if (!sheet) throw new Error('Feuille introuvable dans le classeur.');
+  const cibles = new Map();
+  for (const m of rels.matchAll(/<Relationship\b([^>]*)>/g)) { const id = (m[1].match(/\bId="([^"]+)"/) || [])[1], t = (m[1].match(/Target="([^"]+)"/) || [])[1]; if (id && t) cibles.set(id, t); }
+  const feuillesWb = [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map(m => ({ nom: deXml((m[1].match(/\bname="([^"]*)"/) || [])[1] || ''), rid: (m[1].match(/\br:id="([^"]+)"/) || m[1].match(/\bid="([^"]+)"/) || [])[1] || '' }));
   const ss = [];
   const sst = lire('xl/sharedStrings.xml');
   if (sst) for (const m of sst.matchAll(/<si>([\s\S]*?)<\/si>/g)) ss.push(texteSi(m[1]));
@@ -84,6 +81,17 @@ function lireXlsx(buf) {
       i++;
     }
   }
+  const chemin = cible => !cible ? '' : cible.startsWith('/') ? cible.slice(1) : 'xl/' + cible.replace(/^\.\//, '');
+  const liste = feuillesWb.length ? feuillesWb : [{ nom: 'Feuille1', rid: '' }];
+  const out = [];
+  for (const [i, f] of liste.slice(0, maxFeuilles).entries()) {
+    const sheet = lire(chemin(cibles.get(f.rid))) || (i === 0 ? lire('xl/worksheets/sheet1.xml') : null);
+    if (!sheet) { if (i === 0) throw new Error('Feuille introuvable dans le classeur.'); continue; }
+    out.push({ nom: f.nom || 'Feuille' + (i + 1), lignes: lignesFeuille(sheet, ss, dates) });
+  }
+  return out;
+}
+function lignesFeuille(sheet, ss, dates) {
   const lignes = [];
   for (const r of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
     const num = +(((r[1] || r[3] || '').match(/\br="(\d+)"/) || [])[1] || lignes.length + 1);
@@ -115,6 +123,8 @@ function lireXlsx(buf) {
   }
   return lignes;
 }
+/* première feuille du classeur */
+function lireXlsx(buf) { return lireClasseur(buf, { maxFeuilles: 1 })[0].lignes; }
 
 /* ---------- csv ---------- */
 function lireCsv(buf) {
@@ -170,4 +180,4 @@ function ecrireXlsx(feuilles) {
 }
 const r1Frozen = s => s.figer === false ? '' : '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>';
 
-module.exports = { lireTableau, lireXlsx, lireCsv, ecrireXlsx };
+module.exports = { lireTableau, lireXlsx, lireClasseur, lireCsv, lireZip, ecrireZip, ecrireXlsx };

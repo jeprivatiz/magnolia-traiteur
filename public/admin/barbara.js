@@ -130,11 +130,11 @@
     B.msgs.forEach(function (m, mi) { if (!m.cache) { dernier = mi; dernierRole = m.role; } });
     return B.msgs.map(function (m, mi) {
       if (m.cache) return '';
-      if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte).replace(/^\[Tapé à l’écran\] /, '✍️ <small>Tapé à l’écran</small><br>') + '</p></div>';
+      if (m.role === 'user') return '<div class="bb-m moi">' + docsHtml(m.docs) + '<p>' + esc(m.texte).replace(/^\[Tapé à l’écran\] /, '✍️ <small>Tapé à l’écran</small><br>') + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
       return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
-    }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
+    }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> ' + (B.lecture ? esc(B.lecture) : 'Je regarde…') + '</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
   function panneau() {
@@ -166,7 +166,7 @@
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
       + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
-      + '<label class="bb-pj" title="Joindre votre liste (fichier Todoist ou capture d’écran)" aria-label="Joindre un fichier ou une capture">📎<input type="file" data-bb-pj accept=".csv,.txt,text/*,image/*" multiple hidden></label>'
+      + '<label class="bb-pj" title="Envoyer un document à Barbara : Excel, Word, PDF, photo, capture, texte…" aria-label="Envoyer un document à Barbara">📎<input type="file" data-bb-pj accept="' + ACCEPTE + '" multiple hidden></label>'
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>'
       + '<div class="bb-bas"><button type="button" class="bb-retour" data-bb-retour>← Back-office</button><button type="button" class="bb-retour bb-partage" data-bb-partage-tout>📤 Partager</button></div>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
@@ -495,13 +495,44 @@
       B.msgs.push(m); sauver(); redessiner(); parler(m.texte);
     }).catch(function (e) { B.attente = false; B.msgs.push({ role: 'assistant', texte: e.message || 'Je n’ai pas pu lire la liste.', erreur: true }); sauver(); redessiner(); });
   }
-  /* fichier joint (export Todoist CSV / texte) ou capture d'écran */
+  /* 📎 document envoyé à Barbara (Jean-Luc, 2026-12-12 : « qu'elle puisse lire les tableaux Excel et tous les contenus des documents ») :
+     Excel, CSV, Word, PowerPoint, PDF, photos, captures, texte. Lu par le serveur (server/documents.js) puis joint à la question ;
+     Barbara le garde pour toute la conversation (les 3 derniers documents). La question tapée dans la case part avec le document. */
   function joindre(fichiers) {
-    var liste = [].slice.call(fichiers || []).slice(0, 4); if (!liste.length) return;
-    var imgs = liste.filter(function (f) { return /^image\//.test(f.type); }), txts = liste.filter(function (f) { return !/^image\//.test(f.type); });
-    var lireTexte = function (f) { return new Promise(function (ok) { var r = new FileReader(); r.onload = function () { ok(String(r.result || '')); }; r.onerror = function () { ok(''); }; r.readAsText(f); }); };
-    var lireImage = function (f) { return new Promise(function (ok) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { var k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]); }; im.onerror = function () { ok(null); }; im.src = u; }); };
-    Promise.all([Promise.all(txts.map(lireTexte)), Promise.all(imgs.map(lireImage))]).then(function (r) { importer(r[0].join('\n\n').slice(0, 60000), r[1].filter(Boolean)); });
+    var liste = [].slice.call(fichiers || []).slice(0, 5); if (!liste.length || B.attente) return;
+    var ta = document.querySelector('[data-bb-texte]'), question = ta ? ta.value.trim() : ''; if (ta) ta.value = '';
+    taire();
+    var lireB64 = function (f) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok(String(r.result || '').split(',')[1] || ''); }; r.onerror = function () { ko(new Error('Le fichier « ' + f.name + ' » n’a pas pu être ouvert sur cet appareil.')); }; r.readAsDataURL(f); }); };
+    /* photo : réduite et mise en JPEG ici (les photos HEIC de l'iPhone sont converties par Safari) */
+    var lireImage = function (f) { return new Promise(function (ok) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { var k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]); }; im.onerror = function () { URL.revokeObjectURL(u); ok(null); }; im.src = u; }); };
+    var docs = [], erreurs = [];
+    B.attente = true; B.lecture = 'Je lis ' + (liste.length > 1 ? 'vos ' + liste.length + ' documents' : '« ' + liste[0].name + ' »') + '…'; redessiner();
+    var suite = liste.reduce(function (p, f) {
+      return p.then(function () {
+        if (f.size > 15 * 1048576) throw new Error('« ' + f.name + ' » est trop lourd (' + Math.round(f.size / 1048576) + ' Mo) : 15 Mo au maximum.');
+        var image = /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name);
+        return (image ? lireImage(f).then(function (d) { return d ? { data: d, type: 'image/jpeg' } : lireB64(f).then(function (x) { return { data: x, type: f.type }; }); }) : lireB64(f).then(function (x) { return { data: x, type: f.type }; }))
+          .then(function (x) { return api(API + '/barbara/document', { method: 'POST', body: { nom: f.name, type: x.type, data: x.data } }); })
+          .then(function (r) { docs.push({ id: r.id, nom: r.nom, genre: r.genre, apercu: r.apercu }); });
+      }).catch(function (e) { erreurs.push(e.message || ('Je n’ai pas pu lire « ' + f.name + ' ».')); });
+    }, Promise.resolve());
+    suite.then(function () {
+      B.attente = false; B.lecture = '';
+      if (erreurs.length) { B.msgs.push({ role: 'assistant', texte: erreurs.join('\n'), erreur: true }); sauver(); redessiner(); parler(erreurs[0]); }
+      if (!docs.length) { if (question && ta) ta.value = question; return; }
+      envoyer(question || (docs.length > 1 ? 'Lis ces documents et dis-moi ce qu’ils contiennent.' : 'Lis ce document et dis-moi ce qu’il contient.'), { docs: docs });
+    });
+  }
+  var ACCEPTE = '.xlsx,.xlsm,.xls,.csv,.tsv,.ods,.docx,.doc,.odt,.pptx,.pdf,.txt,.md,.json,.html,.htm,.xml,.ics,.vcf,.rtf,.pages,.numbers,text/*,image/*,application/pdf';
+  function docsHtml(docs) {
+    if (!docs || !docs.length) return '';
+    var ic = { excel: '📊', word: '📄', pdf: '📕', image: '🖼', powerpoint: '📽', texte: '📝' };
+    return '<div class="bb-docs">' + docs.map(function (d) { return '<span class="bb-doc">' + (ic[d.genre] || '📎') + ' <b>' + esc(d.nom) + '</b>' + (d.apercu && d.genre !== 'image' ? ' <small>' + esc(d.apercu) + '</small>' : '') + '</span>'; }).join('') + '</div>';
+  }
+  /* documents de la conversation en cours (les 3 derniers), renvoyés à chaque question pour que Barbara s'en serve */
+  function docsConversation() {
+    var ids = []; B.msgs.forEach(function (m) { (m.docs || []).forEach(function (d) { if (d.id && ids.indexOf(d.id) < 0) ids.push(d.id); }); });
+    return ids.slice(-3);
   }
   function enAttente() {
     for (var mi = B.msgs.length - 1; mi >= 0; mi--) { var ps = B.msgs[mi].props || []; for (var pi = ps.length - 1; pi >= 0; pi--) if (!ps[pi].etat) return { mi: mi, pi: pi }; }
@@ -516,11 +547,11 @@
     if ((!texte && !o.briefing) || B.attente) return;
     B.hist = null;
     taire();
-    var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
-    B.msgs.push({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto });
+    var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: (m.docs && m.docs.length ? '[📎 ' + m.docs.map(function (d) { return d.nom; }).join(', ') + '] ' : '') + m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
+    B.msgs.push(Object.assign({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto }, o.docs && o.docs.length ? { docs: o.docs } : {}));
     B.attente = true; redessiner(); sauver();
     var tEnvoi = Date.now();
-    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' } })
+    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' } })
       .then(function (r) {
         B.attente = false;
         B.evoques = r.evoques || B.evoques;
@@ -913,8 +944,10 @@
       /* tâche confiée par quelqu'un de l'équipe : Barbara l'annonce une fois (Jean-Luc 2026-12-11) */
       (r.recues || []).forEach(function (t) {
         var quand = t.date ? ' pour ' + new Date(t.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + (t.heure ? ' à ' + t.heure.replace(':', ' h ') : '') : '';
-        var prenom = String(t.de || 'Quelqu’un').split(' ')[0];
-        var dit = prenom + ' vous confie une tâche' + quand + ' : ' + t.titre + '.' + (t.note ? ' ' + t.note : '') + ' Elle est dans Mes tâches.';
+        /* le prénom et le nom de qui l'envoie, et le jour et l'heure de l'envoi (Jean-Luc 2026-12-12) */
+        var envoi = t.confieeLe ? new Date(t.confieeLe) : null, le = '';
+        if (envoi && !isNaN(envoi)) le = ' le ' + envoi.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + envoi.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+        var dit = (t.de || 'Quelqu’un') + ' vous a confié une tâche' + le + (quand ? ', à faire' + quand : '') + ' : ' + t.titre + '.' + (t.note ? ' ' + t.note : '') + ' Elle est dans Mes tâches.';
         ouvrir();
         B.msgs.push({ role: 'assistant', texte: '📥 ' + dit, props: [{ type: 'tache_faite', id: 'p' + Math.random().toString(36).slice(2, 9), tacheId: t.id, titre: t.titre }] });
         sauver(); redessiner(); parler(dit);

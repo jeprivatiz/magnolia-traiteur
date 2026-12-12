@@ -2655,11 +2655,28 @@ ${texteAppel}`;
   A.post('/barbara', sameSite, json, wrap(async (req, res) => {
     try {
       const b = req.body || {};
-      const r = await BARBARA.repondre(req, { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies });
+      /* documents joints à la conversation (📎) : les 3 derniers sont relus à chaque question */
+      const ids = (Array.isArray(b.documents) ? b.documents : []).map(x => String(x || '')).filter(Boolean).slice(-3);
+      const documents = ids.map(id => DOCS.lire(req.ctx.uid, id) || { id, perdu: true });
+      const r = await BARBARA.repondre(req, { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies, documents });
       res.set('Cache-Control', 'no-store').json(r);
     } catch (e) {
       log.error?.('[barbara]', e.code || '', e.message);
       res.status(e.code === 'bad' ? 400 : 503).json({ error: e.texte || 'Barbara n’a pas pu répondre. Réessayez dans un instant.' });
+    }
+  }));
+  /* 📎 document envoyé à Barbara (Jean-Luc, 2026-12-12) : Excel, Word, PDF, image, texte… lu ici puis gardé 7 jours pour la conversation (server/documents.js) */
+  const DOCS = require('./documents').createDocuments({ dir: path.join(path.resolve(env.PRIVATE_DIR || path.join(path.dirname(uploadDir), 'prive')), 'barbara-docs'), log });
+  A.post('/barbara/document', sameSite, express.json({ limit: '22mb' }), wrap(async (req, res) => {
+    const b = req.body || {}, nom = String(b.nom || 'document').replace(/[\\/\u0000-\u001f]/g, ' ').slice(0, 160);
+    const data = typeof b.data === 'string' ? b.data.replace(/^data:[^,]*,/, '') : '';
+    if (!data) return res.status(400).json({ error: 'Aucun fichier reçu.' });
+    try {
+      const d = DOCS.ajouter(req.ctx.uid, { nom, type: String(b.type || ''), octets: Buffer.from(data, 'base64') });
+      res.json({ id: d.id, nom: d.nom, genre: d.genre, apercu: d.apercu });
+    } catch (e) {
+      if (e.code !== 'bad') log.error?.('[barbara] document', e.message);
+      res.status(e.code === 'bad' ? 400 : 500).json({ error: e.texte || 'Je n’ai pas pu lire ce fichier.' });
     }
   }));
   /* état du site pour Barbara : en ligne ? temps de réponse, mise en ligne, disque, envois, paiement, pages coupées, demandes du site */
