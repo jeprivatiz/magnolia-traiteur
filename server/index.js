@@ -5228,7 +5228,22 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   const decouperNom = n => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); if (w.length < 2) return { prenom: w[0] || '', nomFamille: '' }; let i = w.findIndex((x, k) => k >= 1 && /\p{L}{2}/u.test(x) && x === x.toLocaleUpperCase('fr-FR')); if (i < 1) i = 1; return { prenom: w.slice(0, i).join(' '), nomFamille: w.slice(i).join(' ') }; };
   const partiesNom = u => { if (u.prenom !== undefined) return { prenom: u.prenom || '', nomFamille: u.nomFamille || '' }; const d = decouperNom(u.name); return { ...d, nomFamille: d.nomFamille.toLocaleUpperCase('fr-FR') }; };
   const portableNet = v => { const t = String(v || '').trim(); if (!t) return { ok: true, tel: '' }; const n = normTel(t); return n?.ok ? { ok: true, tel: n.tel } : { ok: false }; };
-  A.get('/actions/equipe', wrap(async (req, res) => res.json((await store.list('_users')).map(d => ({ id: d.id, email: d.data.email, nom: d.data.name, ...partiesNom(d.data), portable: d.data.portable || '', role: d.data.role, droits: DR.droitsDe(d.data), desactive: !!d.data.disabled, creeLe: d.data.createdAt })))));
+  /* dernier e-mail d'accès (invitation, renvoi, mot de passe oublié) de chaque adresse, lu dans le journal d'envoi « _outbox » :
+     montre sur la fiche s'il est parti, en mode test, ou refusé par Brevo (Jean-Luc 2026-12-12 : Hermine n'avait rien reçu) */
+  const SUJETS_ACCES = /back-office Magnolia|choisir (un nouveau|votre) mot de passe/i;
+  async function derniersAcces() {
+    const m = new Map();
+    for (const d of await store.list('_outbox')) {
+      const x = d.data; if (x?.kind !== 'email' || !SUJETS_ACCES.test(x.payload?.subject || '')) continue;
+      const to = String(x.payload?.to?.[0]?.email || '').trim().toLowerCase(); if (!to) continue;
+      if (!m.has(to) || m.get(to).at < x.at) m.set(to, { at: x.at, sujet: x.payload.subject, etat: x.result === 'test' ? 'test' : x.result?.error ? 'erreur' : 'parti', erreur: x.result?.error || '' });
+    }
+    return m;
+  }
+  A.get('/actions/equipe', wrap(async (req, res) => {
+    const acc = req.ctx.droits?.equipe ? await derniersAcces().catch(() => new Map()) : new Map();
+    res.json((await store.list('_users')).map(d => ({ id: d.id, email: d.data.email, nom: d.data.name, ...partiesNom(d.data), portable: d.data.portable || '', role: d.data.role, droits: DR.droitsDe(d.data), desactive: !!d.data.disabled, creeLe: d.data.createdAt, dernierAcces: acc.get(String(d.data.email || '').toLowerCase()) || null })));
+  }));
   A.get('/actions/droits', (req, res) => res.json({ droits: DR.DROITS, modeles: DR.MODELES }));
   /* on ne donne jamais un droit qu'on n'a pas soi-même (sinon : se créer un compte Administrateur) */
   const droitsInterdits = (req, d) => DR.CLES.filter(k => d[k] && !req.ctx.droits[k]);
@@ -5259,6 +5274,24 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (b.envoyerAcces) { const r = await mailAcces({ email: String(b.email).trim().toLowerCase(), nom: nomPropre(String(b.nom).trim()), password: String(b.password) }, req.ctx.name); mail = { ok: !r?.error, live: brevo.live, erreur: r?.error || '' }; }
       res.json({ ok: true, id, mail });
     } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  }));
+  /* « ✉️ Renvoyer ses accès » (Jean-Luc 2026-12-12) : un lien pour choisir soi-même son mot de passe, valable 7 jours,
+     jamais de mot de passe écrit dans l'e-mail ; même page que « Mot de passe oublié » (/connexion#reset=…) */
+  A.post('/actions/equipe/:id/renvoyer-acces', sameSite, peut('equipe'), wrap(async (req, res) => {
+    const u = await store.get('_users/' + req.params.id); if (!u) return res.status(404).json({ error: 'Compte introuvable.' });
+    if (u.disabled) return res.status(400).json({ error: 'Ce compte est désactivé : réactivez-le d’abord.' });
+    if (!isEmail(u.email)) return res.status(400).json({ error: 'Ce compte n’a pas d’adresse e-mail valable.' });
+    const tok = rid(32);
+    await store.set('_resets/' + sha(tok), { userId: req.params.id, expires: Date.now() + 7 * 86400e3, invitation: true });
+    const lien = `${SITE}/connexion#reset=${tok}`, adresse = SITE + '/admin';
+    const R = (await cat.get()).reglages || {};
+    const prenom = esc(partiesNom(u).prenom || String(u.name || '').split(' ')[0] || '');
+    const r = await brevo.sendEmail({ signature: false, to: u.email, name: u.name, subject: 'Vos accès au back-office Magnolia Traiteur : choisir votre mot de passe',
+      html: `<p>Bonjour ${prenom},</p><p>${esc(req.ctx.name || 'L’équipe')} vous renvoie vos accès au back-office de Magnolia Traiteur.</p><p>Cliquez sur ce bouton pour choisir votre mot de passe (10 caractères minimum) :</p><p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">Choisir mon mot de passe</a></p><p style="color:#666;font-size:13px">Ce lien est valable 7 jours et ne sert qu’une fois.</p><p>Ensuite, connectez-vous ici : <a href="${esc(adresse)}">${esc(adresse)}</a><br><b>Votre identifiant :</b> ${esc(u.email)}</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`,
+      text: `Bonjour, choisissez votre mot de passe du back-office Magnolia Traiteur (lien valable 7 jours) : ${lien} — ensuite connectez-vous sur ${adresse} avec l'identifiant ${u.email}.` });
+    const erreur = r?.error || r?.skipped || '';
+    audit(req.ctx, erreur ? 'accès renvoyés : échec' : 'accès renvoyés', '_users/' + req.params.id, u.email + (erreur ? ' : ' + erreur : ''));
+    res.json({ ok: !erreur, live: brevo.live, erreur, email: u.email });
   }));
   A.patch('/actions/equipe/:id', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const u = await store.get('_users/' + req.params.id); if (!u) return res.status(404).json({ error: 'Compte introuvable.' });
