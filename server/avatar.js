@@ -245,8 +245,8 @@ function expliquerEleven(d, status) {
 function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.env, estProprio, audit, voixGoogle, uploadDir }) {
   const V = creerAvatar({ store, env, log, voixGoogle, uploadDir });
   const jetons = limiter(60, 60 * 60e3), phrases = limiter(400, 10 * 60e3);
-  /* voix choisie par Jean-Luc le 2026-12-12 : Evelina (suédoise, calme), posée une seule fois ; changeable ensuite dans Mon espace */
-  (async () => { try { if (!(await store.get('_migr/voixEvelina'))) { await V.ecrire({ voixId: 'WeAAwKYcS06VmXw086yZ', voixNom: 'Evelina', voixErreur: '', voixErreurAt: '' }); await store.set('_migr/voixEvelina', { at: new Date().toISOString() }); } } catch (e) { log?.warn?.('[avatar] voix Evelina', e.message); } })();
+  /* voix choisie par Jean-Luc le 2026-12-12 (après Evelina) : posée une seule fois, nom lu chez ElevenLabs ; changeable ensuite dans Mon espace */
+  (async () => { try { if (!(await store.get('_migr/voixBarbara2'))) { const id = 'YxrwjAKoUKULGd0g8K9Y'; const v = await V.voixParId(id).catch(() => ({})); await V.ecrire({ voixId: id, voixNom: v.voix?.nom || 'voix choisie par Jean-Luc', voixErreur: '', voixErreurAt: '' }); await store.set('_migr/voixBarbara2', { at: new Date().toISOString() }); } } catch (e) { log?.warn?.('[avatar] voix de Barbara', e.message); } })();
   const proprio = (req, res) => { if (estProprio(req.ctx)) return true; res.status(403).json({ error: 'Réservé au propriétaire.' }); return false; };
   /* pour toute personne qui a Barbara */
   A.get('/barbara/avatar', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await V.etat())));
