@@ -34,6 +34,27 @@ test('lecture des fichiers : Excel toutes feuilles, Word avec tableau, CSV, PDF,
   assert.throws(() => lireDocument({ nom: 'note.numbers', octets: Buffer.from('abc') }), e => /Numbers/.test(e.texte));
 });
 
+test('Excel « difficiles » : préfixes x:, ligne vide <row/>, <si/> vide, noms en majuscules, XML 2003, HTML, protégé, vide', () => {
+  const { ecrireZip } = require('../server/tableur');
+  const rels = '<?xml version="1.0"?><Relationships xmlns="r"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wbRels = '<Relationships><Relationship Id="rId1" Type="x/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="x/sharedStrings" Target="sharedStrings.xml"/></Relationships>';
+  const classeur = (sheet, sst, noms = {}) => ecrireZip([['_rels/.rels', rels], [noms.wb || 'xl/workbook.xml', '<x:workbook xmlns:x="m" xmlns:r="r"><x:sheets><x:sheet name="Tarifs" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>'], ['xl/_rels/workbook.xml.rels', wbRels], [noms.ss || 'xl/sharedStrings.xml', sst], ['xl/worksheets/sheet1.xml', sheet]]);
+  const sheet = '<x:worksheet xmlns:x="m"><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="B1" t="s"><x:v>2</x:v></x:c></x:row><x:row r="2" spans="1:2"/><x:row r="3"><x:c r="A3" t="s"><x:v>3</x:v></x:c><x:c r="B3"><x:v>12.5</x:v></x:c></x:row></x:sheetData></x:worksheet>';
+  const sst = '<x:sst xmlns:x="m"><x:si><x:t>Produit</x:t></x:si><x:si/><x:si><x:t>Prix</x:t></x:si><x:si><x:t>Accras</x:t></x:si></x:sst>';
+  for (const ss of ['xl/sharedStrings.xml', 'XL/SharedStrings.xml']) {
+    const r = lireDocument({ nom: 'export.xlsx', octets: classeur(sheet, sst, { ss }) });
+    assert.match(r.texte, /Feuille « Tarifs »[\s\S]*L1 : Produit \| Prix\nL3 : Accras \| 12\.5/);
+  }
+  const x03 = lireDocument({ nom: 'export.xls', octets: Buffer.from('<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Export"><Table><Row><Cell><Data ss:Type="String">Produit</Data></Cell><Cell ss:Index="3"><Data ss:Type="Number">4</Data></Cell></Row></Table></Worksheet></Workbook>') });
+  assert.equal(x03.genre, 'excel'); assert.match(x03.texte, /L1 : Produit \|  \| 4/);
+  const html = lireDocument({ nom: 'export.xls', octets: Buffer.from('<html><table><tr><td>Nom</td><td>Tel</td></tr><tr><td>Martine</td><td>06</td></tr></table></html>') });
+  assert.match(html.texte, /L2 : Martine \| 06/);
+  const ole = Buffer.alloc(1200); ole.writeUInt32BE(0xd0cf11e0, 0); Buffer.from('EncryptedPackage', 'utf16le').copy(ole, 700);
+  assert.throws(() => lireDocument({ nom: 'secret.xlsx', octets: ole }), e => /mot de passe/.test(e.texte));
+  assert.throws(() => lireDocument({ nom: 'vide.xlsx', octets: classeur('<worksheet><sheetData/></worksheet>', '<sst/>') }), e => /aucune case remplie/.test(e.texte));
+  assert.throws(() => lireDocument({ nom: 'faux.xlsx', octets: Buffer.from('bonjour, je ne suis pas un Excel') }), e => /n’en est pas un/.test(e.texte));
+});
+
 test('Barbara reçoit le document, le garde pour la conversation et propose des tâches', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');

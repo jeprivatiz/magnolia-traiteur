@@ -100,6 +100,30 @@ function feuillesTexte(feuilles) {
   return { texte: parts.join('\n\n'), apercu: feuilles.length + ' feuille' + (feuilles.length > 1 ? 's' : '') + ' · ' + total.toLocaleString('fr-FR') + ' ligne' + (total > 1 ? 's' : '') + (coupe ? ' (tableau très long : début lu)' : '') };
 }
 
+/* XML Excel 2003 (SpreadsheetML) : <Worksheet ss:Name><Table><Row><Cell ss:Index><Data> */
+function spreadsheetMl(t) {
+  const x = t.replace(/<(\/?)[A-Za-z][\w.-]*:(?=[A-Za-z])/g, '<$1');
+  return [...x.matchAll(/<Worksheet\b([^>]*)>([\s\S]*?)<\/Worksheet>/g)].map(w => {
+    const lignes = []; let li = 0;
+    for (const r of w[2].matchAll(/<Row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Row>)/g)) {
+      const ix = +((r[1].match(/\bIndex="(\d+)"/) || [])[1] || 0); li = ix ? ix - 1 : li;
+      const cells = []; let c = 0;
+      for (const k of (r[2] || '').matchAll(/<Cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Cell>)/g)) {
+        const ci = +((k[1].match(/\bIndex="(\d+)"/) || [])[1] || 0); c = ci ? ci - 1 : c;
+        cells[c] = deXml(((k[2] || '').match(/<Data\b[^>]*>([\s\S]*?)<\/Data>/) || [])[1] || '').replace(/<[^>]+>/g, '').replace(/T00:00:00(\.000)?$/, '');
+        c++;
+      }
+      lignes[li] = Array.from(cells, v => v ?? ''); li++;
+    }
+    return { nom: deXml((w[1].match(/\bName="([^"]*)"/) || [])[1] || 'Feuille'), lignes: Array.from(lignes, l => l || []) };
+  });
+}
+/* tableau(x) d'une page HTML */
+function tablesHtml(t) {
+  const cel = s => deXml(s.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+  return [...t.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map((tb, i) => ({ nom: 'Tableau ' + (i + 1), lignes: [...tb[0].matchAll(/<tr\b[\s\S]*?(?=<tr\b|<\/table>)/gi)].map(r => [...r[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)(?=<t[dh]\b|<\/tr>|$)/gi)].map(c => cel(c[1]))) })).filter(f => f.lignes.some(l => l.some(Boolean)));
+}
+
 /* fichier reçu → document prêt pour Barbara : { genre, texte } ou { genre, bloc } (pdf / image en base64) */
 function lireDocument({ nom = '', type = '', octets }) {
   const buf = Buffer.isBuffer(octets) ? octets : Buffer.from(octets || '');
@@ -113,6 +137,7 @@ function lireDocument({ nom = '', type = '', octets }) {
     if (pdf) return { genre: 'pdf', bloc: { media: 'application/pdf', data: buf.toString('base64') }, apercu: 'PDF · ' + Math.max(1, (buf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length) + ' page(s)' };
     if (img) return { genre: 'image', bloc: { media: img, data: buf.toString('base64') }, apercu: 'image' };
     if (/^(heic|heif)$/.test(e) || /heic|heif/.test(mime)) throw erreur('Cette photo est au format HEIC (iPhone) et n’a pas pu être convertie : envoyez-la depuis Safari, ou faites une capture d’écran de la photo.');
+    if (ole && buf.includes(Buffer.from('EncryptedPackage', 'utf16le'))) throw erreur('« ' + nom + ' » est protégé par un mot de passe : ouvrez-le, retirez le mot de passe (Fichier › Informations › Protéger le classeur), enregistrez, puis renvoyez-le.');
     if (ole && e !== 'doc' && e !== 'ppt') { try { const f = feuillesTexte(lireXls(buf)); return { genre: 'excel', texte: f.texte, apercu: f.apercu }; } catch (x) { if (e === 'xls') throw erreur('Je n’ai pas pu lire ce vieux classeur Excel « ' + nom + ' » (' + x.message + '). Ouvrez-le et faites Fichier › Enregistrer sous › Classeur Excel (.xlsx), puis renvoyez-le.'); } }
     if (ole) throw erreur('« ' + nom + ' » est un ancien format Office (' + (e ? '.' + e : 'xls / doc / ppt') + ') que je ne sais pas lire. Ouvrez-le et faites Fichier › Enregistrer sous › ' + (e === 'doc' ? 'Document Word (.docx)' : e === 'ppt' ? 'Présentation PowerPoint (.pptx) ou PDF' : 'Classeur Excel (.xlsx)') + ', puis renvoyez-le.');
     if (/^(pages|numbers|key)$/.test(e)) throw erreur('« ' + nom + ' » vient d’Apple ' + { pages: 'Pages', numbers: 'Numbers', key: 'Keynote' }[e] + ' : exportez-le en ' + { pages: 'Word ou PDF', numbers: 'Excel', key: 'PDF' }[e] + ' (Fichier › Exporter vers), puis renvoyez-le.');
@@ -121,12 +146,22 @@ function lireDocument({ nom = '', type = '', octets }) {
       if (e === 'pptx' || e === 'pptm') return { genre: 'powerpoint', texte: pptxTexte(buf) };
       if (e === 'odt') return { genre: 'texte', texte: odfTexte(buf, false) };
       if (e === 'ods') { const f = feuillesTexte(odfTexte(buf, true)); return { genre: 'excel', texte: f.texte, apercu: f.apercu }; }
-      if (e === 'xlsx' || e === 'xlsm' || e === 'xltx' || lireZip(buf)('xl/workbook.xml')) { const f = feuillesTexte(lireClasseur(buf)); return { genre: 'excel', texte: f.texte, apercu: f.apercu }; }
+      if (e === 'xlsx' || e === 'xlsm' || e === 'xltx' || lireZip(buf)('xl/workbook.xml') || lireZip(buf)('_rels/.rels')) {
+        let feuilles;
+        try { feuilles = lireClasseur(buf); } catch (x) { throw erreur('Je n’ai pas pu ouvrir le classeur « ' + nom + ' » (' + String(x.message || x).slice(0, 120) + '). Ouvrez-le dans Excel et faites Fichier › Enregistrer sous › Classeur Excel (.xlsx), ou envoyez-le en PDF.'); }
+        const f = feuillesTexte(feuilles);
+        if (!feuilles.some(x => x.lignes.some(l => l.some(v => String(v ?? '').trim())))) throw erreur('Le classeur « ' + nom + ' » s’ouvre mais je n’y trouve aucune case remplie (' + feuilles.length + ' feuille' + (feuilles.length > 1 ? 's' : '') + '). S’il contient seulement des images ou des graphiques, envoyez-le en PDF.');
+        return { genre: 'excel', texte: f.texte, apercu: f.apercu };
+      }
       throw erreur('« ' + nom + ' » est une archive que je ne sais pas ouvrir. Envoyez plutôt un Excel, un Word, un PDF ou une image.');
     }
     if (e === 'csv' || e === 'tsv' || /csv/.test(mime)) { const f = feuillesTexte([{ nom: nom || 'CSV', lignes: lireCsv(buf) }]); return { genre: 'excel', texte: f.texte, apercu: f.apercu }; }
     /* texte : on refuse ce qui ressemble à un fichier binaire */
     const t = decoderTexte(buf);
+    /* « faux » Excel : export de logiciel ou de site en XML Excel 2003 ou en page HTML, souvent nommé .xls */
+    if (/<Workbook\b[^>]*urn:schemas-microsoft-com:office:spreadsheet/i.test(t.slice(0, 5000))) { const f = feuillesTexte(spreadsheetMl(t)); return { genre: 'excel', texte: f.texte, apercu: f.apercu }; }
+    if (/<table\b/i.test(t) && (/^(xls|xlsx)$/.test(e) || /<html\b/i.test(t.slice(0, 3000)))) { const f = tablesHtml(t); if (f.length) { const r = feuillesTexte(f); return { genre: 'excel', texte: r.texte, apercu: r.apercu }; } }
+    if (/^(xlsx|xlsm)$/.test(e)) throw erreur('« ' + nom + ' » porte le nom d’un Excel mais n’en est pas un (fichier abîmé ou mal téléchargé). Ouvrez-le dans Excel et faites Fichier › Enregistrer sous › Classeur Excel (.xlsx), ou envoyez-le en PDF.');
     const bizarres = (t.slice(0, 4000).match(/[\u0000-\u0008\u000e-\u001f�]/g) || []).length;
     if (bizarres > 20) throw erreur('Je ne sais pas lire « ' + nom + ' ». Envoyez un Excel (.xlsx, .csv), un Word (.docx), un PDF, une image ou un texte.');
     const html = e === 'html' || e === 'htm' || /html/.test(mime);
