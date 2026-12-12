@@ -131,3 +131,13 @@ test('voix : clé sans le droit Voices = message sur les droits (pas « clé fau
   assert.match(expliquerEleven({ detail: { status: 'missing_permissions', message: 'The API key you used is missing the permission voices_read.' } }, 401), /droits/);
   assert.match(expliquerEleven({ detail: { status: 'invalid_api_key' } }, 401), /pas bonne/);
 });
+
+test('voix : vitesse 1,1 par défaut envoyée à ElevenLabs, bornée 0,7–1,2', async () => {
+  const { vitesseDe } = require('../server/avatar');
+  assert.equal(vitesseDe({}), 1.1); assert.equal(vitesseDe({ vitesse: 3 }), 1.2); assert.equal(vitesseDe({ vitesse: 0.2 }), 0.7); assert.equal(vitesseDe({ vitesse: 0.95 }), 0.95);
+  let corps = null;
+  const store = magasin();
+  const V = creerAvatar({ store, env: { ELEVENLABS_API_KEY: 'cle', ELEVENLABS_VOICE_ID: 'v1' }, log: silence, fetchFn: async (u, o) => { if (u.includes('text-to-speech')) { corps = JSON.parse(o.body); return rep(200, null, [1, 2]); } return rep(404, {}); } });
+  await V.synthese('Salut', 'mp3'); assert.equal(corps.voice_settings.speed, 1.1);
+  await V.ecrire({ vitesse: 1.2 }); await V.synthese('Salut', 'mp3'); assert.equal(corps.voice_settings.speed, 1.2); /* pas resservie du cache */
+});

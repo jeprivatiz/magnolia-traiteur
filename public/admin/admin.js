@@ -526,6 +526,7 @@
       <p><b>Voix (ElevenLabs) :</b> ${voix}</p>
       <p><b>Visage (Simli) :</b> ${visage}</p>
       ${v.simli ? `<p><label class="iac-sw"><input type="checkbox" data-av-actif${v.actif ? ' checked' : ''}><i></i><em>${v.actif ? 'Vidéo allumée' : 'Vidéo éteinte'}</em></label></p>` : ''}
+      ${v.eleven ? `<p><label><b>Vitesse de la voix :</b> <span class="muted sm">plus lente</span> <input type="range" min="0.8" max="1.2" step="0.05" value="${v.vitesse || 1.1}" data-av-vitesse style="vertical-align:middle;width:14em"> <span class="muted sm">plus rapide</span> <b data-av-vit>${String(v.vitesse || 1.1).replace('.', ',')}</b></label> <span class="muted sm">(1 = normale ; enregistrée dès que vous lâchez le curseur, puis Barbara dit une phrase)</span></p>` : ''}
       <p><button class="btn sm ghost" data-av-essai>🔊 Essayer la voix de Barbara</button></p></section>`;
   }
   function depensesIaHtml(d, flash) {
@@ -578,6 +579,9 @@
     /* coller un Voice ID marche toujours, même si la liste ne vient pas (Jean-Luc, 2026-12-12) */
     const avIdForm = zone => zone.querySelector('[data-av-id]')?.addEventListener('submit', async ev => { ev.preventDefault(); const id = ev.target.id.value.trim(); if (!id) return; try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar', { method: 'POST', body: { voixId: id } })) }; toast('Voix de Barbara : ' + (IAC.av.voixNom || id)); avRedessine(); } catch (err) { toast(err.message, true); } });
     avIdForm(document);
+    const vitC = $('[data-av-vitesse]');
+    vitC?.addEventListener('input', () => { $('[data-av-vit]').textContent = String(+vitC.value).replace('.', ','); });
+    vitC?.addEventListener('change', async () => { try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar', { method: 'POST', body: { vitesse: +vitC.value } })) }; toast('Vitesse de la voix : ' + String(IAC.av.vitesse).replace('.', ',')); $('[data-av-essai]')?.click(); } catch (err) { toast(err.message, true); } });
     $('[data-av-voixliste]')?.addEventListener('click', async e => {
       const zone = e.target.closest('[data-av-voix]'); zone.innerHTML = '⏳ Liste des voix…';
       try {

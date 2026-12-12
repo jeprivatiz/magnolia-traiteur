@@ -9,6 +9,9 @@ const fs = require('fs');
 const path = require('path');
 
 const CLE = '_barbaraAvatar';
+/* vitesse de la voix ElevenLabs (0,7 à 1,2 ; 1 = normale). Jean-Luc (2026-12-12) : « un petit peu plus vite » → 1,1 par défaut */
+const VITESSE = 1.1;
+const vitesseDe = R => { const v = +R?.vitesse; return Number.isFinite(v) && v > 0 ? Math.min(1.2, Math.max(0.7, Math.round(v * 100) / 100)) : VITESSE; };
 const SIMLI = 'https://api.simli.ai';
 const ELEVEN = 'https://api.elevenlabs.io';
 const PHOTO = path.join(__dirname, '..', 'public', 'admin', 'barbara', 'scene.webp');
@@ -28,7 +31,7 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     return {
       simli: !!cleSimli(), eleven: !!cleEleven(), google: !!(voixGoogle && voixGoogle.pro()),
       faceId: f ? f.slice(0, 8) + '…' : '', visage: f ? (R.visageStatut || 'pret') : (R.visageStatut || ''), visageMsg: R.visageMsg || '',
-      actif: R.actif !== false, voixId: R.voixId || '', voixNom: R.voixNom || '',
+      actif: R.actif !== false, voixId: R.voixId || '', voixNom: R.voixNom || '', vitesse: vitesseDe(R),
       portrait: R.portraitFace && R.portraitFace === f ? (R.portrait || '') : '', portraitAJour: !f || R.portraitFace === f,
       pret: !!(cleSimli() && f && R.actif !== false && (R.visageStatut || 'pret') === 'pret'),
     };
@@ -94,7 +97,8 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     if (cleEleven()) {
       const vid = await voixChoisie();
       if (vid) {
-        const k = vid + '|' + format + '|' + texte;
+        const vit = vitesseDe(await reglages());
+        const k = vid + '|' + format + '|' + vit + '|' + texte;
         if (cache.has(k)) return cache.get(k);
         const auj = new Date().toISOString().slice(0, 10);
         if (auj !== jour) { jour = auj; lus = 0; }
@@ -103,7 +107,7 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
           try {
             const r = await fetchFn(ELEVEN + '/v1/text-to-speech/' + encodeURIComponent(vid) + '?output_format=' + (pcm ? 'pcm_16000' : 'mp3_44100_128'), {
               method: 'POST', headers: { 'xi-api-key': cleEleven(), 'Content-Type': 'application/json', Accept: pcm ? 'audio/pcm' : 'audio/mpeg' },
-              body: JSON.stringify({ text: texte, model_id: env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true } }),
+              body: JSON.stringify({ text: texte, model_id: env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true, speed: vit } }),
             });
             if (r.ok) {
               const out = { audio: Buffer.from(await r.arrayBuffer()), type: pcm ? 'application/octet-stream' : 'audio/mpeg', par: 'eleven' };
@@ -283,6 +287,7 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     if (!proprio(req, res)) return;
     const maj = {};
     if (req.body?.actif !== undefined) maj.actif = req.body.actif !== false;
+    if (req.body?.vitesse !== undefined) maj.vitesse = vitesseDe({ vitesse: req.body.vitesse });
     if (req.body?.voixId) {
       let nom = String(req.body.voixNom || '').slice(0, 80);
       if (!nom) { const v = await V.voixParId(req.body.voixId); if (v.erreur) return res.status(v.code || 400).json({ error: v.erreur }); nom = v.voix.nom; }
@@ -302,4 +307,4 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
   return V;
 }
 
-module.exports = { creerAvatar, routes, expliquerSimli, expliquerEleven };
+module.exports = { vitesseDe, creerAvatar, routes, expliquerSimli, expliquerEleven };
