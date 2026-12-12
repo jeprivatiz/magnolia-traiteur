@@ -5970,7 +5970,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .sp-ph img, .sp-ph .ph0 { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; display: block; background: #e8e3d6; }
 .sp-st { font-size: .85em; font-weight: 600; white-space: nowrap; } .sp-st.m { color: #9a5b12; } .sp-st.v { color: #1f6b43; }
 .sp-nom { min-width: 190px; } .sp-nom a { text-decoration: none; } .sp-t th, .sp-t td { padding-left: 6px; padding-right: 6px; }
-.sp-in { min-width: 200px; } .sp-in input { min-height: 38px; padding: 6px 8px; margin: 2px 4px 2px 0; }
+.sp-in { min-width: 290px; } .sp-in small { display: block; } .sp-in [data-spachat] { width: 96px; border: 2px dashed #8aa596; } .sp-in .sp-ach-ok { border-color: #1f6b43; background: #e9f6ee; } .sp-in input { min-height: 38px; padding: 6px 8px; margin: 2px 4px 2px 0; }
 .sp-in [data-spprix] { width: 104px; border: 2px solid var(--or, #b8955a); font-weight: 600; } .sp-in [data-spunite] { width: 76px; }
 .sp-l.sp-ok { background: #e9f6ee; } .sp-fait { color: #1f6b43; }
 .sp-l.bb-cible-l { outline: 3px solid var(--or, #b8955a); }

@@ -472,7 +472,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
           nombre: L.length, surLeSite: L.filter(p => p.statut !== 'masque').length, masques: L.filter(p => p.statut === 'masque').length, parRubrique: parRub,
           produits: L.slice(0, 40).map(p => ({ produitId: p.id || p.slug, nom: String(p.titre || '').replace(/\*\*/g, ''), rubrique: nomR(p.rubrique) + (nomS(p) ? ' › ' + nomS(p) : ''), prixTTC: p.prixCents != null ? eurosC(p.prixCents) : (p.prixAffiche || 'sur devis'), unite: p.unite || '', statut: p.statut === 'masque' ? 'masqué' : 'sur le site' })),
           ...(L.length > 40 ? { suite: (L.length - 40) + ' autres non détaillés ici' } : {}),
-          info: crit === 'sans_prix' ? 'Sur ordinateur, la grille des prix manquants est ouverte à gauche (filtres Sur le site / Masqués / rubrique) : la personne tape chaque prix TTC et appuie sur Entrée, c’est enregistré aussitôt. Donne le nombre et la répartition en une ou deux phrases, ne lis pas toute la liste. Si elle te dicte des prix, utilise proposer_modif_produit pour chacun.' : 'Donne le nombre et la répartition en une ou deux phrases ; ne lis pas toute la liste.',
+          info: crit === 'sans_prix' ? 'Sur ordinateur, la grille des prix manquants est ouverte à gauche (filtres Sur le site / Masqués / rubrique) : la personne tape sur chaque ligne le prix d’achat HT et le prix de vente TTC et appuie sur Entrée, c’est enregistré aussitôt. Donne le nombre et la répartition en une ou deux phrases, ne lis pas toute la liste. Si elle te dicte des prix, utilise proposer_modif_produit pour chacun.' : 'Donne le nombre et la répartition en une ou deux phrases ; ne lis pas toute la liste.',
         };
       }
       case 'produit': {

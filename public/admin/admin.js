@@ -8314,17 +8314,16 @@
         <td class="sp-ph">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}</td>
         <td class="sp-nom"><a href="#/catalogue/${esc(id)}"><b>${titreHtml(p.titre)}</b></a><small>${esc(nomRub(p.rubrique))}${nomSous(p) ? ' › ' + esc(nomSous(p)) : ''}</small></td>
         <td>${p.statut === 'masque' ? '<span class="sp-st m">🙈 Masqué</span>' : '<span class="sp-st v">✅ Sur le site</span>'}<small>${esc(p.prixAffiche || 'Sur devis')}</small></td>
-        <td class="n">${aHt != null ? euros(aHt) + ' <small>HT</small>' : '<span class="muted">—</span>'}</td>
         <td class="n">${p.min || 1}</td>
-        <td class="sp-in">${ed ? `<input data-spprix inputmode="decimal" placeholder="Prix TTC €" aria-label="Prix de vente TTC de ${esc(titreTexte(p.titre))}"><input data-spunite value="${esc(p.unite || '')}" placeholder="unité" aria-label="Unité"><button type="button" class="btn sm" data-spok title="Enregistrer dans la fiche">✓</button>` : '<span class="muted sm">droit « prix » nécessaire</span>'}</td></tr>`;
+        <td class="sp-in">${ed ? `<input data-spachat inputmode="decimal" value="${aHt != null ? (aHt / 100).toFixed(2).replace('.', ',') : ''}" placeholder="Achat HT €" aria-label="Prix d’achat HT de ${esc(titreTexte(p.titre))}" title="Prix d’achat HT (jamais montré au client)"><input data-spprix inputmode="decimal" placeholder="Vente TTC €" aria-label="Prix de vente TTC de ${esc(titreTexte(p.titre))}"><input data-spunite value="${esc(p.unite || '')}" placeholder="unité" aria-label="Unité"><button type="button" class="btn sm" data-spok title="Enregistrer dans la fiche">✓</button>` : '<span class="muted sm">droit « prix » nécessaire</span>'}</td></tr>`;
     };
     const btnSite = (k, t, n) => `<button type="button" class="btn sm${site0 === k ? '' : ' ghost'}" data-spsitef="${k}">${t} <b>${n}</b></button>`;
     return page('Catalogue' + pavesCat(prods, 'sansprix'), '<a class="btn ghost" href="#/catalogue">← Retour au catalogue</a>', `
-      <section class="box spbox"><h2>Prix de vente manquants <small class="muted" data-spn>(${L.length})</small></h2><p class="muted">Toutes les fiches du catalogue <b>sans prix de vente</b> (« Sur devis »), qu’elles soient sur le site ou masquées. Tapez le <b>prix TTC</b> (et l’unité si besoin), puis <b>Entrée</b> ou ✓ : la fiche est enregistrée aussitôt et on passe à la ligne suivante. Une fiche masquée reste masquée : ouvrez-la pour la remettre sur le site.</p>
+      <section class="box spbox"><h2>Prix de vente manquants <small class="muted" data-spn>(${L.length})</small></h2><p class="muted">Toutes les fiches du catalogue <b>sans prix de vente</b> (« Sur devis »), qu’elles soient sur le site ou masquées. Tapez le <b>prix d’achat HT</b> et le <b>prix de vente TTC</b> (et l’unité si besoin), puis <b>Entrée</b> ou ✓ ; la marge s’affiche : la fiche est enregistrée aussitôt et on passe à la ligne suivante. Une fiche masquée reste masquée : ouvrez-la pour la remettre sur le site.</p>
         <div class="sp-f">${btnSite('', 'Tout', L.length)}${btnSite('visible', '✅ Sur le site', nV)}${btnSite('masque', '🙈 Masqués (pas sur le site)', L.length - nV)}
         <select data-sprubf aria-label="Rubrique"><option value="">Toutes les rubriques</option>${groupes.map(g => `<option value="${esc(g)}"${g === r0 ? ' selected' : ''}>${esc(nomRub(g))} (${L.filter(p => p.rubrique === g).length})</option>`).join('')}</select>
         <input type="search" data-spq placeholder="🔍 Rechercher : open bar, nappe, saxophoniste…" autocomplete="off" aria-label="Rechercher"><span class="muted sm" data-spcpt></span></div></section>
-      <section class="box"><div class="table sp-t">${L.length ? `<table><thead><tr><th></th><th>Produit</th><th>Site</th><th class="n">Achat</th><th class="n">Min.</th><th>Prix de vente TTC</th></tr></thead><tbody>${groupes.map(g => L.filter(p => p.rubrique === g).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || titreTexte(a.titre).localeCompare(titreTexte(b.titre), 'fr')).map(ligne).join('')).join('')}</tbody></table>` : '<p class="ok">✓ Toutes les fiches ont un prix de vente.</p>'}</div></section>`);
+      <section class="box"><div class="table sp-t">${L.length ? `<table><thead><tr><th></th><th>Produit</th><th>Site</th><th class="n">Min.</th><th>Achat HT · vente TTC · unité</th></tr></thead><tbody>${groupes.map(g => L.filter(p => p.rubrique === g).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || titreTexte(a.titre).localeCompare(titreTexte(b.titre), 'fr')).map(ligne).join('')).join('')}</tbody></table>` : '<p class="ok">✓ Toutes les fiches ont un prix de vente.</p>'}</div></section>`);
   }
   function apresSansPrix() {
     const q0 = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -8339,19 +8338,29 @@
     $('[data-sprubf]')?.addEventListener('change', filtrer); $('[data-spq]')?.addEventListener('input', filtrer);
     filtrer();
     const enreg = async l => {
-      const pi = $('[data-spprix]', l), ui = $('[data-spunite]', l), b = $('[data-spok]', l), c = toCents(pi.value);
-      if (!c || c <= 0) { pi.focus(); toast('Tapez le prix TTC, par exemple 12,50.', true); return; }
+      const pi = $('[data-spprix]', l), ui = $('[data-spunite]', l), ai = $('[data-spachat]', l), b = $('[data-spok]', l), c = toCents(pi.value), aHt = ai.value.trim() ? toCents(ai.value) : null;
+      if (ai.value.trim() && !(aHt > 0)) { ai.focus(); toast('Prix d’achat HT : tapez par exemple 4,50.', true); return; }
+      if (!c || c <= 0) {
+        /* prix d'achat seul : enregistré, la ligne reste (il manque toujours le prix de vente) */
+        if (aHt == null) { pi.focus(); toast('Tapez le prix de vente TTC, par exemple 12,50.', true); return; }
+        b.disabled = true;
+        try { const id = l.dataset.spid, p = await api(A + '/produits/' + encodeURIComponent(id)); await api(`${A}/produits/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...p, coutCents: achatTtc(aHt, p.tva ?? 10) } }); cache.produits = null; ai.classList.add('sp-ach-ok'); pi.focus(); toast('✓ Prix d’achat enregistré. Il manque encore le prix de vente.'); }
+        catch (err) { toast(err.message, true); }
+        b.disabled = false; return;
+      }
       b.disabled = true;
       try {
         const id = l.dataset.spid, p = await api(A + '/produits/' + encodeURIComponent(id));
         const u = ui.value.trim() || p.unite || '';
-        await api(`${A}/produits/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...p, prixCents: c, unite: u } });
+        const tva = p.tva ?? 10, cout = aHt != null ? achatTtc(aHt, tva) : p.coutCents;
+        await api(`${A}/produits/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...p, prixCents: c, unite: u, ...(aHt != null ? { coutCents: cout } : {}) } });
         cache.produits = null;
         l.classList.add('sp-ok');
-        $('.sp-in', l).innerHTML = `<b class="sp-fait">✓ ${euros(c)}${u ? ' / ' + esc(u) : ''}</b>`;
+        const vHt = Math.round(c / (1 + (+tva || 10) / 100)), achHt = cout != null ? achatHt(cout, tva) : null, mg = achHt != null && vHt ? Math.round(1000 * (vHt - achHt) / vHt) / 10 : null;
+        $('.sp-in', l).innerHTML = `<b class="sp-fait">✓ ${euros(c)}${u ? ' / ' + esc(u) : ''}</b>${achHt != null ? `<small>achat ${euros(achHt)} HT · marge ${String(mg).replace('.', ',')} %${mg < 0 ? ' ⚠ à perte' : ''}</small>` : '<small>sans prix d’achat</small>'}`;
         const reste = $$('.sp-l:not(.sp-ok)').length, h = $('[data-spn]'); if (h) h.textContent = `(${reste})`; const pv = $('[data-pave="sansprix"] b'); if (pv) pv.textContent = reste.toLocaleString('fr-FR');
         let nx = l.nextElementSibling; while (nx && (nx.hidden || nx.classList.contains('sp-ok'))) nx = nx.nextElementSibling;
-        nx?.querySelector('[data-spprix]')?.focus();
+        nx?.querySelector('[data-spachat]')?.focus();
         toast('✓ Prix enregistré dans la fiche.');
       } catch (err) { b.disabled = false; toast(err.message, true); }
     };
