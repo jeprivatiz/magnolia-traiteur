@@ -79,62 +79,145 @@
     try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* */ }
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, debloquer, { capture: true, passive: true }); });
+  var annuler = null;
   function stop() {
+    tour++; /* les morceaux encore en route ne seront pas lus (avant, Barbara pouvait reprendre après « Couper la parole ») */
+    if (annuler) { var f = annuler; annuler = null; f(); }
     if (etat.enCours) { etat.enCours = false; etat.finA = Date.now(); }
+    couperSons();
+  }
+  function couperSons() {
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* */ }
     try { if (audio) audio.pause(); } catch (e) { /* */ }
   }
-  function tel(t, fin) {
+  /* voix du téléphone, phrase par phrase : Chrome coupe une longue phrase au bout d'une quinzaine de secondes
+     et reste parfois bloqué ensuite (Jean-Luc, 2026-12-12 : « elle se coupe et on n'arrive pas à la relancer ») */
+  function tel(t, fin, n) {
+    var finie = false, fil = 0;
+    var termine = function () { if (finie) return; finie = true; clearTimeout(fil); fin(); };
     try {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fin();
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return termine();
       speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.03;
-      var v = femme(); if (v) { u.voice = v; u.lang = v.lang; }
-      u.onend = fin; u.onerror = fin;
-      speechSynthesis.speak(u);
-      setTimeout(fin, 1500 + t.length * 90); /* filet : certains téléphones ne signalent jamais la fin */
-    } catch (e) { fin(); }
+      try { speechSynthesis.resume(); } catch (e) { /* Chrome : synthèse restée en pause */ }
+      var bouts = [];
+      (String(t).match(/[^.!?…;:\n]+[.!?…;:]*[\s\n]*/g) || [t]).forEach(function (p) {
+        p = p.trim(); if (!p) return;
+        while (p.length > 220) { var k = p.lastIndexOf(' ', 200); if (k < 60) k = 200; bouts.push(p.slice(0, k)); p = p.slice(k).trim(); }
+        var d = bouts.length - 1;
+        if (d >= 0 && bouts[d].length + p.length < 160) bouts[d] += ' ' + p; else bouts.push(p);
+      });
+      var v = femme(), i = 0;
+      var dire = function () {
+        clearTimeout(fil);
+        if (finie || (n !== undefined && n !== tour)) return;
+        if (i >= bouts.length) return termine();
+        var b = bouts[i++], u = new SpeechSynthesisUtterance(b), suite = false;
+        var apres = function () { if (suite) return; suite = true; dire(); };
+        u.lang = 'fr-FR'; u.rate = 1.03; if (v) { u.voice = v; u.lang = v.lang; }
+        u.onend = apres; u.onerror = apres;
+        speechSynthesis.speak(u);
+        fil = setTimeout(apres, 2500 + b.length * 95); /* filet : certains téléphones ne signalent jamais la fin */
+      };
+      dire();
+    } catch (e) { termine(); }
   }
   /* phrases regroupées : un 1er morceau court (on entend Barbara tout de suite), puis des morceaux d'environ 300 caractères */
-  function decouper(t) {
+  function decouper(t, l1, l2) {
     var P = String(t).match(/[^.!?…\n]+[.!?…]*[\s\n]*/g) || [t], out = [], cur = '';
-    P.forEach(function (p) { var lim = out.length ? 300 : 120; if (cur && (cur + p).length > lim) { out.push(cur.trim()); cur = ''; } cur += p; });
+    P.forEach(function (p) { var lim = out.length ? (l2 || 300) : (l1 || 120); if (cur && (cur + p).length > lim) { out.push(cur.trim()); cur = ''; } cur += p; });
     if (cur.trim()) out.push(cur.trim());
     return out.length ? out : [t];
   }
+  /* voix du serveur pour une réponse découpée : UNE seule voix pour toute la réponse (Jean-Luc, 2026-12-12).
+     Le 1er morceau dit qui parle (en-tête X-Voix : eleven ou google) ; les suivants sont demandés avec cette voix-là,
+     2 à la fois, avec un nouvel essai si un morceau échoue. get(i) → Promise { data, par, raison } */
+  var ATTENTE_MS = 45000;
+  function chercheur(url, morceaux, format, voixForcee) {
+    var verrou = voixForcee || '', P = [], arret = false;
+    var pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    var calme = function (p) { return p ? p.then(function () { /* */ }, function () { /* */ }) : Promise.resolve(); };
+    var demande = function (m, voix) {
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null, h = ctl ? setTimeout(function () { ctl.abort(); }, ATTENTE_MS) : 0;
+      var corps = { texte: m }; if (format) corps.format = format; if (voix) corps.voix = voix;
+      return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify(corps), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) {
+          if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error(j.error || 'La voix ne répond pas (erreur ' + r.status + ').'); e.status = r.status; throw e; });
+          var par = r.headers.get('X-Voix') || '', raison = '';
+          try { raison = decodeURIComponent(r.headers.get('X-Voix-Raison') || ''); } catch (e) { /* */ }
+          return (format === 'pcm' ? r.arrayBuffer() : r.blob()).then(function (d) { return { data: d, par: par, raison: raison }; });
+        }, function (e) { throw new Error(e && e.name === 'AbortError' ? 'La voix n’a pas répondu à temps.' : 'La voix ne répond pas (réseau).'); })
+        .then(function (x) { clearTimeout(h); return x; }, function (e) { clearTimeout(h); throw e; });
+    };
+    var essai = function (m, voix, reste) {
+      return demande(m, voix).catch(function (e) {
+        if (arret || reste <= 0 || e.status === 400 || e.status === 403 || e.status === 404) throw e;
+        return pause(chercheur.pauseMs).then(function () { return essai(m, voix, reste - 1); });
+      });
+    };
+    var get = function (i) {
+      if (P[i]) return P[i];
+      if (i === 0) P[0] = essai(morceaux[0], verrou, 1).then(function (x) { if (!verrou && x.par) verrou = x.par; return x; });
+      else P[i] = Promise.all([get(0), calme(i >= 2 ? get(i - 2) : null)]).then(function () { if (arret) throw new Error('arrêt'); return essai(morceaux[i], verrou, 1); });
+      return P[i];
+    };
+    return { get: get, voix: function () { return verrou; }, arreter: function () { arret = true; } };
+  }
+  chercheur.pauseMs = 1200;
   var tour = 0;
-  /* o.url : autre adresse de voix (Barbara : /api/admin/barbara/voix = ElevenLabs, sinon Google) */
+  /* o.url : autre adresse de voix (Barbara : /api/admin/barbara/voix = ElevenLabs, sinon Google)
+     o.repli(raison) : appelé quand la réponse ne peut pas garder sa voix (petit message sous Barbara) */
   function parler(texte, puis, o) {
     o = o || {};
-    var t = String(texte || '').trim(), n = ++tour, fini = false;
-    var fin = function () { if (fini) return; fini = true; if (n === tour) { etat.enCours = false; etat.finA = Date.now(); } if (puis) puis(); };
+    stop();
+    var t = String(texte || '').trim(), n = ++tour, fini = false, garde = 0;
+    annuler = function () { fini = true; clearTimeout(garde); };
+    var fin = function () { if (fini) return; fini = true; clearTimeout(garde); if (n === tour) annuler = null; if (n === tour) { etat.enCours = false; etat.finA = Date.now(); } if (puis) puis(); };
+    /* filet qui suit la lecture (et non un délai fixe pour toute la réponse : une longue réponse n'était plus « en cours »
+       alors qu'elle parlait encore, ce qui rouvrait le micro et la coupait) */
+    var veille = function (ms) { clearTimeout(garde); garde = setTimeout(function () { if (n !== tour) return; annuler = null; tour++; couperSons(); etat.enCours = false; etat.finA = Date.now(); fin(); }, ms); };
     if (!t) { fin(); return; }
-    stop(); etat.enCours = true;
+    etat.enCours = true;
     try { if (window.MGEcoute) window.MGEcoute.couper(); } catch (e) { /* micro coupé avant de parler (iPhone : sinon voix très faible) */ }
-    setTimeout(fin, Math.min(60000, 6000 + t.length * 120)); /* filet : la voix ne bloque jamais l'écoute */
+    var auTel = function (reste) { if (n !== tour) return; veille(Math.min(180000, 8000 + reste.length * 110)); tel(reste, fin, n); };
     (o.url ? Promise.resolve(true) : verifier()).then(function (ok) {
       if (n !== tour) return;
-      if (!ok) return tel(t, fin);
-      /* vitesse (2026-12-11) : la réponse est découpée en phrases ; la 1re est lue pendant que les suivantes se préparent */
-      var morceaux = decouper(t), sons = morceaux.map(function (m) {
-        return fetch(o.url || '/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: m }) })
-          .then(function (r) { if (!r.ok) throw new Error('voix'); return r.blob(); });
-      });
-      var suivant = function (i) {
-        if (n !== tour) return;
-        if (i >= morceaux.length) return fin();
-        var reste = function () { if (n === tour) tel(morceaux.slice(i).join(' '), fin); };
-        sons[i].then(function (b) {
-          if (n !== tour) return;
-          var a = lecteur(), ancien = a.src, url = URL.createObjectURL(b);
-          enveloppe(b, url);
-          a.src = url; if (ancien && ancien.indexOf('blob:') === 0) { URL.revokeObjectURL(ancien); delete envs[ancien]; }
-          a.onended = function () { suivant(i + 1); }; a.onerror = reste;
-          var p = a.play(); if (p && p.catch) p.catch(reste);
-        }).catch(reste);
+      if (!ok) return auTel(t);
+      var signale = false;
+      var signaler = function (r) { if (signale || !r || !o.repli) return; signale = true; try { o.repli(r); } catch (e) { /* */ } };
+      var jouer = function (morceaux, voixForcee) {
+        /* vitesse (2026-12-11) : la 1re phrase est lue pendant que les suivantes se préparent */
+        var C = chercheur(o.url || '/api/voix', morceaux, '', voixForcee);
+        var suivant = function (i) {
+          if (n !== tour) return C.arreter();
+          if (i >= morceaux.length) return fin();
+          var reste = morceaux.slice(i).join(' ');
+          veille(ATTENTE_MS * 2 + 5000);
+          var echec = function (e) {
+            if (n !== tour) return;
+            C.arreter();
+            var raison = (e && e.message) || 'La voix ne répond pas.';
+            signaler(raison);
+            /* au milieu d'une réponse en voix ElevenLabs : la suite passe en voix Google (si elle existe), sinon le téléphone */
+            if (i > 0 && C.voix() === 'eleven' && !voixForcee) return jouer(morceaux.slice(i), 'google');
+            auTel(reste);
+          };
+          C.get(i).then(function (x) {
+            if (n !== tour) return;
+            if (i === 0 && x.par === 'google' && x.raison) signaler(x.raison);
+            var a = lecteur(), ancien = a.src, url = URL.createObjectURL(x.data), parti = false;
+            enveloppe(x.data, url);
+            veille(10000 + morceaux[i].length * 150);
+            a.onloadedmetadata = function () { if (n === tour && isFinite(a.duration) && a.duration > 0) veille(a.duration * 1000 + 6000); };
+            a.src = url; if (ancien && ancien.indexOf('blob:') === 0) { URL.revokeObjectURL(ancien); delete envs[ancien]; }
+            a.onended = function () { if (parti) return; parti = true; suivant(i + 1); };
+            a.onerror = function () { if (parti) return; parti = true; echec(new Error('Le son n’a pas pu être lu.')); };
+            var p = a.play(); if (p && p.catch) p.catch(function () { if (parti) return; parti = true; auTel(reste); });
+          }, echec);
+        };
+        suivant(0);
       };
-      suivant(0);
+      jouer(decouper(t));
     });
   }
-  window.MGVoix = { mots: {}, niveau: niveau, parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
+  window.MGVoix = { mots: {}, chercheur: chercheur, decouper: decouper, tel: tel, niveau: niveau, parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
 })();

@@ -89,13 +89,52 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     if (v) { await ecrire({ voixId: v.id, voixNom: v.nom }); return v.id; }
     return '';
   }
-  /* texte → { audio, type } ; format 'pcm' = PCM 16 bits 16 kHz mono (pour Simli), sinon MP3 */
-  async function synthese(texte, format = 'mp3') {
+  /* ElevenLabs refuse au-delà de quelques demandes simultanées (429 « too_many_concurrent_requests ») : on en fait passer
+     2 à la fois, avec un délai et des essais, pour que toute une réponse garde la même voix (Jean-Luc, 2026-12-12 :
+     « la voix change de temps en temps »). */
+  const SIMULT = Math.max(1, +env.ELEVENLABS_SIMULT || 2), ESSAIS = 3, DELAI = Math.max(1000, +env.ELEVENLABS_DELAI_MS || 20000);
+  let enCours = 0; const file = [];
+  const prendre = () => new Promise(ok => { if (enCours < SIMULT) { enCours++; ok(); } else file.push(ok); });
+  const rendre = () => { const f = file.shift(); if (f) f(); else enCours--; };
+  const pause = ms => new Promise(ok => setTimeout(ok, ms));
+  async function appelEleven(vid, texte, pcm, vit) {
+    let dernier = null;
+    for (let i = 0; i < ESSAIS; i++) {
+      if (i) await pause(env.ELEVENLABS_PAUSE_MS != null ? +env.ELEVENLABS_PAUSE_MS : 600 * i);
+      await prendre();
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const minuteur = ctl ? setTimeout(() => ctl.abort(), DELAI) : null;
+      try {
+        const r = await fetchFn(ELEVEN + '/v1/text-to-speech/' + encodeURIComponent(vid) + '?output_format=' + (pcm ? 'pcm_16000' : 'mp3_44100_128'), {
+          method: 'POST', headers: { 'xi-api-key': cleEleven(), 'Content-Type': 'application/json', Accept: pcm ? 'audio/pcm' : 'audio/mpeg' },
+          body: JSON.stringify({ text: texte, model_id: env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true, speed: vit } }),
+          signal: ctl ? ctl.signal : undefined,
+        });
+        if (r.ok) return { audio: Buffer.from(await r.arrayBuffer()) };
+        const d = await r.json().catch(() => ({}));
+        log.error?.('[avatar] ElevenLabs', r.status, JSON.stringify(d).slice(0, 300));
+        dernier = { message: expliquerEleven(d, r.status), status: r.status };
+        /* clé fausse, plus de crédits, voix inconnue : réessayer ne sert à rien */
+        if (r.status !== 429 && r.status < 500 && r.status !== 408) break;
+      } catch (e) {
+        log.error?.('[avatar] ElevenLabs', e.name === 'AbortError' ? 'délai dépassé' : e.message);
+        dernier = { message: e.name === 'AbortError' ? 'ElevenLabs n’a pas répondu à temps (plus de ' + Math.round(DELAI / 1000) + ' s).' : 'ElevenLabs ne répond pas (' + e.message + ').' };
+      } finally { if (minuteur) clearTimeout(minuteur); rendre(); }
+    }
+    return { erreur: dernier };
+  }
+  /* texte → { audio, type, par } ; format 'pcm' = PCM 16 bits 16 kHz mono (pour Simli), sinon MP3.
+     voix : 'eleven' = ElevenLabs seulement (pas de repli Google : c'est le navigateur qui décide pour toute la réponse),
+            'google' = Google directement ; sinon ElevenLabs puis Google. */
+  async function synthese(texte, format = 'mp3', voix = '') {
     texte = String(texte || '').replace(/\s+/g, ' ').trim().slice(0, 900);
     if (!texte) return { erreur: 'Texte vide.', code: 400 };
     const pcm = format === 'pcm';
-    if (cleEleven()) {
-      const vid = await voixChoisie();
+    let raison = '';
+    if (voix !== 'google') {
+      if (!cleEleven()) raison = 'Clé ElevenLabs absente.';
+      const vid = cleEleven() ? await voixChoisie() : '';
+      if (cleEleven() && !vid) raison = 'Aucune voix ElevenLabs choisie.';
       if (vid) {
         const vit = vitesseDe(await reglages());
         const k = vid + '|' + format + '|' + vit + '|' + texte;
@@ -103,32 +142,32 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
         const auj = new Date().toISOString().slice(0, 10);
         if (auj !== jour) { jour = auj; lus = 0; }
         if (lus + texte.length <= MAX_JOUR) {
-          lus += texte.length;
-          try {
-            const r = await fetchFn(ELEVEN + '/v1/text-to-speech/' + encodeURIComponent(vid) + '?output_format=' + (pcm ? 'pcm_16000' : 'mp3_44100_128'), {
-              method: 'POST', headers: { 'xi-api-key': cleEleven(), 'Content-Type': 'application/json', Accept: pcm ? 'audio/pcm' : 'audio/mpeg' },
-              body: JSON.stringify({ text: texte, model_id: env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true, speed: vit } }),
-            });
-            if (r.ok) {
-              const out = { audio: Buffer.from(await r.arrayBuffer()), type: pcm ? 'application/octet-stream' : 'audio/mpeg', par: 'eleven' };
-              cache.set(k, out); if (cache.size > 300) cache.delete(cache.keys().next().value);
-              if ((await reglages()).voixErreur) await ecrire({ voixErreur: '', voixErreurAt: '' }); /* ça remarche : on efface le vieux message rouge */
-              return out;
-            }
-            const d = await r.json().catch(() => ({}));
-            log.error?.('[avatar] ElevenLabs', r.status, JSON.stringify(d).slice(0, 300));
-            await ecrire({ voixErreur: expliquerEleven(d, r.status), voixErreurAt: new Date().toISOString() });
-          } catch (e) { log.error?.('[avatar] ElevenLabs', e.message); }
-        } else log.warn?.('[avatar] limite ElevenLabs du jour atteinte');
+          const r = await appelEleven(vid, texte, pcm, vit);
+          if (r.audio) {
+            lus += texte.length; /* seuls les caractères vraiment lus comptent */
+            const out = { audio: r.audio, type: pcm ? 'application/octet-stream' : 'audio/mpeg', par: 'eleven' };
+            cache.set(k, out); if (cache.size > 300) cache.delete(cache.keys().next().value);
+            if ((await reglages()).voixErreur) await ecrire({ voixErreur: '', voixErreurAt: '' }); /* ça remarche : on efface le vieux message rouge */
+            return out;
+          }
+          raison = r.erreur.message;
+          await ecrire({ voixErreur: raison, voixErreurAt: new Date().toISOString() });
+        } else {
+          raison = 'Limite du jour atteinte (' + MAX_JOUR.toLocaleString('fr-FR') + ' caractères, variable ELEVENLABS_MAX_JOUR) : la voix ElevenLabs revient demain.';
+          log.warn?.('[avatar] limite ElevenLabs du jour atteinte');
+          const R = await reglages();
+          if (R.voixErreur !== raison || String(R.voixErreurAt || '').slice(0, 10) !== auj) await ecrire({ voixErreur: raison, voixErreurAt: new Date().toISOString() });
+        }
       }
+      if (voix === 'eleven') return { erreur: raison || 'ElevenLabs indisponible.', code: 503, raison };
     }
     /* repli : la voix Google */
     if (voixGoogle && voixGoogle.pro()) {
-      if (!pcm) { const g = await voixGoogle.synthese(texte); return g.mp3 ? { audio: g.mp3, type: 'audio/mpeg', par: 'google' } : g; }
+      if (!pcm) { const g = await voixGoogle.synthese(texte); return g.mp3 ? { audio: g.mp3, type: 'audio/mpeg', par: 'google', raison } : g; }
       const g = await voixGoogle.synthese(texte, null, { pcm: true });
-      return g.pcm ? { audio: g.pcm, type: 'application/octet-stream', par: 'google' } : g;
+      return g.pcm ? { audio: g.pcm, type: 'application/octet-stream', par: 'google', raison } : g;
     }
-    return { erreur: 'Voix naturelle non branchée.', code: 404 };
+    return { erreur: raison || 'Voix naturelle non branchée.', code: raison ? 503 : 404, raison };
   }
 
   /* ---------- visage Simli ---------- */
@@ -262,9 +301,13 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
   }));
   A.post('/barbara/voix', sameSite, json, wrap(async (req, res) => {
     if (!phrases(req.ctx.uid || req.ip)) return res.status(429).json({ error: 'Trop de phrases, réessayez dans quelques minutes.' });
-    const out = await V.synthese(req.body?.texte, req.body?.format === 'pcm' ? 'pcm' : 'mp3');
+    const voix = ['eleven', 'google'].includes(req.body?.voix) ? req.body.voix : '';
+    const out = await V.synthese(req.body?.texte, req.body?.format === 'pcm' ? 'pcm' : 'mp3', voix);
     if (out.erreur) return res.status(out.code || 400).json({ error: out.erreur });
-    res.set('Cache-Control', 'private, max-age=86400').set('X-Voix', out.par || '').type(out.type).send(out.audio);
+    /* X-Voix = qui a parlé (eleven/google) ; X-Voix-Raison = pourquoi pas ElevenLabs (montré en petit sous la réponse) */
+    res.set('Cache-Control', 'no-store').set('X-Voix', out.par || '');
+    if (out.raison) res.set('X-Voix-Raison', encodeURIComponent(out.raison).slice(0, 600));
+    res.type(out.type).send(out.audio);
   }));
   A.post('/barbara/avatar/portrait', sameSite, json, wrap(async (req, res) => {
     if (!jetons(req.ctx.uid || req.ip)) return res.status(429).json({ error: 'Trop d’essais.' });
