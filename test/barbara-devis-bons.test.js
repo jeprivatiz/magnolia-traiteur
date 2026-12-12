@@ -33,15 +33,27 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     assert.ok(r.dossier.items.find(x => x.label === 'Date').aDemander);
 
     /* 2. tout est donné : carte avec le récapitulatif, rien de créé avant le oui */
-    r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, buffet antillais', outil('proposer_devis', { prenom: 'Paul', nom: 'Martin', tel: '06 11 22 33 44', typeEvenement: 'Mariage', date: '2027-06-12', heure: '19:30', ville: 'Massy', invites: 80, prestations: 'buffet antillais' }));
+    const infos = { prenom: 'Paul', nom: 'Martin', tel: '06 11 22 33 44', typeEvenement: 'Mariage', date: '2027-06-12', heure: '19:30', ville: 'Massy', invites: 80, prestations: 'buffet antillais' };
+    /* règle Jean-Luc : produits EXACTS demandés, sinon pas de carte */
+    r = await parle('Paul Martin…', outil('proposer_devis', infos));
+    assert.equal(r.propositions?.length || 0, 0); assert.match(retour.erreur, /outil produit/);
+    r = await parle('Le produit ?', outil('produit', { texte: 'zorglubinette' }));
+    assert.equal(retour.trouve, 'aucun'); assert.match(retour.erreur, /ne trouve pas/);
+    r = await parle('Le produit ?', outil('produit', { texte: 'accras' }));
+    const pa = retour.produits[0];
+    r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, accras', outil('proposer_devis', { ...infos, produits: [{ produitId: pa.produitId }] }));
     const pd = r.propositions[0];
+    assert.equal(pd.articles.length, 1, 'seulement le produit demandé'); assert.ok(pd.articles[0].qte >= pa.minimum);
+    r = await parle('Et ça', outil('proposer_devis', { ...infos, produits: [{ produitId: 'pas-un-produit' }] }));
+    assert.match(retour.erreur, /introuvable/);
+    r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, accras', outil('proposer_devis', { ...infos, produits: [{ produitId: pa.produitId }] }));
     assert.equal(r.dossier.items.find(x => x.label === 'Date').v, '12/06/2027');
     assert.equal(pd.type, 'devis'); assert.equal(pd.client, 'Paul Martin'); assert.equal(pd.tel, '06 11 22 33 44');
     assert.match(pd.consignes, /Mariage/); assert.match(pd.consignes, /12 juin 2027 à 19 h 30/); assert.match(pd.consignes, /Invités : 80/);
     assert.equal((await app.locals.store.list('devis')).length, 0);
 
     /* 3. « prépare quand même » : carte avec ce qui reste à compléter */
-    r = await parle('Prépare quand même', outil('proposer_devis', { prenom: 'Léa', nom: 'Petit', prestations: 'cocktail', manquantsAcceptes: true }));
+    r = await parle('Prépare quand même', outil('proposer_devis', { prenom: 'Léa', nom: 'Petit', prestations: 'cocktail', horsCatalogue: true, manquantsAcceptes: true }));
     assert.ok(r.propositions[0].manque.includes('la date'));
 
     /* 4. bons : un devis signé */
@@ -151,5 +163,48 @@ test('Barbara : la page de gauche montre ce dont on parle, produit et modificati
     assert.equal(retour.nombre, sp.filter(p => p.statut === 'masque').length);
     assert.equal(r.montrer.lien, '#/catalogue?sansprix=1&site=masque');
     assert.ok(retour.produits.every(p => p.statut === 'masqué'));
+  } finally { srv.close(); }
+});
+
+test('Barbara : modifier un devis déjà fait, effacer un devis raté (oui obligatoire, signé verrouillé)', async () => {
+  let ajout = '';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let scenario = null;
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat: async ({ messages }) => scenario(messages), iaAsk: async () => JSON.stringify({ operations: [{ op: 'quantite', ligne: 0, qte: 20 }, ...(ajout ? [{ op: 'ajouter', slug: ajout, qte: 10 }] : [])], explication: 'Accras passés à 20.' }), noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  let retour = null;
+  const outil = (name, input) => { let n = 0; return msgs => { if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name, input }] }; retour = JSON.parse(msgs[msgs.length - 1].content[0].content); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je modifie le devis ?' }] }; }; };
+  const parle = async (message, sc) => { scenario = sc; const r = await call('/api/admin/barbara', { method: 'POST', body: { message } }); assert.equal(r.status, 200, JSON.stringify(r.j)); return r.j; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const L = [{ designation: 'Accras de morue', qte: 10, unite: 'pièce', puCents: 150, tva: 10 }];
+    await app.locals.store.set('devis/v_a', { id: 'v_a', numero: 'D-2026-0101', statut: 'envoye', clientNom: 'Paul MARTIN', lignes: L, evenement: { date: '2027-01-10', invites: 10, lieu: 'Massy' }, createdAt: '2026-12-01' });
+    await app.locals.store.set('devis/v_s', { id: 'v_s', numero: 'D-2026-0102', statut: 'accepte', clientNom: 'Léa PETIT', lignes: L, evenement: {}, createdAt: '2026-12-01' });
+    let r = await parle('Dans le devis 101, mets 20 accras et déplace au 12 janvier', outil('proposer_modif_devis', { devis: '101', consigne: 'mets 20 accras', date: '2027-01-12' }));
+    const p = r.propositions[0];
+    assert.equal(p.type, 'devis_modif'); assert.equal(p.devisId, 'v_a');
+    assert.ok(p.changements.some(c => /quantité 10 → 20/.test(c.texte)) && p.changements.some(c => /Date : 10\/01\/2027 → 12\/01\/2027/.test(c.texte)), JSON.stringify(p.changements));
+    assert.equal(p.avantCents, 1500); assert.equal(p.apresCents, 3000); assert.equal(p.evenement.date, '2027-01-12');
+    assert.equal(r.montrer.lien, '#/devis/v_a'); assert.equal(r.dossier.type, 'devis_modif');
+    assert.equal((await app.locals.store.get('devis/v_a')).lignes[0].qte, 10, 'rien d’enregistré avant le oui');
+    /* l'IA ajoute un produit non demandé : retiré et signalé ; demandé exactement : gardé */
+    const pv = (await app.locals.catalogue.get()).produits.find(x => x.statut !== 'masque' && x.prixCents > 0);
+    ajout = pv.slug;
+    r = await parle('Dans le devis 101, mets 20 accras', outil('proposer_modif_devis', { devis: '101', consigne: 'mets 20 accras' }));
+    assert.deepEqual(retour.nonAjoutes.length, 1); assert.ok(!r.propositions[0].lignes.some(l => l.produit === pv.slug));
+    r = await parle('Ajoute ce produit', outil('proposer_modif_devis', { devis: '101', consigne: 'ajoute ' + pv.titre, produits: [{ produitId: pv.id || pv.slug }] }));
+    assert.ok(r.propositions[0].lignes.some(l => l.produit === pv.slug) && !retour.nonAjoutes);
+    ajout = '';
+    r = await parle('Modifie le devis 102', outil('proposer_modif_devis', { devis: '102', consigne: 'mets 20 accras' }));
+    assert.ok(retour.verrouille && !(r.propositions || []).length);
+    /* effacer : carte, rien avant le oui ; signé refusé */
+    r = await parle('Efface le devis 101, il est faux', outil('proposer_effacer_devis', { devis: '101', raison: 'devis faux' }));
+    assert.equal(r.propositions[0].type, 'devis_effacer'); assert.ok(await app.locals.store.get('devis/v_a'));
+    assert.equal((await call('/api/admin/devis/v_a', { method: 'DELETE' })).status, 200);
+    r = await parle('Efface le devis 102', outil('proposer_effacer_devis', { devis: '102' }));
+    assert.ok(retour.verrouille && !(r.propositions || []).length);
   } finally { srv.close(); }
 });
