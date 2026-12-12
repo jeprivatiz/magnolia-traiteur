@@ -35,6 +35,8 @@ test('Ma boîte Gmail : relier, chacun sa boîte, tri IA, réponse, opportunité
     payload: { headers: [{ name: 'From', value: 'Julie Martin <julie@exemple.fr>' }, { name: 'To', value: profil }, { name: 'Subject', value: 'Demande de devis mariage' }, { name: 'Message-ID', value: '<d1@exemple.fr>' }], mimeType: 'text/plain', body: { data: b64('Bonjour, nous cherchons un traiteur pour notre mariage le 20 juin 2027, 80 personnes à Massy. Julie Martin 0611223344') } } };
   const pub = { id: 'm-pub', threadId: 'th-2', internalDate: String(Date.now() - 2 * 36e5), labelIds: ['INBOX'], snippet: 'Promo',
     payload: { headers: [{ name: 'From', value: 'Promo <news@boutique.fr>' }, { name: 'Subject', value: 'Soldes' }, { name: 'List-Unsubscribe', value: '<mailto:x>' }], mimeType: 'text/plain', body: { data: b64('Soldes !') } } };
+  const copie = { id: 'm-copie', threadId: 'th-3', internalDate: String(Date.now() - 30 * 6e4), labelIds: ['INBOX', 'UNREAD'], snippet: 'Bonjour Romain',
+    payload: { headers: [{ name: 'From', value: 'Paul Client <paul@client.fr>' }, { name: 'To', value: 'romain.magnoliatraiteur@gmail.com' }, { name: 'Subject', value: 'Devis cocktail 50 personnes' }, { name: 'X-Forwarded-For', value: 'romain.magnoliatraiteur@gmail.com chef@magnoliatraiteur.fr' }], mimeType: 'text/plain', body: { data: b64('Bonjour Romain, un cocktail pour 50 personnes le 3 mars ?') } } };
   const gmailFetch = async (url, o = {}) => {
     const u = String(url), rep = (j, st = 200) => ({ ok: st < 400, status: st, json: async () => j, text: async () => JSON.stringify(j) });
     if (u.startsWith('https://oauth2.googleapis.com/token')) {
@@ -45,9 +47,10 @@ test('Ma boîte Gmail : relier, chacun sa boîte, tri IA, réponse, opportunité
     if (u.startsWith('https://oauth2.googleapis.com/revoke')) return rep({});
     if (u.endsWith('/users/me/profile')) return rep({ emailAddress: profil });
     if (u.includes('/users/me/messages/send')) { envoyes.push({ auth: o.headers.authorization, ...JSON.parse(o.body) }); return rep({ id: 'sent-1' }); }
-    if (u.includes('/users/me/messages?')) return rep({ messages: [{ id: 'm-devis' }, { id: 'm-pub' }] });
+    if (u.includes('/users/me/messages?')) return rep({ messages: [{ id: 'm-devis' }, { id: 'm-pub' }, { id: 'm-copie' }] });
     if (u.includes('/users/me/messages/m-devis')) return rep(devisMail);
     if (u.includes('/users/me/messages/m-pub')) return rep(pub);
+    if (u.includes('/users/me/messages/m-copie')) return rep(copie);
     return rep({ error: { message: 'inconnu ' + u } }, 404);
   };
   let nIa = 0, scenario = null;
@@ -95,7 +98,17 @@ test('Ma boîte Gmail : relier, chacun sa boîte, tri IA, réponse, opportunité
     const l = (await chef('/api/admin/gmail/messages?filtre=a_traiter')).j.messages;
     assert.deepEqual(l.map(m => m.id), ['m-devis'], 'la pub n’est pas à traiter');
     assert.equal(l[0].categorie, 'devis');
-    assert.equal(nIa, 1, 'la pub n’a pas coûté d’appel IA');
+    assert.equal(nIa, 2, 'la pub n’a pas coûté d’appel IA (la copie est lue pour le bilan)');
+    /* copie d'un e-mail de Romain : jamais à traiter, bilan par collègue */
+    const cp = (await chef('/api/admin/gmail/messages?filtre=copies')).j.messages;
+    assert.deepEqual(cp.map(m => m.id), ['m-copie']);
+    assert.equal(cp[0].copieNom, 'Romain');
+    const bil = (await chef('/api/admin/gmail/bilan-equipe')).j.bilan;
+    assert.equal(bil[0].personne, 'Romain'); assert.equal(bil[0].emailsDeClients, 1);
+    assert.equal((await chef('/api/admin/gmail/messages/m-copie/demande', { method: 'POST', body: {} })).status, 400);
+    /* le nom tapé dans « Copies de l'équipe » remplace le nom deviné */
+    await chef('/api/admin/gmail/copies', { method: 'POST', body: { adresses: 'Romain GOUJON romain.magnoliatraiteur@gmail.com' } });
+    assert.equal((await chef('/api/admin/gmail/bilan-equipe')).j.bilan[0].personne, 'Romain GOUJON');
     const resume = (await chef('/api/admin/gmail/resume')).j;
     assert.equal(resume.demandesDeDevisSansOpportunite.length, 1);
     /* un autre compte ne voit rien de cette boîte */
@@ -136,6 +149,9 @@ test('Ma boîte Gmail : relier, chacun sa boîte, tri IA, réponse, opportunité
     assert.equal(pr.propositions[0].type, 'gmail_reponse');
     assert.equal(pr.propositions[0].a, 'julie@exemple.fr');
     assert.equal(envoyes.length, 1, 'rien envoyé avant le oui');
+    const pc = await parle('Réponds au client de Romain', outil('proposer_reponse_email', { emailId: 'm-copie', texte: 'Bonjour' }));
+    assert.equal((pc.propositions || []).length, 0, 'jamais de réponse à une copie');
+    assert.match(JSON.stringify(outil.vu), /on n’y répond pas/);
     scenario = outil('mes_emails', {});
     const rb = await romain('/api/admin/barbara', { method: 'POST', body: { message: 'mes e-mails', historique: [{ role: 'user', texte: 'bonjour' }, { role: 'assistant', texte: 'Bonjour.' }] } });
     assert.equal(rb.status, 200);
