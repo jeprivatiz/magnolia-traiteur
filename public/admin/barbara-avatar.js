@@ -9,7 +9,7 @@
   var H = { 'content-type': 'application/json', 'x-mg': '1', 'x-mg-app': 'admin' };
   var SDK = '/admin/vendor/simli-client.min.js?v=3.2.0';
   var VEILLE = 140000; /* sans parler pendant 2 min 20 : on ferme la séance (Simli compte les minutes ouvertes) */
-  var A = { portraitEssai: false, etat: null, etatP: null, sdkP: null, client: null, ok: false, demarrage: null, video: null, audio: null, scene: null, tour: 0, fin: null, filet: 0, veille: 0, echecs: 0, envoyeTout: false };
+  var A = { cours: null, portraitEssai: false, etat: null, etatP: null, sdkP: null, client: null, ok: false, demarrage: null, video: null, audio: null, scene: null, tour: 0, fin: null, filet: 0, veille: 0, echecs: 0, envoyeTout: false };
 
   function api(u, o) {
     o = o || {};
@@ -60,7 +60,8 @@
       c.on('stop', function () { if (A.client === c) arreter(true); });
       c.on('error', function (d) { try { console.warn('[barbara] avatar', d); } catch (e) { /* */ } if (A.client === c) { A.echecs++; arreter(true); } });
       c.on('silent', function () { if (A.client === c && A.envoyeTout && A.fin) setTimeout(finir, 250); });
-      return c.start().then(function () { return c; });
+      /* la séance ne s'ouvre pas en 15 s : on lâche (avant, une séance bloquée retenait toutes les réponses suivantes) */
+      return Promise.race([c.start().then(function () { return c; }), new Promise(function (ok, ko) { setTimeout(function () { ko(new Error('délai')); }, 15000); })]);
     }).then(function (c) {
       if (A.client !== c) return false;
       A.ok = true; A.echecs = 0; montrer(true); relancer(); veiller();
@@ -68,7 +69,8 @@
       return true;
     }).catch(function (e) {
       if (e && e.message !== 'pas prêt') { A.echecs++; try { console.warn('[barbara] avatar indisponible', e); } catch (x) { /* */ } }
-      arreter(true); return false;
+      var c0 = A.client; A.client = null; A.ok = false; montrer(false); if (c0) { try { c0.stop(); } catch (x) { /* */ } }
+      return false;
     }).then(function (v) { A.demarrage = null; return v; });
     return A.demarrage;
   }
@@ -108,69 +110,94 @@
       }).catch(function (e) { try { console.warn('[barbara] portrait', e); } catch (x) { /* */ } });
     } catch (e) { try { console.warn('[barbara] portrait', e); } catch (x) { /* */ } }
   }
-  function finir() { var f = A.fin; A.fin = null; clearTimeout(A.filet); A.envoyeTout = false; if (f) f(); }
+  function finir() { var f = A.fin; A.fin = null; A.cours = null; clearTimeout(A.filet); A.envoyeTout = false; if (f) f(); }
   function decouper(t) {
+    if (window.MGVoix && window.MGVoix.decouper) return window.MGVoix.decouper(t, 110, 280);
     var P = String(t).match(/[^.!?…\n]+[.!?…]*[\s\n]*/g) || [t], out = [], cur = '';
     P.forEach(function (p) { var lim = out.length ? 280 : 110; if (cur && (cur + p).length > lim) { out.push(cur.trim()); cur = ''; } cur += p; });
     if (cur.trim()) out.push(cur.trim());
     return out.length ? out : [t];
   }
-  function pcm(m) {
-    return fetch('/api/admin/barbara/voix', { method: 'POST', headers: H, credentials: 'same-origin', body: JSON.stringify({ texte: m, format: 'pcm' }) })
-      .then(function (r) { if (!r.ok) throw new Error('voix'); return r.arrayBuffer(); });
-  }
-  /* parler : la voix part dans la vidéo de Simli (lèvres synchronisées). sinon() : on n'a pas pu, Barbara parle comme avant */
+  /* parler : la voix part dans la vidéo de Simli (lèvres synchronisées).
+     sinon(reste, raison) : la vidéo ou la voix ElevenLabs lâche → Barbara dit le reste (ou tout) avec sa voix habituelle,
+     au lieu de s'arrêter en pleine phrase (Jean-Luc, 2026-12-12). */
   function parler(texte, fin, sinon) {
     var n = ++A.tour; stop(true); A.tour = n;
     var t = String(texte || '').trim();
     if (!t) { if (fin) fin(); return; }
     clearTimeout(A.veille);
-    var abandon = function () { if (n !== A.tour) return; A.fin = null; if (sinon) sinon(); else if (fin) fin(); };
-    var delai = setTimeout(function () { if (!A.ok && n === A.tour) { abandon(); A.tour++; } }, 9000); /* la vidéo tarde : on n'attend pas plus */
-    var morceaux = decouper(t), sons = morceaux.map(pcm);
+    var morceaux = decouper(t), durees = [], repliFait = false;
+    var C = window.MGVoix && window.MGVoix.chercheur ? window.MGVoix.chercheur('/api/admin/barbara/voix', morceaux, 'pcm') : null;
+    var repli = function (i, raison) {
+      if (repliFait || n !== A.tour) return; repliFait = true;
+      A.tour++; A.fin = null; A.cours = null; clearTimeout(A.filet); A.envoyeTout = false;
+      if (C) C.arreter();
+      if (A.client && A.ok) { try { A.client.ClearBuffer(); } catch (e) { /* */ } }
+      var reste = morceaux.slice(Math.max(0, i)).join(' ');
+      if (sinon && reste) sinon(reste, raison || ''); else if (fin) fin();
+    };
+    A.cours = { n: n, durees: durees, debut: 0, repli: repli };
+    if (!C) return repli(0, '');
+    var delai = setTimeout(function () { if (!A.ok && n === A.tour) repli(0, 'La vidéo de Barbara tarde à démarrer.'); }, 9000); /* on n'attend pas plus */
+    C.get(0).catch(function () { /* demandée tout de suite, pendant que la vidéo démarre */ });
     demarrer().then(function (ok) {
       clearTimeout(delai);
       if (n !== A.tour) return;
-      if (!ok) return abandon();
+      if (!ok) return repli(0, 'La vidéo de Barbara ne répond pas.');
       A.fin = fin; A.envoyeTout = false;
-      var debut = 0, total = 0;
+      var total = 0;
       var envoyer = function (i) {
         if (n !== A.tour) return;
         if (i >= morceaux.length) {
           A.envoyeTout = true;
-          var reste = Math.max(0, debut + total / 32 - Date.now()); /* 32 octets par milliseconde à 16 kHz, 16 bits */
+          var reste = Math.max(0, A.cours.debut + total / 32 - Date.now()); /* 32 octets par milliseconde à 16 kHz, 16 bits */
           A.filet = setTimeout(function () { if (n === A.tour) finir(); }, reste + 2500);
           veiller();
           return;
         }
-        sons[i].then(function (buf) {
+        C.get(i).then(function (x) {
           if (n !== A.tour || !A.client) return;
-          var b = new Uint8Array(buf); if (b.length % 2) b = b.subarray(0, b.length - 1);
-          if (!debut) debut = Date.now();
+          var b = new Uint8Array(x.data); if (b.length % 2) b = b.subarray(0, b.length - 1);
+          if (!A.cours.debut) A.cours.debut = Date.now();
+          /* le son part en avance de la vidéo : si la lecture a pris du retard (morceau lent), on repart de maintenant */
+          if (A.cours.debut + total / 32 < Date.now()) A.cours.debut = Date.now() - total / 32;
           for (var k = 0; k < b.length; k += 6000) A.client.sendAudioData(b.subarray(k, Math.min(b.length, k + 6000)));
-          total += b.length;
+          total += b.length; durees.push(b.length / 32);
           envoyer(i + 1);
-        }).catch(function () {
+        }, function (e) {
           if (n !== A.tour) return;
-          if (!total) return abandon(); /* la voix ne vient pas : Barbara parle comme avant */
-          envoyer(i + 1);
+          var raison = (e && e.message) || 'La voix ne répond pas.';
+          if (!total) return repli(0, raison);
+          /* on laisse finir ce qui est déjà parti dans la vidéo, puis la suite avec la voix habituelle */
+          var reste = Math.max(0, A.cours.debut + total / 32 - Date.now());
+          A.filet = setTimeout(function () { repli(i, raison); }, reste + 300);
         });
       };
       envoyer(0);
     });
   }
+  /* la vidéo s'est coupée pendant qu'elle parlait : où en était-elle ? (morceau en cours d'écoute) */
+  function morceauEnCours(c) {
+    if (!c.debut) return 0;
+    var ecoule = Date.now() - c.debut, cumul = 0;
+    for (var i = 0; i < c.durees.length; i++) { cumul += c.durees[i]; if (ecoule < cumul) return i; }
+    return c.durees.length;
+  }
   /* couper la parole */
   function stop(silencieux) {
-    A.tour++; clearTimeout(A.filet); A.envoyeTout = false;
+    A.tour++; clearTimeout(A.filet); A.envoyeTout = false; A.cours = null;
     if (A.client && A.ok) { try { A.client.ClearBuffer(); } catch (e) { /* */ } }
     var f = A.fin; A.fin = null; if (f && !silencieux) f();
   }
-  /* fermer la séance (fenêtre fermée, veille, erreur) : le visage animé gratuit reprend sa place */
-  function arreter(deja) {
-    clearTimeout(A.veille); clearTimeout(A.filet);
+  /* fermer la séance (fenêtre fermée, veille, erreur) : le visage animé gratuit reprend sa place.
+     enPanne : la vidéo a lâché toute seule → si Barbara parlait, elle finit sa réponse avec sa voix habituelle */
+  function arreter(enPanne) {
+    clearTimeout(A.veille);
     var c = A.client; A.client = null; A.ok = false; montrer(false);
-    if (c && !deja) { try { c.stop(); } catch (e) { /* */ } }
-    else if (c) { try { c.stop(); } catch (e) { /* */ } }
+    if (c) { try { c.stop(); } catch (e) { /* */ } }
+    var cours = A.cours;
+    if (enPanne && cours && cours.n === A.tour) { cours.repli(morceauEnCours(cours), 'La vidéo de Barbara s’est coupée.'); return; }
+    clearTimeout(A.filet); A.cours = null;
     var f = A.fin; A.fin = null; A.envoyeTout = false; if (f) f();
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) arreter(); });

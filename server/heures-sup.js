@@ -510,7 +510,7 @@ body.fige{overflow:hidden}
 <button type="button" class="go" id="gok">✅ Oui, enregistrer</button><button type="button" class="g-corr" id="gcorr">✏️ Corriger sur la fiche</button><button type="button" class="g-corr" id="grecom">🔄 Recommencer les questions</button></div>
 </div></div>
 <script src="/js/dictee.js?v=2"></script>
-<script src="/js/voix.js?v=5"></script>
+<script src="/js/voix.js?v=6"></script>
 <script src="/js/ecoute.js?v=5"></script>
 <script>
 (function(){

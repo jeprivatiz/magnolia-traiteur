@@ -356,12 +356,18 @@
   function aLOral(t) { return String(t || '').replace(/^\s*-\s+/gm, '').replace(/€/g, ' euros').replace(/\bTTC\b/g, 'T T C').replace(/\bHT\b/g, 'hors taxes'); }
   function parler(t, puis) {
     if (!B.voix || !t || !window.MGVoix) { if (puis) puis(); return; }
-    B.parle = true; marquerParle(true); guetter();
+    B.parle = true; B.dit = t; marquerParle(true); guetter();
     var tour = (B.tourVoix = (B.tourVoix || 0) + 1);
     var E = window.MGVoix.etat || {};
     var fini = function () { if (E.enCours && B.avatarParle) { E.enCours = false; E.finA = Date.now(); } B.avatarParle = false; if (tour !== B.tourVoix) return; B.parle = false; marquerParle(false); finGuet(); if (puis) puis(); };
     /* voix de Barbara : ElevenLabs si branchée, sinon Google, sinon le téléphone (public/js/voix.js) */
-    var classique = function () { B.avatarParle = false; if (tour === B.tourVoix) window.MGVoix.parler(aLOral(t), fini, { url: API + '/barbara/voix' }); };
+    /* une seule voix par réponse (Jean-Luc, 2026-12-12) : si ElevenLabs ou la vidéo lâche, un petit mot dit pourquoi */
+    var repli = function (raison) { if (tour === B.tourVoix) noteVoix(raison); };
+    var classique = function (reste, raison) {
+      B.avatarParle = false; if (tour !== B.tourVoix) return;
+      if (raison) repli(raison);
+      window.MGVoix.parler(reste || aLOral(t), fini, { url: API + '/barbara/voix', repli: repli });
+    };
     /* avatar réaliste (Simli) : la voix part dans sa vidéo, lèvres synchronisées ; sinon, comme avant */
     if (window.MGAvatar && window.MGAvatar.pret()) {
       try { if (window.MGEcoute) window.MGEcoute.couper(); } catch (e) { /* l'écoute ne doit pas entendre Barbara */ }
@@ -381,11 +387,19 @@
   /* sur ordinateur (pas l'iPhone : Safari ne sait pas écouter et parler en même temps), on guette « Barbara » ou « stop »
      pendant qu'elle parle ; ses propres mots sont ignorés grâce à l'annulation d'écho du navigateur et au mot choisi */
   var MOT_STOP = /\b(barbara|stop|stoppe|arr[eê]te[sz]?|attends?|tais[- ]toi|silence)\b/i;
+  /* le micro entend aussi les haut-parleurs : un mot que Barbara est justement en train de dire (« attend », « arrête »,
+     « stop »…) ne compte pas, sinon elle se coupait toute seule en pleine phrase (Jean-Luc, 2026-12-12) */
+  function sansAccent(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function motStop(entendu) {
+    var g = new RegExp(MOT_STOP.source, 'gi'), m, dit = sansAccent(B.dit);
+    while ((m = g.exec(entendu))) { var mot = sansAccent(m[1]).replace(/[sz]$/, ''); if (!new RegExp('\\b' + mot.replace(/[- ]/g, '[- ]?'), 'i').test(dit)) return true; }
+    return false;
+  }
   function guetter() {
     if (!SR || IOS || B.guet || B.rec) return;
     try {
       var r = new SR(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = true; B.guet = r;
-      r.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (MOT_STOP.test(e.results[i][0].transcript)) { interrompre(true); return; } };
+      r.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (motStop(e.results[i][0].transcript)) { interrompre(true); return; } };
       r.onend = function () { if (B.guet === r) { B.guet = null; if (B.parle) setTimeout(guetter, 200); } };
       r.onerror = function (ev) { if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) B.pasDeGuet = true; };
       if (B.pasDeGuet) { B.guet = null; return; }
@@ -394,6 +408,15 @@
   }
   function finGuet() { var r = B.guet; B.guet = null; if (r) { try { r.abort(); } catch (e) { /* */ } } }
   function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } try { window.MGAvatar && window.MGAvatar.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); finGuet(); }
+  /* petit mot sous la fenêtre de Barbara quand sa voix change pour une réponse (la raison datée reste dans Mon espace) */
+  function noteVoix(raison) {
+    var p = $('#bb-pan'); if (!p) return;
+    var el = $('.bb-voixnote', p);
+    if (!el) { el = document.createElement('div'); el.className = 'bb-voixnote'; el.setAttribute('role', 'status'); p.appendChild(el); }
+    el.textContent = '🔈 Voix de secours pour cette réponse' + (raison ? ' : ' + raison : '.') + ' Touchez « 🔊 Réécouter » pour réessayer avec sa voix.';
+    el.hidden = false; clearTimeout(noteVoix.h); noteVoix.h = setTimeout(function () { el.hidden = true; }, 12000);
+    el.onclick = function () { el.hidden = true; };
+  }
   /* portrait « qui parle » : halo qui bat comme une voix + léger mouvement */
   function marquerParle(on) {
     var els = document.querySelectorAll('.bb-portrait.moyen, .bb-bouton .bb-portrait');
