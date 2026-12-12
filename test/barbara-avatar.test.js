@@ -1,0 +1,74 @@
+'use strict';
+/* Avatar réaliste de Barbara (server/avatar.js) : voix ElevenLabs (repli Google), visage Simli, jeton de séance. Services simulés. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { creerAvatar } = require('../server/avatar');
+const { sansEnTeteWav } = require('../server/voix');
+
+function magasin() { const m = new Map(); return { get: async k => m.get(k), set: async (k, v) => { m.set(k, v); } }; }
+const silence = { error() {}, warn() {}, log() {} };
+const rep = (status, corps, bin) => ({ ok: status < 300, status, json: async () => corps, arrayBuffer: async () => new Uint8Array(bin || []).buffer });
+
+test('voix : ElevenLabs en PCM 16 kHz pour la vidéo, MP3 sinon ; voix de femme française choisie d’office', async () => {
+  const appels = [];
+  const fetchFn = async (u, o = {}) => {
+    appels.push({ u, o });
+    if (u.endsWith('/v1/voices')) return rep(200, { voices: [{ voice_id: 'h1', name: 'Paul', labels: { gender: 'male' } }, { voice_id: 'f1', name: 'Claire', labels: { gender: 'female', accent: 'french' } }] });
+    if (u.includes('/v1/text-to-speech/f1')) return rep(200, null, Buffer.from([1, 2, 3, 4]));
+    return rep(404, {});
+  };
+  const V = creerAvatar({ store: magasin(), env: { ELEVENLABS_API_KEY: 'cle' }, log: silence, fetchFn });
+  const a = await V.synthese('Bonjour Jean-Luc.', 'pcm');
+  assert.equal(a.par, 'eleven'); assert.equal(a.audio.length, 4);
+  const tts = appels.find(x => x.u.includes('text-to-speech'));
+  assert.match(tts.u, /output_format=pcm_16000/);
+  assert.equal(tts.o.headers['xi-api-key'], 'cle');
+  const b = await V.synthese('Bonjour Jean-Luc.', 'mp3');
+  assert.equal(b.type, 'audio/mpeg');
+  assert.match(appels.filter(x => x.u.includes('text-to-speech')).pop().u, /mp3_44100_128/);
+  assert.equal((await V.reglages()).voixNom, 'Claire');
+});
+
+test('voix : sans ElevenLabs, repli sur Google (WAV → PCM sans en-tête)', async () => {
+  const google = { pro: () => true, synthese: async (t, n, o) => (o && o.pcm ? { pcm: Buffer.from([9, 9]) } : { mp3: Buffer.from([7]) }) };
+  const V = creerAvatar({ store: magasin(), env: {}, log: silence, fetchFn: async () => rep(500, {}), voixGoogle: google });
+  assert.equal((await V.synthese('Salut', 'pcm')).par, 'google');
+  assert.equal((await V.synthese('Salut')).audio[0], 7);
+  const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0]), Buffer.alloc(16), Buffer.from('data'), Buffer.from([4, 0, 0, 0]), Buffer.from([1, 2, 3, 4])]);
+  assert.deepEqual([...sansEnTeteWav(wav)], [1, 2, 3, 4]);
+});
+
+test('visage Simli : photo envoyée une fois, suivi, puis jeton de séance avec le bon visage', async () => {
+  const appels = [];
+  let statut = 'processing';
+  const fetchFn = async (u, o = {}) => {
+    appels.push({ u, o });
+    if (u.includes('/faces/trinity?')) return rep(200, { face_id: 'visage-123', message: 'en file' });
+    if (u.includes('generation_status')) return rep(200, { generations: [{ face_id: 'visage-123', status: statut }] });
+    if (u.endsWith('/compose/token')) return rep(200, { session_token: 'jeton-abc', warnings: [] });
+    return rep(404, {});
+  };
+  const V = creerAvatar({ store: magasin(), env: { SIMLI_API_KEY: 'cle-simli' }, log: silence, fetchFn });
+  assert.equal((await V.etat()).pret, false);
+  const c = await V.creerVisage();
+  assert.equal(c.faceId, 'visage-123');
+  const envoi = appels.find(x => x.u.includes('/faces/trinity?'));
+  assert.equal(envoi.o.headers['x-simli-api-key'], 'cle-simli');
+  assert.ok(envoi.o.body instanceof FormData);
+  assert.equal((await V.suivreVisage()).visage, 'encours');
+  statut = 'completed';
+  const e = await V.suivreVisage();
+  assert.equal(e.visage, 'pret'); assert.equal(e.pret, true);
+  const j = await V.jeton();
+  assert.equal(j.jeton, 'jeton-abc');
+  const corps = JSON.parse(appels.find(x => x.u.endsWith('/compose/token')).o.body);
+  assert.equal(corps.faceId, 'visage-123'); assert.equal(corps.handleSilence, true);
+  /* la clé ne sort jamais vers le navigateur */
+  assert.ok(!JSON.stringify(await V.etat()).includes('cle-simli'));
+});
+
+test('Simli refuse la clé : message simple', async () => {
+  const V = creerAvatar({ store: magasin(), env: { SIMLI_API_KEY: 'x', SIMLI_FACE_ID: 'f' }, log: silence, fetchFn: async () => rep(401, { detail: 'Invalid API key' }) });
+  const j = await V.jeton();
+  assert.match(j.erreur, /SIMLI_API_KEY/);
+});
