@@ -2576,7 +2576,7 @@ ${texteAppel}`;
   A.post('/barbara', sameSite, json, wrap(async (req, res) => {
     try {
       const b = req.body || {};
-      const r = await BARBARA.repondre(req, { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran });
+      const r = await BARBARA.repondre(req, { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies });
       res.set('Cache-Control', 'no-store').json(r);
     } catch (e) {
       log.error?.('[barbara]', e.code || '', e.message);

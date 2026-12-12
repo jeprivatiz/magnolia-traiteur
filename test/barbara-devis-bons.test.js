@@ -71,6 +71,18 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'le ' + num, ecran: '#/prepa/' + id } })).j;
     assert.equal(r.dossier?.devisId, id, JSON.stringify(retour));
     assert.match(vus[vus.length - 1].system, /Écran ouvert à côté de toi : la Prépa de commande/);
+    /* case tapée à la main sur la page de gauche (Jean-Luc : « qu'elle détecte ce qu'on a tapé à l'écran ») : comptée comme dite */
+    scenario = outil('proposer_bons', { devisId: id });
+    r = (await call('/api/admin/barbara', { method: 'POST', body: { message: '[Tapé à l’écran] Départ du laboratoire : 16 h 30', ecran: '#/prepa/' + id, saisies: { devisId: id, champs: { 'horaires.depart': '16 h 30', 'contactSurPlace': 'Marcel 06 12 34 56 78' } } } })).j;
+    assert.equal(r.dossier.items.find(x => x.cle === 'depart').v, '16 h 30');
+    assert.equal(r.dossier.items.find(x => x.cle === 'contactSurPlace').v, 'Marcel 06 12 34 56 78');
+    assert.ok(!retour.aDemander.some(x => /départ|contacter/.test(x)), JSON.stringify(retour.aDemander));
+    assert.notEqual(r.dossier.prochaine, 'depart');
+    assert.match(vus[vus.length - 1].system, /CASE TAPÉE À L’ÉCRAN/);
+    /* une saisie d'un autre devis n'est pas mélangée */
+    scenario = outil('proposer_bons', { devisId: id });
+    r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'et alors', saisies: { devisId: 'autre', champs: { 'horaires.depart': '9 h' } } } })).j;
+    assert.notEqual(r.dossier.items.find(x => x.cle === 'depart').v, '9 h');
 
     r = await parle('Livraison à 18 h, départ 16 h 30, 3 rue des Lilas, contact Marcel 06 12 34 56 78, rez-de-chaussée, pas d’allergie', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux', heureLivraison: '18:00', heureDepart: '16h30', adresse: '3 rue des Lilas', contactSurPlace: 'Marcel Durand 06 12 34 56 78', acces: 'Rez-de-chaussée, parking devant', allergies: 'aucune' }));
     const pb = r.propositions[0];
