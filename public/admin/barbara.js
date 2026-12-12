@@ -133,10 +133,55 @@
       if (m.role === 'user') return '<div class="bb-m moi">' + docsHtml(m.docs) + '<p>' + esc(m.texte).replace(/^\[Tapé à l’écran\] /, '✍️ <small>Tapé à l’écran</small><br>') + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
-      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (mi === dernier && m.reste && m.reste.length && !B.attente ? morceauxHtml(m) : '') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
     }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> ' + (B.lecture ? esc(B.lecture) : 'Je regarde…') + '</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
+  /* ---------- réponses longues en morceaux (Jean-Luc, 2026-12-12) ----------
+     Barbara annonce son plan, donne le 1er morceau puis demande « C'est clair ? Je répète, ou je passe à la suite ? ».
+     Les morceaux suivants arrivent avec la réponse (m.reste) et sont donnés un par un ici, sans refaire appel à l'IA. */
+  var QUESTION_SUITE = 'C’est clair ? Je répète, ou je passe à la suite ?';
+  function morceauxHtml(m) {
+    var n = m.total || 0, i = m.morceau || 1;
+    return '<div class="bb-act bb-suite"><button type="button" class="bb-oui" data-bb-suite>▶ Suite' + (n > 1 ? ' <small>(' + (i + 1) + '/' + n + ')</small>' : '') + '</button><button type="button" class="bb-non" data-bb-repete>🔁 Répéter</button><button type="button" class="bb-non" data-bb-assez>✋ Stop</button></div>';
+  }
+  /* le dernier message visible, s'il reste des morceaux à donner */
+  function morceauEnCours() {
+    for (var mi = B.msgs.length - 1; mi >= 0; mi--) { var m = B.msgs[mi]; if (m.cache) continue; return m.role === 'assistant' && m.reste && m.reste.length ? mi : -1; }
+    return -1;
+  }
+  function finMorceaux() { B.msgs.forEach(function (m) { if (m.reste) delete m.reste; }); }
+  function dire(m) { B.msgs.push(m); sauver(); redessiner(); parler(m.texte); }
+  function morceauSuite(dit) {
+    var mi = morceauEnCours(); if (mi < 0) return;
+    var m = B.msgs[mi], reste = m.reste.slice(), t = reste.shift(); delete m.reste;
+    taire();
+    B.msgs.push({ role: 'user', texte: dit || '▶ La suite' });
+    dire({ role: 'assistant', texte: reste.length ? t + '\n\n' + QUESTION_SUITE : t, reste: reste, morceau: (m.morceau || 1) + 1, total: m.total });
+  }
+  function morceauRepete(dit) {
+    var mi = morceauEnCours(); if (mi < 0) return;
+    var m = B.msgs[mi], reste = m.reste; delete m.reste;
+    taire();
+    B.msgs.push({ role: 'user', texte: dit || '🔁 Répétez, s’il vous plaît' });
+    dire({ role: 'assistant', texte: m.texte, reste: reste, morceau: m.morceau, total: m.total });
+  }
+  function morceauStop(dit) {
+    if (morceauEnCours() < 0) return;
+    taire(); finMorceaux();
+    B.msgs.push({ role: 'user', texte: dit || '✋ Stop' });
+    dire({ role: 'assistant', texte: 'Très bien, je m’arrête là. Je vous écoute.' });
+  }
+  /* réponse dite ou écrite à « C'est clair ? Je répète, ou je passe à la suite ? » : 'suite', 'repete', 'stop' ou '' (une vraie question) */
+  function reponseMorceau(t) {
+    var n = norm(t).replace(/'/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!n || n.split(' ').length > 7) return '';
+    if (/^(stop|arrete|arretez|arrete toi|ca suffit|ca ira|merci ca ira|c est bon merci|non merci|pas maintenant|plus tard|on arrete|laisse tomber)\b/.test(n)) return 'stop';
+    if (/^(non|repete|repetes|repetez|repeter|redis|redites|redis moi|encore|encore une fois|pardon|comment|pas compris|j ai pas compris|je n ai pas compris|tu peux repeter|vous pouvez repeter|recommence|recommencez)\b/.test(n)) return 'repete';
+    if (/^(oui|ouais|ok|okay|vas y|va y|allez y|allez|continue|continuez|la suite|suite|suivant|passe|passez|on passe|je passe|c est clair|clair|d accord|parfait|tres bien|bien|compris|j ai compris|go|ensuite|et apres|apres|super|top)\b/.test(n)) return 'suite';
+    return '';
+  }
+
   function panneau() {
     if (B.eteinte) return;
     var p = $('#bb-pan');
@@ -471,7 +516,9 @@
   function entendu(t) {
     if (!t) return;
     var n = norm(t), mots = n.split(' ').length;
-    if (window.MGEcoute && window.MGEcoute.commande) { var c = window.MGEcoute.commande(t); if (c.cmd === 'arret') { arreterMicro(); redessiner(); parler('À votre service.'); return; } if (c.cmd) t = c.reste || t; n = norm(t); }
+    if (window.MGEcoute && window.MGEcoute.commande) { var c = window.MGEcoute.commande(t); if (c.cmd === 'arret') { finMorceaux(); sauver(); arreterMicro(); redessiner(); parler('À votre service.'); return; } if (c.cmd) t = c.reste || t; n = norm(t); }
+    /* un morceau attend « la suite » : oui / répète / stop (avant les cartes) */
+    if (morceauEnCours() >= 0) { var rm = reponseMorceau(t); if (rm === 'suite') return morceauSuite(t); if (rm === 'repete') return morceauRepete(t); if (rm === 'stop') return morceauStop(t); }
     var att = enAttente();
     if (att && mots <= 6) {
       if (/^(oui|ok|okay|vas y|va y|envoie|envoie le|envoie la|d'accord|d accord|c'est bon|c est bon|parfait|valide|go|programme|note le|oui merci|oui vas y|oui envoie)\b/.test(n)) { confirmer(att.mi, att.pi); return; }
@@ -547,6 +594,7 @@
     if ((!texte && !o.briefing) || B.attente) return;
     B.hist = null;
     taire();
+    finMorceaux(); /* une autre question : les morceaux pas encore donnés sont abandonnés */
     var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: (m.docs && m.docs.length ? '[📎 ' + m.docs.map(function (d) { return d.nom; }).join(', ') + '] ' : '') + m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
     B.msgs.push(Object.assign({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto }, o.docs && o.docs.length ? { docs: o.docs } : {}));
     B.attente = true; redessiner(); sauver();
@@ -557,6 +605,7 @@
         B.evoques = r.evoques || B.evoques;
         var tt = r.temps || {}, tot = Date.now() - tEnvoi;
         var m = { role: 'assistant', temps: tt.total != null ? { tot: tot, ia: tt.ia, n: tt.appelsIa, outils: tt.outils, prep: tt.preparation, reseau: Math.max(0, tot - tt.total) } : null, texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
+        if (r.morceaux && r.morceaux.length) { m.reste = r.morceaux.slice(); m.morceau = 1; m.total = r.morceaux.length + 1; }
         B.msgs.push(m); sauver();
         if (r.dossier) {
           if (!B.dossier || B.dossier.devisId !== r.dossier.devisId) B.saisies = null;
@@ -749,6 +798,9 @@
       if (t.matches('[data-bb-memo-ok]')) { finDictee(); var v = ($('[data-bb-memo]', p) || {}).value || ''; return api(API + '/barbara/memo', { method: 'POST', body: { texte: v } }).then(function (r) { B.memo = r.texte; B.carnet = false; redessiner(); }).catch(function (e) { alert(e.message); }); }
       if (t.matches('[data-bb-rejouer]')) { var mm = B.msgs[+t.dataset.bbRejouer]; if (mm) { mm.ecouter = false; sauver(); redessiner(); parler(mm.texte); } return; }
       if (t.matches('[data-bb-puce]')) { var x = PUCES[+t.dataset.bbPuce]; if (x[3]) { location.hash = x[3]; if (matchMedia('(max-width: 640px)').matches || location.pathname === '/barbara') fermer(); return; } return envoyer(x[1], { briefing: !!x[2] }); }
+      if (t.matches('[data-bb-suite]')) return morceauSuite();
+      if (t.matches('[data-bb-repete]')) return morceauRepete();
+      if (t.matches('[data-bb-assez]')) return morceauStop();
       if (t.matches('[data-bb-oui]')) { var a = t.dataset.bbOui.split('-'); return confirmer(+a[0], +a[1]); }
       if (t.matches('[data-bb-non]')) { var b = t.dataset.bbNon.split('-'); return refuser(+b[0], +b[1]); }
       if (t.matches('.bb-lien') && matchMedia('(max-width: 640px)').matches) { B.reduit = true; setTimeout(redessiner, 0); }
