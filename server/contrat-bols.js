@@ -130,7 +130,7 @@ function emailHtml({ c = {}, p = {}, R = {}, lien = '', expediteur = '', siteUrl
 <p style="margin:0 0 12px">Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>
 <p style="margin:0 0 12px">Comme convenu, ${esc(M.nomM)} met à votre disposition un stock de bols kraft pour préparer nos plats : <b>${esc(resumeBols(c) || '—')}</b>, soit <b>${nb(totalBols(c))} bols</b>.</p>
 <p style="margin:0 0 12px">Merci de vérifier, compléter et signer en ligne le contrat de dépôt (2 minutes) avec le bouton ci-dessous.</p>
-<p style="margin:16px 0 0"><b>${esc(expediteur || M.nomM)}</b><br><span style="color:#55605a">${esc(M.nomM)}${M.tel ? ' · ' + esc(M.tel) : ''}</span></p></td></tr>
+<!--signature--></td></tr>
 <tr><td style="padding:18px 30px 26px" align="center"><a href="${esc(lien || '#')}" style="background:#1d3b2f;color:#fff;padding:15px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">✍️ Vérifier et signer le contrat de dépôt</a></td></tr>
 </table></td></tr></table></body></html>`;
 }

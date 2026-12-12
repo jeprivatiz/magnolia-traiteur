@@ -98,12 +98,18 @@ function lireMessage(m, moi = '') {
   };
 }
 /* e-mail de réponse (MIME, texte UTF-8) */
-function mime({ de, a, sujet, texte, inReplyTo = '', references = '' }) {
+/* html (facultatif) : e-mail en deux versions (texte + html avec la signature au logo cliquable, server/signature.js) */
+function mime({ de, a, sujet, texte, html = '', inReplyTo = '', references = '' }) {
   const enc = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + Buffer.from(s, 'utf8').toString('base64') + '?=';
-  const h = [`From: ${de}`, `To: ${a}`, `Subject: ${enc(sujet)}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
+  const b64 = x => Buffer.from(String(x), 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n');
+  const h = [`From: ${de}`, `To: ${a}`, `Subject: ${enc(sujet)}`, 'MIME-Version: 1.0'];
   if (inReplyTo) h.push(`In-Reply-To: ${inReplyTo}`, `References: ${[references, inReplyTo].filter(Boolean).join(' ').trim()}`);
-  return b64url(h.join('\r\n') + '\r\n\r\n' + Buffer.from(String(texte), 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n'));
+  if (!html) return b64url([...h, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'].join('\r\n') + '\r\n\r\n' + b64(texte));
+  const f = 'mg_' + crypto.randomBytes(9).toString('hex');
+  const part = (type, x) => `--${f}\r\nContent-Type: ${type}; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(x)}\r\n`;
+  return b64url([...h, `Content-Type: multipart/alternative; boundary="${f}"`].join('\r\n') + '\r\n\r\n' + part('text/plain', texte) + part('text/html', html) + `--${f}--\r\n`);
 }
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sujetRe = s => /^\s*re\s*:/i.test(s) ? s : 'Re: ' + s;
 /* Copie pour vérification (règle Jean-Luc 2026-12-12) : sa boîte reçoit aussi les e-mails de Romain et de Stéphanie, transférés ou en copie,
    seulement pour contrôler ; on n'y répond jamais. Copie = transfert automatique, ou un collègue en expéditeur, ou un collègue destinataire
@@ -118,7 +124,7 @@ function estCopie(m, moi, equipe) {
   return '';
 }
 
-function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, cat } = {}) {
+function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, cat, signature } = {}) {
   const f = fetchFn || ((...x) => fetch(...x));
   const id = () => env.GOOGLE_CLIENT_ID || '', secret = () => env.GOOGLE_CLIENT_SECRET || '';
   const configure = () => !!(id() && secret());
@@ -322,7 +328,10 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     const corps = str(texte, 20000);
     if (!corps) throw Object.assign(new Error('Message vide.'), { status: 400 });
     const s = str(sujet, 300) || sujetRe(m.sujet);
-    const r = await gapi(uid, '/messages/send', { method: 'POST', body: { raw: mime({ de: cpt.email, a: dest, sujet: s, texte: corps, inReplyTo: m.messageId, references: m.references }), threadId: m.threadId } });
+    /* signature commune (Jean-Luc, 2026-12-12) : Prénom NOM, portable, logo Magnolia cliquable vers le site */
+    const sig = signature ? await signature(uid).catch(() => null) : null;
+    const html = sig ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f2a24;line-height:1.5">${escH(corps).replace(/\n/g, '<br>')}</div>${sig.html}` : '';
+    const r = await gapi(uid, '/messages/send', { method: 'POST', body: { raw: mime({ de: cpt.email, a: dest, sujet: s, texte: sig ? corps + '\n\n' + sig.texte : corps, html, inReplyTo: m.messageId, references: m.references }), threadId: m.threadId } });
     const now = new Date().toISOString();
     m.repondu = now; m.reponses = [...(m.reponses || []), { at: now, a: dest, sujet: s, texte: corps, gmailId: r.id || '' }];
     await ecrireBoite(uid, b);
@@ -392,7 +401,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
       if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
       if (!ia?.actif) return res.status(400).json({ error: 'IA non configurée.' });
       const fil = `[Reçu de ${m.de.nom || m.de.email} · ${m.at.slice(0, 10)}] Objet : ${m.sujet}\n${m.texte}`;
-      const t = await ia.demander(BM.promptReponse({ fil, client: m.de.nom || m.de.email, consigne: str(req.body?.consigne, 600), signature: (req.ctx.name || '') + '\nMagnolia Traiteur' }), { effort: 'low', maxTokens: 3000, usage: 'gmail' });
+      const t = await ia.demander(BM.promptReponse({ fil, client: m.de.nom || m.de.email, consigne: str(req.body?.consigne, 600), signature: 'Bien cordialement,\n(n’écris rien après cette formule : la signature avec le nom, le téléphone et le logo est ajoutée automatiquement)' }), { effort: 'low', maxTokens: 3000, usage: 'gmail' });
       let texte = ''; try { texte = JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, '')).texte || ''; } catch { texte = String(t || ''); }
       res.json({ texte: str(texte, 8000), a: isEmail(m.replyTo) && !BM.noReply(m.replyTo) ? m.replyTo : m.de.email, sujet: sujetRe(m.sujet) });
     }));

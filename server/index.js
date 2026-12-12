@@ -20,6 +20,7 @@ const BROCHURE = require('./brochure');
 const QRM = require('./qr-memoire');
 const { preparerAlerte } = require('./relances');
 const MRL = require('./mail-relance');
+const SIG = require('./signature');
 const STATS = require('./statistiques');
 const ANC = require('./anciens');
 const PROMOS = require('./promos');
@@ -125,6 +126,39 @@ async function createApp(opts = {}) {
   {
     const smsBrut = brevo.sendSms.bind(brevo);
     brevo.sendSms = async (o = {}) => o.lien === false ? smsBrut(o) : smsBrut({ ...o, content: DIF.avecLien(o.content, await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]) });
+  }
+  /* règle de Jean-Luc (2026-12-12) : chaque e-mail envoyé à un client est signé (server/signature.js) : Prénom NOM du commercial,
+     son portable, puis le logo Magnolia cliquable vers le site. signature = req.ctx / id de compte / nom du commercial ;
+     sans elle, le commercial de la demande (demandeId), sinon « L’équipe Magnolia Traiteur ». Pas pour l'équipe (equipe: true ou signature: false). */
+  const cleSig = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  async function signataire(qui, demandeId) {
+    try {
+      let u = null, nom = '';
+      if (qui && typeof qui === 'object' && qui.uid) u = await store.get('_users/' + qui.uid), nom = qui.name || '';
+      else if (typeof qui === 'string' && qui.trim()) { u = /^[\w-]{6,40}$/.test(qui) ? await store.get('_users/' + qui).catch(() => null) : null; if (!u) nom = qui; }
+      else if (qui && typeof qui === 'object' && qui.nom) nom = qui.nom;
+      if (!u && !nom && demandeId) { const d = await store.get('demandes/' + demandeId).catch(() => null); nom = typeof d?.commercial === 'string' ? d.commercial : d?.commercial?.nom || ''; }
+      const users = !u && nom ? (await store.list('_users')).map(x => x.data).filter(x => x && !x.disabled) : [];
+      if (!u && nom) u = users.find(x => cleSig(x.name) === cleSig(nom) || cleSig([x.prenom, x.nomFamille].filter(Boolean).join(' ')) === cleSig(nom)) || null;
+      const R = (await cat.get()).reglages || {};
+      const P = (R.alertes?.personnes || []).find(x => x?.nom && cleSig(x.nom) === cleSig(u?.name || nom)) || {};
+      const n = u ? (u.prenom ? [u.prenom, String(u.nomFamille || '').toLocaleUpperCase('fr-FR')].filter(Boolean).join(' ') : nomPropre(u.name || '')) : nomPropre(nom);
+      if (!n || /^non attribu/i.test(n)) return { R, qui: null };
+      return { R, qui: { nom: n, portable: u?.portable || P.tel || '' } };
+    } catch (e) { log.warn?.('[signature]', e.message); return { R: (await cat.get().catch(() => ({})))?.reglages || {}, qui: null }; }
+  }
+  async function signer(html, { signature, demandeId } = {}) {
+    const s = await signataire(signature, demandeId);
+    return SIG.inserer(html, SIG.blocHtml(s.qui, { R: s.R, siteUrl: SITE }));
+  }
+  {
+    const mailBrut = brevo.sendEmail.bind(brevo);
+    brevo.sendEmail = async (o = {}) => {
+      if (o.equipe || o.signature === false || !o.html) return mailBrut(o);
+      const s = await signataire(o.signature, o.demandeId);
+      const opt = { R: s.R, siteUrl: SITE };
+      return mailBrut({ ...o, html: SIG.inserer(o.html, SIG.blocHtml(s.qui, opt)), text: o.text ? SIG.insererTexte(o.text, SIG.blocTexte(s.qui, opt)) : o.text });
+    };
   }
   const prod = env.NODE_ENV === 'production';
   const SITE = (env.SITE_URL || 'http://localhost:' + (env.PORT || 3000)).replace(/\/$/, '');
@@ -1570,7 +1604,7 @@ async function createApp(opts = {}) {
   async function alerterEquipe(sujet, html, sms) {
     const R = (await cat.get()).reglages;
     const mails = String(R.alertes?.emails || env.ALERT_EMAILS || '').split(/[,;\s]+/).filter(isEmail);
-    for (const m of mails) await brevo.sendEmail({ to: m, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
+    for (const m of mails) await brevo.sendEmail({ signature: false, to: m, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
     for (const t of String(R.alertes?.sms || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean)) await brevo.sendSms({ to: t, content: sms || sujet, lien: false });
   }
 
@@ -2024,7 +2058,7 @@ async function createApp(opts = {}) {
   async function prevenirCommercial(com, { sujet, html, sms, replyTo }) {
     try {
       if (com?.email || com?.tel) {
-        if (com.email) await brevo.sendEmail({ to: com.email, name: com.nom, replyTo: replyTo || undefined, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
+        if (com.email) await brevo.sendEmail({ signature: false, to: com.email, name: com.nom, replyTo: replyTo || undefined, subject: sujet, html, text: html.replace(/<[^>]+>/g, ' ') });
         if (com.tel) await brevo.sendSms({ to: com.tel, content: sms });
       } else await alerterEquipe(sujet, html, sms);
     } catch (e) { log.error?.(e); }
@@ -2231,7 +2265,7 @@ async function createApp(opts = {}) {
       const tok = rid(32);
       await store.set('_resets/' + sha(tok), { userId: u.id, expires: Date.now() + 3600e3 });
       const lien = `${SITE}/connexion#reset=${tok}`;
-      await brevo.sendEmail({ to: email, name: u.name, subject: 'Magnolia : choisir un nouveau mot de passe',
+      await brevo.sendEmail({ signature: false, to: email, name: u.name, subject: 'Magnolia : choisir un nouveau mot de passe',
         html: `<p>Bonjour,</p><p>Pour choisir un nouveau mot de passe du back-office Magnolia, ouvrez ce lien (valable 1 heure) :</p><p><a href="${lien}">Choisir mon mot de passe</a></p><p>Si vous n’avez rien demandé, ignorez ce message.</p>`,
         text: `Nouveau mot de passe (lien valable 1 heure) : ${lien}` });
       audit({ uid: u.id, name: u.name }, 'mot de passe oublié : lien envoyé', '');
@@ -2422,6 +2456,7 @@ async function createApp(opts = {}) {
   app.locals.taches = TACHES;
   /* ---------- « 📧 Ma boîte Gmail » reliée à Barbara (Jean-Luc, 2026-12-12, server/gmail.js) : chacun SA boîte ---------- */
   const GMAIL = require('./gmail').createGmail({ store, env, ia, site: SITE, log, cat, fetchFn: opts.gmailFetch,
+    signature: async uid => { const x = await signataire(uid), o = { R: x.R, siteUrl: SITE }; return { html: SIG.blocHtml(x.qui, o), texte: SIG.blocTexte(x.qui, o) }; },
     depuisMail: async ({ msg, an, ctx }) => {
       const emailCl = isEmail(an.client?.email) ? String(an.client.email).toLowerCase() : !BM.noReply(msg.de?.email) ? (isEmail(msg.replyTo) && !BM.noReply(msg.replyTo) ? msg.replyTo : msg.de.email) : '';
       const cl = emailCl ? await clientParEmail(emailCl) : null;
@@ -2628,7 +2663,7 @@ ${texteAppel}`;
     else {
       if (!c.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' });
       const sujet = s(b.sujet, 200) || 'Magnolia Traiteur';
-      x = await brevo.sendEmail({ to: c.email, name: c.nom, demandeId: d?.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: d ? varsRelance(d, c).lien : '' }), text: texte });
+      x = await brevo.sendEmail({ signature: req.ctx, to: c.email, name: c.nom, demandeId: d?.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: d ? varsRelance(d, c).lien : '' }), text: texte });
     }
     if (x?.error) return res.status(502).json({ error: 'L’envoi a échoué : ' + String(x.error).slice(0, 160) });
     if (d) {
@@ -3235,7 +3270,7 @@ ${texteAppel}`;
     const tels = String(R.blog?.rappel?.tel || R.alertes?.sms || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
     const mails = String(R.blog?.rappel?.email || R.alertes?.emails || env.ALERT_EMAILS || '').split(/[,;\s]+/).filter(isEmail);
     for (const t of tels) await brevo.sendSms({ to: t, content: m.sms });
-    for (const x of mails) await brevo.sendEmail({ to: x, subject: m.sujet, html: m.html, text: m.html.replace(/<[^>]+>/g, ' ') });
+    for (const x of mails) await brevo.sendEmail({ signature: false, to: x, subject: m.sujet, html: m.html, text: m.html.replace(/<[^>]+>/g, ' ') });
     if (!essai) await store.set('_blog/rappel', { at: new Date(now).toISOString(), sms: tels.length, emails: mails.length });
     log.log?.(`[rappel blog] ${tels.length} SMS, ${mails.length} e-mail(s)${essai ? ' (essai)' : ''}`);
     return { sms: tels.length, emails: mails.length };
@@ -3886,8 +3921,8 @@ ${texteAppel}`;
     liste.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
     const R = (await cat.get()).reglages, msg = s(req.body?.message, 2000), canaux = (req.body?.canaux || ['email']).filter(x => ['email', 'sms'].includes(x));
     const m = messageDevis(cl, liste, msg, R, await cat.get());
-    if (req.body?.apercu) return res.json({ apercu: true, a: cl.email, tel: cl.tel || '', ...m });
-    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
+    if (req.body?.apercu) return res.json({ apercu: true, a: cl.email, tel: cl.tel || '', ...m, html: await signer(m.html, { signature: req.ctx }) });
+    if (canaux.includes('email')) await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, content: m.sms });
     const now = new Date().toISOString();
     for (const d of liste) {
@@ -3909,7 +3944,7 @@ ${texteAppel}`;
     const t = totaux(d);
     const now = new Date().toISOString();
     const msg = s(message, 2000);
-    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
+    if (canaux.includes('email')) await brevo.sendEmail({ signature: par || (typeof d.commercial === 'string' ? d.commercial : d.commercial?.nom) || undefined, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: `${essaiA ? '[ESSAI – non envoyé au client] ' : ''}Votre devis ${d.estimatif ? 'estimatif ' : ''}Magnolia Traiteur ${d.numero}`,
       html: MRL.cadre({ contenu: `<p>Bonjour ${esc((cl.nom || '').split(' ')[0])},</p>${msg ? `<p>${esc(msg).replace(/\n/g, '<br>')}</p>` : `<p>Voici votre devis pour votre ${esc(String(d.evenement?.type || 'événement').toLowerCase())}${d.evenement?.date ? ' du ' + esc(dateFr(d.evenement.date)) : ''} : <b>${euros(t.ttcCents)} TTC</b>.</p>`}${lieuxMailHtml(c, d)}${photosMailHtml(c, d)}<p><a href="${lien}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Consulter mon devis</a></p><p>Il est valable jusqu’au ${esc(dateFr(d.validiteJusquau))}.</p><p>Retrouvez tous vos devis et factures dans <a href="${SITE}/espace-client">votre espace client</a>.</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
       text: `Votre devis ${d.numero} : ${lien}` });
     if (canaux.includes('sms') && cl.tel) await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: d.estimatif ? `Magnolia Traiteur : suite à votre demande, votre devis estimatif ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Un commercial vous contactera très vite. Consultez-le : ${lien}` : `Magnolia Traiteur : votre devis ${d.numero} (${euros(t.ttcCents)} TTC) est prêt. Consultez-le en ligne : ${lien}` });
@@ -3952,12 +3987,12 @@ ${texteAppel}`;
     if (p.erreur) return res.status(400).json({ error: p.erreur });
     const lien = `${SITE}/devis/${d.token}`;
     const m = PAY.mail(cl, d, R, p, { message: s(req.body?.message, 2000), ttcCents: t.ttcCents, lien });
-    if (req.body?.apercu) return res.json({ apercu: true, a: cl.email || '', tel: cl.tel || '', ...m });
+    if (req.body?.apercu) return res.json({ apercu: true, a: cl.email || '', tel: cl.tel || '', ...m, html: await signer(m.html, { signature: req.ctx }) });
     const canaux = (Array.isArray(req.body?.canaux) ? req.body.canaux : ['email']).filter(k => ['email', 'sms'].includes(k));
     if (!canaux.length) return res.status(400).json({ error: 'Choisissez e-mail et/ou SMS.' });
     if (canaux.includes('email') && !isEmail(cl.email)) return res.status(400).json({ error: 'Ce client n’a pas d’adresse e-mail : complétez sa fiche.' });
     if (canaux.includes('sms') && !cl.tel) return res.status(400).json({ error: 'Ce client n’a pas de téléphone : complétez sa fiche.' });
-    if (canaux.includes('email')) await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
+    if (canaux.includes('email')) await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
     if (canaux.includes('sms')) await brevo.sendSms({ to: cl.tel, content: m.sms });
     const now = new Date().toISOString();
     const paiementDemande = { ...p, at: now, par: req.ctx.name || '' };
@@ -4329,7 +4364,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     /* texte relu / modifié dans le cadre « Relancer » du Suivi client : il remplace celui du modèle */
     const texte = remplirR(s(req.body?.texte, 5000) || m.texte, vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, vars);
     if (m.canal === 'sms') { if (!cl?.tel) return res.status(400).json({ error: 'Pas de portable sur la fiche du client.' }); await brevo.sendSms({ to: cl.tel, demandeId: d.demandeId, content: texte }); }
-    else { if (!cl?.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); const R = (await cat.get()).reglages; await brevo.sendEmail({ to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }); }
+    else { if (!cl?.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); const R = (await cat.get()).reglages; await brevo.sendEmail({ signature: req.ctx, to: cl.email, name: cl.nom, demandeId: d.demandeId, replyTo: R.email, subject: sujet, html: MRL.emailHtml({ texte, R, siteUrl: SITE, lien: vars.lien }), text: texte }); }
     const now = new Date().toISOString();
     await store.set('devis/' + d.id, { ...d, derniereRelance: now, relances: [...(d.relances || []), { at: now, modele: m.nom, canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name }] });
     if (d.demandeId) await relanceStatut(d.demandeId, req.ctx.name);
@@ -4376,16 +4411,16 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     const texte = remplirR(s(req.body?.texte, 5000) || m.texte, c.vars), sujet = remplirR(s(req.body?.sujet, 200) || m.sujet, c.vars);
     /* même html pour l'envoi, l'aperçu et l'essai : l'aperçu est exactement le vrai e-mail */
     const R = (await cat.get()).reglages, html = m.canal === 'sms' ? '' : MRL.emailHtml({ texte, R, siteUrl: SITE, lien: c.devis ? c.vars.lien : '' });
-    if (req.body?.apercu) return res.json({ apercu: true, html, sujet, texte });
+    if (req.body?.apercu) return res.json({ apercu: true, html: await signer(html, { signature: req.ctx }), sujet, texte });
     if (req.body?.essai) {
       if (m.canal === 'sms') return res.status(400).json({ error: 'L’essai ne concerne que les e-mails.' });
       if (!isEmail(req.ctx.email)) return res.status(400).json({ error: 'Votre compte n’a pas d’adresse e-mail.' });
-      const r = await brevo.sendEmail({ to: req.ctx.email, name: req.ctx.name, replyTo: R.email, subject: '[Essai] ' + sujet, html, text: texte });
+      const r = await brevo.sendEmail({ signature: req.ctx, to: req.ctx.email, name: req.ctx.name, replyTo: R.email, subject: '[Essai] ' + sujet, html, text: texte });
       if (r?.error) return res.status(502).json({ error: 'Envoi refusé : ' + r.error });
       return res.json({ ok: true, essai: true, a: req.ctx.email, test: !!r?.test });
     }
     if (m.canal === 'sms') { if (!c.cl.tel) return res.status(400).json({ error: 'Pas de portable sur la fiche du client.' }); await brevo.sendSms({ to: c.cl.tel, demandeId: c.dem.id, content: texte }); }
-    else { if (!c.cl.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); await brevo.sendEmail({ to: c.cl.email, name: c.cl.nom, demandeId: c.dem.id, replyTo: R.email, subject: sujet, html, text: texte }); }
+    else { if (!c.cl.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche du client.' }); await brevo.sendEmail({ signature: req.ctx, to: c.cl.email, name: c.cl.nom, demandeId: c.dem.id, replyTo: R.email, subject: sujet, html, text: texte }); }
     const now = new Date().toISOString(), trace = { at: now, modele: m.nom, canal: m.canal, sujet: m.canal === 'sms' ? '' : sujet, texte: texte.slice(0, 3000), par: req.ctx.name };
     if (c.devis) {
       const d = await store.get('devis/' + c.devis.id);
@@ -4570,7 +4605,7 @@ Réponds uniquement en JSON : {${sms ? '' : '"sujet": "...", '}"texte": "..."}`;
     if (!canaux.length) return res.status(400).json({ error: 'Choisissez e-mail et/ou SMS.' });
     if (canaux.includes('email') && !isEmail(m.to)) return res.status(400).json({ error: 'Ce client n’a pas d’adresse e-mail : complétez sa fiche.' });
     if (canaux.includes('sms') && !m.tel) return res.status(400).json({ error: 'Ce client n’a pas de téléphone : complétez sa fiche.' });
-    if (canaux.includes('email')) await brevo.sendEmail({ to: m.to, name: f.client?.nom, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
+    if (canaux.includes('email')) await brevo.sendEmail({ signature: req.ctx, to: m.to, name: f.client?.nom, replyTo: R.email, subject: m.sujet, html: m.html, text: m.text });
     if (canaux.includes('sms')) await brevo.sendSms({ to: m.tel, content: m.sms });
     const now = new Date().toISOString(), e = FAC.etat(f);
     const trace = { at: now, canaux, par: req.ctx.name, regleCents: e.regleCents, resteCents: e.resteCents };
@@ -4680,7 +4715,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const prenom = c.prenom || prenomDe(c.nom);
     const avec = commerciaux.length === 1 ? ' avec ' + commerciaux[0] : '';
     if (b.envoyerEmail && c.email) {
-      const x = await brevo.sendEmail({ to: c.email, name: c.nom, replyTo: R.email, subject: `Magnolia Traiteur : ${type === 'visio' ? 'notre visio' : 'notre appel'} ${quandFr(r)}`, attachment: [ics],
+      const x = await brevo.sendEmail({ signature: req.ctx, to: c.email, name: c.nom, replyTo: R.email, subject: `Magnolia Traiteur : ${type === 'visio' ? 'notre visio' : 'notre appel'} ${quandFr(r)}`, attachment: [ics],
         html: `<p>Bonjour ${esc(prenom)},</p><p>${type === 'visio' ? `Nous vous proposons un rendez-vous en <b>visio</b>${esc(avec)} <b>${esc(quandFr(r))}</b> (environ ${duree} minutes).` : `Nous vous appellerons${esc(avec)} <b>${esc(quandFr(r))}</b>${c.tel ? ' au ' + esc(c.tel) : ''}.`}</p>${r.motif ? `<p>Objet : ${esc(r.motif)}</p>` : ''}${lien ? `<p><a href="${esc(lien)}" style="background:#1d3b2f;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px;display:inline-block">Rejoindre la visio</a></p><p style="font-size:13px;color:#666">Le lien s’ouvre sur ordinateur, tablette ou téléphone, sans rien installer : ${esc(lien)}</p>` : ''}<p>Le rendez-vous est joint à ce message : ouvrez-le pour l’ajouter à votre agenda.</p><p>À bientôt,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`,
         text: `${type === 'visio' ? 'Visio' : 'Appel'} Magnolia Traiteur ${quandFr(r)}. ${r.motif || ''} ${lien}` });
       r.envoye.email = !x?.error && !x?.skipped;
@@ -4691,7 +4726,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     }
     await store.set('rdv/' + id, r);
     /* chaque commercial concerné reçoit le rendez-vous pour son propre agenda (Google, iPhone…) */
-    for (const p of await personnesDuRdv(r)) if (p.email) brevo.sendEmail({ to: p.email, name: p.nom, subject: `${type === 'visio' ? 'Visio' : 'Appel'} avec ${c.nom || 'un client'} ${quandFr(r)}`, attachment: [ics],
+    for (const p of await personnesDuRdv(r)) if (p.email) brevo.sendEmail({ signature: false, to: p.email, name: p.nom, subject: `${type === 'visio' ? 'Visio' : 'Appel'} avec ${c.nom || 'un client'} ${quandFr(r)}`, attachment: [ics],
       html: `<p>${type === 'visio' ? 'Visio' : 'Appel'} programmé par ${esc(r.par)} avec <b>${esc(c.nom || '')}</b>${c.tel ? ' (' + esc(c.tel) + ')' : ''} <b>${esc(quandFr(r))}</b>.</p>${r.motif ? `<p>Motif : ${esc(r.motif)}</p>` : ''}${lien ? `<p>Lien de la visio : <a href="${esc(lien)}">${esc(lien)}</a></p>` : ''}<p><a href="${SITE}/admin#/clients/${c.id}">Ouvrir la fiche client</a></p>`, text: `${r.titre} ${quandFr(r)} ${lien}` }).catch(() => {});
     await store.set('clients/' + c.id, { ...(await store.get('clients/' + c.id)), derniereActivite: new Date().toISOString() });
     audit(req.ctx, type === 'visio' ? 'visio programmée' : 'appel programmé', 'rdv/' + id, `${c.nom} ${b.date} ${b.heure}`);
@@ -4714,7 +4749,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const txt = `Rappel Magnolia (${quand}) : ${r.type === 'visio' ? 'visio' : 'appel'} ${jour} à ${r.heure.replace(':', 'h')} avec ${r.clientNom}${c.tel ? ' ' + c.tel : ''}${r.motif ? '. ' + r.motif.slice(0, 90) : ''}${r.lien ? ' ' + r.lien : ''}`;
       for (const p of await personnesDuRdv(r)) {
         if (p.tel) await brevo.sendSms({ to: p.tel, content: txt, lien: false });
-        if (p.email) await brevo.sendEmail({ to: p.email, name: p.nom, subject: `Rappel (${quand}) : ${r.type === 'visio' ? 'visio' : 'appel'} avec ${r.clientNom}`, html: `<p>${esc(txt)}</p><p><a href="${SITE}/admin#/clients/${r.clientId}">Ouvrir la fiche client</a></p>`, text: txt });
+        if (p.email) await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, subject: `Rappel (${quand}) : ${r.type === 'visio' ? 'visio' : 'appel'} avec ${r.clientNom}`, html: `<p>${esc(txt)}</p><p><a href="${SITE}/admin#/clients/${r.clientId}">Ouvrir la fiche client</a></p>`, text: txt });
       }
       const at = new Date(now).toISOString();
       await store.set('rdv/' + id, { ...r, rappels: { ...faits, ...Object.fromEntries(dus.map(([x]) => [x, x === k ? at : 'passé'])) } });
@@ -4748,7 +4783,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const prenom = c.prenom || String(c.nom || '').split(' ').filter(w => w !== w.toLocaleUpperCase('fr-FR') || w.length < 2)[0] || String(c.nom || '').split(' ')[0] || '';
     const texte = s(req.body?.texte, 600) || `Joyeux anniversaire ${prenom} ! Toute l’équipe Magnolia Traiteur vous souhaite une très belle journée.`;
     if (canal === 'sms') { if (!c.tel) return res.status(400).json({ error: 'Pas de téléphone sur la fiche.' }); const r = await brevo.sendSms({ to: c.tel, content: texte }); if (r?.error || r?.skipped) return res.status(400).json({ error: 'SMS non parti : ' + (r.error || r.skipped) }); }
-    else { if (!c.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche.' }); const r = await brevo.sendEmail({ to: c.email, name: c.nom, replyTo: R.email, subject: `Joyeux anniversaire ${prenom} !`, html: `<p>${esc(texte)}</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`, text: texte }); if (r?.error || r?.skipped) return res.status(400).json({ error: 'E-mail non parti : ' + (r.error || r.skipped) }); }
+    else { if (!c.email) return res.status(400).json({ error: 'Pas d’e-mail sur la fiche.' }); const r = await brevo.sendEmail({ signature: req.ctx, to: c.email, name: c.nom, replyTo: R.email, subject: `Joyeux anniversaire ${prenom} !`, html: `<p>${esc(texte)}</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`, text: texte }); if (r?.error || r?.skipped) return res.status(400).json({ error: 'E-mail non parti : ' + (r.error || r.skipped) }); }
     const now = new Date().toISOString(), an = prochainAnniv(c.naissance, new Date(Date.now() - 3 * 864e5))?.date.slice(0, 4) || now.slice(0, 4);
     await store.set('clients/' + c.id, { ...c, anniversaires: [...new Set([...(c.anniversaires || []), an])], journal: [...(c.journal || []), { id: rid(6), at: now, type: 'note', texte: `🎂 Message d’anniversaire envoyé par ${canal === 'sms' ? 'SMS' : 'e-mail'} : « ${texte} »`, par: req.ctx.name || '' }] });
     audit(req.ctx, 'anniversaire souhaité', 'clients/' + c.id, canal);
@@ -5064,7 +5099,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const canal = canalDe(req.body?.canal), m = messageDe(req.body, canal), R = (await cat.get()).reglages;
     const prenom = DIF.prenomDe(req.body?.prenom) || 'Alexandra';
     if (canal === 'sms') { const t = DIF.smsFinal(m.texte, { prenom, lien: await lienSms() }); return res.json({ texte: t.replace(DIF.STOP, DIF.STOP_AFFICHE), ...DIF.comptage(t) }); }
-    res.json({ html: DIF.emailHtml({ ...m, prenom, R, site: SITE, lienDesinscription: SITE + '/desinscription', apercu: true }) });
+    res.json({ html: await signer(DIF.emailHtml({ ...m, prenom, R, site: SITE, lienDesinscription: SITE + '/desinscription', apercu: true }), { signature: req.ctx }) });
   }));
   async function envoyerUn(canal, m, p, R, extra = {}) {
     const prenom = DIF.prenomDe(p.nom);
@@ -5073,7 +5108,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       return brevo.sendSms({ to: p.mobile || p.tel, content: t, type: 'marketing', tag: extra.tag || 'information', unicode: k.unicode, journal: extra.journal });
     }
     const lien = p.id ? await lienDesinscription(p.id) : SITE + '/desinscription';
-    return brevo.sendEmail({ to: p.email, name: p.nom, subject: m.objet, replyTo: R.email, tags: [extra.tag || 'information'], journal: extra.journal,
+    return brevo.sendEmail({ signature: extra.signature, to: p.email, name: p.nom, subject: m.objet, replyTo: R.email, tags: [extra.tag || 'information'], journal: extra.journal,
       headers: p.id ? { 'List-Unsubscribe': `<${lien}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined,
       html: DIF.emailHtml({ ...m, prenom, R, site: SITE, lienDesinscription: lien }), text: DIF.emailTexte({ ...m, prenom, R, site: SITE, lienDesinscription: lien }) });
   }
@@ -5085,7 +5120,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (!DIF.mobile(a)) return res.status(400).json({ error: 'Indiquez votre numéro de portable (06 ou 07).' });
       const cr = DIF.creneauSms(); if (!cr.ok) return res.status(400).json({ error: cr.raison });
     } else if (!isEmail(a)) return res.status(400).json({ error: 'Indiquez votre adresse e-mail.' });
-    const r = await envoyerUn(canal, { ...m, objet: m.objet ? '[ESSAI] ' + m.objet : '' }, { id: '', nom: req.ctx.name || '', email: a, tel: a, mobile: DIF.mobile(a) }, R, { tag: 'essai' });
+    const r = await envoyerUn(canal, { ...m, objet: m.objet ? '[ESSAI] ' + m.objet : '' }, { id: '', nom: req.ctx.name || '', email: a, tel: a, mobile: DIF.mobile(a) }, R, { tag: 'essai', signature: req.ctx });
     if (r?.error || r?.skipped) return res.status(502).json({ error: 'L’envoi d’essai a échoué : ' + (r.error || r.skipped) });
     res.json({ ok: true, test: !!r?.test });
   }));
@@ -5113,7 +5148,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       let n = 0;
       const travail = async () => {
         for (let p = file.shift(); p; p = file.shift()) {
-          try { const r = await envoyerUn(canal, m, p, R, { tag: 'campagne-' + id, journal: false }); if (r?.error || r?.skipped) camp.echecs.push({ id: p.id, nom: p.nom, raison: String(r.error || r.skipped).slice(0, 160) }); }
+          try { const r = await envoyerUn(canal, m, p, R, { tag: 'campagne-' + id, journal: false, signature: req.ctx }); if (r?.error || r?.skipped) camp.echecs.push({ id: p.id, nom: p.nom, raison: String(r.error || r.skipped).slice(0, 160) }); }
           catch (e) { camp.echecs.push({ id: p.id, nom: p.nom, raison: e.message.slice(0, 160) }); }
           camp.envoyes++;
           if (++n % 25 === 0) await store.set('_campagnes/' + id, camp).catch(() => {});
@@ -5160,7 +5195,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const R = (await cat.get()).reglages || {};
     const lien = SITE + '/admin';
     const prenom = esc(String(nom || '').split(' ')[0]);
-    return brevo.sendEmail({ to: email, name: nom, subject: 'Vos accès au back-office Magnolia Traiteur',
+    return brevo.sendEmail({ signature: false, to: email, name: nom, subject: 'Vos accès au back-office Magnolia Traiteur',
       html: `<p>Bonjour ${prenom},</p><p>${esc(par || 'L’équipe')} vous a créé un accès au back-office de Magnolia Traiteur.</p><p><b>Adresse :</b> <a href="${esc(lien)}">${esc(lien)}</a><br><b>E-mail :</b> ${esc(email)}<br><b>Mot de passe provisoire :</b> ${esc(password)}</p><p>Après votre première connexion, changez ce mot de passe dans « Équipe &amp; activité › Mon mot de passe ».</p><p>L’équipe Magnolia Traiteur<br>${esc(R.telephone || '')}</p>`,
       text: `Bonjour, vos accès au back-office Magnolia Traiteur : ${lien} — e-mail ${email} — mot de passe provisoire ${password}. Changez-le après votre première connexion.` });
   }
@@ -5277,7 +5312,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const to = s(b.email, 160) || (await store.get('_users/' + req.ctx.uid))?.email;
     if (!isEmail(to)) return res.status(400).json({ error: 'Tapez l’e-mail qui recevra l’essai.' });
     const m = GA.emailClient({ modele: GA.modeleNet(b.modele, 'email', 0), v, corpsHtml: DIF.corpsHtml, site: SITE });
-    const r = await brevo.sendEmail({ to, subject: '[Essai] ' + m.objet, html: m.html, text: m.text, replyTo: R.email });
+    const r = await brevo.sendEmail({ signature: req.ctx, to, subject: '[Essai] ' + m.objet, html: m.html, text: m.text, replyTo: R.email });
     if (r?.error || r?.skipped) return res.status(400).json({ error: 'E-mail non parti : ' + (r.error || r.skipped) });
     res.json({ ok: true, test: !!r?.test, to });
   }));
@@ -5293,7 +5328,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   A.post('/actions/envoi-test', sameSite, json, wrap(async (req, res) => {
     const u = await store.get('_users/' + req.ctx.uid);
     if (!u?.email) return res.status(400).json({ error: 'Compte sans e-mail.' });
-    const rMail = await brevo.sendEmail({ to: u.email, name: u.name, subject: 'Magnolia : e-mail d’essai', html: '<p>Bonjour,</p><p>Ceci est un e-mail d’essai envoyé depuis le back-office Magnolia. S’il est arrivé, les e-mails partent bien.</p>', text: 'E-mail d’essai du back-office Magnolia.' });
+    const rMail = await brevo.sendEmail({ signature: false, to: u.email, name: u.name, subject: 'Magnolia : e-mail d’essai', html: '<p>Bonjour,</p><p>Ceci est un e-mail d’essai envoyé depuis le back-office Magnolia. S’il est arrivé, les e-mails partent bien.</p>', text: 'E-mail d’essai du back-office Magnolia.' });
     /* SMS : au numéro saisi, sinon aux portables des « Alertes de l’équipe » */
     const R = (await cat.get()).reglages;
     const tels = (s(req.body?.tel, 30) ? [s(req.body.tel, 30)] : String(R.alertes?.sms || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean)).slice(0, 5);
@@ -5723,7 +5758,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
         out.push({ at: new Date().toISOString(), nom: p.nom, canal: 'sms', a: p.tel, contenu: p.contenu, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', par });
       }
       if (p.canaux.includes('email') && isEmail(p.email)) {
-        const r = await brevo.sendEmail({ to: p.email, name: p.nom, replyTo: R?.email, subject: PCMD.sujet(c, p.contenu), html: PCMD.emailHtml(c, p.contenu, lien), text: PCMD.smsTexte(c, p.contenu, lien) }).catch(e => ({ error: e.message }));
+        const r = await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, replyTo: R?.email, subject: PCMD.sujet(c, p.contenu), html: PCMD.emailHtml(c, p.contenu, lien), text: PCMD.smsTexte(c, p.contenu, lien) }).catch(e => ({ error: e.message }));
         out.push({ at: new Date().toISOString(), nom: p.nom, canal: 'email', a: p.email, contenu: p.contenu, ok: !r?.error, erreur: r?.error || '', par });
       }
     }
@@ -5986,7 +6021,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const lien = SITE + '/compte-client/' + d.token;
     const html = CPT.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
     const texte = CPT.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nRemplir et signer la demande : ' + lien;
-    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Ouverture de votre compte client Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    const r = await brevo.sendEmail({ signature: req.ctx, to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Ouverture de votre compte client Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
     if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
     d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
     await store.set(DCPT + d.id, d);
@@ -5995,7 +6030,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   A.post('/comptes-demandes', sameSite, json, wrap(async (req, res) => {
     const b = req.body || {}, e = CPT.nettoyerEnvoi(b); e.responsable = nomPropre(e.responsable);
     const texte = String(b.texte || '').trim().slice(0, 6000) || CPT.LETTRE_DEFAUT;
-    if (b.apercu) { const R = (await cat.get()).reglages || {}; return res.json({ ok: true, html: CPT.emailHtml({ texte, d: e, R, lien: SITE + '/compte-client/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) }); }
+    if (b.apercu) { const R = (await cat.get()).reglages || {}; return res.json({ ok: true, html: await signer(CPT.emailHtml({ texte, d: e, R, lien: SITE + '/compte-client/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }), { signature: req.ctx }) }); }
     if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
     if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
     if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
@@ -6078,7 +6113,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (b.prevenir !== false) {
       const R = (await cat.get()).reglages || {}, M = R.entreprise || {};
       const txt = `Bonjour ${String(r.responsable).split(/\s+/)[0]},\n\nBonne nouvelle : le compte client de ${r.raisonSociale} est ouvert chez Magnolia Traiteur. Vous pouvez commander vos plateaux repas jusqu’à ${euros(plafond)} de commandes en cours ; chaque facture est payable à ${COMPTE_DELAI_JOURS} jours${parSepa ? ', par prélèvement SEPA à son échéance' : ''}.\n\nPour commander sur notre site sans payer à la commande, choisissez « Paiement client en compte » au moment du règlement et tapez votre code : ${cl.compte.code}\n\n${parSepa ? `Vos factures seront prélevées à leur échéance (mandat ${ms.rum}) : vous recevez chaque facture avant son prélèvement.` : 'Nous conservons votre chèque de caution sans l’encaisser.'}\n\nÀ très bientôt,\n${req.ctx.name || 'L’équipe Magnolia Traiteur'}`;
-      const x = await brevo.sendEmail({ to: r.email, name: r.responsable, replyTo: req.ctx.email || M.email || R.email, subject: `Votre compte client Magnolia Traiteur est ouvert`, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px;font-size:15px;line-height:1.55">${esc(txt).replace(/\n/g, '<br>')}<p><a href="${esc(SITE + '/compte-client/' + d.token)}">Revoir votre demande signée</a></p></div>`, text: txt }).catch(e => ({ error: e.message }));
+      const x = await brevo.sendEmail({ signature: req.ctx, to: r.email, name: r.responsable, replyTo: req.ctx.email || M.email || R.email, subject: `Votre compte client Magnolia Traiteur est ouvert`, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px;font-size:15px;line-height:1.55">${esc(txt).replace(/\n/g, '<br>')}<p><a href="${esc(SITE + '/compte-client/' + d.token)}">Revoir votre demande signée</a></p></div>`, text: txt }).catch(e => ({ error: e.message }));
       prevenu = !x?.error && !x?.skipped;
     }
     res.json({ ok: true, clientId: cid, entrepriseId: cl.entrepriseId || '', prevenu, demande: dcPublic(d) });
@@ -6116,7 +6151,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/compte-client/' + d.token)}">Voir la demande signée</a></p>`;
     const sujet = `Demande d’ouverture de compte signée : ${x.reponse.raisonSociale}`;
     try {
-      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ signature: false, to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
       const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
       if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
       await alerterEquipe(sujet, html, sms);
@@ -6152,7 +6187,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const lien = SITE + '/pret-micro-ondes/' + d.token;
     const html = PMO.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
     const texte = PMO.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nCompléter et signer le contrat de prêt : ' + lien;
-    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Votre micro-ondes prêté par Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    const r = await brevo.sendEmail({ signature: req.ctx, to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Votre micro-ondes prêté par Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
     if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
     d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
     await store.set(DPMO + d.id, d);
@@ -6163,7 +6198,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const texte = String(b.texte || '').trim().slice(0, 6000) || PMO.LETTRE_DEFAUT;
     const R = (await cat.get()).reglages || {};
     if (b.apercu === 'contrat') return res.json({ ok: true, html: PMO.pageHtml({ d: { ...e, entreprise: e.entreprise || 'Entreprise exemple', responsable: e.responsable || 'Prénom NOM' }, R, token: 'apercu', siteUrl: SITE }) });
-    if (b.apercu) return res.json({ ok: true, html: PMO.emailHtml({ texte, d: e, R, lien: SITE + '/pret-micro-ondes/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) });
+    if (b.apercu) return res.json({ ok: true, html: await signer(PMO.emailHtml({ texte, d: e, R, lien: SITE + '/pret-micro-ondes/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }), { signature: req.ctx }) });
     if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
     if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
     if (!isEmail(e.email)) return res.status(400).json({ error: 'Indiquez une adresse e-mail valide pour le responsable.' });
@@ -6261,7 +6296,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/pret-micro-ondes/' + d.token)}">Voir le contrat signé</a></p>`;
     const sujet = `Contrat de prêt de micro-ondes signé : ${x.reponse.raisonSociale}`;
     try {
-      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ signature: false, to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
       const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
       if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
       await alerterEquipe(sujet, html, sms);
@@ -6283,7 +6318,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const lien = SITE + '/mandat-sepa/' + d.token;
     const html = SEPA.emailHtml({ texte: d.texte, d, R, lien, expediteur: d.par || req.ctx.name || '', siteUrl: SITE });
     const texte = SEPA.lettreTexte(d.texte, d) + '\n\n' + (d.par || '') + '\n\nRemplir et signer le mandat de prélèvement : ' + lien;
-    const r = await brevo.sendEmail({ to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Mandat de prélèvement SEPA · Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
+    const r = await brevo.sendEmail({ signature: req.ctx, to: d.email, name: d.responsable, replyTo: req.ctx.email || E.email || R.email, subject: `Mandat de prélèvement SEPA · Magnolia Traiteur${d.entreprise ? ' · ' + d.entreprise : ''}`, html, text: texte }).catch(e => ({ error: e.message }));
     if (r?.error || r?.skipped) return { erreur: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) };
     d.envois = [...(d.envois || []), { at: new Date().toISOString(), to: d.email, par: req.ctx.name || req.ctx.email || '', test: !brevo.live }];
     await store.set(DMSEPA + d.id, d);
@@ -6304,7 +6339,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const R = (await cat.get()).reglages || {};
     const ex = { ...e, entreprise: e.entreprise || 'Entreprise exemple', responsable: e.responsable || 'Prénom NOM', rum: 'MAGNOLIA-AAAAMMJJ-XXXXX' };
     if (b.apercu === 'mandat') return res.json({ ok: true, html: SEPA.pageHtml({ d: ex, R, token: 'apercu', siteUrl: SITE }) });
-    if (b.apercu) return res.json({ ok: true, html: SEPA.emailHtml({ texte, d: ex, R, lien: SITE + '/mandat-sepa/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }) });
+    if (b.apercu) return res.json({ ok: true, html: await signer(SEPA.emailHtml({ texte, d: ex, R, lien: SITE + '/mandat-sepa/apercu', expediteur: req.ctx.name || '', siteUrl: SITE }), { signature: req.ctx }) });
     if (!SEPA.creancier(R).ics) return res.status(400).json({ error: 'Indiquez d’abord votre identifiant créancier SEPA (ICS) dans Mon entreprise › Banque et paiement : il doit figurer sur le mandat.' });
     if (!e.entreprise) return res.status(400).json({ error: 'Indiquez le nom de l’entreprise.' });
     if (!e.responsable) return res.status(400).json({ error: 'Indiquez le nom du responsable.' });
@@ -6384,7 +6419,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const html = `<p>${esc(sms)}</p><p><a href="${esc(lien)}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/mandat-sepa/' + d.token)}">Voir le mandat signé</a></p>`;
     const sujet = `Mandat de prélèvement SEPA signé : ${x.reponse.raisonSociale}`;
     try {
-      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
+      if (d.parEmail && isEmail(d.parEmail)) await brevo.sendEmail({ signature: false, to: d.parEmail, name: d.par, subject: sujet, html, text: sms });
       const u = d.parId ? await store.get('_users/' + d.parId).catch(() => null) : null;
       if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
       await alerterEquipe(sujet, html, sms);
@@ -6441,7 +6476,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (!L.length) continue;
       const lien = `${SITE}/admin#/plateaux`;
       if (p.canaux.includes('sms') && p.tel) { const r = await brevo.sendSms({ to: p.tel, content: PCMD.recapSms(demain, L, p.contenu, lien) }).catch(e => ({ error: e.message })); envois.push({ nom: p.nom, canal: 'sms', ok: !r?.error }); }
-      if (p.canaux.includes('email') && isEmail(p.email)) { const r = await brevo.sendEmail({ to: p.email, name: p.nom, subject: `Récap plateaux repas de demain · ${dateFr(demain, { weekday: 'long', day: 'numeric', month: 'long' })}`, html: `<div style="font-family:Arial,sans-serif"><p>Voici tous les plateaux repas validés à livrer demain.</p>${L.map(k => PCMD.corpsHtml(k, p.contenu)).join('<br>')}</div>`, text: PCMD.recapSms(demain, L, p.contenu, lien) }).catch(e => ({ error: e.message })); envois.push({ nom: p.nom, canal: 'email', ok: !r?.error }); }
+      if (p.canaux.includes('email') && isEmail(p.email)) { const r = await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, subject: `Récap plateaux repas de demain · ${dateFr(demain, { weekday: 'long', day: 'numeric', month: 'long' })}`, html: `<div style="font-family:Arial,sans-serif"><p>Voici tous les plateaux repas validés à livrer demain.</p>${L.map(k => PCMD.corpsHtml(k, p.contenu)).join('<br>')}</div>`, text: PCMD.recapSms(demain, L, p.contenu, lien) }).catch(e => ({ error: e.message })); envois.push({ nom: p.nom, canal: 'email', ok: !r?.error }); }
     }
     await store.set('plateauxRecap/' + demain, { at: new Date(now).toISOString(), commandes: cmds.length, envois });
   }
@@ -6597,7 +6632,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       out.push({ at: new Date().toISOString(), nom: livreur.nom, canal: 'sms', a: livreur.tel, ok: !r?.error && !r?.skipped, erreur: r?.error || r?.skipped || '', par });
     }
     if (livreur.canaux.includes('email') && isEmail(livreur.email)) {
-      const r = await brevo.sendEmail({ to: livreur.email, name: livreur.nom, replyTo: R?.email, subject: `${cmd.essai ? 'ESSAI · ' : ''}Livraison plateaux repas · ${dateFr(cmd.date, { weekday: 'long', day: 'numeric', month: 'long' }) || 'date à fixer'} · ${cmd.client.societe || cmd.client.nom}`, html: PCMD.livreurEmailHtml(cmd, lien), text: PCMD.livreurSms(cmd, lien) }).catch(e => ({ error: e.message }));
+      const r = await brevo.sendEmail({ signature: false, to: livreur.email, name: livreur.nom, replyTo: R?.email, subject: `${cmd.essai ? 'ESSAI · ' : ''}Livraison plateaux repas · ${dateFr(cmd.date, { weekday: 'long', day: 'numeric', month: 'long' }) || 'date à fixer'} · ${cmd.client.societe || cmd.client.nom}`, html: PCMD.livreurEmailHtml(cmd, lien), text: PCMD.livreurSms(cmd, lien) }).catch(e => ({ error: e.message }));
       out.push({ at: new Date().toISOString(), nom: livreur.nom, canal: 'email', a: livreur.email, ok: !r?.error, erreur: r?.error || '', par });
     }
     return out;
@@ -6811,7 +6846,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     if (!email && !p.tel) return res.status(400).json({ error: `Ajoutez l’e-mail ou le portable de ${p.nom} pour lui envoyer le contrat.` });
     const envoi = { at: new Date().toISOString(), par: req.ctx.name || '', test: !brevo.live };
     if (email) {
-      const r = await brevo.sendEmail({ to: email, name: p.contact || p.nom, replyTo: req.ctx.email || E.email || R.email, subject: `Contrat de dépôt de bols kraft · ${p.nom}`, html: CB.emailHtml({ c, p, R, lien, expediteur: req.ctx.name || '', siteUrl: SITE }), text: `Bonjour,\n\nContrat de dépôt de ${CB.totalBols(c)} bols kraft (${CB.resumeBols(c)}) à vérifier et signer : ${lien}\n\n${req.ctx.name || ''}` }).catch(e => ({ error: e.message }));
+      const r = await brevo.sendEmail({ signature: req.ctx, to: email, name: p.contact || p.nom, replyTo: req.ctx.email || E.email || R.email, subject: `Contrat de dépôt de bols kraft · ${p.nom}`, html: CB.emailHtml({ c, p, R, lien, expediteur: req.ctx.name || '', siteUrl: SITE }), text: `Bonjour,\n\nContrat de dépôt de ${CB.totalBols(c)} bols kraft (${CB.resumeBols(c)}) à vérifier et signer : ${lien}\n\n${req.ctx.name || ''}` }).catch(e => ({ error: e.message }));
       envoi.email = email; envoi.emailOk = !r?.error && !r?.skipped; if (!envoi.emailOk) envoi.erreur = r?.error || r?.skipped || '';
     }
     if (p.tel && req.body?.sms !== false) {
@@ -6858,7 +6893,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const sms = `Contrat de depot de ${CB.totalBols(c2)} bols kraft signe par ${x.p.nom} (${r.reponse.signNom}).`;
     const html = `<p>${esc(sms)}</p><p><a href="${esc(SITE + '/admin#/plateaux/prets')}">Ouvrir dans le CRM</a> · <a href="${esc(SITE + '/depot-bols/' + c2.token)}">Voir le contrat signé</a></p>`;
     try {
-      if (c2.parEmail && isEmail(c2.parEmail)) await brevo.sendEmail({ to: c2.parEmail, name: c2.par, subject: `Contrat de dépôt de bols kraft signé : ${x.p.nom}`, html, text: sms });
+      if (c2.parEmail && isEmail(c2.parEmail)) await brevo.sendEmail({ signature: false, to: c2.parEmail, name: c2.par, subject: `Contrat de dépôt de bols kraft signé : ${x.p.nom}`, html, text: sms });
       const u = c2.parId ? await store.get('_users/' + c2.parId).catch(() => null) : null;
       if (u?.portable) await brevo.sendSms({ to: u.portable, content: sms, lien: false });
     } catch (e) { log.error?.(e); }
@@ -7141,7 +7176,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const sans = dest.filter(p => !ok.includes(p)).map(p => p.nom);
     for (const p of ok) {
       if (canal === 'sms') await brevo.sendSms({ to: p.tel, lien: false, content: texte });
-      else await brevo.sendEmail({ to: p.email, name: p.nom, replyTo: req.ctx.email || R.email, subject: sujet, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px">${esc(texte).replace(/\n/g, '<br>')}</div>`, text: texte });
+      else await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, replyTo: req.ctx.email || R.email, subject: sujet, html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2a24;max-width:640px">${esc(texte).replace(/\n/g, '<br>')}</div>`, text: texte });
     }
     const envois = [...(bon.envois || []), { at: new Date().toISOString(), par: req.ctx.name || '', a: ok.map(p => p.nom || p.tel || p.email).join(', '), canaux: [canal], groupe: role, ...(canal === 'email' ? { sujet } : {}), texte, ...(sans.length ? { sans: sans.join(', ') } : {}) }].slice(-300);
     await store.set('prepas/' + req.params.id, { ...bon, envois });
@@ -7164,7 +7199,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const html = PREP.emailHtml(bon, { message: txt(b.message), lien, R });
     const faits = [];
     for (const p of dest) {
-      if (canaux.includes('email') && isEmail(p.email)) { await brevo.sendEmail({ to: p.email, name: p.nom, replyTo: req.ctx.email || R.email, subject: sujet, html, text: `${txt(b.message)}\n\nBon de préparation : ${lien}` }); faits.push(p.nom || p.email); }
+      if (canaux.includes('email') && isEmail(p.email)) { await brevo.sendEmail({ signature: false, to: p.email, name: p.nom, replyTo: req.ctx.email || R.email, subject: sujet, html, text: `${txt(b.message)}\n\nBon de préparation : ${lien}` }); faits.push(p.nom || p.email); }
       if (canaux.includes('sms') && p.tel) { await brevo.sendSms({ to: p.tel, lien: false, content: PREP.smsTexte(bon, lien) }); if (!faits.includes(p.nom || p.tel)) faits.push(p.nom || p.tel); }
     }
     const envois = [...(bon.envois || []), { at: new Date().toISOString(), par: req.ctx.name || '', a: faits.join(', '), canaux, sujet, texte: [txt(b.message), canaux.includes('sms') ? PREP.smsTexte(bon, lien) : ''].filter(Boolean).join('\n\n') }].slice(-300);
@@ -7663,7 +7698,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const objet = String(b.objet || '').trim().slice(0, 200) || 'Grille de tarifs préférentiels à compléter';
     const E = x.R.entreprise || {};
     const nomFichier = 'tarifs-preferentiels-magnolia-' + slugify(x.spe.nom) + '.pdf';
-    const r = await brevo.sendEmail({ to, name: [x.f.prenom, x.f.nom].filter(Boolean).join(' ') || x.f.entreprise || '', replyTo: E.email || x.R.email, subject: objet, html, text: texte, attachment: [{ name: nomFichier, content: pdf }] });
+    const r = await brevo.sendEmail({ signature: req.ctx, to, name: [x.f.prenom, x.f.nom].filter(Boolean).join(' ') || x.f.entreprise || '', replyTo: E.email || x.R.email, subject: objet, html, text: texte, attachment: [{ name: nomFichier, content: pdf }] });
     if (r?.error || r?.skipped) return res.status(502).json({ error: 'L’e-mail n’est pas parti : ' + (r.error || r.skipped) });
     if (x.fid) {
       const f = (await store.get('tarifsFournisseurs/' + x.fid)) || x.f;

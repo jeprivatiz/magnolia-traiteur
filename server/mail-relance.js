@@ -34,7 +34,7 @@ function cadre({ contenu = '', R = {}, siteUrl = '' } = {}) {
   <td valign="middle" width="70"><img src="${esc(M.logo)}" alt="${esc(M.nomM)}" width="58" style="display:block;max-width:58px;height:auto"></td>
   <td valign="middle"><div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#1d3b2f;letter-spacing:.5px">${esc(M.nomM)}</div><div style="font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#b08a4f;margin-top:2px">Traiteur · Événements</div></td>
   </tr></table></td></tr>
-<tr><td style="padding:24px 34px 8px;font-size:15px;line-height:1.6">${contenu}</td></tr>
+<tr><td style="padding:24px 34px 8px;font-size:15px;line-height:1.6">${contenu}<!--pied--></td></tr>
 <tr><td style="padding:16px 34px 20px;border-top:1px solid #eadfc8;font-size:12px;line-height:1.6;color:#55605a" align="center">${[M.tel && `📞 <a href="tel:${esc(M.tel.replace(/\s/g, ''))}" style="color:#1d3b2f;text-decoration:none;font-weight:600">${esc(M.tel)}</a>`, M.mail && `<a href="mailto:${esc(M.mail)}" style="color:#55605a">${esc(M.mail)}</a>`, M.site && `<a href="https://${esc(www)}" style="color:#1d3b2f;font-weight:600">${esc(www)}</a>`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</td></tr>
 </table>
 <p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(M.nomM)}${M.adr ? ' · ' + esc(M.adr) : ''}</p>

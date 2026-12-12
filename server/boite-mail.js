@@ -614,7 +614,8 @@ function routes(app, A, deps) {
   }));
 
   /* note interne, réponse au client, ou transfert (Teamleader : NOTE INTERNE / RÉPONSE PUBLIQUE / TIERS) */
-  const signature = (R, ctx) => `${ctx.name || 'L’équipe Magnolia Traiteur'}\nMagnolia Traiteur${R.telephone ? '\n' + R.telephone : ''}\n${(R.siteInternet || SITE).replace(/^https?:\/\//, '')}`;
+  /* la signature (Prénom NOM, portable, logo cliquable) est ajoutée à l'envoi (server/signature.js) : l'IA s'arrête à la formule de politesse */
+  const signature = () => 'Bien cordialement,\n(n’écris rien après cette formule : la signature avec le nom, le téléphone et le logo est ajoutée automatiquement)';
   A.post('/boite/:id/message', sameSite, up.array('pj', 10), wrap(async (req, res) => {
     const t = idOk(req.params.id) && await lireT(req.params.id);
     if (!t) return res.status(404).json({ error: 'Ticket introuvable.' });
@@ -637,7 +638,7 @@ function routes(app, A, deps) {
       const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2a24;line-height:1.5">${texteVersHtml(texte)}${cite}</div>`;
       const attachment = toutes.slice(0, 10).map(x => { try { return { name: x.nom, content: fs.readFileSync(path.join(pjDir, t.id, x.fichier)).toString('base64') }; } catch { return null; } }).filter(Boolean);
       const refs = [...new Set((t.messages || []).map(m => m.messageId).filter(Boolean))].slice(-10);
-      const r = await brevo.sendEmail({ to: a[0], subject: base, html, text: texte, replyTo: R.email || (await config()).boites?.find(x => x.principale)?.adresse, cc: [...a.slice(1), ...cc], attachment,
+      const r = await brevo.sendEmail({ signature: req.ctx, to: a[0], subject: base, html, text: texte, replyTo: R.email || (await config()).boites?.find(x => x.principale)?.adresse, cc: [...a.slice(1), ...cc], attachment,
         headers: type === 'reponse' && orig.messageId ? { 'In-Reply-To': orig.messageId, References: refs.join(' ') } : undefined });
       if (r?.error) return res.status(502).json({ error: 'L’e-mail n’est pas parti : ' + r.error });
       msg.sujet = base; msg.html = html; msg.messageId = r?.messageId || `<${rid(12)}@test.magnolia>`; msg.test = !!r?.test;
