@@ -2419,6 +2419,19 @@ async function createApp(opts = {}) {
   const TACHES = require('./taches').createTaches({ store, ia, iaJson: IA.json, brevo, log, site: SITE });
   TACHES.routes(A, { sameSite, json, wrap });
   app.locals.taches = TACHES;
+  /* ---------- « 📧 Ma boîte Gmail » reliée à Barbara (Jean-Luc, 2026-12-12, server/gmail.js) : chacun SA boîte ---------- */
+  const GMAIL = require('./gmail').createGmail({ store, env, ia, site: SITE, log, cat, fetchFn: opts.gmailFetch,
+    depuisMail: async ({ msg, an, ctx }) => {
+      const emailCl = isEmail(an.client?.email) ? String(an.client.email).toLowerCase() : !BM.noReply(msg.de?.email) ? (isEmail(msg.replyTo) && !BM.noReply(msg.replyTo) ? msg.replyTo : msg.de.email) : '';
+      const cl = emailCl ? await clientParEmail(emailCl) : null;
+      const r = await devisDepuisMail({ ticket: { id: '', de: msg.de, clientId: cl?.id || null }, an: { ...an, portail: an.portail || '' }, texte: msg.texte, email: emailCl, auto: false, essai: false });
+      /* l'opportunité est à la personne qui a reçu l'e-mail ; le devis reste un brouillon (jamais envoyé seul) */
+      if (r.demandeId) { const d = await store.get('demandes/' + r.demandeId); if (d) { const { ticketId: _t, ...x } = d; await store.set('demandes/' + r.demandeId, { ...x, commercial: ctx.name, priseEnCharge: true, source: 'E-mail (boîte Gmail de ' + ctx.name + ')', gmail: { uid: ctx.uid, id: msg.id } }); } }
+      if (r.devisId) { const v = await store.get('devis/' + r.devisId); if (v) { const { ticketId: _t, ...x } = v; await store.set('devis/' + r.devisId, { ...x, commercial: x.commercial || ctx.name }); } }
+      return { ...r, raisons: (r.raisons || []).filter(x => !/réponse automatique coupée/.test(x)) };
+    } });
+  GMAIL.routes(app, A, { sameSite, json, wrap, audit });
+  app.locals.gmail = GMAIL;
 
   /* ---------- Barbara, l'assistante du back-office (Jean-Luc, 2026-12-11, server/barbara.js) ---------- */
   const BARBARA = require('./barbara').createBarbara({ ia, totaux, etatFacture: f => FAC.etat(f), log, estProprio: ctx => CONSO.estProprio(ctx, env) });
@@ -7965,6 +7978,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => alerte24h().catch(e => log.error?.('[alerte 24 h]', e)), 36e5).unref();
     setInterval(() => rappelsRdv().catch(e => log.error?.('[rappel rdv]', e)), 6e4).unref();
     setInterval(() => TACHES.tour().catch(e => log.error?.('[rappel tâches]', e)), 6e4).unref();
+    setInterval(() => GMAIL.tour().catch(e => log.error?.('[gmail]', e)), 5 * 6e4).unref(); /* boîtes Gmail reliées : nouveaux e-mails toutes les 5 min */
     /* espace disque surveillé toutes les 30 min : équipe prévenue avant que le volume soit plein (2026-12-10) */
     const veilleDisque = () => { const a = DISQUE.alerte(DISQUE.place(uploadDir)); if (a?.juste || store.erreur) alerteDisquePlein(); };
     setTimeout(veilleDisque, 45e3).unref(); setInterval(veilleDisque, 30 * 6e4).unref();

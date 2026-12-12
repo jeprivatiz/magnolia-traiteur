@@ -5814,6 +5814,32 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .bb-bas .bb-partage { border-left: 1px solid rgba(255,255,255,.2); color: #e8c77a; }
   .bb-tete .bb-ico-partage { display: none; }
 }
+/* 📧 Ma boîte Gmail (2026-12-12) */
+.gm-relier ul { margin: .4em 0 1em 1.1em; padding: 0; line-height: 1.6; }
+.gm-f { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+.gm-cherche { flex: 1 1 200px; min-width: 160px; padding: 8px 12px; border: 1px solid var(--ligne); border-radius: 999px; background: var(--carte); }
+.gm-liste { list-style: none; margin: 0; padding: 0; }
+.gm-l { border-bottom: 1px solid var(--ligne); }
+.gm-l:last-child { border-bottom: 0; }
+.gm-h { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(120px, 200px) 1fr auto auto; gap: 2px 12px; align-items: baseline; width: 100%; padding: 10px 6px; }
+.gm-h:hover { background: var(--doux); }
+.gm-l.nonlu .gm-de, .gm-l.nonlu .gm-s { font-weight: 600; }
+.gm-l.arep { box-shadow: inset 3px 0 0 var(--or); }
+.gm-de { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-q { color: var(--gris); font-size: .82rem; white-space: nowrap; }
+.gm-r { grid-column: 1 / -1; color: var(--gris); }
+.gm-cat { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: var(--doux); color: var(--gris); white-space: nowrap; }
+.gm-cat.c-devis { background: #f3e7cf; color: #7a5a1f; }
+.gm-cat.c-reponse, .gm-cat.c-question, .gm-cat.c-commande { background: #e1efe6; color: var(--vert-ok); }
+.gm-d { padding: 4px 8px 14px; }
+.gm-t { white-space: pre-wrap; font: inherit; background: #faf6ec; border-radius: 10px; padding: 10px 12px; max-height: 380px; overflow: auto; color: #1f2a24; }
+.gm-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.gm-rep { margin-top: 10px; display: grid; gap: 8px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 12px; }
+.gm-rep label { display: grid; gap: 4px; }
+.gm-rep input, .gm-rep textarea { width: 100%; padding: 8px 10px; border: 1px solid #cfc6b2; border-radius: 8px; background: #fffdf8; font: inherit; }
+@media (max-width: 700px) { .gm-h { grid-template-columns: 1fr auto; } .gm-s { grid-column: 1 / -1; } .gm-cat { justify-self: start; } }
+.ok-msg { color: var(--vert-ok); font-weight: 500; }
 
 /* ---------- Visage animé de Barbara en fond de sa fenêtre (Jean-Luc, 2026-12-12, public/admin/barbara-visage.js) ---------- */
 .bb-pan.bb-avec-scene { background: #0c1813; color: #eceee7; border-color: #2c3d34; }

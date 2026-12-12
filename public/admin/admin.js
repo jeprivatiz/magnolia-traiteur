@@ -158,6 +158,7 @@
   const MENU = [
     ['', 'Tableau de bord'],
     ['taches', 'Mes tâches'], /* remplace Todoist, reliée à Barbara (Jean-Luc, 2026-12-11) */
+    ['gmail', 'Ma boîte Gmail'], /* chacun relie SA boîte Gmail à Barbara (Jean-Luc, 2026-12-12) */
     ['appels-ecoutes', 'Appels écoutés'], /* « Barbara en écoute » : résumés et conversations (Jean-Luc, 2026-12-11) */
     ['crm', 'CRM'],
     ['boite', 'Boîte mail partagée'], /* e-mails reçus, lus et triés par l'IA, comme Teamleader (Jean-Luc, 2026-12-09) ; en tête du CRM (Jean-Luc, 2026-12-09) */
@@ -251,7 +252,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -365,6 +366,63 @@
      Une écoute restée sur l'appareil (pas envoyée) est proposée en haut. */
   const AE = { d: null, ouvert: {}, conv: {}, relier: '', res: [] };
   const aeCle = () => 'mg_barbara_' + String(session?.email || session?.nom || '').toLowerCase() + '_ecoute';
+  /* ---------- 📧 Ma boîte Gmail (Jean-Luc, 2026-12-12) : chacun relie SA boîte, Barbara la lit, trie, repère les devis, propose des réponses ----------
+     Personnelle : personne d'autre (même un administrateur) ne voit cette boîte. Réponses envoyées depuis la boîte Gmail de la personne, après relecture. */
+  const GM = { e: null, l: null, filtre: 'a_traiter', q: '', ouvert: '', det: {}, rep: {} };
+  const gmQuand = at => { const d = new Date(at), auj = new Date(); return d.toDateString() === auj.toDateString() ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  async function gmail() {
+    GM.e = await api(A + '/gmail');
+    GM.l = GM.e.relie ? await api(A + '/gmail/messages?filtre=' + GM.filtre + '&q=' + encodeURIComponent(GM.q)).catch(e => ({ erreur: e.message, messages: [] })) : null;
+    return gmailHtml();
+  }
+  function gmailHtml() {
+    const e = GM.e, qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const flash = qs.get('ok') ? '<p class="ok-msg">✅ Votre boîte Gmail est reliée. Barbara lit vos nouveaux e-mails toutes les 5 minutes.</p>' : qs.get('erreur') ? `<p class="err">${esc(qs.get('erreur'))}</p>` : '';
+    if (!e.configure) return page('📧 Ma boîte Gmail', '', `${flash}<section class="box hl"><h2>Bientôt disponible</h2><p>Pour relier les boîtes Gmail, Jean-Luc doit d’abord créer l’accès Google de Magnolia (console Google Cloud) et ajouter <code>GOOGLE_CLIENT_ID</code> et <code>GOOGLE_CLIENT_SECRET</code> dans Railway.</p><p class="muted sm">Adresse de retour à déclarer chez Google : <code>${esc(e.retour)}</code></p></section>`);
+    if (!e.relie) return page('📧 Ma boîte Gmail', '', `${flash}<section class="box hl gm-relier"><h2>Relier ma boîte Gmail à Barbara</h2>
+      <ul class="sm"><li>Barbara lit vos <b>nouveaux e-mails</b> (boîte de réception, sans la publicité) et vous les résume au point du matin.</li><li>Elle repère les <b>demandes de devis</b> et propose de créer la fiche client, l’opportunité à votre nom et un devis en brouillon.</li><li>Elle vous <b>propose des réponses</b> : elles partent de votre adresse seulement quand vous dites oui.</li><li>Vous seul voyez votre boîte. Vous pouvez la délier à tout moment.</li></ul>
+      <button class="btn" data-gm-relier>📧 Relier ma boîte Gmail</button><p class="muted sm">Google vous demande de choisir votre compte puis d’accepter deux autorisations (lire et envoyer des e-mails) : cochez les deux.</p></section>`);
+    const F = [['a_traiter', 'À traiter'], ['a_repondre', 'À répondre'], ['devis', 'Demandes de devis'], ['non_lus', 'Non lus'], ['importants', 'Tous (sans pub)'], ['tous', 'Tout']];
+    const L = GM.l?.messages || [];
+    const ligne = m => {
+      const d = GM.det[m.id], r = GM.rep[m.id];
+      return `<li class="gm-l${m.nonLu ? ' nonlu' : ''}${m.aRepondre ? ' arep' : ''}" data-gm="${esc(m.id)}"><button type="button" class="gm-h" data-gm-ouvrir="${esc(m.id)}"><span class="gm-de">${esc(m.de?.nom || m.de?.email)}</span><span class="gm-s">${esc(m.sujet)}</span><span class="gm-cat c-${esc(m.categorie)}">${esc(m.categorieLib)}</span><span class="gm-q">${esc(gmQuand(m.at))}</span><small class="gm-r">${esc(m.resume || m.extrait)}</small></button>
+        ${GM.ouvert === m.id ? `<div class="gm-d">${d ? `<p class="sm muted">De ${esc(d.de?.nom || '')} &lt;${esc(d.de?.email)}&gt; · ${esc(new Date(d.at).toLocaleString('fr-FR'))}</p><pre class="gm-t">${esc(d.texte)}</pre>${(d.reponses || []).map(x => `<p class="sm ok-msg">↩ Répondu le ${esc(new Date(x.at).toLocaleString('fr-FR'))} à ${esc(x.a)}</p>`).join('')}` : '<p class="muted">Chargement…</p>'}
+          <div class="gm-act">${m.demandeId ? `<a class="btn ghost sm" href="#/demandes/${esc(m.demandeId)}">🧾 Voir l’opportunité</a>` : `<button class="btn sm" data-gm-dem="${esc(m.id)}">🧾 Créer la fiche, l’opportunité et un devis brouillon</button>`}<button class="btn ghost sm" data-gm-ia="${esc(m.id)}">✨ Réponse proposée par Barbara</button><button class="btn ghost sm" data-gm-ecrire="${esc(m.id)}">✏ Répondre moi-même</button>${m.aRepondre ? `<button class="btn ghost sm" data-gm-classer="${esc(m.id)}">✓ Pas besoin de répondre</button>` : ''}</div>
+          ${r ? `<form class="gm-rep" data-gm-envoi="${esc(m.id)}"><label>À<input name="a" value="${esc(r.a || '')}"></label><label>Objet<input name="sujet" value="${esc(r.sujet || '')}"></label><label>Message<textarea name="texte" rows="9">${esc(r.texte || '')}</textarea></label><p class="muted sm">Part de votre boîte ${esc(e.email)}, dans la même conversation.</p><button class="btn">📨 Envoyer</button> <button type="button" class="btn ghost" data-gm-annuler="${esc(m.id)}">Annuler</button></form>` : ''}</div>` : ''}</li>`;
+    };
+    return page('📧 Ma boîte Gmail', `<button class="btn ghost" data-gm-sync>🔄 Relever maintenant</button><button class="btn ghost" data-gm-delier>Délier</button>`, `${flash}
+      <p class="muted sm">Reliée : <b>${esc(e.email)}</b>${e.derniere ? ' · relevée ' + esc(gmQuand(e.derniere)) : ''}. Vous seul voyez cette boîte. Demandez aussi à Barbara : « quels e-mails attendent une réponse ? », « réponds à Dupont ».</p>
+      ${e.erreur ? `<p class="err">${esc(e.erreur)}${/reliez/.test(e.erreur) ? ' <button class="btn sm" data-gm-relier>Relier à nouveau</button>' : ''}</p>` : ''}
+      <div class="gm-f">${F.map(([k, t]) => `<button class="btn ${GM.filtre === k ? '' : 'ghost'} sm" data-gm-f="${k}">${t}${k === 'a_traiter' && e.aRepondre + e.devis ? ` <b>${e.aRepondre + e.devis}</b>` : ''}</button>`).join('')}<input class="gm-cherche" data-gm-q placeholder="Chercher (nom, sujet…)" value="${esc(GM.q)}"></div>
+      ${GM.l?.erreur ? `<p class="err">${esc(GM.l.erreur)}</p>` : ''}
+      <section class="box"><ul class="gm-liste">${L.length ? L.map(ligne).join('') : '<li class="muted">Rien ici pour l’instant.</li>'}</ul></section>`);
+  }
+  gmail.after = () => {
+    const c = $('.content'), redess = () => { c.innerHTML = gmailHtml(); };
+    c.onclick = async ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      try {
+        if (b.matches('[data-gm-relier]')) { b.disabled = true; const r = await api(A + '/gmail/relier', { method: 'POST', body: {} }); location.href = r.url; return; }
+        if (b.matches('[data-gm-delier]')) { if (!confirm('Délier votre boîte Gmail ? Barbara ne la lira plus.')) return; await api(A + '/gmail/delier', { method: 'POST', body: {} }); toast('Boîte Gmail déliée.'); return render(); }
+        if (b.matches('[data-gm-sync]')) { b.disabled = true; b.textContent = 'Relève…'; const r = await api(A + '/gmail/synchroniser', { method: 'POST', body: {} }); toast(r.nouveaux ? r.nouveaux + ' nouvel(s) e-mail(s).' : 'Pas de nouvel e-mail.'); return render(); }
+        if (b.dataset.gmF) { GM.filtre = b.dataset.gmF; GM.ouvert = ''; return render(); }
+        if (b.dataset.gmOuvrir) { const id = b.dataset.gmOuvrir; GM.ouvert = GM.ouvert === id ? '' : id; redess(); if (GM.ouvert && !GM.det[id]) { GM.det[id] = await api(A + '/gmail/messages/' + encodeURIComponent(id)); redess(); } return; }
+        if (b.dataset.gmEcrire) { const m = GM.det[b.dataset.gmEcrire] || {}; GM.rep[b.dataset.gmEcrire] = { a: m.de?.email || '', sujet: /^\s*re\s*:/i.test(m.sujet || '') ? m.sujet : 'Re: ' + (m.sujet || ''), texte: '' }; return redess(); }
+        if (b.dataset.gmIa) { b.disabled = true; b.textContent = 'Barbara écrit…'; GM.rep[b.dataset.gmIa] = await api(A + '/gmail/messages/' + encodeURIComponent(b.dataset.gmIa) + '/ia-reponse', { method: 'POST', body: {} }); return redess(); }
+        if (b.dataset.gmAnnuler) { delete GM.rep[b.dataset.gmAnnuler]; return redess(); }
+        if (b.dataset.gmClasser) { await api(A + '/gmail/messages/' + encodeURIComponent(b.dataset.gmClasser) + '/classer', { method: 'POST', body: {} }); toast('Rangé.'); return render(); }
+        if (b.dataset.gmDem) { b.disabled = true; b.textContent = 'L’IA prépare…'; const r = await api(A + '/gmail/messages/' + encodeURIComponent(b.dataset.gmDem) + '/demande', { method: 'POST', body: {} }); toast(r.demandeId ? 'Opportunité créée' + (r.numero ? ', devis ' + r.numero + ' en brouillon' : '') + '.' : 'Rien n’a pu être créé : ' + (r.raisons || []).join(' ; '), !r.demandeId); if (r.demandeId) location.hash = '#/demandes/' + r.demandeId; else render(); return; }
+      } catch (err) { toast(err.message, true); b.disabled = false; }
+    };
+    c.onsubmit = async ev => {
+      const fm = ev.target.closest('[data-gm-envoi]'); if (!fm) return; ev.preventDefault();
+      const id = fm.dataset.gmEnvoi, o = Object.fromEntries(new FormData(fm));
+      const bt = fm.querySelector('button:not([type])'); bt.disabled = true; bt.textContent = 'Envoi…';
+      try { const r = await api(A + '/gmail/messages/' + encodeURIComponent(id) + '/repondre', { method: 'POST', body: o }); delete GM.rep[id]; delete GM.det[id]; toast('Réponse envoyée à ' + r.a + '.'); render(); } catch (err) { toast(err.message, true); bt.disabled = false; bt.textContent = '📨 Envoyer'; }
+    };
+    let mn; c.oninput = ev => { if (!ev.target.matches('[data-gm-q]')) return; clearTimeout(mn); mn = setTimeout(() => { GM.q = ev.target.value.trim(); render().then(() => { const i = $('[data-gm-q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); }, 500); };
+  };
   async function appelsEcoutes() { AE.d = await api(A + '/barbara/appels'); return appelsEcoutesHtml(); }
   function appelsEcoutesHtml() {
     let local = null; try { local = JSON.parse(localStorage.getItem(aeCle()) || 'null'); } catch { /* */ }
