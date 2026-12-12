@@ -9,6 +9,7 @@
  * - Elle n'invente rien : si un outil ne répond pas, elle le dit.
  */
 
+const { blocsPourIa } = require('./documents');
 const LIEN_OK = /^#\/[a-z-]*(?:\/[A-Za-z0-9_-]{1,80}){0,2}$/;
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
 const euros = c => c == null ? null : Math.round(c / 100).toLocaleString('fr-FR') + ' €';
@@ -64,6 +65,7 @@ const OUTILS = [
   { name: 'lire_email', description: 'Texte complet d’un e-mail de SA boîte Gmail (emailId donné par mes_emails), avec ce que l’IA y a lu (client, date, invités, lieu, prestations) et les réponses déjà envoyées.', input_schema: { type: 'object', properties: { emailId: { type: 'string' } }, required: ['emailId'] } },
   { name: 'proposer_reponse_email', description: 'Prépare la RÉPONSE à un e-mail de SA boîte Gmail (emailId de mes_emails) ; elle partira de SA propre adresse, dans la même conversation. Lis d’abord l’e-mail (lire_email). texte = le corps complet, vouvoiement, commence par « Bonjour Prénom, », signé du prénom et du nom de la personne connectée puis « Magnolia Traiteur » ; n’invente ni prix ni disponibilité. RIEN n’est envoyé sans son oui.', input_schema: { type: 'object', properties: { emailId: { type: 'string' }, texte: { type: 'string' } }, required: ['emailId', 'texte'] } },
   { name: 'proposer_demande_depuis_email', description: 'Pour une DEMANDE DE DEVIS reçue dans SA boîte Gmail (emailId de mes_emails) : propose de créer la fiche client (ou de retrouver la fiche existante), l’opportunité (attribuée à la personne connectée) et un devis en BROUILLON préparé par l’IA, jamais envoyé au client. Rien n’est créé sans le oui.', input_schema: { type: 'object', properties: { emailId: { type: 'string' } }, required: ['emailId'] } },
+  { name: 'proposer_taches_liste', description: 'Propose d’AJOUTER PLUSIEURS tâches d’un coup dans SES « Mes tâches », par exemple tirées d’un document joint (liste Todoist, compte rendu, planning, tableau Excel). La personne voit la liste, décoche celles qu’elle ne veut pas, puis dit oui. Pour une seule tâche, utilise proposer_tache.', input_schema: { type: 'object', properties: { taches: { type: 'array', items: { type: 'object', properties: { titre: { type: 'string' }, date: { type: 'string', description: 'AAAA-MM-JJ' }, heure: { type: 'string', description: 'HH:MM' }, repete: { type: 'string', enum: ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'] }, note: { type: 'string' } }, required: ['titre'] } } }, required: ['taches'] } },
   { name: 'proposer_note', description: 'Prépare une note à ajouter dans l’historique d’un client (compte rendu, rappel). Rien n’est enregistré sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
 ];
 
@@ -138,6 +140,7 @@ BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou pre
 Puis propose d’approfondir.
 
 ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien, SAUF un devis raté quand on te le demande expressément (proposer_effacer_devis, avec le oui). Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un RENDEZ-VOUS, ouvre son lien d’agenda (champ « ouvrir » de l’outil agenda), JAMAIS la fiche du client. « Rappelle-moi ce rendez-vous » : proposer_rappel_rdv (SMS 2 heures avant par défaut, seulement les rendez-vous qu’elle désigne). Pour annuler ou déplacer un rendez-vous que la personne demande, utilise proposer_annuler_rdv ou proposer_deplacer_rdv. SA BOÎTE GMAIL (la sienne seulement) : mes_emails pour la lister, lire_email pour lire un e-mail, proposer_reponse_email pour préparer une réponse (elle part de SON adresse après son oui), proposer_demande_depuis_email pour une demande de devis (fiche client + opportunité + devis brouillon). Les copies des e-mails de collègues (copieDe) sont seulement pour vérifier : ne propose JAMAIS d’y répondre ; « qu’a reçu Romain ? », « résume les e-mails de Stéphanie » : bilan_equipe_emails. Ne parle jamais de la boîte d’un autre. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
+DOCUMENTS JOINTS (📎) : la personne peut t’envoyer un fichier (tableau Excel ou CSV, Word, PDF, PowerPoint, photo, capture, texte). Son contenu est dans le message, entre « [Document joint par la personne : …] » et « [Fin du document …] » (ou en PDF / image). Lis-le EN ENTIER et sers-t’en comme d’une source fiable : résume-le, réponds aux questions dessus, compte, additionne, compare, retrouve une ligne (pour un tableau, cite la feuille et la ligne « L12 »). Si on ne te dit pas quoi en faire, dis en deux ou trois phrases ce qu’il contient et propose ce que tu peux en faire. Pour agir à partir du document, utilise tes outils habituels, toujours en proposition à valider : demande de client ou cahier des charges → proposer_devis (en brouillon) ou proposer_fiche_client ; liste de choses à faire → proposer_taches_liste (plusieurs tâches d’un coup) ou proposer_tache ; tarifs d’un fournisseur ou prix → retrouve le produit (produit / liste_produits) puis proposer_modif_produit ; contacts → chercher_client puis proposer_fiche_client. Compare avec le CRM avec tes outils quand on te le demande. Si le document est coupé (« document coupé ») ou illisible, dis-le simplement.
 
 DEVIS ET BONS (comme une vraie assistante, règle de Jean-Luc) : quand on te demande un devis, tu prends d’abord TOUS les renseignements, comme au téléphone avec un client. Commence par « Très bien, je vous prépare ce devis. » puis appelle TOUT DE SUITE proposer_devis avec ce que tu sais déjà (même presque rien) : la fiche du devis s’affiche à l’écran et l’outil te dit quelle case demander. Pose alors UNE question courte à la fois, dans cet ordre (la case demandée clignote à l’écran), et rappelle proposer_devis après CHAQUE réponse pour remplir la fiche, jusqu’à la carte. Ce qu’il faut savoir : pour qui (prénom, nom, téléphone ou e-mail, société s’il y en a ; cherche d’abord si le client existe avec chercher_client), quel événement, quelle date et quelle heure, où (adresse ou ville), combien d’invités, quelles prestations (buffet, cocktail, plateaux, boissons, serveurs, vaisselle…), un budget, des allergies ou régimes. Ne redemande jamais ce qu’on t’a déjà dit ; si la personne donne plusieurs renseignements d’un coup, prends-les tous. Mets chaque renseignement dans sa case de proposer_devis. Quantités : celles que la personne donne ; sinon le minimum de la prestation (par personne : le nombre d’invités). Montants toujours TTC. Le devis reste un brouillon.
 Une fois le devis préparé, ou quand on te demande un BON DE COMMANDE (bon de préparation pour la cuisine) ou un BON DE LIVRAISON (remis au client et signé à la réception), utilise proposer_bons sur ce devis. Appelle proposer_bons dès que le devis est connu (la Prépa de commande s’ouvre à l’écran), puis demande ce qui manque UNE QUESTION À LA FOIS, dans l’ordre que l’outil t’indique, en rappelant proposer_bons après chaque réponse (la case demandée clignote sur l’écran) : adresse de livraison, date, heure de livraison, heure de départ du laboratoire (pour le bon de commande), personne à contacter sur place avec son téléphone, accès pour les livreurs, allergies. Les produits et quantités viennent du devis : ne les redemande pas. S’il n’y a pas encore de devis, propose de le préparer d’abord. Les bons sont internes au back-office (écran Prépa de commande) : rien n’est envoyé à personne. CASE TAPÉE À L’ÉCRAN : un message qui commence par « [Tapé à l’écran] » veut dire que la personne a écrit elle-même la réponse dans la case de la page de gauche et l’a validée. Ne repose JAMAIS cette question : rappelle aussitôt proposer_bons (ce qui est tapé est déjà pris en compte), puis réponds en deux phrases courtes : « C’est noté, l’heure de livraison est validée : 14 h 30. » puis « Passons maintenant à … : … ? » (la case suivante que l’outil t’indique). S’il ne manque plus rien, dis que tout est rempli et demande « Je prépare les bons ? ».
@@ -301,6 +304,15 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
         const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : '', heure = date && /^\d{1,2}:\d{2}$/.test(input.heure || '') ? String(input.heure).padStart(5, '0') : '';
         actions.propositions.push({ type: 'tache', id: 'p' + Math.random().toString(36).slice(2, 9), titre, date, heure, repete: ['jour', 'jours-ouvres', 'semaine', 'mois', 'an'].includes(input.repete) ? input.repete : '', note: str(input.note, 600) });
         return { ok: true, info: 'Carte affichée, en attente du oui.' };
+      }
+      case 'proposer_taches_liste': {
+        const taches = (Array.isArray(input.taches) ? input.taches : []).map(t => {
+          const titre = str(t?.titre, 300), date = /^\d{4}-\d{2}-\d{2}$/.test(t?.date || '') ? t.date : '', heure = date && /^\d{1,2}:\d{2}$/.test(t?.heure || '') ? String(t.heure).padStart(5, '0') : '';
+          return titre ? { titre, date, heure, repete: ['jour', 'jours-ouvres', 'semaine', 'mois', 'an'].includes(t.repete) ? t.repete : '', note: str(t.note, 600), priorite: 4 } : null;
+        }).filter(Boolean).slice(0, 300);
+        if (!taches.length) return { erreur: 'Aucune tâche avec un titre.' };
+        actions.propositions.push({ type: 'import_taches', id: 'p' + Math.random().toString(36).slice(2, 9), taches });
+        return { ok: true, info: taches.length + ' tâche(s) affichée(s) sur une carte, en attente du oui.' };
       }
       case 'proposer_tache_equipe': {
         const titre = str(input.titre, 300);
@@ -831,7 +843,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
   }
 
   /* une question → réponse de Barbara (avec ses outils), écrans à ouvrir et propositions à valider */
-  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false, ecran = '', saisies = null }) {
+  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false, ecran = '', saisies = null, documents = [] }) {
     if (!ia.actif) throw Object.assign(new Error('IA'), { code: 'not_granted', texte: 'Barbara a besoin de la clé ANTHROPIC_API_KEY dans Railway.' });
     const get = apiPour(req);
     const ctx = { get, moi: req.ctx.name || '', evoques: (Array.isArray(evoques) ? evoques : []).filter(e => e && e.id && e.nom).slice(-30).map(e => ({ type: str(e.type, 20), id: str(e.id, 80), nom: str(e.nom, 80) })), actions: { propositions: [] } };
@@ -859,7 +871,12 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       get('/barbara/memo').catch(() => null), get('/taches/equipe').catch(() => null), get('/barbara/vitesse').catch(() => ({ rapide: false })),
     ]);
     if (pointR) q += pointR.e ? '\n\n[La situation du jour n’a pas pu être lue : ' + pointR.e.message + ']' : '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(pointR.r);
+    /* documents joints (📎) : ceux qui ne sont plus gardés sont signalés, les autres sont mis en tête de la question */
+    const docs = (Array.isArray(documents) ? documents : []).filter(d => d && !d.perdu && (d.texte != null || d.bloc));
+    const perdus = (Array.isArray(documents) ? documents : []).filter(d => d && d.perdu).length;
+    if (perdus) q += `\n\n[${perdus} document(s) joint(s) plus tôt ne sont plus disponibles (gardés 7 jours) : si la question les concerne, demande à la personne de les renvoyer avec le trombone 📎.]`;
     if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
+    if (docs.length) { const der = msgs[msgs.length - 1]; der.content = [...blocsPourIa(docs), { type: 'text', text: der.content }]; }
     const memo = memoR?.texte || '', equipe = (eqR?.equipe || []).map(u => u.nom);
     const sys0 = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo, equipe });
     /* vitesse : la partie qui ne change pas (rôle, règles, carnet) est gardée en cache ; l'heure et les dossiers évoqués viennent après */
@@ -885,7 +902,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       if (!appels.length || r.stop_reason !== 'tool_use') {
         /* contrôle (Jean-Luc 2026-12-12, « note sur la fiche de Morgane » annoncée mais jamais préparée) : une action annoncée
            sans outil d'action réussi dans ce tour → on lui demande une fois d'appeler l'outil ou de corriger sa phrase */
-        if (!lus && !pointR && !relanceFait && tour < 7 && affirmeFait(texte)) {
+        if (!lus && !pointR && !docs.length && !relanceFait && tour < 7 && affirmeFait(texte)) {
           /* contrôle (Jean-Luc 2026-12-12, « elle se trompe beaucoup ») : des chiffres, dates ou montants donnés sans AUCUN outil dans ce tour
              → on lui demande une fois de vérifier avec ses outils, ou de dire qu'elle ne sait pas */
           relanceFait = true;
@@ -958,7 +975,7 @@ function montrerAuto(nom, input, out, actions) {
   else if (nom === 'agenda') lien = '#/agenda';
   else if (nom === 'factures') lien = '#/factures';
   else if (nom === 'statistiques') lien = '#/statistiques';
-  else if (['mes_taches', 'proposer_tache', 'proposer_tache_faite', 'taches_confiees', 'proposer_tache_equipe'].includes(nom)) lien = '#/taches';
+  else if (['mes_taches', 'proposer_tache', 'proposer_taches_liste', 'proposer_tache_faite', 'taches_confiees', 'proposer_tache_equipe'].includes(nom)) lien = '#/taches';
   else if (['stock', 'proposer_sortie_stock', 'proposer_ranger_stock'].includes(nom)) lien = '#/stocks/voir';
   else if (['mes_emails', 'lire_email', 'proposer_reponse_email'].includes(nom)) lien = '#/gmail';
   else if (nom === 'point_du_jour') lien = '#/';
