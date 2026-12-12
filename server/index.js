@@ -1607,6 +1607,22 @@ async function createApp(opts = {}) {
     return { id, nouveau: true };
   }
 
+  /* lien court pour les SMS (Jean-Luc, 2026-12-12 : un seul SMS) : SITE/d/<8 caractères> -> page du site (devis, espace client) */
+  async function lienCourtSms(cible) {
+    const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    for (let i = 0; i < 5; i++) {
+      const code = [...require('crypto').randomBytes(8)].map(b => ABC[b % ABC.length]).join('');
+      if (await store.get('liensCourts/' + code)) continue;
+      await store.set('liensCourts/' + code, { cible: String(cible).replace(SITE, '') || '/', at: new Date().toISOString() });
+      return SITE + '/d/' + code;
+    }
+    return cible;
+  }
+  app.get('/d/:code', wrap(async (req, res) => {
+    const l = /^[A-Za-z0-9]{8}$/.test(req.params.code) ? await store.get('liensCourts/' + req.params.code) : null;
+    res.set('X-Robots-Tag', 'noindex').redirect(302, l?.cible?.startsWith('/') ? l.cible : '/espace-client');
+  }));
+
   async function lienEspace(clientId, jours = 30) {
     const tok = rid(24);
     await store.set('_clinks/' + sha(tok), { clientId, expires: Date.now() + jours * 86400e3 });
@@ -1642,7 +1658,7 @@ async function createApp(opts = {}) {
   }
   const etatEnvoi = r => r?.error ? { statut: 'erreur', erreur: String(r.error).slice(0, 200) } : r?.skipped ? { statut: 'erreur', erreur: r.skipped } : r?.test ? { statut: 'test' } : { statut: 'envoye' };
   /* envois de la règle : au client (sauf si son devis est déjà parti tout seul) et à l'équipe ; rend les personnes prévenues */
-  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '' } = {}) {
+  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '', equipeSeule = false } = {}) {
     const prevenus = [];
     if (!choix?.regle) return prevenus;
     const R = (await cat.get()).reglages, C = choix.conf, rg = choix.regle;
@@ -1651,15 +1667,17 @@ async function createApp(opts = {}) {
        (lien de connexion directe), où le devis apparaîtra ; toujours l'adresse publique du site (SITE_URL) */
     const da = (await store.get('demandes/' + demande.id).catch(() => null))?.devisAuto || demande.devisAuto;
     const dv = da?.devisId ? await store.get('devis/' + da.devisId).catch(() => null) : null;
-    const lienDevis = dv?.token && (dv.envois || []).length ? `${SITE}/devis/${dv.token}` : (lien || SITE + '/espace-client');
+    const auClient = !auto?.envoye && !equipeSeule;
+    const lienLong = dv?.token && (dv.envois || []).length ? `${SITE}/devis/${dv.token}` : (lien || SITE + '/espace-client');
+    const lienDevis = auClient ? await lienCourtSms(lienLong).catch(() => lienLong) : lienLong;
     const devisEnvoye = !!auto?.envoye || !!da?.envoye;
     const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDevis, lienDemande, R, montantCents: auto?.ttcCents, devisEnvoye });
     const ct = demande.contact || {}, at = new Date().toISOString(), base = { at, regle: rg.nom, defaut: !!choix.parDefaut, ref: demande.ref || '', demandeId: demande.id, client: ct.nom || '' };
     const notes = [];
-    if (!auto?.envoye) {
+    if (auClient) {
       const me = C.modeles.emails.find(m => m.id === rg.client.email), ms = C.modeles.sms.find(m => m.id === rg.client.sms);
       if (me && isEmail(ct.email)) { const m = GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }); const r = await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: demande.id, subject: m.objet, html: m.html, text: m.text, replyTo: R.email }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'email', a: ct.email, modele: me.nom, ...etatEnvoi(r) }); }
-      if (ms && ct.tel) { const r = await brevo.sendSms({ to: ct.tel, demandeId: demande.id, content: GA.remplir(ms.texte, v).trim() }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'sms', a: ct.tel, modele: ms.nom, ...etatEnvoi(r) }); }
+      if (ms && ct.tel) { const r = await brevo.sendSms({ to: ct.tel, demandeId: demande.id, content: await gaSmsClient(ms.texte, v), lien: false }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'sms', a: ct.tel, modele: ms.nom, ...etatEnvoi(r) }); }
     }
     const e = rg.equipe;
     if (e.message) {
@@ -1672,6 +1690,12 @@ async function createApp(opts = {}) {
     }
     await gaNoter(notes).catch(er => log.error?.('[gestion des alertes]', er));
     return prevenus;
+  }
+
+  /* SMS client d'une règle : UN seul SMS (modèle, sinon sans la date, sinon GA.SMS_SECOURS), adresse du site comprise */
+  async function gaSmsClient(modele, v) {
+    const L = await lienSms().catch(() => '');
+    return GA.smsUnique(modele, v, t => DIF.avecLien(DIF.versGsm(t), L, [DIF.lienCourt(SITE)]), t => DIF.comptage(t).sms);
   }
 
   async function alerterDemande(demande, auto, sujet, html, sms, opts = {}) {
@@ -4220,7 +4244,7 @@ ${texteAppel}`;
     const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: dd.commercial || '', ...extra }); };
     const origine = demande.conseil ? `💬 Demande de conseil</b> (bouton « Demander un devis »${page ? ', page ' + esc(page) : ''})` : demande.entreprise ? '🏢 Demande ENTREPRISE</b> (page Entreprises)' : /anniversaire/i.test(demande.sujet || '') ? '🎂 Demande ANNIVERSAIRE</b> (page Anniversaire)' : '📥 Demande de devis du site</b>';
     const quoi = demande.conseil ? 'demande de CONSEIL' : demande.entreprise ? 'demande ENTREPRISE' : /anniversaire/i.test(demande.sujet || '') ? 'demande ANNIVERSAIRE' : 'demande de devis';
-    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, lien ? { lienSms: lien } : {}).catch(() => null);
+    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, { equipeSeule: true, ...(lien ? { lienSms: lien } : {}) }).catch(() => null); /* équipe seulement : le client a déjà eu le message de la règle à sa demande (Jean-Luc, 2026-12-12 : pas de doublon) */
     /* échec : la demande reste dans Nouvelles opportunités avec ses raisons (celles du devis exact d'abord) ; l'équipe a déjà reçu
        l'alerte « nouvelle demande » : on ne la prévient une 2e fois que si l'IA a vraiment essayé */
     const echec = async raisons => {
@@ -5267,8 +5291,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* « Simuler une demande » : qui serait prévenu, avec les règles affichées à l'écran (même pas encore enregistrées) */
   /* ---------- Gestion des alertes (Back-office › Gestion des alertes, Jean-Luc 2026-12-04) ---------- */
   const GA_EXEMPLE = Object.fromEntries(GA.VARIABLES.map(([k, , ex]) => [k, ex]));
-  /* lien du devis d'exemple, de la longueur d'un vrai (espace client + clé de 24 caractères), pour compter les SMS juste */
-  const GA_LIEN_EX = () => SITE + '/espace-client?t=' + 'Ab3dEf7hIj9kLm2nOp4qRs6t';
+  /* lien court d'exemple, de la longueur d'un vrai, pour compter les SMS juste */
+  const GA_LIEN_EX = () => SITE + '/d/Ab3dEf7h';
   A.get('/alertes-auto', peut('equipe'), wrap(async (req, res) => {
     const c = await cat.get(), R = c.reglages;
     const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
@@ -5307,7 +5331,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       const rg = ch.regle, me = ch.conf.modeles.emails.find(m => m.id === rg.client.email), ms = ch.conf.modeles.sms.find(m => m.id === rg.client.sms);
       out.clientBloque = p.situation === 'auto';
       out.email = me ? { modele: me.nom, ...GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }) } : null;
-      if (ms) { const texte = DIF.avecLien(GA.remplir(ms.texte, v).trim(), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]); out.sms = { modele: ms.nom, texte, ...DIF.comptage(texte) }; }
+      if (ms) { const texte = await gaSmsClient(ms.texte, v); out.sms = { modele: ms.nom, texte, ...DIF.comptage(texte) }; }
       const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
       out.equipe = rg.equipe.message ? { texte: GA.remplir(rg.equipe.message, v).trim(), canal: rg.equipe.canal, destinataires: GA.destinataires(rg.equipe, ROUT.annuaire(R, users)) } : null;
     }
@@ -5316,7 +5340,12 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* aperçu d'un modèle avec des valeurs d'exemple (Marie DUPONT, mariage…) */
   A.post('/alertes-auto/apercu', sameSite, json, peut('equipe'), wrap(async (req, res) => {
     const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: GA_LIEN_EX() };
-    if (b.type === 'sms') { const texte = b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : DIF.avecLien(GA.remplir(s(b.texte, 612), v).trim(), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]); return res.json({ texte, ...DIF.comptage(texte), lien: await lienSms().catch(() => '') }); }
+    if (b.type === 'sms') {
+      const texte = b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : DIF.avecLien(DIF.versGsm(GA.remplir(s(b.texte, 612), v).trim()), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]);
+      const cpt = DIF.comptage(texte);
+      /* trop long pour un seul SMS : le texte plus court qui partira vraiment */
+      return res.json({ texte, ...cpt, lien: await lienSms().catch(() => ''), ...(!b.equipe && cpt.sms > 1 ? { envoye: await gaSmsClient(s(b.texte, 612), v) } : {}) });
+    }
     const m = GA.modeleNet(b.modele, 'email', 0);
     res.json(GA.emailClient({ modele: m, v, corpsHtml: DIF.corpsHtml, site: SITE }));
   }));
@@ -5325,7 +5354,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: SITE + '/espace-client' };
     if (b.type === 'sms') {
       if (!s(b.tel, 30)) return res.status(400).json({ error: 'Tapez le portable qui recevra l’essai.' });
-      const r = await brevo.sendSms({ to: s(b.tel, 30), content: GA.remplir(s(b.texte, 612), v).trim(), ...(b.equipe ? { lien: false } : {}) });
+      const r = await brevo.sendSms({ to: s(b.tel, 30), content: b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : await gaSmsClient(s(b.texte, 612), v), lien: false });
       if (r?.error || r?.skipped) return res.status(400).json({ error: 'SMS non parti : ' + (r.error || r.skipped) });
       return res.json({ ok: true, test: !!r?.test });
     }
@@ -7654,6 +7683,15 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       if (neuf) await store.set('alertesauto/config', { ...neuf, updatedAt: new Date().toISOString() });
       await store.set('_migr/smsLienDevis1', { at: new Date().toISOString(), change: !!neuf });
     } catch (e) { console.error('[demarrage] lien du devis dans les SMS', e); }
+  }
+  /* Un seul SMS par client (Jean-Luc, 2026-12-12) : les 5 SMS livrés, ou trop longs pour un SMS, prennent le texte court, UNE fois */
+  if (!(await store.get('_migr/smsCourt1'))) {
+    try {
+      const conf = await store.get('alertesauto/config');
+      const neuf = conf && GA.raccourcirSms(conf, t => DIF.comptage(DIF.avecLien(DIF.versGsm(t), 'magnoliatraiteur.fr')).sms);
+      if (neuf) await store.set('alertesauto/config', { ...neuf, updatedAt: new Date().toISOString() });
+      await store.set('_migr/smsCourt1', { at: new Date().toISOString(), change: !!neuf });
+    } catch (e) { console.error('[demarrage] SMS courts', e); }
   }
   /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
      sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */

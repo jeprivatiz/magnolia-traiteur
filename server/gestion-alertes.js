@@ -39,7 +39,7 @@ const VARIABLES = [
   ['societe', 'société du client', ''],
   ['ref', 'numéro de la demande', 'DEM-2026-0142'],
   ['lien', 'lien de l’espace client (suivi de la demande)', 'https://magnoliatraiteur.fr/espace-client'],
-  ['lienDevis', 'lien du devis du client (son espace client tant que le devis n’est pas prêt)', 'https://magnoliatraiteur.fr/devis/…'],
+  ['lienDevis', 'lien court du devis du client (son espace client tant que le devis n’est pas prêt)', 'https://nouveau.magnoliatraiteur.fr/d/Ab3dEf7h'],
   ['devis', 'phrase sur le premier devis (déjà envoyé ou en préparation)', DEVIS_ENVOYE],
   ['lienDemande', 'lien de la demande dans le back-office (équipe)', 'https://magnoliatraiteur.fr/admin#/demandes/…'],
   ['telMagnolia', 'téléphone de Magnolia', '07 63 66 98 92'],
@@ -56,11 +56,11 @@ const MODELES_DEFAUT = {
     { id: 'e-standard', nom: 'Standard · accusé de réception', objet: 'Magnolia Traiteur : votre demande {ref} est bien reçue', corps: ACCUSE_STANDARD },
   ],
   sms: [
-    { id: 's-mariage', nom: 'SMS Mariage', texte: 'Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
-    { id: 's-anniversaire', nom: 'SMS Anniversaire', texte: 'Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ici : {lienDevis} Magnolia Traiteur {telMagnolia}' },
-    { id: 's-entreprise', nom: 'SMS Entreprise', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} pers.). Un conseiller vous recontacte rapidement. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
-    { id: 's-gros', nom: 'SMS Grand événement', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} invités). Un conseiller Magnolia vous appelle personnellement très vite. Votre devis : {lienDevis} {telMagnolia}' },
-    { id: 's-standard', nom: 'SMS Standard', texte: 'Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
+    { id: 's-mariage', nom: 'SMS Mariage', texte: 'Bonjour {prenom}, merci pour votre demande de mariage du {date}. Votre devis : {lienDevis}' },
+    { id: 's-anniversaire', nom: 'SMS Anniversaire', texte: 'Bonjour {prenom}, merci pour votre demande d’anniversaire du {date}. Votre devis : {lienDevis}' },
+    { id: 's-entreprise', nom: 'SMS Entreprise', texte: 'Bonjour {prenom}, merci pour votre demande du {date}. Un conseiller vous rappelle. Votre devis : {lienDevis}' },
+    { id: 's-gros', nom: 'SMS Grand événement', texte: 'Bonjour {prenom}, merci pour votre demande du {date}. Un conseiller vous appelle vite. Votre devis : {lienDevis}' },
+    { id: 's-standard', nom: 'SMS Standard', texte: 'Bonjour {prenom}, merci pour votre demande. Nous vous rappelons très vite. Votre devis : {lienDevis}' },
   ],
 };
 const ALERTE_DEFAUT = '⚠ Demande {evenement} reçue : {nom}, {invites} pers. le {date} ({montant}). Appelez au {telephone}.';
@@ -233,6 +233,34 @@ function migrerLienDevis(c) {
   });
   return n ? { ...c, modeles: { ...c.modeles, sms } } : null;
 }
+/* UN seul SMS par client (Jean-Luc, 2026-12-12 : « un seul SMS, pas plus ») : textes courts + lien court /d/<code>.
+   Les 5 SMS livrés (versions du 04/12 et du 12/12 matin) prennent le texte court ; un SMS retouché qui ferait plus d'un SMS aussi.
+   Si malgré tout un texte dépasse au moment de l'envoi, c'est SMS_SECOURS qui part. */
+const SMS_SECOURS = 'Bonjour {prenom}, merci pour votre demande. Votre devis : {lienDevis}';
+const SMS_ANCIENS = {"s-mariage": ["Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}"], "s-anniversaire": ["Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ici : {lienDevis} Magnolia Traiteur {telMagnolia}"], "s-entreprise": ["Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} pers.). Un conseiller vous recontacte rapidement. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}"], "s-gros": ["Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} invités). Un conseiller Magnolia vous appelle personnellement très vite. Votre devis : {lienDevis} {telMagnolia}"], "s-standard": ["Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}"]};
+for (const [id, t] of Object.entries(SMS_AVANT_LIEN)) SMS_ANCIENS[id].push(t);
+const EXEMPLE = Object.fromEntries(VARIABLES.map(([k, , ex]) => [k, ex]));
+/* texte du SMS client qui tient en UN SMS : le modèle rempli ; sinon le même sans la date ; sinon SMS_SECOURS.
+   fin(texte) -> texte tel qu'il partira (caractères GSM, adresse du site) ; compte(texte) -> nombre de SMS */
+function smsUnique(modele, v, fin, compte) {
+  const essais = [modele, String(modele || '').replace(/\s*(du|pour le|le)\s+\{\{?\s*date\s*\}?\}/gi, ''), SMS_SECOURS];
+  for (const m of essais) { const t = fin(remplir(m, v).trim()); if (compte(t) <= 1) return t; }
+  return fin(remplir(SMS_SECOURS, v).trim());
+}
+/* compte(texte) -> nombre de SMS du texte final ; rend la config raccourcie, ou null */
+function raccourcirSms(c, compte) {
+  if (!c?.modeles?.sms?.length) return null;
+  let n = 0;
+  const sms = c.modeles.sms.map(m => {
+    if (!SMS_LIEN_DEVIS.includes(m?.id)) return m;
+    const t = String(m.texte || '').trim();
+    if (!SMS_ANCIENS[m.id].includes(t) && compte(remplir(t, EXEMPLE)) <= 1) return m;
+    const texte = MODELES_DEFAUT.sms.find(x => x.id === m.id).texte;
+    if (texte === m.texte) return m;
+    n++; return { ...m, texte };
+  });
+  return n ? { ...c, modeles: { ...c.modeles, sms } } : null;
+}
 /* {variable} ou {{variable}} (comme dans l'ancien outil) */
 function remplir(t, v) {
   return String(t || '')
@@ -262,4 +290,4 @@ function destinataires(e, annuaire) {
 }
 const cleTel = t => String(t || '').replace(/\D/g, '').slice(-9);
 
-module.exports = { ajouterLienDevis, migrerLienDevis, ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
+module.exports = { smsUnique, SMS_SECOURS, raccourcirSms, EXEMPLE, ajouterLienDevis, migrerLienDevis, ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };

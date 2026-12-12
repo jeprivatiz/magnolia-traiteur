@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const GA = require('../server/gestion-alertes');
+const DIF = require('../server/diffusion');
 
 const now = new Date('2026-12-04T08:00:00Z');
 const jour = n => new Date(Date.parse('2026-12-04T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -140,17 +141,25 @@ test('vraie demande : le SMS client porte le lien personnel, sur l’adresse pub
     c.regles.find(r => r.id === 'r-mariage').actif = true;
     assert.equal((await call('/api/admin/alertes-auto', { method: 'PUT', body: { conf: c } })).status, 200);
     const t = (await call('/api/admin/alertes-auto/tester', { method: 'POST', body: { test: { evenement: 'Mariage', montant: '6 000', invites: 120, date: jour(60), nom: 'marie dupont' } } })).j;
-    assert.match(t.sms.texte, /Votre devis : https:\/\/nouveau\.magnoliatraiteur\.fr\/espace-client\?t=\w{24} Magnolia Traiteur/);
+    assert.match(t.sms.texte, /Votre devis : https:\/\/nouveau\.magnoliatraiteur\.fr\/d\/\w{8}$/);
     assert.equal((t.sms.texte.match(/magnoliatraiteur\.fr/g) || []).length, 1, 'pas de 2e lien magnoliatraiteur.fr');
-    assert.ok(t.sms.sms <= 2, 'au plus 2 SMS');
+    assert.equal(t.sms.sms, 1, 'un seul SMS');
+    const trop = (await call('/api/admin/alertes-auto/apercu', { method: 'POST', body: { type: 'sms', texte: 'Bonjour {prenom}, ' + 'un texte beaucoup trop long pour un seul SMS. '.repeat(3) + 'Votre devis : {lienDevis}' } })).j;
+    assert.ok(trop.sms > 1); assert.equal(DIF.comptage(trop.envoye).sms, 1, 'aperçu du texte court qui partira');
     const cat = await app.locals.catalogue.get();
     const prod = cat.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length);
     await call('/api/demandes', { method: 'POST', body: { nom: 'alice martin', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: jour(20), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1) }] } });
     await new Promise(ok => setTimeout(ok, 400));
     const sms = (await call('/api/admin/actions/envois')).j.envois.filter(e => e.kind === 'sms' && /612345678$/.test(e.payload.recipient));
     assert.equal(sms.length, 1);
-    assert.match(sms[0].payload.content, /Votre devis : https:\/\/nouveau\.magnoliatraiteur\.fr\/espace-client\?t=[\w-]+ Magnolia Traiteur/);
+    const m = sms[0].payload.content.match(/Votre devis : https:\/\/nouveau\.magnoliatraiteur\.fr\/d\/(\w{8})$/);
+    assert.ok(m, sms[0].payload.content);
     assert.equal((sms[0].payload.content.match(/magnoliatraiteur\.fr/g) || []).length, 1);
+    assert.equal(DIF.comptage(sms[0].payload.content).sms, 1, 'un seul SMS');
+    /* le lien court mène à l'espace client personnel */
+    const r = await fetch(base + '/d/' + m[1], { redirect: 'manual' });
+    assert.equal(r.status, 302); assert.match(r.headers.get('location'), /^\/espace-client\?t=/);
+    assert.equal((await fetch(base + '/d/inconnu1', { redirect: 'manual' })).headers.get('location'), '/espace-client');
   } finally { srv.close(); }
 });
 
@@ -158,4 +167,24 @@ test('reprise : un SMS livré non retouché prend le nouveau texte', () => {
   const c = GA.confNette(null);
   const old = { ...c, modeles: { ...c.modeles, sms: [{ id: 's-standard', nom: 'SMS Standard', texte: 'Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite avec votre devis. Magnolia Traiteur {telMagnolia}' }] } };
   assert.equal(GA.migrerLienDevis(old).modeles.sms[0].texte, c.modeles.sms.find(m => m.id === 's-standard').texte);
+});
+
+test('un seul SMS : textes courts, sans la date si besoin, sinon SMS de secours ; reprise des anciens textes', () => {
+  const fin = t => DIF.avecLien(DIF.versGsm(t), 'magnoliatraiteur.fr'), cpt = t => DIF.comptage(t).sms;
+  const long = { ...GA.EXEMPLE, prenom: 'Marie-Christine', date: 'mercredi 29 septembre 2027' };
+  const c = GA.confNette(null);
+  for (const m of c.modeles.sms) { assert.equal(cpt(fin(GA.remplir(m.texte, GA.EXEMPLE))), 1, m.id); assert.equal(cpt(GA.smsUnique(m.texte, long, fin, cpt)), 1, m.id + ' (cas long)'); }
+  assert.doesNotMatch(GA.smsUnique(c.modeles.sms.find(m => m.id === 's-gros').texte, long, fin, cpt), /septembre/, 'date retirée plutôt que 2 SMS');
+  assert.match(GA.smsUnique('x'.repeat(300), long, fin, cpt), /^Bonjour Marie-Christine, merci pour votre demande\. Votre devis : https/);
+  const ancien = { ...c, modeles: { ...c.modeles, sms: [
+    { id: 's-mariage', nom: 'SMS Mariage', texte: 'Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
+    { id: 's-entreprise', nom: 'SMS Entreprise', texte: 'Court et à moi : {lienDevis}' },
+    { id: 's-gros', nom: 'SMS Gros', texte: 'Mon texte retouché mais beaucoup trop long pour tenir dans un seul SMS une fois le lien et la date ajoutés, ce qui fait deux SMS. Votre devis : {lienDevis}' },
+    { id: 's-perso', nom: 'Autre', texte: 'x'.repeat(400) }] } };
+  const n = GA.raccourcirSms(ancien, t => cpt(fin(t)));
+  assert.equal(n.modeles.sms[0].texte, c.modeles.sms.find(m => m.id === 's-mariage').texte, 'texte livré -> texte court');
+  assert.equal(n.modeles.sms[1].texte, 'Court et à moi : {lienDevis}', 'texte retouché qui tient en 1 SMS : gardé');
+  assert.equal(n.modeles.sms[2].texte, c.modeles.sms.find(m => m.id === 's-gros').texte, 'retouché trop long -> texte court');
+  assert.equal(n.modeles.sms[3].texte.length, 400, 'les autres modèles ne bougent pas');
+  assert.equal(GA.raccourcirSms(n, t => cpt(fin(t))), null);
 });
