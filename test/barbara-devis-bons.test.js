@@ -1,0 +1,77 @@
+'use strict';
+/* Barbara (Jean-Luc 2026-12-12) : prend tous les renseignements avant le devis, puis prépare le bon de commande
+   et le bon de livraison de la Prépa de commande, après le oui. IA simulée. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+test('Barbara : renseignements du devis, bon de commande et bon de livraison', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let scenario = null; const vus = [];
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat: async ({ system, messages }) => { vus.push({ system: [].concat(system).map(b => b.text ?? b).join('\n'), messages }); return scenario(messages); }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  /* l'IA appelle l'outil, on garde ce que l'outil lui a répondu */
+  let retour = null;
+  const outil = (name, input) => { let n = 0; return msgs => { if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name, input }] }; retour = JSON.parse(msgs[msgs.length - 1].content[0].content); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Très bien.' }] }; }; };
+  const parle = async (message, sc) => { scenario = sc; const r = await call('/api/admin/barbara', { method: 'POST', body: { message } }); assert.equal(r.status, 200, JSON.stringify(r.j)); return r.j; };
+  try {
+    assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } })).status, 200);
+    assert.match(vus.length ? vus[0].system : (await parle('bonjour', () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Bonjour.' }] })), vus[0].system), /DEVIS ET BONS/);
+
+    /* 1. devis demandé sans renseignements : pas de carte, Barbara doit demander */
+    let r = await parle('Fais-moi un devis', outil('proposer_devis', { consignes: 'un buffet' }));
+    assert.equal(r.propositions?.length || 0, 0);
+    assert.ok(retour.aDemander.includes('la date') && retour.aDemander.includes('le nombre d’invités') && retour.aDemander.includes('le prénom et le nom du client'), JSON.stringify(retour));
+
+    /* 2. tout est donné : carte avec le récapitulatif, rien de créé avant le oui */
+    r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, buffet antillais', outil('proposer_devis', { prenom: 'Paul', nom: 'Martin', tel: '06 11 22 33 44', typeEvenement: 'Mariage', date: '2027-06-12', heure: '19:30', ville: 'Massy', invites: 80, prestations: 'buffet antillais' }));
+    const pd = r.propositions[0];
+    assert.equal(pd.type, 'devis'); assert.equal(pd.client, 'Paul Martin'); assert.equal(pd.tel, '06 11 22 33 44');
+    assert.match(pd.consignes, /Mariage/); assert.match(pd.consignes, /12 juin 2027 à 19 h 30/); assert.match(pd.consignes, /Invités : 80/);
+    assert.equal((await app.locals.store.list('devis')).length, 0);
+
+    /* 3. « prépare quand même » : carte avec ce qui reste à compléter */
+    r = await parle('Prépare quand même', outil('proposer_devis', { prenom: 'Léa', nom: 'Petit', prestations: 'cocktail', manquantsAcceptes: true }));
+    assert.ok(r.propositions[0].manque.includes('la date'));
+
+    /* 4. bons : un devis signé */
+    const c = await app.locals.catalogue.get();
+    const p = c.produits.find(x => x.prixCents >= 1000 && x.statut !== 'masque' && !(x.groupes || []).some(g => !g.facultatif));
+    const qte = Math.max(Math.ceil(200000 / p.prixCents), p.min || 1);
+    assert.equal((await call('/api/demandes', { method: 'POST', body: { nom: 'Marcel Durand', email: 'marcel@example.test', tel: '06 12 34 56 78', evenement: 'Mariage', date: '2027-06-12', invites: 80, cp: '91140', ville: 'Villebon-sur-Yvette', lignes: [{ slug: p.slug, qte }] } })).status, 200);
+    const dem = (await call('/api/admin/demandes')).j.find(d => /Marcel/i.test(d.contact?.nom));
+    const res = await call('/api/admin/actions/reserver/' + dem.id, { method: 'POST', body: { montantCents: 100000, moyen: 'Chèque' } });
+    assert.equal(res.status, 200, JSON.stringify(res.j));
+    const id = res.j.devisId;
+
+    r = await parle('Fais le bon de livraison de Durand', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux' }));
+    assert.equal(r.propositions?.length || 0, 0);
+    assert.ok(retour.aDemander.includes('l’heure de livraison') && retour.aDemander.includes('les allergies (ou « aucune »)'), JSON.stringify(retour));
+
+    r = await parle('Livraison à 18 h, départ 16 h 30, 3 rue des Lilas, contact Marcel 06 12 34 56 78, rez-de-chaussée, pas d’allergie', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux', heureLivraison: '18:00', heureDepart: '16h30', adresse: '3 rue des Lilas', contactSurPlace: 'Marcel Durand 06 12 34 56 78', acces: 'Rez-de-chaussée, parking devant', allergies: 'aucune' }));
+    const pb = r.propositions[0];
+    assert.equal(pb.type, 'bons'); assert.equal(pb.devisId, id); assert.equal(pb.nonSigne, false);
+    assert.equal(pb.champs.livraison, '18 h'); assert.equal(pb.champs.depart, '16 h 30'); assert.equal(pb.champs.date, '2027-06-12');
+    assert.ok(pb.nbProduits >= 1);
+    assert.equal(await app.locals.store.get('prepas/' + id), null, 'rien d’enregistré avant le oui');
+
+    /* le oui : ce que fait l'écran (preparerBons) */
+    const g = (await call('/api/admin/prepa/' + id)).j.bon;
+    Object.assign(g.evenement, { adresse: pb.champs.adresse }); Object.assign(g.horaires, { livraison: pb.champs.livraison, depart: pb.champs.depart });
+    Object.assign(g, { contactSurPlace: pb.champs.contactSurPlace, acces: pb.champs.acces, allergies: pb.champs.allergies });
+    assert.equal((await call('/api/admin/prepa/' + id, { method: 'PUT', body: g })).status, 200);
+    const cmd = await call('/api/admin/prepa/' + id + '/document'), liv = await call('/api/admin/prepa/' + id + '/document?livraison=1');
+    assert.match(cmd.j, /BON DE PRÉPARATION DE COMMANDE/); assert.match(cmd.j, /16 h 30/);
+    assert.match(liv.j, /BON DE LIVRAISON/); assert.match(liv.j, /3 rue des Lilas/); assert.match(liv.j, /Rez-de-chaussée/);
+
+    /* devis inconnu */
+    await parle('Bon pour Zorglub', outil('proposer_bons', { devis: 'Zorglub' }));
+    assert.match(retour.erreur, /Aucun devis/);
+  } finally { srv.close(); }
+});
