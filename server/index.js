@@ -2849,6 +2849,9 @@ ${texteAppel}`;
   const PHOTO_PRESTA = require('./photo-prestation').routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploadDir, multer, log, ia, delaiIa: opts.delaiIaPhoto });
   /* Outils › Repartir de zéro (Jean-Luc, 2026-12-08) : effacer demandes/devis/factures de test avant le lancement (server/remise-zero.js) */
   require('./remise-zero').routes(app, A, { store, wrap, json, sameSite, audit, peut, rid });
+  /* Déroulés clients des lieux (Jean-Luc, 2026-12-12) : modèles par lieu, envoi depuis le devis, accord signé en ligne, rappel (server/deroules.js) */
+  const DEROULES = require('./deroules').routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, log });
+  app.locals.deroulesTour = DEROULES.tour;
   app.locals.photoPrestaTour = PHOTO_PRESTA.tour; app.locals.photoPrestaAnciennes = PHOTO_PRESTA.completerAnciennes;
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
@@ -8180,6 +8183,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => ANNIV.tour().catch(e => log.error?.('[relance anniversaire]', e)), 30 * 6e4).unref();
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
     setTimeout(() => require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat lignes libres]', e)), 60e3).unref(); /* prix d'achat du catalogue sur les lignes libres (personnel, packs…) */
+    setInterval(() => DEROULES.tour().catch(e => log.error?.('[déroulés]', e)), 30 * 6e4).unref();
     setInterval(() => PHOTO_PRESTA.tour().catch(e => log.error?.('[photo prestation]', e)), 5 * 6e4).unref();
     setTimeout(() => PHOTO_PRESTA.completerAnciennes().then(n => n && log.log?.(`[photo prestation] ${n} photo(s) complétée(s) : client, lieu, ville`)).catch(e => log.error?.('[photo prestation] anciennes', e)), 20e3).unref();
   }

@@ -6010,3 +6010,22 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .pp-blog { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin: 12px 0 6px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--or) 12%, var(--carte, #fff)); border: 1.5px solid color-mix(in srgb, var(--or) 45%, var(--ligne)); }
 .pp-blog span { flex: 1 1 260px; }
 .bl-auto textarea { width: 100%; }
+/* ---------- 📋 Déroulés clients (2026-12-12) ---------- */
+.dr-tabs { margin-bottom: 14px; }
+.dr-q { width: 100%; margin-bottom: 12px; }
+.dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.dr-card { display: flex; flex-direction: column; gap: 6px; background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--r); padding: 14px 16px; text-decoration: none; color: inherit; box-shadow: var(--ombre); }
+.dr-card:hover { border-color: var(--or); }
+.dr-card.std { border-color: var(--or); background: linear-gradient(180deg, rgba(176, 138, 79, .1), transparent 70%), var(--carte); }
+.dr-card .dr-l { font-size: .88rem; }
+.dr-lieux { max-height: 240px; overflow: auto; border: 1px solid var(--ligne); border-radius: 10px; padding: 8px 10px; background: var(--fond, #fffdf8); margin-bottom: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 12px; }
+.dr-lieux .chk { margin: 0; font-size: .9rem; }
+.dr-tx { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; line-height: 1.5; background: #fffdf8; border: 1.5px solid #cdbf9f; }
+.dr-ap { background: #fffdf8; border: 1px solid #e6dcc6; border-radius: 12px; padding: 14px 18px; max-height: 640px; overflow: auto; color: #22312a; line-height: 1.55; }
+.dr-ap h3 { font-family: Georgia, serif; font-weight: 400; color: #1d3b2f; font-size: 1.15rem; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #eadbb5; }
+.dr-ap h3:first-child { margin-top: 0; }
+.dr-ap ul { margin: 0 0 8px; padding-left: 20px; }
+.dr-var { background: rgba(176, 138, 79, .22); color: inherit; border-radius: 4px; padding: 0 3px; }
+.dr-manque { background: #fdecea; color: #8a1f17; border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.dr-ins { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; }
+.dr-orig { white-space: pre-wrap; background: #f6f1e6; border-radius: 10px; padding: 10px; max-height: 320px; overflow: auto; font-size: .85rem; }

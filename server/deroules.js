@@ -1,0 +1,510 @@
+'use strict';
+/*
+ * Déroulés clients des lieux (Jean-Luc, 2026-12-12) : « quand on loue un lieu, on envoie à nos clients un déroulé :
+ * heure d'arrivée, ce qu'il faut faire, ne pas faire, le bruit, le nettoyage, les poubelles… et un chèque de caution ».
+ * Une cinquantaine de modèles existaient dans Teamleader (modèles « ** .DEROULE PENICHE DE BERCY », « DEROULÉ STANDARD
+ * AUTRE QUE PENICHE »…).
+ * - Modèles : deroules/<id> { titre, lieux: [slug], standard, texte, cautionCents, heureArrivee, heureFin } ; rattachés
+ *   aux fiches lieu par leur nom ou leurs « Autres noms » ; un modèle « standard » sert quand le lieu n'a pas le sien.
+ * - L'IA remet un modèle au même format (rubriques fixes, RUBRIQUES), sans rien inventer.
+ * - Envoi depuis le devis : deroulesEnvois/<id>, texte figé et rempli ({{client}}, {{date}}…), e-mail + SMS avec lien
+ *   /deroule/<token> ; le client lit, coche « J'ai lu et j'accepte » et signe ; rappel automatique s'il ne l'a pas fait.
+ * Le dépôt est public : aucun déroulé réel ici (ils sont importés dans le back-office).
+ */
+const { rid, esc, euros, norm, nomPropre } = require('./util');
+const { coordMagnolia } = require('./compte-client');
+
+const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui est fourni', 'Ce que vous pouvez faire', 'Ce qui est interdit', 'Bruit et voisinage', 'Nettoyage et poubelles', 'Fin de soirée et départ', 'Caution', 'Contacts le jour J'];
+const CHAMPS = [
+  ['client', 'Prénom et nom du client'], ['date', 'Date de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
+  ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
+  ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
+];
+const STATUTS = { envoye: 'Envoyé, pas encore accepté', vu: 'Ouvert par le client', accepte: 'Accepté et signé', annule: 'Annulé' };
+const RAPPEL_JOURS = 5; /* rappel au client s'il n'a pas accepté 5 jours avant l'événement */
+
+const str = (v, n = 300) => (v == null ? '' : String(v).replace(/\r/g, '').trim().slice(0, n));
+const ligne = (v, n = 200) => str(v, n).replace(/\s+/g, ' ');
+const estDate = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
+const estHeure = h => /^\d{1,2}[:h]\d{2}$/.test(String(h || '').trim());
+const heureJolie = h => { const m = /^(\d{1,2})[:h ]*(\d{2})?$/.exec(String(h || '').trim().replace(/\s/g, '')); return m ? `${+m[1]} h ${m[2] || '00'}`.replace(/ h 00$/, ' h') : str(h, 20); };
+const dateLongue = x => estDate(x) ? new Date(x + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+const cents = v => { if (v === '' || v == null) return 0; const n = Math.round(Number(String(v).replace(/\s/g, '').replace(',', '.').replace('€', '')) * 100); return Number.isFinite(n) && n >= 0 && n < 10000000 ? n : 0; };
+const isEmail = s => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(s || '').trim());
+
+/* ---------- les noms : « ** .DEROULE PENICHE DE BERCY » → « Péniche de Bercy » ---------- */
+const MOTS_VIDES = new Set(['le', 'la', 'les', 'de', 'du', 'des', 'd', 'l', 'a', 'au', 'aux', 'et', 'en', 'sur', 'un', 'une']);
+function nomDuTitre(titre) {
+  return String(titre || '').replace(/^[\s*.·•-]+/, '').replace(/^d[ée]roul[ée]e?s?(?![a-zà-ü])[\s.:-]*/i, '').replace(/^(du|de la|de l'|de l’|des|de)\s+/i, '').replace(/\s+/g, ' ').trim();
+}
+const cleNom = s => norm(s).replace(/[’'`]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const motsCles = s => cleNom(s).split(' ').filter(w => w && !MOTS_VIDES.has(w) && w !== 'deroule' && w !== 'peniche' && w !== 'loft' && w !== 'bateau');
+const estStandard = titre => /standard|g[ée]n[ée]ral|type\b|par d[ée]faut/i.test(titre || '');
+const nomsLieu = l => [l.nom, ...String(l.autresNoms || '').split(/[\n,;]+/)].map(x => String(x || '').trim()).filter(Boolean);
+
+/* lieu(x) du site qui correspond(ent) à un titre de déroulé : nom entier contenu (le plus long gagne), sinon
+   tous les mots significatifs d'un nom présents dans le titre. Rien de sûr → [] (laissé de côté, à rattacher à la main). */
+function lieuxPourTitre(titre, lieux = []) {
+  if (estStandard(titre)) return [];
+  const t = ' ' + cleNom(nomDuTitre(titre)) + ' ', mt = new Set(motsCles(nomDuTitre(titre)));
+  let best = null;
+  for (const l of lieux) for (const n of nomsLieu(l)) {
+    const c = cleNom(n);
+    if (c.length < 4) continue;
+    let score = 0;
+    if (t.includes(' ' + c + ' ') || (' ' + c + ' ').includes(t)) score = 100 + c.length;
+    else { const m = motsCles(n); if (m.length && m.every(w => mt.has(w)) && m.join('').length >= 4) score = 10 + m.join('').length; }
+    if (score && (!best || score > best.score)) best = { l, score };
+  }
+  return best ? [best.l.slug] : [];
+}
+
+/* ---------- un modèle ---------- */
+function nettoyerModele(b = {}, avant = {}) {
+  const m = { ...avant };
+  if (!m.id) m.id = 'der_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x');
+  if ('titre' in b) m.titre = ligne(b.titre, 160);
+  if ('texte' in b) m.texte = str(b.texte, 30000);
+  if ('lieux' in b) m.lieux = [...new Set([].concat(b.lieux || []).map(x => ligne(x, 120)).filter(Boolean))].slice(0, 20);
+  if ('standard' in b) m.standard = !!b.standard;
+  if ('caution' in b) m.cautionCents = cents(b.caution);
+  if ('cautionCents' in b) m.cautionCents = Math.max(0, Math.round(+b.cautionCents || 0));
+  if ('heureArrivee' in b) m.heureArrivee = ligne(b.heureArrivee, 20);
+  if ('heureFin' in b) m.heureFin = ligne(b.heureFin, 20);
+  if ('note' in b) m.note = str(b.note, 1000);
+  m.titre = m.titre || 'Déroulé sans titre';
+  m.lieux = m.lieux || [];
+  m.texte = m.texte || '';
+  return m;
+}
+
+/* le modèle à proposer pour un devis : celui du lieu, sinon le standard */
+function modelePour(modeles = [], slugs = []) {
+  for (const s of slugs) { const m = modeles.find(x => (x.lieux || []).includes(s)); if (m) return m; }
+  return modeles.find(x => x.standard) || null;
+}
+
+/* ---------- remplissage ---------- */
+function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
+  const ev = devis.evenement || {};
+  return {
+    client: nomPropre(envoi.nomClient || client.nom || '') || '',
+    date: dateLongue(envoi.date || ev.date),
+    heure_arrivee: envoi.heureArrivee ? heureJolie(envoi.heureArrivee) : '',
+    heure_fin: envoi.heureFin ? heureJolie(envoi.heureFin) : '',
+    lieu: envoi.lieu || lieu?.nom || ev.lieu || '',
+    adresse: envoi.adresse || (lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''),
+    invites: envoi.invites || ev.invites ? String(envoi.invites || ev.invites) : '',
+    caution: envoi.cautionCents ? euros(envoi.cautionCents) : '',
+    commercial: envoi.commercial || devis.commercial?.nom || '',
+    telephone_commercial: envoi.telCommercial || devis.commercial?.tel || '',
+  };
+}
+/* {{client}} → valeur ; une variable vide reste visible entre crochets pour qu'on la voie à la relecture */
+function remplir(texte, v = {}) {
+  return String(texte || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (t, k) => { k = k.toLowerCase(); return k in v ? (v[k] || `[${(CHAMPS.find(c => c[0] === k) || [, k])[1]} à compléter]`) : t; });
+}
+const resteACompleter = t => [...String(t || '').matchAll(/\[([^\]]+) à compléter\]/g)].map(m => m[1]);
+
+/* ---------- mise en page du texte : « ## Titre » ou LIGNE EN MAJUSCULES = rubrique, « - » = puce, **gras** ---------- */
+function texteHtml(texte) {
+  const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const out = []; let ul = null, p = [];
+  const fermeP = () => { if (p.length) { out.push(`<p>${p.join('<br>')}</p>`); p = []; } };
+  const fermeUl = () => { if (ul) { out.push(`<ul>${ul.join('')}</ul>`); ul = null; } };
+  for (const brut of String(texte || '').split('\n')) {
+    const l = brut.trim();
+    if (!l) { fermeP(); fermeUl(); continue; }
+    const titre = /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) && /[A-ZÀ-Ü]{3}/.test(l) ? [l, l] : null);
+    if (titre) { fermeP(); fermeUl(); out.push(`<h3>${gras(titre[1].replace(/\*\*/g, ''))}</h3>`); continue; }
+    const puce = /^[-•*]\s+(.+)$/.exec(l);
+    if (puce) { fermeP(); (ul = ul || []).push(`<li>${gras(puce[1])}</li>`); continue; }
+    fermeUl(); p.push(gras(l));
+  }
+  fermeP(); fermeUl();
+  return out.join('\n');
+}
+
+/* ---------- IA : remettre au même format, sans rien inventer ---------- */
+function promptFormat(m) {
+  return `Tu es l'assistante de Magnolia Traiteur, qui loue des lieux de réception (péniches, lofts…) à ses clients.
+Voici un « déroulé client » : la note envoyée au client avant son événement pour qu'il sache comment se passe la location du lieu.
+Remets-le au propre, au format commun à tous nos déroulés, en français simple et poli (vouvoiement).
+
+Règles :
+- Ne JAMAIS inventer une information : n'utilise que ce qui est dans le texte. Si une rubrique n'a rien, ne l'écris pas.
+- Garde tous les détails pratiques (horaires, codes, étages, consignes, interdits, montants, téléphones, noms des gardiens).
+- Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
+- Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
+- Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
+  {{client}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
+  Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
+- Pas de formule de politesse ni de signature au début ni à la fin.
+
+Réponds UNIQUEMENT en JSON : {"texte": "...", "caution": nombre en euros ou null, "heureArrivee": "HH:MM" ou null, "heureFin": "HH:MM" ou null}
+(caution / heures : seulement si le texte donne une valeur habituelle pour ce lieu).
+
+Nom du déroulé : ${m.titre}
+Texte :
+"""
+${String(m.texte || '').slice(0, 20000)}
+"""`;
+}
+function lireFormat(j = {}) {
+  const texte = str(j.texte, 30000);
+  if (!texte) return null;
+  const r = { texte };
+  if (j.caution != null && +j.caution > 0) r.cautionCents = Math.round(+j.caution * 100);
+  if (estHeure(j.heureArrivee)) r.heureArrivee = String(j.heureArrivee).replace('h', ':');
+  if (estHeure(j.heureFin)) r.heureFin = String(j.heureFin).replace('h', ':');
+  return r;
+}
+
+/* ---------- import en vrac : JSON [{titre, texte}] ou texte « ===== Titre » ---------- */
+function lireImport(brut) {
+  const s = String(brut || '').trim();
+  if (!s) return [];
+  if (/^[[{]/.test(s)) {
+    try {
+      const j = JSON.parse(s), L = Array.isArray(j) ? j : j.deroules || [j];
+      return L.map(x => ({ titre: ligne(x.titre || x.nom || x.name || x.title, 160), texte: str(x.texte || x.text || x.contenu || x.content, 30000) })).filter(x => x.titre && x.texte);
+    } catch { /* texte */ }
+  }
+  const out = []; let cur = null;
+  for (const l of s.split('\n')) {
+    const t = /^={3,}\s*(.+?)\s*=*$/.exec(l.trim());
+    if (t) { if (cur) out.push(cur); cur = { titre: ligne(t[1], 160), texte: '' }; continue; }
+    if (!cur) cur = { titre: 'Déroulé importé', texte: '' };
+    cur.texte += l + '\n';
+  }
+  if (cur) out.push(cur);
+  return out.map(x => ({ ...x, texte: str(x.texte, 30000) })).filter(x => x.texte);
+}
+
+/* ---------- e-mail, SMS, page en ligne ---------- */
+function emailHtml({ e = {}, R = {}, lien = '', rappel = false, siteUrl = '' }) {
+  const M = coordMagnolia(R, siteUrl);
+  const prenom = String(e.nomClient || '').trim().split(/\s+/)[0];
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#efe9dc;font-family:Jost,Poppins,Helvetica,Arial,sans-serif;color:#22312a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9dc;padding:24px 10px"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fffdf8;border-radius:6px">
+<tr><td style="padding:24px 30px 14px;border-bottom:3px solid #b08a4f"><img src="${esc(M.logo)}" alt="" width="50" style="vertical-align:middle"> <span style="font-family:Georgia,serif;font-size:22px;color:#1d3b2f;vertical-align:middle">${esc(M.nomM)}</span></td></tr>
+<tr><td style="padding:20px 30px 6px;font-size:15px;line-height:1.6">
+<p style="margin:0 0 12px">Bonjour${prenom ? ' ' + esc(prenom) : ''},</p>
+${rappel ? `<p style="margin:0 0 12px">Votre événement approche${e.date ? ` (<b>${esc(dateLongue(e.date))}</b>)` : ''} et nous n’avons pas encore votre accord sur le déroulé de la soirée${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}.</p><p style="margin:0 0 12px">Merci de le lire et de l’accepter en ligne : cela ne prend que deux minutes.</p>`
+    : `<p style="margin:0 0 12px">Voici le déroulé de votre événement${e.lieu ? ` à <b>${esc(e.lieu)}</b>` : ''}${e.date ? ` le <b>${esc(dateLongue(e.date))}</b>` : ''} : l’heure d’arrivée, les règles du lieu, le bruit, le nettoyage${e.cautionCents ? ' et la caution' : ''}.</p><p style="margin:0 0 12px">Merci de le lire attentivement et de nous confirmer en ligne que vous l’acceptez.</p>`}
+<!--signature--></td></tr>
+<tr><td style="padding:18px 30px 26px" align="center"><a href="${esc(lien || '#')}" style="background:#1d3b2f;color:#fff;padding:15px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">📋 Lire et accepter le déroulé</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+const smsTexte = (e, lien, rappel = false) => rappel
+  ? `Magnolia Traiteur : votre evenement approche, merci de lire et accepter le deroule${e.lieu ? ' (' + e.lieu + ')' : ''} : ${lien}`
+  : `Magnolia Traiteur : voici le deroule de votre evenement${e.lieu ? ' (' + e.lieu + ')' : ''}${e.date ? ' du ' + e.date.split('-').reverse().join('/') : ''}, a lire et accepter : ${lien}`;
+
+function pageHtml({ e = {}, R = {}, token = '', siteUrl = '', equipe = false }) {
+  const M = coordMagnolia(R, siteUrl), r = e.reponse || null, lecture = !!r, annule = e.statut === 'annule';
+  const infos = [['📅 Date', dateLongue(e.date)], ['📍 Lieu', [e.lieu, e.adresse].filter(Boolean).join(' · ')], ['🕐 Arrivée', e.heureArrivee ? heureJolie(e.heureArrivee) : ''], ['🕛 Fin', e.heureFin ? heureJolie(e.heureFin) : ''], ['👥 Invités', e.invites ? e.invites + ' personnes' : ''], ['🔐 Caution', e.cautionCents ? euros(e.cautionCents) : '']].filter(x => x[1]);
+  const signe = lecture
+    ? `<section class="c ok-c"><h2>✅ Déroulé accepté</h2><p>Lu et accepté par <b>${esc(r.nom)}</b> le ${esc(new Date(e.accepteLe || Date.now()).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }))}${equipe && e.accepteIp ? ` <small class="mu">(adresse IP ${esc(e.accepteIp)})</small>` : ''}.</p>${r.signature ? `<img class="sig" src="${esc(r.signature)}" alt="Signature">` : ''}${r.commentaire ? `<p class="mu">Remarque du client : « ${esc(r.commentaire)} »</p>` : ''}</section>`
+    : annule ? '' : `<form id="fm" class="c" novalidate><h2>✍️ Votre accord</h2>
+      <label class="ck"><input type="checkbox" name="accepte" required> J’ai lu ce déroulé et je m’engage à le respecter, et à le faire respecter par mes invités${e.cautionCents ? `, y compris la caution de ${esc(euros(e.cautionCents))}` : ''}.</label>
+      <div class="f"><label for="f-nom">Votre prénom et nom <i>*</i></label><input id="f-nom" name="nom" required value="${esc(e.nomClient || '')}" autocomplete="name"></div>
+      <div class="f"><label for="f-com">Une question ou une remarque ? <small class="mu">(facultatif)</small></label><textarea id="f-com" name="commentaire" rows="2"></textarea></div>
+      <p class="mu">Signez dans le cadre, avec le doigt ou la souris :</p>
+      <div class="pad"><canvas id="pad" width="600" height="170" aria-label="Cadre de signature"></canvas><button type="button" id="padX" class="lnk">Effacer</button></div>
+      <p id="err" class="err" role="alert" hidden></p>
+      <button type="submit" class="bt" id="go">✅ J’accepte le déroulé</button></form>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Déroulé de votre événement · ${esc(M.nomM)}</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f4eee2;font-family:Jost,Poppins,-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#22312a;font-size:16px;line-height:1.55}
+main{max-width:820px;margin:0 auto;padding:18px 14px 60px}
+.hd{background:#1d3b2f;color:#fff;border-radius:16px;padding:22px 24px;display:flex;gap:16px;align-items:center}
+.hd img{width:54px;height:54px;border-radius:50%;background:#fff;padding:4px}.hd h1{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:0;line-height:1.2}.hd p{margin:4px 0 0;color:#e8d6a8;font-size:14px}
+.c{background:#fff;border:1px solid #e6dcc6;border-radius:14px;padding:18px 20px;margin-top:14px}
+.c h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f;margin:0 0 12px}
+.inf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.inf div{background:#fffaf0;border:1px solid #eadbb5;border-radius:10px;padding:9px 12px}.inf span{display:block;font-size:12.5px;color:#8a6a2f;font-weight:600}.inf b{font-weight:600}
+.tx h3{font-family:Georgia,serif;font-weight:400;color:#1d3b2f;font-size:20px;margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid #eadbb5}.tx h3:first-child{margin-top:0}
+.tx ul{margin:0 0 10px;padding-left:22px}.tx li{margin:0 0 5px}.tx li::marker{color:#b08a4f}.tx p{margin:0 0 10px}
+.f{display:flex;flex-direction:column;gap:5px;margin-top:12px}.f label{font-size:14px;font-weight:600}.f i{color:#b3402f;font-style:normal}
+input,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid #cdbf9f;border-radius:10px;background:#fffdf8;color:#22312a;width:100%}
+.ck{display:flex;gap:10px;align-items:flex-start;line-height:1.45;font-size:15.5px;font-weight:600}.ck input{width:22px;height:22px;flex:0 0 22px;margin-top:1px;accent-color:#1d3b2f}
+.pad{position:relative;border:1.5px dashed #b08a4f;border-radius:12px;background:#fff;touch-action:none}.pad canvas{display:block;width:100%;height:170px;border-radius:12px;cursor:crosshair}
+.lnk{position:absolute;right:8px;top:8px;background:#fff;border:1px solid #d8c9a6;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.bt{display:block;width:100%;margin-top:16px;background:#1d3b2f;color:#fff;border:0;border-radius:14px;padding:17px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}.bt:disabled{opacity:.6}
+.err{background:#fdecea;border:1px solid #e8b4ae;color:#8a1f17;border-radius:10px;padding:12px 14px;margin:14px 0 0;font-weight:600}
+.mu{color:#6d736c;font-size:14px}.ok-c{border-color:#9cc9a8;background:#f3faf4}.sig{max-width:300px;width:100%;border-bottom:1px solid #cdbf9f;display:block;margin-top:6px}
+.pr{display:flex;justify-content:flex-end;margin-top:12px}.pr button{font:inherit;border:1.5px solid #1d3b2f;background:#fff;color:#1d3b2f;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
+@media (max-width:640px){.hd h1{font-size:22px}.c{padding:16px 14px}}
+@media print{body{background:#fff}.pr,#fm{display:none}.c{break-inside:avoid;border-color:#ccc}.hd{background:#fff;color:#1d3b2f;border:2px solid #1d3b2f}}
+</style></head><body><main>
+<header class="hd"><img src="${esc(M.logo)}" alt=""><div><h1>Déroulé de votre événement</h1><p>${esc([e.lieu, e.nomClient].filter(Boolean).join(' · ') || M.nomM)}</p></div></header>
+<div class="pr"><button type="button" onclick="window.print()">🖨 Imprimer / PDF</button></div>
+${annule ? '<section class="c"><h2>Déroulé annulé</h2><p>Ce déroulé a été remplacé ou annulé : appelez-nous si vous avez un doute.</p></section>' : ''}
+${infos.length ? `<section class="c"><h2>📋 Votre événement</h2><div class="inf">${infos.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></section>` : ''}
+<section class="c tx">${texteHtml(e.texte)}</section>
+${signe}
+<p class="mu" style="text-align:center;margin-top:22px">${esc(M.nomM)}${M.tel ? ' · ' + esc(M.tel) : ''}${M.mail ? ' · ' + esc(M.mail) : ''}${e.commercial ? `<br>Votre contact : ${esc(e.commercial)}${e.telCommercial ? ' · ' + esc(e.telCommercial) : ''}` : ''}</p>
+</main>
+${lecture || annule || token === 'apercu' ? '' : `<script>
+(function(){
+var fm=document.getElementById('fm'),err=document.getElementById('err'),go=document.getElementById('go');
+var cv=document.getElementById('pad'),cx=cv.getContext('2d'),trace=0,dessine=false,last=null;
+function taille(){var r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;cx.setTransform(k,0,0,k,0,0);cx.lineWidth=2.4;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#14233a';trace=0;}
+taille();window.addEventListener('resize',function(){if(!trace)taille();});
+function pt(e){var r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+cv.addEventListener('pointerdown',function(e){dessine=true;last=pt(e);cv.setPointerCapture(e.pointerId);e.preventDefault();});
+cv.addEventListener('pointermove',function(e){if(!dessine)return;var p=pt(e);cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();trace+=Math.abs(p.x-last.x)+Math.abs(p.y-last.y);last=p;e.preventDefault();});
+['pointerup','pointercancel','pointerleave'].forEach(function(t){cv.addEventListener(t,function(){dessine=false;});});
+document.getElementById('padX').onclick=function(){cx.clearRect(0,0,cv.width,cv.height);trace=0;};
+function montre(m){err.textContent=m;err.hidden=false;err.scrollIntoView({behavior:'smooth',block:'center'});}
+fm.addEventListener('submit',async function(e){e.preventDefault();err.hidden=true;
+  if(!fm.accepte.checked)return montre('Cochez la case « J’ai lu ce déroulé… ».');
+  if(!fm.nom.value.trim())return montre('Indiquez votre prénom et votre nom.');
+  if(trace<60)return montre('Signez dans le cadre prévu, avec le doigt ou la souris.');
+  go.disabled=true;go.textContent='Envoi…';
+  try{var r=await fetch('/api/deroule/${esc(token)}',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({accepte:true,nom:fm.nom.value,commentaire:fm.commentaire.value,signature:cv.toDataURL('image/png')})});var j=await r.json().catch(function(){return{};});
+    if(!r.ok)throw new Error(j.error||'Envoi impossible : réessayez.');location.reload();}
+  catch(x){go.disabled=false;go.textContent='✅ J’accepte le déroulé';montre(x.message||'Pas de réseau : réessayez.');}
+});
+})();
+</script>`}
+</body></html>`;
+}
+
+function lireAccord(b = {}) {
+  if (!b.accepte) return { erreur: 'Cochez la case « J’ai lu ce déroulé… ».' };
+  const nom = ligne(b.nom, 120);
+  if (!nom) return { erreur: 'Indiquez votre prénom et votre nom.' };
+  const sig = String(b.signature || '');
+  if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(sig) || sig.length < 1500) return { erreur: 'Signez dans le cadre prévu (avec le doigt ou la souris).' };
+  if (sig.length > 400000) return { erreur: 'La signature est trop lourde : effacez-la et signez à nouveau.' };
+  return { reponse: { nom: nomPropre(nom) || nom, commentaire: str(b.commentaire, 1000), signature: sig } };
+}
+
+/* rappel dû ? envoyé, pas accepté, pas encore rappelé, événement dans 0 à RAPPEL_JOURS jours, envoyé il y a plus de 24 h */
+function rappelDu(e, aujourdhui, maintenant = Date.now()) {
+  if (!e || e.reponse || e.statut === 'annule' || e.rappelLe || !estDate(e.date)) return false;
+  const j = Math.round((new Date(e.date + 'T12:00:00Z') - new Date(aujourdhui + 'T12:00:00Z')) / 864e5);
+  const dernier = (e.envois || []).map(x => Date.parse(x.at)).filter(Boolean).sort().pop() || 0;
+  return j >= 0 && j <= RAPPEL_JOURS && maintenant - dernier > 864e5;
+}
+
+/* ---------- routes ---------- */
+function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson, signer, isTeam, publicWrites, alerterEquipe, log = console }) {
+  const listeM = async () => (await store.list('deroules')).map(x => x.data).filter(Boolean).sort((a, b) => (b.standard - a.standard) || String(a.titre).localeCompare(String(b.titre), 'fr'));
+  const listeE = async () => (await store.list('deroulesEnvois')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const parToken = async t => /^[\w-]{16,40}$/.test(t || '') ? (await listeE()).find(e => e.token === t) || null : null;
+  const pub = e => { const { reponse, ...x } = e; return { ...x, reponse: reponse ? { ...reponse, signature: undefined } : null, lien: SITE + '/deroule/' + e.token }; };
+  const lieuxSite = async () => ((await cat.get()).lieux || []).map(l => ({ slug: l.slug, nom: l.nom, autresNoms: l.autresNoms || '', adresse: l.adresse || '', cp: l.cp || '', ville: l.ville || '', statut: l.statut || '' }));
+  const noterClient = async (clientId, texte, par) => {
+    if (!clientId) return;
+    const c = await store.get('clients/' + clientId).catch(() => null);
+    if (c) await store.set('clients/' + clientId, { ...c, journal: [...(c.journal || []), { id: rid(6), at: new Date().toISOString(), type: 'note', texte, par: par || '' }] });
+  };
+
+  A.get('/deroules', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ modeles: await listeM(), envois: (await listeE()).slice(0, 300).map(pub), lieux: await lieuxSite(), rubriques: RUBRIQUES, champs: CHAMPS, statuts: STATUTS, ia: !!ia?.actif, brevo: !!brevo.live, rappelJours: RAPPEL_JOURS });
+  }));
+  A.post('/deroules', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, avant = b.id ? await store.get('deroules/' + b.id) : null;
+    if (b.id && !avant) return res.status(404).json({ error: 'Déroulé introuvable.' });
+    const m = nettoyerModele(b, avant || { creeLe: new Date().toISOString(), par: req.ctx.name || '' });
+    m.majLe = new Date().toISOString(); m.majPar = req.ctx.name || '';
+    await store.set('deroules/' + m.id, m);
+    audit(req.ctx, avant ? 'déroulé modifié' : 'déroulé créé', 'deroules/' + m.id, m.titre);
+    res.json({ ok: true, modele: m });
+  }));
+  A.delete('/deroules/:id', sameSite, wrap(async (req, res) => {
+    const m = await store.get('deroules/' + req.params.id);
+    if (!m) return res.status(404).json({ error: 'Déroulé introuvable.' });
+    await store.delete('deroules/' + m.id);
+    audit(req.ctx, 'déroulé effacé', 'deroules/' + m.id, m.titre);
+    res.json({ ok: true });
+  }));
+  /* import en vrac (Teamleader, copier-coller, fichier JSON) : un modèle par titre, rattaché au lieu si le nom est reconnu ;
+     même titre déjà là → mis à jour seulement s'il n'a pas été retouché depuis (sinon gardé tel quel) */
+  A.post('/deroules/import', sameSite, express_json_large(json), wrap(async (req, res) => {
+    const L = Array.isArray(req.body?.deroules) ? req.body.deroules.map(x => ({ titre: ligne(x.titre, 160), texte: str(x.texte, 30000) })).filter(x => x.titre && x.texte) : lireImport(req.body?.texte);
+    if (!L.length) return res.status(400).json({ error: 'Aucun déroulé trouvé : collez le texte (une ligne « ===== Titre » avant chaque déroulé) ou un fichier JSON.' });
+    const lieux = await lieuxSite(), tous = await listeM(), lot = 'imp_' + rid(6);
+    const r = { crees: 0, majs: 0, gardes: 0, rattaches: 0, nonRattaches: [] };
+    for (const x of L.slice(0, 300)) {
+      const deja = tous.find(m => cleNom(m.titreOrigine || m.titre) === cleNom(x.titre));
+      if (deja && deja.majPar && deja.majPar !== 'import') { r.gardes++; continue; }
+      const slugs = deja?.lieux?.length ? deja.lieux : lieuxPourTitre(x.titre, lieux);
+      const nom = nomDuTitre(x.titre);
+      const m = nettoyerModele({ titre: deja?.titre || (nom ? nom.charAt(0).toUpperCase() + nom.slice(1).toLowerCase() : x.titre), texte: x.texte, lieux: slugs, standard: deja ? deja.standard : estStandard(x.titre) }, deja || { creeLe: new Date().toISOString(), par: req.ctx.name || '' });
+      Object.assign(m, { titreOrigine: x.titre, source: req.body?.source === 'teamleader' ? 'Teamleader' : 'Import', lot, majLe: new Date().toISOString(), majPar: 'import', texteOrigine: x.texte });
+      await store.set('deroules/' + m.id, m);
+      deja ? r.majs++ : r.crees++;
+      if (m.lieux.length) r.rattaches++; else if (!m.standard) r.nonRattaches.push(m.titre);
+    }
+    audit(req.ctx, 'déroulés importés', 'deroules', `${r.crees} créés, ${r.majs} mis à jour, ${r.gardes} gardés`);
+    res.json({ ok: true, ...r, lot });
+  }));
+  A.post('/deroules/import/:lot/annuler', sameSite, wrap(async (req, res) => {
+    const L = (await listeM()).filter(m => m.lot === req.params.lot && m.majPar === 'import');
+    for (const m of L) await store.delete('deroules/' + m.id);
+    audit(req.ctx, 'import de déroulés annulé', 'deroules', `${L.length} effacés`);
+    res.json({ ok: true, effaces: L.length });
+  }));
+  /* l'IA remet un modèle au format commun : proposition seulement (on relit avant d'enregistrer) */
+  A.post('/deroules/:id/ia', sameSite, json, wrap(async (req, res) => {
+    const m = await store.get('deroules/' + req.params.id);
+    if (!m) return res.status(404).json({ error: 'Déroulé introuvable.' });
+    if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée (clé ANTHROPIC_API_KEY dans Railway).' });
+    const texte = str(req.body?.texte, 30000) || m.texteOrigine || m.texte;
+    try {
+      const j = lireFormat(iaJson(await ia.demander(promptFormat({ ...m, texte }), { effort: 'low', maxTokens: 8000, usage: 'Déroulés (mise en forme)' })));
+      if (!j) return res.status(502).json({ error: 'L’IA n’a pas renvoyé de texte : réessayez.' });
+      if (req.body?.enregistrer) {
+        const m2 = { ...m, ...j, formatIa: true, majLe: new Date().toISOString(), majPar: req.ctx.name || '' };
+        if (m.cautionCents && j.cautionCents) m2.cautionCents = m.cautionCents; /* une caution déjà tapée reste */
+        await store.set('deroules/' + m.id, m2);
+        return res.json({ ok: true, modele: m2 });
+      }
+      res.json({ ok: true, proposition: j });
+    } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas répondu : réessayez.' }); }
+  }));
+
+  /* ---------- envoyer un déroulé depuis un devis ---------- */
+  async function contexte(devisId) {
+    const d = devisId ? await store.get('devis/' + devisId) : null;
+    const c = await cat.get();
+    const client = d?.clientId ? await store.get('clients/' + d.clientId).catch(() => null) : null;
+    const views = require('./views');
+    const lieux = d ? views.lieuxDuDevis(c, d) : [];
+    return { d, client, lieu: lieux[0] || null, lieux };
+  }
+  A.get('/deroules/preparer', wrap(async (req, res) => {
+    const { d, client, lieu, lieux } = await contexte(String(req.query.devis || ''));
+    if (req.query.devis && !d) return res.status(404).json({ error: 'Devis introuvable.' });
+    const modeles = await listeM();
+    const m = req.query.modele ? modeles.find(x => x.id === req.query.modele) : modelePour(modeles, lieux.map(l => l.slug));
+    const ev = d?.evenement || {};
+    const envoi = {
+      devisId: d?.id || '', devisNumero: d?.numero || '', clientId: d?.clientId || '', modeleId: m?.id || '', modeleTitre: m?.titre || '',
+      nomClient: nomPropre(client?.nom || '') || '', email: client?.email || '', tel: client?.tel || '',
+      date: ev.date || '', heureArrivee: m?.heureArrivee || '', heureFin: m?.heureFin || '', invites: ev.invites || '',
+      lieu: lieu?.nom || ev.lieu || '', adresse: lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '',
+      cautionCents: m?.cautionCents || 0, commercial: d?.commercial?.nom || req.ctx.name || '', telCommercial: d?.commercial?.tel || '',
+    };
+    const deja = d ? (await listeE()).filter(e => e.devisId === d.id).map(pub) : [];
+    res.set('Cache-Control', 'no-store').json({ envoi, modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
+  }));
+  /* texte rempli à partir d'un modèle et des cases (aperçu, sans rien enregistrer) */
+  A.post('/deroules/remplir', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, m = b.modeleId ? await store.get('deroules/' + b.modeleId) : null;
+    const e = nettoyerEnvoi(b);
+    const texte = remplir(m?.texte || '', valeurs({ envoi: e }));
+    res.json({ ok: true, texte, manque: resteACompleter(texte) });
+  }));
+  function nettoyerEnvoi(b = {}) {
+    return {
+      devisId: ligne(b.devisId, 60), devisNumero: ligne(b.devisNumero, 40), clientId: ligne(b.clientId, 60), modeleId: ligne(b.modeleId, 60), modeleTitre: ligne(b.modeleTitre, 160),
+      nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40),
+      date: estDate(b.date) ? b.date : '', heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
+      lieu: ligne(b.lieu, 160), adresse: ligne(b.adresse, 300), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
+      commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), texte: str(b.texte, 40000),
+    };
+  }
+  async function envoyer(e, ctx, { rappel = false } = {}) {
+    const R = (await cat.get()).reglages || {}, E = R.entreprise || {}, lien = SITE + '/deroule/' + e.token;
+    const envoi = { at: new Date().toISOString(), par: rappel ? 'rappel automatique' : ctx?.name || '', rappel, test: !brevo.live };
+    if (isEmail(e.email) && e.canalEmail !== false) {
+      const html = emailHtml({ e, R, lien, rappel, siteUrl: SITE });
+      const r = await brevo.sendEmail({ signature: rappel ? false : ctx, to: e.email, name: e.nomClient, replyTo: e.parEmail || E.email || R.email, subject: `${rappel ? 'Rappel : ' : ''}Déroulé de votre événement${e.lieu ? ' · ' + e.lieu : ''}`, html: signer && !rappel ? await signer(html, { signature: ctx }) : html, text: `Bonjour,\n\nVoici le déroulé de votre événement${e.lieu ? ' à ' + e.lieu : ''}, à lire et accepter en ligne : ${lien}\n\nMagnolia Traiteur` }).catch(x => ({ error: x.message }));
+      envoi.email = e.email; envoi.emailOk = !r?.error && !r?.skipped; if (!envoi.emailOk) envoi.erreur = r?.error || r?.skipped || '';
+    }
+    if (e.tel && e.canalSms !== false) {
+      const r = await brevo.sendSms({ to: e.tel, content: smsTexte(e, lien, rappel), lien: false }).catch(x => ({ error: x.message }));
+      envoi.tel = e.tel; envoi.smsOk = !r?.error && !r?.skipped; if (!envoi.smsOk) envoi.erreur = [envoi.erreur, r?.error || r?.skipped].filter(Boolean).join(' · ');
+    }
+    return envoi;
+  }
+  A.post('/deroules/envois', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, e = nettoyerEnvoi(b);
+    if (!e.texte) return res.status(400).json({ error: 'Le déroulé est vide : choisissez un modèle.' });
+    const manque = resteACompleter(e.texte);
+    if (manque.length && !b.forcer) return res.status(400).json({ error: 'À compléter dans le texte : ' + manque.join(', ') + '. Remplissez les cases au-dessus, ou corrigez le texte.', manque });
+    e.canalEmail = b.email !== false && b.canalEmail !== false; e.canalSms = b.sms !== false && b.canalSms !== false;
+    if (!(e.canalEmail && isEmail(e.email)) && !(e.canalSms && e.tel)) return res.status(400).json({ error: 'Indiquez l’e-mail ou le portable du client.' });
+    if (b.apercu) {
+      const R = (await cat.get()).reglages || {};
+      return res.json({ ok: true, html: pageHtml({ e: { ...e, statut: 'envoye' }, R, token: 'apercu', siteUrl: SITE }) });
+    }
+    const x = { ...e, id: 'den_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(20).replace(/[^\w-]/g, 'x'), statut: 'envoye', createdAt: new Date().toISOString(), par: req.ctx.name || '', parEmail: req.ctx.email || '', parId: req.ctx.uid || '', envois: [] };
+    const envoi = await envoyer(x, req.ctx);
+    if (!envoi.emailOk && !envoi.smsOk) return res.status(502).json({ error: 'Le déroulé n’est pas parti : ' + (envoi.erreur || 'erreur d’envoi') + '.' });
+    x.envois.push(envoi);
+    /* un nouvel envoi pour le même devis remplace l'ancien non accepté */
+    for (const o of (await listeE()).filter(o => o.devisId && o.devisId === x.devisId && !o.reponse && o.statut !== 'annule')) await store.set('deroulesEnvois/' + o.id, { ...o, statut: 'annule', annuleLe: x.createdAt, remplacePar: x.id });
+    await store.set('deroulesEnvois/' + x.id, x);
+    await noterClient(x.clientId, `📋 Déroulé envoyé${x.lieu ? ' (' + x.lieu + ')' : ''} par ${[envoi.emailOk && 'e-mail', envoi.smsOk && 'SMS'].filter(Boolean).join(' et ')}${x.cautionCents ? ' · caution ' + euros(x.cautionCents) : ''}`, req.ctx.name);
+    audit(req.ctx, 'déroulé envoyé', 'deroulesEnvois/' + x.id, `${x.nomClient} · ${x.lieu} · ${x.date}`);
+    res.json({ ok: true, envoi: pub(x), resultat: envoi, brevo: !!brevo.live });
+  }));
+  A.post('/deroules/envois/:id/renvoyer', sameSite, json, wrap(async (req, res) => {
+    const x = await store.get('deroulesEnvois/' + req.params.id);
+    if (!x || x.statut === 'annule') return res.status(404).json({ error: 'Déroulé introuvable ou annulé.' });
+    const envoi = await envoyer(x, req.ctx);
+    if (!envoi.emailOk && !envoi.smsOk) return res.status(502).json({ error: 'Pas parti : ' + (envoi.erreur || 'erreur d’envoi') });
+    await store.set('deroulesEnvois/' + x.id, { ...x, envois: [...(x.envois || []), envoi].slice(-20) });
+    res.json({ ok: true, resultat: envoi });
+  }));
+  A.delete('/deroules/envois/:id', sameSite, wrap(async (req, res) => {
+    const x = await store.get('deroulesEnvois/' + req.params.id);
+    if (!x) return res.status(404).json({ error: 'Déroulé introuvable.' });
+    await store.set('deroulesEnvois/' + x.id, { ...x, statut: 'annule', annuleLe: new Date().toISOString(), annulePar: req.ctx.name || '' });
+    audit(req.ctx, 'déroulé annulé', 'deroulesEnvois/' + x.id, x.nomClient);
+    res.json({ ok: true });
+  }));
+
+  /* ---------- la page du client ---------- */
+  app.get('/deroule/:token', wrap(async (req, res, next) => {
+    const R = (await cat.get()).reglages || {};
+    const e = await parToken(req.params.token);
+    if (!e) return next();
+    if (!isTeam(req) && !e.reponse && e.statut === 'envoye') await store.set('deroulesEnvois/' + e.id, { ...e, statut: 'vu', vuLe: new Date().toISOString() });
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(pageHtml({ e, R, token: e.token, siteUrl: SITE, equipe: isTeam(req) }));
+  }));
+  app.post('/api/deroule/:token', sameSite, require('express').json({ limit: '1mb' }), wrap(async (req, res) => {
+    if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
+    const e = await parToken(req.params.token);
+    if (!e || e.statut === 'annule') return res.status(404).json({ error: 'Ce lien n’est plus valable : appelez-nous.' });
+    if (e.reponse) return res.status(409).json({ error: 'Ce déroulé est déjà accepté.' });
+    const x = lireAccord(req.body || {});
+    if (x.erreur) return res.status(400).json({ error: x.erreur });
+    const e2 = { ...e, reponse: x.reponse, statut: 'accepte', accepteLe: new Date().toISOString(), accepteIp: req.ip || '' };
+    await store.set('deroulesEnvois/' + e.id, e2);
+    await noterClient(e.clientId, `✅ Déroulé accepté et signé en ligne par ${x.reponse.nom}${x.reponse.commentaire ? ' · remarque : « ' + x.reponse.commentaire + ' »' : ''}`, 'client');
+    const sms = `Deroule accepte par ${x.reponse.nom}${e.lieu ? ' (' + e.lieu + ')' : ''}${e.date ? ' pour le ' + e.date.split('-').reverse().join('/') : ''}${x.reponse.commentaire ? '. Remarque : ' + x.reponse.commentaire.slice(0, 120) : ''}`;
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(SITE + '/deroule/' + e.token)}">Voir le déroulé signé</a> · <a href="${esc(SITE + '/admin#/deroules/envoyes')}">Déroulés envoyés</a></p>`;
+    try {
+      if (isEmail(e.parEmail)) await brevo.sendEmail({ signature: false, to: e.parEmail, name: e.par, subject: `Déroulé accepté : ${x.reponse.nom}`, html, text: sms });
+      else await alerterEquipe(`Déroulé accepté : ${x.reponse.nom}`, html, sms);
+    } catch (err) { log.error?.(err); }
+    res.json({ ok: true });
+  }));
+
+  /* ---------- rappel automatique ---------- */
+  async function tour() {
+    const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const h = +new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit' }).slice(0, 2);
+    if (h < 9 || h >= 20) return 0; /* jamais la nuit */
+    let n = 0;
+    for (const e of await listeE()) {
+      if (!rappelDu(e, auj)) continue;
+      const envoi = await envoyer(e, null, { rappel: true });
+      await store.set('deroulesEnvois/' + e.id, { ...e, rappelLe: new Date().toISOString(), envois: [...(e.envois || []), envoi].slice(-20) });
+      await noterClient(e.clientId, '🔔 Rappel automatique : déroulé pas encore accepté', 'rappel automatique');
+      n++;
+    }
+    return n;
+  }
+  return { tour };
+}
+/* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
+function express_json_large(json) { return json; }
+
+module.exports = { RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };

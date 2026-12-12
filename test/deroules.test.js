@@ -1,0 +1,84 @@
+'use strict';
+/* Déroulés clients des lieux (2026-12-12) : import (titres Teamleader), rattachement aux lieux, remplissage depuis le devis,
+   envoi, accord signé en ligne, rappel. Aucun vrai déroulé ici (dépôt public). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const DR = require('../server/deroules');
+
+test('titres Teamleader → nom du lieu, standard, rattachement par nom ou autres noms', () => {
+  assert.equal(DR.nomDuTitre('** .DEROULE PENICHE DE BERCY'), 'PENICHE DE BERCY');
+  assert.equal(DR.nomDuTitre('**.DÉROULE PENICHE DE SURESNES (RIVE GAUCHE)'), 'PENICHE DE SURESNES (RIVE GAUCHE)');
+  assert.equal(DR.nomDuTitre('** DEROULÉ DU PETIT CLUB DU 8EME'), 'PETIT CLUB DU 8EME');
+  assert.ok(DR.estStandard('**** .DEROULÉ STANDARD AUTRE QUE PENICHE'));
+  const lieux = [{ slug: 'bercy', nom: 'Péniche de Bercy' }, { slug: 'loft-x', nom: 'Le Loft Céleste', autresNoms: 'Loft des Batignolles\nABC 123' }, { slug: 'jardin', nom: 'Jardin flottant' }];
+  assert.deepEqual(DR.lieuxPourTitre('** .DEROULE PENICHE DE BERCY', lieux), ['bercy']);
+  assert.deepEqual(DR.lieuxPourTitre('** .DEROULE LE LOFT DES BATIGNOLLES', lieux), ['loft-x']);
+  assert.deepEqual(DR.lieuxPourTitre('** DÉROULÉ PÉNICHE JARDIN FLOTTANT', lieux), ['jardin']);
+  assert.deepEqual(DR.lieuxPourTitre('** .DEROULE PENICHE DAPHNE', lieux), [], 'inconnu : laissé de côté');
+  assert.deepEqual(DR.lieuxPourTitre('**** .DEROULÉ STANDARD AUTRE QUE PENICHE', lieux), []);
+});
+
+test('remplissage, mise en page, import en vrac, rappel', () => {
+  const t = DR.remplir('Bonjour {{client}}, arrivée à {{heure_arrivee}}. Caution {{caution}}.', DR.valeurs({ envoi: { nomClient: 'sophie durand', heureArrivee: '18:30', cautionCents: 0 } }));
+  assert.match(t, /Bonjour Sophie DURAND, arrivée à 18 h 30\./);
+  assert.deepEqual(DR.resteACompleter(t), ['Montant de la caution']);
+  const h = DR.texteHtml('## Bruit et voisinage\n- **Musique coupée à 1 h**\n- Fenêtres fermées\nNETTOYAGE\nTexte');
+  assert.match(h, /<h3>Bruit et voisinage<\/h3>\n<ul><li><b>Musique coupée à 1 h<\/b><\/li>/);
+  assert.match(h, /<h3>NETTOYAGE<\/h3>/);
+  assert.equal(DR.lireImport('===== A\nun\n\n===== B\ndeux').length, 2);
+  assert.equal(DR.lireImport(JSON.stringify([{ titre: 'X', texte: 'y' }]))[0].titre, 'X');
+  const e = { statut: 'envoye', date: '2026-12-20', envois: [{ at: '2026-12-10T10:00:00Z' }] };
+  assert.equal(DR.rappelDu(e, '2026-12-16', Date.parse('2026-12-16T10:00:00Z')), true);
+  assert.equal(DR.rappelDu(e, '2026-12-10', Date.parse('2026-12-10T12:00:00Z')), false, 'trop tôt');
+  assert.equal(DR.rappelDu({ ...e, reponse: {} }, '2026-12-16'), false, 'déjà accepté');
+  assert.equal(DR.rappelDu({ ...e, rappelLe: 'x' }, '2026-12-16'), false, 'un seul rappel');
+  assert.match(DR.promptFormat({ titre: 'T', texte: 'abc' }), /Ne JAMAIS inventer/);
+});
+
+test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body, sans = false } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie: sans ? '' : cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !sans) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const d0 = (await call('/api/admin/deroules')).j;
+    assert.equal(d0.modeles.length, 0);
+    const lieu = d0.lieux.find(l => l.statut !== 'masque' && l.nom.length >= 8);
+    assert.ok(lieu, 'des lieux dans le catalogue');
+    const imp = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `===== ** .DEROULE ${lieu.nom.toUpperCase()}\n## Arrivée\n- Arrivée à {{heure_arrivee}}\n- Caution {{caution}}\n\n===== **** .DEROULÉ STANDARD AUTRE QUE PENICHE\n## Bruit\n- Musique coupée à 1 h\n\n===== ** .DEROULE LIEU INCONNU ZZZ\nTexte` } })).j;
+    assert.equal(imp.crees, 3); assert.equal(imp.rattaches, 1); assert.deepEqual(imp.nonRattaches.length, 1);
+    const L = (await call('/api/admin/deroules')).j.modeles;
+    const m = L.find(x => x.lieux.includes(lieu.slug)); assert.ok(m); assert.ok(L.find(x => x.standard));
+    await call('/api/admin/deroules', { method: 'POST', body: { id: m.id, caution: '1 500', heureArrivee: '18:00' } });
+    /* devis avec ce lieu */
+    const cl = await call('/api/admin/clients', { method: 'POST', body: { nom: 'Sophie Durand', email: 'sophie@example.test', tel: '0612345678' } });
+    const id = (await call('/api/admin/actions/devis-vierge', { method: 'POST', body: { clientId: cl.j.id } })).j.id;
+    const dv = (await call('/api/admin/devis/' + id)).j;
+    await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...dv, evenement: { ...(dv.evenement || {}), date: '2027-01-15', invites: 60, lieu: lieu.nom } } });
+    const p = (await call('/api/admin/deroules/preparer?devis=' + id)).j;
+    assert.equal(p.envoi.modeleId, m.id); assert.equal(p.envoi.cautionCents, 150000); assert.equal(p.envoi.nomClient, 'Sophie DURAND');
+    const r = (await call('/api/admin/deroules/remplir', { method: 'POST', body: p.envoi })).j;
+    assert.match(r.texte, /Arrivée à 18 h/); assert.match(r.texte, /1\s500,00\s€/);
+    assert.equal((await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: 'Arrivée à [Heure d’arrivée à compléter]' } })).status, 400, 'variable vide refusée');
+    const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: r.texte } });
+    assert.equal(env.status, 200); const tok = env.j.envoi.token;
+    const pg = await (await fetch(base + '/deroule/' + tok)).text();
+    assert.match(pg, /Déroulé de votre événement/); assert.match(pg, /Arrivée à 18 h/); assert.match(pg, /J’accepte le déroulé/);
+    const sig = 'data:image/png;base64,' + 'A'.repeat(2000);
+    assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { nom: 'Sophie', signature: sig }, sans: true })).status, 400);
+    assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { accepte: true, nom: 'sophie durand', signature: sig, commentaire: 'Parfait' }, sans: true })).status, 200);
+    assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { accepte: true, nom: 'x', signature: sig }, sans: true })).status, 409);
+    const e2 = (await call('/api/admin/deroules')).j.envois[0];
+    assert.equal(e2.statut, 'accepte'); assert.equal(e2.reponse.nom, 'Sophie DURAND'); assert.equal(e2.reponse.signature, undefined);
+    assert.match(await (await fetch(base + '/deroule/' + tok)).text(), /Déroulé accepté/);
+    const fiche = (await call('/api/admin/clients/' + cl.j.id)).j;
+    assert.ok((fiche.journal || []).some(x => /Déroulé accepté/.test(x.texte)), 'noté dans l’historique du client');
+    const ann = (await call(`/api/admin/deroules/import/${imp.lot}/annuler`, { method: 'POST' })).j;
+    assert.equal(ann.effaces, 2, 'le modèle retouché est gardé');
+  } finally { srv.close(); }
+});
