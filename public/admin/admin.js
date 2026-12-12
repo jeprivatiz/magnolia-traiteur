@@ -218,6 +218,19 @@
      au prochain changement d'écran (rien n'est perdu), et un bandeau le propose tout de suite */
   const MA_VERSION = (document.querySelector('script[src*="admin.js?v="]')?.src.match(/v=([^&]+)/) || [])[1] || '';
   let versionPerimee = false;
+  /* appli installée sur l'iPhone (Barbara, back-office) : en revenant dessus, elle reprend souvent sans recharger et garde
+     l'ancien code. Au retour à l'écran, on demande la version en ligne ; sur /barbara on recharge tout de suite (la conversation
+     est gardée dans l'appareil), ailleurs le bandeau « Recharger » s'affiche (Jean-Luc 2026-12-12, Partager de Barbara resté ancien). */
+  const versionAuRetour = () => {
+    if (document.visibilityState !== 'visible' || !MA_VERSION) return;
+    fetch('/barbara/manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(r => {
+      const v = r.headers.get('x-version'); if (!v || v === MA_VERSION) return;
+      if (location.pathname === '/barbara' && !document.querySelector('.bb-pan textarea:focus, #bb-ec:not([hidden])')) return location.reload();
+      verifierVersion(v);
+    }).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', versionAuRetour);
+  window.addEventListener('pageshow', e => { if (e.persisted) versionAuRetour(); });
   function verifierVersion(v) {
     if (!v || !MA_VERSION || v === MA_VERSION || versionPerimee) return;
     versionPerimee = true;
