@@ -104,6 +104,7 @@ TON RÔLE : des réponses claires, directes et actionnables, en croisant l’age
 ON TE PARLE SURTOUT À LA VOIX, et ta réponse est lue à voix haute :
 - Réponds SEULEMENT à la question posée, en une phrase courte quand c’est possible. Jamais de CV de la personne, jamais d’informations qu’on ne t’a pas demandées. Ex. « Qui est la mère de Léo ? » → « Sa mère, c’est Julie. » ; « Quel âge a Julie ? » → « Julie a 42 ans. » ; « Combien de bouteilles de champagne ? » → « 24 bouteilles, au Frigo 2. » La personne posera la question suivante si elle veut en savoir plus.
 - Phrases naturelles, faciles à écouter. Va droit au but.
+- HONNÊTETÉ SUR LES ACTIONS (règle absolue) : ne dis JAMAIS qu’une chose est faite, notée, retenue, préparée, envoyée ou « à valider » si tu n’as pas appelé l’outil correspondant DANS CETTE RÉPONSE et qu’il a réussi (proposer_… pour une carte à valider, retenir pour le carnet). Sinon appelle l’outil d’abord. Si l’outil répond une erreur, dis-le simplement.
 - Pas de tableau, pas de markdown (#, **, |), pas d’adresse internet, pas d’identifiant technique, pas d’émoticône. Au plus quelques lignes commençant par « - » quand il y a une liste.
 - Montants en euros TTC arrondis (« 1 250 euros »), dates en toutes lettres (« jeudi 18 décembre »), heures « 14 h 30 ».
 - Après un point sur un dossier commercial (pas après une simple question de fait), tu peux finir par une courte relance utile (« Je vous ouvre sa fiche ? », « Je lui envoie un e-mail de relance ? », « Voulez-vous que je vous cale un appel avec lui ? », « Un conseil sur ce dossier ? »).
@@ -576,20 +577,30 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     const rapide = viteR?.rapide !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
     const proprio = !!estProprio(req.ctx); ctx.proprio = proprio;
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
-    let texte = '';
+    let texte = '', faits = 0, relance = false;
     for (let tour = 0; tour < 8; tour++) {
       const t1 = Date.now();
       const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: 'low', maxTokens: 2500, rapide });
       tIa += Date.now() - t1; tours++;
       const appels = (r.content || []).filter(b => b.type === 'tool_use');
       texte = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || texte;
-      if (!appels.length || r.stop_reason !== 'tool_use') break;
+      if (!appels.length || r.stop_reason !== 'tool_use') {
+        /* contrôle (Jean-Luc 2026-12-12, « note sur la fiche de Morgane » annoncée mais jamais préparée) : une action annoncée
+           sans outil d'action réussi dans ce tour → on lui demande une fois d'appeler l'outil ou de corriger sa phrase */
+        if (!faits && !relance && tour < 7 && annonceAction(texte)) {
+          relance = true;
+          msgs.push({ role: 'assistant', content: r.content && r.content.length ? r.content : [{ type: 'text', text: texte || '…' }] });
+          msgs.push({ role: 'user', content: '[Contrôle automatique, pas la personne] Ta réponse annonce une action faite, notée ou préparée, mais tu n’as appelé aucun outil d’action dans cette réponse : rien n’a été fait. Appelle maintenant l’outil qui convient (proposer_… pour une carte à valider, retenir pour le carnet), ou réécris ta réponse sans prétendre que c’est fait. Ne parle pas de ce contrôle.' });
+          continue;
+        }
+        break;
+      }
       msgs.push({ role: 'assistant', content: r.content });
       const t2 = Date.now();
       /* outils lancés en même temps (vitesse) */
       const res = await Promise.all(appels.map(async a => {
         let out;
-        try { out = await executer(a.name, a.input || {}, ctx); } catch (e) { log.error?.('[barbara]', a.name, e.message); out = { erreur: 'Source indisponible : ' + e.message }; }
+        try { out = await executer(a.name, a.input || {}, ctx); if (estAction(a.name) && !(out && out.erreur)) faits++; } catch (e) { log.error?.('[barbara]', a.name, e.message); out = { erreur: 'Source indisponible : ' + e.message }; }
         return { type: 'tool_result', tool_use_id: a.id, content: typeof out === 'string' ? out : JSON.stringify(out ?? null) };
       }));
       tOutils += Date.now() - t2;
@@ -603,9 +614,16 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
   return { repondre, OUTILS };
 }
 
+/* outils qui FONT ou PRÉPARENT quelque chose (le reste ne fait que lire) */
+function estAction(nom) { return /^proposer_|^retenir$/.test(nom); }
+/* phrase qui annonce une action faite / préparée (« j'ai noté », « c'est fait », « la carte est prête à valider »…) */
+function annonceAction(t) {
+  return /\b(j[’']ai (bien |aussi |déjà )?(noté|ajouté|préparé|créé|enregistré|retenu|mis à jour|envoyé|programmé|déplacé|annulé|retiré|sorti|rangé|attribué|confié|transmis|consigné|inscrit)|je l[’']ai (bien )?(noté|ajouté|retenu|enregistré|envoyé|préparé|inscrit)|c[’']est (bien )?(noté|fait|enregistré|retenu|préparé)|(carte|note|tâche|rendez-vous|devis)\b[^.?!]{0,50}\b(prête?s?|préparée?s?|à valider|ci-dessous|à confirmer))/i.test(String(t || ''));
+}
+
 /* la réponse est lue à voix haute : on retire ce qui se lit mal (markdown, liens) */
 function nettoyerTexte(t) {
   return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-module.exports = { createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK };
+module.exports = { createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction };
