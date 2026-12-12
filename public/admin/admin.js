@@ -4925,10 +4925,12 @@
     box.innerHTML = l.length ? l.map((a, i) => `<a class="cf-r${i ? '' : ' on'}" href="#/clients/${esc(a.c.id)}"><span class="qs-av">${esc(initiales(a.c.nom))}</span><span class="cf-t"><b>${esc(a.c.nom || '—')}</b><small>${esc([a.c.societe, a.c.tel, a.c.email].filter(Boolean).join(' · '))}</small></span><span class="cf-m">${a.nbDevis ? `${a.nbDevis} devis${a.dv ? ` · dernier n° ${esc(a.dv.numero)} <span class="pill d-${a.dv.statut}">${DSTAT[a.dv.statut] || ''}</span>` : ''}` : a.nb ? a.nb + ' demande' + (a.nb > 1 ? 's' : '') : a.importe ? 'fichier clients importé' : 'aucun devis'}<small>${a.last ? 'dernière activité le ' + dateFr(a.last) : ''}</small></span><span class="cf-go">Historique ›</span></a>`).join('')
       : `<p class="cf-none">Aucun client ne correspond à « ${esc(q)} ». Essayez le nom seul, les derniers chiffres du téléphone ou le n° du devis.</p>`;
   }
-  const SV = { p: 'all', o: null, f: 'all', s: '', d1: '', d2: '' };
+  const SV = { p: 'all', o: null, f: 'all', s: '', d1: '', d2: '', sel: new Set() };
   function suiviDessin() {
     const box = $('#qs'); if (!box) return;
-    const all = cache.opps || [];
+    /* « 📦 Archiver » (Jean-Luc, 2026-12-12) : les fiches archivées (surtout des essais d'avant la mise en ligne) sortent
+       de la liste, des compteurs et de la frise ; jamais effacées, on les retrouve avec « Voir les archivées » */
+    const tout = cache.opps || [], all = tout.filter(o => !o.d.archive), archL = tout.filter(o => o.d.archive);
     const R = (() => { const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = (a, b, c) => new Date(a, b, c).getTime();
       if (SV.p === 'mois') return [D(y, m, 1), D(y, m + 1, 1)]; if (SV.p === 'mprec') return [D(y, m - 1, 1), D(y, m, 1)];
       if (SV.p === 'trim') { const t = m - m % 3; return [D(y, t, 1), D(y, t + 3, 1)]; } if (SV.p === 'an') return [D(y, 0, 1), D(y + 1, 0, 1)];
@@ -4949,20 +4951,24 @@
     const hay = o => rechNorm([o.d.contact?.nom, o.d.contact?.societe, o.d.contact?.email, o.d.contact?.tel, o.d.ref, o.d.evenement?.type, o.d.evenement?.ville, ...o.dv.map(x => x.numero)].join(' '));
     const S = rechNorm(SV.s.trim());
     const motifOk = o => SV.f !== 'ko' || !SV.motif || (o.d.motifRefus || 'Sans raison') === SV.motif;
-    const list = all.filter(o => inF(o, SV.f) && motifOk(o) && (!S || S.split(/\s+/).every(w => hay(o).includes(w))))
+    const voirArch = SV.f === 'arch';
+    const list = (voirArch ? archL.filter(o => mine(o)) : all.filter(o => inF(o, SV.f) && motifOk(o))).filter(o => !S || S.split(/\s+/).every(w => hay(o).includes(w)))
       .sort((x, y) => (y.late - x.late) || String(y.last).localeCompare(String(x.last)));
     const owners = commerciaux();
-    const arch = SV.f === 'ok' || SV.f === 'ko';
+    const arch = SV.f === 'ok' || SV.f === 'ko' || voirArch;
+    const visIds = new Set(list.map(o => o.d.id)); for (const id of [...SV.sel]) if (!visIds.has(id)) SV.sel.delete(id); /* on ne garde cochées que les cartes affichées */
+    const nSel = SV.sel.size;
     box.innerHTML = `<div class="qs-owners"><div class="qs-orow"><span class="qs-olab">Période</span>${[['all', 'Tout'], ['mois', 'Mois en cours'], ['mprec', 'Mois dernier'], ['trim', 'Trimestre'], ['an', 'Année'], ['dates', 'De date à date']].map(([k, l]) => `<button type="button" class="qs-own-b${SV.p === k ? ' on' : ''}" data-qp="${k}">${l}</button>`).join('')}${SV.p === 'dates' ? `<span class="qs-dates">du <input type="date" data-qd="d1" value="${esc(SV.d1)}"> au <input type="date" data-qd="d2" value="${esc(SV.d2)}"></span>` : ''}</div>
       <div class="qs-orow qs-who-row"><span class="qs-olab">Commercial</span><label class="qs-csel"><span aria-hidden="true">👤</span><select data-qcom aria-label="Choisir le commercial"><option value=""${!SV.o ? ' selected' : ''}>Tous les commerciaux</option>${owners.map(n => `<option value="${esc(n)}"${SV.o === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="—"${SV.o === '—' ? ' selected' : ''}>Non attribuées</option></select></label><button type="button" class="qs-own-b${!SV.o ? ' on' : ''}" data-qo="">Tous en même temps</button>
         <div class="qs-cname${SV.o ? ' perso' : ''}">${!SV.o ? 'Vous voyez <b>toutes les opportunités</b>, tous commerciaux confondus' : SV.o === '—' ? 'Vous voyez les opportunités <b>sans commercial</b>' : `Vous voyez les fiches de <b>${esc(SV.o)}</b>`}</div></div>
       <div class="qs-osum"><span><b>${base.length}</b> opportunité${base.length > 1 ? 's' : ''}</span><span><b>${signes.length}</b> signée${signes.length > 1 ? 's' : ''}</span><span><b>${perdus.length}</b> refusée${perdus.length > 1 ? 's' : ''}</span><em>${euros(sum(signes, o => o.montant))} signés</em></div></div>
       <div class="kpis qk">${kpis.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
-      <div class="qs-top"><div class="qs-chips">${arch ? `<button type="button" class="qs-chip" data-qf="all">← Opportunités en cours <b>${cnt('all')}</b></button><span class="qs-title">${SV.f === 'ok' ? 'Opportunités réservées' : 'Opportunités refusées (classées)'}</span>${SV.f === 'ko' ? (() => { const m = new Map(); all.filter(o => inF(o, 'ko')).forEach(o => { const k = o.d.motifRefus || 'Sans raison'; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `<div class="qs-motifs"><span class="muted sm">Raisons :</span>${[...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="qs-chip${SV.motif === k ? ' on' : ''}" data-qmotif="${esc(k)}">${esc(k)} <b>${n}</b></button>`).join('')}</div>` : ''; })() : ''}`
+      <div class="qs-top"><div class="qs-chips">${arch ? `<button type="button" class="qs-chip" data-qf="all">← Opportunités en cours <b>${cnt('all')}</b></button><span class="qs-title">${SV.f === 'ok' ? 'Opportunités réservées' : voirArch ? '📦 Opportunités archivées' : 'Opportunités refusées (classées)'}</span>${SV.f === 'ko' ? (() => { const m = new Map(); all.filter(o => inF(o, 'ko')).forEach(o => { const k = o.d.motifRefus || 'Sans raison'; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `<div class="qs-motifs"><span class="muted sm">Raisons :</span>${[...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="qs-chip${SV.motif === k ? ' on' : ''}" data-qmotif="${esc(k)}">${esc(k)} <b>${n}</b></button>`).join('')}</div>` : ''; })() : ''}`
         : [['all', 'En cours'], ['late', '⚠ À relancer'], ['sent', 'Envoyées'], ['disc', '💬 En discussion'], ['acc', 'Attente d’acompte'], ['draft', 'Devis à envoyer']].map(([k, l]) => `<button type="button" class="qs-chip${SV.f === k ? ' on' : ''}${k === 'late' && cnt('late') ? ' hot' : ''}" data-qf="${k}">${esc(l)} <b>${cnt(k)}</b></button>`).join('')
-          + `<span class="qs-sp"></span><button type="button" class="qs-arch ok" data-qf="ok">Voir les opportunités réservées <b>${cnt('ok')}</b>${(cache.alertesP || []).length ? ` <span class="ap-compte" title="Événement dans 20 jours ou moins, pas entièrement payé">⚠ ${cache.alertesP.length} à encaisser</span>` : ''}</button><button type="button" class="qs-arch ko" data-qf="ko">Voir les opportunités refusées <b>${cnt('ko')}</b></button>`}</div>
+          + `<span class="qs-sp"></span><button type="button" class="qs-arch ok" data-qf="ok">Voir les opportunités réservées <b>${cnt('ok')}</b>${(cache.alertesP || []).length ? ` <span class="ap-compte" title="Événement dans 20 jours ou moins, pas entièrement payé">⚠ ${cache.alertesP.length} à encaisser</span>` : ''}</button><button type="button" class="qs-arch ko" data-qf="ko">Voir les opportunités refusées <b>${cnt('ko')}</b></button><button type="button" class="qs-arch ar" data-qf="arch" title="Fiches archivées : cachées de la liste, jamais effacées">📦 Voir les archivées <b>${archL.filter(o => mine(o)).length}</b></button>`}</div>
         <input class="qs-search" type="search" data-qs placeholder="🔍 Rechercher : nom, société, n° de devis…" aria-label="Rechercher un client" value="${esc(SV.s)}"></div>
-      <div id="qsList">${list.length ? list.map(carte).join('') : `<div class="vide"><p>${all.length ? 'Aucune opportunité ici.' : 'Aucune demande pour l’instant. Les demandes envoyées depuis le site et les devis créés ici apparaissent dans ce suivi.'}</p></div>`}</div>`;
+      ${list.length ? `<div class="qs-selbar${nSel ? ' on' : ''}"><label class="qs-chk"><input type="checkbox" data-qselall${nSel && nSel === list.length ? ' checked' : ''} aria-label="Tout cocher"></label><span>${nSel ? `<b>${nSel}</b> cochée${nSel > 1 ? 's' : ''}` : voirArch ? 'Cochez les fiches à remettre dans la liste' : 'Cochez les fiches à archiver (elles sont cachées, jamais effacées)'}</span>${nSel ? (voirArch ? `<button type="button" class="btn sm" data-qarchive="0">↩ Désarchiver${nSel > 1 ? ' les ' + nSel : ''}</button>` : `<button type="button" class="btn sm" data-qarchive="1">📦 Archiver${nSel > 1 ? ' les ' + nSel : ''}</button>`) + '<button type="button" class="btn ghost sm" data-qselnone>Tout décocher</button>' : ''}</div>` : ''}
+      <div id="qsList">${list.length ? list.map(carte).join('') : `<div class="vide"><p>${voirArch ? 'Aucune opportunité archivée.' : all.length ? 'Aucune opportunité ici.' : 'Aucune demande pour l’instant. Les demandes envoyées depuis le site et les devis créés ici apparaissent dans ce suivi.'}</p></div>`}</div>`;
   }
   const d1 = x => x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
   /* chronomètre « Devis à envoyer » (Jean-Luc, 2026-12-01) : depuis combien de temps le client a envoyé sa demande,
@@ -5107,7 +5113,7 @@
     return `<article class="qs-card qs-v2${apR ? ' ap-carte' : ''}${o.late ? ' late' : ''}${o.cat === 'ko' ? ' lost' : ''}${rap ? ' rap' : ''}" data-open="${o.d.id}">
       ${rapTag(vRap, c.tel)}${origineTag(o.d)}
       <div class="qs-hd">
-        <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
+        <div class="qs-col qs-cli"><label class="qs-chk" title="Cocher pour archiver (ou désarchiver)"><input type="checkbox" data-qsel="${o.d.id}"${SV.sel.has(o.d.id) ? ' checked' : ''} aria-label="Cocher ${esc(c.nom || 'cette opportunité')}"></label><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${badge(o)}
           ${o.main?.numero ? numDevisHtml(o.main) : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
@@ -5226,6 +5232,10 @@
     suiviDessin();
     const box = $('#qs');
     box.addEventListener('input', e => { if (e.target.matches('[data-qs]')) { SV.s = e.target.value; const p = e.target.selectionStart; suiviDessin(); const i = $('[data-qs]'); i.focus(); i.setSelectionRange(p, p); } });
+    box.addEventListener('change', e => {
+      if (e.target.matches('[data-qsel]')) { const id = e.target.dataset.qsel; if (e.target.checked) SV.sel.add(id); else SV.sel.delete(id); return suiviDessin(); }
+      if (e.target.matches('[data-qselall]')) { SV.sel.clear(); if (e.target.checked) $$('#qsList [data-qsel]').forEach(i => SV.sel.add(i.dataset.qsel)); return suiviDessin(); }
+    });
     box.addEventListener('change', e => { if (e.target.matches('[data-qcom]')) { SV.o = e.target.value; mem.set('mg_commercial', SV.o); return suiviDessin(); } const i = e.target.closest('[data-qd]'); if (i) { SV[i.dataset.qd] = i.value; SV.p = 'dates'; suiviDessin(); } });
     const q = $('[data-cf]');
     q?.addEventListener('input', () => dessinerRecherche(q.value));
@@ -5274,7 +5284,18 @@
       const t = e.target.closest('button,a'); const o = id => (cache.opps || []).find(x => x.d.id === id);
       if (t?.dataset.qp != null) { SV.p = t.dataset.qp; return suiviDessin(); }
       if (t?.dataset.qo != null) { SV.o = t.dataset.qo; mem.set('mg_commercial', SV.o); return suiviDessin(); }
-      if (t?.dataset.qf) { SV.f = t.dataset.qf; return suiviDessin(); }
+      if (t?.dataset.qf) { SV.f = t.dataset.qf; SV.sel.clear(); return suiviDessin(); }
+      if (t?.dataset.qselnone != null) { SV.sel.clear(); return suiviDessin(); }
+      if (t?.dataset.qarchive != null) {
+        const ids = [...SV.sel], oui = t.dataset.qarchive === '1'; if (!ids.length) return;
+        t.disabled = true;
+        try {
+          const r = await api(A + '/actions/archiver-demandes', { method: 'POST', body: { ids, archive: oui } });
+          SV.sel.clear();
+          await majDemande(ids[0], d => d, oui ? `📦 ${r.n} fiche${r.n > 1 ? 's' : ''} archivée${r.n > 1 ? 's' : ''} : retrouvez-les avec « Voir les archivées ».` : `↩ ${r.n} fiche${r.n > 1 ? 's' : ''} remise${r.n > 1 ? 's' : ''} dans la liste.`);
+        } catch (err) { t.disabled = false; toast(err.message, true); }
+        return;
+      }
       if (t?.dataset.qappel) { majDemande(t.dataset.qappel, d => ({ ...d, relancesNotees: [...(d.relancesNotees || []), { at: new Date().toISOString(), how: 'appel', par: session.nom }] })); return; }
       if (t?.dataset.qfait) { e.stopPropagation(); return majDemande(t.dataset.qfait, d => ({ ...d, statut: d.statut === 'devis_envoye' ? 'relance' : d.statut, relancesNotees: [...(d.relancesNotees || []), { at: new Date().toISOString(), how: 'noté', par: session.nom }] }), 'Relance notée.'); }
       if (t?.dataset.qrel) { e.stopPropagation(); return ouvrirRelance(t.dataset.qrel, t.dataset.canal); }
@@ -5347,7 +5368,7 @@
       }
       if (t?.dataset.qopen) { location.hash = '#/demandes/' + t.dataset.qopen; return; }
       if (t) return;
-      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om')) location.hash = '#/demandes/' + card.dataset.open;
+      const card = e.target.closest('[data-open]'); if (card && !e.target.closest('.qs-om') && !e.target.closest('.qs-chk')) location.hash = '#/demandes/' + card.dataset.open;
     });
   };
 
