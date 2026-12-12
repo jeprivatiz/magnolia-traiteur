@@ -125,3 +125,9 @@ test('voix : le message rouge ElevenLabs s’efface dès que la voix remarche', 
   assert.equal((await V.synthese('Bonjour', 'mp3')).par, 'eleven');
   assert.equal((await V.reglages()).voixErreur, '');
 });
+
+test('voix : clé sans le droit Voices = message sur les droits (pas « clé fausse »)', () => {
+  const { expliquerEleven } = require('../server/avatar');
+  assert.match(expliquerEleven({ detail: { status: 'missing_permissions', message: 'The API key you used is missing the permission voices_read.' } }, 401), /droits/);
+  assert.match(expliquerEleven({ detail: { status: 'invalid_api_key' } }, 401), /pas bonne/);
+});
