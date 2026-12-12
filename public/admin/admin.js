@@ -316,7 +316,7 @@
     const lieux = DR.d.lieux.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     return page(m.id ? esc(m.titre) : 'Nouveau déroulé', `<a class="btn ghost" href="#/deroules">← Déroulés</a>`, `
       <form id="drm" class="dr-ed"><div class="cols">
-      <section class="box"><label>Nom du déroulé<input name="titre" value="${esc(m.titre)}" required placeholder="Ex. : Péniche de Bercy"></label>${m.titreOrigine && m.titreOrigine !== m.titre ? `<p class="muted sm">Nom dans Teamleader : ${esc(m.titreOrigine)}</p>` : ''}
+      <section class="box"><label>Nom du déroulé<input name="titre" value="${esc(m.titre)}" required placeholder="Ex. : Péniche de Bercy"></label>${m.titreOrigine && m.titreOrigine !== m.titre && !/import/i.test(m.titreOrigine) ? `<p class="muted sm">Nom dans Teamleader : ${esc(m.titreOrigine)}</p>` : ''}
         <label class="chk"><input type="checkbox" name="standard"${m.standard ? ' checked' : ''}> ⭐ Modèle standard (quand le lieu n’a pas son propre déroulé)</label>
         <label>📍 Lieu(x) concerné(s) <small>(cochez ; un déroulé peut servir à plusieurs lieux)</small><input type="search" data-drlq placeholder="🔍 Filtrer les lieux"></label>
         <div class="dr-lieux">${lieux.map(l => `<label class="chk" data-drl="${esc(rechNorm(l.nom + ' ' + l.autresNoms))}"><input type="checkbox" name="lieu" value="${esc(l.slug)}"${(m.lieux || []).includes(l.slug) ? ' checked' : ''}> ${esc(l.nom)}${l.statut === 'masque' ? ' <small class="muted">(masqué)</small>' : ''}</label>`).join('')}</div>

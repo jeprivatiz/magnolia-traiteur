@@ -21,6 +21,19 @@ test('titres Teamleader → nom du lieu, standard, rattachement par nom ou autre
   assert.deepEqual(DR.lieuxPourTitre('**** .DEROULÉ STANDARD AUTRE QUE PENICHE', lieux), []);
 });
 
+test('collage Teamleader sans titre : lieu trouvé dans le texte, balises remplacées', () => {
+  const lieux = [{ slug: 'lea', nom: 'La Petite Péniche de Léa et Hugo' }, { slug: 'aurora', nom: 'La Péniche Aurora' }];
+  const t = 'Bonjour #CLIENT_FORENAME,\nNom du client : #CLIENT_NAME\nTéléphone : #CLIENT_GSM  #CLIENT_PHONE\nLieu : PENICHE DE LEA ET HUGO, de son vrai nom LA PENICHE MINUIT, jusqu’à minuit';
+  assert.equal(DR.lieuxDansTexte(t, lieux).slug, 'lea');
+  assert.equal(DR.lieuxDansTexte('Musique coupée à minuit', [{ slug: 'm', nom: 'Minuit' }]), null, 'un seul mot ne suffit pas');
+  assert.equal(DR.lieuxDansTexte('rendez-vous Péniche Minuit', [{ slug: 'm', nom: 'X', autresNoms: 'Péniche Minuit' }]).slug, 'm');
+  const b = DR.balisesTeamleader(t);
+  assert.match(b, /Bonjour \{\{prenom\}\},/); assert.match(b, /\{\{client\}\}/); assert.match(b, /\{\{portable\}\}  \{\{telephone\}\}/);
+  const r = DR.remplir(t, DR.valeurs({ envoi: { nomClient: 'sophie durand', tel: '0612345678' } }));
+  assert.match(r, /Bonjour Sophie,/); assert.match(r, /Téléphone : 0612345678  \n/); assert.deepEqual(DR.resteACompleter(r), []);
+  assert.equal(DR.lireImport('Bonjour #CLIENT_FORENAME,\nA\n\nBonjour #CLIENT_FORENAME,\nB').length, 2, 'deux modèles collés à la suite');
+});
+
 test('remplissage, mise en page, import en vrac, rappel', () => {
   const t = DR.remplir('Bonjour {{client}}, arrivée à {{heure_arrivee}}. Caution {{caution}}.', DR.valeurs({ envoi: { nomClient: 'sophie durand', heureArrivee: '18:30', cautionCents: 0 } }));
   assert.match(t, /Bonjour Sophie DURAND, arrivée à 18 h 30\./);
@@ -52,6 +65,11 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.ok(lieu, 'des lieux dans le catalogue');
     const imp = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `===== ** .DEROULE ${lieu.nom.toUpperCase()}\n## Arrivée\n- Arrivée à {{heure_arrivee}}\n- Caution {{caution}}\n\n===== **** .DEROULÉ STANDARD AUTRE QUE PENICHE\n## Bruit\n- Musique coupée à 1 h\n\n===== ** .DEROULE LIEU INCONNU ZZZ\nTexte` } })).j;
     assert.equal(imp.crees, 3); assert.equal(imp.rattaches, 1); assert.deepEqual(imp.nonRattaches.length, 1);
+    const imp2 = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `Bonjour #CLIENT_FORENAME,\nLieu de la prestation : ${lieu.nom.toUpperCase()}\nArrivée à 18 h` } })).j;
+    assert.equal(imp2.rattaches, 1, 'collage sans titre : lieu lu dans le texte');
+    const m2 = (await call('/api/admin/deroules')).j.modeles.find(x => x.lot === imp2.lot);
+    assert.equal(m2.titre, lieu.nom); assert.match(m2.texte, /Bonjour \{\{prenom\}\}/);
+    await call('/api/admin/deroules/' + m2.id, { method: 'DELETE' });
     const L = (await call('/api/admin/deroules')).j.modeles;
     const m = L.find(x => x.lieux.includes(lieu.slug)); assert.ok(m); assert.ok(L.find(x => x.standard));
     await call('/api/admin/deroules', { method: 'POST', body: { id: m.id, caution: '1 500', heureArrivee: '18:00' } });
