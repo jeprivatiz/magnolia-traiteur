@@ -5903,3 +5903,31 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-scene .bb-scene-img { transition: opacity .6s ease; }
 .bb-scene.avatar .bb-scene-img { opacity: 0; }
 .gm-copies summary { cursor: pointer; font-weight: 600; } .gm-copies textarea { width: 100%; padding: 8px 10px; border: 1px solid #cfc6b2; border-radius: 8px; background: #fffdf8; font: inherit; margin: 4px 0 8px; }
+
+/* Barbara côte à côte sur ordinateur (Jean-Luc 2026-12-12) : elle se range à droite, la page du back-office reste à gauche,
+   avec la fiche « … en préparation » qui se remplit au fil de la conversation */
+@media (min-width: 1100px) {
+  body.bb-cote .bo { margin-right: 484px; }
+  body.bb-cote .bb-pan, body.bb-cote .bb-pan.bb-avec-scene { top: 16px; bottom: 16px; right: 16px; height: auto; width: 452px; }
+}
+.bb-dossier { margin: 14px 22px 6px; padding: 14px 16px 10px; border-radius: 14px; background: #fffaf0; border: 2px solid #c9a45c; box-shadow: 0 10px 26px -16px rgba(31, 42, 36, .55); color: #1f2a24; }
+.bb-dossier.flash { animation: bb-d-flash 1.2s ease-out; }
+@keyframes bb-d-flash { 0% { box-shadow: 0 0 0 6px rgba(201, 164, 92, .45); } 100% { box-shadow: 0 10px 26px -16px rgba(31, 42, 36, .55); } }
+.bb-d-tete { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.bb-d-tete > div { flex: 1; min-width: 0; }
+.bb-d-tete b { display: block; font-size: 1.08rem; color: #1e3a2c; }
+.bb-d-tete b small { font-weight: 400; color: #7a6a48; }
+.bb-d-tete > div > small { display: block; color: #5d6b62; margin-top: 2px; }
+.bb-d-ico { font-size: 1.6rem; line-height: 1; }
+.bb-d-x { border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; color: #7a6a48; padding: 2px 6px; }
+.bb-d-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.bb-d-i { padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e3d6b8; min-width: 0; }
+.bb-d-i.large { grid-column: span 2; }
+.bb-d-i small { display: block; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: #8a7a55; }
+.bb-d-i b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.bb-d-i.ok { border-color: #9cc3a6; background: #f2f9f3; }
+.bb-d-i.ok small::after { content: ' ✓'; color: #2e7d4f; }
+.bb-d-i.man { border-style: dashed; border-color: #e0a04a; background: #fff7ec; }
+.bb-d-i.man i { color: #b06a12; font-size: .9rem; }
+.bb-d-pied { margin: 8px 0 0; font-size: .82rem; color: #6b766f; }
+@media (prefers-reduced-motion: reduce) { .bb-dossier.flash { animation: none; } }

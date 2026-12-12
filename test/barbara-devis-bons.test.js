@@ -28,10 +28,14 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     let r = await parle('Fais-moi un devis', outil('proposer_devis', { consignes: 'un buffet' }));
     assert.equal(r.propositions?.length || 0, 0);
     assert.ok(retour.aDemander.includes('la date') && retour.aDemander.includes('le nombre d’invités') && retour.aDemander.includes('le prénom et le nom du client'), JSON.stringify(retour));
+    /* la fiche « Devis en préparation » (à côté de Barbara sur ordinateur) dit ce qu'il reste à demander */
+    assert.equal(r.dossier.type, 'devis');
+    assert.ok(r.dossier.items.find(x => x.label === 'Date').aDemander);
 
     /* 2. tout est donné : carte avec le récapitulatif, rien de créé avant le oui */
     r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, buffet antillais', outil('proposer_devis', { prenom: 'Paul', nom: 'Martin', tel: '06 11 22 33 44', typeEvenement: 'Mariage', date: '2027-06-12', heure: '19:30', ville: 'Massy', invites: 80, prestations: 'buffet antillais' }));
     const pd = r.propositions[0];
+    assert.equal(r.dossier.items.find(x => x.label === 'Date').v, '12/06/2027');
     assert.equal(pd.type, 'devis'); assert.equal(pd.client, 'Paul Martin'); assert.equal(pd.tel, '06 11 22 33 44');
     assert.match(pd.consignes, /Mariage/); assert.match(pd.consignes, /12 juin 2027 à 19 h 30/); assert.match(pd.consignes, /Invités : 80/);
     assert.equal((await app.locals.store.list('devis')).length, 0);
@@ -53,6 +57,13 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     r = await parle('Fais le bon de livraison de Durand', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux' }));
     assert.equal(r.propositions?.length || 0, 0);
     assert.ok(retour.aDemander.includes('l’heure de livraison') && retour.aDemander.includes('les allergies (ou « aucune »)'), JSON.stringify(retour));
+    assert.equal(r.dossier.type, 'bons'); assert.equal(r.dossier.devisId, id, 'la Prépa de commande de ce devis s’ouvre à côté');
+    /* le numéro dit seul (« le 1 ») suffit, et l'écran ouvert à côté est connu de Barbara */
+    const num = (await app.locals.store.get('devis/' + id)).numero;
+    scenario = outil('proposer_bons', { devis: String(+num.match(/\d+$/)[0]) });
+    r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'le ' + num, ecran: '#/prepa/' + id } })).j;
+    assert.equal(r.dossier?.devisId, id, JSON.stringify(retour));
+    assert.match(vus[vus.length - 1].system, /Écran ouvert à côté de toi : la Prépa de commande/);
 
     r = await parle('Livraison à 18 h, départ 16 h 30, 3 rue des Lilas, contact Marcel 06 12 34 56 78, rez-de-chaussée, pas d’allergie', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux', heureLivraison: '18:00', heureDepart: '16h30', adresse: '3 rue des Lilas', contactSurPlace: 'Marcel Durand 06 12 34 56 78', acces: 'Rez-de-chaussée, parking devant', allergies: 'aucune' }));
     const pb = r.propositions[0];
@@ -74,4 +85,10 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     await parle('Bon pour Zorglub', outil('proposer_bons', { devis: 'Zorglub' }));
     assert.match(retour.erreur, /Aucun devis/);
   } finally { srv.close(); }
+});
+
+test('numéro de devis dit ou tapé', () => {
+  const { numeroVa } = require('../server/barbara');
+  assert.ok(numeroVa('D-2026-0012', '12')); assert.ok(numeroVa('D-2026-0012', 'numéro 2026 12')); assert.ok(numeroVa('D-2026-0012', 'D-2026-0012'));
+  assert.ok(!numeroVa('D-2026-0112', '12')); assert.ok(!numeroVa('D-2026-0012', ''));
 });
