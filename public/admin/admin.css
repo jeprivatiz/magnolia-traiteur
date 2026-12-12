@@ -5844,5 +5844,11 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-avec-scene .bb-etat { background: rgba(231, 241, 234, .95); }
 .bb-avec-scene .bb-retour { border-top-color: rgba(255, 255, 255, .12); background: rgba(29, 59, 47, .9); }
 @media (min-width: 641px) { .bb-pan.bb-avec-scene { width: min(460px, calc(100vw - 32px)); height: min(820px, calc(100vh - 32px)); } }
-@media (max-width: 640px) { .bb-visage { height: 47%; } .bb-pan.tape .bb-visage { height: 18%; min-height: 90px; } }
+@media (max-width: 640px) { .bb-visage { height: 47%; } }
+/* la conversation garde sa place (Jean-Luc, 2026-12-12) : le visage rapetisse quand on discute, lit une longue réponse ou fait défiler */
+.bb-visage { transition: height .35s ease; }
+.bb-pan.conv .bb-visage { height: 33%; min-height: 170px; }
+.bb-pan.conv.long .bb-visage, .bb-pan.lit .bb-visage { height: 24%; min-height: 150px; }
+.bb-pan.tape .bb-visage { height: 18%; min-height: 90px; }
+@media (prefers-reduced-motion: reduce) { .bb-visage { transition: none; } }
 @media (max-height: 560px) { .bb-visage { height: 30%; min-height: 90px; } }

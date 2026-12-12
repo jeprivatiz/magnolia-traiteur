@@ -17,7 +17,8 @@
     sourcils: [488, 388, 738, 398],          /* centres des sourcils gauche / droit */
     tete: [600, 560, 440, 580],              /* centre et rayons de la zone qui bouge (tête + cheveux) */
     pivot: [605, 980],                       /* le cou */
-    cadre: [170, 1000]                       /* bande verticale à montrer dans la zone du visage (front → bas du cou) */
+    cadre: [170, 1000],                      /* bande verticale à montrer dans la zone du visage (front → bas du cou) */
+    bande: [385, 860, 725]                   /* sourcils, menton, bouche : gardés visibles quand la zone du visage rapetisse */
   };
   var VS = 'attribute vec2 a;uniform vec2 uS;varying vec2 vP;void main(){vP=a*uS;gl_Position=vec4(a.x*2.0-1.0,1.0-a.y*2.0,0.0,1.0);}';
   var FS = [
@@ -92,6 +93,7 @@
     function perf() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
 
     /* cadrage : la bande [cadre] de la photo remplit la zone du visage (hauteur --bb-visage), le reste dépasse en dessous */
+    var dernierHz = -1;
     function regler() {
       var W = boite.clientWidth || 1, Hz = parseFloat(getComputedStyle(boite).getPropertyValue('--bb-visage-px')) || 0;
       var zone = boite.querySelector('.bb-visage');
@@ -102,7 +104,14 @@
       var cad = (R && R.cadre) || [T[1] * 0.08, T[1] * 0.72];
       var k = Math.max(Hz / (cad[1] - cad[0]), W / T[0]);
       var w = T[0] * k, h = T[1] * k, left = (W - w) / 2, top = Hz - cad[1] * k;
+      /* zone basse (conversation longue) : le visage reste entier sous l'en-tête, sinon on garde des sourcils à la bouche */
+      var tete = boite.querySelector('.bb-tete'), H0 = tete ? tete.getBoundingClientRect().bottom - boite.getBoundingClientRect().top : 0, bd = R && R.bande;
+      if (bd && top + bd[0] * k < H0) {
+        top = H0 - bd[0] * k;
+        if (top + bd[1] * k > Hz) top = Math.max(top - (top + bd[1] * k - Hz), (H0 + Hz) / 2 - ((bd[0] + bd[2]) / 2) * k);
+      }
       if (top > 0) top = 0;
+      dernierHz = Hz;
       [img, cv].forEach(function (el) { if (!el) return; el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = left + 'px'; el.style.top = top + 'px'; });
       if (cv) {
         var dpr = Math.min(window.devicePixelRatio || 1, 2.5), f = Math.min(1, (w * dpr) / T[0]);
@@ -159,6 +168,8 @@
     function image(t) {
       raf = 0;
       if (fini || boite.hidden) return;
+      var z = boite.querySelector('.bb-visage');
+      if (z && Math.abs(z.getBoundingClientRect().bottom - boite.getBoundingClientRect().top - dernierHz) > 0.5) regler(); /* la zone change de taille (animation) */
       var parle = niveau(), cible = Math.max(0, Math.min(1, parle));
       /* bouche : s'ouvre vite, se referme un peu moins vite (comme une vraie bouche) */
       etat.o += (cible - etat.o) * (cible > etat.o ? 0.55 : 0.32);
