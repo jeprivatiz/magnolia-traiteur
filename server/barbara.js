@@ -33,7 +33,8 @@ const OUTILS = [
   { name: 'proposer_email', description: 'Prépare un e-mail à un client. RIEN n’est envoyé : la personne voit le brouillon et doit dire oui. devisId facultatif (relance d’un devis : le lien du devis est ajouté sous le texte).', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, sujet: { type: 'string' }, texte: { type: 'string', description: 'Corps du message, vouvoiement, signé « L’équipe Magnolia Traiteur »' }, devisId: { type: 'string' } }, required: ['clientId', 'sujet', 'texte'] } },
   { name: 'proposer_sms', description: 'Prépare un SMS (160 caractères maximum) à un client. RIEN n’est envoyé sans le oui de la personne.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, texte: { type: 'string' } }, required: ['clientId', 'texte'] } },
   { name: 'proposer_rdv', description: 'Prépare un appel téléphonique ou une visio avec un client (invitation au client, agenda, rappels SMS au commercial). RIEN n’est créé sans le oui de la personne. Vérifie d’abord l’agenda pour éviter un conflit.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, type: { type: 'string', enum: ['appel', 'visio'] }, date: { type: 'string', description: 'AAAA-MM-JJ' }, heure: { type: 'string', description: 'HH:MM' }, duree: { type: 'number', enum: [15, 30, 45, 60, 90] }, motif: { type: 'string' } }, required: ['clientId', 'type', 'date', 'heure'] } },
-  { name: 'proposer_devis', description: 'Prépare un DEVIS EN BROUILLON avec l’IA (comme « Devis avec l’IA ») : fiche client, prestations du catalogue, quantités. Le devis n’est JAMAIS envoyé au client : le commercial le vérifie puis l’envoie lui-même. Rien n’est créé sans le oui de la personne. clientId si le client existe déjà ; consignes = tout ce qu’on sait de la demande (type d’événement, date, nombre d’invités, lieu ou ville, prestations voulues, budget, régime…).', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, demandeId: { type: 'string', description: 'opportunité concernée, si on la connaît' }, consignes: { type: 'string' } }, required: ['consignes'] } },
+  { name: 'proposer_devis', description: 'Prépare un DEVIS EN BROUILLON avec l’IA (comme « Devis avec l’IA ») : fiche client, prestations du catalogue, quantités. Le devis n’est JAMAIS envoyé au client : le commercial le vérifie puis l’envoie lui-même. Rien n’est créé sans le oui de la personne. AVANT de l’appeler, prends TOUS les renseignements comme une vraie assistante (voir « DEVIS ET BONS » dans tes consignes) : client (clientId s’il existe déjà, sinon prénom, nom, téléphone ou e-mail, société), type d’événement, date, heure, lieu ou ville, nombre d’invités, prestations voulues. L’outil répond ce qui manque : demande-le. manquantsAcceptes = true SEULEMENT si la personne a dit de préparer quand même sans ces renseignements.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, demandeId: { type: 'string', description: 'opportunité concernée, si on la connaît' }, prenom: { type: 'string' }, nom: { type: 'string' }, societe: { type: 'string' }, tel: { type: 'string' }, email: { type: 'string' }, typeEvenement: { type: 'string', description: 'mariage, anniversaire, cocktail d’entreprise, baptême…' }, date: { type: 'string', description: 'AAAA-MM-JJ' }, heure: { type: 'string', description: 'HH:MM' }, lieu: { type: 'string', description: 'nom de la salle ou adresse' }, ville: { type: 'string' }, cp: { type: 'string' }, invites: { type: 'number' }, prestations: { type: 'string', description: 'ce que le client veut (buffet antillais, cocktail 12 pièces, serveurs, boissons, vaisselle…), avec les quantités dites ; sans quantité dite, le minimum de la prestation' }, budget: { type: 'string' }, regimes: { type: 'string', description: 'allergies, végétariens, halal…' }, consignes: { type: 'string', description: 'toute autre précision' }, manquantsAcceptes: { type: 'boolean' } } } },
+  { name: 'proposer_bons', description: 'Prépare le BON DE COMMANDE (bon de préparation de commande, pour la cuisine) et/ou le BON DE LIVRAISON (remis au client, signé à la réception) d’un devis, dans l’écran Prépa de commande : produits et quantités repris du devis, sans prix. Il faut un devis (devisId, ou devis = numéro ou nom du client) ; sans devis, propose d’abord de préparer le devis. AVANT de l’appeler, demande ce qui manque (l’outil le dit) : date, adresse de livraison, heure de livraison, heure de départ du laboratoire, personne à contacter sur place (nom et téléphone), accès pour les livreurs (étage, code, parking), allergies (ou « aucune »). bons : "commande", "livraison" ou "les_deux". manquantsAcceptes = true SEULEMENT si la personne a dit de préparer quand même. Rien n’est enregistré sans le oui ; rien n’est envoyé à personne.', input_schema: { type: 'object', properties: { devisId: { type: 'string' }, devis: { type: 'string', description: 'numéro du devis ou nom du client' }, bons: { type: 'string', enum: ['commande', 'livraison', 'les_deux'] }, date: { type: 'string', description: 'AAAA-MM-JJ, jour de l’événement' }, heureLivraison: { type: 'string', description: 'HH:MM' }, heureDepart: { type: 'string', description: 'HH:MM, départ du laboratoire' }, heureDebut: { type: 'string', description: 'HH:MM, début de l’événement' }, lieu: { type: 'string' }, adresse: { type: 'string' }, cp: { type: 'string' }, ville: { type: 'string' }, contactSurPlace: { type: 'string', description: 'nom et téléphone' }, acces: { type: 'string' }, allergies: { type: 'string', description: '« aucune » si le client n’en a pas' }, remarques: { type: 'string', description: 'remarque pour la préparation' }, manquantsAcceptes: { type: 'boolean' } } } },
   { name: 'proposer_appel', description: 'Propose de COMPOSER le numéro d’un client : le téléphone (ou l’ordinateur) de la personne lance l’appel après son oui. motif : pourquoi on appelle, en quelques mots.', input_schema: { type: 'object', properties: { clientId: { type: 'string' }, motif: { type: 'string' } }, required: ['clientId'] } },
   { name: 'proposer_etape', description: 'Propose de changer l’étape d’une opportunité dans le Suivi client. etape : demande (nouvelle), devis_envoye, relance, discussion, accord (accord du client), reserve (réservé, acompte reçu), refuse, termine. Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, etape: { type: 'string', enum: ['demande', 'devis_envoye', 'relance', 'discussion', 'accord', 'reserve', 'refuse', 'termine'] } }, required: ['demandeId', 'etape'] } },
   { name: 'proposer_attribution', description: 'Propose d’attribuer une opportunité à un commercial (son nom exact, ou « moi » pour la personne connectée). Rien n’est changé sans le oui.', input_schema: { type: 'object', properties: { demandeId: { type: 'string' }, commercial: { type: 'string' } }, required: ['demandeId', 'commercial'] } },
@@ -123,6 +124,9 @@ BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou pre
 Puis propose d’approfondir.
 
 ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien. Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un RENDEZ-VOUS, ouvre son lien d’agenda (champ « ouvrir » de l’outil agenda), JAMAIS la fiche du client. « Rappelle-moi ce rendez-vous » : proposer_rappel_rdv (SMS 2 heures avant par défaut, seulement les rendez-vous qu’elle désigne). Pour annuler ou déplacer un rendez-vous que la personne demande, utilise proposer_annuler_rdv ou proposer_deplacer_rdv. SA BOÎTE GMAIL (la sienne seulement) : mes_emails pour la lister, lire_email pour lire un e-mail, proposer_reponse_email pour préparer une réponse (elle part de SON adresse après son oui), proposer_demande_depuis_email pour une demande de devis (fiche client + opportunité + devis brouillon). Les copies des e-mails de collègues (copieDe) sont seulement pour vérifier : ne propose JAMAIS d’y répondre ; « qu’a reçu Romain ? », « résume les e-mails de Stéphanie » : bilan_equipe_emails. Ne parle jamais de la boîte d’un autre. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
+
+DEVIS ET BONS (comme une vraie assistante, règle de Jean-Luc) : quand on te demande un devis, tu prends d’abord TOUS les renseignements, comme au téléphone avec un client. Commence par « Très bien, je vous prépare ce devis. » puis demande ce qui manque, en une ou deux questions groupées et courtes (on te parle à la voix) : pour qui (prénom, nom, téléphone ou e-mail, société s’il y en a ; cherche d’abord si le client existe avec chercher_client), quel événement, quelle date et quelle heure, où (adresse ou ville), combien d’invités, quelles prestations (buffet, cocktail, plateaux, boissons, serveurs, vaisselle…), un budget, des allergies ou régimes. Ne redemande jamais ce qu’on t’a déjà dit. Quand tu as l’essentiel, résume en une phrase et appelle proposer_devis avec chaque renseignement dans sa case. Quantités : celles que la personne donne ; sinon le minimum de la prestation (par personne : le nombre d’invités). Montants toujours TTC. Le devis reste un brouillon.
+Une fois le devis préparé, ou quand on te demande un BON DE COMMANDE (bon de préparation pour la cuisine) ou un BON DE LIVRAISON (remis au client et signé à la réception), utilise proposer_bons sur ce devis. Demande d’abord ce qui manque : date, adresse de livraison, heure de livraison, heure de départ du laboratoire (pour le bon de commande), personne à contacter sur place avec son téléphone, accès pour les livreurs, allergies. Les produits et quantités viennent du devis : ne les redemande pas. S’il n’y a pas encore de devis, propose de le préparer d’abord. Les bons sont internes au back-office (écran Prépa de commande) : rien n’est envoyé à personne.
 
 TÂCHES POUR L’ÉQUIPE : ${equipe.length ? 'les collègues de ' + (qui.nom || 'la personne') + ' (comptes du back-office, ce ne sont PAS des clients) : ' + equipe.join(', ') + '.' : 'aucun autre compte dans l’équipe pour l’instant.'} Dès qu’on te parle d’une tâche, d’un travail ou d’un rappel pour l’un d’eux, sous n’importe quelle forme (« demande à Stéphanie de… », « crée une tâche pour Stéphanie », « mets dans les tâches de Stéphanie… », « envoie à Romain la tâche… », « dis à Hermine qu’elle doit… », « Stéphanie doit… pour vendredi »), utilise TOUT DE SUITE proposer_tache_equipe (personne = son prénom), sans chercher de client et sans poser de question si la tâche et la personne sont claires. La tâche part dans SES « Mes tâches » (pas celles de ${qui.nom || 'la personne'}), avec un e-mail et une annonce par Barbara. PAS de SMS d’office : demande toujours « Je lui envoie aussi un SMS ? » ; sms = true seulement s’il a dit oui (dans sa phrase ou en réponse) ; s’il répond oui après la carte, refais la carte avec sms = true. Si le prénom ne correspond à personne de l’équipe, dis-le et cite les noms de l’équipe. « Est-ce que Stéphanie a fait… ? » : taches_confiees.
 ${memo ? `\nCE QUE ${(qui.nom || 'LA PERSONNE').toUpperCase()} T’A CONFIÉ (son carnet personnel, privé ; il parle de lui, de sa famille, de ses proches, de ses préférences) :\n"""${memo}"""\nQuand on te demande qui est quelqu’un, regarde d’abord ce carnet (ex. un membre de sa famille), puis les clients. Réponds en UNE phrase courte avec seulement le lien ou le fait demandé (« C’est votre petit-fils. »), sans réciter tout ce que dit le carnet ; il demandera la suite s’il le veut. Rapporte les dates à aujourd’hui (« samedi », « la semaine prochaine »).\n` : ''}${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
@@ -452,17 +456,95 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
         return { ok: true, info: 'L’écran s’ouvre pour la personne.' };
       }
       case 'proposer_devis': {
-        const consignes = str(input.consignes, 3000);
-        if (consignes.length < 5) return { erreur: 'Donne les consignes du devis (événement, date, invités, prestations).' };
-        const p = { type: 'devis', id: 'p' + Math.random().toString(36).slice(2, 9), consignes, clientId: '', client: '', email: '', tel: '', demandeId: str(input.demandeId, 80) };
+        /* comme une vraie assistante (Jean-Luc 2026-12-12) : tous les renseignements d'abord, puis le devis */
+        const f = {};
+        for (const k of ['prenom', 'nom', 'societe', 'tel', 'email', 'typeEvenement', 'heure', 'lieu', 'ville', 'cp', 'budget', 'regimes']) f[k] = str(input[k], 160);
+        f.prestations = str(input.prestations, 1500); f.consignes = str(input.consignes, 3000);
+        f.date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : '';
+        f.invites = Math.max(0, Math.round(+input.invites || 0)) || '';
+        if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return { erreur: 'E-mail pas clair : redemande-le (épelé).' };
+        const p = { type: 'devis', id: 'p' + Math.random().toString(36).slice(2, 9), consignes: '', clientId: '', client: '', email: '', tel: '', demandeId: str(input.demandeId, 80) };
         if (input.clientId) {
           const h = await get('/actions/historique-client/' + encodeURIComponent(str(input.clientId, 80))).catch(() => null);
           if (!h?.client) return { erreur: 'Client introuvable : cherche-le d’abord avec chercher_client.' };
           Object.assign(p, { clientId: str(input.clientId, 80), client: h.client.nom || '', email: h.client.email || '', tel: h.client.tel || '', societe: h.client.societe || '' });
           vu('client', p.clientId, p.client);
+        } else {
+          Object.assign(p, { client: [f.prenom, f.nom].filter(Boolean).join(' '), email: f.email, tel: f.tel, societe: f.societe });
         }
+        if (p.demandeId) { /* l'opportunité connue complète ce qui n'a pas été dit */
+          const { dem } = await tous(), d = dem.find(x => x.id === p.demandeId);
+          if (!d) return { erreur: 'Opportunité introuvable (ou suivie par un autre commercial).' };
+          const e = d.evenement || {}, c = d.contact || {};
+          f.typeEvenement ||= str(e.type, 60); f.date ||= /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : ''; f.invites ||= +e.invites || ''; f.ville ||= str(e.ville, 80); f.lieu ||= str(e.lieu || e.adresse, 160);
+          if (!p.client) Object.assign(p, { client: c.nom || '', email: c.email || '', tel: c.tel || '', clientId: d.clientId || '' });
+          f.prestations ||= str(d.message || d.prestations || (d.lignes || []).map(l => l.designation || l.titre).filter(Boolean).join(', '), 1500);
+        }
+        const manque = [];
+        if (!p.clientId && !p.client) manque.push('le prénom et le nom du client');
+        if (!p.clientId && !p.tel && !p.email) manque.push('son téléphone ou son e-mail');
+        if (!f.typeEvenement) manque.push('le type d’événement');
+        if (!f.date) manque.push('la date');
+        if (!f.lieu && !f.ville && !f.cp) manque.push('le lieu ou la ville');
+        if (!f.invites) manque.push('le nombre d’invités');
+        if (!f.prestations && f.consignes.length < 15) manque.push('les prestations voulues');
+        if (manque.length && !input.manquantsAcceptes) return { aDemander: manque, erreur: 'Pas encore de carte. Demande-lui simplement, en une ou deux questions : ' + manque.join(', ') + '. Ne demande que ce qui manque. Si elle dit de préparer quand même, rappelle l’outil avec manquantsAcceptes = true.' };
+        const dateL = f.date ? new Date(f.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+        p.consignes = [
+          f.typeEvenement && 'Événement : ' + f.typeEvenement,
+          (dateL || f.heure) && 'Date : ' + [dateL, f.heure && 'à ' + f.heure.replace(':', ' h ')].filter(Boolean).join(' '),
+          (f.lieu || f.ville || f.cp) && 'Lieu : ' + [f.lieu, [f.cp, f.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+          f.invites && 'Invités : ' + f.invites,
+          f.prestations && 'Prestations : ' + f.prestations,
+          f.budget && 'Budget : ' + f.budget,
+          f.regimes && 'Allergies et régimes : ' + f.regimes,
+          f.consignes,
+        ].filter(Boolean).join('\n');
+        if (!p.consignes) return { erreur: 'Donne les consignes du devis (événement, date, invités, prestations).' };
+        if (manque.length) p.manque = manque;
         actions.propositions.push(p);
-        return { ok: true, info: 'Carte affichée : le devis sera préparé en brouillon après le oui, puis ouvert pour que le commercial le vérifie et l’envoie. Rien n’est envoyé au client.' };
+        return { ok: true, info: 'Carte affichée avec le récapitulatif : le devis sera préparé en brouillon après le oui, puis ouvert pour que le commercial le vérifie et l’envoie. Rien n’est envoyé au client. Relis le récapitulatif en une phrase et demande « Je prépare le devis ? ».' + (manque.length ? ' Manque encore : ' + manque.join(', ') + ' (à compléter sur le devis).' : '') };
+      }
+      case 'proposer_bons': {
+        /* bon de commande (préparation) et bon de livraison de la Prépa de commande, préparés depuis un devis (Jean-Luc 2026-12-12) */
+        let id = str(input.devisId, 80);
+        if (!id) {
+          const qd = str(input.devis, 80);
+          if (!qd) return { erreur: 'Pour quel devis ? Demande le numéro du devis ou le nom du client. S’il n’y a pas encore de devis, propose de le préparer d’abord.' };
+          const { dv } = await tous(), chif = qd.replace(/\D/g, ''), q = net(qd).trim();
+          const C = dv.filter(v => v.statut !== 'refuse' && ((chif.length >= 2 && String(v.numero || '').replace(/\D/g, '').endsWith(chif)) || (q.length > 2 && net(v.clientNom || '').includes(q))));
+          if (C.length > 1) return { erreur: 'Plusieurs devis correspondent : demande lequel.', choix: C.slice(0, 8).map(v => ({ devisId: v.id, numero: v.numero, client: v.clientNom, statut: STATUT_DEVIS[v.statut] || v.statut, date: v.evenement?.date || '' })) };
+          if (!C.length) return { erreur: `Aucun devis « ${qd} ». Demande le bon numéro, ou propose de préparer d’abord le devis.` };
+          id = C[0].id;
+        }
+        const r = await get('/prepa/' + encodeURIComponent(id)).catch(e => ({ e }));
+        if (r.e || !r.bon) return { erreur: 'Devis introuvable pour la Prépa de commande' + (r.e ? ' (' + r.e.message + ')' : '') + '.' };
+        const b = r.bon, e = b.evenement || {}, h = b.horaires || {};
+        /* même écriture que les listes de la Prépa de commande : « 14 h 30 », « 9 h » */
+        const hm = v => { const m = /^(\d{1,2})\s*[:h]\s*(\d{2})?$/i.exec(String(v || '').trim()); return m ? `${+m[1] % 24} h${m[2] && m[2] !== '00' ? ' ' + m[2] : ''}` : str(v, 20); };
+        const c = {
+          date: /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : (e.date || ''),
+          livraison: hm(input.heureLivraison) || h.livraison || '', depart: hm(input.heureDepart) || h.depart || '', debut: hm(input.heureDebut) || h.debut || '',
+          lieu: str(input.lieu, 160) || e.lieu || '', adresse: str(input.adresse, 200) || e.adresse || '', cp: str(input.cp, 5) || e.cp || '', ville: str(input.ville, 80) || e.ville || '',
+          contactSurPlace: str(input.contactSurPlace, 160) || b.contactSurPlace || '', acces: str(input.acces, 800) || b.acces || '',
+          allergies: str(input.allergies, 600) || b.allergies || '', remarques: str(input.remarques, 1500) || '',
+        };
+        const bons = ['commande', 'livraison', 'les_deux'].includes(input.bons) ? input.bons : 'les_deux';
+        const manque = [];
+        if (!c.date) manque.push('la date de l’événement');
+        if (!c.adresse && !c.lieu) manque.push('l’adresse de livraison');
+        if (!c.ville && !c.cp) manque.push('la ville');
+        if (!c.livraison) manque.push('l’heure de livraison');
+        if (bons !== 'livraison' && !c.depart) manque.push('l’heure de départ du laboratoire');
+        if (!c.contactSurPlace) manque.push('la personne à contacter sur place (nom et téléphone)');
+        if (!c.acces) manque.push('l’accès pour les livreurs (étage, code, parking)');
+        if (!c.allergies) manque.push('les allergies (ou « aucune »)');
+        if (manque.length && !input.manquantsAcceptes) return { aDemander: manque, erreur: 'Pas encore de carte. Demande-lui simplement, en une ou deux questions : ' + manque.join(', ') + '. Si elle dit de préparer quand même, rappelle l’outil avec manquantsAcceptes = true.', client: b.client?.nom || '', devis: r.devis?.numero || '' };
+        const prod = (b.lignes || []).filter(l => l.type !== 'titre');
+        const signe = r.devis?.statut === 'accepte' || !!r.devis?.facture;
+        actions.propositions.push({ type: 'bons', id: 'p' + Math.random().toString(36).slice(2, 9), devisId: id, numero: r.devis?.numero || '', client: b.client?.nom || '', bons, champs: c, nbProduits: prod.length, produits: prod.slice(0, 12).map(l => [l.qteDevis !== '' && l.qteDevis != null ? String(l.qteDevis).replace('.', ',') + ' ×' : '', l.designation].filter(Boolean).join(' ')), existe: !!r.existe, nonSigne: !signe, manque });
+        vu('devis', id, (b.client?.nom || '') + ' ' + (r.devis?.numero || ''));
+        return { ok: true, info: 'Carte affichée, en attente du oui : rien n’est encore enregistré, rien n’est envoyé.' + (signe ? '' : ' ATTENTION : le devis n’est pas encore signé par le client ; dis-le.') + (r.existe ? ' Un bon existait déjà pour ce devis : seules les cases remplies sur la carte changent.' : '') };
       }
       case 'proposer_rappel_rdv': {
         let titre = str(input.titre, 200), date = input.date, heure = input.heure, rdvId = '';
