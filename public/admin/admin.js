@@ -178,6 +178,7 @@
     ['anniversaires', 'Relance anniversaire'],
     ['tarifs', 'Tarif partenaire'], /* renommé et placé en bas du CRM (Jean-Luc, 2026-12-01) */
     ['agenda', 'Agenda'],
+    ['deroules', '📋 Déroulés clients'], /* déroulés des lieux envoyés aux clients avant leur prestation (Jean-Luc, 2026-12-12) */
     ['planning', 'Planning des prestations'], /* calendrier commun de l'équipe, comme Teamleader (Jean-Luc, 2026-12-11) */
     ['photos', 'Reportage photo'], /* onglet à part, hors CRM, et reportage possible SANS bon de commande (Jean-Luc, 2026-12-09) ; 9 photos par événement = 15 € + bonus 5 € (2026-12-07) */
     ['stocks', 'Gestion des stocks'], /* stock à la voix (Jean-Luc, 2026-12-06) */
@@ -252,7 +253,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -274,6 +275,134 @@
     scrollTo(0, 0);
   }
   addEventListener('hashchange', render);
+
+  /* ---------- 📋 Déroulés clients des lieux (Jean-Luc, 2026-12-12, server/deroules.js) ----------
+     #/deroules = les modèles (un par lieu + le standard) ; #/deroules/m/<id> = un modèle ; #/deroules/envoyes ;
+     #/deroules/envoyer?devis=<id> = rempli depuis le devis, relu, puis envoyé (e-mail + SMS), accepté en ligne par le client. */
+  const DR = { d: null, q: '', prep: null, import: null };
+  const drTexteHtml = t => { const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); const out = []; let ul = null, p = [];
+    const fP = () => { if (p.length) { out.push(`<p>${p.join('<br>')}</p>`); p = []; } }, fU = () => { if (ul) { out.push(`<ul>${ul.join('')}</ul>`); ul = null; } };
+    for (const b of String(t || '').split('\n')) { const l = b.trim(); if (!l) { fP(); fU(); continue; }
+      const ti = /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]{3}/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) ? [l, l] : null);
+      if (ti) { fP(); fU(); out.push(`<h3>${gras(ti[1].replace(/\*\*/g, ''))}</h3>`); continue; }
+      const pu = /^[-•*]\s+(.+)$/.exec(l); if (pu) { fP(); (ul = ul || []).push(`<li>${gras(pu[1])}</li>`); continue; }
+      fU(); p.push(gras(l)); }
+    fP(); fU(); return out.join('').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, '<mark class="dr-var">{{$1}}</mark>').replace(/\[([^\]]+) à compléter\]/g, '<mark class="dr-manque">[$1 à compléter]</mark>'); };
+  const drOnglets = cur => `<div class="row dr-tabs"><a class="btn ${cur === 'm' ? '' : 'ghost'} sm" href="#/deroules">📚 Modèles par lieu</a><a class="btn ${cur === 'e' ? '' : 'ghost'} sm" href="#/deroules/envoyes">📨 Déroulés envoyés</a><a class="btn ${cur === 'n' ? '' : 'ghost'} sm" href="#/deroules/envoyer">✉️ Envoyer un déroulé</a></div>`;
+  const drNomsLieux = slugs => (slugs || []).map(s => (DR.d.lieux.find(l => l.slug === s) || {}).nom || s);
+  async function deroules(id, sub) {
+    DR.d = await api(A + '/deroules');
+    if (id === 'm' && sub) return drModele(sub);
+    if (id === 'envoyes') return drEnvoyes();
+    if (id === 'envoyer') return drEnvoyer();
+    const M = DR.d.modeles, q = rechNorm(DR.q);
+    const L = M.filter(m => !q || rechNorm([m.titre, m.titreOrigine, ...drNomsLieux(m.lieux)].join(' ')).includes(q));
+    const sansLieu = M.filter(m => !m.standard && !(m.lieux || []).length).length, aFormater = M.filter(m => !m.formatIa).length;
+    const carte = m => `<a class="dr-card${m.standard ? ' std' : ''}" href="#/deroules/m/${esc(m.id)}"><b>${esc(m.titre)}</b>
+      <span class="dr-l">${m.standard ? '<span class="pill" style="--c:var(--or)">⭐ Modèle standard</span>' : (m.lieux || []).length ? '📍 ' + drNomsLieux(m.lieux).map(esc).join(', ') : '<span class="pill" style="--c:#b3402f">⚠ Lieu à choisir</span>'}</span>
+      <small class="muted">${[m.cautionCents ? '🔐 caution ' + euros(m.cautionCents) : '', m.heureArrivee ? '🕐 ' + esc(m.heureArrivee) : '', m.formatIa ? '✨ mis au format' : '', m.source ? 'repris de ' + esc(m.source) : ''].filter(Boolean).join(' · ')}</small></a>`;
+    const imp = DR.import ? `<section class="box hl"><h2>⬆ Importer des déroulés</h2><p class="muted sm">Collez le texte de vos déroulés. Mettez une ligne <b>===== Nom du déroulé</b> avant chacun (ou collez un fichier JSON). Chaque déroulé est rattaché tout seul au lieu dont il porte le nom ou l’un des « Autres noms » (fiche du lieu) ; sinon, il reste « Lieu à choisir ».</p>
+      <textarea id="dr-imp" rows="10" placeholder="===== Déroulé péniche de Bercy&#10;Arrivée à partir de 18 h…&#10;&#10;===== Déroulé standard&#10;…"></textarea><div class="row"><label class="btn ghost sm">📎 Choisir un fichier (.txt, .json)<input type="file" accept=".txt,.json,text/plain,application/json" data-drfile hidden></label><button class="btn" type="button" data-drimp>⬆ Importer</button><button class="btn ghost" type="button" data-drimpx>Fermer</button><span class="muted sm" id="dr-impmsg"></span></div></section>` : '';
+    return page('📋 Déroulés clients', `<button class="btn ghost" type="button" data-drimpo>⬆ Importer des déroulés</button><a class="btn" href="#/deroules/m/nouveau">+ Nouveau déroulé</a>`, `${drOnglets('m')}
+      <section class="box"><p class="sm">Le <b>déroulé</b> est envoyé au client avant sa prestation dans un lieu : heure d’arrivée, ce qu’il faut faire ou ne pas faire, bruit, nettoyage, poubelles, caution. Un modèle par lieu ; le <b>modèle standard</b> sert quand le lieu n’a pas le sien. Depuis un devis, le bouton <b>« 📋 Envoyer le déroulé »</b> le remplit (client, date, heures, caution), vous relisez, puis il part par e-mail et SMS. Le client l’accepte et le signe en ligne ; un rappel part tout seul ${DR.d.rappelJours} jours avant l’événement s’il ne l’a pas fait.</p>
+      <p class="sm"><b>${M.length}</b> modèle${M.length > 1 ? 's' : ''}${sansLieu ? ` · <b style="color:#b3402f">${sansLieu} sans lieu</b>` : ''}${M.length && aFormater ? ` · ${aFormater} pas encore mis au format` : ''}</p>
+      ${M.length && aFormater && DR.d.ia ? `<div class="row"><button class="btn ghost sm" type="button" data-drtous>✨ Mettre les ${aFormater} déroulés au même format avec l’IA</button><span class="muted sm" id="dr-tousmsg">Rien n’est inventé : l’IA range le texte dans les mêmes rubriques. Vous pouvez relire et corriger chacun ensuite.</span></div>` : ''}</section>
+      ${imp}
+      ${M.length ? `<input type="search" class="dr-q" data-drq value="${esc(DR.q)}" placeholder="🔍 Chercher un lieu, un déroulé…"><div class="dr-grid">${L.map(carte).join('') || '<p class="muted">Aucun déroulé trouvé.</p>'}</div>` : '<div class="vide"><p>Aucun déroulé pour l’instant.</p><p class="sm">Importez ceux de Teamleader ou créez le premier.</p></div>'}`);
+  }
+  function drModele(id) {
+    const m = id === 'nouveau' ? { id: '', titre: '', lieux: [], texte: DR.d.rubriques.map(r => `## ${r}\n- `).join('\n\n'), standard: false } : DR.d.modeles.find(x => x.id === id);
+    if (!m) return page('Déroulé introuvable', '<a class="btn ghost" href="#/deroules">← Déroulés</a>', '');
+    const lieux = DR.d.lieux.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    return page(m.id ? esc(m.titre) : 'Nouveau déroulé', `<a class="btn ghost" href="#/deroules">← Déroulés</a>`, `
+      <form id="drm" class="dr-ed"><div class="cols">
+      <section class="box"><label>Nom du déroulé<input name="titre" value="${esc(m.titre)}" required placeholder="Ex. : Péniche de Bercy"></label>${m.titreOrigine && m.titreOrigine !== m.titre ? `<p class="muted sm">Nom dans Teamleader : ${esc(m.titreOrigine)}</p>` : ''}
+        <label class="chk"><input type="checkbox" name="standard"${m.standard ? ' checked' : ''}> ⭐ Modèle standard (quand le lieu n’a pas son propre déroulé)</label>
+        <label>📍 Lieu(x) concerné(s) <small>(cochez ; un déroulé peut servir à plusieurs lieux)</small><input type="search" data-drlq placeholder="🔍 Filtrer les lieux"></label>
+        <div class="dr-lieux">${lieux.map(l => `<label class="chk" data-drl="${esc(rechNorm(l.nom + ' ' + l.autresNoms))}"><input type="checkbox" name="lieu" value="${esc(l.slug)}"${(m.lieux || []).includes(l.slug) ? ' checked' : ''}> ${esc(l.nom)}${l.statut === 'masque' ? ' <small class="muted">(masqué)</small>' : ''}</label>`).join('')}</div>
+        <p class="muted sm">Un lieu n’apparaît pas sous le nom de Teamleader ? Ajoutez ce nom dans « 📥 Autres noms » de la <a href="#/lieux">fiche du lieu</a>.</p>
+        <div class="g3"><label>🔐 Caution habituelle (€)<input name="caution" inputmode="decimal" value="${m.cautionCents ? fromCents(m.cautionCents) : ''}" placeholder="Ex. : 1 500"></label><label>🕐 Arrivée habituelle<input name="heureArrivee" type="time" value="${esc(/^\d\d:\d\d$/.test(m.heureArrivee || '') ? m.heureArrivee : '')}"></label><label>🕛 Fin habituelle<input name="heureFin" type="time" value="${esc(/^\d\d:\d\d$/.test(m.heureFin || '') ? m.heureFin : '')}"></label></div></section>
+      <section class="box"><h2>Aperçu (ce que voit le client)</h2><div class="dr-ap" id="dr-ap">${drTexteHtml(m.texte)}</div></section></div>
+      <section class="box"><div class="bh"><h2>Texte du déroulé</h2>${m.id && DR.d.ia ? '<button class="btn ghost sm aq-btn" type="button" data-dria>✨ Remettre au même format avec l’IA</button>' : ''}</div>
+        <p class="muted sm">« ## Titre » = rubrique, « - » = puce, **texte** = gras. Ces mots se remplacent tout seuls à l’envoi : ${DR.d.champs.map(([k, l]) => `<button type="button" class="lnk dr-ins" data-drins="${k}" title="${esc(l)}">{{${k}}}</button>`).join(' ')}</p>
+        <textarea name="texte" rows="22" class="dr-tx">${esc(m.texte)}</textarea>
+        ${m.texteOrigine && m.texteOrigine !== m.texte ? `<details class="sm"><summary>Voir le texte d’origine (${esc(m.source || 'import')})</summary><pre class="dr-orig">${esc(m.texteOrigine)}</pre></details>` : ''}</section>
+      <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button>${m.id ? `<a class="btn ghost" href="#/deroules/envoyer?modele=${esc(m.id)}">✉️ Envoyer à un client</a><button class="btn ghost dv-del" type="button" data-drdel>🗑 Effacer</button>` : ''}<span class="muted sm" id="dr-msg"></span></div></form>`);
+  }
+  function drEnvoyes() {
+    const E = DR.d.envois, couleur = { envoye: 'var(--or)', vu: '#0b79a8', accepte: 'var(--vert-ok)', annule: 'var(--gris)' };
+    return page('📋 Déroulés clients', '', `${drOnglets('e')}${E.length ? `<div class="table"><table><thead><tr><th>Client</th><th>Lieu</th><th>Événement</th><th>État</th><th>Envoyé</th><th></th></tr></thead><tbody>
+      ${E.map(e => `<tr><td><b>${esc(e.nomClient || '—')}</b>${e.devisNumero ? `<br><a class="sm" href="#/devis/${esc(e.devisId)}">Devis ${esc(e.devisNumero)}</a>` : ''}</td><td>${esc(e.lieu || '—')}</td><td class="nw">${e.date ? dateFr(e.date) : '—'}${e.cautionCents ? `<br><small class="muted">caution ${euros(e.cautionCents)}</small>` : ''}</td>
+        <td><span class="pill" style="--c:${couleur[e.statut] || 'var(--gris)'}">${esc(DR.d.statuts[e.statut] || e.statut)}</span>${e.reponse ? `<br><small>par ${esc(e.reponse.nom)} le ${dateH(e.accepteLe)}</small>` : ''}${e.rappelLe ? '<br><small class="muted">🔔 rappel envoyé le ' + dateH(e.rappelLe) + '</small>' : ''}${e.reponse?.commentaire ? `<br><small>💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}</td>
+        <td class="nw sm">${dateH(e.createdAt)}<br><small class="muted">par ${esc(e.par || '—')}</small></td>
+        <td class="nw"><a class="btn ghost sm" href="${esc(e.lien)}" target="_blank" rel="noopener">👁 Voir</a>${e.statut !== 'annule' && !e.reponse ? `<button class="btn ghost sm" type="button" data-drrenv="${esc(e.id)}">↻ Renvoyer</button><button class="btn ghost sm" type="button" data-dran="${esc(e.id)}">Annuler</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun déroulé envoyé pour l’instant.</p><p class="sm">Ouvrez un devis et cliquez sur « 📋 Envoyer le déroulé ».</p></div>'}`);
+  }
+  async function drEnvoyer() {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const p = DR.prep = await api(A + '/deroules/preparer?' + new URLSearchParams([['devis', qs.get('devis') || ''], ['modele', qs.get('modele') || '']].filter(x => x[1])));
+    const e = p.envoi, h = v => /^\d{1,2}:\d\d$/.test(v || '') ? v.padStart(5, '0') : '';
+    const f = (n, l, v, o = '') => `<label>${l}<input name="${n}" value="${esc(v ?? '')}" ${o}></label>`;
+    return page('📋 Envoyer un déroulé', e.devisId ? `<a class="btn ghost" href="#/devis/${esc(e.devisId)}">← Devis ${esc(e.devisNumero)}</a>` : '', `${drOnglets('n')}
+      ${p.deja.length ? `<p class="okbox">Déjà envoyé pour ce devis : ${p.deja.map(x => `${esc(DR.d.statuts[x.statut] || x.statut)} le ${dateH(x.createdAt)} (<a href="${esc(x.lien)}" target="_blank" rel="noopener">voir</a>)`).join(' · ')}. Un nouvel envoi remplace celui qui n’est pas encore accepté.</p>` : ''}
+      ${e.devisId && !p.lieuTrouve ? `<p class="aq-info">⚠ Aucun de nos lieux n’est reconnu dans ce devis${p.envoi.lieu ? ` (lieu indiqué : « ${esc(p.envoi.lieu)} »)` : ''} : ${p.modele ? 'le modèle standard est proposé' : 'choisissez le déroulé'} ci-dessous.</p>` : ''}
+      <form id="dre"><div class="cols"><section class="box"><h2>1. Le déroulé</h2><label>Modèle<select name="modeleId"><option value="">— Choisir —</option>${p.modeles.map(m => `<option value="${esc(m.id)}"${m.id === e.modeleId ? ' selected' : ''}>${m.standard ? '⭐ ' : ''}${esc(m.titre)}${(m.lieux || []).length ? ' · ' + drNomsLieux(m.lieux).map(esc).join(', ') : ''}</option>`).join('')}</select></label>
+        <div class="g2">${f('date', '📅 Date de l’événement', e.date, 'type="date"')}${f('invites', '👥 Invités', e.invites, 'inputmode="numeric"')}${f('heureArrivee', '🕐 Heure d’arrivée', h(e.heureArrivee), 'type="time"')}${f('heureFin', '🕛 Heure de fin', h(e.heureFin), 'type="time"')}${f('caution', '🔐 Caution (€)', e.cautionCents ? fromCents(e.cautionCents) : '', 'inputmode="decimal" placeholder="0 = pas de caution"')}${f('lieu', '📍 Lieu', e.lieu)}</div>${f('adresse', 'Adresse du lieu', e.adresse)}</section>
+      <section class="box"><h2>2. Le client</h2>${f('nomClient', 'Prénom et nom', e.nomClient)}<div class="g2">${f('email', 'E-mail', e.email, 'type="email"')}${f('tel', 'Portable', e.tel, 'type="tel"')}</div><div class="g2">${f('commercial', 'Votre nom (contact du client)', e.commercial)}${f('telCommercial', 'Votre téléphone', e.telCommercial)}</div>
+        <div class="row"><label class="chk"><input type="checkbox" name="canalEmail" checked> E-mail</label><label class="chk"><input type="checkbox" name="canalSms" checked> SMS avec le lien</label></div></section></div>
+      <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
+        <div class="cols"><textarea name="texte" rows="22" class="dr-tx"></textarea><div class="dr-ap" id="dr-ap"></div></div></section>
+      <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn ghost" type="button" data-drap>👁 Voir comme le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
+  }
+  const drForm = f => { const o = Object.fromEntries(new FormData(f)); o.canalEmail = !!f.canalEmail?.checked; o.canalSms = !!f.canalSms?.checked; return { ...(DR.prep?.envoi || {}), ...o, modeleTitre: f.modeleId?.selectedOptions[0]?.textContent || '' }; };
+  deroules.after = (id, sub) => {
+    $('[data-drq]')?.addEventListener('input', e => { DR.q = e.target.value; const pos = e.target.selectionStart; deroules().then(h => { $('.content').innerHTML = h; deroules.after(); const q = $('[data-drq]'); q.focus(); q.setSelectionRange(pos, pos); }); });
+    $('[data-drimpo]')?.addEventListener('click', () => { DR.import = true; render(); });
+    $('[data-drimpx]')?.addEventListener('click', () => { DR.import = null; render(); });
+    $('[data-drfile]')?.addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#dr-imp').value = await f.text(); });
+    $('[data-drimp]')?.addEventListener('click', async e => {
+      const t = $('#dr-imp').value; if (!t.trim()) return toast('Collez d’abord le texte des déroulés.', true);
+      e.target.disabled = true;
+      try { const r = await api(A + '/deroules/import', { method: 'POST', body: { texte: t } }); DR.import = null; toast(`${r.crees} déroulé(s) créé(s), ${r.majs} mis à jour${r.nonRattaches.length ? `, ${r.nonRattaches.length} sans lieu` : ''}.`); render(); }
+      catch (x) { toast(x.message, true); e.target.disabled = false; }
+    });
+    $('[data-drtous]')?.addEventListener('click', async e => {
+      const L = DR.d.modeles.filter(m => !m.formatIa); e.target.disabled = true; let ok = 0;
+      for (const [i, m] of L.entries()) { $('#dr-tousmsg').textContent = `✨ ${i + 1} / ${L.length} : ${m.titre}…`; try { await api(`${A}/deroules/${encodeURIComponent(m.id)}/ia`, { method: 'POST', body: { enregistrer: true } }); ok++; } catch (x) { toast(m.titre + ' : ' + x.message, true); } }
+      toast(`${ok} déroulé(s) mis au même format.`); render();
+    });
+    /* un modèle */
+    const fm = $('#drm');
+    if (fm) {
+      const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fm.texte.value); };
+      fm.texte.addEventListener('input', ap);
+      $('[data-drlq]')?.addEventListener('input', e => { const q = rechNorm(e.target.value); $$('[data-drl]').forEach(x => { x.hidden = q && !x.dataset.drl.includes(q) && !x.querySelector('input').checked; }); });
+      $$('[data-drins]').forEach(b => b.addEventListener('click', () => { const t = fm.texte, v = `{{${b.dataset.drins}}}`, s = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, s) + v + t.value.slice(t.selectionEnd ?? s); t.focus(); t.setSelectionRange(s + v.length, s + v.length); ap(); }));
+      fm.addEventListener('submit', async e => { e.preventDefault();
+        const b = { id: sub === 'nouveau' ? '' : sub, titre: fm.titre.value, texte: fm.texte.value, standard: fm.standard.checked, lieux: $$('input[name=lieu]:checked', fm).map(x => x.value), caution: fm.caution.value, heureArrivee: fm.heureArrivee.value, heureFin: fm.heureFin.value };
+        try { const r = await api(A + '/deroules', { method: 'POST', body: b }); toast('Déroulé enregistré.'); if (sub === 'nouveau') location.hash = '#/deroules/m/' + r.modele.id; else $('#dr-msg').textContent = '✓ Enregistré'; } catch (x) { toast(x.message, true); } });
+      $('[data-dria]')?.addEventListener('click', async e => { e.target.disabled = true; $('#dr-msg').textContent = '✨ L’IA remet le texte au format (30 secondes environ)…';
+        try { const r = await api(`${A}/deroules/${encodeURIComponent(sub)}/ia`, { method: 'POST', body: { texte: fm.texte.value } }); const p = r.proposition; fm.texte.value = p.texte; if (p.cautionCents && !fm.caution.value) fm.caution.value = fromCents(p.cautionCents); if (p.heureArrivee && !fm.heureArrivee.value) fm.heureArrivee.value = p.heureArrivee.padStart(5, '0'); if (p.heureFin && !fm.heureFin.value) fm.heureFin.value = p.heureFin.padStart(5, '0'); ap(); $('#dr-msg').textContent = 'Proposition de l’IA : relisez, puis Enregistrer.'; }
+        catch (x) { toast(x.message, true); $('#dr-msg').textContent = ''; } e.target.disabled = false; });
+      $('[data-drdel]')?.addEventListener('click', async () => { if (!(await confirmer('<h2>Effacer ce déroulé ?</h2><p>Les déroulés déjà envoyés aux clients ne changent pas.</p>', '🗑 Effacer'))) return; try { await api(`${A}/deroules/${encodeURIComponent(sub)}`, { method: 'DELETE' }); toast('Déroulé effacé.'); location.hash = '#/deroules'; } catch (x) { toast(x.message, true); } });
+    }
+    /* envoyés */
+    $$('[data-drrenv]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.drrenv)}/renvoyer`, { method: 'POST', body: {} }); toast('Déroulé renvoyé.'); } catch (x) { toast(x.message, true); } b.disabled = false; }));
+    $$('[data-dran]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<h2>Annuler ce déroulé ?</h2><p>Son lien affichera « déroulé annulé ».</p>', 'Annuler le déroulé'))) return; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.dran)}`, { method: 'DELETE' }); render(); } catch (x) { toast(x.message, true); } }));
+    /* envoyer */
+    const fe = $('#dre');
+    if (fe) {
+      const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fe.texte.value); };
+      const remplir = async () => { try { const r = await api(A + '/deroules/remplir', { method: 'POST', body: drForm(fe) }); fe.texte.value = r.texte; ap(); } catch (x) { toast(x.message, true); } };
+      fe.texte.addEventListener('input', ap);
+      fe.modeleId.addEventListener('change', async () => { const m = DR.d.modeles.find(x => x.id === fe.modeleId.value); if (m) { if (m.cautionCents && !fe.caution.value) fe.caution.value = fromCents(m.cautionCents); if (/^\d\d:\d\d$/.test(m.heureArrivee || '') && !fe.heureArrivee.value) fe.heureArrivee.value = m.heureArrivee; if (/^\d\d:\d\d$/.test(m.heureFin || '') && !fe.heureFin.value) fe.heureFin.value = m.heureFin; } remplir(); });
+      $('[data-drrem]').addEventListener('click', remplir);
+      if (fe.modeleId.value) remplir();
+      $('[data-drap]').addEventListener('click', async () => { const w = window.open('', '_blank'); try { const r = await api(A + '/deroules/envois', { method: 'POST', body: { ...drForm(fe), apercu: true, forcer: true } }); w.document.write(r.html); w.document.close(); } catch (x) { w?.close(); toast(x.message, true); } });
+      fe.addEventListener('submit', async e => { e.preventDefault(); const bt = fe.querySelector('[type=submit]'); bt.disabled = true; $('#dr-msg').textContent = 'Envoi…';
+        try { const r = await api(A + '/deroules/envois', { method: 'POST', body: drForm(fe) }); toast(`Déroulé envoyé${r.resultat.emailOk ? ' par e-mail' : ''}${r.resultat.smsOk ? (r.resultat.emailOk ? ' et' : ' par') + ' SMS' : ''}${r.brevo ? '' : ' (mode essai : rien n’est vraiment parti)'}.`); location.hash = '#/deroules/envoyes'; }
+        catch (x) { toast(x.message, true); $('#dr-msg').textContent = ''; bt.disabled = false; } });
+    }
+  };
 
   /* ---------- ✅ Mes tâches (Jean-Luc, 2026-12-11 : remplace Todoist, reliée à Barbara ; Google Agenda en lecture) ----------
      Personnelles : chacun voit seulement les siennes. Rappel à l'heure dite (SMS + Barbara si le back-office est ouvert). */
@@ -6150,7 +6279,7 @@
     const lock = signe && !peut('devisSignes');
     /* « 🗑 Effacer ce devis » (Jean-Luc, 2026-12-12) : même règle que la liste Devis — jamais signé ni facturé, et seulement avec le droit effacerDevis */
     const effacableIci = peut('effacerDevis') && d.statut !== 'accepte' && !facsDv.length;
-    return page(`Devis ${esc(d.numero)} <span class="pill d-${d.statut}">${DSTAT[d.statut]}</span>`, `<a class="btn ghost" href="#/devis">← Devis</a>${lock ? '' : '<button class="btn anc-btn" type="button" data-ancopen>📂 Partir d’un ancien devis</button>'}<button class="btn ghost" type="button" data-dvstar title="Les modèles sont proposés en tête quand on part d’un ancien devis">${d.modele ? '⭐ Modèle' : '☆ Marquer comme modèle'}</button><button class="btn ghost" type="button" data-dup>⧉ Dupliquer ce devis</button>${effacableIci ? '<button class="btn ghost dv-del" type="button" data-dvdel>🗑 Effacer ce devis</button>' : ''}${d.clientId ? `<button class="btn ghost" type="button" data-newcl>+ Nouveau devis pour ce client</button>` : ''}${d.statut !== 'brouillon' ? `<a class="btn ghost" href="/devis/${d.token}" target="_blank">Voir comme le client ↗</a>` : ''}`, `
+    return page(`Devis ${esc(d.numero)} <span class="pill d-${d.statut}">${DSTAT[d.statut]}</span>`, `<a class="btn ghost" href="#/devis">← Devis</a>${lock ? '' : '<button class="btn anc-btn" type="button" data-ancopen>📂 Partir d’un ancien devis</button>'}<button class="btn ghost" type="button" data-dvstar title="Les modèles sont proposés en tête quand on part d’un ancien devis">${d.modele ? '⭐ Modèle' : '☆ Marquer comme modèle'}</button><button class="btn ghost" type="button" data-dup>⧉ Dupliquer ce devis</button><a class="btn ghost" href="#/deroules/envoyer?devis=${esc(d.id)}" title="Heure d’arrivée, règles du lieu, bruit, nettoyage, caution : rempli d’après ce devis, à relire avant l’envoi">📋 Envoyer le déroulé</a>${effacableIci ? '<button class="btn ghost dv-del" type="button" data-dvdel>🗑 Effacer ce devis</button>' : ''}${d.clientId ? `<button class="btn ghost" type="button" data-newcl>+ Nouveau devis pour ce client</button>` : ''}${d.statut !== 'brouillon' ? `<a class="btn ghost" href="/devis/${d.token}" target="_blank">Voir comme le client ↗</a>` : ''}`, `
       ${d.compteRendu ? `<details class="aq-info ap-cr"${d.statut === 'brouillon' ? ' open' : ''}><summary>📞 Devis rempli à partir du compte rendu de l’appel${d.compteRendu.par ? ' noté par <b>' + esc(d.compteRendu.par) + '</b>' : ''} le ${dateH(d.compteRendu.at)} : vérifiez le client, l’événement, les lignes et les quantités, enregistrez, puis envoyez.</summary><p>${esc(d.compteRendu.texte).replace(/\n/g, '<br>')}</p></details>` : ''}
       ${d.iaDraft && !d.compteRendu && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
       ${(d.commentaires || []).length ? `<section class="box dv-coms"><h2>💬 Commentaires du client <small class="muted">(${d.commentaires.length})</small></h2><p class="muted sm">Laissés sur la page du devis : le commercial les reçoit par e-mail et SMS.</p><ul>${d.commentaires.slice().reverse().map(m => `<li><p>${esc(m.texte).replace(/\n/g, '<br>')}</p><small>${esc(m.nom || 'Client')} · ${dateH(m.at)}</small></li>`).join('')}</ul></section>` : ''}
