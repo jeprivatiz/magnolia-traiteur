@@ -234,9 +234,9 @@ function expliquerEleven(d, status) {
   const t = JSON.stringify(det).slice(0, 300), brut = typeof det === 'string' ? det : String(det.message || '');
   const st = String(det.status || '');
   const plus = brut ? ' (ElevenLabs : « ' + brut.slice(0, 220) + ' »)' : '';
+  if (/missing_permissions|permission/i.test(t)) return 'La clé ElevenLabs n’a pas les droits « Text to Speech » et « Voices » : recréez-la avec ces droits.' + plus;
   if (status === 401 && !/quota|credit/i.test(t) || /invalid_api_key|unauthori/i.test(t)) return 'La clé ELEVENLABS_API_KEY n’est pas bonne : recopiez-la dans Railway (sans espace).' + plus;
   if (/unusual_activity|free tier usage disabled/i.test(t)) return 'ElevenLabs bloque l’offre gratuite depuis un serveur : il faut une offre payante (Starter ou plus), puis une NOUVELLE clé dans Railway.' + plus;
-  if (/missing_permissions|permission/i.test(t)) return 'La clé ElevenLabs n’a pas les droits « Text to Speech » et « Voices » : recréez-la avec ces droits.' + plus;
   if (st === 'quota_exceeded' || /quota|credits/i.test(t)) return 'ElevenLabs refuse faute de crédits. Si vous venez de changer d’offre : vérifiez que la clé n’a pas de « limite de crédits » (Developers › API Keys), sinon créez une nouvelle clé et remplacez-la dans Railway.' + plus;
   if (/voice_not_found|not found/i.test(t)) return 'ElevenLabs ne trouve pas cette voix : choisissez-en une autre.' + plus;
   return 'ElevenLabs : ' + (brut || t || 'erreur ' + status);
