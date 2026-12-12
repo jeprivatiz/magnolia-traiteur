@@ -9,7 +9,7 @@
   var H = { 'content-type': 'application/json', 'x-mg': '1', 'x-mg-app': 'admin' };
   var SDK = '/admin/vendor/simli-client.min.js?v=3.2.0';
   var VEILLE = 140000; /* sans parler pendant 2 min 20 : on ferme la séance (Simli compte les minutes ouvertes) */
-  var A = { etat: null, etatP: null, sdkP: null, client: null, ok: false, demarrage: null, video: null, audio: null, scene: null, tour: 0, fin: null, filet: 0, veille: 0, echecs: 0, envoyeTout: false };
+  var A = { portraitEssai: false, etat: null, etatP: null, sdkP: null, client: null, ok: false, demarrage: null, video: null, audio: null, scene: null, tour: 0, fin: null, filet: 0, veille: 0, echecs: 0, envoyeTout: false };
 
   function api(u, o) {
     o = o || {};
@@ -64,12 +64,49 @@
     }).then(function (c) {
       if (A.client !== c) return false;
       A.ok = true; A.echecs = 0; montrer(true); relancer(); veiller();
+      if (A.etat && A.etat.portraitAJour === false && !A.portraitEssai) { A.portraitEssai = true; setTimeout(portraitDuVisage, 1500); }
       return true;
     }).catch(function (e) {
       if (e && e.message !== 'pas prêt') { A.echecs++; try { console.warn('[barbara] avatar indisponible', e); } catch (x) { /* */ } }
       arreter(true); return false;
     }).then(function (v) { A.demarrage = null; return v; });
     return A.demarrage;
+  }
+  /* Le portrait de Barbara suit le visage Simli choisi : à la 1re vidéo d'un nouveau visage, on prend une image de la vidéo
+     → portrait carré + icônes de l'appli (même dessin que public/barbara-icon-*.png : rond doré sur vert, BARBARA dessous) */
+  function portraitDuVisage(essai) {
+    essai = essai || 0;
+    var v = A.video;
+    if (!A.ok || !v) return;
+    if (!v.videoWidth || v.readyState < 2) { if (essai < 20) setTimeout(function () { portraitDuVisage(essai + 1); }, 500); return; }
+    try {
+      var w = v.videoWidth, h = v.videoHeight, c = Math.min(w, h);
+      var sx = (w - c) / 2, sy = h > w ? Math.max(0, (h - c) * 0.2) : 0;
+      var toile = function (n) { var k = document.createElement('canvas'); k.width = k.height = n; return k; };
+      var T = Math.min(1024, Math.max(256, c)), p = toile(T); p.getContext('2d').drawImage(v, sx, sy, c, c, 0, 0, T, T);
+      /* une image toute noire (vidéo pas encore peinte) ne compte pas */
+      var px = p.getContext('2d').getImageData(0, 0, T, T).data, som = 0;
+      for (var i = 0; i < px.length; i += 400) som += px[i] + px[i + 1] + px[i + 2];
+      if (som / (px.length / 400) < 30) { if (essai < 20) setTimeout(function () { portraitDuVisage(essai + 1); }, 500); return; }
+      var icones = {};
+      [180, 192, 512].forEach(function (n) {
+        var k = toile(n), g = k.getContext('2d'), u = n / 512;
+        g.fillStyle = '#1f3b2d'; g.fillRect(0, 0, n, n);
+        g.save(); g.beginPath(); g.arc(256 * u, 215 * u, 186 * u, 0, Math.PI * 2); g.clip();
+        g.drawImage(p, 70 * u, 29 * u, 372 * u, 372 * u); g.restore();
+        g.beginPath(); g.arc(256 * u, 215 * u, 189 * u, 0, Math.PI * 2); g.lineWidth = 7 * u; g.strokeStyle = '#c9a56b'; g.stroke();
+        g.fillStyle = '#c9a56b'; g.textBaseline = 'alphabetic';
+        g.font = '600 ' + Math.round(58 * u) + 'px Jost, Poppins, "Helvetica Neue", Arial, sans-serif';
+        var L = 'BARBARA'.split(''), lw = L.map(function (ch) { return g.measureText(ch).width; }), tot = lw.reduce(function (a, b) { return a + b; }, 0);
+        var esp = Math.max(0, (376 * u - tot) / (L.length - 1)), x = 70 * u;
+        L.forEach(function (ch, j) { g.fillText(ch, x, 476 * u); x += lw[j] + esp; });
+        icones[n] = k.toDataURL('image/png');
+      });
+      api('/api/admin/barbara/avatar/portrait', { method: 'POST', body: { portrait: p.toDataURL('image/jpeg', 0.9), icones: icones } }).then(function (r) {
+        if (A.etat) { A.etat.portraitAJour = true; A.etat.portrait = r.portrait; }
+        if (r.portrait && window.MGBarbara && window.MGBarbara.photo) window.MGBarbara.photo(r.portrait);
+      }).catch(function (e) { try { console.warn('[barbara] portrait', e); } catch (x) { /* */ } });
+    } catch (e) { try { console.warn('[barbara] portrait', e); } catch (x) { /* */ } }
   }
   function finir() { var f = A.fin; A.fin = null; clearTimeout(A.filet); A.envoyeTout = false; if (f) f(); }
   function decouper(t) {

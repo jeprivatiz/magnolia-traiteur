@@ -513,11 +513,11 @@
   function avatarHtml() {
     const v = IAC.av; if (!v) return '';
     const ok = '✅', non = '❌';
-    const visage = !v.simli ? `${non} Pas encore branché : il faut la clé <b>SIMLI_API_KEY</b> dans Railway.`
-      : v.visage === 'pret' ? `${ok} Le visage de Barbara est prêt chez Simli.`
+    const visage = !v.simli ? `${non} Pas encore branché : il faut la clé <b>SIMLI_API_KEY</b> dans Railway, puis le Face ID d’un visage de la bibliothèque Simli dans <b>SIMLI_FACE_ID</b>.`
+      : v.visage === 'pret' ? `${ok} Le visage de Barbara est prêt chez Simli. ${v.portrait ? `<br><img src="${esc(v.portrait)}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;vertical-align:middle;border:2px solid #c9a56b"> Son portrait (vignette, icône de l’appli) a pris ce visage.` : 'Son portrait (vignette, icône de l’appli) prendra ce visage à la première vidéo.'}`
       : v.visage === 'encours' ? `⏳ Simli fabrique le visage de Barbara (de quelques minutes à une demi-heure). ${esc(v.visageMsg || '')} <button class="btn sm ghost" data-av-maj>Actualiser</button>`
       : v.visage === 'echec' ? `${non} ${esc(v.visageMsg || 'Simli n’a pas pu fabriquer le visage.')} <button class="btn sm" data-av-visage>Réessayer</button>`
-      : `Clé Simli présente. <button class="btn sm" data-av-visage>🎥 Créer le visage de Barbara chez Simli</button>`;
+      : `Clé Simli présente. Il manque le visage : dans Simli, ouvrez la bibliothèque des visages (Faces), choisissez celui de Barbara, copiez son <b>Face ID</b> et ajoutez-le dans Railway sous le nom <b>SIMLI_FACE_ID</b> (gratuit).<br><span class="muted sm">Avec un abonnement Simli, on peut aussi fabriquer le visage d’après la photo actuelle : <button class="btn sm ghost" data-av-visage>Créer d’après la photo</button></span>`;
     const voix = !v.eleven ? `${non} Pas encore branchée : il faut la clé <b>ELEVENLABS_API_KEY</b> dans Railway. En attendant, c’est la voix ${v.google ? 'Google' : 'du téléphone'}.`
       : `${ok} Voix ElevenLabs branchée${v.voixNom ? ' : <b>' + esc(v.voixNom) + '</b>' : ''}. <span data-av-voix><button class="btn sm ghost" data-av-voixliste>Choisir la voix</button></span>${v.voixErreur ? `<br><span class="err">${esc(v.voixErreur)}</span>` : ''}`;
     return `<section class="box iac-av"><h2>🎥 Barbara en vidéo</h2>
