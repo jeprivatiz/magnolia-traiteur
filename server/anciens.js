@@ -175,6 +175,12 @@ function reprendre(src, { invites } = {}, c, T = {}) {
 /* « Souvent pris avec » : dans les anciens devis SIGNÉS qui contiennent un des produits du devis,
    ce qui revient le plus souvent et manque ici (vaisselle, nappes, personnel…). */
 function complements(liste, lignesActuelles, c, n = 6) {
+  /* bissap suggéré en tête dès qu'il y a de la cuisine africaine (Jean-Luc, 2026-12-12), jamais ajouté d'office */
+  const bissap = require('./animation-bissap').suggestionBissap(lignesActuelles, c);
+  const out = complementsSignes(liste, lignesActuelles, c, n).filter(x => !bissap || x.slug !== bissap.slug);
+  return bissap ? [bissap, ...out].slice(0, n) : out;
+}
+function complementsSignes(liste, lignesActuelles, c, n) {
   const K = new Set(vraies(lignesActuelles).map(cle).filter(Boolean));
   if (!K.size) return [];
   const signes = liste.filter(d => signe(d) && vraies(d.lignes).length).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));

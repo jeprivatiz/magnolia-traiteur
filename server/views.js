@@ -1978,7 +1978,7 @@ function fichesLiees(c, p) {
    Un produit proposé qui a des choix obligatoires (formules, options) renvoie vers sa fiche. Les produits masqués ne sont pas montrés. */
 function propositionsDe(c, p, ctxPl = false) {
   const CMDP = require('./commande-plateaux');
-  return (p.propositions || []).map(b => ({
+  return require('./animation-bissap').propositionsAvecBissap(p).map(b => ({
     titre: String(b.titre || '').trim() || 'Nous vous proposons aussi',
     ...(b.coche ? { coche: true } : {}), /* proposition déjà cochée (animateur du Buffet tout sucré) */
     items: (b.slugs || []).map(sl => c.produits.find(y => y.slug === sl && y.statut !== 'masque' && y.slug !== p.slug)).filter(Boolean).map(x => {
