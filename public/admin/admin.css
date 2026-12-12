@@ -5814,3 +5814,35 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .bb-bas .bb-partage { border-left: 1px solid rgba(255,255,255,.2); color: #e8c77a; }
   .bb-tete .bb-ico-partage { display: none; }
 }
+
+/* ---------- Visage animé de Barbara en fond de sa fenêtre (Jean-Luc, 2026-12-12, public/admin/barbara-visage.js) ---------- */
+.bb-pan.bb-avec-scene { background: #0c1813; color: #eceee7; border-color: #2c3d34; }
+.bb-contenu { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bb-scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0c1813; }
+.bb-scene-img { position: absolute; display: block; max-width: none; }
+.bb-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(8, 20, 15, .62) 0, rgba(8, 20, 15, 0) 76px, rgba(8, 20, 15, 0) calc(var(--bb-vb, 50%) - 70px), rgba(10, 22, 17, .78) calc(var(--bb-vb, 50%) + 10px), rgba(12, 24, 19, .94) calc(var(--bb-vb, 50%) + 120px), #0c1813 100%); }
+.bb-avec-scene .bb-tete { background: transparent; }
+.bb-avec-scene .bb-tete .bb-portrait, .bb-avec-scene .bb-accueil .bb-portrait { display: none; }
+.bb-avec-scene .bb-tete .bb-qui b { text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+.bb-avec-scene .bb-ico { background: rgba(10, 22, 17, .42); border-color: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.bb-visage { flex: none; height: 40%; min-height: 150px; }
+.bb-carnet + .bb-visage { display: none; }
+.bb-avec-scene .bb-fil { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px); mask-image: linear-gradient(to bottom, transparent 0, #000 26px); }
+.bb-avec-scene .bb-fil > :first-child { margin-top: auto; }
+.bb-avec-scene .bb-accueil { margin: auto 0 0; padding: 4px 10px; color: #eceee7; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
+.bb-avec-scene .bb-accueil b { font: 500 1.35rem 'EB Garamond', Georgia, serif; color: #f3e3c3; }
+.bb-avec-scene .bb-m.elle > p { background: rgba(255, 255, 255, .96); color: #1f2a24; border-color: transparent; }
+.bb-avec-scene .bb-m.erreur > p { background: #fdf0ee; color: #8a2f20; }
+.bb-avec-scene .bb-rejouer { color: #e3c48f; border-color: rgba(227, 196, 143, .45); }
+.bb-avec-scene .bb-rejouer.fort { color: #fff; }
+.bb-avec-scene .bb-lien { color: #e3c48f; }
+.bb-avec-scene .bb-temps { color: #a9b2a7; }
+.bb-avec-scene .bb-hist-t { color: #eceee7; }
+.bb-avec-scene .bb-hist-l { background: rgba(255, 255, 255, .95); color: #1f2a24; }
+.bb-avec-scene .bb-puces button { background: rgba(255, 255, 255, .1); color: #f1e6cf; border-color: rgba(227, 196, 143, .45); }
+.bb-avec-scene .bb-saisie textarea { background: #fff; color: #1f2a24; border-color: transparent; }
+.bb-avec-scene .bb-etat { background: rgba(231, 241, 234, .95); }
+.bb-avec-scene .bb-retour { border-top-color: rgba(255, 255, 255, .12); background: rgba(29, 59, 47, .9); }
+@media (min-width: 641px) { .bb-pan.bb-avec-scene { width: min(460px, calc(100vw - 32px)); height: min(820px, calc(100vh - 32px)); } }
+@media (max-width: 640px) { .bb-visage { height: 47%; } .bb-pan.tape .bb-visage { height: 18%; min-height: 90px; } }
+@media (max-height: 560px) { .bb-visage { height: 30%; min-height: 90px; } }

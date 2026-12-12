@@ -2,7 +2,10 @@
    Gestion des stocks, appli des heures, assistant vocal du site.
    1) voix naturelle Google (serveur, /api/voix) si la clé GOOGLE_TTS_KEY est posée ;
    2) sinon la plus belle voix de femme française du téléphone (Audrey, Amélie… jamais « Thomas »).
-   window.MGVoix = { parler(texte, fin), stop(), debloquer(), femme(), verifier() } */
+   window.MGVoix = { parler(texte, fin), stop(), debloquer(), femme(), verifier(), niveau() } 
+   niveau() (2026-12-12) : 0 → 1, « ouverture de la bouche » du moment, lue par le visage animé de Barbara
+   (public/admin/barbara-visage.js) : volume réel du son de la voix Google (décodé à part, sans toucher à la lecture),
+   sinon un rythme de syllabes imité pendant que la voix du téléphone parle. */
 (function () {
   'use strict';
   if (window.MGVoix) return;
@@ -29,6 +32,44 @@
     if (pro !== null) return Promise.resolve(pro);
     if (!attente) attente = fetch('/api/voix/etat', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { pro = !!d.pro; ecoute = !!d.ecoute; if (d.mots) window.MGVoix.mots = d.mots; return pro; }).catch(function () { pro = false; return false; });
     return attente;
+  }
+  /* ---------- volume de la voix, pour faire bouger la bouche de Barbara ---------- */
+  var envs = {}, FPS = 60;
+  function enveloppe(blob, url) {
+    try {
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC || !blob.arrayBuffer) return;
+      blob.arrayBuffer().then(function (buf) {
+        var ctx = new OAC(1, 44100, 44100);
+        var ok = function (ab) {
+          var d = ab.getChannelData(0), pas = Math.max(1, Math.round(ab.sampleRate / FPS)), n = Math.ceil(d.length / pas), e = new Float32Array(n), tri = [];
+          for (var i = 0; i < n; i++) { var s0 = 0, deb = i * pas, fin = Math.min(d.length, deb + pas); for (var j = deb; j < fin; j += 2) s0 += d[j] * d[j]; e[i] = Math.sqrt(s0 / Math.max(1, (fin - deb) / 2)); if (e[i] > 0.004) tri.push(e[i]); }
+          tri.sort(function (a, b) { return a - b; });
+          var haut = tri.length ? tri[Math.floor(tri.length * 0.92)] : 1, bas = haut * 0.12;
+          for (var k = 0; k < n; k++) { var v = (e[k] - bas) / Math.max(1e-6, haut - bas); e[k] = v <= 0 ? 0 : Math.pow(Math.min(1, v), 0.75); }
+          envs[url] = e;
+        };
+        var p = ctx.decodeAudioData(buf, ok, function () { /* pas de volume : rythme imité */ });
+        if (p && p.catch) p.catch(function () { /* */ });
+      }).catch(function () { /* */ });
+    } catch (e) { /* */ }
+  }
+  /* rythme de syllabes imité (voix du téléphone : on n'a pas son volume) : 4 à 5 syllabes par seconde, petites pauses */
+  function imite() {
+    var s = Date.now() / 1000;
+    var syl = Math.max(0, Math.sin(s * 27.5) * 0.55 + Math.sin(s * 17.3 + 1.1) * 0.45);
+    var phrase = Math.sin(s * 1.3) + Math.sin(s * 0.71 + 2) * 0.6 > -0.9 ? 1 : 0.1;
+    return Math.min(1, syl * (0.55 + 0.45 * Math.abs(Math.sin(s * 3.1))) * phrase * 1.15);
+  }
+  function niveau() {
+    if (!etat.enCours) return 0;
+    if (audio && !audio.paused && !audio.ended && audio.src && audio.src.indexOf('blob:') === 0) {
+      var e = envs[audio.src];
+      if (e) { var i = Math.floor(audio.currentTime * FPS); return i < e.length ? e[i] : 0; }
+      return imite();
+    }
+    try { if (window.speechSynthesis && speechSynthesis.speaking && !speechSynthesis.paused) return imite(); } catch (e) { /* */ }
+    return 0;
   }
   function lecteur() { if (!audio) { audio = new Audio(); audio.preload = 'auto'; } return audio; }
   /* iPhone : le son ne peut partir qu'après un appui ; on « débloque » le lecteur au premier geste */
@@ -84,7 +125,8 @@
         sons[i].then(function (b) {
           if (n !== tour) return;
           var a = lecteur(), ancien = a.src, url = URL.createObjectURL(b);
-          a.src = url; if (ancien && ancien.indexOf('blob:') === 0) URL.revokeObjectURL(ancien);
+          enveloppe(b, url);
+          a.src = url; if (ancien && ancien.indexOf('blob:') === 0) { URL.revokeObjectURL(ancien); delete envs[ancien]; }
           a.onended = function () { suivant(i + 1); }; a.onerror = reste;
           var p = a.play(); if (p && p.catch) p.catch(reste);
         }).catch(reste);
@@ -92,5 +134,5 @@
       suivant(0);
     });
   }
-  window.MGVoix = { mots: {}, parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
+  window.MGVoix = { mots: {}, niveau: niveau, parler: parler, stop: stop, debloquer: debloquer, femme: femme, verifier: verifier, etat: etat, ecouteDispo: function () { return verifier().then(function () { return ecoute; }); } };
 })();
