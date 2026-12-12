@@ -5896,3 +5896,9 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @keyframes bb-pouls-vert { 0%, 100% { box-shadow: 0 0 0 0 rgba(169, 236, 194, .7); } 50% { box-shadow: 0 0 0 8px rgba(169, 236, 194, 0); } }
 .bb-avec-scene .bb-etat { display: none; }
 @media (prefers-reduced-motion: reduce) { .bb-pastille { animation: none; } }
+/* avatar réaliste (Simli) : la vidéo remplace le visage animé gratuit dans la zone du visage (Jean-Luc, 2026-12-12) */
+.bb-avatar-video { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--bb-vb, 50%) + 40px); object-fit: cover; object-position: 50% 30%; opacity: 0; transition: opacity .6s ease; background: transparent; }
+.bb-avatar-audio { display: none; }
+.bb-scene.avatar .bb-avatar-video { opacity: 1; }
+.bb-scene .bb-scene-img { transition: opacity .6s ease; }
+.bb-scene.avatar .bb-scene-img { opacity: 0; }

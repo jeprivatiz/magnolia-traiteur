@@ -503,7 +503,25 @@
       if (location.hash.startsWith('#/depenses-ia')) { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d, dernier); depensesIa.after(); } }
     };
   }
-  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: true })), api(A + '/barbara/sortie-sms').catch(() => ({}))]); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms, IAC.av] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: true })), api(A + '/barbara/sortie-sms').catch(() => ({})), api(A + '/barbara-avatar').catch(() => null)]); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  /* Barbara en vidéo : visage réaliste Simli + voix ElevenLabs (Jean-Luc, 2026-12-12, server/avatar.js). Les clés se mettent dans Railway, jamais ici. */
+  function avatarHtml() {
+    const v = IAC.av; if (!v) return '';
+    const ok = '✅', non = '❌';
+    const visage = !v.simli ? `${non} Pas encore branché : il faut la clé <b>SIMLI_API_KEY</b> dans Railway.`
+      : v.visage === 'pret' ? `${ok} Le visage de Barbara est prêt chez Simli.`
+      : v.visage === 'encours' ? `⏳ Simli fabrique le visage de Barbara (de quelques minutes à une demi-heure). ${esc(v.visageMsg || '')} <button class="btn sm ghost" data-av-maj>Actualiser</button>`
+      : v.visage === 'echec' ? `${non} ${esc(v.visageMsg || 'Simli n’a pas pu fabriquer le visage.')} <button class="btn sm" data-av-visage>Réessayer</button>`
+      : `Clé Simli présente. <button class="btn sm" data-av-visage>🎥 Créer le visage de Barbara chez Simli</button>`;
+    const voix = !v.eleven ? `${non} Pas encore branchée : il faut la clé <b>ELEVENLABS_API_KEY</b> dans Railway. En attendant, c’est la voix ${v.google ? 'Google' : 'du téléphone'}.`
+      : `${ok} Voix ElevenLabs branchée${v.voixNom ? ' : <b>' + esc(v.voixNom) + '</b>' : ''}. <span data-av-voix><button class="btn sm ghost" data-av-voixliste>Choisir la voix</button></span>${v.voixErreur ? `<br><span class="err">${esc(v.voixErreur)}</span>` : ''}`;
+    return `<section class="box iac-av"><h2>🎥 Barbara en vidéo</h2>
+      <p class="muted sm">Avec ces deux services, Barbara vous parle en vidéo : vrai visage, lèvres synchronisées sur une voix naturelle. Sans eux (ou s’ils ne répondent pas), c’est son visage animé habituel.</p>
+      <p><b>Voix (ElevenLabs) :</b> ${voix}</p>
+      <p><b>Visage (Simli) :</b> ${visage}</p>
+      ${v.simli ? `<p><label class="iac-sw"><input type="checkbox" data-av-actif${v.actif ? ' checked' : ''}><i></i><em>${v.actif ? 'Vidéo allumée' : 'Vidéo éteinte'}</em></label></p>` : ''}
+      <p><button class="btn sm ghost" data-av-essai>🔊 Essayer la voix de Barbara</button></p></section>`;
+  }
   function depensesIaHtml(d, flash) {
     const t = d.taux, P = d.periodes;
     const carte = (k, titre, grand) => { const p = P[k]; return `<div class="iac-c${grand ? ' iac-grand' : ''}"><span>${titre}</span><b>${eurCourt(p.total.usd, t)}</b><small>${p.total.n ? `${nbFr(p.total.n)} échange${p.total.n > 1 ? 's' : ''} avec l’IA` : 'aucun échange'}</small></div>`; };
@@ -533,9 +551,32 @@
         <p>Modèle utilisé : <b>${esc(d.modele)}</b> · prix Anthropic : <b>${String(d.prix.in).replace('.', ',')} $</b> le million de jetons lus, <b>${String(d.prix.out).replace('.', ',')} $</b> le million de jetons écrits. Le compteur refait le calcul à chaque réponse avec les vrais nombres de jetons renvoyés par Anthropic.</p>
         <p class="muted sm">Ordre d’idée : une question à Barbara ≈ 2 à 5 centimes ; un devis préparé par l’IA ≈ 5 à 15 centimes ; une facture photographiée ≈ 10 centimes. La voix (Google) n’est pas comptée ici.</p>
         <p class="muted sm">${d.depuis ? 'Comptage commencé le ' + esc(new Date(d.depuis + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })) + '. ' : ''}La facture exacte reste sur console.anthropic.com › Billing (en dollars).</p>
-        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>${acces}`);
+        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>${acces}${avatarHtml()}`);
   }
   depensesIa.after = () => {
+    const avRedessine = () => { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d); depensesIa.after(); } };
+    $('[data-av-visage]')?.addEventListener('click', async e => { e.target.disabled = true; e.target.textContent = 'Envoi de la photo à Simli…'; try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar/visage', { method: 'POST' })) }; toast('Photo envoyée : Simli fabrique le visage.'); } catch (err) { toast(err.message, true); } try { IAC.av = await api(A + '/barbara-avatar'); } catch { /* */ } avRedessine(); });
+    $('[data-av-maj]')?.addEventListener('click', async () => { try { IAC.av = await api(A + '/barbara-avatar'); } catch (err) { toast(err.message, true); } avRedessine(); });
+    $('[data-av-actif]')?.addEventListener('change', async e => { try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar', { method: 'POST', body: { actif: e.target.checked } })) }; toast(e.target.checked ? 'Barbara en vidéo.' : 'Vidéo éteinte : visage animé habituel.'); } catch (err) { toast(err.message, true); } avRedessine(); });
+    $('[data-av-essai]')?.addEventListener('click', async e => {
+      const b = e.target; b.disabled = true; b.textContent = '⏳ …';
+      try {
+        const r = await fetch(A + '/barbara/voix', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: 'Bonjour, je suis Barbara, votre assistante chez Magnolia Traiteur. Que puis-je faire pour vous ?' }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Voix indisponible.');
+        const par = r.headers.get('X-Voix'); const u = URL.createObjectURL(await r.blob()); new Audio(u).play();
+        toast(par === 'eleven' ? 'Voix ElevenLabs.' : par === 'google' ? 'Voix Google (ElevenLabs pas encore branchée ou en erreur).' : 'Voix lue.');
+      } catch (err) { toast(err.message, true); }
+      b.disabled = false; b.textContent = '🔊 Essayer la voix de Barbara';
+    });
+    $('[data-av-voixliste]')?.addEventListener('click', async e => {
+      const zone = e.target.closest('[data-av-voix]'); zone.innerHTML = '⏳ Liste des voix…';
+      try {
+        const d = await api(A + '/barbara-avatar/voix');
+        zone.innerHTML = `<select data-av-choix>${d.voix.map(x => `<option value="${esc(x.id)}" data-nom="${esc(x.nom)}" data-apercu="${esc(x.apercu)}"${x.id === d.choisie ? ' selected' : ''}>${esc(x.nom)}${x.genre ? ' · ' + esc(x.genre === 'female' ? 'femme' : x.genre === 'male' ? 'homme' : x.genre) : ''}${x.accent ? ' · ' + esc(x.accent) : ''}${x.desc ? ' · ' + esc(x.desc) : ''}</option>`).join('')}</select> <button class="btn sm ghost" data-av-ecoute>▶ Écouter</button> <button class="btn sm" data-av-garder>Garder cette voix</button>`;
+        zone.querySelector('[data-av-ecoute]').addEventListener('click', () => { const o = zone.querySelector('select').selectedOptions[0]; if (o?.dataset.apercu) new Audio(o.dataset.apercu).play(); else toast('Pas d’extrait pour cette voix : gardez-la puis « Essayer la voix de Barbara ».'); });
+        zone.querySelector('[data-av-garder]').addEventListener('click', async () => { const o = zone.querySelector('select').selectedOptions[0]; try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar', { method: 'POST', body: { voixId: o.value, voixNom: o.dataset.nom } })) }; toast('Voix de Barbara : ' + o.dataset.nom); avRedessine(); } catch (err) { toast(err.message, true); } });
+      } catch (err) { zone.innerHTML = '<span class="err">' + esc(err.message) + '</span>'; }
+    });
     $('[data-iac-sms]')?.addEventListener('submit', async e => { e.preventDefault(); try { const r = await api(A + '/barbara-sortie-sms', { method: 'POST', body: { tel: e.target.tel.value } }); IAC.sms = { ...(IAC.sms || {}), tel: r.tel }; toast(r.tel ? 'Numéro enregistré.' : 'Ce sera le portable de votre compte.'); } catch (err) { toast(err.message, true); } });
     $$('[data-iac-vite]').forEach(c => c.addEventListener('change', async () => { try { const r = await api(A + '/barbara-vitesse', { method: 'POST', body: { rapide: c.value === '1' } }); IAC.vite = r; toast(r.rapide ? 'Barbara en mode rapide.' : 'Barbara en mode plus réfléchi.'); } catch (err) { toast(err.message, true); } }));
     $$('[data-iac-bb]').forEach(c => c.addEventListener('change', async () => {

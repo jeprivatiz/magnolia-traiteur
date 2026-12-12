@@ -174,6 +174,7 @@
     B.visageSrc = src;
     B.visage = window.MGVisage.monter(p, { src: src, reperes: perso ? null : window.MGVisage.REPERES });
     p.classList.add('bb-avec-scene');
+    if (window.MGAvatar) window.MGAvatar.prechauffer($('.bb-scene', p));
   }
   /* où en est Barbara, toujours visible en bas de sa photo (Jean-Luc, 2026-12-12 : « je ne sais pas si elle sait que je parle,
      ni si elle prépare la réponse ») : à vous de parler / je vous entends / j'écris / elle prépare sa réponse / elle parle */
@@ -222,9 +223,10 @@
     if (B.lu !== aujourdhui()) { B.lu = aujourdhui(); sauver(); }
     try { window.MGVoix && window.MGVoix.debloquer(); } catch (e) { /* iPhone : le son doit partir d'un appui */ }
     redessiner();
+    var sc = $('#bb-pan .bb-scene'); if (sc && window.MGAvatar) window.MGAvatar.prechauffer(sc);
     var ta = $('[data-bb-texte]'); if (ta && !matchMedia('(max-width: 640px)').matches) ta.focus();
   }
-  function fermer() { B.ouvert = false; arreterMicro(); taire(); redessiner(); }
+  function fermer() { B.ouvert = false; arreterMicro(); taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } redessiner(); }
 
   /* ---------- voix ---------- */
   var anim = null;
@@ -233,7 +235,16 @@
     if (!B.voix || !t || !window.MGVoix) { if (puis) puis(); return; }
     B.parle = true; marquerParle(true); guetter();
     var tour = (B.tourVoix = (B.tourVoix || 0) + 1);
-    window.MGVoix.parler(aLOral(t), function () { if (tour !== B.tourVoix) return; B.parle = false; marquerParle(false); finGuet(); if (puis) puis(); });
+    var E = window.MGVoix.etat || {};
+    var fini = function () { if (E.enCours && B.avatarParle) { E.enCours = false; E.finA = Date.now(); } B.avatarParle = false; if (tour !== B.tourVoix) return; B.parle = false; marquerParle(false); finGuet(); if (puis) puis(); };
+    /* voix de Barbara : ElevenLabs si branchée, sinon Google, sinon le téléphone (public/js/voix.js) */
+    var classique = function () { B.avatarParle = false; if (tour === B.tourVoix) window.MGVoix.parler(aLOral(t), fini, { url: API + '/barbara/voix' }); };
+    /* avatar réaliste (Simli) : la voix part dans sa vidéo, lèvres synchronisées ; sinon, comme avant */
+    if (window.MGAvatar && window.MGAvatar.pret()) {
+      try { if (window.MGEcoute) window.MGEcoute.couper(); } catch (e) { /* l'écoute ne doit pas entendre Barbara */ }
+      B.avatarParle = true; E.enCours = true;
+      window.MGAvatar.parler(aLOral(t), fini, classique);
+    } else classique();
   }
   /* couper la parole à Barbara (Jean-Luc, 2026-12-11) : bouton « ✋ », toucher son portrait, ou dire « Barbara » (ordinateur).
      Elle s'arrête, dit « Oui, je vous écoute » et le micro s'ouvre. */
@@ -259,7 +270,7 @@
     } catch (e) { B.guet = null; }
   }
   function finGuet() { var r = B.guet; B.guet = null; if (r) { try { r.abort(); } catch (e) { /* */ } } }
-  function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); finGuet(); }
+  function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } try { window.MGAvatar && window.MGAvatar.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); finGuet(); }
   /* portrait « qui parle » : halo qui bat comme une voix + léger mouvement */
   function marquerParle(on) {
     var els = document.querySelectorAll('.bb-portrait.moyen, .bb-bouton .bb-portrait');
@@ -523,8 +534,8 @@
       if (t.matches('[data-bb-eteindre]')) { taire(); arreterMicro(); return api(API + '/moi/barbara', { method: 'POST', body: { actif: false } }).then(function () { B.eteinte = true; B.ouvert = false; B.session = null; ['#bb-bouton', '#bb-pan', '.bb-bonjour'].forEach(function (s0) { var el = $(s0); if (el) el.remove(); }); setTimeout(function () { location.reload(); }, 300); /* le menu montre « Barbara désactivée » */ }).catch(function (e) { B.msgs.push({ role: 'assistant', texte: e.message, erreur: true }); redessiner(); }); }
       if (t.matches('[data-bb-ec]')) { var ec = (t.dataset.bbEc || '').split('|'); return ecOuvrir(ec[0], ec.slice(1).join('|')); }
       if (t.matches('[data-bb-fermer]')) return fermer();
-      if (t.matches('[data-bb-retour]')) { B.reduit = true; taire(); arreterMicro(); if (location.pathname === '/barbara' && !location.hash) location.hash = '#/'; return redessiner(); }
-      if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); return redessiner(); }
+      if (t.matches('[data-bb-retour]')) { B.reduit = true; taire(); arreterMicro(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } if (location.pathname === '/barbara' && !location.hash) location.hash = '#/'; return redessiner(); }
+      if (t.matches('[data-bb-reduire]')) { B.reduit = true; taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } return redessiner(); }
       if (t.matches('[data-bb-voix]')) { B.voix = !B.voix; if (!B.voix) taire(); sauver(); return redessiner(); }
       if (t.matches('[data-bb-partage-tout]')) return partagerTout(t);
       if (t.matches('[data-bb-partager]')) return partager(+t.dataset.bbPartager, t);

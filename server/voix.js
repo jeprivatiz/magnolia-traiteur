@@ -26,14 +26,14 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
     const R = (await store.get(CLE_REGLAGES)) || {};
     return VOIX.some(v => v.id === R.nom) ? R.nom : (env.TTS_VOIX || PAR_DEFAUT);
   }
-  /* renvoie { mp3 } ou { erreur, detail } */
-  async function synthese(texte, nom) {
+  /* renvoie { mp3 } ou { erreur, detail } ; o.pcm : { pcm } en PCM 16 bits 16 kHz (avatar Simli de Barbara, server/avatar.js) */
+  async function synthese(texte, nom, o = {}) {
     texte = String(texte || '').replace(/\s+/g, ' ').trim().slice(0, 600);
     if (!texte) return { erreur: 'Texte vide.' };
     if (!pro()) return { erreur: 'Voix naturelle non branchée.', code: 404 };
     nom = nom || await voixChoisie();
-    const k = nom + '|' + texte;
-    if (cache.has(k)) return { mp3: cache.get(k) };
+    const k = nom + (o.pcm ? '|pcm|' : '|') + texte;
+    if (cache.has(k)) return o.pcm ? { pcm: cache.get(k) } : { mp3: cache.get(k) };
     const auj = new Date().toISOString().slice(0, 10);
     if (auj !== jour) { jour = auj; lus = 0; }
     if (lus + texte.length > MAX_JOUR) return { erreur: 'Limite du jour atteinte.', code: 429 };
@@ -42,7 +42,7 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
     try {
       r = await fetchFn('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(cle()), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: { text: texte }, voice: { languageCode: 'fr-FR', name: nom }, audioConfig: { audioEncoding: 'MP3', speakingRate: 1.0 } }),
+        body: JSON.stringify({ input: { text: texte }, voice: { languageCode: 'fr-FR', name: nom }, audioConfig: o.pcm ? { audioEncoding: 'LINEAR16', sampleRateHertz: 16000, speakingRate: 1.0 } : { audioEncoding: 'MP3', speakingRate: 1.0 } }),
       });
       d = await r.json().catch(() => ({}));
     } catch (e) { return { erreur: 'Google ne répond pas.', detail: String(e.message || e), code: 502 }; }
@@ -51,9 +51,10 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
       log.error?.('[voix] Google', r.status, detail);
       return { erreur: 'Voix indisponible.', detail, code: 502 };
     }
-    const mp3 = Buffer.from(d.audioContent, 'base64');
+    let mp3 = Buffer.from(d.audioContent, 'base64');
+    if (o.pcm) mp3 = sansEnTeteWav(mp3);
     cache.set(k, mp3); if (cache.size > 400) cache.delete(cache.keys().next().value);
-    return { mp3 };
+    return o.pcm ? { pcm: mp3 } : { mp3 };
   }
   /* écoute mains libres (public/js/ecoute.js) : une phrase en PCM 16 bits 16 kHz → texte écrit par Google Speech-to-Text */
   let jourE = '', secondes = 0;
@@ -79,6 +80,13 @@ function creerVoix({ store, env = process.env, log = console, fetchFn = (...a) =
   /* mots de commande choisis dans le back-office : { suivant: ['top'], valider: [...], annuler: [...], arret: [...] } */
   async function mots() { const R = (await store.get(CLE_REGLAGES)) || {}; return R.mots || {}; }
   return { VOIX, pro, voixChoisie, synthese, transcrire, mots };
+}
+/* LINEAR16 de Google = fichier WAV : on garde seulement les échantillons (morceau « data ») */
+function sansEnTeteWav(b) {
+  if (b.length < 44 || b.toString('ascii', 0, 4) !== 'RIFF') return b;
+  let i = 12;
+  while (i + 8 <= b.length) { const id = b.toString('ascii', i, i + 4), n = b.readUInt32LE(i + 4); if (id === 'data') return b.subarray(i + 8, Math.min(b.length, i + 8 + n)); i += 8 + n + (n % 2); }
+  return b.subarray(44);
 }
 /* mots du métier que Google doit bien reconnaître */
 const MOTS_ECOUTE = ['terminé', 'question suivante', 'c\'est tout', 'valider', 'enregistrer', 'Congel', 'congélateur', 'Local 1', 'Local 2', 'étagère', 'Metro', 'Gourmanding', 'Magnolia', 'carton', 'cartons', 'bouteilles', 'André Diligent', 'champagne', 'plateaux', 'hors taxes'];
@@ -151,4 +159,4 @@ function routes({ app, A, store, wrap, sameSite, json, limiter, log, env = proce
   return V;
 }
 
-module.exports = { creerVoix, routes, expliquer, VOIX };
+module.exports = { creerVoix, routes, expliquer, VOIX, sansEnTeteWav };

@@ -103,19 +103,21 @@
     return out.length ? out : [t];
   }
   var tour = 0;
-  function parler(texte, puis) {
+  /* o.url : autre adresse de voix (Barbara : /api/admin/barbara/voix = ElevenLabs, sinon Google) */
+  function parler(texte, puis, o) {
+    o = o || {};
     var t = String(texte || '').trim(), n = ++tour, fini = false;
     var fin = function () { if (fini) return; fini = true; if (n === tour) { etat.enCours = false; etat.finA = Date.now(); } if (puis) puis(); };
     if (!t) { fin(); return; }
     stop(); etat.enCours = true;
     try { if (window.MGEcoute) window.MGEcoute.couper(); } catch (e) { /* micro coupé avant de parler (iPhone : sinon voix très faible) */ }
     setTimeout(fin, Math.min(60000, 6000 + t.length * 120)); /* filet : la voix ne bloque jamais l'écoute */
-    verifier().then(function (ok) {
+    (o.url ? Promise.resolve(true) : verifier()).then(function (ok) {
       if (n !== tour) return;
       if (!ok) return tel(t, fin);
       /* vitesse (2026-12-11) : la réponse est découpée en phrases ; la 1re est lue pendant que les suivantes se préparent */
       var morceaux = decouper(t), sons = morceaux.map(function (m) {
-        return fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: m }) })
+        return fetch(o.url || '/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ texte: m }) })
           .then(function (r) { if (!r.ok) throw new Error('voix'); return r.blob(); });
       });
       var suivant = function (i) {
