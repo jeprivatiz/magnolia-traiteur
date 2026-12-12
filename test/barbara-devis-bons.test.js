@@ -44,6 +44,14 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, accras', outil('proposer_devis', { ...infos, produits: [{ produitId: pa.produitId }] }));
     const pd = r.propositions[0];
     assert.equal(pd.articles.length, 1, 'seulement le produit demandé'); assert.ok(pd.articles[0].qte >= pa.minimum);
+    /* hors catalogue, ajouté au dernier moment : ligne libre avec ou sans prix */
+    r = await parle('Ajoute une arche de ballons à 120 euros et 2 photophores', outil('proposer_devis', { ...infos, produits: [{ produitId: pa.produitId }], lignesLibres: [{ designation: 'Arche de ballons', prixTTC: 120 }, { designation: 'Photophores', qte: 2 }] }));
+    const lib = r.propositions[0].libres;
+    assert.equal(lib.length, 2); assert.equal(lib[0].puCents, 12000); assert.ok(!lib[0].prixAConfirmer);
+    assert.equal(lib[1].puCents, 0); assert.ok(lib[1].prixAConfirmer); assert.equal(lib[1].qte, 2);
+    assert.match(r.propositions[0].consignes, /Hors catalogue : Arche de ballons/);
+    r = await parle('Seulement une arche', outil('proposer_devis', { ...infos, lignesLibres: [{ designation: 'Arche de ballons' }] }));
+    assert.equal(r.propositions[0].libres.length, 1);
     r = await parle('Et ça', outil('proposer_devis', { ...infos, produits: [{ produitId: 'pas-un-produit' }] }));
     assert.match(retour.erreur, /introuvable/);
     r = await parle('Paul Martin, 06 11 22 33 44, mariage le 12 juin 2027 à Massy, 80 invités, accras', outil('proposer_devis', { ...infos, produits: [{ produitId: pa.produitId }] }));
@@ -96,11 +104,11 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'et alors', saisies: { devisId: 'autre', champs: { 'horaires.depart': '9 h' } } } })).j;
     assert.notEqual(r.dossier.items.find(x => x.cle === 'depart').v, '9 h');
 
-    r = await parle('Livraison à 18 h, départ 16 h 30, 3 rue des Lilas, contact Marcel 06 12 34 56 78, rez-de-chaussée, pas d’allergie', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux', heureLivraison: '18:00', heureDepart: '16h30', adresse: '3 rue des Lilas', contactSurPlace: 'Marcel Durand 06 12 34 56 78', acces: 'Rez-de-chaussée, parking devant', allergies: 'aucune' }));
+    r = await parle('Livraison à 18 h, départ 16 h 30, 3 rue des Lilas, contact Marcel 06 12 34 56 78, rez-de-chaussée, pas d’allergie', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux', heureLivraison: '18:00', heureDepart: '16h30', adresse: '3 rue des Lilas', contactSurPlace: 'Marcel Durand 06 12 34 56 78', acces: 'Rez-de-chaussée, parking devant', allergies: 'aucune', ajouts: [{ designation: 'Glaçons supplémentaires', qte: 2, unite: 'sac' }] }));
     const pb = r.propositions[0];
     assert.equal(pb.type, 'bons'); assert.equal(pb.devisId, id); assert.equal(pb.nonSigne, false);
     assert.equal(pb.champs.livraison, '18 h'); assert.equal(pb.champs.depart, '16 h 30'); assert.equal(pb.champs.date, '2027-06-12');
-    assert.ok(pb.nbProduits >= 1);
+    assert.ok(pb.nbProduits >= 1); assert.deepEqual(pb.ajouts, [{ designation: 'Glaçons supplémentaires', qteDevis: 2, unite: 'sac' }]);
     assert.equal(await app.locals.store.get('prepas/' + id), null, 'rien d’enregistré avant le oui');
 
     /* le oui : ce que fait l'écran (preparerBons) */
@@ -197,6 +205,9 @@ test('Barbara : modifier un devis déjà fait, effacer un devis raté (oui oblig
     assert.deepEqual(retour.nonAjoutes.length, 1); assert.ok(!r.propositions[0].lignes.some(l => l.produit === pv.slug));
     r = await parle('Ajoute ce produit', outil('proposer_modif_devis', { devis: '101', consigne: 'ajoute ' + pv.titre, produits: [{ produitId: pv.id || pv.slug }] }));
     assert.ok(r.propositions[0].lignes.some(l => l.produit === pv.slug) && !retour.nonAjoutes);
+    r = await parle('Ajoute un gâteau de la pâtisserie, sans prix', outil('proposer_modif_devis', { devis: '101', lignesLibres: [{ designation: 'Gâteau de la pâtisserie' }] }));
+    assert.ok(r.propositions[0].lignes.some(l => l.designation === 'Gâteau de la pâtisserie' && l.prixAConfirmer && l.puCents === 0));
+    assert.ok(r.propositions[0].changements.some(c => /prix à confirmer/.test(c.texte)));
     ajout = '';
     r = await parle('Modifie le devis 102', outil('proposer_modif_devis', { devis: '102', consigne: 'mets 20 accras' }));
     assert.ok(retour.verrouille && !(r.propositions || []).length);
