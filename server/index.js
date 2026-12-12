@@ -2353,7 +2353,8 @@ async function createApp(opts = {}) {
   A.get('/stats', wrap(async (req, res) => {
     const catSR = await cat.get(); /* plateaux repas : jamais dans « Devis à relancer » (Jean-Luc, 2026-12-06) */
     const [dem, dv, fa, us, rdv0, reg] = await Promise.all([store.list('demandes'), store.list('devis'), store.list('factures'), store.list('_users'), store.list('rdv'), store.get('site/reglages')]);
-    const demandesTous = dem.map(d => d.data).filter(Boolean), devisTous = dv.map(d => d.data).filter(Boolean), facturesTous = fa.map(d => d.data).filter(Boolean);
+    const archivee = new Set(dem.map(d => d.data).filter(d => d?.archive).map(d => d.id)); /* « 📦 Archiver » : hors du tableau de bord */
+    const demandesTous = dem.map(d => d.data).filter(d => d && !d.archive), devisTous = dv.map(d => d.data).filter(v => v && !archivee.has(v.demandeId)), facturesTous = fa.map(d => d.data).filter(Boolean);
     const nomDe = x => String((typeof x === 'string' ? x : x?.nom) || '').trim();
     /* commercial d'une demande : celui de la fiche, sinon celui de son devis principal (même règle que le Suivi client) */
     const devisDe = id => devisTous.filter(v => v.demandeId === id).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
@@ -2398,7 +2399,7 @@ async function createApp(opts = {}) {
       prochains: demandes.filter(d => d.evenement?.date >= aujourdHui && ['accord', 'reserve'].includes(d.statut)).sort((a, b) => a.evenement.date.localeCompare(b.evenement.date)).slice(0, 6).map(d => { const m = devisDe(d.id).find(x => x.statut === 'accepte'); return { id: d.id, date: d.evenement.date, nom: d.contact?.nom, type: d.evenement.type || '', ville: d.evenement.ville || '', invites: d.evenement.invites, statut: d.statut, montantCents: m ? totaux(m).ttcCents : d.totalEstimeCents || null, commercial: comDem(d) }; }),
       anniversaires: await anniversaires(14),
       rdvJour: rdvDuJour.sort((a, b) => a.heure.localeCompare(b.heure)).map(r => ({ id: r.id, clientId: r.clientId, clientNom: r.clientNom, type: r.type, heure: r.heure, motif: r.motif, lien: r.lien, commerciaux: r.commerciaux })),
-      aRelancer: devis.filter(d => d.statut === 'envoye' && d.envoyeLe && demById.get(d.demandeId)?.statut !== 'discussion' && Date.now() - Date.parse(d.derniereRelance || d.envoyeLe) > 3 * 86400e3 && !require('./sans-relance').devisSansRelance(d, catSR.bySlug)).map(d => ({ id: d.id, numero: d.numero, client: d.clientNom, envoyeLe: d.envoyeLe, jours: Math.floor((Date.now() - Date.parse(d.derniereRelance || d.envoyeLe)) / 86400e3), montantCents: totaux(d).ttcCents, commercial: comDevis(d) })),
+      aRelancer: devis.filter(d => d.statut === 'envoye' && !archivee.has(d.demandeId) && d.envoyeLe && demById.get(d.demandeId)?.statut !== 'discussion' && Date.now() - Date.parse(d.derniereRelance || d.envoyeLe) > 3 * 86400e3 && !require('./sans-relance').devisSansRelance(d, catSR.bySlug)).map(d => ({ id: d.id, numero: d.numero, client: d.clientNom, envoyeLe: d.envoyeLe, jours: Math.floor((Date.now() - Date.parse(d.derniereRelance || d.envoyeLe)) / 86400e3), montantCents: totaux(d).ttcCents, commercial: comDevis(d) })),
     });
   }));
 
@@ -3287,6 +3288,7 @@ ${texteAppel}`;
       if (before?.commentaires) data.commentaires = before.commentaires; /* écrits par le client : jamais effacés par un enregistrement du back-office */
       if (before?.rappels) data.rappels = before.rappels; else delete data.rappels; /* « Rappelez-moi » : changé seulement par le client et par « ✔ Rappelé » */
     }
+    if (coll === 'demandes') { if (before?.archive) data.archive = before.archive; else delete data.archive; } /* « 📦 Archiver » : changé seulement par son bouton */
     if (coll === 'demandes' && before && data.statut && data.statut !== before.statut) data.historique = [...(before.historique || []), { at: new Date().toISOString(), statut: data.statut, par: req.ctx.name || req.ctx.email, ...(data.statut === 'refuse' && data.motifRefus ? { motif: s(data.motifRefus, 120) } : {}) }];
     /* le client change d'avis après son accord (Jean-Luc, 2026-12-08) : « Refusé » avec une raison annule aussi le devis signé ;
        « ↺ Réactiver la fiche » le remet comme avant */
@@ -4246,6 +4248,25 @@ ${texteAppel}`;
       devis: devis.map(d => ({ id: d.id, numero: d.numero, token: d.token, statut: d.statut })),
       messages: l.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(o => ({ kind: o.kind, at: o.at, test: !o.live, equipe: o._equipe, erreur: o.result?.error || '',
         ...(o.kind === 'email' ? { a: o.payload.to?.[0]?.email || '', sujet: o.payload.subject || '', html: o.payload.htmlContent || '', texte: o.payload.textContent || '' } : { a: o.payload.recipient, texte: o.payload.content || '' }) })) });
+  }));
+  /* « 📦 Archiver » les opportunités cochées (Jean-Luc, 2026-12-12) : surtout les essais d'avant la mise en ligne.
+     La fiche est seulement cachée du Suivi client, des compteurs et du tableau de bord : jamais effacée, « ↩ Désarchiver » la remet. */
+  A.post('/actions/archiver-demandes', sameSite, json, wrap(async (req, res) => {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter(x => /^[A-Za-z0-9_-]{1,120}$/.test(x)))].slice(0, 2000);
+    if (!ids.length) return res.status(400).json({ error: 'Aucune fiche cochée.' });
+    const oui = req.body?.archive !== false, qui = req.ctx.name || req.ctx.email || '';
+    let n = 0;
+    for (const id of ids) {
+      const d = await store.get('demandes/' + id);
+      if (!d || !(await voitDoc(req, 'demandes', id))) continue;
+      if (oui === !!d.archive) continue;
+      const suite = { ...d };
+      if (oui) suite.archive = { at: new Date().toISOString(), par: qui }; else delete suite.archive;
+      await store.set('demandes/' + id, suite);
+      n++;
+    }
+    audit(req.ctx, oui ? 'opportunités archivées' : 'opportunités désarchivées', 'demandes', n + ' fiche' + (n > 1 ? 's' : ''));
+    res.json({ ok: true, n });
   }));
   A.post('/actions/prendre-demande/:id', sameSite, wrap(async (req, res) => {
     const d = await store.get('demandes/' + req.params.id);

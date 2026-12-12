@@ -25,8 +25,9 @@ function enRetard(d, ouvert, now, delai = H24) {
 
 async function verifierRetards(store, now = Date.now(), bySlug = new Map()) {
   const [dv, dem] = await Promise.all([store.list('devis'), store.list('demandes')]);
-  const devis = dv.map(x => x.data).filter(d => enRetard(d, d.statut === 'envoye', now, H48) && !SR.devisSansRelance(d, bySlug, now));
-  const demandes = dem.map(x => x.data).filter(d => enRetard(d, d.statut === 'demande', now));
+  const archivee = new Set(dem.map(x => x.data).filter(d => d?.archive).map(d => d.id)); /* fiches archivées : plus d'alerte */
+  const devis = dv.map(x => x.data).filter(d => !archivee.has(d?.demandeId) && enRetard(d, d.statut === 'envoye', now, H48) && !SR.devisSansRelance(d, bySlug, now));
+  const demandes = dem.map(x => x.data).filter(d => !d?.archive && enRetard(d, d.statut === 'demande', now));
   return { devis, demandes };
 }
 
