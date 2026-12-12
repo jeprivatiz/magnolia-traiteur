@@ -123,14 +123,16 @@
   function panneau() {
     if (B.eteinte) return;
     var p = $('#bb-pan');
-    if (!B.ouvert || B.reduit) { if (p) p.hidden = true; bouton(); return; }
-    if (!p) { p = document.createElement('section'); p.id = 'bb-pan'; p.className = 'bb-pan'; p.setAttribute('aria-label', 'Barbara, votre assistante'); document.body.appendChild(p); lier(p); }
+    if (!B.ouvert || B.reduit) { if (p) p.hidden = true; bouton(); return; } /* le visage s'arrête seul quand la fenêtre est cachée */
+    if (!p) { p = document.createElement('section'); p.id = 'bb-pan'; p.className = 'bb-pan'; p.setAttribute('aria-label', 'Barbara, votre assistante'); p.appendChild(document.createElement('div')).className = 'bb-contenu'; document.body.appendChild(p); lier(p); }
     p.hidden = false;
+    var c = $('.bb-contenu', p);
+    scene(p);
     var garde = $('[data-bb-texte]', p), brouillon = garde ? garde.value : '';
     var gm = $('[data-bb-memo]', p); if (gm) B.memo = gm.value;
     var etat = B.conv ? (B.convEtat || 'ecoute') : '';
     var TXT = { ecoute: '🟢 Je vous écoute…', entend: '🎙️ Je vous entends…', ecrit: '✍️ J’écris…', parle: '🔊 Je parle…', pause: '⏸ En pause : touchez le micro pour reprendre', erreur: '⚠️ ' + (B.convMsg || 'Problème de micro') };
-    p.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
+    c.innerHTML = '<header class="bb-tete">' + portrait('moyen' + (B.parle ? ' parle' : '')) + '<div class="bb-qui"><b>Barbara</b><small>Votre assistante</small></div>'
       + '<button type="button" class="bb-ico" data-bb-voix title="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '" aria-label="' + (B.voix ? 'Couper la voix' : 'Remettre la voix') + '">' + (B.voix ? '🔊' : '🔇') + '</button>'
       + '<button type="button" class="bb-ico" data-bb-ec="" title="Barbara écoute un appel" aria-label="Barbara écoute un appel">🎧</button>'
       + '<button type="button" class="bb-ico" data-bb-carnet title="Ce que Barbara sait de moi" aria-label="Ce que Barbara sait de moi">📓</button>'
@@ -141,6 +143,7 @@
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
       + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><button type="button" class="bb-memo-mic' + (B.dicte ? ' on' : '') + '" data-bb-memo-mic>' + (B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter') + '</button><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
+      + '<div class="bb-visage" data-bb-visage title="' + (B.parle ? 'Touchez pour couper la parole' : '') + '"></div>'
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + (B.hist ? histHtml() : bulles()) + '</div>'
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
@@ -151,9 +154,25 @@
       + '<div class="bb-bas"><button type="button" class="bb-retour" data-bb-retour>← Back-office</button><button type="button" class="bb-retour bb-partage" data-bb-partage-tout>📤 Partager</button></div>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
     var fil = $('[data-bb-fil]', p); fil.scrollTop = fil.scrollHeight;
+    if (B.visage) B.visage.regler();
     bouton();
   }
   function redessiner() { panneau(); }
+  /* grand visage animé de Barbara en fond de sa fenêtre (Jean-Luc, 2026-12-12 : « qu'on ait l'impression qu'elle nous parle »,
+     « sa photo doit prendre toute la page ») : public/admin/barbara-visage.js. Sa photo d'origine est animée (bouche, yeux, tête) ;
+     une autre photo choisie dans Mon entreprise › Barbara est montrée en grand, sans animation. */
+  var SCENE = '/admin/barbara/scene.webp';
+  function scene(p) {
+    if (!window.MGVisage) return;
+    var perso = B.photo && B.photo !== DEFAUT, src = perso ? B.photo : SCENE;
+    if (B.visage && B.visageSrc === src) return;
+    if (B.visage) B.visage.detruire();
+    B.visageSrc = src;
+    B.visage = window.MGVisage.monter(p, { src: src, reperes: perso ? null : window.MGVisage.REPERES });
+    p.classList.add('bb-avec-scene');
+  }
+  /* téléphone : quand le clavier sort, le visage se fait plus petit pour laisser la place d'écrire */
+  function tape(p, on) { p.classList.toggle('tape', on); if (B.visage) { B.visage.regler(); setTimeout(function () { if (B.visage) B.visage.regler(); }, 350); } }
 
   /* ---------- ouverture ---------- */
   function ouvrir() {
@@ -448,8 +467,10 @@
     copier();
   }
   function lier(p) {
+    p.addEventListener('focusin', function (e) { if (e.target.matches('[data-bb-texte]') && matchMedia('(max-width: 640px)').matches) tape(p, true); });
+    p.addEventListener('focusout', function (e) { if (e.target.matches('[data-bb-texte]')) tape(p, false); });
     p.addEventListener('click', function (e) {
-      if (B.parle && e.target.closest('.bb-tete .bb-portrait')) return interrompre(false);
+      if (B.parle && e.target.closest('.bb-tete .bb-portrait, [data-bb-visage]')) return interrompre(false);
       var t = e.target.closest('button, a'); if (!t) return;
       if (t.matches('[data-bb-stop]')) return interrompre(false);
       if (t.matches('[data-bb-eteindre]') && !B.confOff) { B.confOff = true; B.msgs.push({ role: 'assistant', texte: 'Touchez encore ⏻ pour m’éteindre. Vous pourrez me rallumer quand vous voulez, en bas du menu (interrupteur « Barbara »).' }); redessiner(); setTimeout(function () { B.confOff = false; redessiner(); }, 8000); return; }
