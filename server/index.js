@@ -1102,6 +1102,7 @@ async function createApp(opts = {}) {
   await require('./coffrets-photos').initFromagesAop(store); // plateau de 5 fromages AOP 58 €, bonbons hors coffrets (2026-12-10)
   await require('./mini-bar-bonbons').initMiniBarBonbons(store); // mini bar à bonbons : petit chariot, 4 photos, 180 € TTC (2026-12-10)
   await require('./mini-bar-bonbons').initMiniBarBonbons90(store); // mini bar à 90 € TTC, achat 60 € TTC, 2 kg de bonbons (2026-12-10)
+  await require('./centres-de-table').initCentresDeTable(store); // centres de table fleuris : 3 tailles 15 / 30 / 50 € TTC, min 5 (2026-12-12)
   await require('./plateau-sushi-assortiment').creerPlateauSushi95(store); // Plateau sushi assortiment 95 pièces, coffrets à partager, 120 € TTC, achat 60 € TTC (2026-12-10)
   await require('./plateau-sushi-assortiment').plateauSushi109(store); // plateau sushi : 85 pièces, photo avec les bouteilles de soja au milieu, 109 € TTC (2026-12-10)
   await require('./plateau-sushi-assortiment').sushis75HorsCoffrets(store); // grand plateau de sushis retiré des plateaux à partager (2026-12-10)
