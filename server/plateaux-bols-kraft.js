@@ -138,3 +138,20 @@ async function sansCoffret(store) {
 }
 module.exports.sansCoffret = sansCoffret;
 module.exports.sansCoffretT = sansCoffretT;
+
+/* Jean-Luc (2026-12-12) : sa photo Gemini du Plateau Montmartre (œufs mimosa et carottes, salade de quinoa-patate douce-
+   pois chiches-avocat-chèvre, comté, mousse au chocolat, pain, couverts en bois) devient la 1re photo de la fiche et
+   remplace la photo provisoire (salade en bol kraft). Une fois. */
+const PHOTO_MONTMARTRE = { src: DOSSIER + 'plateau-montmartre-bol-kraft.webp', alt: 'Plateau Montmartre en bols kraft : œufs mimosa et carottes râpées, salade de quinoa, patate douce, pois chiches, avocat et chèvre frais, comté, mousse au chocolat, pain' };
+async function photoMontmartre(store) {
+  if (await store.get('_migr/photoMontmartre1')) return false;
+  const id = 'plateau-repas-montmartre', p = await store.get('produits/' + id);
+  if (p) {
+    const photos = [{ ...PHOTO_MONTMARTRE }, ...(p.photos || []).filter(x => x && ![PHOTO_MONTMARTRE.src, PHOTOS.salade.src].includes(x.src))];
+    await store.set('produits/' + id, { ...p, photos, updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/photoMontmartre1', { at: new Date().toISOString() });
+  return !!p;
+}
+module.exports.photoMontmartre = photoMontmartre;
+module.exports.PHOTO_MONTMARTRE = PHOTO_MONTMARTRE;
