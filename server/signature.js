@@ -15,6 +15,8 @@ const { coordMagnolia } = require('./compte-client');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MARQUE = '<!--mg-signature-->';
 const PLACE = '<!--signature-->';
+/* MT doré sur fond transparent (Jean-Luc 2026-12-12 : le logo de Mon entreprise a un fond blanc, « pas beau » sur le crème) */
+const LOGO = '/brand/monogramme-or.png';
 
 /* 06 12 34 56 78 (ou +33 6 12 34 56 78 → 06 12 34 56 78) */
 function telFr(t) {
@@ -41,7 +43,7 @@ function blocHtml(qui, { R = {}, siteUrl = '' } = {}) {
     nom ? `<div style="font-size:13px;color:#b08a4f;letter-spacing:.5px">${esc(M.nomM)}</div>` : '',
     tel ? `<div style="font-size:14px;margin-top:2px"><a href="tel:${esc(tel.replace(/\s/g, ''))}" style="color:#1d3b2f;text-decoration:none;font-weight:600">${nom && qui.portable ? '📱' : '📞'} ${esc(tel)}</a></div>` : '',
   ].filter(Boolean).join('');
-  return `${MARQUE}<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 6px;font-family:Jost,Poppins,Helvetica,Arial,sans-serif;line-height:1.45;color:#22312a"><tr><td style="padding:0 0 10px">${lignes}</td></tr><tr><td><a href="${esc(S.url)}" target="_blank" title="${esc(M.nomM)} · ${esc(S.www)}" style="text-decoration:none"><img src="${esc(M.logo)}" alt="${esc(M.nomM)} · ${esc(S.www)}" width="90" style="display:block;width:90px;max-width:90px;height:auto;border:0"></a></td></tr><tr><td style="padding-top:4px"><a href="${esc(S.url)}" target="_blank" style="font-size:12px;color:#1d3b2f;font-weight:600;text-decoration:none">${esc(S.www)}</a></td></tr></table>`;
+  return `${MARQUE}<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 6px;font-family:Jost,Poppins,Helvetica,Arial,sans-serif;line-height:1.45;color:#22312a"><tr><td style="padding:0 0 10px">${lignes}</td></tr><tr><td><a href="${esc(S.url)}" target="_blank" title="${esc(M.nomM)} · ${esc(S.www)}" style="text-decoration:none"><img src="${esc(String(siteUrl || '').replace(/\/$/, '') + LOGO)}" alt="${esc(M.nomM)} · ${esc(S.www)}" width="72" height="61" style="display:block;width:72px;max-width:72px;height:61px;border:0;background:transparent"></a></td></tr><tr><td style="padding-top:4px"><a href="${esc(S.url)}" target="_blank" style="font-size:12px;color:#1d3b2f;font-weight:600;text-decoration:none">${esc(S.www)}</a></td></tr></table>`;
 }
 
 function blocTexte(qui, { R = {}, siteUrl = '' } = {}) {
