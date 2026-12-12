@@ -5902,3 +5902,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-scene.avatar .bb-avatar-video { opacity: 1; }
 .bb-scene .bb-scene-img { transition: opacity .6s ease; }
 .bb-scene.avatar .bb-scene-img { opacity: 0; }
+.gm-copies summary { cursor: pointer; font-weight: 600; } .gm-copies textarea { width: 100%; padding: 8px 10px; border: 1px solid #cfc6b2; border-radius: 8px; background: #fffdf8; font: inherit; margin: 4px 0 8px; }
