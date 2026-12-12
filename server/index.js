@@ -263,6 +263,17 @@ async function createApp(opts = {}) {
     log.log?.('[demarrage] Stock pour tous : droit donné à ' + n + ' compte(s)');
   }
   /* une seule fois (demande de Jean-Luc, 2026-11-24) : le compte nommé « Manager » s'appelle Liam Bernard, partout où ce nom était repris */
+  /* une fois (Jean-Luc, 2026-12-12) : accusé de réception « Standard » plus chaleureux (premier devis, appel de l'équipe) ;
+     remplace le texte court « Merci pour votre demande… revient vers vous rapidement… » des modèles enregistrés dans Gestion des alertes */
+  if (!(await store.get('_migr/accuseStandard1'))) {
+    const cf = await store.get('alertesauto/config'); let n = 0;
+    if (cf && Array.isArray(cf.modeles?.emails)) {
+      const emails = cf.modeles.emails.map(m => m && /revien(t|nent) vers vous rapidement/i.test(String(m.corps || '')) && String(m.corps || '').length < 600 ? (n++, { ...m, corps: GA.ACCUSE_STANDARD }) : m);
+      if (n) await store.set('alertesauto/config', { ...cf, modeles: { ...cf.modeles, emails } });
+    }
+    await store.set('_migr/accuseStandard1', { at: new Date().toISOString(), n });
+    if (n) log.log?.(`[migr] accusé de réception Standard réécrit sur ${n} modèle(s)`);
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
@@ -1631,19 +1642,21 @@ async function createApp(opts = {}) {
   }
   const etatEnvoi = r => r?.error ? { statut: 'erreur', erreur: String(r.error).slice(0, 200) } : r?.skipped ? { statut: 'erreur', erreur: r.skipped } : r?.test ? { statut: 'test' } : { statut: 'envoye' };
   /* envois de la règle : au client (sauf si son devis est déjà parti tout seul) et à l'équipe ; rend les personnes prévenues */
-  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '', equipeSeule = false } = {}) {
+  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '' } = {}) {
     const prevenus = [];
     if (!choix?.regle) return prevenus;
     const R = (await cat.get()).reglages, C = choix.conf, rg = choix.regle;
     const lienDemande = `${SITE}/admin#/demandes/${demande.id}`;
     /* {lienDevis} (Jean-Luc, 2026-12-12) : la page du devis du client s'il est déjà parti, sinon son espace client personnel
        (lien de connexion directe), où le devis apparaîtra ; toujours l'adresse publique du site (SITE_URL) */
-    const dv = demande.devisAuto?.devisId ? await store.get('devis/' + demande.devisAuto.devisId).catch(() => null) : null;
+    const da = (await store.get('demandes/' + demande.id).catch(() => null))?.devisAuto || demande.devisAuto;
+    const dv = da?.devisId ? await store.get('devis/' + da.devisId).catch(() => null) : null;
     const lienDevis = dv?.token && (dv.envois || []).length ? `${SITE}/devis/${dv.token}` : (lien || SITE + '/espace-client');
-    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDevis, lienDemande, R, montantCents: auto?.ttcCents });
+    const devisEnvoye = !!auto?.envoye || !!da?.envoye;
+    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDevis, lienDemande, R, montantCents: auto?.ttcCents, devisEnvoye });
     const ct = demande.contact || {}, at = new Date().toISOString(), base = { at, regle: rg.nom, defaut: !!choix.parDefaut, ref: demande.ref || '', demandeId: demande.id, client: ct.nom || '' };
     const notes = [];
-    if (!auto?.envoye && !equipeSeule) {
+    if (!auto?.envoye) {
       const me = C.modeles.emails.find(m => m.id === rg.client.email), ms = C.modeles.sms.find(m => m.id === rg.client.sms);
       if (me && isEmail(ct.email)) { const m = GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }); const r = await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: demande.id, subject: m.objet, html: m.html, text: m.text, replyTo: R.email }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'email', a: ct.email, modele: me.nom, ...etatEnvoi(r) }); }
       if (ms && ct.tel) { const r = await brevo.sendSms({ to: ct.tel, demandeId: demande.id, content: GA.remplir(ms.texte, v).trim() }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'sms', a: ct.tel, modele: ms.nom, ...etatEnvoi(r) }); }
@@ -1865,7 +1878,7 @@ async function createApp(opts = {}) {
     const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
     const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, demandeId: id, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre réception.</p><p>${esc(GA.DEVIS_A_VENIR)}</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Un membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.</p><p>En attendant, vous pouvez retrouver votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très bientôt,</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
     alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : conseil ? 'demande de CONSEIL (à rappeler)' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}${conseil ? `<p><b>💬 Le client veut être conseillé</b> · page : ${esc(pageC.nom || (pageC.chemin === '/' ? 'Accueil' : pageC.chemin))}${budgetC ? ' · budget : ' + esc(budgetC) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : conseil ? 'de CONSEIL ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */
@@ -4207,7 +4220,7 @@ ${texteAppel}`;
     const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: dd.commercial || '', ...extra }); };
     const origine = demande.conseil ? `💬 Demande de conseil</b> (bouton « Demander un devis »${page ? ', page ' + esc(page) : ''})` : demande.entreprise ? '🏢 Demande ENTREPRISE</b> (page Entreprises)' : /anniversaire/i.test(demande.sujet || '') ? '🎂 Demande ANNIVERSAIRE</b> (page Anniversaire)' : '📥 Demande de devis du site</b>';
     const quoi = demande.conseil ? 'demande de CONSEIL' : demande.entreprise ? 'demande ENTREPRISE' : /anniversaire/i.test(demande.sujet || '') ? 'demande ANNIVERSAIRE' : 'demande de devis';
-    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, { equipeSeule: true, ...(lien ? { lienSms: lien } : {}) }).catch(() => null); /* le client a déjà eu son message à la demande (et son devis par e-mail + SMS) : pas une 2e fois */
+    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, lien ? { lienSms: lien } : {}).catch(() => null);
     /* échec : la demande reste dans Nouvelles opportunités avec ses raisons (celles du devis exact d'abord) ; l'équipe a déjà reçu
        l'alerte « nouvelle demande » : on ne la prévient une 2e fois que si l'IA a vraiment essayé */
     const echec = async raisons => {

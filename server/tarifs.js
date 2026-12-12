@@ -372,7 +372,7 @@ function lettreHtml({ texte = '', R = {}, fournisseur = {}, expediteur = '', sit
   </tr></table></td></tr>
 <tr><td style="padding:22px 34px 6px;font-size:13px;color:#55605a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="line-height:1.5">${dest.length ? dest.map((x, i) => i ? esc(x) : `<b style="color:#22312a">${esc(x)}</b>`).join('<br>') : ''}</td><td valign="top" align="right">${esc(villeM)}, le ${esc(date)}</td></tr></table></td></tr>
 <tr><td style="padding:16px 34px 8px;font-size:15px;line-height:1.6">${corps}
-<p style="margin:18px 0 0"><b>${esc(expediteur || nomM)}</b><br><span style="color:#55605a">${esc(nomM)}${tel ? ' · ' + esc(tel) : ''}</span></p></td></tr>
+<!--signature--></td></tr>
 <tr><td style="padding:16px 34px 26px"><div style="border:1px dashed #b08a4f;border-radius:6px;padding:10px 14px;font-size:13px;color:#55605a;background:#fbf6ea">📎 <b style="color:#22312a">Pièce jointe :</b> grille « Tarifs préférentiels accordés à ${esc(nomM)} » (PDF), à compléter, signer et nous retourner.</div></td></tr>
 </table>
 <p style="font-size:11px;color:#8a8d85;margin:14px 0 0">${esc(nomM)}${adr ? ' · ' + esc(adr) : ''}</p>

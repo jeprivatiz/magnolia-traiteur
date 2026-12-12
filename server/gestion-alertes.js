@@ -22,6 +22,10 @@ const SITUATIONS = { '': 'Peu importe', incomplete: 'Devis à préparer à la ma
 const TYPES = { devis: 'Demande de devis', contact: 'Simple question (formulaire Contact)', tous: 'Les deux' };
 const CANAUX = ['sms', 'email', 'les2'];
 
+/* phrase {devis} de l'accusé de réception (Jean-Luc, 2026-12-12) : le premier devis est en général déjà parti (devis estimatif de l'IA) */
+const DEVIS_ENVOYE = 'Vous avez dû recevoir votre premier devis, établi à partir de ce que vous nous avez indiqué. C’est une base de départ : nous pouvons l’ajuster selon vos envies, votre budget ou le nombre d’invités.';
+const DEVIS_A_VENIR = 'Nous préparons votre premier devis à partir de ce que vous nous avez indiqué. Ce sera une base de départ : nous pourrons l’ajuster selon vos envies, votre budget ou le nombre d’invités.';
+const ACCUSE_STANDARD = 'Bonjour {prenom},\n\nMerci d’avoir pensé à Magnolia Traiteur pour votre réception.\n\n{devis}\n\nUn membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.\n\nEn attendant, vous pouvez retrouver votre demande et votre devis dans votre espace : {lien}\n\nÀ très bientôt,';
 const VARIABLES = [
   ['prenom', 'prénom du client', 'Marie'],
   ['nom', 'Prénom NOM du client', 'Marie DUPONT'],
@@ -36,6 +40,7 @@ const VARIABLES = [
   ['ref', 'numéro de la demande', 'DEM-2026-0142'],
   ['lien', 'lien de l’espace client (suivi de la demande)', 'https://magnoliatraiteur.fr/espace-client'],
   ['lienDevis', 'lien du devis du client (son espace client tant que le devis n’est pas prêt)', 'https://magnoliatraiteur.fr/devis/…'],
+  ['devis', 'phrase sur le premier devis (déjà envoyé ou en préparation)', DEVIS_ENVOYE],
   ['lienDemande', 'lien de la demande dans le back-office (équipe)', 'https://magnoliatraiteur.fr/admin#/demandes/…'],
   ['telMagnolia', 'téléphone de Magnolia', '07 63 66 98 92'],
 ];
@@ -48,7 +53,7 @@ const MODELES_DEFAUT = {
     { id: 'e-anniversaire', nom: 'Anniversaire · accusé de réception', objet: 'Votre anniversaire du {date} : votre demande est bien reçue', corps: `Bonjour {prenom},\n\nMerci pour votre demande pour votre anniversaire du **{date}** ({invites} invités) !\n\nNous préparons votre devis et revenons vers vous très vite. Si vous le souhaitez, nous pouvons aussi vous conseiller sur l’animation, les boissons et le personnel de service.\n\nVotre espace pour suivre la demande : {lien}\n\nÀ très vite,\n${SIGN}` },
     { id: 'e-entreprise', nom: 'Entreprise · accusé de réception', objet: 'Votre événement d’entreprise du {date} : demande bien reçue', corps: `Bonjour {prenom},\n\nMerci pour votre demande pour l’événement du **{date}** ({invites} personnes).\n\nUn membre de notre équipe vous recontacte rapidement avec un devis détaillé : prestations, livraison, personnel et conditions de règlement pour les entreprises.\n\nSuivi de votre demande : {lien}\n\nBien cordialement,\n${SIGN}` },
     { id: 'e-gros', nom: 'Grand événement · accusé de réception', objet: 'Votre événement du {date} : un conseiller vous appelle', corps: `Bonjour {prenom},\n\nMerci pour votre demande pour le **{date}**, pour **{invites} invités** (environ **{montant} TTC**).\n\nPour un événement de cette taille, un conseiller Magnolia vous appelle personnellement pour affiner le menu et l’organisation avec vous.\n\nSuivi de votre demande : {lien}\n\nÀ très vite,\n${SIGN}` },
-    { id: 'e-standard', nom: 'Standard · accusé de réception', objet: 'Magnolia Traiteur : votre demande {ref} est bien reçue', corps: `Bonjour {prenom},\n\nMerci pour votre demande. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.\n\nSuivez votre demande dans votre espace : {lien}\n\nÀ très vite,\n${SIGN}` },
+    { id: 'e-standard', nom: 'Standard · accusé de réception', objet: 'Magnolia Traiteur : votre demande {ref} est bien reçue', corps: ACCUSE_STANDARD },
   ],
   sms: [
     { id: 's-mariage', nom: 'SMS Mariage', texte: 'Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
@@ -188,7 +193,7 @@ function choisir(conf, p, noms) {
 }
 
 /* ---------- textes ---------- */
-function valeurs(demande, { lien = '', lienDevis = '', lienDemande = '', R = {}, montantCents } = {}) {
+function valeurs(demande, { lien = '', lienDevis = '', lienDemande = '', R = {}, montantCents, devisEnvoye = true } = {}) {
   const ct = demande?.contact || {}, e = demande?.evenement || {};
   const nom = String(ct.nom || '').trim();
   const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -196,7 +201,7 @@ function valeurs(demande, { lien = '', lienDevis = '', lienDemande = '', R = {},
   return {
     prenom: nom.split(/\s+/)[0] || '', nom, evenement: String(e.type || '').trim() || 'événement', date: dateFr, invites: +e.invites > 0 ? String(e.invites) : '',
     montant: m > 0 ? eur(m) : '', ville: String(e.ville || ''), telephone: String(ct.tel || ''), email: String(ct.email || ''), societe: String(ct.societe || ''),
-    ref: String(demande?.ref || ''), lien, lienDevis: lienDevis || lien, lienDemande, telMagnolia: String(R.telephone || '07 63 66 98 92'),
+    ref: String(demande?.ref || ''), lien, lienDevis: lienDevis || lien, lienDemande, devis: devisEnvoye ? DEVIS_ENVOYE : DEVIS_A_VENIR, telMagnolia: String(R.telephone || '07 63 66 98 92'),
   };
 }
 /* lien du devis dans un SMS déjà enregistré (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » posé avant la signature
@@ -240,7 +245,7 @@ function emailClient({ modele, v, corpsHtml, site = '' }) {
 <body style="margin:0;padding:0;background:#f6f1e8"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3ddd2">
 <tr><td style="background:#1d3b2f;padding:22px 32px;text-align:center"><img src="${esc(site)}/brand/monogramme-email-clair.png" alt="Magnolia Traiteur" width="56" height="48" style="width:56px;height:48px;margin:0 auto 8px;display:block;border:0"><div style="font:400 28px/1.1 Georgia,'Times New Roman',serif;color:#ffffff">Magnolia</div><div style="font:600 11px/1.6 Arial,Helvetica,sans-serif;color:#d9c49b;letter-spacing:3px">TRAITEUR</div></td></tr>
-<tr><td style="padding:30px 32px 14px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">${corpsHtml(corps)}</td></tr>
+<tr><td style="padding:30px 32px 14px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#1b211e">${corpsHtml(corps)}<!--pied--></td></tr>
 <tr><td style="background:#efe7da;padding:16px 32px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5d6661"><b style="color:#1d3b2f">Magnolia Traiteur</b> · <a href="${esc(site)}/" style="color:#5d6661">www.magnoliatraiteur.fr</a><br>Livraison 7 j/7 sur Paris et toute l’Île-de-France</td></tr>
 </table></td></tr></table></body></html>`;
   return { objet, html, text: corps.replace(/\*\*/g, '') };
@@ -257,4 +262,4 @@ function destinataires(e, annuaire) {
 }
 const cleTel = t => String(t || '').replace(/\D/g, '').slice(-9);
 
-module.exports = { ajouterLienDevis, migrerLienDevis, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
+module.exports = { ajouterLienDevis, migrerLienDevis, ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
