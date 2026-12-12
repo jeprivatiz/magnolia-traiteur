@@ -16,7 +16,7 @@ const { coordMagnolia } = require('./compte-client');
 
 const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui est fourni', 'Ce que vous pouvez faire', 'Ce qui est interdit', 'Bruit et voisinage', 'Nettoyage et poubelles', 'Fin de soirée et départ', 'Caution', 'Contacts le jour J'];
 const CHAMPS = [
-  ['client', 'Prénom et nom du client'], ['date', 'Date de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
+  ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
   ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
   ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
 ];
@@ -33,7 +33,7 @@ const cents = v => { if (v === '' || v == null) return 0; const n = Math.round(N
 const isEmail = s => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(s || '').trim());
 
 /* ---------- les noms : « ** .DEROULE PENICHE DE BERCY » → « Péniche de Bercy » ---------- */
-const MOTS_VIDES = new Set(['le', 'la', 'les', 'de', 'du', 'des', 'd', 'l', 'a', 'au', 'aux', 'et', 'en', 'sur', 'un', 'une']);
+const MOTS_VIDES = new Set(['le', 'la', 'les', 'de', 'du', 'des', 'd', 'l', 'a', 'au', 'aux', 'et', 'en', 'sur', 'un', 'une', 'petite', 'petit', 'grande', 'grand', 'belle', 'beau', 'nouvelle', 'nouveau']);
 function nomDuTitre(titre) {
   return String(titre || '').replace(/^[\s*.·•-]+/, '').replace(/^d[ée]roul[ée]e?s?(?![a-zà-ü])[\s.:-]*/i, '').replace(/^(du|de la|de l'|de l’|des|de)\s+/i, '').replace(/\s+/g, ' ').trim();
 }
@@ -59,12 +59,31 @@ function lieuxPourTitre(titre, lieux = []) {
   return best ? [best.l.slug] : [];
 }
 
+/* pas de titre (collage d'un seul modèle Teamleader) : le lieu est cherché dans le texte. Nom entier présent
+   (« péniche Minuit ») ou tous les mots significatifs d'un nom d'au moins 2 mots (« Léa » + « Hugo ») ; le plus long gagne. */
+function lieuxDansTexte(texte, lieux = []) {
+  const t = ' ' + cleNom(texte) + ' ', mt = new Set(t.split(' ').filter(Boolean));
+  let best = null;
+  for (const l of lieux) for (const n of nomsLieu(l)) {
+    const c = cleNom(n), m = motsCles(n);
+    let score = 0;
+    if (c.length >= 8 && c.includes(' ') && t.includes(' ' + c + ' ')) score = 100 + c.length;
+    else if (m.length >= 2 && m.join('').length >= 6 && m.every(w => mt.has(w))) score = 10 + m.join('').length;
+    if (score && (!best || score > best.score)) best = { l, score };
+  }
+  return best ? best.l : null;
+}
+
+/* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
+const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
+const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || ''));
+
 /* ---------- un modèle ---------- */
 function nettoyerModele(b = {}, avant = {}) {
   const m = { ...avant };
   if (!m.id) m.id = 'der_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x');
   if ('titre' in b) m.titre = ligne(b.titre, 160);
-  if ('texte' in b) m.texte = str(b.texte, 30000);
+  if ('texte' in b) m.texte = balisesTeamleader(str(b.texte, 30000));
   if ('lieux' in b) m.lieux = [...new Set([].concat(b.lieux || []).map(x => ligne(x, 120)).filter(Boolean))].slice(0, 20);
   if ('standard' in b) m.standard = !!b.standard;
   if ('caution' in b) m.cautionCents = cents(b.caution);
@@ -89,6 +108,9 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
   const ev = devis.evenement || {};
   return {
     client: nomPropre(envoi.nomClient || client.nom || '') || '',
+    prenom: String(nomPropre(envoi.nomClient || client.nom || '') || '').split(/\s+/)[0] || '',
+    portable: envoi.tel || client.tel || '',
+    telephone: envoi.telAutre || client.telAutre || '',
     date: dateLongue(envoi.date || ev.date),
     heure_arrivee: envoi.heureArrivee ? heureJolie(envoi.heureArrivee) : '',
     heure_fin: envoi.heureFin ? heureJolie(envoi.heureFin) : '',
@@ -101,8 +123,9 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
   };
 }
 /* {{client}} → valeur ; une variable vide reste visible entre crochets pour qu'on la voie à la relecture */
+const FACULTATIFS = new Set(['telephone']); /* vide = rien (un seul numéro chez beaucoup de clients) */
 function remplir(texte, v = {}) {
-  return String(texte || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (t, k) => { k = k.toLowerCase(); return k in v ? (v[k] || `[${(CHAMPS.find(c => c[0] === k) || [, k])[1]} à compléter]`) : t; });
+  return balisesTeamleader(texte).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (t, k) => { k = k.toLowerCase(); return k in v ? (v[k] || (FACULTATIFS.has(k) ? '' : `[${(CHAMPS.find(c => c[0] === k) || [, k])[1]} à compléter]`)) : t; });
 }
 const resteACompleter = t => [...String(t || '').matchAll(/\[([^\]]+) à compléter\]/g)].map(m => m[1]);
 
@@ -137,9 +160,11 @@ Règles :
 - Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
-  {{client}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
+  {{prenom}}, {{client}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
-- Pas de formule de politesse ni de signature au début ni à la fin.
+- Les balises Teamleader (#CLIENT_NAME…) sont déjà remplacées ; les trous laissés à remplir (« ... », « …. », « XX h ») deviennent la variable qui convient.
+- Garde « Bonjour {{prenom}}, » en première ligne s'il y était, mais pas de signature à la fin.
+- Pas de signature ni de formule de politesse à la fin.
 
 Réponds UNIQUEMENT en JSON : {"texte": "...", "caution": nombre en euros ou null, "heureArrivee": "HH:MM" ou null, "heureFin": "HH:MM" ou null}
 (caution / heures : seulement si le texte donne une valeur habituelle pour ce lieu).
@@ -171,6 +196,8 @@ function lireImport(brut) {
     } catch { /* texte */ }
   }
   const out = []; let cur = null;
+  /* plusieurs modèles Teamleader collés sans ligne « ===== » : chacun commence par « Bonjour #CLIENT… » */
+  if (!/^={3,}/m.test(s) && (s.match(/^\s*Bonjour\s+#CLIENT/gmi) || []).length > 1) return s.split(/^(?=\s*Bonjour\s+#CLIENT)/mi).map(x => ({ titre: 'Déroulé importé', texte: str(x, 30000) })).filter(x => x.texte);
   for (const l of s.split('\n')) {
     const t = /^={3,}\s*(.+?)\s*=*$/.exec(l.trim());
     if (t) { if (cur) out.push(cur); cur = { titre: ligne(t[1], 160), texte: '' }; continue; }
@@ -331,9 +358,13 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     for (const x of L.slice(0, 300)) {
       const deja = tous.find(m => cleNom(m.titreOrigine || m.titre) === cleNom(x.titre));
       if (deja && deja.majPar && deja.majPar !== 'import') { r.gardes++; continue; }
-      const slugs = deja?.lieux?.length ? deja.lieux : lieuxPourTitre(x.titre, lieux);
-      const nom = nomDuTitre(x.titre);
-      const m = nettoyerModele({ titre: deja?.titre || (nom ? nom.charAt(0).toUpperCase() + nom.slice(1).toLowerCase() : x.titre), texte: x.texte, lieux: slugs, standard: deja ? deja.standard : estStandard(x.titre) }, deja || { creeLe: new Date().toISOString(), par: req.ctx.name || '' });
+      x.texte = balisesTeamleader(x.texte);
+      const sansTitre = /^d[ée]roul[ée] import[ée]$/i.test(x.titre);
+      const dansTexte = sansTitre || !lieuxPourTitre(x.titre, lieux).length ? lieuxDansTexte(x.texte.slice(0, 4000), lieux) : null;
+      if (sansTitre && dansTexte) x.titre = dansTexte.nom;
+      const slugs = deja?.lieux?.length ? deja.lieux : lieuxPourTitre(x.titre, lieux).length ? lieuxPourTitre(x.titre, lieux) : dansTexte ? [dansTexte.slug] : [];
+      const nom = sansTitre && !dansTexte ? 'Déroulé à nommer' : nomDuTitre(x.titre);
+      const m = nettoyerModele({ titre: deja?.titre || (dansTexte && sansTitre ? dansTexte.nom : nom && nom === nom.toUpperCase() ? nom.charAt(0).toUpperCase() + nom.slice(1).toLowerCase() : nom || x.titre), texte: x.texte, lieux: slugs, standard: deja ? deja.standard : estStandard(x.titre) }, deja || { creeLe: new Date().toISOString(), par: req.ctx.name || '' });
       Object.assign(m, { titreOrigine: x.titre, source: req.body?.source === 'teamleader' ? 'Teamleader' : 'Import', lot, majLe: new Date().toISOString(), majPar: 'import', texteOrigine: x.texte });
       await store.set('deroules/' + m.id, m);
       deja ? r.majs++ : r.crees++;
@@ -353,7 +384,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const m = await store.get('deroules/' + req.params.id);
     if (!m) return res.status(404).json({ error: 'Déroulé introuvable.' });
     if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée (clé ANTHROPIC_API_KEY dans Railway).' });
-    const texte = str(req.body?.texte, 30000) || m.texteOrigine || m.texte;
+    const texte = balisesTeamleader(str(req.body?.texte, 30000) || m.texteOrigine || m.texte);
     try {
       const j = lireFormat(iaJson(await ia.demander(promptFormat({ ...m, texte }), { effort: 'low', maxTokens: 8000, usage: 'Déroulés (mise en forme)' })));
       if (!j) return res.status(502).json({ error: 'L’IA n’a pas renvoyé de texte : réessayez.' });
@@ -384,7 +415,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const ev = d?.evenement || {};
     const envoi = {
       devisId: d?.id || '', devisNumero: d?.numero || '', clientId: d?.clientId || '', modeleId: m?.id || '', modeleTitre: m?.titre || '',
-      nomClient: nomPropre(client?.nom || '') || '', email: client?.email || '', tel: client?.tel || '',
+      nomClient: nomPropre(client?.nom || '') || '', email: client?.email || '', tel: client?.tel || '', telAutre: client?.telAutre || '',
       date: ev.date || '', heureArrivee: m?.heureArrivee || '', heureFin: m?.heureFin || '', invites: ev.invites || '',
       lieu: lieu?.nom || ev.lieu || '', adresse: lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '',
       cautionCents: m?.cautionCents || 0, commercial: d?.commercial?.nom || req.ctx.name || '', telCommercial: d?.commercial?.tel || '',
@@ -402,7 +433,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
   function nettoyerEnvoi(b = {}) {
     return {
       devisId: ligne(b.devisId, 60), devisNumero: ligne(b.devisNumero, 40), clientId: ligne(b.clientId, 60), modeleId: ligne(b.modeleId, 60), modeleTitre: ligne(b.modeleTitre, 160),
-      nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40),
+      nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
       date: estDate(b.date) ? b.date : '', heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
       lieu: ligne(b.lieu, 160), adresse: ligne(b.adresse, 300), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
       commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), texte: str(b.texte, 40000),
@@ -507,4 +538,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
 /* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
 function express_json_large(json) { return json; }
 
-module.exports = { RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
+module.exports = { lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
