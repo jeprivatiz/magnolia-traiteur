@@ -5805,3 +5805,12 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .ag-isole { scroll-margin-top: 70px; }
 .iac-sms { margin: 10px 0 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .iac-sms label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .9rem; } .iac-sms input { max-width: 14em; }
 .bb-oblig { color: #b3261e; font-weight: 700; font-size: .8em; }
+
+/* barre du bas de Barbara sur téléphone : Back-office + Partager (2026-12-12) */
+.bb-bas { display: none; }
+@media (max-width: 640px) {
+  .bb-bas { display: flex; flex: none; background: #1d3b2f; border-top: 1px solid #e0d5bc; padding-bottom: env(safe-area-inset-bottom); }
+  .bb-bas .bb-retour { flex: 1; width: auto; border-top: 0; padding: 12px 10px; }
+  .bb-bas .bb-partage { border-left: 1px solid rgba(255,255,255,.2); color: #e8c77a; }
+  .bb-tete .bb-ico-partage { display: none; }
+}
