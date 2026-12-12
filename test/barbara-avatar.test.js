@@ -72,3 +72,25 @@ test('Simli refuse la clé : message simple', async () => {
   const j = await V.jeton();
   assert.match(j.erreur, /SIMLI_API_KEY/);
 });
+
+test('portrait : le visage Simli choisi devient le portrait et l’icône de Barbara (une fois par visage)', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-av-'));
+  const store = magasin(); await store.set('site/reglages', { barbara: { photo: '' }, autre: 1 });
+  const env = { SIMLI_API_KEY: 'k', SIMLI_FACE_ID: 'visage-gratuit-1' };
+  const V = creerAvatar({ store, env, log: silence, fetchFn: async () => rep(500, {}), uploadDir: dir });
+  assert.equal((await V.etat()).portraitAJour, false);
+  assert.match((await V.icone(512)).fichier, /barbara-icon-512\.png$/);
+  const img = t => `data:image/${t};base64,` + Buffer.alloc(600, 7).toString('base64');
+  assert.equal((await V.enregistrerPortrait({ portrait: img('jpeg'), icones: { 180: img('png'), 192: img('png') } })).code, 400);
+  const out = await V.enregistrerPortrait({ portrait: img('jpeg'), icones: { 180: img('png'), 192: img('png'), 512: img('png') } });
+  assert.ok(out.ok); assert.match(out.portrait, /^\/media\/barbara\/portrait-visage-gratu.*\.jpg$/);
+  assert.ok(fs.existsSync(path.join(dir, out.portrait.replace('/media/', ''))));
+  const R = await store.get('site/reglages'); assert.equal(R.barbara.photo, out.portrait); assert.equal(R.autre, 1);
+  const e = await V.etat(); assert.equal(e.portraitAJour, true); assert.equal(e.portrait, out.portrait);
+  assert.ok((await V.icone(512)).fichier.startsWith(dir));
+  assert.ok((await V.enregistrerPortrait({ portrait: img('jpeg'), icones: {} })).deja);
+  env.SIMLI_FACE_ID = 'autre-visage'; /* autre visage choisi : on reprend l'icône d'origine jusqu'à la prochaine vidéo */
+  assert.equal((await V.etat()).portraitAJour, false);
+  assert.match((await V.icone(180)).fichier, /barbara-icon-180\.png$/);
+});

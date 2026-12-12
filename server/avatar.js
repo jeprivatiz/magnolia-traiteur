@@ -1,8 +1,8 @@
 'use strict';
 /* Avatar réaliste de Barbara (Jean-Luc, 2026-12-12 : « rendre l'avatar plus humain, que sa voix et ses lèvres s'articulent avec les phrases »).
  * - Voix : ElevenLabs (clé ELEVENLABS_API_KEY dans Railway), voix choisie dans Mon espace ; sinon la voix Google (server/voix.js).
- * - Visage : Simli (clé SIMLI_API_KEY dans Railway) : le visage est fabriqué UNE fois chez Simli à partir de la photo de Barbara
- *   (bouton dans Mon espace), puis chaque séance vidéo reçoit la voix (PCM 16 bits 16 kHz) et renvoie la vidéo aux lèvres synchronisées.
+ * - Visage : Simli (clé SIMLI_API_KEY dans Railway) : un visage gratuit de la bibliothèque Simli (son Face ID dans SIMLI_FACE_ID),
+ *   ou un visage fabriqué chez Simli d'après la photo de Barbara (abonnement Simli, bouton dans Mon espace) ; puis chaque séance vidéo reçoit la voix (PCM 16 bits 16 kHz) et renvoie la vidéo aux lèvres synchronisées.
  * - Rien ne marche ? Le site garde l'animation gratuite (public/admin/barbara-visage.js) et la voix habituelle.
  * Les clés restent sur le serveur : le navigateur reçoit seulement un jeton Simli valable 5 minutes. */
 const fs = require('fs');
@@ -13,7 +13,7 @@ const SIMLI = 'https://api.simli.ai';
 const ELEVEN = 'https://api.elevenlabs.io';
 const PHOTO = path.join(__dirname, '..', 'public', 'admin', 'barbara', 'scene.webp');
 
-function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a) => fetch(...a), voixGoogle = null }) {
+function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a) => fetch(...a), voixGoogle = null, uploadDir = null }) {
   const cleSimli = () => String(env.SIMLI_API_KEY || '').trim();
   const cleEleven = () => String(env.ELEVENLABS_API_KEY || '').trim();
   const reglages = async () => (await store.get(CLE)) || {};
@@ -29,6 +29,7 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
       simli: !!cleSimli(), eleven: !!cleEleven(), google: !!(voixGoogle && voixGoogle.pro()),
       faceId: f ? f.slice(0, 8) + '…' : '', visage: f ? (R.visageStatut || 'pret') : (R.visageStatut || ''), visageMsg: R.visageMsg || '',
       actif: R.actif !== false, voixId: R.voixId || '', voixNom: R.voixNom || '',
+      portrait: R.portraitFace && R.portraitFace === f ? (R.portrait || '') : '', portraitAJour: !f || R.portraitFace === f,
       pret: !!(cleSimli() && f && R.actif !== false && (R.visageStatut || 'pret') === 'pret'),
     };
   }
@@ -146,7 +147,47 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     if ((await reglages()).visageStatut === 'encours') await ecrire({ visageStatut: 'pret', visageMsg: '' });
     return { jeton: d.session_token };
   }
-  return { etat, voixListe, voixChoisie, synthese, creerVisage, suivreVisage, jeton, reglages, ecrire };
+  /* Portrait de Barbara = le visage Simli choisi (Jean-Luc, 2026-12-12 : « on peut changer la photo si c'est gratuit ») :
+     à la première vidéo d'un nouveau visage, le navigateur prend une image de la vidéo et envoie le portrait carré
+     + les icônes de l'appli (180/192/512, même dessin que barbara-icon-*.png). On les range dans les médias et
+     Barbara prend ce portrait partout (bulle, fenêtre, icône de l'écran d'accueil, image des liens partagés). */
+  async function enregistrerPortrait({ portrait, icones } = {}) {
+    const f = await faceId();
+    if (!f) return { erreur: 'Aucun visage Simli choisi.', code: 409 };
+    const R = await reglages();
+    if (R.portraitFace === f && R.portrait) return { ok: true, deja: true, portrait: R.portrait, icones: R.icones || {} };
+    if (!uploadDir) return { erreur: 'Dossier des médias absent.', code: 500 };
+    const lire = (d, type, max) => {
+      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(d || ''));
+      if (!m || (type && m[1] !== type)) return null;
+      const b = Buffer.from(m[2], 'base64');
+      return b.length > 200 && b.length <= max ? { b, ext: m[1] === 'jpeg' ? 'jpg' : m[1] } : null;
+    };
+    const p = lire(portrait, '', 900e3);
+    if (!p) return { erreur: 'Portrait illisible.', code: 400 };
+    const ic = {};
+    for (const n of [180, 192, 512]) { const x = lire(icones?.[n], 'png', 900e3); if (!x) return { erreur: 'Icône ' + n + ' illisible.', code: 400 }; ic[n] = x; }
+    const dos = path.join(uploadDir, 'barbara'); fs.mkdirSync(dos, { recursive: true });
+    const cle = f.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) + '-' + Date.now().toString(36);
+    fs.writeFileSync(path.join(dos, `portrait-${cle}.${p.ext}`), p.b);
+    const urls = {};
+    for (const n of [180, 192, 512]) { fs.writeFileSync(path.join(dos, `icone-${cle}-${n}.png`), ic[n].b); urls[n] = `/media/barbara/icone-${cle}-${n}.png`; }
+    const url = `/media/barbara/portrait-${cle}.${p.ext}`;
+    await ecrire({ portraitFace: f, portrait: url, icones: urls });
+    const S = (await store.get('site/reglages')) || {};
+    await store.set('site/reglages', { ...S, barbara: { ...(S.barbara || {}), photo: url }, updatedAt: new Date().toISOString() });
+    log.info?.('[barbara] portrait mis à jour d’après le visage Simli ' + f.slice(0, 8));
+    return { ok: true, portrait: url, icones: urls };
+  }
+  /* icône de l'appli Barbara (écran d'accueil, manifeste, image des liens) : celle du visage Simli si on l'a, sinon la photo d'origine */
+  async function icone(n) {
+    const R = await reglages(), f = await faceId();
+    const u = f && R.portraitFace === f && R.icones?.[n];
+    if (u && uploadDir) { const fic = path.join(uploadDir, u.replace(/^\/media\//, '')); if (fs.existsSync(fic)) return { fichier: fic, v: path.basename(u, '.png') }; }
+    return { fichier: path.join(__dirname, '..', 'public', `barbara-icon-${n}.png`), v: 'photo' };
+  }
+
+  return { etat, voixListe, voixChoisie, synthese, creerVisage, suivreVisage, jeton, reglages, ecrire, enregistrerPortrait, icone };
 }
 
 function expliquerSimli(d, status) {
@@ -163,8 +204,8 @@ function expliquerEleven(d, status) {
   return 'ElevenLabs : ' + (t || 'erreur ' + status);
 }
 
-function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.env, estProprio, audit, voixGoogle }) {
-  const V = creerAvatar({ store, env, log, voixGoogle });
+function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.env, estProprio, audit, voixGoogle, uploadDir }) {
+  const V = creerAvatar({ store, env, log, voixGoogle, uploadDir });
   const jetons = limiter(60, 60 * 60e3), phrases = limiter(400, 10 * 60e3);
   const proprio = (req, res) => { if (estProprio(req.ctx)) return true; res.status(403).json({ error: 'Réservé au propriétaire.' }); return false; };
   /* pour toute personne qui a Barbara */
@@ -180,6 +221,13 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     const out = await V.synthese(req.body?.texte, req.body?.format === 'pcm' ? 'pcm' : 'mp3');
     if (out.erreur) return res.status(out.code || 400).json({ error: out.erreur });
     res.set('Cache-Control', 'private, max-age=86400').set('X-Voix', out.par || '').type(out.type).send(out.audio);
+  }));
+  A.post('/barbara/avatar/portrait', sameSite, json, wrap(async (req, res) => {
+    if (!jetons(req.ctx.uid || req.ip)) return res.status(429).json({ error: 'Trop d’essais.' });
+    const out = await V.enregistrerPortrait(req.body || {});
+    if (out.erreur) return res.status(out.code || 400).json({ error: out.erreur });
+    if (!out.deja) audit?.(req.ctx, 'Barbara : portrait mis à jour d’après le visage Simli', CLE);
+    res.json(out);
   }));
   /* Mon espace (propriétaire) */
   A.get('/barbara-avatar', wrap(async (req, res) => { if (!proprio(req, res)) return; res.set('Cache-Control', 'no-store').json({ ...(await V.suivreVisage()), voixErreur: (await V.reglages()).voixErreur || '' }); }));

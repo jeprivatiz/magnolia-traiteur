@@ -64,13 +64,16 @@ test('Barbara a sa propre vignette (/barbara : icône, manifeste, aperçu du lie
   const base = 'http://127.0.0.1:' + srv.address().port;
   try {
     const h = await (await fetch(base + '/barbara')).text();
-    assert.match(h, /apple-touch-icon" sizes="180x180" href="\/barbara-icon-180.png"/);
-    assert.match(h, /og:image" content="[^"]+\/barbara-icon-512.png"/);
+    assert.match(h, /apple-touch-icon" sizes="180x180" href="\/barbara\/icone-180.png\?v=photo"/);
+    assert.match(h, /og:image" content="[^"]+\/barbara\/icone-512.png\?v=photo"/);
     assert.doesNotMatch(h, /admin-icon-180/);
     assert.match(h, /\/admin\/barbara.js/);
     const m = await (await fetch(base + '/barbara/manifest.webmanifest')).json();
     assert.equal(m.short_name, 'Barbara');
     assert.equal((await fetch(base + '/barbara-icon-180.png')).status, 200);
+    assert.match(m.icons[2].src, /^\/barbara\/icone-512.png/);
+    const ic = await fetch(base + '/barbara/icone-180.png');
+    assert.equal(ic.status, 200); assert.match(ic.headers.get('content-type'), /png/);
   } finally { srv.close(); }
 });
 

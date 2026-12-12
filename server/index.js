@@ -6887,7 +6887,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   SL.routes({ app, A, store, wrap, sameSite, json, audit, brevo, SITE, setCookie, adminHtml: () => adminHtml(), nomPropre });
   const voixGoogle = require('./voix').routes({ app, A, store, wrap, sameSite, json, limiter, log, env, peutAdmin: req => !!(req.ctx.droits?.admin || req.ctx.role === 'manager') });
   /* avatar réaliste de Barbara : visage Simli + voix ElevenLabs (Jean-Luc, 2026-12-12), server/avatar.js */
-  require('./avatar').routes({ A, store, wrap, sameSite, json, limiter, log, env, estProprio: ctx => CONSO.estProprio(ctx, env), audit, voixGoogle });
+  const AVATAR = require('./avatar').routes({ A, store, wrap, sameSite, json, limiter, log, env, estProprio: ctx => CONSO.estProprio(ctx, env), audit, voixGoogle, uploadDir });
   require('./stocks').routes(A, { store, cat, ia, IAjson: IA.json, wrap, sameSite, json, audit, log, aujourdhui, plateauxMetro: () => metroListe(), kits: () => kitsListe(), peutStock: peut('stock'), photosEnLigne: (!opts.noTimers && env.JP_NO_TIMERS !== '1') || opts.photosEnLigne ? require('./photos-fournisseurs').creer({ ...require('./stocks'), ...(opts.photosEnLigne || {}) }) : null, alerter: alerterEquipe, brevo, apresSortieBarbara,
     plateauxRepas: async () => (await cat.get()).produits.filter(p => SPL.estPlateau(p) && SPL.normStock(p.stock) != null).map(p => ({ slug: p.slug, nom: titreTexte(p.titre || ''), stock: SPL.normStock(p.stock) })) });
   /* ---------- Plateaux des cocktails et buffets (Jean-Luc, 2026-12-03) : server/plateaux-metro.js ----------
@@ -7787,13 +7787,21 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
   const adminHtml = () => fs.readFileSync(path.join(PUBLIC, 'admin', 'index.html'), 'utf8').replace(/__V__/g, views.V);
   /* Barbara en application (Jean-Luc, 2026-12-11) : sa propre vignette (sa photo) sur l'écran d'accueil et dans les liens envoyés ;
      c'est le back-office, Barbara s'ouvre toute seule en grand */
-  app.get('/barbara/manifest.webmanifest', (req, res) => res.set('Cache-Control', 'no-store').type('application/manifest+json').send(JSON.stringify({ name: 'Barbara · Magnolia', short_name: 'Barbara', start_url: '/barbara', scope: '/', display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: [180, 192, 512].map(n => ({ src: `/barbara-icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) })));
-  app.get('/barbara', (req, res) => {
+  /* icônes : celles du visage Simli quand Barbara a pris ce visage (server/avatar.js), sinon barbara-icon-*.png */
+  const iconeBarbara = async n => { try { return await AVATAR.icone(n); } catch (e) { return { fichier: path.join(PUBLIC, `barbara-icon-${n}.png`), v: 'photo' }; } };
+  const icUrl = async n => `/barbara/icone-${n}.png?v=${encodeURIComponent((await iconeBarbara(n)).v)}`;
+  app.get('/barbara/icone-:n.png', wrap(async (req, res) => {
+    const n = [180, 192, 512].includes(+req.params.n) ? +req.params.n : 512;
+    res.set('Cache-Control', 'public, max-age=300').sendFile((await iconeBarbara(n)).fichier);
+  }));
+  app.get('/barbara/manifest.webmanifest', wrap(async (req, res) => res.set('Cache-Control', 'no-store').type('application/manifest+json').send(JSON.stringify({ name: 'Barbara · Magnolia', short_name: 'Barbara', start_url: '/barbara', scope: '/', display: 'standalone', background_color: '#f6f1e6', theme_color: '#1f3b2d', lang: 'fr', icons: await Promise.all([180, 192, 512].map(async n => ({ src: await icUrl(n), sizes: `${n}x${n}`, type: 'image/png' }))) }))));
+  app.get('/barbara', wrap(async (req, res) => {
     const site = (env.SITE_URL || (req.protocol + '://' + req.get('host'))).replace(/\/$/, '');
+    const [i180, i192, i512] = await Promise.all([icUrl(180), icUrl(192), icUrl(512)]);
     res.set('Cache-Control', 'no-store').type('html').send(adminHtml().replace(/<!--icone-->[\s\S]*?<!--\/icone-->/, '')
       .replace(/<title>[^<]*<\/title>/, '<title>Barbara · Magnolia Traiteur</title>')
-      .replace('</head>', `<link rel="manifest" href="/barbara/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/barbara-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/barbara-icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Barbara"><meta name="theme-color" content="#1f3b2d"><meta property="og:title" content="Barbara · votre assistante Magnolia"><meta property="og:description" content="Votre assistante du back-office Magnolia Traiteur."><meta property="og:image" content="${site}/barbara-icon-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta name="twitter:card" content="summary"></head>`));
-  });
+      .replace('</head>', `<link rel="manifest" href="/barbara/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="${i180}"><link rel="icon" type="image/png" sizes="192x192" href="${i192}"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Barbara"><meta name="theme-color" content="#1f3b2d"><meta property="og:title" content="Barbara · votre assistante Magnolia"><meta property="og:description" content="Votre assistante du back-office Magnolia Traiteur."><meta property="og:image" content="${site}${i512}"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta name="twitter:card" content="summary"></head>`));
+  }));
   app.get(['/admin', '/connexion'], (req, res) => res.set('Cache-Control', 'no-store').type('html').send(adminHtml()));
 
   /* ---------- pages du site ---------- */
