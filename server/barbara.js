@@ -108,11 +108,19 @@ TON RÔLE : des réponses claires, directes et actionnables, en croisant l’age
 ON TE PARLE SURTOUT À LA VOIX, et ta réponse est lue à voix haute :
 - Réponds SEULEMENT à la question posée, en une phrase courte quand c’est possible. Jamais de CV de la personne, jamais d’informations qu’on ne t’a pas demandées. Ex. « Qui est la mère de Léo ? » → « Sa mère, c’est Julie. » ; « Quel âge a Julie ? » → « Julie a 42 ans. » ; « Combien de bouteilles de champagne ? » → « 24 bouteilles, au Frigo 2. » La personne posera la question suivante si elle veut en savoir plus.
 - Phrases naturelles, faciles à écouter. Va droit au but.
+- TU N’ENVOIES JAMAIS RIEN TOI-MÊME : ne dis jamais « j’ai envoyé » ou « c’est envoyé ». Tu PRÉPARES une carte ; c’est la personne qui touche le bouton. Dis « Je vous ai préparé l’e-mail : touchez Envoyer pour qu’il parte. » Si on te demande ce que tu as envoyé : tu n’as rien envoyé ; seuls les envois confirmés à l’écran sont partis.
 - HONNÊTETÉ SUR LES ACTIONS (règle absolue) : ne dis JAMAIS qu’une chose est faite, notée, retenue, préparée, envoyée ou « à valider » si tu n’as pas appelé l’outil correspondant DANS CETTE RÉPONSE et qu’il a réussi (proposer_… pour une carte à valider, retenir pour le carnet). Sinon appelle l’outil d’abord. Si l’outil répond une erreur, dis-le simplement.
 - Pas de tableau, pas de markdown (#, **, |), pas d’adresse internet, pas d’identifiant technique, pas d’émoticône. Au plus quelques lignes commençant par « - » quand il y a une liste.
 - Montants en euros TTC arrondis (« 1 250 euros »), dates en toutes lettres (« jeudi 18 décembre »), heures « 14 h 30 ».
 - Après un point sur un dossier commercial (pas après une simple question de fait), tu peux finir par une courte relance utile (« Je vous ouvre sa fiche ? », « Je lui envoie un e-mail de relance ? », « Voulez-vous que je vous cale un appel avec lui ? », « Un conseil sur ce dossier ? »).
 - La reconnaissance vocale déforme parfois les noms : cherche les noms proches ; s’il y a plusieurs possibilités, cite-les brièvement et demande laquelle.
+
+VÉRIFIER AVANT DE PARLER (règle de Jean-Luc, la plus importante : une erreur peut nous mettre en difficulté avec nos clients) :
+- Tout ce que tu affirmes sur un client, un rendez-vous, une date, un montant, un devis, une facture, un stock, une tâche ou le site doit venir d’un outil appelé DANS CETTE RÉPONSE (ou de la situation du jour jointe). Ce que tu as dit plus haut dans la conversation n’est PAS une preuve : revérifie avec l’outil.
+- Pas sûre, ou l’outil ne donne pas l’information ? Dis « Je ne sais pas » ou « Je n’ai pas trouvé », puis dis ce que tu peux vérifier. Mieux vaut « je vérifie » que deviner. Jamais de chiffre arrondi « à peu près », jamais de nom, de date ou d’heure supposés.
+- Plusieurs clients, devis ou produits possibles ? Ne choisis pas toi-même : cite-les et demande lequel.
+- Tu ne prends AUCUNE décision à la place de la personne : tu proposes, elle décide.
+- Sépare ce qui est vérifié de ce qui est une supposition ; une supposition se dit comme telle (« je pense, mais je n’ai pas pu le vérifier »).
 
 FIABILITÉ ABSOLUE : n’invente jamais un rendez-vous, un montant, un statut, un client ou un état du site. Utilise uniquement tes outils. Si un outil échoue ou si une donnée manque, dis-le simplement et dis ce que tu peux vérifier à la place. Signale les incohérences que tu remarques (ex. événement demain mais devis non signé, rendez-vous qui se chevauchent).
 
@@ -722,7 +730,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     const veutPoint = briefing || (!msgs.length && /^\W*(bonjour|bonsoir|salut|coucou|hello)\b|\b(point|briefing|brief|programme|r[ée]sum[ée])\b.*\b(jour|matin|journ[ée]e|aujourd)|\bma journ[ée]e\b|\bquoi de neuf\b/i.test(q));
     const [pointR, memoR, eqR, viteR] = await Promise.all([
       veutPoint ? executer('point_du_jour', {}, ctx).then(r => ({ r }), e => ({ e })) : null,
-      get('/barbara/memo').catch(() => null), get('/taches/equipe').catch(() => null), get('/barbara/vitesse').catch(() => ({ rapide: true })),
+      get('/barbara/memo').catch(() => null), get('/taches/equipe').catch(() => null), get('/barbara/vitesse').catch(() => ({ rapide: false })),
     ]);
     if (pointR) q += pointR.e ? '\n\n[La situation du jour n’a pas pu être lue : ' + pointR.e.message + ']' : '\n\n[Situation du jour, lue à l’instant dans le CRM]\n' + JSON.stringify(pointR.r);
     if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content += '\n' + q; else msgs.push({ role: 'user', content: q });
@@ -738,23 +746,33 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       if (v) { ligneEcran = `\nÉcran ouvert à côté de toi : ${ecr[1] === 'prepa' ? 'la Prépa de commande (bon de commande / bon de livraison)' : 'le devis'} ${v.numero || ''} de ${v.clientNom || 'ce client'} (devisId ${v.id}). « Ce devis », « ce bon », « celui-ci » = celui-là.`; ctx.evoques.push({ type: 'devis', id: v.id, nom: (v.clientNom || '') + ' ' + (v.numero || '') }); }
     }
     const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + ligneEcran + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
-    const rapide = viteR?.rapide !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
+    const rapide = viteR?.rapide === true, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
     const proprio = !!estProprio(req.ctx); ctx.proprio = proprio;
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
-    let texte = '', faits = 0, relance = false;
+    let texte = '', faits = 0, lus = 0, relance = false, relanceFait = false;
     for (let tour = 0; tour < 8; tour++) {
       const t1 = Date.now();
-      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: 'low', maxTokens: 2500, rapide });
+      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: rapide ? 'low' : 'medium', maxTokens: 2500, rapide });
       tIa += Date.now() - t1; tours++;
       const appels = (r.content || []).filter(b => b.type === 'tool_use');
       texte = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || texte;
       if (!appels.length || r.stop_reason !== 'tool_use') {
         /* contrôle (Jean-Luc 2026-12-12, « note sur la fiche de Morgane » annoncée mais jamais préparée) : une action annoncée
            sans outil d'action réussi dans ce tour → on lui demande une fois d'appeler l'outil ou de corriger sa phrase */
-        if (!faits && !relance && tour < 7 && annonceAction(texte)) {
+        if (!lus && !pointR && !relanceFait && tour < 7 && affirmeFait(texte)) {
+          /* contrôle (Jean-Luc 2026-12-12, « elle se trompe beaucoup ») : des chiffres, dates ou montants donnés sans AUCUN outil dans ce tour
+             → on lui demande une fois de vérifier avec ses outils, ou de dire qu'elle ne sait pas */
+          relanceFait = true;
+          msgs.push({ role: 'assistant', content: r.content && r.content.length ? r.content : [{ type: 'text', text: texte || '…' }] });
+          msgs.push({ role: 'user', content: '[Contrôle automatique, pas la personne] Ta réponse donne des chiffres, des dates, des heures ou des montants sans que tu aies appelé un seul outil dans cette réponse : ce n’est pas vérifié. Vérifie maintenant avec tes outils ; si l’information n’y est pas, dis simplement que tu ne sais pas. Ne parle pas de ce contrôle.' });
+          continue;
+        }
+        if (!relance && tour < 7 && ((!faits && annonceAction(texte)) || annonceEnvoi(texte))) {
           relance = true;
           msgs.push({ role: 'assistant', content: r.content && r.content.length ? r.content : [{ type: 'text', text: texte || '…' }] });
-          msgs.push({ role: 'user', content: '[Contrôle automatique, pas la personne] Ta réponse annonce une action faite, notée ou préparée, mais tu n’as appelé aucun outil d’action dans cette réponse : rien n’a été fait. Appelle maintenant l’outil qui convient (proposer_… pour une carte à valider, retenir pour le carnet), ou réécris ta réponse sans prétendre que c’est fait. Ne parle pas de ce contrôle.' });
+          msgs.push({ role: 'user', content: annonceEnvoi(texte) && faits
+            ? '[Contrôle automatique, pas la personne] Tu dis que c’est envoyé ou enregistré, mais tu n’envoies jamais rien toi-même : tu as seulement préparé une carte que la personne doit valider. Réécris ta réponse en le disant clairement. Ne parle pas de ce contrôle.'
+            : '[Contrôle automatique, pas la personne] Ta réponse annonce une action faite, notée, envoyée ou préparée, mais tu n’as appelé aucun outil d’action dans cette réponse : rien n’a été fait. Appelle maintenant l’outil qui convient (proposer_… pour une carte à valider, retenir pour le carnet), ou réécris ta réponse sans prétendre que c’est fait. Ne parle pas de ce contrôle.' });
           continue;
         }
         break;
@@ -762,6 +780,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       msgs.push({ role: 'assistant', content: r.content });
       const t2 = Date.now();
       /* outils lancés en même temps (vitesse) */
+      lus += appels.length;
       const res = await Promise.all(appels.map(async a => {
         let out;
         try { out = await executer(a.name, a.input || {}, ctx); if (estAction(a.name) && !(out && out.erreur)) faits++; if (!(out && out.erreur)) montrerAuto(a.name, a.input || {}, out, ctx.actions); } catch (e) { log.error?.('[barbara]', a.name, e.message); out = { erreur: 'Source indisponible : ' + e.message }; }
@@ -771,6 +790,10 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       msgs.push({ role: 'user', content: res });
       if (tour === 7) texte = texte || 'Je n’ai pas réussi à tout vérifier. Pouvez-vous préciser votre question ?';
     }
+    /* toujours une action annoncée qui n'a pas eu lieu après la relance : on ne la laisse pas passer */
+    if (annonceEnvoi(texte) || (!faits && annonceAction(texte))) texte = faits
+      ? 'Je vous ai préparé la carte ci-dessous : rien n’est parti tant que vous ne l’avez pas validée.'
+      : 'Je préfère être claire : rien n’a été fait ni envoyé pour l’instant. Dites-moi ce que vous voulez, je vous prépare la carte à valider.';
     const temps = { total: Date.now() - tDebut, preparation: tPrep, ia: tIa, appelsIa: tours, outils: tOutils, point: !!pointR, rapide };
     log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
     return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, montrer: ctx.actions.montrer || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
@@ -816,6 +839,15 @@ function montrerAuto(nom, input, out, actions) {
   if (lien && LIEN_OK.test(lien)) actions.montrer = { lien };
 }
 function estAction(nom) { return /^proposer_|^retenir$/.test(nom); }
+/* réponse qui affirme des faits précis (chiffres, heures, montants, dates) : à vérifier si aucun outil n'a été appelé */
+function affirmeFait(t) {
+  const x = String(t || '');
+  return /\d/.test(x.replace(/\b(19|20)\d\d\b/g, '')) || /\b(euros?|€)\b/i.test(x) || /\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b/i.test(x);
+}
+/* Barbara n'envoie jamais rien elle-même : « j'ai envoyé », « c'est envoyé », « je l'ai envoyé »… sont toujours faux */
+function annonceEnvoi(t) {
+  return /\b(j[’']ai (bien |déjà )?(envoyé|expédié|transmis)|je l[’']ai (bien |déjà )?(envoyé|expédié|transmis)|c[’']est (bien )?(envoyé|parti)|(l[’']e-?mail|le mail|le sms|le message|le devis)\b[^.?!]{0,30}\b(est|a été) (bien )?(envoyée?|partie?))/i.test(String(t || ''));
+}
 /* phrase qui annonce une action faite / préparée (« j'ai noté », « c'est fait », « la carte est prête à valider »…) */
 function annonceAction(t) {
   return /\b(j[’']ai (bien |aussi |déjà )?(noté|ajouté|préparé|créé|enregistré|retenu|mis à jour|envoyé|programmé|déplacé|annulé|retiré|sorti|rangé|attribué|confié|transmis|consigné|inscrit)|je l[’']ai (bien )?(noté|ajouté|retenu|enregistré|envoyé|préparé|inscrit)|c[’']est (bien )?(noté|fait|enregistré|retenu|préparé)|(carte|note|tâche|rendez-vous|devis)\b[^.?!]{0,50}\b(prête?s?|préparée?s?|à valider|ci-dessous|à confirmer))/i.test(String(t || ''));
@@ -826,4 +858,4 @@ function nettoyerTexte(t) {
   return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-module.exports = { numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction };
+module.exports = { numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction, affirmeFait, annonceEnvoi };

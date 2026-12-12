@@ -124,7 +124,7 @@ test('Le propriétaire coupé par erreur se rallume lui-même', async () => {
   } finally { srv.close(); }
 });
 
-test('Vitesse de Barbara : rapide par défaut, réglable par le propriétaire seulement', async () => {
+test('Vitesse de Barbara : fiable par défaut, réglable par le propriétaire seulement', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
   const { createApp } = require('../server/index');
   const vus = [];
@@ -139,9 +139,9 @@ test('Vitesse de Barbara : rapide par défaut, réglable par le propriétaire se
     const h = [{ role: 'user', texte: 'bonjour' }, { role: 'assistant', texte: 'Bonjour.' }];
     const r1 = await call('/api/admin/barbara', { method: 'POST', body: { message: 'ça va ?', historique: h } });
     assert.equal(r1.status, 200); assert.equal(typeof r1.j.ms, 'number');
-    assert.equal(vus.at(-1), true);
-    assert.equal((await call('/api/admin/barbara-vitesse', { method: 'POST', body: { rapide: false } })).status, 200);
-    await call('/api/admin/barbara', { method: 'POST', body: { message: 'ça va ?', historique: h } });
     assert.equal(vus.at(-1), false);
+    assert.equal((await call('/api/admin/barbara-vitesse', { method: 'POST', body: { rapide: true } })).status, 200);
+    await call('/api/admin/barbara', { method: 'POST', body: { message: 'ça va ?', historique: h } });
+    assert.equal(vus.at(-1), true);
   } finally { srv.close(); }
 });

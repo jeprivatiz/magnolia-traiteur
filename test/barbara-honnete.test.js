@@ -5,13 +5,19 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { annonceAction } = require('../server/barbara');
+const { annonceAction, annonceEnvoi, affirmeFait } = require('../server/barbara');
 
 test('annonceAction reconnaît une action annoncée', () => {
   assert.ok(annonceAction('J’ai préparé une note sur la fiche de Julie, à valider ci-dessous.'));
   assert.ok(annonceAction('C’est noté dans votre carnet.'));
   assert.ok(!annonceAction('Vous avez 3 rendez-vous demain.'));
   assert.ok(!annonceAction('Voulez-vous que je prépare la note ?'));
+  assert.ok(annonceEnvoi('J’ai envoyé le mail à Julie.'));
+  assert.ok(annonceEnvoi('Le mail est bien parti.'));
+  assert.ok(!annonceEnvoi('Je vous ai préparé l’e-mail : touchez Envoyer.'));
+  assert.ok(affirmeFait('Vous avez 3 rendez-vous.'));
+  assert.ok(affirmeFait('Son devis fait mille euros.'));
+  assert.ok(!affirmeFait('Je ne sais pas, je vérifie.'));
 });
 
 test('Barbara : action annoncée sans outil → contrôle, elle appelle l’outil ou se corrige', async () => {
@@ -55,5 +61,22 @@ test('Barbara : action annoncée sans outil → contrôle, elle appelle l’outi
     scenario = () => { n++; return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Vous avez deux rendez-vous demain.' }] }; };
     await api('/api/admin/barbara', { method: 'POST', body: { message: 'Mes rendez-vous ?', historique: H } });
     assert.equal(n, 1);
+    /* 4) « j'ai envoyé le mail » sans rien : relance, et si elle insiste, phrase honnête à la place */
+    n = 0;
+    scenario = () => { n++; return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'J’ai envoyé le mail à Julie.' }] }; };
+    r = await api('/api/admin/barbara', { method: 'POST', body: { message: 'Relance Julie', historique: H } });
+    assert.equal(n, 2);
+    assert.match(r.j.texte, /rien n’a été fait ni envoyé/);
+    /* 5) chiffres donnés sans aucun outil : relance pour vérifier ; elle vérifie avec un outil puis répond */
+    n = 0; const outils = [];
+    scenario = msgs => {
+      n++;
+      if (n === 1) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Vous avez 4 devis à relancer.' }] };
+      if (n === 2) { outils.push(msgs[msgs.length - 1].content); return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'v1', name: 'point_du_jour', input: {} }] }; }
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je n’ai trouvé aucun devis à relancer.' }] };
+    };
+    r = await api('/api/admin/barbara', { method: 'POST', body: { message: 'Combien de devis à relancer ?', historique: H } });
+    assert.equal(n, 3); assert.match(outils[0], /pas vérifié/);
+    assert.match(r.j.texte, /aucun devis/);
   } finally { srv.close(); }
 });

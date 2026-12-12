@@ -2452,7 +2452,8 @@ async function createApp(opts = {}) {
     audit(req.ctx, 'Barbara ' + (actif ? 'rallumée' : 'éteinte') + ' par la personne', '_users/' + req.ctx.uid);
     res.json({ ok: true, actif });
   }));
-  /* vitesse de Barbara (réglage de Jean-Luc dans Mon espace) : rapide = Sonnet 5.5 sans réflexion (par défaut), réfléchie = Opus 5.5 */
+  /* vitesse de Barbara (réglage de Jean-Luc dans Mon espace) : FIABLE par défaut = Opus 5.5 qui réfléchit (Jean-Luc 2026-12-12 : « elle se trompe beaucoup »,
+     la justesse passe avant la vitesse) ; rapide = Sonnet 5.5 sans réflexion, seulement si on le choisit (clé rapide2 : l'ancien choix rapide est oublié) */
   /* sortie du stock demandée à Barbara par quelqu'un d'autre que le propriétaire → SMS au propriétaire (Jean-Luc 2026-12-11).
      Numéro réglable dans Mon espace (_barbaraReglages.smsSortie), sinon le portable de son compte. Jamais dans le code (dépôt public). */
   async function portableProprio() {
@@ -2480,11 +2481,11 @@ async function createApp(opts = {}) {
     audit(req.ctx, 'Barbara : portable prévenu des sorties de stock', '_barbaraReglages');
     res.json({ ok: true, tel });
   }));
-  A.get('/barbara/vitesse', wrap(async (req, res) => res.json({ rapide: ((await store.get('_barbaraReglages')) || {}).rapide !== false })));
+  A.get('/barbara/vitesse', wrap(async (req, res) => res.json({ rapide: ((await store.get('_barbaraReglages')) || {}).rapide2 === true })));
   A.post('/barbara-vitesse', sameSite, json, wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
-    const rapide = req.body?.rapide !== false;
-    await store.set('_barbaraReglages', { ...((await store.get('_barbaraReglages')) || {}), rapide, at: new Date().toISOString() });
+    const rapide = req.body?.rapide === true;
+    await store.set('_barbaraReglages', { ...((await store.get('_barbaraReglages')) || {}), rapide2: rapide, at: new Date().toISOString() });
     audit(req.ctx, 'Barbara : vitesse ' + (rapide ? 'rapide' : 'réfléchie'), '_barbaraReglages');
     res.json({ ok: true, rapide });
   }));
