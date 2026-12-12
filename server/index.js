@@ -263,6 +263,17 @@ async function createApp(opts = {}) {
     log.log?.('[demarrage] Stock pour tous : droit donné à ' + n + ' compte(s)');
   }
   /* une seule fois (demande de Jean-Luc, 2026-11-24) : le compte nommé « Manager » s'appelle Liam Bernard, partout où ce nom était repris */
+  /* une fois (Jean-Luc, 2026-12-12) : accusé de réception « Standard » plus chaleureux (premier devis, appel de l'équipe) ;
+     remplace le texte court « Merci pour votre demande… revient vers vous rapidement… » des modèles enregistrés dans Gestion des alertes */
+  if (!(await store.get('_migr/accuseStandard1'))) {
+    const cf = await store.get('alertesauto/config'); let n = 0;
+    if (cf && Array.isArray(cf.modeles?.emails)) {
+      const emails = cf.modeles.emails.map(m => m && /revien(t|nent) vers vous rapidement/i.test(String(m.corps || '')) && String(m.corps || '').length < 600 ? (n++, { ...m, corps: GA.ACCUSE_STANDARD }) : m);
+      if (n) await store.set('alertesauto/config', { ...cf, modeles: { ...cf.modeles, emails } });
+    }
+    await store.set('_migr/accuseStandard1', { at: new Date().toISOString(), n });
+    if (n) log.log?.(`[migr] accusé de réception Standard réécrit sur ${n} modèle(s)`);
+  }
   if (!(await store.get('_migr/nomManager'))) {
     const NOM = 'Liam Bernard', ren = x => x === 'Manager' ? NOM : x;
     const parMaj = l => Array.isArray(l) ? l.map(x => x && x.par === 'Manager' ? { ...x, par: NOM } : x) : l;
@@ -1636,7 +1647,8 @@ async function createApp(opts = {}) {
     if (!choix?.regle) return prevenus;
     const R = (await cat.get()).reglages, C = choix.conf, rg = choix.regle;
     const lienDemande = `${SITE}/admin#/demandes/${demande.id}`;
-    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDemande, R, montantCents: auto?.ttcCents });
+    const devisEnvoye = !!auto?.envoye || !!(await store.get('demandes/' + demande.id).catch(() => null))?.devisAuto?.envoye;
+    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDemande, R, montantCents: auto?.ttcCents, devisEnvoye });
     const ct = demande.contact || {}, at = new Date().toISOString(), base = { at, regle: rg.nom, defaut: !!choix.parDefaut, ref: demande.ref || '', demandeId: demande.id, client: ct.nom || '' };
     const notes = [];
     if (!auto?.envoye) {
@@ -1861,7 +1873,7 @@ async function createApp(opts = {}) {
     const gaMail = await gaChoix(demande, auto).then(x => !!(x?.regle?.client?.email && x.conf.modeles.emails.some(m => m.id === x.regle.client.email))).catch(() => false);
     const recap = lignes.map(l => `<li>${esc(titreTexte(l.titre))}${l.variante ? ' · ' + esc(l.variante) : ''} — ${l.qte} ${esc(l.unite || '')}${l.surDevis ? ' (sur devis)' : ' · ' + euros(l.totalCents)}${l.promo ? ` (🎁 offre promo −${String(l.promo.pct).replace('.', ',')} %)` : ''}</li>`).join('') + promoMontants.map(m => `<li>🎁 Offre promo : ${esc(m.nom)} · − ${euros(m.cents)}</li>`).join('');
     if (!gaMail) brevo.sendEmail({ to: contact.email, name: contact.nom, demandeId: id, subject: `Magnolia Traiteur : votre demande ${ref} est bien reçue`, replyTo: R.email,
-      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci pour votre demande${demande.evenement.date ? ' pour le ' + esc(dateFr(demande.evenement.date)) : ''}. Notre équipe vérifie les disponibilités et revient vers vous rapidement avec votre devis.</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Suivez votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très vite,<br>L’équipe Magnolia Traiteur<br>${esc(R.telephone)}</p>`, R, siteUrl: SITE }),
+      html: MRL.cadre({ contenu: `<p>Bonjour ${esc(prenomCl)},</p><p>Merci d’avoir pensé à Magnolia Traiteur pour votre réception.</p><p>${esc(GA.DEVIS_A_VENIR)}</p>${recap ? `<ul>${recap}</ul><p>Total estimé : <b>${euros(demande.totalEstimeCents)} TTC</b> (à confirmer).</p>` : ''}<p>Un membre de notre équipe vous appellera très prochainement pour faire le point avec vous sur votre événement, répondre à vos questions et vous conseiller sur les quantités.</p><p>En attendant, vous pouvez retrouver votre demande dans votre espace : <a href="${lien}">Mon espace Magnolia</a></p><p>À très bientôt,</p>`, R, siteUrl: SITE }),
       text: `Merci pour votre demande ${ref}. Votre espace : ${lien}` }).catch(() => {});
     alerterDemande(demande, auto, `${auto?.raisons?.length ? '⚠ ' : ''}Nouvelle ${demande.type === 'contact' ? 'question' : ent ? 'demande ENTREPRISE' : anniv ? 'demande ANNIVERSAIRE' : conseil ? 'demande de CONSEIL (à rappeler)' : 'demande de devis'} ${ref} : ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}`, `<p><b>${esc(contact.nom)}</b> ${esc(contact.societe)} · ${esc(contact.email)} · ${esc(contact.tel)}</p><p>${esc(demande.evenement.type)} · ${esc(dateFr(demande.evenement.date))} · ${demande.evenement.invites} invités · ${esc(demande.evenement.ville)}</p><ul>${recap}</ul>${ent ? `<p><b>🏢 Demande Entreprise</b> (page Entreprises)${demande.paiement ? ' · paiement souhaité : ' + esc(demande.paiement) : ''}</p>` : ''}${conseil ? `<p><b>💬 Le client veut être conseillé</b> · page : ${esc(pageC.nom || (pageC.chemin === '/' ? 'Accueil' : pageC.chemin))}${budgetC ? ' · budget : ' + esc(budgetC) : ''}</p>` : ''}<p>${esc(demande.message)}</p>${auto?.raisons?.length ? `<p><b>Devis à préparer à la main :</b> ${esc(auto.raisons.join(' ; '))}.</p>` : ''}<p><a href="${SITE}/admin#/demandes/${id}">Ouvrir dans le back-office</a></p>`, `Magnolia : nouvelle demande ${ent ? 'ENTREPRISE ' : conseil ? 'de CONSEIL ' : ''}${ref} de ${contact.nom}${ent ? ' (' + contact.societe + ')' : ''}${demande.totalEstimeCents ? ', ' + euros(demande.totalEstimeCents) : ''}, ${demande.evenement.invites} pers. le ${dateFr(demande.evenement.date)}${auto?.raisons?.length ? '. Devis à faire à la main' : ''}.`, { lien }).catch(() => {});
     /* le lien direct vers l'espace n'est rendu qu'à un nouveau client ; un client connu le reçoit par e-mail */

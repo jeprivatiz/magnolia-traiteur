@@ -10,7 +10,7 @@ test('bloc de signature : nom, portable, logo en adresse complète cliquable ver
   const h = SIG.blocHtml({ nom: 'Romain GOUJON', portable: '+33611111111' }, { R, siteUrl: 'https://exemple.test' });
   assert.match(h, /Romain GOUJON/);
   assert.match(h, /06 11 11 11 11/);
-  assert.match(h, /<a href="https:\/\/www\.magnoliatraiteur\.fr"[^>]*><img src="https:\/\/exemple\.test\/brand\/monogramme-email\.png"/);
+  assert.match(h, /<a href="https:\/\/www\.magnoliatraiteur\.fr"[^>]*><img src="https:\/\/exemple\.test\/brand\/monogramme-or\.png"/);
   const e = SIG.blocHtml(null, { R, siteUrl: 'https://exemple.test' });
   assert.match(e, /L’équipe Magnolia Traiteur/); assert.match(e, /07 63 66 98 92/);
   /* l'ancienne signature d'équipe est remplacée, une seule signature */
@@ -38,8 +38,19 @@ test('e-mails réels : anniversaire signé par la personne, alertes équipe sans
     const mail = (await store.list('_outbox')).map(d => d.data).find(o => o.kind === 'email' && o.payload.to[0].email === 'alice@example.test');
     const h = mail.payload.htmlContent;
     assert.match(h, /Jean-Luc BERNARD/); assert.match(h, /06 00 00 00 01/);
-    assert.match(h, /<a href="https:\/\/www\.magnoliatraiteur\.fr"[^>]*><img src="https:\/\/magnolia\.exemple\/brand\/monogramme-email\.png"/);
+    assert.match(h, /<a href="https:\/\/www\.magnoliatraiteur\.fr"[^>]*><img src="https:\/\/magnolia\.exemple\/brand\/monogramme-or\.png"/);
     assert.doesNotMatch(h, /L’équipe Magnolia Traiteur<br>/, 'plus de double signature');
     assert.match(mail.payload.textContent, /Jean-Luc BERNARD\nMagnolia Traiteur\n06 00 00 00 01/);
   } finally { srv.close(); }
+});
+
+test('accusé de réception Standard : premier devis déjà parti ou en préparation', () => {
+  const GA = require('../server/gestion-alertes'), DIF = require('../server/diffusion');
+  const mod = GA.MODELES_DEFAUT.emails.find(m => m.id === 'e-standard');
+  const d = { contact: { nom: 'Marie DUPONT' }, evenement: {} };
+  const a = GA.emailClient({ modele: mod, v: GA.valeurs(d, { lien: 'https://x.test/espace' }), corpsHtml: DIF.corpsHtml, site: 'https://x.test' });
+  assert.match(a.text, /Bonjour Marie,\n\nMerci d’avoir pensé à Magnolia Traiteur[\s\S]*Vous avez dû recevoir votre premier devis[\s\S]*vous appellera très prochainement[\s\S]*https:\/\/x\.test\/espace\n\nÀ très bientôt,$/);
+  assert.match(a.html, /<!--pied-->/);
+  const b = GA.valeurs(d, { devisEnvoye: false });
+  assert.match(b.devis, /Nous préparons votre premier devis/);
 });

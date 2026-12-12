@@ -99,7 +99,7 @@ test('devis complet envoyé tout seul, demande incomplète laissée à l’équi
     const rx = (await call('/api/admin/actions/messages-client/' + a2b.id)).j;
     assert.ok(rx.messages.length >= 2 && rx.messages.every(m => !m.html || !m.html.includes(va.token)), 'la 2e ne montre pas le devis de la 1re');
     const rb = (await call('/api/admin/actions/messages-client/' + b.id)).j;
-    assert.ok(rb.messages.some(m => m.kind === 'email' && /revient vers vous/.test(m.html)), 'accusé de réception');
+    assert.ok(rb.messages.some(m => m.kind === 'email' && /vous appellera très prochainement/.test(m.html)), 'accusé de réception');
 
     /* client qui a le même portable que l'alerte de l'équipe (essai de Jean-Luc) : l'alerte n'apparaît pas */
     assert.equal((await envoyer('Jeanluc Essai', { tel: '06 58 22 69 69' })).j.devisEnvoye, true);
