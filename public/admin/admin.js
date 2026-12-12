@@ -8132,6 +8132,7 @@
     cache.rubriques = rubs.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)); cache.produits = prods;
     if (new URLSearchParams(location.hash.split('?')[1] || '').get('masques')) return pageMasques(rubs, prods);
     if (new URLSearchParams(location.hash.split('?')[1] || '').get('sansmarge')) return pageSansMarge(rubs, prods);
+    if (new URLSearchParams(location.hash.split('?')[1] || '').get('sansprix')) return pageSansPrix(rubs, prods);
     const r = new URLSearchParams(location.hash.split('?')[1] || '').get('r') || cache.catR || rubs[0]?.slug;
     cache.catR = r;
     const liste = masquesALaFin(prods.filter(p => dansRub(p, r)).sort(ordreSite).sort(ordreRub(r)));
@@ -8168,9 +8169,9 @@
     return `<span class="nbcat nbmoy" data-pave="moyenne" title="Marge moyenne sur ${L.length} produit${L.length > 1 ? 's' : ''} visible${L.length > 1 ? 's' : ''} avec prix d’achat (masqués et sans marge non comptés), en % du prix de vente HT"><b>${moy.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</b><small>marge moyenne</small></span>`;
   };
   const pavesCat = (prods, actif) => {
-    const nbVis = prods.filter(p => p.statut !== 'masque').length, nbMasq = prods.length - nbVis, nbSM = prods.filter(sansMarge).length, s = n => n > 1 ? 's' : '';
+    const nbVis = prods.filter(p => p.statut !== 'masque').length, nbMasq = prods.length - nbVis, nbSM = prods.filter(sansMarge).length, nbSP = prods.filter(sansPrixVente).length, s = n => n > 1 ? 's' : '';
     const pave = (k, href, n, mot, titre) => `<a class="nbcat${actif === k ? ' on' : ''}" data-pave="${k}" href="${href}" title="${titre}"><b>${n.toLocaleString('fr-FR')}</b><small>${mot}</small></a>`;
-    return `<span class="nbpaves">${pave('produits', '#/catalogue', nbVis, 'produit' + s(nbVis), `${nbVis} produit${s(nbVis)} visible${s(nbVis)} sur le site · ${prods.length} au total`)}${pave('masques', '#/catalogue?masques=1', nbMasq, 'masqué' + s(nbMasq), `Voir les ${nbMasq} fiche${s(nbMasq)} masquée${s(nbMasq)} et pourquoi`)}${pave('marge', '#/catalogue?sansmarge=1', nbSM, 'sans marge', `${nbSM} produit${s(nbSM)} visible${s(nbSM)} sans prix d’achat : leur marge ne peut pas être calculée`)}${paveMoy(prods)}</span>`;
+    return `<span class="nbpaves">${pave('produits', '#/catalogue', nbVis, 'produit' + s(nbVis), `${nbVis} produit${s(nbVis)} visible${s(nbVis)} sur le site · ${prods.length} au total`)}${pave('masques', '#/catalogue?masques=1', nbMasq, 'masqué' + s(nbMasq), `Voir les ${nbMasq} fiche${s(nbMasq)} masquée${s(nbMasq)} et pourquoi`)}${nbSP ? pave('sansprix', '#/catalogue?sansprix=1', nbSP, 'sans prix', `${nbSP} fiche${s(nbSP)} sans prix de vente (sur le site ou masquée${s(nbSP)}) : grille pour les remplir`) : ''}${pave('marge', '#/catalogue?sansmarge=1', nbSM, 'sans marge', `${nbSM} produit${s(nbSM)} visible${s(nbSM)} sans prix d’achat : leur marge ne peut pas être calculée`)}${paveMoy(prods)}</span>`;
   };
   /* produits sans marge (Jean-Luc, 2026-11-25) : visibles, avec un prix de vente, mais sans prix d'achat (ou vendus à perte) */
   /* ligne de la liste « sans marge » : la fiche (lien) + saisie directe du prix d'achat et du fournisseur (Jean-Luc, 2026-11-25) */
@@ -8294,6 +8295,68 @@
           <button type="button" class="btn" data-acok>Calculer sur la catégorie</button></details></section>` : ''}
       <section class="box sm-rech"><div class="sm-cats" role="tablist">${smCats.map(([g, n, nom]) => `<button type="button" class="btn sm${g ? ' ghost' : ''}" data-smcat="${esc(g)}">${esc(nom)} <b>${n}</b></button>`).join('')}</div><label>🔎 Rechercher un produit sans marge<input type="search" data-smq placeholder="Tapez un nom : colombo, champagne, nappe…" autocomplete="off"></label><p class="muted sm" data-smqn></p></section>
       ${groupes.map(g => `<section class="box sm-acc" data-smrub="${esc(g)}"><h2><button type="button" class="sm-tog" data-smtog aria-expanded="false"><span>${esc(nomRub(g))} <small class="muted">(${L.filter(p => p.rubrique === g).length})</small></span><i aria-hidden="true">▾</i></button></h2><div class="plist smlist">${L.filter(p => p.rubrique === g).map(smLigne).join('')}</div></section>`).join('') || '<section class="box"><p class="ok">✓ Tous les produits visibles ont un prix d’achat.</p></section>'}`);
+  }
+  /* Prix de vente manquants (Jean-Luc 2026-12-12 : « afficher la grille des prix manquants », sur le site ET masqués) :
+     une ligne par fiche sans prix de vente, prix TTC + unité tapés directement (Entrée ou ✓ = fiche enregistrée, on passe à la suivante).
+     Ouverte aussi par Barbara à gauche (outil liste_produits). Les doublons regroupés ne sont pas comptés. */
+  const sansPrixVente = p => p.prixCents == null && !p.fusionneDans;
+  const spNet = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function pageSansPrix(rubs, prods) {
+    const q = new URLSearchParams(location.hash.split('?')[1] || ''), site0 = ['visible', 'masque'].includes(q.get('site')) ? q.get('site') : '', r0 = q.get('r') || '';
+    const L = prods.filter(sansPrixVente), nomRub = sl => rubs.find(x => x.slug === sl)?.nom || sl || 'Sans rubrique';
+    const nomSous = p => { const so = (rubs.find(x => x.slug === p.rubrique)?.sous || []).find(x => x.slug === p.sous); return so ? so.nom : ''; };
+    const rang = sl => { const i = rubs.findIndex(x => x.slug === sl); return i < 0 ? 999 : i; };
+    const groupes = [...new Set(L.map(p => p.rubrique))].sort((a, b) => rang(a) - rang(b));
+    const nV = L.filter(p => p.statut !== 'masque').length, ed = peut('prix');
+    const ligne = p => {
+      const id = p.id || p.slug, aHt = achatHt(p.coutCents, p.tva), ph = p.photos?.[0]?.src;
+      return `<tr class="sp-l" data-spid="${esc(id)}" data-spsite="${p.statut === 'masque' ? 'masque' : 'visible'}" data-sprub="${esc(p.rubrique || '')}" data-spq="${esc(spNet(titreTexte(p.titre) + ' ' + nomRub(p.rubrique) + ' ' + nomSous(p)))}">
+        <td class="sp-ph">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}</td>
+        <td class="sp-nom"><a href="#/catalogue/${esc(id)}"><b>${titreHtml(p.titre)}</b></a><small>${esc(nomRub(p.rubrique))}${nomSous(p) ? ' › ' + esc(nomSous(p)) : ''}</small></td>
+        <td>${p.statut === 'masque' ? '<span class="sp-st m">🙈 Masqué</span>' : '<span class="sp-st v">✅ Sur le site</span>'}<small>${esc(p.prixAffiche || 'Sur devis')}</small></td>
+        <td class="n">${aHt != null ? euros(aHt) + ' <small>HT</small>' : '<span class="muted">—</span>'}</td>
+        <td class="n">${p.min || 1}</td>
+        <td class="sp-in">${ed ? `<input data-spprix inputmode="decimal" placeholder="Prix TTC €" aria-label="Prix de vente TTC de ${esc(titreTexte(p.titre))}"><input data-spunite value="${esc(p.unite || '')}" placeholder="unité" aria-label="Unité"><button type="button" class="btn sm" data-spok title="Enregistrer dans la fiche">✓</button>` : '<span class="muted sm">droit « prix » nécessaire</span>'}</td></tr>`;
+    };
+    const btnSite = (k, t, n) => `<button type="button" class="btn sm${site0 === k ? '' : ' ghost'}" data-spsitef="${k}">${t} <b>${n}</b></button>`;
+    return page('Catalogue' + pavesCat(prods, 'sansprix'), '<a class="btn ghost" href="#/catalogue">← Retour au catalogue</a>', `
+      <section class="box spbox"><h2>Prix de vente manquants <small class="muted" data-spn>(${L.length})</small></h2><p class="muted">Toutes les fiches du catalogue <b>sans prix de vente</b> (« Sur devis »), qu’elles soient sur le site ou masquées. Tapez le <b>prix TTC</b> (et l’unité si besoin), puis <b>Entrée</b> ou ✓ : la fiche est enregistrée aussitôt et on passe à la ligne suivante. Une fiche masquée reste masquée : ouvrez-la pour la remettre sur le site.</p>
+        <div class="sp-f">${btnSite('', 'Tout', L.length)}${btnSite('visible', '✅ Sur le site', nV)}${btnSite('masque', '🙈 Masqués (pas sur le site)', L.length - nV)}
+        <select data-sprubf aria-label="Rubrique"><option value="">Toutes les rubriques</option>${groupes.map(g => `<option value="${esc(g)}"${g === r0 ? ' selected' : ''}>${esc(nomRub(g))} (${L.filter(p => p.rubrique === g).length})</option>`).join('')}</select>
+        <input type="search" data-spq placeholder="🔍 Rechercher : open bar, nappe, saxophoniste…" autocomplete="off" aria-label="Rechercher"><span class="muted sm" data-spcpt></span></div></section>
+      <section class="box"><div class="table sp-t">${L.length ? `<table><thead><tr><th></th><th>Produit</th><th>Site</th><th class="n">Achat</th><th class="n">Min.</th><th>Prix de vente TTC</th></tr></thead><tbody>${groupes.map(g => L.filter(p => p.rubrique === g).sort((a, b) => (a.statut === 'masque') - (b.statut === 'masque') || titreTexte(a.titre).localeCompare(titreTexte(b.titre), 'fr')).map(ligne).join('')).join('')}</tbody></table>` : '<p class="ok">✓ Toutes les fiches ont un prix de vente.</p>'}</div></section>`);
+  }
+  function apresSansPrix() {
+    const q0 = new URLSearchParams(location.hash.split('?')[1] || '');
+    let site = ['visible', 'masque'].includes(q0.get('site')) ? q0.get('site') : '';
+    const filtrer = () => {
+      const r = $('[data-sprubf]')?.value || '', mots = spNet($('[data-spq]')?.value || '').split(/\s+/).filter(Boolean);
+      let n = 0;
+      $$('.sp-l').forEach(l => { const ok = (!site || l.dataset.spsite === site) && (!r || l.dataset.sprub === r) && mots.every(m => l.dataset.spq.includes(m)); l.hidden = !ok; if (ok) n++; });
+      const c = $('[data-spcpt]'); if (c) c.textContent = `${n} fiche${n > 1 ? 's' : ''} affichée${n > 1 ? 's' : ''}`;
+    };
+    $$('[data-spsitef]').forEach(b => b.addEventListener('click', () => { site = b.dataset.spsitef; $$('[data-spsitef]').forEach(x => x.classList.toggle('ghost', x !== b)); filtrer(); }));
+    $('[data-sprubf]')?.addEventListener('change', filtrer); $('[data-spq]')?.addEventListener('input', filtrer);
+    filtrer();
+    const enreg = async l => {
+      const pi = $('[data-spprix]', l), ui = $('[data-spunite]', l), b = $('[data-spok]', l), c = toCents(pi.value);
+      if (!c || c <= 0) { pi.focus(); toast('Tapez le prix TTC, par exemple 12,50.', true); return; }
+      b.disabled = true;
+      try {
+        const id = l.dataset.spid, p = await api(A + '/produits/' + encodeURIComponent(id));
+        const u = ui.value.trim() || p.unite || '';
+        await api(`${A}/produits/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...p, prixCents: c, unite: u } });
+        cache.produits = null;
+        l.classList.add('sp-ok');
+        $('.sp-in', l).innerHTML = `<b class="sp-fait">✓ ${euros(c)}${u ? ' / ' + esc(u) : ''}</b>`;
+        const reste = $$('.sp-l:not(.sp-ok)').length, h = $('[data-spn]'); if (h) h.textContent = `(${reste})`; const pv = $('[data-pave="sansprix"] b'); if (pv) pv.textContent = reste.toLocaleString('fr-FR');
+        let nx = l.nextElementSibling; while (nx && (nx.hidden || nx.classList.contains('sp-ok'))) nx = nx.nextElementSibling;
+        nx?.querySelector('[data-spprix]')?.focus();
+        toast('✓ Prix enregistré dans la fiche.');
+      } catch (err) { b.disabled = false; toast(err.message, true); }
+    };
+    $('.content').addEventListener('click', e => { const b = e.target.closest('[data-spok]'); if (b) enreg(b.closest('.sp-l')); });
+    $('.content').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.sp-in')) { e.preventDefault(); enreg(e.target.closest('.sp-l')); } });
   }
   /* Fiches masquées de tout le catalogue (clic sur « + N masqués ») : raison du masquage, Modifier, Rendre visible */
   const raisonMasque = (p, prods) => {
@@ -8528,6 +8591,7 @@
     if (cache.catR === 'lieux') lgApres();
     if (new URLSearchParams(location.hash.split('?')[1] || '').get('masques')) return apresMasques();
     if (new URLSearchParams(location.hash.split('?')[1] || '').get('sansmarge')) return apresSansMarge();
+    if (new URLSearchParams(location.hash.split('?')[1] || '').get('sansprix')) return apresSansPrix();
     /* 🔍 Trouver un produit : toutes les rubriques, sans accents ni majuscules, tous les mots tapés ; la recherche est gardée au retour d'une fiche */
     const sansAccQ = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const nomRubQ = p => { const r = (cache.rubriques || []).find(x => x.slug === p.rubrique); const so = (r?.sous || []).find(x => x.slug === p.sous); return (r?.nom || p.rubrique || '') + (so ? ' › ' + so.nom : ''); };

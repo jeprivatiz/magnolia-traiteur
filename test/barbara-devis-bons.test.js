@@ -141,5 +141,15 @@ test('Barbara : la page de gauche montre ce dont on parle, produit et modificati
     assert.equal(r.dossier.type, 'produit'); assert.equal(r.dossier.items[0].champ, 'prix');
     assert.equal(r.montrer.lien, '#/catalogue/' + pid);
     assert.equal((await call('/api/admin/produits/' + pid)).j.prixCents, avant.prixCents, 'rien d’enregistré avant le oui');
+    /* liste par critère, masqués compris : produits sans prix → grille des prix manquants à gauche */
+    const tous = (await call('/api/admin/produits')).j.filter(p => !p.fusionneDans);
+    const sp = tous.filter(p => p.prixCents == null);
+    r = await parle('Affiche-moi les produits sans prix', outil('liste_produits', { critere: 'sans_prix' }));
+    assert.equal(retour.nombre, sp.length); assert.equal(retour.masques, sp.filter(p => p.statut === 'masque').length);
+    assert.equal(r.montrer.lien, '#/catalogue?sansprix=1');
+    r = await parle('Ceux qui ne sont pas sur le site', outil('liste_produits', { critere: 'sans_prix', site: 'masque' }));
+    assert.equal(retour.nombre, sp.filter(p => p.statut === 'masque').length);
+    assert.equal(r.montrer.lien, '#/catalogue?sansprix=1&site=masque');
+    assert.ok(retour.produits.every(p => p.statut === 'masqué'));
   } finally { srv.close(); }
 });
