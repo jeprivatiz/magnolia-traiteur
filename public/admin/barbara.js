@@ -913,8 +913,10 @@
       /* tâche confiée par quelqu'un de l'équipe : Barbara l'annonce une fois (Jean-Luc 2026-12-11) */
       (r.recues || []).forEach(function (t) {
         var quand = t.date ? ' pour ' + new Date(t.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + (t.heure ? ' à ' + t.heure.replace(':', ' h ') : '') : '';
-        var prenom = String(t.de || 'Quelqu’un').split(' ')[0];
-        var dit = prenom + ' vous confie une tâche' + quand + ' : ' + t.titre + '.' + (t.note ? ' ' + t.note : '') + ' Elle est dans Mes tâches.';
+        /* le prénom et le nom de qui l'envoie, et le jour et l'heure de l'envoi (Jean-Luc 2026-12-12) */
+        var envoi = t.confieeLe ? new Date(t.confieeLe) : null, le = '';
+        if (envoi && !isNaN(envoi)) le = ' le ' + envoi.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + envoi.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+        var dit = (t.de || 'Quelqu’un') + ' vous a confié une tâche' + le + (quand ? ', à faire' + quand : '') + ' : ' + t.titre + '.' + (t.note ? ' ' + t.note : '') + ' Elle est dans Mes tâches.';
         ouvrir();
         B.msgs.push({ role: 'assistant', texte: '📥 ' + dit, props: [{ type: 'tache_faite', id: 'p' + Math.random().toString(36).slice(2, 9), tacheId: t.id, titre: t.titre }] });
         sauver(); redessiner(); parler(dit);
