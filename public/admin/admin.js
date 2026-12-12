@@ -3547,7 +3547,8 @@
         const v = f?.verif, hs = v && v.ok === false && !v.force;
         const vTxt = !f ? '' : hs ? `<p class="pp-vko">⚠ <b>Ne correspond pas</b> à ce qui était demandé${v.raison ? ' : ' + esc(v.raison) : ''}. Elle ne compte pas pour la prime.<button type="button" class="btn sm" data-ppok="${esc(x.cle)}">✓ Elle convient quand même</button></p>` : v?.force ? `<p class="pp-vok">✓ Acceptée à la main${v.forcePar ? ' par ' + esc(v.forcePar) : ''} (l’IA disait : ${esc(v.raison || 'ne correspond pas')}) <button type="button" class="lnk" data-ppko="${esc(x.cle)}">annuler</button></p>` : v?.ok ? '<small class="pp-vok">✓ Vérifiée par l’IA</small>' : '';
         return `<figure class="${f ? 'on' : ''}${x.bonus ? ' pp-fb' : ''}${hs ? ' pp-hs' : ''}">${f ? `<a href="${esc(f.src)}" target="_blank" rel="noopener"><img src="${esc(f.src)}" alt="${esc(x.titre)}" loading="lazy"></a>` : `<div class="pp-vide">${x.bonus ? '⭐' : i + 1}</div>`}<figcaption><b>${x.bonus ? '⭐ Bonus + 5 € · ' : (i + 1) + '. '}${esc(x.titre)}</b>${x.sens === 'paysage' ? ' <span class="pp-pay">↔ paysage</span>' : ''}${f && x.sens && f.sens && f.sens !== x.sens ? `<small class="pp-late">⚠ prise ${f.sens === 'paysage' ? 'à l’horizontale' : 'à la verticale'} : il la fallait ${x.sens === 'paysage' ? 'à l’horizontale (bandeau du blog)' : 'à la verticale'}</small>` : ''}${f ? `<small>Prise à ${esc(ppH(f.prisLe))} · reçue à ${esc(ppH(f.recuLe))}${late ? ' · <span class="pp-late">en retard</span>' : ''}</small><span class="pp-fa"><a href="${esc(f.src)}" download>⬇ Télécharger</a><button type="button" class="lnk" data-ppdel="${esc(x.cle)}">✕ Retirer</button></span>${vTxt}` : '<small class="muted">Pas encore reçue</small>'}</figcaption></figure>`; }).join('')}</div>
-      <div class="row">${peut('site') && B.faites ? '<button type="button" class="btn ghost" data-ppblog>📝 Faire un reportage de blog avec ces photos</button>' : ''}<span class="muted sm">Les photos sont aussi rangées dans la Médiathèque (nom « pp-… »).</span></div>
+      ${peut('site') && (B.faites || d.blog) ? `<div class="pp-blog">${d.blog ? `<span>📝 <b>Article de blog ${d.blog.statut === 'publie' ? 'publié' : 'en brouillon'}</b> : ${esc(String(d.blog.photos))} photo${d.blog.photos > 1 ? 's' : ''}${d.blog.statut === 'publie' ? '' : ', les nouvelles photos s’y ajoutent toutes seules. Il ne reste qu’à donner les thèmes à l’IA'}.</span><a class="btn sm" href="#/blog/${esc(d.blog.id)}">${d.blog.statut === 'publie' ? 'Voir l’article' : '✨ Ouvrir le brouillon'}</a>` : '<span>📝 Pas d’article de blog pour ce reportage.</span><button type="button" class="btn sm ghost" data-ppblog>Créer le brouillon avec ces photos</button>'}</div>` : ''}
+      <p class="muted sm">Les photos sont aussi rangées dans la Médiathèque (nom « pp-… »).</p>
       ${p.finSms ? `<p class="muted sm">📲 Reportage terminé : lien des photos envoyé par SMS le ${esc(dateH(p.finSms.at))} à ${esc((p.finSms.envois || []).map(g => g.nom || g.tel).join(', ') || 'personne')}${(p.finSms.envois || []).some(g => g.erreur) ? ' <span class="pp-late">(un envoi a échoué)</span>' : ''}.</p>` : ''}
       ${ppRegles(h, p.rappels)}`;
   }
@@ -3585,9 +3586,9 @@
         if (t.matches('[data-ppok],[data-ppko]')) { const c = t.dataset.ppok || t.dataset.ppko; return run(`/photo/${encodeURIComponent(c)}/verif`, { force: !!t.dataset.ppok }, t.dataset.ppok ? 'Photo acceptée : elle compte pour la prime.' : 'Photo de nouveau hors prime.'); }
         if (t.matches('[data-ppdel]')) { if (!confirm('Retirer cette photo de la prestation ? (Elle reste dans la Médiathèque.)')) return; try { const r = await api(A + `/photo-prestation/${encodeURIComponent(PP.id)}/photo/${encodeURIComponent(t.dataset.ppdel)}`, { method: 'DELETE' }); PP.d.photo = r.photo; dessiner(); toast('Photo retirée.'); } catch (err) { toast(err.message, true); } return; }
         if (t.matches('[data-ppblog]')) {
-          const b = (PC.id === PP.id && PC.x?.bon) || { client: { nom: PP.d.evenement?.client || '' }, evenement: PP.d.evenement || {} }, e2 = b.evenement || {}, ph = PP.d.photo.photos || {};
-          mem.set('mg_blog_nouveau', JSON.stringify({ notes: [`Prestation pour ${b.client?.societe || b.client?.nom || 'un client'}`, e2.type, e2.lieu || e2.ville, e2.invites ? e2.invites + ' invités' : ''].filter(Boolean).join(', ') + '. ', dateEvenement: e2.date || '', lieu: [e2.lieu, e2.ville].filter(Boolean).join(', '), invites: e2.invites || '', photos: PP.d.photos.map(x => ph[x.cle]).filter(Boolean).map(f => ({ src: f.src })) }));
-          location.hash = '#/blog/nouveau';
+          /* brouillon de blog du reportage (2026-12-12) : normalement créé tout seul à la 1re photo ; ce bouton le (re)crée */
+          t.disabled = true;
+          try { const r = await api(A + `/photo-prestation/${encodeURIComponent(PP.id)}/blog`, { method: 'POST', body: {} }); BL.l = null; location.hash = '#/blog/' + r.blog.id; } catch (err) { toast(err.message, true); t.disabled = false; }
         }
       });
     }
@@ -10020,6 +10021,10 @@
     const ch = a.chiffres || [];
     return page(`${esc(a.titre || 'Reportage')} ${pub ? '<span class="pill d-accepte">✓ Publié</span>' : '<span class="pill d-envoye">Brouillon</span>'}`, `<a class="btn ghost" href="#/blog">← Tous les reportages</a><button type="button" class="btn ghost" data-blvoir>👁 Voir le blog</button>`, `
       <section class="box bl-enligne${pub ? ' on' : ''}"><div><h2>Sur le site</h2><p class="muted sm">${pub ? (a.specialite ? 'Ce reportage est visible en bas de sa page spécialité (pas sur l’accueil ni la page Blog).' : 'Ce reportage est visible sur la page du blog et sur l’accueil.') : 'Ce reportage n’est pas visible par les clients. Relisez-le, puis mettez-le en ligne.'}</p></div>${interEnLigne(a, 'data-blinter')}</section>
+      ${a.reportageId && !(a.sections || []).length ? `<section class="box hl bl-auto"><h2>📸 Brouillon préparé par le reportage photo</h2>
+        <p class="muted sm">Le client, la date, le lieu, les invités, ce qui a été servi et les photos sont déjà là ; les nouvelles photos du reportage s’ajoutent toutes seules. <a href="#/photos/${esc(a.reportageId)}">Voir le reportage photo</a>.</p>
+        <label>Les thèmes de l’article <small class="muted">(ce que l’IA doit raconter)</small><textarea data-blthemes rows="4" placeholder="Ex. : le buffet antillais très coloré, le montage rapide dans la péniche, les invités ravis par les accras, le coucher de soleil sur la Seine."></textarea></label>
+        <div class="row"><button type="button" class="btn ghost sm" data-blthmic>🎤 Dicter</button><button type="button" class="btn db-or" data-blecrire>✨ Écrire l’article avec l’IA</button><span class="muted sm" data-blthmsg>L’IA rédige en 1 minute environ. Rien n’est publié sans votre accord.</span></div></section>` : ''}
       <section class="box hl bl-ia"><h2>✨ Demander une modification à l’IA</h2>
         <p class="muted sm">Ex. : « plus court », « parle davantage du bar à spritz », « ton plus chaleureux », « ajoute que le montage a pris une journée ». L’IA réécrit le reportage ; vous relisez avant de publier.</p>
         <div class="bl-ia-row"><textarea data-blcons rows="2" placeholder="Votre demande à l’IA… (tapez ou dictez avec 🎤)"></textarea><div class="bl-ia-btns"><button type="button" class="btn ghost" data-blmic>🎤 Dicter</button><button type="button" class="btn" data-blre>✨ Réécrire</button></div></div><p class="muted sm" data-blmicmsg></p>
@@ -10110,6 +10115,24 @@
     });
     micPour($('[data-blmic]'), $('[data-blcons]'), $('[data-blmicmsg]'));
     micPour($('[data-blnotesmic]'), $('[data-blnotes]'), $('[data-blmicmsg2]'));
+    /* brouillon préparé par un reportage photo (2026-12-12) : on donne les thèmes, l'IA écrit tout l'article */
+    if ($('[data-blecrire]')) {
+      micPour($('[data-blthmic]'), $('[data-blthemes]'), $('[data-blthmsg]'));
+      $('[data-blecrire]').addEventListener('click', async ev => {
+        const th = $('[data-blthemes]').value.trim();
+        if (th.length < 5) { toast('Écrivez en quelques mots les thèmes de l’article.', true); $('[data-blthemes]').focus(); return; }
+        const btn = ev.currentTarget, et = $('[data-blthmsg]'); btn.disabled = true;
+        const t0 = Date.now(), tic = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); btn.textContent = `✨ Rédaction en cours (${s} s)`; et.textContent = s < 20 ? 'L’IA regarde les photos et lit les infos…' : s < 50 ? 'Elle rédige l’article…' : 'Elle met en page et écrit les légendes… encore quelques secondes.'; }, 1000);
+        try {
+          await enregistrer();
+          const images = (await miniaturesIa(e.photos)).map(x => x || '');
+          const notes = [$('[data-blnotes]').value.trim(), 'Thèmes de l’article : ' + th].filter(Boolean).join('\n');
+          await api(A + '/ia/blog', { method: 'POST', body: { id, notes, images } });
+          toast('✨ Article rédigé : relisez-le, corrigez si besoin, puis publiez.'); render();
+        } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = '✨ Écrire l’article avec l’IA'; et.textContent = '⚠ ' + err.message; }
+        finally { clearInterval(tic); }
+      });
+    }
     $('[data-blre]').addEventListener('click', async ev => {
       const cons = $('[data-blcons]').value.trim();
       if (!cons) { toast('Écrivez ce que l’IA doit changer.', true); $('[data-blcons]').focus(); return; }

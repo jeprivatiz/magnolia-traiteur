@@ -50,6 +50,8 @@ function nettoyerArticle(a = {}, before = null) {
     /* photos d'illustration en attendant les vraies photos du client : mention sous les photos */
     illustrations: !!a.illustrations,
     avisSource: str(a.avisSource, 20),
+    /* brouillon créé tout seul par un reportage photo (2026-12-12) : id du reportage, gardé à chaque enregistrement */
+    reportageId: /^[\w-]{1,80}$/.test(String(a.reportageId || '')) ? String(a.reportageId) : (before?.reportageId || ''),
   };
   out.slug = before?.slug || slugify(a.slug || out.titre || 'reportage').slice(0, 80);
   out.publieLe = out.statut === 'publie' ? (before?.publieLe || a.publieLe || new Date().toISOString()) : (before?.publieLe || '');

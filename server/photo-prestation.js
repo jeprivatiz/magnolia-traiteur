@@ -358,6 +358,84 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
   /* personnes qui reçoivent, à la FIN de chaque reportage, un SMS avec le lien de toutes ses photos (Jean-Luc, 2026-12-11 : Hermine ;
      « le mieux, c'est d'envoyer les photos à la fin de la prestation »). Réglable dans Reportage photo ; tant que rien n'est enregistré : Hermine. */
   const SMS_TOUS_DEFAUT = [{ nom: 'Hermine', tel: '07 68 63 35 39' }];
+
+  /* ---------- brouillon de blog automatique (Jean-Luc, 2026-12-12 : « que les photos faites aillent directement dans la partie blog
+     reportage et que le blog soit pré-rempli avec les photos qui arrivent ») : dès la 1re photo reçue, un article BROUILLON est créé dans
+     Blog · reportages avec le client, le type d'événement, la date, le lieu, les invités et ce qui a été servi ; chaque photo qui arrive
+     s'y ajoute. Il ne reste qu'à donner les thèmes à l'IA. JAMAIS publié tout seul. Article publié ou effacé par l'équipe : on n'y touche plus.
+     Repère `_ppBlog/<id>` : { blogId, srcs (photos déjà versées, pour ne pas remettre une photo retirée du brouillon) } */
+  const BLOG = require('./blog');
+  const verrous = new Map();
+  const enFile = (id, fn) => { const p = (verrous.get(id) || Promise.resolve()).then(fn, fn); verrous.set(id, p.catch(() => {})); return p; };
+  const nrm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function brouillonDe(rec, bon, srcs, devis = null) {
+    const e = bon.evenement || {}, c = bon.client || {}, l = rec.libre || {};
+    const date = /^\d{4}-\d\d-\d\d$/.test(e.date || rec.date || '') ? (e.date || rec.date) : '';
+    const dateFr = date ? new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+    const type = String(e.type || '').trim(), kt = nrm(type);
+    const typeEvenement = BLOG.TYPES.find(t => nrm(t) === kt) || (/anniversaire/.test(kt) ? 'Anniversaire' : /corporate|entreprise/.test(kt) ? 'Cocktail d’entreprise' : '');
+    const categorie = c.societe || /corporate|entreprise|seminaire|convention|lancement|inauguration|affaires/.test(kt) ? 'entreprise' : 'particulier';
+    const lieu = [e.lieu, e.ville && !nrm(e.lieu).includes(nrm(e.ville)) ? e.ville : ''].filter(Boolean).join(', ');
+    const servi = [...new Set((bon.lignes?.length ? bon.lignes : devis?.lignes || []).filter(x => x?.type !== 'titre' && x?.designation).map(x => String(x.designation).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim()).filter(x => !/^(livraison|frais|remise|acompte)/i.test(x)))].slice(0, 30);
+    const notes = [
+      `Reportage photo de l'événement${c.nom ? ' de ' + c.nom : ''}${c.societe && c.societe !== c.nom ? ' (' + c.societe + ')' : ''}.`,
+      type ? `Type d'événement : ${type}.` : '',
+      dateFr ? `Date : ${dateFr}.` : '',
+      lieu ? `Lieu : ${lieu}${e.cp ? ' (' + e.cp + ')' : ''}.` : '',
+      e.invites ? `Nombre d'invités : ${e.invites}.` : '',
+      servi.length ? `Ce qui a été servi ou fourni : ${servi.join(' ; ')}.` : '',
+      rec.personne?.nom ? `Photos prises par ${rec.personne.nom}${l.motif && !type ? ' (' + l.motif + ')' : ''}.` : '',
+    ].filter(Boolean).join('\n');
+    return {
+      titre: `Reportage photo · ${c.societe || c.nom || l.motif || 'événement'}${dateFr ? ' · ' + dateFr.replace(/^\S+ /, '') : ''}`,
+      categorie, typeEvenement, lieu, invites: e.invites || null, dateEvenement: date, notes,
+      photos: srcs.map(src => ({ src, legende: '' })), statut: 'brouillon', reportageId: rec.devisId || '',
+    };
+  }
+  /* force : bouton du back-office → recrée le brouillon même s'il avait été effacé */
+  const brouillonBlog = (id, { force = false } = {}) => enFile(id, async () => {
+    const { rec, bon, devis } = await contexte(id);
+    if (!rec) return null;
+    const srcs = listeDe(rec).map(x => rec.photos?.[x.cle]).filter(f => f?.src && !horsSujet(f)).map(f => f.src);
+    if (!srcs.length && !force) return null;
+    const rep = (await store.get('_ppBlog/' + id)) || {};
+    let a = rep.blogId ? await store.get('blog/' + rep.blogId) : null, blogId = rep.blogId;
+    if (!a) { const d = (await store.list('blog')).find(x => x.data?.reportageId === id); if (d) { a = d.data; blogId = d.id; } }
+    if (a?.statut === 'publie') return { id: blogId, statut: 'publie', titre: a.titre };
+    if (!a && rep.blogId && !force) return null; /* effacé par l'équipe : on ne le recrée pas */
+    const now = new Date().toISOString();
+    if (!a) {
+      blogId = 'b_pp_' + crypto.randomBytes(5).toString('hex');
+      const art = BLOG.nettoyerArticle({ ...brouillonDe(rec, bon, srcs, devis), reportageId: id });
+      const pris = new Set((await store.list('blog')).map(d => d.data?.slug));
+      let slug = art.slug || 'reportage', k = 2; while (pris.has(slug)) slug = `${art.slug}-${k++}`;
+      a = { ...art, slug, id: blogId, createdAt: now, creePar: 'Reportage photo', ia: null, updatedAt: now };
+      await store.set('blog/' + blogId, a);
+      await store.set('_ppBlog/' + id, { blogId, srcs, at: now });
+      log.info?.('[photo prestation] brouillon de blog créé', id, blogId);
+      return { id: blogId, statut: 'brouillon', titre: a.titre, cree: true };
+    }
+    /* photos nouvelles : une photo refaite remplace l'ancienne à sa place ; une photo retirée du brouillon n'y revient pas */
+    const deja = new Set(rep.srcs || []), ph = [...(a.photos || [])];
+    let change = false;
+    for (const r of rec.remplacees || []) { const i = ph.findIndex(p => p.src === r.src), nv = rec.photos?.[r.cle]?.src; if (i >= 0 && nv && nv !== r.src && !ph.some(p => p.src === nv) && srcs.includes(nv)) { ph[i] = { ...ph[i], src: nv }; deja.add(nv); change = true; } }
+    for (const src of srcs) if (!deja.has(src) && !ph.some(p => p.src === src) && ph.length < BLOG.MAX_PHOTOS) { ph.push({ src, legende: '' }); change = true; }
+    if (change) await store.set('blog/' + blogId, { ...a, photos: ph, updatedAt: now });
+    await store.set('_ppBlog/' + id, { blogId, srcs: [...new Set([...deja, ...srcs])], at: now });
+    return { id: blogId, statut: a.statut || 'brouillon', titre: a.titre };
+  });
+  const blogDe = async id => {
+    const rep = await store.get('_ppBlog/' + id);
+    const a = rep?.blogId ? await store.get('blog/' + rep.blogId) : null;
+    return a ? { id: rep.blogId, statut: a.statut, titre: a.titre, photos: (a.photos || []).length } : null;
+  };
+  A.post('/photo-prestation/:id/blog', sameSite, json, wrap(async (req, res) => {
+    if (!idOk(req.params.id)) return res.status(400).json({ error: 'Événement inconnu.' });
+    const b = await brouillonBlog(req.params.id, { force: true });
+    if (!b) return res.status(404).json({ error: 'Aucun reportage photo sur cet événement.' });
+    if (b.cree) audit(req.ctx, 'création', 'blog/' + b.id, b.titre);
+    res.json({ ok: true, blog: b });
+  }));
   const smsTous = async () => { const r = await store.get('_reglages/photoPrestaSms'); return Array.isArray(r?.gens) ? r.gens : SMS_TOUS_DEFAUT; };
   A.post('/photo-prestation-sms', sameSite, json, wrap(async (req, res) => {
     const gens = [];
@@ -430,7 +508,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     for (const [k, lab] of [['regisseurs', 'Régisseur'], ['personnel', 'Personnel'], ['livreurs', 'Livraison']]) for (const p of bon[k] || []) if (p.nom && !gens.some(g => g.nom === p.nom)) gens.push({ nom: p.nom, tel: p.tel || '', role: lab });
     /* sans bon de commande : on propose l'équipe (comptes du back-office qui ont un portable) */
     if (rec?.libre) for (const g of await equipe()) if (!gens.some(x => x.nom === g.nom)) gens.push(g);
-    noStore(res).json({ libre: rec?.libre || null, evenement: { client: bon.client?.nom || '', ...(bon.evenement || {}) }, photo: vue(rec, bon), photos: listeDe(rec), gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
+    noStore(res).json({ blog: await blogDe(req.params.id), libre: rec?.libre || null, evenement: { client: bon.client?.nom || '', ...(bon.evenement || {}) }, photo: vue(rec, bon), photos: listeDe(rec), gens, notifierDefaut: { nom: req.ctx.name || '', tel: moi?.portable || '' }, horaires: horairesSoiree(bon), sms: smsTexte({ nom: '{prénom}' }, bon, '{lien}') });
   }));
 
   const smsTexte = (pers, bon, lien) => { const e = bon.evenement || {}; const d = e.date ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : 'la prestation'; return `Magnolia Traiteur : bonjour ${String(pers.nom || '').split(' ')[0]}, pour la prestation du ${d}${bon.client?.nom ? ' (' + bon.client.nom + ')' : ''}, merci de faire 9 photos, surtout du BUFFET (avant, pendant la mise en place, terminé), téléphone à la verticale sauf les 2 photos du buffet terminé à l'horizontale, et de les envoyer au fur et à mesure avec ce lien (la liste, les conseils et le bon moment pour chacune y sont) : ${lien} Prime de 15 € si les 9 photos arrivent au fil de l'événement, + 5 € de bonus pour la photo de toute l'équipe en tablier devant le buffet, à faire AVANT l'arrivée des invités. Soyez discret : prenez les photos sans déranger notre client ni ses invités (pas de gros plan sur eux). Merci !`; };
@@ -608,6 +686,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, brevo, SITE, uploa
     const B = bilan(rec, bon);
     if (B.faites === NB && !rec.complet) rec.complet = recu;
     await store.set(COL + '/' + p.id, rec);
+    await brouillonBlog(p.id).catch(e => log.error?.('[photo prestation] brouillon de blog', e.message));
     audit({ name: rec.personne?.nom || 'téléphone', uid: '' }, 'photo prestation reçue', COL + '/' + p.id, `${titreDe(cle, rec)} (${B.recues}/10)${verif && !verif.ok ? ' · ne correspond pas selon l’IA' : ''}`);
     /* la photo arrive tout de suite sur le portable du responsable */
     if (rec.notifier?.tel) {
