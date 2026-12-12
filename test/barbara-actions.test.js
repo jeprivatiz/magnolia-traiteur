@@ -39,7 +39,7 @@ test('Barbara : appel, étape, fiche client et carnet personnel', async () => {
     const f = await parle('Crée la fiche de Paul Martin', outil('proposer_fiche_client', { prenom: 'Paul', nom: 'Martin', email: 'paul@example.test' }));
     assert.deepEqual(f.propositions[0].champs, { prenom: 'Paul', nom: 'Martin', email: 'paul@example.test' });
 
-    const dv = await parle('Fais un devis', outil('proposer_devis', { clientId: 'c_dup', typeEvenement: 'Mariage', date: '2027-06-12', ville: 'Massy', invites: 80, prestations: 'buffet antillais' }));
+    const dv = await parle('Fais un devis', outil('proposer_devis', { clientId: 'c_dup', typeEvenement: 'Mariage', date: '2027-06-12', ville: 'Massy', invites: 80, prestations: 'buffet antillais', horsCatalogue: true }));
     assert.equal(dv.propositions[0].type, 'devis');
     assert.equal((await st.list('devis')).length, 0, 'aucun devis créé avant le oui');
 
