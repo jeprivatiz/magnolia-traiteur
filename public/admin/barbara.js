@@ -38,7 +38,7 @@
     l.unshift({ at: new Date().toISOString(), jour: jour || aujourdhui(), titre: q ? String(q.texte).slice(0, 90) : String(vus[0].texte).slice(0, 90), msgs: msgs.slice(-40) });
     try { localStorage.setItem(CLE + '_hist', JSON.stringify(l.slice(0, 40))); } catch (e) { try { localStorage.setItem(CLE + '_hist', JSON.stringify(l.slice(0, 15))); } catch (e2) { /* */ } }
   }
-  function nouvelle() { archiver(B.msgs); B.msgs = []; B.evoques = []; B.hist = null; taire(); sauver(); redessiner(); }
+  function nouvelle() { archiver(B.msgs); B.msgs = []; B.evoques = []; B.cote = false; B.dossier = null; B.hist = null; taire(); sauver(); redessiner(); }
   function charger() {
     try {
       var d = JSON.parse(localStorage.getItem(CLE) || '{}');
@@ -173,7 +173,38 @@
     voirPastille(); setTimeout(voirPastille, 400);
     bouton();
   }
-  function redessiner() { panneau(); }
+  function redessiner() { panneau(); majCote(); }
+  /* ---------- côte à côte sur ordinateur (Jean-Luc 2026-12-12) : quand Barbara prépare un devis, un bon de commande
+     ou un bon de livraison, elle se range sur la droite et la page du back-office reste visible à gauche ; une fiche
+     « … en préparation » s'y remplit au fil des réponses. Rien n'est enregistré avant le oui. ---------- */
+  function coteOk() { return location.pathname !== '/barbara' && !!document.querySelector('#app .bo') && matchMedia('(min-width: 1100px)').matches; }
+  function dossierHtml(d) {
+    var it = d.items || [], ok = it.filter(function (x) { return x.v; }).length, man = it.filter(function (x) { return !x.v && x.aDemander; }).length;
+    return '<div class="bb-d-tete"><span class="bb-d-ico">' + (d.type === 'bons' ? '📋' : '🧾') + '</span><div><b>' + esc(d.titre || '') + (d.client ? ' · ' + esc(d.client) : '') + (d.numero ? ' <small>' + esc(d.numero) + '</small>' : '') + '</b>'
+      + '<small>Barbara remplit cette fiche avec vous' + (man ? ' · encore ' + man + ' renseignement' + (man > 1 ? 's' : '') + ' à donner' : ' · tout est là, dites « oui » sur sa carte') + '. Rien n’est enregistré avant votre oui.</small></div>'
+      + '<button type="button" class="bb-d-x" data-bb-dossier-x title="Masquer la fiche" aria-label="Masquer la fiche">✕</button></div>'
+      + '<div class="bb-d-g">' + it.filter(function (x) { return x.v || x.aDemander; }).map(function (x) {
+        return '<div class="bb-d-i' + (x.v ? ' ok' : ' man') + (x.v && String(x.v).length > 60 ? ' large' : '') + '"><small>' + esc(x.label) + '</small>' + (x.v ? '<b>' + esc(x.v).replace(/\n/g, '<br>') + '</b>' : '<i>Barbara va vous le demander</i>') + '</div>';
+      }).join('') + '</div><p class="bb-d-pied">' + ok + ' renseignement' + (ok > 1 ? 's' : '') + ' sur ' + it.filter(function (x) { return x.v || x.aDemander; }).length + '</p>';
+  }
+  function majCote() {
+    var on = !!(B.cote && B.ouvert && !B.reduit && !B.eteinte && coteOk());
+    document.body.classList.toggle('bb-cote', on);
+    var el = document.getElementById('bb-dossier');
+    if (!on || !B.dossier) { if (el) el.remove(); return; }
+    var main = document.querySelector('#app .main'); if (!main) return;
+    if (!el) { el = document.createElement('section'); el.id = 'bb-dossier'; el.className = 'bb-dossier'; el.setAttribute('aria-live', 'polite'); el.addEventListener('click', function (e) { if (e.target.closest('[data-bb-dossier-x]')) { B.dossier = null; majCote(); } }); }
+    var html = dossierHtml(B.dossier); if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    if (el.parentNode !== main) { var h = main.querySelector('.mtop'); if (h && h.nextSibling) main.insertBefore(el, h.nextSibling); else main.insertBefore(el, main.firstChild); }
+  }
+  /* l'écran du back-office se redessine à chaque changement de page : la fiche est remise en haut */
+  (function () {
+    var app = document.getElementById('app'); if (!app || !window.MutationObserver) return;
+    new MutationObserver(function () { if (B.dossier && B.cote && !document.getElementById('bb-dossier')) majCote(); }).observe(app, { childList: true, subtree: true });
+    addEventListener('resize', function () { if (B.cote) majCote(); });
+  })();
+  /* revoir la page du back-office après un enregistrement, même si on y est déjà */
+  function rafraichir(hash) { if (location.hash === hash) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; }
   /* grand visage animé de Barbara en fond de sa fenêtre (Jean-Luc, 2026-12-12 : « qu'on ait l'impression qu'elle nous parle »,
      « sa photo doit prendre toute la page ») : public/admin/barbara-visage.js. Sa photo d'origine est animée (bouche, yeux, tête) ;
      une autre photo choisie dans Mon entreprise › Barbara est montrée en grand, sans animation. */
@@ -238,7 +269,7 @@
     var sc = $('#bb-pan .bb-scene'); if (sc && window.MGAvatar) window.MGAvatar.prechauffer(sc);
     var ta = $('[data-bb-texte]'); if (ta && !matchMedia('(max-width: 640px)').matches) ta.focus();
   }
-  function fermer() { B.ouvert = false; arreterMicro(); taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } redessiner(); }
+  function fermer() { B.cote = false; B.dossier = null; B.ouvert = false; arreterMicro(); taire(); try { window.MGAvatar && window.MGAvatar.arreter(); } catch (e) { /* */ } redessiner(); }
 
   /* ---------- voix ---------- */
   var anim = null;
@@ -409,13 +440,19 @@
     B.msgs.push({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto });
     B.attente = true; redessiner(); sauver();
     var tEnvoi = Date.now();
-    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques } })
+    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' } })
       .then(function (r) {
         B.attente = false;
         B.evoques = r.evoques || B.evoques;
         var tt = r.temps || {}, tot = Date.now() - tEnvoi;
         var m = { role: 'assistant', temps: tt.total != null ? { tot: tot, ia: tt.ia, n: tt.appelsIa, outils: tt.outils, prep: tt.preparation, reseau: Math.max(0, tot - tt.total) } : null, texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
         B.msgs.push(m); sauver();
+        if (r.dossier) {
+          B.dossier = r.dossier; B.cote = true;
+          if (r.dossier.type === 'bons' && r.dossier.devisId && coteOk() && location.hash !== '#/prepa/' + r.dossier.devisId) location.hash = '#/prepa/' + r.dossier.devisId;
+          else if (r.dossier.type === 'devis' && r.dossier.demandeId && coteOk() && location.hash.indexOf('#/demandes/' + r.dossier.demandeId) !== 0) location.hash = '#/demandes/' + r.dossier.demandeId;
+        }
+        if (r.ouvrir && /^#\/(devis|prepa)\/./.test(r.ouvrir.lien || '')) B.cote = true; /* un devis ou un bon ouvert : il reste à côté de Barbara */
         if (r.ouvrir && r.ouvrir.lien) { location.hash = r.ouvrir.lien; if (matchMedia('(max-width: 640px)').matches && !m.props.length) B.reduit = true; }
         /* ouverture automatique : le navigateur interdit la voix avant le premier geste → bouton « Écouter » + voix au premier toucher */
         var geste = B.geste;
@@ -493,6 +530,7 @@
       .then(function (r) { return api(API + '/actions/remplir-devis-ia/' + devisId, { method: 'POST', body: { fiche: fiche, texte: texte, articles: (r.articles || []).map(function (a) { return { slug: a.slug, qte: a.qte, note: a.note }; }) } }); })
       .then(function (r) {
         p.devisId = devisId;
+        B.dossier = null;
         B.evoques = (B.evoques || []).concat([{ type: 'devis', id: devisId, nom: 'devis brouillon de ' + (p.client || 'ce client') }]).slice(-30);
         location.hash = '#/devis/' + devisId;
         if (matchMedia('(max-width: 640px)').matches) B.reduit = true;
@@ -512,7 +550,8 @@
       if (b.recuperation && !b.recuperation.date && b.evenement.date) b.recuperation.date = b.evenement.date;
       return api(API + '/prepa/' + id, { method: 'PUT', body: b });
     }).then(function () {
-      location.hash = '#/prepa/' + p.devisId;
+      B.dossier = null;
+      rafraichir('#/prepa/' + p.devisId);
       if (matchMedia('(max-width: 640px)').matches) B.reduit = true;
       var quoi = { commande: 'Le bon de commande est prêt', livraison: 'Le bon de livraison est prêt' }[p.bons] || 'Le bon de commande et le bon de livraison sont prêts';
       return quoi + ', je vous ouvre la Prépa de commande. Les liens pour les ouvrir ou les imprimer sont sur la carte.';

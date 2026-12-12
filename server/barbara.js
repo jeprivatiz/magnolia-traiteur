@@ -127,6 +127,7 @@ ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, 
 
 DEVIS ET BONS (comme une vraie assistante, règle de Jean-Luc) : quand on te demande un devis, tu prends d’abord TOUS les renseignements, comme au téléphone avec un client. Commence par « Très bien, je vous prépare ce devis. » puis demande ce qui manque, en une ou deux questions groupées et courtes (on te parle à la voix) : pour qui (prénom, nom, téléphone ou e-mail, société s’il y en a ; cherche d’abord si le client existe avec chercher_client), quel événement, quelle date et quelle heure, où (adresse ou ville), combien d’invités, quelles prestations (buffet, cocktail, plateaux, boissons, serveurs, vaisselle…), un budget, des allergies ou régimes. Ne redemande jamais ce qu’on t’a déjà dit. Quand tu as l’essentiel, résume en une phrase et appelle proposer_devis avec chaque renseignement dans sa case. Quantités : celles que la personne donne ; sinon le minimum de la prestation (par personne : le nombre d’invités). Montants toujours TTC. Le devis reste un brouillon.
 Une fois le devis préparé, ou quand on te demande un BON DE COMMANDE (bon de préparation pour la cuisine) ou un BON DE LIVRAISON (remis au client et signé à la réception), utilise proposer_bons sur ce devis. Demande d’abord ce qui manque : date, adresse de livraison, heure de livraison, heure de départ du laboratoire (pour le bon de commande), personne à contacter sur place avec son téléphone, accès pour les livreurs, allergies. Les produits et quantités viennent du devis : ne les redemande pas. S’il n’y a pas encore de devis, propose de le préparer d’abord. Les bons sont internes au back-office (écran Prépa de commande) : rien n’est envoyé à personne.
+Sur ordinateur, la page du devis ou du bon s’affiche à côté de toi et se remplit pendant que tu poses tes questions : dis-le simplement (« Je l’affiche à côté, on le remplit ensemble. »). Si on te donne seulement un NUMÉRO de devis ou de bon de commande (« le 12 », « devis 2026-12 ») : pour un bon, appelle proposer_bons avec devis = ce numéro ; pour un devis, cherche-le (outil devis) et ouvre-le avec ouvrir_ecran. Un numéro tapé seul en réponse à ta question sur le devis vaut ce devis.
 
 TÂCHES POUR L’ÉQUIPE : ${equipe.length ? 'les collègues de ' + (qui.nom || 'la personne') + ' (comptes du back-office, ce ne sont PAS des clients) : ' + equipe.join(', ') + '.' : 'aucun autre compte dans l’équipe pour l’instant.'} Dès qu’on te parle d’une tâche, d’un travail ou d’un rappel pour l’un d’eux, sous n’importe quelle forme (« demande à Stéphanie de… », « crée une tâche pour Stéphanie », « mets dans les tâches de Stéphanie… », « envoie à Romain la tâche… », « dis à Hermine qu’elle doit… », « Stéphanie doit… pour vendredi »), utilise TOUT DE SUITE proposer_tache_equipe (personne = son prénom), sans chercher de client et sans poser de question si la tâche et la personne sont claires. La tâche part dans SES « Mes tâches » (pas celles de ${qui.nom || 'la personne'}), avec un e-mail et une annonce par Barbara. PAS de SMS d’office : demande toujours « Je lui envoie aussi un SMS ? » ; sms = true seulement s’il a dit oui (dans sa phrase ou en réponse) ; s’il répond oui après la carte, refais la carte avec sms = true. Si le prénom ne correspond à personne de l’équipe, dis-le et cite les noms de l’équipe. « Est-ce que Stéphanie a fait… ? » : taches_confiees.
 ${memo ? `\nCE QUE ${(qui.nom || 'LA PERSONNE').toUpperCase()} T’A CONFIÉ (son carnet personnel, privé ; il parle de lui, de sa famille, de ses proches, de ses préférences) :\n"""${memo}"""\nQuand on te demande qui est quelqu’un, regarde d’abord ce carnet (ex. un membre de sa famille), puis les clients. Réponds en UNE phrase courte avec seulement le lien ou le fait demandé (« C’est votre petit-fils. »), sans réciter tout ce que dit le carnet ; il demandera la suite s’il le veut. Rapporte les dates à aujourd’hui (« samedi », « la semaine prochaine »).\n` : ''}${evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : ''}${portrait ? '' : ''}`;
@@ -488,6 +489,14 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
         if (!f.lieu && !f.ville && !f.cp) manque.push('le lieu ou la ville');
         if (!f.invites) manque.push('le nombre d’invités');
         if (!f.prestations && f.consignes.length < 15) manque.push('les prestations voulues');
+        /* sur ordinateur, la fiche « Devis en préparation » se remplit à côté de Barbara au fur et à mesure (Jean-Luc 2026-12-12) */
+        const dateV = f.date ? f.date.split('-').reverse().join('/') : '';
+        actions.dossier = { type: 'devis', titre: 'Devis en préparation', client: p.client, demandeId: p.demandeId, items: [
+          ['Client', p.client, !p.clientId && !p.client], ['Téléphone', p.tel, !p.clientId && !p.tel && !p.email], ['E-mail', p.email, !p.clientId && !p.tel && !p.email], ['Société', p.societe || f.societe, false],
+          ['Événement', f.typeEvenement, !f.typeEvenement], ['Date', dateV, !f.date], ['Heure', f.heure ? f.heure.replace(':', ' h ') : '', false],
+          ['Lieu', [f.lieu, [f.cp, f.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), !f.lieu && !f.ville && !f.cp], ['Invités', f.invites ? String(f.invites) : '', !f.invites],
+          ['Prestations', f.prestations, !f.prestations && f.consignes.length < 15], ['Budget', f.budget, false], ['Allergies, régimes', f.regimes, false], ['Précisions', f.consignes, false],
+        ].map(([label, v, aDemander]) => ({ label, v: v || '', aDemander: !!aDemander })) };
         if (manque.length && !input.manquantsAcceptes) return { aDemander: manque, erreur: 'Pas encore de carte. Demande-lui simplement, en une ou deux questions : ' + manque.join(', ') + '. Ne demande que ce qui manque. Si elle dit de préparer quand même, rappelle l’outil avec manquantsAcceptes = true.' };
         const dateL = f.date ? new Date(f.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
         p.consignes = [
@@ -511,8 +520,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
         if (!id) {
           const qd = str(input.devis, 80);
           if (!qd) return { erreur: 'Pour quel devis ? Demande le numéro du devis ou le nom du client. S’il n’y a pas encore de devis, propose de le préparer d’abord.' };
-          const { dv } = await tous(), chif = qd.replace(/\D/g, ''), q = net(qd).trim();
-          const C = dv.filter(v => v.statut !== 'refuse' && ((chif.length >= 2 && String(v.numero || '').replace(/\D/g, '').endsWith(chif)) || (q.length > 2 && net(v.clientNom || '').includes(q))));
+          const { dv } = await tous(), q = net(qd).trim();
+          const C = dv.filter(v => v.statut !== 'refuse' && (numeroVa(v.numero, qd) || (q.length > 2 && !/^\d/.test(q) && net(v.clientNom || '').includes(q))));
           if (C.length > 1) return { erreur: 'Plusieurs devis correspondent : demande lequel.', choix: C.slice(0, 8).map(v => ({ devisId: v.id, numero: v.numero, client: v.clientNom, statut: STATUT_DEVIS[v.statut] || v.statut, date: v.evenement?.date || '' })) };
           if (!C.length) return { erreur: `Aucun devis « ${qd} ». Demande le bon numéro, ou propose de préparer d’abord le devis.` };
           id = C[0].id;
@@ -539,6 +548,11 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
         if (!c.contactSurPlace) manque.push('la personne à contacter sur place (nom et téléphone)');
         if (!c.acces) manque.push('l’accès pour les livreurs (étage, code, parking)');
         if (!c.allergies) manque.push('les allergies (ou « aucune »)');
+        actions.dossier = { type: 'bons', titre: { commande: 'Bon de commande en préparation', livraison: 'Bon de livraison en préparation' }[bons] || 'Bon de commande et bon de livraison en préparation', client: b.client?.nom || '', devisId: id, numero: r.devis?.numero || '', items: [
+          ['Date', c.date ? c.date.split('-').reverse().join('/') : '', !c.date], ['Heure de livraison', c.livraison, !c.livraison], ['Départ du laboratoire', c.depart, bons !== 'livraison' && !c.depart], ['Début du service', c.debut, false],
+          ['Lieu', c.lieu, false], ['Adresse', [c.adresse, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), (!c.adresse && !c.lieu) || (!c.ville && !c.cp)],
+          ['Contact sur place', c.contactSurPlace, !c.contactSurPlace], ['Accès livreurs', c.acces, !c.acces], ['Allergies', c.allergies, !c.allergies], ['Remarque', c.remarques, false],
+        ].map(([label, v, aDemander]) => ({ label, v: v || '', aDemander: !!aDemander })) };
         if (manque.length && !input.manquantsAcceptes) return { aDemander: manque, erreur: 'Pas encore de carte. Demande-lui simplement, en une ou deux questions : ' + manque.join(', ') + '. Si elle dit de préparer quand même, rappelle l’outil avec manquantsAcceptes = true.', client: b.client?.nom || '', devis: r.devis?.numero || '' };
         const prod = (b.lignes || []).filter(l => l.type !== 'titre');
         const signe = r.devis?.statut === 'accepte' || !!r.devis?.facture;
@@ -636,7 +650,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
   }
 
   /* une question → réponse de Barbara (avec ses outils), écrans à ouvrir et propositions à valider */
-  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false }) {
+  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false, ecran = '' }) {
     if (!ia.actif) throw Object.assign(new Error('IA'), { code: 'not_granted', texte: 'Barbara a besoin de la clé ANTHROPIC_API_KEY dans Railway.' });
     const get = apiPour(req);
     const ctx = { get, moi: req.ctx.name || '', evoques: (Array.isArray(evoques) ? evoques : []).filter(e => e && e.id && e.nom).slice(-30).map(e => ({ type: str(e.type, 20), id: str(e.id, 80), nom: str(e.nom, 80) })), actions: { propositions: [] } };
@@ -664,7 +678,14 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     const sys0 = systeme({ qui: { nom: req.ctx.name, email: req.ctx.email, droits: { ...(req.ctx.droits || {}), toutes: !!req.ctx.droits?.admin } }, evoques: [], memo, equipe });
     /* vitesse : la partie qui ne change pas (rôle, règles, carnet) est gardée en cache ; l'heure et les dossiers évoqués viennent après */
     const ligneHeure = (sys0.match(/^Nous sommes le .*$/m) || [''])[0];
-    const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
+    /* écran ouvert à côté de Barbara (ordinateur, Jean-Luc 2026-12-12) : « ce devis », « celui-ci », un numéro dit seul */
+    const ecr = /^#\/(devis|prepa)\/([A-Za-z0-9_-]{3,80})$/.exec(str(ecran, 120));
+    let ligneEcran = '';
+    if (ecr) {
+      const v = await get('/devis').then(l => l.find(x => x.id === ecr[2])).catch(() => null);
+      if (v) { ligneEcran = `\nÉcran ouvert à côté de toi : ${ecr[1] === 'prepa' ? 'la Prépa de commande (bon de commande / bon de livraison)' : 'le devis'} ${v.numero || ''} de ${v.clientNom || 'ce client'} (devisId ${v.id}). « Ce devis », « ce bon », « celui-ci » = celui-là.`; ctx.evoques.push({ type: 'devis', id: v.id, nom: (v.clientNom || '') + ' ' + (v.numero || '') }); }
+    }
+    const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + ligneEcran + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
     const rapide = viteR?.rapide !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
     const proprio = !!estProprio(req.ctx); ctx.proprio = proprio;
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
@@ -700,12 +721,20 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     }
     const temps = { total: Date.now() - tDebut, preparation: tPrep, ia: tIa, appelsIa: tours, outils: tOutils, point: !!pointR, rapide };
     log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
-    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
+    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
   }
   return { repondre, OUTILS };
 }
 
 /* outils qui FONT ou PRÉPARENT quelque chose (le reste ne fait que lire) */
+/* numéro de devis dit ou tapé : « D-2026-0012 », « 2026-12 », « 12 », « numéro douze » déjà converti en chiffres par la dictée */
+function numeroVa(numero, dit) {
+  const n = String(numero || ''), d = String(dit || '').replace(/\D+/g, ' ').trim();
+  if (!d) return false;
+  const groupesN = n.match(/\d+/g) || [], groupesD = d.split(' ');
+  if (groupesD.length === 1 && groupesD[0].length <= 5) return groupesN.length > 0 && +groupesN[groupesN.length - 1] === +groupesD[0];
+  return n.replace(/\D/g, '').endsWith(d.replace(/\D/g, '')) || groupesD.every((g, i) => +g === +groupesN[groupesN.length - groupesD.length + i]);
+}
 function estAction(nom) { return /^proposer_|^retenir$/.test(nom); }
 /* phrase qui annonce une action faite / préparée (« j'ai noté », « c'est fait », « la carte est prête à valider »…) */
 function annonceAction(t) {
@@ -717,4 +746,4 @@ function nettoyerTexte(t) {
   return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-module.exports = { createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction };
+module.exports = { numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction };
