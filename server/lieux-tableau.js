@@ -59,6 +59,10 @@ function lignesXlsx(L, prixLieuCents) {
 function routes(A, { store, cat, wrap, sameSite, json, audit, prixLieuCents }) {
   A.post('/lieux-tableau', sameSite, json, wrap(async (req, res) => {
     const L = Array.isArray(req.body?.lignes) ? req.body.lignes.slice(0, 500) : [];
+    /* droits (2026-12-12, Barbara y passe aussi) : « Gérer les produits » (catalogue et lieux), et « Modifier les prix » pour les tarifs */
+    const dr = req.ctx?.droits || {};
+    if (!dr.produits) return res.status(403).json({ error: 'Vous n’avez pas le droit « Gérer les produits ». Demandez-le à un administrateur (Équipe & activité).' });
+    if (!dr.prix && L.some(x => x?.champs && ('coutCents' in x.champs || 'prixTexte' in x.champs))) return res.status(403).json({ error: 'Vous n’avez pas le droit « Modifier les prix ». Demandez-le à un administrateur (Équipe & activité).' });
     const prets = [];
     for (const x of L) {
       const id = String(x?.id || ''); if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) continue;
