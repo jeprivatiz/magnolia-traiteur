@@ -89,6 +89,9 @@ function lireMessage(m, moi = '') {
     replyTo: adresse(entete(m, 'Reply-To')).email || '', sujet: str(decodeMot(entete(m, 'Subject')), 300) || '(sans objet)',
     messageId: str(entete(m, 'Message-ID') || entete(m, 'Message-Id'), 300), references: str(entete(m, 'References'), 2000),
     extrait: str(m.snippet ? BM.htmlVersTexte(m.snippet) : '', 300), texte: str(sansCitation(complet) || complet, 6000),
+    /* transfert automatique d'une autre boîte (Gmail ajoute X-Forwarded-For / X-Forwarded-To) */
+    transfere: !!(entete(m, 'X-Forwarded-For') || entete(m, 'X-Forwarded-To') || entete(m, 'Resent-From')),
+    transferePar: lower((entete(m, 'X-Forwarded-For').split(/\s+/)[0]) || adresse(entete(m, 'Resent-From')).email || ''),
     nonLu: labels.includes('UNREAD'), liste: !!entete(m, 'List-Unsubscribe'),
     auto: /^auto-(?:replied|generated)/i.test(entete(m, 'Auto-Submitted')) || /^(réponse automatique|automatic reply|out of office|absence)/i.test(decodeMot(entete(m, 'Subject'))),
     moi: !!moi && de.email === lower(moi),
@@ -102,6 +105,18 @@ function mime({ de, a, sujet, texte, inReplyTo = '', references = '' }) {
   return b64url(h.join('\r\n') + '\r\n\r\n' + Buffer.from(String(texte), 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n'));
 }
 const sujetRe = s => /^\s*re\s*:/i.test(s) ? s : 'Re: ' + s;
+/* Copie pour vérification (règle Jean-Luc 2026-12-12) : sa boîte reçoit aussi les e-mails de Romain et de Stéphanie, transférés ou en copie,
+   seulement pour contrôler ; on n'y répond jamais. Copie = transfert automatique, ou un collègue en expéditeur, ou un collègue destinataire
+   alors que la personne n'est pas elle-même en « À ». */
+function estCopie(m, moi, equipe) {
+  const E = new Set([...(equipe || [])].map(x => String(x).toLowerCase()).filter(x => x && x !== String(moi || '').toLowerCase()));
+  const dest = [...(m.a || []), ...(m.cc || [])], col = dest.find(x => E.has(x));
+  if (m.transfere) return m.transferePar && E.has(m.transferePar) ? m.transferePar : col || (E.has(m.de?.email) ? m.de.email : m.transferePar || 'transfert');
+  if (E.has(m.de?.email)) return m.de.email;
+  if (/^\s*(tr|fw|fwd)\s*:/i.test(m.sujet || '') && col) return col;
+  if (!(m.a || []).includes(String(moi || '').toLowerCase()) && col) return col;
+  return '';
+}
 
 function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, cat } = {}) {
   const f = fetchFn || ((...x) => fetch(...x));
@@ -110,6 +125,16 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
   const retourUrl = () => (env.GMAIL_REDIRECT_BASE || site).replace(/\/$/, '') + '/api/gmail/retour';
   const acces = new Map(); /* uid → { token, exp } */
 
+  /* adresses de l'équipe : comptes du back-office, boîtes Gmail reliées des autres, et la liste tapée par la personne */
+  async function equipeDe(uid) {
+    const [us, gm, cpt] = await Promise.all([store.list('_users'), store.list('_gmail'), lireCompte(uid)]);
+    const auto = [...us.filter(x => x.id !== uid).map(x => x.data?.email), ...gm.filter(x => x.id !== uid && x.data?.jeton).map(x => x.data?.email)].map(lower).filter(isEmail);
+    const noms = {};
+    for (const x of us) if (x.data?.email) noms[lower(x.data.email)] = x.data.name || x.data.email;
+    for (const x of gm) if (x.data?.email && x.data?.jeton) { const u = us.find(y => y.id === x.id); if (u?.data?.name) noms[lower(x.data.email)] = u.data.name; }
+    Object.assign(noms, cpt?.copiesNoms || {});
+    return { auto: [...new Set(auto)], perso: (cpt?.copies || []).filter(isEmail), toutes: [...new Set([...auto, ...(cpt?.copies || [])])], noms };
+  }
   const lireCompte = async uid => (await store.get('_gmail/' + uid)) || null;
   const lireBoite = async uid => (await store.get('_gmailBoite/' + uid)) || { messages: [], vus: [] };
   const ecrireBoite = (uid, b) => store.set('_gmailBoite/' + uid, { ...b, messages: (b.messages || []).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, MAX_MSG), vus: (b.vus || []).slice(-MAX_VUS) });
@@ -143,6 +168,18 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     return j;
   }
 
+  /* copies pour vérification : `copieDe` = adresse du collègue, `copieNom` = son nom (jamais de réponse proposée) */
+  async function marquerCopies(uid, moi, eq) {
+    const b = await lireBoite(uid); let n = 0;
+    for (const y of b.messages || []) {
+      if (y.copieDe) { if (eq.noms[y.copieDe] && y.copieNom !== eq.noms[y.copieDe]) { y.copieNom = eq.noms[y.copieDe]; n++; } continue; }
+      if (y.repondu) continue;
+      const c = estCopie(y, moi, eq.toutes);
+      if (c) { const l = c.split('@')[0].split(/[._-]/)[0]; y.copieDe = c; y.copieNom = eq.noms[c] || (c === 'transfert' ? 'Transfert' : l.charAt(0).toUpperCase() + l.slice(1)); n++; }
+    }
+    if (n) await ecrireBoite(uid, b);
+    return n;
+  }
   /* ---------- l'IA lit un e-mail (mêmes catégories que la Boîte mail partagée) ---------- */
   async function analyser(m) {
     if (m.moi) return { categorie: 'interne', resume: '', aRepondre: false };
@@ -159,29 +196,44 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
   }
 
   /* ---------- nouveaux e-mails ---------- */
-  async function synchroniser(uid, { max = 25 } = {}) {
+  /* une seule relève à la fois par boîte ; chaque e-mail est rangé dès qu'il est lu (avant : tout à la fin, la liste restait vide
+     plusieurs minutes pendant la première relève, Jean-Luc 2026-12-12) */
+  const enCours = new Map();
+  function synchroniser(uid, o = {}) {
+    if (enCours.has(uid)) return enCours.get(uid);
+    const p = relever(uid, o).finally(() => enCours.delete(uid));
+    enCours.set(uid, p);
+    return p;
+  }
+  async function relever(uid, { max = 25 } = {}) {
     const cpt = await lireCompte(uid);
     if (!cpt?.jeton) return { relie: false };
-    const b = await lireBoite(uid), vus = new Set(b.vus || []);
-    const q = encodeURIComponent('in:inbox newer_than:' + (b.messages?.length ? 3 : 7) + 'd -category:promotions -category:social -category:forums');
+    const b0 = await lireBoite(uid), vus = new Set(b0.vus || []);
+    const q = encodeURIComponent('in:inbox newer_than:' + (b0.messages?.length ? 3 : 7) + 'd -category:promotions -category:social -category:forums');
     let l;
     try { l = await gapi(uid, '/messages?maxResults=' + max + '&q=' + q); }
     catch (e) { await store.set('_gmail/' + uid, { ...(await lireCompte(uid)), erreur: e.code === 'non_relie' ? '' : str(e.message, 300), derniereErreur: new Date().toISOString() }); throw e; }
     const nouveaux = (l.messages || []).filter(x => !vus.has(x.id));
     let ia_n = 0, ajoutes = 0;
-    for (const x of nouveaux.reverse()) {
-      try {
-        const m = lireMessage(await gapi(uid, '/messages/' + encodeURIComponent(x.id) + '?format=full'), cpt.email);
-        m.analyse = ia_n < MAX_IA_TOUR ? await analyser(m) : { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: !m.liste, plusTard: true };
-        if (!m.analyse.sansIa && !['interne', 'notification'].includes(m.analyse.categorie)) ia_n++;
-        b.messages = [m, ...(b.messages || []).filter(y => y.id !== m.id)];
-        vus.add(x.id); ajoutes++;
-      } catch (e) { log.warn?.('[gmail] message', e.message); }
+    /* d'abord tous les e-mails rangés sans IA (visibles tout de suite), puis l'IA les lit un par un */
+    const lus = [];
+    for (const x of nouveaux) {
+      try { const m = lireMessage(await gapi(uid, '/messages/' + encodeURIComponent(x.id) + '?format=full'), cpt.email); m.analyse = { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: !m.liste && !m.moi, plusTard: true }; lus.push(m); vus.add(x.id); ajoutes++; }
+      catch (e) { log.warn?.('[gmail] message', e.message); }
     }
-    /* e-mails restés sans analyse (trop d'un coup) : lus au tour suivant */
-    for (const m of (b.messages || []).filter(y => y.analyse?.plusTard).slice(0, Math.max(0, MAX_IA_TOUR - ia_n))) m.analyse = await analyser(m);
-    b.vus = [...vus];
-    await ecrireBoite(uid, b);
+    if (lus.length) { const b = await lireBoite(uid); const ids = new Set(lus.map(m => m.id)); b.messages = [...lus, ...(b.messages || []).filter(y => !ids.has(y.id))]; b.vus = [...vus]; await ecrireBoite(uid, b); }
+    /* copies pour vérification : reconnues sans IA, y compris celles déjà triées avant cette règle */
+    const eq = await equipeDe(uid);
+    await marquerCopies(uid, cpt.email, eq);
+    const aLire = (await lireBoite(uid)).messages.filter(y => y.analyse?.plusTard).map(y => y.id);
+    for (const id of aLire) {
+      if (ia_n >= MAX_IA_TOUR) break;
+      const m = (await lireBoite(uid)).messages.find(y => y.id === id); if (!m) continue;
+      const an = await analyser(m);
+      if (!an.sansIa && !['interne', 'notification'].includes(an.categorie)) ia_n++;
+      const b = await lireBoite(uid), y = b.messages.find(z => z.id === id);
+      if (y) { y.analyse = an; await ecrireBoite(uid, b); }
+    }
     await store.set('_gmail/' + uid, { ...(await lireCompte(uid)), derniere: new Date().toISOString(), erreur: '' });
     return { relie: true, nouveaux: ajoutes };
   }
@@ -199,13 +251,13 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
   /* ---------- vue ---------- */
   const vueMsg = (m, complet = false) => ({ id: m.id, threadId: m.threadId, at: m.at, de: m.de, a: m.a, sujet: m.sujet, extrait: m.extrait, nonLu: m.nonLu,
     categorie: m.analyse?.categorie || 'autre', categorieLib: CATEGORIES[m.analyse?.categorie] || 'Autre', resume: m.analyse?.resume || '', aRepondre: !!m.analyse?.aRepondre && !m.repondu && !m.classe,
-    repondu: m.repondu || '', classe: !!m.classe, demandeId: m.demandeId || '', devisId: m.devisId || '', clientId: m.clientId || '', portail: m.analyse?.portail || '',
+    repondu: m.repondu || '', classe: !!m.classe, copie: !!m.copieDe, copieNom: m.copieNom || '', demandeId: m.demandeId || '', devisId: m.devisId || '', clientId: m.clientId || '', portail: m.analyse?.portail || '',
     ...(complet ? { texte: m.texte, analyse: m.analyse || null, reponses: m.reponses || [] } : {}) });
   async function etat(uid) {
-    const cpt = await lireCompte(uid);
+    const cpt = await lireCompte(uid), eq = cpt?.jeton ? await equipeDe(uid) : { auto: [], perso: [] };
     const b = cpt?.jeton ? await lireBoite(uid) : { messages: [] };
-    const L = (b.messages || []).filter(m => !m.analyse?.categorie || !['spam', 'interne'].includes(m.analyse.categorie));
-    return { configure: configure(), retour: retourUrl(), relie: !!cpt?.jeton, email: cpt?.email || '', depuis: cpt?.relieLe || '', derniere: cpt?.derniere || '', erreur: cpt?.erreur || '',
+    const L = (b.messages || []).filter(m => !m.copieDe && (!m.analyse?.categorie || !['spam', 'interne'].includes(m.analyse.categorie)));
+    return { configure: configure(), retour: retourUrl(), relie: !!cpt?.jeton, enCours: enCours.has(uid), aLire: (b.messages || []).filter(m => m.analyse?.plusTard).length, copiesAuto: eq.auto, copiesPerso: eq.perso.map(e => (cpt?.copiesNoms?.[e] ? cpt.copiesNoms[e] + ' ' : '') + e), copies: (b.messages || []).filter(m => m.copieDe).length, email: cpt?.email || '', depuis: cpt?.relieLe || '', derniere: cpt?.derniere || '', erreur: cpt?.erreur || '',
       aRepondre: L.filter(m => m.analyse?.aRepondre && !m.repondu && !m.classe).length, devis: L.filter(m => m.analyse?.categorie === 'devis' && !m.demandeId && !m.classe).length, nonLus: L.filter(m => m.nonLu).length };
   }
   function filtrer(messages, { filtre = 'tous', q = '', jours = 0 } = {}) {
@@ -213,6 +265,8 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     const depuis = jours > 0 ? new Date(Date.now() - jours * 864e5).toISOString() : '';
     return (messages || []).filter(m => {
       const c = m.analyse?.categorie;
+      if (filtre === 'copies') { if (!m.copieDe) return false; }
+      else if (m.copieDe && filtre !== 'tous') return false;
       if (c === 'interne') return false;
       if (filtre !== 'spam' && c === 'spam') return false;
       if (filtre === 'a_traiter' && !(m.analyse?.aRepondre && !m.repondu && !m.classe) && !(c === 'devis' && !m.demandeId && !m.classe)) return false;
@@ -225,6 +279,25 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
       return true;
     });
   }
+  /* bilan des copies par collègue (Jean-Luc 2026-12-12 : « Romain a reçu tant d'e-mails de clients », résumé par personne) */
+  const CLIENT = ['devis', 'reponse', 'question', 'commande'];
+  async function bilanCopies(uid, { heures = 30, personne = '' } = {}) {
+    const b = await lireBoite(uid), depuis = new Date(Date.now() - heures * 36e5).toISOString();
+    const q = String(personne || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const par = new Map();
+    for (const m of b.messages || []) {
+      if (!m.copieDe || m.at < depuis) continue;
+      const nom = m.copieNom || m.copieDe;
+      if (q && !nom.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)) continue;
+      if (!par.has(nom)) par.set(nom, []);
+      par.get(nom).push(m);
+    }
+    return [...par.entries()].map(([nom, l]) => {
+      const cl = l.filter(m => CLIENT.includes(m.analyse?.categorie));
+      return { personne: nom, emailsDeClients: cl.length, demandesDeDevis: cl.filter(m => m.analyse?.categorie === 'devis').length, autres: l.length - cl.length,
+        resumes: cl.slice(0, 12).map(m => ({ client: m.de?.nom || m.de?.email, objet: m.sujet, quoi: m.analyse?.resume || m.extrait, categorie: CATEGORIES[m.analyse?.categorie] || '', recu: m.at })) };
+    }).sort((x, y) => y.emailsDeClients - x.emailsDeClients);
+  }
   /* résumé pour le point du matin de Barbara */
   async function resume(uid) {
     const e = await etat(uid);
@@ -236,7 +309,8 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
       nouveauxDepuisHier: L.filter(m => m.at >= hier).length,
       demandesDeDevisSansOpportunite: L.filter(m => m.analyse?.categorie === 'devis' && !m.demandeId && !m.classe).slice(0, 8).map(court),
       aRepondre: L.filter(m => m.analyse?.aRepondre && !m.repondu && !m.classe && m.analyse?.categorie !== 'devis').slice(0, 10).map(court),
-      autresNouveaux: L.filter(m => m.at >= hier && !m.analyse?.aRepondre && m.analyse?.categorie !== 'devis').slice(0, 8).map(court) };
+      autresNouveaux: L.filter(m => m.at >= hier && !m.analyse?.aRepondre && m.analyse?.categorie !== 'devis').slice(0, 8).map(court),
+      copiesDeLEquipe: await bilanCopies(uid) };
   }
 
   /* ---------- envoi d'une réponse depuis la boîte de la personne ---------- */
@@ -257,6 +331,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
 
   function routes(app, A, { sameSite, json, wrap, audit = () => {} }) {
     A.get('/gmail', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etat(req.ctx.uid))));
+    A.get('/gmail/bilan-equipe', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ bilan: await bilanCopies(req.ctx.uid, { heures: Math.min(24 * 31, Math.max(1, +req.query.heures || 30)), personne: str(req.query.personne, 60) }) })));
     A.get('/gmail/resume', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await resume(req.ctx.uid))));
     A.post('/gmail/relier', sameSite, json, wrap(async (req, res) => {
       if (!configure()) return res.status(400).json({ error: 'L’accès Google n’est pas encore créé : Jean-Luc doit ajouter GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET dans Railway.' });
@@ -276,8 +351,20 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
       audit(req.ctx, 'boîte Gmail déliée', 'gmail', cpt?.email || '');
       res.json({ ok: true });
     }));
+    A.post('/gmail/copies', sameSite, json, wrap(async (req, res) => {
+      const cpt = await lireCompte(req.ctx.uid);
+      if (!cpt?.jeton) return res.status(400).json({ error: 'Boîte Gmail pas reliée.' });
+      /* une ligne par collègue : « Romain GOUJON romain@… » (le nom est facultatif) */
+      const l = [], noms = {};
+      for (const ligne of String(req.body?.adresses || '').split(/\n|;/)) {
+        for (const e of ligne.match(/[^\s<>,;:]+@[^\s<>,;:]+\.[a-z]{2,}/gi) || []) { const em = lower(e); if (!l.includes(em)) l.push(em); const nom = str(ligne.replace(/[^\s<>,;:]+@[^\s<>,;:]+/g, '').replace(/[<>:,=-]+/g, ' ').replace(/\s+/g, ' '), 60); if (nom) noms[em] = nom; }
+      }
+      await store.set('_gmail/' + req.ctx.uid, { ...cpt, copies: l.slice(0, 50), copiesNoms: noms });
+      const n = await marquerCopies(req.ctx.uid, cpt.email, await equipeDe(req.ctx.uid));
+      res.json({ ok: true, adresses: l, reclasses: n });
+    }));
     A.post('/gmail/synchroniser', sameSite, json, wrap(async (req, res) => {
-      try { res.json({ ...(await synchroniser(req.ctx.uid)), ...(await etat(req.ctx.uid)) }); }
+      try { const r = await Promise.race([synchroniser(req.ctx.uid), new Promise(ok => setTimeout(() => ok({ relie: true, enCours: true }), +(env.GMAIL_ATTENTE_MS || 20000)))]); res.json({ ...r, ...(await etat(req.ctx.uid)) }); }
       catch (e) { res.status(e.code === 'non_relie' ? 400 : 502).json({ error: e.message }); }
     }));
     A.get('/gmail/messages', wrap(async (req, res) => {
@@ -313,6 +400,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     A.post('/gmail/messages/:id/demande', sameSite, json, wrap(async (req, res) => {
       const b = await lireBoite(req.ctx.uid), m = b.messages.find(x => x.id === req.params.id);
       if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
+      if (m.copieDe && !req.body?.forcer) return res.status(400).json({ error: 'C’est une copie d’un e-mail de ' + (m.copieNom || m.copieDe) + ' : l’opportunité est à créer par ' + (m.copieNom || 'lui') + '.' });
       if (m.demandeId) return res.json({ deja: true, demandeId: m.demandeId, devisId: m.devisId || '', clientId: m.clientId || '' });
       if (!depuisMail) return res.status(400).json({ error: 'Indisponible.' });
       let an = m.analyse;
@@ -354,7 +442,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     }));
   }
 
-  return { routes, tour, synchroniser, etat, resume, filtrer, lireBoite, repondre, configure, retourUrl, CATEGORIES, vueMsg };
+  return { routes, bilanCopies, tour, synchroniser, etat, resume, filtrer, lireBoite, repondre, configure, retourUrl, CATEGORIES, vueMsg };
 }
 
-module.exports = { createGmail, lireMessage, mime, chiffrer, dechiffrer, sansCitation, decodeMot, SCOPES, CATEGORIES };
+module.exports = { createGmail, estCopie, lireMessage, mime, chiffrer, dechiffrer, sansCitation, decodeMot, SCOPES, CATEGORIES };

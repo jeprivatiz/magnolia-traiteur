@@ -5896,3 +5896,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @keyframes bb-pouls-vert { 0%, 100% { box-shadow: 0 0 0 0 rgba(169, 236, 194, .7); } 50% { box-shadow: 0 0 0 8px rgba(169, 236, 194, 0); } }
 .bb-avec-scene .bb-etat { display: none; }
 @media (prefers-reduced-motion: reduce) { .bb-pastille { animation: none; } }
+.gm-copies summary { cursor: pointer; font-weight: 600; } .gm-copies textarea { width: 100%; padding: 8px 10px; border: 1px solid #cfc6b2; border-radius: 8px; background: #fffdf8; font: inherit; margin: 4px 0 8px; }
