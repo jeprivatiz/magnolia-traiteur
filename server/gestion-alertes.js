@@ -39,6 +39,7 @@ const VARIABLES = [
   ['societe', 'société du client', ''],
   ['ref', 'numéro de la demande', 'DEM-2026-0142'],
   ['lien', 'lien de l’espace client (suivi de la demande)', 'https://magnoliatraiteur.fr/espace-client'],
+  ['lienDevis', 'lien du devis du client (son espace client tant que le devis n’est pas prêt)', 'https://magnoliatraiteur.fr/devis/…'],
   ['devis', 'phrase sur le premier devis (déjà envoyé ou en préparation)', DEVIS_ENVOYE],
   ['lienDemande', 'lien de la demande dans le back-office (équipe)', 'https://magnoliatraiteur.fr/admin#/demandes/…'],
   ['telMagnolia', 'téléphone de Magnolia', '07 63 66 98 92'],
@@ -55,11 +56,11 @@ const MODELES_DEFAUT = {
     { id: 'e-standard', nom: 'Standard · accusé de réception', objet: 'Magnolia Traiteur : votre demande {ref} est bien reçue', corps: ACCUSE_STANDARD },
   ],
   sms: [
-    { id: 's-mariage', nom: 'SMS Mariage', texte: 'Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Magnolia Traiteur {telMagnolia}' },
-    { id: 's-anniversaire', nom: 'SMS Anniversaire', texte: 'Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ! Magnolia Traiteur {telMagnolia}' },
-    { id: 's-entreprise', nom: 'SMS Entreprise', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} pers.). Un conseiller vous recontacte rapidement. Magnolia Traiteur {telMagnolia}' },
-    { id: 's-gros', nom: 'SMS Grand événement', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} invités). Un conseiller Magnolia vous appelle personnellement très vite. {telMagnolia}' },
-    { id: 's-standard', nom: 'SMS Standard', texte: 'Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite avec votre devis. Magnolia Traiteur {telMagnolia}' },
+    { id: 's-mariage', nom: 'SMS Mariage', texte: 'Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
+    { id: 's-anniversaire', nom: 'SMS Anniversaire', texte: 'Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ici : {lienDevis} Magnolia Traiteur {telMagnolia}' },
+    { id: 's-entreprise', nom: 'SMS Entreprise', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} pers.). Un conseiller vous recontacte rapidement. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
+    { id: 's-gros', nom: 'SMS Grand événement', texte: 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} invités). Un conseiller Magnolia vous appelle personnellement très vite. Votre devis : {lienDevis} {telMagnolia}' },
+    { id: 's-standard', nom: 'SMS Standard', texte: 'Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}' },
   ],
 };
 const ALERTE_DEFAUT = '⚠ Demande {evenement} reçue : {nom}, {invites} pers. le {date} ({montant}). Appelez au {telephone}.';
@@ -192,7 +193,7 @@ function choisir(conf, p, noms) {
 }
 
 /* ---------- textes ---------- */
-function valeurs(demande, { lien = '', lienDemande = '', R = {}, montantCents, devisEnvoye = true } = {}) {
+function valeurs(demande, { lien = '', lienDevis = '', lienDemande = '', R = {}, montantCents, devisEnvoye = true } = {}) {
   const ct = demande?.contact || {}, e = demande?.evenement || {};
   const nom = String(ct.nom || '').trim();
   const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? new Date(e.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -200,8 +201,37 @@ function valeurs(demande, { lien = '', lienDemande = '', R = {}, montantCents, d
   return {
     prenom: nom.split(/\s+/)[0] || '', nom, evenement: String(e.type || '').trim() || 'événement', date: dateFr, invites: +e.invites > 0 ? String(e.invites) : '',
     montant: m > 0 ? eur(m) : '', ville: String(e.ville || ''), telephone: String(ct.tel || ''), email: String(ct.email || ''), societe: String(ct.societe || ''),
-    ref: String(demande?.ref || ''), lien, lienDemande, devis: devisEnvoye ? DEVIS_ENVOYE : DEVIS_A_VENIR, telMagnolia: String(R.telephone || '07 63 66 98 92'),
+    ref: String(demande?.ref || ''), lien, lienDevis: lienDevis || lien, lienDemande, devis: devisEnvoye ? DEVIS_ENVOYE : DEVIS_A_VENIR, telMagnolia: String(R.telephone || '07 63 66 98 92'),
   };
+}
+/* lien du devis dans un SMS déjà enregistré (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » posé avant la signature
+   « Magnolia Traiteur {telMagnolia} » / « {telMagnolia} » de la fin, sinon tout au bout ; le reste du texte est gardé tel quel */
+function ajouterLienDevis(t) {
+  t = String(t || '');
+  if (/\{\{?\s*lienDevis\s*\}?\}/.test(t)) return t;
+  const m = t.match(/\s*((Magnolia Traiteur\s*)?\{\{?\s*telMagnolia\s*\}?\}\.?)\s*$/);
+  return m ? t.slice(0, m.index).trimEnd() + ' Votre devis : {lienDevis} ' + m[1] : t.trimEnd() + ' Votre devis : {lienDevis}';
+}
+const SMS_LIEN_DEVIS = ['s-mariage', 's-anniversaire', 's-entreprise', 's-gros', 's-standard'];
+/* les 5 SMS tels que livrés le 2026-12-04 : s'ils n'ont pas été retouchés, ils prennent le nouveau texte */
+const SMS_AVANT_LIEN = {
+  's-mariage': 'Bonjour {prenom}, merci pour votre demande pour votre mariage du {date} ({invites} invités). Nous préparons votre devis et vous appelons très vite. Magnolia Traiteur {telMagnolia}',
+  's-anniversaire': 'Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ! Magnolia Traiteur {telMagnolia}',
+  's-entreprise': 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} pers.). Un conseiller vous recontacte rapidement. Magnolia Traiteur {telMagnolia}',
+  's-gros': 'Bonjour {prenom}, merci pour votre demande pour le {date} ({invites} invités). Un conseiller Magnolia vous appelle personnellement très vite. {telMagnolia}',
+  's-standard': 'Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite avec votre devis. Magnolia Traiteur {telMagnolia}',
+};
+/* reprise unique de la configuration enregistrée : rend la nouvelle config, ou null si rien à changer */
+function migrerLienDevis(c) {
+  if (!c?.modeles?.sms?.length) return null;
+  let n = 0;
+  const sms = c.modeles.sms.map(m => {
+    if (!SMS_LIEN_DEVIS.includes(m?.id)) return m;
+    const texte = String(m.texte || '').trim() === SMS_AVANT_LIEN[m.id] ? MODELES_DEFAUT.sms.find(x => x.id === m.id).texte : ajouterLienDevis(m.texte);
+    if (texte === m.texte) return m;
+    n++; return { ...m, texte };
+  });
+  return n ? { ...c, modeles: { ...c.modeles, sms } } : null;
 }
 /* {variable} ou {{variable}} (comme dans l'ancien outil) */
 function remplir(t, v) {
@@ -232,4 +262,4 @@ function destinataires(e, annuaire) {
 }
 const cleTel = t => String(t || '').replace(/\D/g, '').slice(-9);
 
-module.exports = { ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
+module.exports = { ajouterLienDevis, migrerLienDevis, ACCUSE_STANDARD, DEVIS_ENVOYE, DEVIS_A_VENIR, confNette, regleNette, criteresNets, modeleNet, profil, examiner, choisir, valeurs, remplir, emailClient, destinataires, cleTel, cle, VARIABLES, ORIGINES, SITUATIONS, TYPES, MODELES_DEFAUT, REGLES_DEFAUT, ALERTE_DEFAUT };
