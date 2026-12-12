@@ -102,4 +102,28 @@ async function creerAnimationBissap(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX, MIN, ACHAT, PHOTOS, fiche, creerAnimationBissap };
+/* Bissap proposé avec la cuisine africaine (Jean-Luc, 2026-12-12 : « rajoute l'option BISSAP à chaque fois qu'on aura un traiteur
+   africain… tu le rajoutes pas dans le panier ») : sur chaque fiche de la page Buffet africain (buffets, plats à l'unité, et toute fiche
+   ajoutée plus tard), l'animation bissap est PROPOSÉE dans « Autres propositions », jamais cochée d'office ; dans les devis, elle est
+   suggérée dans « Souvent pris avec » (bouton + Ajouter), jamais ajoutée toute seule. */
+const SOUS_AFRICAIN = 'buffet-africain';
+const TITRE_PROPOSITION = 'Pour accompagner votre repas africain';
+const estAfricain = p => !!p && p.slug !== SLUG && (p.sous === SOUS_AFRICAIN || (p.autresSous || []).includes(SOUS_AFRICAIN));
+/* propositions d'une fiche, avec le bissap ajouté (non coché) si la fiche est africaine et ne le propose pas déjà */
+function propositionsAvecBissap(p) {
+  const L = Array.isArray(p?.propositions) ? p.propositions : [];
+  if (!estAfricain(p) || L.some(b => (b?.slugs || []).includes(SLUG))) return L;
+  return [...L, { titre: TITRE_PROPOSITION, slugs: [SLUG] }];
+}
+/* suggestion « Souvent pris avec » d'un devis qui contient un produit africain */
+function suggestionBissap(lignes, c) {
+  const L = (lignes || []).filter(l => l && l.produit);
+  if (L.some(l => l.produit === SLUG) || !L.some(l => estAfricain(c.bySlug.get(l.produit)))) return null;
+  const p = c.bySlug.get(SLUG);
+  if (!p || p.statut === 'masque') return null;
+  const titre = String(p.titre || '').replace(/\*\*/g, '').split('\n')[0];
+  return { cle: 'p:' + SLUG, n: 0, sur: 0, raison: 'à proposer avec la cuisine africaine', slug: p.slug, designation: titre, puCents: p.prixCents ?? 0, unite: p.unite || 'unité', photo: p.photos?.[0]?.src || '',
+    ligne: { designation: p.titre, detail: '', qte: Math.max(1, +p.min || 1), unite: p.unite || 'unité', puCents: p.prixCents || 0, coutCents: p.coutCents ?? null, tva: p.tva ?? 10, produit: p.slug } };
+}
+
+module.exports = { SLUG, NOM, PRIX, MIN, ACHAT, PHOTOS, fiche, creerAnimationBissap, estAfricain, propositionsAvecBissap, suggestionBissap, TITRE_PROPOSITION };

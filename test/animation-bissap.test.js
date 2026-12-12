@@ -39,3 +39,22 @@ test('Animation bissap : en ligne dans Animations sucrées, prix d’achat jamai
     assert.doesNotMatch(h, /coutCents|3,50 €/);
   } finally { srv.close(); }
 });
+
+test('Bissap proposé (non coché) sur les fiches africaines et suggéré dans « Souvent pris avec »', () => {
+  const B2 = require('../server/animation-bissap');
+  const afr = { slug: 'mafe', sous: 'buffet-africain', propositions: [] };
+  const L = B2.propositionsAvecBissap(afr);
+  assert.equal(L.length, 1);
+  assert.deepEqual(L[0].slugs, ['animation-bissap']);
+  assert.ok(!L[0].coche);
+  assert.equal(B2.propositionsAvecBissap({ slug: 'colombo', sous: 'buffet-antillais' }).length, 0);
+  assert.equal(B2.propositionsAvecBissap({ ...afr, propositions: [{ titre: 'x', slugs: ['animation-bissap'] }] }).length, 1);
+  const bis = B2.fiche('x');
+  const c = { bySlug: new Map([['mafe', afr], ['animation-bissap', bis]]) };
+  const ANC = require('../server/anciens');
+  const comp = ANC.complements([], [{ produit: 'mafe', designation: 'Mafé' }], c);
+  assert.equal(comp[0]?.slug, 'animation-bissap');
+  assert.equal(comp[0].ligne.qte, 30);
+  assert.equal(ANC.complements([], [{ produit: 'mafe' }, { produit: 'animation-bissap' }], c).length, 0);
+  assert.equal(ANC.complements([], [{ produit: 'autre' }], c).length, 0);
+});
