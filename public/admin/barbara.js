@@ -184,7 +184,8 @@
       + '<small>Barbara remplit cette fiche avec vous' + (man ? ' · encore ' + man + ' renseignement' + (man > 1 ? 's' : '') + ' à donner' : ' · tout est là, dites « oui » sur sa carte') + '. Rien n’est enregistré avant votre oui.</small></div>'
       + '<button type="button" class="bb-d-x" data-bb-dossier-x title="Masquer la fiche" aria-label="Masquer la fiche">✕</button></div>'
       + '<div class="bb-d-g">' + it.filter(function (x) { return x.v || x.aDemander; }).map(function (x) {
-        return '<div class="bb-d-i' + (x.v ? ' ok' : ' man') + (x.v && String(x.v).length > 60 ? ' large' : '') + '"><small>' + esc(x.label) + '</small>' + (x.v ? '<b>' + esc(x.v).replace(/\n/g, '<br>') + '</b>' : '<i>Barbara va vous le demander</i>') + '</div>';
+        var actif = d.prochaine && x.cle === d.prochaine;
+        return '<div class="bb-d-i' + (x.v ? ' ok' : ' man') + (actif ? ' actif' : '') + (x.v && String(x.v).length > 60 ? ' large' : '') + '" data-bb-cle="' + esc(x.cle || '') + '"><small>' + esc(x.label) + '</small>' + (x.v ? '<b>' + esc(x.v).replace(/\n/g, '<br>') + '</b>' : actif ? '<i>👉 Barbara vous le demande maintenant</i>' : '<i>Barbara va vous le demander</i>') + '</div>';
       }).join('') + '</div><p class="bb-d-pied">' + ok + ' renseignement' + (ok > 1 ? 's' : '') + ' sur ' + it.filter(function (x) { return x.v || x.aDemander; }).length + '</p>';
   }
   function majCote() {
@@ -196,11 +197,37 @@
     if (!el) { el = document.createElement('section'); el.id = 'bb-dossier'; el.className = 'bb-dossier'; el.setAttribute('aria-live', 'polite'); el.addEventListener('click', function (e) { if (e.target.closest('[data-bb-dossier-x]')) { B.dossier = null; majCote(); } }); }
     var html = dossierHtml(B.dossier); if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
     if (el.parentNode !== main) { var h = main.querySelector('.mtop'); if (h && h.nextSibling) main.insertBefore(el, h.nextSibling); else main.insertBefore(el, main.firstChild); }
+    pageCases();
+  }
+  /* sur la page de gauche (Prépa de commande) : les réponses déjà données s'inscrivent dans leurs cases (en vert, pas encore
+     enregistrées), et la case que Barbara demande clignote en doré, la page défile jusqu'à elle (Jean-Luc 2026-12-12 :
+     « aller de case en case par rapport à ce qu'elle demandera ») */
+  function pageCases() {
+    var d = B.dossier; if (!d) return;
+    var trouve = function (champ) { return champ ? document.querySelector('#app .main [data-f="' + champ + '"]') : null; };
+    (d.items || []).forEach(function (x) {
+      var f = trouve(x.champ); if (!f || !x.brut || f.value === x.brut) return;
+      if (f.tagName === 'SELECT' && ![].some.call(f.options, function (o) { return o.value === x.brut; })) { var o = document.createElement('option'); o.textContent = x.brut; f.appendChild(o); }
+      f.value = x.brut; f.classList.add('bb-rempli');
+    });
+    var cle = d.prochaine || '', vu = d.type + '|' + (d.devisId || '') + '|' + cle;
+    var x = cle ? (d.items || []).filter(function (i) { return i.cle === cle; })[0] || {} : {};
+    var f = trouve(x.champ), cible = !cle ? null : f ? (f.closest('label') || f) : document.querySelector('#bb-dossier [data-bb-cle="' + cle + '"]');
+    document.querySelectorAll('.bb-cible').forEach(function (e) { if (e !== cible) e.classList.remove('bb-cible'); });
+    if (!cible) return;
+    vu += f ? '|page' : '|fiche';
+    var plie = cible.closest('.plie'); if (plie) { var t = plie.querySelector(':scope > h2'); if (t) t.click(); if (plie.classList.contains('plie')) plie.classList.remove('plie'); }
+    cible.classList.add('bb-cible'); cible.dataset.bbCible = cle;
+    if (B.vuCible !== vu) { B.vuCible = vu; setTimeout(function () { cible.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }, 150); }
   }
   /* l'écran du back-office se redessine à chaque changement de page : la fiche est remise en haut */
   (function () {
     var app = document.getElementById('app'); if (!app || !window.MutationObserver) return;
-    new MutationObserver(function () { if (B.dossier && B.cote && !document.getElementById('bb-dossier')) majCote(); }).observe(app, { childList: true, subtree: true });
+    var prevu = false;
+    new MutationObserver(function () {
+      if (!B.dossier || !B.cote || prevu) return;
+      prevu = true; requestAnimationFrame(function () { prevu = false; if (!document.getElementById('bb-dossier')) majCote(); else pageCases(); });
+    }).observe(app, { childList: true, subtree: true });
     addEventListener('resize', function () { if (B.cote) majCote(); });
   })();
   /* revoir la page du back-office après un enregistrement, même si on y est déjà */

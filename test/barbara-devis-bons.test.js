@@ -58,6 +58,13 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     assert.equal(r.propositions?.length || 0, 0);
     assert.ok(retour.aDemander.includes('l’heure de livraison') && retour.aDemander.includes('les allergies (ou « aucune »)'), JSON.stringify(retour));
     assert.equal(r.dossier.type, 'bons'); assert.equal(r.dossier.devisId, id, 'la Prépa de commande de ce devis s’ouvre à côté');
+    /* une question à la fois : la première case qui manque clignote, puis la suivante */
+    const p1 = r.dossier.prochaine; assert.ok(p1, JSON.stringify(r.dossier.items));
+    assert.equal(retour.prochaineQuestion, r.dossier.items.find(x => x.cle === p1).label);
+    assert.equal(r.dossier.items.find(x => x.cle === 'livraison').champ, 'horaires.livraison');
+    r = await parle('18 h', outil('proposer_bons', { devis: 'Durand', adresse: '3 rue des Lilas', heureLivraison: '18:00' }));
+    assert.notEqual(r.dossier.prochaine, p1); assert.ok(!['adresse', 'livraison'].includes(r.dossier.prochaine));
+    assert.equal(r.dossier.items.find(x => x.cle === 'livraison').brut, '18 h');
     /* le numéro dit seul (« le 1 ») suffit, et l'écran ouvert à côté est connu de Barbara */
     const num = (await app.locals.store.get('devis/' + id)).numero;
     scenario = outil('proposer_bons', { devis: String(+num.match(/\d+$/)[0]) });
