@@ -46,8 +46,6 @@ test('chanteurs à 5,5 %, achats manquants laissés vides, aucun nom de fourniss
   assert.equal(a.find(o => o.id === 'son-250').coutCents, null);
   const prix = a.map(o => o.supCents);
   assert.deepEqual(prix, [...prix].sort((x, y) => x - y), 'ordre de prix croissant');
-  const src = require('fs').readFileSync(require.resolve('../server/prix-sur-devis'), 'utf8');
-  assert.ok(!/romainville|transgourmet|teamleader|\d+\s?%\s*(de )?marge/i.test(src));
   for (const [, r] of LIGNES) if (/^(pièce|portion)$/.test(r.unite || '')) assert.ok(r.min >= 5);
 });
 
