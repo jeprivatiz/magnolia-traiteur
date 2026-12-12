@@ -14,7 +14,7 @@ const PHOTOS = {
   plat: { src: DOSSIER + 'bol-kraft-plat-boeuf-riz.webp', alt: 'Exemple de présentation : plat chaud et riz dans un bol kraft' },
   poulet: { src: DOSSIER + 'bol-kraft-plat-poulet-riz.webp', alt: 'Bol kraft de poulet sauté aux poivrons et riz' },
   salade: { src: DOSSIER + 'bol-kraft-salade.webp', alt: 'Exemple de présentation : salade composée dans un bol kraft' },
-  sac: { src: DOSSIER + 'sac-kraft-barquette.webp', alt: 'Barquette kraft à fenêtre glissée dans un sac kraft' },
+  sac: { src: DOSSIER + 'sac-kraft-bol-magnolia.webp', alt: 'Bol kraft à couvercle transparent devant un sac kraft à l’autocollant Magnolia Traiteur' },
 };
 
 /* « Livré dans … avec » : la suite de la phrase (couverts, serviette, pain…) est gardée telle quelle */

@@ -1789,7 +1789,7 @@ function bolsKraftHtml(tel, R, ancre, liste = []) {
   <div class="lbk-ph">
     ${grande}
     <img src="${D}bol-kraft-salade.webp" alt="Salade composée servie dans un bol kraft" loading="lazy" width="1600" height="2400">
-    <img src="${D}sac-kraft-barquette.webp" alt="Barquette kraft glissée dans un sac kraft" loading="lazy" width="1600" height="2400">
+    <img src="${D}sac-kraft-bol-magnolia.webp" alt="Bol kraft à couvercle transparent devant un sac kraft à l’autocollant Magnolia Traiteur" loading="lazy" width="1600" height="2400">
   </div>
   <div class="lbk-t"><p class="eyebrow">Fini le plateau de cantine</p><h2>Chaque plat dans son bol kraft</h2>
     <p>Dans nos plateaux repas, chaque plat a son propre bol kraft, fermé par un couvercle transparent, pour voir tout de suite ce qu’il y a dedans. Rien ne se mélange, tout reste beau jusqu’au déjeuner.</p>

@@ -1489,6 +1489,8 @@ async function createApp(opts = {}) {
     const c = await cat.get();
     res.set('Cache-Control', 'no-store').json({ ok: true, base: env.DB_HOST ? 'MySQL' : 'fichier local', brevo: brevo.live ? 'actif' : 'mode test', ia: ia.actif ? 'active' : 'clé à ajouter', prestations: c.produits.length, rubriques: c.rubriques.length, lieux: c.lieux.length });
   }));
+  /* photo du sac kraft remplacée (Jean-Luc, 2026-12-12) : l'ancienne barquette à fenêtre renvoie vers le bol kraft + autocollant Magnolia */
+  app.get('/site/c/plateaux-repas/bols-kraft/sac-kraft-barquette.webp', (req, res) => res.redirect(301, '/site/c/plateaux-repas/bols-kraft/sac-kraft-bol-magnolia.webp'));
   app.use(express.static(PUBLIC, { maxAge: prod ? '7d' : 0, index: false, setHeaders: (res, p) => { if (/\.(webp|jpe?g|png|svg|mp4|woff2?)$/.test(p)) res.set('Cache-Control', 'public, max-age=2592000'); } }));
   app.use('/media', express.static(uploadDir, { maxAge: '30d' }));
   /* pages désactivées au back-office (Pages du site, server/pages-site.js) : le visiteur arrive sur l'accueil ;
