@@ -94,3 +94,19 @@ test('portrait : le visage Simli choisi devient le portrait et l’icône de Bar
   assert.equal((await V.etat()).portraitAJour, false);
   assert.match((await V.icone(180)).fichier, /barbara-icon-180\.png$/);
 });
+
+test('voix : les voix ajoutées dans ElevenLabs (bibliothèque) arrivent en premier, toutes pages lues ; Voice ID collé vérifié', async () => {
+  const fetchFn = async u => {
+    if (u.includes('/v2/voices') && !u.includes('next_page_token')) return rep(200, { voices: [{ voice_id: 'p1', name: 'Rachel', category: 'premade', labels: { gender: 'female' } }], has_more: true, next_page_token: 'x' });
+    if (u.includes('/v2/voices')) return rep(200, { voices: [{ voice_id: 'sv1', name: 'Astrid', category: 'professional', labels: { gender: 'female', accent: 'swedish' } }], has_more: false });
+    if (u.endsWith('/v1/voices/Astrid12345abc')) return rep(200, { voice_id: 'Astrid12345abc', name: 'Astrid suave', category: 'professional' });
+    return rep(404, {});
+  };
+  const V = creerAvatar({ store: magasin(), env: { ELEVENLABS_API_KEY: 'cle' }, log: silence, fetchFn });
+  const l = await V.voixListe();
+  assert.deepEqual(l.voix.map(v => v.id), ['sv1', 'p1']);
+  assert.equal(l.voix[0].perso, true);
+  assert.equal((await V.voixParId('Astrid12345abc')).voix.nom, 'Astrid suave');
+  assert.equal((await V.voixParId('inconnu12345')).code, 400);
+  assert.equal((await V.voixParId('pas bon !')).code, 400);
+});

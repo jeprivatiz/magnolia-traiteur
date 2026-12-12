@@ -35,15 +35,47 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
   }
 
   /* ---------- voix ElevenLabs ---------- */
+  /* toutes les voix du compte : les voix d'origine d'ElevenLabs ET celles que Jean-Luc ajoute (bibliothèque, Voice Design, clonées).
+     /v2/voices (par pages de 100) ; repli sur /v1/voices. Ses voix ajoutées passent en premier (Jean-Luc, 2026-12-12 : il ne les voyait pas). */
   async function voixListe() {
     if (!cleEleven()) return { erreur: 'Clé ElevenLabs absente.', code: 404 };
-    let r, d;
-    try { r = await fetchFn(ELEVEN + '/v1/voices', { headers: { 'xi-api-key': cleEleven() } }); d = await r.json().catch(() => ({})); }
-    catch (e) { return { erreur: 'ElevenLabs ne répond pas.', code: 502 }; }
-    if (!r.ok) return { erreur: expliquerEleven(d, r.status), code: 502 };
-    const L = (d.voices || []).map(v => ({ id: v.voice_id, nom: v.name, genre: v.labels?.gender || '', accent: v.labels?.accent || '', langue: v.labels?.language || '', desc: v.labels?.description || v.description || '', apercu: v.preview_url || '', categorie: v.category || '' }));
-    const note = v => (/female|femme/i.test(v.genre) ? 4 : 0) + (/fr|french|fran/i.test(v.langue + ' ' + v.accent) ? 3 : 0);
+    const H = { headers: { 'xi-api-key': cleEleven() } };
+    let brut = null, err = null;
+    try {
+      const tout = []; let jeton = '';
+      for (let i = 0; i < 6; i++) {
+        const r = await fetchFn(ELEVEN + '/v2/voices?page_size=100' + (jeton ? '&next_page_token=' + encodeURIComponent(jeton) : ''), H);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { err = { d, status: r.status }; break; }
+        tout.push(...(d.voices || []));
+        if (!d.has_more || !d.next_page_token) { brut = tout; break; }
+        jeton = d.next_page_token;
+      }
+      if (!brut && !err) brut = tout;
+    } catch (e) { err = { d: {}, status: 0 }; }
+    if (!brut) {
+      let r, d;
+      try { r = await fetchFn(ELEVEN + '/v1/voices', H); d = await r.json().catch(() => ({})); }
+      catch (e) { return { erreur: 'ElevenLabs ne répond pas.', code: 502 }; }
+      if (!r.ok) return { erreur: expliquerEleven(d, r.status), code: 502 };
+      brut = d.voices || [];
+    }
+    const L = brut.map(versVoix);
+    const note = v => (v.perso ? 10 : 0) + (/female|femme/i.test(v.genre) ? 4 : 0) + (/fr|french|fran/i.test(v.langue + ' ' + v.accent) ? 3 : 0);
     return { voix: L.sort((a, b) => note(b) - note(a) || a.nom.localeCompare(b.nom)) };
+  }
+  const versVoix = v => ({ id: v.voice_id, nom: v.name, genre: v.labels?.gender || '', accent: v.labels?.accent || '', langue: v.labels?.language || '', desc: v.labels?.description || v.description || '', apercu: v.preview_url || '', categorie: v.category || '', perso: !!v.category && v.category !== 'premade' });
+  /* une voix par son Voice ID (collé par Jean-Luc) : on vérifie qu'elle existe et on lit son nom */
+  async function voixParId(id) {
+    id = String(id || '').trim();
+    if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return { erreur: 'Ce Voice ID n’a pas la bonne forme (lettres et chiffres, sans espace).', code: 400 };
+    if (!cleEleven()) return { erreur: 'Clé ElevenLabs absente.', code: 404 };
+    let r, d;
+    try { r = await fetchFn(ELEVEN + '/v1/voices/' + id, { headers: { 'xi-api-key': cleEleven() } }); d = await r.json().catch(() => ({})); }
+    catch (e) { return { erreur: 'ElevenLabs ne répond pas.', code: 502 }; }
+    if (r.status === 404 || r.status === 400) return { erreur: 'ElevenLabs ne connaît pas ce Voice ID dans votre compte : ajoutez d’abord la voix à « My Voices ».', code: 400 };
+    if (!r.ok) return { erreur: expliquerEleven(d, r.status), code: 502 };
+    return { voix: versVoix(d) };
   }
   async function voixChoisie() {
     const R = await reglages();
@@ -187,7 +219,7 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     return { fichier: path.join(__dirname, '..', 'public', `barbara-icon-${n}.png`), v: 'photo' };
   }
 
-  return { etat, voixListe, voixChoisie, synthese, creerVisage, suivreVisage, jeton, reglages, ecrire, enregistrerPortrait, icone };
+  return { etat, voixListe, voixParId, voixChoisie, synthese, creerVisage, suivreVisage, jeton, reglages, ecrire, enregistrerPortrait, icone };
 }
 
 function expliquerSimli(d, status) {
@@ -236,7 +268,11 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     if (!proprio(req, res)) return;
     const maj = {};
     if (req.body?.actif !== undefined) maj.actif = req.body.actif !== false;
-    if (req.body?.voixId) { maj.voixId = String(req.body.voixId).slice(0, 64); maj.voixNom = String(req.body.voixNom || '').slice(0, 80); maj.voixErreur = ''; }
+    if (req.body?.voixId) {
+      let nom = String(req.body.voixNom || '').slice(0, 80);
+      if (!nom) { const v = await V.voixParId(req.body.voixId); if (v.erreur) return res.status(v.code || 400).json({ error: v.erreur }); nom = v.voix.nom; }
+      maj.voixId = String(req.body.voixId).trim().slice(0, 64); maj.voixNom = nom; maj.voixErreur = '';
+    }
     await V.ecrire(maj);
     audit?.(req.ctx, 'Barbara : avatar réaliste ' + JSON.stringify(maj), CLE);
     res.json(await V.etat());
