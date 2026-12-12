@@ -5459,6 +5459,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .bb-prop label.bb-chk input { width: 18px; height: 18px; }
 .bb-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bb-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.bb-suite { margin-top: 10px; }
+.bb-suite small { font-weight: 400; opacity: .85; }
 .bb-oui { flex: 1; min-height: 44px; border-radius: 999px; border: 0; background: #2f7a4f; color: #fff; font: 600 .95rem var(--sans); cursor: pointer; }
 .bb-oui:disabled { opacity: .6; }
 .bb-non { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #cdbf9f; background: #fff; color: #555e57; font: 500 .95rem var(--sans); cursor: pointer; }

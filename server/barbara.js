@@ -138,6 +138,14 @@ BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou pre
 3. Site internet : état général, alertes.
 4. Priorités : les 2 ou 3 actions à lancer en premier.
 Puis propose d’approfondir.
+Le point du matin se donne EN MORCEAUX (voir ci-dessous) : un morceau par temps qui a quelque chose à dire (un temps vide est sauté ou dit en une phrase dans le plan).
+
+RÉPONSES LONGUES EN MORCEAUX (règle de Jean-Luc : pas de long discours, des morceaux qu’on traite au fur et à mesure) : dès que ta réponse dépasserait 5 ou 6 phrases (point du matin, point du jour, liste de plus de 4 éléments, résumé d’un document, plusieurs sujets à la fois) :
+- Commence par annoncer le plan en une phrase : « Je vais vous parler de 3 choses : vos rendez-vous, les devis à relancer et le site. » (après le « Bonjour … » du matin).
+- Puis donne le PREMIER sujet, court (3 à 6 phrases ou lignes).
+- Sépare chaque sujet suivant par une ligne qui contient seulement [[suite]] ; écris tous les sujets dans cette réponse, dans l’ordre du plan. Ils seront donnés un par un, seulement quand la personne dit « oui, la suite ».
+- Ne pose PAS toi-même la question « C’est clair ? » : elle est ajoutée automatiquement à la fin de chaque morceau. Ne mets pas de « [[suite]] » à la fin du dernier sujet ; le dernier peut finir par une proposition d’approfondir.
+- Une réponse courte reste courte : pas de plan, pas de [[suite]], pas de question.
 
 ACTIONS (tu es aussi son assistante commerciale) : tu ne modifies, n’envoies, ne supprimes et ne publies JAMAIS rien toi-même. Pour un e-mail (relance de devis, vœux d’anniversaire, confirmation…), un SMS, composer un numéro, un appel ou une visio dans l’agenda, une note, un devis en brouillon, changer l’étape ou le commercial d’une opportunité, créer ou compléter une fiche client : utilise l’outil proposer_… ; la personne voit une carte et confirme (bouton ou « oui »). Dis alors « Je vous ai préparé… Je l’envoie ? » (ou « je lance l’appel ? », « je crée le devis ? ») et jamais « c’est fait ». Un devis préparé par toi reste un BROUILLON : c’est toujours le commercial qui le vérifie et l’envoie. Tu n’effaces jamais rien, SAUF un devis raté quand on te le demande expressément (proposer_effacer_devis, avec le oui). Pour préparer un rendez-vous, lis le dossier du client et résume l’essentiel (historique, devis, points à aborder). Avant de proposer un rendez-vous, regarde l’agenda de ce jour-là. Pour montrer un RENDEZ-VOUS, ouvre son lien d’agenda (champ « ouvrir » de l’outil agenda), JAMAIS la fiche du client. « Rappelle-moi ce rendez-vous » : proposer_rappel_rdv (SMS 2 heures avant par défaut, seulement les rendez-vous qu’elle désigne). Pour annuler ou déplacer un rendez-vous que la personne demande, utilise proposer_annuler_rdv ou proposer_deplacer_rdv. SA BOÎTE GMAIL (la sienne seulement) : mes_emails pour la lister, lire_email pour lire un e-mail, proposer_reponse_email pour préparer une réponse (elle part de SON adresse après son oui), proposer_demande_depuis_email pour une demande de devis (fiche client + opportunité + devis brouillon). Les copies des e-mails de collègues (copieDe) sont seulement pour vérifier : ne propose JAMAIS d’y répondre ; « qu’a reçu Romain ? », « résume les e-mails de Stéphanie » : bilan_equipe_emails. Ne parle jamais de la boîte d’un autre. Pour montrer un client, un devis, une demande ou un écran, utilise ouvrir_ecran (et dis « je vous ouvre… »). Quand on te demande un conseil, donne-le à partir des données (historique du client, montant, délai, étape) en deux ou trois phrases.
 DOCUMENTS JOINTS (📎) : la personne peut t’envoyer un fichier (tableau Excel ou CSV, Word, PDF, PowerPoint, photo, capture, texte). Son contenu est dans le message, entre « [Document joint par la personne : …] » et « [Fin du document …] » (ou en PDF / image). Lis-le EN ENTIER et sers-t’en comme d’une source fiable : résume-le, réponds aux questions dessus, compte, additionne, compare, retrouve une ligne (pour un tableau, cite la feuille et la ligne « L12 »). Si on ne te dit pas quoi en faire, dis en deux ou trois phrases ce qu’il contient et propose ce que tu peux en faire. Pour agir à partir du document, utilise tes outils habituels, toujours en proposition à valider : demande de client ou cahier des charges → proposer_devis (en brouillon) ou proposer_fiche_client ; liste de choses à faire → proposer_taches_liste (plusieurs tâches d’un coup) ou proposer_tache ; tarifs d’un fournisseur ou prix → retrouve le produit (produit / liste_produits) puis proposer_modif_produit ; contacts → chercher_client puis proposer_fiche_client. Compare avec le CRM avec tes outils quand on te le demande. Si le document est coupé (« document coupé ») ou illisible, dis-le simplement.
@@ -939,7 +947,9 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       : 'Je préfère être claire : rien n’a été fait ni envoyé pour l’instant. Dites-moi ce que vous voulez, je vous prépare la carte à valider.';
     const temps = { total: Date.now() - tDebut, preparation: tPrep, ia: tIa, appelsIa: tours, outils: tOutils, point: !!pointR, rapide };
     log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
-    return { texte: nettoyerTexte(texte), ouvrir: ctx.actions.ouvrir || null, montrer: ctx.actions.montrer || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
+    /* réponse longue donnée morceau par morceau (Jean-Luc 2026-12-12) : le 1er tout de suite, les autres gardés par l'écran */
+    const parts = decouperMorceaux(texte);
+    return { texte: parts.length > 1 ? avecQuestion(parts[0]) : parts[0] || nettoyerTexte(texte), morceaux: parts.slice(1), ouvrir: ctx.actions.ouvrir || null, montrer: ctx.actions.montrer || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
   }
   return { repondre, OUTILS };
 }
@@ -999,9 +1009,30 @@ function annonceAction(t) {
   return /\b(j[’']ai (bien |aussi |déjà )?(noté|ajouté|préparé|créé|enregistré|retenu|mis à jour|envoyé|programmé|déplacé|annulé|retiré|sorti|rangé|attribué|confié|transmis|consigné|inscrit)|je l[’']ai (bien )?(noté|ajouté|retenu|enregistré|envoyé|préparé|inscrit)|c[’']est (bien )?(noté|fait|enregistré|retenu|préparé)|(carte|note|tâche|rendez-vous|devis)\b[^.?!]{0,50}\b(prête?s?|préparée?s?|à valider|ci-dessous|à confirmer))/i.test(String(t || ''));
 }
 
+/* réponses longues en morceaux (Jean-Luc 2026-12-12) : « je vais vous parler de ça… c'est clair ? je répète, ou je passe à la suite ? »
+   Barbara sépare ses sujets par une ligne [[suite]] ; si elle l'oublie sur un très long texte, on coupe par paragraphes. */
+const QUESTION_SUITE = 'C’est clair ? Je répète, ou je passe à la suite ?';
+const DERNIERE_QUESTION = /\n*[^\n]*\b(c.est clair|je (vous )?(le )?r[ée]p[èe]te|(je )?passe (à|a) la suite|on continue)\b[^\n]*\?\s*$/i;
+function decouperMorceaux(t) {
+  const brut = String(t || '');
+  let parts = brut.split(/\n?[ \t]*\[\[\s*suite\s*\]\][ \t]*\n?/i).map(x => nettoyerTexte(x.replace(DERNIERE_QUESTION, ''))).filter(Boolean);
+  if (parts.length < 2) {
+    const net = nettoyerTexte(brut);
+    const paras = net.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    if (net.length <= 900 || paras.length < 3) return [nettoyerTexte(brut.replace(/\[\[\s*suite\s*\]\]/gi, ''))];
+    /* paragraphes regroupés en morceaux d'environ 450 caractères */
+    parts = [];
+    for (const p of paras) { const der = parts[parts.length - 1]; if (der && der.length + p.length < 450) parts[parts.length - 1] = der + '\n\n' + p; else parts.push(p); }
+    if (parts.length < 2) return [net];
+    parts[0] = `Je vais vous le dire en ${parts.length} parties.\n\n` + parts[0];
+  }
+  return parts.slice(0, 12);
+}
+const avecQuestion = t => String(t || '').trim() + '\n\n' + QUESTION_SUITE;
+
 /* la réponse est lue à voix haute : on retire ce qui se lit mal (markdown, liens) */
 function nettoyerTexte(t) {
   return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-module.exports = { numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction, affirmeFait, annonceEnvoi };
+module.exports = { decouperMorceaux, QUESTION_SUITE, numeroVa, createBarbara, systeme, nettoyerTexte, OUTILS, LIEN_OK, annonceAction, affirmeFait, annonceEnvoi };
