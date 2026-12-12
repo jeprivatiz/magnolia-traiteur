@@ -151,7 +151,8 @@
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>'
       + '<div class="bb-bas"><button type="button" class="bb-retour" data-bb-retour>← Back-office</button><button type="button" class="bb-retour bb-partage" data-bb-partage-tout>📤 Partager</button></div>';
     var ta = $('[data-bb-texte]', p); ta.value = brouillon;
-    var fil = $('[data-bb-fil]', p); fil.scrollTop = fil.scrollHeight;
+    var fil = $('[data-bb-fil]', p);
+    hauteurVisage(p, fil);
     if (B.visage) B.visage.regler();
     bouton();
   }
@@ -169,6 +170,23 @@
     B.visage = window.MGVisage.monter(p, { src: src, reperes: perso ? null : window.MGVisage.REPERES });
     p.classList.add('bb-avec-scene');
   }
+  /* place du visage (Jean-Luc, 2026-12-12 : « je ne vois plus les écritures sous la photo ») :
+     grand à l'accueil ; plus petit dès qu'il y a une conversation ; encore plus petit si la dernière réponse est longue
+     (on voit alors son début) ou quand on fait défiler la conversation (jusqu'au prochain message). */
+  function hauteurVisage(p, fil) {
+    var n = B.msgs.filter(function (m) { return !m.cache; }).length;
+    if (n !== B.nbVus) { B.nbVus = n; p.classList.remove('lit'); }
+    p.classList.toggle('conv', !!(n || B.attente || B.hist || B.carnet));
+    p.classList.remove('long');
+    var els = fil.querySelectorAll('.bb-m.elle'), der = els[els.length - 1];
+    if (der && !B.hist && der.offsetHeight > fil.clientHeight - 16) p.classList.add('long');
+    fil.scrollTop = fil.scrollHeight;
+    if (der && !B.hist && p.classList.contains('long')) {
+      var d = der.getBoundingClientRect().top - fil.getBoundingClientRect().top;
+      if (d < 0 || der.offsetHeight > fil.clientHeight) fil.scrollTop += d - 6; /* début de la réponse en haut */
+    }
+  }
+  function defile(p) { if (!p.classList.contains('lit') && p.classList.contains('conv')) { p.classList.add('lit'); if (B.visage) B.visage.regler(); } }
   /* téléphone : quand le clavier sort, le visage se fait plus petit pour laisser la place d'écrire */
   function tape(p, on) { p.classList.toggle('tape', on); if (B.visage) { B.visage.regler(); setTimeout(function () { if (B.visage) B.visage.regler(); }, 350); } }
 
@@ -463,10 +481,12 @@
     copier();
   }
   function lier(p) {
+    ['touchmove', 'wheel'].forEach(function (ev) { p.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('[data-bb-fil]')) defile(p); }, { passive: true }); });
     p.addEventListener('focusin', function (e) { if (e.target.matches('[data-bb-texte]') && matchMedia('(max-width: 640px)').matches) tape(p, true); });
     p.addEventListener('focusout', function (e) { if (e.target.matches('[data-bb-texte]')) tape(p, false); });
     p.addEventListener('click', function (e) {
       if (B.parle && e.target.closest('.bb-tete .bb-portrait, [data-bb-visage]')) return interrompre(false);
+      if (e.target.closest('[data-bb-visage]') && p.classList.contains('lit')) { p.classList.remove('lit'); return; }
       var t = e.target.closest('button, a'); if (!t) return;
       if (t.matches('[data-bb-stop]')) return interrompre(false);
       if (t.matches('[data-bb-eteindre]') && !B.confOff) { B.confOff = true; B.msgs.push({ role: 'assistant', texte: 'Touchez encore ⏻ pour m’éteindre. Vous pourrez me rallumer quand vous voulez, en bas du menu (interrupteur « Barbara »).' }); redessiner(); setTimeout(function () { B.confOff = false; redessiner(); }, 8000); return; }
