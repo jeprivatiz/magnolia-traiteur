@@ -7729,7 +7729,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
   try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
-  try { if (await require('./petits-fours-maison').creerPetitsFoursMaison(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petits fours maison', e); }
+  try { if (await require('./petits-fours-maison').creerPetitsFoursMaison(store)) cat.invalidate?.(); if (await require('./petits-fours-maison').prixPetitsFoursMaison2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petits fours maison', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
   /* Lien du devis dans les SMS client de Gestion des alertes (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » ajouté UNE fois
      aux 5 SMS (Mariage, Anniversaire, Entreprise, Grand événement, Standard) déjà enregistrés, le reste du texte gardé */

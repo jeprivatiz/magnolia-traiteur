@@ -2,7 +2,7 @@
 /* Petits fours sucrés faits maison (Jean-Luc, 2026-12-12) : « une fiche dans la partie sucré et dessert pour des petits fours sucrés
    faits maison, vendus à l'unité, avec un minimum de 20 pièces. Tarif de vente 4,90 € et prix d'achat 2,90 € ».
    - Rubrique Animations sucrées & desserts (douceurs), section « Nos desserts », juste après le coffret « Petits fours sucrés ».
-   - Vente 4,90 € TTC la pièce (TVA 10 %), quantité de départ = minimum = 20 pièces.
+   - Vente 3,50 € TTC la pièce (4,90 € au départ) (TVA 10 %), quantité de départ = minimum = 20 pièces.
    - Prix d'achat : 2,90 € lu HT (le back-office saisit les prix d'achat en HT) → stocké TTC comme toutes les fiches (coutCents) :
      2,90 × 1,10 = 3,19 € TTC. 🔒 jamais montré au client.
    - Photo principale = photo envoyée par Jean-Luc (assortiment sur fond blanc) ; photos complémentaires : vraies photos libres Pexels
@@ -14,10 +14,10 @@ const { ordreDans } = require('./catalogue');
 const SLUG = 'petits-fours-sucres-faits-maison';
 const NOM = 'Petits fours sucrés faits maison';
 const R = 'douceurs';
-const PRIX = 490;                       /* 4,90 € TTC la pièce */
+const PRIX = 350;                       /* 3,50 € TTC la pièce (Jean-Luc, 2026-12-12 après-midi ; d'abord 4,90 €) */
 const TVA = 10;
-const ACHAT_HT = 290;                   /* 2,90 € HT la pièce */
-const ACHAT = Math.round(ACHAT_HT * (1 + TVA / 100)); /* 319 = 3,19 € TTC */
+const ACHAT_HT = 250;                   /* 2,50 € HT la pièce (d'abord 2,90 €) */
+const ACHAT = Math.round(ACHAT_HT * (1 + TVA / 100)); /* 275 = 2,75 € TTC */
 const MIN = 20;
 
 const px = id => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1600`;
@@ -45,7 +45,7 @@ const SOUS_PHOTO = [
   '- **Petit carré sur biscuit**.',
   '',
   '**INFOS CLÉS**',
-  '- **Tarif** : 4,90 € TTC la pièce.',
+  '- **Tarif** : 3,50 € TTC la pièce.',
   `- **Minimum** : ${MIN} pièces, puis à la pièce.`,
   '- **Quantité conseillée** : 2 à 3 pièces par personne en fin de cocktail, 4 à 6 pour un buffet tout sucré.',
   '- **Présentation** : livrés prêts à servir, sur plateaux.',
@@ -58,7 +58,7 @@ function fiche(now) {
     titre: NOM, prixCents: PRIX, coutCents: ACHAT, prixTexte: null, unite: 'pièce', min: MIN, minimumTexte: `Minimum ${MIN} pièces`,
     extrait: EXTRAIT, description: [EXTRAIT],
     seoTitre: 'Petits fours sucrés faits maison | Magnolia Traiteur',
-    seoDescription: `Petits fours sucrés faits maison : mini-éclairs, tartelettes, Paris-Brest, verrines. 4,90 € TTC la pièce, dès ${MIN} pièces. Livraison 7 j/7 en Île-de-France.`,
+    seoDescription: `Petits fours sucrés faits maison : mini-éclairs, tartelettes, Paris-Brest, verrines. 3,50 € TTC la pièce, dès ${MIN} pièces. Livraison 7 j/7 en Île-de-France.`,
     sousPhoto: SOUS_PHOTO.slice(), sousPhotoAuto: false,
     photos: PHOTOS.map(p => ({ ...p })), video: null,
     groupes: [], variantes: [], sections: [], details: [],
@@ -90,4 +90,18 @@ async function creerPetitsFoursMaison(store) {
   return true;
 }
 
-module.exports = { SLUG, NOM, PRIX, ACHAT, MIN, fiche, creerPetitsFoursMaison };
+/* Nouveau prix (Jean-Luc, 2026-12-12 13 h 20) : 3,50 € TTC la pièce, achat 2,50 € HT ; minimum 20 inchangé. Une fois. */
+async function prixPetitsFoursMaison2(store) {
+  if (await store.get('_migr/petitsFoursMaison2')) return false;
+  const p = await store.get('produits/' + SLUG);
+  if (p) {
+    const txt = t => String(t).replace(/4,90 € TTC la pièce/g, '3,50 € TTC la pièce');
+    await store.set('produits/' + SLUG, { ...p, prixCents: PRIX, coutCents: ACHAT,
+      sousPhoto: (p.sousPhoto || []).map(txt), seoDescription: txt(p.seoDescription || ''), extrait: txt(p.extrait || ''),
+      description: (p.description || []).map(txt), updatedAt: new Date().toISOString() });
+  }
+  await store.set('_migr/petitsFoursMaison2', { at: new Date().toISOString(), trouve: !!p });
+  return true;
+}
+
+module.exports = { SLUG, NOM, PRIX, ACHAT, MIN, fiche, creerPetitsFoursMaison, prixPetitsFoursMaison2 };
