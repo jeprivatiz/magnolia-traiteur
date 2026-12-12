@@ -71,6 +71,18 @@ test('Barbara : renseignements du devis, bon de commande et bon de livraison', a
     r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'le ' + num, ecran: '#/prepa/' + id } })).j;
     assert.equal(r.dossier?.devisId, id, JSON.stringify(retour));
     assert.match(vus[vus.length - 1].system, /Écran ouvert à côté de toi : la Prépa de commande/);
+    /* case tapée à la main sur la page de gauche (Jean-Luc : « qu'elle détecte ce qu'on a tapé à l'écran ») : comptée comme dite */
+    scenario = outil('proposer_bons', { devisId: id });
+    r = (await call('/api/admin/barbara', { method: 'POST', body: { message: '[Tapé à l’écran] Départ du laboratoire : 16 h 30', ecran: '#/prepa/' + id, saisies: { devisId: id, champs: { 'horaires.depart': '16 h 30', 'contactSurPlace': 'Marcel 06 12 34 56 78' } } } })).j;
+    assert.equal(r.dossier.items.find(x => x.cle === 'depart').v, '16 h 30');
+    assert.equal(r.dossier.items.find(x => x.cle === 'contactSurPlace').v, 'Marcel 06 12 34 56 78');
+    assert.ok(!retour.aDemander.some(x => /départ|contacter/.test(x)), JSON.stringify(retour.aDemander));
+    assert.notEqual(r.dossier.prochaine, 'depart');
+    assert.match(vus[vus.length - 1].system, /CASE TAPÉE À L’ÉCRAN/);
+    /* une saisie d'un autre devis n'est pas mélangée */
+    scenario = outil('proposer_bons', { devisId: id });
+    r = (await call('/api/admin/barbara', { method: 'POST', body: { message: 'et alors', saisies: { devisId: 'autre', champs: { 'horaires.depart': '9 h' } } } })).j;
+    assert.notEqual(r.dossier.items.find(x => x.cle === 'depart').v, '9 h');
 
     r = await parle('Livraison à 18 h, départ 16 h 30, 3 rue des Lilas, contact Marcel 06 12 34 56 78, rez-de-chaussée, pas d’allergie', outil('proposer_bons', { devis: 'Durand', bons: 'les_deux', heureLivraison: '18:00', heureDepart: '16h30', adresse: '3 rue des Lilas', contactSurPlace: 'Marcel Durand 06 12 34 56 78', acces: 'Rez-de-chaussée, parking devant', allergies: 'aucune' }));
     const pb = r.propositions[0];
@@ -98,4 +110,36 @@ test('numéro de devis dit ou tapé', () => {
   const { numeroVa } = require('../server/barbara');
   assert.ok(numeroVa('D-2026-0012', '12')); assert.ok(numeroVa('D-2026-0012', 'numéro 2026 12')); assert.ok(numeroVa('D-2026-0012', 'D-2026-0012'));
   assert.ok(!numeroVa('D-2026-0112', '12')); assert.ok(!numeroVa('D-2026-0012', ''));
+});
+
+test('Barbara : la page de gauche montre ce dont on parle, produit et modification de fiche', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const { createApp } = require('../server/index');
+  let scenario = null;
+  const app = await createApp({ env: { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '' }, iaChat: async ({ messages }) => scenario(messages), noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
+  let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, j }; };
+  let retour = null;
+  const outil = (name, input) => { let n = 0; return msgs => { if (++n === 1) return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name, input }] }; retour = JSON.parse(msgs[msgs.length - 1].content[0].content); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Je vous l’affiche à gauche.' }] }; }; };
+  const parle = async (message, sc) => { scenario = sc; const r = await call('/api/admin/barbara', { method: 'POST', body: { message } }); assert.equal(r.status, 200, JSON.stringify(r.j)); return r.j; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    await app.locals.store.set('clients/c1', { id: 'c1', nom: 'Martine DUPONT', tel: '0611' });
+    let r = await parle('Montre-moi le champagne', outil('produit', { texte: 'champagne' }));
+    assert.ok(retour.nombre >= 1, JSON.stringify(retour));
+    const pid = retour.produits[0].produitId;
+    assert.equal(r.montrer.lien, '#/catalogue/' + pid);
+    r = await parle('Le dossier de Martine', outil('dossier_client', { clientId: 'c1' }));
+    assert.equal(r.montrer.lien, '#/clients/c1');
+    r = await parle('Mon agenda', outil('agenda', { du: '2026-12-01', au: '2026-12-31' }));
+    assert.equal(r.montrer.lien, '#/agenda');
+    /* modification : carte + fiche à gauche avec avant / après, rien d'enregistré */
+    const avant = (await call('/api/admin/produits/' + pid)).j;
+    r = await parle('Passe-le à 99 euros', outil('proposer_modif_produit', { produitId: pid, prixTTC: 99 }));
+    assert.equal(r.propositions[0].type, 'produit'); assert.equal(r.propositions[0].changements[0].cents, 9900);
+    assert.equal(r.dossier.type, 'produit'); assert.equal(r.dossier.items[0].champ, 'prix');
+    assert.equal(r.montrer.lien, '#/catalogue/' + pid);
+    assert.equal((await call('/api/admin/produits/' + pid)).j.prixCents, avant.prixCents, 'rien d’enregistré avant le oui');
+  } finally { srv.close(); }
 });
