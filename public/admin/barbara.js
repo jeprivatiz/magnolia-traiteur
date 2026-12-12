@@ -109,15 +109,17 @@
       + '<button type="button" class="bb-oui bb-reprendre" data-bb-reprendre="' + esc(B.hist) + '">↩ Reprendre cette conversation</button></div>';
   }
   function bulles() {
-    if (!B.msgs.filter(function (m) { return !m.cache; }).length && B.attente) return '<div class="bb-accueil">' + portrait('grand parle-doux') + '<p><b>Bonjour ' + esc(prenom()) + ' !</b><br><span class="bb-pts"><i></i><i></i><i></i></span> Je prépare le point de votre journée…</p></div>';
-    if (!B.msgs.filter(function (m) { return !m.cache; }).length) return '<div class="bb-accueil">' + portrait('grand') + '<p><b>Bonjour ' + esc(prenom()) + ', je suis Barbara.</b><br>Je connais vos rendez-vous, vos clients, vos demandes, vos devis et l’état du site. Parlez-moi ou écrivez-moi.</p></div>';
+    if (!B.msgs.filter(function (m) { return !m.cache; }).length && B.attente) return '<div class="bb-accueil">' + portrait('grand parle-doux') + '<p><b>Bonjour ' + esc(prenom()) + ' !</b><br><span class="bb-pts"><i></i><i></i><i></i></span> Je prépare le point de votre journée…</p><div data-bb-pastille>' + pastille() + '</div></div>';
+    if (!B.msgs.filter(function (m) { return !m.cache; }).length) return '<div class="bb-accueil">' + portrait('grand') + '<p><b>Bonjour ' + esc(prenom()) + ', je suis Barbara.</b><br>Je connais vos rendez-vous, vos clients, vos demandes, vos devis et l’état du site. Parlez-moi ou écrivez-moi.</p><div data-bb-pastille>' + pastille() + '</div></div>';
+    var dernier = -1, dernierRole = '';
+    B.msgs.forEach(function (m, mi) { if (!m.cache) { dernier = mi; dernierRole = m.role; } });
     return B.msgs.map(function (m, mi) {
       if (m.cache) return '';
       if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte) + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
-      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
-    }).join('') + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
+    }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> Je regarde…</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
   function panneau() {
@@ -143,7 +145,7 @@
       + '<button type="button" class="bb-ico" data-bb-reduire title="Réduire" aria-label="Réduire">▁</button>'
       + '<button type="button" class="bb-ico" data-bb-fermer title="Fermer" aria-label="Fermer">✕</button></header>'
       + (B.carnet ? '<div class="bb-carnet"><p><b>📓 Ce que Barbara sait de moi</b><br><small>Votre famille, vos proches, vos habitudes, vos préférences… Une info par ligne. Personne d’autre ne le voit. Vous pouvez aussi lui dire « Barbara, retiens que… ».</small></p><button type="button" class="bb-memo-mic' + (B.dicte ? ' on' : '') + '" data-bb-memo-mic>' + (B.dicte ? '⏹ Arrêter la dictée' : '🎤 Dicter') + '</button><textarea data-bb-memo rows="8" placeholder="Ex. : Léo est mon neveu, il fait du tennis le samedi.">' + esc(B.memo || '') + '</textarea><div class="bb-act"><button type="button" class="bb-oui" data-bb-memo-ok>Enregistrer</button><button type="button" class="bb-non" data-bb-carnet>Fermer</button></div></div>' : '')
-      + '<div class="bb-visage" data-bb-visage title="' + (B.parle ? 'Touchez pour couper la parole' : '') + '"></div>'
+      + '<div class="bb-visage" data-bb-visage></div>'
       + '<div class="bb-fil" data-bb-fil aria-live="polite">' + (B.hist ? histHtml() : bulles()) + '</div>'
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
@@ -156,6 +158,7 @@
     var fil = $('[data-bb-fil]', p);
     hauteurVisage(p, fil);
     if (B.visage) B.visage.regler();
+    voirPastille(); setTimeout(voirPastille, 400);
     bouton();
   }
   function redessiner() { panneau(); }
@@ -171,6 +174,27 @@
     B.visageSrc = src;
     B.visage = window.MGVisage.monter(p, { src: src, reperes: perso ? null : window.MGVisage.REPERES });
     p.classList.add('bb-avec-scene');
+  }
+  /* où en est Barbara, toujours visible en bas de sa photo (Jean-Luc, 2026-12-12 : « je ne sais pas si elle sait que je parle,
+     ni si elle prépare la réponse ») : à vous de parler / je vous entends / j'écris / elle prépare sa réponse / elle parle */
+  function pastille() {
+    var e = '', t = '';
+    if (B.attente) { e = 'prepare'; t = '<span class="bb-pts"><i></i><i></i><i></i></span> Je réfléchis'; }
+    else if (B.parle) { e = 'parle'; t = '🔊 Je parle'; }
+    else if (B.conv) {
+      var c = B.convEtat || 'ecoute';
+      e = c; t = { ecoute: '🟢 J’écoute', entend: '🎙️ Je vous entends', ecrit: '✍️ J’écris', parle: '🔊 Je parle', pause: '⏸ En pause', erreur: '⚠️ Micro' }[c] || '🟢 J’écoute';
+    } else if (B.rec) { e = 'ecoute'; t = '🟢 J’écoute'; }
+    return t ? '<span class="bb-pastille e-' + e + '" role="status">' + t + '</span>' : '';
+  }
+  function majPastille() { var l = document.querySelectorAll('[data-bb-pastille]'), h = pastille(); for (var i = 0; i < l.length; i++) l[i].innerHTML = h; voirPastille(); }
+  /* la bulle à côté de « Partager » quand on la voit ; sinon (longue réponse, défilement) la même bulle reste collée en bas à droite */
+  function voirPastille() {
+    var fil = $('[data-bb-fil]'); if (!fil) return;
+    var en = fil.querySelector('.bb-pastille-l'), bas = fil.querySelector('.bb-pastille-seule'); if (!bas) return;
+    var vue = false;
+    if (en) { var r = en.getBoundingClientRect(), f = fil.getBoundingClientRect(); vue = r.bottom <= f.bottom + 1 && r.top >= f.top; }
+    bas.classList.toggle('cache', vue);
   }
   /* place du visage (Jean-Luc, 2026-12-12 : « je ne vois plus les écritures sous la photo ») :
      grand à l'accueil ; plus petit dès qu'il y a une conversation ; encore plus petit si la dernière réponse est longue
@@ -241,6 +265,7 @@
     var els = document.querySelectorAll('.bb-portrait.moyen, .bb-bouton .bb-portrait');
     for (var i = 0; i < els.length; i++) els[i].classList.toggle('parle', on);
     var st = document.querySelector('[data-bb-stop]'); if (st) st.hidden = !on;
+    majPastille();
     clearInterval(anim);
     if (on) anim = setInterval(function () { var v = (0.35 + Math.random() * 0.65).toFixed(2); for (var j = 0; j < els.length; j++) els[j].style.setProperty('--bb-niv', v); }, 120);
   }
@@ -255,7 +280,7 @@
     var go = function (mainsLibres) {
       if (mainsLibres) {
         B.conv = true; B.convEtat = 'ecoute'; redessiner();
-        window.MGEcoute.demarrer({ texte: entendu, etat: function (e, m) { B.convEtat = e; B.convMsg = m; if (e === 'arret') B.conv = false; var el = $('.bb-etat'); if (el || e === 'arret') redessiner(); } }).then(function (ok) { if (!ok) { B.conv = false; redessiner(); } });
+        window.MGEcoute.demarrer({ texte: entendu, etat: function (e, m) { B.convEtat = e; B.convMsg = m; if (e === 'arret') B.conv = false; var el = $('.bb-etat'); if (el || e === 'arret') redessiner(); else majPastille(); } }).then(function (ok) { if (!ok) { B.conv = false; redessiner(); } });
         return;
       }
       if (SR) {
@@ -486,6 +511,7 @@
   }
   function lier(p) {
     ['touchmove', 'wheel'].forEach(function (ev) { p.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('[data-bb-fil]')) defile(p); }, { passive: true }); });
+    p.addEventListener('scroll', function (e) { if (e.target.matches && e.target.matches('[data-bb-fil]')) voirPastille(); }, true);
     p.addEventListener('focusin', function (e) { if (e.target.matches('[data-bb-texte]') && matchMedia('(max-width: 640px)').matches) tape(p, true); });
     p.addEventListener('focusout', function (e) { if (e.target.matches('[data-bb-texte]')) tape(p, false); });
     p.addEventListener('click', function (e) {
