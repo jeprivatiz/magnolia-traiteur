@@ -20,6 +20,22 @@ function parisMs(date, heure = '09:00') {
   const vu = tz => new Date(new Date(g).toLocaleString('en-US', { timeZone: tz }));
   return g - (vu('Europe/Paris') - vu('UTC'));
 }
+/* « samedi 12 décembre à 12 h 51 » (heure de Paris) ; court = « sam. 12/12 à 12h51 » pour les SMS */
+function quandParis(iso, court = false) {
+  const d = new Date(iso || '');
+  if (!iso || isNaN(d)) return '';
+  const h = d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  if (court) return d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit' }) + ' à ' + h.replace(':', 'h');
+  const an = d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' }) !== new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' });
+  return d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', ...(an ? { year: 'numeric' } : {}) }) + ' à ' + h.replace(':', ' h ');
+}
+/* qui a confié la tâche et quand (Jean-Luc 2026-12-12) : « Confiée par Jean-Luc BERNARD le samedi 12 décembre à 12 h 51 » ;
+   anciennes tâches sans date d'envoi : le nom seul */
+function phraseConfiee(t, court = false) {
+  if (!t?.deNom) return '';
+  const q = quandParis(t.confieeLe || t.createdAt, court);
+  return 'Confiée par ' + t.deNom + (q ? ' le ' + q : '');
+}
 const ajoutJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const REPETE = ['', 'jour', 'jours-ouvres', 'semaine', 'mois', 'an'];
 function suivante(date, repete) {
@@ -168,11 +184,11 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
     const t = propre({ priorite: 4, ...b, sms: b.sms === true }); /* SMS seulement si on l'a demandé (Jean-Luc 2026-12-11) ; l'e-mail part toujours */
     if (!t.titre) { const e = new Error('Écrivez d’abord la tâche.'); e.status = 400; e.texte = e.message; throw e; }
     const de = String(ctx.name || ctx.email || 'Votre responsable').trim(), prenomDe = de.split(/\s+/)[0];
-    Object.assign(t, { id: 't_' + rid(8), uid: String(b.pour), deUid: ctx.uid, deNom: de, fait: false, createdAt: new Date().toISOString(), par: b.par === 'barbara' ? 'Barbara' : '' });
+    Object.assign(t, { id: 't_' + rid(8), uid: String(b.pour), deUid: ctx.uid, deNom: de, fait: false, createdAt: new Date().toISOString(), confieeLe: new Date().toISOString(), par: b.par === 'barbara' ? 'Barbara' : '' });
     let smsEnvoye = false;
     if (u.portable && b.sms === true) {
       const quand = t.date ? ' (pour le ' + new Date(t.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (t.heure ? ' à ' + t.heure.replace(':', 'h') : '') + ')' : '';
-      try { await brevo.sendSms({ to: u.portable, content: `Magnolia : ${prenomDe} vous confie une tâche${quand} : ${t.titre.slice(0, 120)}. Elle est dans « Mes tâches » du back-office.`, lien: false }); smsEnvoye = true; }
+      try { await brevo.sendSms({ to: u.portable, content: `Magnolia : tâche confiée par ${de} le ${quandParis(t.confieeLe, true)}${quand} : ${t.titre.slice(0, 120)}. Elle est dans « Mes tâches » du back-office.`, lien: false }); smsEnvoye = true; }
       catch (e) { log.error?.('[tâches] SMS confiée', e.message); }
     }
     /* e-mail aussi (Jean-Luc 2026-12-11 : « par SMS, par mail ») */
@@ -181,8 +197,8 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
       const quandM = t.date ? new Date(t.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (t.heure ? ' à ' + t.heure.replace(':', ' h ') : '') : '';
       const lien = (site || '') + '/admin#/taches';
       const prenomU = String(u.prenom || String(u.name || '').split(/\s+/)[0] || '').trim();
-      const html = `<p>Bonjour ${esc(prenomU)},</p><p>${esc(de)} vous confie une tâche :</p><p style="font-size:17px;font-weight:bold;color:#1f3d2b">${esc(t.titre)}</p>${quandM ? `<p>Pour le <b>${esc(quandM)}</b>. ${t.sms ? ' Vous recevrez un rappel par SMS à ce moment-là.' : ''}</p>` : ''}${t.note ? `<p style="color:#555">${esc(t.note)}</p>` : ''}<p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Ouvrir Mes tâches</a></p><p style="color:#7a6a4f;font-size:12px">Une fois faite, cochez-la dans Mes tâches : ${esc(prenomDe)} le verra.</p>`;
-      try { const r = await brevo.sendEmail({ to: u.email, name: u.name || '', equipe: true, subject: `Tâche de ${prenomDe} : ${t.titre.slice(0, 90)}`, html, text: `${de} vous confie une tâche : ${t.titre}${quandM ? ' (pour le ' + quandM + ')' : ''}${t.note ? '\n' + t.note : ''}\n${lien}`, replyTo: ctx.email || undefined }); mailEnvoye = !r?.error; }
+      const html = `<p>Bonjour ${esc(prenomU)},</p><p>${esc(de)} vous confie une tâche :</p><p style="font-size:17px;font-weight:bold;color:#1f3d2b">${esc(t.titre)}</p><p style="color:#8a6d1f;font-size:13px">📥 ${esc(phraseConfiee(t))}</p>${quandM ? `<p>Pour le <b>${esc(quandM)}</b>. ${t.sms ? ' Vous recevrez un rappel par SMS à ce moment-là.' : ''}</p>` : ''}${t.note ? `<p style="color:#555">${esc(t.note)}</p>` : ''}<p><a href="${esc(lien)}" style="display:inline-block;background:#1f3d2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Ouvrir Mes tâches</a></p><p style="color:#7a6a4f;font-size:12px">Une fois faite, cochez-la dans Mes tâches : ${esc(prenomDe)} le verra.</p>`;
+      try { const r = await brevo.sendEmail({ to: u.email, name: u.name || '', equipe: true, subject: `Tâche de ${prenomDe} : ${t.titre.slice(0, 90)}`, html, text: `${de} vous confie une tâche : ${t.titre}${quandM ? ' (pour le ' + quandM + ')' : ''}\n${phraseConfiee(t)}${t.note ? '\n' + t.note : ''}\n${lien}`, replyTo: ctx.email || undefined }); mailEnvoye = !r?.error; }
       catch (e) { log.error?.('[tâches] e-mail confiée', e.message); }
     }
     t.smsEnvoye = smsEnvoye; t.mailEnvoye = mailEnvoye;
@@ -195,7 +211,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
       const l = await mes(req.ctx.uid);
       const g = await store.get('_gagenda/' + req.ctx.uid);
       const u = await store.get('_users/' + req.ctx.uid);
-      res.set('Cache-Control', 'no-store').json({ taches: l.sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
+      res.set('Cache-Control', 'no-store').json({ taches: l.map(t => (t.deNom ? { ...t, confiee: phraseConfiee(t) } : t)).sort((a, b) => (a.fait - b.fait) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || String(a.heure || '99').localeCompare(String(b.heure || '99')) || (a.priorite || 4) - (b.priorite || 4)), aujourdhui: jourParis(), google: g?.url ? { relie: true, fin: g.url.slice(-14) } : { relie: false }, portable: !!u?.portable, smsDefaut: (await store.get('_tachesReglages/' + req.ctx.uid))?.sms !== false });
     }));
     /* l'équipe à qui confier une tâche (Jean-Luc 2026-12-11 : « envoyer des tâches à Hermine, Stéphanie, Romain… ») */
     A.get('/taches/equipe', wrap(async (req, res) => {
@@ -271,7 +287,7 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
       const toutes = await mes(req.ctx.uid);
       const recues = toutes.filter(t => t.deUid && !t.fait && !t.annoncee);
       for (const t of recues) await store.set('taches/' + t.id, { ...t, annoncee: new Date().toISOString() });
-      res.set('Cache-Control', 'no-store').json({ recues: recues.map(t => ({ id: t.id, titre: t.titre, date: t.date || '', heure: t.heure || '', de: t.deNom || '', note: t.note || '' })), dues: toutes.filter(t => !t.fait && t.date && t.heure && parisMs(t.date, t.heure) <= now && now - parisMs(t.date, t.heure) < 6 * 36e5).map(t => ({ id: t.id, titre: t.titre, date: t.date, heure: t.heure })) });
+      res.set('Cache-Control', 'no-store').json({ recues: recues.map(t => ({ id: t.id, titre: t.titre, date: t.date || '', heure: t.heure || '', de: t.deNom || '', confiee: phraseConfiee(t), confieeLe: t.confieeLe || t.createdAt || '', note: t.note || '' })), dues: toutes.filter(t => !t.fait && t.date && t.heure && parisMs(t.date, t.heure) <= now && now - parisMs(t.date, t.heure) < 6 * 36e5).map(t => ({ id: t.id, titre: t.titre, date: t.date, heure: t.heure })) });
     }));
     /* Google Agenda */
     A.post('/taches/google', sameSite, json, wrap(async (req, res) => {
@@ -310,4 +326,4 @@ function createTaches({ store, ia, iaJson, brevo, log = console, site = '' }) {
   return { routes, tour, mes, google, equipe, confier, lireIcs, parisMs, jourParis };
 }
 
-module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs };
+module.exports = { createTaches, lireIcs, promptImport, suivante, parisMs, phraseConfiee, quandParis };
