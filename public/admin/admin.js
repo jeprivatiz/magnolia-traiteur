@@ -6147,7 +6147,9 @@
     const facsDv = facsL.filter(x => x.devisId === d.id);
     const signe = d.statut === 'accepte';
     const lock = signe && !peut('devisSignes');
-    return page(`Devis ${esc(d.numero)} <span class="pill d-${d.statut}">${DSTAT[d.statut]}</span>`, `<a class="btn ghost" href="#/devis">← Devis</a>${lock ? '' : '<button class="btn anc-btn" type="button" data-ancopen>📂 Partir d’un ancien devis</button>'}<button class="btn ghost" type="button" data-dvstar title="Les modèles sont proposés en tête quand on part d’un ancien devis">${d.modele ? '⭐ Modèle' : '☆ Marquer comme modèle'}</button><button class="btn ghost" type="button" data-dup>⧉ Dupliquer ce devis</button>${d.clientId ? `<button class="btn ghost" type="button" data-newcl>+ Nouveau devis pour ce client</button>` : ''}${d.statut !== 'brouillon' ? `<a class="btn ghost" href="/devis/${d.token}" target="_blank">Voir comme le client ↗</a>` : ''}`, `
+    /* « 🗑 Effacer ce devis » (Jean-Luc, 2026-12-12) : même règle que la liste Devis — jamais signé ni facturé, et seulement avec le droit effacerDevis */
+    const effacableIci = peut('effacerDevis') && d.statut !== 'accepte' && !facsDv.length;
+    return page(`Devis ${esc(d.numero)} <span class="pill d-${d.statut}">${DSTAT[d.statut]}</span>`, `<a class="btn ghost" href="#/devis">← Devis</a>${lock ? '' : '<button class="btn anc-btn" type="button" data-ancopen>📂 Partir d’un ancien devis</button>'}<button class="btn ghost" type="button" data-dvstar title="Les modèles sont proposés en tête quand on part d’un ancien devis">${d.modele ? '⭐ Modèle' : '☆ Marquer comme modèle'}</button><button class="btn ghost" type="button" data-dup>⧉ Dupliquer ce devis</button>${effacableIci ? '<button class="btn ghost dv-del" type="button" data-dvdel>🗑 Effacer ce devis</button>' : ''}${d.clientId ? `<button class="btn ghost" type="button" data-newcl>+ Nouveau devis pour ce client</button>` : ''}${d.statut !== 'brouillon' ? `<a class="btn ghost" href="/devis/${d.token}" target="_blank">Voir comme le client ↗</a>` : ''}`, `
       ${d.compteRendu ? `<details class="aq-info ap-cr"${d.statut === 'brouillon' ? ' open' : ''}><summary>📞 Devis rempli à partir du compte rendu de l’appel${d.compteRendu.par ? ' noté par <b>' + esc(d.compteRendu.par) + '</b>' : ''} le ${dateH(d.compteRendu.at)} : vérifiez le client, l’événement, les lignes et les quantités, enregistrez, puis envoyez.</summary><p>${esc(d.compteRendu.texte).replace(/\n/g, '<br>')}</p></details>` : ''}
       ${d.iaDraft && !d.compteRendu && d.statut === 'brouillon' ? '<p class="aq-info">✨ Devis préparé avec l’IA à partir de la commande du client : vérifiez les lignes, les quantités et le texte, enregistrez, puis envoyez-le.</p>' : ''}
       ${(d.commentaires || []).length ? `<section class="box dv-coms"><h2>💬 Commentaires du client <small class="muted">(${d.commentaires.length})</small></h2><p class="muted sm">Laissés sur la page du devis : le commercial les reçoit par e-mail et SMS.</p><ul>${d.commentaires.slice().reverse().map(m => `<li><p>${esc(m.texte).replace(/\n/g, '<br>')}</p><small>${esc(m.nom || 'Client')} · ${dateH(m.at)}</small></li>`).join('')}</ul></section>` : ''}
@@ -6174,7 +6176,7 @@
         <div class="dph-zone"><div class="dph-slide" data-dphslide></div><div class="dph-side"><p class="sm" data-dphmode></p>${lock ? '' : '<button type="button" class="btn ghost sm" data-dphauto>↺ Revenir au choix automatique</button>'}</div></div>
         <div class="dph-pick" data-dphpick></div></section>
       <section class="box"><label>Conditions particulières<textarea name="conditions" rows="2">${esc(d.conditions || '')}</textarea></label></section>
-      <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button><span class="muted" id="dirty"></span></div>
+      <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button><button class="btn ghost" type="button" data-voir>👁 Voir le devis</button><span class="muted" id="dirty"></span>${effacableIci ? '<button class="btn ghost dv-del dv-del-bas" type="button" data-dvdel>🗑 Effacer ce devis</button>' : ''}</div>
       </form>
       <section class="box pay-cta"><div><h2>💳 Renvoyer le devis au client avec lien de paiement</h2><p class="muted sm">Après avoir eu le client au téléphone : renvoyez-lui le devis avec le montant à régler, par carte, par virement et / ou en espèces à la livraison. E-mail et SMS, noté dans l’historique du client.</p>${d.paiementDemande ? `<p class="sm pay-der">Dernier envoi : <b>${esc(d.paiementDemande.par || 'l’équipe')}</b> le ${dateH(d.paiementDemande.at)} · ${esc(payResume(d.paiementDemande))}</p>` : ''}</div><button class="btn pay-btn" type="button" data-pay>💳 Renvoyer avec lien de paiement</button></section>
       <div class="cols">
@@ -6201,6 +6203,17 @@
       </div>
       ${lock || d.statut === 'accepte' ? '' : '<section class="box anc-box" id="ancProches" data-bp-ferme="1" hidden></section>'}`);
   }
+  /* effacer un seul devis (écran du devis et fiche client) : confirmation, puis même route que la liste Devis (corbeille) */
+  const effacerUnDevis = async (d, retour) => {
+    const envoye = d.statut && d.statut !== 'brouillon';
+    if (!(await confirmer(`<h2>Effacer le devis ${esc(d.numero || '')} ?</h2><p>Il disparaît de la liste des devis et de la fiche du client.${envoye ? ' <b>Attention : ce devis a déjà été envoyé au client, son lien ne fonctionnera plus.</b>' : ''}</p><p class="muted sm">Les devis signés ou facturés ne peuvent jamais être effacés.</p>`, '🗑 Effacer ce devis'))) return;
+    try {
+      await api(`${A}/devis/${encodeURIComponent(d.id)}`, { method: 'DELETE' });
+      if (cache.tousDevis) cache.tousDevis = cache.tousDevis.filter(x => x.id !== d.id);
+      toast(`Devis ${d.numero || ''} effacé.`);
+      if (retour && location.hash !== retour) location.hash = retour; else render();
+    } catch (err) { toast(err.message, true); }
+  };
   devisEdit.after = id => {
     const d = cache.devis, form = $('#dv');
     /* recherche d'un client dans tout le fichier (60 000 contacts importés ne tiennent pas dans une liste) */
@@ -6672,6 +6685,7 @@
       try { const r = await api(`${A}/actions/dupliquer-devis/${id}`, { method: 'POST', body: {} }); toast(`Copie créée : devis ${r.numero}.`); location.hash = '#/devis/' + r.id; } catch (err) { toast(err.message, true); }
     });
     $('[data-newcl]')?.addEventListener('click', async () => { try { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: d.clientId } }); location.hash = '#/devis/' + r.id; } catch (err) { toast(err.message, true); } });
+    $$('[data-dvdel]').forEach(b => b.addEventListener('click', () => effacerUnDevis(d, d.clientId ? '#/clients/' + d.clientId : '#/devis')));
     $('[data-relance]')?.addEventListener('click', async () => { try { await api(`${A}/actions/relancer/${id}`, { method: 'POST', body: { modele: $('#mod').value } }); toast('Relance envoyée.'); render(); } catch (err) { toast(err.message, true); } });
     $('[data-rgdv]')?.addEventListener('click', async ev => {
       const montantCents = toCents($('#rg-m').value);
@@ -7904,7 +7918,7 @@
           ${boxLivraison(c)}
           ${boxProfil(c)}
           <section class="box hc-rdvs"><div class="hc-th"><h2>Appels et visios</h2><button type="button" class="lnk" data-hrdv>+ Programmer</button></div>${listeRdv(h.rdv || [])}</section>
-          <section class="box"><h2>Devis</h2>${h.devis.length ? `<ul class="list">${[...h.devis].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(x => `<li><a href="#/devis/${x.id}"><b>${esc(x.numero)}</b> · ${euros(x.ttcCents)}<small class="muted"> ${esc([x.evenement?.type, x.evenement?.date ? dateFr(x.evenement.date) : ''].filter(Boolean).join(' · '))}</small></a><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span></li>`).join('')}</ul>` : '<p class="muted">Aucun devis.</p>'}</section>
+          <section class="box"><h2>Devis</h2>${h.devis.length ? `<ul class="list">${[...h.devis].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(x => `<li><a href="#/devis/${x.id}"><b>${esc(x.numero)}</b> · ${euros(x.ttcCents)}<small class="muted"> ${esc([x.evenement?.type, x.evenement?.date ? dateFr(x.evenement.date) : ''].filter(Boolean).join(' · '))}</small></a><span class="pill d-${x.statut}">${DSTAT[x.statut]}</span>${peut('effacerDevis') ? (x.statut === 'accepte' || x.facture ? `<span class="hc-dvlock" title="${x.facture ? 'Devis facturé' : 'Devis signé'} : ne peut pas être effacé">🔒</span>` : `<button type="button" class="hc-dvdel" data-hcdvdel="${esc(x.id)}" title="Effacer ce devis" aria-label="Effacer le devis ${esc(x.numero)}">🗑</button>`) : ''}</li>`).join('')}</ul>` : '<p class="muted">Aucun devis.</p>'}</section>
           ${boxHisto(h.historique)}${boxFacturesTl(h.facturesTl)}
           <section class="box"><h2>Factures et règlements</h2>${h.factures.length ? `<ul class="list">${h.factures.map(x => `<li><a href="#/factures/${x.id}"><b>${esc(x.numero)}</b> · ${x.type === 'avoir' ? '− ' : ''}${euros(x.totalCents)}<small class="muted"> ${{ acompte: 'acompte', solde: 'solde', totale: '', avoir: 'avoir' }[x.type] || ''}${x.type !== 'avoir' && !x.annulee && x.regleCents && x.resteCents ? ` · réglé ${euros(x.regleCents)}, reste ${euros(x.resteCents)}` : ''}</small></a><span class="pill ${x.annulee ? 'd-refuse' : x.type === 'avoir' ? 'd-expire' : x.payee ? 'd-accepte' : 'd-envoye'}">${x.annulee ? 'Annulée' : x.type === 'avoir' ? 'Avoir' : x.payee ? (x.archivee ? 'Archivée' : 'Réglée') + (x.moyen ? ' · ' + esc(x.moyen) : '') : x.regleCents ? 'Acompte reçu' : 'À encaisser'}</span></li>`).join('')}</ul>` : '<p class="muted">Aucune facture.</p>'}</section>
           <section class="box"><h2>Demandes</h2>${h.demandes.length ? `<ul class="list">${h.demandes.map(d => `<li><a href="#/demandes/${d.id}"><b>${esc(d.ref || '')}</b> · ${esc(d.evenement?.type || (d.type === 'contact' ? 'message' : ''))} ${d.evenement?.date ? dateFr(d.evenement.date) : ''}${d.canal ? `<small class="muted"> · 🧭 ${esc(d.canal)}</small>` : ''}</a><span class="pill st-${d.statut}">${STATUTS[d.statut] || ''}</span></li>`).join('')}</ul>` : '<p class="muted">Aucune demande.</p>'}</section>
@@ -8055,6 +8069,7 @@
       } catch (err) { toast(err.message, true); }
     });
     $('[data-newdv]')?.addEventListener('click', async () => { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: id } }); location.hash = '#/devis/' + r.id; });
+    $$('[data-hcdvdel]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const x = (cache.hist?.devis || []).find(v => v.id === b.dataset.hcdvdel); if (x) effacerUnDevis(x, ''); }));
     $('[data-newdvanc]')?.addEventListener('click', async () => { const r = await api(A + '/actions/devis-vierge', { method: 'POST', body: { clientId: id } }); location.hash = '#/devis/' + r.id + '?anciens=1'; });
     /* Société : propose les entreprises déjà enregistrées pendant la frappe */
     const soc = $('[data-soc]');
