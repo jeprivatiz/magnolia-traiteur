@@ -5976,3 +5976,13 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .sp-l.bb-cible-l { outline: 3px solid var(--or, #b8955a); }
 .bb-prop .bb-dm { list-style: none; margin: 6px 0; padding: 0; } .bb-prop .bb-dm li { padding: 3px 0; }
 .bb-prop .bb-dm li.c-ajoute { color: #1f6b43; } .bb-prop .bb-dm li.c-retire { color: #a23b2a; text-decoration: line-through; text-decoration-thickness: 1px; }
+=======
+
+/* Effacer un devis depuis l'écran du devis et la fiche client (Jean-Luc, 2026-12-12) */
+.btn.dv-del { color: #a3352b; border-color: #e0bfb9; }
+.btn.dv-del:hover { background: #a3352b; color: #fff; border-color: #a3352b; }
+.actions .dv-del-bas { margin-left: auto; }
+.list li:has(.hc-dvdel) > a, .list li:has(.hc-dvlock) > a { flex: 1; min-width: 0; }
+.hc-dvdel { background: #fff; border: 1px solid #e0bfb9; color: #a3352b; border-radius: 8px; padding: 3px 8px; cursor: pointer; font-size: .9rem; line-height: 1.2; }
+.hc-dvdel:hover { background: #a3352b; color: #fff; border-color: #a3352b; }
+.hc-dvlock { opacity: .55; padding: 0 6px; cursor: help; }
