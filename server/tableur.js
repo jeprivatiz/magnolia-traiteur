@@ -11,21 +11,42 @@ function lireZip(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error('Fichier Excel illisible (archive incomplète).');
-  const n = buf.readUInt16LE(eocd + 10);
+  let n = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
+  /* zip64 (gros classeurs, certains logiciels) : le vrai répertoire est indiqué juste avant */
+  if ((n === 0xffff || p === 0xffffffff) && eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50) {
+    const z = Number(buf.readBigUInt64LE(eocd - 12));
+    if (buf.readUInt32LE(z) === 0x06064b50) { n = Number(buf.readBigUInt64LE(z + 32)); p = Number(buf.readBigUInt64LE(z + 48)); }
+  }
   const files = new Map();
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && p + 46 <= buf.length; i++) {
     if (buf.readUInt32LE(p) !== 0x02014b50) break;
-    const methode = buf.readUInt16LE(p + 10), taille = buf.readUInt32LE(p + 20);
-    const ln = buf.readUInt16LE(p + 28), le = buf.readUInt16LE(p + 30), lc = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
+    const methode = buf.readUInt16LE(p + 10);
+    let taille = buf.readUInt32LE(p + 20), off = buf.readUInt32LE(p + 42);
+    const ln = buf.readUInt16LE(p + 28), le = buf.readUInt16LE(p + 30), lc = buf.readUInt16LE(p + 32);
     const nom = buf.toString('utf8', p + 46, p + 46 + ln);
-    files.set(nom, { methode, taille, off });
+    /* tailles et position en zip64 (champ supplémentaire 0x0001) */
+    if (taille === 0xffffffff || off === 0xffffffff) {
+      for (let q = p + 46 + ln; q + 4 <= p + 46 + ln + le;) {
+        const id = buf.readUInt16LE(q), lg = buf.readUInt16LE(q + 2); let r = q + 4;
+        if (id === 1) {
+          if (buf.readUInt32LE(p + 24) === 0xffffffff) r += 8; /* taille d'origine */
+          if (taille === 0xffffffff) { taille = Number(buf.readBigUInt64LE(r)); r += 8; }
+          if (off === 0xffffffff) off = Number(buf.readBigUInt64LE(r));
+          break;
+        }
+        q += 4 + lg;
+      }
+    }
+    /* noms comparés sans majuscules ni « \ » (archives faites par certains logiciels) */
+    files.set(nom.replace(/\\/g, '/').replace(/^\//, '').toLowerCase(), { methode, taille, off });
     p += 46 + ln + le + lc;
   }
   return nom => {
-    const f = files.get(nom); if (!f) return null;
+    const f = files.get(String(nom).toLowerCase()); if (!f) return null;
     const debut = f.off + 30 + buf.readUInt16LE(f.off + 26) + buf.readUInt16LE(f.off + 28);
     const data = buf.subarray(debut, debut + f.taille);
+    if (f.methode !== 0 && f.methode !== 8) throw new Error('compression non prise en charge (' + f.methode + ')');
     return (f.methode === 8 ? zlib.inflateRawSync(data) : data).toString('utf8');
   };
 }
@@ -57,19 +78,28 @@ const dateExcel = n => { const d = new Date(Math.round((n - 25569) * 864e5)); re
 
 /* toutes les feuilles du classeur, dans l'ordre : [{ nom, lignes }] (Barbara lit tout le classeur, 2026-12-12) */
 function lireClasseur(buf, { maxFeuilles = 30 } = {}) {
-  const lire = lireZip(buf);
-  const wb = lire('xl/workbook.xml');
+  /* préfixes d'espace de noms retirés (<x:row>, <x:c>… : fichiers produits par certains logiciels et sites) */
+  const brut = lireZip(buf), lire = nom => { const x = brut(nom); return x == null ? null : x.replace(/<(\/?)[A-Za-z][\w.-]*:(?=[A-Za-z])/g, '<$1'); };
+  /* classeur principal : indiqué par _rels/.rels (souvent xl/workbook.xml, parfois un autre nom) */
+  const racine = lire('_rels/.rels') || '';
+  const wbChemin = ((racine.match(/<Relationship\b[^>]*officeDocument"[^>]*>/) || [''])[0].match(/Target="\/?([^"]+)"/) || [])[1] || 'xl/workbook.xml';
+  const wb = lire(wbChemin) || lire('xl/workbook.xml');
   if (!wb) throw new Error('Ce fichier n’est pas un classeur Excel (.xlsx).');
-  const rels = lire('xl/_rels/workbook.xml.rels') || '';
-  const cibles = new Map();
-  for (const m of rels.matchAll(/<Relationship\b([^>]*)>/g)) { const id = (m[1].match(/\bId="([^"]+)"/) || [])[1], t = (m[1].match(/Target="([^"]+)"/) || [])[1]; if (id && t) cibles.set(id, t); }
-  const feuillesWb = [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map(m => ({ nom: deXml((m[1].match(/\bname="([^"]*)"/) || [])[1] || ''), rid: (m[1].match(/\br:id="([^"]+)"/) || m[1].match(/\bid="([^"]+)"/) || [])[1] || '' }));
+  const dossier = wbChemin.includes('/') ? wbChemin.slice(0, wbChemin.lastIndexOf('/') + 1) : '';
+  const rels = lire(dossier + '_rels/' + wbChemin.slice(dossier.length) + '.rels') || lire('xl/_rels/workbook.xml.rels') || '';
+  const cibles = new Map(), parType = {};
+  for (const m of rels.matchAll(/<Relationship\b([^>]*)>/g)) {
+    const id = (m[1].match(/\bId="([^"]+)"/) || [])[1], t = (m[1].match(/Target="([^"]+)"/) || [])[1], ty = ((m[1].match(/Type="([^"]+)"/) || [])[1] || '').split('/').pop();
+    if (id && t) cibles.set(id, t); if (ty && t && !parType[ty]) parType[ty] = t;
+  }
+  const chemin = cible => !cible ? '' : cible.startsWith('/') ? cible.slice(1) : dossier + cible.replace(/^\.\//, '');
+  const feuillesWb = [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map(m => ({ nom: deXml((m[1].match(/\bname="([^"]*)"/) || [])[1] || ''), rid: (m[1].match(/\b\w+:id="([^"]+)"/) || m[1].match(/\bid="([^"]+)"/) || [])[1] || '' }));
   const ss = [];
-  const sst = lire('xl/sharedStrings.xml');
-  if (sst) for (const m of sst.matchAll(/<si>([\s\S]*?)<\/si>/g)) ss.push(texteSi(m[1]));
+  const sst = lire(chemin(parType.sharedStrings)) || lire('xl/sharedStrings.xml');
+  if (sst) for (const m of sst.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)) ss.push(texteSi((m[1] || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''))); /* <si/> vide compté aussi (sinon tous les textes suivants sont décalés) */
   /* styles de date (pour transformer 45123 en 2023-07-15) */
   const dates = new Set();
-  const st = lire('xl/styles.xml');
+  const st = lire(chemin(parType.styles)) || lire('xl/styles.xml');
   if (st) {
     const persos = new Map(); for (const m of st.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)) persos.set(+m[1], deXml(m[2]));
     const xfs = (st.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/) || [])[1] || '';
@@ -81,7 +111,6 @@ function lireClasseur(buf, { maxFeuilles = 30 } = {}) {
       i++;
     }
   }
-  const chemin = cible => !cible ? '' : cible.startsWith('/') ? cible.slice(1) : 'xl/' + cible.replace(/^\.\//, '');
   const liste = feuillesWb.length ? feuillesWb : [{ nom: 'Feuille1', rid: '' }];
   const out = [];
   for (const [i, f] of liste.slice(0, maxFeuilles).entries()) {
@@ -93,8 +122,9 @@ function lireClasseur(buf, { maxFeuilles = 30 } = {}) {
 }
 function lignesFeuille(sheet, ss, dates) {
   const lignes = [];
-  for (const r of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
-    const num = +(((r[1] || r[3] || '').match(/\br="(\d+)"/) || [])[1] || lignes.length + 1);
+  for (const r0 of sheet.matchAll(/<row\b([^>]*?)\/>|<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+    const r = [r0[0], r0[2] ?? r0[1], r0[3]]; /* ligne vide <row …/> d'abord : sinon elle avale la ligne suivante */
+    const num = +(((r[1] || '').match(/\br="(\d+)"/) || [])[1] || lignes.length + 1);
     const cells = [];
     let auto = 0;
     for (const c of (r[2] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
