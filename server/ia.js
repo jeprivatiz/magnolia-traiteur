@@ -14,7 +14,7 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
   const noter = (r, quoi) => { try { if (r?.usage) conso?.noter(r.model || env.AI_MODEL || 'claude-opus-5-5', r.usage, quoi); } catch { /* */ } };
   const actif = !!(ask || chat || env.ANTHROPIC_API_KEY);
   /* images : photos jointes (JPEG en base64, réduites par le navigateur) pour que l'IA les voie */
-  async function demander(prompt, { effort = 'low', maxTokens = 4000, images = [], usage, auto } = {}) {
+  async function demander(prompt, { effort = 'low', maxTokens = 4000, images = [], usage, auto, modele } = {}) {
     if (ask) { const t = await ask(prompt, { images }); if (t && typeof t === 'object' && t.usage) { noter(t, { usage, auto }); return String(t.texte ?? ''); } return String(t); }
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted' });
     const Anthropic = require('@anthropic-ai/sdk');
@@ -26,9 +26,10 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
     let r;
     try {
       r = await client.messages.stream({
-        model: env.AI_MODEL || 'claude-opus-5-5',
+        model: modele || env.AI_MODEL || 'claude-opus-5-5',
         max_tokens: plafond,
-        output_config: { effort },
+        /* modele : tri des e-mails Gmail en Haiku (server/gmail.js), sans réglage d'effort */
+        ...(/haiku/.test(modele || '') ? {} : { output_config: { effort } }),
         messages: [{ role: 'user', content: images.length ? [...images.map(data => String(data).startsWith('pdf:') ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: String(data).slice(4) } } : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }), { type: 'text', text: String(prompt).slice(0, 150000) }] : String(prompt).slice(0, 150000) }],
       }).finalMessage();
     } catch (e) {

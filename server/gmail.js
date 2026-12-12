@@ -1,0 +1,360 @@
+'use strict';
+/*
+ * « 📧 Ma boîte Gmail » reliée à Barbara (Jean-Luc, 2026-12-12 : « que tous les commerciaux de la boîte puissent relier
+ * leur boîte mail à Barbara pour qu'elle puisse les traiter directement », la sienne aussi).
+ * - Chaque compte du back-office relie SA boîte Gmail (Google Workspace magnoliatraiteur.fr) par le bouton
+ *   « Relier ma boîte Gmail » : accord Google (OAuth) une seule fois, lecture + envoi (gmail.readonly, gmail.send).
+ * - Chacun ne voit que SA boîte : tout est rangé par compte (_gmail/<uid>, _gmailBoite/<uid>), aucune route ne lit la boîte d'un autre,
+ *   même pour un administrateur.
+ * - Le jeton Google est chiffré (AES-256-GCM, clé tirée de GOOGLE_CLIENT_SECRET) et gardé côté serveur seulement, jamais dans le dépôt.
+ * - Toutes les 5 minutes : nouveaux e-mails de la boîte de réception (Principale), lus et triés par l'IA (mêmes catégories que la
+ *   Boîte mail partagée) → Barbara les résume au point du matin, repère les demandes de devis et propose de créer la fiche client,
+ *   l'opportunité et un devis en BROUILLON ; elle propose aussi des réponses, envoyées depuis la boîte Gmail de la personne
+ *   SEULEMENT après son « oui ».
+ * - Variables Railway : GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (client OAuth « Application Web » de la console Google Cloud de Magnolia),
+ *   GMAIL_MODEL facultatif (modèle de l'IA pour le tri, Haiku par défaut : beaucoup moins cher).
+ * - infos@magnoliatraiteur.fr ne se relie pas ici avant la bascule du site (règle Jean-Luc) : elle passe par la Boîte mail partagée.
+ */
+const crypto = require('crypto');
+const { rid, sha } = require('./util');
+const BM = require('./boite-mail');
+
+const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'];
+const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const MAX_MSG = 150, MAX_VUS = 600, MAX_IA_TOUR = 20;
+const INTERDITES = ['infos@magnoliatraiteur.fr'];
+const CATEGORIES = { devis: 'Demande de devis', reponse: 'Réponse d’un client', question: 'Question', commande: 'Commande', fournisseur: 'Fournisseur', prospection: 'Publicité / démarchage', notification: 'Notification', spam: 'Indésirable', autre: 'Autre', interne: 'Équipe' };
+
+const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
+const lower = v => str(v, 200).toLowerCase();
+const isEmail = s => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(s || '').trim());
+const b64url = buf => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deB64url = s => Buffer.from(String(s || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+
+/* ---------- chiffrement du jeton ---------- */
+function cle(secret) { return crypto.createHash('sha256').update('mg-gmail|' + String(secret || '')).digest(); }
+function chiffrer(texte, secret) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', cle(secret), iv);
+  const e = Buffer.concat([c.update(String(texte), 'utf8'), c.final()]);
+  return [iv, c.getAuthTag(), e].map(b => b.toString('base64')).join('.');
+}
+function dechiffrer(paquet, secret) {
+  try {
+    const [iv, tag, e] = String(paquet || '').split('.').map(x => Buffer.from(x, 'base64'));
+    const d = crypto.createDecipheriv('aes-256-gcm', cle(secret), iv); d.setAuthTag(tag);
+    return Buffer.concat([d.update(e), d.final()]).toString('utf8');
+  } catch { return ''; }
+}
+
+/* ---------- lecture d'un e-mail Gmail (format=full) ---------- */
+const entete = (m, n) => (m?.payload?.headers || []).find(h => String(h.name).toLowerCase() === n.toLowerCase())?.value || '';
+function decodeMot(s) {
+  return String(s || '').replace(/=\?([^?]+)\?([bqBQ])\?([^?]*)\?=/g, (x, cs, enc, t) => {
+    try { const buf = /b/i.test(enc) ? Buffer.from(t, 'base64') : Buffer.from(t.replace(/_/g, ' ').replace(/=([0-9A-F]{2})/gi, (y, h) => String.fromCharCode(parseInt(h, 16))), 'binary'); return /utf-?8/i.test(cs) ? buf.toString('utf8') : buf.toString('latin1'); } catch { return t; }
+  });
+}
+function adresse(s) {
+  const t = decodeMot(s).trim(), m = t.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  return m ? { nom: str(m[1], 120), email: lower(m[2]) } : { nom: '', email: lower(t) };
+}
+const adresses = s => String(s || '').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(adresse).filter(x => x.email);
+function corps(payload) {
+  let txt = '', html = '';
+  const parcours = p => {
+    if (!p) return;
+    if (p.filename && p.body?.attachmentId) return;
+    if (p.mimeType === 'text/plain' && p.body?.data && !txt) txt = deB64url(p.body.data).toString('utf8');
+    else if (p.mimeType === 'text/html' && p.body?.data && !html) html = deB64url(p.body.data).toString('utf8');
+    (p.parts || []).forEach(parcours);
+  };
+  parcours(payload);
+  return (txt || BM.htmlVersTexte(html)).replace(/\r\n/g, '\n');
+}
+/* coupe la citation des messages précédents (« Le … a écrit : », « > ») pour l'IA et l'affichage */
+function sansCitation(t) {
+  const L = String(t || '').split('\n'), out = [];
+  for (const l of L) {
+    if (/^(le .{5,120} a écrit|on .{5,120} wrote|-{2,} ?(message d'origine|original message|forwarded message)|de ?: .+@|from: .+@)/i.test(l.trim())) break;
+    if (/^>/.test(l)) continue;
+    out.push(l);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function lireMessage(m, moi = '') {
+  const de = adresse(entete(m, 'From')), labels = m.labelIds || [];
+  const at = (() => { const d = +m.internalDate; return d ? new Date(d).toISOString() : new Date().toISOString(); })();
+  const complet = corps(m.payload);
+  return {
+    id: str(m.id, 40), threadId: str(m.threadId, 40), at, de, a: adresses(entete(m, 'To')).map(x => x.email), cc: adresses(entete(m, 'Cc')).map(x => x.email),
+    replyTo: adresse(entete(m, 'Reply-To')).email || '', sujet: str(decodeMot(entete(m, 'Subject')), 300) || '(sans objet)',
+    messageId: str(entete(m, 'Message-ID') || entete(m, 'Message-Id'), 300), references: str(entete(m, 'References'), 2000),
+    extrait: str(m.snippet ? BM.htmlVersTexte(m.snippet) : '', 300), texte: str(sansCitation(complet) || complet, 6000),
+    nonLu: labels.includes('UNREAD'), liste: !!entete(m, 'List-Unsubscribe'),
+    auto: /^auto-(?:replied|generated)/i.test(entete(m, 'Auto-Submitted')) || /^(réponse automatique|automatic reply|out of office|absence)/i.test(decodeMot(entete(m, 'Subject'))),
+    moi: !!moi && de.email === lower(moi),
+  };
+}
+/* e-mail de réponse (MIME, texte UTF-8) */
+function mime({ de, a, sujet, texte, inReplyTo = '', references = '' }) {
+  const enc = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + Buffer.from(s, 'utf8').toString('base64') + '?=';
+  const h = [`From: ${de}`, `To: ${a}`, `Subject: ${enc(sujet)}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
+  if (inReplyTo) h.push(`In-Reply-To: ${inReplyTo}`, `References: ${[references, inReplyTo].filter(Boolean).join(' ').trim()}`);
+  return b64url(h.join('\r\n') + '\r\n\r\n' + Buffer.from(String(texte), 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n'));
+}
+const sujetRe = s => /^\s*re\s*:/i.test(s) ? s : 'Re: ' + s;
+
+function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, cat } = {}) {
+  const f = fetchFn || ((...x) => fetch(...x));
+  const id = () => env.GOOGLE_CLIENT_ID || '', secret = () => env.GOOGLE_CLIENT_SECRET || '';
+  const configure = () => !!(id() && secret());
+  const retourUrl = () => (env.GMAIL_REDIRECT_BASE || site).replace(/\/$/, '') + '/api/gmail/retour';
+  const acces = new Map(); /* uid → { token, exp } */
+
+  const lireCompte = async uid => (await store.get('_gmail/' + uid)) || null;
+  const lireBoite = async uid => (await store.get('_gmailBoite/' + uid)) || { messages: [], vus: [] };
+  const ecrireBoite = (uid, b) => store.set('_gmailBoite/' + uid, { ...b, messages: (b.messages || []).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, MAX_MSG), vus: (b.vus || []).slice(-MAX_VUS) });
+
+  async function jeton(form) {
+    const r = await f('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw Object.assign(new Error(j.error_description || j.error || 'Google a refusé (' + r.status + ')'), { code: j.error || 'google' });
+    return j;
+  }
+  async function token(uid) {
+    const c = acces.get(uid);
+    if (c && c.exp > Date.now() + 60e3) return c.token;
+    const cpt = await lireCompte(uid);
+    const refresh = cpt?.jeton ? dechiffrer(cpt.jeton, secret()) : '';
+    if (!refresh) throw Object.assign(new Error('Boîte Gmail pas reliée.'), { code: 'non_relie' });
+    try {
+      const j = await jeton({ client_id: id(), client_secret: secret(), refresh_token: refresh, grant_type: 'refresh_token' });
+      acces.set(uid, { token: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 });
+      return j.access_token;
+    } catch (e) {
+      if (e.code === 'invalid_grant') await store.set('_gmail/' + uid, { ...cpt, erreur: 'Google a retiré l’accès (mot de passe changé ou accès révoqué) : reliez la boîte à nouveau.' });
+      throw e;
+    }
+  }
+  async function gapi(uid, p, { method = 'GET', body } = {}) {
+    const t = await token(uid);
+    const r = await f(API + p, { method, headers: { authorization: 'Bearer ' + t, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error?.message || 'Gmail a répondu ' + r.status), { status: r.status });
+    return j;
+  }
+
+  /* ---------- l'IA lit un e-mail (mêmes catégories que la Boîte mail partagée) ---------- */
+  async function analyser(m) {
+    if (m.moi) return { categorie: 'interne', resume: '', aRepondre: false };
+    if (m.auto) return { categorie: 'notification', resume: '', aRepondre: false };
+    if (BM.noReply(m.de.email) || m.liste) return { categorie: m.liste ? 'prospection' : 'notification', resume: m.extrait.slice(0, 160), aRepondre: false, sansIa: true };
+    if (!ia?.actif) return { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: true, sansIa: true };
+    const C = cat ? await cat.get() : { reglages: {}, lieux: [] }, R = C.reglages || {};
+    const prompt = BM.promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.texte, portail: BM.portailDe({ de: m.de, sujet: m.sujet, texte: m.texte }), evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10) });
+    const lire = async modele => BM.nettoyerAnalyse(JSON.parse(String(await ia.demander(prompt, { effort: 'low', maxTokens: 2000, usage: 'gmail', auto: true, modele })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
+    try { return await lire(env.GMAIL_MODEL || 'claude-haiku-5-5'); }
+    catch (e) {
+      try { return await lire(undefined); } catch (e2) { log.warn?.('[gmail] analyse', e2.message); return { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: true, erreur: e2.texte || e2.message }; }
+    }
+  }
+
+  /* ---------- nouveaux e-mails ---------- */
+  async function synchroniser(uid, { max = 25 } = {}) {
+    const cpt = await lireCompte(uid);
+    if (!cpt?.jeton) return { relie: false };
+    const b = await lireBoite(uid), vus = new Set(b.vus || []);
+    const q = encodeURIComponent('in:inbox newer_than:' + (b.messages?.length ? 3 : 7) + 'd -category:promotions -category:social -category:forums');
+    let l;
+    try { l = await gapi(uid, '/messages?maxResults=' + max + '&q=' + q); }
+    catch (e) { await store.set('_gmail/' + uid, { ...(await lireCompte(uid)), erreur: e.code === 'non_relie' ? '' : str(e.message, 300), derniereErreur: new Date().toISOString() }); throw e; }
+    const nouveaux = (l.messages || []).filter(x => !vus.has(x.id));
+    let ia_n = 0, ajoutes = 0;
+    for (const x of nouveaux.reverse()) {
+      try {
+        const m = lireMessage(await gapi(uid, '/messages/' + encodeURIComponent(x.id) + '?format=full'), cpt.email);
+        m.analyse = ia_n < MAX_IA_TOUR ? await analyser(m) : { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: !m.liste, plusTard: true };
+        if (!m.analyse.sansIa && !['interne', 'notification'].includes(m.analyse.categorie)) ia_n++;
+        b.messages = [m, ...(b.messages || []).filter(y => y.id !== m.id)];
+        vus.add(x.id); ajoutes++;
+      } catch (e) { log.warn?.('[gmail] message', e.message); }
+    }
+    /* e-mails restés sans analyse (trop d'un coup) : lus au tour suivant */
+    for (const m of (b.messages || []).filter(y => y.analyse?.plusTard).slice(0, Math.max(0, MAX_IA_TOUR - ia_n))) m.analyse = await analyser(m);
+    b.vus = [...vus];
+    await ecrireBoite(uid, b);
+    await store.set('_gmail/' + uid, { ...(await lireCompte(uid)), derniere: new Date().toISOString(), erreur: '' });
+    return { relie: true, nouveaux: ajoutes };
+  }
+  async function tour() {
+    if (!configure()) return 0;
+    let n = 0;
+    for (const { id: k, data } of await store.list('_gmail')) {
+      const uid = String(k).replace(/^_gmail\//, '');
+      if (!data?.jeton || data.erreur?.startsWith('Google a retiré')) continue;
+      try { n += (await synchroniser(uid)).nouveaux || 0; } catch (e) { log.warn?.('[gmail] synchro', uid, e.message); }
+    }
+    return n;
+  }
+
+  /* ---------- vue ---------- */
+  const vueMsg = (m, complet = false) => ({ id: m.id, threadId: m.threadId, at: m.at, de: m.de, a: m.a, sujet: m.sujet, extrait: m.extrait, nonLu: m.nonLu,
+    categorie: m.analyse?.categorie || 'autre', categorieLib: CATEGORIES[m.analyse?.categorie] || 'Autre', resume: m.analyse?.resume || '', aRepondre: !!m.analyse?.aRepondre && !m.repondu && !m.classe,
+    repondu: m.repondu || '', classe: !!m.classe, demandeId: m.demandeId || '', devisId: m.devisId || '', clientId: m.clientId || '', portail: m.analyse?.portail || '',
+    ...(complet ? { texte: m.texte, analyse: m.analyse || null, reponses: m.reponses || [] } : {}) });
+  async function etat(uid) {
+    const cpt = await lireCompte(uid);
+    const b = cpt?.jeton ? await lireBoite(uid) : { messages: [] };
+    const L = (b.messages || []).filter(m => !m.analyse?.categorie || !['spam', 'interne'].includes(m.analyse.categorie));
+    return { configure: configure(), retour: retourUrl(), relie: !!cpt?.jeton, email: cpt?.email || '', depuis: cpt?.relieLe || '', derniere: cpt?.derniere || '', erreur: cpt?.erreur || '',
+      aRepondre: L.filter(m => m.analyse?.aRepondre && !m.repondu && !m.classe).length, devis: L.filter(m => m.analyse?.categorie === 'devis' && !m.demandeId && !m.classe).length, nonLus: L.filter(m => m.nonLu).length };
+  }
+  function filtrer(messages, { filtre = 'tous', q = '', jours = 0 } = {}) {
+    const mots = String(q || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
+    const depuis = jours > 0 ? new Date(Date.now() - jours * 864e5).toISOString() : '';
+    return (messages || []).filter(m => {
+      const c = m.analyse?.categorie;
+      if (c === 'interne') return false;
+      if (filtre !== 'spam' && c === 'spam') return false;
+      if (filtre === 'a_traiter' && !(m.analyse?.aRepondre && !m.repondu && !m.classe) && !(c === 'devis' && !m.demandeId && !m.classe)) return false;
+      if (filtre === 'a_repondre' && !(m.analyse?.aRepondre && !m.repondu && !m.classe)) return false;
+      if (filtre === 'devis' && c !== 'devis') return false;
+      if (filtre === 'non_lus' && !m.nonLu) return false;
+      if (filtre === 'importants' && ['prospection', 'notification', 'spam'].includes(c)) return false;
+      if (depuis && m.at < depuis) return false;
+      if (mots.length) { const h = [m.sujet, m.de?.nom, m.de?.email, m.texte, m.analyse?.resume].join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); if (!mots.every(w => h.includes(w))) return false; }
+      return true;
+    });
+  }
+  /* résumé pour le point du matin de Barbara */
+  async function resume(uid) {
+    const e = await etat(uid);
+    if (!e.relie) return { relie: false, info: e.configure ? 'pas reliée (menu › Ma boîte Gmail › bouton « Relier ma boîte Gmail »)' : 'pas encore possible : Jean-Luc doit d’abord créer l’accès Google' };
+    const b = await lireBoite(uid), hier = new Date(Date.now() - 30 * 36e5).toISOString();
+    const L = filtrer(b.messages, { filtre: 'importants' });
+    const court = m => ({ emailId: m.id, de: m.de?.nom || m.de?.email, objet: m.sujet, recu: m.at, resume: m.analyse?.resume || m.extrait, categorie: CATEGORIES[m.analyse?.categorie] || 'Autre' });
+    return { relie: true, adresse: e.email, erreur: e.erreur || undefined,
+      nouveauxDepuisHier: L.filter(m => m.at >= hier).length,
+      demandesDeDevisSansOpportunite: L.filter(m => m.analyse?.categorie === 'devis' && !m.demandeId && !m.classe).slice(0, 8).map(court),
+      aRepondre: L.filter(m => m.analyse?.aRepondre && !m.repondu && !m.classe && m.analyse?.categorie !== 'devis').slice(0, 10).map(court),
+      autresNouveaux: L.filter(m => m.at >= hier && !m.analyse?.aRepondre && m.analyse?.categorie !== 'devis').slice(0, 8).map(court) };
+  }
+
+  /* ---------- envoi d'une réponse depuis la boîte de la personne ---------- */
+  async function repondre(uid, msgId, texte, { a, sujet } = {}) {
+    const cpt = await lireCompte(uid), b = await lireBoite(uid), m = (b.messages || []).find(x => x.id === msgId);
+    if (!m) throw Object.assign(new Error('E-mail introuvable dans votre boîte.'), { status: 404 });
+    const dest = isEmail(a) ? lower(a) : (isEmail(m.replyTo) && !BM.noReply(m.replyTo) ? m.replyTo : m.de.email);
+    if (!isEmail(dest) || BM.noReply(dest)) throw Object.assign(new Error('Pas d’adresse à qui répondre (expéditeur « ne pas répondre »).'), { status: 400 });
+    const corps = str(texte, 20000);
+    if (!corps) throw Object.assign(new Error('Message vide.'), { status: 400 });
+    const s = str(sujet, 300) || sujetRe(m.sujet);
+    const r = await gapi(uid, '/messages/send', { method: 'POST', body: { raw: mime({ de: cpt.email, a: dest, sujet: s, texte: corps, inReplyTo: m.messageId, references: m.references }), threadId: m.threadId } });
+    const now = new Date().toISOString();
+    m.repondu = now; m.reponses = [...(m.reponses || []), { at: now, a: dest, sujet: s, texte: corps, gmailId: r.id || '' }];
+    await ecrireBoite(uid, b);
+    return { ok: true, a: dest, sujet: s };
+  }
+
+  function routes(app, A, { sameSite, json, wrap, audit = () => {} }) {
+    A.get('/gmail', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etat(req.ctx.uid))));
+    A.get('/gmail/resume', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await resume(req.ctx.uid))));
+    A.post('/gmail/relier', sameSite, json, wrap(async (req, res) => {
+      if (!configure()) return res.status(400).json({ error: 'L’accès Google n’est pas encore créé : Jean-Luc doit ajouter GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET dans Railway.' });
+      const etatOauth = rid(24);
+      await store.set('_gmailEtat/' + sha(etatOauth), { uid: req.ctx.uid, exp: Date.now() + 15 * 6e4 });
+      const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      for (const [k, v] of Object.entries({ client_id: id(), redirect_uri: retourUrl(), response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: etatOauth, ...(isEmail(req.ctx.email) ? { login_hint: req.ctx.email } : {}) })) u.searchParams.set(k, v);
+      res.json({ url: u.toString() });
+    }));
+    A.post('/gmail/delier', sameSite, json, wrap(async (req, res) => {
+      const cpt = await lireCompte(req.ctx.uid);
+      const t = cpt?.jeton ? dechiffrer(cpt.jeton, secret()) : '';
+      if (t) await f('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'token=' + encodeURIComponent(t) }).catch(() => null);
+      await store.set('_gmail/' + req.ctx.uid, { email: '', jeton: '', deliéLe: new Date().toISOString() });
+      await store.set('_gmailBoite/' + req.ctx.uid, { messages: [], vus: [] });
+      acces.delete(req.ctx.uid);
+      audit(req.ctx, 'boîte Gmail déliée', 'gmail', cpt?.email || '');
+      res.json({ ok: true });
+    }));
+    A.post('/gmail/synchroniser', sameSite, json, wrap(async (req, res) => {
+      try { res.json({ ...(await synchroniser(req.ctx.uid)), ...(await etat(req.ctx.uid)) }); }
+      catch (e) { res.status(e.code === 'non_relie' ? 400 : 502).json({ error: e.message }); }
+    }));
+    A.get('/gmail/messages', wrap(async (req, res) => {
+      const b = await lireBoite(req.ctx.uid);
+      const l = filtrer(b.messages, { filtre: str(req.query.filtre, 20) || 'importants', q: str(req.query.q, 100), jours: +req.query.jours || 0 });
+      res.set('Cache-Control', 'no-store').json({ total: l.length, messages: l.slice(0, Math.min(150, +req.query.n || 60)).map(m => vueMsg(m)) });
+    }));
+    A.get('/gmail/messages/:id', wrap(async (req, res) => {
+      const m = (await lireBoite(req.ctx.uid)).messages.find(x => x.id === req.params.id);
+      if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
+      res.set('Cache-Control', 'no-store').json(vueMsg(m, true));
+    }));
+    A.post('/gmail/messages/:id/repondre', sameSite, json, wrap(async (req, res) => {
+      try { const r = await repondre(req.ctx.uid, req.params.id, req.body?.texte, { a: req.body?.a, sujet: req.body?.sujet }); audit(req.ctx, 'réponse envoyée depuis sa boîte Gmail', 'gmail', r.a); res.json(r); }
+      catch (e) { res.status(e.status && e.status < 500 ? e.status : 502).json({ error: e.message }); }
+    }));
+    A.post('/gmail/messages/:id/classer', sameSite, json, wrap(async (req, res) => {
+      const b = await lireBoite(req.ctx.uid), m = b.messages.find(x => x.id === req.params.id);
+      if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
+      m.classe = req.body?.classe !== false; await ecrireBoite(req.ctx.uid, b); res.json({ ok: true });
+    }));
+    /* proposition de réponse par l'IA (relue par la personne, jamais envoyée seule) */
+    A.post('/gmail/messages/:id/ia-reponse', sameSite, json, wrap(async (req, res) => {
+      const m = (await lireBoite(req.ctx.uid)).messages.find(x => x.id === req.params.id);
+      if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
+      if (!ia?.actif) return res.status(400).json({ error: 'IA non configurée.' });
+      const fil = `[Reçu de ${m.de.nom || m.de.email} · ${m.at.slice(0, 10)}] Objet : ${m.sujet}\n${m.texte}`;
+      const t = await ia.demander(BM.promptReponse({ fil, client: m.de.nom || m.de.email, consigne: str(req.body?.consigne, 600), signature: (req.ctx.name || '') + '\nMagnolia Traiteur' }), { effort: 'low', maxTokens: 3000, usage: 'gmail' });
+      let texte = ''; try { texte = JSON.parse(String(t).replace(/^[^{]*/, '').replace(/[^}]*$/, '')).texte || ''; } catch { texte = String(t || ''); }
+      res.json({ texte: str(texte, 8000), a: isEmail(m.replyTo) && !BM.noReply(m.replyTo) ? m.replyTo : m.de.email, sujet: sujetRe(m.sujet) });
+    }));
+    /* demande de devis repérée → fiche client + opportunité (attribuée à la personne) + devis en BROUILLON, jamais envoyé */
+    A.post('/gmail/messages/:id/demande', sameSite, json, wrap(async (req, res) => {
+      const b = await lireBoite(req.ctx.uid), m = b.messages.find(x => x.id === req.params.id);
+      if (!m) return res.status(404).json({ error: 'E-mail introuvable dans votre boîte.' });
+      if (m.demandeId) return res.json({ deja: true, demandeId: m.demandeId, devisId: m.devisId || '', clientId: m.clientId || '' });
+      if (!depuisMail) return res.status(400).json({ error: 'Indisponible.' });
+      let an = m.analyse;
+      if (!an || an.sansIa || an.plusTard || an.categorie !== 'devis') { an = await analyser({ ...m, liste: false }); m.analyse = { ...an, categorie: 'devis' }; }
+      const r = await depuisMail({ msg: m, an: m.analyse, ctx: req.ctx });
+      Object.assign(m, { demandeId: r.demandeId || '', devisId: r.devisId || '', clientId: r.clientId || '' });
+      await ecrireBoite(req.ctx.uid, b);
+      audit(req.ctx, 'opportunité créée depuis sa boîte Gmail', 'demandes/' + (r.demandeId || ''), m.sujet);
+      res.json(r);
+    }));
+
+    /* retour de Google après l'accord (adresse publique ; la personne est retrouvée par le « state » à usage unique) */
+    app.get('/api/gmail/retour', wrap(async (req, res) => {
+      const fin = (ok, msg) => res.redirect('/admin#/gmail?' + (ok ? 'ok=1' : 'erreur=' + encodeURIComponent(msg)));
+      const st = str(req.query.state, 100), k = '_gmailEtat/' + sha(st), e = st ? await store.get(k) : null;
+      if (e) await store.set(k, { utilise: true });
+      if (!e?.uid || e.exp < Date.now()) return fin(false, 'Lien expiré : recommencez « Relier ma boîte Gmail ».');
+      if (req.query.error) return fin(false, req.query.error === 'access_denied' ? 'Vous n’avez pas donné l’accord à Google.' : 'Google a refusé : ' + str(req.query.error, 100));
+      try {
+        const j = await jeton({ code: str(req.query.code, 2000), client_id: id(), client_secret: secret(), redirect_uri: retourUrl(), grant_type: 'authorization_code' });
+        if (!j.refresh_token) return fin(false, 'Google n’a pas donné d’accès permanent : retirez « Magnolia » dans votre compte Google › Sécurité › Applications tierces, puis recommencez.');
+        const accordes = String(j.scope || '').split(' ');
+        if (!SCOPES.every(s => accordes.includes(s))) return fin(false, 'Il faut cocher les deux cases (lire et envoyer des e-mails) sur l’écran de Google.');
+        const p = await f(API + '/profile', { headers: { authorization: 'Bearer ' + j.access_token } }).then(r => r.json()).catch(() => ({}));
+        const email = lower(p.emailAddress);
+        if (INTERDITES.includes(email)) {
+          await f('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'token=' + encodeURIComponent(j.refresh_token) }).catch(() => null);
+          return fin(false, email + ' ne se relie pas ici avant la mise en ligne du nouveau site : elle passe par la Boîte mail partagée.');
+        }
+        const deja = (await store.list('_gmail')).find(x => x.data?.jeton && lower(x.data.email) === email && String(x.id).replace(/^_gmail\//, '') !== e.uid);
+        if (deja) return fin(false, email + ' est déjà reliée au compte d’une autre personne.');
+        await store.set('_gmail/' + e.uid, { email, jeton: chiffrer(j.refresh_token, secret()), relieLe: new Date().toISOString(), erreur: '' });
+        await store.set('_gmailBoite/' + e.uid, { messages: [], vus: [] });
+        acces.set(e.uid, { token: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 });
+        audit({ uid: e.uid, name: '' }, 'boîte Gmail reliée', 'gmail', email);
+        synchroniser(e.uid).catch(er => log.warn?.('[gmail] première synchro', er.message));
+        return fin(true);
+      } catch (er) { log.warn?.('[gmail] retour', er.message); return fin(false, 'Google a refusé : ' + str(er.message, 200)); }
+    }));
+  }
+
+  return { routes, tour, synchroniser, etat, resume, filtrer, lireBoite, repondre, configure, retourUrl, CATEGORIES, vueMsg };
+}
+
+module.exports = { createGmail, lireMessage, mime, chiffrer, dechiffrer, sansCitation, decodeMot, SCOPES, CATEGORIES };
