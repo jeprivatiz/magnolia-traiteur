@@ -16,7 +16,7 @@ const { coordMagnolia } = require('./compte-client');
 
 const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui est fourni', 'Ce que vous pouvez faire', 'Ce qui est interdit', 'Bruit et voisinage', 'Nettoyage et poubelles', 'Fin de soirée et départ', 'Caution', 'Contacts le jour J'];
 const CHAMPS = [
-  ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
+  ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['nature_evenement', 'Nature de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
   ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
   ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
 ];
@@ -76,7 +76,8 @@ function lieuxDansTexte(texte, lieux = []) {
 
 /* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
 const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
-const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || ''));
+/* ((NATURE_EVENEMENT)) tapé entre doubles parenthèses = {{nature_evenement}} (Jean-Luc, 2026-12-12) */
+const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${k.toLowerCase()}}}`);
 
 /* ---------- un modèle ---------- */
 function nettoyerModele(b = {}, avant = {}) {
@@ -112,6 +113,7 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
     portable: envoi.tel || client.tel || '',
     telephone: envoi.telAutre || client.telAutre || '',
     date: dateLongue(envoi.date || ev.date),
+    nature_evenement: String(envoi.nature || ev.type || '').toLowerCase(),
     heure_arrivee: envoi.heureArrivee ? heureJolie(envoi.heureArrivee) : '',
     heure_fin: envoi.heureFin ? heureJolie(envoi.heureFin) : '',
     lieu: envoi.lieu || lieu?.nom || ev.lieu || '',
@@ -160,7 +162,7 @@ Règles :
 - Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
-  {{prenom}}, {{client}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
+  {{prenom}}, {{client}}, {{nature_evenement}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
 - Les balises Teamleader (#CLIENT_NAME…) sont déjà remplacées ; les trous laissés à remplir (« ... », « …. », « XX h ») deviennent la variable qui convient.
 - Garde « Bonjour {{prenom}}, » en première ligne s'il y était, mais pas de signature à la fin.
@@ -416,7 +418,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const envoi = {
       devisId: d?.id || '', devisNumero: d?.numero || '', clientId: d?.clientId || '', modeleId: m?.id || '', modeleTitre: m?.titre || '',
       nomClient: nomPropre(client?.nom || '') || '', email: client?.email || '', tel: client?.tel || '', telAutre: client?.telAutre || '',
-      date: ev.date || '', heureArrivee: m?.heureArrivee || '', heureFin: m?.heureFin || '', invites: ev.invites || '',
+      date: ev.date || '', nature: ev.type || '', heureArrivee: m?.heureArrivee || '', heureFin: m?.heureFin || '', invites: ev.invites || '',
       lieu: lieu?.nom || ev.lieu || '', adresse: lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '',
       cautionCents: m?.cautionCents || 0, commercial: d?.commercial?.nom || req.ctx.name || '', telCommercial: d?.commercial?.tel || '',
     };
@@ -434,7 +436,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     return {
       devisId: ligne(b.devisId, 60), devisNumero: ligne(b.devisNumero, 40), clientId: ligne(b.clientId, 60), modeleId: ligne(b.modeleId, 60), modeleTitre: ligne(b.modeleTitre, 160),
       nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
-      date: estDate(b.date) ? b.date : '', heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
+      date: estDate(b.date) ? b.date : '', nature: ligne(b.nature, 80), heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
       lieu: ligne(b.lieu, 160), adresse: ligne(b.adresse, 300), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
       commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), texte: str(b.texte, 40000),
     };
