@@ -103,3 +103,59 @@ test('vraie demande : e-mail et SMS au client, alerte à l’équipe sans doublo
     assert.ok(!e2.some(e => e.kind === 'sms' && /699999999$/.test(e.payload.recipient)));
   } finally { srv.close(); }
 });
+
+test('lien du devis dans les SMS client (Jean-Luc, 2026-12-12)', () => {
+  const c = GA.confNette(null);
+  for (const id of ['s-mariage', 's-anniversaire', 's-entreprise', 's-gros', 's-standard']) assert.match(c.modeles.sms.find(m => m.id === id).texte, /\{lienDevis\}/, id);
+  assert.ok(GA.VARIABLES.some(([k]) => k === 'lienDevis'));
+  const v = GA.valeurs({ contact: { nom: 'Marie DUPONT' }, evenement: {} }, { lien: 'https://x.fr/espace-client?t=1', lienDevis: 'https://x.fr/devis/abc' });
+  assert.equal(v.lienDevis, 'https://x.fr/devis/abc');
+  assert.equal(GA.valeurs({}, { lien: 'https://x.fr/espace-client?t=1' }).lienDevis, 'https://x.fr/espace-client?t=1', 'sans devis : son espace client');
+  assert.equal(GA.remplir('Votre devis : {lienDevis}', v), 'Votre devis : https://x.fr/devis/abc');
+  /* reprise d'un texte déjà modifié : lien posé avant la signature, reste gardé, pas de doublon */
+  assert.equal(GA.ajouterLienDevis('Bonjour {prenom}, à bientôt. Magnolia Traiteur {telMagnolia}'), 'Bonjour {prenom}, à bientôt. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}');
+  assert.equal(GA.ajouterLienDevis('Bonjour, merci.'), 'Bonjour, merci. Votre devis : {lienDevis}');
+  assert.equal(GA.ajouterLienDevis('Lien {lienDevis} ok'), 'Lien {lienDevis} ok');
+  const ancien = { ...c, modeles: { ...c.modeles, sms: [
+    { id: 's-mariage', nom: 'SMS Mariage', texte: 'Texte à moi pour le mariage. Magnolia Traiteur {telMagnolia}' },
+    { id: 's-anniversaire', nom: 'SMS Anniversaire', texte: 'Bonjour {prenom}, merci pour votre demande pour votre anniversaire du {date}. Votre devis arrive très vite ! Magnolia Traiteur {telMagnolia}' },
+    { id: 's-perso', nom: 'Autre', texte: 'Autre SMS' }] } };
+  const m = GA.migrerLienDevis(ancien);
+  assert.equal(m.modeles.sms[0].texte, 'Texte à moi pour le mariage. Votre devis : {lienDevis} Magnolia Traiteur {telMagnolia}');
+  assert.equal(m.modeles.sms[1].texte, c.modeles.sms.find(x => x.id === 's-anniversaire').texte);
+  assert.equal(m.modeles.sms[2].texte, 'Autre SMS', 'les autres SMS ne bougent pas');
+  assert.equal(GA.migrerLienDevis(m), null, 'une seule fois');
+});
+
+test('vraie demande : le SMS client porte le lien personnel, sur l’adresse publique, sans doublon magnoliatraiteur.fr', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mg-'));
+  const env = { DB_FILE: path.join(dir, 'db.json'), UPLOAD_DIR: path.join(dir, 'up'), ADMIN_EMAIL: 'chef@magnolia.test', ADMIN_PASSWORD: 'mot-de-passe-essai', BREVO_API_KEY: '', DB_HOST: '', ANTHROPIC_API_KEY: '', SITE_URL: 'https://nouveau.magnoliatraiteur.fr' };
+  const { createApp } = require('../server/index');
+  const app = await createApp({ env, noTimers: true, log: { log() {}, warn() {}, error() {}, info() {} } });
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port; let cookie = '';
+  const call = async (u, { method = 'GET', body } = {}) => { const r = await fetch(base + u, { method, headers: { 'content-type': 'application/json', 'x-mg': '1', cookie }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  try {
+    await call('/api/auth/login', { method: 'POST', body: { email: 'chef@magnolia.test', password: 'mot-de-passe-essai' } });
+    const c = (await call('/api/admin/alertes-auto')).j.conf;
+    c.regles.find(r => r.id === 'r-mariage').actif = true;
+    assert.equal((await call('/api/admin/alertes-auto', { method: 'PUT', body: { conf: c } })).status, 200);
+    const t = (await call('/api/admin/alertes-auto/tester', { method: 'POST', body: { test: { evenement: 'Mariage', montant: '6 000', invites: 120, date: jour(60), nom: 'marie dupont' } } })).j;
+    assert.match(t.sms.texte, /Votre devis : https:\/\/nouveau\.magnoliatraiteur\.fr\/espace-client\?t=\w{24} Magnolia Traiteur/);
+    assert.equal((t.sms.texte.match(/magnoliatraiteur\.fr/g) || []).length, 1, 'pas de 2e lien magnoliatraiteur.fr');
+    assert.ok(t.sms.sms <= 2, 'au plus 2 SMS');
+    const cat = await app.locals.catalogue.get();
+    const prod = cat.produits.find(x => x.prixCents > 0 && x.statut !== 'masque' && !x.aCompleter && !(x.groupes || []).length);
+    await call('/api/demandes', { method: 'POST', body: { nom: 'alice martin', email: 'alice@example.test', tel: '0612345678', evenement: 'Mariage', date: jour(20), invites: 40, cp: '91140', ville: 'Villebon', km: 0, lignes: [{ slug: prod.slug, qte: Math.max(40, prod.min || 1) }] } });
+    await new Promise(ok => setTimeout(ok, 400));
+    const sms = (await call('/api/admin/actions/envois')).j.envois.filter(e => e.kind === 'sms' && /612345678$/.test(e.payload.recipient));
+    assert.equal(sms.length, 1);
+    assert.match(sms[0].payload.content, /Votre devis : https:\/\/nouveau\.magnoliatraiteur\.fr\/espace-client\?t=[\w-]+ Magnolia Traiteur/);
+    assert.equal((sms[0].payload.content.match(/magnoliatraiteur\.fr/g) || []).length, 1);
+  } finally { srv.close(); }
+});
+
+test('reprise : un SMS livré non retouché prend le nouveau texte', () => {
+  const c = GA.confNette(null);
+  const old = { ...c, modeles: { ...c.modeles, sms: [{ id: 's-standard', nom: 'SMS Standard', texte: 'Bonjour {prenom}, merci pour votre demande. Nous revenons vers vous très vite avec votre devis. Magnolia Traiteur {telMagnolia}' }] } };
+  assert.equal(GA.migrerLienDevis(old).modeles.sms[0].texte, c.modeles.sms.find(m => m.id === 's-standard').texte);
+});

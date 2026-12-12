@@ -1631,15 +1631,19 @@ async function createApp(opts = {}) {
   }
   const etatEnvoi = r => r?.error ? { statut: 'erreur', erreur: String(r.error).slice(0, 200) } : r?.skipped ? { statut: 'erreur', erreur: r.skipped } : r?.test ? { statut: 'test' } : { statut: 'envoye' };
   /* envois de la règle : au client (sauf si son devis est déjà parti tout seul) et à l'équipe ; rend les personnes prévenues */
-  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '' } = {}) {
+  async function gaEnvoyer(demande, auto, choix, { lien = '', lienSms = '', equipeSeule = false } = {}) {
     const prevenus = [];
     if (!choix?.regle) return prevenus;
     const R = (await cat.get()).reglages, C = choix.conf, rg = choix.regle;
     const lienDemande = `${SITE}/admin#/demandes/${demande.id}`;
-    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDemande, R, montantCents: auto?.ttcCents });
+    /* {lienDevis} (Jean-Luc, 2026-12-12) : la page du devis du client s'il est déjà parti, sinon son espace client personnel
+       (lien de connexion directe), où le devis apparaîtra ; toujours l'adresse publique du site (SITE_URL) */
+    const dv = demande.devisAuto?.devisId ? await store.get('devis/' + demande.devisAuto.devisId).catch(() => null) : null;
+    const lienDevis = dv?.token && (dv.envois || []).length ? `${SITE}/devis/${dv.token}` : (lien || SITE + '/espace-client');
+    const v = GA.valeurs(demande, { lien: lien || SITE + '/espace-client', lienDevis, lienDemande, R, montantCents: auto?.ttcCents });
     const ct = demande.contact || {}, at = new Date().toISOString(), base = { at, regle: rg.nom, defaut: !!choix.parDefaut, ref: demande.ref || '', demandeId: demande.id, client: ct.nom || '' };
     const notes = [];
-    if (!auto?.envoye) {
+    if (!auto?.envoye && !equipeSeule) {
       const me = C.modeles.emails.find(m => m.id === rg.client.email), ms = C.modeles.sms.find(m => m.id === rg.client.sms);
       if (me && isEmail(ct.email)) { const m = GA.emailClient({ modele: me, v, corpsHtml: DIF.corpsHtml, site: SITE }); const r = await brevo.sendEmail({ to: ct.email, name: ct.nom, demandeId: demande.id, subject: m.objet, html: m.html, text: m.text, replyTo: R.email }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'email', a: ct.email, modele: me.nom, ...etatEnvoi(r) }); }
       if (ms && ct.tel) { const r = await brevo.sendSms({ to: ct.tel, demandeId: demande.id, content: GA.remplir(ms.texte, v).trim() }).catch(e => ({ error: e.message })); notes.push({ ...base, pour: 'client', canal: 'sms', a: ct.tel, modele: ms.nom, ...etatEnvoi(r) }); }
@@ -4203,7 +4207,7 @@ ${texteAppel}`;
     const libre = async extra => { const dd = (await store.get('demandes/' + demande.id)) || demande; const { priseEnCharge: _p, ...x } = dd; await store.set('demandes/' + demande.id, { ...x, commercial: dd.commercial || '', ...extra }); };
     const origine = demande.conseil ? `💬 Demande de conseil</b> (bouton « Demander un devis »${page ? ', page ' + esc(page) : ''})` : demande.entreprise ? '🏢 Demande ENTREPRISE</b> (page Entreprises)' : /anniversaire/i.test(demande.sujet || '') ? '🎂 Demande ANNIVERSAIRE</b> (page Anniversaire)' : '📥 Demande de devis du site</b>';
     const quoi = demande.conseil ? 'demande de CONSEIL' : demande.entreprise ? 'demande ENTREPRISE' : /anniversaire/i.test(demande.sujet || '') ? 'demande ANNIVERSAIRE' : 'demande de devis';
-    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, lien ? { lienSms: lien } : {}).catch(() => null);
+    const prevenir = (titre, html, sms, lien) => alerterDemande(demande, null, titre, `<p><b>${origine}${pourquoi.length ? ` · devis exact impossible : ${esc(pourquoi.join(' ; '))}` : ''} : <b>${esc(ct.nom)}</b> · <a href="tel:${esc(ct.tel)}">${esc(ct.tel)}</a> · ${esc(ct.email)}</p><p>${esc(e.type)} · ${esc(dateFr(e.date))} · ${e.invites} invités${e.cp ? ' · ' + esc(e.cp) : ''}${demande.budget ? ' · budget : ' + esc(demande.budget) : ''}</p>${envies.length ? `<p>Envies : ${esc(envies.join(', '))}</p>` : ''}${demande.message ? `<p>Message : « ${esc(demande.message)} »</p>` : ''}${html}<p><a href="${SITE}/admin#/demandes/${demande.id}">Ouvrir la demande</a></p>`, sms, { equipeSeule: true, ...(lien ? { lienSms: lien } : {}) }).catch(() => null); /* le client a déjà eu son message à la demande (et son devis par e-mail + SMS) : pas une 2e fois */
     /* échec : la demande reste dans Nouvelles opportunités avec ses raisons (celles du devis exact d'abord) ; l'équipe a déjà reçu
        l'alerte « nouvelle demande » : on ne la prévient une 2e fois que si l'IA a vraiment essayé */
     const echec = async raisons => {
@@ -5250,6 +5254,8 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* « Simuler une demande » : qui serait prévenu, avec les règles affichées à l'écran (même pas encore enregistrées) */
   /* ---------- Gestion des alertes (Back-office › Gestion des alertes, Jean-Luc 2026-12-04) ---------- */
   const GA_EXEMPLE = Object.fromEntries(GA.VARIABLES.map(([k, , ex]) => [k, ex]));
+  /* lien du devis d'exemple, de la longueur d'un vrai (espace client + clé de 24 caractères), pour compter les SMS juste */
+  const GA_LIEN_EX = () => SITE + '/espace-client?t=' + 'Ab3dEf7hIj9kLm2nOp4qRs6t';
   A.get('/alertes-auto', peut('equipe'), wrap(async (req, res) => {
     const c = await cat.get(), R = c.reglages;
     const users = (await store.list('_users')).map(d => d.data).filter(Boolean);
@@ -5282,7 +5288,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
     const p = GA.profil(demande, t.situation === 'auto' ? { envoye: true, ttcCents: montant } : { envoye: false }, c);
     if (sp.includes('/') && !p.specialites.includes(sp)) p.specialites.push(sp, 'saveurs-du-monde/' + sp.split('/')[1]);
     const ch = GA.choisir(conf, p, await gaNoms());
-    const v = GA.valeurs(demande, { lien: SITE + '/espace-client', lienDemande: SITE + '/admin#/demandes/…', R });
+    const v = GA.valeurs(demande, { lien: SITE + '/espace-client', lienDevis: GA_LIEN_EX(), lienDemande: SITE + '/admin#/demandes/…', R });
     const out = { profil: p, detail: ch.detail, parDefaut: ch.parDefaut, regle: ch.regle ? { id: ch.regle.id, nom: ch.regle.nom } : null };
     if (ch.regle) {
       const rg = ch.regle, me = ch.conf.modeles.emails.find(m => m.id === rg.client.email), ms = ch.conf.modeles.sms.find(m => m.id === rg.client.sms);
@@ -5296,14 +5302,14 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   }));
   /* aperçu d'un modèle avec des valeurs d'exemple (Marie DUPONT, mariage…) */
   A.post('/alertes-auto/apercu', sameSite, json, peut('equipe'), wrap(async (req, res) => {
-    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client' };
+    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: GA_LIEN_EX() };
     if (b.type === 'sms') { const texte = b.equipe ? GA.remplir(s(b.texte, 612), v).trim() : DIF.avecLien(GA.remplir(s(b.texte, 612), v).trim(), await lienSms().catch(() => ''), [DIF.lienCourt(SITE)]); return res.json({ texte, ...DIF.comptage(texte), lien: await lienSms().catch(() => '') }); }
     const m = GA.modeleNet(b.modele, 'email', 0);
     res.json(GA.emailClient({ modele: m, v, corpsHtml: DIF.corpsHtml, site: SITE }));
   }));
   /* essai : le modèle part pour de vrai, avec les valeurs d'exemple, au portable / à l'e-mail tapé */
   A.post('/alertes-auto/essai', sameSite, json, peut('equipe'), wrap(async (req, res) => {
-    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client' };
+    const b = req.body || {}, R = (await cat.get()).reglages, v = { ...GA_EXEMPLE, telMagnolia: R.telephone || GA_EXEMPLE.telMagnolia, lien: SITE + '/espace-client', lienDevis: SITE + '/espace-client' };
     if (b.type === 'sms') {
       if (!s(b.tel, 30)) return res.status(400).json({ error: 'Tapez le portable qui recevra l’essai.' });
       const r = await brevo.sendSms({ to: s(b.tel, 30), content: GA.remplir(s(b.texte, 612), v).trim(), ...(b.equipe ? { lien: false } : {}) });
@@ -7627,6 +7633,15 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { if (await require('./petits-fours-maison').creerPetitsFoursMaison(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petits fours maison', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
+  /* Lien du devis dans les SMS client de Gestion des alertes (Jean-Luc, 2026-12-12) : « Votre devis : {lienDevis} » ajouté UNE fois
+     aux 5 SMS (Mariage, Anniversaire, Entreprise, Grand événement, Standard) déjà enregistrés, le reste du texte gardé */
+  if (!(await store.get('_migr/smsLienDevis1'))) {
+    try {
+      const conf = await store.get('alertesauto/config'), neuf = conf && GA.migrerLienDevis(conf);
+      if (neuf) await store.set('alertesauto/config', { ...neuf, updatedAt: new Date().toISOString() });
+      await store.set('_migr/smsLienDevis1', { at: new Date().toISOString(), change: !!neuf });
+    } catch (e) { console.error('[demarrage] lien du devis dans les SMS', e); }
+  }
   /* Classement par prix (Jean-Luc, 2026-12-09) : les numéros d'« Ordre sur le site » déjà posés dans Cocktails & buffets et Végétarien
      sont retirés UNE fois, pour que le prix croissant s'applique (compareRub dans server/catalogue.js) ; un numéro tapé ensuite reste prioritaire */
   if (!(await store.get('_migr/triPrix1'))) {
