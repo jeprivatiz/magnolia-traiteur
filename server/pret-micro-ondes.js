@@ -85,7 +85,7 @@ function emailHtml({ texte = '', d = {}, R = {}, lien = '', expediteur = '', sit
 <tr><td style="padding:22px 34px 6px;font-size:13px;color:#55605a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="line-height:1.5">${dest.map((x, i) => i ? esc(x) : `<b style="color:#22312a">${esc(x)}</b>`).join('<br>')}</td><td valign="top" align="right">${esc(villeM)}, le ${esc(date)}</td></tr></table></td></tr>
 <tr><td style="padding:10px 34px 0;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#b08a4f;font-weight:600">Objet : prêt gratuit d’un micro-ondes</td></tr>
 <tr><td style="padding:14px 34px 8px;font-size:15px;line-height:1.6">${corps}
-<p style="margin:18px 0 0"><b>${esc(expediteur || M.nomM)}</b><br><span style="color:#55605a">${esc(M.nomM)}${M.tel ? ' · ' + esc(M.tel) : ''}</span></p></td></tr>
+<!--signature--></td></tr>
 ${app}
 <tr><td style="padding:18px 34px 26px" align="center"><a href="${esc(lien || '#')}" style="background:#1d3b2f;color:#fff;padding:15px 26px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:700;font-size:16px">✍️ Compléter et signer le contrat de prêt</a></td></tr>
 </table>
