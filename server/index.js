@@ -7661,6 +7661,9 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* Menus manquants du PDF de Jean-Luc (2026-12-10) : 9 cocktails créés, 2 fiches végétariennes complétées, cocktail végane
      14 pièces remplacé par le 15 pièces (supprimé comme au back-office) : server/menus-pdf.js */
   try { if (await require('./menus-pdf').menusPdf(store, async id => { const p = await store.get('produits/' + id); await store.set('_produitsSupprimes/' + id, { id, at: new Date().toISOString(), par: 'Menus manquants (PDF du 2026-12-10)', lot: 'menusPdf1', titre: p?.titre || '' }); produitsSupprimes.add(id); await store.delete('produits/' + id); })) cat.invalidate?.(); } catch (e) { console.error('[demarrage] menus du PDF', e); }
+  /* Tableau des prestations encore « Sur devis » rempli par la direction (Jean-Luc, 2026-12-12) : prix TTC, prix d'achat,
+     formats des pièces montées, packs son et lumière, formules de chanteurs. Seulement les fiches encore sans prix : server/prix-sur-devis.js */
+  try { const b = await require('./prix-sur-devis').initPrixSurDevis(store); if (b) { cat.invalidate?.(); console.log(`[demarrage] Prix du tableau « Sur devis » : ${b.misAPrix.length} fiches mises à prix ; déjà à prix (non touchées) : ${b.dejaPrix.join(', ') || 'aucune'} ; introuvables : ${b.introuvables.join(', ') || 'aucune'}`); } } catch (e) { console.error('[demarrage] prix du tableau Sur devis', e); }
   try { { const SL = require('./sushi-love'); if ((await SL.sushiLove(store)) | (await SL.sushiGourmet(store)) | (await SL.photoSushiLove(store)) | (await SL.photoSushiGourmet(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] plateau Sushi Love', e); }
   /* 4 photos de Jean-Luc dans la galerie du Menu Élégance (2026-12-08) : server/menu-elegance-photos.js */
   try { if (await require('./menu-elegance-photos').photosMenuElegance(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] photos du Menu Élégance', e); }
