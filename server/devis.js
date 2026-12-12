@@ -210,6 +210,9 @@ function lignesDepuisDemande(demande, catalogue, tarifs = {}) {
       const pk = (tarifs.packs || []).find(x => x.id === l.pack.id);
       if (pk) out.push({ designation: pk.label, detail: pk.detail, qte: l.pack.nb || l.qte, unite: 'personne', puCents: pk.prixCents, coutCents: achatPack(pk, catalogue), tva: 20 });
     }
+    /* produit lourd livré à part (étuve : 3 personnes et un camion), en plus de la livraison de la commande : server/livraison-produit.js */
+    const lv = require('./livraison-produit').ligneLivraison(p, demande);
+    if (lv && !out.some(x => x.livraisonProduit === lv.livraisonProduit)) out.push(lv);
   }
   /* offre promo en euros (« 20 € offerts dès 300 € ») : une ligne en négatif, hors remise globale */
   for (const m of demande.promoMontants || []) {
@@ -326,6 +329,7 @@ function raisonsDevisManuel(demande, catalogue, T = {}, now = new Date()) {
     if (!p || p.statut === 'masque') { r.push(`${nom} n’est pas dans le catalogue (à créer ou à rechercher)`); continue; }
     if (p.prixCents == null || l.prixCents == null || l.surDevis) { r.push(`${nom} n’a pas de prix (sur devis)`); continue; }
     if (p.aCompleter) r.push(`${nom} est une fiche à compléter`);
+    if (p.livraisonProduit && require('./livraison-produit').zone(demande.evenement?.cp) !== 'proche') r.push(`${nom} : livraison sur devis au-delà de 10 km de Paris`);
     if ((Number(l.qte) || 0) < Math.max(1, +p.min || 1)) r.push(`${nom} : quantité sous le minimum (${p.min})`);
     for (const g of p.groupes || []) {
       if (g.compris || g.facultatif || (g.options || []).length < 2 && !g.mode) continue;
