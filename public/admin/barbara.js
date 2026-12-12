@@ -128,7 +128,7 @@
     B.msgs.forEach(function (m, mi) { if (!m.cache) { dernier = mi; dernierRole = m.role; } });
     return B.msgs.map(function (m, mi) {
       if (m.cache) return '';
-      if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte) + '</p></div>';
+      if (m.role === 'user') return '<div class="bb-m moi"><p>' + esc(m.texte).replace(/^\[Tapé à l’écran\] /, '✍️ <small>Tapé à l’écran</small><br>') + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
       return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
@@ -237,6 +237,46 @@
       prevu = true; requestAnimationFrame(function () { prevu = false; if (!document.getElementById('bb-dossier')) majCote(); else pageCases(); });
     }).observe(app, { childList: true, subtree: true });
     addEventListener('resize', function () { if (B.cote) majCote(); });
+  })();
+  /* case du bon remplie À LA MAIN sur la page de gauche (Jean-Luc 2026-12-12 : « qu'elle détecte ce qu'on a tapé à l'écran »,
+     « l'horaire c'est validé, passons maintenant à la date ») : à la validation (Entrée, choix dans la liste, sortie de la case),
+     la fiche passe au vert tout de suite, la case suivante clignote, et Barbara est prévenue pour confirmer et enchaîner.
+     Rien n'est enregistré : c'est toujours le oui sur sa carte (ou « Enregistrer ») qui enregistre. */
+  (function () {
+    var EXTRA = { 'evenement.cp': 'Code postal', 'evenement.ville': 'Ville' }, attente = [], minuterie = 0;
+    function item(champ) { return ((B.dossier && B.dossier.items) || []).filter(function (x) { return x.champ === champ; })[0] || null; }
+    function lisible(f, v) { if (f.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split('-').reverse().join('/'); return v; }
+    function envoyerSaisies() {
+      minuterie = 0;
+      if (!attente.length) return;
+      if (B.attente) { minuterie = setTimeout(envoyerSaisies, 500); return; }
+      var l = attente; attente = [];
+      envoyer('[Tapé à l’écran] ' + l.map(function (x) { return x.label + ' : ' + x.v; }).join(' · '), { ecran: true });
+    }
+    function valider(f) {
+      var d = B.dossier, champ = f && f.dataset && f.dataset.f;
+      if (!champ || !d || d.type !== 'bons' || !B.ouvert || B.eteinte || location.hash !== '#/prepa/' + d.devisId) return;
+      var x = item(champ), label = x ? x.label : EXTRA[champ]; if (!label) return;
+      var v = String(f.value || '').trim(); if (!v) return;
+      if (!B.saisies || B.saisies.devisId !== d.devisId) B.saisies = { devisId: d.devisId, champs: {} };
+      if (B.saisies.champs[champ] === v || (x && x.brut === v && !x.aDemander)) return; /* déjà connu : rien à dire */
+      B.saisies.champs[champ] = v;
+      if (x) { x.v = lisible(f, v); x.brut = v; x.aDemander = false; }
+      var p = (d.items || []).filter(function (i) { return i.aDemander && !i.v; })[0];
+      d.prochaine = p ? p.cle : ''; d.prochaineLabel = p ? p.label : '';
+      f.classList.add('bb-rempli');
+      B.vuCible = ''; /* la page va à la case suivante */
+      majCote();
+      attente = attente.filter(function (a) { return a.champ !== champ; }).concat([{ champ: champ, label: label, v: lisible(f, v) }]);
+      clearTimeout(minuterie); minuterie = setTimeout(envoyerSaisies, f.type === 'date' ? 1400 : 700);
+    }
+    document.addEventListener('change', function (e) { var f = e.target; if (f && f.closest && f.closest('#app .main') && f.dataset && f.dataset.f) valider(f); }, true);
+    document.addEventListener('keydown', function (e) {
+      var f = e.target; if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !f || !f.dataset || !f.dataset.f || !f.closest('#app .main')) return;
+      if (!B.dossier || B.dossier.type !== 'bons' || !(item(f.dataset.f) || EXTRA[f.dataset.f])) return;
+      if (f.tagName === 'TEXTAREA') e.preventDefault(); /* Entrée valide la case ; Maj + Entrée pour aller à la ligne */
+      valider(f);
+    }, true);
   })();
   /* descendre jusqu'à une partie de la page de gauche (les photos d'un produit) dès qu'elle est affichée */
   function allerA(sel) { var n = 0, t = setInterval(function () { var e = document.querySelector('#app .main ' + sel); if (e || ++n > 30) { clearInterval(t); if (e) { e = e.closest('section') || e; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.classList.add('bb-modif'); setTimeout(function () { e.classList.remove('bb-modif'); }, 4000); } } }, 150); }
@@ -477,7 +517,7 @@
     B.msgs.push({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto });
     B.attente = true; redessiner(); sauver();
     var tEnvoi = Date.now();
-    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' } })
+    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' } })
       .then(function (r) {
         B.attente = false;
         B.evoques = r.evoques || B.evoques;
@@ -485,6 +525,7 @@
         var m = { role: 'assistant', temps: tt.total != null ? { tot: tot, ia: tt.ia, n: tt.appelsIa, outils: tt.outils, prep: tt.preparation, reseau: Math.max(0, tot - tt.total) } : null, texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
         B.msgs.push(m); sauver();
         if (r.dossier) {
+          if (!B.dossier || B.dossier.devisId !== r.dossier.devisId) B.saisies = null;
           B.dossier = r.dossier; B.cote = true;
           if (r.dossier.type === 'bons' && r.dossier.devisId && coteOk() && location.hash !== '#/prepa/' + r.dossier.devisId) location.hash = '#/prepa/' + r.dossier.devisId;
           else if (r.dossier.type === 'devis' && r.dossier.demandeId && coteOk() && location.hash.indexOf('#/demandes/' + r.dossier.demandeId) !== 0) location.hash = '#/demandes/' + r.dossier.demandeId;
