@@ -402,7 +402,7 @@ const RANGEMENTS = [['buffets', 'Nos buffets'], ['mezzes-froids', 'Nos mezzés f
   ['champagne', 'Notre champagne'], ['eaux', 'Les eaux'], ['sodas', 'Sodas'], ['jus', 'Jus de fruits'], ['bieres', 'Bières'], ['vins-rouges', 'Vins rouges'], ['vins-blancs', 'Vins blancs'], ['vins-roses', 'Vin rosé'], ['alcools-forts', 'Alcools forts'], ['bars', 'Open bars & cocktails'], ['accessoires', 'Accessoires'],
   /* Musique & animations et Les indispensables en rubriques (Jean-Luc, 2026-11-25) */
   ['musique-live', 'Musique & DJ'], ['son-lumiere', 'Son, lumière & écrans'], ['spectacles', 'Artistes & spectacles'], ['jeux', 'Jeux & animations'], ['enfants', 'Pour les enfants'], ['souvenirs', 'Photos & souvenirs'],
-  ['arts-table', 'Vaisselle & verres'], ['mobilier', 'Tables, chaises & nappes'], ['materiel', 'Matériel de cuisine'],
+  ['arts-table', 'Vaisselle & verres'], ['mobilier', 'Tables, chaises & nappes'], ['materiel', 'Matériel de cuisine'], ['decoration', 'Décoration'],
   /* Plateaux repas (server/plateaux-repas.js, 2026-11-30) */
   ['plateaux-prestige', 'Notre plateau Prestige'], ['plateaux-froids', 'Nos plateaux froids'], ['plateaux-jour', 'Les plateaux du jour'], ['plateaux-repas', 'Nos plateaux repas complets'], ['plateaux-mer', 'Notre plateau de fruits de mer'],
   /* Produits végétariens et véganes, rangés par spécialité (server/vegetarien.js, 2026-11-29) */
