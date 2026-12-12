@@ -10862,7 +10862,8 @@
           <div class="eq-bad">${badge}</div></div>
         ${gere && (!bloque || estMoi) ? `<div class="g3 eq-fiche" data-fiche="${u.id}"><label>Prénom<input data-k="prenom" value="${esc(u.prenom || '')}" data-prenom placeholder="Prénom"></label><label>Nom<input data-k="nomFamille" value="${esc(u.nomFamille || '')}" data-nomfam placeholder="NOM"></label><label>Portable <small>(SMS : rendez-vous, commentaires clients)</small><input type="tel" data-k="portable" value="${esc(u.portable || '')}" placeholder="06 12 34 56 78"></label></div>` : ''}
         <p class="eq-res">${esc(resumeDroits(u.droits, DR))}</p>
-        ${gere ? `<div class="row eq-act"><button type="button" class="btn ghost sm" data-ouvrir="${u.id}">🔑 ${bloque ? 'Voir les droits' : 'Modifier les droits'}</button>${!bloque ? `<button type="button" class="lnk" data-dis="${u.id}" data-v="${u.desactive ? 0 : 1}">${u.desactive ? 'Réactiver le compte' : 'Désactiver le compte'}</button>` : ''}</div>
+        ${gere && u.dernierAcces ? `<p class="muted sm eq-acces">${u.dernierAcces.etat === 'erreur' ? '⚠️' : u.dernierAcces.etat === 'test' ? '🧪' : '✉️'} Dernier e-mail d’accès : ${esc(dateH(u.dernierAcces.at))} · ${u.dernierAcces.etat === 'erreur' ? '<b class="err">refusé par Brevo</b> (' + esc(u.dernierAcces.erreur) + ')' : u.dernierAcces.etat === 'test' ? 'mode test, rien n’est parti' : 'parti'}</p>` : gere && !u.desactive && !estMoi ? '<p class="muted sm eq-acces">✉️ Aucun e-mail d’accès trouvé dans le journal d’envoi.</p>' : ''}
+        ${gere ? `<div class="row eq-act"><button type="button" class="btn ghost sm" data-ouvrir="${u.id}">🔑 ${bloque ? 'Voir les droits' : 'Modifier les droits'}</button>${!u.desactive ? `<button type="button" class="btn ghost sm" data-renvoi="${u.id}" data-nom="${esc(u.prenom || u.nom || u.email)}" data-mail="${esc(u.email)}">✉️ Renvoyer ses accès</button>` : ''}${!bloque ? `<button type="button" class="lnk" data-dis="${u.id}" data-v="${u.desactive ? 0 : 1}">${u.desactive ? 'Réactiver le compte' : 'Désactiver le compte'}</button>` : ''}</div>
         <div class="eq-panneau" data-pan="${u.id}" hidden>${bloque ? `<p class="muted sm">${estMoi ? 'Vous ne pouvez pas changer vos propres droits : demandez-le à un autre administrateur.' : 'Seul un Administrateur peut changer les droits d’un Administrateur.'}</p>` : ''}${casesDroits(u.droits, DR, { lecture: bloque })}${bloque ? '' : `<div class="row"><button type="button" class="btn sm" data-savedr="${u.id}">Enregistrer les droits</button><span class="muted sm" data-drmsg="${u.id}"></span></div>`}</div>` : ''}
       </li>`;
     };
@@ -11082,6 +11083,16 @@
     }));
     /* Prénom, Nom, Portable : enregistrés dès qu'on quitte la case */
     $$('[data-fiche] input').forEach(i => i.addEventListener('change', async () => { const id = i.closest('[data-fiche]').dataset.fiche; const v = i.dataset.k === 'prenom' ? majPrenom(i.value.trim()) : i.dataset.k === 'nomFamille' ? i.value.trim().toLocaleUpperCase('fr-FR') : i.value; try { await api(`${A}/actions/equipe/${id}`, { method: 'PATCH', body: { [i.dataset.k]: v } }); toast(i.dataset.k === 'portable' ? (v.trim() ? 'Portable enregistré.' : 'Portable retiré.') : 'Nom enregistré.'); if (i.dataset.k !== 'portable') session = null; render(); } catch (err) { toast(err.message, true); render(); } }));
+    /* « ✉️ Renvoyer ses accès » : e-mail avec un lien pour choisir son mot de passe (7 jours), jamais le mot de passe lui-même */
+    $$('[data-renvoi]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm(`Renvoyer ses accès à ${b.dataset.nom} ?\n\nUn e-mail part à ${b.dataset.mail} avec un lien pour choisir son mot de passe (valable 7 jours). Le mot de passe actuel reste valable tant qu’un nouveau n’est pas choisi.`)) return;
+      b.disabled = true; const t0 = b.textContent; b.textContent = 'Envoi…';
+      try {
+        const r = await api(`${A}/actions/equipe/${b.dataset.renvoi}/renvoyer-acces`, { method: 'POST', body: {} });
+        toast(r.erreur ? 'L’e-mail n’est pas parti : ' + r.erreur : r.live ? `C’est envoyé : ${b.dataset.nom} reçoit un lien sur ${r.email} pour choisir son mot de passe. Sinon, regarder dans les spams.` : 'Mode test : e-mail noté dans le journal, rien n’est parti.', !!r.erreur);
+        render();
+      } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = t0; }
+    }));
     $$('[data-dis]').forEach(b => b.addEventListener('click', async () => { if (b.dataset.v === '1' && !confirm('Désactiver ce compte ? La personne est déconnectée tout de suite et ne peut plus se connecter (vous pourrez le réactiver).')) return; try { await api(`${A}/actions/equipe/${b.dataset.dis}`, { method: 'PATCH', body: { desactive: b.dataset.v === '1' } }); render(); } catch (err) { toast(err.message, true); } }));
   };
 
