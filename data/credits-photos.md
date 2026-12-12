@@ -118,3 +118,9 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
   - Verrines de tiramisu : https://www.pexels.com/photo/37037685/
   - Paris-Brest : https://www.pexels.com/photo/16402067/
   - Petits carrés sur biscuit : https://www.pexels.com/photo/27950432/
+
+## Animation bissap (2026-12-12, licence Pexels)
+  - Verres ciselés et fleurs d'hibiscus séchées : https://www.pexels.com/photo/13976313/
+  - Bissap à la menthe : https://www.pexels.com/photo/37179938/
+  - Verre glacé et fleurs séchées : https://www.pexels.com/photo/37228408/
+  - Grand verre au citron vert : https://www.pexels.com/photo/36630822/
