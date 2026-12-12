@@ -4788,6 +4788,9 @@
   /* ---------- suivi client : une fiche par opportunité et sa frise (Demande → Devis envoyé → Relance → Accord client → Réservé / Refusé), comme Je Privatise ---------- */
   const H1 = 36e5;
   const OUVERT = ['demande', 'devis_envoye', 'relance'];
+  /* numéro du devis bien visible sur les cartes des opportunités (Jean-Luc 2026-12-12 : Barbara le demande pour les bons de
+     commande et de livraison) : grande étiquette dorée, la fin du numéro (celle qu'on dit à Barbara) en plus gros */
+  const numDevisHtml = v => { const n = String(v.numero || ''), m = /^(.*?)(\d+)$/.exec(n); return `<a class="qs-numdv" href="#/devis/${esc(v.id)}" title="Le numéro à donner à Barbara pour le bon de commande ou de livraison">🧾 Devis n° ${m ? `${esc(m[1])}<b>${esc(m[2])}</b>` : `<b>${esc(n)}</b>`}</a>`; };
   function opportunite(d, devisL) {
     const dv = devisL.filter(x => x.demandeId === d.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const main = dv.find(x => x.statut === 'accepte') || dv.find(x => x.statut === 'envoye') || dv[0];
@@ -5106,6 +5109,7 @@
       <div class="qs-hd">
         <div class="qs-col qs-cli"><div class="qs-av">${esc(ini)}</div><div class="qs-cli-t">
           <div class="qs-nm">${esc(c.nom || '—')}</div>${badge(o)}
+          ${o.main?.numero ? numDevisHtml(o.main) : ''}
           ${c.societe ? `<div class="qs-li">🏢 ${esc(c.societe)}</div>` : ''}
           ${c.tel ? `<div class="qs-li">📞 ${esc(c.tel)}</div>` : c.email ? `<div class="qs-li">✉ ${esc(c.email)}</div>` : ''}
         </div></div>
