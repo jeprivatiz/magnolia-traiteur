@@ -280,19 +280,40 @@
      #/deroules = les modèles (un par lieu + le standard) ; #/deroules/m/<id> = un modèle ; #/deroules/envoyes ;
      #/deroules/envoyer?devis=<id> = rempli depuis le devis, relu, puis envoyé (e-mail + SMS), accepté en ligne par le client. */
   const DR = { d: null, q: '', prep: null, import: null };
-  const drEnPuces = l => { if (l.length < 90 || /⟦/.test(l)) return null; const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(l);
-    const titre = m && !/https?$/i.test(m[2]) && m[4].length > 40 ? m[2].replace(/\*\*/g, '').trim() : '', corps = titre ? m[4] : l;
-    const mo = corps.split(/\s*;\s*|(?<=[.!?])\s+(?=[A-ZÀ-Ü«(*])/).map(s => s.trim().replace(/^[-–•]\s*/, '')).filter(s => s.length > 1);
-    return mo.length < 2 ? null : { titre, morceaux: mo.map(s => s.charAt(0).toUpperCase() + s.slice(1)) }; };
-  const drTexteHtml = t => { const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); const out = []; let ul = null, p = [], vu = false;
+  /* même découpage que la page client (server/deroules.js lignesEnBlocs) : listes après « : » en puces */
+  const DR_ANNONCE = /(:\s*(\*\*)?|\b(surveillera|veillera|seront|sont les suivantes|suivantes|suivants|devra|devrez|devront|s['’]occupera(?: de)?|assurera|comprend|comprendra|notamment|interdit(?:s|es?)? de|interdits?|interdictions?))\s*$/i;
+  const DR_FIN_LISTE = /^(nous vous|nous ne|merci|attention|en cas|pour rappel|n\.?\s?b\.?\b|important|cordialement|bonne soirée|à très bientôt)/i;
+  function drBlocs(texte) {
+    const L = String(texte || '').split('\n').map(x => x.trim());
+    const estTitre = l => /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) && /[A-ZÀ-Ü]{3}/.test(l) && !DR_ANNONCE.test(l.replace(/\s*:\s*$/, '')) ? [l, l] : null);
+    const blocs = []; let liste = false, nb = 0;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      if (!l) { if (liste && nb) liste = false; blocs.push({ t: 'vide' }); continue; } /* la liste s'arrête à la première ligne vide après ses puces */
+      const ti = estTitre(l);
+      if (ti) { liste = false; blocs.push({ t: 'titre', v: ti[1].replace(/\*\*/g, '') }); continue; }
+      const pu = /^[-•*]\s+(.+)$/.exec(l);
+      if (pu && DR_ANNONCE.test(pu[1]) && /:\s*(\*\*)?$/.test(pu[1])) { liste = true; nb = 0; blocs.push({ t: 'texte', v: pu[1] }); continue; }
+      if (pu) { blocs.push({ t: 'puce', v: pu[1] }); continue; }
+      const suite = L.slice(i + 1).find(Boolean);
+      if (DR_ANNONCE.test(l) && suite && !estTitre(suite)) { liste = true; nb = 0; blocs.push({ t: 'texte', v: l }); continue; }
+      if (liste && DR_FIN_LISTE.test(l)) liste = false;
+      if (liste && l.length <= 220 && !/⟦/.test(l)) { nb++; blocs.push({ t: 'puce', v: l.charAt(0).toUpperCase() + l.slice(1) }); continue; }
+      liste = false;
+      const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(l);
+      const morceaux = m && !/https?$/i.test(m[2]) && !/⟦/.test(l) ? m[4].split(/\s*;\s*/).map(x => x.trim()).filter(x => x.length > 1) : [];
+      if (morceaux.length >= 3) { blocs.push({ t: 'texte', v: `**${m[2].replace(/\*\*/g, '').trim()} :**` }); morceaux.forEach(x => blocs.push({ t: 'puce', v: x.charAt(0).toUpperCase() + x.slice(1) })); continue; }
+      blocs.push({ t: 'texte', v: l });
+    }
+    return blocs;
+  }
+  const drTexteHtml = t => { const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); const out = []; let ul = null, p = [];
     const fP = () => { if (p.length) { out.push(`<p>${p.join('<br>')}</p>`); p = []; } }, fU = () => { if (ul) { out.push(`<ul>${ul.join('')}</ul>`); ul = null; } };
-    for (const b of String(t || '').split('\n')) { const l = b.trim(); if (!l) { fP(); fU(); continue; }
-      const ti = /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]{3}/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) ? [l, l] : null);
-      if (ti) { fP(); fU(); vu = true; out.push(`<h3>${gras(ti[1].replace(/\*\*/g, ''))}</h3>`); continue; }
-      const pu = /^[-•*]\s+(.+)$/.exec(l); if (pu) { fP(); (ul = ul || []).push(`<li>${gras(pu[1])}</li>`); continue; }
-      const bl = vu ? drEnPuces(l) : null; /* puces d'office, comme chez le client (server/deroules.js enPuces) */
-      if (bl) { fP(); fU(); if (bl.titre) out.push(`<p><b>${gras(bl.titre)} :</b></p>`); out.push(`<ul>${bl.morceaux.map(s => `<li>${gras(s)}</li>`).join('')}</ul>`); continue; }
-      fU(); p.push(gras(l)); }
+    for (const b of drBlocs(t)) {
+      if (b.t === 'vide') { fP(); fU(); continue; }
+      if (b.t === 'titre') { fP(); fU(); out.push(`<h3>${gras(b.v)}</h3>`); continue; }
+      if (b.t === 'puce') { fP(); (ul = ul || []).push(`<li>${gras(b.v)}</li>`); continue; }
+      fU(); p.push(gras(b.v)); }
     fP(); fU(); return out.join('').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, '<mark class="dr-var">{{$1}}</mark>').replace(/\[([^\]]+) à compléter\]/g, '<mark class="dr-manque">[$1 à compléter]</mark>').replace(/⟦maps:([^⟧|]+)(?:\|[^⟧]*)?⟧/g, '<b>$1</b> <span class="pill" style="--c:var(--vert)">🗺️ Google Maps</span>').replace(/⟦parking:([^⟧]+)⟧/g, '<span class="pill" style="--c:var(--vert)">🅿️ Parkings à proximité</span>'); };
   const drOnglets = cur => `<div class="row dr-tabs"><a class="btn ${cur === 'm' ? '' : 'ghost'} sm" href="#/deroules">📚 Modèles par lieu</a><a class="btn ${cur === 'e' ? '' : 'ghost'} sm" href="#/deroules/envoyes">📨 Déroulés envoyés</a><a class="btn ${cur === 'n' ? '' : 'ghost'} sm" href="#/deroules/envoyer">✉️ Envoyer un déroulé</a></div>`;
   /* « • Mettre en liste à puces » (Jean-Luc, 2026-12-13) : un bloc de texte → une puce par phrase / point-virgule ;

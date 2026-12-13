@@ -147,32 +147,47 @@ function remplir(texte, v = {}) {
 const resteACompleter = t => [...String(t || '').matchAll(/\[([^\]]+) à compléter\]/g)].map(m => m[1]);
 
 /* ---------- mise en page du texte : « ## Titre » ou LIGNE EN MAJUSCULES = rubrique, « - » = puce, **gras** ---------- */
-/* puces d'office (Jean-Luc, 2026-12-13 : « c'est important ») : un paragraphe en bloc sous une rubrique (tâches du régisseur,
-   nettoyage, interdictions…) s'affiche en liste, une puce par phrase ou par « ; ». « Le régisseur : … » → petit titre en gras. */
-function enPuces(l) {
-  if (l.length < 90 || /⟦/.test(l)) return null;
-  const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(l);
-  const titre = m && !/https?$/i.test(m[2]) && m[4].length > 40 ? m[2].replace(/\*\*/g, '').trim() : '';
-  const corps = titre ? m[4] : l;
-  const morceaux = corps.split(/\s*;\s*|(?<=[.!?])\s+(?=[A-ZÀ-Ü«(*])/).map(s => s.trim().replace(/^[-–•]\s*/, '')).filter(s => s.length > 1);
-  if (morceaux.length < 2) return null;
-  return { titre, morceaux: morceaux.map(s => s.charAt(0).toUpperCase() + s.slice(1)) };
+/* puces d'office (Jean-Luc, 2026-12-13, corrigé le même jour) : les phrases d'introduction restent du texte ;
+   ce sont les LISTES qui suivent une ligne finissant par « : » (« Ses tâches seront : », « Il est interdit de : »)
+   ou par un verbe d'annonce (« Il surveillera ») qui passent en puces, UNE LIGNE = UNE PUCE, jusqu'à la rubrique suivante.
+   Une ligne « Titre : a ; b ; c » est aussi découpée aux « ; ». Rien n'est retiré. */
+const ANNONCE = /(:\s*(\*\*)?|\b(surveillera|veillera|seront|sont les suivantes|suivantes|suivants|devra|devrez|devront|s['’]occupera(?: de)?|assurera|comprend|comprendra|notamment|interdit(?:s|es?)? de|interdits?|interdictions?))\s*$/i;
+/* une phrase de conclusion (« Nous vous rappelons… », « Merci… ») termine la liste */
+const FIN_LISTE = /^(nous vous|nous ne|merci|attention|en cas|pour rappel|n\.?\s?b\.?\b|important|cordialement|bonne soirée|à très bientôt)/i;
+function lignesEnBlocs(texte) {
+  const L = String(texte || '').split('\n').map(x => x.trim());
+  const estTitre = l => /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) && /[A-ZÀ-Ü]{3}/.test(l) && !ANNONCE.test(l.replace(/\s*:\s*$/, '')) ? [l, l] : null);
+  const blocs = []; let liste = false, nb = 0;
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i];
+    if (!l) { if (liste && nb) liste = false; blocs.push({ t: 'vide' }); continue; } /* la liste s'arrête à la première ligne vide après ses puces */
+    const ti = estTitre(l);
+    if (ti) { liste = false; blocs.push({ t: 'titre', v: ti[1].replace(/\*\*/g, '') }); continue; }
+    const pu = /^[-•*]\s+(.+)$/.exec(l);
+    if (pu && ANNONCE.test(pu[1]) && /:\s*(\*\*)?$/.test(pu[1])) { liste = true; nb = 0; blocs.push({ t: 'texte', v: pu[1] }); continue; }
+    if (pu) { blocs.push({ t: 'puce', v: pu[1] }); continue; }
+    const suite = L.slice(i + 1).find(Boolean);
+    if (ANNONCE.test(l) && suite && !estTitre(suite)) { liste = true; nb = 0; blocs.push({ t: 'texte', v: l }); continue; }
+    if (liste && FIN_LISTE.test(l)) liste = false;
+    if (liste && l.length <= 220 && !/⟦/.test(l)) { nb++; blocs.push({ t: 'puce', v: l.charAt(0).toUpperCase() + l.slice(1) }); continue; }
+    liste = false;
+    const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(l);
+    const morceaux = m && !/https?$/i.test(m[2]) && !/⟦/.test(l) ? m[4].split(/\s*;\s*/).map(x => x.trim()).filter(x => x.length > 1) : [];
+    if (morceaux.length >= 3) { blocs.push({ t: 'texte', v: `**${m[2].replace(/\*\*/g, '').trim()} :**` }); morceaux.forEach(x => blocs.push({ t: 'puce', v: x.charAt(0).toUpperCase() + x.slice(1) })); continue; }
+    blocs.push({ t: 'texte', v: l });
+  }
+  return blocs;
 }
 function texteHtml(texte) {
   const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  const out = []; let ul = null, p = [], vuTitre = false;
+  const out = []; let ul = null, p = [];
   const fermeP = () => { if (p.length) { out.push(`<p>${p.join('<br>')}</p>`); p = []; } };
   const fermeUl = () => { if (ul) { out.push(`<ul>${ul.join('')}</ul>`); ul = null; } };
-  for (const brut of String(texte || '').split('\n')) {
-    const l = brut.trim();
-    if (!l) { fermeP(); fermeUl(); continue; }
-    const titre = /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) && /[A-ZÀ-Ü]{3}/.test(l) ? [l, l] : null);
-    if (titre) { fermeP(); fermeUl(); vuTitre = true; out.push(`<h3>${gras(titre[1].replace(/\*\*/g, ''))}</h3>`); continue; }
-    const puce = /^[-•*]\s+(.+)$/.exec(l);
-    if (puce) { fermeP(); (ul = ul || []).push(`<li>${gras(puce[1])}</li>`); continue; }
-    const bloc = vuTitre ? enPuces(l) : null;
-    if (bloc) { fermeP(); fermeUl(); if (bloc.titre) out.push(`<p class="pt"><b>${gras(bloc.titre)} :</b></p>`); out.push(`<ul>${bloc.morceaux.map(s => `<li>${gras(s)}</li>`).join('')}</ul>`); continue; }
-    fermeUl(); p.push(gras(l));
+  for (const b of lignesEnBlocs(texte)) {
+    if (b.t === 'vide') { fermeP(); fermeUl(); continue; }
+    if (b.t === 'titre') { fermeP(); fermeUl(); out.push(`<h3>${gras(b.v)}</h3>`); continue; }
+    if (b.t === 'puce') { fermeP(); (ul = ul || []).push(`<li>${gras(b.v)}</li>`); continue; }
+    fermeUl(); p.push(gras(b.v));
   }
   fermeP(); fermeUl();
   const gm = q => 'https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(q.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"'));
@@ -709,4 +724,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
 /* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
 function express_json_large(json) { return json; }
 
-module.exports = { accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
+module.exports = { lignesEnBlocs, accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };

@@ -150,10 +150,14 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
   } finally { srv.close(); }
 });
 
-test('paragraphes en bloc → puces d’office sous une rubrique (Jean-Luc, 2026-12-13)', () => {
+test('puces : les listes après « : » (une ligne = une puce), les phrases d’intro et de conclusion en texte (Jean-Luc, 2026-12-13)', () => {
   const DR = require('../server/deroules');
-  const h = DR.texteHtml('Bonjour Paul, merci pour votre confiance. Voici le déroulé de votre soirée à la péniche.\n## Le régisseur\nLe régisseur : il accueille les invités à 19 h. Il vérifie la liste des invités ; il fait respecter les horaires.\n## Arrivée\nArrivée à 18 h.');
-  assert.match(h, /<p>Bonjour Paul/, 'introduction gardée en paragraphe'); assert.match(h, /<b>Le régisseur :<\/b>/); assert.match(h, /<li>Il accueille les invités à 19 h\.<\/li><li>Il vérifie la liste des invités<\/li><li>Il fait respecter les horaires\.<\/li>/); assert.match(h, /<p>Arrivée à 18 h\.<\/p>/);
+  const h = DR.texteHtml(`Bonjour Paul,\n\nDÉFINITION DES TACHES DU RÉGISSEUR\nLe régisseur aura pour tâche le bon déroulement de votre événement dans sa globalité. Il sera le responsable sur site. Ses tâches seront :\nLa réception du client sur le lieu de l’événement.\nRemise en place du mobilier\n\nDÉFINITION DU TRAVAIL DU VIGILE\nIl est sous la responsabilité du régisseur dont il dépend.\nIl surveillera\nLes entrées\nLe voisinage\n\nIMPORTANT : INTERDICTIONS LORS DE VOTRE ÉVÈNEMENT :\nSont interdits pendant votre événement :\n\nDe danser un verre à la main\nLes feux d’artifices\nDe sabrer des bouteilles de champagne\n\nNous vous rappelons que nous ne sommes pas responsables des objets perdus.`);
+  assert.match(h, /<p>Le régisseur aura pour tâche[^<]*Ses tâches seront :<\/p>\n<ul><li>La réception du client sur le lieu de l’événement\.<\/li><li>Remise en place du mobilier<\/li><\/ul>/);
+  assert.match(h, /Il surveillera<\/p>\n<ul><li>Les entrées<\/li><li>Le voisinage<\/li><\/ul>/);
+  assert.match(h, /<h3>IMPORTANT : INTERDICTIONS LORS DE VOTRE ÉVÈNEMENT :<\/h3>/);
+  assert.match(h, /<ul><li>De danser un verre à la main<\/li><li>Les feux d’artifices<\/li><li>De sabrer des bouteilles de champagne<\/li><\/ul>\n<p>Nous vous rappelons/);
+  assert.match(h, /<p>Bonjour Paul,<\/p>/);
 });
 
 test('le modèle standard ne garde jamais de lieu (Jean-Luc, 2026-12-13)', () => {
