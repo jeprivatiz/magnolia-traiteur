@@ -129,7 +129,7 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
     caution: envoi.cautionCents ? euros(envoi.cautionCents) : '',
     regisseur: envoi.regisseur || '',
     /* repères qui deviennent des boutons sur la page du client (texteHtml) */
-    adresse_maps: (() => { const q = [envoi.lieu || lieu?.nom || ev.lieu, envoi.adresse || (lieu ? adresseDe(lieu) : '')].filter(Boolean).join(', '); return q ? `⟦maps:${q}⟧` : ''; })(),
+    adresse_maps: (() => { const a = envoi.adresse || (lieu ? adresseDe(lieu) : ''), q = [envoi.lieu || lieu?.nom || ev.lieu, a].filter(Boolean).join(', '); return q ? `⟦maps:${q}${a ? '|' + a : ''}⟧` : ''; })(),
     parkings: (() => { const a = envoi.adresse || envoi.lieu || ev.lieu || ''; return a ? `⟦parking:${a}⟧` : ''; })(),
     commercial: envoi.commercial || devis.commercial?.nom || '',
     telephone_commercial: envoi.telCommercial || devis.commercial?.tel || '',
@@ -162,7 +162,7 @@ function texteHtml(texte) {
   fermeP(); fermeUl();
   const gm = q => 'https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(q.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"'));
   return out.join('\n')
-    .replace(/⟦maps:([^⟧]+)⟧/g, (m, q) => `<b>${q}</b> <a class="abt sm" href="${gm(q)}" target="_blank" rel="noopener">🗺️ Google Maps</a>`)
+    .replace(/⟦maps:([^⟧|]+)(?:\|([^⟧]+))?⟧/g, (m, q, a) => `<b>${q}</b> <a class="abt sm" href="${gm(a || q)}" target="_blank" rel="noopener">🗺️ Google Maps</a>`)
     .replace(/⟦parking:([^⟧]+)⟧/g, (m, q) => `<a class="abt sm ghost" href="${gm('parking près de ' + q)}" target="_blank" rel="noopener">🅿️ Parkings à proximité</a>`);
 }
 
@@ -271,6 +271,9 @@ const smsTexte = (e, lien, rappel = false) => rappel
 /* ---------- accès au lieu (Jean-Luc, 2026-12-13) : Google Maps, parkings à proximité, QR code et lien à partager aux invités ---------- */
 const ouChercher = e => [e.lieu, e.adresse].filter(Boolean).join(', ');
 const mapsLien = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+/* l'adresse seule (pas le nom du lieu, souvent inconnu de Google) → Google pose son épingle exactement dessus */
+const point = e => e.adresse || e.lieu || '';
+const carteSrc = q => 'https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&z=16&hl=fr&output=embed';
 const parkingsLien = e => mapsLien('parking près de ' + (e.adresse || e.lieu || ''));
 const accesLien = (e, siteUrl = '') => String(siteUrl || '').replace(/\/$/, '') + '/acces/' + e.token;
 function accesHtml(e = {}, siteUrl = '', { invites = false } = {}) {
@@ -281,13 +284,14 @@ function accesHtml(e = {}, siteUrl = '', { invites = false } = {}) {
   try { qr = require('./brochure').qrSvg(lien); } catch { /* */ }
   return `<section class="c acc"><h2>📍 ${invites ? 'Comment venir' : 'Accès au lieu'}</h2>
   <p class="acc-a"><b>${esc(e.lieu || '')}</b>${e.adresse ? `<br>${esc(e.adresse)}` : ''}</p>
-  <div class="acc-b"><a class="abt" href="${esc(mapsLien(q))}" target="_blank" rel="noopener">🗺️ Ouvrir dans Google Maps</a><a class="abt ghost" href="${esc(parkingsLien(e))}" target="_blank" rel="noopener">🅿️ Parkings à proximité</a></div>
+  <div class="acc-m"><iframe src="${esc(carteSrc(point(e)))}" title="Plan : ${esc(e.lieu || e.adresse || '')}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+  <div class="acc-b"><a class="abt" href="${esc(mapsLien(point(e)))}" target="_blank" rel="noopener">🗺️ Ouvrir dans Google Maps</a><a class="abt ghost" href="${esc(parkingsLien(e))}" target="_blank" rel="noopener">🅿️ Parkings à proximité</a></div>
   ${invites ? '' : `<div class="acc-q">${qr ? `<div class="acc-qr">${qr}</div>` : ''}<div><p><b>Pour vos invités</b> : envoyez-leur ce lien, ou faites-leur scanner ce QR code. Ils y trouveront l’adresse, Google Maps et les parkings, sans rien d’autre de votre déroulé.</p>
   <p class="acc-l"><input readonly value="${esc(lien)}" onclick="this.select()" aria-label="Lien à envoyer aux invités"></p>
   <div class="acc-b"><button type="button" class="abt ghost" data-partage="${esc(lien)}">📤 Partager le lien</button><button type="button" class="abt ghost" data-copie="${esc(lien)}">📋 Copier le lien</button></div></div></div>`}
   </section>`;
 }
-const ACCES_CSS = `.acc-a{margin:0 0 12px;font-size:16.5px}.acc-b{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+const ACCES_CSS = `.acc-a{margin:0 0 12px;font-size:16.5px}.acc-m{margin:0 0 12px;border-radius:12px;overflow:hidden;border:1px solid #eadbb5}.acc-m iframe{display:block;width:100%;height:260px;border:0}.acc-b{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
 .abt.sm{padding:5px 11px;font-size:14px;margin:2px 0}.abt{display:inline-block;background:#1d3b2f;color:#fff;border:1.5px solid #1d3b2f;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.abt.ghost{background:#fff;color:#1d3b2f}
 .acc-q{display:flex;gap:18px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #eadbb5}.acc-qr{flex:0 0 150px}.acc-qr svg{width:150px;height:150px;display:block}
 .acc-l input{width:100%;font-size:14px;padding:9px 10px}
