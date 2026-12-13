@@ -17,7 +17,7 @@ const { coordMagnolia } = require('./compte-client');
 const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui est fourni', 'Ce que vous pouvez faire', 'Ce qui est interdit', 'Bruit et voisinage', 'Nettoyage et poubelles', 'Fin de soirée et départ', 'Caution', 'Contacts le jour J'];
 const CHAMPS = [
   ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['nature_evenement', 'Nature de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
-  ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
+  ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['adresse_maps', 'Adresse + bouton Google Maps'], ['parkings', 'Bouton parkings à proximité'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
   ['regisseur', 'Régisseur de la prestation'], ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
 ];
 const STATUTS = { envoye: 'Envoyé, pas encore accepté', vu: 'Ouvert par le client', accepte: 'Accepté et signé', annule: 'Annulé' };
@@ -76,7 +76,7 @@ function lieuxDansTexte(texte, lieux = []) {
 
 /* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
 const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
-const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom' };
+const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', nom_du_lieu: 'lieu', nom_lieu: 'lieu', adresse_lieu: 'adresse', adresse_du_lieu: 'adresse', google_maps: 'adresse_maps', maps: 'adresse_maps', parking: 'parkings', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom' };
 /* ((NATURE_EVENEMENT)) tapé entre doubles parenthèses = {{nature_evenement}} (Jean-Luc, 2026-12-12) */
 const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${ALIAS[k.toLowerCase()] || k.toLowerCase()}}}`);
 
@@ -122,6 +122,9 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
     invites: envoi.invites || ev.invites ? String(envoi.invites || ev.invites) : '',
     caution: envoi.cautionCents ? euros(envoi.cautionCents) : '',
     regisseur: envoi.regisseur || '',
+    /* repères qui deviennent des boutons sur la page du client (texteHtml) */
+    adresse_maps: (() => { const q = [envoi.lieu || lieu?.nom || ev.lieu, envoi.adresse || (lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '')].filter(Boolean).join(', '); return q ? `⟦maps:${q}⟧` : ''; })(),
+    parkings: (() => { const a = envoi.adresse || envoi.lieu || ev.lieu || ''; return a ? `⟦parking:${a}⟧` : ''; })(),
     commercial: envoi.commercial || devis.commercial?.nom || '',
     telephone_commercial: envoi.telCommercial || devis.commercial?.tel || '',
   };
@@ -149,7 +152,10 @@ function texteHtml(texte) {
     fermeUl(); p.push(gras(l));
   }
   fermeP(); fermeUl();
-  return out.join('\n');
+  const gm = q => 'https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(q.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"'));
+  return out.join('\n')
+    .replace(/⟦maps:([^⟧]+)⟧/g, (m, q) => `<b>${q}</b> <a class="abt sm" href="${gm(q)}" target="_blank" rel="noopener">🗺️ Google Maps</a>`)
+    .replace(/⟦parking:([^⟧]+)⟧/g, (m, q) => `<a class="abt sm ghost" href="${gm('parking près de ' + q)}" target="_blank" rel="noopener">🅿️ Parkings à proximité</a>`);
 }
 
 /* ---------- IA : remettre au même format, sans rien inventer ---------- */
@@ -274,7 +280,7 @@ function accesHtml(e = {}, siteUrl = '', { invites = false } = {}) {
   </section>`;
 }
 const ACCES_CSS = `.acc-a{margin:0 0 12px;font-size:16.5px}.acc-b{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
-.abt{display:inline-block;background:#1d3b2f;color:#fff;border:1.5px solid #1d3b2f;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.abt.ghost{background:#fff;color:#1d3b2f}
+.abt.sm{padding:5px 11px;font-size:14px;margin:2px 0}.abt{display:inline-block;background:#1d3b2f;color:#fff;border:1.5px solid #1d3b2f;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.abt.ghost{background:#fff;color:#1d3b2f}
 .acc-q{display:flex;gap:18px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #eadbb5}.acc-qr{flex:0 0 150px}.acc-qr svg{width:150px;height:150px;display:block}
 .acc-l input{width:100%;font-size:14px;padding:9px 10px}
 @media (max-width:640px){.acc-q{flex-direction:column;align-items:flex-start}}

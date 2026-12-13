@@ -34,6 +34,10 @@ test('collage Teamleader sans titre : lieu trouvé dans le texte, balises rempla
   assert.equal(DR.remplir('Votre ((NATURE_EVENEMENT)) le {{date}}', DR.valeurs({ devis: { evenement: { type: 'Anniversaire', date: '2027-01-15' } } })), 'Votre anniversaire le vendredi 15 janvier 2027');
   assert.equal(DR.remplir('Le ((DATE_PRESTATION)) pour ((NOMBRE_PERSONNES)) personnes', DR.valeurs({ devis: { evenement: { date: '2027-01-15', invites: 40 } } })), 'Le vendredi 15 janvier 2027 pour 40 personnes');
   assert.match(DR.promptAjout('## Arrivée\n- 18 h', 'parking fermé à 23 h'), /parking fermé à 23 h/);
+  { const t = DR.remplir('Lieu : ((NOM_DU_LIEU)) ; adresse : ((ADRESSE_MAPS)) ((PARKINGS))', DR.valeurs({ envoi: { lieu: 'Péniche X', adresse: '48 quai Gorse, 92100 Boulogne' } }));
+    const h = DR.texteHtml(t);
+    assert.match(h, /Lieu : Péniche X ; adresse : <b>Péniche X, 48 quai Gorse, 92100 Boulogne<\/b> <a class="abt sm" href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=P%C3%A9niche%20X%2C%2048/);
+    assert.match(h, /🅿️ Parkings à proximité/); }
   assert.equal(DR.lireImport('Bonjour #CLIENT_FORENAME,\nA\n\nBonjour #CLIENT_FORENAME,\nB').length, 2, 'deux modèles collés à la suite');
 });
 
