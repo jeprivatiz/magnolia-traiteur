@@ -2192,6 +2192,8 @@ small.cl-src { display: block; }
 .bl-aut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 0 14px 12px; padding: 8px 10px; border-radius: 10px; background: #f6f1e6; border: 1px solid #e6dcc6; font-size: .9rem; }
 .bl-aut a { font-weight: 700; color: #1f4a3a; text-decoration: none; white-space: nowrap; }
 .bl-aut a:hover { text-decoration: underline; }
+.bl-aut.vide { color: #8a6d3b; text-decoration: none; border-style: dashed; }
+.bl-aut.vide b { color: #1f4a3a; }
 .bl-rappel { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
 .bl-rappel p { margin: 4px 0 0; }
 .bl-vide { text-align: center; padding: 30px 18px; }
