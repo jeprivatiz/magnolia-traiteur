@@ -100,6 +100,8 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     const p = (await call('/api/admin/deroules/preparer?devis=' + id)).j;
     assert.equal(pr.status, 200, JSON.stringify(pr.j));
     assert.match(p.envoi.regisseur, /Paul MARTIN/, 'régisseur repris du bon de commande');
+    assert.equal(p.envoi.regisseur, 'Paul MARTIN'); assert.equal(p.envoi.telRegisseur, '0611223344');
+    assert.equal(DR.remplir('((REGISSEUR)) : ((TELEPHONE_REGISSEUR))', DR.valeurs({ envoi: p.envoi })), 'Paul MARTIN : 0611223344');
     assert.equal(DR.remplir('Régisseur : ((REGISSEUR))', DR.valeurs({ envoi: { regisseur: 'Paul MARTIN (0611223344)' } })), 'Régisseur : Paul MARTIN (0611223344)');
     assert.equal(p.envoi.modeleId, m.id); assert.equal(p.envoi.cautionCents, 150000); assert.equal(p.envoi.nomClient, 'Sophie DURAND');
     /* par le numéro tapé, en partant du bon de préparation (par défaut) ou du devis (Jean-Luc, 2026-12-13) */
