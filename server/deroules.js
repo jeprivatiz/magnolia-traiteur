@@ -254,6 +254,49 @@ const smsTexte = (e, lien, rappel = false) => rappel
   ? `Magnolia Traiteur : votre evenement approche, merci de lire et accepter le deroule${e.lieu ? ' (' + e.lieu + ')' : ''} : ${lien}`
   : `Magnolia Traiteur : voici le deroule de votre evenement${e.lieu ? ' (' + e.lieu + ')' : ''}${e.date ? ' du ' + e.date.split('-').reverse().join('/') : ''}, a lire et accepter : ${lien}`;
 
+/* ---------- accès au lieu (Jean-Luc, 2026-12-13) : Google Maps, parkings à proximité, QR code et lien à partager aux invités ---------- */
+const ouChercher = e => [e.lieu, e.adresse].filter(Boolean).join(', ');
+const mapsLien = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+const parkingsLien = e => mapsLien('parking près de ' + (e.adresse || e.lieu || ''));
+const accesLien = (e, siteUrl = '') => String(siteUrl || '').replace(/\/$/, '') + '/acces/' + e.token;
+function accesHtml(e = {}, siteUrl = '', { invites = false } = {}) {
+  const q = ouChercher(e);
+  if (!q) return '';
+  const lien = accesLien(e, siteUrl);
+  let qr = '';
+  try { qr = require('./brochure').qrSvg(lien); } catch { /* */ }
+  return `<section class="c acc"><h2>📍 ${invites ? 'Comment venir' : 'Accès au lieu'}</h2>
+  <p class="acc-a"><b>${esc(e.lieu || '')}</b>${e.adresse ? `<br>${esc(e.adresse)}` : ''}</p>
+  <div class="acc-b"><a class="abt" href="${esc(mapsLien(q))}" target="_blank" rel="noopener">🗺️ Ouvrir dans Google Maps</a><a class="abt ghost" href="${esc(parkingsLien(e))}" target="_blank" rel="noopener">🅿️ Parkings à proximité</a></div>
+  ${invites ? '' : `<div class="acc-q">${qr ? `<div class="acc-qr">${qr}</div>` : ''}<div><p><b>Pour vos invités</b> : envoyez-leur ce lien, ou faites-leur scanner ce QR code. Ils y trouveront l’adresse, Google Maps et les parkings, sans rien d’autre de votre déroulé.</p>
+  <p class="acc-l"><input readonly value="${esc(lien)}" onclick="this.select()" aria-label="Lien à envoyer aux invités"></p>
+  <div class="acc-b"><button type="button" class="abt ghost" data-partage="${esc(lien)}">📤 Partager le lien</button><button type="button" class="abt ghost" data-copie="${esc(lien)}">📋 Copier le lien</button></div></div></div>`}
+  </section>`;
+}
+const ACCES_CSS = `.acc-a{margin:0 0 12px;font-size:16.5px}.acc-b{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+.abt{display:inline-block;background:#1d3b2f;color:#fff;border:1.5px solid #1d3b2f;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.abt.ghost{background:#fff;color:#1d3b2f}
+.acc-q{display:flex;gap:18px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #eadbb5}.acc-qr{flex:0 0 150px}.acc-qr svg{width:150px;height:150px;display:block}
+.acc-l input{width:100%;font-size:14px;padding:9px 10px}
+@media (max-width:640px){.acc-q{flex-direction:column;align-items:flex-start}}
+@media print{.acc-b,.acc-l{display:none}}`;
+const ACCES_JS = `<script>document.addEventListener('click',function(ev){var b=ev.target.closest('[data-partage],[data-copie]');if(!b)return;var l=b.dataset.partage||b.dataset.copie;
+if(b.dataset.partage&&navigator.share){navigator.share({title:'Comment venir',url:l}).catch(function(){});return;}
+(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(function(){b.textContent='✓ Lien copié';}).catch(function(){prompt('Copiez ce lien :',l);});});</script>`;
+
+/* la page des invités : seulement le lieu, la date, l'adresse, Google Maps et les parkings (rien du déroulé, ni caution ni nom) */
+function pageAcces({ e = {}, R = {}, siteUrl = '' }) {
+  const M = coordMagnolia(R, siteUrl);
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Comment venir${e.lieu ? ' · ' + esc(e.lieu) : ''}</title>
+<meta property="og:title" content="Comment venir${e.lieu ? ' · ' + esc(e.lieu) : ''}"><meta property="og:description" content="${esc([dateLongue(e.date), e.adresse].filter(Boolean).join(' · '))}">
+<style>*{box-sizing:border-box}body{margin:0;background:#f4eee2;font-family:Jost,Poppins,-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#22312a;font-size:16px;line-height:1.55}
+main{max-width:640px;margin:0 auto;padding:18px 14px 50px}.hd{background:#1d3b2f;color:#fff;border-radius:16px;padding:22px 24px}.hd h1{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:0}.hd p{margin:6px 0 0;color:#e8d6a8}
+.c{background:#fff;border:1px solid #e6dcc6;border-radius:14px;padding:18px 20px;margin-top:14px}.c h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f;margin:0 0 12px}.mu{color:#6d736c;font-size:14px;text-align:center;margin-top:22px}
+${ACCES_CSS}</style></head><body><main>
+<header class="hd"><h1>${esc(e.lieu || 'Comment venir')}</h1><p>${esc([dateLongue(e.date), e.nature ? e.nature.charAt(0).toUpperCase() + e.nature.slice(1) : ''].filter(Boolean).join(' · '))}</p></header>
+${accesHtml(e, siteUrl, { invites: true }) || '<section class="c"><p>L’adresse n’est pas encore indiquée.</p></section>'}
+<p class="mu">Réception organisée par ${esc(M.nomM)}</p></main></body></html>`;
+}
+
 function pageHtml({ e = {}, R = {}, token = '', siteUrl = '', equipe = false }) {
   const M = coordMagnolia(R, siteUrl), r = e.reponse || null, lecture = !!r, annule = e.statut === 'annule';
   const infos = [['📅 Date', dateLongue(e.date)], ['📍 Lieu', [e.lieu, e.adresse].filter(Boolean).join(' · ')], ['🕐 Arrivée', e.heureArrivee ? heureJolie(e.heureArrivee) : ''], ['🕛 Fin', e.heureFin ? heureJolie(e.heureFin) : ''], ['👥 Invités', e.invites ? e.invites + ' personnes' : ''], ['🔐 Caution', e.cautionCents ? euros(e.cautionCents) : '']].filter(x => x[1]);
@@ -288,16 +331,19 @@ input,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid 
 .mu{color:#6d736c;font-size:14px}.ok-c{border-color:#9cc9a8;background:#f3faf4}.sig{max-width:300px;width:100%;border-bottom:1px solid #cdbf9f;display:block;margin-top:6px}
 .pr{display:flex;justify-content:flex-end;margin-top:12px}.pr button{font:inherit;border:1.5px solid #1d3b2f;background:#fff;color:#1d3b2f;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
 @media (max-width:640px){.hd h1{font-size:22px}.c{padding:16px 14px}}
+${ACCES_CSS}
 @media print{body{background:#fff}.pr,#fm{display:none}.c{break-inside:avoid;border-color:#ccc}.hd{background:#fff;color:#1d3b2f;border:2px solid #1d3b2f}}
 </style></head><body><main>
 <header class="hd"><img src="${esc(M.logo)}" alt=""><div><h1>Déroulé de votre événement</h1><p>${esc([e.lieu, e.nomClient].filter(Boolean).join(' · ') || M.nomM)}</p></div></header>
 <div class="pr"><button type="button" onclick="window.print()">🖨 Imprimer / PDF</button></div>
 ${annule ? '<section class="c"><h2>Déroulé annulé</h2><p>Ce déroulé a été remplacé ou annulé : appelez-nous si vous avez un doute.</p></section>' : ''}
 ${infos.length ? `<section class="c"><h2>📋 Votre événement</h2><div class="inf">${infos.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></section>` : ''}
+${accesHtml({ ...e, token: e.token || token }, siteUrl)}
 <section class="c tx">${texteHtml(e.texte)}</section>
 ${signe}
 <p class="mu" style="text-align:center;margin-top:22px">${esc(M.nomM)}${M.tel ? ' · ' + esc(M.tel) : ''}${M.mail ? ' · ' + esc(M.mail) : ''}${e.commercial ? `<br>Votre contact : ${esc(e.commercial)}${e.telCommercial ? ' · ' + esc(e.telCommercial) : ''}` : ''}</p>
 </main>
+${ACCES_JS}
 ${lecture || annule || token === 'apercu' ? '' : `<script>
 (function(){
 var fm=document.getElementById('fm'),err=document.getElementById('err'),go=document.getElementById('go');
@@ -542,6 +588,11 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     if (!isTeam(req) && !e.reponse && e.statut === 'envoye') await store.set('deroulesEnvois/' + e.id, { ...e, statut: 'vu', vuLe: new Date().toISOString() });
     res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(pageHtml({ e, R, token: e.token, siteUrl: SITE, equipe: isTeam(req) }));
   }));
+  app.get('/acces/:token', wrap(async (req, res, next) => {
+    const e = await parToken(req.params.token);
+    if (!e || e.statut === 'annule') return next();
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex, nofollow').type('html').send(pageAcces({ e, R: (await cat.get()).reglages || {}, siteUrl: SITE }));
+  }));
   app.post('/api/deroule/:token', sameSite, require('express').json({ limit: '1mb' }), wrap(async (req, res) => {
     if (!publicWrites(req.ip)) return res.status(429).json({ error: 'Trop d’envois. Réessayez dans quelques minutes ou appelez-nous.' });
     const e = await parToken(req.params.token);
@@ -581,4 +632,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
 /* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
 function express_json_large(json) { return json; }
 
-module.exports = { promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
+module.exports = { accesHtml, pageAcces, mapsLien, parkingsLien, promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };

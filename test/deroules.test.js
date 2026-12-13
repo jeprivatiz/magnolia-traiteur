@@ -99,6 +99,9 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: r.texte } });
     assert.equal(env.status, 200); const tok = env.j.envoi.token;
     const pg = await (await fetch(base + '/deroule/' + tok)).text();
+    assert.match(pg, /google\.com\/maps\/search\/\?api=1&amp;query=/); assert.match(pg, /Parkings à proximité/); assert.match(pg, /<svg class="qr-svg"/); assert.ok(pg.includes('/acces/' + tok));
+    const acc = await fetch(base + '/acces/' + tok); const acch = await acc.text();
+    assert.equal(acc.status, 200); assert.match(acch, /Comment venir/); assert.ok(acch.includes(lieu.nom.replace(/'/g, '&#39;')) || acch.includes(lieu.nom)); assert.doesNotMatch(acch, /caution|Sophie/i, 'rien du déroulé pour les invités');
     assert.match(pg, /Déroulé de votre événement/); assert.match(pg, /Arrivée à 18 h/); assert.match(pg, /J’accepte le déroulé/);
     const sig = 'data:image/png;base64,' + 'A'.repeat(2000);
     assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { nom: 'Sophie', signature: sig }, sans: true })).status, 400);
