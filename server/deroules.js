@@ -581,11 +581,12 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const manque = resteACompleter(e.texte);
     if (manque.length && !b.forcer) return res.status(400).json({ error: 'À compléter dans le texte : ' + manque.join(', ') + '. Remplissez les cases au-dessus, ou corrigez le texte.', manque });
     e.canalEmail = b.email !== false && b.canalEmail !== false; e.canalSms = b.sms !== false && b.canalSms !== false;
-    if (!(e.canalEmail && isEmail(e.email)) && !(e.canalSms && e.tel)) return res.status(400).json({ error: 'Indiquez l’e-mail ou le portable du client.' });
+    /* aperçu « comme le client » : l'e-mail, la page du déroulé et le SMS, rien n'est envoyé (Jean-Luc, 2026-12-13) */
     if (b.apercu) {
-      const R = (await cat.get()).reglages || {};
-      return res.json({ ok: true, html: pageHtml({ e: { ...e, statut: 'envoye' }, R, token: 'apercu', siteUrl: SITE }) });
+      const R = (await cat.get()).reglages || {}, lien = SITE + '/deroule/apercu';
+      return res.json({ ok: true, html: pageHtml({ e: { ...e, statut: 'envoye' }, R, token: 'apercu', siteUrl: SITE }), email: emailHtml({ e, R, lien, siteUrl: SITE }), sms: smsTexte(e, lien), manque });
     }
+    if (!(e.canalEmail && isEmail(e.email)) && !(e.canalSms && e.tel)) return res.status(400).json({ error: 'Indiquez l’e-mail ou le portable du client.' });
     const x = { ...e, id: 'den_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), token: rid(20).replace(/[^\w-]/g, 'x'), statut: 'envoye', createdAt: new Date().toISOString(), par: req.ctx.name || '', parEmail: req.ctx.email || '', parId: req.ctx.uid || '', envois: [] };
     const envoi = await envoyer(x, req.ctx);
     if (!envoi.emailOk && !envoi.smsOk) return res.status(502).json({ error: 'Le déroulé n’est pas parti : ' + (envoi.erreur || 'erreur d’envoi') + '.' });

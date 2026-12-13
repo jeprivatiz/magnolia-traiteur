@@ -109,6 +109,10 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     const r = (await call('/api/admin/deroules/remplir', { method: 'POST', body: p.envoi })).j;
     assert.match(r.texte, /Arrivée à 18 h/); assert.match(r.texte, /1\s500,00\s€/);
     assert.equal((await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: 'Arrivée à [Heure d’arrivée à compléter]' } })).status, 400, 'variable vide refusée');
+    /* aperçu « comme le client » : e-mail + page + SMS, même sans e-mail ni portable, rien n'est créé */
+    { const nb = (await call('/api/admin/deroules')).j.envois.length; const av = (await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, email: '', tel: '', texte: r.texte + '\n((PARKINGS))', adresse: '48 quai Gorse, Boulogne', apercu: true, forcer: true } })).j;
+      assert.match(av.email, /Lire et accept/); assert.match(av.html, /Parkings à proximité/); assert.match(av.sms, /deroule\/apercu/); assert.deepEqual(av.manque, []);
+      assert.equal((await call('/api/admin/deroules')).j.envois.length, nb, 'aperçu : rien enregistré'); }
     const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: r.texte } });
     assert.equal(env.status, 200); const tok = env.j.envoi.token;
     const pg = await (await fetch(base + '/deroule/' + tok)).text();
