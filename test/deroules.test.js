@@ -99,6 +99,13 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.match(p.envoi.regisseur, /Paul MARTIN/, 'régisseur repris du bon de commande');
     assert.equal(DR.remplir('Régisseur : ((REGISSEUR))', DR.valeurs({ envoi: { regisseur: 'Paul MARTIN (0611223344)' } })), 'Régisseur : Paul MARTIN (0611223344)');
     assert.equal(p.envoi.modeleId, m.id); assert.equal(p.envoi.cautionCents, 150000); assert.equal(p.envoi.nomClient, 'Sophie DURAND');
+    /* par le numéro tapé, en partant du bon de préparation (par défaut) ou du devis (Jean-Luc, 2026-12-13) */
+    { await call('/api/admin/prepa/' + id, { method: 'PUT', body: { regisseurs: [{ nom: 'Paul MARTIN', tel: '0611223344' }], evenement: { type: 'Mariage', date: '2027-01-16', invites: 80, lieu: lieu.nom } } });
+      const pn = (await call('/api/admin/deroules/preparer?numero=' + encodeURIComponent(dv.numero.toLowerCase()))).j;
+      assert.equal(pn.envoi.devisId, id); assert.equal(pn.source, 'bon'); assert.equal(pn.envoi.nature, 'Mariage'); assert.equal(pn.envoi.date, '2027-01-16'); assert.equal(String(pn.envoi.invites), '80'); assert.match(pn.envoi.regisseur, /Paul MARTIN/);
+      const pd = (await call('/api/admin/deroules/preparer?source=devis&numero=' + encodeURIComponent(dv.numero))).j;
+      assert.equal(pd.source, 'devis'); assert.equal(pd.envoi.date, '2027-01-15'); assert.equal(String(pd.envoi.invites), '60');
+      assert.equal((await call('/api/admin/deroules/preparer?numero=ZZZ-999999')).status, 404); }
     const r = (await call('/api/admin/deroules/remplir', { method: 'POST', body: p.envoi })).j;
     assert.match(r.texte, /Arrivée à 18 h/); assert.match(r.texte, /1\s500,00\s€/);
     assert.equal((await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: 'Arrivée à [Heure d’arrivée à compléter]' } })).status, 400, 'variable vide refusée');

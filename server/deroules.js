@@ -494,6 +494,17 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
   }));
 
   /* ---------- envoyer un déroulé depuis un devis ---------- */
+  /* n° tapé (« D-2026-0123 », « 0123 », n° de facture du bon de préparation) → id du devis (Jean-Luc, 2026-12-13) */
+  const cleNum = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  async function devisParNumero(numero) {
+    const q = cleNum(numero); if (!q) return null;
+    const D = (await store.list('devis')).map(x => x.data).filter(d => d?.id && d.numero);
+    const exact = D.find(d => cleNum(d.numero) === q); if (exact) return exact.id;
+    const bons = (await store.list('prepas')).map(x => x.data).filter(Boolean);
+    const parFacture = bons.find(b => b.factureNumero && cleNum(b.factureNumero) === q); if (parFacture) return parFacture.devisId || parFacture.id;
+    if (/^\d+$/.test(q)) { const fin = D.filter(d => cleNum(d.numero).replace(/^\D+/, '').endsWith(q) && +(cleNum(d.numero).match(/(\d+)$/) || [])[1] === +q); if (fin.length === 1) return fin[0].id; }
+    return null;
+  }
   async function contexte(devisId) {
     const d = devisId ? await store.get('devis/' + devisId) : null;
     const c = await cat.get();
@@ -503,8 +514,10 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     return { d, client, lieu: lieux[0] || null, lieux };
   }
   A.get('/deroules/preparer', wrap(async (req, res) => {
-    const { d, client, lieu, lieux } = await contexte(String(req.query.devis || ''));
-    if (req.query.devis && !d) return res.status(404).json({ error: 'Devis introuvable.' });
+    let devisId = String(req.query.devis || '');
+    if (!devisId && req.query.numero) { devisId = await devisParNumero(req.query.numero); if (!devisId) return res.status(404).json({ error: `Aucun devis ni bon de préparation n° « ${String(req.query.numero).slice(0, 40)} ».` }); }
+    const { d, client, lieu, lieux } = await contexte(devisId);
+    if (devisId && !d) return res.status(404).json({ error: 'Devis introuvable.' });
     const modeles = await listeM();
     const m = req.query.modele ? modeles.find(x => x.id === req.query.modele) : modelePour(modeles, lieux.map(l => l.slug));
     const ev = d?.evenement || {};
@@ -519,8 +532,18 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     /* régisseur(s) : ceux du bon de commande (Prépa de commande › Équipe), jamais sur la fiche client (Jean-Luc, 2026-12-13) */
     const bon = d ? await store.get('prepas/' + d.id).catch(() => null) : null;
     envoi.regisseur = (bon?.regisseurs || []).filter(x => x?.nom).map(x => x.nom + (x.tel ? ' (' + x.tel + ')' : '')).join(', ');
+    /* « Partir du bon de préparation » (par défaut s'il existe) : ses informations remplacent celles du devis quand elles sont remplies */
+    const source = bon && req.query.source !== 'devis' ? 'bon' : 'devis';
+    if (source === 'bon') {
+      const be = bon.evenement || {}, bc = bon.client || {}, adr = [be.adresse, [be.cp, be.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      if (be.type) envoi.nature = be.type; if (be.date) envoi.date = be.date; if (be.invites) envoi.invites = be.invites;
+      if (be.lieu) envoi.lieu = be.lieu; if (adr) envoi.adresse = adr;
+      if (bc.nom && !envoi.nomClient) envoi.nomClient = bc.nom; if (bc.tel && !envoi.tel) envoi.tel = bc.tel; if (bc.email && !envoi.email) envoi.email = bc.email;
+      if (bon.caution?.oui && bon.caution.montantCents) envoi.cautionCents = bon.caution.montantCents;
+    }
+    envoi.source = source;
     const deja = d ? (await listeE()).filter(e => e.devisId === d.id).map(pub) : [];
-    res.set('Cache-Control', 'no-store').json({ envoi, modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
+    res.set('Cache-Control', 'no-store').json({ envoi, source, bonTrouve: !!bon, modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
   }));
   /* texte rempli à partir d'un modèle et des cases (aperçu, sans rien enregistrer) */
   A.post('/deroules/remplir', sameSite, json, wrap(async (req, res) => {
