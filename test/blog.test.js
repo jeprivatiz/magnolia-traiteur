@@ -161,3 +161,13 @@ test('reportages des spécialités : citation = avis mot pour mot, hors ligne, j
   assert.match(BLOGV.blocSpecialite(c, { slug: L[0].specialite, nom: 'Buffet antillais' }), /Ils l’ont vécu avec nous/);
   assert.equal(BLOGV.blocSpecialite(c, { slug: 'buffet-indien' }), '');
 });
+
+test('auteur du reportage : personne du Reportage photo, sinon compte de l’équipe, portable repris du compte', () => {
+  const BLOG = require('../server/blog');
+  const comptes = [{ nom: 'Liam Bernard', tel: '06 11 22 33 44' }, { nom: 'Hermine DUPONT', tel: '07 68 63 35 39' }];
+  assert.deepEqual(BLOG.auteurDe({ creePar: 'Reportage photo' }, { reportage: { personne: { nom: 'jean-claude martin', tel: '06 00 00 00 01' } }, comptes }), { nom: 'Jean-Claude MARTIN', tel: '06 00 00 00 01', role: 'Photos' });
+  assert.deepEqual(BLOG.auteurDe({ creePar: 'Reportage photo' }, { reportage: { personne: { nom: 'Hermine Dupont', tel: '' } }, comptes }), { nom: 'Hermine DUPONT', tel: '07 68 63 35 39', role: 'Photos' });
+  assert.deepEqual(BLOG.auteurDe({ creePar: 'Liam Bernard' }, { comptes }), { nom: 'Liam BERNARD', tel: '06 11 22 33 44', role: 'Équipe' });
+  assert.equal(BLOG.auteurDe({ creePar: 'Claude' }, { comptes }), null);
+  assert.deepEqual(BLOG.auteurDe({ creePar: 'Reportage photo' }, { reportage: { creePar: 'Liam Bernard' }, comptes }).tel, '06 11 22 33 44');
+});

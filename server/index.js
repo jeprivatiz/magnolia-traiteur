@@ -3273,6 +3273,9 @@ ${texteAppel}`;
   }
   A.get('/blog', peut('site'), wrap(async (req, res) => {
     const l = (await articlesBlog()).sort(BLOG.parDate);
+    /* qui a fait le reportage : prénom NOM + portable (back-office seulement, jamais sur le site) */
+    const comptes = (await store.list('_users')).map(d => d.data).filter(Boolean).map(u => ({ nom: u.prenom || u.nomFamille ? [u.prenom, u.nomFamille].filter(Boolean).join(' ') : u.name || '', tel: u.portable || '' }));
+    for (const a of l) a.auteur = BLOG.auteurDe(a, { reportage: a.reportageId ? await store.get('photoPresta/' + a.reportageId) : null, comptes });
     const R = (await store.get('site/reglages')) || {};
     res.set('Cache-Control', 'no-store').json({ articles: l, rappel: await etatBlog(), reglages: { ...BLOG.reglagesRappel(R), tel: R.blog?.rappel?.tel || '', email: R.blog?.rappel?.email || '', alertesSms: R.alertes?.sms || '', alertesEmails: R.alertes?.emails || '' }, types: BLOG.TYPES, specialites: [...((await store.get('rubriques/saveurs-du-monde'))?.sous || []).filter(x => x.statut !== 'masque').map(x => ({ slug: x.slug, nom: x.nom })), ...(r => r ? [{ slug: r.slug, nom: r.nom }] : [])(await store.get('rubriques/cocktails-buffets'))], ia: ia.actif });
   }));

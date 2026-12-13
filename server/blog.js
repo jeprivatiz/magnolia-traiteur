@@ -166,4 +166,22 @@ function messageRappel(site, jours) {
 const dateTri = a => String(a?.dateEvenement || a?.publieLe || a?.createdAt || '').slice(0, 10);
 const parDate = (a, b) => dateTri(b).localeCompare(dateTri(a)) || String(b.publieLe || b.createdAt || '').localeCompare(String(a.publieLe || a.createdAt || ''));
 
-module.exports = { dateTri, parDate, CATEGORIES, TYPES, MAX_PHOTOS, nettoyerArticle, catalogueBlog, promptArticle, articleDepuisIa, etatRappel, reglagesRappel, messageRappel, heureParis, srcOk };
+/* qui a fait le reportage (Jean-Luc, 2026-12-13) : prénom, NOM et portable, montrés SEULEMENT au back-office.
+   Reportage photo → la personne qui a pris les photos ; sinon le compte de l'équipe qui l'a créé.
+   Portable manquant → repris du compte de l'équipe du même nom. Écrit par l'IA (« Claude ») → personne. */
+function auteurDe(a, { reportage, comptes = [] } = {}) {
+  const { nomPropre } = require('./util');
+  const cle = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  const compteDe = nom => { const k = cle(nom); return k ? comptes.find(u => cle(u.nom) === k) : null; };
+  let nom = '', tel = '', role = '';
+  const p = reportage?.personne;
+  if (p?.nom) { nom = p.nom; tel = p.tel || ''; role = 'Photos'; }
+  else if (a?.creePar && !/^(claude|reportage photo)$/i.test(a.creePar)) { nom = a.creePar; role = 'Équipe'; }
+  else if (reportage?.creePar) { nom = reportage.creePar; role = 'Équipe'; }
+  if (!nom) return null;
+  const c = compteDe(nom);
+  if (!tel && c?.tel) tel = c.tel;
+  return { nom: nomPropre(c?.nom || nom), tel, role };
+}
+
+module.exports = { auteurDe, dateTri, parDate, CATEGORIES, TYPES, MAX_PHOTOS, nettoyerArticle, catalogueBlog, promptArticle, articleDepuisIa, etatRappel, reglagesRappel, messageRappel, heureParis, srcOk };
