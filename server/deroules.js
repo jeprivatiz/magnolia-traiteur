@@ -89,6 +89,7 @@ function nettoyerModele(b = {}, avant = {}) {
   if ('texte' in b) m.texte = balisesTeamleader(str(b.texte, 30000));
   if ('lieux' in b) m.lieux = [...new Set([].concat(b.lieux || []).map(x => ligne(x, 120)).filter(Boolean))].slice(0, 20);
   if ('standard' in b) m.standard = !!b.standard;
+  if (m.standard) m.lieux = []; /* le modèle standard sert pour tous les lieux sans modèle : jamais de lieu coché (Jean-Luc, 2026-12-13) */
   if ('caution' in b) m.cautionCents = cents(b.caution);
   if ('cautionCents' in b) m.cautionCents = Math.max(0, Math.round(+b.cautionCents || 0));
   if ('heureArrivee' in b) m.heureArrivee = ligne(b.heureArrivee, 20);
@@ -421,11 +422,11 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     if (c) await store.set('clients/' + clientId, { ...c, journal: [...(c.journal || []), { id: rid(6), at: new Date().toISOString(), type: 'note', texte, par: par || '' }] });
   };
 
-  /* réparation unique : modèles standard rattachés à un lieu par l'import (jamais retouchés depuis) → plus de lieu */
+  /* réparation : un modèle standard ne garde aucun lieu (Jean-Luc, 2026-12-13 : « laisse juste Déroulé standard ») */
   let standardsRepares = false;
   async function reparerStandards() {
     if (standardsRepares) return; standardsRepares = true;
-    for (const m of await listeM()) if (m.standard && m.majPar === 'import' && (m.lieux || []).length) await store.set('deroules/' + m.id, { ...m, lieux: [] });
+    for (const m of await listeM()) if (m.standard && (m.lieux || []).length) await store.set('deroules/' + m.id, { ...m, lieux: [] });
   }
   A.get('/deroules', wrap(async (req, res) => {
     await reparerStandards();
