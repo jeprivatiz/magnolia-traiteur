@@ -6046,3 +6046,13 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 /* conversions hors ligne Google Ads (Photos & textes › Publicité Google Ads) */
 .ads-hl{margin-top:16px;padding-top:12px;border-top:1px dashed #d9c9a3}
 .ads-hl h3{margin:0 0 4px;font-size:15px}
+
+/* Barbara éteinte (⏻) : écran « Rallumer Barbara » sur /barbara (2026-12-13) */
+.bb-eteinte { position: fixed; inset: 0; z-index: 175; display: flex; align-items: center; justify-content: center; padding: 24px; padding-top: max(24px, env(safe-area-inset-top)); background: rgba(12, 24, 19, .92); }
+.bb-et-carte { width: min(380px, 100%); background: #f7f3ea; color: #1f2a24; border: 1px solid #d8c9a6; border-radius: 22px; padding: 28px 22px 20px; text-align: center; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .5); }
+.bb-et-photo { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 3px solid #b8955a; filter: grayscale(.6); }
+.bb-et-carte h2 { font-size: 1.35rem; margin: .7em 0 .3em; }
+.bb-et-carte p { margin: 0 0 1.1em; color: #4b5650; }
+.bb-et-on { display: block; width: 100%; font: inherit; font-size: 1.1rem; font-weight: 600; padding: .9em 1em; border: 0; border-radius: 999px; background: linear-gradient(135deg, #d9b26a, #b8955a); color: #1f2a24; cursor: pointer; }
+.bb-et-bo { margin-top: .8em; font: inherit; background: none; border: 0; color: #1f3b2d; text-decoration: underline; cursor: pointer; padding: .5em; }
+.bb-et-err { color: #b3261e; margin: .7em 0 0; font-size: .9rem; }
