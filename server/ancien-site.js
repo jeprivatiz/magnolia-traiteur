@@ -246,6 +246,13 @@ function cibleAncienSite(chemin, c) {
   if (a === 'temoignage') return '/temoignages';
   if (a === 'entreprise' && b) return '/entreprises'; /* fiches « références clients » de l'ancien site */
   if (a === 'options') return '/boutique';
+  /* domaines redirigés chez OVH (letraiteurantillais.fr, afro-antillais.fr…) : OVH recolle le chemin de l'ancienne page
+     derrière l'adresse cible (…/buffet-antillais/contact) ; on ramène sur la page cible au lieu d'une page introuvable */
+  const segs = p.split('/').filter(Boolean);
+  if (segs.length > 2 && c) {
+    const base = '/' + segs[0] + '/' + segs[1];
+    if (verifiee(base, c) === base) return base;
+  }
   return null;
 }
 

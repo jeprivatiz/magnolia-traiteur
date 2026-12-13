@@ -15,6 +15,7 @@ test('anciennes adresses : redirection 301 vers une page en 200', async () => {
   const base = 'http://127.0.0.1:' + srv.address().port;
   try {
     const anciennes = [...Object.keys(A.PAGES).map(u => u + '/'), '/lieu/', '/lieu/boreas/', '/lieu/le-reve-en-seine/', '/lieu/inconnu/', '/entreprise/lcl/', '/temoignage/742/',
+      '/saveurs-du-monde/buffet-antillais/contact/', '/saveurs-du-monde/buffet-antillais/menu-antillais', '/saveurs-du-monde/buffet-antillais/a/b/c/',
       '/localisation/1-paris/', '/evenement/mariage/', '/criteres/piscine/', '/category/roof-top/', '/tag/evjf/', '/options/promotions/'];
     const ko = [];
     for (const u of anciennes) {
