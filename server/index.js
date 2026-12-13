@@ -2559,13 +2559,15 @@ async function createApp(opts = {}) {
     audit(req.ctx, 'Barbara : portable prévenu des sorties de stock', '_barbaraReglages');
     res.json({ ok: true, tel });
   }));
-  A.get('/barbara/vitesse', wrap(async (req, res) => res.json({ rapide: ((await store.get('_barbaraReglages')) || {}).rapide2 === true })));
+  /* éclair (2026-12-13, Jean-Luc : « beaucoup trop de latence ») : le mode fiable passe par défaut en vitesse rapide d'Anthropic (même Opus, prix ×2) ;
+     eclair: false le remet en vitesse normale */
+  A.get('/barbara/vitesse', wrap(async (req, res) => { const R = (await store.get('_barbaraReglages')) || {}; res.json({ rapide: R.rapide2 === true, eclair: R.rapide2 !== true && R.eclair !== false }); }));
   A.post('/barbara-vitesse', sameSite, json, wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
-    const rapide = req.body?.rapide === true;
-    await store.set('_barbaraReglages', { ...((await store.get('_barbaraReglages')) || {}), rapide2: rapide, at: new Date().toISOString() });
-    audit(req.ctx, 'Barbara : vitesse ' + (rapide ? 'rapide' : 'réfléchie'), '_barbaraReglages');
-    res.json({ ok: true, rapide });
+    const rapide = req.body?.rapide === true, eclair = !rapide && req.body?.eclair !== false;
+    await store.set('_barbaraReglages', { ...((await store.get('_barbaraReglages')) || {}), rapide2: rapide, eclair, at: new Date().toISOString() });
+    audit(req.ctx, 'Barbara : vitesse ' + (rapide ? 'rapide' : eclair ? 'fiable éclair' : 'fiable'), '_barbaraReglages');
+    res.json({ ok: true, rapide, eclair });
   }));
   A.get('/barbara-acces', wrap(async (req, res) => {
     if (!CONSO.estProprio(req.ctx, env)) return res.status(403).json({ error: 'Réservé au propriétaire.' });
@@ -2659,10 +2661,27 @@ ${texteAppel}`;
       /* documents joints à la conversation (📎) : les 3 derniers sont relus à chaque question */
       const ids = (Array.isArray(b.documents) ? b.documents : []).map(x => String(x || '')).filter(Boolean).slice(-3);
       const documents = ids.map(id => DOCS.lire(req.ctx.uid, id) || { id, perdu: true });
-      const r = await BARBARA.repondre(req, { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies, documents });
+      const opts = { historique: b.historique, message: b.message, evoques: b.evoques, briefing: !!b.briefing, ecran: b.ecran, saisies: b.saisies, documents };
+      /* réponse au fil de l'eau (2026-12-13) : une ligne JSON par événement (etat, texte), la dernière porte la réponse complète (fin) ou l'erreur */
+      if (req.get('x-mg-flux') === '1') {
+        res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
+        res.flushHeaders?.();
+        const ecrire = o => { if (!res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
+        const veille = setInterval(() => ecrire({ ping: 1 }), 15000); /* garde la connexion ouverte pendant une longue réflexion */
+        try {
+          const r = await BARBARA.repondre(req, opts, { texte: t => ecrire({ t }), etat: e => ecrire({ etat: e }) });
+          ecrire({ fin: r });
+        } catch (e) {
+          log.error?.('[barbara]', e.code || '', e.message);
+          ecrire({ erreur: e.texte || 'Barbara n’a pas pu répondre. Réessayez dans un instant.' });
+        } finally { clearInterval(veille); res.end(); }
+        return;
+      }
+      const r = await BARBARA.repondre(req, opts);
       res.set('Cache-Control', 'no-store').json(r);
     } catch (e) {
       log.error?.('[barbara]', e.code || '', e.message);
+      if (res.headersSent) { try { res.end(); } catch { /* */ } return; }
       res.status(e.code === 'bad' ? 400 : 503).json({ error: e.texte || 'Barbara n’a pas pu répondre. Réessayez dans un instant.' });
     }
   }));

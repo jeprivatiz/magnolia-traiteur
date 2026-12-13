@@ -48,7 +48,10 @@ const ajoutJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDat
 
 function coutUsd(model, u = {}) {
   const p = PRIX[model] || PRIX[String(model).replace(/-\d{8}$/, '')] || PRIX['claude-opus-5-5'];
-  return ((u.input_tokens || 0) * p.in + (u.output_tokens || 0) * p.out + (u.cache_read_input_tokens || 0) * p.cr + (u.cache_creation_input_tokens || 0) * p.cw) / 1e6;
+  /* cache gardé 1 h : écriture à 2 × le prix de lecture (au lieu de 1,25 ×) ; vitesse rapide (speed fast, Barbara éclair) : tout × 2 */
+  const h1 = Math.min(u.cache_creation?.ephemeral_1h_input_tokens || 0, u.cache_creation_input_tokens || 0);
+  const usd = ((u.input_tokens || 0) * p.in + (u.output_tokens || 0) * p.out + (u.cache_read_input_tokens || 0) * p.cr + ((u.cache_creation_input_tokens || 0) - h1) * p.cw + h1 * p.in * 2) / 1e6;
+  return u.speed === 'fast' ? usd * 2 : usd;
 }
 
 const vide = () => ({ n: 0, lu: 0, ecrit: 0, usd: 0 });
