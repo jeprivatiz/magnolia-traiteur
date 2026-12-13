@@ -522,7 +522,8 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const exact = D.find(d => cleNum(d.numero) === q); if (exact) return exact.id;
     const bons = (await store.list('prepas')).map(x => x.data).filter(Boolean);
     const parFacture = bons.find(b => b.factureNumero && cleNum(b.factureNumero) === q); if (parFacture) return parFacture.devisId || parFacture.id;
-    if (/^\d+$/.test(q)) { const fin = D.filter(d => cleNum(d.numero).replace(/^\D+/, '').endsWith(q) && +(cleNum(d.numero).match(/(\d+)$/) || [])[1] === +q); if (fin.length === 1) return fin[0].id; }
+    /* seulement les derniers chiffres (« 123 », « 0123 », « 12345 ») : le dernier groupe de chiffres du n° ; si plusieurs années, le plus récent (Jean-Luc, 2026-12-13) */
+    if (/^\d+$/.test(q)) { const fin = D.filter(d => +(String(d.numero).match(/(\d+)\D*$/) || [])[1] === +q).sort((a, b) => String(b.numero).localeCompare(String(a.numero), 'fr', { numeric: true }) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))); if (fin.length) return fin[0].id; }
     return null;
   }
   async function contexte(devisId) {
