@@ -87,7 +87,11 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     const id = (await call('/api/admin/actions/devis-vierge', { method: 'POST', body: { clientId: cl.j.id } })).j.id;
     const dv = (await call('/api/admin/devis/' + id)).j;
     await call('/api/admin/devis/' + id, { method: 'PUT', body: { ...dv, evenement: { ...(dv.evenement || {}), date: '2027-01-15', invites: 60, lieu: lieu.nom } } });
+    const pr = await call('/api/admin/prepa/' + id, { method: 'PUT', body: { regisseurs: [{ nom: 'Paul MARTIN', tel: '0611223344' }] } });
     const p = (await call('/api/admin/deroules/preparer?devis=' + id)).j;
+    assert.equal(pr.status, 200, JSON.stringify(pr.j));
+    assert.match(p.envoi.regisseur, /Paul MARTIN/, 'régisseur repris du bon de commande');
+    assert.equal(DR.remplir('Régisseur : ((REGISSEUR))', DR.valeurs({ envoi: { regisseur: 'Paul MARTIN (0611223344)' } })), 'Régisseur : Paul MARTIN (0611223344)');
     assert.equal(p.envoi.modeleId, m.id); assert.equal(p.envoi.cautionCents, 150000); assert.equal(p.envoi.nomClient, 'Sophie DURAND');
     const r = (await call('/api/admin/deroules/remplir', { method: 'POST', body: p.envoi })).j;
     assert.match(r.texte, /Arrivée à 18 h/); assert.match(r.texte, /1\s500,00\s€/);

@@ -18,7 +18,7 @@ const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui e
 const CHAMPS = [
   ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['nature_evenement', 'Nature de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
   ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
-  ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
+  ['regisseur', 'Régisseur de la prestation'], ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
 ];
 const STATUTS = { envoye: 'Envoyé, pas encore accepté', vu: 'Ouvert par le client', accepte: 'Accepté et signé', annule: 'Annulé' };
 const RAPPEL_JOURS = 5; /* rappel au client s'il n'a pas accepté 5 jours avant l'événement */
@@ -76,7 +76,7 @@ function lieuxDansTexte(texte, lieux = []) {
 
 /* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
 const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
-const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom' };
+const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom' };
 /* ((NATURE_EVENEMENT)) tapé entre doubles parenthèses = {{nature_evenement}} (Jean-Luc, 2026-12-12) */
 const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${ALIAS[k.toLowerCase()] || k.toLowerCase()}}}`);
 
@@ -121,6 +121,7 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
     adresse: envoi.adresse || (lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''),
     invites: envoi.invites || ev.invites ? String(envoi.invites || ev.invites) : '',
     caution: envoi.cautionCents ? euros(envoi.cautionCents) : '',
+    regisseur: envoi.regisseur || '',
     commercial: envoi.commercial || devis.commercial?.nom || '',
     telephone_commercial: envoi.telCommercial || devis.commercial?.tel || '',
   };
@@ -163,7 +164,7 @@ Règles :
 - Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
-  {{prenom}}, {{client}}, {{nature_evenement}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
+  {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
 - Les balises Teamleader (#CLIENT_NAME…) sont déjà remplacées ; les trous laissés à remplir (« ... », « …. », « XX h ») deviennent la variable qui convient.
 - Garde « Bonjour {{prenom}}, » en première ligne s'il y était, mais pas de signature à la fin.
@@ -459,6 +460,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       lieu: lieu?.nom || ev.lieu || '', adresse: lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '',
       cautionCents: m?.cautionCents || 0, commercial: d?.commercial?.nom || req.ctx.name || '', telCommercial: d?.commercial?.tel || '',
     };
+    /* régisseur(s) : ceux du bon de commande (Prépa de commande › Équipe), jamais sur la fiche client (Jean-Luc, 2026-12-13) */
+    const bon = d ? await store.get('prepas/' + d.id).catch(() => null) : null;
+    envoi.regisseur = (bon?.regisseurs || []).filter(x => x?.nom).map(x => x.nom + (x.tel ? ' (' + x.tel + ')' : '')).join(', ');
     const deja = d ? (await listeE()).filter(e => e.devisId === d.id).map(pub) : [];
     res.set('Cache-Control', 'no-store').json({ envoi, modele: m || null, lieuTrouve: !!lieu, lieuxDevis: lieux.map(l => l.nom), deja, modeles: modeles.map(x => ({ id: x.id, titre: x.titre, standard: !!x.standard, lieux: x.lieux })) });
   }));
@@ -475,7 +479,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
       date: estDate(b.date) ? b.date : '', nature: ligne(b.nature, 80), heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
       lieu: ligne(b.lieu, 160), adresse: ligne(b.adresse, 300), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
-      commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), texte: str(b.texte, 40000),
+      regisseur: ligne(b.regisseur, 200), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), texte: str(b.texte, 40000),
     };
   }
   async function envoyer(e, ctx, { rappel = false } = {}) {
