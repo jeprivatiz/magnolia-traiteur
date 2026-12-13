@@ -147,18 +147,31 @@ function remplir(texte, v = {}) {
 const resteACompleter = t => [...String(t || '').matchAll(/\[([^\]]+) à compléter\]/g)].map(m => m[1]);
 
 /* ---------- mise en page du texte : « ## Titre » ou LIGNE EN MAJUSCULES = rubrique, « - » = puce, **gras** ---------- */
+/* puces d'office (Jean-Luc, 2026-12-13 : « c'est important ») : un paragraphe en bloc sous une rubrique (tâches du régisseur,
+   nettoyage, interdictions…) s'affiche en liste, une puce par phrase ou par « ; ». « Le régisseur : … » → petit titre en gras. */
+function enPuces(l) {
+  if (l.length < 90 || /⟦/.test(l)) return null;
+  const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(l);
+  const titre = m && !/https?$/i.test(m[2]) && m[4].length > 40 ? m[2].replace(/\*\*/g, '').trim() : '';
+  const corps = titre ? m[4] : l;
+  const morceaux = corps.split(/\s*;\s*|(?<=[.!?])\s+(?=[A-ZÀ-Ü«(*])/).map(s => s.trim().replace(/^[-–•]\s*/, '')).filter(s => s.length > 1);
+  if (morceaux.length < 2) return null;
+  return { titre, morceaux: morceaux.map(s => s.charAt(0).toUpperCase() + s.slice(1)) };
+}
 function texteHtml(texte) {
   const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  const out = []; let ul = null, p = [];
+  const out = []; let ul = null, p = [], vuTitre = false;
   const fermeP = () => { if (p.length) { out.push(`<p>${p.join('<br>')}</p>`); p = []; } };
   const fermeUl = () => { if (ul) { out.push(`<ul>${ul.join('')}</ul>`); ul = null; } };
   for (const brut of String(texte || '').split('\n')) {
     const l = brut.trim();
     if (!l) { fermeP(); fermeUl(); continue; }
     const titre = /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) && /[A-ZÀ-Ü]{3}/.test(l) ? [l, l] : null);
-    if (titre) { fermeP(); fermeUl(); out.push(`<h3>${gras(titre[1].replace(/\*\*/g, ''))}</h3>`); continue; }
+    if (titre) { fermeP(); fermeUl(); vuTitre = true; out.push(`<h3>${gras(titre[1].replace(/\*\*/g, ''))}</h3>`); continue; }
     const puce = /^[-•*]\s+(.+)$/.exec(l);
     if (puce) { fermeP(); (ul = ul || []).push(`<li>${gras(puce[1])}</li>`); continue; }
+    const bloc = vuTitre ? enPuces(l) : null;
+    if (bloc) { fermeP(); fermeUl(); if (bloc.titre) out.push(`<p class="pt"><b>${gras(bloc.titre)} :</b></p>`); out.push(`<ul>${bloc.morceaux.map(s => `<li>${gras(s)}</li>`).join('')}</ul>`); continue; }
     fermeUl(); p.push(gras(l));
   }
   fermeP(); fermeUl();
@@ -289,7 +302,7 @@ function accesHtml(e = {}, siteUrl = '', { invites = false } = {}) {
   <p class="acc-a"><b>${esc(e.lieu || '')}</b>${e.adresse ? `<br>${esc(e.adresse)}` : ''}</p>
   <div class="acc-m"><iframe src="${esc(carteSrc(point(e)))}" title="Plan : ${esc(e.lieu || e.adresse || '')}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
   <div class="acc-b"><a class="abt" href="${esc(mapsLien(point(e)))}" target="_blank" rel="noopener">🗺️ Ouvrir dans Google Maps</a><a class="abt ghost" href="${esc(parkingsLien(e))}" target="_blank" rel="noopener">🅿️ Parkings à proximité</a></div>
-  ${invites ? '' : `<div class="acc-q">${qr ? `<div class="acc-qr">${qr}</div>` : ''}<div><p><b>Pour vos invités</b> : envoyez-leur ce lien, ou faites-leur scanner ce QR code. Ils y trouveront l’adresse, Google Maps et les parkings, sans rien d’autre de votre déroulé.</p>
+  ${invites ? '' : e.token === 'apercu' ? `<p class="mu">📲 <b>Pour les invités</b> : une fois le déroulé envoyé, le client aura ici un QR code et un lien à leur transférer (adresse, Google Maps et parkings). Dans cet aperçu, ce lien n’existe pas encore.</p>` : `<div class="acc-q">${qr ? `<div class="acc-qr">${qr}</div>` : ''}<div><p><b>Pour vos invités</b> : envoyez-leur ce lien, ou faites-leur scanner ce QR code. Ils y trouveront l’adresse, Google Maps et les parkings, sans rien d’autre de votre déroulé.</p>
   <p class="acc-l"><input readonly value="${esc(lien)}" onclick="this.select()" aria-label="Lien à envoyer aux invités"></p>
   <div class="acc-b"><button type="button" class="abt ghost" data-partage="${esc(lien)}">📤 Partager le lien</button><button type="button" class="abt ghost" data-copie="${esc(lien)}">📋 Copier le lien</button></div></div></div>`}
   </section>`;
@@ -325,10 +338,9 @@ function pageHtml({ e = {}, R = {}, token = '', siteUrl = '', equipe = false }) 
     ? `<section class="c ok-c"><h2>✅ Déroulé accepté</h2><p>Lu et accepté par <b>${esc(r.nom)}</b> le ${esc(new Date(e.accepteLe || Date.now()).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }))}${equipe && e.accepteIp ? ` <small class="mu">(adresse IP ${esc(e.accepteIp)})</small>` : ''}.</p>${r.signature ? `<img class="sig" src="${esc(r.signature)}" alt="Signature">` : ''}${r.commentaire ? `<p class="mu">Remarque du client : « ${esc(r.commentaire)} »</p>` : ''}</section>`
     : annule ? '' : `<form id="fm" class="c" novalidate><h2>✍️ Votre accord</h2>
       <label class="ck"><input type="checkbox" name="accepte" required> J’ai lu ce déroulé et je m’engage à le respecter, et à le faire respecter par mes invités${e.cautionCents ? `, y compris la caution de ${esc(euros(e.cautionCents))}` : ''}.</label>
-      <div class="f"><label for="f-nom">Votre prénom et nom <i>*</i></label><input id="f-nom" name="nom" required value="${esc(e.nomClient || '')}" autocomplete="name"></div>
-      <div class="f"><label for="f-com">Une question ou une remarque ? <small class="mu">(facultatif)</small></label><textarea id="f-com" name="commentaire" rows="2"></textarea></div>
-      <p class="mu">Signez dans le cadre, avec le doigt ou la souris :</p>
-      <div class="pad"><canvas id="pad" width="600" height="170" aria-label="Cadre de signature"></canvas><button type="button" id="padX" class="lnk">Effacer</button></div>
+      <div class="f2"><div class="f"><label for="f-pre">Votre prénom <i>*</i></label><input id="f-pre" name="prenom" required value="${esc(String(e.nomClient || '').trim().split(/\s+/)[0] || '')}" autocomplete="given-name"></div>
+      <div class="f"><label for="f-nom">Votre nom <i>*</i></label><input id="f-nom" name="nomFamille" required value="${esc(String(e.nomClient || '').trim().split(/\s+/).slice(1).join(' '))}" autocomplete="family-name"></div></div>
+      <div class="f"><label for="f-com">Une question ou une remarque ? <small class="mu">(facultatif : votre contact chez nous la reçoit aussitôt)</small></label><textarea id="f-com" name="commentaire" rows="3"></textarea></div>
       <p id="err" class="err" role="alert" hidden></p>
       <button type="submit" class="bt" id="go">✅ J’accepte le déroulé</button></form>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Déroulé de votre événement · ${esc(M.nomM)}</title>
@@ -345,7 +357,7 @@ main{max-width:820px;margin:0 auto;padding:18px 14px 60px}
 .f{display:flex;flex-direction:column;gap:5px;margin-top:12px}.f label{font-size:14px;font-weight:600}.f i{color:#b3402f;font-style:normal}
 input,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid #cdbf9f;border-radius:10px;background:#fffdf8;color:#22312a;width:100%}
 .ck{display:flex;gap:10px;align-items:flex-start;line-height:1.45;font-size:15.5px;font-weight:600}.ck input{width:22px;height:22px;flex:0 0 22px;margin-top:1px;accent-color:#1d3b2f}
-.pad{position:relative;border:1.5px dashed #b08a4f;border-radius:12px;background:#fff;touch-action:none}.pad canvas{display:block;width:100%;height:170px;border-radius:12px;cursor:crosshair}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:520px){.f2{grid-template-columns:1fr}}.pad{position:relative;border:1.5px dashed #b08a4f;border-radius:12px;background:#fff;touch-action:none}.pad canvas{display:block;width:100%;height:170px;border-radius:12px;cursor:crosshair}
 .lnk{position:absolute;right:8px;top:8px;background:#fff;border:1px solid #d8c9a6;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
 .bt{display:block;width:100%;margin-top:16px;background:#1d3b2f;color:#fff;border:0;border-radius:14px;padding:17px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}.bt:disabled{opacity:.6}
 .err{background:#fdecea;border:1px solid #e8b4ae;color:#8a1f17;border-radius:10px;padding:12px 14px;margin:14px 0 0;font-weight:600}
@@ -368,21 +380,13 @@ ${ACCES_JS}
 ${lecture || annule || token === 'apercu' ? '' : `<script>
 (function(){
 var fm=document.getElementById('fm'),err=document.getElementById('err'),go=document.getElementById('go');
-var cv=document.getElementById('pad'),cx=cv.getContext('2d'),trace=0,dessine=false,last=null;
-function taille(){var r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;cx.setTransform(k,0,0,k,0,0);cx.lineWidth=2.4;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#14233a';trace=0;}
-taille();window.addEventListener('resize',function(){if(!trace)taille();});
-function pt(e){var r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
-cv.addEventListener('pointerdown',function(e){dessine=true;last=pt(e);cv.setPointerCapture(e.pointerId);e.preventDefault();});
-cv.addEventListener('pointermove',function(e){if(!dessine)return;var p=pt(e);cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();trace+=Math.abs(p.x-last.x)+Math.abs(p.y-last.y);last=p;e.preventDefault();});
-['pointerup','pointercancel','pointerleave'].forEach(function(t){cv.addEventListener(t,function(){dessine=false;});});
-document.getElementById('padX').onclick=function(){cx.clearRect(0,0,cv.width,cv.height);trace=0;};
 function montre(m){err.textContent=m;err.hidden=false;err.scrollIntoView({behavior:'smooth',block:'center'});}
 fm.addEventListener('submit',async function(e){e.preventDefault();err.hidden=true;
   if(!fm.accepte.checked)return montre('Cochez la case « J’ai lu ce déroulé… ».');
-  if(!fm.nom.value.trim())return montre('Indiquez votre prénom et votre nom.');
-  if(trace<60)return montre('Signez dans le cadre prévu, avec le doigt ou la souris.');
+  if(!fm.prenom.value.trim())return montre('Indiquez votre prénom.');
+  if(!fm.nomFamille.value.trim())return montre('Indiquez votre nom.');
   go.disabled=true;go.textContent='Envoi…';
-  try{var r=await fetch('/api/deroule/${esc(token)}',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({accepte:true,nom:fm.nom.value,commentaire:fm.commentaire.value,signature:cv.toDataURL('image/png')})});var j=await r.json().catch(function(){return{};});
+  try{var r=await fetch('/api/deroule/${esc(token)}',{method:'POST',headers:{'content-type':'application/json','x-mg':'1'},body:JSON.stringify({accepte:true,prenom:fm.prenom.value,nomFamille:fm.nomFamille.value,commentaire:fm.commentaire.value})});var j=await r.json().catch(function(){return{};});
     if(!r.ok)throw new Error(j.error||'Envoi impossible : réessayez.');location.reload();}
   catch(x){go.disabled=false;go.textContent='✅ J’accepte le déroulé';montre(x.message||'Pas de réseau : réessayez.');}
 });
@@ -393,12 +397,12 @@ fm.addEventListener('submit',async function(e){e.preventDefault();err.hidden=tru
 
 function lireAccord(b = {}) {
   if (!b.accepte) return { erreur: 'Cochez la case « J’ai lu ce déroulé… ».' };
-  const nom = ligne(b.nom, 120);
+  /* prénom + nom, plus de signature au doigt (Jean-Luc, 2026-12-13) ; « nom » seul accepté (anciennes pages ouvertes) */
+  const prenom = ligne(b.prenom, 60), famille = ligne(b.nomFamille, 80), nom = [prenom, famille].filter(Boolean).join(' ') || ligne(b.nom, 120);
+  if (('prenom' in b || 'nomFamille' in b) && !prenom) return { erreur: 'Indiquez votre prénom.' };
+  if (('prenom' in b || 'nomFamille' in b) && !famille) return { erreur: 'Indiquez votre nom.' };
   if (!nom) return { erreur: 'Indiquez votre prénom et votre nom.' };
-  const sig = String(b.signature || '');
-  if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(sig) || sig.length < 1500) return { erreur: 'Signez dans le cadre prévu (avec le doigt ou la souris).' };
-  if (sig.length > 400000) return { erreur: 'La signature est trop lourde : effacez-la et signez à nouveau.' };
-  return { reponse: { nom: nomPropre(nom) || nom, commentaire: str(b.commentaire, 1000), signature: sig } };
+  return { reponse: { nom: nomPropre(nom) || nom, commentaire: str(b.commentaire, 1000) } };
 }
 
 /* rappel dû ? envoyé, pas accepté, pas encore rappelé, événement dans 0 à RAPPEL_JOURS jours, envoyé il y a plus de 24 h */
@@ -673,12 +677,14 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     if (x.erreur) return res.status(400).json({ error: x.erreur });
     const e2 = { ...e, reponse: x.reponse, statut: 'accepte', accepteLe: new Date().toISOString(), accepteIp: req.ip || '' };
     await store.set('deroulesEnvois/' + e.id, e2);
-    await noterClient(e.clientId, `✅ Déroulé accepté et signé en ligne par ${x.reponse.nom}${x.reponse.commentaire ? ' · remarque : « ' + x.reponse.commentaire + ' »' : ''}`, 'client');
+    await noterClient(e.clientId, `✅ Déroulé accepté en ligne par ${x.reponse.nom}${x.reponse.commentaire ? ' · remarque : « ' + x.reponse.commentaire + ' »' : ''}`, 'client');
     const sms = `Deroule accepte par ${x.reponse.nom}${e.lieu ? ' (' + e.lieu + ')' : ''}${e.date ? ' pour le ' + e.date.split('-').reverse().join('/') : ''}${x.reponse.commentaire ? '. Remarque : ' + x.reponse.commentaire.slice(0, 120) : ''}`;
-    const html = `<p>${esc(sms)}</p><p><a href="${esc(SITE + '/deroule/' + e.token)}">Voir le déroulé signé</a> · <a href="${esc(SITE + '/admin#/deroules/envoyes')}">Déroulés envoyés</a></p>`;
+    const html = `<p>${esc(sms)}</p><p><a href="${esc(SITE + '/deroule/' + e.token)}">Voir le déroulé accepté</a> · <a href="${esc(SITE + '/admin#/deroules/envoyes')}">Déroulés envoyés</a></p>`;
     try {
       if (isEmail(e.parEmail)) await brevo.sendEmail({ signature: false, to: e.parEmail, name: e.par, subject: `Déroulé accepté : ${x.reponse.nom}`, html, text: sms });
       else await alerterEquipe(`Déroulé accepté : ${x.reponse.nom}`, html, sms);
+      /* une question ou une remarque du client : SMS au commercial du déroulé pour qu'il rappelle (Jean-Luc, 2026-12-13) */
+      if (x.reponse.commentaire && e.telCommercial) await brevo.sendSms({ to: e.telCommercial, content: sms.slice(0, 300) + ' - magnoliatraiteur.fr', lien: false });
     } catch (err) { log.error?.(err); }
     res.json({ ok: true });
   }));

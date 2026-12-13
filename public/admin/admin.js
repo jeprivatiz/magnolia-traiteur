@@ -280,12 +280,18 @@
      #/deroules = les modèles (un par lieu + le standard) ; #/deroules/m/<id> = un modèle ; #/deroules/envoyes ;
      #/deroules/envoyer?devis=<id> = rempli depuis le devis, relu, puis envoyé (e-mail + SMS), accepté en ligne par le client. */
   const DR = { d: null, q: '', prep: null, import: null };
-  const drTexteHtml = t => { const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); const out = []; let ul = null, p = [];
+  const drEnPuces = l => { if (l.length < 90 || /⟦/.test(l)) return null; const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(l);
+    const titre = m && !/https?$/i.test(m[2]) && m[4].length > 40 ? m[2].replace(/\*\*/g, '').trim() : '', corps = titre ? m[4] : l;
+    const mo = corps.split(/\s*;\s*|(?<=[.!?])\s+(?=[A-ZÀ-Ü«(*])/).map(s => s.trim().replace(/^[-–•]\s*/, '')).filter(s => s.length > 1);
+    return mo.length < 2 ? null : { titre, morceaux: mo.map(s => s.charAt(0).toUpperCase() + s.slice(1)) }; };
+  const drTexteHtml = t => { const gras = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); const out = []; let ul = null, p = [], vu = false;
     const fP = () => { if (p.length) { out.push(`<p>${p.join('<br>')}</p>`); p = []; } }, fU = () => { if (ul) { out.push(`<ul>${ul.join('')}</ul>`); ul = null; } };
     for (const b of String(t || '').split('\n')) { const l = b.trim(); if (!l) { fP(); fU(); continue; }
       const ti = /^#{1,3}\s+(.+)$/.exec(l) || (l.length <= 70 && /[A-ZÀ-Ü]{3}/.test(l) && l === l.toUpperCase() && !/^[-•*]\s/.test(l) ? [l, l] : null);
-      if (ti) { fP(); fU(); out.push(`<h3>${gras(ti[1].replace(/\*\*/g, ''))}</h3>`); continue; }
+      if (ti) { fP(); fU(); vu = true; out.push(`<h3>${gras(ti[1].replace(/\*\*/g, ''))}</h3>`); continue; }
       const pu = /^[-•*]\s+(.+)$/.exec(l); if (pu) { fP(); (ul = ul || []).push(`<li>${gras(pu[1])}</li>`); continue; }
+      const bl = vu ? drEnPuces(l) : null; /* puces d'office, comme chez le client (server/deroules.js enPuces) */
+      if (bl) { fP(); fU(); if (bl.titre) out.push(`<p><b>${gras(bl.titre)} :</b></p>`); out.push(`<ul>${bl.morceaux.map(s => `<li>${gras(s)}</li>`).join('')}</ul>`); continue; }
       fU(); p.push(gras(l)); }
     fP(); fU(); return out.join('').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, '<mark class="dr-var">{{$1}}</mark>').replace(/\[([^\]]+) à compléter\]/g, '<mark class="dr-manque">[$1 à compléter]</mark>').replace(/⟦maps:([^⟧|]+)(?:\|[^⟧]*)?⟧/g, '<b>$1</b> <span class="pill" style="--c:var(--vert)">🗺️ Google Maps</span>').replace(/⟦parking:([^⟧]+)⟧/g, '<span class="pill" style="--c:var(--vert)">🅿️ Parkings à proximité</span>'); };
   const drOnglets = cur => `<div class="row dr-tabs"><a class="btn ${cur === 'm' ? '' : 'ghost'} sm" href="#/deroules">📚 Modèles par lieu</a><a class="btn ${cur === 'e' ? '' : 'ghost'} sm" href="#/deroules/envoyes">📨 Déroulés envoyés</a><a class="btn ${cur === 'n' ? '' : 'ghost'} sm" href="#/deroules/envoyer">✉️ Envoyer un déroulé</a></div>`;
@@ -354,7 +360,7 @@
     const E = DR.d.envois, couleur = { envoye: 'var(--or)', vu: '#0b79a8', accepte: 'var(--vert-ok)', annule: 'var(--gris)' };
     return page('📋 Déroulés clients', '', `${drOnglets('e')}${E.length ? `<div class="table"><table><thead><tr><th>Client</th><th>Lieu</th><th>Événement</th><th>État</th><th>Envoyé</th><th></th></tr></thead><tbody>
       ${E.map(e => `<tr><td><b>${esc(e.nomClient || '—')}</b>${e.devisNumero ? `<br><a class="sm" href="#/devis/${esc(e.devisId)}">Devis ${esc(e.devisNumero)}</a>` : ''}</td><td>${esc(e.lieu || '—')}</td><td class="nw">${e.date ? dateFr(e.date) : '—'}${e.cautionCents ? `<br><small class="muted">caution ${euros(e.cautionCents)}</small>` : ''}</td>
-        <td><span class="pill" style="--c:${couleur[e.statut] || 'var(--gris)'}">${esc(DR.d.statuts[e.statut] || e.statut)}</span>${e.reponse ? `<br><small>par ${esc(e.reponse.nom)} le ${dateH(e.accepteLe)}</small>` : ''}${e.rappelLe ? '<br><small class="muted">🔔 rappel envoyé le ' + dateH(e.rappelLe) + '</small>' : ''}${e.reponse?.commentaire ? `<br><small>💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}</td>
+        <td><span class="pill" style="--c:${couleur[e.statut] || 'var(--gris)'}">${esc(DR.d.statuts[e.statut] || e.statut)}</span>${e.reponse ? `<br><small>par ${esc(e.reponse.nom)} le ${dateH(e.accepteLe)}</small>${e.reponse.commentaire ? `<br><small class="dr-com">💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}` : ''}${e.rappelLe ? '<br><small class="muted">🔔 rappel envoyé le ' + dateH(e.rappelLe) + '</small>' : ''}${e.reponse?.commentaire ? `<br><small>💬 « ${esc(e.reponse.commentaire)} »</small>` : ''}</td>
         <td class="nw sm">${dateH(e.createdAt)}<br><small class="muted">par ${esc(e.par || '—')}</small></td>
         <td class="nw"><a class="btn ghost sm" href="${esc(e.lien)}" target="_blank" rel="noopener">👁 Voir</a>${e.statut !== 'annule' && !e.reponse ? `<button class="btn ghost sm" type="button" data-drrenv="${esc(e.id)}">↻ Renvoyer</button><button class="btn ghost sm" type="button" data-dran="${esc(e.id)}">Annuler</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vide"><p>Aucun déroulé envoyé pour l’instant.</p><p class="sm">Ouvrez un devis et cliquez sur « 📋 Envoyer le déroulé ».</p></div>'}`);
   }
