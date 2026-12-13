@@ -110,6 +110,9 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
       assert.equal(pn.envoi.devisId, id); assert.equal(pn.source, 'bon'); assert.equal(pn.envoi.nature, 'Mariage'); assert.equal(pn.envoi.date, '2027-01-16'); assert.equal(String(pn.envoi.invites), '80'); assert.match(pn.envoi.regisseur, /Paul MARTIN/);
       const pd = (await call('/api/admin/deroules/preparer?source=devis&numero=' + encodeURIComponent(dv.numero))).j;
       assert.equal(pd.source, 'devis'); assert.equal(pd.envoi.date, '2027-01-15'); assert.equal(String(pd.envoi.invites), '60');
+      const fin = String(dv.numero).match(/(\d+)\D*$/)[1];
+      assert.equal((await call('/api/admin/deroules/preparer?numero=' + fin)).j.envoi.devisId, id, 'derniers chiffres');
+      assert.equal((await call('/api/admin/deroules/preparer?numero=' + String(+fin))).j.envoi.devisId, id, 'sans les zéros');
       assert.equal((await call('/api/admin/deroules/preparer?numero=ZZZ-999999')).status, 404); }
     const r = (await call('/api/admin/deroules/remplir', { method: 'POST', body: p.envoi })).j;
     assert.match(r.texte, /Arrivée à 18 h/); assert.match(r.texte, /1\s500,00\s€/);
