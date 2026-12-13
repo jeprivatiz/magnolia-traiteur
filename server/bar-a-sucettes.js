@@ -22,8 +22,12 @@ const ACHAT_SUPPORT = 5000;          /* TTC */
 const ACHAT_BOITE_50 = 1714.5;       /* TTC : lot de 2 boîtes de 50 à 34,29 € */
 const ACHAT = Math.round(ACHAT_SUPPORT + SUCETTES * ACHAT_BOITE_50 / 50); /* 6680 = 66,80 € TTC */
 
+/* photo envoyée par Jean-Luc le 2026-12-13 (« mets cette photo à la place de celle qui existe ») : remplace la photo Unsplash */
+const PHOTO_MUR = '/site/c/douceurs/bar-a-sucettes-mur.webp';
+const ANCIENNE_PHOTO = 'https://images.unsplash.com/photo-1532117364815-720cd35ff6e3';
+
 const PHOTOS = [
-  { src: 'https://images.unsplash.com/photo-1532117364815-720cd35ff6e3?auto=format&fit=crop&w=1600&q=80', alt: 'Sucettes multicolores alignées en rangées, comme sur un mur à sucettes' },
+  { src: PHOTO_MUR, alt: 'Mur à sucettes « Bar à sucettes » garni de sucettes Chupa Chups multi-parfums' },
   { src: 'https://images.pexels.com/photos/19599854/pexels-photo-19599854.jpeg?auto=compress&cs=tinysrgb&w=1600', alt: 'Sucettes rondes multi-parfums dans leur emballage transparent' },
 ];
 
@@ -107,4 +111,18 @@ async function creerBarSucettes(store) {
   return true;
 }
 
-module.exports = { SLUG_BOITE, ficheBoite, SLUG, NOM, PRIX, ACHAT, SUCETTES, ARTICLE_ID, fiche, article, creerBarSucettes };
+/* Remplace UNE fois la photo principale (Unsplash) par celle de Jean-Luc, en tête de galerie ; les autres photos sont gardées */
+async function photoBarSucettes2(store) {
+  if (await store.get('_migr/barSucettesPhoto2')) return false;
+  const p = await store.get('produits/' + SLUG);
+  let fait = false;
+  if (p) {
+    const autres = (p.photos || []).filter(x => { const src = x?.src || x; return src && src !== PHOTO_MUR && !String(src).startsWith(ANCIENNE_PHOTO); });
+    await store.set('produits/' + SLUG, { ...p, photos: [{ ...PHOTOS[0] }, ...autres], updatedAt: new Date().toISOString() });
+    fait = true;
+  }
+  await store.set('_migr/barSucettesPhoto2', { at: new Date().toISOString(), fait });
+  return fait;
+}
+
+module.exports = { photoBarSucettes2, PHOTO_MUR, SLUG_BOITE, ficheBoite, SLUG, NOM, PRIX, ACHAT, SUCETTES, ARTICLE_ID, fiche, article, creerBarSucettes };

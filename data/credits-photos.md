@@ -106,7 +106,8 @@ Photos affichées depuis les serveurs de Pexels (licence Pexels : usage commerci
 - coffrets/plateau-fromages-aop.webp : photo fournie par Jean-Luc, étiquettes des fromages retirées (retouche), recadrée en 4:3.
 
 ## Bar à sucettes (2026-12-10)
-- Photo principale (sucettes multicolores en rangées) : Unsplash, Shamblen Studios, https://unsplash.com/fr/photos/bouquet-de-sucettes-61rFb1qnu1k (licence Unsplash, usage commercial gratuit).
+- Photo principale depuis le 2026-12-13 : site/c/douceurs/bar-a-sucettes-mur.webp, photo envoyée par Jean-Luc (mur « Bar à sucettes »).
+- Ancienne photo principale (sucettes multicolores en rangées) : Unsplash, Shamblen Studios, https://unsplash.com/fr/photos/bouquet-de-sucettes-61rFb1qnu1k (licence Unsplash, usage commercial gratuit).
 - Sucettes rondes emballées : Pexels 19599854, https://www.pexels.com/fr-fr/photo/colore-sucre-collation-en-cas-19599854/ (licence Pexels).
 - site/stock/sucettes-chupa-chups-the-best-of.webp : photo de la boîte envoyée par Jean-Luc (usage interne : stock et fiche masquée).
 
