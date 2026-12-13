@@ -319,6 +319,7 @@
       <section class="box"><label>Nom du déroulé<input name="titre" value="${esc(m.titre)}" required placeholder="Ex. : Péniche de Bercy"></label>${m.titreOrigine && m.titreOrigine !== m.titre && !/import/i.test(m.titreOrigine) ? `<p class="muted sm">Nom dans Teamleader : ${esc(m.titreOrigine)}</p>` : ''}
         <label class="chk"><input type="checkbox" name="standard"${m.standard ? ' checked' : ''}> ⭐ Modèle standard (quand le lieu n’a pas son propre déroulé)</label>
         <label>📍 Lieu(x) concerné(s) <small>(cochez ; un déroulé peut servir à plusieurs lieux)</small><input type="search" data-drlq placeholder="🔍 Filtrer les lieux"></label>
+        <div class="dr-tout"><button type="button" class="btn ghost sm" data-drtout="1">☑ Tout cocher</button><button type="button" class="btn ghost sm" data-drtout="0">☐ Tout décocher</button><span class="muted sm" data-drnb></span></div>
         <div class="dr-lieux">${lieux.map(l => `<label class="chk" data-drl="${esc(rechNorm(l.nom + ' ' + l.autresNoms))}"><input type="checkbox" name="lieu" value="${esc(l.slug)}"${(m.lieux || []).includes(l.slug) ? ' checked' : ''}> ${esc(l.nom)}${l.statut === 'masque' ? ' <small class="muted">(masqué)</small>' : ''}</label>`).join('')}</div>
         <p class="muted sm">Un lieu n’apparaît pas sous le nom de Teamleader ? Ajoutez ce nom dans « 📥 Autres noms » de la <a href="#/lieux">fiche du lieu</a>.</p>
         <div class="g3"><label>🔐 Caution habituelle (€)<input name="caution" inputmode="decimal" value="${m.cautionCents ? fromCents(m.cautionCents) : ''}" placeholder="Ex. : 1 500"></label><label>🕐 Arrivée habituelle<input name="heureArrivee" type="time" value="${esc(/^\d\d:\d\d$/.test(m.heureArrivee || '') ? m.heureArrivee : '')}"></label><label>🕛 Fin habituelle<input name="heureFin" type="time" value="${esc(/^\d\d:\d\d$/.test(m.heureFin || '') ? m.heureFin : '')}"></label></div></section>
@@ -377,6 +378,10 @@
     if (fm) {
       const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fm.texte.value); };
       fm.texte.addEventListener('input', ap);
+      // Tout cocher / décocher (Jean-Luc 2026-12-13) : les lieux affichés (filtre compris), compteur à jour.
+      const drNb = () => { const n = $$('.dr-lieux input[name=lieu]:checked').length; const el = $('[data-drnb]'); if (el) el.textContent = n ? `${n} lieu${n > 1 ? 'x' : ''} coché${n > 1 ? 's' : ''}` : ''; };
+      drNb(); $('.dr-lieux')?.addEventListener('change', drNb);
+      $$('[data-drtout]').forEach(b => b.onclick = () => { const v = b.dataset.drtout === '1'; $$('[data-drl]').forEach(x => { if (!x.hidden) x.querySelector('input').checked = v; }); drNb(); });
       $('[data-drlq]')?.addEventListener('input', e => { const q = rechNorm(e.target.value); $$('[data-drl]').forEach(x => { x.hidden = q && !x.dataset.drl.includes(q) && !x.querySelector('input').checked; }); });
       $$('[data-drins]').forEach(b => b.addEventListener('click', () => { const t = fm.texte, v = `{{${b.dataset.drins}}}`, s = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, s) + v + t.value.slice(t.selectionEnd ?? s); t.focus(); t.setSelectionRange(s + v.length, s + v.length); ap(); }));
       fm.addEventListener('submit', async e => { e.preventDefault();

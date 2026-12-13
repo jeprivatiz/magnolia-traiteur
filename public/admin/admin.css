@@ -6029,3 +6029,4 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .dr-manque { background: #fdecea; color: #8a1f17; border-radius: 4px; padding: 0 3px; font-weight: 600; }
 .dr-ins { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; }
 .dr-orig { white-space: pre-wrap; background: #f6f1e6; border-radius: 10px; padding: 10px; max-height: 320px; overflow: auto; font-size: .85rem; }
+.dr-tout { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
