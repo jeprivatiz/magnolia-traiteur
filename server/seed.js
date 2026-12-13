@@ -89,7 +89,7 @@ const REGLAGES_DEFAUT = {
     { nom: 'Romain Goujon', role: 'Directeur commercial', photo: '/site/equipe/romain-goujon.webp', citation: '« Merci Romain de m’avoir guidée dans l’organisation de la soirée d’anniversaire de mes 50 ans, avec 75 invités on a besoin des conseils d’un vrai professionnel ! »', auteur: 'Marie Line Ricard, septembre 2025' },
     { nom: 'Hermine', role: 'Responsable opérationnelle', photo: '/site/equipe/hermine-nb.webp', citation: '« Le jour J, Hermine et son équipe ont été aux petits soins : du buffet aux boissons, en passant par le personnel et l’animation musicale, tout était impeccable. »', auteur: 'Julie Triolet-Bigueur, juin 2025' },
     { nom: 'Stéphanie de Campos', role: 'Directrice administrative', photo: '/site/equipe/stephanie-de-campos.webp', citation: '« Devis, contrats, factures et paiements : je veille à ce que tout soit clair et en ordre, pour que vous n’ayez à penser qu’à votre événement. »', auteur: '' },
-    { nom: 'Liam Bernard', role: 'Président', photo: '/site/equipe/liam-bernard-2.webp', citation: '« Chaque événement que nous préparons doit être une réussite dont nos clients et leurs invités parleront longtemps. C’est l’exigence que je donne à toute l’équipe. »', auteur: '' },
+    { nom: 'Liam Bernard', role: 'Président', photo: '/site/equipe/liam-bernard-3.webp', citation: '« Chaque événement que nous préparons doit être une réussite dont nos clients et leurs invités parleront longtemps. C’est l’exigence que je donne à toute l’équipe. »', auteur: '' },
   ],
   alertes: { emails: 'infos@magnoliatraiteur.fr', sms: '' },
 };
@@ -785,6 +785,13 @@ async function initSousRubriques(store, { log = console } = {}) {
   if (RLiamPh && !RLiamPh.photoLiam2) {
     const equipe = (RLiamPh.equipe || []).map(e => /^liam bernard$/i.test((e.nom || '').trim()) ? { ...e, photo: '/site/equipe/liam-bernard-2.webp' } : e);
     await store.set('site/reglages', { ...RLiamPh, equipe, photoLiam2: true });
+  }
+
+  /* Nouvelle photo de Liam Bernard envoyée par Jean-Luc le 2026-12-13 (La maison : vos interlocuteurs). Une fois. */
+  const RLiamPh3 = await store.get('site/reglages');
+  if (RLiamPh3 && !RLiamPh3.photoLiam3) {
+    const equipe = (RLiamPh3.equipe || []).map(e => /^liam bernard$/i.test((e.nom || '').trim()) ? { ...e, photo: '/site/equipe/liam-bernard-3.webp' } : e);
+    await store.set('site/reglages', { ...RLiamPh3, equipe, photoLiam3: true });
   }
 
   /* « Buffet libanais · 8 mezzés » devient « Buffet libanais » (Jean-Luc, 2026-11-22). Une fois. */
