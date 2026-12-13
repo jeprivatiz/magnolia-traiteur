@@ -119,7 +119,7 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.equal((await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: 'Arrivée à [Heure d’arrivée à compléter]' } })).status, 400, 'variable vide refusée');
     /* aperçu « comme le client » : e-mail + page + SMS, même sans e-mail ni portable, rien n'est créé */
     { const nb = (await call('/api/admin/deroules')).j.envois.length; const av = (await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, email: '', tel: '', texte: r.texte + '\n((PARKINGS))', adresse: '48 quai Gorse, Boulogne', apercu: true, forcer: true } })).j;
-      assert.match(av.email, /Lire et accept/); assert.match(av.html, /Parkings à proximité/); assert.match(av.sms, /deroule\/apercu/); assert.deepEqual(av.manque, []);
+      assert.match(av.email, /Lire et accept/); assert.match(av.html, /Parkings à proximité/); assert.match(av.sms, /deroule\/apercu/); assert.doesNotMatch(av.html, /\/acces\/apercu/, 'pas de lien invités dans l’aperçu'); assert.match(av.html, /une fois le déroulé envoyé/); assert.deepEqual(av.manque, []);
       assert.equal((await call('/api/admin/deroules')).j.envois.length, nb, 'aperçu : rien enregistré'); }
     /* 💾 brouillon : sauvegardé, retrouvé, mis à jour, effacé à l'envoi (Jean-Luc, 2026-12-13) */
     const brA = (await call('/api/admin/deroules/brouillons', { method: 'POST', body: { ...p.envoi, texte: r.texte, nature: 'Mariage' } })).j; assert.ok(brA.id);
@@ -136,7 +136,9 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.match(pg, /Déroulé de votre événement/); assert.match(pg, /Arrivée à 18 h/); assert.match(pg, /J’accepte le déroulé/);
     const sig = 'data:image/png;base64,' + 'A'.repeat(2000);
     assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { nom: 'Sophie', signature: sig }, sans: true })).status, 400);
-    assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { accepte: true, nom: 'sophie durand', signature: sig, commentaire: 'Parfait' }, sans: true })).status, 200);
+    assert.doesNotMatch(pg, /id="pad"|Signez/, 'plus de signature au doigt'); assert.match(pg, /name="prenom"/); assert.match(pg, /name="nomFamille"/);
+    assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { accepte: true, prenom: 'Sophie', nomFamille: '' }, sans: true })).status, 400, 'nom obligatoire');
+    assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { accepte: true, prenom: 'sophie', nomFamille: 'durand', commentaire: 'Parfait' }, sans: true })).status, 200);
     assert.equal((await call('/api/deroule/' + tok, { method: 'POST', body: { accepte: true, nom: 'x', signature: sig }, sans: true })).status, 409);
     const e2 = (await call('/api/admin/deroules')).j.envois[0];
     assert.equal(e2.statut, 'accepte'); assert.equal(e2.reponse.nom, 'Sophie DURAND'); assert.equal(e2.reponse.signature, undefined);
@@ -146,6 +148,12 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     const ann = (await call(`/api/admin/deroules/import/${imp.lot}/annuler`, { method: 'POST' })).j;
     assert.equal(ann.effaces, 2, 'le modèle retouché est gardé');
   } finally { srv.close(); }
+});
+
+test('paragraphes en bloc → puces d’office sous une rubrique (Jean-Luc, 2026-12-13)', () => {
+  const DR = require('../server/deroules');
+  const h = DR.texteHtml('Bonjour Paul, merci pour votre confiance. Voici le déroulé de votre soirée à la péniche.\n## Le régisseur\nLe régisseur : il accueille les invités à 19 h. Il vérifie la liste des invités ; il fait respecter les horaires.\n## Arrivée\nArrivée à 18 h.');
+  assert.match(h, /<p>Bonjour Paul/, 'introduction gardée en paragraphe'); assert.match(h, /<b>Le régisseur :<\/b>/); assert.match(h, /<li>Il accueille les invités à 19 h\.<\/li><li>Il vérifie la liste des invités<\/li><li>Il fait respecter les horaires\.<\/li>/); assert.match(h, /<p>Arrivée à 18 h\.<\/p>/);
 });
 
 test('le modèle standard ne garde jamais de lieu (Jean-Luc, 2026-12-13)', () => {
