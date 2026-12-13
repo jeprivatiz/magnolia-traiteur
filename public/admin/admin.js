@@ -324,9 +324,10 @@
         <div class="g3"><label>🔐 Caution habituelle (€)<input name="caution" inputmode="decimal" value="${m.cautionCents ? fromCents(m.cautionCents) : ''}" placeholder="Ex. : 1 500"></label><label>🕐 Arrivée habituelle<input name="heureArrivee" type="time" value="${esc(/^\d\d:\d\d$/.test(m.heureArrivee || '') ? m.heureArrivee : '')}"></label><label>🕛 Fin habituelle<input name="heureFin" type="time" value="${esc(/^\d\d:\d\d$/.test(m.heureFin || '') ? m.heureFin : '')}"></label></div></section>
       <section class="box"><h2>Aperçu (ce que voit le client)</h2><div class="dr-ap" id="dr-ap">${drTexteHtml(m.texte)}</div></section></div>
       <section class="box"><div class="bh"><h2>Texte du déroulé</h2>${m.id && DR.d.ia ? '<button class="btn ghost sm aq-btn" type="button" data-dria>✨ Remettre au même format avec l’IA</button>' : ''}</div>
-        <p class="muted sm">« ## Titre » = rubrique, « - » = puce, **texte** = gras. Cliquez pour insérer, ils se remplacent tout seuls à l’envoi : ${DR.d.champs.map(([k, l]) => `<button type="button" class="lnk dr-ins" data-drins="${k}" title="{{${k}}}">${esc(l)}</button>`).join(' · ')}. Vous pouvez aussi taper ((NATURE_EVENEMENT)) entre doubles parenthèses.</p>
+        <p class="muted sm">« ## Titre » = rubrique, « - » = puce, **texte** = gras. Cliquez pour insérer, ils se remplacent tout seuls à l’envoi : ${DR.d.champs.map(([k, l]) => `<button type="button" class="lnk dr-ins" data-drins="${k}" title="{{${k}}}">${esc(l)}</button>`).join(' · ')}. Vous pouvez aussi les taper entre doubles parenthèses : ((NATURE_EVENEMENT)), ((DATE_PRESTATION)), ((NOMBRE_PERSONNES)), ((HEURE_ARRIVEE)), ((HEURE_FIN)), ((CAUTION)).</p>
         <textarea name="texte" rows="22" class="dr-tx">${esc(m.texte)}</textarea>
         ${m.texteOrigine && m.texteOrigine !== m.texte ? `<details class="sm"><summary>Voir le texte d’origine (${esc(m.source || 'import')})</summary><pre class="dr-orig">${esc(m.texteOrigine)}</pre></details>` : ''}</section>
+      <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; vous relisez avant d’enregistrer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
       <div class="actions sticky"><button class="btn" type="submit">Enregistrer</button>${m.id ? `<a class="btn ghost" href="#/deroules/envoyer?modele=${esc(m.id)}">✉️ Envoyer à un client</a><button class="btn ghost dv-del" type="button" data-drdel>🗑 Effacer</button>` : ''}<span class="muted sm" id="dr-msg"></span></div></form>`);
   }
   function drEnvoyes() {
@@ -351,6 +352,7 @@
         <div class="row"><label class="chk"><input type="checkbox" name="canalEmail" checked> E-mail</label><label class="chk"><input type="checkbox" name="canalSms" checked> SMS avec le lien</label></div></section></div>
       <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
         <div class="cols"><textarea name="texte" rows="22" class="dr-tx"></textarea><div class="dr-ap" id="dr-ap"></div></div></section>
+      <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; seulement pour ce client, le modèle ne change pas, et vous relisez avant d’envoyer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
       <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn ghost" type="button" data-drap>👁 Voir comme le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
   }
   const drForm = f => { const o = Object.fromEntries(new FormData(f)); o.canalEmail = !!f.canalEmail?.checked; o.canalSms = !!f.canalSms?.checked; return { ...(DR.prep?.envoi || {}), ...o, modeleTitre: f.modeleId?.selectedOptions[0]?.textContent || '' }; };
@@ -385,6 +387,15 @@
         catch (x) { toast(x.message, true); $('#dr-msg').textContent = ''; } e.target.disabled = false; });
       $('[data-drdel]')?.addEventListener('click', async () => { if (!(await confirmer('<h2>Effacer ce déroulé ?</h2><p>Les déroulés déjà envoyés aux clients ne changent pas.</p>', '🗑 Effacer'))) return; try { await api(`${A}/deroules/${encodeURIComponent(sub)}`, { method: 'DELETE' }); toast('Déroulé effacé.'); location.hash = '#/deroules'; } catch (x) { toast(x.message, true); } });
     }
+    /* ✨ ajout par l'IA (modèle et envoi) */
+    $('[data-drajb]')?.addEventListener('click', async e => {
+      const f = $('#drm') || $('#dre'), aj = $('[data-drajt]'), msg = $('[data-drajm]');
+      if (!aj.value.trim()) { aj.focus(); return toast('Écrivez d’abord ce que vous voulez ajouter.', true); }
+      e.target.disabled = true; msg.textContent = '✨ L’IA ajoute vos éléments (20 à 30 secondes)…';
+      try { const r = await api(A + '/deroules/ia-ajout', { method: 'POST', body: { texte: f.texte.value, ajout: aj.value } }); f.texte.value = r.texte; f.texte.dispatchEvent(new Event('input')); aj.value = ''; msg.textContent = '✓ ' + (r.resume || 'Ajouté.') + ' Relisez le texte, puis ' + (f.id === 'drm' ? 'Enregistrer.' : 'Envoyer.'); f.texte.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      catch (x) { toast(x.message, true); msg.textContent = ''; }
+      e.target.disabled = false;
+    });
     /* envoyés */
     $$('[data-drrenv]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.drrenv)}/renvoyer`, { method: 'POST', body: {} }); toast('Déroulé renvoyé.'); } catch (x) { toast(x.message, true); } b.disabled = false; }));
     $$('[data-dran]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<h2>Annuler ce déroulé ?</h2><p>Son lien affichera « déroulé annulé ».</p>', 'Annuler le déroulé'))) return; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.dran)}`, { method: 'DELETE' }); render(); } catch (x) { toast(x.message, true); } }));
