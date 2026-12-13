@@ -9,7 +9,7 @@ const { avecPortion } = require('./util');
 const LIVR = require('../public/js/livraison-paliers');
 
 /* client Anthropic : clé ANTHROPIC_API_KEY (variable Railway). opts.ask permet aux tests de simuler l'IA. */
-function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
+function createIa({ env = process.env, ask, chat, log = console, conso, sante } = {}) {
   /* compteur des dépenses (server/ia-conso.js) : chaque réponse de l'IA y est notée */
   const noter = (r, quoi) => { try { if (r?.usage) conso?.noter(r.model || env.AI_MODEL || 'claude-opus-5-5', r.usage, quoi); } catch { /* */ } };
   const actif = !!(ask || chat || env.ANTHROPIC_API_KEY);
@@ -68,7 +68,8 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
     });
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted', texte: 'La clé ANTHROPIC_API_KEY n’est pas dans Railway.' });
     const Anthropic = require('@anthropic-ai/sdk');
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
+    /* fiabilité (2026-12-13, toute l'équipe sur Barbara) : un appel ne traîne jamais plus de 60 s, un seul nouvel essai automatique */
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: +env.BARBARA_IA_DELAI_MS || 60000, maxRetries: 1, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
     const lancer = params => {
       const s = client.messages.stream(params);
       if (surTexte) s.on('text', d => { try { surTexte(d); } catch { /* l'écran a pu fermer */ } });
@@ -87,14 +88,29 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
           return lancer(base);
         }
       };
+      const sonnet = () => lancer({ model: env.BARBARA_MODEL || 'claude-sonnet-5-5', max_tokens: Math.max(maxTokens * 2, 8000), thinking: { type: 'between_tools' }, output_config: { effort }, system: sys, messages: msgs, tools: outils });
       if (rapide) {
-        try { r = await lancer({ model: env.BARBARA_MODEL || 'claude-sonnet-5-5', max_tokens: Math.max(maxTokens * 2, 8000), thinking: { type: 'between_tools' }, output_config: { effort }, system: sys, messages: msgs, tools: outils }); }
+        try { r = await sonnet(); }
         catch (e) { if (e.status !== 400 && e.status !== 404) throw e; log.error?.('[ia] mode rapide refusé, modèle normal :', e.message); r = await normal(); }
-      } else r = await normal();
+      } else {
+        try { r = await normal(); }
+        catch (e) {
+          /* Opus surchargé, limite atteinte, délai dépassé ou coupure : la même question part sur Sonnet, sans rien dire à l'équipe */
+          const passager = e.status === 429 || e.status === 529 || e.status >= 500 || !e.status;
+          if (!passager || /credit balance|billing/i.test(String(e?.error?.error?.message || e?.message || ''))) throw e;
+          log.error?.('[ia] Opus indisponible (' + (e.status || e.name) + '), repli sur Sonnet :', e.message);
+          sante?.signaler('ia-lente', { niveau: 'attention', texte: 'L’IA principale de Barbara (Opus) a été indisponible ou trop lente (' + (e.status || 'délai') + ') : réponse donnée par Sonnet.', conseil: 'Rien à faire si c’est rare. Si cela revient souvent, voir la page status.anthropic.com.' });
+          r = await sonnet();
+        }
+      }
     } catch (e) {
       log.error?.('[ia]', e.status || '', e.message);
-      throw erreurIa(e);
+      const err = erreurIa(e);
+      if (err.code === 'credits') sante?.signaler('ia-credits', { texte: 'Les crédits Anthropic sont épuisés : Barbara et toute l’IA du site ne répondent plus.', conseil: 'Recharger sur console.anthropic.com › Billing (et activer la recharge automatique).' });
+      else if (err.code === 'cle') sante?.signaler('ia-cle', { texte: 'La clé Anthropic est refusée : Barbara ne répond plus.', conseil: 'Créer une nouvelle clé sur console.anthropic.com et la mettre dans Railway (ANTHROPIC_API_KEY).' });
+      throw err;
     }
+    sante?.effacer('ia-credits'); sante?.effacer('ia-cle');
     noter(r, { usage });
     if (r.stop_reason === 'refusal') throw Object.assign(new Error('refus'), { code: 'refused', texte: 'L’IA a refusé cette demande.' });
     return r;

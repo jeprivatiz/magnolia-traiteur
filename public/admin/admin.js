@@ -758,9 +758,26 @@
       if (location.hash.startsWith('#/depenses-ia')) { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d, dernier); depensesIa.after(); } }
     };
   }
-  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms, IAC.av] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: false })), api(A + '/barbara/sortie-sms').catch(() => ({})), api(A + '/barbara-avatar').catch(() => null)]); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
+  async function depensesIa() { [IAC.d, IAC.acces, IAC.vite, IAC.sms, IAC.av] = await Promise.all([api(A + '/ia-conso'), api(A + '/barbara-acces').catch(() => []), api(A + '/barbara/vitesse').catch(() => ({ rapide: false })), api(A + '/barbara/sortie-sms').catch(() => ({})), api(A + '/barbara-avatar').catch(() => null)]); IAC.sante = await api(A + '/barbara/sante').catch(() => null); iaBadge(IAC.d); return depensesIaHtml(IAC.d); }
   /* Barbara en vidéo : visage réaliste Simli + voix ElevenLabs (Jean-Luc, 2026-12-12, server/avatar.js). Les clés se mettent dans Railway, jamais ici. */
   const AV_ID_FORM = `<form data-av-id style="margin-top:.5em"><label class="sm">Ou collez le <b>Voice ID</b> d’une voix (ElevenLabs › Voices › My Voices › ⋯ › Copy voice ID) : <input name="id" placeholder="ex. 21m00Tcm4TlvDq8ikWAM" style="width:16em;border:1.5px solid #b9a77f;border-radius:8px;padding:.35em .6em;background:#fffdf7" autocomplete="off"></label> <button class="btn sm">Prendre cette voix</button></form>`;
+  /* 🩺 Santé de Barbara (2026-12-13, toute l'équipe l'utilise) : ce qui va, ce qui coince, crédits Simli / ElevenLabs.
+     Les replis sont automatiques et silencieux pour l'équipe ; seul le propriétaire voit ce cadre (et reçoit un e-mail par souci). */
+  function santeHtml() {
+    const S = IAC.sante; if (!S) return '';
+    const L = Object.entries(S.soucis || {}).sort((a, b) => (a[1].niveau === 'alerte' ? 0 : 1) - (b[1].niveau === 'alerte' ? 0 : 1));
+    const quand = x => x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+    const av = S.avatar || {}, el = S.eleven;
+    const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
+    return `<section class="box iac-sante"><h2>🩺 Santé de Barbara</h2>
+      ${L.length ? `<ul class="iac-soucis">${L.map(([, x]) => `<li class="${x.niveau === 'alerte' ? 'err' : ''}">${x.niveau === 'alerte' ? '🔴' : '🟠'} <b>${esc(x.texte)}</b>${x.conseil ? `<br><span class="sm">À faire : ${esc(x.conseil)}</span>` : ''}<br><small class="muted">Depuis le ${esc(quand(x.depuis))}, vu la dernière fois le ${esc(quand(x.at))}</small></li>`).join('')}</ul>` : '<p>🟢 Tout va bien : aucun souci en cours.</p>'}
+      <p class="muted sm">Si un service lâche, Barbara continue toute seule : autre modèle d’IA si Opus est surchargé, voix Google si ElevenLabs ne répond pas, visage animé gratuit si la vidéo ne démarre pas. L’équipe ne voit aucun message ; vous recevez un e-mail (au plus un toutes les 12 h par souci).</p>
+      <p><b>Voix ElevenLabs :</b> ${el ? `${nbFr(el.utilises)} caractères utilisés sur ${nbFr(el.limite)} ce mois-ci (${pc(el.utilises, el.limite)} %)${el.offre ? ', offre ' + esc(el.offre) : ''}${el.renouvele ? ', renouvelés le ' + esc(new Date(el.renouvele).toLocaleDateString('fr-FR')) : ''}. À 97 %, Barbara passe toute seule à la voix Google.` : 'compteur non disponible.'}</p>
+      ${av.simli ? `<p><b>Vidéo Simli :</b> ${String(av.simliMinutes || 0).replace('.', ',')} minutes utilisées sur ${nbFr(av.simliQuota || 200)} (${pc(av.simliMinutes || 0, av.simliQuota || 200)} %, compté par le site depuis la dernière remise à zéro${av.simliEpuise ? ' : <b>vidéo coupée</b>, visage animé gratuit à la place' : ''}).
+        ${av.simliErreur ? `<br><span class="sm">Dernière panne vue : ${esc(av.simliErreur)} (${esc(quand(av.simliErreurAt))})</span>` : ''}</p>
+        <form data-av-quota class="sm">Minutes de votre offre Simli : <input name="q" inputmode="numeric" value="${esc(av.simliQuota || 200)}" style="width:6em"> <button class="btn sm">Enregistrer</button> <button type="button" class="btn sm ghost" data-av-zero>Remettre le compteur à zéro (après un achat)</button></form>` : ''}
+      <p class="muted sm"><b>IA (Anthropic) :</b> le solde ne se lit pas depuis le site. Pour ne jamais tomber à court, activez la recharge automatique sur console.anthropic.com › Billing. Si les crédits sont épuisés, vous recevez un e-mail tout de suite.</p></section>`;
+  }
   function avatarHtml() {
     const v = IAC.av; if (!v) return '';
     const ok = '✅', non = '❌';
@@ -808,10 +825,13 @@
         <p>Modèle utilisé : <b>${esc(d.modele)}</b> · prix Anthropic : <b>${String(d.prix.in).replace('.', ',')} $</b> le million de jetons lus, <b>${String(d.prix.out).replace('.', ',')} $</b> le million de jetons écrits. Le compteur refait le calcul à chaque réponse avec les vrais nombres de jetons renvoyés par Anthropic.</p>
         <p class="muted sm">Ordre d’idée : une question à Barbara ≈ 2 à 5 centimes ; un devis préparé par l’IA ≈ 5 à 15 centimes ; une facture photographiée ≈ 10 centimes. La voix (Google) n’est pas comptée ici.</p>
         <p class="muted sm">${d.depuis ? 'Comptage commencé le ' + esc(new Date(d.depuis + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })) + '. ' : ''}La facture exacte reste sur console.anthropic.com › Billing (en dollars).</p>
-        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>${acces}${avatarHtml()}`);
+        <form class="iac-taux" data-iac-taux><label>1 dollar = <input name="taux" inputmode="decimal" value="${String(t).replace('.', ',')}" style="width:5.5em"> €</label> <button class="btn sm">Enregistrer</button></form></section>${santeHtml()}${acces}${avatarHtml()}`);
   }
   depensesIa.after = () => {
     const avRedessine = () => { const c = $('.content'); if (c) { c.innerHTML = depensesIaHtml(IAC.d); depensesIa.after(); } };
+    const santeMaj = async corps => { try { await api(A + '/barbara-avatar', { method: 'POST', body: corps }); IAC.sante = await api(A + '/barbara/sante'); toast('Enregistré.'); } catch (err) { toast(err.message, true); } avRedessine(); };
+    $('[data-av-quota]')?.addEventListener('submit', e => { e.preventDefault(); santeMaj({ simliQuota: +e.target.q.value }); });
+    $('[data-av-zero]')?.addEventListener('click', () => { if (confirm('Remettre à zéro le compteur des minutes Simli ?')) santeMaj({ simliZero: true }); });
     $('[data-av-visage]')?.addEventListener('click', async e => { e.target.disabled = true; e.target.textContent = 'Envoi de la photo à Simli…'; try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar/visage', { method: 'POST' })) }; toast('Photo envoyée : Simli fabrique le visage.'); } catch (err) { toast(err.message, true); } try { IAC.av = await api(A + '/barbara-avatar'); } catch { /* */ } avRedessine(); });
     $('[data-av-maj]')?.addEventListener('click', async () => { try { IAC.av = await api(A + '/barbara-avatar'); } catch (err) { toast(err.message, true); } avRedessine(); });
     $('[data-av-actif]')?.addEventListener('change', async e => { try { IAC.av = { ...IAC.av, ...(await api(A + '/barbara-avatar', { method: 'POST', body: { actif: e.target.checked } })) }; toast(e.target.checked ? 'Barbara en vidéo.' : 'Vidéo éteinte : visage animé habituel.'); } catch (err) { toast(err.message, true); } avRedessine(); });
@@ -5693,14 +5713,22 @@
         }
         if (!ce) inserer(el, avant, apres, (ok + tmp).trim());
       };
-      rec.onerror = ev => dire(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le dans le navigateur, puis réessayez.' : ev.error === 'no-speech' ? 'Je n’ai rien entendu : réessayez en parlant près du micro.' : 'La dictée s’est arrêtée. Réessayez.', true);
+      /* micro occupé (Barbara qui guettait « stop ») ou coupure du service : une relance automatique et silencieuse (Jean-Luc 2026-12-13) */
+      let relancer = false;
+      rec.onerror = ev => {
+        if (!entendu && !demarrer.relance && ['aborted', 'audio-capture', 'network'].includes(ev.error)) { relancer = true; return; }
+        dire(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Le micro est bloqué : autorisez-le dans le navigateur, puis réessayez.' : ev.error === 'no-speech' ? 'Je n’ai rien entendu : réessayez en parlant près du micro.' : ev.error === 'audio-capture' ? 'Le micro est pris par une autre fenêtre ou application : fermez-la, puis réessayez.' : 'La dictée s’est arrêtée. Rechargez la page si cela recommence.', true);
+      };
       rec.onend = () => {
         clearTimeout(veille); rec = null; bt.classList.remove('on'); bt.textContent = '🎤';
+        if (relancer) { demarrer.relance = true; setTimeout(demarrer, 400); return; }
+        demarrer.relance = false;
         if (!entendu && !bulle.classList.contains('err')) dire(AIDE_CLAVIER, true); else if (!bulle.classList.contains('err')) dire('');
         /* Gestion des stocks : la phrase dictée part directement à l'IA (« ✅ Valider et contrôler ») */
         if (entendu && el.matches?.('[data-stk-phrase]') && el.value.trim()) $('[data-stk-comprendre]')?.click();
       };
       try { if (speechSynthesis?.speaking) speechSynthesis.cancel(); } catch { /* */ }
+      try { window.MGBarbaraMicro?.liberer(); } catch { /* */ }
       try { rec.start(); bt.classList.add('on'); bt.textContent = '■'; dire('🔴 Je vous écoute… touchez ■ pour arrêter.'); } catch { clearTimeout(veille); rec = null; dire('Impossible de démarrer la dictée ici.', true); }
     };
     /* le bouton ne prend pas le focus : la case reste active et le curseur ne bouge pas */

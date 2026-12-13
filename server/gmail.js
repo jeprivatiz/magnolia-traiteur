@@ -87,7 +87,7 @@ function lireMessage(m, moi = '') {
   return {
     id: str(m.id, 40), threadId: str(m.threadId, 40), at, de, a: adresses(entete(m, 'To')).map(x => x.email), cc: adresses(entete(m, 'Cc')).map(x => x.email),
     replyTo: adresse(entete(m, 'Reply-To')).email || '', sujet: str(decodeMot(entete(m, 'Subject')), 300) || '(sans objet)',
-    messageId: str(entete(m, 'Message-ID') || entete(m, 'Message-Id'), 300), references: str(entete(m, 'References'), 2000),
+    messageId: str(entete(m, 'Message-ID') || entete(m, 'Message-Id'), 300), references: str(entete(m, 'References'), 2000), inReplyTo: str(entete(m, 'In-Reply-To'), 300),
     extrait: str(m.snippet ? BM.htmlVersTexte(m.snippet) : '', 300), texte: str(sansCitation(complet) || complet, 6000),
     /* transfert automatique d'une autre boîte (Gmail ajoute X-Forwarded-For / X-Forwarded-To) */
     transfere: !!(entete(m, 'X-Forwarded-For') || entete(m, 'X-Forwarded-To') || entete(m, 'Resent-From')),
@@ -124,7 +124,7 @@ function estCopie(m, moi, equipe) {
   return '';
 }
 
-function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, cat, signature } = {}) {
+function createGmail({ store, env = process.env, ia, site = '', log = console, fetchFn, depuisMail, connuDe, cat, signature } = {}) {
   const f = fetchFn || ((...x) => fetch(...x));
   const id = () => env.GOOGLE_CLIENT_ID || '', secret = () => env.GOOGLE_CLIENT_SECRET || '';
   const configure = () => !!(id() && secret());
@@ -187,17 +187,38 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     return n;
   }
   /* ---------- l'IA lit un e-mail (mêmes catégories que la Boîte mail partagée) ---------- */
-  async function analyser(m) {
+  /* correspondant connu = collègue, client du CRM, ou quelqu'un à qui on a déjà écrit (Jean-Luc 2026-12-13 : la réponse de
+     Grégoire, freelance Google Ads, rangée en pub). Résultat gardé 1 h par adresse. */
+  const connusCache = new Map();
+  async function estConnu(uid, email) {
+    email = lower(email); if (!isEmail(email) || BM.noReply(email)) return '';
+    const k = uid + '|' + email, c = connusCache.get(k);
+    if (c && Date.now() - c.at < 3600e3) return c.v;
+    let v = '';
+    try {
+      const eq = await equipeDe(uid);
+      if (eq.noms[email] || eq.toutes.includes(email)) v = 'collègue de l’équipe';
+      if (!v && connuDe) { const cl = await connuDe(email); if (cl) v = 'client ou contact du CRM'; }
+      if (!v) { const r = await gapi(uid, '/messages?maxResults=1&q=' + encodeURIComponent('in:sent to:' + email)); if (r.messages?.length) v = 'personne à qui nous avons déjà écrit'; }
+    } catch (e) { log.warn?.('[gmail] connu', e.message); }
+    connusCache.set(k, { at: Date.now(), v });
+    return v;
+  }
+  async function analyser(m, uid) {
     if (m.moi) return { categorie: 'interne', resume: '', aRepondre: false };
     if (m.auto) return { categorie: 'notification', resume: '', aRepondre: false };
-    if (BM.noReply(m.de.email) || m.liste) return { categorie: m.liste ? 'prospection' : 'notification', resume: m.extrait.slice(0, 160), aRepondre: false, sansIa: true };
+    const reponse = BM.estReponse({ sujet: m.sujet, references: m.references, inReplyTo: m.inReplyTo });
+    const connu = uid ? await estConnu(uid, m.de?.email) : '';
+    if (BM.noReply(m.de.email) || (m.liste && !reponse && !connu)) return { categorie: m.liste ? 'prospection' : 'notification', resume: m.extrait.slice(0, 160), aRepondre: false, sansIa: true };
     if (!ia?.actif) return { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: true, sansIa: true };
     const C = cat ? await cat.get() : { reglages: {}, lieux: [] }, R = C.reglages || {};
-    const prompt = BM.promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.texte, portail: BM.portailDe({ de: m.de, sujet: m.sujet, texte: m.texte }), evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10) });
+    const prompt = BM.promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.texte, portail: BM.portailDe({ de: m.de, sujet: m.sujet, texte: m.texte }), evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), connu: connu || (reponse ? 'réponse à un échange en cours' : '') });
     const lire = async modele => BM.nettoyerAnalyse(JSON.parse(String(await ia.demander(prompt, { effort: 'low', maxTokens: 2000, usage: 'gmail', auto: true, modele })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
-    try { return await lire(env.GMAIL_MODEL || 'claude-haiku-5-5'); }
+    const garde = an => BM.proteger(an, { reponse, connu: !!connu });
+    /* tri par Sonnet (Haiku se trompait trop sur les vrais correspondants) */
+    try { return garde(await lire(env.GMAIL_MODEL || 'claude-sonnet-5-5')); }
     catch (e) {
-      try { return await lire(undefined); } catch (e2) { log.warn?.('[gmail] analyse', e2.message); return { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: true, erreur: e2.texte || e2.message }; }
+      try { return garde(await lire(undefined)); } catch (e2) { log.warn?.('[gmail] analyse', e2.message); return { categorie: 'autre', resume: m.extrait.slice(0, 160), aRepondre: true, erreur: e2.texte || e2.message }; }
     }
   }
 
@@ -235,7 +256,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     for (const id of aLire) {
       if (ia_n >= MAX_IA_TOUR) break;
       const m = (await lireBoite(uid)).messages.find(y => y.id === id); if (!m) continue;
-      const an = await analyser(m);
+      const an = await analyser(m, uid);
       if (!an.sansIa && !['interne', 'notification'].includes(an.categorie)) ia_n++;
       const b = await lireBoite(uid), y = b.messages.find(z => z.id === id);
       if (y) { y.analyse = an; await ecrireBoite(uid, b); }
@@ -413,7 +434,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
       if (m.demandeId) return res.json({ deja: true, demandeId: m.demandeId, devisId: m.devisId || '', clientId: m.clientId || '' });
       if (!depuisMail) return res.status(400).json({ error: 'Indisponible.' });
       let an = m.analyse;
-      if (!an || an.sansIa || an.plusTard || an.categorie !== 'devis') { an = await analyser({ ...m, liste: false }); m.analyse = { ...an, categorie: 'devis' }; }
+      if (!an || an.sansIa || an.plusTard || an.categorie !== 'devis') { an = await analyser({ ...m, liste: false }, req.ctx.uid); m.analyse = { ...an, categorie: 'devis' }; }
       const r = await depuisMail({ msg: m, an: m.analyse, ctx: req.ctx });
       Object.assign(m, { demandeId: r.demandeId || '', devisId: r.devisId || '', clientId: r.clientId || '' });
       await ecrireBoite(req.ctx.uid, b);
@@ -451,7 +472,7 @@ function createGmail({ store, env = process.env, ia, site = '', log = console, f
     }));
   }
 
-  return { routes, bilanCopies, tour, synchroniser, etat, resume, filtrer, lireBoite, repondre, configure, retourUrl, CATEGORIES, vueMsg };
+  return { routes, analyser, bilanCopies, tour, synchroniser, etat, resume, filtrer, lireBoite, repondre, configure, retourUrl, CATEGORIES, vueMsg };
 }
 
 module.exports = { createGmail, estCopie, lireMessage, mime, chiffrer, dechiffrer, sansCitation, decodeMot, SCOPES, CATEGORIES };

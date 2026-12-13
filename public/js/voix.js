@@ -131,7 +131,7 @@
   /* voix du serveur pour une réponse découpée : UNE seule voix pour toute la réponse (Jean-Luc, 2026-12-12).
      Le 1er morceau dit qui parle (en-tête X-Voix : eleven ou google) ; les suivants sont demandés avec cette voix-là,
      2 à la fois, avec un nouvel essai si un morceau échoue. get(i) → Promise { data, par, raison } */
-  var ATTENTE_MS = 45000;
+  var ATTENTE_MS = 15000; /* 2026-12-13 : une phrase qui ne vient pas en 15 s → voix de secours (avant 45 s de silence) */
   function chercheur(url, morceaux, format, voixForcee) {
     var verrou = voixForcee || '', P = [], arret = false;
     var pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };

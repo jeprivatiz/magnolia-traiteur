@@ -996,7 +996,13 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
     let texte = '', faits = 0, lus = 0, relance = false, relanceFait = false;
     const detail = []; /* mesure (2026-12-13) : durée, jetons écrits et lus du cache de chaque appel de l'IA, outils les plus lents */
+    const LIMITE = +process.env.BARBARA_LIMITE_MS || 75000; /* jamais plus d'environ 1 min 15 d'attente (2026-12-13) */
     for (let tour = 0; tour < 8; tour++) {
+      if (tour && Date.now() - tDebut > LIMITE) {
+        log.error?.('[barbara] réponse arrêtée : plus de ' + Math.round(LIMITE / 1000) + ' s');
+        texte = 'Je mets trop de temps à tout vérifier, je préfère m’arrêter là plutôt que de vous faire attendre. Pouvez-vous me reposer la question en plus court, ou en une seule chose à la fois ?';
+        break;
+      }
       const t1 = Date.now();
       if (flux) try { flux.etat({ tour }); } catch { /* */ }
       const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: rapide || pointR ? 'low' : 'medium', maxTokens: 2500, rapide, eclair, surTexte });
