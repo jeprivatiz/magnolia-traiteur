@@ -357,10 +357,10 @@
         <div class="g2">${f('date', '📅 Date de l’événement', e.date, 'type="date"')}${f('invites', '👥 Invités', e.invites, 'inputmode="numeric"')}${f('nature', '🎉 Nature de l’événement', e.nature, 'placeholder="Anniversaire, mariage…"')}${f('heureArrivee', '🕐 Heure d’arrivée', h(e.heureArrivee), 'type="time"')}${f('heureFin', '🕛 Heure de fin', h(e.heureFin), 'type="time"')}${f('caution', '🔐 Caution (€)', e.cautionCents ? fromCents(e.cautionCents) : '', 'inputmode="decimal" placeholder="0 = pas de caution"')}${f('lieu', '📍 Lieu', e.lieu)}</div>${f('adresse', 'Adresse du lieu', e.adresse)}${f('regisseur', '🎩 Régisseur de la prestation', e.regisseur, 'placeholder="Repris du bon de commande (Prépa de commande › Équipe)"')}${f('proprietaire', '👤 Propriétaire du lieu', e.proprietaire, 'placeholder="Repris de la fiche du lieu"')}${f('telProprietaire', '📞 Téléphone du propriétaire', e.telProprietaire, 'type="tel"')}</section>
       <section class="box"><h2>2. Le client</h2>${f('nomClient', 'Prénom et nom', e.nomClient)}<div class="g2">${f('email', 'E-mail', e.email, 'type="email"')}${f('tel', 'Portable', e.tel, 'type="tel"')}</div><div class="g2">${f('commercial', 'Votre nom (contact du client)', e.commercial)}${f('telCommercial', 'Votre téléphone', e.telCommercial)}</div>
         <div class="row"><label class="chk"><input type="checkbox" name="canalEmail" checked> E-mail</label><label class="chk"><input type="checkbox" name="canalSms" checked> SMS avec le lien</label></div></section></div>
-      <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
+      <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><div class="row"><button class="btn sm or" type="button" data-drap>👁 Voir ce que recevra le client</button><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
         <div class="cols"><textarea name="texte" rows="22" class="dr-tx"></textarea><div class="dr-ap" id="dr-ap"></div></div></section>
       <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; seulement pour ce client, le modèle ne change pas, et vous relisez avant d’envoyer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
-      <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn ghost" type="button" data-drap>👁 Voir comme le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
+      <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn or" type="button" data-drap>👁 Voir ce que recevra le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
   }
   const drForm = f => { const o = Object.fromEntries(new FormData(f)); o.canalEmail = !!f.canalEmail?.checked; o.canalSms = !!f.canalSms?.checked; return { ...(DR.prep?.envoi || {}), ...o, modeleTitre: f.modeleId?.selectedOptions[0]?.textContent || '' }; };
   deroules.after = (id, sub) => {
@@ -428,7 +428,26 @@
       fe.modeleId.addEventListener('change', async () => { const m = DR.d.modeles.find(x => x.id === fe.modeleId.value); if (m) { if (m.cautionCents && !fe.caution.value) fe.caution.value = fromCents(m.cautionCents); if (/^\d\d:\d\d$/.test(m.heureArrivee || '') && !fe.heureArrivee.value) fe.heureArrivee.value = m.heureArrivee; if (/^\d\d:\d\d$/.test(m.heureFin || '') && !fe.heureFin.value) fe.heureFin.value = m.heureFin; } remplir(); });
       $('[data-drrem]').addEventListener('click', remplir);
       if (fe.modeleId.value) remplir();
-      $('[data-drap]').addEventListener('click', async () => { const w = window.open('', '_blank'); try { const r = await api(A + '/deroules/envois', { method: 'POST', body: { ...drForm(fe), apercu: true, forcer: true } }); w.document.write(r.html); w.document.close(); } catch (x) { w?.close(); toast(x.message, true); } });
+      /* « 👁 Voir ce que recevra le client » : l'e-mail, la page du déroulé (Google Maps, parkings, QR) et le SMS, dans une fenêtre (Jean-Luc, 2026-12-13) */
+      const voir = async () => {
+        if (!fe.modeleId.value && !fe.texte.value.trim()) { toast('Choisissez d’abord le modèle de déroulé (cadre 1).', true); fe.modeleId.focus(); return; }
+        if (!fe.texte.value.trim()) await remplir();
+        let r; try { r = await api(A + '/deroules/envois', { method: 'POST', body: { ...drForm(fe), apercu: true, forcer: true } }); } catch (x) { return toast(x.message, true); }
+        const base = h => String(h || '').replace(/<head>/i, '<head><base target="_blank">');
+        const m = document.createElement('div'); m.className = 'modal df-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+        const ong = [['page', '📋 Le déroulé (ouvert depuis l’e-mail : Google Maps, parkings, signature)'], ['email', '✉️ L’e-mail'], ['sms', '💬 Le SMS']];
+        m.innerHTML = `<div class="modal-in dc-ap dr-apm"><div class="row"><b>👁 Ce que recevra ${esc(fe.nomClient.value || 'le client')}</b><button type="button" class="btn ghost sm" data-x>Fermer</button></div>
+          ${r.manque?.length ? `<p class="aq-info">⚠ Encore à compléter : ${r.manque.map(esc).join(', ')}. Remplissez les cases, puis « ↺ Reprendre le modèle avec ces informations ».</p>` : '<p class="okbox">✓ Toutes les informations sont remplies.</p>'}
+          <div class="row dr-tabs">${ong.map(([k, l], i) => `<button type="button" class="btn sm ${i ? 'ghost' : ''}" data-drapo="${k}">${l}</button>`).join('')}</div>
+          <iframe title="Aperçu" data-drapf></iframe><div class="dr-sms" data-drsms hidden><div class="dr-bulle">${esc(r.sms || '')}</div></div>
+          <p class="muted sm">Rien n’est envoyé : c’est un aperçu. Le lien du client sera actif une fois le déroulé envoyé.</p></div>`;
+        m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+        document.body.append(m);
+        const f = m.querySelector('[data-drapf]'), sms = m.querySelector('[data-drsms]');
+        const montre = k => { m.querySelectorAll('[data-drapo]').forEach(b => b.classList.toggle('ghost', b.dataset.drapo !== k)); f.hidden = k === 'sms'; sms.hidden = k !== 'sms'; if (k !== 'sms') f.srcdoc = base(k === 'email' ? r.email : r.html); };
+        m.querySelectorAll('[data-drapo]').forEach(b => b.addEventListener('click', () => montre(b.dataset.drapo))); montre('page');
+      };
+      $$('[data-drap]').forEach(b => b.addEventListener('click', voir));
       fe.addEventListener('submit', async e => { e.preventDefault(); const bt = fe.querySelector('[type=submit]'); bt.disabled = true; $('#dr-msg').textContent = 'Envoi…';
         try { const r = await api(A + '/deroules/envois', { method: 'POST', body: drForm(fe) }); toast(`Déroulé envoyé${r.resultat.emailOk ? ' par e-mail' : ''}${r.resultat.smsOk ? (r.resultat.emailOk ? ' et' : ' par') + ' SMS' : ''}${r.brevo ? '' : ' (mode essai : rien n’est vraiment parti)'}.`); location.hash = '#/deroules/envoyes'; }
         catch (x) { toast(x.message, true); $('#dr-msg').textContent = ''; bt.disabled = false; } });

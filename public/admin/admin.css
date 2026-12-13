@@ -6033,3 +6033,8 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .dr-numl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .dr-numl input { flex: 1 1 220px; margin: 0; }
 .dr-numl select { flex: 0 1 260px; margin: 0; }
+.dr-apm { width: min(900px, 96vw); }
+.dr-apm iframe { height: 72vh; background: #fff; }
+.dr-apm .dr-tabs { justify-content: flex-start; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.dr-sms { padding: 30px 16px; background: #efe9dc; border-radius: 8px; min-height: 200px; }
+.dr-bulle { max-width: 340px; background: #e9e9eb; color: #111; border-radius: 18px; padding: 10px 14px; white-space: pre-wrap; font: 15px/1.4 -apple-system, system-ui, sans-serif; }
