@@ -600,6 +600,17 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     }
     return envoi;
   }
+  /* 💾 brouillons de l'écran « Envoyer un déroulé » (Jean-Luc, 2026-12-13 : tout revenait à zéro en changeant d'écran) */
+  const listeB = async () => (await store.list('deroulesBrouillons')).map(x => x.data).filter(Boolean).sort((a, b) => String(b.majLe).localeCompare(String(a.majLe)));
+  A.get('/deroules/brouillons', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ brouillons: (await listeB()).slice(0, 60) })));
+  A.get('/deroules/brouillons/:id', wrap(async (req, res) => { const x = await store.get('deroulesBrouillons/' + req.params.id); if (!x) return res.status(404).json({ error: 'Brouillon introuvable (déjà envoyé ou supprimé ?).' }); res.set('Cache-Control', 'no-store').json(x); }));
+  A.post('/deroules/brouillons', sameSite, json, wrap(async (req, res) => {
+    const b = req.body || {}, avant = b.brouillonId ? await store.get('deroulesBrouillons/' + ligne(b.brouillonId, 60)) : null;
+    const x = { ...nettoyerEnvoi(b), canalEmail: b.canalEmail !== false, canalSms: b.canalSms !== false, id: avant?.id || 'dbr_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x'), creeLe: avant?.creeLe || new Date().toISOString(), majLe: new Date().toISOString(), par: req.ctx.name || '', parId: req.ctx.uid || '' };
+    await store.set('deroulesBrouillons/' + x.id, x);
+    res.json({ ok: true, id: x.id, majLe: x.majLe });
+  }));
+  A.delete('/deroules/brouillons/:id', sameSite, wrap(async (req, res) => { await store.delete('deroulesBrouillons/' + req.params.id).catch(() => {}); res.json({ ok: true }); }));
   A.post('/deroules/envois', sameSite, json, wrap(async (req, res) => {
     const b = req.body || {}, e = nettoyerEnvoi(b);
     if (!e.texte) return res.status(400).json({ error: 'Le déroulé est vide : choisissez un modèle.' });
@@ -619,6 +630,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     /* un nouvel envoi pour le même devis remplace l'ancien non accepté */
     for (const o of (await listeE()).filter(o => o.devisId && o.devisId === x.devisId && !o.reponse && o.statut !== 'annule')) await store.set('deroulesEnvois/' + o.id, { ...o, statut: 'annule', annuleLe: x.createdAt, remplacePar: x.id });
     await store.set('deroulesEnvois/' + x.id, x);
+    if (b.brouillonId) await store.delete('deroulesBrouillons/' + ligne(b.brouillonId, 60)).catch(() => {}); /* envoyé : le brouillon disparaît */
     await noterClient(x.clientId, `📋 Déroulé envoyé${x.lieu ? ' (' + x.lieu + ')' : ''} par ${[envoi.emailOk && 'e-mail', envoi.smsOk && 'SMS'].filter(Boolean).join(' et ')}${x.cautionCents ? ' · caution ' + euros(x.cautionCents) : ''}`, req.ctx.name);
     audit(req.ctx, 'déroulé envoyé', 'deroulesEnvois/' + x.id, `${x.nomClient} · ${x.lieu} · ${x.date}`);
     res.json({ ok: true, envoi: pub(x), resultat: envoi, brevo: !!brevo.live });
