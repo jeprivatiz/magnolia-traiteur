@@ -51,6 +51,8 @@ function nettoyerArticle(a = {}, before = null) {
     illustrations: !!a.illustrations,
     avisSource: str(a.avisSource, 20),
     /* brouillon créé tout seul par un reportage photo (2026-12-12) : id du reportage, gardé à chaque enregistrement */
+    /* qui a fait le reportage, choisi à la main (Jean-Luc, 2026-12-13) : back-office seulement, jamais affiché sur le site */
+    auteurInterne: a.auteurInterne === undefined ? (before?.auteurInterne || null) : (a.auteurInterne && str(a.auteurInterne.nom, 80) ? { nom: str(a.auteurInterne.nom, 80), tel: str(a.auteurInterne.tel, 30) } : null),
     reportageId: /^[\w-]{1,80}$/.test(String(a.reportageId || '')) ? String(a.reportageId) : (before?.reportageId || ''),
   };
   out.slug = before?.slug || slugify(a.slug || out.titre || 'reportage').slice(0, 80);
@@ -166,22 +168,26 @@ function messageRappel(site, jours) {
 const dateTri = a => String(a?.dateEvenement || a?.publieLe || a?.createdAt || '').slice(0, 10);
 const parDate = (a, b) => dateTri(b).localeCompare(dateTri(a)) || String(b.publieLe || b.createdAt || '').localeCompare(String(a.publieLe || a.createdAt || ''));
 
-/* qui a fait le reportage (Jean-Luc, 2026-12-13) : prénom, NOM et portable, montrés SEULEMENT au back-office.
-   Reportage photo → la personne qui a pris les photos ; sinon le compte de l'équipe qui l'a créé.
-   Portable manquant → repris du compte de l'équipe du même nom. Écrit par l'IA (« Claude ») → personne. */
+/* qui a fait le reportage (Jean-Luc, 2026-12-13 : « mets le nom sur tous les reportages ») : prénom NOM + portable,
+   montrés SEULEMENT au back-office. Dans l'ordre : choisi à la main › personne du Reportage photo › qui a créé le reportage photo
+   › qui a créé / publié / modifié l'article › trouvé dans le journal. Portable manquant → repris du compte de l'équipe du même nom. */
 function auteurDe(a, { reportage, comptes = [] } = {}) {
   const { nomPropre } = require('./util');
   const cle = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
-  const compteDe = nom => { const k = cle(nom); return k ? comptes.find(u => cle(u.nom) === k) : null; };
-  let nom = '', tel = '', role = '';
-  const p = reportage?.personne;
-  if (p?.nom) { nom = p.nom; tel = p.tel || ''; role = 'Photos'; }
-  else if (a?.creePar && !/^(claude|reportage photo)$/i.test(a.creePar)) { nom = a.creePar; role = 'Équipe'; }
-  else if (reportage?.creePar) { nom = reportage.creePar; role = 'Équipe'; }
-  if (!nom) return null;
-  const c = compteDe(nom);
+  const humain = s => { const k = cle(s); return k && !/^(claude|reportage photo|ia|telephone|systeme)$/.test(k) && !/@/.test(String(s)); };
+  const essais = [
+    [a?.auteurInterne?.nom, a?.auteurInterne?.tel, 'Choisi'],
+    [reportage?.personne?.nom, reportage?.personne?.tel, 'Photos'],
+    [a?.auteurPhotos, '', 'Photos'],
+    [reportage?.creePar, '', 'Équipe'], [reportage?.envoyePar, '', 'Équipe'],
+    [a?.creePar, '', 'Équipe'], [a?.publiePar, '', 'Équipe'], [a?.majPar, '', 'Équipe'], [a?.auteurJournal, '', 'Équipe'],
+  ];
+  const t = essais.find(([n]) => humain(n));
+  if (!t) return null;
+  let [nom, tel, role] = t;
+  const c = comptes.find(u => cle(u.nom) === cle(nom));
   if (!tel && c?.tel) tel = c.tel;
-  return { nom: nomPropre(c?.nom || nom), tel, role };
+  return { nom: nomPropre(c?.nom || nom), tel: tel || '', role };
 }
 
 module.exports = { auteurDe, dateTri, parDate, CATEGORIES, TYPES, MAX_PHOTOS, nettoyerArticle, catalogueBlog, promptArticle, articleDepuisIa, etatRappel, reglagesRappel, messageRappel, heureParis, srcOk };

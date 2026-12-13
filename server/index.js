@@ -403,6 +403,22 @@ async function createApp(opts = {}) {
   }
   /* une seule fois (Jean-Luc, 2026-11-28) : dans les reportages, la photo des 3 serveurs SANS logo est remplacée par celle
      tirée de la vidéo, où le logo Magnolia se voit sur les tabliers */
+  /* qui a fait chaque reportage (Jean-Luc, 2026-12-13) : retrouvé une fois dans le journal pour les reportages sans nom
+     (photo reçue du téléphone → la personne ; sinon qui a publié, créé ou modifié l'article) */
+  if (!(await store.get('_migr/blogAuteurs1'))) {
+    const journal = (await store.list('_audit')).map(d => d.data).filter(r => r && r.who && !/@/.test(r.who) && !/^(claude|téléphone|telephone)$/i.test(r.who.trim())).sort((x, y) => x.n - y.n);
+    let n = 0;
+    for (const { id, data: a } of await store.list('blog')) {
+      if (!a) continue;
+      const maj = {};
+      if (a.reportageId) { const r = journal.find(x => x.path === 'photoPresta/' + a.reportageId && /photo prestation reçue/.test(x.op)); if (r) maj.auteurPhotos = r.who.replace(/\s*\(lien Stock\)$/, ''); }
+      const rows = journal.filter(x => x.path === 'blog/' + id);
+      const r = rows.find(x => x.op === 'publication') || rows[0];
+      if (r) maj.auteurJournal = r.who.replace(/\s*\(lien Stock\)$/, '');
+      if (Object.keys(maj).length) { await store.set('blog/' + id, { ...a, ...maj }); n++; }
+    }
+    await store.set('_migr/blogAuteurs1', { at: new Date().toISOString(), n });
+  }
   if (!(await store.get('_migr/blogServeursLogo'))) {
     const SANS = '/site/c/antilles-menus/buffet-equipe-colombo-20261103-sans-logo-20261106.webp.webp', AVEC = '/site/c/antilles-menus/equipe-3-serveurs-mt.webp';
     let n = 0;
@@ -3271,13 +3287,16 @@ ${texteAppel}`;
     const pris = new Set((await articlesBlog()).filter(a => a.id !== id).map(a => a.slug));
     let s = slug || 'reportage', k = 2; while (pris.has(s)) s = `${slug}-${k++}`; return s;
   }
+  /* qui a fait le reportage : prénom NOM + portable (back-office seulement, jamais sur le site) */
+  const comptesBlog = async () => (await store.list('_users')).map(d => d.data).filter(u => u && !u.stockSeul).map(u => ({ nom: u.prenom || u.nomFamille ? [u.prenom, u.nomFamille].filter(Boolean).join(' ') : u.name || '', tel: u.portable || '' }));
+  const auteurBlog = async (a, comptes) => BLOG.auteurDe(a, { reportage: a.reportageId ? await store.get('photoPresta/' + a.reportageId) : null, comptes });
   A.get('/blog', peut('site'), wrap(async (req, res) => {
     const l = (await articlesBlog()).sort(BLOG.parDate);
     /* qui a fait le reportage : prénom NOM + portable (back-office seulement, jamais sur le site) */
-    const comptes = (await store.list('_users')).map(d => d.data).filter(Boolean).map(u => ({ nom: u.prenom || u.nomFamille ? [u.prenom, u.nomFamille].filter(Boolean).join(' ') : u.name || '', tel: u.portable || '' }));
-    for (const a of l) a.auteur = BLOG.auteurDe(a, { reportage: a.reportageId ? await store.get('photoPresta/' + a.reportageId) : null, comptes });
+    const comptes = await comptesBlog();
+    for (const a of l) a.auteur = await auteurBlog(a, comptes);
     const R = (await store.get('site/reglages')) || {};
-    res.set('Cache-Control', 'no-store').json({ articles: l, rappel: await etatBlog(), reglages: { ...BLOG.reglagesRappel(R), tel: R.blog?.rappel?.tel || '', email: R.blog?.rappel?.email || '', alertesSms: R.alertes?.sms || '', alertesEmails: R.alertes?.emails || '' }, types: BLOG.TYPES, specialites: [...((await store.get('rubriques/saveurs-du-monde'))?.sous || []).filter(x => x.statut !== 'masque').map(x => ({ slug: x.slug, nom: x.nom })), ...(r => r ? [{ slug: r.slug, nom: r.nom }] : [])(await store.get('rubriques/cocktails-buffets'))], ia: ia.actif });
+    res.set('Cache-Control', 'no-store').json({ articles: l, rappel: await etatBlog(), reglages: { ...BLOG.reglagesRappel(R), tel: R.blog?.rappel?.tel || '', email: R.blog?.rappel?.email || '', alertesSms: R.alertes?.sms || '', alertesEmails: R.alertes?.emails || '' }, types: BLOG.TYPES, specialites: [...((await store.get('rubriques/saveurs-du-monde'))?.sous || []).filter(x => x.statut !== 'masque').map(x => ({ slug: x.slug, nom: x.nom })), ...(r => r ? [{ slug: r.slug, nom: r.nom }] : [])(await store.get('rubriques/cocktails-buffets'))], ia: ia.actif, equipe: comptes.filter(c => c.nom) });
   }));
   A.get('/blog/etat', wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etatBlog())));
   A.put('/blog/reglages', sameSite, json, peut('site'), wrap(async (req, res) => {
@@ -3292,7 +3311,7 @@ ${texteAppel}`;
   A.get('/blog/:id', peut('site'), wrap(async (req, res) => {
     const a = await store.get('blog/' + req.params.id);
     if (!a) return res.status(404).json({ error: 'Reportage introuvable.' });
-    res.set('Cache-Control', 'no-store').json({ id: req.params.id, ...a });
+    res.set('Cache-Control', 'no-store').json({ id: req.params.id, ...a, auteur: await auteurBlog(a, await comptesBlog()) });
   }));
   async function enregistrerArticle(id, body, ctx) {
     const before = id ? await store.get('blog/' + id) : null;
@@ -3300,7 +3319,7 @@ ${texteAppel}`;
     if (!id) id = 'b_' + rid(8).replace(/[^A-Za-z0-9]/g, 'x');
     if (!before || before.statut !== 'publie') a.slug = await slugBlogLibre(BLOG.nettoyerArticle({ ...body, slug: '' }).slug, id); /* tant que l'article n'est pas publié, son adresse suit son titre */
     else a.slug = before.slug;
-    const data = { ...a, id, createdAt: before?.createdAt || new Date().toISOString(), creePar: before?.creePar || ctx.name || '', ia: body.ia || before?.ia || null, updatedAt: new Date().toISOString() };
+    const data = { ...a, id, createdAt: before?.createdAt || new Date().toISOString(), creePar: before?.creePar || ctx.name || '', majPar: ctx.name || before?.majPar || '', ...(before?.auteurPhotos ? { auteurPhotos: before.auteurPhotos } : {}), ...(before?.auteurJournal ? { auteurJournal: before.auteurJournal } : {}), publiePar: a.statut === 'publie' ? (before?.statut === 'publie' && before?.publiePar ? before.publiePar : ctx.name || '') : (before?.publiePar || ''), ia: body.ia || before?.ia || null, updatedAt: new Date().toISOString() };
     await store.set('blog/' + id, data);
     cat.invalidate();
     return data;

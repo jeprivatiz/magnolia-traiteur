@@ -169,5 +169,10 @@ test('auteur du reportage : personne du Reportage photo, sinon compte de l’éq
   assert.deepEqual(BLOG.auteurDe({ creePar: 'Reportage photo' }, { reportage: { personne: { nom: 'Hermine Dupont', tel: '' } }, comptes }), { nom: 'Hermine DUPONT', tel: '07 68 63 35 39', role: 'Photos' });
   assert.deepEqual(BLOG.auteurDe({ creePar: 'Liam Bernard' }, { comptes }), { nom: 'Liam BERNARD', tel: '06 11 22 33 44', role: 'Équipe' });
   assert.equal(BLOG.auteurDe({ creePar: 'Claude' }, { comptes }), null);
+  assert.equal(BLOG.auteurDe({ creePar: 'Claude', publiePar: 'Hermine Dupont' }, { comptes }).nom, 'Hermine DUPONT');
+  assert.equal(BLOG.auteurDe({ creePar: 'Reportage photo', auteurPhotos: 'jean martin' }, { reportage: {}, comptes }).nom, 'Jean MARTIN');
+  assert.deepEqual(BLOG.auteurDe({ creePar: 'Liam Bernard', auteurInterne: { nom: 'Paul DURAND', tel: '06 99 99 99 99' } }, { comptes }), { nom: 'Paul DURAND', tel: '06 99 99 99 99', role: 'Choisi' });
+  assert.equal(BLOG.nettoyerArticle({ titre: 'x' }, { auteurInterne: { nom: 'Paul DURAND', tel: '' } }).auteurInterne.nom, 'Paul DURAND');
+  assert.equal(BLOG.nettoyerArticle({ titre: 'x', auteurInterne: null }, { auteurInterne: { nom: 'Paul DURAND', tel: '' } }).auteurInterne, null);
   assert.deepEqual(BLOG.auteurDe({ creePar: 'Reportage photo' }, { reportage: { creePar: 'Liam Bernard' }, comptes }).tel, '06 11 22 33 44');
 });

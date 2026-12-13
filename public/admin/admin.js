@@ -10210,7 +10210,7 @@
     const e = r.rappel, g = r.reglages;
     const carte = a => { const p = a.photos?.[0]; return `<div class="bl-cw${a.statut === 'publie' ? ' on' : ''}"><a class="bl-c" href="#/blog/${esc(a.id)}"><span class="bl-img">${p ? `<img src="${esc(p.src)}" alt="" loading="lazy">` : '<span class="muted sm">Pas de photo</span>'}</span>
       <span class="bl-t"><span class="row">${a.statut === 'publie' ? '<span class="pill d-accepte">✓ Publié</span>' : '<span class="pill d-envoye">Brouillon à relire</span>'}<small class="muted">${esc(BLOG_CAT[a.categorie] || '')}${a.invites ? ' · ' + a.invites + ' invités' : ''}${a.specialite ? ' · 📍 page ' + esc((r.specialites || []).find(x => x.slug === a.specialite)?.nom || a.specialite) : ''}</small></span>
-      <b>${esc(a.titre || 'Sans titre')}</b><small class="bl-date">📅 ${dateFr(a.dateEvenement || a.publieLe || a.createdAt)}</small><small class="muted">${a.statut === 'publie' ? 'Publié le ' + dateFr(a.publieLe) : 'Créé le ' + dateFr(a.createdAt)}${a.creePar && !a.auteur ? ' · ' + esc(a.creePar) : ''}</small></span></a>${a.auteur ? `<div class="bl-aut" title="Visible seulement dans le back-office"><span>👤 <b>${esc(a.auteur.nom)}</b>${a.auteur.role === 'Photos' ? ' <small class="muted">a fait le reportage</small>' : ''}</span>${a.auteur.tel ? `<a href="tel:${esc(a.auteur.tel.replace(/\s/g, ''))}">📞 ${esc(a.auteur.tel)}</a>` : '<small class="muted">pas de portable enregistré</small>'}</div>` : ''}${interEnLigne(a, 'data-blbasc="' + esc(a.id) + '"')}</div>`; };
+      <b>${esc(a.titre || 'Sans titre')}</b><small class="bl-date">📅 ${dateFr(a.dateEvenement || a.publieLe || a.createdAt)}</small><small class="muted">${a.statut === 'publie' ? 'Publié le ' + dateFr(a.publieLe) : 'Créé le ' + dateFr(a.createdAt)}${a.creePar && !a.auteur ? ' · ' + esc(a.creePar) : ''}</small></span></a>${a.auteur ? `<div class="bl-aut" title="Visible seulement dans le back-office"><span>👤 <b>${esc(a.auteur.nom)}</b>${a.auteur.role === 'Photos' ? ' <small class="muted">a fait le reportage</small>' : ''}</span>${a.auteur.tel ? `<a href="tel:${esc(a.auteur.tel.replace(/\s/g, ''))}">📞 ${esc(a.auteur.tel)}</a>` : '<small class="muted">pas de portable enregistré</small>'}</div>` : `<a class="bl-aut vide" href="#/blog/${esc(a.id)}">👤 Qui a fait ce reportage ? <b>Indiquer ›</b></a>`}${interEnLigne(a, 'data-blbasc="' + esc(a.id) + '"')}</div>`; };
     const tel = g.tel || g.alertesSms, mail = g.email || g.alertesEmails;
     return page('📝 Blog · nos reportages', `<a class="btn" href="#/blog/nouveau">✨ Nouveau reportage avec l’IA</a><a class="btn ghost" href="/blog" target="_blank" rel="noopener">Voir le blog ↗</a>`, `
       ${e.aFaire && e.actif ? `<section class="box hl bl-rappel"><div><b>⏰ C’est le moment de préparer le prochain reportage.</b><p class="muted sm">${e.dernierePublication ? 'Dernier reportage publié le ' + dateFr(e.dernierePublication) + '.' : 'Aucun reportage publié pour l’instant.'} Quelques lignes + vos photos : l’IA s’occupe du reste.</p></div><a class="btn" href="#/blog/nouveau">✨ Écrire le reportage</a></section>` : ''}
@@ -10309,7 +10309,7 @@
     cache.produits = l; BL.a = a;
     BL.e = { photos: (a.photos || []).map(p => ({ ...p })), sections: (a.sections || []).map(s => ({ ...s })), produits: [...(a.produits || [])], video: a.video || '' };
     const infosBlog = BL.l?.specialites ? BL.l : await api(A + '/blog');
-    const types = infosBlog.types, speBlog = infosBlog.specialites;
+    const types = infosBlog.types, speBlog = infosBlog.specialites; BL.eq = infosBlog.equipe || [];
     const pub = a.statut === 'publie';
     const ch = a.chiffres || [];
     return page(`${esc(a.titre || 'Reportage')} ${pub ? '<span class="pill d-accepte">✓ Publié</span>' : '<span class="pill d-envoye">Brouillon</span>'}`, `<a class="btn ghost" href="#/blog">← Tous les reportages</a><button type="button" class="btn ghost" data-blvoir>👁 Voir le blog</button>`, `
@@ -10333,6 +10333,11 @@
         <div class="g3"><label>Où l’afficher sur le site<select name="specialite"><option value="">Le blog (accueil et page Blog)</option>${[...(speBlog || []), ...(a.specialite && !(speBlog || []).some(x => x.slug === a.specialite) ? [{ slug: a.specialite, nom: a.specialite }] : [])].map(x => `<option value="${esc(x.slug)}"${a.specialite === x.slug ? ' selected' : ''}>Seulement en bas de la page ${esc(x.nom)}</option>`).join('')}</select></label>
         <label class="ck"><input type="checkbox" name="illustrations"${a.illustrations ? ' checked' : ''}> Photos d’illustration <small class="muted">(mention « les photos de cet événement arriveront bientôt » ; décochez quand vous mettez les vraies photos)</small></label></div>
         ${a.avisSource ? `<p class="muted sm">📝 Écrit à partir de l’avis client n° ${esc(a.avisSource)} (cité mot pour mot plus bas). Avant de le mettre en ligne : appelez le client pour son accord, son prénom et ses photos.</p>` : ''}</section>
+      <section class="box" id="qui"><h2>👤 Qui a fait le reportage ? <small class="muted">(visible seulement dans le back-office, jamais sur le site)</small></h2>
+        <datalist id="blEquipe">${(infosBlog.equipe || []).map(c => `<option value="${esc(c.nom)}">`).join('')}</datalist>
+        <div class="g2"><label>Prénom NOM<input name="autNom" list="blEquipe" value="${esc((a.auteurInterne || a.auteur)?.nom || '')}" placeholder="Choisissez ou tapez un nom" autocomplete="off"></label>
+        <label>Portable<input name="autTel" type="tel" value="${esc((a.auteurInterne || a.auteur)?.tel || '')}" placeholder="06 12 34 56 78"></label></div>
+        ${a.auteur && !a.auteurInterne ? `<p class="muted sm">${a.auteur.role === 'Photos' ? 'Trouvé automatiquement : la personne qui a pris les photos.' : 'Trouvé automatiquement : la personne de l’équipe qui a créé ou publié ce reportage.'} Corrigez si besoin, puis enregistrez.</p>` : ''}</section>
       <section class="box"><h2>Chiffres clés <small class="muted">(bandeau sous la photo, 4 maximum)</small></h2>
         <div class="bl-chiffres">${[0, 1, 2, 3].map(i => `<div><input data-chv="${i}" value="${esc(ch[i]?.valeur || '')}" placeholder="${['400', '14', '3', '2 400'][i]}" maxlength="14"><input data-chl="${i}" value="${esc(ch[i]?.libelle || '')}" placeholder="${['invités', 'serveurs', 'buffets', 'pièces cocktail'][i]}" maxlength="40"></div>`).join('')}</div></section>
       <section class="box"><div class="bh"><h2>Le texte</h2><button type="button" class="btn ghost sm" data-secadd>+ Ajouter une partie</button></div><div id="blSec"></div></section>
@@ -10392,9 +10397,12 @@
         chiffres: [0, 1, 2, 3].map(i => ({ valeur: $(`[data-chv="${i}"]`).value, libelle: $(`[data-chl="${i}"]`).value })),
         sections: e.sections, photos: e.photos.filter(p => !p.envoi), video: e.video, produits: e.produits,
         citation: o.citTexte.trim() ? { texte: o.citTexte, auteur: o.citAuteur } : null,
-        tags: o.tags.split(','), seoTitre: o.seoTitre, seoDescription: o.seoDescription, notes: $('[data-blnotes]').value, statut: statut || BL.a.statut };
+        tags: o.tags.split(','), seoTitre: o.seoTitre, seoDescription: o.seoDescription, notes: $('[data-blnotes]').value, statut: statut || BL.a.statut,
+        /* auteur choisi à la main seulement s'il diffère de celui trouvé automatiquement */
+        ...((x => x.nom.trim() !== (BL.a.auteurInterne || BL.a.auteur)?.nom || x.tel.trim() !== ((BL.a.auteurInterne || BL.a.auteur)?.tel || '') ? { auteurInterne: x.nom.trim() ? { nom: nomPropre(x.nom), tel: x.tel.trim() } : null } : {})({ nom: o.autNom || '', tel: o.autTel || '' })) };
     };
-    const enregistrer = async statut => { const r = await api(`${A}/blog/${id}`, { method: 'PUT', body: donnees(statut) }); BL.a = r.article; BL.l = null; $('#dirty').textContent = ''; return r.article; };
+    f.autNom?.addEventListener('change', () => { const c = (BL.eq || []).find(c => c.nom === f.autNom.value); if (c?.tel) f.autTel.value = c.tel; });
+    const enregistrer = async statut => { const r = await api(`${A}/blog/${id}`, { method: 'PUT', body: donnees(statut) }); BL.a = { ...r.article, auteur: r.article.auteurInterne || BL.a.auteur }; BL.l = null; $('#dirty').textContent = ''; return r.article; };
     f.addEventListener('submit', async ev => { ev.preventDefault(); try { await enregistrer(); toast('Reportage enregistré.'); } catch (err) { toast(err.message, true); } });
     $$('[data-blvoir]').forEach(b => b.addEventListener('click', async () => { const w = window.open('', '_blank'); try { const a = await enregistrer(); if (w) w.location = '/blog/' + a.slug + '?apercu'; } catch (err) { w?.close(); toast(err.message, true); } }));
     $$('[data-blpub], [data-blinter]').forEach(b => b.addEventListener('click', async ev => {
