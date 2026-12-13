@@ -9992,6 +9992,11 @@
         <p class="muted sm">Le bandeau des cookies est déjà en place sur tout le site (« Tout refuser » / « Tout accepter » / « Personnaliser », page <a href="/cookies" target="_blank">Politique cookies</a>). Quand Google Ads vous donne l’identifiant du compte (AW-…) et les libellés de conversion, collez-les ici : le suivi démarre aussitôt, <b>seulement pour les visiteurs qui ont accepté</b>. Une case vide = cette action n’est pas comptée.</p>
         <label>Identifiant du compte Google Ads<input name="ads_id" value="${esc(R.suivi?.googleAdsId || '')}" placeholder="AW-123456789"></label>
         <div class="g2">${ADS_CONV.map(([k, l]) => `<label>${esc(l)}<input name="ads_${k}" value="${esc(R.suivi?.[k] || '')}" placeholder="libellé, ex. AbC-D_efGhIjK"></label>`).join('')}</div>
+        <div class="ads-hl" data-ads-hl><h3>Devis signés venus de Google Ads (conversions hors ligne)</h3>
+          <p class="muted sm">Quand un client arrivé par une annonce signe son devis (en ligne, par accord du commercial ou par acompte), ce fichier le renvoie à Google Ads avec son montant TTC : Google voit alors quelle campagne vend vraiment. Dans Google Ads : Objectifs › Conversions › Importer › Fichier CSV. Le nom ci-dessous doit être <b>exactement</b> celui de l’action « Importation » créée dans Google Ads.</p>
+          <div class="g2"><label>Nom de l’action dans Google Ads<input name="ads_conversionHorsLigneNom" value="${esc(R.suivi?.conversionHorsLigneNom || '')}" placeholder="Devis signé – nouveau site"></label>
+          <label>Devis signés depuis le<input type="date" data-ads-hl-depuis value="${new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)}"></label></div>
+          <p class="row"><a class="btn btn-sm" data-ads-hl-lien href="${A}/google-ads/conversions-hors-ligne" download>⬇ Télécharger le fichier pour Google Ads (CSV)</a> <span class="muted sm" data-ads-hl-etat></span></p></div>
         <details class="ads-aide"><summary>Ce qui est mesuré, simplement</summary><ul class="sm">
           <li><b>Demande de devis envoyée</b> : la conversion principale, avec le montant estimé de la sélection. À mettre en « Principale » dans Google Ads.</li>
           <li><b>Clic sur le téléphone</b> et <b>clic sur l’e-mail</b> : un client qui appelle depuis l’annonce compte aussi.</li>
@@ -10005,6 +10010,16 @@
   site.after = async () => {
     if (!peut('prix')) $$('[data-tarifs] input, [data-tarifs] select').forEach(i => { i.readOnly = true; i.classList.add('verrou'); if (i.tagName === 'SELECT') i.addEventListener('mousedown', e => e.preventDefault()); });
     const form = $('#sf'); bindPhotos(form);
+    /* conversions hors ligne Google Ads : lien du fichier selon la date + nombre de devis qu'il contient */
+    const hl = $('[data-ads-hl]', form);
+    if (hl) {
+      const maj = async () => {
+        const d = $('[data-ads-hl-depuis]', hl).value, q = d ? '?depuis=' + d : '', etat = $('[data-ads-hl-etat]', hl);
+        $('[data-ads-hl-lien]', hl).href = A + '/google-ads/conversions-hors-ligne' + q;
+        try { const r = await api(A + '/google-ads/conversions-hors-ligne' + (q ? q + '&' : '?') + 'format=json'); etat.textContent = r.lignes.length ? `${r.lignes.length} devis signé${r.lignes.length > 1 ? 's' : ''} venu${r.lignes.length > 1 ? 's' : ''} d’une annonce` + (r.tropVieux ? ` (+ ${r.tropVieux} trop ancien${r.tropVieux > 1 ? 's' : ''} pour Google)` : '') : 'Aucun devis signé venu d’une annonce sur cette période pour l’instant.'; } catch (e) { etat.textContent = e.message; }
+      };
+      $('[data-ads-hl-depuis]', hl).addEventListener('change', maj); maj();
+    }
     const [rubs, lieuxL] = await Promise.all([cache.rubriques || api(A + '/rubriques'), api(A + '/lieux')]);
     const DEST = [['', 'Rechercher ce mot'], ['/boutique', 'La boutique (tout)'], ...rubs.filter(r => r.statut !== 'masque').sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)).flatMap(r => [['/' + r.slug, 'Univers · ' + r.nom], ...(r.sous || []).map(x => [`/${r.slug}/${x.slug}`, '   ' + r.nom + ' › ' + x.nom])]),
       ['/lieux', 'Lieux de réception (tous)'], ...lieuxL.filter(l => l.statut !== 'masque').map(l => ['/lieux/' + l.slug, '   Lieu · ' + l.nom]), ['/maison', 'La maison'], ['/temoignages', 'Avis clients'], ['/zone-de-livraison', 'Nos zones de livraison'], ['/comment-commander', 'Comment commander'], ['/contact', 'Contact']];
@@ -10075,7 +10090,7 @@
         horaires: f.horaires, slogan: f.slogan, instagram: f.instagram, mentionPied: f.mentionPied,
         avisGoogle: { ...(R.avisGoogle || {}), note: f.g_note, nombre: f.g_nombre },
         tarifs: { ...T, livraisonCoutKmCents: toCents(f.lpcout) ?? 100, livraisonPaliers: [...Object.keys(f).filter(k => /^lpj\d+$/.test(k)).map(k => ({ jusquaCents: toCents(f[k]), kmCents: toCents(f['lpk' + k.slice(3)]) ?? 0 })).filter(x => x.jusquaCents != null && x.jusquaCents > 0), { jusquaCents: null, kmCents: toCents(f.lpkfin) ?? 0 }], acomptePct: +f.acompte, seuilAcompteCents: toCents(f.seuilAcompte) ?? 80000, personnel: { ...(T.personnel || {}), heureCents: toCents(f.ph), minHeures: +f.pmin }, packs: (T.packs || []).map((pk, i) => ({ ...pk, prixCents: toCents(f['pk' + i]) ?? pk.prixCents })) },
-        suivi: { ...(R.suivi || {}), googleAdsId: String(f.ads_id || '').trim().toUpperCase(), ...Object.fromEntries(ADS_CONV.map(([k]) => [k, String(f['ads_' + k] || '').trim()])) },
+        suivi: { ...(R.suivi || {}), googleAdsId: String(f.ads_id || '').trim().toUpperCase(), ...Object.fromEntries(ADS_CONV.map(([k]) => [k, String(f['ads_' + k] || '').trim()])), conversionHorsLigneNom: String(f.ads_conversionHorsLigneNom || '').trim().slice(0, 100) },
         redirections: f.redirections || '',
         equipe: Object.keys(f).filter(k => /^eq\d+_nom$/.test(k)).map(k => +k.slice(2, -4)).sort((a, b) => a - b).map(i => ({ ...((R.equipe || [])[i] || {}), nom: String(f[`eq${i}_nom`] || '').trim(), role: String(f[`eq${i}_role`] || '').trim(), photo: f[`eq${i}_photo`] || '', citation: String(f[`eq${i}_citation`] || '').trim(), auteur: String(f[`eq${i}_auteur`] || '').trim() })).filter(e => e.nom),
         effetBandeaux: !!f.effetBandeaux,
