@@ -17,7 +17,7 @@ const { coordMagnolia } = require('./compte-client');
 const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui est fourni', 'Ce que vous pouvez faire', 'Ce qui est interdit', 'Bruit et voisinage', 'Nettoyage et poubelles', 'Fin de soirée et départ', 'Caution', 'Contacts le jour J'];
 const CHAMPS = [
   ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['nature_evenement', 'Nature de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
-  ['lieu', 'Nom du lieu'], ['adresse', 'Adresse du lieu'], ['adresse_maps', 'Adresse + bouton Google Maps'], ['parkings', 'Bouton parkings à proximité'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
+  ['lieu', 'Nom du lieu'], ['adresse', 'Adresse (rue)'], ['code_postal', 'Code postal'], ['ville', 'Ville'], ['adresse_complete', 'Adresse complète (rue, code postal, ville)'], ['adresse_maps', 'Adresse + bouton Google Maps'], ['parkings', 'Bouton parkings à proximité'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
   ['regisseur', 'Régisseur de la prestation'], ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
   ['proprietaire', 'Propriétaire du lieu'], ['telephone_proprietaire', 'Téléphone du propriétaire'],
 ];
@@ -77,7 +77,7 @@ function lieuxDansTexte(texte, lieux = []) {
 
 /* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
 const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
-const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', nom_du_lieu: 'lieu', nom_lieu: 'lieu', adresse_lieu: 'adresse', adresse_du_lieu: 'adresse', google_maps: 'adresse_maps', maps: 'adresse_maps', parking: 'parkings', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom', proprietaire_lieu: 'proprietaire', proprietaire_du_lieu: 'proprietaire', proprio: 'proprietaire', tel_proprietaire: 'telephone_proprietaire', commerciale: 'commercial', nom_commercial: 'commercial', tel_commercial: 'telephone_commercial' };
+const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', nom_du_lieu: 'lieu', nom_lieu: 'lieu', adresse_lieu: 'adresse_complete', adresse_du_lieu: 'adresse_complete', rue: 'adresse', cp: 'code_postal', codepostal: 'code_postal', google_maps: 'adresse_maps', maps: 'adresse_maps', parking: 'parkings', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom', proprietaire_lieu: 'proprietaire', proprietaire_du_lieu: 'proprietaire', proprio: 'proprietaire', tel_proprietaire: 'telephone_proprietaire', commerciale: 'commercial', nom_commercial: 'commercial', tel_commercial: 'telephone_commercial' };
 /* ((NATURE_EVENEMENT)) tapé entre doubles parenthèses = {{nature_evenement}} (Jean-Luc, 2026-12-12) */
 const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${ALIAS[k.toLowerCase()] || k.toLowerCase()}}}`);
 
@@ -107,6 +107,7 @@ function modelePour(modeles = [], slugs = []) {
 }
 
 /* ---------- remplissage ---------- */
+const adresseDe = x => [x?.adresse, [x?.cp, x?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
   const ev = devis.evenement || {};
   return {
@@ -119,12 +120,16 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
     heure_arrivee: envoi.heureArrivee ? heureJolie(envoi.heureArrivee) : '',
     heure_fin: envoi.heureFin ? heureJolie(envoi.heureFin) : '',
     lieu: envoi.lieu || lieu?.nom || ev.lieu || '',
-    adresse: envoi.adresse || (lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''),
+    /* adresse en 3 morceaux (Jean-Luc, 2026-12-13) ; les anciens envois n'ont que l'adresse complète */
+    adresse: 'rue' in envoi ? envoi.rue : envoi.adresse || lieu?.adresse || '',
+    code_postal: 'rue' in envoi ? envoi.cp || '' : envoi.adresse ? '' : lieu?.cp || '',
+    ville: 'rue' in envoi ? envoi.ville || '' : envoi.adresse ? '' : lieu?.ville || '',
+    adresse_complete: envoi.adresse || (lieu ? adresseDe(lieu) : ''),
     invites: envoi.invites || ev.invites ? String(envoi.invites || ev.invites) : '',
     caution: envoi.cautionCents ? euros(envoi.cautionCents) : '',
     regisseur: envoi.regisseur || '',
     /* repères qui deviennent des boutons sur la page du client (texteHtml) */
-    adresse_maps: (() => { const q = [envoi.lieu || lieu?.nom || ev.lieu, envoi.adresse || (lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '')].filter(Boolean).join(', '); return q ? `⟦maps:${q}⟧` : ''; })(),
+    adresse_maps: (() => { const q = [envoi.lieu || lieu?.nom || ev.lieu, envoi.adresse || (lieu ? adresseDe(lieu) : '')].filter(Boolean).join(', '); return q ? `⟦maps:${q}⟧` : ''; })(),
     parkings: (() => { const a = envoi.adresse || envoi.lieu || ev.lieu || ''; return a ? `⟦parking:${a}⟧` : ''; })(),
     commercial: envoi.commercial || devis.commercial?.nom || '',
     telephone_commercial: envoi.telCommercial || devis.commercial?.tel || '',
@@ -173,7 +178,7 @@ Règles :
 - Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
-  {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{commercial}}, {{telephone_commercial}}, {{proprietaire}}, {{telephone_proprietaire}}.
+  {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{code_postal}}, {{ville}}, {{adresse_complete}}, {{commercial}}, {{telephone_commercial}}, {{proprietaire}}, {{telephone_proprietaire}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
 - Les balises Teamleader (#CLIENT_NAME…) sont déjà remplacées ; les trous laissés à remplir (« ... », « …. », « XX h ») deviennent la variable qui convient.
 - Garde « Bonjour {{prenom}}, » en première ligne s'il y était, mais pas de signature à la fin.
@@ -525,7 +530,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       devisId: d?.id || '', devisNumero: d?.numero || '', clientId: d?.clientId || '', modeleId: m?.id || '', modeleTitre: m?.titre || '',
       nomClient: nomPropre(client?.nom || '') || '', email: client?.email || '', tel: client?.tel || '', telAutre: client?.telAutre || '',
       date: ev.date || '', nature: ev.type || '', heureArrivee: m?.heureArrivee || '', heureFin: m?.heureFin || '', invites: ev.invites || '',
-      lieu: lieu?.nom || ev.lieu || '', adresse: lieu ? [lieu.adresse, [lieu.cp, lieu.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '',
+      lieu: lieu?.nom || ev.lieu || '', rue: (lieu || ev).adresse || '', cp: (lieu || ev).cp || '', ville: (lieu || ev).ville || '', adresse: adresseDe(lieu || ev),
       cautionCents: m?.cautionCents || 0, commercial: d?.commercial?.nom || req.ctx.name || '', telCommercial: d?.commercial?.tel || '',
       proprietaire: lieu?.proprietaire || '', telProprietaire: lieu?.telProprietaire || '',
     };
@@ -535,9 +540,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     /* « Partir du bon de préparation » (par défaut s'il existe) : ses informations remplacent celles du devis quand elles sont remplies */
     const source = bon && req.query.source !== 'devis' ? 'bon' : 'devis';
     if (source === 'bon') {
-      const be = bon.evenement || {}, bc = bon.client || {}, adr = [be.adresse, [be.cp, be.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      const be = bon.evenement || {}, bc = bon.client || {}, adr = adresseDe(be);
       if (be.type) envoi.nature = be.type; if (be.date) envoi.date = be.date; if (be.invites) envoi.invites = be.invites;
-      if (be.lieu) envoi.lieu = be.lieu; if (adr) envoi.adresse = adr;
+      if (be.lieu) envoi.lieu = be.lieu; if (adr) Object.assign(envoi, { adresse: adr, rue: be.adresse || '', cp: be.cp || '', ville: be.ville || '' });
       if (bc.nom && !envoi.nomClient) envoi.nomClient = bc.nom; if (bc.tel && !envoi.tel) envoi.tel = bc.tel; if (bc.email && !envoi.email) envoi.email = bc.email;
       if (bon.caution?.oui && bon.caution.montantCents) envoi.cautionCents = bon.caution.montantCents;
     }
@@ -557,7 +562,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       devisId: ligne(b.devisId, 60), devisNumero: ligne(b.devisNumero, 40), clientId: ligne(b.clientId, 60), modeleId: ligne(b.modeleId, 60), modeleTitre: ligne(b.modeleTitre, 160),
       nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
       date: estDate(b.date) ? b.date : '', nature: ligne(b.nature, 80), heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
-      lieu: ligne(b.lieu, 160), adresse: ligne(b.adresse, 300), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
+      lieu: ligne(b.lieu, 160), ...('rue' in b || 'cp' in b || 'ville' in b ? { rue: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80), adresse: adresseDe({ adresse: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80) }) } : { adresse: ligne(b.adresse, 300) }), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
       regisseur: ligne(b.regisseur, 200), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000),
     };
   }
