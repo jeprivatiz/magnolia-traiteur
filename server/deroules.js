@@ -177,7 +177,7 @@ Règles :
 - Garde tous les détails pratiques (horaires, codes, étages, consignes, interdits, montants, téléphones, noms des gardiens).
 - Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
-- JAMAIS de paragraphe en bloc : chaque tâche, consigne ou interdit = UNE puce. C'est obligatoire pour les tâches du régisseur et pour la mission du vigile / agent de sécurité : une ligne « **Le régisseur :** » (ou « **Le vigile :** ») puis une puce par tâche (Jean-Luc, 2026-12-13).
+- JAMAIS de paragraphe en bloc : chaque tâche, consigne ou interdiction = UNE puce (les interdictions : une puce par interdit, ex. « - **Interdit** : confettis »). C'est obligatoire pour les tâches du régisseur et pour la mission du vigile / agent de sécurité : une ligne « **Le régisseur :** » (ou « **Le vigile :** ») puis une puce par tâche (Jean-Luc, 2026-12-13).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
   {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{code_postal}}, {{ville}}, {{adresse_complete}}, {{commercial}}, {{telephone_commercial}}, {{proprietaire}}, {{telephone_proprietaire}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
@@ -420,7 +420,14 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     if (c) await store.set('clients/' + clientId, { ...c, journal: [...(c.journal || []), { id: rid(6), at: new Date().toISOString(), type: 'note', texte, par: par || '' }] });
   };
 
+  /* réparation unique : modèles standard rattachés à un lieu par l'import (jamais retouchés depuis) → plus de lieu */
+  let standardsRepares = false;
+  async function reparerStandards() {
+    if (standardsRepares) return; standardsRepares = true;
+    for (const m of await listeM()) if (m.standard && m.majPar === 'import' && (m.lieux || []).length) await store.set('deroules/' + m.id, { ...m, lieux: [] });
+  }
   A.get('/deroules', wrap(async (req, res) => {
+    await reparerStandards();
     res.set('Cache-Control', 'no-store').json({ modeles: await listeM(), envois: (await listeE()).slice(0, 300).map(pub), lieux: await lieuxSite(), rubriques: RUBRIQUES, champs: CHAMPS, statuts: STATUTS, ia: !!ia?.actif, brevo: !!brevo.live, rappelJours: RAPPEL_JOURS });
   }));
   A.post('/deroules', sameSite, json, wrap(async (req, res) => {
@@ -453,7 +460,9 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
          (avant, tout collage sans titre retombait sur le premier « Déroulé importé » et n'était pas importé, 2026-12-13) */
       const deja = sansTitre ? tous.find(m => m.texteOrigine && m.texteOrigine.trim() === x.texte.trim()) : tous.find(m => !/^d[ée]roul[ée] import[ée]$/i.test(m.titreOrigine || '') && cleNom(m.titreOrigine || m.titre) === cleNom(x.titre));
       if (deja && deja.majPar && deja.majPar !== 'import') { r.gardes++; r.dejaLa.push(deja.titre); continue; }
-      const dansTexte = sansTitre || !lieuxPourTitre(x.titre, lieux).length ? lieuxDansTexte(x.texte.slice(0, 4000), lieux) : null;
+      /* le modèle STANDARD ne se rattache à aucun lieu, même s'il en cite un dans son texte (Jean-Luc, 2026-12-13 : « Loft Seven » sur le standard) */
+      const std = deja ? !!deja.standard : estStandard(x.titre);
+      const dansTexte = !std && (sansTitre || !lieuxPourTitre(x.titre, lieux).length) ? lieuxDansTexte(x.texte.slice(0, 4000), lieux) : null;
       if (sansTitre && dansTexte) x.titre = dansTexte.nom;
       const slugs = deja?.lieux?.length ? deja.lieux : lieuxPourTitre(x.titre, lieux).length ? lieuxPourTitre(x.titre, lieux) : dansTexte ? [dansTexte.slug] : [];
       const nom = sansTitre && !dansTexte ? 'Déroulé à nommer' : nomDuTitre(x.titre);
