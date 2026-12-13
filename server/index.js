@@ -7769,6 +7769,21 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/grandCocktailPhoto1', { at: new Date().toISOString() });
     }
   } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
+  /* Stand de sorbet coco sans hôtesse : photo de la sorbetière en bois à manivelle envoyée par Jean-Luc (2026-12-13 ; même photo que la fiche Sorbetière, en 720 px)
+     en tête de la fiche, l'ancienne photo principale gardée en 2e, une fois */
+  try {
+    if (!(await store.get('_migr/sorbetCocoPhoto1'))) {
+      const slug = 'stand-de-sorbet-coco-sans-hotesse';
+      const p = await store.get('produits/' + slug);
+      if (p) {
+        const src = '/site/c/douceurs/sorbetiere-bois-manivelle.webp';
+        const photos = [{ src, alt: 'Sorbetière à l’ancienne en bois, à manivelle, et bol de sorbet' }, ...(p.photos || []).filter(x => (x?.src || x) !== src)];
+        await store.set('produits/' + slug, { ...p, photos, updatedAt: new Date().toISOString() });
+        cat.invalidate?.();
+      }
+      await store.set('_migr/sorbetCocoPhoto1', { at: new Date().toISOString(), fait: !!p });
+    }
+  } catch (e) { console.error('[demarrage] photo sorbet coco', e); }
   try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').photoBarSucettes2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
   try { if (await require('./petits-fours-maison').creerPetitsFoursMaison(store)) cat.invalidate?.(); if (await require('./petits-fours-maison').prixPetitsFoursMaison2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petits fours maison', e); }
