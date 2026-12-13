@@ -341,11 +341,17 @@
   }
   async function drEnvoyer() {
     const qs = new URLSearchParams(location.hash.split('?')[1] || '');
-    const p = DR.prep = await api(A + '/deroules/preparer?' + new URLSearchParams([['devis', qs.get('devis') || ''], ['modele', qs.get('modele') || '']].filter(x => x[1])));
+    let p, erreurNum = '';
+    try { p = await api(A + '/deroules/preparer?' + new URLSearchParams([['devis', qs.get('devis') || ''], ['numero', qs.get('numero') || ''], ['source', qs.get('source') || ''], ['modele', qs.get('modele') || '']].filter(x => x[1]))); }
+    catch (er) { if (!qs.get('numero')) throw er; erreurNum = er.message; p = await api(A + '/deroules/preparer' + (qs.get('modele') ? '?modele=' + encodeURIComponent(qs.get('modele')) : '')); }
+    DR.prep = p;
     const e = p.envoi, h = v => /^\d{1,2}:\d\d$/.test(v || '') ? v.padStart(5, '0') : '';
     const f = (n, l, v, o = '') => `<label>${l}<input name="${n}" value="${esc(v ?? '')}" ${o}></label>`;
     return page('📋 Envoyer un déroulé', e.devisId ? `<a class="btn ghost" href="#/devis/${esc(e.devisId)}">← Devis ${esc(e.devisNumero)}</a>` : '', `${drOnglets('n')}
       ${p.deja.length ? `<p class="okbox">Déjà envoyé pour ce devis : ${p.deja.map(x => `${esc(DR.d.statuts[x.statut] || x.statut)} le ${dateH(x.createdAt)} (<a href="${esc(x.lien)}" target="_blank" rel="noopener">voir</a>)`).join(' · ')}. Un nouvel envoi remplace celui qui n’est pas encore accepté.</p>` : ''}
+      <section class="box hl dr-num"><h2>⇩ Remplir depuis un devis ou un bon de préparation</h2><p class="muted sm">Tapez le numéro du devis (ou de la facture), choisissez d’où partir, puis appuyez sur le bouton : nature de l’événement, date, invités, lieu, adresse, régisseur et client se remplissent tout seuls.</p>
+        <div class="dr-numl"><input data-drnum value="${esc(qs.get('numero') || e.devisNumero || '')}" placeholder="N° du devis, ex. D-2026-0123"><select data-drsrc><option value="bon"${p.source !== 'devis' ? ' selected' : ''}>📋 Partir du bon de préparation</option><option value="devis"${p.source === 'devis' ? ' selected' : ''}>🧾 Partir du devis</option></select><button class="btn" type="button" data-drnumb>⇩ Transférer les informations</button></div>
+        ${erreurNum ? `<p class="aq-info">⚠ ${esc(erreurNum)}</p>` : e.devisId ? `<p class="muted sm">✓ Rempli depuis ${p.source === 'bon' ? 'le <b>bon de préparation</b>' : 'le <b>devis</b>'} n° ${esc(e.devisNumero)}${p.source === 'devis' && !p.bonTrouve ? ' (pas encore de bon de préparation pour ce devis)' : ''}.</p>` : ''}</section>
       ${e.devisId && !p.lieuTrouve ? `<p class="aq-info">⚠ Aucun de nos lieux n’est reconnu dans ce devis${p.envoi.lieu ? ` (lieu indiqué : « ${esc(p.envoi.lieu)} »)` : ''} : ${p.modele ? 'le modèle standard est proposé' : 'choisissez le déroulé'} ci-dessous.</p>` : ''}
       <form id="dre"><div class="cols"><section class="box"><h2>1. Le déroulé</h2><label>Modèle<select name="modeleId"><option value="">— Choisir —</option>${p.modeles.map(m => `<option value="${esc(m.id)}"${m.id === e.modeleId ? ' selected' : ''}>${m.standard ? '⭐ ' : ''}${esc(m.titre)}${(m.lieux || []).length ? ' · ' + drNomsLieux(m.lieux).map(esc).join(', ') : ''}</option>`).join('')}</select></label>
         <div class="g2">${f('date', '📅 Date de l’événement', e.date, 'type="date"')}${f('invites', '👥 Invités', e.invites, 'inputmode="numeric"')}${f('nature', '🎉 Nature de l’événement', e.nature, 'placeholder="Anniversaire, mariage…"')}${f('heureArrivee', '🕐 Heure d’arrivée', h(e.heureArrivee), 'type="time"')}${f('heureFin', '🕛 Heure de fin', h(e.heureFin), 'type="time"')}${f('caution', '🔐 Caution (€)', e.cautionCents ? fromCents(e.cautionCents) : '', 'inputmode="decimal" placeholder="0 = pas de caution"')}${f('lieu', '📍 Lieu', e.lieu)}</div>${f('adresse', 'Adresse du lieu', e.adresse)}${f('regisseur', '🎩 Régisseur de la prestation', e.regisseur, 'placeholder="Repris du bon de commande (Prépa de commande › Équipe)"')}${f('proprietaire', '👤 Propriétaire du lieu', e.proprietaire, 'placeholder="Repris de la fiche du lieu"')}${f('telProprietaire', '📞 Téléphone du propriétaire', e.telProprietaire, 'type="tel"')}</section>
@@ -404,7 +410,16 @@
     /* envoyés */
     $$('[data-drrenv]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.drrenv)}/renvoyer`, { method: 'POST', body: {} }); toast('Déroulé renvoyé.'); } catch (x) { toast(x.message, true); } b.disabled = false; }));
     $$('[data-dran]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<h2>Annuler ce déroulé ?</h2><p>Son lien affichera « déroulé annulé ».</p>', 'Annuler le déroulé'))) return; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.dran)}`, { method: 'DELETE' }); render(); } catch (x) { toast(x.message, true); } }));
-    /* envoyer */
+    /* envoyer : « ⇩ Transférer les informations » d'un devis ou de son bon de préparation (Jean-Luc, 2026-12-13) */
+    const numIn = $('[data-drnum]');
+    if (numIn) {
+      const go = () => { const n = numIn.value.trim(), src = $('[data-drsrc]').value, P = DR.prep?.envoi || {};
+        if (!n) { toast('Tapez le numéro du devis.', true); numIn.focus(); return; }
+        const q = P.devisId && n === P.devisNumero ? [['devis', P.devisId]] : [['numero', n]];
+        location.hash = '#/deroules/envoyer?' + new URLSearchParams([...q, ['source', src]]); };
+      $('[data-drnumb]').addEventListener('click', go); numIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+      $('[data-drsrc]').addEventListener('change', () => { if (numIn.value.trim()) go(); });
+    }
     const fe = $('#dre');
     if (fe) {
       const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fe.texte.value); };

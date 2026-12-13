@@ -6030,3 +6030,6 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .dr-ins { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; }
 .dr-orig { white-space: pre-wrap; background: #f6f1e6; border-radius: 10px; padding: 10px; max-height: 320px; overflow: auto; font-size: .85rem; }
 .dr-tout { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.dr-numl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dr-numl input { flex: 1 1 220px; margin: 0; }
+.dr-numl select { flex: 0 1 260px; margin: 0; }
