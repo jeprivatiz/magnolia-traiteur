@@ -135,7 +135,7 @@
       if (m.role === 'user') return '<div class="bb-m moi">' + docsHtml(m.docs) + '<p>' + esc(m.texte).replace(/^\[Tapé à l’écran\] /, '✍️ <small>Tapé à l’écran</small><br>') + '</p></div>';
       if (m.cache) return '';
       var ecoute = m.erreur ? '' : '<button type="button" class="bb-rejouer' + (m.ecouter ? ' fort' : '') + '" data-bb-rejouer="' + mi + '">' + (m.ecouter ? '🔊 Écouter Barbara' : '🔊 Réécouter') + '</button>';
-      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (mi === dernier && m.reste && m.reste.length && !B.attente ? morceauxHtml(m) : '') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + '</small>' : '') + '</div>';
+      return '<div class="bb-m elle' + (m.erreur ? ' erreur' : '') + '">' + (m.ecouter ? ecoute : '') + '<p>' + esc(m.texte).replace(/\n/g, '<br>') + '</p>' + (m.ouvrir ? '<a class="bb-lien" href="' + esc(m.ouvrir.lien) + '">↗ ' + esc(m.ouvrir.libelle || 'Revoir l’écran ouvert') + '</a>' : '') + (m.props || []).map(function (p, pi) { return propHtml(p, mi, pi); }).join('') + (mi === dernier && m.reste && m.reste.length && !B.attente ? morceauxHtml(m) : '') + (m.ecouter ? '' : ecoute) + (m.erreur ? '' : '<button type="button" class="bb-rejouer bb-partager" data-bb-partager="' + mi + '">📤 Partager</button>') + (mi === dernier && !B.attente ? '<span class="bb-pastille-l" data-bb-pastille>' + pastille() + '</span>' : '') + (m.temps && B.session && B.session.compteurIa ? '<small class="bb-temps">⏱ ' + sec(m.temps.tot) + ' : IA ' + sec(m.temps.ia) + ' (' + m.temps.n + ' appel' + (m.temps.n > 1 ? 's' : '') + (m.temps.d && m.temps.d.length > 1 ? ' : ' + m.temps.d.map(sec).join(' + ') : '') + ') · données ' + sec(m.temps.outils + m.temps.prep) + ' · réseau ' + sec(m.temps.reseau) + (m.temps.mot ? ' · 1ers mots ' + sec(m.temps.mot) : '') + (m.temps.eclair ? ' · ⚡' : '') + '</small>' : '') + '</div>';
     }).join('') + '<div class="bb-pastille-seule" data-bb-pastille>' + pastille() + '</div>' + (B.attente ? '<div class="bb-m elle pense"><p><span class="bb-pts"><i></i><i></i><i></i></span> ' + (B.lecture ? esc(B.lecture) : 'Je regarde…') + '</p></div>' : '');
   }
   var PUCES = [['☀️ Le point du matin', '', true], ['🎧 Mes appels écoutés', '', false, '#/appels-ecoutes'], ['📅 Mes rendez-vous de la semaine', 'Quels sont mes rendez-vous et prestations de la semaine ?'], ['🆕 Nouvelles demandes', 'Quelles nouvelles demandes sont à traiter ?'], ['📨 Devis à relancer', 'Quels devis faut-il relancer en priorité ?'], ['💶 Chiffre du mois', 'Où en est le chiffre d’affaires signé ce mois-ci ?'], ['🌐 État du site', 'Quel est l’état du site internet ?']];
@@ -612,6 +612,45 @@
   }
 
   /* ---------- question → réponse ---------- */
+  /* réponse au fil de l'eau (2026-12-13, Jean-Luc : « beaucoup trop de latence ») : le serveur envoie une ligne JSON par événement ;
+     pendant qu'elle cherche, la bulle dit ce qu'elle consulte, puis son texte s'écrit mot à mot. La voix part à la fin (réponse vérifiée). */
+  var LECTURES = { point_du_jour: 'Je regarde votre journée…', chercher_client: 'Je cherche le client…', dossier_client: 'J’ouvre le dossier du client…', agenda: 'Je regarde l’agenda…', demandes: 'Je regarde les demandes…', devis: 'Je regarde les devis…', factures: 'Je regarde les factures…', statistiques: 'Je fais les comptes…', etat_site: 'Je vérifie le site…', mes_taches: 'Je regarde vos tâches…', taches_confiees: 'Je regarde les tâches confiées…', stock: 'Je regarde le stock…', appels_ecoutes: 'Je relis les appels…', liste_produits: 'Je cherche dans le catalogue…', produit: 'Je regarde la fiche produit…', liste_lieux: 'Je regarde les lieux…', lieu: 'Je regarde le lieu…', mes_emails: 'Je regarde vos e-mails…', lire_email: 'Je lis l’e-mail…', bilan_equipe_emails: 'Je regarde les e-mails de l’équipe…', retenir: 'Je le note dans mon carnet…' };
+  function bulleFlux() {
+    var p = document.querySelector('#bb-pan .bb-m.elle.pense p') || document.querySelector('.bb-m.elle.pense p'); if (!p) return;
+    var t = String(B.fluxTexte || '').split('[[suite]]')[0].replace(/\*\*/g, '').trim();
+    p.innerHTML = t ? esc(t).replace(/\n/g, '<br>') + ' <span class="bb-pts"><i></i><i></i><i></i></span>' : '<span class="bb-pts"><i></i><i></i><i></i></span> ' + esc(B.lecture || 'Je réfléchis…');
+    var c = p.closest('.bb-conv, .bb-fil') || p.parentNode.parentNode; if (c && c.scrollHeight - c.scrollTop - c.clientHeight < 160) c.scrollTop = c.scrollHeight;
+  }
+  function demander(body) {
+    if (!window.ReadableStream || !window.TextDecoder) return api(API + '/barbara', { method: 'POST', body: body });
+    var h = {}; for (var k in H) h[k] = H[k]; h['x-mg-flux'] = '1';
+    B.fluxTexte = ''; B.lecture = ''; var nouveau = false, attendu = 0;
+    return fetch(API + '/barbara', { method: 'POST', headers: h, credentials: 'same-origin', body: JSON.stringify(body) }).then(function (r) {
+      if (!r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') || '')) return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status); return j; });
+      var lect = r.body.getReader(), dec = new TextDecoder(), reste = '', fin = null, err = null;
+      var ligne = function (l) {
+        if (!l.trim()) return; var o; try { o = JSON.parse(l); } catch (e) { return; }
+        if (o.fin) fin = o.fin;
+        else if (o.erreur) err = o.erreur;
+        else if (o.etat && o.etat.tour != null) nouveau = true; /* nouvel appel de l'IA : son texte remplacera le précédent */
+        else if (o.etat && o.etat.outils) { B.lecture = LECTURES[o.etat.outils[0]] || (/^proposer_/.test(o.etat.outils[0]) ? 'Je vous prépare ça…' : 'Je vérifie…'); B.fluxTexte = ''; nouveau = false; }
+        else if (o.t) { if (nouveau) { B.fluxTexte = ''; nouveau = false; } B.fluxTexte += o.t; }
+        if (!attendu) attendu = requestAnimationFrame(function () { attendu = 0; bulleFlux(); });
+      };
+      var lire = function () {
+        return lect.read().then(function (x) {
+          if (x.value) { reste += dec.decode(x.value, { stream: true }); var ls = reste.split('\n'); reste = ls.pop(); ls.forEach(ligne); }
+          if (!x.done) return lire();
+          if (reste) ligne(reste);
+          B.fluxTexte = ''; B.lecture = '';
+          if (err) throw new Error(err);
+          if (!fin) throw new Error('La connexion a été coupée avant la fin de la réponse. Réessayez.');
+          return fin;
+        });
+      };
+      return lire();
+    }).catch(function (e) { B.fluxTexte = ''; B.lecture = ''; throw e; });
+  }
   var sec = function (ms) { return (Math.round((ms || 0) / 100) / 10).toLocaleString('fr-FR') + ' s'; };
   function envoyer(texte, o) {
     o = o || {};
@@ -624,12 +663,12 @@
     B.msgs.push(Object.assign({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto }, o.docs && o.docs.length ? { docs: o.docs } : {}));
     B.attente = true; redessiner(); sauver();
     var tEnvoi = Date.now();
-    api(API + '/barbara', { method: 'POST', body: { message: texte, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' } })
+    demander({ message: texte, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' })
       .then(function (r) {
         B.attente = false;
         B.evoques = r.evoques || B.evoques;
         var tt = r.temps || {}, tot = Date.now() - tEnvoi;
-        var m = { role: 'assistant', temps: tt.total != null ? { tot: tot, ia: tt.ia, n: tt.appelsIa, outils: tt.outils, prep: tt.preparation, reseau: Math.max(0, tot - tt.total) } : null, texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
+        var m = { role: 'assistant', temps: tt.total != null ? { tot: tot, ia: tt.ia, n: tt.appelsIa, outils: tt.outils, prep: tt.preparation, reseau: Math.max(0, tot - tt.total), mot: tt.premierMot || 0, eclair: !!tt.eclair, d: (tt.appels || []).map(function (x) { return x.ms; }) } : null, texte: r.texte || '…', ouvrir: r.ouvrir || null, props: (r.propositions || []).map(function (p) { return Object.assign({ etat: '' }, p); }) };
         if (r.morceaux && r.morceaux.length) { m.reste = r.morceaux.slice(); m.morceau = 1; m.total = r.morceaux.length + 1; }
         B.msgs.push(m); sauver();
         if (r.dossier) {

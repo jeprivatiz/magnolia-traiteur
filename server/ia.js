@@ -13,6 +13,7 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
   /* compteur des dépenses (server/ia-conso.js) : chaque réponse de l'IA y est notée */
   const noter = (r, quoi) => { try { if (r?.usage) conso?.noter(r.model || env.AI_MODEL || 'claude-opus-5-5', r.usage, quoi); } catch { /* */ } };
   const actif = !!(ask || chat || env.ANTHROPIC_API_KEY);
+  let eclairRefuse = 0;
   /* images : photos jointes (JPEG en base64, réduites par le navigateur) pour que l'IA les voie */
   async function demander(prompt, { effort = 'low', maxTokens = 4000, images = [], usage, auto, modele } = {}) {
     if (ask) { const t = await ask(prompt, { images }); if (t && typeof t === 'object' && t.usage) { noter(t, { usage, auto }); return String(t.texte ?? ''); } return String(t); }
@@ -48,9 +49,18 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
      opts.chat permet aux tests de simuler l'IA. */
   /* rapide : Sonnet 5.5 sans réflexion (Barbara, 2026-12-11 : « le temps de réponse est assez long ») ; en cas de refus de l'API, on repasse sur le modèle normal.
      cache : outils + début du prompt + conversation gardés 5 min par Anthropic (moins de temps et moins cher au tour suivant) */
-  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000, usage, rapide = false }) {
-    if (chat) { const r = await chat({ system, messages, tools, rapide }); noter(r, { usage }); return r; }
-    const outils = (tools || []).map((t, i, L) => i === L.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t);
+  /* éclair (Barbara, 2026-12-13 : « beaucoup trop de latence ») : même Opus, même réflexion, mais en vitesse rapide d'Anthropic
+     (speed: 'fast', texte écrit ~2,5 fois plus vite, prix ×2) ; si le compte ne l'a pas (400/403/429), on refait l'appel en vitesse normale.
+     surTexte(morceau) : le texte arrive au fil de l'eau (l'écran de Barbara l'affiche sans attendre la fin). */
+  async function converser({ system, messages, tools, effort = 'low', maxTokens = 3000, usage, rapide = false, eclair = false, surTexte }) {
+    if (chat) {
+      const r = await chat({ system, messages, tools, rapide, eclair });
+      if (surTexte && r && r.content) for (const b of r.content) if (b.type === 'text' && b.text) surTexte(b.text);
+      noter(r, { usage }); return r;
+    }
+    /* cache gardé 1 h (et pas 5 min) pour les outils et le début du prompt : Barbara est souvent rouverte après une pause */
+    const outils = (tools || []).map((t, i, L) => i === L.length - 1 ? { ...t, cache_control: { type: 'ephemeral', ttl: '1h' } } : t);
+    const sys = Array.isArray(system) ? system.map(b => b.cache_control ? { ...b, cache_control: { type: 'ephemeral', ttl: '1h' } } : b) : system;
     const msgs = (messages || []).map((m, i, L) => {
       const blocs = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : (m.content || []).map(b => { const { cache_control, ...x } = b; return x; });
       if (i === L.length - 1 && blocs.length) blocs[blocs.length - 1] = { ...blocs[blocs.length - 1], cache_control: { type: 'ephemeral' } };
@@ -59,11 +69,26 @@ function createIa({ env = process.env, ask, chat, log = console, conso } = {}) {
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error('Clé IA non configurée.'), { code: 'not_granted', texte: 'La clé ANTHROPIC_API_KEY n’est pas dans Railway.' });
     const Anthropic = require('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
+    const lancer = params => {
+      const s = client.messages.stream(params);
+      if (surTexte) s.on('text', d => { try { surTexte(d); } catch { /* l'écran a pu fermer */ } });
+      return s.finalMessage();
+    };
     let r;
     try {
-      const normal = () => client.messages.stream({ model: env.AI_MODEL || 'claude-opus-5-5', max_tokens: Math.max(maxTokens * 3, 16000), output_config: { effort }, system, messages: msgs, tools: outils }).finalMessage();
+      const base = { model: env.AI_MODEL || 'claude-opus-5-5', max_tokens: Math.max(maxTokens * 3, 16000), output_config: { effort }, system: sys, messages: msgs, tools: outils };
+      const normal = async () => {
+        if (!eclair || eclairRefuse > Date.now()) return lancer(base);
+        try { return await lancer({ ...base, speed: 'fast' }); }
+        catch (e) {
+          if (![400, 403, 404, 429].includes(e.status)) throw e;
+          /* pas de vitesse rapide pour ce compte (ou limite atteinte) : on n'insiste pas pendant 10 min */
+          eclairRefuse = Date.now() + 10 * 60e3; log.error?.('[ia] vitesse rapide refusée (' + e.status + '), vitesse normale :', e.message);
+          return lancer(base);
+        }
+      };
       if (rapide) {
-        try { r = await client.messages.stream({ model: env.BARBARA_MODEL || 'claude-sonnet-5-5', max_tokens: Math.max(maxTokens * 2, 8000), thinking: { type: 'between_tools' }, output_config: { effort }, system, messages: msgs, tools: outils }).finalMessage(); }
+        try { r = await lancer({ model: env.BARBARA_MODEL || 'claude-sonnet-5-5', max_tokens: Math.max(maxTokens * 2, 8000), thinking: { type: 'between_tools' }, output_config: { effort }, system: sys, messages: msgs, tools: outils }); }
         catch (e) { if (e.status !== 400 && e.status !== 404) throw e; log.error?.('[ia] mode rapide refusé, modèle normal :', e.message); r = await normal(); }
       } else r = await normal();
     } catch (e) {

@@ -133,6 +133,8 @@ VÉRIFIER AVANT DE PARLER (règle de Jean-Luc, la plus importante : une erreur p
 
 FIABILITÉ ABSOLUE : n’invente jamais un rendez-vous, un montant, un statut, un client ou un état du site. Utilise uniquement tes outils. Si un outil échoue ou si une donnée manque, dis-le simplement et dis ce que tu peux vérifier à la place. Signale les incohérences que tu remarques (ex. événement demain mais devis non signé, rendez-vous qui se chevauchent).
 
+RAPIDITÉ (Jean-Luc attend ta réponse) : quand il te faut plusieurs informations, appelle TOUS les outils utiles EN MÊME TEMPS dans une seule réponse (ils sont lus en parallèle), plutôt que l’un après l’autre. N’écris rien avant d’appeler tes outils.
+
 BRIEFING DU MATIN (« le point », « briefing », « bonjour Barbara », ou première ouverture de la journée) : commence TOUJOURS par « Bonjour ${prenomDe(qui.nom)}, vous allez bien ? » puis 4 temps courts :
 1. Agenda du jour : d’abord SES rendez-vous (ceux où ${qui.nom || 'la personne'} est indiqué(e) comme commercial, ou sans commercial), puis le reste de l’équipe s’il y en a ; horaires, clients, points de vigilance.
 1 ter. Sa boîte Gmail si elle est reliée (maBoiteGmail) : combien de nouveaux e-mails, les demandes de devis pas encore en opportunité (propose de les créer), les e-mails qui attendent une réponse (qui, quoi, en une ligne chacun). Rien sur la publicité. Puis, s’il y en a (copiesDeLEquipe), le bilan des copies de l’équipe, par collègue : « Romain a reçu N e-mails de clients » et un résumé très court de chacun ; jamais de réponse proposée à ces copies. Si elle n’est pas reliée, n’en parle pas.
@@ -938,7 +940,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
   }
 
   /* une question → réponse de Barbara (avec ses outils), écrans à ouvrir et propositions à valider */
-  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false, ecran = '', saisies = null, documents = [] }) {
+  /* flux (2026-12-13, « beaucoup trop de latence ») : { texte(morceau), etat(objet) } → l'écran voit le texte s'écrire et ce que Barbara consulte */
+  async function repondre(req, { historique = [], message = '', evoques = [], briefing = false, ecran = '', saisies = null, documents = [] }, flux = null) {
     if (!ia.actif) throw Object.assign(new Error('IA'), { code: 'not_granted', texte: 'Barbara a besoin de la clé ANTHROPIC_API_KEY dans Railway.' });
     const get = apiPour(req);
     const ctx = { get, moi: req.ctx.name || '', evoques: (Array.isArray(evoques) ? evoques : []).filter(e => e && e.id && e.nom).slice(-30).map(e => ({ type: str(e.type, 20), id: str(e.id, 80), nom: str(e.nom, 80) })), actions: { propositions: [] } };
@@ -980,18 +983,24 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     const ecr = /^#\/(devis|prepa)\/([A-Za-z0-9_-]{3,80})$/.exec(str(ecran, 120));
     let ligneEcran = '';
     if (ecr) {
-      const v = await get('/devis').then(l => l.find(x => x.id === ecr[2])).catch(() => null);
+      /* la liste lue ici sert aussi aux outils de cette réponse (pas de 2e lecture) */
+      const v = await Promise.all([get('/demandes'), get('/devis')]).then(([dem, dv]) => { ctx.cache = { dem, dv }; return dv.find(x => x.id === ecr[2]); }).catch(() => null);
       if (v) { ligneEcran = `\nÉcran ouvert à côté de toi : ${ecr[1] === 'prepa' ? 'la Prépa de commande (bon de commande / bon de livraison)' : 'le devis'} ${v.numero || ''} de ${v.clientNom || 'ce client'} (devisId ${v.id}). « Ce devis », « ce bon », « celui-ci » = celui-là.`; ctx.evoques.push({ type: 'devis', id: v.id, nom: (v.clientNom || '') + ' ' + (v.numero || '') }); }
     }
     const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + ligneEcran + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
-    const rapide = viteR?.rapide === true, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0;
+    /* éclair (défaut) = Opus fiable en vitesse rapide d'Anthropic ; rapide = Sonnet ; fiable seul = Opus vitesse normale */
+    const rapide = viteR?.rapide === true, eclair = !rapide && viteR?.eclair !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0, premierMot = 0;
+    const surTexte = flux ? d => { if (!premierMot) premierMot = Date.now() - tDebut; try { flux.texte(d); } catch { /* */ } } : undefined;
     const proprio = !!estProprio(req.ctx); ctx.proprio = proprio; ctx.droits = { effacerDevis: !!req.ctx.droits?.effacerDevis, produits: !!req.ctx.droits?.produits, prix: !!req.ctx.droits?.prix };
     const outils = OUTILS.filter(o => (o.name !== 'factures' || req.ctx.droits?.factures) && (!['stock', 'proposer_ranger_stock', 'proposer_sortie_stock'].includes(o.name) || req.ctx.droits?.stock || req.ctx.droits?.admin) ); /* sortir du stock par Barbara : tout le monde (droit stock) ; si ce n'est pas le propriétaire, il reçoit un SMS (Jean-Luc 2026-12-11) */
     let texte = '', faits = 0, lus = 0, relance = false, relanceFait = false;
+    const detail = []; /* mesure (2026-12-13) : durée, jetons écrits et lus du cache de chaque appel de l'IA, outils les plus lents */
     for (let tour = 0; tour < 8; tour++) {
       const t1 = Date.now();
-      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: rapide ? 'low' : 'medium', maxTokens: 2500, rapide });
+      if (flux) try { flux.etat({ tour }); } catch { /* */ }
+      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: rapide ? 'low' : 'medium', maxTokens: 2500, rapide, eclair, surTexte });
       tIa += Date.now() - t1; tours++;
+      detail.push({ ms: Date.now() - t1, ecrits: r.usage?.output_tokens || 0, cache: r.usage?.cache_read_input_tokens || 0, nouveaux: (r.usage?.input_tokens || 0) + (r.usage?.cache_creation_input_tokens || 0), vite: r.usage?.speed === 'fast', outils: (r.content || []).filter(b => b.type === 'tool_use').map(b => b.name) });
       const appels = (r.content || []).filter(b => b.type === 'tool_use');
       texte = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || texte;
       if (!appels.length || r.stop_reason !== 'tool_use') {
@@ -1019,9 +1028,11 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
       const t2 = Date.now();
       /* outils lancés en même temps (vitesse) */
       lus += appels.length;
+      if (flux) try { flux.etat({ outils: appels.map(a => a.name) }); } catch { /* */ }
       const res = await Promise.all(appels.map(async a => {
-        let out;
+        let out; const tA = Date.now();
         try { out = await executer(a.name, a.input || {}, ctx); if (estAction(a.name) && !(out && out.erreur)) faits++; if (!(out && out.erreur)) montrerAuto(a.name, a.input || {}, out, ctx.actions); } catch (e) { log.error?.('[barbara]', a.name, e.message); out = { erreur: 'Source indisponible : ' + e.message }; }
+        (detail[detail.length - 1].lents ||= []).push(a.name + ' ' + (Date.now() - tA) + ' ms');
         return { type: 'tool_result', tool_use_id: a.id, content: typeof out === 'string' ? out : JSON.stringify(out ?? null) };
       }));
       tOutils += Date.now() - t2;
@@ -1032,8 +1043,8 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     if (annonceEnvoi(texte) || (!faits && annonceAction(texte))) texte = faits
       ? 'Je vous ai préparé la carte ci-dessous : rien n’est parti tant que vous ne l’avez pas validée.'
       : 'Je préfère être claire : rien n’a été fait ni envoyé pour l’instant. Dites-moi ce que vous voulez, je vous prépare la carte à valider.';
-    const temps = { total: Date.now() - tDebut, preparation: tPrep, ia: tIa, appelsIa: tours, outils: tOutils, point: !!pointR, rapide };
-    log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, ${rapide ? 'rapide' : 'réfléchie'})`);
+    const temps = { total: Date.now() - tDebut, preparation: tPrep, ia: tIa, appelsIa: tours, outils: tOutils, point: !!pointR, rapide, eclair, premierMot, appels: detail };
+    log.info?.(`[barbara] ${temps.total} ms (préparation ${tPrep} ms${pointR ? ' avec le point du jour' : ''}, IA ${tIa} ms en ${tours} appel(s), données ${tOutils} ms, premiers mots à ${premierMot} ms, ${rapide ? 'rapide' : eclair ? 'fiable éclair' : 'fiable'}) ${detail.map((d, i) => `#${i + 1} ${d.ms} ms ${d.ecrits} jetons écrits, cache ${d.cache}/${d.cache + d.nouveaux}${d.vite ? ' ⚡' : ''}${d.lents ? ' [' + d.lents.join(', ') + ']' : ''}`).join(' · ')}`);
     /* réponse longue donnée morceau par morceau (Jean-Luc 2026-12-12) : le 1er tout de suite, les autres gardés par l'écran */
     const parts = decouperMorceaux(texte);
     return { texte: parts.length > 1 ? avecQuestion(parts[0]) : parts[0] || nettoyerTexte(texte), morceaux: parts.slice(1), ouvrir: ctx.actions.ouvrir || null, montrer: ctx.actions.montrer || null, dossier: ctx.actions.dossier || null, ms: temps.total, temps, propositions: ctx.actions.propositions, evoques: ctx.evoques.slice(-30) };
