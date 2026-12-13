@@ -121,7 +121,13 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     { const nb = (await call('/api/admin/deroules')).j.envois.length; const av = (await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, email: '', tel: '', texte: r.texte + '\n((PARKINGS))', adresse: '48 quai Gorse, Boulogne', apercu: true, forcer: true } })).j;
       assert.match(av.email, /Lire et accept/); assert.match(av.html, /Parkings à proximité/); assert.match(av.sms, /deroule\/apercu/); assert.deepEqual(av.manque, []);
       assert.equal((await call('/api/admin/deroules')).j.envois.length, nb, 'aperçu : rien enregistré'); }
-    const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: r.texte } });
+    /* 💾 brouillon : sauvegardé, retrouvé, mis à jour, effacé à l'envoi (Jean-Luc, 2026-12-13) */
+    const brA = (await call('/api/admin/deroules/brouillons', { method: 'POST', body: { ...p.envoi, texte: r.texte, nature: 'Mariage' } })).j; assert.ok(brA.id);
+    const brB = (await call('/api/admin/deroules/brouillons', { method: 'POST', body: { ...p.envoi, texte: r.texte, nature: 'Baptême', brouillonId: brA.id } })).j; assert.equal(brB.id, brA.id, 'même brouillon mis à jour');
+    const lu = (await call('/api/admin/deroules/brouillons/' + brA.id)).j; assert.equal(lu.nature, 'Baptême'); assert.equal(lu.texte, r.texte);
+    assert.equal((await call('/api/admin/deroules/brouillons')).j.brouillons.length, 1);
+    const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: r.texte, brouillonId: brA.id } });
+    assert.equal((await call('/api/admin/deroules/brouillons')).j.brouillons.length, 0, 'brouillon effacé une fois envoyé');
     assert.equal(env.status, 200); const tok = env.j.envoi.token;
     const pg = await (await fetch(base + '/deroule/' + tok)).text();
     assert.match(pg, /google\.com\/maps\/search\/\?api=1&amp;query=/); assert.match(pg, /Parkings à proximité/); assert.match(pg, /maps\.google\.com\/maps\?q=[^"]*output=embed/, 'carte avec épingle'); assert.match(pg, /<svg class="qr-svg"/); assert.ok(pg.includes('/acces/' + tok));

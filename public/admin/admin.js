@@ -363,11 +363,17 @@
     let p, erreurNum = '';
     try { p = await api(A + '/deroules/preparer?' + new URLSearchParams([['devis', qs.get('devis') || ''], ['numero', qs.get('numero') || ''], ['source', qs.get('source') || ''], ['modele', qs.get('modele') || '']].filter(x => x[1]))); }
     catch (er) { if (!qs.get('numero')) throw er; erreurNum = er.message; p = await api(A + '/deroules/preparer' + (qs.get('modele') ? '?modele=' + encodeURIComponent(qs.get('modele')) : '')); }
-    DR.prep = p;
+    /* brouillon repris : ses cases et son texte remplacent ce qui vient du devis */
+    let br = null;
+    if (qs.get('brouillon')) { try { br = await api(A + '/deroules/brouillons/' + encodeURIComponent(qs.get('brouillon'))); p.envoi = { ...p.envoi, ...br }; } catch (er) { toast(er.message, true); } }
+    const brs = br ? [] : ((await api(A + '/deroules/brouillons').catch(() => null))?.brouillons || []);
+    DR.prep = p; DR.brouillon = br;
     const e = p.envoi, h = v => /^\d{1,2}:\d\d$/.test(v || '') ? v.padStart(5, '0') : '';
     const f = (n, l, v, o = '') => `<label>${l}<input name="${n}" value="${esc(v ?? '')}" ${o}></label>`;
     return page('📋 Envoyer un déroulé', e.devisId ? `<a class="btn ghost" href="#/devis/${esc(e.devisId)}">← Devis ${esc(e.devisNumero)}</a>` : '', `${drOnglets('n')}
       ${p.deja.length ? `<p class="okbox">Déjà envoyé pour ce devis : ${p.deja.map(x => `${esc(DR.d.statuts[x.statut] || x.statut)} le ${dateH(x.createdAt)} (<a href="${esc(x.lien)}" target="_blank" rel="noopener">voir</a>)`).join(' · ')}. Un nouvel envoi remplace celui qui n’est pas encore accepté.</p>` : ''}
+      ${br ? `<p class="okbox">💾 Brouillon repris (enregistré le ${dateH(br.majLe)}${br.par ? ' par ' + esc(br.par) : ''}). Appuyez sur « 💾 Sauvegarder » pour garder vos nouvelles modifications.</p>` : ''}
+      ${brs.length ? `<section class="box dr-brs"><h2>💾 Brouillons sauvegardés</h2>${brs.map(x => `<div class="dr-br"><span><b>${esc(x.nomClient || 'Sans nom')}</b>${x.lieu ? ' · ' + esc(x.lieu) : ''}${x.date ? ' · ' + dateFr(x.date) : ''}<br><small class="muted">sauvegardé le ${dateH(x.majLe)}${x.par ? ' par ' + esc(x.par) : ''}</small></span><span class="row"><a class="btn sm" href="#/deroules/envoyer?brouillon=${esc(x.id)}">✏️ Reprendre</a><button type="button" class="btn ghost sm" data-drbrx="${esc(x.id)}">🗑</button></span></div>`).join('')}</section>` : ''}
       <section class="box hl dr-num"><h2>⇩ Remplir depuis un devis ou un bon de préparation</h2><p class="muted sm">Tapez seulement les derniers chiffres du devis (ex. <b>0123</b> pour D-2026-0123), choisissez d’où partir, puis appuyez sur le bouton : nature de l’événement, date, invités, lieu, adresse, régisseur et client se remplissent tout seuls.</p>
         <div class="dr-numl"><input data-drnum value="${esc(qs.get('numero') || e.devisNumero || '')}" placeholder="Les derniers chiffres suffisent, ex. 0123" inputmode="numeric"><select data-drsrc><option value="bon"${p.source !== 'devis' ? ' selected' : ''}>📋 Partir du bon de préparation</option><option value="devis"${p.source === 'devis' ? ' selected' : ''}>🧾 Partir du devis</option></select><button class="btn" type="button" data-drnumb>⇩ Transférer les informations</button></div>
         ${erreurNum ? `<p class="aq-info">⚠ ${esc(erreurNum)}</p>` : e.devisId ? `<p class="muted sm">✓ Rempli depuis ${p.source === 'bon' ? 'le <b>bon de préparation</b>' : 'le <b>devis</b>'} n° ${esc(e.devisNumero)}${p.source === 'devis' && !p.bonTrouve ? ' (pas encore de bon de préparation pour ce devis)' : ''}.</p>` : ''}</section>
@@ -380,7 +386,7 @@
         <div class="row dr-outils"><button type="button" class="btn ghost sm" data-drpuces>• Mettre en liste à puces</button><span class="muted sm">Sélectionnez un paragraphe puis cliquez : une puce par phrase.</span></div>
         <div class="cols"><textarea name="texte" rows="22" class="dr-tx"></textarea><div class="dr-ap" id="dr-ap"></div></div></section>
       <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; seulement pour ce client, le modèle ne change pas, et vous relisez avant d’envoyer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
-      <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn or" type="button" data-drap>👁 Voir ce que recevra le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
+      <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn ghost" type="button" data-drsave>💾 Sauvegarder</button><button class="btn ghost" type="button" data-drcancel>✖ Annuler</button><button class="btn or" type="button" data-drap>👁 Voir ce que recevra le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
   }
   const drForm = f => { const o = Object.fromEntries(new FormData(f)); o.canalEmail = !!f.canalEmail?.checked; o.canalSms = !!f.canalSms?.checked; return { ...(DR.prep?.envoi || {}), ...o, modeleTitre: f.modeleId?.selectedOptions[0]?.textContent || '' }; };
   deroules.after = (id, sub) => {
@@ -434,6 +440,7 @@
     $$('[data-drrenv]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.drrenv)}/renvoyer`, { method: 'POST', body: {} }); toast('Déroulé renvoyé.'); } catch (x) { toast(x.message, true); } b.disabled = false; }));
     $$('[data-dran]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<h2>Annuler ce déroulé ?</h2><p>Son lien affichera « déroulé annulé ».</p>', 'Annuler le déroulé'))) return; try { await api(`${A}/deroules/envois/${encodeURIComponent(b.dataset.dran)}`, { method: 'DELETE' }); render(); } catch (x) { toast(x.message, true); } }));
     /* envoyer : « ⇩ Transférer les informations » d'un devis ou de son bon de préparation (Jean-Luc, 2026-12-13) */
+    $$('[data-drbrx]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmer('<p>Supprimer ce brouillon ?</p>', 'Supprimer'))) return; await api(A + '/deroules/brouillons/' + encodeURIComponent(b.dataset.drbrx), { method: 'DELETE' }); b.closest('.dr-br').remove(); toast('Brouillon supprimé.'); }));
     const numIn = $('[data-drnum]');
     if (numIn) {
       const go = () => { const n = numIn.value.trim(), src = $('[data-drsrc]').value, P = DR.prep?.envoi || {};
@@ -446,11 +453,11 @@
     const fe = $('#dre');
     if (fe) {
       const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fe.texte.value); };
-      const remplir = async () => { try { const r = await api(A + '/deroules/remplir', { method: 'POST', body: drForm(fe) }); fe.texte.value = r.texte; ap(); } catch (x) { toast(x.message, true); } };
+      const remplir = async () => { if (!fe.modeleId.value) return toast('Choisissez d’abord le modèle de déroulé (cadre 1, « Modèle »).', true); try { const r = await api(A + '/deroules/remplir', { method: 'POST', body: drForm(fe) }); fe.texte.value = r.texte; ap(); } catch (x) { toast(x.message, true); } };
       fe.texte.addEventListener('input', ap); drBrancherPuces(fe.texte, ap);
       fe.modeleId.addEventListener('change', async () => { const m = DR.d.modeles.find(x => x.id === fe.modeleId.value); if (m) { if (m.cautionCents && !fe.caution.value) fe.caution.value = fromCents(m.cautionCents); if (/^\d\d:\d\d$/.test(m.heureArrivee || '') && !fe.heureArrivee.value) fe.heureArrivee.value = m.heureArrivee; if (/^\d\d:\d\d$/.test(m.heureFin || '') && !fe.heureFin.value) fe.heureFin.value = m.heureFin; } remplir(); });
       $('[data-drrem]').addEventListener('click', remplir);
-      if (fe.modeleId.value) remplir();
+      if (DR.brouillon?.texte) { fe.texte.value = DR.brouillon.texte; ap(); } else if (fe.modeleId.value) remplir();
       /* « 👁 Voir ce que recevra le client » : l'e-mail, la page du déroulé (Google Maps, parkings, QR) et le SMS, dans une fenêtre (Jean-Luc, 2026-12-13) */
       const voir = async () => {
         if (!fe.modeleId.value && !fe.texte.value.trim()) { toast('Choisissez d’abord le modèle de déroulé (cadre 1).', true); fe.modeleId.focus(); return; }
@@ -471,8 +478,22 @@
         m.querySelectorAll('[data-drapo]').forEach(b => b.addEventListener('click', () => montre(b.dataset.drapo))); montre('page');
       };
       $$('[data-drap]').forEach(b => b.addEventListener('click', voir));
+      /* 💾 Sauvegarder / ✖ Annuler (Jean-Luc, 2026-12-13) + avertissement si on quitte sans sauvegarder */
+      let modifie = false; fe.addEventListener('input', () => { modifie = true; }); fe.addEventListener('change', () => { modifie = true; });
+      const sauver = async () => { const r = await api(A + '/deroules/brouillons', { method: 'POST', body: { ...drForm(fe), brouillonId: DR.brouillon?.id || '' } }); DR.brouillon = { ...(DR.brouillon || {}), id: r.id, majLe: r.majLe }; modifie = false; history.replaceState(null, '', '#/deroules/envoyer?brouillon=' + encodeURIComponent(r.id)); return r; };
+      $('[data-drsave]').addEventListener('click', async ev => { const b = ev.currentTarget; b.disabled = true; try { await sauver(); toast('💾 Brouillon sauvegardé : vous le retrouverez dans « Envoyer un déroulé ».'); } catch (x) { toast(x.message, true); } b.disabled = false; });
+      $('[data-drcancel]').addEventListener('click', async () => {
+        if (!(await confirmer('<h2>Annuler ce déroulé ?</h2><p>Les informations remplies sont effacées' + (DR.brouillon?.id ? ', et le brouillon sauvegardé aussi' : '') + '. Rien n’est envoyé au client.</p>', 'Annuler le déroulé'))) return;
+        if (DR.brouillon?.id) await api(A + '/deroules/brouillons/' + encodeURIComponent(DR.brouillon.id), { method: 'DELETE' }).catch(() => {});
+        modifie = false; DR.brouillon = null; location.hash = DR.prep?.envoi?.devisId ? '#/devis/' + encodeURIComponent(DR.prep.envoi.devisId) : '#/deroules/envoyes'; });
+      /* sauvegarde automatique quand on quitte l'écran ou que la page se recharge (nouvelle version) : rien n'est perdu */
+      const sauverVite = () => { if (!modifie) return; modifie = false; try { fetch(A + '/deroules/brouillons', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-mg': '1' }, body: JSON.stringify({ ...drForm(fe), brouillonId: DR.brouillon?.id || '' }) }).then(r => r.ok && toast('💾 Déroulé en cours sauvegardé : retrouvez-le dans « Envoyer un déroulé › Brouillons ».')).catch(() => {}); } catch { /* */ } };
+      const quitte = () => sauverVite();
+      window.addEventListener('beforeunload', quitte); window.addEventListener('pagehide', quitte);
+      const hc = () => { window.removeEventListener('beforeunload', quitte); window.removeEventListener('pagehide', quitte); window.removeEventListener('hashchange', hc); if (!/^#\/deroules\/envoyer/.test(location.hash)) sauverVite(); };
+      window.addEventListener('hashchange', hc);
       fe.addEventListener('submit', async e => { e.preventDefault(); const bt = fe.querySelector('[type=submit]'); bt.disabled = true; $('#dr-msg').textContent = 'Envoi…';
-        try { const r = await api(A + '/deroules/envois', { method: 'POST', body: drForm(fe) }); toast(`Déroulé envoyé${r.resultat.emailOk ? ' par e-mail' : ''}${r.resultat.smsOk ? (r.resultat.emailOk ? ' et' : ' par') + ' SMS' : ''}${r.brevo ? '' : ' (mode essai : rien n’est vraiment parti)'}.`); location.hash = '#/deroules/envoyes'; }
+        try { const r = await api(A + '/deroules/envois', { method: 'POST', body: { ...drForm(fe), brouillonId: DR.brouillon?.id || '' } }); modifie = false; toast(`Déroulé envoyé${r.resultat.emailOk ? ' par e-mail' : ''}${r.resultat.smsOk ? (r.resultat.emailOk ? ' et' : ' par') + ' SMS' : ''}${r.brevo ? '' : ' (mode essai : rien n’est vraiment parti)'}.`); location.hash = '#/deroules/envoyes'; }
         catch (x) { toast(x.message, true); $('#dr-msg').textContent = ''; bt.disabled = false; } });
     }
   };
