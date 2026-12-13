@@ -18,7 +18,7 @@ const RUBRIQUES = ['Votre arrivée et les horaires', 'Accès au lieu', 'Ce qui e
 const CHAMPS = [
   ['client', 'Prénom et nom du client'], ['prenom', 'Prénom du client'], ['portable', 'Portable du client'], ['telephone', 'Autre téléphone du client'], ['date', 'Date de l’événement'], ['nature_evenement', 'Nature de l’événement'], ['heure_arrivee', 'Heure d’arrivée'], ['heure_fin', 'Heure de fin / de départ'],
   ['lieu', 'Nom du lieu'], ['adresse', 'Adresse (rue)'], ['code_postal', 'Code postal'], ['ville', 'Ville'], ['adresse_complete', 'Adresse complète (rue, code postal, ville)'], ['adresse_maps', 'Adresse + bouton Google Maps'], ['parkings', 'Bouton parkings à proximité'], ['invites', 'Nombre d’invités'], ['caution', 'Montant de la caution'],
-  ['regisseur', 'Régisseur de la prestation'], ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
+  ['regisseur', 'Régisseur de la prestation'], ['telephone_regisseur', 'Téléphone du régisseur'], ['commercial', 'Votre commercial'], ['telephone_commercial', 'Téléphone du commercial'],
   ['proprietaire', 'Propriétaire du lieu'], ['telephone_proprietaire', 'Téléphone du propriétaire'],
 ];
 const STATUTS = { envoye: 'Envoyé, pas encore accepté', vu: 'Ouvert par le client', accepte: 'Accepté et signé', annule: 'Annulé' };
@@ -77,7 +77,7 @@ function lieuxDansTexte(texte, lieux = []) {
 
 /* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
 const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
-const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', nom_du_lieu: 'lieu', nom_lieu: 'lieu', adresse_lieu: 'adresse_complete', adresse_du_lieu: 'adresse_complete', rue: 'adresse', cp: 'code_postal', codepostal: 'code_postal', google_maps: 'adresse_maps', maps: 'adresse_maps', parking: 'parkings', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom', proprietaire_lieu: 'proprietaire', proprietaire_du_lieu: 'proprietaire', proprio: 'proprietaire', tel_proprietaire: 'telephone_proprietaire', commerciale: 'commercial', nom_commercial: 'commercial', tel_commercial: 'telephone_commercial' };
+const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', regisseurs: 'regisseur', tel_regisseur: 'telephone_regisseur', telephone_regisseurs: 'telephone_regisseur', portable_regisseur: 'telephone_regisseur', nom_du_lieu: 'lieu', nom_lieu: 'lieu', adresse_lieu: 'adresse_complete', adresse_du_lieu: 'adresse_complete', rue: 'adresse', cp: 'code_postal', codepostal: 'code_postal', google_maps: 'adresse_maps', maps: 'adresse_maps', parking: 'parkings', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom', proprietaire_lieu: 'proprietaire', proprietaire_du_lieu: 'proprietaire', proprio: 'proprietaire', tel_proprietaire: 'telephone_proprietaire', commerciale: 'commercial', nom_commercial: 'commercial', tel_commercial: 'telephone_commercial' };
 /* ((NATURE_EVENEMENT)) tapé entre doubles parenthèses = {{nature_evenement}} (Jean-Luc, 2026-12-12) */
 const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${ALIAS[k.toLowerCase()] || k.toLowerCase()}}}`);
 
@@ -128,6 +128,7 @@ function valeurs({ devis = {}, client = {}, lieu = null, envoi = {} } = {}) {
     invites: envoi.invites || ev.invites ? String(envoi.invites || ev.invites) : '',
     caution: envoi.cautionCents ? euros(envoi.cautionCents) : '',
     regisseur: envoi.regisseur || '',
+    telephone_regisseur: envoi.telRegisseur || '',
     /* repères qui deviennent des boutons sur la page du client (texteHtml) */
     adresse_maps: (() => { const a = envoi.adresse || (lieu ? adresseDe(lieu) : ''), q = [envoi.lieu || lieu?.nom || ev.lieu, a].filter(Boolean).join(', '); return q ? `⟦maps:${q}${a ? '|' + a : ''}⟧` : ''; })(),
     parkings: (() => { const a = envoi.adresse || envoi.lieu || ev.lieu || ''; return a ? `⟦parking:${a}⟧` : ''; })(),
@@ -179,7 +180,7 @@ Règles :
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
 - JAMAIS de paragraphe en bloc : chaque tâche, consigne ou interdiction = UNE puce (les interdictions : une puce par interdit, ex. « - **Interdit** : confettis »). C'est obligatoire pour les tâches du régisseur et pour la mission du vigile / agent de sécurité : une ligne « **Le régisseur :** » (ou « **Le vigile :** ») puis une puce par tâche (Jean-Luc, 2026-12-13).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
-  {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{code_postal}}, {{ville}}, {{adresse_complete}}, {{commercial}}, {{telephone_commercial}}, {{proprietaire}}, {{telephone_proprietaire}}.
+  {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{telephone_regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{code_postal}}, {{ville}}, {{adresse_complete}}, {{commercial}}, {{telephone_commercial}}, {{proprietaire}}, {{telephone_proprietaire}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.
 - Les balises Teamleader (#CLIENT_NAME…) sont déjà remplacées ; les trous laissés à remplir (« ... », « …. », « XX h ») deviennent la variable qui convient.
 - Garde « Bonjour {{prenom}}, » en première ligne s'il y était, mais pas de signature à la fin.
@@ -550,7 +551,10 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     };
     /* régisseur(s) : ceux du bon de commande (Prépa de commande › Équipe), jamais sur la fiche client (Jean-Luc, 2026-12-13) */
     const bon = d ? await store.get('prepas/' + d.id).catch(() => null) : null;
-    envoi.regisseur = (bon?.regisseurs || []).filter(x => x?.nom).map(x => x.nom + (x.tel ? ' (' + x.tel + ')' : '')).join(', ');
+    const regs = (bon?.regisseurs || []).filter(x => x?.nom);
+    /* nom et téléphone séparés : balises ((REGISSEUR)) et ((TELEPHONE_REGISSEUR)) (Jean-Luc, 2026-12-13) */
+    envoi.regisseur = regs.map(x => x.nom).join(', ');
+    envoi.telRegisseur = regs.filter(x => x.tel).map(x => regs.length > 1 ? `${x.nom.split(' ')[0]} : ${x.tel}` : x.tel).join(', ');
     /* « Partir du bon de préparation » (par défaut s'il existe) : ses informations remplacent celles du devis quand elles sont remplies */
     const source = bon && req.query.source !== 'devis' ? 'bon' : 'devis';
     if (source === 'bon') {
@@ -577,7 +581,7 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
       nomClient: nomPropre(ligne(b.nomClient, 120)) || ligne(b.nomClient, 120), email: ligne(b.email, 160).toLowerCase(), tel: ligne(b.tel, 40), telAutre: ligne(b.telAutre, 40),
       date: estDate(b.date) ? b.date : '', nature: ligne(b.nature, 80), heureArrivee: ligne(b.heureArrivee, 20), heureFin: ligne(b.heureFin, 20), invites: ligne(b.invites, 10),
       lieu: ligne(b.lieu, 160), ...('rue' in b || 'cp' in b || 'ville' in b ? { rue: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80), adresse: adresseDe({ adresse: ligne(b.rue, 200), cp: ligne(b.cp, 10), ville: ligne(b.ville, 80) }) } : { adresse: ligne(b.adresse, 300) }), cautionCents: 'caution' in b ? cents(b.caution) : Math.max(0, Math.round(+b.cautionCents || 0)),
-      regisseur: ligne(b.regisseur, 200), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000),
+      regisseur: ligne(b.regisseur, 200), telRegisseur: ligne(b.telRegisseur, 120), commercial: ligne(b.commercial, 120), telCommercial: ligne(b.telCommercial, 40), proprietaire: ligne(b.proprietaire, 120), telProprietaire: ligne(b.telProprietaire, 40), texte: str(b.texte, 40000),
     };
   }
   async function envoyer(e, ctx, { rappel = false } = {}) {
