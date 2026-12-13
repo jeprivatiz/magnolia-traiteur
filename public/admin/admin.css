@@ -6042,3 +6042,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 @media (max-width: 700px) { .dr-adr { grid-template-columns: 1fr 1fr; } .dr-adr > label:first-child { grid-column: 1 / -1; } }
 .dr-br { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ligne); flex-wrap: wrap; }
 .dr-br:first-of-type { border-top: 0; }
+
+/* conversions hors ligne Google Ads (Photos & textes › Publicité Google Ads) */
+.ads-hl{margin-top:16px;padding-top:12px;border-top:1px dashed #d9c9a3}
+.ads-hl h3{margin:0 0 4px;font-size:15px}

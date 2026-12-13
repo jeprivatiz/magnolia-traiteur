@@ -49,6 +49,7 @@ const { creerSiren } = require('./siren');
 const DR = require('./droits');
 const REM = require('./remuneration');
 const SRC = require('./sources');
+const CHL = require('./conversions-hors-ligne');
 const HIST = require('./historique');
 const HSUP = require('./heures-sup');
 const { creerRemarketing } = require('./remarketing');
@@ -2763,6 +2764,17 @@ ${texteAppel}`;
         ou: r.slug === 'lieux' ? 'Menu du haut, menu du téléphone, pied de page, vignette de l’accueil, et toutes les fiches des lieux' : r.discret ? 'Hors menu (page à part)' : 'Menu du téléphone, pied de page, vignette de l’accueil' })),
     };
   };
+  /* conversions hors ligne Google Ads (2026-12-13) : devis signés venus d'un clic d'annonce (gclid) → fichier CSV à importer
+     dans Google Ads, ou résumé JSON pour le back-office (?format=json). Nom de l'action : réglage suivi.conversionHorsLigneNom. */
+  A.get('/google-ads/conversions-hors-ligne', peut('site'), wrap(async (req, res) => {
+    const [dv, dm, R] = await Promise.all([store.list('devis'), store.list('demandes'), store.get('site/reglages')]);
+    const depuis = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.depuis || '')) ? String(req.query.depuis) : '';
+    const nom = String(R?.suivi?.conversionHorsLigneNom || '').trim().slice(0, 100) || CHL.NOM_DEFAUT;
+    const r = CHL.conversionsHorsLigne({ devis: dv.map(x => x.data), demandes: dm.map(x => x.data), totaux, nom, depuis });
+    res.set('Cache-Control', 'no-store');
+    if (req.query.format === 'json') return res.json({ ok: true, nom, ...r });
+    res.set('Content-Disposition', `attachment; filename="conversions-google-ads-${new Date().toISOString().slice(0, 10)}.csv"`).type('text/csv; charset=utf-8').send(CHL.csv(r.lignes));
+  }));
   A.get('/pages-site', peut('site'), wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await etatPagesSite())));
   A.post('/pages-site', sameSite, json, peut('site'), wrap(async (req, res) => {
     const chemin = String(req.body?.chemin || ''), actif = req.body?.actif !== false;
