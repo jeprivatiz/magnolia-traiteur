@@ -177,6 +177,7 @@ Règles :
 - Garde tous les détails pratiques (horaires, codes, étages, consignes, interdits, montants, téléphones, noms des gardiens).
 - Rubriques, dans cet ordre, chacune sur sa ligne commençant par « ## » : ${RUBRIQUES.join(' · ')}.
 - Sous chaque rubrique : des puces commençant par « - », courtes. Mets en **gras** l'essentiel (heures, interdits, montants).
+- JAMAIS de paragraphe en bloc : chaque tâche, consigne ou interdit = UNE puce. C'est obligatoire pour les tâches du régisseur et pour la mission du vigile / agent de sécurité : une ligne « **Le régisseur :** » (ou « **Le vigile :** ») puis une puce par tâche (Jean-Luc, 2026-12-13).
 - Là où le texte parle du client, de la date, des heures ou de la caution PROPRES À UN ÉVÉNEMENT, mets les variables :
   {{prenom}}, {{client}}, {{nature_evenement}}, {{regisseur}}, {{portable}}, {{telephone}}, {{date}}, {{heure_arrivee}}, {{heure_fin}}, {{invites}}, {{caution}}, {{lieu}}, {{adresse}}, {{code_postal}}, {{ville}}, {{adresse_complete}}, {{commercial}}, {{telephone_commercial}}, {{proprietaire}}, {{telephone_proprietaire}}.
   Une heure ou un montant qui vaut pour TOUS les clients du lieu (ex. « la musique s'arrête à 1 h ») reste écrit en clair.

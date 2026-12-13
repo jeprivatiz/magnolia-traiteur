@@ -289,6 +289,24 @@
       fU(); p.push(gras(l)); }
     fP(); fU(); return out.join('').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, '<mark class="dr-var">{{$1}}</mark>').replace(/\[([^\]]+) à compléter\]/g, '<mark class="dr-manque">[$1 à compléter]</mark>').replace(/⟦maps:([^⟧|]+)(?:\|[^⟧]*)?⟧/g, '<b>$1</b> <span class="pill" style="--c:var(--vert)">🗺️ Google Maps</span>').replace(/⟦parking:([^⟧]+)⟧/g, '<span class="pill" style="--c:var(--vert)">🅿️ Parkings à proximité</span>'); };
   const drOnglets = cur => `<div class="row dr-tabs"><a class="btn ${cur === 'm' ? '' : 'ghost'} sm" href="#/deroules">📚 Modèles par lieu</a><a class="btn ${cur === 'e' ? '' : 'ghost'} sm" href="#/deroules/envoyes">📨 Déroulés envoyés</a><a class="btn ${cur === 'n' ? '' : 'ghost'} sm" href="#/deroules/envoyer">✉️ Envoyer un déroulé</a></div>`;
+  /* « • Mettre en liste à puces » (Jean-Luc, 2026-12-13) : un bloc de texte → une puce par phrase / point-virgule ;
+     une ligne qui finit par « : » devient un petit titre en gras (ex. « Le régisseur : ») */
+  const drPuces = t => String(t || '').split('\n').flatMap(l => {
+    const x = l.trim(); if (!x) return [''];
+    if (/^#{1,3}\s/.test(x)) return [x];
+    const sans = x.replace(/^[-•*]\s+/, '');
+    const m = /^(\*\*)?([^:]{2,60}?)\s*:\s*(\*\*)?\s*(.+)$/.exec(sans);
+    const titre = m && !/https?$/i.test(m[2]) ? `**${m[2].replace(/\*\*/g, '').trim()} :**` : null, corps = titre ? m[4] : sans;
+    const morceaux = corps.split(/\s*;\s*|(?<=[.!?])\s+(?=[A-ZÀ-Ü«(*])|\s+[-–•]\s+/).map(s => s.trim().replace(/^[-–•]\s*/, '').replace(/[;,]$/, '')).filter(Boolean);
+    if (/:\s*(\*\*)?$/.test(sans) && !titre) return [`**${sans.replace(/\*\*/g, '').replace(/\s*:\s*$/, '')} :**`];
+    return [...(titre ? [titre] : []), ...morceaux.map(s => '- ' + s.charAt(0).toUpperCase() + s.slice(1))];
+  }).join('\n');
+  const drBrancherPuces = (ta, apres) => $$('[data-drpuces]').forEach(b => b.addEventListener('click', () => {
+    let s = ta.selectionStart ?? 0, e = ta.selectionEnd ?? 0, v = ta.value;
+    if (s === e) { s = v.lastIndexOf('\n\n', s - 1) + 1; if (s < 0) s = 0; const f = v.indexOf('\n\n', e); e = f < 0 ? v.length : f; }
+    const avant = v.slice(s, e); if (!avant.trim()) return toast('Sélectionnez d’abord le texte à mettre en puces.', true);
+    const n = drPuces(avant); ta.value = v.slice(0, s) + n + v.slice(e); ta.focus(); ta.setSelectionRange(s, s + n.length); apres?.(); toast('Mis en liste à puces. Pensez à enregistrer.');
+  }));
   const drNomsLieux = slugs => (slugs || []).map(s => (DR.d.lieux.find(l => l.slug === s) || {}).nom || s);
   async function deroules(id, sub) {
     DR.d = await api(A + '/deroules');
@@ -326,6 +344,7 @@
       <section class="box"><h2>Aperçu (ce que voit le client)</h2><div class="dr-ap" id="dr-ap">${drTexteHtml(m.texte)}</div></section></div>
       <section class="box"><div class="bh"><h2>Texte du déroulé</h2>${m.id && DR.d.ia ? '<button class="btn ghost sm aq-btn" type="button" data-dria>✨ Remettre au même format avec l’IA</button>' : ''}</div>
         <p class="muted sm">« ## Titre » = rubrique, « - » = puce, **texte** = gras. Cliquez pour insérer, ils se remplacent tout seuls à l’envoi : ${DR.d.champs.map(([k, l]) => `<button type="button" class="lnk dr-ins" data-drins="${k}" title="{{${k}}}">${esc(l)}</button>`).join(' · ')}. Vous pouvez aussi les taper entre doubles parenthèses : ((NATURE_EVENEMENT)), ((DATE_PRESTATION)), ((NOMBRE_PERSONNES)), ((REGISSEUR)), ((NOM_DU_LIEU)), ((ADRESSE)), ((CODE_POSTAL)), ((VILLE)), ((ADRESSE_COMPLETE)), ((ADRESSE_MAPS)), ((PARKINGS)), ((HEURE_ARRIVEE)), ((HEURE_FIN)), ((CAUTION)), ((PROPRIETAIRE)), ((TELEPHONE_PROPRIETAIRE)), ((COMMERCIAL)), ((TELEPHONE_COMMERCIAL)).</p>
+        <div class="row dr-outils"><button type="button" class="btn ghost sm" data-drpuces>• Mettre en liste à puces</button><span class="muted sm">Sélectionnez un paragraphe (ex. les tâches du régisseur, le travail du vigile) puis cliquez : une puce par phrase.</span></div>
         <textarea name="texte" rows="22" class="dr-tx">${esc(m.texte)}</textarea>
         ${m.texteOrigine && m.texteOrigine !== m.texte ? `<details class="sm"><summary>Voir le texte d’origine (${esc(m.source || 'import')})</summary><pre class="dr-orig">${esc(m.texteOrigine)}</pre></details>` : ''}</section>
       <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; vous relisez avant d’enregistrer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
@@ -358,6 +377,7 @@
       <section class="box"><h2>2. Le client</h2>${f('nomClient', 'Prénom et nom', e.nomClient)}<div class="g2">${f('email', 'E-mail', e.email, 'type="email"')}${f('tel', 'Portable', e.tel, 'type="tel"')}</div><div class="g2">${f('commercial', 'Votre nom (contact du client)', e.commercial)}${f('telCommercial', 'Votre téléphone', e.telCommercial)}</div>
         <div class="row"><label class="chk"><input type="checkbox" name="canalEmail" checked> E-mail</label><label class="chk"><input type="checkbox" name="canalSms" checked> SMS avec le lien</label></div></section></div>
       <section class="box"><div class="bh"><h2>3. Relisez le texte envoyé</h2><div class="row"><button class="btn sm or" type="button" data-drap>👁 Voir ce que recevra le client</button><button class="btn ghost sm" type="button" data-drrem>↺ Reprendre le modèle avec ces informations</button></div></div><p class="muted sm">Le texte est figé pour ce client : vos corrections ici ne changent pas le modèle. Ce qui est surligné en rouge reste à compléter.</p>
+        <div class="row dr-outils"><button type="button" class="btn ghost sm" data-drpuces>• Mettre en liste à puces</button><span class="muted sm">Sélectionnez un paragraphe puis cliquez : une puce par phrase.</span></div>
         <div class="cols"><textarea name="texte" rows="22" class="dr-tx"></textarea><div class="dr-ap" id="dr-ap"></div></div></section>
       <section class="box hl dr-ajout"><h2>✨ Indiquez ce que vous voulez ajouter au déroulé</h2><p class="muted sm">Écrivez les éléments en plus sur le lieu ou la prestation (ex. « le parking ferme à 23 h », « le DJ arrive à 19 h », « pas de confettis »). L’IA les place au bon endroit du texte ; seulement pour ce client, le modèle ne change pas, et vous relisez avant d’envoyer.</p><textarea data-drajt rows="3" placeholder="Ex. : prévoir des chaussures plates, le pont est glissant ; le traiteur livre à 17 h"></textarea><div class="row"><button class="btn aq-btn" type="button" data-drajb>✨ Ajouter au déroulé</button><span class="muted sm" data-drajm></span></div></section>
       <div class="actions sticky"><button class="btn" type="submit">📨 Envoyer le déroulé</button><button class="btn or" type="button" data-drap>👁 Voir ce que recevra le client</button><span class="muted sm" id="dr-msg"></span></div></form>`);
@@ -383,7 +403,7 @@
     const fm = $('#drm');
     if (fm) {
       const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fm.texte.value); };
-      fm.texte.addEventListener('input', ap);
+      fm.texte.addEventListener('input', ap); drBrancherPuces(fm.texte, ap);
       // Tout cocher / décocher (Jean-Luc 2026-12-13) : les lieux affichés (filtre compris), compteur à jour.
       const drNb = () => { const n = $$('.dr-lieux input[name=lieu]:checked').length; const el = $('[data-drnb]'); if (el) el.textContent = n ? `${n} lieu${n > 1 ? 'x' : ''} coché${n > 1 ? 's' : ''}` : ''; };
       drNb(); $('.dr-lieux')?.addEventListener('change', drNb);
@@ -424,7 +444,7 @@
     if (fe) {
       const ap = () => { $('#dr-ap').innerHTML = drTexteHtml(fe.texte.value); };
       const remplir = async () => { try { const r = await api(A + '/deroules/remplir', { method: 'POST', body: drForm(fe) }); fe.texte.value = r.texte; ap(); } catch (x) { toast(x.message, true); } };
-      fe.texte.addEventListener('input', ap);
+      fe.texte.addEventListener('input', ap); drBrancherPuces(fe.texte, ap);
       fe.modeleId.addEventListener('change', async () => { const m = DR.d.modeles.find(x => x.id === fe.modeleId.value); if (m) { if (m.cautionCents && !fe.caution.value) fe.caution.value = fromCents(m.cautionCents); if (/^\d\d:\d\d$/.test(m.heureArrivee || '') && !fe.heureArrivee.value) fe.heureArrivee.value = m.heureArrivee; if (/^\d\d:\d\d$/.test(m.heureFin || '') && !fe.heureFin.value) fe.heureFin.value = m.heureFin; } remplir(); });
       $('[data-drrem]').addEventListener('click', remplir);
       if (fe.modeleId.value) remplir();
