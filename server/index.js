@@ -7730,7 +7730,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       await store.set('_migr/grandCocktailPhoto1', { at: new Date().toISOString() });
     }
   } catch (e) { console.error('[demarrage] photo grand cocktail', e); }
-  try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
+  try { if (await require('./bar-a-sucettes').creerBarSucettes(store)) cat.invalidate?.(); if (await require('./bar-a-sucettes').photoBarSucettes2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] bar à sucettes', e); }
   try { if (await require('./animation-bissap').creerAnimationBissap(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] animation bissap', e); }
   try { if (await require('./petits-fours-maison').creerPetitsFoursMaison(store)) cat.invalidate?.(); if (await require('./petits-fours-maison').prixPetitsFoursMaison2(store)) cat.invalidate?.(); } catch (e) { console.error('[demarrage] petits fours maison', e); }
   try { { const CSG = require('./cocktail-signature'); if ((await CSG.creerCocktailSignature(store)) | (await CSG.corrigerCocktailSignature(store)) | (await CSG.homardDansCassolettes(store)) | (await CSG.photosCassolettes(store))) cat.invalidate?.(); } } catch (e) { console.error('[demarrage] cocktail signature', e); }
