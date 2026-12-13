@@ -621,10 +621,19 @@
     p.innerHTML = t ? esc(t).replace(/\n/g, '<br>') + ' <span class="bb-pts"><i></i><i></i><i></i></span>' : '<span class="bb-pts"><i></i><i></i><i></i></span> ' + esc(B.lecture || 'Je réfléchis…');
     var c = p.closest('.bb-conv, .bb-fil') || p.parentNode.parentNode; if (c && c.scrollHeight - c.scrollTop - c.clientHeight < 160) c.scrollTop = c.scrollHeight;
   }
-  function demander(body) {
+  /* premier morceau d'une longue réponse (« [[suite]] ») : il est complet avant la fin, la voix peut partir tout de suite (2026-12-13) */
+  var QUESTION_SUITE = 'C’est clair ? Je répète, ou je passe à la suite ?';
+  function premierMorceau(t) {
+    var i = String(t || '').search(/\[\[\s*suite\s*\]\]/i); if (i < 0) return '';
+    var x = t.slice(0, i).replace(/\n*[^\n]*\b(c.est clair|je (vous )?(le )?r[ée]p[èe]te|(je )?passe (à|a) la suite|on continue)\b[^\n]*\?\s*$/i, '')
+      .replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/https?:\/\/\S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    return x ? x + '\n\n' + QUESTION_SUITE : '';
+  }
+  var memeTexte = function (a, b) { var n = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/g, ''); }; return n(a) === n(b); };
+  function demander(body, surPremier) {
     if (!window.ReadableStream || !window.TextDecoder) return api(API + '/barbara', { method: 'POST', body: body });
     var h = {}; for (var k in H) h[k] = H[k]; h['x-mg-flux'] = '1';
-    B.fluxTexte = ''; B.lecture = ''; var nouveau = false, attendu = 0;
+    B.fluxTexte = ''; B.lecture = ''; var nouveau = false, attendu = 0, dit = false;
     return fetch(API + '/barbara', { method: 'POST', headers: h, credentials: 'same-origin', body: JSON.stringify(body) }).then(function (r) {
       if (!r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') || '')) return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status); return j; });
       var lect = r.body.getReader(), dec = new TextDecoder(), reste = '', fin = null, err = null;
@@ -634,7 +643,8 @@
         else if (o.erreur) err = o.erreur;
         else if (o.etat && o.etat.tour != null) nouveau = true; /* nouvel appel de l'IA : son texte remplacera le précédent */
         else if (o.etat && o.etat.outils) { B.lecture = LECTURES[o.etat.outils[0]] || (/^proposer_/.test(o.etat.outils[0]) ? 'Je vous prépare ça…' : 'Je vérifie…'); B.fluxTexte = ''; nouveau = false; }
-        else if (o.t) { if (nouveau) { B.fluxTexte = ''; nouveau = false; } B.fluxTexte += o.t; }
+        else if (o.t) { if (nouveau) { B.fluxTexte = ''; nouveau = false; } B.fluxTexte += o.t; if (surPremier && !dit) { var pm = premierMorceau(B.fluxTexte); if (pm) { dit = true; surPremier(pm); } } }
+        if (o.etat && o.etat.tour != null) dit = false;
         if (!attendu) attendu = requestAnimationFrame(function () { attendu = 0; bulleFlux(); });
       };
       var lire = function () {
@@ -662,8 +672,10 @@
     var historique = B.msgs.filter(function (m) { return !m.erreur; }).slice(-12).map(function (m) { return { role: m.role, texte: (m.docs && m.docs.length ? '[📎 ' + m.docs.map(function (d) { return d.nom; }).join(', ') + '] ' : '') + m.texte + (m.props && m.props.length ? ' [' + m.props.map(function (p) { return p.type + ' ' + (p.etat === 'ok' ? 'fait' : p.etat === 'non' ? 'annulé' : 'en attente'); }).join(', ') + ']' : '') }; });
     B.msgs.push(Object.assign({ role: 'user', texte: texte || 'Le point du matin, s’il vous plaît.', cache: !!o.auto }, o.docs && o.docs.length ? { docs: o.docs } : {}));
     B.attente = true; redessiner(); sauver();
-    var tEnvoi = Date.now();
-    demander({ message: texte, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' })
+    var tEnvoi = Date.now(), dejaDit = '';
+    /* longue réponse (point du matin…) : Barbara commence à parler dès que son 1er morceau est écrit, sans attendre la suite */
+    var direTot = function (t) { if (o.auto && !B.geste) return; if (dejaDit) taire(); dejaDit = t; parler(t); };
+    demander({ message: texte, briefing: !!o.briefing, historique: historique, documents: docsConversation(), evoques: B.evoques, saisies: B.saisies && B.dossier && B.dossier.devisId === B.saisies.devisId ? B.saisies : null, ecran: location.pathname !== '/barbara' && document.querySelector('#app .bo') ? location.hash : '' }, direTot)
       .then(function (r) {
         B.attente = false;
         B.evoques = r.evoques || B.evoques;
@@ -689,7 +701,10 @@
           document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
           return;
         }
-        redessiner(); parler(m.texte);
+        redessiner();
+        if (dejaDit && memeTexte(dejaDit, m.texte)) return; /* déjà en train de le dire */
+        if (dejaDit) taire();
+        parler(m.texte);
       })
       .catch(function (e) { B.attente = false; B.msgs.push({ role: 'assistant', texte: e.message || 'Je n’ai pas pu répondre.', erreur: true }); sauver(); redessiner(); parler(e.message); });
   }

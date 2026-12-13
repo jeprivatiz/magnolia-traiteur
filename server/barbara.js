@@ -989,6 +989,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     }
     const sys = [{ type: 'text', text: sys0.replace(ligneHeure + '\n', ''), cache_control: { type: 'ephemeral' } }, { type: 'text', text: ligneHeure + ligneEcran + (ctx.evoques.length ? `\nDossiers évoqués récemment dans la conversation (identifiants utilisables par tes outils) :\n${ctx.evoques.map(e => `- ${e.type} ${e.nom} : ${e.id}`).join('\n')}` : '') }];
     /* éclair (défaut) = Opus fiable en vitesse rapide d'Anthropic ; rapide = Sonnet ; fiable seul = Opus vitesse normale */
+    /* point du matin : toutes les données sont déjà jointes, peu à réfléchir → effort bas (1ers mots plus tôt, 2026-12-13 : 7 s mesurées) */
     const rapide = viteR?.rapide === true, eclair = !rapide && viteR?.eclair !== false, t0 = Date.now(), tPrep = t0 - tDebut; let tIa = 0, tOutils = 0, tours = 0, premierMot = 0;
     const surTexte = flux ? d => { if (!premierMot) premierMot = Date.now() - tDebut; try { flux.texte(d); } catch { /* */ } } : undefined;
     const proprio = !!estProprio(req.ctx); ctx.proprio = proprio; ctx.droits = { effacerDevis: !!req.ctx.droits?.effacerDevis, produits: !!req.ctx.droits?.produits, prix: !!req.ctx.droits?.prix };
@@ -998,7 +999,7 @@ function createBarbara({ ia, totaux, etatFacture = () => ({}), log = console, es
     for (let tour = 0; tour < 8; tour++) {
       const t1 = Date.now();
       if (flux) try { flux.etat({ tour }); } catch { /* */ }
-      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: rapide ? 'low' : 'medium', maxTokens: 2500, rapide, eclair, surTexte });
+      const r = await ia.converser({ system: sys, messages: msgs, tools: outils, effort: rapide || pointR ? 'low' : 'medium', maxTokens: 2500, rapide, eclair, surTexte });
       tIa += Date.now() - t1; tours++;
       detail.push({ ms: Date.now() - t1, ecrits: r.usage?.output_tokens || 0, cache: r.usage?.cache_read_input_tokens || 0, nouveaux: (r.usage?.input_tokens || 0) + (r.usage?.cache_creation_input_tokens || 0), vite: r.usage?.speed === 'fast', outils: (r.content || []).filter(b => b.type === 'tool_use').map(b => b.name) });
       const appels = (r.content || []).filter(b => b.type === 'tool_use');

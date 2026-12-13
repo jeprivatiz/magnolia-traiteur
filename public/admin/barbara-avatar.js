@@ -58,7 +58,7 @@
       var c = new r[0].SimliClient(r[1].jeton, A.video, A.audio, null);
       A.client = c;
       c.on('stop', function () { if (A.client === c) arreter(true); });
-      c.on('error', function (d) { try { console.warn('[barbara] avatar', d); } catch (e) { /* */ } if (A.client === c) { A.echecs++; arreter(true); } });
+      c.on('error', function (d) { try { console.warn('[barbara] avatar', d); } catch (e) { /* */ } A.raison = 'Simli : ' + String((d && (d.message || d.detail)) || d || 'erreur').slice(0, 120); if (A.client === c) { A.echecs++; arreter(true); } });
       c.on('silent', function () { if (A.client === c && A.envoyeTout && A.fin) setTimeout(finir, 250); });
       /* la séance ne s'ouvre pas en 15 s : on lâche (avant, une séance bloquée retenait toutes les réponses suivantes) */
       return Promise.race([c.start().then(function () { return c; }), new Promise(function (ok, ko) { setTimeout(function () { ko(new Error('délai')); }, 15000); })]);
@@ -68,7 +68,7 @@
       if (A.etat && A.etat.portraitAJour === false && !A.portraitEssai) { A.portraitEssai = true; setTimeout(portraitDuVisage, 1500); }
       return true;
     }).catch(function (e) {
-      if (e && e.message !== 'pas prêt') { A.echecs++; try { console.warn('[barbara] avatar indisponible', e); } catch (x) { /* */ } }
+      if (e && e.message !== 'pas prêt') { A.echecs++; A.raison = e.message === 'délai' ? 'pas de réponse de Simli en 15 s' : String(e.message || '').slice(0, 140); try { console.warn('[barbara] avatar indisponible', e); } catch (x) { /* */ } }
       var c0 = A.client; A.client = null; A.ok = false; montrer(false); if (c0) { try { c0.stop(); } catch (x) { /* */ } }
       return false;
     }).then(function (v) { A.demarrage = null; return v; });
@@ -143,7 +143,7 @@
     demarrer().then(function (ok) {
       clearTimeout(delai);
       if (n !== A.tour) return;
-      if (!ok) return repli(0, 'La vidéo de Barbara ne répond pas.');
+      if (!ok) return repli(0, 'La vidéo de Barbara ne répond pas' + (A.raison ? ' (' + A.raison + ')' : '') + '.');
       A.fin = fin; A.envoyeTout = false;
       var total = 0;
       var envoyer = function (i) {
