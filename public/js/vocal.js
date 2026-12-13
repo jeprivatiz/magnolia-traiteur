@@ -5,7 +5,7 @@
    (filtres, fiche, panier) exécutées ici. Jamais de paiement à la voix : on s'arrête au récapitulatif « Ma sélection ». */
 (() => {
   'use strict';
-  const K = 'mg_vocal', SUITE = 'mg_vocal_suite';
+  const K = 'mg_vocal', SUITE = 'mg_vocal_suite', HIST = 'mg_vocal_hist';
   const lire = (k, d, s = localStorage) => { try { const v = s.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
   const ecrire = (k, v, s = localStorage) => { try { v == null ? s.removeItem(k) : s.setItem(k, JSON.stringify(v)); } catch { /* navigation privée */ } };
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -67,7 +67,7 @@
         if (!r.ok) { err.textContent = j.error || 'Code incorrect.'; err.hidden = false; return; }
         ecrire(K, j.equipe ? { equipe: true } : { code });
         afficherMicro();
-        montrerBulle('<p class="mv-rep">C’est activé sur cet appareil. Touchez le micro et parlez.</p><p class="mv-dit">Ex. : « montre les plateaux végétariens », « ajoute 4 plateaux Maharani », « ouvre le panier ».</p>');
+        montrerBulle('<p class="mv-rep">C’est activé sur cet appareil. Touchez le micro et parlez.</p><p class="mv-dit">Ex. : « une paëlla party pour 40 », « un cocktail français », « ajoute 4 plateaux Maharani ».</p>');
       } catch { err.textContent = 'Pas de connexion. Réessayez.'; err.hidden = false; }
     };
   };
@@ -77,7 +77,8 @@
   const badge = () => { const n = panier().length; document.querySelectorAll('[data-sel-count]').forEach(b => { b.textContent = n; b.hidden = !n; }); };
   const ANCRES = { plateaux: '#prestations', coffrets: '#coffrets-a-partager', zone: '#zone-de-livraison', avis: '#avis', questions: '#questions' };
   const surPlateaux = () => /^\/plateaux-repas\/?$/.test(location.pathname);
-  const allerA = (url, reste, reponse) => { ecrire(SUITE, { actions: reste, reponse, t: Date.now() }, sessionStorage); location.href = url; return true; };
+  let enQuestion = false; /* la dernière réponse est une question de précision : elle reste affichée sur la page suivante */
+  const allerA = (url, reste, reponse) => { ecrire(SUITE, { actions: reste, reponse, question: enQuestion, t: Date.now() }, sessionStorage); location.href = url; return true; };
   const defiler = sel => { const el = document.querySelector(sel); if (!el) return false; el.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'start' }); return true; };
 
   /* renvoie true si la page change (le reste des actions continue sur la nouvelle page) */
@@ -101,6 +102,11 @@
         if (location.pathname !== '/ma-selection' || panierChange) return allerA('/ma-selection', a.type === 'commander' ? [{ type: 'formulaire' }, ...reste] : reste, reponse);
         if (a.type === 'commander') defiler('[data-demande]');
       } else if (a.type === 'formulaire') defiler('[data-demande]');
+      /* « Demander un devis » (Jean-Luc, 2026-12-13 : si l'assistant ne sait vraiment pas, le client remplit la demande) */
+      else if (a.type === 'devis') {
+        const b = document.querySelector('[data-conseil-ouvrir]');
+        if (b) b.click(); else return allerA('/#demander-un-devis', reste, reponse);
+      }
       else if (a.type === 'aller') {
         if (a.cible === 'haut') scrollTo({ top: 0, behavior: reduit ? 'auto' : 'smooth' });
         else if (a.cible === 'accueil') { if (location.pathname !== '/') return allerA('/', reste, reponse); }
@@ -140,22 +146,28 @@
     montrerBulle(`<p class="mv-dit">« ${esc(phrase)} »</p><p class="mv-rep">Un instant…</p>`, { garder: true });
     try {
       const A = acces() || {};
+      /* la conversation récente (onglet en cours) : le client peut répondre à une question de précision */
+      const hist = (lire(HIST, [], sessionStorage) || []).filter(x => Date.now() - (x.t || 0) < 10 * 60e3).slice(-4);
       const r = await fetch('/api/vocal', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mg': '1', ...(A.code ? { 'x-vocal': A.code } : {}) },
-        body: JSON.stringify({ phrase, page: location.pathname, panier: panier().map(l => ({ slug: l.slug, qte: l.qte })) }) });
+        body: JSON.stringify({ phrase, page: location.pathname, panier: panier().map(l => ({ slug: l.slug, qte: l.qte })), historique: hist.map(x => ({ d: x.d, r: x.r })) }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 403 && j.code) { ecrire(K, null); retirerMicro(); demanderCode(); return; }
       if (!r.ok) { montrerBulle(`<p class="mv-dit">« ${esc(phrase)} »</p><p class="mv-rep">${esc(j.error || 'Petit souci : réessayez.')}</p>`); return; }
-      montrerBulle(`<p class="mv-dit">« ${esc(phrase)} »</p><p class="mv-rep">${esc(j.reponse)}</p>`);
+      enQuestion = !!j.question;
+      ecrire(HIST, [...hist, { d: phrase, r: j.reponse, t: Date.now() }].slice(-4), sessionStorage);
+      /* question de précision : la bulle reste ouverte, le client répond au micro ou au clavier */
+      if (j.question) { montrerBulle(`<p class="mv-dit">« ${esc(phrase)} »</p><p class="mv-rep">${esc(j.reponse)}</p><p class="mv-dit" style="margin:8px 0 0">Touchez le micro pour répondre, ou écrivez :</p>` + saisieHtml(), { garder: true }); lierSaisie(); }
+      else montrerBulle(`<p class="mv-dit">« ${esc(phrase)} »</p><p class="mv-rep">${esc(j.reponse)}</p>`);
       /* on garde la réponse pour la page suivante, on parle, puis on agit (la voix serait coupée par un changement de page) */
       const actions = j.actions || [];
-      const change = actions.some(a => ['ouvrir', 'panier', 'commander', 'filtrer', 'montrer', 'aller'].includes(a.type));
+      const change = actions.some(a => ['ouvrir', 'panier', 'commander', 'filtrer', 'montrer', 'aller', 'devis'].includes(a.type));
       if (change) parler(j.reponse, () => executer(actions, j.reponse));
       else { executer(actions, j.reponse); parler(j.reponse); }
     } catch { montrerBulle('<p class="mv-rep">Pas de connexion : réessayez.</p>'); }
     finally { occupe = false; btn.classList.remove('pense'); btn.textContent = '🎤'; }
   }
 
-  const saisieHtml = () => '<form class="mv-l mv-saisie"><input name="t" placeholder="Ou écrivez : ajoute 4 Maharani" aria-label="Votre demande" autocomplete="off"><button>OK</button></form><p class="mv-dit" style="margin:8px 0 0;font-size:13px"><a href="#" class="mv-off">Retirer le micro de cet appareil</a></p>';
+  const saisieHtml = () => '<form class="mv-l mv-saisie"><input name="t" placeholder="Ou écrivez : une paëlla pour 40" aria-label="Votre demande" autocomplete="off"><button>OK</button></form><p class="mv-dit" style="margin:8px 0 0;font-size:13px"><a href="#" class="mv-off">Retirer le micro de cet appareil</a></p>';
   const lierSaisie = () => {
     const f = bulle && bulle.querySelector('.mv-saisie'); if (f) f.onsubmit = e => { e.preventDefault(); envoyer(f.t.value); };
     const o = bulle && bulle.querySelector('.mv-off'); if (o) o.onclick = e => { e.preventDefault(); ecrire(K, null); ecrire('mg_vocal_off', 1); retirerMicro(); montrerBulle('<p class="mv-rep">Micro retiré de cet appareil. Pour le remettre : ajoutez ?vocal à l’adresse.</p>'); };
@@ -221,7 +233,8 @@
     if (suite) {
       ecrire(SUITE, null, sessionStorage);
       if (Date.now() - (suite.t || 0) < 60e3) {
-        if (suite.reponse && acces()) montrerBulle(`<p class="mv-rep">${esc(suite.reponse)}</p>`);
+        if (suite.reponse && acces() && suite.question) { montrerBulle(`<p class="mv-rep">${esc(suite.reponse)}</p><p class="mv-dit" style="margin:8px 0 0">Touchez le micro pour répondre, ou écrivez :</p>` + saisieHtml(), { garder: true }); lierSaisie(); }
+        else if (suite.reponse && acces()) montrerBulle(`<p class="mv-rep">${esc(suite.reponse)}</p>`);
         setTimeout(() => executer(suite.actions || [], suite.reponse), 350);
       }
     }
