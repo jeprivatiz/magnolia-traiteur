@@ -75,7 +75,7 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.equal(d0.modeles.length, 0);
     const lieu = d0.lieux.find(l => l.statut !== 'masque' && l.nom.length >= 8);
     assert.ok(lieu, 'des lieux dans le catalogue');
-    const imp = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `===== ** .DEROULE ${lieu.nom.toUpperCase()}\n## Arrivée\n- Arrivée à {{heure_arrivee}}\n- Caution {{caution}}\n\n===== **** .DEROULÉ STANDARD AUTRE QUE PENICHE\n## Bruit\n- Musique coupée à 1 h\n\n===== ** .DEROULE LIEU INCONNU ZZZ\nTexte` } })).j;
+    const imp = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `===== ** .DEROULE ${lieu.nom.toUpperCase()}\n## Arrivée\n- Arrivée à {{heure_arrivee}}\n- Caution {{caution}}\n\n===== **** .DEROULÉ STANDARD AUTRE QUE PENICHE\nLieu de la prestation : ${lieu.nom}\n## Bruit\n- Musique coupée à 1 h\n\n===== ** .DEROULE LIEU INCONNU ZZZ\nTexte` } })).j;
     assert.equal(imp.crees, 3); assert.equal(imp.rattaches, 1); assert.deepEqual(imp.nonRattaches.length, 1);
     const imp2 = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `Bonjour #CLIENT_FORENAME,\nLieu de la prestation : ${lieu.nom.toUpperCase()}\nArrivée à 18 h` } })).j;
     assert.equal(imp2.rattaches, 1, 'collage sans titre : lieu lu dans le texte');
@@ -89,7 +89,7 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     for (const x of (await call('/api/admin/deroules')).j.modeles.filter(x => x.lot === imp3.lot)) await call('/api/admin/deroules/' + x.id, { method: 'DELETE' });
     await call('/api/admin/deroules/' + m2.id, { method: 'DELETE' });
     const L = (await call('/api/admin/deroules')).j.modeles;
-    const m = L.find(x => x.lieux.includes(lieu.slug)); assert.ok(m); assert.ok(L.find(x => x.standard));
+    const m = L.find(x => x.lieux.includes(lieu.slug)); assert.ok(m); assert.ok(L.find(x => x.standard)); assert.deepEqual(L.find(x => x.standard).lieux, [], 'le standard ne se rattache à aucun lieu');
     await call('/api/admin/deroules', { method: 'POST', body: { id: m.id, caution: '1 500', heureArrivee: '18:00' } });
     /* devis avec ce lieu */
     const cl = await call('/api/admin/clients', { method: 'POST', body: { nom: 'Sophie Durand', email: 'sophie@example.test', tel: '0612345678' } });
