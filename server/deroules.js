@@ -356,12 +356,14 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     const L = Array.isArray(req.body?.deroules) ? req.body.deroules.map(x => ({ titre: ligne(x.titre, 160), texte: str(x.texte, 30000) })).filter(x => x.titre && x.texte) : lireImport(req.body?.texte);
     if (!L.length) return res.status(400).json({ error: 'Aucun déroulé trouvé : collez le texte (une ligne « ===== Titre » avant chaque déroulé) ou un fichier JSON.' });
     const lieux = await lieuxSite(), tous = await listeM(), lot = 'imp_' + rid(6);
-    const r = { crees: 0, majs: 0, gardes: 0, rattaches: 0, nonRattaches: [] };
+    const r = { crees: 0, majs: 0, gardes: 0, dejaLa: [], rattaches: 0, nonRattaches: [] };
     for (const x of L.slice(0, 300)) {
-      const deja = tous.find(m => cleNom(m.titreOrigine || m.titre) === cleNom(x.titre));
-      if (deja && deja.majPar && deja.majPar !== 'import') { r.gardes++; continue; }
       x.texte = balisesTeamleader(x.texte);
       const sansTitre = /^d[ée]roul[ée] import[ée]$/i.test(x.titre);
+      /* même déroulé déjà là : par son titre Teamleader ; collé sans titre, seulement si c'est exactement le même texte
+         (avant, tout collage sans titre retombait sur le premier « Déroulé importé » et n'était pas importé, 2026-12-13) */
+      const deja = sansTitre ? tous.find(m => m.texteOrigine && m.texteOrigine.trim() === x.texte.trim()) : tous.find(m => !/^d[ée]roul[ée] import[ée]$/i.test(m.titreOrigine || '') && cleNom(m.titreOrigine || m.titre) === cleNom(x.titre));
+      if (deja && deja.majPar && deja.majPar !== 'import') { r.gardes++; r.dejaLa.push(deja.titre); continue; }
       const dansTexte = sansTitre || !lieuxPourTitre(x.titre, lieux).length ? lieuxDansTexte(x.texte.slice(0, 4000), lieux) : null;
       if (sansTitre && dansTexte) x.titre = dansTexte.nom;
       const slugs = deja?.lieux?.length ? deja.lieux : lieuxPourTitre(x.titre, lieux).length ? lieuxPourTitre(x.titre, lieux) : dansTexte ? [dansTexte.slug] : [];
