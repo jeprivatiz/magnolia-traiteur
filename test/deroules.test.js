@@ -38,6 +38,8 @@ test('collage Teamleader sans titre : lieu trouvé dans le texte, balises rempla
     const h = DR.texteHtml(t);
     assert.match(h, /Lieu : Péniche X ; adresse : <b>Péniche X, 48 quai Gorse, 92100 Boulogne<\/b> <a class="abt sm" href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=P%C3%A9niche%20X%2C%2048/);
     assert.match(h, /🅿️ Parkings à proximité/); }
+  /* propriétaire du lieu (fiche du lieu) et commercial du devis (Jean-Luc, 2026-12-13) */
+  assert.equal(DR.remplir('((PROPRIETAIRE)) ((TELEPHONE_PROPRIETAIRE)) / ((COMMERCIAL)) ((TELEPHONE_COMMERCIAL))', DR.valeurs({ lieu: { proprietaire: 'Paul DURAND', telProprietaire: '06 00' }, envoi: { commercial: 'Liam BERNARD', telCommercial: '07 00' } })), 'Paul DURAND 06 00 / Liam BERNARD 07 00');
   assert.equal(DR.lireImport('Bonjour #CLIENT_FORENAME,\nA\n\nBonjour #CLIENT_FORENAME,\nB').length, 2, 'deux modèles collés à la suite');
 });
 
