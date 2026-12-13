@@ -287,7 +287,7 @@
       if (ti) { fP(); fU(); out.push(`<h3>${gras(ti[1].replace(/\*\*/g, ''))}</h3>`); continue; }
       const pu = /^[-•*]\s+(.+)$/.exec(l); if (pu) { fP(); (ul = ul || []).push(`<li>${gras(pu[1])}</li>`); continue; }
       fU(); p.push(gras(l)); }
-    fP(); fU(); return out.join('').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, '<mark class="dr-var">{{$1}}</mark>').replace(/\[([^\]]+) à compléter\]/g, '<mark class="dr-manque">[$1 à compléter]</mark>').replace(/⟦maps:([^⟧]+)⟧/g, '<b>$1</b> <span class="pill" style="--c:var(--vert)">🗺️ Google Maps</span>').replace(/⟦parking:([^⟧]+)⟧/g, '<span class="pill" style="--c:var(--vert)">🅿️ Parkings à proximité</span>'); };
+    fP(); fU(); return out.join('').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, '<mark class="dr-var">{{$1}}</mark>').replace(/\[([^\]]+) à compléter\]/g, '<mark class="dr-manque">[$1 à compléter]</mark>').replace(/⟦maps:([^⟧|]+)(?:\|[^⟧]*)?⟧/g, '<b>$1</b> <span class="pill" style="--c:var(--vert)">🗺️ Google Maps</span>').replace(/⟦parking:([^⟧]+)⟧/g, '<span class="pill" style="--c:var(--vert)">🅿️ Parkings à proximité</span>'); };
   const drOnglets = cur => `<div class="row dr-tabs"><a class="btn ${cur === 'm' ? '' : 'ghost'} sm" href="#/deroules">📚 Modèles par lieu</a><a class="btn ${cur === 'e' ? '' : 'ghost'} sm" href="#/deroules/envoyes">📨 Déroulés envoyés</a><a class="btn ${cur === 'n' ? '' : 'ghost'} sm" href="#/deroules/envoyer">✉️ Envoyer un déroulé</a></div>`;
   const drNomsLieux = slugs => (slugs || []).map(s => (DR.d.lieux.find(l => l.slug === s) || {}).nom || s);
   async function deroules(id, sub) {

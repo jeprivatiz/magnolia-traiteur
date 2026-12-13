@@ -36,7 +36,7 @@ test('collage Teamleader sans titre : lieu trouvé dans le texte, balises rempla
   assert.match(DR.promptAjout('## Arrivée\n- 18 h', 'parking fermé à 23 h'), /parking fermé à 23 h/);
   { const t = DR.remplir('Lieu : ((NOM_DU_LIEU)) ; adresse : ((ADRESSE_MAPS)) ((PARKINGS))', DR.valeurs({ envoi: { lieu: 'Péniche X', adresse: '48 quai Gorse, 92100 Boulogne' } }));
     const h = DR.texteHtml(t);
-    assert.match(h, /Lieu : Péniche X ; adresse : <b>Péniche X, 48 quai Gorse, 92100 Boulogne<\/b> <a class="abt sm" href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=P%C3%A9niche%20X%2C%2048/);
+    assert.match(h, /Lieu : Péniche X ; adresse : <b>Péniche X, 48 quai Gorse, 92100 Boulogne<\/b> <a class="abt sm" href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=48%20quai%20Gorse%2C%2092100/);
     assert.match(h, /🅿️ Parkings à proximité/); }
   /* adresse en 3 cases (Jean-Luc, 2026-12-13) */
   assert.equal(DR.remplir('((NOM_DU_LIEU)) | ((ADRESSE)) | ((CODE_POSTAL)) | ((VILLE)) | ((ADRESSE_COMPLETE))', DR.valeurs({ envoi: { lieu: 'Péniche X', rue: '48 quai Gorse', cp: '92100', ville: 'Boulogne', adresse: '48 quai Gorse, 92100 Boulogne' } })), 'Péniche X | 48 quai Gorse | 92100 | Boulogne | 48 quai Gorse, 92100 Boulogne');
@@ -119,7 +119,7 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     const env = await call('/api/admin/deroules/envois', { method: 'POST', body: { ...p.envoi, texte: r.texte } });
     assert.equal(env.status, 200); const tok = env.j.envoi.token;
     const pg = await (await fetch(base + '/deroule/' + tok)).text();
-    assert.match(pg, /google\.com\/maps\/search\/\?api=1&amp;query=/); assert.match(pg, /Parkings à proximité/); assert.match(pg, /<svg class="qr-svg"/); assert.ok(pg.includes('/acces/' + tok));
+    assert.match(pg, /google\.com\/maps\/search\/\?api=1&amp;query=/); assert.match(pg, /Parkings à proximité/); assert.match(pg, /maps\.google\.com\/maps\?q=[^"]*output=embed/, 'carte avec épingle'); assert.match(pg, /<svg class="qr-svg"/); assert.ok(pg.includes('/acces/' + tok));
     const acc = await fetch(base + '/acces/' + tok); const acch = await acc.text();
     assert.equal(acc.status, 200); assert.match(acch, /Comment venir/); assert.ok(acch.includes(lieu.nom.replace(/'/g, '&#39;')) || acch.includes(lieu.nom)); assert.doesNotMatch(acch, /caution|Sophie/i, 'rien du déroulé pour les invités');
     assert.match(pg, /Déroulé de votre événement/); assert.match(pg, /Arrivée à 18 h/); assert.match(pg, /J’accepte le déroulé/);
