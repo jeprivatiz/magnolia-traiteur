@@ -32,6 +32,8 @@ test('collage Teamleader sans titre : lieu trouvé dans le texte, balises rempla
   const r = DR.remplir(t, DR.valeurs({ envoi: { nomClient: 'sophie durand', tel: '0612345678' } }));
   assert.match(r, /Bonjour Sophie,/); assert.match(r, /Téléphone : 0612345678  \n/); assert.deepEqual(DR.resteACompleter(r), []);
   assert.equal(DR.remplir('Votre ((NATURE_EVENEMENT)) le {{date}}', DR.valeurs({ devis: { evenement: { type: 'Anniversaire', date: '2027-01-15' } } })), 'Votre anniversaire le vendredi 15 janvier 2027');
+  assert.equal(DR.remplir('Le ((DATE_PRESTATION)) pour ((NOMBRE_PERSONNES)) personnes', DR.valeurs({ devis: { evenement: { date: '2027-01-15', invites: 40 } } })), 'Le vendredi 15 janvier 2027 pour 40 personnes');
+  assert.match(DR.promptAjout('## Arrivée\n- 18 h', 'parking fermé à 23 h'), /parking fermé à 23 h/);
   assert.equal(DR.lireImport('Bonjour #CLIENT_FORENAME,\nA\n\nBonjour #CLIENT_FORENAME,\nB').length, 2, 'deux modèles collés à la suite');
 });
 

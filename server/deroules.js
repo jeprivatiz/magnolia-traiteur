@@ -76,8 +76,9 @@ function lieuxDansTexte(texte, lieux = []) {
 
 /* balises des modèles Teamleader → nos variables (remplies à l'envoi) */
 const BALISES_TL = [[/#CLIENT_FORENAME\b/g, '{{prenom}}'], [/#CLIENT_FIRSTNAME\b/g, '{{prenom}}'], [/#CLIENT_NAME\b/g, '{{client}}'], [/#CLIENT_GSM\b/g, '{{portable}}'], [/#CLIENT_MOBILE\b/g, '{{portable}}'], [/#CLIENT_PHONE\b/g, '{{telephone}}'], [/#CLIENT_TEL(EPHONE)?\b/g, '{{telephone}}'], [/#(USER|SENDER)_NAME\b/g, '{{commercial}}'], [/#(USER|SENDER)_(GSM|PHONE|MOBILE)\b/g, '{{telephone_commercial}}']];
+const ALIAS = { date_prestation: 'date', date_evenement: 'date', nature: 'nature_evenement', nombre_personnes: 'invites', nombre_invites: 'invites', heure_arrivee: 'heure_arrivee', heure_fin: 'heure_fin', nom_client: 'client', prenom_client: 'prenom' };
 /* ((NATURE_EVENEMENT)) tapé entre doubles parenthèses = {{nature_evenement}} (Jean-Luc, 2026-12-12) */
-const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${k.toLowerCase()}}}`);
+const balisesTeamleader = t => BALISES_TL.reduce((x, [re, v]) => x.replace(re, v), String(t || '')).replace(/\(\(\s*([A-Za-z_]+)\s*\)\)/g, (m, k) => `{{${ALIAS[k.toLowerCase()] || k.toLowerCase()}}}`);
 
 /* ---------- un modèle ---------- */
 function nettoyerModele(b = {}, avant = {}) {
@@ -175,6 +176,28 @@ Nom du déroulé : ${m.titre}
 Texte :
 """
 ${String(m.texte || '').slice(0, 20000)}
+"""`;
+}
+/* « Indiquez ce que vous voulez ajouter au déroulé » (Jean-Luc, 2026-12-13) : l'IA place les éléments donnés au bon endroit */
+function promptAjout(texte, ajout) {
+  return `Tu es l'assistante de Magnolia Traiteur. Voici un « déroulé client » (note envoyée au client avant son événement dans un lieu de réception),
+puis des éléments que l'équipe veut y AJOUTER (sur le lieu ou sur la prestation).
+
+Intègre ces éléments dans le déroulé, chacun dans la rubrique qui convient (« ## Titre »), sous forme de puces « - » courtes ;
+crée une rubrique seulement si aucune ne convient. Reformule en français simple et poli (vouvoiement), mets en **gras** l'essentiel.
+Si un élément CONTREDIT le texte (une heure, un montant, une règle), remplace l'ancienne information par la nouvelle.
+Ne change RIEN d'autre : garde tout le reste mot pour mot, avec les variables {{…}} telles quelles. N'invente rien.
+
+Réponds UNIQUEMENT en JSON : {"texte": "le déroulé complet modifié", "resume": "une phrase : ce qui a été ajouté ou changé"}
+
+Déroulé :
+"""
+${String(texte || '').slice(0, 25000)}
+"""
+
+Éléments à ajouter :
+"""
+${String(ajout || '').slice(0, 4000)}
 """`;
 }
 function lireFormat(j = {}) {
@@ -402,6 +425,18 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
     } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas répondu : réessayez.' }); }
   }));
 
+  A.post('/deroules/ia-ajout', sameSite, json, wrap(async (req, res) => {
+    const texte = str(req.body?.texte, 30000), ajout = str(req.body?.ajout, 4000);
+    if (!ajout) return res.status(400).json({ error: 'Écrivez d’abord ce que vous voulez ajouter au déroulé.' });
+    if (!ia?.actif) return res.status(503).json({ error: 'L’IA n’est pas branchée (clé ANTHROPIC_API_KEY dans Railway).' });
+    try {
+      const j = iaJson(await ia.demander(promptAjout(balisesTeamleader(texte), ajout), { effort: 'low', maxTokens: 8000, usage: 'Déroulés (ajout)' }));
+      const t = str(j?.texte, 30000);
+      if (!t) return res.status(502).json({ error: 'L’IA n’a pas renvoyé de texte : réessayez.' });
+      res.json({ ok: true, texte: t, resume: ligne(j.resume, 400) });
+    } catch (e) { res.status(502).json({ error: e.texte || 'L’IA n’a pas répondu : réessayez.' }); }
+  }));
+
   /* ---------- envoyer un déroulé depuis un devis ---------- */
   async function contexte(devisId) {
     const d = devisId ? await store.get('devis/' + devisId) : null;
@@ -542,4 +577,4 @@ function routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, 
 /* l'import peut être gros (50 déroulés) : le json du serveur (2 Mo) suffit, on le garde */
 function express_json_large(json) { return json; }
 
-module.exports = { lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
+module.exports = { promptAjout, lieuxDansTexte, balisesTeamleader, RUBRIQUES, CHAMPS, STATUTS, RAPPEL_JOURS, nomDuTitre, lieuxPourTitre, estStandard, nettoyerModele, modelePour, valeurs, remplir, resteACompleter, texteHtml, promptFormat, lireFormat, lireImport, emailHtml, smsTexte, pageHtml, lireAccord, rappelDu, routes };
