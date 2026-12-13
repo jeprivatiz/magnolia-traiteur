@@ -43,6 +43,17 @@
   function relancer() { try { if (A.audio && A.audio.srcObject && A.audio.paused) { var p = A.audio.play(); if (p && p.catch) p.catch(function () { /* */ }); } if (A.video && A.video.srcObject && A.video.paused) { var q = A.video.play(); if (q && q.catch) q.catch(function () { /* */ }); } } catch (e) { /* */ } }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, relancer, { capture: true, passive: true }); });
 
+  /* fiabilité (2026-12-13, toute l'équipe) : une vidéo qui lâche est mise de côté 30 min sur cet appareil, sans message à l'écran ;
+     la raison va au propriétaire (Mon espace › Santé de Barbara). Les minutes de séance sont comptées (quota Simli). */
+  function panne(raison) {
+    A.panneJusqua = Date.now() + 30 * 60e3;
+    try { api('/api/admin/barbara/avatar/panne', { method: 'POST', body: { raison: String(raison || 'vidéo coupée').slice(0, 180) } }).catch(function () { /* */ }); } catch (e) { /* */ }
+  }
+  function compterSeance() {
+    if (!A.debutSeance) return; var sec = Math.round((Date.now() - A.debutSeance) / 1000); A.debutSeance = 0;
+    try { fetch('/api/admin/barbara/avatar/minutes', { method: 'POST', headers: H, credentials: 'same-origin', keepalive: true, body: JSON.stringify({ sec: sec }) }).catch(function () { /* */ }); } catch (e) { /* */ }
+  }
+  if (window.addEventListener) window.addEventListener('pagehide', function () { compterSeance(); });
   function montrer(on) { if (A.scene) A.scene.classList.toggle('avatar', !!on); }
   function veiller() { clearTimeout(A.veille); A.veille = setTimeout(function () { arreter(); }, VEILLE); }
   function demarrer(scene) {
@@ -64,11 +75,11 @@
       return Promise.race([c.start().then(function () { return c; }), new Promise(function (ok, ko) { setTimeout(function () { ko(new Error('délai')); }, 15000); })]);
     }).then(function (c) {
       if (A.client !== c) return false;
-      A.ok = true; A.echecs = 0; montrer(true); relancer(); veiller();
+      A.ok = true; A.echecs = 0; A.debutSeance = Date.now(); montrer(true); relancer(); veiller();
       if (A.etat && A.etat.portraitAJour === false && !A.portraitEssai) { A.portraitEssai = true; setTimeout(portraitDuVisage, 1500); }
       return true;
     }).catch(function (e) {
-      if (e && e.message !== 'pas prêt') { A.echecs++; A.raison = e.message === 'délai' ? 'pas de réponse de Simli en 15 s' : String(e.message || '').slice(0, 140); try { console.warn('[barbara] avatar indisponible', e); } catch (x) { /* */ } }
+      if (e && e.message !== 'pas prêt') { panne(e.message === 'délai' ? 'pas de réponse de Simli en 15 s' : e.message); A.echecs++; A.raison = e.message === 'délai' ? 'pas de réponse de Simli en 15 s' : String(e.message || '').slice(0, 140); try { console.warn('[barbara] avatar indisponible', e); } catch (x) { /* */ } }
       var c0 = A.client; A.client = null; A.ok = false; montrer(false); if (c0) { try { c0.stop(); } catch (x) { /* */ } }
       return false;
     }).then(function (v) { A.demarrage = null; return v; });
@@ -138,12 +149,12 @@
     };
     A.cours = { n: n, durees: durees, debut: 0, repli: repli };
     if (!C) return repli(0, '');
-    var delai = setTimeout(function () { if (!A.ok && n === A.tour) repli(0, 'La vidéo de Barbara tarde à démarrer.'); }, 9000); /* on n'attend pas plus */
-    C.get(0).catch(function () { /* demandée tout de suite, pendant que la vidéo démarre */ });
+    /* vidéo pas encore ouverte : on n'attend JAMAIS (avant : jusqu'à 9 s) ; Barbara parle tout de suite avec sa voix et son visage animé,
+       et la vidéo s'ouvre en fond pour la réponse suivante */
+    if (!A.ok || !A.client) { if (C) C.arreter(); repli(0, ''); if (!A.demarrage && window.MGAvatar.pret()) demarrer().catch(function () { /* */ }); return; }
     demarrer().then(function (ok) {
-      clearTimeout(delai);
       if (n !== A.tour) return;
-      if (!ok) return repli(0, 'La vidéo de Barbara ne répond pas' + (A.raison ? ' (' + A.raison + ')' : '') + '.');
+      if (!ok) return repli(0, '');
       A.fin = fin; A.envoyeTout = false;
       var total = 0;
       var envoyer = function (i) {
@@ -193,8 +204,9 @@
      enPanne : la vidéo a lâché toute seule → si Barbara parlait, elle finit sa réponse avec sa voix habituelle */
   function arreter(enPanne) {
     clearTimeout(A.veille);
-    var c = A.client; A.client = null; A.ok = false; montrer(false);
+    var c = A.client; A.client = null; A.ok = false; montrer(false); compterSeance();
     if (c) { try { c.stop(); } catch (e) { /* */ } }
+    if (enPanne) panne(A.raison || 'la vidéo s’est coupée');
     var cours = A.cours;
     if (enPanne && cours && cours.n === A.tour) { cours.repli(morceauEnCours(cours), 'La vidéo de Barbara s’est coupée.'); return; }
     clearTimeout(A.filet); A.cours = null;
@@ -204,9 +216,9 @@
 
   window.MGAvatar = {
     etat: etat,
-    pret: function () { return !!(A.etat && A.etat.pret && A.echecs < 3); },
+    pret: function () { return !!(A.etat && A.etat.pret && A.echecs < 3 && !(A.panneJusqua > Date.now())); },
     actif: function () { return A.ok; },
-    prechauffer: function (scene) { A.scene = scene; return etat().then(function (e) { if (e && e.pret) { elements(); return demarrer(scene); } return false; }); },
+    prechauffer: function (scene) { A.scene = scene; return etat().then(function (e) { if (e && e.pret && !(A.panneJusqua > Date.now())) { elements(); return demarrer(scene); } return false; }); },
     parler: parler, stop: function () { stop(false); }, arreter: function () { arreter(); }
   };
 })();

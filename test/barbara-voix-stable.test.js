@@ -14,9 +14,10 @@ const rep = (status, corps, bin) => ({ ok: status < 300, status, json: async () 
 const ENV = { ELEVENLABS_API_KEY: 'cle', ELEVENLABS_VOICE_ID: 'v1', ELEVENLABS_PAUSE_MS: '1' };
 const google = { pro: () => true, synthese: async (t, n, o) => (o && o.pcm ? { pcm: Buffer.from([9, 9]) } : { mp3: Buffer.from([7]) }) };
 
-test('serveur : jamais plus de 2 demandes ElevenLabs à la fois, et un 429 est réessayé (pas de voix Google glissée au milieu)', async () => {
+test('serveur : jamais plus de 4 demandes ElevenLabs à la fois (offre Creator : 5), et un 429 est réessayé (pas de voix Google glissée au milieu)', async () => {
   let actifs = 0, max = 0, n = 0;
-  const fetchFn = async () => {
+  const fetchFn = async u => {
+    if (/subscription/.test(u)) return rep(200, { character_count: 10, character_limit: 100000 });
     actifs++; max = Math.max(max, actifs); n++;
     await new Promise(r => setTimeout(r, 5));
     actifs--;
@@ -24,8 +25,8 @@ test('serveur : jamais plus de 2 demandes ElevenLabs à la fois, et un 429 est r
     return rep(200, null, Buffer.from([1, 2]));
   };
   const V = creerAvatar({ store: magasin(), env: ENV, log: silence, fetchFn, voixGoogle: google });
-  const r = await Promise.all([1, 2, 3, 4, 5, 6].map(i => V.synthese('Phrase ' + i + '.', 'mp3')));
-  assert.ok(max <= 2, 'au plus 2 à la fois, vu ' + max);
+  const r = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => V.synthese('Phrase ' + i + '.', 'mp3')));
+  assert.ok(max <= 4, 'au plus 4 à la fois, vu ' + max);
   assert.ok(r.every(x => x.par === 'eleven'), 'toutes en ElevenLabs');
 });
 

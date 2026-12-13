@@ -212,7 +212,7 @@
       + '<div class="bb-puces">' + PUCES.map(function (x, i) { return '<button type="button" data-bb-puce="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'
       + '<button type="button" class="bb-stop" data-bb-stop' + (B.parle ? '' : ' hidden') + '>✋ Couper la parole' + (SR && !IOS ? ' <small>(ou dites « Barbara »)</small>' : '') + '</button>'
       + (etat ? '<p class="bb-etat e-' + etat + '">' + esc(TXT[etat] || '') + '</p>' : '')
-      + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
+      + '<form class="bb-saisie" data-bb-form><textarea data-bb-texte data-mic-propre="1" rows="1" placeholder="Écrivez ou parlez…" enterkeyhint="send" aria-label="Votre question pour Barbara"></textarea>'
       + '<label class="bb-pj" title="Envoyer un document à Barbara : Excel, Word, PDF, photo, capture, texte…" aria-label="Envoyer un document à Barbara">📎<input type="file" data-bb-pj accept="' + ACCEPTE + '" multiple hidden></label>'
       + '<button type="button" class="bb-mic' + (B.conv || B.rec ? ' on' : '') + '" data-bb-mic aria-label="' + (B.conv ? 'Arrêter le micro' : 'Parler à Barbara') + '">' + (B.conv || B.rec ? '⏹' : '🎤') + '</button><button class="bb-env" aria-label="Envoyer">➤</button></form>'
       + '<div class="bb-bas"><button type="button" class="bb-retour" data-bb-retour>← Back-office</button><button type="button" class="bb-retour bb-partage" data-bb-partage-tout>📤 Partager</button></div>';
@@ -403,7 +403,7 @@
   function aLOral(t) { return String(t || '').replace(/^\s*-\s+/gm, '').replace(/€/g, ' euros').replace(/\bTTC\b/g, 'T T C').replace(/\bHT\b/g, 'hors taxes'); }
   function parler(t, puis) {
     if (!B.voix || !t || !window.MGVoix) { if (puis) puis(); return; }
-    B.parle = true; B.dit = t; marquerParle(true); guetter();
+    B.parle = true; B.dit = t; B.guetDebut = Date.now(); B.guetErr = 0; marquerParle(true); guetter();
     var tour = (B.tourVoix = (B.tourVoix || 0) + 1);
     var E = window.MGVoix.etat || {};
     var fini = function () { if (E.enCours && B.avatarParle) { E.enCours = false; E.finA = Date.now(); } B.avatarParle = false; if (tour !== B.tourVoix) return; B.parle = false; marquerParle(false); finGuet(); if (puis) puis(); };
@@ -447,8 +447,11 @@
     try {
       var r = new SR(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = true; B.guet = r;
       r.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (motStop(e.results[i][0].transcript)) { interrompre(true); return; } };
-      r.onend = function () { if (B.guet === r) { B.guet = null; if (B.parle) setTimeout(guetter, 200); } };
-      r.onerror = function (ev) { if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) B.pasDeGuet = true; };
+      /* 2026-12-13 (Jean-Luc : « la dictée s'arrête, à chaque fois réessayer ») : ce guet tenait le micro en boucle ; on ne le
+         relance que 90 s au plus après le début de la voix et 3 erreurs de suite l'arrêtent, pour laisser le micro à la dictée */
+      r.onend = function () { if (B.guet === r) { B.guet = null; if (B.parle && Date.now() - (B.guetDebut || 0) < 90000 && (B.guetErr || 0) < 3) setTimeout(guetter, 200); } };
+      r.onerror = function (ev) { B.guetErr = (B.guetErr || 0) + 1; if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) B.pasDeGuet = true; };
+      r.onstart = function () { B.guetErr = 0; };
       if (B.pasDeGuet) { B.guet = null; return; }
       r.start();
     } catch (e) { B.guet = null; }
@@ -457,6 +460,10 @@
   function taire() { try { window.MGVoix && window.MGVoix.stop(); } catch (e) { /* */ } try { window.MGAvatar && window.MGAvatar.stop(); } catch (e) { /* */ } B.parle = false; marquerParle(false); finGuet(); }
   /* petit mot sous la fenêtre de Barbara quand sa voix change pour une réponse (la raison datée reste dans Mon espace) */
   function noteVoix(raison) {
+    /* 2026-12-13 (Jean-Luc : l'équipe ne doit pas croire que « ça ne marche pas ») : le changement de voix est silencieux ;
+       la raison est gardée pour le propriétaire dans Mon espace › Santé de Barbara */
+    try { console.info('[barbara] voix de secours :', raison || ''); } catch (e) { /* */ }
+    if (!window.MG_BARBARA_NOTE_VOIX) return;
     var p = $('#bb-pan'); if (!p) return;
     var el = $('.bb-voixnote', p);
     if (!el) { el = document.createElement('div'); el.className = 'bb-voixnote'; el.setAttribute('role', 'status'); p.appendChild(el); }
@@ -491,8 +498,11 @@
         var r = new SR(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = false; B.rec = r;
         var ta = $('[data-bb-texte]'), fin = '';
         r.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; fin = t; if (ta) ta.value = t; };
-        r.onend = function () { B.rec = null; redessiner(); if (fin.trim()) { var x = $('[data-bb-texte]'); if (x) x.value = ''; entendu(fin.trim()); } };
-        r.onerror = function () { B.rec = null; redessiner(); };
+        var raté = false;
+        r.onend = function () { if (B.rec !== r) return; B.rec = null; redessiner(); if (raté && !fin.trim() && !go.relance) { go.relance = true; setTimeout(function () { go(false); }, 400); return; } go.relance = false; if (fin.trim()) { var x = $('[data-bb-texte]'); if (x) x.value = ''; entendu(fin.trim()); } };
+        /* micro occupé ou coupure passagère : une relance automatique, sans message */
+        r.onerror = function (ev) { var er = ev && ev.error; raté = er === 'aborted' || er === 'audio-capture' || er === 'network'; };
+        finGuet();
         try { r.start(); } catch (e) { B.rec = null; }
         redessiner(); return;
       }
@@ -634,7 +644,11 @@
     if (!window.ReadableStream || !window.TextDecoder) return api(API + '/barbara', { method: 'POST', body: body });
     var h = {}; for (var k in H) h[k] = H[k]; h['x-mg-flux'] = '1';
     B.fluxTexte = ''; B.lecture = ''; var nouveau = false, attendu = 0, dit = false;
-    return fetch(API + '/barbara', { method: 'POST', headers: h, credentials: 'same-origin', body: JSON.stringify(body) }).then(function (r) {
+    /* réseau coupé (iPhone qui passe en 4G, tunnel…) : plus rien reçu pendant 45 s → on arrête avec un message clair (le serveur envoie un signe de vie toutes les 15 s) */
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, garde = 0;
+    var veille = function () { clearTimeout(garde); if (ctl) garde = setTimeout(function () { ctl.abort(); }, 45000); };
+    veille();
+    return fetch(API + '/barbara', { method: 'POST', headers: h, credentials: 'same-origin', body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined }).then(function (r) {
       if (!r.ok || !r.body || !/ndjson/.test(r.headers.get('content-type') || '')) return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status); return j; });
       var lect = r.body.getReader(), dec = new TextDecoder(), reste = '', fin = null, err = null;
       var ligne = function (l) {
@@ -649,9 +663,11 @@
       };
       var lire = function () {
         return lect.read().then(function (x) {
+          veille();
           if (x.value) { reste += dec.decode(x.value, { stream: true }); var ls = reste.split('\n'); reste = ls.pop(); ls.forEach(ligne); }
           if (!x.done) return lire();
           if (reste) ligne(reste);
+          clearTimeout(garde);
           B.fluxTexte = ''; B.lecture = '';
           if (err) throw new Error(err);
           if (!fin) throw new Error('La connexion a été coupée avant la fin de la réponse. Réessayez.');
@@ -659,7 +675,7 @@
         });
       };
       return lire();
-    }).catch(function (e) { B.fluxTexte = ''; B.lecture = ''; throw e; });
+    }).catch(function (e) { clearTimeout(garde); B.fluxTexte = ''; B.lecture = ''; if (e && e.name === 'AbortError') throw new Error('La connexion internet a coupé pendant ma réponse. Pouvez-vous me reposer la question ?'); if (e && /fetch|network|load failed/i.test(e.message || '')) throw new Error('Je n’arrive pas à joindre le serveur : vérifiez la connexion internet, puis reposez-moi la question.'); throw e; });
   }
   var sec = function (ms) { return (Math.round((ms || 0) / 100) / 10).toLocaleString('fr-FR') + ' s'; };
   function envoyer(texte, o) {
@@ -1113,6 +1129,8 @@
   setInterval(rappelsTaches, 60000);
   /* un geste a-t-il déjà eu lieu sur la page ? (sinon le navigateur, l'iPhone surtout, coupe la voix) */
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { B.geste = true; }, { capture: true, passive: true }); });
+  /* la dictée des autres cases libère d'abord le micro tenu par Barbara (guet du mot « stop », écoute, carnet) */
+  window.MGBarbaraMicro = { liberer: function () { finGuet(); arreterMicro(); finDictee(); } };
   window.MGBarbara = { devis: function (p) { return preparerDevis(p); }, ecouter: function (id, nom) { ecOuvrir(id, nom); }, ouvrir: ouvrir, fermer: fermer, demander: function (t) { ouvrir(); envoyer(t); }, point: function () { ouvrir(); envoyer('', { briefing: true }); }, photo: function (u) { B.photo = u || DEFAUT; bouton(); if (B.ouvert) redessiner(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();

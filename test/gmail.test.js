@@ -47,6 +47,7 @@ test('Ma boîte Gmail : relier, chacun sa boîte, tri IA, réponse, opportunité
     if (u.startsWith('https://oauth2.googleapis.com/revoke')) return rep({});
     if (u.endsWith('/users/me/profile')) return rep({ emailAddress: profil });
     if (u.includes('/users/me/messages/send')) { envoyes.push({ auth: o.headers.authorization, ...JSON.parse(o.body) }); return rep({ id: 'sent-1' }); }
+    if (u.includes('in%3Asent')) return rep({ messages: [] });
     if (u.includes('/users/me/messages?')) return rep({ messages: [{ id: 'm-devis' }, { id: 'm-pub' }, { id: 'm-copie' }] });
     if (u.includes('/users/me/messages/m-devis')) return rep(devisMail);
     if (u.includes('/users/me/messages/m-pub')) return rep(pub);

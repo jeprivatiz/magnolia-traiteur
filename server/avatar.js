@@ -16,7 +16,7 @@ const SIMLI = 'https://api.simli.ai';
 const ELEVEN = 'https://api.elevenlabs.io';
 const PHOTO = path.join(__dirname, '..', 'public', 'admin', 'barbara', 'scene.webp');
 
-function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a) => fetch(...a), voixGoogle = null, uploadDir = null }) {
+function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a) => fetch(...a), voixGoogle = null, uploadDir = null, sante = null }) {
   const cleSimli = () => String(env.SIMLI_API_KEY || '').trim();
   const cleEleven = () => String(env.ELEVENLABS_API_KEY || '').trim();
   const reglages = async () => (await store.get(CLE)) || {};
@@ -25,6 +25,36 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
   const MAX_JOUR = Math.max(1000, +env.ELEVENLABS_MAX_JOUR || 60000); /* caractères ElevenLabs par jour au plus (garde-fou du coût) */
   let jour = '', lus = 0;
   const cache = new Map();
+  /* minutes de vidéo Simli (2026-12-13) : Simli ne donne pas son compteur, on compte nous-mêmes les minutes de séance ouvertes.
+     Quota réglable dans Mon espace (200 min = offre gratuite) ; à 95 % la vidéo se coupe toute seule (visage animé gratuit à la place). */
+  const quotaSimli = R => Math.max(1, +R.simliQuota || +env.SIMLI_MINUTES || 200);
+  const minutesSimli = R => Math.round((R.simliSec || 0) / 6) / 10;
+  const simliEpuise = R => minutesSimli(R) >= quotaSimli(R) * 0.95;
+  async function compterSimli(sec) {
+    sec = Math.max(0, Math.min(1800, +sec || 0)); if (!sec) return;
+    const R = await ecrire({ simliSec: ((await reglages()).simliSec || 0) + sec });
+    const m = minutesSimli(R), q = quotaSimli(R);
+    if (m >= q * 0.95) sante?.signaler('simli-minutes', { texte: `Vidéo de Barbara : ${Math.round(m)} minutes Simli utilisées sur ${q}. La vidéo est coupée, Barbara parle avec son visage animé gratuit.`, conseil: 'Prendre une offre Simli (simli.com › Billing), puis dans Mon espace › Santé de Barbara, indiquer les minutes de l’offre et remettre le compteur à zéro.' });
+    else if (m >= q * 0.8) sante?.signaler('simli-minutes', { niveau: 'attention', texte: `Vidéo de Barbara : ${Math.round(m)} minutes Simli utilisées sur ${q}.`, conseil: 'Prendre une offre Simli avant d’être à court (simli.com › Billing).' });
+  }
+  /* crédits ElevenLabs du mois (lus chez ElevenLabs au plus toutes les 30 min) : à 97 % on passe directement à la voix Google */
+  let abo = null, aboA = 0;
+  async function abonnementEleven(force) {
+    if (!cleEleven()) return null;
+    if (!force && Date.now() - aboA < 30 * 60e3) return abo; /* lu il y a moins de 30 min (ou lecture en cours) */
+    aboA = Date.now();
+    try {
+      const r = await fetchFn(ELEVEN + '/v1/user/subscription', { headers: { 'xi-api-key': cleEleven() } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !(+d.character_limit > 0)) return abo;
+      abo = { utilises: +d.character_count || 0, limite: +d.character_limit, offre: String(d.tier || ''), renouvele: d.next_character_count_reset_unix ? new Date(d.next_character_count_reset_unix * 1000).toISOString() : '' };
+      const part = abo.utilises / abo.limite;
+      if (part >= 0.97) sante?.signaler('eleven-credits', { texte: `Voix ElevenLabs : crédits du mois épuisés (${abo.utilises.toLocaleString('fr-FR')} caractères sur ${abo.limite.toLocaleString('fr-FR')}). Barbara parle avec la voix Google.`, conseil: 'Passer à l’offre ElevenLabs supérieure ou attendre le renouvellement' + (abo.renouvele ? ' du ' + new Date(abo.renouvele).toLocaleDateString('fr-FR') : '') + '.' });
+      else if (part >= 0.8) sante?.signaler('eleven-credits', { niveau: 'attention', texte: `Voix ElevenLabs : ${Math.round(part * 100)} % des caractères du mois utilisés.`, conseil: 'Prévoir l’offre ElevenLabs supérieure si l’équipe s’en sert beaucoup.' });
+      else sante?.effacer('eleven-credits');
+    } catch (e) { /* ElevenLabs injoignable : on garde la dernière lecture */ }
+    return abo;
+  }
 
   async function etat() {
     const R = await reglages(), f = await faceId();
@@ -33,7 +63,8 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
       faceId: f ? f.slice(0, 8) + '…' : '', visage: f ? (R.visageStatut || 'pret') : (R.visageStatut || ''), visageMsg: R.visageMsg || '',
       actif: R.actif !== false, voixId: R.voixId || '', voixNom: R.voixNom || '', vitesse: vitesseDe(R),
       portrait: R.portraitFace && R.portraitFace === f ? (R.portrait || '') : '', portraitAJour: !f || R.portraitFace === f,
-      pret: !!(cleSimli() && f && R.actif !== false && (R.visageStatut || 'pret') === 'pret'),
+      pret: !!(cleSimli() && f && R.actif !== false && (R.visageStatut || 'pret') === 'pret' && !simliEpuise(R)),
+      simliMinutes: minutesSimli(R), simliQuota: quotaSimli(R), simliEpuise: simliEpuise(R), simliErreur: R.simliErreur || '', simliErreurAt: R.simliErreurAt || '',
     };
   }
 
@@ -92,7 +123,8 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
   /* ElevenLabs refuse au-delà de quelques demandes simultanées (429 « too_many_concurrent_requests ») : on en fait passer
      2 à la fois, avec un délai et des essais, pour que toute une réponse garde la même voix (Jean-Luc, 2026-12-12 :
      « la voix change de temps en temps »). */
-  const SIMULT = Math.max(1, +env.ELEVENLABS_SIMULT || 2), ESSAIS = 3, DELAI = Math.max(1000, +env.ELEVENLABS_DELAI_MS || 20000);
+  /* 2026-12-13 (toute l'équipe) : l'offre Creator accepte 5 demandes à la fois → 4 ; une phrase qui ne vient pas en 8 s part en voix Google (2 essais au plus) */
+  const SIMULT = Math.max(1, +env.ELEVENLABS_SIMULT || 4), ESSAIS = 2, DELAI = Math.max(1000, +env.ELEVENLABS_DELAI_MS || 8000);
   let enCours = 0; const file = [];
   const prendre = () => new Promise(ok => { if (enCours < SIMULT) { enCours++; ok(); } else file.push(ok); });
   const rendre = () => { const f = file.shift(); if (f) f(); else enCours--; };
@@ -141,17 +173,22 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
         if (cache.has(k)) return cache.get(k);
         const auj = new Date().toISOString().slice(0, 10);
         if (auj !== jour) { jour = auj; lus = 0; }
-        if (lus + texte.length <= MAX_JOUR) {
+        const ab = await abonnementEleven();
+        if (ab && ab.utilises / ab.limite >= 0.97) raison = 'Crédits ElevenLabs du mois épuisés.';
+        else if (lus + texte.length <= MAX_JOUR) {
           const r = await appelEleven(vid, texte, pcm, vit);
           if (r.audio) {
             lus += texte.length; /* seuls les caractères vraiment lus comptent */
             const out = { audio: r.audio, type: pcm ? 'application/octet-stream' : 'audio/mpeg', par: 'eleven' };
             cache.set(k, out); if (cache.size > 300) cache.delete(cache.keys().next().value);
             if ((await reglages()).voixErreur) await ecrire({ voixErreur: '', voixErreurAt: '' }); /* ça remarche : on efface le vieux message rouge */
+            if (abo) abo.utilises += texte.length;
+            sante?.effacer('eleven-panne');
             return out;
           }
           raison = r.erreur.message;
           await ecrire({ voixErreur: raison, voixErreurAt: new Date().toISOString() });
+          if (r.erreur.status && r.erreur.status !== 429) sante?.signaler('eleven-panne', { texte: 'La voix ElevenLabs de Barbara est refusée : ' + raison, conseil: 'Barbara parle avec la voix Google en attendant. Voir Mon espace › Barbara en vidéo.' });
         } else {
           raison = 'Limite du jour atteinte (' + MAX_JOUR.toLocaleString('fr-FR') + ' caractères, variable ELEVENLABS_MAX_JOUR) : la voix ElevenLabs revient demain.';
           log.warn?.('[avatar] limite ElevenLabs du jour atteinte');
@@ -210,6 +247,7 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
   async function jeton() {
     const f = await faceId();
     if (!cleSimli() || !f) return { erreur: 'Avatar non prêt.', code: 404 };
+    if (simliEpuise(await reglages())) return { erreur: 'Minutes Simli presque épuisées : vidéo coupée.', code: 409 };
     const { ok, status, d } = await simli('/compose/token', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ faceId: f, handleSilence: true, maxSessionLength: 900, maxIdleTime: 150 }),
@@ -217,10 +255,13 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     if (!ok || !d.session_token) {
       const msg = expliquerSimli(d, status);
       log.error?.('[avatar] Simli jeton', status, msg);
+      await ecrire({ simliErreur: msg, simliErreurAt: new Date().toISOString() });
+      if (status && status !== 429) sante?.signaler('simli-panne', { texte: 'La vidéo de Barbara (Simli) ne démarre pas : ' + msg, conseil: 'Barbara parle avec son visage animé gratuit en attendant. Si ce sont les crédits : simli.com › Billing.' });
       if (/face|not ready|processing|generat/i.test(msg)) await ecrire({ visageStatut: 'encours', visageMsg: msg });
       return { erreur: msg, code: 502 };
     }
     if ((await reglages()).visageStatut === 'encours') await ecrire({ visageStatut: 'pret', visageMsg: '' });
+    sante?.effacer('simli-panne');
     return { jeton: d.session_token };
   }
   /* Portrait de Barbara = le visage Simli choisi (Jean-Luc, 2026-12-12 : « on peut changer la photo si c'est gratuit ») :
@@ -263,7 +304,7 @@ function creerAvatar({ store, env = process.env, log = console, fetchFn = (...a)
     return { fichier: path.join(__dirname, '..', 'public', `barbara-icon-${n}.png`), v: 'photo' };
   }
 
-  return { etat, voixListe, voixParId, voixChoisie, synthese, creerVisage, suivreVisage, jeton, reglages, ecrire, enregistrerPortrait, icone };
+  return { etat, voixListe, voixParId, voixChoisie, synthese, creerVisage, suivreVisage, jeton, reglages, ecrire, enregistrerPortrait, icone, compterSimli, abonnementEleven };
 }
 
 function expliquerSimli(d, status) {
@@ -285,8 +326,8 @@ function expliquerEleven(d, status) {
   return 'ElevenLabs : ' + (brut || t || 'erreur ' + status);
 }
 
-function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.env, estProprio, audit, voixGoogle, uploadDir }) {
-  const V = creerAvatar({ store, env, log, voixGoogle, uploadDir });
+function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.env, estProprio, audit, voixGoogle, uploadDir, sante }) {
+  const V = creerAvatar({ store, env, log, voixGoogle, uploadDir, sante });
   const jetons = limiter(60, 60 * 60e3), phrases = limiter(400, 10 * 60e3);
   /* voix choisie par Jean-Luc le 2026-12-12 (après Evelina) : posée une seule fois, nom lu chez ElevenLabs ; changeable ensuite dans Mon espace */
   (async () => { try { if (!(await store.get('_migr/voixBarbara2'))) { const id = 'YxrwjAKoUKULGd0g8K9Y'; const v = await V.voixParId(id).catch(() => ({})); await V.ecrire({ voixId: id, voixNom: v.voix?.nom || 'voix choisie par Jean-Luc', voixErreur: '', voixErreurAt: '' }); await store.set('_migr/voixBarbara2', { at: new Date().toISOString() }); } } catch (e) { log?.warn?.('[avatar] voix de Barbara', e.message); } })();
@@ -298,6 +339,13 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     const out = await V.jeton();
     if (out.erreur) return res.status(out.code || 502).json({ error: out.erreur });
     res.set('Cache-Control', 'no-store').json(out);
+  }));
+  /* fin d'une séance vidéo (navigateur) : minutes comptées ; panne vue par le navigateur (délai, coupure) : notée pour le propriétaire */
+  A.post('/barbara/avatar/minutes', sameSite, json, wrap(async (req, res) => { await V.compterSimli(req.body?.sec); res.json({ ok: true }); }));
+  A.post('/barbara/avatar/panne', sameSite, json, wrap(async (req, res) => {
+    const r = String(req.body?.raison || '').slice(0, 200);
+    if (r) await V.ecrire({ simliErreur: r + ' (vu chez ' + (req.ctx.name || 'quelqu’un') + ')', simliErreurAt: new Date().toISOString() });
+    res.json({ ok: true });
   }));
   A.post('/barbara/voix', sameSite, json, wrap(async (req, res) => {
     if (!phrases(req.ctx.uid || req.ip)) return res.status(429).json({ error: 'Trop de phrases, réessayez dans quelques minutes.' });
@@ -331,6 +379,9 @@ function routes({ A, store, wrap, sameSite, json, limiter, log, env = process.en
     const maj = {};
     if (req.body?.actif !== undefined) maj.actif = req.body.actif !== false;
     if (req.body?.vitesse !== undefined) maj.vitesse = vitesseDe({ vitesse: req.body.vitesse });
+    /* minutes de l'offre Simli et remise à zéro du compteur (après un achat) */
+    if (req.body?.simliQuota !== undefined) maj.simliQuota = Math.max(1, Math.min(100000, Math.round(+req.body.simliQuota) || 200));
+    if (req.body?.simliZero) { maj.simliSec = 0; maj.simliErreur = ''; sante?.effacer('simli-minutes'); sante?.effacer('simli-panne'); }
     if (req.body?.voixId) {
       let nom = String(req.body.voixNom || '').slice(0, 80);
       if (!nom) { const v = await V.voixParId(req.body.voixId); if (v.erreur) return res.status(v.code || 400).json({ error: v.erreur }); nom = v.voix.nom; }

@@ -94,8 +94,18 @@ function prixLieuCents(l) {
   return c && /TTC/i.test(l.prixTexte) ? Math.round(c / 1.2) : c;
 }
 
+/* ---------- vrais correspondants (Jean-Luc 2026-12-13 : la réponse de Grégoire Boniek, son prestataire Google Ads, classée en pub) ----------
+   Une réponse à un échange, ou une personne déjà connue (client, équipe, prestataire, quelqu'un à qui on a déjà écrit),
+   n'est JAMAIS rangée en prospection / pub, notification ou indésirable, quoi que dise l'IA : au pire « Autre », à lire. */
+const estReponse = ({ sujet, references, inReplyTo } = {}) => /^\s*(re|tr|fw|fwd|réf|ref|aw|wg)\s*(\[\d+\])?\s*:/i.test(String(sujet || '')) || !!String(references || inReplyTo || '').trim();
+function proteger(an, { reponse = false, connu = false } = {}) {
+  if (!an || !(reponse || connu)) return an;
+  if (!['prospection', 'spam', 'notification'].includes(an.categorie)) return an;
+  return { ...an, categorie: 'autre', aRepondre: true, protege: reponse ? 'réponse à un échange' : 'correspondant connu', resume: an.resume || '' };
+}
+
 /* ---------- l'IA lit l'e-mail ---------- */
-function promptAnalyse({ de, a, sujet, texte, portail, evenements = [], lieux = [], aujourdhui, fil = '' }) {
+function promptAnalyse({ de, a, sujet, texte, portail, evenements = [], lieux = [], aujourdhui, fil = '', connu = '' }) {
   const L = (lieux || []).filter(l => l.statut !== 'masque').map(l => [l.nom, l.autresNoms ? String(l.autresNoms).replace(/\s*\n\s*/g, ', ') : '', l.ville, l.capacite ? l.capacite + ' pers.' : ''].filter(Boolean).join(' | '));
   return `Tu tries la boîte mail partagée de Magnolia Traiteur : traiteur événementiel à Villebon-sur-Yvette (91), livraison 7 j/7 à Paris et dans toute l'Île-de-France, cuisines du monde, cocktails, buffets, plateaux repas, personnel de service, et lieux de réception à privatiser. Aujourd'hui : ${aujourdhui}.
 Lis l'e-mail ci-dessous et réponds UNIQUEMENT avec un objet JSON, sans texte autour (chaîne vide, 0 ou null si l'info n'est pas donnée ; n'invente rien) :
@@ -107,11 +117,12 @@ Catégories :
 - question : question d'un client ou d'un futur client, sans demande de devis ;
 - commande : confirmation, modification, annulation ou paiement d'une commande ;
 - fournisseur : fournisseur, facture d'achat, livraison de marchandise ;
-- prospection : démarchage, publicité, partenariat proposé, newsletter ;
+- prospection : démarchage NON sollicité envoyé à beaucoup de monde, publicité, newsletter ;
 - notification : message automatique (notification d'un site, accusé de réception, alerte, code de vérification) ;
 - spam : indésirable, arnaque ;
 - autre.
-Le client est la personne qui organise l'événement : si l'e-mail vient d'un portail ou d'une adresse « noreply », prends les coordonnées du client écrites DANS le message, jamais celles du portail. S'il n'y en a pas, laisse vide.
+RÈGLE ABSOLUE (une erreur ici fait perdre un e-mail important) : un e-mail écrit personnellement par une vraie personne qui s'adresse à Magnolia, ou une réponse à un échange en cours (« Re : », suite d'une conversation), n'est JAMAIS « prospection », « notification » ni « spam », même s'il parle de publicité, de Google Ads, de site internet, de marketing ou de partenariat : c'est un client, un prestataire ou un contact de travail → la catégorie métier qui convient, sinon « autre », avec aRepondre true. En cas de doute entre « prospection » et une autre catégorie : choisis l'autre catégorie.
+${connu ? 'Cet expéditeur est déjà connu de Magnolia (' + connu + ') : ce n’est donc pas de la prospection.\n' : ''}Le client est la personne qui organise l'événement : si l'e-mail vient d'un portail ou d'une adresse « noreply », prends les coordonnées du client écrites DANS le message, jamais celles du portail. S'il n'y en a pas, laisse vide.
 ${L.length ? `Nos lieux à privatiser (nom | autres noms | ville | capacité) : si le lieu demandé est l'un d'eux, écris son nom exact comme dans cette liste.
 ${L.join('\n')}
 ` : ''}${fil ? `Échanges précédents de ce dossier (du plus ancien au plus récent) :
@@ -359,15 +370,20 @@ function routes(app, A, deps) {
       const code = ((m.texte || htmlVersTexte(m.html) || '') + ' ' + (t.sujet || '')).match(/(?:code|#)\D{0,40}?(\d{6,12})/i)?.[1] || (t.sujet || '').match(/#(\d{6,12})/)?.[1] || '';
       return maj({ categorie: 'notification', suspens: true, archive: false, raison: code ? `Code de confirmation Gmail : ${code} (à recopier dans Gmail › Transfert)` : 'Confirmation du transfert Gmail : ouvrir et cliquer sur le lien' }, { texte: code ? `🔑 Code de confirmation du transfert Gmail : ${code}. Recopiez-le dans Gmail › Paramètres › Transfert et POP/IMAP, ou cliquez sur le lien de confirmation ci-dessous.` : '🔑 E-mail de confirmation du transfert Gmail : cliquez sur le lien de confirmation ci-dessous.' });
     }
-    if (m.spam >= 7) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
+    /* vrai correspondant : réponse dans un fil où Magnolia a déjà écrit, « Re : », ou expéditeur déjà client */
+    const reponse = estReponse({ sujet: m.sujet }) || (t.messages || []).some(x => x.sens === 'sortant');
+    const clConnu = !nous.has(m.de?.email) && !noReply(m.de?.email) && m.de?.email ? (t.clientId ? { nom: t.clientNom } : await clientParEmail(m.de.email).catch(() => null)) : null;
+    const connu = clConnu ? 'fiche client' + (clConnu.nom ? ' « ' + clConnu.nom + ' »' : '') : '';
+    if (m.spam >= 7 && !reponse && !connu) return maj({ categorie: 'spam', suspens: false, raison: '', archive: true });
     if (m.auto) return maj({ categorie: t.categorie || 'notification', suspens: !!t.suspens, raison: t.raison || '' });
     let an;
     if (!ia?.actif) an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, sansIa: true };
     else {
       try {
-        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : (m.texte || htmlVersTexte(m.html)), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: t.messages.length > 1 ? filTexte(t, m.id) : '' }), { effort: 'low', maxTokens: 3000 })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
+        an = nettoyerAnalyse(JSON.parse(String(await ia.demander(promptAnalyse({ de: m.de, a: m.a, sujet: m.sujet, texte: m.extrait && t.messages.length > 1 ? m.extrait : (m.texte || htmlVersTexte(m.html)), portail: t.portail, evenements: R.evenements || [], lieux: C.lieux, aujourdhui: new Date().toISOString().slice(0, 10), fil: t.messages.length > 1 ? filTexte(t, m.id) : '', connu }), { effort: 'low', maxTokens: 3000 })).replace(/^[^{]*/, '').replace(/[^}]*$/, '')), R.evenements || []);
       } catch (e) { log.error?.('[boîte mail] analyse', e.message); an = { categorie: 'autre', resume: '', portail: t.portail || '', aRepondre: true, client: {}, evenement: {}, erreur: e.texte || e.message }; }
     }
+    an = proteger(an, { reponse, connu: !!connu });
     const portail = t.portail || an.portail || '';
     /* client : celui écrit dans le message (portails), sinon l'expéditeur */
     const emailCl = isEmail(an.client?.email) && !nous.has(an.client.email) ? an.client.email : (!portail && !noReply(m.de?.email) && !nous.has(m.de?.email) ? (isEmail(m.replyTo) && !nous.has(m.replyTo) ? m.replyTo : m.de?.email) : '');
@@ -685,4 +701,4 @@ function routes(app, A, deps) {
   return { recevoir, traiter, config, prenomDe, nomPropre, sources };
 }
 
-module.exports = { lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
+module.exports = { estReponse, proteger, lieuxProposes, lieuTexte, scriptGmail, routes, PORTAILS, CATEGORIES, STATUTS, portailDe, nomPortail, trouverLieu, prixLieuCents, htmlVersTexte, texteVersHtml, sujetNu, promptAnalyse, nettoyerAnalyse, ficheDe, statsPortails, rechercheBoite, promptReponse, noReply };
