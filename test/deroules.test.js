@@ -70,6 +70,12 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.equal(imp2.rattaches, 1, 'collage sans titre : lieu lu dans le texte');
     const m2 = (await call('/api/admin/deroules')).j.modeles.find(x => x.lot === imp2.lot);
     assert.equal(m2.titre, lieu.nom); assert.match(m2.texte, /Bonjour \{\{prenom\}\}/);
+    await call('/api/admin/deroules', { method: 'POST', body: { id: m2.id, caution: '300' } }); /* retouché à la main */
+    const imp3 = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: 'Bonjour #CLIENT_FORENAME,\nUn autre lieu, arrivée 19 h' } })).j;
+    assert.equal(imp3.crees, 1, 'un 2e collage sans titre est bien importé');
+    const imp4 = (await call('/api/admin/deroules/import', { method: 'POST', body: { texte: `Bonjour #CLIENT_FORENAME,\nLieu de la prestation : ${lieu.nom.toUpperCase()}\nArrivée à 18 h` } })).j;
+    assert.equal(imp4.gardes, 1, 'même texte recollé : pas de doublon, le retouché est gardé');
+    for (const x of (await call('/api/admin/deroules')).j.modeles.filter(x => x.lot === imp3.lot)) await call('/api/admin/deroules/' + x.id, { method: 'DELETE' });
     await call('/api/admin/deroules/' + m2.id, { method: 'DELETE' });
     const L = (await call('/api/admin/deroules')).j.modeles;
     const m = L.find(x => x.lieux.includes(lieu.slug)); assert.ok(m); assert.ok(L.find(x => x.standard));

@@ -362,7 +362,7 @@
     $('[data-drimp]')?.addEventListener('click', async e => {
       const t = $('#dr-imp').value; if (!t.trim()) return toast('Collez d’abord le texte des déroulés.', true);
       e.target.disabled = true;
-      try { const r = await api(A + '/deroules/import', { method: 'POST', body: { texte: t } }); DR.import = null; toast(`${r.crees} déroulé(s) créé(s), ${r.majs} mis à jour${r.nonRattaches.length ? `, ${r.nonRattaches.length} sans lieu` : ''}.`); render(); }
+      try { const r = await api(A + '/deroules/import', { method: 'POST', body: { texte: t } }); DR.import = null; toast(`${r.crees} déroulé(s) créé(s), ${r.majs} mis à jour${r.nonRattaches.length ? `, ${r.nonRattaches.length} sans lieu` : ''}${r.gardes ? ` ; ${r.gardes} déjà là et retouché(s), gardé(s) tel(s) quel(s) : ${r.dejaLa.join(', ')}` : ''}.`, !r.crees && !r.majs); render(); }
       catch (x) { toast(x.message, true); e.target.disabled = false; }
     });
     $('[data-drtous]')?.addEventListener('click', async e => {
