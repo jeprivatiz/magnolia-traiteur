@@ -1094,11 +1094,33 @@
   function demarrer() {
     fetch('/api/session', { credentials: 'same-origin', headers: { 'x-mg-app': 'admin' } }).then(function (r) { return r.json(); }).then(function (s) {
       if (!s.connecte || s.stockSeul) { if (++essais < 120) setTimeout(demarrer, 5000); return; } /* pas encore connecté : on réessaie après la connexion */
-      if (s.barbara === false) return; /* Barbara désactivée pour ce compte (réglage de Jean-Luc) */
+      /* Barbara éteinte par la personne (⏻) : le lien « Barbara » ne doit plus ouvrir une page sans elle (Jean-Luc 2026-12-13,
+         « elle a disparu » sur iPhone) → écran « Rallumer Barbara » ; coupée par le responsable → on le dit */
+      if (s.barbara === false) { if (location.pathname === '/barbara') eteinteEcran(s); return; }
       B.session = s; CLE = 'mg_barbara_' + String(s.email || s.nom || '').toLowerCase(); charger();
       api(API + '/site').then(function (R) { B.photo = (R.barbara && R.barbara.photo) || DEFAUT; bouton(); if (B.ouvert) redessiner(); }).catch(function () { /* */ });
       bouton(); if (location.pathname === '/barbara') { B.reduit = false; ouvrir(); } else setTimeout(bonjour, 1200); setTimeout(rappelsTaches, 8000); /* l'appli « Barbara » de l'écran d'accueil : elle s'ouvre tout de suite */
     }).catch(function () { if (++essais < 120) setTimeout(demarrer, 5000); });
+  }
+  function eteinteEcran(s) {
+    if ($('#bb-eteinte')) return;
+    var chef = !!s.barbaraChef, d = document.createElement('div');
+    d.id = 'bb-eteinte'; d.className = 'bb-eteinte'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Barbara est éteinte');
+    d.innerHTML = '<div class="bb-et-carte"><img src="' + DEFAUT + '" alt="" class="bb-et-photo">'
+      + (chef ? '<h2>Barbara n’est pas activée pour votre compte</h2><p>Demandez au responsable de la rallumer pour vous.</p>'
+        : '<h2>Barbara est éteinte</h2><p>Vous l’avez éteinte avec le bouton ⏻. Touchez le bouton ci-dessous pour la retrouver.</p><button type="button" class="bb-et-on" data-bb-rallumer>👩‍💼 Rallumer Barbara</button>')
+      + '<button type="button" class="bb-et-bo" data-bb-et-bo>← Back-office</button></div>';
+    document.body.appendChild(d);
+    api(API + '/site').then(function (R) { var im = $('.bb-et-photo', d); if (im && R.barbara && R.barbara.photo) im.src = R.barbara.photo; }).catch(function () { /* */ });
+    d.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('button') : e.target; if (!t) return;
+      if (t.matches('[data-bb-et-bo]')) { d.remove(); return; }
+      if (t.matches('[data-bb-rallumer]')) {
+        t.disabled = true; t.textContent = 'Un instant…';
+        api(API + '/moi/barbara', { method: 'POST', body: { actif: true } }).then(function () { location.reload(); })
+          .catch(function (er) { t.disabled = false; t.textContent = '👩‍💼 Rallumer Barbara'; var p = document.createElement('p'); p.className = 'bb-et-err'; p.textContent = er.message; t.after(p); });
+      }
+    });
   }
   /* « Mes tâches » : à l'heure dite, Barbara affiche et dit le rappel (le SMS part du serveur) */
   function rappelsTaches() {
