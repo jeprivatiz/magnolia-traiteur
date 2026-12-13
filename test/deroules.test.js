@@ -141,3 +141,9 @@ test('déroulés : import, modèle, envoi depuis le devis, accord en ligne', asy
     assert.equal(ann.effaces, 2, 'le modèle retouché est gardé');
   } finally { srv.close(); }
 });
+
+test('le modèle standard ne garde jamais de lieu (Jean-Luc, 2026-12-13)', () => {
+  const DR = require('../server/deroules');
+  assert.deepEqual(DR.nettoyerModele({ titre: 'Déroulé standard', standard: true, lieux: ['le-loft-seven', 'singing-studio'] }).lieux, []);
+  assert.deepEqual(DR.nettoyerModele({ titre: 'Péniche', standard: false, lieux: ['peniche'] }).lieux, ['peniche']);
+});
