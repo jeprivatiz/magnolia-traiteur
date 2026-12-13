@@ -6038,3 +6038,5 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .dr-apm .dr-tabs { justify-content: flex-start; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .dr-sms { padding: 30px 16px; background: #efe9dc; border-radius: 8px; min-height: 200px; }
 .dr-bulle { max-width: 340px; background: #e9e9eb; color: #111; border-radius: 18px; padding: 10px 14px; white-space: pre-wrap; font: 15px/1.4 -apple-system, system-ui, sans-serif; }
+.dr-adr { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: 0 12px; }
+@media (max-width: 700px) { .dr-adr { grid-template-columns: 1fr 1fr; } .dr-adr > label:first-child { grid-column: 1 / -1; } }

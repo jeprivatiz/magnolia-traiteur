@@ -38,6 +38,9 @@ test('collage Teamleader sans titre : lieu trouvé dans le texte, balises rempla
     const h = DR.texteHtml(t);
     assert.match(h, /Lieu : Péniche X ; adresse : <b>Péniche X, 48 quai Gorse, 92100 Boulogne<\/b> <a class="abt sm" href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=P%C3%A9niche%20X%2C%2048/);
     assert.match(h, /🅿️ Parkings à proximité/); }
+  /* adresse en 3 cases (Jean-Luc, 2026-12-13) */
+  assert.equal(DR.remplir('((NOM_DU_LIEU)) | ((ADRESSE)) | ((CODE_POSTAL)) | ((VILLE)) | ((ADRESSE_COMPLETE))', DR.valeurs({ envoi: { lieu: 'Péniche X', rue: '48 quai Gorse', cp: '92100', ville: 'Boulogne', adresse: '48 quai Gorse, 92100 Boulogne' } })), 'Péniche X | 48 quai Gorse | 92100 | Boulogne | 48 quai Gorse, 92100 Boulogne');
+  assert.equal(DR.remplir('((ADRESSE)) / ((VILLE))', DR.valeurs({ lieu: { nom: 'L', adresse: '1 rue A', cp: '75001', ville: 'Paris' } })), '1 rue A / Paris');
   /* propriétaire du lieu (fiche du lieu) et commercial du devis (Jean-Luc, 2026-12-13) */
   assert.equal(DR.remplir('((PROPRIETAIRE)) ((TELEPHONE_PROPRIETAIRE)) / ((COMMERCIAL)) ((TELEPHONE_COMMERCIAL))', DR.valeurs({ lieu: { proprietaire: 'Paul DURAND', telProprietaire: '06 00' }, envoi: { commercial: 'Liam BERNARD', telCommercial: '07 00' } })), 'Paul DURAND 06 00 / Liam BERNARD 07 00');
   assert.equal(DR.lireImport('Bonjour #CLIENT_FORENAME,\nA\n\nBonjour #CLIENT_FORENAME,\nB').length, 2, 'deux modèles collés à la suite');
