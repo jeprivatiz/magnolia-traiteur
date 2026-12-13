@@ -2350,6 +2350,7 @@ async function createApp(opts = {}) {
      Réservé à Jean-Luc : session back-office OU code secret (Mon entreprise › Assistant vocal), revérifié à chaque phrase. */
   const VOC = require('./vocal');
   const vocalEssais = limiter(8, 10 * 60e3), vocalPhrases = limiter(60, 10 * 60e3);
+  let vocalIndex = { c: null };
   async function codeVocal() {
     const R = (await store.get('site/reglages')) || {};
     if (VOC.codeValide(R.vocalCode)) return String(R.vocalCode);
@@ -2375,10 +2376,18 @@ async function createApp(opts = {}) {
     const phrase = s(req.body?.phrase, 500);
     if (phrase.length < 2) return res.status(400).json({ error: 'Je n’ai rien entendu.' });
     const c = await cat.get(), liste = VOC.plateauxVocal(c);
+    /* tout le catalogue visible (Jean-Luc, 2026-12-13) : index gardé tant que le catalogue ne change pas */
+    if (vocalIndex.c !== c) vocalIndex = { c, items: VOC.indexVocal(c, liste), fournisseurs: VOC.fournisseursDe(c) };
+    const { items, fournisseurs } = vocalIndex;
     const panier = (Array.isArray(req.body?.panier) ? req.body.panier : []).slice(0, 60).map(l => ({ slug: s(l?.slug, 120), qte: Math.max(0, Math.round(+l?.qte || 0)) })).filter(l => l.slug);
+    const historique = VOC.historiqueNet(req.body?.historique);
+    /* la phrase d'avant compte aussi (réponse à une question de précision : « pour 50 personnes ») */
+    let trouves = VOC.chercher(items, phrase, 30);
+    if (historique.length && trouves.length < 8) { const deja = new Set(trouves.map(x => x.id)); trouves = trouves.concat(VOC.chercher(items, historique[historique.length - 1].d, 15).filter(x => !deja.has(x.id))).slice(0, 30); }
+    const pages = items.filter(x => x.genre !== 'fiche' && !x.id.startsWith('lieu:'));
     try {
-      const rep = IA.json(await ia.demander(VOC.prompt({ phrase, page: s(req.body?.page, 200), panier, liste }), { effort: 'low', maxTokens: 3000 }));
-      res.json(VOC.nettoyer(rep, liste));
+      const rep = IA.json(await ia.demander(VOC.prompt({ phrase, page: s(req.body?.page, 200), panier, liste, trouves, pages, historique }), { effort: 'low', maxTokens: 3000 }));
+      res.json(VOC.nettoyer(rep, liste, items, fournisseurs));
     } catch (e) { iaErreur(res, e); }
   }));
   app.get('/api/session', async (req, res) => res.set('Cache-Control', 'no-store').json({ connecte: isTeam(req), role: req.ctx.role, nom: req.ctx.name || '', email: req.ctx.email || '', droits: req.ctx.droits || {}, ...(req.ctx.stockSeul ? { stockSeul: true } : {}), ...(isTeam(req) && CONSO.estProprio(req.ctx, env) ? { compteurIa: true } : {}), ...(isTeam(req) && ((await store.get('_barbaraAcces'))?.off || []).includes(req.ctx.uid) ? { barbara: false, barbaraChef: true } : isTeam(req) && ((await store.get('_barbaraPerso'))?.off || []).includes(req.ctx.uid) ? { barbara: false } : {}) }));
