@@ -76,5 +76,21 @@ test('parcours : bon à réaliser → déroulé à envoyer → envoyé', async (
     L = (await call('/api/admin/prepa')).j;
     assert.ok(!L.aEnvoyer.includes(lucie));
     assert.equal(L.devis.find(d => d.devisId === lucie).deroule.statut, 'envoye');
+    // 🚨 changement de régisseur : texte pré-rédigé, puis envoi après clic → déroulé, bon et historique mis à jour
+    const envId = env.j.envoi.id;
+    const ap = (await call(`/api/admin/deroules/envois/${envId}/changement`, { method: 'POST', body: { apercu: true, nom: 'Romain Goujon', tel: '06 22 33 44 55' } })).j;
+    assert.match(ap.texteSms, /^Bonjour Lucie, suite à un imprévu, votre régisseur change\. Pour le \d\d\/\d\d, contactez désormais Romain GOUJON au 06 22 33 44 55\. magnoliatraiteur\.fr$/);
+    assert.ok(ap.texteSms.length <= 160, ap.texteSms.length);
+    assert.match(ap.texteEmail, /Votre contact est désormais Romain GOUJON, joignable au 06 22 33 44 55/);
+    assert.equal((await call(`/api/admin/deroules/envois/${envId}/changement`, { method: 'POST', body: { nom: '', tel: '' } })).status, 400);
+    const ch = await call(`/api/admin/deroules/envois/${envId}/changement`, { method: 'POST', body: { nom: 'Romain Goujon', tel: '06 22 33 44 55', sms: true, email: true, texteSms: ap.texteSms, texteEmail: ap.texteEmail } });
+    assert.equal(ch.status, 200, JSON.stringify(ch.j));
+    assert.ok(ch.j.resultat.smsOk && ch.j.resultat.emailOk);
+    assert.equal(ch.j.envoi.regisseur, 'Romain GOUJON'); assert.equal(ch.j.envoi.telRegisseur, '06 22 33 44 55');
+    assert.equal(ch.j.envoi.changements[0].avant.nom, 'Liam BERNARD');
+    assert.equal((await call('/api/admin/prepa/' + lucie)).j.bon.regisseurs[0].nom, 'Romain GOUJON');
+    const dv = (await call('/api/admin/devis/' + lucie)).j;
+    const cli = (await call('/api/admin/clients/' + (dv.clientId || dv.devis?.clientId))).j;
+    assert.ok(JSON.stringify(cli).includes('Changement de régisseur annoncé au client par SMS et e-mail'), 'noté dans l’historique');
   } finally { srv.close(); }
 });
