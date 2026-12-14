@@ -2910,6 +2910,9 @@ ${texteAppel}`;
   /* Déroulés clients des lieux (Jean-Luc, 2026-12-12) : modèles par lieu, envoi depuis le devis, accord signé en ligne, rappel (server/deroules.js) */
   const DEROULES = require('./deroules').routes(app, A, { sameSite, json, wrap, audit, store, cat, brevo, SITE, ia, iaJson: IA.json, signer, isTeam, publicWrites, alerterEquipe, log });
   app.locals.deroulesTour = DEROULES.tour;
+  /* Bilan Google Ads de la semaine (Jean-Luc, 2026-12-14) : chiffres lus chez Windsor.ai, jamais rien modifié dans Google Ads (server/bilan-ads.js) */
+  const BILAN_ADS = require('./bilan-ads').routes(app, A, { store, wrap, json, sameSite, peut, audit, ia, brevo, SITE, env, log, fetchImpl: opts.fetchWindsor });
+  app.locals.bilanAds = BILAN_ADS;
   app.locals.photoPrestaTour = PHOTO_PRESTA.tour; app.locals.photoPrestaAnciennes = PHOTO_PRESTA.completerAnciennes;
   /* affaires visibles : toutes, ou « seulement ses opportunités » = les siennes et celles sans commercial */
   async function affairesVisibles(req) {
@@ -8248,7 +8251,7 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
 
   /* alerte 24 h : vérifiée chaque heure, envoyée seulement de 8 h à 20 h (heure de Paris) */
   async function alerte24h(now = Date.now()) {
-    const h = +new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: 'Europe/Paris' }).format(new Date(now));
+    const h = parseInt(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: 'Europe/Paris' }).format(new Date(now)), 10) /* « 06 h » : le + donnait NaN */;
     if (h < 8 || h >= 20) return null;
     const a = await preparerAlerte(store, { site: SITE, esc, bySlug: (await cat.get()).bySlug }, now);
     if (a) { await alerterEquipe(a.sujet, a.html, a.sms); log.log?.(`[alerte 24 h] ${a.demandes} demande(s), ${a.devis} devis`); }
@@ -8272,6 +8275,8 @@ ${scansHtml}${blocs.join('') || (scansHtml ? '' : `<section><p>Aucune grille pr�
     setInterval(() => tourPlateaux().catch(e => log.error?.('[plateaux repas]', e)), 2 * 6e4).unref();
     setTimeout(() => require('./achat-manquant').completerDevis(store).catch(e => log.error?.('[achat lignes libres]', e)), 60e3).unref(); /* prix d'achat du catalogue sur les lignes libres (personnel, packs…) */
     setInterval(() => DEROULES.tour().catch(e => log.error?.('[déroulés]', e)), 30 * 6e4).unref();
+    setInterval(() => BILAN_ADS.tour().catch(e => log.error?.('[bilan ads]', e)), 20 * 6e4).unref(); /* le lundi dès 7 h : bilan Google Ads de la semaine */
+    setTimeout(() => BILAN_ADS.tour().catch(e => log.error?.('[bilan ads]', e)), 150e3).unref();
     setInterval(() => PHOTO_PRESTA.tour().catch(e => log.error?.('[photo prestation]', e)), 5 * 6e4).unref();
     setTimeout(() => PHOTO_PRESTA.completerAnciennes().then(n => n && log.log?.(`[photo prestation] ${n} photo(s) complétée(s) : client, lieu, ville`)).catch(e => log.error?.('[photo prestation] anciennes', e)), 20e3).unref();
   }

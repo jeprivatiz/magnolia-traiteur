@@ -154,7 +154,7 @@
   const DROIT_ECRAN = { factures: 'factures', catalogue: 'produits', achats: 'prix', tarifs: 'prix', lieux: 'produits', site: 'site', pages: 'site', avis: 'site', blog: 'site', medias: 'site', entreprise: 'entreprise', outils: ['outils', 'fichiers'], equipe: 'equipe', alertes: 'equipe' /* réservé au manager (Jean-Luc, 2026-11-27) */, stocks: 'stock' /* personnes habilitées (Jean-Luc, 2026-12-06) */ };
   /* « Mon espace perso » en bas du menu, comme Notion (Jean-Luc, 2026-12-14) : les écrans que les autres ne voient pas,
      réservés à l'Administrateur (Dépenses IA : seulement le compte de Jean-Luc). Ordre d'affichage = ordre de cette liste. */
-  const PERSO = ['photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
+  const PERSO = ['bilan-ads', 'photos', 'blog', 'site', 'pages', 'alertes', 'entreprise', 'equipe', 'depenses-ia'];
   const voitEcran = r => { if (PERSO.includes(r) && r !== 'depenses-ia' && !peut('admin')) return false; if (r === 'depenses-ia') return !!session?.compteurIa; /* seulement le compte de Jean-Luc (2026-12-11) */ const d = DROIT_ECRAN[r]; return !d || [].concat(d).some(peut); };
 
   /* ---------- structure ---------- */
@@ -200,6 +200,7 @@
     ['entreprise', 'Mon entreprise'],
     ['equipe', 'Équipe & activité'],
     ['outils', 'Outils'],
+    ['bilan-ads', '📈 Bilan Google Ads'], /* bilan de la semaine + de date à date (Jean-Luc, 2026-12-14) */
     ['depenses-ia', 'Dépenses IA & Barbara'], /* compteur visible seulement par Jean-Luc (2026-12-11) */
   ];
   const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
@@ -259,7 +260,7 @@
     if (!session) return login();
     if (session.stockSeul || STOCK_APP) return stkApp();
     const [route, id, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa };
+    const views = { '': dashboard, boite, appel, stocks, statistiques, tarifs, prepa, photos, gplateaux, plateaux, promos, remarketing, anniversaires, demandes, suivi, devis, factures, agenda, planning: agenda, deroules, clients, recherche, catalogue, produit, achats, lieux, lieu, site, pages, avis, blog, medias, entreprise, equipe, outils, alertes, taches, gmail, 'appels-ecoutes': appelsEcoutes, 'depenses-ia': depensesIa, 'bilan-ads': bilanAds };
     let fn = route === 'catalogue' && id ? produit : route === 'lieux' && id === 'tableau' ? lieuxTableau : route === 'lieux' && id ? lieu : views[route] || dashboard;
     if (!voitEcran(route)) fn = sansAcces;
     if (!peut('toutes') && typeof SV !== 'undefined') { SV.o = ''; mem.set('mg_commercial', ''); } /* « seulement ses opportunités » : pas de filtre sur un autre commercial */
@@ -281,6 +282,209 @@
     scrollTo(0, 0);
   }
   addEventListener('hashchange', render);
+
+  /* ---------- 📈 Bilan Google Ads (Jean-Luc, 2026-12-14, server/bilan-ads.js) ----------
+     #/bilan-ads = bilan de la semaine (fait chaque lundi à 7 h, commenté par l'IA) ; #/bilan-ads/periode = de date à date.
+     Lecture seule (Windsor.ai) : rien n'est jamais changé dans Google Ads. Admin seulement (Mon espace perso). */
+  const BA = { d: null, p: null, du: '2026-01-01', au: '', lundi: '', charts: {}, n: 0 };
+  /* couleurs : une couleur fixe par famille de campagnes (la couleur suit la campagne, jamais son rang) */
+  const BA_COUL = ['var(--ba1)', 'var(--ba2)', 'var(--ba3)', 'var(--ba4)', 'var(--ba5)', 'var(--ba6)', 'var(--ba7)', 'var(--ba8)'];
+  const BA_FIXE = { Antillais: 0, Anniversaire: 1, Entreprises: 2, Chinois: 3, Libanais: 4, Couscous: 5, 'Paëlla': 6, Africain: 7 };
+  function baCouleurs(noms) {
+    const pris = new Set(), m = {};
+    for (const n of noms) if (n in BA_FIXE && !pris.has(BA_FIXE[n])) { m[n] = BA_COUL[BA_FIXE[n]]; pris.add(BA_FIXE[n]); }
+    for (const n of noms) if (!m[n]) { if (n === 'Autres' || n.startsWith('Hors') || n.startsWith('Île-de-France (autre')) { m[n] = 'var(--gris)'; continue; } const i = [0, 1, 2, 3, 4, 5, 6, 7].find(k => !pris.has(k)); if (i == null) m[n] = 'var(--gris)'; else { m[n] = BA_COUL[i]; pris.add(i); } }
+    return m;
+  }
+  const baEur = n => n == null ? '—' : (Math.abs(n) >= 100 ? Math.round(n).toLocaleString('fr-FR') : (+n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' €';
+  const baNb = n => n == null ? '—' : (+n).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  const baPct = n => n == null ? '—' : String(n).replace('.', ',') + ' %';
+  const baJour = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const baJourC = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
+  const baEvol = (a, b) => (a == null || b == null || !b) ? null : Math.round((a - b) / b * 1000) / 10;
+  /* flèche d'évolution : sens = 1 si la hausse est une bonne nouvelle, -1 si c'est une mauvaise, 0 neutre */
+  function baFleche(a, b, sens) {
+    const e = baEvol(a, b);
+    if (e == null) return '<small class="ba-ev">—</small>';
+    const bon = sens === 0 || Math.abs(e) < 3 ? 'neutre' : (e > 0) === (sens > 0) ? 'bon' : 'mauvais';
+    return `<small class="ba-ev ba-${bon}">${e > 0 ? '▲ +' : e < 0 ? '▼ ' : '= '}${String(Math.abs(e) >= 100 ? Math.round(e) : e).replace('.', ',')} %</small>`;
+  }
+  const BA_MES = [['sp', 'Dépense (HT)', baEur, 0], ['cv', 'Demandes', baNb, 1], ['cpa', 'Coût par demande', baEur, -1], ['cl', 'Clics', baNb, 1], ['ctr', 'Taux de clic', baPct, 1], ['cpc', 'Coût d’un clic', baEur, -1]];
+  function baTuiles(t, p, libPrev) {
+    return `<div class="ba-tuiles">${BA_MES.slice(0, 5).map(([k, l, f, s]) => `<div class="ba-tu"><span>${l}</span><b>${f(t[k])}</b>${p ? baFleche(t[k], p[k], s) : ''}${p ? `<small class="muted">${esc(libPrev)} : ${f(p[k])}</small>` : ''}</div>`).join('')}</div>`;
+  }
+  function baCompare(titre, sous, a, b, libA, libB) {
+    return `<div class="ba-cmp"><h3>${titre}</h3><p class="muted sm">${sous}</p><table class="ba-t"><thead><tr><th></th><th>${libA}</th><th>${libB}</th><th>Évolution</th></tr></thead><tbody>${BA_MES.map(([k, l, f, s]) => `<tr><td>${l}</td><td><b>${f(a[k])}</b></td><td>${f(b?.[k])}</td><td>${b ? baFleche(a[k], b[k], s) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  /* ---------- graphiques SVG (une seule échelle par graphique, info-bulle au survol) ---------- */
+  function baGraph({ labels, tips, series, fmt = baNb, type = 'ligne', h = 220, titre = '' }) {
+    const id = 'bag' + (++BA.n), W = innerWidth < 760 ? Math.max(300, innerWidth - 56) : 640, H = h, g = 46, dr = 14, ht = 12, bas = 28;
+    const vals = series.flatMap(s => s.v).filter(v => v != null);
+    if (!labels.length || !vals.length) return `<p class="muted sm">Pas encore de chiffres sur cette période.</p>`;
+    const max0 = Math.max(...vals, 0) || 1, pas = Math.pow(10, Math.floor(Math.log10(max0))), m = [1, 2, 2.5, 5, 10].map(k => k * pas).find(k => k * 4 >= max0) * 4 || max0;
+    const X = i => g + (labels.length === 1 ? (W - g - dr) / 2 : i * (W - g - dr) / (labels.length - 1));
+    const lb = (W - g - dr) / labels.length, Xb = i => g + i * lb + lb / 2;
+    const Y = v => ht + (H - ht - bas) * (1 - v / m);
+    const grille = [0, 1, 2, 3, 4].map(k => { const v = m * k / 4; return `<line x1="${g}" x2="${W - dr}" y1="${Y(v)}" y2="${Y(v)}" class="ba-grille"/><text x="${g - 6}" y="${Y(v) + 4}" class="ba-ax" text-anchor="end">${esc(fmt(v).replace(/,00 €$/, ' €'))}</text>`; }).join('');
+    const nbEt = Math.min(labels.length, W < 500 ? 4 : 7), etiq = [...new Set(Array.from({ length: nbEt }, (_, k) => Math.round(k * (labels.length - 1) / Math.max(1, nbEt - 1))))]
+      .map(i => `<text x="${type === 'barres' ? Xb(i) : X(i)}" y="${H - 8}" class="ba-ax" text-anchor="${type === 'barres' ? 'middle' : i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle'}">${esc(labels[i])}</text>`).join('');
+    let marks = '';
+    if (type === 'barres') {
+      const s = series[0], bw = Math.max(2, Math.min(26, lb - 2));
+      marks = s.v.map((v, i) => v ? `<rect x="${Xb(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${Math.max(0, Y(0) - Y(v))}" rx="${Math.min(4, bw / 2)}" fill="${s.c}"/>` : '').join('');
+    } else {
+      marks = series.map(s => {
+        let d = '', on = false;
+        s.v.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); on = true; });
+        const pts = labels.length <= 16 ? s.v.map((v, i) => v == null ? '' : `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${s.c}" class="ba-pt"/>`).join('') : '';
+        return `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${pts}`;
+      }).join('');
+    }
+    BA.charts[id] = { labels, tips: tips || labels, series: series.map(s => ({ n: s.n, c: s.c, v: s.v })), fmt, type, W, g, dr, lb };
+    const leg = series.length > 1 ? `<div class="ba-leg">${series.map(s => `<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')}</div>` : '';
+    return `<figure class="ba-fig">${titre ? `<figcaption>${titre}</figcaption>` : ''}${leg}<div class="ba-svgw" data-bag="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titre)}">${grille}${marks}<line class="ba-curseur" x1="0" x2="0" y1="${ht}" y2="${H - bas}" style="display:none"/>${etiq}</svg><div class="ba-bulle" hidden></div></div></figure>`;
+  }
+  function baBindGraphs() {
+    for (const w of document.querySelectorAll('[data-bag]')) {
+      const c = BA.charts[w.dataset.bag]; if (!c) continue;
+      const svg = w.querySelector('svg'), bulle = w.querySelector('.ba-bulle'), cur = w.querySelector('.ba-curseur');
+      const montrer = ev => {
+        const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * c.W;
+        const n = c.labels.length;
+        const i = c.type === 'barres' ? Math.max(0, Math.min(n - 1, Math.floor((x - c.g) / c.lb))) : Math.max(0, Math.min(n - 1, Math.round((x - c.g) / ((c.W - c.g - c.dr) / Math.max(1, n - 1)))));
+        const xi = c.type === 'barres' ? c.g + i * c.lb + c.lb / 2 : c.g + (n === 1 ? (c.W - c.g - c.dr) / 2 : i * (c.W - c.g - c.dr) / (n - 1));
+        cur.setAttribute('x1', xi); cur.setAttribute('x2', xi); cur.style.display = '';
+        bulle.innerHTML = `<b>${esc(c.tips[i])}</b>${c.series.map(s => `<span><i style="background:${s.c}"></i>${c.series.length > 1 ? esc(s.n) + ' : ' : ''}<b>${esc(c.fmt(s.v[i]))}</b></span>`).join('')}`;
+        bulle.hidden = false;
+        const px = xi / c.W * r.width; bulle.style.left = Math.min(Math.max(0, px - bulle.offsetWidth / 2), r.width - bulle.offsetWidth) + 'px';
+      };
+      w.addEventListener('pointermove', montrer); w.addEventListener('pointerdown', montrer);
+      w.addEventListener('pointerleave', () => { bulle.hidden = true; cur.style.display = 'none'; });
+    }
+  }
+  /* barres horizontales (comparatif des familles de campagnes) */
+  function baBarresH(lignes, fmt, coul) {
+    const max = Math.max(...lignes.map(l => l.v || 0), 1e-9);
+    return `<div class="ba-bh">${lignes.map(l => `<div class="ba-bh-l"><span>${esc(l.n)}</span><i style="--p:${l.v ? Math.max(1.5, l.v / max * 100) : 0}%;background:${coul[l.n] || 'var(--vert)'}"></i><b>${l.v == null ? '—' : esc(fmt(l.v))}</b></div>`).join('')}</div>`;
+  }
+  const BA_NIV = { rouge: ['🔴', 'À corriger'], orange: ['🟠', 'À surveiller'], info: ['ℹ️', 'Pour info'], vert: ['🟢', 'Bonne nouvelle'] };
+  function baSansCle() {
+    return `<section class="box hl"><h2>🔌 Une seule chose à faire pour que le bilan se remplisse tout seul</h2>
+      <p>Le bilan lit vos chiffres Google Ads chez <b>Windsor.ai</b> (le service déjà relié à votre compte Google Ads, en lecture seule). Il lui faut sa clé :</p>
+      <ol class="ba-etapes"><li>Ouvrez <a href="https://onboard.windsor.ai" target="_blank" rel="noopener">onboard.windsor.ai</a> et connectez-vous (même compte que d’habitude).</li>
+      <li>En haut à droite, cliquez sur votre compte puis <b>API key</b> (ou « Clé API ») et copiez la longue suite de lettres et de chiffres.</li>
+      <li>Dans <b>Railway</b> › projet du site › service <b>magnolia-traiteur</b> › onglet <b>Variables</b> › <b>New Variable</b> : nom <code>WINDSOR_API_KEY</code>, valeur = la clé copiée › <b>Add</b>. Railway relance le site tout seul (1 à 2 minutes).</li>
+      <li>Revenez ici et cliquez sur <b>« ↻ Faire le bilan maintenant »</b>.</li></ol>
+      <p class="muted sm">Rien n’est jamais modifié dans Google Ads : le site lit seulement les chiffres. Le bilan se refait ensuite tout seul chaque lundi à 7 h.</p></section>`;
+  }
+  async function bilanAds(id) {
+    BA.charts = {};
+    const onglets = cur => `<div class="ba-onglets"><a href="#/bilan-ads" class="btn sm${cur === 's' ? '' : ' ghost'}">🗓 Bilan de la semaine</a><a href="#/bilan-ads/periode" class="btn sm${cur === 'p' ? '' : ' ghost'}">📊 De date à date</a></div>`;
+    if (id === 'periode') return page('📈 Bilan Google Ads', '', `<div class="ba-root">${onglets('p')}${await baPeriodeHtml()}</div>`);
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    BA.d = await api(A + '/google-ads/bilan' + (qs.get('lundi') ? '?lundi=' + encodeURIComponent(qs.get('lundi')) : ''));
+    const d = BA.d, b = d.bilan;
+    const actions = d.relie ? `<button class="btn sm" data-ba-refaire>↻ ${b ? 'Refaire le bilan maintenant' : 'Faire le bilan maintenant'}</button>` : '';
+    if (!b) return page('📈 Bilan Google Ads', actions, `<div class="ba-root">${onglets('s')}${d.relie ? '<section class="box"><p>Le premier bilan n’a pas encore été fait : cliquez sur « Faire le bilan maintenant » (environ 30 secondes).</p></section>' : baSansCle()}</div>`);
+    return page('📈 Bilan Google Ads', actions, `<div class="ba-root">${onglets('s')}${d.relie ? '' : baSansCle()}${baSemaineHtml(b, d)}</div>`);
+  }
+  function baSemaineHtml(b, d) {
+    const S = b.semaine, P = b.semainePrec, fam = b.familles || [];
+    const choix = d.semaines.length > 1 ? `<label class="ba-choix">Semaine <select data-ba-lundi>${d.semaines.map(s => `<option value="${s.lundi}"${s.lundi === b.lundi ? ' selected' : ''}>du ${baJourC(s.du)} au ${baJour(s.au)}</option>`).join('')}</select></label>` : '';
+    const L12 = b.serie12.map(s => baJourC(s.k));
+    const coulF = baCouleurs(fam.map(f => f.famille));
+    const modifs = b.modifications || [];
+    const parJour = {}; for (const m of modifs) (parJour[m.jour] = parJour[m.jour] || []).push(m);
+    const modHtml = b.modifsIndispo ? '<p class="muted sm">L’historique des modifications n’a pas pu être lu cette fois-ci.</p>' : !modifs.length ? '<p><b>Aucune modification</b> du compte cette semaine.</p>'
+      : `<p class="muted sm">${baNb(b.nbModifs)} changement${b.nbModifs > 1 ? 's' : ''} : ${Object.entries(b.parQui || {}).map(([q, n]) => `${esc(q)} <b>${n}</b>`).join(' · ')}</p>${Object.keys(parJour).sort().reverse().map(j => `<h4 class="ba-mj">${new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4><ul class="ba-mod">${parJour[j].map(m => `<li class="${m.important ? 'imp' : ''} q-${esc(m.type)}"><span class="ba-h">${esc(m.at.slice(11, 16))}</span><span><b>${esc(m.quoi)}</b>${m.n > 1 ? ` <small>×${m.n}</small>` : ''}${m.campagne ? ` · ${esc(m.campagne.replace(/^\[KLEEK\]\s*/i, ''))}` : ''}<small class="muted"> par ${esc(m.qui)}</small></span></li>`).join('')}</ul>`).join('')}`;
+    const camp = b.campagnes || [];
+    return `${choix}
+      <p class="ba-per">Semaine du <b>${baJour(b.du)}</b> au <b>${baJour(b.au)}</b> <span class="muted sm">· comparée à la semaine du ${baJourC(b.prevDu)} au ${baJourC(b.prevAu)} · bilan fait le ${new Date(b.faitLe).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span></p>
+      ${baTuiles(S, P, 'sem. d’avant')}
+      ${b.commentaire ? `<section class="box hl ba-ia"><h2>✨ Ce qu’il faut retenir</h2>${b.commentaire.split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join('')}</section>` : b.commentaireErreur ? `<p class="muted sm">Commentaire de l’IA indisponible : ${esc(b.commentaireErreur)}</p>` : ''}
+      <section class="box"><h2>🚦 Points de vigilance</h2>${(b.vigilance || []).length ? `<ul class="ba-vig">${b.vigilance.map(v => `<li class="v-${v.niveau}"><span class="ba-niv">${BA_NIV[v.niveau][0]} ${BA_NIV[v.niveau][1]}</span><b>${esc(v.titre)}</b><p>${esc(v.texte)}</p></li>`).join('')}</ul>` : '<p>Rien d’anormal cette semaine.</p>'}</section>
+      <section class="box"><h2>📅 Les comparaisons</h2><div class="ba-cmps">
+        ${baCompare('La semaine', `du ${baJourC(b.du)} au ${baJourC(b.au)}`, S, P, 'Cette semaine', 'Sem. d’avant')}
+        ${baCompare('Le mois en cours', `du ${baJourC(b.moisEnCours.du)} au ${baJourC(b.moisEnCours.au)}, comparé aux mêmes jours du mois d’avant`, b.moisEnCours.total, b.moisEnCours.prev.total, 'Ce mois-ci', 'Mois d’avant')}
+        ${baCompare('Le mois dernier', `${new Date(b.moisPrec.du + 'T12:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })} en entier, comparé au mois encore avant`, b.moisPrec.total, b.moisPrec.prev.total, new Date(b.moisPrec.du + 'T12:00').toLocaleDateString('fr-FR', { month: 'short' }), new Date(b.moisPrec.prev.du + 'T12:00').toLocaleDateString('fr-FR', { month: 'short' }))}
+      </div></section>
+      <section class="box"><h2>📈 Les 12 dernières semaines</h2><p class="muted sm">Chaque point = une semaine (lundi → dimanche). La dernière est la semaine du bilan.</p><div class="ba-graphs">
+        ${baGraph({ titre: 'Demandes de devis par semaine', labels: L12, tips: b.serie12.map(s => s.label), series: [{ n: 'Demandes', c: 'var(--ba1)', v: b.serie12.map(s => s.cv) }] })}
+        ${baGraph({ titre: 'Coût d’une demande (HT)', labels: L12, tips: b.serie12.map(s => s.label), series: [{ n: 'Coût par demande', c: 'var(--ba2)', v: b.serie12.map(s => s.cpa) }], fmt: baEur })}
+        ${baGraph({ titre: 'Dépense par semaine (HT)', labels: L12, tips: b.serie12.map(s => s.label), type: 'barres', series: [{ n: 'Dépense', c: 'var(--vert)', v: b.serie12.map(s => s.sp) }], fmt: baEur })}
+        ${baGraph({ titre: 'Demandes par famille de campagnes', labels: L12, tips: b.serie12.map(s => s.label), series: fam.map(f => ({ n: f.famille, c: coulF[f.famille], v: f.serie.map(s => s.cv) })) })}
+      </div></section>
+      <section class="box"><h2>🏷 Les campagnes cette semaine</h2>${baTableCampagnes(camp, 'Sem. d’avant')}</section>
+      <section class="box"><h2>🛠 Ce qui a été modifié dans le compte</h2>${modHtml}<p class="muted sm">Google garde cet historique 30 jours : il est figé chaque lundi dans le bilan pour ne jamais le perdre.</p></section>
+      ${b.departements?.length ? `<section class="box"><h2>📍 D’où viennent les clics (départements)</h2>${baTableDep(b.departements)}</section>` : ''}
+      <section class="box"><h2>🔔 Être prévenu le lundi matin</h2><p class="muted sm">Facultatif : dès que le bilan est prêt (lundi vers 7 h), un résumé part par e-mail et/ou SMS. Laissez vide pour ne rien recevoir.</p>
+        <form class="ba-notif" data-ba-notif><label>E-mail <input name="email" type="email" value="${esc(d.reglages?.email || '')}" placeholder="vous@exemple.fr"></label><label>Portable <input name="sms" type="tel" inputmode="tel" value="${esc(d.reglages?.sms || '')}" placeholder="06 …"></label><button class="btn sm">Enregistrer</button></form></section>`;
+  }
+  function baTableCampagnes(camp, libPrev) {
+    if (!camp.length) return '<p class="muted sm">Aucune dépense sur cette période.</p>';
+    const st = s => s === 'ENABLED' ? '<span class="ba-st on">active</span>' : s === 'PAUSED' ? '<span class="ba-st">en pause</span>' : s === 'REMOVED' ? '<span class="ba-st off">supprimée</span>' : '';
+    return `<div class="ba-tw"><table class="ba-t ba-camp"><thead><tr><th>Campagne</th><th>Dépense</th><th>Demandes</th><th>Coût / demande</th><th>Clics</th><th>Taux de clic</th><th>${libPrev}</th></tr></thead><tbody>${camp.map(c => `<tr><td><b>${esc(c.nom.replace(/^\[KLEEK\]\s*/i, ''))}</b> ${st(c.statut)}<small class="muted"> ${esc(c.famille)}</small></td><td>${baEur(c.sp)}</td><td><b>${baNb(c.cv)}</b> ${c.prev ? baFleche(c.cv, c.prev.cv, 1) : ''}</td><td>${baEur(c.cpa)} ${c.prev ? baFleche(c.cpa, c.prev.cpa, -1) : ''}</td><td>${baNb(c.cl)}</td><td>${baPct(c.ctr)}</td><td class="muted">${c.prev ? `${baEur(c.prev.sp)} · ${baNb(c.prev.cv)} dem.` : '—'}</td></tr>`).join('')}</tbody></table></div><p class="muted sm">« Demandes » = conversions comptées par Google Ads (surtout les demandes de devis). Montants hors taxes, comme sur la facture Google.</p>`;
+  }
+  function baTableDep(L) {
+    return `<div class="ba-tw"><table class="ba-t"><thead><tr><th>Département</th><th>Demandes</th><th>Dépense</th><th>Coût / demande</th><th>Clics</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.dep)}</td><td><b>${baNb(x.cv)}</b></td><td>${baEur(x.sp)}</td><td>${baEur(x.cpa)}</td><td>${baNb(x.cl)}</td></tr>`).join('')}</tbody></table></div><p class="muted sm">Lieu de la personne au moment du clic, d’après Google (sa ville, rangée dans son département).</p>`;
+  }
+  async function baPeriodeHtml() {
+    const hier = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    if (!BA.au) BA.au = hier;
+    const y = hier.slice(0, 4), m1 = hier.slice(0, 8) + '01';
+    const mp = new Date(Date.UTC(+y, +hier.slice(5, 7) - 2, 1)).toISOString().slice(0, 10), mpf = new Date(Date.UTC(+y, +hier.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
+    const moins = n => new Date(Date.parse(hier + 'T00:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+    const PRE = [['Depuis janvier 2026', '2026-01-01', hier], ['Toute l’année 2025', '2025-01-01', '2025-12-31'], ['12 derniers mois', moins(364), hier], ['3 derniers mois', moins(90), hier], ['30 derniers jours', moins(29), hier], ['Mois dernier', mp, mpf], ['Ce mois-ci', m1, hier]];
+    const form = `<form class="ba-dates" data-ba-dates><label>Du <input type="date" name="du" min="2025-01-01" max="${hier}" value="${BA.du}"></label><label>au <input type="date" name="au" min="2025-01-01" max="${hier}" value="${BA.au}"></label><button class="btn sm">Afficher</button></form>
+      <div class="ba-pre">${PRE.map(([l, du, au]) => `<button type="button" class="btn sm${BA.du === du && BA.au === au ? '' : ' ghost'}" data-ba-pre="${du}|${au}">${l}</button>`).join('')}</div>`;
+    let p;
+    try { p = BA.p && BA.p.du === BA.du && BA.p.au === BA.au ? BA.p : (BA.p = await api(A + `/google-ads/periode?du=${BA.du}&au=${BA.au}`)); }
+    catch (e) { return form + (e.data?.code === 'sans_cle' ? baSansCle() : `<p class="err">${esc(e.message)}</p>`); }
+    const gr = { jour: 'jour', semaine: 'semaine', mois: 'mois' }[p.granularite];
+    const L = p.serie.map(s => p.granularite === 'mois' ? new Date(s.k + '-15T12:00').toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }) : baJourC(s.k));
+    const T = p.serie.map(s => s.label);
+    const fam = p.familles || [], coulF = baCouleurs(fam.map(f => f.famille));
+    const totSp = p.total.sp || 1;
+    const famT = `<div class="ba-tw"><table class="ba-t"><thead><tr><th>Famille</th><th>Dépense</th><th>Part du budget</th><th>Demandes</th><th>Coût / demande</th><th>Période d’avant</th></tr></thead><tbody>${fam.map(f => `<tr><td><i class="ba-pastille" style="background:${coulF[f.famille]}"></i><b>${esc(f.famille)}</b></td><td>${baEur(f.sp)}</td><td>${baPct(Math.round(f.sp / totSp * 1000) / 10)}</td><td><b>${baNb(f.cv)}</b> ${f.prev ? baFleche(f.cv, f.prev.cv, 1) : ''}</td><td>${baEur(f.cpa)} ${f.prev ? baFleche(f.cpa, f.prev.cpa, -1) : ''}</td><td class="muted">${f.prev ? `${baEur(f.prev.sp)} · ${baNb(f.prev.cv)} dem. · ${baEur(f.prev.cpa)}` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    const dep = p.departements;
+    const coulD = dep ? baCouleurs(dep.courbes.map(c => c.dep)) : {};
+    return `${form}
+      <p class="ba-per">Du <b>${baJour(p.du)}</b> au <b>${baJour(p.au)}</b> (${p.jours} jours) <span class="muted sm">· comparé aux ${p.jours} jours d’avant (${baJourC(p.precedente.du)} → ${baJour(p.precedente.au)}) · un point par ${gr}</span></p>
+      ${baTuiles(p.total, p.prev, 'avant')}
+      <section class="box"><h2>📈 La courbe générale</h2><div class="ba-graphs">
+        ${baGraph({ titre: `Demandes de devis par ${gr}`, labels: L, tips: T, series: [{ n: 'Demandes', c: 'var(--ba1)', v: p.serie.map(s => s.cv) }] })}
+        ${baGraph({ titre: 'Coût d’une demande (HT)', labels: L, tips: T, series: [{ n: 'Coût par demande', c: 'var(--ba2)', v: p.serie.map(s => s.cpa) }], fmt: baEur })}
+        ${baGraph({ titre: `Dépense par ${gr} (HT)`, labels: L, tips: T, type: 'barres', series: [{ n: 'Dépense', c: 'var(--vert)', v: p.serie.map(s => s.sp) }], fmt: baEur })}
+        ${baGraph({ titre: `Clics par ${gr}`, labels: L, tips: T, series: [{ n: 'Clics', c: 'var(--ba3)', v: p.serie.map(s => s.cl) }] })}
+      </div></section>
+      <section class="box"><h2>🍽 Comparatif des campagnes par spécialité</h2><p class="muted sm">Antillais, anniversaire, libanais, chinois… : les campagnes sont regroupées d’après leur nom.</p>
+        <div class="ba-graphs">
+          <figure class="ba-fig"><figcaption>Coût d’une demande par spécialité (HT)</figcaption>${baBarresH(fam.map(f => ({ n: f.famille, v: f.cpa })).sort((a, b) => (a.v ?? 1e9) - (b.v ?? 1e9)), baEur, coulF)}</figure>
+          <figure class="ba-fig"><figcaption>Demandes par spécialité</figcaption>${baBarresH(fam.map(f => ({ n: f.famille, v: f.cv })).sort((a, b) => b.v - a.v), baNb, coulF)}</figure>
+          ${baGraph({ titre: `Demandes par spécialité, par ${gr}`, labels: L, tips: T, series: fam.map(f => ({ n: f.famille, c: coulF[f.famille], v: f.serie.map(s => s.cv) })) })}
+          ${baGraph({ titre: `Dépense par spécialité, par ${gr} (HT)`, labels: L, tips: T, series: fam.map(f => ({ n: f.famille, c: coulF[f.famille], v: f.serie.map(s => s.sp) })), fmt: baEur })}
+        </div>${famT}</section>
+      <section class="box"><h2>🏷 Toutes les campagnes</h2>${baTableCampagnes(p.campagnes, 'Période d’avant')}</section>
+      <section class="box"><h2>📍 Par département</h2>${dep ? `${dep.courbes.length ? `<div class="ba-graphs">${baGraph({ titre: `Demandes par département, par ${gr}`, labels: L, tips: T, series: dep.courbes.map(c => ({ n: c.dep, c: coulD[c.dep], v: c.serie.map(s => s.cv) })) })}${baGraph({ titre: `Dépense par département, par ${gr} (HT)`, labels: L, tips: T, series: dep.courbes.map(c => ({ n: c.dep, c: coulD[c.dep], v: c.serie.map(s => s.sp) })), fmt: baEur })}</div>` : ''}${baTableDep(dep.liste.slice(0, 25))}` : '<p class="muted sm">Les départements n’ont pas pu être lus cette fois-ci.</p>'}</section>
+      <p class="muted sm">Chiffres lus chez Windsor.ai (compte Google Ads relié en lecture seule)${p.cache?.maj ? `, mis à jour le ${new Date(p.cache.maj).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''}. Historique disponible depuis le ${baJour(p.debutHisto)}.</p>`;
+  }
+  bilanAds.after = id => {
+    baBindGraphs();
+    const recharger = async () => { const c = $('.content'); if (c) { c.innerHTML = await bilanAds(id); bilanAds.after(id); } };
+    $('[data-ba-lundi]')?.addEventListener('change', e => { location.hash = '#/bilan-ads?lundi=' + e.target.value; });
+    $('[data-ba-refaire]')?.addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = '⏳ Calcul en cours (environ 30 secondes)…';
+      try { await api(A + '/google-ads/bilan/refaire', { method: 'POST', body: { lundi: BA.d?.bilan?.lundi || '' } }); toast('Bilan mis à jour.'); await recharger(); }
+      catch (err) { toast(err.message, true); b.disabled = false; b.textContent = '↻ Réessayer'; }
+    });
+    $('[data-ba-notif]')?.addEventListener('submit', async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      try { await api(A + '/google-ads/bilan/reglages', { method: 'POST', body: { email: f.get('email'), sms: f.get('sms') } }); toast('Enregistré.'); } catch (err) { toast(err.message, true); }
+    });
+    const aller = async (du, au) => { BA.du = du; BA.au = au; const c = $('.content'); if (c) { c.innerHTML = '<p class="muted">Calcul en cours…</p>'; c.innerHTML = await bilanAds('periode'); bilanAds.after('periode'); } };
+    $('[data-ba-dates]')?.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target); if (f.get('du') && f.get('au')) aller(f.get('du'), f.get('au')); });
+    for (const b of document.querySelectorAll('[data-ba-pre]')) b.addEventListener('click', () => { const [du, au] = b.dataset.baPre.split('|'); aller(du, au); });
+  };
 
   /* ---------- 📋 Déroulés clients des lieux (Jean-Luc, 2026-12-12, server/deroules.js) ----------
      #/deroules = les modèles (un par lieu + le standard) ; #/deroules/m/<id> = un modèle ; #/deroules/envoyes ;
