@@ -6497,3 +6497,12 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .plh-pers a { color: #1e7d45; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .plh-role { display: inline-block; font-size: .75rem; font-weight: 700; color: #fff; background: #1d3b2f; border-radius: 999px; padding: 0 8px; }
 .plh-retour { margin: 0 0 8px; }
+
+/* Livraison de matériel seul (« # » dans Teamleader, Jean-Luc 2026-12-14) : brun */
+:root { --pl-materiel: #8a5a2b; }
+.cal-e.st-pl-materiel { --c: var(--pl-materiel); background: var(--pl-materiel); color: #fff; font-weight: 600; }
+.ag-liste tr.pl-materiel td:first-child { border-left: 6px solid var(--pl-materiel); }
+.ag-rub[data-agrub="materiel"] { --c: var(--pl-materiel) !important; }
+.mms-e.pl-materiel { --c: var(--pl-materiel); background: color-mix(in srgb, var(--pl-materiel) 10%, #fff); }
+.mms-recup.mat { color: var(--pl-materiel); } .mms-recup.pre { color: var(--pl-prestation); }
+.plh-b.g-materiel, .plh-s.g-materiel { background: var(--pl-materiel); }

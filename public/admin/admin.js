@@ -7658,13 +7658,18 @@
   const estPlanning = x => /prestation/i.test(x.calendrier || '');
   /* genre d'une ligne du Planning, lu dans son titre comme dans Teamleader (Jean-Luc, 2026-12-11) :
      « **REGI + 3 SERV //CLIENT// … » = prestation avec personnel ; « *LIV 10H //CLIENT// … » = livraison seule ; « CC / C&C » = retrait (click & collect) ; Tâche = logistique */
-  const GENRES_PL = [['prestation', '🍽 Prestations'], ['livraison', '🚚 Livraisons seules'], ['retrait', '🛍 Retraits (click & collect)'], ['tache', '✓ Tâches (livraisons, récups, prépas…)']];
+  const GENRES_PL = [['prestation', '🍽 Prestations'], ['livraison', '🚚 Livraisons seules'], ['retrait', '🛍 Retraits (click & collect)'], ['materiel', '📦 Matériel seul'], ['tache', '✓ Tâches (livraisons, récups, prépas…)']];
   /* classement lu dans le titre, comme Jean-Luc les écrit dans Teamleader (2026-12-11) : RECUP / CC = retrait, LIV = livraison, RECEPT° = prestation ;
      les « Rendez-vous » Teamleader avec équipe (SERV, REGI, BAR, DJ…) = prestation ; le reste des tâches (PREPA, COM, CONGES…) = tâche */
   const genrePlanning = x => {
     const t = String(x.motif || x.titre || '').split('\n')[0].replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, ''), avant = t.split('//')[0];
     const equipe = /SERV|REGI|RGI\b|BAR\b|CHEF|CUISTO|DJ|ANIM/i.test(avant);
     if (/(^|[^A-Z])(CC|C&C)([^A-Z]|$)/i.test(avant) || /click\s*&?\s*collect/i.test(t) || /\bRECU[PO]S?\b/i.test(avant)) return 'retrait';
+    /* symbole Teamleader en début de ligne (Jean-Luc, 2026-12-14) : il passe avant le mot LIV ; « # » matériel seul, « * » livraison simple, « ** » livraison + récupération = prestation */
+    const sg = window.MGCreneaux ? window.MGCreneaux.signeDe(t) : '';
+    if (sg === '#') return 'materiel';
+    if (sg === '*') return 'livraison';
+    if (sg === '**') return 'prestation';
     if (/\bLIV\b/i.test(avant) && !equipe) return 'livraison';
     if (/\bRECEPT/i.test(avant)) return 'prestation';
     if (/t[âa]che/i.test(x.typeImport || '')) return 'tache';
@@ -7683,9 +7688,9 @@
     return r ? r.map(j) : ['', ''];
   }
   /* rubriques de l'Agenda / du Planning, en boutons cliquables combinables (Jean-Luc, 2026-12-11) ; mêmes couleurs que le calendrier */
-  const RUB_AG = [['prestation', '🍽 Prestations', '#1e7d45'], ['livraison', '🚚 Livraisons seules', '#e07b00'], ['retrait', '🛍 Retraits', '#0b79a8'], ['tache', '✓ Tâches', '#5d6470'], ['rdv', '📅 Rendez-vous', '#b8862b'], ['appel', '📞 Appels', '#2346a0'], ['visio', '🎥 Visios', '#7b3fb5'], ['anniv', '🎂 Anniversaires', '#c2185b'], ['evenement', '🎉 Événements clients', '#8a5a2b']];
+  const RUB_AG = [['prestation', '🍽 Prestations', '#1e7d45'], ['livraison', '🚚 Livraisons seules', '#e07b00'], ['retrait', '🛍 Retraits', '#0b79a8'], ['materiel', '📦 Matériel seul', '#8a5a2b'], ['tache', '✓ Tâches', '#5d6470'], ['rdv', '📅 Rendez-vous', '#b8862b'], ['appel', '📞 Appels', '#2346a0'], ['visio', '🎥 Visios', '#7b3fb5'], ['anniv', '🎂 Anniversaires', '#c2185b'], ['evenement', '🎉 Événements clients', '#8a5a2b']];
   const rubDe = x => estPlanning(x) ? genrePlanning(x) : x.type === 'anniversaire' ? 'anniv' : x.type === 'evenement' ? 'evenement' : x.rdv ? ({ visio: 'visio', appel: 'appel' }[x.rdvType] || (x.visio ? 'visio' : 'rdv')) : 'rdv';
-  const RUB_NOM = { prestation: ['prestation', 'prestations'], livraison: ['livraison seule', 'livraisons seules'], retrait: ['retrait', 'retraits'], tache: ['tâche', 'tâches'], rdv: ['rendez-vous', 'rendez-vous'], appel: ['appel', 'appels'], visio: ['visio', 'visios'], anniv: ['anniversaire', 'anniversaires'], evenement: ['événement client', 'événements clients'] };
+  const RUB_NOM = { prestation: ['prestation', 'prestations'], livraison: ['livraison seule', 'livraisons seules'], retrait: ['retrait', 'retraits'], materiel: ['livraison de matériel', 'livraisons de matériel'], tache: ['tâche', 'tâches'], rdv: ['rendez-vous', 'rendez-vous'], appel: ['appel', 'appels'], visio: ['visio', 'visios'], anniv: ['anniversaire', 'anniversaires'], evenement: ['événement client', 'événements clients'] };
   const memJ = (k, d) => { try { return JSON.parse(mem.get(k) || 'null') ?? d; } catch { return d; } };
   const PL_CRIT = [
     { k: 'q', lab: 'Mot-clé', texte: true, test: (x, v) => sansAccent([x.titre, x.motif, x.lieu, x.detail].join(' ')).includes(sansAccent(v)) },
@@ -7761,7 +7766,7 @@
       M.forEach(m => { if (parJour.has(m.date)) parJour.get(m.date).push({ ...m, x, g }); });
     }
     const tPur = x => String(x.motif || x.titre || '').split('\n')[0].replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, '').trim();
-    const morc = x => { const t = tPur(x).replace(/^\*+\s*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t); return m ? { client: m[2].trim(), code: m[1].trim(), suite: m[3].trim() } : { client: t, code: '', suite: '' }; };
+    const morc = x => { const t = tPur(x).replace(/^[*#][*#\s]*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t); return m ? { client: m[2].trim(), code: m[1].trim(), suite: m[3].trim() } : { client: t, code: '', suite: '' }; };
     const hc = h => String(h || '').replace(/^0(\d)/, '$1').replace(/:00$/, ' h').replace(':', ' h ');
     const H = mode === 'jour' ? 56 : 44, nbJ = j => (parJour.get(j) || []).filter(b => !b.suite).length + (sans.get(j) || []).length;
     const tete = j => `<button type="button" class="plh-j${j === today ? ' today' : ''}${chev.some(c => c.date === j) ? ' chev' : ''}" data-plhjour="${j}" title="Voir cette journée"><b>${esc(dateFr(j, { weekday: mode === 'jour' ? 'long' : 'short' }).replace('.', ''))}</b> ${esc(dateFr(j, { day: 'numeric', month: mode === 'jour' ? 'long' : 'short' }))}<small>${nbJ(j) ? nbJ(j) + ' ligne' + (nbJ(j) > 1 ? 's' : '') : 'libre'}${chev.some(c => c.date === j) ? ' · ⚠ ' + chev.filter(c => c.date === j).length : ''}</small></button>`;
@@ -7793,14 +7798,14 @@
     const eq = new Map((cache.equipe || []).map(u => [cle(u.nom), u.portable || '']));
     const L = (x.personnelBon || []).length ? x.personnelBon : (x.participants || []).map(n => ({ role: '', nom: n, tel: eq.get(cle(n)) || '' }));
     const tel = t => t ? `<a href="tel:${esc(String(t).replace(/[^\d+]/g, ''))}">📞 ${esc(t)}</a>` : '<span class="muted sm">pas de téléphone</span>';
-    if (!L.length) return `<div class="plh-pers vide"><p><b>👥 Personnel sur la prestation</b></p><p>${g === 'livraison' ? 'Pas de personnel sur cette prestation : livraison seule.' : g === 'retrait' ? 'Pas de personnel sur cette récupération.' : 'Personne n’est encore indiqué sur le bon de commande.'}</p></div>`;
+    if (!L.length) return `<div class="plh-pers vide"><p><b>👥 Personnel sur la prestation</b></p><p>${g === 'livraison' ? 'Pas de personnel sur cette prestation : livraison seule.' : g === 'materiel' ? 'Pas de personnel : livraison de matériel seul, sans traiteur.' : window.MGCreneaux.signeDe(x.motif || x.titre) === '**' ? 'Pas de personnel sur cette prestation : livraison avec récupération.' : g === 'retrait' ? 'Pas de personnel sur cette récupération.' : 'Personne n’est encore indiqué sur le bon de commande.'}</p></div>`;
     return `<div class="plh-pers"><p><b>👥 Personnel sur la prestation (${L.length})</b></p><ul>${L.map(p => `<li>${p.role ? `<span class="plh-role">${esc(p.role)}</span> ` : ''}<b>${esc(p.nom)}</b> ${tel(p.tel)}</li>`).join('')}</ul></div>`;
   }
   function plDetail(id) {
     const x = PLH.items.get(id); if (!x) return;
-    const g = genreAff(x), lv = x.livreur || {}, t = String(x.motif || x.titre || '').split('\n')[0].replace(/^\d{1,2}:\d{2} · /, '').replace(/^\*+\s*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t);
+    const g = genreAff(x), lv = x.livreur || {}, t = String(x.motif || x.titre || '').split('\n')[0].replace(/^\d{1,2}:\d{2} · /, '').replace(/^[*#][*#\s]*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t);
     const client = m ? m[2].trim() : t, code = m ? m[1].trim() : '', suite = m ? m[3].trim() : '', notes = String(x.motif || '').split('\n').slice(1).join('\n').trim() || (x.description || '');
-    const lib = { prestation: '🍽 Prestation', livraison: '🚚 Livraison', retrait: '♻ Récupération', cc: '🛍 Click & Collect', tache: '✓ Tâche interne' }[g];
+    const lib0 = { prestation: '🍽 Prestation', livraison: '🚚 Livraison', retrait: '♻ Récupération', cc: '🛍 Click & Collect', materiel: '📦 Livraison de matériel', tache: '✓ Tâche interne' }[g], lib = g === 'cc' || g === 'retrait' ? lib0 : window.MGCreneaux.SIGNES[window.MGCreneaux.signeDe(x.motif || x.titre)] || lib0;
     const fond = document.createElement('div'); fond.className = 'ag-fond';
     const box = document.createElement('section'); box.className = 'box hl ag-pop plh-pop'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.style.setProperty('--c', `var(--pl-${g})`);
     box.innerHTML = `<div class="ag-rdv-h"><div><p class="aq-eye plh-eye">${lib}${x.devisId ? ' · ✅ devis signé' : ''}</p><h2>${esc(client)}</h2><p class="ag-rdv-q">${esc(dateFr(x.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${x.heure ? ' · ' + esc(x.heure.replace(':', ' h ')) : ''}${x.heureFin ? ' → ' + esc(x.heureFin.replace(':', ' h ')) : ''}</p></div><button type="button" class="x" data-plhx aria-label="Fermer">×</button></div>
@@ -7823,7 +7828,7 @@
     const hc = h => String(h || '').replace(/^0(\d)/, '$1').replace(/:00$/, ' h').replace(':', ' h ');
     const heures = x => x.heure ? `${hc(x.heure)}${x.heureFin ? ' – ' + hc(x.heureFin) : ''}` : '';
     /* titre Teamleader « **REGI + 3 SERV //CLIENT// détail » : le client en gras, l'équipe et le détail dessous */
-    const morceaux = x => { const t = tPur(x).replace(/^\*+\s*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t); return m ? { client: m[2].trim(), code: m[1].trim(), suite: m[3].trim() } : { client: t, code: '', suite: '' }; };
+    const morceaux = x => { const t = tPur(x).replace(/^[*#][*#\s]*/, ''), m = /^(.*?)\/\/(.+?)\/\/(.*)$/.exec(t); return m ? { client: m[2].trim(), code: m[1].trim(), suite: m[3].trim() } : { client: t, code: '', suite: '' }; };
     const cases = {}; /* date|créneau → lignes */
     for (const x of L) { const cr = MC.creneauxDe(x, genrePlanning(x)); (cr.length ? cr : ['sans']).forEach((k, i) => { (cases[x.date + '|' + k] ||= []).push({ x, suite: i > 0 }); }); }
     Object.values(cases).forEach(v => v.sort((a, b) => (a.x.heure || '').localeCompare(b.x.heure || '')));
@@ -7832,7 +7837,7 @@
       /* Click & Collect (Jean-Luc, 2026-12-14) : reconnaissable d'un coup d'œil, fond lavande + 🛍, pas de livreur ; une récupération de matériel reste un retrait avec livreur */
       const cc = g === 'retrait' && estCC(x);
       const lv = x.livreur || {}, livH = g === 'tache' || cc ? '' : `<span class="mms-liv${lv.nom ? '' : ' inconnu'}"><button type="button" data-plliv="${esc(x.id)}" title="${lv.nom ? 'Changer le livreur' : 'Ajouter le livreur'}">🚚 Livreur : <b>${esc(lv.nom || 'inconnu')}</b>${lv.nom ? '' : ' <i>+ ajouter</i>'}</button>${lv.tel ? ` <a href="tel:${esc(String(lv.tel).replace(/[^\d+]/g, ''))}">📞 ${esc(lv.tel)}</a>` : lv.nom ? ' <i class="mms-sanstel">pas de téléphone</i>' : ''}</span>`;
-      return `<div role="link" tabindex="0" data-href="${x.lien}" data-plid="${esc(x.id)}" class="mms-e pl-${ga}${cc ? ' cc' : ''}${c ? (c.grave ? ' grave' : ' chev') : ''}${suite ? ' suite' : ''}" title="${esc(tPur(x))}">${cc ? '<span class="mms-cc">🛍 Click &amp; Collect</span>' : g === 'retrait' ? '<span class="mms-recup">♻ Récupération</span>' : g === 'livraison' ? '<span class="mms-recup liv">🚚 Livraison</span>' : ''}${heures(x) ? `<b class="mms-h">${suite ? '↳ suite · ' : ''}${esc(heures(x))}</b>` : ''}${(() => { const o = morceaux(x); return `<span class="mms-t">${esc(o.client)}</span>${o.code || o.suite ? `<span class="mms-d">${esc([o.code, o.suite].filter(Boolean).join(' · '))}</span>` : ''}`; })()}${x.lieu ? `<small>📍 ${esc(x.lieu)}</small>` : ''}${(x.participants || []).length ? `<small>👥 ${esc(x.participants.join(', '))}</small>` : ''}${livH}${c ? `<em class="mms-badge">⚠ chevauchement${c.grave ? ' · même équipe' : ''}</em>` : ''}</div>`; };
+      return `<div role="link" tabindex="0" data-href="${x.lien}" data-plid="${esc(x.id)}" class="mms-e pl-${ga}${cc ? ' cc' : ''}${c ? (c.grave ? ' grave' : ' chev') : ''}${suite ? ' suite' : ''}" title="${esc(tPur(x))}">${cc ? '<span class="mms-cc">🛍 Click &amp; Collect</span>' : g === 'retrait' ? '<span class="mms-recup">♻ Récupération</span>' : g === 'livraison' ? `<span class="mms-recup liv">🚚 Livraison${window.MGCreneaux.signeDe(x.motif || x.titre) === '*' ? ' simple' : ''}</span>` : g === 'materiel' ? '<span class="mms-recup mat">📦 Matériel seul</span>' : window.MGCreneaux.signeDe(x.motif || x.titre) === '**' ? '<span class="mms-recup pre">🔁 Livraison + récupération</span>' : ''}${heures(x) ? `<b class="mms-h">${suite ? '↳ suite · ' : ''}${esc(heures(x))}</b>` : ''}${(() => { const o = morceaux(x); return `<span class="mms-t">${esc(o.client)}</span>${o.code || o.suite ? `<span class="mms-d">${esc([o.code, o.suite].filter(Boolean).join(' · '))}</span>` : ''}`; })()}${x.lieu ? `<small>📍 ${esc(x.lieu)}</small>` : ''}${(x.participants || []).length ? `<small>👥 ${esc(x.participants.join(', '))}</small>` : ''}${livH}${c ? `<em class="mms-badge">⚠ chevauchement${c.grave ? ' · même équipe' : ''}</em>` : ''}</div>`; };
     const cellule = (j, k) => { const v = cases[j + '|' + k] || [], n = v.length, nc = v.filter(o => conflit.has(o.x)).length;
       return `<div class="mms-c n${Math.min(n, 3)}${nc ? ' chev' : ''}${j === today ? ' today' : ''}">${n ? v.map(carte).join('') : '<span class="mms-vide">—</span>'}</div>`; };
     const sans = jours.some(j => cases[j + '|sans']), CR = [...MC.CRENEAUX, ...(sans ? [{ k: 'sans', lab: 'Heure ?', ico: '❔', aide: 'heure non précisée' }] : [])];
@@ -7929,7 +7934,7 @@
     const cadre = rdvId ? (rv ? (() => {
       const tPur = String(rv.titre || '').replace(/^🔔 /, '').replace(/^\d{1,2}:\d{2} · /, ''), l1 = String(rv.motif || '').split('\n')[0];
       const titre = rv.clientNom || (estPlanning(rv) && l1 ? l1 : tPur), notes = rv.clientNom ? rv.motif || '' : String(rv.motif || '').split('\n').slice(l1 === titre ? 1 : 0).join('\n').trim();
-      const eye = estPlanning(rv) ? { prestation: '🍽 Prestation', livraison: '🚚 Livraison seule', retrait: '🛍 Retrait / récupération', tache: '✓ Tâche' }[genrePlanning(rv)] + ' · Planning des prestations' : { visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous');
+      const eye = estPlanning(rv) ? { prestation: '🍽 Prestation', livraison: '🚚 Livraison seule', retrait: '🛍 Retrait / récupération', materiel: '📦 Livraison de matériel', tache: '✓ Tâche' }[genrePlanning(rv)] + ' · Planning des prestations' : { visio: '🎥 Visio', appel: '📞 Appel' }[rv.rdvType || rv.typeRdv] || (rv.visio ? '🎥 Visio' : rv.clientNom ? '📞 Rendez-vous' : '📅 Rendez-vous');
       return `<div class="ag-fond" data-agferme></div><section class="box hl ag-rdv ag-pop" id="ag-rdv" data-agrdv="${esc(rv.id)}" role="dialog" aria-modal="true"><div class="ag-rdv-h"><div><p class="aq-eye">${esc(eye)}</p><h2>${esc(titre)}</h2>
         <p class="ag-rdv-q">${esc(dateFr(rv.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${rv.heure ? ' · ' + esc(rv.heure.replace(':', ' h ')) : ''}${rv.heureFin ? ' → ' + esc(rv.heureFin.replace(':', ' h ')) : rv.duree ? ' · ' + rv.duree + ' min' : ''}</p></div><a class="x" href="${AG}${esc(id || '')}" data-agferme aria-label="Fermer">×</a></div>
         <div class="ag-pop-corps">${notes ? `<p class="ag-notes">${esc(notes)}</p>` : ''}${rv.lieu ? `<p>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rv.lieu)}" target="_blank" rel="noopener">${esc(rv.lieu)}</a></p>` : ''}${(rv.participants || []).length ? `<p class="muted sm">Équipe (${esc(rv.source || 'import')}) : ${esc(rv.participants.join(', '))}</p>` : ''}${(rv.commerciaux || []).length ? `<p class="muted sm">Avec ${esc(rv.commerciaux.join(', '))}</p>` : estPlanning(rv) ? '<p class="muted sm">Visible par toute l’équipe.</p>' : ''}${sonnes.has(rv.id) ? '<p class="sm">🔔 Rappel par SMS demandé à Barbara</p>' : ''}${rv.visio ? `<p><a href="${esc(rv.visio)}" target="_blank" rel="noopener">🎥 Lien de la visio</a></p>` : ''}</div>

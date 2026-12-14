@@ -77,3 +77,17 @@ test('heure par heure : prestations simultanées côte à côte, passage de minu
   assert.deepStrictEqual(M.map(m => [m.date, m.d, m.f, m.suite]), [['2026-12-31', 1200, 1440, false], ['2027-01-01', 0, 150, true]]);
   assert.strictEqual(MC.COULEURS.find(c => c[0] === 'livraison')[2], '#1e7d45');
 });
+
+test('symboles Teamleader en début de ligne : * livraison simple, ** livraison + récupération, # matériel seul', () => {
+  const M = require('../public/js/planning-creneaux.js');
+  assert.equal(M.signeDe('*LIV 9H30 //SOCIETE//'), '*');
+  assert.equal(M.signeDe('**REGI + 3 SERV //MAIRIE//'), '**');
+  assert.equal(M.signeDe('* * LIV //X//'), '**');
+  assert.equal(M.signeDe('#VERRES + TABLES //Y//'), '#');
+  assert.equal(M.signeDe('10:00 · # TABLES'), '#');
+  assert.equal(M.signeDe('LIV 9H30 //Z//'), '');
+  assert.ok(M.COULEURS.some(([k]) => k === 'materiel'));
+  assert.ok(M.GENRES_SORTIE.includes('materiel'));
+  const admin = require('fs').readFileSync(require('path').join(__dirname, '../public/admin/admin.js'), 'utf8');
+  assert.match(admin, /sg === '#'\) return 'materiel'/);
+});

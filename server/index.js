@@ -5331,7 +5331,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   /* couleurs du Planning (livraison, récupération, prestation, Click & Collect, tâche), communes à toute l'équipe (Jean-Luc, 2026-12-14) */
   A.get('/planning/couleurs', wrap(async (req, res) => { res.json((await store.get('planningReglages/couleurs')) || {}); }));
   A.post('/planning/couleurs', sameSite, json, wrap(async (req, res) => {
-    const c = {}; for (const k of ['livraison', 'retrait', 'prestation', 'cc', 'tache']) { const v = String(req.body?.[k] || ''); if (/^#[0-9a-f]{6}$/i.test(v)) c[k] = v.toLowerCase(); }
+    const c = {}; for (const k of ['livraison', 'retrait', 'prestation', 'cc', 'materiel', 'tache']) { const v = String(req.body?.[k] || ''); if (/^#[0-9a-f]{6}$/i.test(v)) c[k] = v.toLowerCase(); }
     await store.set('planningReglages/couleurs', c); audit(req.ctx, 'couleurs du planning modifiées', 'planning/couleurs', Object.entries(c).map(([k, v]) => k + ' ' + v).join(', '));
     res.json(c);
   }));
