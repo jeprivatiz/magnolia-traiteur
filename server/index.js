@@ -7210,7 +7210,7 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
       .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.titre).localeCompare(String(b.titre), 'fr'))
       .map(p => ({ slug: p.slug, id: p.id || p.slug, titre: String(p.titre).replace(/\*\*/g, ''), photo: p.photos?.[0]?.src || '', prixCents: p.prixCents ?? null, unite: p.unite || '', statut: p.statut || 'visible' }));
     const animCouts = (await store.get('metro/animationsCout'))?.couts || {};
-    res.set('Cache-Control', 'no-store').json({ compoMetro: [...require('./metro-compositions'), ...require('./gourmanding-compositions')], animations, animationsSalees, familles: PM.FAMILLES, animCouts, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), allergenesReprise: await store.get('metro/allergenesReprise'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
+    res.set('Cache-Control', 'no-store').json({ compoMetro: [...require('./metro-compositions'), ...require('./gourmanding-compositions')], animations, animationsSalees, familles: PM.FAMILLES, animCouts, estimations: PM.estimations(liste, F), tvaPlateaux: PM.TVA_PLATEAUX, historique: ((await store.get('metro/historique'))?.lignes || []).slice(0, 500), reprise: await store.get('metro/repriseDescriptions'), allergenesReprise: await store.get('metro/allergenesReprise'), autres, plateaux: liste, formules: F, fournisseurs: [...new Set([...PM.FOURNISSEURS, ...liste.flatMap(x => (x.offres || []).map(o => o.fournisseur)).filter(Boolean)])], depart: !(await store.get('metro/plateaux')) });
   }));
   /* masquer / réafficher / effacer des formules de « Vos formules » (Jean-Luc, 2026-12-04 : « un petit carré devant chaque formule… la masquer, et l'effacer si on veut »)
      effacer = retirée de la liste avec ses plateaux cochés ; la fiche du catalogue n'est pas touchée, on peut la remettre par « Une formule manque ? » */
@@ -7233,6 +7233,21 @@ ${canaux.includes('sms') ? `<section class="c"><h2>💬 Le SMS</h2><p>À : <b>${
   A.post('/metro/allergenes-proposes', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {};
     res.json({ allergenes: PM.allergenesRecette({ nom: String(b.nom || '').slice(0, 200), composition: String(b.composition || '').slice(0, 4000), type: b.type, famille: b.famille }) });
+  }));
+  /* mise à jour partielle de plateaux (Barbara, Jean-Luc 2026-12-14) : seulement les cases données, mêmes droits que l'écran
+     (Produits ; Modifier les prix pour les prix), historique des prix d'achat comme à l'enregistrement de la liste */
+  A.post('/metro/plateaux/maj', sameSite, json, peut('produits'), wrap(async (req, res) => {
+    const qui = req.ctx.name || '', at = new Date().toISOString();
+    const lignes = (Array.isArray(req.body?.lignes) ? req.body.lignes : []).slice(0, 200);
+    if (lignes.some(l => l?.champs && ('venteCents' in l.champs || l.champs.achatCents != null)) && !req.ctx.droits?.prix) return res.status(403).json({ error: 'Il faut le droit « Modifier les prix » pour changer un prix.' });
+    const avant = await metroListe(), parId = new Map(avant.map(x => [x.id, x])); let n = 0;
+    const apres = avant.map(x => { const l = lignes.find(y => y?.id === x.id); if (!l?.champs) return x; n++; return PM.majPlateau(x, l.champs); });
+    if (!n) return res.status(404).json({ error: 'Plateau introuvable.' });
+    const nouv = PM.netteListe(apres), ch = PM.changementsPrix(avant, nouv, { at, par: qui });
+    await store.set('metro/plateaux', { ...(await store.get('metro/plateaux') || {}), plateaux: nouv, majLe: at, majPar: qui });
+    if (ch.length) { const h = (await store.get('metro/historique'))?.lignes || []; await store.set('metro/historique', { lignes: [...ch.reverse(), ...h].slice(0, 3000) }); }
+    audit(req.ctx, 'plateaux modifiés', 'metro/plateaux', lignes.map(l => parId.get(l?.id)?.nom).filter(Boolean).join(', ').slice(0, 300));
+    res.json({ ok: true, n });
   }));
   A.put('/metro', sameSite, json, peut('produits'), wrap(async (req, res) => {
     const b = req.body || {}, qui = req.ctx.name || '', at = new Date().toISOString();

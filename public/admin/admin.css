@@ -6379,3 +6379,7 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .mms-cc { display: inline-block; margin-bottom: 3px; background: #6a3fb5; color: #fff; font-weight: 700; font-size: .74rem; border-radius: 999px; padding: 1px 9px; }
 .mms-recup { display: inline-block; margin-bottom: 3px; color: #0b79a8; font-weight: 700; font-size: .72rem; }
 @media (max-width: 700px) { .mms-cc { font-size: .85rem; padding: 2px 10px; } }
+/* prix client TTC d'un plateau acheté (Gestion des plateaux, 2026-12-14) */
+.pm-vte { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-top: 8px; font-size: .78rem; color: var(--gris); white-space: nowrap; }
+.pm-vte input { width: 6.5em; border-color: #b08d57; background: #fffaf0; }
+.pm-vte small { font-size: .72rem; }
