@@ -11,9 +11,20 @@
     { k: 'soir', lab: 'Soir', ico: '🌙', de: 16 * 60, a: 24 * 60, aide: 'à partir de 16 h' },
   ];
   /* durée supposée quand l'heure de fin manque : une prestation dure ~4 h, le reste (livraison, retrait, tâche) ~1 h */
-  const DUREE_DEFAUT = { prestation: 240, livraison: 60, retrait: 60, tache: 60 };
+  const DUREE_DEFAUT = { prestation: 240, livraison: 60, retrait: 60, materiel: 60, tache: 60 };
   /* genres qui comptent pour les chevauchements : ce qui sort du labo (les tâches internes PREPA, COM… n'en font pas) */
-  const GENRES_SORTIE = ['prestation', 'livraison', 'retrait'];
+  const GENRES_SORTIE = ['prestation', 'livraison', 'retrait', 'materiel'];
+  /* symbole en début de ligne, comme dans le planning Teamleader (Jean-Luc, 2026-12-14) :
+     « * » = livraison traiteur simple, sans récupération ni personnel ; « ** » = livraison traiteur AVEC récupération (avec ou sans personnel) ;
+     « # » = livraison de matériel seul (verres, tables…), sans traiteur. Renvoie '*', '**', '#' ou ''. */
+  function signeDe(titre) {
+    const t = String(titre || '').split('\n')[0].replace(/^🔔\s*/, '').replace(/^\d{1,2}:\d{2} · /, '').trim();
+    if (/^#/.test(t)) return '#';
+    if (/^\*\s*\*/.test(t)) return '**';
+    if (/^\*/.test(t)) return '*';
+    return '';
+  }
+  const SIGNES = { '*': '🚚 Livraison simple · sans récupération', '**': '🔁 Livraison + récupération', '#': '📦 Matériel seul · sans traiteur' };
 
   const minutes = h => { const m = /^(\d{1,2})[:h](\d{2})/.exec(String(h || '').trim()); return m ? Math.min(24 * 60, +m[1] * 60 + +m[2]) : null; };
   /* début / fin d'une ligne du planning, en minutes ; fin estimée si absente, minuit si elle passe la nuit */
@@ -89,7 +100,8 @@
     ['retrait', '♻ Récupération', '#c0281c'],
     ['prestation', '🍽 Prestation', '#2b5d95'],
     ['cc', '🛍 Click & Collect', '#7b3fb5'],
+    ['materiel', '📦 Matériel seul', '#8a5a2b'],
     ['tache', '✓ Tâche interne', '#5d6470'],
   ];
-  return { CRENEAUX, DUREE_DEFAUT, GENRES_SORTIE, COULEURS, minutes, plage, creneauxDe, chevauchements, hhmm, lundiDe, colonnes, morceauxJour };
+  return { CRENEAUX, DUREE_DEFAUT, GENRES_SORTIE, COULEURS, signeDe, SIGNES, minutes, plage, creneauxDe, chevauchements, hhmm, lundiDe, colonnes, morceauxJour };
 });
