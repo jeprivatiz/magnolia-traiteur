@@ -6204,6 +6204,72 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
   .rg-l select, .rg-l input, .rg-nom input, .rg-prive select { background: #141b18; color: #eee; border-color: #44554e; }
   .rg-seg { background: #26312d; border-color: #3a4a43; } .rg-actif { background: #2e2a1c; border-color: #6b5a2b; } .rg-n-res { background: #1f2c27; }
 }
+
+/* Planning des prestations « Matin · Midi · Soir » + chevauchements (Jean-Luc, 2026-12-14) */
+.mms-recap { border-left: 6px solid #1e7d45; }
+.mms-recap.alerte { border-left-color: #e07b00; background: #fff8ee; }
+.mms-sem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1.05rem; color: #1d3b2f; margin: 0 0 8px; }
+.mms-charge { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.mms-ch { background: #f3efe4; border: 1px solid #e0d5bc; border-radius: 999px; padding: 4px 12px; font-size: .9rem; color: #1d3b2f; }
+.mms-ch.tot { background: #1d3b2f; color: #fff; border-color: #1d3b2f; }
+.mms-titre { margin: 0 0 6px; color: #a85a00; font-size: 1rem; }
+.mms-titre .rouge, .mms-liste li.grave b:last-of-type { color: #c0281c; }
+.mms-liste ul { margin: 0 0 10px; padding-left: 1.2em; line-height: 1.55; }
+.mms-liste li { margin-bottom: 4px; }
+.mms-liste li.grave { color: #8d1d14; }
+.mms-ok { color: #1e7d45; font-weight: 700; margin: 0 0 8px; }
+.mms { margin-bottom: 16px; }
+.mms-ordi { overflow-x: auto; background: #fff; border: 1px solid #e0d5bc; border-radius: 12px; box-shadow: var(--ombre); }
+.mms-g { display: grid; grid-template-columns: 92px repeat(7, minmax(128px, 1fr)); min-width: 990px; }
+.mms-coin, .mms-j { background: #1d3b2f; color: #fff; padding: 8px; position: sticky; top: 0; z-index: 1; }
+.mms-j { text-align: center; text-transform: capitalize; border-left: 1px solid rgba(255,255,255,.15); }
+.mms-j small { display: block; font-size: .75rem; opacity: .8; text-transform: none; }
+.mms-j.today { background: #b8862b; color: #14221b; }
+.mms-j.chev small { color: #ffcf8a; opacity: 1; font-weight: 700; }
+.mms-j.today.chev small { color: #7a1f00; }
+.mms-cr { padding: 8px; border-top: 1px solid #e0d5bc; background: #f7f3e9; color: #1d3b2f; }
+.mms-cr b { display: block; font-size: .92rem; }
+.mms-cr small { color: #6b6b6b; font-size: .72rem; }
+.mms-cr.cr-sans { background: #f0efec; }
+.mms-c { border-top: 1px solid #e0d5bc; border-left: 1px solid #e0d5bc; padding: 5px; display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 70px; }
+.mms-c.n1 { background: #f2f8f4; } .mms-c.n2 { background: #e3f0e7; } .mms-c.n3 { background: #d0e6d7; }
+.mms-c.today { box-shadow: inset 0 0 0 2px #b8862b; }
+.mms-c.chev { background: #fff1de; box-shadow: inset 0 0 0 2px #e07b00; }
+.mms-vide { color: #c7c2b5; text-align: center; margin: auto; }
+.mms-e { --c: #1e7d45; display: block; text-decoration: none; color: #14221b; background: #fff; border: 1px solid color-mix(in srgb, var(--c) 35%, #fff); border-left: 5px solid var(--c); border-radius: 7px; padding: 5px 7px; font-size: .8rem; line-height: 1.3; overflow: hidden; }
+.mms-e:hover { box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.mms-e.pl-livraison { --c: #e07b00; } .mms-e.pl-retrait { --c: #0b79a8; } .mms-e.pl-tache { --c: #5d6470; }
+.mms-e.suite { opacity: .72; border-style: dashed; border-left-style: solid; }
+.mms-h { display: block; color: var(--c); font-size: .78rem; }
+.mms-t { display: block; font-weight: 600; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mms-e small { display: block; color: #5f5f5f; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mms-badge { display: inline-block; margin-top: 3px; font-style: normal; font-weight: 700; font-size: .72rem; color: #fff; background: #e07b00; border-radius: 999px; padding: 1px 8px; }
+.mms-e.grave { border-color: #c0281c; box-shadow: 0 0 0 2px #c0281c; }
+.mms-e.grave .mms-badge { background: #c0281c; }
+.mms-e.chev { box-shadow: 0 0 0 2px #e07b00; }
+.mms-tel { display: none; }
+@media (max-width: 700px) {
+  .mms-ordi { display: none; }
+  .mms-tel { display: flex; flex-direction: column; gap: 10px; }
+  .mms-jour { background: #fff; border: 1px solid #e0d5bc; border-radius: 12px; overflow: hidden; box-shadow: var(--ombre); }
+  .mms-jour.chev { border: 2px solid #e07b00; }
+  .mms-jour .mms-j { position: static; text-align: left; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .mms-jour .mms-j small { display: inline; margin-left: auto; font-size: .85rem; }
+  .mms-ligne { display: grid; grid-template-columns: 74px 1fr; }
+  .mms-ligne .mms-c { min-height: 0; border-left: 1px solid #e0d5bc; }
+  .mms-e { font-size: .9rem; padding: 7px 9px; }
+  .mms-h { font-size: .85rem; } .mms-e small { font-size: .78rem; white-space: normal; }
+  .mms-libre { margin: 0; padding: 6px 12px; border-radius: 999px; background: #f3efe4; color: #6b6b6b; font-size: .85rem; text-transform: capitalize; }
+  .mms-libre.today { background: #f8eedb; color: #14221b; }
+  .mms-sem { font-size: .95rem; }
+}
+.mms-g { grid-template-columns: 84px repeat(7, minmax(112px, 1fr)); min-width: 870px; }
+.mms-d { display: block; font-size: .72rem; color: #444; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mms-badge { white-space: nowrap; font-size: .68rem; padding: 1px 6px; }
+.mms-e.grave .mms-badge { white-space: normal; }
+@media (max-width: 700px) { .mms-d { font-size: .8rem; -webkit-line-clamp: 3; } }
+.mms-badge { white-space: normal; }
+@media (max-width: 700px) { .mms-sem { flex-wrap: nowrap; } .mms-sem b { flex: 1; text-align: center; } }
 /* ⏰ Bons de commande à réaliser (J-7) et déroulés à envoyer (J-6), Jean-Luc 2026-12-14 */
 .ech-box { border: 2px solid color-mix(in srgb, var(--or) 55%, var(--ligne)); background: color-mix(in srgb, var(--doux) 45%, var(--carte)); }
 .ech-box h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
