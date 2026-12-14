@@ -1620,23 +1620,42 @@ function conversion(type, ref, cents) {
 let ajoutCompte = false;
 function conversionAjout() { if (ajoutCompte) return; ajoutCompte = true; conversion('ajout'); } /* une fois par page */
 
-/* Origine de la visite : page d'arrivée, campagne (utm_…) et identifiant de clic Google Ads, gardés le temps de l'onglet
-   (sessionStorage) pour être enregistrés avec la demande de devis → le CRM sait quelle annonce a amené le client.
-   L'identifiant de clic (gclid…) n'est envoyé qu'avec l'accord « publicité ». */
-const MG_VISITE = 'mg_visite', CLES_CAMPAGNE = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+/* Origine de la visite (provenance des demandes, Jean-Luc 2026-12-04 puis 2026-12-14) : page d'arrivée, lien marqué (utm_…),
+   site d'où l'on vient (1001 salles, Google…) et clic sur une annonce. Gardée avec la demande de devis → le CRM affiche la provenance.
+   - première visite qui compte : un passage « direct » est remplacé par une visite qui a une vraie provenance, jamais l'inverse ;
+   - gardée 90 jours dans le navigateur (localStorage) seulement avec l'accord cookies (mesure ou publicité), sinon le temps de l'onglet ;
+   - l'identifiant de clic (gclid…) n'est envoyé qu'avec l'accord « publicité » ; sans lui, on note seulement « clic sur une annonce » (`clic`). */
+const MG_VISITE = 'mg_visite', VISITE_JOURS = 90, CLES_CAMPAGNE = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+const visiteMarquee = v => !!(v && (v.utm_source || v.gclid || v.gbraid || v.wbraid || v.clic || v.referent));
+function visiteGardee() {
+  try {
+    const l = JSON.parse(localStorage.getItem(MG_VISITE));
+    if (l && Date.now() - (l.t || 0) < VISITE_JOURS * 864e5) return l;
+  } catch { /* */ }
+  try { return JSON.parse(sessionStorage.getItem(MG_VISITE)) || null; } catch { return null; }
+}
+function garderVisite(v) {
+  try { sessionStorage.setItem(MG_VISITE, JSON.stringify(v)); } catch { /* navigation privée */ }
+  try { const c = lireAccord(); if (c && (c.mesure || c.pub)) localStorage.setItem(MG_VISITE, JSON.stringify(v)); else localStorage.removeItem(MG_VISITE); } catch { /* */ }
+}
 (function noterVisite() {
   try {
     const u = new URLSearchParams(location.search), v = {};
     for (const k of CLES_CAMPAGNE) { const x = u.get(k); if (x) v[k] = x.slice(0, 150); }
-    const deja = sessionStorage.getItem(MG_VISITE);
-    if (deja && !Object.keys(v).length) return;
-    let ref = ''; try { const r = document.referrer && new URL(document.referrer); if (r && r.host !== location.host) ref = r.host; } catch { /* */ }
-    sessionStorage.setItem(MG_VISITE, JSON.stringify({ ...v, entree: location.pathname.slice(0, 150), ...(ref ? { referent: ref.slice(0, 80) } : {}) }));
+    if (v.gclid || v.gbraid || v.wbraid) v.clic = 'google';
+    else if (u.get('msclkid')) v.clic = 'microsoft';
+    else if (u.get('fbclid')) v.clic = 'meta';
+    let ref = ''; try { const r = document.referrer && new URL(document.referrer); if (r && r.host.replace(/^www\./, '') !== location.host.replace(/^www\./, '')) ref = r.host; } catch { /* */ }
+    if (ref) v.referent = ref.slice(0, 80);
+    const deja = visiteGardee();
+    if (deja && (visiteMarquee(deja) || !visiteMarquee(v))) { garderVisite(deja); return; } /* la première provenance reste */
+    garderVisite({ ...v, entree: location.pathname.slice(0, 150), le: new Date().toISOString().slice(0, 10), t: Date.now() });
   } catch { /* navigation privée */ }
 })();
 function visiteActuelle() {
   try {
-    const v = JSON.parse(sessionStorage.getItem(MG_VISITE)) || {};
+    const v = { ...(visiteGardee() || {}) };
+    delete v.t;
     if (!lireAccord()?.pub) { delete v.gclid; delete v.gbraid; delete v.wbraid; }
     return v;
   } catch { return {}; }
@@ -1667,6 +1686,7 @@ function bandeauCookies(perso = false) {
   const garder = c => {
     const ch = { v: 2, mesure: !!c.mesure, pub: !!c.pub, at: Date.now() };
     try { localStorage.setItem(MG_CONSENT, JSON.stringify(ch)); } catch { /* navigation privée */ }
+    { const v = visiteGardee(); if (v) garderVisite(v); } /* accord donné : la provenance est gardée 90 jours ; retiré : effacée du navigateur */
     b.classList.remove('on'); setTimeout(() => b.remove(), 250);
     /* retrait d'un accord déjà donné : on recharge pour décharger Google */
     if (googleCharge && !(ch.mesure || ch.pub)) { location.reload(); return; }

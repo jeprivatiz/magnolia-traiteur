@@ -1893,6 +1893,8 @@ tr.liv-lock td input.num:disabled, tr.liv-lock td input.pct:disabled { backgroun
 .src-pill { display: inline-flex; align-items: center; gap: 4px; background: #f3ecdd; color: #6b4f22; border: 1px solid #e2d3b4; border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 500; white-space: nowrap; line-height: 1.6; }
 @media (prefers-color-scheme: dark) { .src-pill { background: #2f2a1f; color: #e3c68f; border-color: #4a3f2a; } }
 td > .src-pill, td small .src-pill { margin-top: 4px; }
+.prov-pill { background: #e7f0ea; color: #1d3b2f; border-color: #c4d8cb; margin-left: 4px; }
+@media (prefers-color-scheme: dark) { .prov-pill { background: #1f2f27; color: #b9dcc6; border-color: #33503f; } }
 small.cl-src { display: block; }
 .src-lab { display: block; margin-top: 10px; }
 .src-lab select, .pf-d select[data-source] { width: 100%; }
