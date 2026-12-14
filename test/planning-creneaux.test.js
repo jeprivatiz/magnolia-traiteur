@@ -68,3 +68,12 @@ test('devis signés dans le Planning dès la signature, jamais refusés/annulés
   assert.strictEqual(a.date, '2027-06-12'); assert.strictEqual(a.heure, '19:00'); assert.match(a.calendrier, /prestation/i); assert.match(a.motif, /\/\/Sophie DURAND\/\//);
   assert.strictEqual(b.heure, '12:30'); assert.strictEqual(b.heureFin, '15:00'); assert.deepStrictEqual(b.livreurBon, { nom: 'Karim BEN', tel: '0611223344' });
 });
+
+test('heure par heure : prestations simultanées côte à côte, passage de minuit', () => {
+  const B = MC.colonnes([{ id: 'a', d: 17 * 60, f: 19 * 60 }, { id: 'b', d: 17 * 60 + 30, f: 18 * 60 }, { id: 'c', d: 18 * 60, f: 20 * 60 }, { id: 'd', d: 21 * 60, f: 22 * 60 }]);
+  const o = Object.fromEntries(B.map(b => [b.id, [b.col, b.nCol]]));
+  assert.deepStrictEqual(o, { a: [0, 2], b: [1, 2], c: [1, 2], d: [0, 1] });
+  const M = MC.morceauxJour({ date: '2026-12-31', heure: '20:00', heureFin: '02:30' }, 'prestation');
+  assert.deepStrictEqual(M.map(m => [m.date, m.d, m.f, m.suite]), [['2026-12-31', 1200, 1440, false], ['2027-01-01', 0, 150, true]]);
+  assert.strictEqual(MC.COULEURS.find(c => c[0] === 'livraison')[2], '#e07b00');
+});

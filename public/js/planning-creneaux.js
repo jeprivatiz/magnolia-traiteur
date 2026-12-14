@@ -58,5 +58,38 @@
     const d = new Date(String(j).slice(0, 10) + 'T12:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  return { CRENEAUX, DUREE_DEFAUT, GENRES_SORTIE, minutes, plage, creneauxDe, chevauchements, hhmm, lundiDe };
+  /* vue « heure par heure » façon Teamleader (Jean-Luc et Stéphanie, 2026-12-14) : les prestations en même temps sont posées CÔTE À CÔTE.
+     blocs = [{ d, f, … }] d'une même journée ; chaque bloc reçoit col (sa colonne) et nCol (colonnes de son groupe qui se chevauche) */
+  function colonnes(blocs) {
+    const L = [...blocs].sort((a, b) => a.d - b.d || b.f - a.f);
+    let groupe = [], finGroupe = -1;
+    const fermer = () => { const n = groupe.reduce((m, b) => Math.max(m, b.col + 1), 0); groupe.forEach(b => { b.nCol = n; }); groupe = []; };
+    for (const b of L) {
+      if (groupe.length && b.d >= finGroupe) fermer();
+      const fins = []; groupe.forEach(g => { fins[g.col] = Math.max(fins[g.col] ?? -1, g.f); });
+      let c = 0; while (fins[c] !== undefined && fins[c] > b.d) c++;
+      b.col = c; groupe.push(b); finGroupe = Math.max(groupe.length > 1 ? finGroupe : -1, b.f);
+    }
+    fermer();
+    return L;
+  }
+  /* morceaux d'une ligne sur les jours : une prestation qui passe minuit continue le lendemain de 0 h à son heure de fin (Jean-Luc : récups à 1 h, 2 h, 3 h) */
+  function morceauxJour(x, genre) {
+    const d = minutes(x.heure); if (d === null) return [];
+    let f = minutes(x.heureFin), estimee = false;
+    if (f === null || f === d) { f = d + (DUREE_DEFAUT[genre] || 60); estimee = true; }
+    else if (f < d) f += 24 * 60;
+    const out = [{ date: x.date, d, f: Math.min(f, 24 * 60), estimee, suite: false }];
+    if (f > 24 * 60) { const j = new Date(x.date + 'T12:00'); j.setDate(j.getDate() + 1); out.push({ date: `${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, '0')}-${String(j.getDate()).padStart(2, '0')}`, d: 0, f: Math.min(f - 24 * 60, 24 * 60), estimee, suite: true }); }
+    return out;
+  }
+  /* couleurs du planning (Jean-Luc et Stéphanie, 2026-12-14), modifiables dans le planning (« 🎨 Couleurs ») */
+  const COULEURS = [
+    ['livraison', '🚚 Livraison', '#e07b00'],
+    ['retrait', '♻ Récupération', '#c0281c'],
+    ['prestation', '🍽 Prestation', '#2b5d95'],
+    ['cc', '🛍 Click & Collect', '#7b3fb5'],
+    ['tache', '✓ Tâche interne', '#5d6470'],
+  ];
+  return { CRENEAUX, DUREE_DEFAUT, GENRES_SORTIE, COULEURS, minutes, plage, creneauxDe, chevauchements, hhmm, lundiDe, colonnes, morceauxJour };
 });

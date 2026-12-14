@@ -6383,3 +6383,99 @@ html.stk-zoom-ouvert,html.stk-zoom-ouvert body{overflow:hidden}
 .pm-vte { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-top: 8px; font-size: .78rem; color: var(--gris); white-space: nowrap; }
 .pm-vte input { width: 6.5em; border-color: #b08d57; background: #fffaf0; }
 .pm-vte small { font-size: .72rem; }
+/* ---------- Couleurs du Planning (Jean-Luc et Stéphanie, 2026-12-14) : livraison orange, récupération rouge, prestation bleu, Click & Collect violet ----------
+   modifiables dans le planning (🎨) ; les chevauchements ne sont plus en couleur mais en bordure épaisse jaune/noire + ⚠ */
+:root { --pl-livraison: #e07b00; --pl-retrait: #c0281c; --pl-prestation: #2b5d95; --pl-cc: #7b3fb5; --pl-tache: #5d6470; }
+.cal-e.st-pl-prestation { --c: var(--pl-prestation); background: var(--pl-prestation); }
+.cal-e.st-pl-livraison { --c: var(--pl-livraison); background: var(--pl-livraison); }
+.cal-e.st-pl-retrait { --c: var(--pl-retrait); background: var(--pl-retrait); }
+.cal-e.st-pl-tache { --c: var(--pl-tache); background: var(--pl-tache); }
+.ag-rub[data-agrub="prestation"] { --c: var(--pl-prestation) !important; }
+.ag-rub[data-agrub="livraison"] { --c: var(--pl-livraison) !important; }
+.ag-rub[data-agrub="retrait"] { --c: var(--pl-retrait) !important; }
+.ag-rub[data-agrub="tache"] { --c: var(--pl-tache) !important; }
+.mms-e.pl-prestation { --c: var(--pl-prestation); background: color-mix(in srgb, var(--pl-prestation) 9%, #fff); }
+.mms-e.pl-livraison { --c: var(--pl-livraison); background: color-mix(in srgb, var(--pl-livraison) 10%, #fff); }
+.mms-e.pl-retrait { --c: var(--pl-retrait); background: color-mix(in srgb, var(--pl-retrait) 9%, #fff); }
+.mms-e.pl-cc, .mms-e.cc { --c: var(--pl-cc); background: color-mix(in srgb, var(--pl-cc) 14%, #fff); border-color: color-mix(in srgb, var(--pl-cc) 40%, #fff); }
+.mms-e.pl-tache { --c: var(--pl-tache); }
+.mms-cc { background: var(--pl-cc); }
+.mms-recup { color: var(--pl-retrait); } .mms-recup.liv { color: var(--pl-livraison); }
+.mms-c.n1, .mms-c.n2, .mms-c.n3 { background: #f7f4ec; } .mms-c.n2 { background: #efeadc; } .mms-c.n3 { background: #e6dfcb; }
+.mms-c.chev { background: #fffbe6; box-shadow: inset 0 0 0 3px #f2c200; }
+.mms-e.chev { box-shadow: 0 0 0 3px #f2c200; }
+.mms-e.grave { border-color: #14221b; box-shadow: 0 0 0 3px #14221b, 0 0 0 5px #f2c200; }
+.mms-badge { background: #f2c200; color: #14221b; }
+.mms-e.grave .mms-badge { background: #14221b; color: #f2c200; }
+.mms-recap.alerte { border-left-color: #f2c200; background: #fffbe6; }
+.mms-alerte { background: #fffbe6; border-left-color: #f2c200; color: #4a3b00; }
+.mms-alerte p { margin: 0 0 4px; } .mms-alerte ul { margin: 0; padding-left: 1.2em; }
+.mms-titre { color: #6b5300; }
+.mms-j.chev small { color: #ffd84a; }
+.mms-jour.chev { border-color: #f2c200; border-width: 3px; }
+.mms-liv.inconnu button { background: #14221b; color: #ffd84a; }
+/* légende */
+.pl-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; padding: 8px 12px; background: #fff; border: 1px solid #e0d5bc; border-radius: 10px; font-size: .88rem; }
+.pl-leg-t { font-weight: 700; color: #1d3b2f; }
+.pl-leg-c { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #1d3b2f; }
+.pl-leg-c i { width: 16px; height: 16px; border-radius: 4px; background: var(--c); display: inline-block; }
+.pl-leg-c.chev i { background: #fffbe6; box-shadow: inset 0 0 0 3px #f2c200; }
+.pl-leg .btn { margin-left: auto; }
+.pl-coulf { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding-top: 8px; border-top: 1px dashed #e0d5bc; }
+.pl-coulf label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.pl-coulf input[type=color] { width: 40px; height: 30px; padding: 0; border: 1px solid #c9bd9b; border-radius: 6px; background: #fff; }
+.pl-coulf .row { flex-basis: 100%; }
+/* ---------- vue Heure par heure ---------- */
+.plh-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.plh-titre { font-size: 1.05rem; color: #1d3b2f; }
+.plh { --h: 44px; border: 1px solid #e0d5bc; border-radius: 12px; overflow: hidden; background: #fff; }
+.plh-tete, .plh-sans { display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); }
+.plh-tete { background: #1d3b2f; }
+.plh-coin { padding: 6px; font-size: .7rem; color: #6b6b6b; }
+.plh-tete .plh-coin { background: #1d3b2f; }
+.plh-j { all: unset; cursor: pointer; color: #fff; text-align: center; padding: 8px 4px; border-left: 1px solid rgba(255,255,255,.15); text-transform: capitalize; font-size: .92rem; }
+.plh-j small { display: block; font-size: .72rem; opacity: .8; text-transform: none; }
+.plh-j.today { background: #b8862b; color: #14221b; }
+.plh-j.chev small { color: #ffd84a; opacity: 1; font-weight: 700; }
+.plh-j.today.chev small { color: #14221b; }
+.plh-j:hover { background: rgba(255,255,255,.08); }
+.plh.jour .plh-j { cursor: default; font-size: 1.05rem; }
+.plh-sans { border-bottom: 1px solid #e0d5bc; background: #f7f4ec; }
+.plh-sans > div { padding: 4px; border-left: 1px solid #e0d5bc; display: flex; flex-direction: column; gap: 3px; }
+.plh-s { all: unset; cursor: pointer; font-size: .74rem; font-weight: 600; color: #fff; background: var(--pl-prestation); border-radius: 5px; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plh-corps { max-height: min(72vh, 820px); overflow-y: auto; overflow-x: hidden; position: relative; }
+.plh-g { display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); position: relative; height: calc(var(--h) * 24); }
+.plh-heures { position: relative; background: #f7f4ec; }
+.plh-heures span { position: absolute; right: 6px; transform: translateY(-50%); font-size: .72rem; color: #6b6b6b; }
+.plh-heures span:first-child { transform: none; }
+.plh-col { position: relative; border-left: 1px solid #e0d5bc; background: repeating-linear-gradient(to bottom, #e9e2d0 0 1px, transparent 1px var(--h)); }
+.plh-col.today { background-color: #fffaf0; }
+.plh-b { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; overflow: hidden; border-radius: 6px; padding: 3px 5px; color: #fff; font-size: .74rem; line-height: 1.25; background: var(--pl-prestation); border: 1px solid rgba(0,0,0,.18); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.plh-b.g-livraison, .plh-s.g-livraison { background: var(--pl-livraison); }
+.plh-b.g-retrait, .plh-s.g-retrait { background: var(--pl-retrait); }
+.plh-b.g-cc, .plh-s.g-cc { background: var(--pl-cc); }
+.plh-b.g-tache, .plh-s.g-tache { background: var(--pl-tache); }
+.plh-b.suite { opacity: .75; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px); }
+.plh-b:hover, .plh-b:focus-visible { z-index: 3; filter: brightness(1.1); outline: 2px solid #14221b; }
+.plh-b.chev { border: 3px solid #f2c200; }
+.plh-b.grave { border: 3px solid #f2c200; box-shadow: 0 0 0 2px #14221b; }
+.plh-h { display: block; font-weight: 700; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plh-cl { display: block; text-transform: uppercase; word-break: break-word; }
+.plh-co { display: block; opacity: .9; font-size: .7rem; }
+.plh-lv { display: block; font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plh-lv.inc { color: #ffd84a; font-weight: 700; }
+.plh.jour .plh-b { font-size: .85rem; padding: 5px 8px; }
+.plh.jour .plh-co, .plh.jour .plh-lv { font-size: .8rem; }
+.plh-pop .plh-eye { color: var(--c); font-weight: 700; }
+.plh-pop h2 { border-left: 6px solid var(--c); padding-left: 10px; }
+.plh-liv { padding: 8px 10px; border-radius: 8px; background: #f3efe4; }
+.plh-liv.inc { background: #14221b; color: #ffd84a; }
+.plh-liv.inc .btn { color: #ffd84a; border-color: #ffd84a; }
+@media (max-width: 700px) {
+  .plh-tete, .plh-sans, .plh-g { grid-template-columns: 40px repeat(var(--n), minmax(0, 1fr)); }
+  .plh.semaine .plh-j { font-size: .7rem; padding: 6px 1px; } .plh.semaine .plh-j small { font-size: .6rem; }
+  .plh.semaine .plh-b { font-size: .6rem; padding: 2px; } .plh.semaine .plh-lv, .plh.semaine .plh-co { display: none; }
+  .plh-corps { max-height: 70vh; }
+  .pl-leg { font-size: .8rem; } .pl-leg .btn { margin-left: 0; }
+}
+@media (max-width: 700px) { .plh-titre { order: -1; flex-basis: 100%; } }
